@@ -290,7 +290,8 @@ const numberExpr = v => cat([unstable('f64_any'), `(${num(f64Bits(v))})`])
 /** Load a native literal by its module-local descriptor. @type {(s: _Context, v: string | bigint) => Printed<string>} */
 const loadLiteral = (s, v) => {
     const id = mapGet(/** @type {_Names} */ (s.names).literals, v)
-    return cat([vm(typeof v === 'string' ? 'String' : 'BigInt'), `::from_static(&LITERAL_${id})`])
+    const load = typeof v === 'string' ? [vm('String'), '::from_static'] : [vm('BigInt'), '::from_pooled_static']
+    return cat([...load, `(&LITERAL_${id})`])
 }
 
 /** @type {(s: _Context, v: string) => Printed<string>} */
@@ -422,7 +423,7 @@ const staticItem = (s, v) => {
     if (typeof v === 'boolean') { return cat([item, `::Boolean(${lit(`${v}`)})`]) }
     if (typeof v === 'number') { return cat([item, `::Number(f64::from_bits(${num(f64Bits(v))}))`]) }
     const id = mapGet(/** @type {_Names} */ (s.names).literals, v)
-    return cat([item, `::${typeof v === 'string' ? 'String' : 'BigInt'}(&LITERAL_${id})`])
+    return cat([item, `::${typeof v === 'string' ? 'String' : 'PooledBigInt'}(&LITERAL_${id})`])
 }
 
 /** @type {(s: _Context, st: Statement) => _Descriptor | undefined} */
@@ -1295,18 +1296,20 @@ export const scopeTagged = (b, options, external = [], native = false) => {
     const ids = namesOf(task)
     const declarations = mapEntries(ids.literals).map(([value, id]) => {
         const prefix = `${kw('static')} LITERAL_${id}: `
+        const pooled = '.in_pool(&LITERAL_POOL);'
         if (typeof value === 'string') {
             const [tag, text] = asciiLiteral(value)
-            return cat([prefix, vm('StaticString'), ' = ', ...tag === 'ok'
-                ? [vm('ascii'), `(${str(text)});`]
-                : [vm('utf16'), `(${slice(utf16Units(value))});`]])
+            const units = tag === 'ok' ? [vm('ascii'), `(${str(text)})`] : [vm('utf16'), `(${slice(utf16Units(value))})`]
+            return cat([prefix, vm('StaticString'), ' = ', ...units, pooled])
         }
-        return cat([prefix, vm('StaticBigInt'), ` = StaticBigInt { sign: nanvm_lib::sign::Sign::${value < 0n ? 'Negative' : 'Positive'}, words: ${slice(u64WordItems(value))} };`])
+        return cat([prefix, vm('PooledBigInt'), ' = ', vm('StaticBigInt'), ` { sign: nanvm_lib::sign::Sign::${value < 0n ? 'Negative' : 'Positive'}, words: ${slice(u64WordItems(value))} }`, pooled])
     })
+    // A nonzero-sized static has its own address, even in another copy of this module.
+    const pool = declarations.length === 0 ? [] : [`${kw('static')} LITERAL_POOL: u8 = ${num('0')};`]
     const rendered = /** @type {Result<Printed<readonly string[]>, readonly unknown[]>} */ (
         spellingWalk({ ...task, context: { ...task.context, names: ids, ownership: native ? moduleOwnership(task) : undefined } }))
     return mapOk((/** @type {Printed<readonly string[]>} */ [parts, uses]) => ({
-        lines: [...declarations.map(([text]) => text), ...parts.flatMap(p => p.split('\n'))],
+        lines: [...pool, ...declarations.map(([text]) => text), ...parts.flatMap(p => p.split('\n'))],
         uses: names([...uses, ...declarations.flatMap(([, imports]) => imports)]),
     }))(rendered)
 }
