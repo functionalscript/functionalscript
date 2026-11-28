@@ -160,15 +160,26 @@ constant, name it or give its position.
 
 *text.* [`fjs/media/datajs/serializer`](../fjs/media/datajs/serializer/module.f.js)
 hoists a container into a `const` where it is reached twice by reference:
-`[[1],[1]]` of two arrays and `const p=[1]; [p,p]` are two texts, and one
-where equal values are shared. `fjs/js/ast/serializer` numbers names and
-labels by `indexOf` in a list deduplicated by identity. This is why the
-compiler compiled by itself writes other text than the compiler run from
-source.
+`[[1],[1]]` of two arrays and `const p=[1]; [p,p]` are two texts.
+`fjs/js/ast/serializer` numbers names and labels by `indexOf` in a list
+deduplicated by identity. This is why the compiler compiled by itself
+writes other text than the compiler run from source.
 
-**Direction.** A decision for the task owner: either sharing is part of
-what DataJS records, and its text is not canonical, or hoisting is decided
-by content. The names follow from 1.
+**The DataJS writer is not at fault.** The format's contract is that a
+document denotes the input graph, "the same values, with the same sharing",
+and that a value reachable more than once must be a `const`
+([DataJS, serialization](../spec/datajs/README.md#serialization)). Hoisting
+by identity is that contract, and hoisting by content would merge the two
+children of `[[1],[1]]` and change the graph on a round trip. What follows
+from value identity is on the other side: which values of a program are one
+is the executor's to choose, so the DataJS text of a computed value is one
+executor's answer and not a canonical form of the value. A check that
+compares two such texts compares the executors' sharing.
+
+**Direction.** Nothing in the DataJS writer. A caller that needs one text
+for one value on every executor, the self-compilation check among them,
+compares content, or writes a form without sharing, as the JSON entry
+points do. The AST serializer's names follow from 1.
 
 #### 5. A schema tracked by the function it is
 
@@ -233,7 +244,10 @@ a table is joined. None of these fails under sharing.
 1. **May one object become two?** Section 7 and the split side of the
    others fail only then. If an alias never splits within a run, they are
    harmless and the list is sections 1 to 6.
-2. **Is sharing part of what DataJS means?** Section 4.
+2. **What the self-compilation check compares.** DataJS records sharing
+   by contract (section 4), so the texts of two executors may differ for
+   equal content. Whether the check compares content, or the compiler's
+   own sharing is made the same by construction, is to decide.
 3. **The interpreters' caches and function groups.** `fjs/edag/memo` and
    `amnesia` cache a node's value per invocation. A miss gives equal
    content, but for a function of a group the rule promises one identity,
