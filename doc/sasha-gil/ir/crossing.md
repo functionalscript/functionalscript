@@ -21,8 +21,8 @@ PR's diff is its own step.
 | H2d debug arena | #4155 | `…-h2d` | merged |
 | H3 note | #4156 | `…-h3doc` | merged |
 | H3a IR references in Any | #4159 | `…-h3a` | merged |
-| H3b long strings in the IR | #4163 | `…-h3b` | approved, every review thread resolved |
-| H3c the crossing | this note | `…-h3c` | the plan below |
+| H3b long strings in the IR | #4163 | `…-h3b` | merged |
+| H3c the crossing | this note | `…-h3c` | the plan below (#4165 was merged onto the H3b branch by mistake; this is the same tip, for `main`) |
 
 What H3a and H3b built, which H3c uses:
 
@@ -45,13 +45,14 @@ What H3a and H3b built, which H3c uses:
   `readable`): at most `0x3FFF_FFFF` units on wasm32. A block of
   `heap.f.js` holds up to `0x7FFF_FFFA` units (`most`), so a longer IR
   string could not cross; see H3c's first task.
-- **The counting host's `make_string`** builds every unit into one array
-  and spreads it into `String.fromCharCode` (`fjs/ir/l0/host/count/module.mjs`,
-  `units`). An engine caps how many arguments a call takes, so a string of
-  a few hundred thousand units already traps with `RangeError` there, well
-  below NaNVM's limit; see H3c's first task. The NaNVM host's own JS
-  reader of units already copies in chunks of `0x1000`
-  (`fjs/ir/l0/host/nanvm/module.mjs`).
+- **The counting host's `make_string`** builds a JavaScript string
+  (`fjs/ir/l0/host/count/module.mjs`, `units`). Two V8 ceilings stand
+  below NaNVM's: the spread into `String.fromCharCode(...units)` rejects
+  a few hundred thousand arguments with `RangeError`, and even after
+  chunking that call the accumulated string itself caps at
+  `0x1FFF_FFE8` UTF-16 units (`Invalid string length`). See H3c's first
+  task. The NaNVM host's own JS reader of units already copies in chunks
+  of `0x1000` (`fjs/ir/l0/host/nanvm/module.mjs`).
 - **Both hosts refuse an IR box.** NaNVM and the counting host check a
   box's kind against the value they keep, so a box of nibble 9 traps with
   `not a value` (`nanvm/lib/src/l0/abi.rs`). That is what makes the proof
@@ -70,32 +71,36 @@ reference where the crossing took ownership.
 
 ### First: every IR string must fit a crossing
 
-Two ceilings stand between "every IR string crosses" and today's code, and
-H3c lowers both to the same place: NaNVM's `make_string` limit of
-`0x3FFF_FFFF` units.
+Three ceilings stand between "every IR string crosses" and today's code.
+H3c lowers the shared `most` to the **lowest host that dual-host proofs
+must clear**: V8's max JavaScript string length of `0x1FFF_FFE8` units
+(Node's counting host). NaNVM's `make_string` can go higher
+(`0x3FFF_FFFF` on wasm32); keeping that as `most` would leave every
+planned proof that runs on both hosts trapped on the counting host for a
+string between those two limits (`RangeError: Invalid string length`),
+even after chunking `fromCharCode`. Separating host ceilings (WASM keeps
+the higher bound; counting host fails above V8's) is rejected for H3c:
+proofs and `most` stay one number both hosts can materialize. A later
+counting-host redesign that does not hold the value as one JavaScript
+string could raise the shared `most` again.
 
-1. **`heap.f.js`'s `most`.** NaNVM's `make_string` copies at most
-   `0x3FFF_FFFF` units (2 bytes each, within wasm32's `isize::MAX`), and
-   `heap.f.js`'s `most` lets a block hold up to `0x7FFF_FFFA`, so an IR
-   string past the first would trap `too long` at its crossing instead of
-   crossing. Lower `most` to `0x3FFF_FFFF`, so that a `concat` past it is
-   out of memory where the string is made, as any other request past the
-   arena's limit is. Another conversion path (copying in pieces into a
-   NaNVM builder) would cost Rust for a size no program here reaches. A
-   proof in `heap.proof.mjs` checks the new limit on both arenas.
-2. **The counting host's spread.** Its `make_string` builds one array of
-   every unit and calls `String.fromCharCode(...units)`, and V8 rejects a
-   call past a few hundred thousand arguments with `RangeError`. Lowering
-   `most` only to NaNVM's limit would leave every planned proof that runs
-   on both hosts still trapped on the counting host for a string well
-   below that. H3c therefore rewrites the counting host's `units` to copy
-   in chunks, as the NaNVM host's JS reader already does (`0x1000` units
-   per `fromCharCode`), so both hosts take every IR string that fits
-   `most`. A common lower `most` that stays under the spread limit is
-   rejected: it would shrink every arena for an engine quirk the counting
-   host can fix in one function. A proof of `make_string` on the counting
-   host takes a length past the spread (for example `0x3_0000` units) and
-   answers the string.
+1. **`heap.f.js`'s `most`.** Today's `most` is `0x7FFF_FFFA` (bytes within
+   `alloc`'s `0xFFFF_FFF8`). Lower it to `0x1FFF_FFE8`, so a `concat` past
+   that is out of memory where the string is made, as any other request
+   past the arena's limit is, and every IR string that exists can cross on
+   both hosts. Another conversion path (copying in pieces into a NaNVM
+   builder, or a counting host that does not materialize one JS string)
+   would buy sizes no program here reaches. A proof in `heap.proof.mjs`
+   checks the new limit on both arenas.
+2. **The counting host's spread.** Its `make_string` still builds one
+   array of every unit and calls `String.fromCharCode(...units)`, and V8
+   rejects a call past a few hundred thousand arguments with `RangeError`
+   — well below `0x1FFF_FFE8`. H3c therefore rewrites the counting host's
+   `units` to copy in chunks, as the NaNVM host's JS reader already does
+   (`0x1000` units per `fromCharCode`). Chunking only lifts the argument
+   cap; it does not raise the accumulated-string cap that sets `most`. A
+   proof of `make_string` on the counting host takes a length past the
+   spread (for example `0x3_0000` units) and answers the string.
 
 ### Where the wrap goes (decided: A, `linkCrossing`)
 
@@ -146,22 +151,34 @@ exists before H3d links the heap. (H3d must then redirect `concat` and
 `stringShortOps`.)
 
 **Results that NaNVM reads**, wrapped only where the result's type can
-hold a string, as for parameters: `any`, or an `any` whose kinds include
-`string`. A result of `f64`, of a boolean or of an integer is no box, and
-one of `only(any, 'array')` or another kind without `string` holds no IR
-string (an array's items crossed when `push` took them), so they keep
-their type and ABI unwrapped; the program proofs' exports have all of
-these (`literals.units`, `throws.bigints`, `arrays.none` in
+hold a string **in a signature today's checker admits**. A signature may
+name `any`, or an `any` whose kinds include `string`, and may not name a
+product: products are locals, loop parameters, and the value of a
+`match` / `block` / `loop` only
+(`fjs/ir/check/module.f.js`: "A product stays in its function";
+`unsupported` refuses a product result with `… is not in this slice`).
+So H3c wraps flat results that can hold a string, and does **not** ask
+for a hand-written export of `{ s: string }` or a product-result wrapper:
+those proofs cannot pass check in this slice. (The WASM emitter's
+`scalars` would flatten a product result into separate host results if
+signatures ever admitted one; that wrap, and the ownership rules for it,
+wait on the checker admitting product results — not H3c.) A result of
+`f64`, of a boolean or of an integer is no box, and one of
+`only(any, 'array')` or another kind without `string` holds no IR string
+(an array's items crossed when `push` took them), so they keep their
+type and ABI unwrapped; the program proofs' exports have all of these
+(`literals.units`, `throws.bigints`, `arrays.none` in
 `fjs/ir/from_fast/testlib.f.js`):
 
 - **A function with a code index**, which NaNVM calls through `call`: the
   code that `make_function` takes (a `['code', name]` term). The link step
   wraps the code's function so that a long IR string it answers is copied
-  and the IR reference dropped, and points the `code` term at the wrapper.
+  and the IR reference dropped, and points the `code` term at the
+  wrapper. The code's result type is one a signature may name today.
 - **Each exported function** whose result can hold a string, which the
-  host calls by name and reads through NaNVM: the same wrap of its result. Today's `init` answers
-  nothing (`fjs/ir/README.md`, `init`); L0 §20's `init`, once built, is one
-  more such result.
+  host calls by name and reads through NaNVM: the same wrap of its flat
+  result. Today's `init` answers nothing (`fjs/ir/README.md`, `init`);
+  L0 §20's `init`, once built, is one more such result.
 
 What comes back from NaNVM (`item`, `key`, `join`, `text`, `frame`,
 `call`'s result, the natives' strings) is NaNVM's and stays so (choice 2):
@@ -175,14 +192,14 @@ reference tag and the nibble together; `isIrStringTerm` alone is not
 enough, since an `any` that is a number or a short string can have nibble 9
 too, and the wrapper would take it for a block. A wrapper of an import
 argument or of an export's result is hinted to inline
-(`hint('always', …)`, see the note on #4162 below), so a value that is no
-IR string costs that test and nothing else. A wrapper that a `['code',
-name]` term points at stays materialized: `checkPlain` refuses any
-inline-always function read as a value, which needs its code
-(`fjs/ir/check/module.f.js`), and the link step redirects each such code
-term to the wrapper, so marking those always would fail before the inline
-pass. A follow-up could skip the test where the types prove that no IR
-string can be there; not in H3c.
+(`hint({ inline: 'always' }, …)`), so a value that is no IR string costs
+that test and nothing else. A wrapper that a `['code', name]` term points
+at stays materialized: `checkPlain` refuses any inline-always function
+read as a value, which needs its code (`fjs/ir/check/module.f.js`), and
+the link step redirects each such code term to the wrapper, so marking
+those always would fail before the inline pass. A follow-up could skip
+the test where the types prove that no IR string can be there; not in
+H3c.
 
 ### Proofs
 
@@ -192,19 +209,22 @@ string can be there; not in H3c.
   `fjs/ir/l0/host/nanvm/nanvm.test.mjs`. Before H3d no program makes an IR
   string, so H3c needs proofs of its own that do:
 - **One proof per wrap kind**: an owned argument, a borrowed argument, a
-  code index's result, an export's result, each with a long IR string
-  (more than 2 units, so no short box holds it), run on the counting host
-  and on NaNVM, with the debug arena, so that `live()` is back where
-  `init` left it (a missed drop shows as a leak, a double drop traps).
+  code index's result, an export's result (a flat `any` / string result
+  the checker admits — not a product), each with a long IR string (more
+  than 2 units, so no short box holds it), run on the counting host and
+  on NaNVM, with the debug arena, so that `live()` is back where `init`
+  left it (a missed drop shows as a leak, a double drop traps).
 - **Values of nibble 9 that are no IR string** pass through every wrapper
   unchanged: a finite number whose bits have nibble 9, short strings whose
   tag puts 9 there, and NaNVM's own references. The long-IR-string cases
   alone would not catch a wrapper that tests the nibble only.
 - **The link step's own proofs**, in `link/proof.f.js`: which calls it
   rewrites, that a parameter or a result that cannot hold a string is left
-  alone, that a code-index wrapper is not hinted always (so `checkPlain`
-  accepts the redirected `['code', name]`), and that it refuses a program
-  whose own name collides with a wrapper's, as `linkAny` does.
+  alone, that a flat string-bearing result is wrapped, that a code-index
+  wrapper is not hinted always (so `checkPlain` accepts the redirected
+  `['code', name]`), and that it refuses a program whose own name
+  collides with a wrapper's, as `linkAny` does. No product-result case
+  in H3c.
 - 100% coverage for every changed `module.f.js` (AGENTS.md).
 
 ## H3d: link and measure
@@ -249,11 +269,6 @@ New branch names need the owner's OK (proposed: `…-h4doc`, `…-h4a` and up).
   merges (committer "GitHub"), so the branches above share no recent base
   with it. Merge it up rather than rebasing: never rewrite a pushed
   branch's history.
-- **#4162** (another thread) changes `hint('always', f)` to
-  `hint({ inline: 'always' }, f)`. Whichever of it and this stack merges
-  second rewrites the other's calls (`block_length` in
-  `runtime/string/heap.f.js`, the `aliased` proof in `inline/proof.f.js`,
-  and any H3c wrapper).
 - **A small nit rides on this branch:** the comment of #4150's `aliased`
   proof in `fjs/ir/inline/proof.f.js` now says only what the proof shows
   (commit "ir: say only what the aliased proof shows").

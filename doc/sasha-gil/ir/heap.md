@@ -711,14 +711,19 @@ Each step is one stack of pull requests, and each keeps every proof green.
    the first pass that moves calls. No runtime change yet.
 2. **H2, the arena** under `fjs/ir/runtime/heap`, `module` for release and
    `counted` for debug, proven against the FunctionalScript model before
-   any program uses it.
+   any program uses it. H2b's comparison-narrowing is shipped; its formal
+   lattice and transfer rules are
+   [comparison-refinement.md](./comparison-refinement.md) (docs/spec
+   alongside H3, not a redesign).
 3. **H3, long strings in the IR heap**, the first objects to move, since
    short strings are already in the IR ([short-strings.md](./short-strings.md)).
    [long-strings.md](./long-strings.md) settles how: NaNVM holds no
    reference into the IR heap, and a long IR string that crosses into
    NaNVM is copied into a NaNVM string there. So NaNVM needs no `dup` or
    `drop` of the heap's, and the root table moves to H4, beside the
-   recount that reads it.
+   recount that reads it. **Live priority (2026-11-28):** finish H3
+   through measure before rope or other `concat` levers; H3d's numbers
+   decide whether a rope is needed.
 4. **H4, paged size classes** with the recount from the roots, measured
    against the arena, which is the ceiling, and against NaNVM. The root
    table comes with them, since the recount is its first reader
