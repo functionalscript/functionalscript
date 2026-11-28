@@ -13,7 +13,7 @@ import {
 import { show } from '../../print/module.f.js'
 import { narrowing } from '../../testlib.f.js'
 import { check } from '../module.f.js'
-import { compared, join, meet, range, same, sub } from './module.f.js'
+import { compared, greatest, join, least, meet, range, same, sub } from './module.f.js'
 
 /** @type {(m: import('../../types.ts').Module) => string} */
 const bodyType = m => show(assertOk(check(m)).functions[0][1].body[0])
@@ -71,6 +71,8 @@ export const proof = {
         // both bottom-mismatch arms of `same`
         assert(!same(null, a))
         assert(!same(a, null))
+        assertEq(least([3n, 1n, 2n]), 1n)
+        assertEq(greatest([3n, 1n, 2n]), 3n)
         // join / meet with inclusion
         assert(sub(a, join(a, b)))
         assert(sub(b, join(a, b)))

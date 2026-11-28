@@ -79,7 +79,13 @@
 
 import { error, ok, okList, unwrap } from '../../types/result/module.f.js'
 import { assertNotNullish } from '../../asserts/module.f.js'
-import { compared } from './refinement/module.f.js'
+import {
+    compared,
+    greatest,
+    join as joinRange,
+    least,
+    sub as subRange,
+} from './refinement/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { bool, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, terms, u, unit } from '../module.f.js'
@@ -212,7 +218,7 @@ const sameFields = (a, b) => equal(a[1].map(([k]) => k), b[1].map(([k]) => k))
 
 /** Whether every value of `a` is a value of `b`. @type {(env: _Env, a: Type, b: Type) => boolean} */
 const sub = (env, a, b) => isNever(a)
-    || (a[0] === 'int' && b[0] === 'int' ? b[1] <= a[1] && a[2] <= b[2]
+    || (a[0] === 'int' && b[0] === 'int' ? subRange(a, b)
         : a[0] === 'sealed' && b[0] === 'sealed' ? a[1] === b[1] && a[2] === b[2] && kinds(env, a).every(v => kinds(env, b).includes(v))
         : a[0] === 'product' && b[0] === 'product' ? sameFields(a, b) && a[1].every(([, x], j) => sub(env, x, b[1][Number(j)][1]))
         : (a[0] === 'f64c' && b[0] === 'f64') || equal(a, b))
@@ -230,7 +236,7 @@ const joinFields = (joinTypes, env, a, b) => {
 const join = (env, a, b) =>
     sub(env, a, b) ? b
     : sub(env, b, a) ? a
-    : a[0] === 'int' && b[0] === 'int' ? int(a[1] < b[1] ? a[1] : b[1], a[2] > b[2] ? a[2] : b[2])
+    : a[0] === 'int' && b[0] === 'int' ? joinRange(a, b)
     : a[0] === 'sealed' && b[0] === 'sealed' && a[1] === b[1] && a[2] === b[2] ? narrowed(env, a, [...kinds(env, a), ...kinds(env, b)])
     : a[0] === 'product' && b[0] === 'product' && sameFields(a, b) ? joinFields(join, env, a, b)
     : null
@@ -246,12 +252,6 @@ const joinAll = (env, [a, ...rest]) => {
 const count = (k, noun) => k === 1 ? `one ${noun}` : `${k} ${noun}s`
 
 // operators
-
-/** @type {(xs: readonly bigint[]) => bigint} */
-const least = xs => xs.reduce((a, b) => a < b ? a : b)
-
-/** @type {(xs: readonly bigint[]) => bigint} */
-const greatest = xs => xs.reduce((a, b) => a > b ? a : b)
 
 /** The least `2^k - 1` at or above `n`, for `n >= 0`. @type {(n: bigint) => bigint} */
 const ones = n => n === 0n ? 0n : (1n << BigInt(n.toString(2).length)) - 1n

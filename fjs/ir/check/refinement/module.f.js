@@ -2,9 +2,11 @@
  * Executable model of H2b comparison-narrowing: the interval lattice and
  * the transfer table from
  * [comparison-refinement.md](../../../../doc/sasha-gil/ir/comparison-refinement.md).
- * The [checker](../module.f.js) uses {@link compared} for branch refinement;
- * proofs here pin the lattice and table so the shipped behaviour stays
- * checkable against the note, without redesigning H2b.
+ * The [checker](../module.f.js) imports {@link compared} for branch
+ * refinement and {@link sub} / {@link join} / {@link least} /
+ * {@link greatest} for its integer lattice arms, so the lattice proof checks
+ * the same definitions the checker applies. Proofs pin the lattice and table
+ * against the note without redesigning H2b.
  *
  * - **Lattice.** `⊥` is `null`. `int(a, b) ⊑ int(c, d)` iff `c ≤ a` and
  *   `b ≤ d`. Join is the convex hull; meet is intersection (empty → `⊥`).
@@ -21,10 +23,10 @@
 import { equal, int } from '../../module.f.js'
 
 /** @type {(xs: readonly bigint[]) => bigint} */
-const least = xs => xs.reduce((a, b) => a < b ? a : b)
+export const least = xs => xs.reduce((a, b) => a < b ? a : b)
 
 /** @type {(xs: readonly bigint[]) => bigint} */
-const greatest = xs => xs.reduce((a, b) => a > b ? a : b)
+export const greatest = xs => xs.reduce((a, b) => a > b ? a : b)
 
 /**
  * The closed interval `int(lo, hi)`, or `⊥` where `lo > hi`.
