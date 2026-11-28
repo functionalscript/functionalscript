@@ -188,14 +188,14 @@ reference tag and the nibble together; `isIrStringTerm` alone is not
 enough, since an `any` that is a number or a short string can have nibble 9
 too, and the wrapper would take it for a block. A wrapper of an import
 argument or of an export's result is hinted to inline
-(`hint('always', …)`, see the note on #4162 below), so a value that is no
-IR string costs that test and nothing else. A wrapper that a `['code',
-name]` term points at stays materialized: `checkPlain` refuses any
-inline-always function read as a value, which needs its code
-(`fjs/ir/check/module.f.js`), and the link step redirects each such code
-term to the wrapper, so marking those always would fail before the inline
-pass. A follow-up could skip the test where the types prove that no IR
-string can be there; not in H3c.
+(`hint({ inline: 'always' }, …)`), so a value that is no IR string costs
+that test and nothing else. A wrapper that a `['code', name]` term points
+at stays materialized: `checkPlain` refuses any inline-always function
+read as a value, which needs its code (`fjs/ir/check/module.f.js`), and
+the link step redirects each such code term to the wrapper, so marking
+those always would fail before the inline pass. A follow-up could skip
+the test where the types prove that no IR string can be there; not in
+H3c.
 
 ### Proofs
 
@@ -264,11 +264,6 @@ New branch names need the owner's OK (proposed: `…-h4doc`, `…-h4a` and up).
   merges (committer "GitHub"), so the branches above share no recent base
   with it. Merge it up rather than rebasing: never rewrite a pushed
   branch's history.
-- **#4162** (another thread) changes `hint('always', f)` to
-  `hint({ inline: 'always' }, f)`. Whichever of it and this stack merges
-  second rewrites the other's calls (`block_length` in
-  `runtime/string/heap.f.js`, the `aliased` proof in `inline/proof.f.js`,
-  and any H3c wrapper).
 - **A small nit rides on this branch:** the comment of #4150's `aliased`
   proof in `fjs/ir/inline/proof.f.js` now says only what the proof shows
   (commit "ir: say only what the aliased proof shows").
