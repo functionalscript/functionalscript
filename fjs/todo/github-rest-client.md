@@ -71,8 +71,12 @@ Three things follow.
   and `all(path, schema)`. It is `reviewPersonalNotes`' `call` and `all`
   with a reader in place of `any`.
 - **The preview comment's decision in FunctionalScript**:
-  `previewRequest(comments, url)`, which answers the method, the path and
-  the body. `commentPreview` is then the client, one `all` and one `call`.
+  `previewRequest(number, comments, url)`, which answers the method, the
+  path and the body. The pull request's number, from the admitted event,
+  is an argument: a new comment is posted to `/issues/${number}/comments`,
+  and no list of comments, an empty one least of all, holds it. The path
+  it answers is whole, relative to the repository as `call` takes one, so
+  `commentPreview` is then the client, one `all` and one `call`.
 
 ### Drawbacks
 
