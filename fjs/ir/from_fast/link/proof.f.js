@@ -10,10 +10,12 @@
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
+import { checkPlain } from '../../check/module.f.js'
 import {
     add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, own, trap, true_, trunc_sat, u, variant,
 } from '../../module.f.js'
 import { any, builder, l0, memory, object, ref, string, units } from '../../l0/module.f.js'
+import { module as anyModule } from '../../runtime/any/module.f.js'
 import { module as stringModule } from '../../runtime/string/ir.f.js'
 import { sourceOf } from '../testlib.f.js'
 import {
@@ -456,6 +458,37 @@ export const proof = {
             call('self', 'cross.push', [
                 call('Containers', 'begin_array', [lit(u(31), 0n)]), lit(string, 'x'),
             ]))
+        // Wrapper locals stay fresh when params already use r / bits / p / len
+        // (and their `0` forms, so freshOf walks past the first candidate).
+        /** @type {import('../../types.ts').Module['functions'][number][1]['params']} */
+        const clashParams = [
+            own('r', string), ['r0', string],
+            ['bits', string], ['bits0', string],
+            ['p', string], ['p0', string],
+            ['len', string], ['len0', string],
+        ]
+        const clashArgs = [
+            get('r'), get('r0'), get('bits'), get('bits0'),
+            get('p'), get('p0'), get('len'), get('len0'),
+        ]
+        const clash = assertOk(linkCrossing(assertOk(linkAny(anyModule)({
+            imports: l0,
+            functions: [
+                ['clash', fn(clashParams, string, (r) => r)],
+                ['viaClash', fn(clashParams, string, () => call_ref(codeOf('clash'), clashArgs))],
+            ],
+            exports: ['clash'],
+        }))))
+        assertOk(checkPlain(clash))
+        // Export and code wrappers bind r1, not the parameter names r / r0.
+        const clashExport = clash.functions.find(([k]) => k === 'clash')?.[1].body
+        assert(clashExport?.[0] === 'let')
+        assertEq(clashExport?.[1], 'r1')
+        const clashCode = clash.functions.find(([k]) => k === 'cross.code.clash')?.[1].body
+        assert(clashCode?.[0] === 'let')
+        assertEq(clashCode?.[1], 'r1')
+        assertStructurallySame(clash.functions.find(([k]) => k === 'viaClash')?.[1].body,
+            call_ref(codeOf('cross.code.clash'), clashArgs))
         // A colliding wrapper name is refused.
         assertEq(assertError(linkCrossing({
             ...withAny,

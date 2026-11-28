@@ -282,57 +282,98 @@ const holdsString = t => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any'
 const isIrStringBox = b => eq(and(b, n(REF_TAG | KIND)), n(IR_STRING))
 
 /**
- * The NaNVM string of the units of the IR string whose bits are `b`, which
- * the caller owns. Does not drop the IR reference.
+ * A local name not among `taken`. Check binds every local of a function in
+ * one flat set, so a wrapper must not reuse a parameter or an earlier local.
  *
- * @type {(b: Term) => Term}
+ * @type {(base: string, taken: readonly string[]) => string}
  */
-const copyIr = bits => let_('p', and(bits, n(BLOCK)), p =>
-    let_('len', call('Memory', 'load32', [p]), len =>
-        // load32 is u(32); make_string takes u(31). A length past most is forged.
-        if_(le(len, n(most)),
-            call('Units', 'make_string', [or(p, n(4n)), len]),
-            misuse('not a value'))))
+const freshOf = (base, taken) => {
+    if (!taken.includes(base)) { return base }
+    let i = 0
+    let candidate = `${base}0`
+    while (taken.includes(candidate)) {
+        i = i + 1
+        candidate = `${base}${i}`
+    }
+    return candidate
+}
+
+/**
+ * The NaNVM string of the units of the IR string whose bits are `bits`, which
+ * the caller owns. Does not drop the IR reference. Locals are fresh vs `taken`.
+ *
+ * @type {(bits: Term, taken: readonly string[]) => Term}
+ */
+const copyIr = (bits, taken) => {
+    const p = freshOf('p', taken)
+    const len = freshOf('len', [...taken, p])
+    return let_(p, and(bits, n(BLOCK)), pRef =>
+        let_(len, call('Memory', 'load32', [pRef]), lenRef =>
+            // load32 is u(32); make_string takes u(31). A length past most is forged.
+            if_(le(lenRef, n(most)),
+                call('Units', 'make_string', [or(pRef, n(4n)), lenRef]),
+                misuse('not a value'))))
+}
 
 /**
  * An owned value after a crossing: a long IR string becomes a NaNVM string
  * (`make_string`'s `string`, which every string-holding sealed type admits);
  * the IR value is left unused so the lifetime pass drops it through Any.
- * Every other value passes through.
+ * Every other value passes through. Locals are fresh vs `taken`.
  *
- * @type {(v: Term) => Term}
+ * @type {(v: Term, taken: readonly string[]) => Term}
  */
-const takeOwned = v => let_('bits', unseal(v), bits =>
-    if_(isIrStringBox(bits), copyIr(bits), v))
+const takeOwned = (v, taken) => {
+    const bits = freshOf('bits', taken)
+    return let_(bits, unseal(v), bitsRef =>
+        if_(isIrStringBox(bitsRef), copyIr(bitsRef, [...taken, bits]), v))
+}
 
 /**
- * A call of `mod.name` with `args`, where each index in `owned` is taken
+ * A call of `mod.op` with `args`, where each index in `owned` is taken
  * over through {@link takeOwned}, and each index in `borrowed` is copied
  * for the call when it is an IR string (the NaNVM copy is left for the
- * lifetime pass to drop after the call).
+ * lifetime pass to drop after the call). `taken` is the function's
+ * parameter names (and any locals already bound around the call).
  *
- * @type {(mod: string, name: string, args: readonly Term[], owned: readonly number[], borrowed: readonly number[]) => Term}
+ * @type {(mod: string, op: string, args: readonly Term[], owned: readonly number[], borrowed: readonly number[], taken: readonly string[]) => Term}
  */
-const wrappedCall = (mod, name, args, owned, borrowed) => {
-    /** @type {(xs: readonly Term[], k: number) => Term} */
-    const goBorrowed = (xs, k) => {
-        if (k >= borrowed.length) { return call(mod, name, xs) }
+const wrappedCall = (mod, op, args, owned, borrowed, taken0) => {
+    /** @type {(xs: readonly Term[], k: number, taken: readonly string[]) => Term} */
+    const goBorrowed = (xs, k, taken) => {
+        if (k >= borrowed.length) { return call(mod, op, xs) }
         const i = borrowed[Number(k)]
         const v = xs[Number(i)]
-        return let_(`bb${i}`, unseal(v), b =>
+        const bb = freshOf(`bb${i}`, taken)
+        const afterBb = [...taken, bb]
+        const c = freshOf(`c${i}`, afterBb)
+        return let_(bb, unseal(v), b =>
             if_(isIrStringBox(b),
-                let_(`c${i}`, copyIr(b), c =>
-                    goBorrowed(xs.map((a, j) => j === i ? c : a), k + 1)),
-                goBorrowed(xs, k + 1)))
+                let_(c, copyIr(b, [...afterBb, c]), cRef =>
+                    goBorrowed(xs.map((a, j) => j === i ? cRef : a), k + 1, [...afterBb, c])),
+                goBorrowed(xs, k + 1, afterBb)))
     }
-    /** @type {(xs: readonly Term[], k: number) => Term} */
-    const goOwned = (xs, k) => {
-        if (k >= owned.length) { return goBorrowed(xs, 0) }
+    /** @type {(xs: readonly Term[], k: number, taken: readonly string[]) => Term} */
+    const goOwned = (xs, k, taken) => {
+        if (k >= owned.length) { return goBorrowed(xs, 0, taken) }
         const i = owned[Number(k)]
-        return let_(`o${i}`, takeOwned(xs[Number(i)]), x =>
-            goOwned(xs.map((a, j) => j === i ? x : a), k + 1))
+        const o = freshOf(`o${i}`, taken)
+        return let_(o, takeOwned(xs[Number(i)], [...taken, o]), x =>
+            goOwned(xs.map((a, j) => j === i ? x : a), k + 1, [...taken, o]))
     }
-    return goOwned(args, 0)
+    return goOwned(args, 0, taken0)
+}
+
+/**
+ * A flat string-bearing result after the body runs: a long IR string becomes
+ * a NaNVM string. Locals are fresh vs the function's parameters.
+ *
+ * @type {(params: readonly Param[], target: string, args: readonly Term[]) => Term}
+ */
+const wrapResult = (params, target, args) => {
+    const taken = params.map(([param]) => param)
+    const r = freshOf('r', taken)
+    return let_(r, call('self', target, args), rRef => takeOwned(rRef, [...taken, r]))
 }
 
 /**
@@ -489,7 +530,8 @@ export const linkCrossing = program => {
     /** @type {readonly (readonly [string, Fn])[]} */
     const importWrappers = neededImports.map(x => {
         const args = x.params.map(([param]) => get(param))
-        const body = wrappedCall(x.iface, x.op, args, x.owned, x.borrowed)
+        const taken = x.params.map(([param]) => param)
+        const body = wrappedCall(x.iface, x.op, args, x.owned, x.borrowed, taken)
         return /** @type {const} */ ([linkedCrossingName(x.op), hint({ inline: 'always' }, fn(x.params, x.result, body))])
     })
     /** Code-index wrappers: materialized, so checkPlain accepts the redirected `code`. */
@@ -497,7 +539,7 @@ export const linkCrossing = program => {
         const f = /** @type {NonNullable<ReturnType<typeof program.functions.find>>} */ (program.functions.find(([k]) => k === codeName))
         const target = at(bodyNames, codeName) ?? codeName
         const args = f[1].params.map(([param]) => get(param))
-        const body = let_('r', call('self', target, args), r => takeOwned(r))
+        const body = wrapResult(f[1].params, target, args)
         return /** @type {const} */ ([`cross.code.${codeName}`, fn(f[1].params, f[1].result, body)])
     })
     // Keep each function's place: a wrapped export becomes cross.body.f then f.
@@ -508,7 +550,7 @@ export const linkCrossing = program => {
         }
         const { inline: _ignored, ...rest } = f
         const args = f.params.map(([param]) => get(param))
-        const wrap = let_('r', call('self', bodyName, args), r => takeOwned(r))
+        const wrap = wrapResult(f.params, bodyName, args)
         return [
             /** @type {const} */ ([bodyName, { ...rest, body: rewrite(f.body) }]),
             /** @type {const} */ ([k, hint({ inline: 'always' }, fn(f.params, f.result, wrap))]),
