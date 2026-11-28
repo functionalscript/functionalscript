@@ -2,7 +2,8 @@
 
 **Priority:** P2 — blocks
 [#4111](https://github.com/functionalscript/functionalscript/pull/4111)
-**Status:** wip — proposal, awaiting the task owner's decision
+**Status:** wip — approved for implementation by @sergey-shandar in the
+[implementation request](https://claude.ai/code/session_01Q2nX9u9N4tGa1HNhv2rZ1Y)
 
 ### Problem
 
@@ -158,13 +159,14 @@ it, so nothing grows that was not already that size.
 
 ### Tasks
 
-- [ ] The task owner's decision on the proposal.
-- [ ] `analysis` and `identityAnalysis` key the walk by node and scope;
+- [x] The task owner's decision on the proposal.
+- [x] `analysis` and `identityAnalysis` key the walk by node and scope;
       the `crossScope` proofs pin two entries where they pin a refusal.
 - [ ] Any other walk keyed by node identity across scopes, found by
       running the compiled compiler.
-- [ ] Delete `ownBodies` and pass values as they are.
-- [ ] Restate the rule in `../README.md` and `../execution-models.md`.
+- [ ] Delete `ownBodies` and pass values as they are, and what
+      `../README.md`, `../values.md` and `host-values.md` say of it.
+- [x] Restate the rule in `../README.md` and `../execution-models.md`.
 - [ ] Open question 1, once the second compilation completes.
 
 ### Related

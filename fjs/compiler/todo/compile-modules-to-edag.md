@@ -401,12 +401,13 @@ The current compiler uses these structural forms for the staged work:
 - semantic sharing by node identity, serialized with DJS `const` references when
   needed.
 
-A function body is its own EDAG scope. Validation must reject an operation-node identity
-that is shared across a function boundary (for example, the same constructor node used
-both outside a function and as a node in its body). Otherwise per-invocation evaluation
-could give one semantic node multiple runtime values. Normal sharing remains valid
-inside one function body. Capture lowering preserves that separation through frame
-values; validation must enforce the same rule for arbitrary public EDAG input.
+A function body is its own EDAG scope. An operation node reached from two scopes (for
+example, the same constructor node used both outside a function and as a node in its
+body) is a computation of each: per-invocation evaluation gives it a value in each, as
+it gives two equal nodes, and nothing is refused
+([a node reached from two function bodies](../../edag/todo/scope-and-identity-free-nodes.md)).
+Sharing is within one function body. Capture lowering passes values between scopes
+through frame values.
 
 The object constructor is an ordered operation rather than a plain EDAG object. This
 preserves source property order and leaves room for future entry forms such as object
