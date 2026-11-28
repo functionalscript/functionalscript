@@ -7,6 +7,6 @@ use nanvm_lib::vm::{Any, Array, IStaticFunction, ToAny, ToArray, ToObject};
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     let _b1: Any<A> = A::static_function(|_self, _args| { Err(string_any("Boolean operand")) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"Boolean operand\";}")).to_any();
-    let _b234: Any<A> = ({ let (boolean_value, boolean_body) = ((Any::call(_b1.clone(), Array::default().to_any()))?, (Any::dot(runtime.clone(), string_any("Boolean")).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?;
+    let _b235: Any<A> = ({ let (boolean_value, boolean_body) = ((Any::call(_b1.clone(), Array::default().to_any()))?, (Any::dot(runtime.clone(), string_any("Boolean")).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?;
     Ok([(string_key("default"), f64_any(0x3ff0000000000000))].to_object().to_any())
 }
