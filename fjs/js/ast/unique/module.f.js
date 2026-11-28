@@ -1,0 +1,75 @@
+/**
+ * Whether the bindings of a FAST tree are told apart by their content: the
+ * check behind [a binding is its number](../todo/binding-identity.md). A
+ * tree whose bindings each have an index no other has reads the same on
+ * every executor; one where two share an index is told apart only by which
+ * object each is.
+ *
+ * @module
+ *
+ * @import { BindingId, Block, Function as Fn, Loop, Value } from '../types.ts'
+ */
+
+import { foldNodes } from '../control/module.f.js'
+
+/** What a loop declares: its parameters, in its body, and its results, after it. @type {(loop: Loop) => readonly BindingId[]} */
+const loopBindings = loop => [...loop.parameters, ...loop.results]
+
+/** What a block's own statements and exit declare. @type {(block: Block) => readonly BindingId[]} */
+const blockBindings = ({ statements, exit }) => [
+    ...statements.flatMap(statement => statement[0] === 'define' ? [statement[1]]
+        : statement[0] === 'loop' ? loopBindings(statement[1]) : statement[1]),
+    ...exit[0] === 'loop' ? loopBindings(exit[1]) : [],
+]
+
+/** What a function declares outside its body. @type {(fn: Fn) => readonly BindingId[]} */
+const functionBindings = ({ parameters, rest, self, captures }) => [
+    ...parameters,
+    ...rest === null ? [] : [rest],
+    ...self === null ? [] : [self],
+    ...captures.map(capture => capture.binding),
+]
+
+/** The bindings and the functions met so far in one body. @type {(found: readonly [readonly BindingId[], readonly Fn[]], node: Value | Block) => readonly [readonly BindingId[], readonly Fn[]]} */
+const collect = ([bindings, functions], node) =>
+    node === null || typeof node !== 'object' ? [bindings, functions]
+    : !(node instanceof Array) ? [[...bindings, ...blockBindings(node)], functions]
+    : node[0] === 'function' ? [bindings, [...functions, node[1]]]
+    : [bindings, functions]
+
+/**
+ * Every binding a tree declares, one for each place that declares it, the
+ * functions it makes included: what its blocks' statements and loops
+ * declare, in lexical order, then for each function met its parameters,
+ * rest, self and captures and what its body declares the same way.
+ *
+ * @type {(root: Value | Block) => readonly BindingId[]}
+ */
+export const declared = root => {
+    /** @type {readonly (Value | Block)[]} */
+    let pending = [root]
+    /** @type {readonly BindingId[]} */
+    let bindings = []
+    while (pending.length !== 0) {
+        const [node, ...rest] = pending
+        /** @type {readonly [readonly BindingId[], readonly Fn[]]} */
+        const none = [[], []]
+        const [found, nested] = foldNodes(collect, none)(node)
+        bindings = [...bindings, ...found, ...nested.flatMap(functionBindings)]
+        pending = [...nested.map(fn => fn.body), ...rest]
+    }
+    return bindings
+}
+
+/**
+ * The indices more than one declaration of a tree has, each once, in the
+ * order they first repeat. None means the tree's bindings are told apart
+ * by their indices alone.
+ *
+ * @type {(root: Value | Block) => readonly number[]}
+ */
+export const collisions = root => {
+    const indices = declared(root).map(({ index }) => index)
+    const repeated = indices.filter((index, i) => indices.indexOf(index) !== i)
+    return repeated.filter((index, i) => repeated.indexOf(index) === i)
+}
