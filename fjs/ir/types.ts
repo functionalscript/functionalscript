@@ -202,14 +202,18 @@ export type Param = readonly [name: string, type: Type, mode?: 'own']
  * new owner, and `drop` gives one up. Bits are copy, so the owned check
  * cannot follow them: only the hook of that name of a counted type that the
  * module defines calls such a function, and only as its last term
- * ([defined-hooks.md](../../doc/sasha-gil/ir/defined-hooks.md)).
+ * ([defined-hooks.md](../../doc/sasha-gil/ir/defined-hooks.md)). `new`
+ * answers the bits of a value that no one owns yet, as the Heap's `alloc`
+ * answers a new block, so only a `seal` of a counted type that the module
+ * defines takes them, straight from the call, and the owned check follows
+ * the value from there.
  */
 export type Signature = {
     readonly params: readonly Param[]
     readonly result: Type
     readonly returns?: string
     readonly fails?: boolean
-    readonly counts?: 'dup' | 'drop'
+    readonly counts?: 'dup' | 'drop' | 'new'
 }
 
 /**
@@ -218,10 +222,16 @@ export type Signature = {
  * function with no hint is left to a later source of decisions, as a
  * profile would be, and the pass leaves its calls for now. The checker
  * refuses `always` on a function that reaches itself through calls of
- * such functions alone, on one read as a value, and on a hook of a type
- * that the module defines, which the lifetime pass and the emitter call.
+ * such functions alone, on one read as a value, and on the `kind` of a
+ * type that the module defines, which the emitter calls in each `match`.
+ * A type's `dup` and `drop` hinted `always` are copied by the emitter.
  */
 export type Inline = 'always' | 'never'
+
+/** The hints of a function, each named by what it is about: `inline` for now. */
+export type Hints = {
+    readonly inline: Inline
+}
 
 /**
  * A function: its parameters, its result, a body that the label `return`

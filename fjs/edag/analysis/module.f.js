@@ -51,10 +51,14 @@
  * position — an arm of `?:` or a guarded-chain operand — counts
  * as an edge, since the table records sharing and the executor decides when.
  *
- * **Refused.** A node reached from two scopes, which the compiler never
- * emits and the EDAG's scope rule forbids, returns an error rather than
- * exposing a table an executor could not honor. Noncanonical function
- * lengths are also errors. Input must be shape-checked FJS data; immutable
+ * **A node of two scopes is a node of each.** A node reached from two
+ * scopes is a computation of each, evaluated once per invocation of that
+ * scope and reading that invocation's arguments and frame, so it has an
+ * entry in each, as two equal nodes would. Which nodes of a graph are one
+ * object is not a producer's to promise: equal values may be one
+ * ([value identity](../../../spec/todo/value-identity.md)).
+ *
+ * **Refused.** Noncanonical function lengths are errors. Input must be shape-checked FJS data; immutable
  * FunctionalScript construction guarantees that its value graph is acyclic.
  *
  * The walk adds an entry by sharing every entry before it, and finds a twin
@@ -67,7 +71,7 @@
  * @import { Arg, Exp, ExpOp, Frame, Index, Items, ItemsOver, Op0, Op1, Op2, Op3, Op12, Primitive, Properties, StepOver, TagMap } from '../types.ts'
  * @import { OptionLambda, OptionPropertyLambda, PropertyLambda } from '../types.ts'
  * @import { Analysis, IndexOperand, ItemOperand, Node, Operand, PropertyOperand, Ref, Step } from './types.ts'
- * @import { _Exps, _Handler, _Handlers, _Scope, _State } from './private.ts'
+ * @import { _Entry, _Exps, _Handler, _Handlers, _Scope, _State } from './private.ts'
  * @import { PersistentMap } from '../../types/map/types.ts'
  * @import { Result } from '../../types/result/types.ts'
  */
@@ -132,13 +136,14 @@ const entry = (state, scope, e, node) => {
     const key = state.merges && mergeable(node) ? spelling(node) : null
     const twins = mapGet(state.twins, scope) ?? noVisited
     const found = key === null ? undefined : mapGet(twins, key)
-    if (found !== undefined) { return [{ ...state, visited: mapSet(state.visited, e, [found, scope]) }, found] }
+    const seen = mapGet(state.visited, e) ?? noVisited
+    if (found !== undefined) { return [{ ...state, visited: mapSet(state.visited, e, mapSet(seen, scope, found)) }, found] }
     const i = state.count
     return [{
         ...state,
-        added: { first: { scope, node }, tail: state.added },
+        added: { first: { scope, node, exp: e }, tail: state.added },
         count: i + 1,
-        visited: mapSet(state.visited, e, [i, scope]),
+        visited: mapSet(state.visited, e, mapSet(seen, scope, i)),
         twins: key === null ? state.twins : mapSet(state.twins, scope, mapSet(twins, key, i)),
     }, i]
 }
@@ -346,7 +351,7 @@ const handlers = {
             ...state, problem: state.problem ?? 'invalid function length',
         }
         const [t, f] = each(walk(scope))(checked, slots)
-        const [u, b] = walk(e)(t, body)
+        const [u, b] = walk({ node: e, parent: scope, index: -1, root: body })(t, body)
         return [u, ['=>', length, f, b]]
     },
     group: walk => scope => (state, group) => {
@@ -357,7 +362,7 @@ const handlers = {
         let bodies = []
         for (let index = 0; index < members.length; index += 1) {
             const [length, body] = members[Number(index)]
-            const [next, root] = walk({ group, index })(current, body)
+            const [next, root] = walk({ node: group, parent: scope, index, root: body })(current, body)
             current = isIndex(length) ? next : { ...next, problem: next.problem ?? 'invalid function length' }
             bodies = [...bodies, [length, root]]
         }
@@ -408,9 +413,11 @@ const handlers = {
 }
 
 /**
- * A node's entry. A node already in the table is its entry, and must be
- * reached from the scope it was added in; otherwise its operands are
- * walked, then it is added or merged.
+ * A node's entry in the scope it is reached from. A node already in the
+ * table for that scope is its entry; otherwise its operands are walked,
+ * then it is added or merged. A node reached from two scopes is a
+ * computation of each, and has an entry in each: nothing about a graph
+ * says its nodes are different objects.
  *
  * Primitives stand unchanged. Generic over the tag so the handler and node
  * keep their tuple correlation without another dispatch frame.
@@ -423,7 +430,8 @@ const handlers = {
  */
 const walk = scope => (state, e) => {
     if (!(e instanceof Array)) { return [state, e] }
-    const known = mapGet(state.visited, e)
+    const seen = mapGet(state.visited, e)
+    const known = seen === undefined ? undefined : mapGet(seen, scope)
     if (known === undefined) {
         // The own key is this node's K; entry's conditional return type loses
         // that indexed correlation, which the exhaustive handler table keeps.
@@ -433,10 +441,7 @@ const walk = scope => (state, e) => {
         const [added, i] = entry(walked, scope, e, n)
         return [added, ref(i)]
     }
-    const checked = known[1] === scope ? state : {
-        ...state, problem: state.problem ?? 'a node shared across a function boundary',
-    }
-    return [checked, ref(known[0])]
+    return [state, ref(known)]
 }
 
 /** The entries an operand names: one, or none for a primitive. @type {(x: Operand) => readonly number[]} */
@@ -532,16 +537,25 @@ const places = (root, nodes) => {
 /**
  * The entries reached from more than one place, by node identity: every
  * node `sharedNodesOf` lists in a scope — the module's, and each function
- * body's, since a walk over one scope stops at a body — by the entry it is,
- * in index order, which is the order the walk added them in. Only a walk
- * that merges nothing has an entry per node to give.
+ * body's, since a walk over one scope stops at a body — by the entry it is
+ * in that scope, in index order, which is the order the walk added them in.
+ * Only a walk that merges nothing has an entry per node to give.
  *
- * @type {(e: Exp, visited: _State['visited']) => readonly number[]}
+ * @type {(e: Exp, entries: readonly _Entry[]) => readonly number[]}
  */
-const sharedByIdentity = (e, visited) => {
-    const entries = mapEntries(visited)
-    const shared = fromEntries([e, ...entries.flatMap(([n]) => n[0] === '=>' ? [n[3]] : n[0] === 'group' ? n[2].map(([, body]) => body) : [])].flatMap(sharedNodesOf).map(n => /** @type {const} */ ([n, true])))
-    return entries.flatMap(([n, [i]]) => mapHas(shared, n) ? [i] : [])
+const sharedByIdentity = (e, entries) => {
+    /** @type {PersistentMap<_Scope, PersistentMap<Exp, true>>} */
+    let scopes = noVisited
+    /** @type {readonly number[]} */
+    let shared = []
+    for (let i = 0; i < entries.length; i += 1) {
+        const { scope, exp } = entries[Number(i)]
+        if (!mapHas(scopes, scope)) {
+            scopes = mapSet(scopes, scope, fromEntries(sharedNodesOf(scope === null ? e : scope.root).map(n => /** @type {const} */ ([n, true]))))
+        }
+        if (mapHas(assertNotNullish(mapGet(scopes, scope)), exp)) { shared = [...shared, i] }
+    }
+    return shared
 }
 
 /** One operand as an expression, from the expressions of the entries before it. @type {(exps: PersistentMap<number, Exp>, operand: Operand) => Exp} */
@@ -597,16 +611,14 @@ export const restoreNode = (exps, node) => {
 
 /**
  * The expression each entry stands for. Where nothing merged, an entry is
- * one node the walk was handed, and the walk added each to `visited` as it
- * added its entry, so the keys are the entries' nodes in index order. Where
- * entries merged, one entry stands for several nodes, and its expression is
- * restored from the table, once.
+ * the node the walk was handed. Where entries merged, one entry stands for
+ * several nodes, and its expression is restored from the table, once.
  *
- * @type {(merges: boolean, nodes: readonly Node[], visited: _State['visited']) => readonly ExpOp[]}
+ * @type {(merges: boolean, entries: readonly _Entry[]) => readonly ExpOp[]}
  */
-const expsOf = (merges, nodes, visited) => merges
-    ? mapEntries(nodes.reduce((/** @type {_Exps} */ prefix, node, i) => mapSet(prefix, i, restoreNode(prefix, node)), noVisited)).map(([, exp]) => exp)
-    : mapEntries(visited).map(([key]) => key)
+const expsOf = (merges, entries) => merges
+    ? mapEntries(entries.reduce((/** @type {_Exps} */ prefix, { node }, i) => mapSet(prefix, i, restoreNode(prefix, node)), noVisited)).map(([, exp]) => exp)
+    : entries.map(({ exp }) => exp)
 
 /**
  * The table of `e`, its twins merged where `merges` says, and its shared
@@ -624,12 +636,12 @@ const table = merges => e => {
     return ok({
         root,
         nodes,
-        scope: entries.map(x => x.scope === null ? -1 : assertNotNullish(mapGet(visited, x.scope instanceof Array ? x.scope : x.scope.group))[0]),
+        scope: entries.map(({ scope }) => scope === null ? -1 : assertNotNullish(mapGet(assertNotNullish(mapGet(visited, scope.node)), scope.parent))),
         ...(nodes.some(n => n[0] === 'group') ? {
-            member: entries.map(({ scope }) => scope !== null && !(scope instanceof Array) ? scope.index : -1),
+            member: entries.map(({ scope }) => scope === null ? -1 : scope.index),
         } : {}),
-        shared: merges ? places(root, nodes).flatMap((n, i) => n > 1 ? [i] : []) : sharedByIdentity(e, visited),
-        exps: expsOf(merges, nodes, visited),
+        shared: merges ? places(root, nodes).flatMap((n, i) => n > 1 ? [i] : []) : sharedByIdentity(e, entries),
+        exps: expsOf(merges, entries),
     })
 }
 

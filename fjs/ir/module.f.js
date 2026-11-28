@@ -7,7 +7,7 @@
  *
  * @module
  *
- * @import { ArmOf, Code, CodeParam, Defines, F64, F64c, Fn, Inline, Int, Interface, LoopParamOf, OpName, Param, Parts, Product, Sealed, SealedDef, Signature, Sum, Term, Type, Typed, TypedTerm } from './types.ts'
+ * @import { ArmOf, Code, CodeParam, Defines, F64, F64c, Fn, Hints, Int, Interface, LoopParamOf, OpName, Param, Parts, Product, Sealed, SealedDef, Signature, Sum, Term, Type, Typed, TypedTerm } from './types.ts'
  */
 
 import { assertNotNullish } from '../asserts/module.f.js'
@@ -341,12 +341,14 @@ export const fn = (params, result, body) => ({
 })
 
 /**
- * A function with an inline hint: `hint('always', fn(...))` asks the
- * [inline pass](./inline/module.f.js) to write its body at every call.
+ * A function with hints, each named by what it is about:
+ * `hint({ inline: 'always' }, fn(...))` asks the
+ * [inline pass](./inline/module.f.js) to write its body at every call, and
+ * `hint({ inline: 'never' }, fn(...))` to keep each call.
  *
- * @type {(inline: Inline, f: Fn) => Fn}
+ * @type {(hints: Hints, f: Fn) => Fn}
  */
-export const hint = (inline, f) => ({ ...f, inline })
+export const hint = ({ inline }, f) => ({ ...f, inline })
 
 /**
  * What a call of a function needs, written apart from its body, and for a
@@ -367,11 +369,11 @@ export const signature = (params, result, returns) => returns === undefined ? { 
 export const mayFail = s => ({ ...s, fails: true })
 
 /**
- * A signature of an interface's function that counts a value on its bits,
+ * A signature of an interface's function that counts a value on its bits:
  * `dup` or `drop`, which only that hook of a counted type that the module
- * defines calls.
+ * defines calls, or `new`, whose bits only a `seal` of such a type takes.
  *
- * @type {(counts: 'dup' | 'drop', s: Signature) => Signature}
+ * @type {(counts: 'dup' | 'drop' | 'new', s: Signature) => Signature}
  */
 export const countsBits = (counts, s) => ({ ...s, counts })
 

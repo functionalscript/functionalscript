@@ -250,11 +250,10 @@ requirements say what a transformation may change.
    output among them, that `.f.js` cannot express without duplicating
    calls; the writer refuses the lazy-edge case by name, and the round trip
    of requirement 1 is promised for the graphs the compiler emits, not for
-   them. Merging never crosses a `=>` boundary: a node shared across
-   function bodies is not a valid EDAG
-   ([README](./README.md), identity-dependent canonicality), so a CAVM
-   keeps content identity across bodies in its own representation and
-   serializes one node per body.
+   them. Merging never crosses a `=>` boundary in what it computes: a node
+   reached from two function bodies is a computation of each
+   ([`analysis`](./analysis/module.f.js)), so a CAVM may keep one node for
+   equal content across bodies, and each body evaluates its own.
 
 3. **Reuse follows the selected identity model.** A CAVM resolves equal
    content to one value; a global memoizer reuses a context-independent result

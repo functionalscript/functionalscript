@@ -68,8 +68,9 @@ export const proof = {
         }
         /** @type {Exp} */
         const shared = ['[]', []]
-        const result = toRust(['[]', [shared, ['=>', 0, [], shared]]])
-        assert(assertError(result).startsWith('no Rust spelling for this module: a node shared across a function boundary: '))
+        // a node of two scopes is written in each
+        const result = assertOk(toRust(['[]', [shared, ['=>', 0, [], shared]]]))
+        assert(result.includes('Ok([Array::default().to_any(), A::static_function(|_self, _args| { Ok(Array::default().to_any()) }'), result)
     },
     throw: {
         invalidLength: [-0, -1, 0.5, NaN, Infinity].map(length => () => generate(['=>', length, [], 1])),
