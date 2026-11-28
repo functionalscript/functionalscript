@@ -8,24 +8,24 @@ use nanvm_lib::vm::{Any, Array, IStaticFunction, ToAny, ToArray, ToObject};
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     Ok([(string_key("default"), A::static_function(|_self, _args| {
         let _b14: Any<A> = A::static_function(|_self, _args| {
-            let mut _b1103: Any<A> = _args.argument(0);
+            let mut _b1213: Any<A> = _args.argument(0);
             '_loop14: while Any::<A>::to_boolean(&{
-                let _b1104: Any<A> = _b1103.clone();
-                let _b2: Any<A> = (Any::dot(_b1104.clone(), f64_any(0x3ff0000000000000)).end())?;
-                let _b3: Any<A> = (Any::dot(_b1104.clone(), f64_any(0x0)).end())?;
+                let _b1214: Any<A> = _b1213.clone();
+                let _b2: Any<A> = (Any::dot(_b1214.clone(), f64_any(0x3ff0000000000000)).end())?;
+                let _b3: Any<A> = (Any::dot(_b1214.clone(), f64_any(0x0)).end())?;
                 (Any::lt(_b3.clone(), A::frame(_self)[0].clone()))?
             }) {
-                let _b778_9: Any<A> = _b1103.clone();
-                let _b2: Any<A> = (Any::dot(_b778_9.clone(), f64_any(0x3ff0000000000000)).end())?;
-                let _b3: Any<A> = (Any::dot(_b778_9.clone(), f64_any(0x0)).end())?;
-                let _b1107: Any<A> = [(_b3.clone() * f64_any(0x4000000000000000))?, (_b2.clone() + f64_any(0x3ff0000000000000))?].to_array().to_any();
-                _b1103 = _b1107.clone();
+                let _b778: Any<A> = _b1213.clone();
+                let _b2: Any<A> = (Any::dot(_b778.clone(), f64_any(0x3ff0000000000000)).end())?;
+                let _b3: Any<A> = (Any::dot(_b778.clone(), f64_any(0x0)).end())?;
+                let _b1217: Any<A> = [(_b3.clone() * f64_any(0x4000000000000000))?, (_b2.clone() + f64_any(0x3ff0000000000000))?].to_array().to_any();
+                _b1213 = _b1217.clone();
             }
-            let _b1105: Any<A> = _b1103;
+            let _b1215: Any<A> = _b1213;
             let _b797: Any<A> = {
-                let _b1106: Any<A> = _b1105.clone();
-                let _b2: Any<A> = (Any::dot(_b1106.clone(), f64_any(0x3ff0000000000000)).end())?;
-                let _b3: Any<A> = (Any::dot(_b1106.clone(), f64_any(0x0)).end())?;
+                let _b1216: Any<A> = _b1215.clone();
+                let _b2: Any<A> = (Any::dot(_b1216.clone(), f64_any(0x3ff0000000000000)).end())?;
+                let _b3: Any<A> = (Any::dot(_b1216.clone(), f64_any(0x0)).end())?;
                 [_b3.clone(), _b2.clone()].to_array().to_any()
             };
             Ok(_b797.clone())
