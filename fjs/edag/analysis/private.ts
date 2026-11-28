@@ -5,27 +5,39 @@
  * @module
  */
 
-import type { Exp, ExpOp, Function, Group, TagMap } from '../types.ts'
+import type { Exp, ExpOp, TagMap } from '../types.ts'
 import type { Node, Operand } from './types.ts'
 import type { PersistentMap } from '../../types/map/types.ts'
 import type { List } from '../../types/list/types.ts'
 
-/** The current function or group member. Module entries have no owner. */
-export type _Scope = Function | { readonly group: Group, readonly index: number } | null
+/**
+ * One walk of a function's body, or of a group member's: the node that
+ * opens it, the scope that node was reached from, and the member's place,
+ * `-1` for a function. A node reached from two scopes is walked in each,
+ * so the bodies it opens are scopes of their own. Module entries have none.
+ */
+export type _Scope = {
+    readonly node: ExpOp
+    readonly parent: _Scope
+    readonly index: number
+    /** The body the walk starts from. */
+    readonly root: Exp
+} | null
 
-/** An entry as the walk holds it: its scope by the `=>` object, since that node's index is not known until its body is walked. */
-export type _Entry = { readonly scope: _Scope, readonly node: Node }
+/** An entry as the walk holds it: its scope, the node as the table has it, and the expression it was walked from. */
+export type _Entry = { readonly scope: _Scope, readonly node: Node, readonly exp: ExpOp }
 
-/** What the walk knows of a node it has added: its entry's index and the scope it was added in. */
-export type _Seen = readonly [index: number, scope: _Scope]
+/** The entries of one node, by the scope each was reached from. */
+export type _Seen = PersistentMap<_Scope, number>
 
 /** The entries of one scope that may merge, by spelling, to their index. */
 export type _Twins = PersistentMap<string, number>
 
 /**
- * The walk so far. `visited` is every node added, by identity, to its
- * entry — a merged node to the entry it merged into — which is the one
- * structure keyed by identity, and it lives here and nowhere downstream.
+ * The walk so far. `visited` is every node added, by identity and by the
+ * scope it was reached from, to its entry — a merged node to the entry it
+ * merged into — which is the one structure keyed by identity, and it lives
+ * here and nowhere downstream.
  * `added` is the table last entry first, and `count` its length, so
  * adding one shares all before it.
  */

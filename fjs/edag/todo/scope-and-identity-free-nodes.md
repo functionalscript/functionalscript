@@ -160,12 +160,13 @@ it, so nothing grows that was not already that size.
 ### Tasks
 
 - [x] The task owner's decision on the proposal.
-- [ ] `analysis` and `identityAnalysis` key the walk by node and scope;
+- [x] `analysis` and `identityAnalysis` key the walk by node and scope;
       the `crossScope` proofs pin two entries where they pin a refusal.
 - [ ] Any other walk keyed by node identity across scopes, found by
       running the compiled compiler.
-- [ ] Delete `ownBodies` and pass values as they are.
-- [ ] Restate the rule in `../README.md` and `../execution-models.md`.
+- [ ] Delete `ownBodies` and pass values as they are, and what
+      `../README.md`, `../values.md` and `host-values.md` say of it.
+- [x] Restate the rule in `../README.md` and `../execution-models.md`.
 - [ ] Open question 1, once the second compilation completes.
 
 ### Related
