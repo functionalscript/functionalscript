@@ -179,7 +179,7 @@ import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
 import { arrayBuilt, objectBuilt } from './spread/module.f.js'
 import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standsFor, values } from './scope/module.f.js'
-import { link, linkAny, linkString, linkedName, uses } from './link/module.f.js'
+import { link, linkAny, linkCrossing, linkString, linkedName, uses } from './link/module.f.js'
 import { show } from '../print/module.f.js'
 import { checked as checkedAny, module as anyModule } from '../runtime/any/module.f.js'
 import { module as stringModule } from '../runtime/string/ir.f.js'
@@ -2255,6 +2255,6 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     /** @type {Module} */
     const m = { imports: interfaces, constants, functions: everything, exports: lowered.map(([key]) => key) }
     if (l1 === null) { return ok(literals(m)) }
-    // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then Any's bodies linked in so scalar ops and those boxes are local, then String's short-path length/unit, then the calls that a hint asks for inlined
-    return okThen(inlineHinted)(okThen(linkString(stringModule))(okThen(linkAny(runtime !== null && runtime.checkedKind === true ? checkedAny : anyModule))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m)))))
+    // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then Any's bodies linked in so scalar ops and those boxes are local, then String's short-path length/unit, then the calls that a hint asks for inlined, then each crossing into NaNVM wrapped (always-inlined at H3d with the heap)
+    return okThen(linkCrossing)(okThen(inlineHinted)(okThen(linkString(stringModule))(okThen(linkAny(runtime !== null && runtime.checkedKind === true ? checkedAny : anyModule))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))
 }

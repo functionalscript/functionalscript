@@ -84,18 +84,37 @@ const programRuntime = { ...runtime, l1: standIn }
 
 /**
  * A linked program as the program goldens read it: without Any's defines
- * and `any.*` / `string.*` bodies, and with each linked `any.X` /
- * `string.length` / `string.unit` written as `Any.X` / `String.*` again so
- * the golden still shows the import form. Short-path linking is proved in
+ * and `any.*` / `string.*` / `cross.*` bodies, and with each linked `any.X` /
+ * `string.length` / `string.unit` / `cross.push` written as `Any.X` /
+ * `String.*` / `Containers.push` again so the golden still shows the import
+ * form. Short-path linking and the crossing are proved in
  * [`link/proof.f.js`](./link/proof.f.js) and the string IR proofs.
  *
  * @type {(m: Module) => Module}
  */
 const withoutLinkedAny = m => {
+    /** Where a crossing wrapper's call goes back to. */
+    const crossing = [
+        /** @type {const} */ (['push', 'Containers', 'push']),
+        /** @type {const} */ (['push_property', 'Containers', 'push_property']),
+        /** @type {const} */ (['throw', 'Functions', 'throw']),
+        /** @type {const} */ (['make_function', 'Functions', 'make_function']),
+        /** @type {const} */ (['find', 'Containers', 'find']),
+        /** @type {const} */ (['join', 'Containers', 'join']),
+        /** @type {const} */ (['stringToNumber', 'Native', 'stringToNumber']),
+        /** @type {const} */ (['stringToBigInt', 'Native', 'stringToBigInt']),
+        /** @type {const} */ (['bigintLess', 'Native', 'bigintLess']),
+    ]
     /** @type {(name: string) => readonly [string, string] | null} */
-    const linked = name => name.startsWith('any.') ? /** @type {const} */ (['Any', name.slice(4)])
-        : name.startsWith('string.') ? /** @type {const} */ (['String', name.slice(7)])
-        : null
+    const linked = name => {
+        if (name.startsWith('any.')) { return /** @type {const} */ (['Any', name.slice(4)]) }
+        if (name.startsWith('string.')) { return /** @type {const} */ (['String', name.slice(7)]) }
+        if (!name.startsWith('cross.') || name.startsWith('cross.body.') || name.startsWith('cross.code.')) {
+            return null
+        }
+        const hit = crossing.find(([k]) => k === name.slice(6))
+        return hit === undefined ? null : /** @type {const} */ ([hit[1], hit[2]])
+    }
     /** @type {(t: Term) => Term} */
     const rewrite = t => {
         switch (t[0]) {
@@ -103,7 +122,18 @@ const withoutLinkedAny = m => {
             case 'op': { return t[3] === undefined ? ['op', t[1], t[2].map(rewrite)] : ['op', t[1], t[2].map(rewrite), t[3]] }
             case 'call': {
                 const hit = t[1] === 'self' ? linked(t[2]) : null
-                return ['call', hit !== null ? hit[0] : t[1], hit !== null ? hit[1] : t[2], t[3].map(rewrite)]
+                if (hit !== null) { return ['call', hit[0], hit[1], t[3].map(rewrite)] }
+                // An internal call of a moved export body reads as the export's own name.
+                if (t[1] === 'self' && t[2].startsWith('cross.body.')) {
+                    return ['call', 'self', t[2].slice(11), t[3].map(rewrite)]
+                }
+                return ['call', t[1], t[2], t[3].map(rewrite)]
+            }
+            case 'code': {
+                // A code redirected to cross.code.f reads as the function's own name in goldens.
+                return t[1].startsWith('cross.code.') ? ['code', t[1].slice(11)]
+                    : t[1].startsWith('cross.body.') ? ['code', t[1].slice(11)]
+                    : t
             }
             case 'call_ref': { return ['call_ref', rewrite(t[1]), t[2].map(rewrite)] }
             case 'make': { return ['make', t[1].map(([k, x]) => /** @type {const} */ ([k, rewrite(x)]))] }
@@ -120,14 +150,21 @@ const withoutLinkedAny = m => {
             default: { return t }
         }
     }
+    /** @type {(name: string) => boolean} */
+    const linkedName = name => linked(name) !== null || name.startsWith('cross.')
     return {
         imports: [],
         constants: (m.constants ?? [])
-            .filter(([k]) => linked(k) === null)
+            .filter(([k]) => !linkedName(k))
             .map(([k, c]) => /** @type {const} */ ([k, { type: c.type, value: rewrite(c.value) }])),
         functions: m.functions
-            .filter(([k]) => linked(k) === null)
-            .map(([k, f]) => /** @type {const} */ ([k, { ...f, body: rewrite(f.body) }])),
+            .filter(([k]) => !linkedName(k))
+            .map(([k, f]) => {
+                // An export whose body moved to cross.body.f keeps the export name; show that body.
+                const body = m.functions.find(([j]) => j === `cross.body.${k}`)
+                const src = body !== undefined ? body[1] : f
+                return /** @type {const} */ ([k, { ...src, body: rewrite(src.body) }])
+            }),
         exports: m.exports,
     }
 }
@@ -169,10 +206,11 @@ export const proof = {
     // operators of `any` call L1, which links into the same module.
     programs: () => {
         // linkAny defines Any, drops its import, and keeps Ref for the hooks;
-        // linkString keeps String and adds string.length/unit when reached.
+        // linkString keeps String and adds string.length/unit when reached;
+        // linkCrossing adds Memory and Units where a wrapper copies.
         {
             const m = assertOk(over({}, 'export const f = (a, b) => a + b * 2', programRuntime))
-            assertEq(m.imports.map(([k]) => k).join(' '), 'Ref String BigInt Containers Functions Native')
+            assertEq(m.imports.map(([k]) => k).join(' '), 'Memory Units Ref String BigInt Containers Functions Native')
             assert(definedBy(m) === 'Any')
             assert(m.functions.find(([k]) => k === 'any.dup') !== undefined)
             // Any's isRef and its scalar functions are hinted always, so the inline pass writes them where they are called and leaves them out.

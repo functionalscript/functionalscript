@@ -11,7 +11,7 @@ import { check, checkPlain } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
 import { definedBy } from '../../module.f.js'
 import { withHeap as anyWithHeap } from '../any/module.f.js'
-import { withHeap } from './heap.f.js'
+import { most, withHeap } from './heap.f.js'
 
 export const proof = {
     // It imports NaNVM's references, the Heap, the memory, L0's String and its maker, defines Any, and exports
@@ -20,7 +20,9 @@ export const proof = {
         assertEq(withHeap.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,String,Units')
         assertEq(definedBy(withHeap), 'Any')
         assertEq(withHeap.exports.join(), 'length,unit,concat,substring')
-        // Any's definition and hooks are those of Any that knows the IR heap, so a long string counts through the Heap.
+        // Shared most is V8's max JS string length, so every IR string can cross on both hosts.
+        assertEq(most, 0x1FFF_FFE8n)
+        // Any's definition and hooks are those of Any that know the IR heap, so a long string counts through the Heap.
         assertStructurallySame(withHeap.defines, anyWithHeap.defines)
         const hooks = ['isRef', 'dup', 'drop', 'kind']
         assertStructurallySame(withHeap.functions.filter(([k]) => hooks.includes(k)), anyWithHeap.functions.filter(([k]) => hooks.includes(k)))

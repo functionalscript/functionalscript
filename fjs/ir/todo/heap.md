@@ -73,7 +73,7 @@ it counts in a header and traps on misuse. Memory enters the IR as a
       `make_string` reads any bytes of the memory (the owner's choices,
       2026-11-28); a FunctionalScript model of the forms is proved
       against the IR on both arenas and on NaNVM
-- [ ] **H3c** — The crossing: a long IR string that crosses into NaNVM
+- [x] **H3c** — The crossing: a long IR string that crosses into NaNVM
       becomes a NaNVM string, and the IR drops its reference; plan and
       handoff: [crossing.md](../../../doc/sasha-gil/ir/crossing.md)
 - [ ] **H3d** — The heap linked, the release arena by default and

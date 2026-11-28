@@ -1,7 +1,7 @@
 /**
  * Proofs of [how a program links L1](./module.f.js): the linked names, the
- * names that a term calls or reads, `link`, `linkAny`, `linkString` and
- * `errorTable`.
+ * names that a term calls or reads, `link`, `linkAny`, `linkString`,
+ * `linkCrossing` and `errorTable`.
  *
  * @module
  *
@@ -11,12 +11,14 @@
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, field, fn, get, let_, lit, loop, make, match, trap, true_, trunc_sat, u, variant,
+    add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, own, trap, true_, trunc_sat, u, variant,
 } from '../../module.f.js'
-import { l0, ref, string } from '../../l0/module.f.js'
+import { any, builder, l0, memory, object, ref, string, units } from '../../l0/module.f.js'
 import { module as stringModule } from '../../runtime/string/ir.f.js'
 import { sourceOf } from '../testlib.f.js'
-import { errorTable, link, linkAny, linkString, linkedAnyName, linkedName, linkedStringName, uses } from './module.f.js'
+import {
+    errorTable, link, linkAny, linkCrossing, linkString, linkedAnyName, linkedCrossingName, linkedName, linkedStringName, uses,
+} from './module.f.js'
 
 /**
  * A term of every kind, which calls, reads and names a function and a
@@ -356,6 +358,133 @@ export const proof = {
                 ['string.unit', { type: f64, value: lit(f64c, 0) }],
             ],
         })), 'string.unit is already a function or constant of the program')
+    },
+    linkCrossing: () => {
+        assertEq(linkedCrossingName('push'), 'cross.push')
+        assertEq(assertError(linkCrossing({ imports: l0, functions: [], exports: [] })), 'the program does not define Any')
+        /** @type {Module} */
+        const anyStub = {
+            imports: [ref],
+            defines: {
+                name: 'Any',
+                types: [['any', {
+                    variants: ['string', 'undefined', 'number'],
+                    kind: 'kind',
+                    carrier: 'i64',
+                    dup: 'dup',
+                    drop: 'drop',
+                    copy: ['undefined'],
+                }]],
+            },
+            functions: [
+                ['isRef', fn([], f64, lit(f64c, 0))],
+                ['dup', fn([], f64, lit(f64c, 0))],
+                ['drop', fn([], f64, lit(f64c, 0))],
+                ['kind', fn([], f64, lit(f64c, 0))],
+            ],
+            exports: ['kind'],
+        }
+        const withAny = assertOk(linkAny(anyStub)({
+            imports: l0,
+            functions: [
+                // Owned: push's value crosses.
+                ['pushIt', fn([['b', builder], own('v', any)], builder, (b, v) => call('Containers', 'push', [b, v]))],
+                // Borrowed: find's key crosses.
+                ['findIt', fn([['o', object], ['k', string]], i(32), (o, k) => call('Containers', 'find', [o, k]))],
+                // A result that cannot hold a string stays unwrapped.
+                ['len', fn([['s', string]], u(31), s => call('String', 'length', [s]))],
+                // Flat string-bearing export and code index both wrap.
+                ['text', fn([], string, () => lit(string, 'hi'))],
+                // Export with a parameter: the result wrapper maps each param.
+                ['echo', fn([own('v', string)], string, v => v)],
+                // Not exported: only its code term is redirected, and the wrapper keeps its own name as the body.
+                ['onlyCode', fn([own('v', string)], string, v => v)],
+                // Not exported: only its code term is redirected.
+                ['viaCode', fn([], string, () => call_ref(codeOf('text'), []))],
+                // Code of a non-export with params.
+                ['viaOnly', fn([own('v', string)], string, v => call_ref(codeOf('onlyCode'), [v]))],
+                // An internal call of a moved export body is rewritten to cross.body.*.
+                ['viaBody', fn([], string, () => call('self', 'text', []))],
+                // A code that cannot hold a string is left alone.
+                ['viaLen', fn([['s', string]], u(31), s => call_ref(codeOf('len'), [s]))],
+                // A read of a constant: the rewrite's constant use returns null.
+                ['readPush', fn([], builder, () => constant('self', '#push'))],
+            ],
+            constants: [
+                // A constant that names a crossing import is rewritten too.
+                ['#push', { type: builder, value: call('Containers', 'push', [
+                    call('Containers', 'begin_array', [lit(u(31), 0n)]), lit(string, 'x'),
+                ]) }],
+            ],
+            exports: ['pushIt', 'findIt', 'len', 'text', 'echo', 'viaBody'],
+        }))
+        const linked = assertOk(linkCrossing(withAny))
+        assert(linked.imports.find(([k]) => k === 'Memory') !== undefined)
+        assert(linked.imports.find(([k]) => k === 'Units') !== undefined)
+        assertStructurallySame(linked.functions.find(([k]) => k === 'pushIt')?.[1].body,
+            call('self', 'cross.push', [get('b'), get('v')]))
+        assertStructurallySame(linked.functions.find(([k]) => k === 'findIt')?.[1].body,
+            call('self', 'cross.find', [get('o'), get('k')]))
+        // length cannot hold a string as its result, and String.length is not a crossing import.
+        assertStructurallySame(linked.functions.find(([k]) => k === 'len')?.[1].body,
+            call('String', 'length', [get('s')]))
+        assert(linked.functions.find(([k]) => k === 'cross.push') !== undefined)
+        assert(linked.functions.find(([k]) => k === 'cross.find') !== undefined)
+        assertEq(linked.functions.find(([k]) => k === 'cross.push')?.[1].inline, 'always')
+        assertEq(linked.functions.find(([k]) => k === 'cross.find')?.[1].inline, 'always')
+        // Export text moves its body; the export wrapper is always-inlined.
+        assert(linked.functions.find(([k]) => k === 'cross.body.text') !== undefined)
+        assertEq(linked.functions.find(([k]) => k === 'text')?.[1].inline, 'always')
+        // Code-index wrapper stays materialized so checkPlain accepts the redirected code.
+        const codeWrap = linked.functions.find(([k]) => k === 'cross.code.text')
+        assert(codeWrap !== undefined)
+        assertEq(codeWrap?.[1].inline, undefined)
+        assertStructurallySame(linked.functions.find(([k]) => k === 'viaCode')?.[1].body,
+            call_ref(codeOf('cross.code.text'), []))
+        // viaBody's call of the moved export points at the body, then its own result wraps.
+        assertStructurallySame(linked.functions.find(([k]) => k === 'cross.body.viaBody')?.[1].body,
+            call('self', 'cross.body.text', []))
+        // Non-export code wrapper calls the original body by name.
+        assert(linked.functions.find(([k]) => k === 'cross.code.onlyCode') !== undefined)
+        assertStructurallySame(linked.functions.find(([k]) => k === 'viaOnly')?.[1].body,
+            call_ref(codeOf('cross.code.onlyCode'), [get('v')]))
+        // viaLen's code of len is left alone: len cannot hold a string.
+        assertStructurallySame(linked.functions.find(([k]) => k === 'viaLen')?.[1].body,
+            call_ref(codeOf('len'), [get('s')]))
+        // The constant's push call is rewritten.
+        assertStructurallySame(linked.constants?.find(([k]) => k === '#push')?.[1].value,
+            call('self', 'cross.push', [
+                call('Containers', 'begin_array', [lit(u(31), 0n)]), lit(string, 'x'),
+            ]))
+        // A colliding wrapper name is refused.
+        assertEq(assertError(linkCrossing({
+            ...withAny,
+            functions: [...withAny.functions, ['cross.push', fn([], never, () => trap('x'))]],
+        })), 'cross.push is already a function or constant of the program')
+        // A colliding constant name is refused the same way.
+        assertEq(assertError(linkCrossing({
+            ...withAny,
+            constants: [...(withAny.constants ?? []), ['cross.push', { type: f64, value: lit(f64c, 0) }]],
+        })), 'cross.push is already a function or constant of the program')
+        // Nothing to wrap leaves the program alone.
+        const { constants: _dropped, ...noConst } = withAny
+        assertStructurallySame(assertOk(linkCrossing({
+            ...noConst,
+            functions: [['len', fn([['s', string]], u(31), s => call('String', 'length', [s]))]],
+            exports: ['len'],
+        })), {
+            ...noConst,
+            functions: [['len', fn([['s', string]], u(31), s => call('String', 'length', [s]))]],
+            exports: ['len'],
+        })
+        // Memory and Units already present stay; an export name with no function is skipped.
+        const withMem = assertOk(linkCrossing({
+            ...withAny,
+            imports: [memory, units, ...withAny.imports],
+            exports: [...withAny.exports, 'missing'],
+        }))
+        assertEq(withMem.imports[0][0], 'Memory')
+        assertEq(withMem.imports[1][0], 'Units')
     },
     errorTable: () => {
         assertStructurallySame(assertOk(errorTable(fast("export const error = { a: 'TypeError: a', b: 'RangeError: b' }"))), [['a', 'TypeError: a'], ['b', 'RangeError: b']])
