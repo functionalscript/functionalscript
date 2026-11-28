@@ -133,8 +133,14 @@ done.
 - [ ] Unique indices from each producer and pass, one pull request each.
   - [x] `fjs/edag/to_fast`'s `fromAnalysis`: a group's members, a loop's
         entry parameters and the roots before the last of a comma each
-        have a range of their own. What `to_fast/tail` and `to_fast/join`
-        make is not covered yet.
+        have a range of their own.
+  - [x] `fjs/edag/to_fast/tail`: the bindings that select a recipe come
+        from a supply its caller gives, counted through the conversion.
+  - [ ] `fjs/edag/to_fast/join`: the result of each join, `{ index: 0 }`,
+        and the binding nothing reads, `{ index: -1 }`.
+  - [ ] `fjs/js/ast/invocation`: the transition a self call becomes
+        copies its target's index; the `selectedFailure` tail fixture
+        collides through it.
 - [ ] `BindingId` as a number.
 - [ ] Targets.
 - [ ] README and `types.ts`.

@@ -170,6 +170,11 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
     const widest = needs.reduce((widest, need) => need > widest ? need : widest, 0)
     /** Where a node's part after the ranges starts; `count` is the root's. @type {(index: number) => number} */
     const extra = index => count + count * width + index * widest
+    // After every part, each function has what a later conversion of its
+    // body makes: the bindings of one function a stride apart, so that
+    // they never run out and never meet another function's.
+    /** The `k`th binding the conversion of function `index`'s body makes. @type {(index: number) => (k: number) => BindingId} */
+    const freshOf = index => k => ({ index: extra(count + 1) + k * count + index })
     /** @type {(base: number, extra: number, index: number, length: number, slots: number, peers: readonly BindingId[], member?: number) => Omit<Context, 'functions' | 'regions' | 'deferred'>} */
     const contextOf = (base, extra, index, length, slots, peers, member) => ({
         target: member === undefined ? { kind: 'function', index } : { kind: 'function', index, member },
@@ -467,7 +472,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
             const body = terminal(raw)
             const rest = holdsRest(i) ? context.rest : null
             const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: i })
-            const rawTail = _tailCalls(body, context.parameters, context.self, target, rest)
+            const rawTail = _tailCalls(body, context.parameters, context.self, target, rest, freshOf(i))
             const tail = rawTail === null ? null : _joinResults(rawTail)
             if (tail !== null) {
                 // Entry parameters and current iteration values are different

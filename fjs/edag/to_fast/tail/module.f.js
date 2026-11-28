@@ -138,21 +138,29 @@ const recipeTask = source => call(() => {
     return each(0, [])
 })
 
+/** The bindings a conversion makes where its caller names none: each its own, below every index a producer gives. @type {(k: number) => BindingId} */
+const ownFresh = k => ({ index: -0x1_0000 - k })
+
 /**
  * Convert reached terminal blocks and conditional arms. Other expressions
  * remain complete base results, including references to established calls.
  * Calls transition the fixed invocation signature. Missing values become
  * undefined; spreads and extra arguments finish evaluation before transfer.
  * Factoring a terminal base recipe can produce a one-pass loop with no backedge.
- * @type {(source: Block, parameters: readonly BindingId[], self: BindingId, target: LoopTarget, rest?: BindingId | null) => Block | null}
+ *
+ * A binding the conversion makes is `fresh(k)` for the next `k` not yet
+ * taken, counted through the whole conversion, so each has an index of its
+ * own where `fresh` answers a different one for every `k`.
+ *
+ * @type {(source: Block, parameters: readonly BindingId[], self: BindingId, target: LoopTarget, rest?: BindingId | null, fresh?: (k: number) => BindingId) => Block | null}
  */
-export const _tailCalls = (source, parameters, self, target, rest = null) => {
-    /** @type {(value: Value, visitBlock: _BlockTask) => Task<_Result>} */
-    const valueTask = (value, visitBlock) => call(() => {
+export const _tailCalls = (source, parameters, self, target, rest = null, fresh = ownFresh) => {
+    /** @type {(value: Value, visitBlock: _BlockTask, next: number) => Task<_Result>} */
+    const valueTask = (value, visitBlock, next) => call(() => {
         if (value instanceof Array) {
-            if (value[0] === 'block') { return visitBlock(value[1]) }
+            if (value[0] === 'block') { return visitBlock(value[1], next) }
             if (value[0] === 'if') {
-                return bind(visitBlock(value[2]), then => bind(visitBlock(value[3]), otherwise => done({
+                return bind(visitBlock(value[2], next), then => bind(visitBlock(value[3], then.next), otherwise => done({
                     block: {
                         statements: [['if', [], value[1], then.block, otherwise.block]],
                         // Both arms transfer; an empty unreachable yield emits
@@ -160,71 +168,71 @@ export const _tailCalls = (source, parameters, self, target, rest = null) => {
                         exit: ['yield', []],
                     },
                     changed: then.changed || otherwise.changed,
+                    next: otherwise.next,
                 })))
             }
             if (value[0] === '()' && value[1] instanceof Array && value[1][0] === 'ref' && value[1][1] === self) {
-                return done({ block: _invocationTransition(parameters.length, value[2], target, rest !== null), changed: true })
+                return done({ block: _invocationTransition(parameters.length, value[2], target, rest !== null), changed: true, next })
             }
         }
-        return done({ block: { statements: [], exit: ['break', target, [value]] }, changed: false })
+        return done({ block: { statements: [], exit: ['break', target, [value]] }, changed: false, next })
     })
-    /** @type {(block: Block, selected: readonly BindingId[], visitBlock: _BlockTask) => Task<Block>} */
-    const selectedBlockTask = (block, selected, visitBlock) => {
-        /** Selected recipes yield their choice; other leaves finish the invocation. @type {(value: Value) => Task<Block>} */
+    /** The block, and the next binding not taken. @type {(block: Block, selected: readonly BindingId[], visitBlock: _BlockTask, next: number) => Task<readonly [Block, number]>} */
+    const selectedBlockTask = (block, selected, visitBlock, next) => {
+        /** Selected recipes yield their choice; other leaves finish the invocation. @type {(value: Value) => Task<readonly [Block, number]>} */
         const selectedValueTask = value => call(() => {
             if (value instanceof Array) {
                 const index = value[0] === 'ref' ? selected.indexOf(value[1]) : -1
-                if (index !== -1) { return done({ statements: [], exit: ['yield', selected.length === 1 ? [] : [index]] }) }
-                if (value[0] === 'block') { return selectedBlockTask(value[1], selected, visitBlock) }
+                if (index !== -1) { return done([{ statements: [], exit: ['yield', selected.length === 1 ? [] : [index]] }, next]) }
+                if (value[0] === 'block') { return selectedBlockTask(value[1], selected, visitBlock, next) }
                 if (value[0] === 'if') {
                     /** @type {readonly BindingId[]} */
-                    const results = selected.length === 1 ? [] : [{ index: target.index }]
+                    const results = selected.length === 1 ? [] : [fresh(next)]
                     /** @type {readonly Value[]} */
                     const values = results.map(binding => ['ref', binding])
-                    return bind(selectedBlockTask(value[2], selected, visitBlock), then => bind(selectedBlockTask(value[3], selected, visitBlock), otherwise => done({
+                    return bind(selectedBlockTask(value[2], selected, visitBlock, next + results.length), ([then, afterThen]) => bind(selectedBlockTask(value[3], selected, visitBlock, afterThen), ([otherwise, after]) => done([{
                         statements: [['if', results, value[1], then, otherwise]], exit: ['yield', values],
-                    })))
+                    }, after])))
                 }
             }
-            return bind(valueTask(value, visitBlock), result => done(result.block))
+            return bind(valueTask(value, visitBlock, next), result => done([result.block, result.next]))
         })
-        return call(() => block.exit[0] === 'throw' || block.exit[0] === 'loop' ? done(block)
-            : bind(selectedValueTask(/** @type {Extract<Block['exit'], readonly ['yield', readonly Value[]]>} */ (block.exit)[1][0]), result =>
-                done({ statements: [...block.statements, ...result.statements], exit: result.exit })))
+        return call(() => block.exit[0] === 'throw' || block.exit[0] === 'loop' ? done([block, next])
+            : bind(selectedValueTask(/** @type {Extract<Block['exit'], readonly ['yield', readonly Value[]]>} */ (block.exit)[1][0]), ([result, after]) =>
+                done([{ statements: [...block.statements, ...result.statements], exit: result.exit }, after])))
     }
-    /** @type {(block: Block, visitBlock: _BlockTask) => Task<_Result>} */
-    const ordinaryBlockTask = (block, visitBlock) => call(() => {
+    /** @type {(block: Block, visitBlock: _BlockTask, next: number) => Task<_Result>} */
+    const ordinaryBlockTask = (block, visitBlock, next) => call(() => {
         if (block.exit[0] === 'throw' || block.exit[0] === 'loop') {
             /** @type {_Result} */
-            const result = { block, changed: false }
+            const result = { block, changed: false, next }
             return done(result)
         }
-        return bind(valueTask(/** @type {Extract<Block['exit'], readonly ['yield', readonly Value[]]>} */ (block.exit)[1][0], visitBlock), result => done({
-            block: { statements: [...block.statements, ...result.block.statements], exit: result.block.exit }, changed: result.changed,
+        return bind(valueTask(/** @type {Extract<Block['exit'], readonly ['yield', readonly Value[]]>} */ (block.exit)[1][0], visitBlock, next), result => done({
+            block: { statements: [...block.statements, ...result.block.statements], exit: result.block.exit }, changed: result.changed, next: result.next,
         }))
     })
-    /** Every reached recipe transfers; the final arm is the remaining choice. @type {(recipes: readonly _Recipe[], selected: BindingId, index: number, visitBlock: _BlockTask) => Task<Block>} */
-    const dispatchTask = (recipes, selected, index, visitBlock) => call(() => bind(valueTask(recipes[Number(index)][2], visitBlock), continuation => index + 1 === recipes.length
-        ? done(continuation.block)
-        : bind(dispatchTask(recipes, selected, index + 1, visitBlock), otherwise => done({
+    /** Every reached recipe transfers; the final arm is the remaining choice. @type {(recipes: readonly _Recipe[], selected: BindingId, index: number, visitBlock: _BlockTask, next: number) => Task<readonly [Block, number]>} */
+    const dispatchTask = (recipes, selected, index, visitBlock, next) => call(() => bind(valueTask(recipes[Number(index)][2], visitBlock, next), continuation => index + 1 === recipes.length
+        ? done([continuation.block, continuation.next])
+        : bind(dispatchTask(recipes, selected, index + 1, visitBlock, continuation.next), ([otherwise, after]) => done([{
             statements: [['if', [], ['===', ['ref', selected], index], continuation.block, otherwise]], exit: ['yield', []],
-        }))))
+        }, after]))))
     /** The recursive block visitor is passed to each terminal-value helper. @type {_BlockTask} */
-    const blockTask = block => bind(recipeTask(block), planned => {
-        if (planned === null) { return ordinaryBlockTask(block, blockTask) }
+    const blockTask = (block, next) => bind(recipeTask(block), planned => {
+        if (planned === null) { return ordinaryBlockTask(block, blockTask, next) }
         const recipes = planned.recipes
         const bindings = recipes.map(recipe => recipe[1])
         if (recipes.length === 1) {
-            return bind(valueTask(recipes[0][2], blockTask), continuation => bind(selectedBlockTask(planned.block, bindings, blockTask), selected => done({
-                block: { statements: [...selected.statements, ...continuation.block.statements], exit: continuation.block.exit }, changed: true,
+            return bind(valueTask(recipes[0][2], blockTask, next), continuation => bind(selectedBlockTask(planned.block, bindings, blockTask, continuation.next), ([selected, after]) => done({
+                block: { statements: [...selected.statements, ...continuation.block.statements], exit: continuation.block.exit }, changed: true, next: after,
             })))
         }
-        /** @type {BindingId} */
-        const selected = { index: target.index }
-        return bind(selectedBlockTask({ statements: [], exit: planned.block.exit }, bindings, blockTask), selection => bind(dispatchTask(recipes, selected, 0, blockTask), continuation => done({
-            block: { statements: [...planned.block.statements, ['block', [selected], selection], ...continuation.statements], exit: continuation.exit }, changed: true,
+        const selected = fresh(next)
+        return bind(selectedBlockTask({ statements: [], exit: planned.block.exit }, bindings, blockTask, next + 1), ([selection, afterSelection]) => bind(dispatchTask(recipes, selected, 0, blockTask, afterSelection), ([continuation, after]) => done({
+            block: { statements: [...planned.block.statements, ['block', [selected], selection], ...continuation.statements], exit: continuation.exit }, changed: true, next: after,
         })))
     })
-    const result = run(blockTask(source))
+    const result = run(blockTask(source, 0))
     return result.changed ? snapshots(result.block, [...parameters, self, ...rest === null ? [] : [rest]]) : null
 }

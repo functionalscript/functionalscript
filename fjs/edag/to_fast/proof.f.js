@@ -26,6 +26,7 @@ import { strictEqual } from '../value/semantics/module.f.js'
 import { ok } from '../../types/result/module.f.js'
 import { prepare } from '../../js/ast/prepare/module.f.js'
 import { collisions } from '../../js/ast/unique/module.f.js'
+import { _independentTailRecipes } from './tail/fixtures.f.js'
 import { stringify } from '../../js/ast/serializer/module.f.js'
 import { tryFunctionText, tryStringify } from '../../compiler/serializer/module.f.js'
 import { parse } from '../../compiler/source/module.f.js'
@@ -571,6 +572,13 @@ export const proof = {
             ]],
         ]
         for (const e of cases) {
+            assertStructurallySame(collisions(assertOk(toFast(e))), [])
+        }
+        // what the tail conversion makes to select a recipe has an index
+        // of its own too; `selectedFailure` still collides, through the
+        // invocation transition, which is not this conversion's
+        const { scalar, vectors, snapshots } = _independentTailRecipes()
+        for (const e of [scalar, vectors, snapshots]) {
             assertStructurallySame(collisions(assertOk(toFast(e))), [])
         }
     },
