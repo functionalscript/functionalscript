@@ -161,6 +161,9 @@ export const proof = {
             /** @type {Exp} */
             const s = ['[]', [1]]
             assertEq(scope(['=>', 1, [s], ['?:', s, call(1), ['arg', 0]]])[0], 'ok')
+            // a fragment the analysis refuses has no table
+            assertEq(scope(['=>', 0.5, [], 1])[0], 'error')
+            assertEq(nodeExpr(['=>', 0.5, [], 1])[0], 'error')
             assertEq(scoped(['=>', 1, [], [',', [['?:', true, call(1), ['arg', 0]]]]])[2], "    '_loop5: while Any::<A>::to_boolean(&{")
         },
         /** Calling a recognized loop function preserves the function boundary. */
@@ -1161,6 +1164,13 @@ export const proof = {
     emptySequence: () => assertEq(printed([',', []]), 'Ok(Nullish::Undefined.to_any())'),
     fragmentBoundary: () => {
         assertEq(printedWith([[['[]', []], 'unused']])(1), 'f64_any(0x3ff0000000000000)')
+        // A supplied binding is the fragment's own occurrence of the node,
+        // wherever a function body's occurrence of it comes in the walk.
+        /** @type {Exp} */
+        const x = ['[]', []]
+        const made = 'A::static_function(|_self, _args| { Ok(Array::default().to_any()) }, 0, Array::default(), Some("()=>[]")).to_any()'
+        assertEq(printedWith([[x, 'shared_x']])(['[]', [['=>', 0, [], x], x]]), `[${made}, shared_x].to_array().to_any()`)
+        assertEq(printedWith([[x, 'shared_x']])(['[]', [x, ['=>', 0, [], x]]]), `[shared_x, ${made}].to_array().to_any()`)
         assertEq(printed(['arg', 2]), 'args.argument(2)')
         assertEq(printed(['frame', 1]), 'A::frame(self_)[1].clone()')
         assertEq(printed(['rest']), 'rest.clone().to_any()')
