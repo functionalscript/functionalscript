@@ -78,7 +78,9 @@ const converted = (root, shared, text, runtime) => {
     const rest = { index: base + width * 2 + 1 }
     const self = { index: base + width * 2 + 2 }
     const supplied = shared.flatMap(([node, name], i) => {
-        const index = a.exps.indexOf(/** @type {import('../types.ts').ExpOp} */ (node))
+        // A supplied binding is a value of the fragment's own scope: the
+        // same node inside a function body is that body's computation.
+        const index = a.exps.findIndex((exp, j) => exp === node && a.scope[Number(j)] === -1)
         return index === -1 ? [] : [{ index, binding: { index: base + width * 3 + i }, text: name }]
     })
     /** @type {readonly External[]} */
