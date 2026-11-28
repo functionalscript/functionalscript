@@ -47,13 +47,14 @@ export const proof = {
     // a function declares its parameters, rest, self and captures, then
     // its body's, and a function it makes the same way after it
     functions: () => {
+        const nine = id(9)
         const inner = fn({ parameters: [id(20)], body: block([['define', id(21), 1, 'required']]) })
         const tree = fn({
             parameters: [id(1), id(2)],
             rest: id(3),
             self: id(4),
-            // the second hands binding 9 on as itself, and declares nothing
-            captures: [{ binding: id(5), value: 0 }, { binding: id(9), value: ['ref', id(9)] }, { binding: id(8), value: ['ref', id(9)] }],
+            // the second hands `nine` on as itself, and declares nothing
+            captures: [{ binding: id(5), value: 0 }, { binding: nine, value: ['ref', nine] }, { binding: id(8), value: ['ref', nine] }],
             body: block([['define', id(6), inner, 'required']]),
         })
         same(indices(tree), [1, 2, 3, 4, 5, 8, 6, 20, 21])
@@ -70,6 +71,12 @@ export const proof = {
             ['define', id(3), 0, 'required'],
         ])
         same(collisions(tree), [1, 2])
+        // a capture under another binding of the index it reads is one more
+        // declaration of that index
+        same(collisions(block([
+            ['define', one, 0, 'required'],
+            ['define', id(4), fn({ captures: [{ binding: id(1), value: ['ref', one] }] }), 'required'],
+        ])), [1])
         // the same object declared twice collides with itself
         same(collisions(block([['define', one, 0, 'required'], ['define', one, 0, 'required']])), [1])
     },

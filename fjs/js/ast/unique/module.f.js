@@ -17,15 +17,26 @@ const loopBindings = loop => [...loop.parameters, ...loop.results]
 
 /** What a block's own statements and exit declare. @type {(block: Block) => readonly BindingId[]} */
 const blockBindings = ({ statements, exit }) => [
-    ...statements.flatMap(statement => statement[0] === 'define' ? [statement[1]]
-        : statement[0] === 'loop' ? loopBindings(statement[1]) : statement[1]),
+    ...statements.flatMap(statement => {
+        if (statement[0] === 'define') {
+            const [, binding] = statement
+            return [binding]
+        }
+        if (statement[0] === 'loop') {
+            const [, loop] = statement
+            return loopBindings(loop)
+        }
+        const [, results] = statement
+        return results
+    }),
     ...exit[0] === 'loop' ? loopBindings(exit[1]) : [],
 ]
 
 /**
  * What a function declares outside its body. A capture that hands a
- * binding on under its own index, `{ binding: b, value: ['ref', b] }` as a
- * group's member takes a peer, declares nothing: it is that binding.
+ * binding on as itself, `{ binding: b, value: ['ref', b] }` as a group's
+ * member takes a peer, declares nothing: it is that binding. Another
+ * binding of the same index does declare, and collides.
  *
  * @type {(fn: Fn) => readonly BindingId[]}
  */
@@ -34,7 +45,7 @@ const functionBindings = ({ parameters, rest, self, captures }) => [
     ...rest === null ? [] : [rest],
     ...self === null ? [] : [self],
     ...captures.flatMap(({ binding, value }) =>
-        value instanceof Array && value[0] === 'ref' && value[1].index === binding.index ? [] : [binding]),
+        value instanceof Array && value[0] === 'ref' && value[1] === binding ? [] : [binding]),
 ]
 
 /** The bindings and the functions met so far in one body. @type {(found: readonly [readonly BindingId[], readonly Fn[]], node: Value | Block) => readonly [readonly BindingId[], readonly Fn[]]} */
@@ -43,6 +54,12 @@ const collect = ([bindings, functions], node) =>
     : !(node instanceof Array) ? [[...bindings, ...blockBindings(node)], functions]
     : node[0] === 'function' ? [bindings, [...functions, node[1]]]
     : [bindings, functions]
+
+/** @type {readonly [readonly BindingId[], readonly Fn[]]} */
+const none = [[], []]
+
+/** The bindings a body's blocks declare and the functions it makes, nested functions' own left to them. */
+const found = foldNodes(collect, none)
 
 /**
  * Every binding a tree declares, one for each place that declares it, the
@@ -59,10 +76,8 @@ export const declared = root => {
     let bindings = []
     while (pending.length !== 0) {
         const [node, ...rest] = pending
-        /** @type {readonly [readonly BindingId[], readonly Fn[]]} */
-        const none = [[], []]
-        const [found, nested] = foldNodes(collect, none)(node)
-        bindings = [...bindings, ...found, ...nested.flatMap(functionBindings)]
+        const [own, nested] = found(node)
+        bindings = [...bindings, ...own, ...nested.flatMap(functionBindings)]
         pending = [...nested.map(fn => fn.body), ...rest]
     }
     return bindings
