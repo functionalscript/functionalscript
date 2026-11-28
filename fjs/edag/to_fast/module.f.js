@@ -151,32 +151,50 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
     const holdsRest = scopeHolds(a, 'rest')
     const holdsSelf = scopeHolds(a, 'self')
     const ids = a.nodes.map((_, index) => external.find(([node]) => node === index)?.[1] ?? ({ index }))
-    const width = count + 32
-    /** @type {(index: number, length: number, slots: number, peers: readonly BindingId[], member?: number) => Omit<Context, 'functions' | 'regions' | 'deferred'>} */
-    const contextOf = (index, length, slots, peers, member) => {
-        const base = count + index * width
+    const loops = a.nodes.map((node, i) => node[0] === '=>' ? loopOf(a, i) : null)
+    // Every binding made here has an index no other has: the nodes take
+    // the first `count`, and each node after them a range of its own, as
+    // wide as the widest needs.
+    /** How many bindings a function takes: parameters and their entry copies, rest and its entry copy, self, loop and result, captures, anchors. @type {(length: number, slots: number, anchors: number) => number} */
+    const contextNeed = (length, slots, anchors) => 2 * length + 5 + slots + anchors
+    const needs = a.nodes.map((node, i) => node[0] === '=>' ? contextNeed(node[1], node[2].length, loops[Number(i)]?.asserts.length ?? 0)
+        : node[0] === 'group' ? node[2].reduce((sum, [length]) => sum + contextNeed(length, node[1].length, 0), node[2].length + node[1].length)
+        : node[0] === ',' ? node[1].length : 0)
+    const width = needs.reduce((widest, need) => need > widest ? need : widest, 0)
+    /** Where a node's own range starts. @type {(index: number) => number} */
+    const baseOf = index => count + index * width
+    /** @type {(base: number, index: number, length: number, slots: number, peers: readonly BindingId[], member?: number) => Omit<Context, 'functions' | 'regions' | 'deferred'>} */
+    const contextOf = (base, index, length, slots, peers, member) => {
+        const fixed = base + 2 * length
         return {
             target: member === undefined ? { kind: 'function', index } : { kind: 'function', index, member },
             parameters: generate(length, k => ({ index: base + k })),
-            rest: { index: base + 16 },
-            self: { index: base + 17 },
-            captures: generate(slots, k => ({ index: base + 32 + k })),
+            entry: generate(length, k => ({ index: base + length + k })),
+            rest: { index: fixed },
+            entryRest: { index: fixed + 1 },
+            self: { index: fixed + 2 },
+            loop: { index: fixed + 3 },
+            result: { index: fixed + 4 },
+            captures: generate(slots, k => ({ index: fixed + 5 + k })),
             peers,
-            loop: { index: base + 18 },
-            result: { index: base + 19 },
+            anchors: fixed + 5 + slots,
         }
     }
-    const contexts = a.nodes.map((node, i) => contextOf(i, node[0] === '=>' ? node[1] : 0, node[0] === '=>' ? node[2].length : 0, []))
+    const contexts = a.nodes.map((node, i) => contextOf(baseOf(i), i, node[0] === '=>' ? node[1] : 0, node[0] === '=>' ? node[2].length : 0, []))
     // All projections in this region refer to the same declaration objects.
     const groups = a.nodes.map((node, i) => {
         if (node[0] !== 'group') { return null }
-        const peers = node[2].map((_, k) => ({ index: count + i * width + k }))
-        const slots = node[1].map((_, k) => ({ index: count + i * width + peers.length + k }))
-        return { peers, slots, members: node[2].map(([length], k) => contextOf(i, length, slots.length, peers, k)) }
+        const base = baseOf(i)
+        const peers = node[2].map((_, k) => ({ index: base + k }))
+        const slots = node[1].map((_, k) => ({ index: base + peers.length + k }))
+        // each member's range follows the one before it
+        const starts = node[2].reduce((/** @type {readonly number[]} */ starts, [length]) =>
+            [...starts, starts[Number(starts.length - 1)] + contextNeed(length, slots.length, 0)], [base + peers.length + slots.length])
+        return { peers, slots, members: node[2].map(([length], k) => contextOf(starts[Number(k)], i, length, slots.length, peers, k)) }
     })
-    const rootContext = { peers: [], target: /** @type {FunctionTarget} */ ({ kind: 'function', index: -1 }), parameters: invocation.parameters ?? generate(Math.max(0, ...a.nodes.map(node => node[0] === 'arg' ? node[1] + 1 : 0)), index => ({ index: -32 - index })), rest: invocation.rest ?? { index: -1 }, self: invocation.self ?? { index: -2 }, captures: invocation.captures ?? generate(Math.max(0, ...a.nodes.map(node => node[0] === 'frame' ? node[1] + 1 : 0)), index => ({ index: -64 - index })), loop: { index: -3 }, result: { index: -4 } }
-    /** @type {(context: Context, bound: PersistentSet<number>, roots: readonly Operand[], done: Done<Block>) => Work} */
-    const region = (context, bound, given, done) => () => {
+    const rootContext = { peers: [], target: /** @type {FunctionTarget} */ ({ kind: 'function', index: -1 }), parameters: invocation.parameters ?? generate(Math.max(0, ...a.nodes.map(node => node[0] === 'arg' ? node[1] + 1 : 0)), index => ({ index: -32 - index })), rest: invocation.rest ?? { index: -1 }, self: invocation.self ?? { index: -2 }, captures: invocation.captures ?? generate(Math.max(0, ...a.nodes.map(node => node[0] === 'frame' ? node[1] + 1 : 0)), index => ({ index: -64 - index })), loop: { index: -3 }, result: { index: -4 }, entry: [], entryRest: { index: -5 }, anchors: baseOf(count) }
+    /** `anchors` is where the indices of the roots before the last start. @type {(context: Context, bound: PersistentSet<number>, roots: readonly Operand[], done: Done<Block>, anchors?: number) => Work} */
+    const region = (context, bound, given, done, anchors = context.anchors) => () => {
         // A root before the last is evaluated for what it does, and a read
         // of a node already bound required does nothing. A deferred one is
         // evaluated by its read, and a literal is kept as written.
@@ -257,7 +275,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                         functionOf(context, addAll(bound, captures), i, fn => deliver(done, statements.length === 0 ? ['function', fn]
                             : ['block', { statements, exit: ['yield', [['function', fn]]] }])))
                 }
-                case ',': { return region(context, bound, node[1], block => deliver(done, block.statements.length === 0 && block.exit[0] === 'yield' ? block.exit[1][0] : ['block', block])) }
+                case ',': { return region(context, bound, node[1], block => deliver(done, block.statements.length === 0 && block.exit[0] === 'yield' ? block.exit[1][0] : ['block', block]), baseOf(i)) }
                 case 'throw': { return valueOf(context, bound, node[1], value => deliver(done, ['block', { statements: [], exit: ['throw', value] }])) }
                 case '?:': {
                     return valueOf(context, bound, node[1], condition => region(context, bound, [node[2]], then => region(context, bound, [node[3]], otherwise => deliver(done, ['if', condition, then, otherwise]))))
@@ -281,8 +299,9 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
             }
         }
         const only = roots.length === 1 ? roots[0] : undefined
-        const node = only instanceof Array && !has(only[1])(bound) ? a.nodes[Number(only[1])] : null
-        if (node !== null && node[0] === ',') { return region(context, bound, node[1], done) }
+        const single = only instanceof Array && !has(only[1])(bound) ? only[1] : null
+        const node = single === null ? null : a.nodes[Number(single)]
+        if (single !== null && node !== null && node[0] === ',') { return region(context, bound, node[1], done, baseOf(single)) }
         const all = reachable(a, ownOperandsOf, bound)(roots)
         const eager = reachable(a, eagerOperands, bound)(roots)
         const lazyRoots = eager.flatMap(i => lazyOperands(a.nodes[Number(i)]))
@@ -385,7 +404,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                 ordered = [...ordered, { binding: ids[Number(i)], value: ['#', i], own: i }]
             }
             if (position < roots.length - 1 && !(root instanceof Array && required.includes(root[1]))) {
-                ordered = [...ordered, { binding: { index: count + contexts.length * width + position }, value: root, own: null }]
+                ordered = [...ordered, { binding: { index: anchors + position }, value: root, own: null }]
             }
             reached = [...reached, ...allHere]
         }
@@ -424,7 +443,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
     const functionBody = (i, functions, done) => () => {
         const node = /** @type {Extract<Node, readonly ['=>', number, readonly Operand[], Operand]>} */ (a.nodes[Number(i)])
         const context = /** @type {Context} */ ({ ...contexts[Number(i)], functions, regions: [], deferred: [] })
-        const parts = loopOf(a, i)
+        const parts = loops[Number(i)]
         const loop = parts !== null && !keepsRecursion(a, i, parts) ? parts : null
         if (loop !== null) {
             const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: i })
@@ -448,10 +467,10 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
             const rawTail = _tailCalls(body, context.parameters, context.self, target, rest)
             const tail = rawTail === null ? null : _joinResults(rawTail)
             if (tail !== null) {
-                // Entry parameters and current iteration values have different
-                // identities, even where their presentation indices agree.
-                const parameters = context.parameters.map(binding => ({ ...binding }))
-                const entryRest = rest === null ? null : { ...rest }
+                // Entry parameters and current iteration values are different
+                // bindings, each with an index of its own.
+                const parameters = context.entry
+                const entryRest = rest === null ? null : context.entryRest
                 const iteration = /** @type {readonly BindingId[]} */ ([...context.parameters, ...(rest === null ? [] : [rest])])
                 const inputs = /** @type {readonly BindingId[]} */ ([...parameters, ...(entryRest === null ? [] : [entryRest])])
                 return deliver(done, {

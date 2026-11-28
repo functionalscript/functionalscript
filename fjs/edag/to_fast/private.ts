@@ -12,12 +12,18 @@ export type _FunctionBody = Pick<FastFunction, 'parameters' | 'rest' | 'self' | 
 export type Context = {
     readonly target: FunctionTarget
     readonly parameters: readonly BindingId[]
+    /** The parameters a loop's entry takes, where the function is one: other bindings than the iteration's. */
+    readonly entry: readonly BindingId[]
     readonly rest: BindingId
+    /** The rest a loop's entry takes. */
+    readonly entryRest: BindingId
     readonly self: BindingId
     readonly peers: readonly BindingId[]
     readonly captures: readonly BindingId[]
     readonly loop: BindingId
     readonly result: BindingId
+    /** The first index of the bindings its roots before the last take. */
+    readonly anchors: number
     /** Operand roots whose local owners stay after earlier operand work. */
     readonly regions: readonly number[]
     /** Nodes an enclosing region binds deferred: a read of one is its evaluation. */
