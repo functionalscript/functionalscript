@@ -9,27 +9,27 @@ use nanvm_lib::vm::{Any, Array, Function, IStaticFunction, Nullish, ToAny, ToArr
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     let _b0: Any<A> = Array::default().to_any();
     let _b19: Any<A> = A::static_function(|_self, _args| {
-        let _b1061: Any<A> = _args.argument(0);
-        let mut _b1062: Any<A> = _b1061.clone();
-        let mut _b1063: Any<A> = Nullish::Undefined.to_any();
+        let _b1099: Any<A> = _args.argument(0);
+        let mut _b1100: Any<A> = _b1099.clone();
+        let mut _b1101: Any<A> = Nullish::Undefined.to_any();
         '_loop19: loop {
-            let _b1008: Any<A> = _b1062.clone();
+            let _b1008: Any<A> = _b1100.clone();
             if Any::<A>::to_boolean(&(Any::gt(_b1008.clone(), f64_any(0x3ff0000000000000)))?) {
-                let _b1064: Any<A> = (_b1008.clone() - f64_any(0x3ff0000000000000))?;
-                _b1062 = _b1064.clone();
+                let _b1102: Any<A> = (_b1008.clone() - f64_any(0x3ff0000000000000))?;
+                _b1100 = _b1102.clone();
                 continue '_loop19;
             } else { if Any::<A>::to_boolean(&(strict_eq(_b1008.clone(), f64_any(0x3ff0000000000000)))?) {
                 let _b10: Any<A> = (Any::call(Function::new(_self.clone()).to_any(), [f64_any(0x0)].to_array().to_any()))?;
-                let _b1065: Any<A> = [_b10.clone(), _b10.clone()].to_array().to_any();
-                _b1063 = _b1065.clone();
+                let _b1103: Any<A> = [_b10.clone(), _b10.clone()].to_array().to_any();
+                _b1101 = _b1103.clone();
                 break '_loop19;
             } else {
-                let _b1066: Any<A> = [A::frame(_self)[2].clone(), A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), Function::new(_self.clone()).to_any()].to_array().to_any();
-                _b1063 = _b1066.clone();
+                let _b1104: Any<A> = [A::frame(_self)[2].clone(), A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), Function::new(_self.clone()).to_any()].to_array().to_any();
+                _b1101 = _b1104.clone();
                 break '_loop19;
             } }
         }
-        let _b1027: Any<A> = _b1063.clone();
+        let _b1027: Any<A> = _b1101.clone();
         Ok(_b1027.clone())
     }, 1, [f64_any(0x401c000000000000), _b0.clone(), f64_any(0x4022000000000000)].to_array(), Some("(function $3($4){const $5=$4;let $6=$5;let $7=undefined;L0:while(true){const $8=$6;if($8>1){const $9=$8-1;$6=$9;continue L0;}else{if($8===1){const $10=$3(0);const $11=[$10,$10];$7=$11;break L0;}else{const $12=[$2,$0,$1,$3];$7=$12;break L0;}}}const $13=$7;return $13;})")).to_any();
     Ok(_b19.clone())
