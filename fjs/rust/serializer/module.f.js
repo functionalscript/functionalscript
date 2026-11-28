@@ -1296,7 +1296,7 @@ export const scopeTagged = (b, options, external = [], native = false) => {
     const ids = namesOf(task)
     const declarations = mapEntries(ids.literals).map(([value, id]) => {
         const prefix = `${kw('static')} LITERAL_${id}: `
-        const pooled = '.in_pool(&LITERAL_POOL);'
+        const pooled = /** @type {const} */ ('.in_pool(&LITERAL_POOL);')
         if (typeof value === 'string') {
             const [tag, text] = asciiLiteral(value)
             const units = tag === 'ok' ? [vm('ascii'), `(${str(text)})`] : [vm('utf16'), `(${slice(utf16Units(value))})`]
