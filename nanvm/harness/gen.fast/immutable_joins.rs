@@ -45,7 +45,7 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
             if Any::<A>::to_boolean(&_b612) {
                 let _b2: Any<A> = (Any::call(_b614.clone(), Array::default().to_any()))?;
                 let _b3: Any<A> = (Any::dot(_b2.clone(), string_any("a")).end())?;
-                let _b658: Any<A> = _b3.clone();
+                let _b713: Any<A> = _b3.clone();
                 if Any::<A>::to_boolean(&(Any::dot(_b2.clone(), string_any("b")).end())?) { return Any::dot(_b2.clone(), string_any("c")).end(); }
                 return Any::call(_b0_31.clone(), [_b3.clone()].to_array().to_any());
             }
@@ -57,27 +57,27 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         Ok([_b0_37.clone(), _b0_37.clone(), A::static_function(|_self, _args| { Ok(A::frame(_self)[0].clone()) }, 0, [_b0_37.clone()].to_array(), Some("()=>$0")).to_any()].to_array().to_any())
     }, 1, Array::default(), Some("($0)=>{const $1=[$0];return [$1,$1,()=>$1];}")).to_any()), (string_key("factoryNormal"), A::static_function(|_self, _args| { Ok([(string_key("a"), f64_any(0x4008000000000000)), (string_key("b"), false.to_any()), (string_key("c"), f64_any(0x4053400000000000))].to_object().to_any()) }, 0, Array::default(), Some("()=>{return {\"a\":3,\"b\":false,\"c\":77};}")).to_any()), (string_key("factoryEarly"), A::static_function(|_self, _args| { Ok([(string_key("a"), f64_any(0x4008000000000000)), (string_key("b"), true.to_any()), (string_key("c"), f64_any(0x4053400000000000))].to_object().to_any()) }, 0, Array::default(), Some("()=>{return {\"a\":3,\"b\":true,\"c\":77};}")).to_any()), (string_key("failing"), A::static_function(|_self, _args| { Err(string_any("selected callback")) }, 0, Array::default(), Some("()=>{throw \"selected callback\";}")).to_any()), (string_key("graphTailSum"), {
         let _b8_39: Any<A> = A::static_function(|_self, _args| {
-            let _b664: Any<A> = _args.argument(0);
-            let _b665: Any<A> = _args.argument(1);
-            let mut _b666: Any<A> = _b664.clone();
-            let mut _b667: Any<A> = _b665.clone();
-            let mut _b668: Any<A> = Nullish::Undefined.to_any();
+            let _b727: Any<A> = _args.argument(0);
+            let _b728: Any<A> = _args.argument(1);
+            let mut _b729: Any<A> = _b727.clone();
+            let mut _b730: Any<A> = _b728.clone();
+            let mut _b731: Any<A> = Nullish::Undefined.to_any();
             '_loop8: loop {
-                let _b337_47: Any<A> = _b666.clone();
-                let _b338_48: Any<A> = _b667.clone();
+                let _b337_47: Any<A> = _b729.clone();
+                let _b338_48: Any<A> = _b730.clone();
                 if Any::<A>::to_boolean(&(Any::gt(_b337_47.clone(), f64_any(0x0)))?) {
-                    let _b669: Any<A> = (_b337_47.clone() - f64_any(0x3ff0000000000000))?;
-                    let _b670: Any<A> = (_b338_48.clone() + f64_any(0x3ff0000000000000))?;
-                    _b666 = _b669.clone();
-                    _b667 = _b670.clone();
+                    let _b732: Any<A> = (_b337_47.clone() - f64_any(0x3ff0000000000000))?;
+                    let _b733: Any<A> = (_b338_48.clone() + f64_any(0x3ff0000000000000))?;
+                    _b729 = _b732.clone();
+                    _b730 = _b733.clone();
                     continue '_loop8;
                 } else {
-                    let _b671: Any<A> = _b338_48.clone();
-                    _b668 = _b671.clone();
+                    let _b734: Any<A> = _b338_48.clone();
+                    _b731 = _b734.clone();
                     break '_loop8;
                 }
             }
-            let _b356: Any<A> = _b668.clone();
+            let _b356: Any<A> = _b731.clone();
             Ok(_b356.clone())
         }, 2, Array::default(), Some("($0,$1)=>{const $2=$0;const $3=$1;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($7>0){const $9=$7-1;const $10=$8+1;$4=$9;$5=$10;continue L0;}else{const $11=$8;$6=$11;break L0;}}const $12=$6;return $12;}")).to_any();
         _b8_39.clone()

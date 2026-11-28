@@ -156,9 +156,9 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
     // first `count`. Each node then has a range `width` wide for a
     // function's parameters, at most `maxLength`, its rest, self, loop and
     // result, and its captures. What does not fit that range follows all of
-    // them, each node's part after the one before it: a loop's entry
-    // parameters and rest, the roots before the last of a comma or a loop,
-    // and the members of a group, each a function's range of its own.
+    // them, a part for each node as wide as the widest needs: a loop's
+    // entry parameters and rest, the roots before the last of a comma or a
+    // loop, and the members of a group, each a function's range of its own.
     const width = count + 32
     /** What a function takes after its range: entry parameters, entry rest, anchors. @type {(length: number, anchors: number) => number} */
     const entryNeed = (length, anchors) => length + 1 + anchors
@@ -167,9 +167,9 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
     const needs = a.nodes.map((node, i) => node[0] === '=>' ? entryNeed(node[1], loops[Number(i)]?.asserts.length ?? 0)
         : node[0] === 'group' ? node[2].reduce((sum, [length]) => sum + memberNeed(length, node[1].length), 0)
         : node[0] === ',' ? node[1].length : 0)
-    /** Where each node's part after the ranges starts. */
-    const extras = needs.reduce((/** @type {readonly number[]} */ starts, need) =>
-        [...starts, starts[Number(starts.length - 1)] + need], [count + count * width])
+    const widest = needs.reduce((widest, need) => need > widest ? need : widest, 0)
+    /** Where a node's part after the ranges starts; `count` is the root's. @type {(index: number) => number} */
+    const extra = index => count + count * width + index * widest
     /** @type {(base: number, extra: number, index: number, length: number, slots: number, peers: readonly BindingId[], member?: number) => Omit<Context, 'functions' | 'regions' | 'deferred'>} */
     const contextOf = (base, extra, index, length, slots, peers, member) => ({
         target: member === undefined ? { kind: 'function', index } : { kind: 'function', index, member },
@@ -184,7 +184,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
         entryRest: { index: extra + length },
         anchors: extra + length + 1,
     })
-    const contexts = a.nodes.map((node, i) => contextOf(count + i * width, extras[Number(i)], i, node[0] === '=>' ? node[1] : 0, node[0] === '=>' ? node[2].length : 0, []))
+    const contexts = a.nodes.map((node, i) => contextOf(count + i * width, extra(i), i, node[0] === '=>' ? node[1] : 0, node[0] === '=>' ? node[2].length : 0, []))
     // All projections in this region refer to the same declaration objects.
     const groups = a.nodes.map((node, i) => {
         if (node[0] !== 'group') { return null }
@@ -192,10 +192,10 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
         const slots = node[1].map((_, k) => ({ index: count + i * width + peers.length + k }))
         // each member's range follows the one before it
         const starts = node[2].reduce((/** @type {readonly number[]} */ starts, [length]) =>
-            [...starts, starts[Number(starts.length - 1)] + memberNeed(length, slots.length)], [extras[Number(i)]])
+            [...starts, starts[Number(starts.length - 1)] + memberNeed(length, slots.length)], [extra(i)])
         return { peers, slots, members: node[2].map(([length], k) => contextOf(starts[Number(k)], starts[Number(k)] + 32 + slots.length, i, length, slots.length, peers, k)) }
     })
-    const rootContext = { peers: [], target: /** @type {FunctionTarget} */ ({ kind: 'function', index: -1 }), parameters: invocation.parameters ?? generate(a.nodes.reduce((count, node) => node[0] === 'arg' && node[1] >= count ? node[1] + 1 : count, 0), index => ({ index: -32 - index })), rest: invocation.rest ?? { index: -1 }, self: invocation.self ?? { index: -2 }, captures: invocation.captures ?? generate(a.nodes.reduce((count, node) => node[0] === 'frame' && node[1] >= count ? node[1] + 1 : count, 0), index => ({ index: -64 - index })), loop: { index: -3 }, result: { index: -4 }, entry: [], entryRest: { index: -5 }, anchors: extras[Number(count)] }
+    const rootContext = { peers: [], target: /** @type {FunctionTarget} */ ({ kind: 'function', index: -1 }), parameters: invocation.parameters ?? generate(a.nodes.reduce((count, node) => node[0] === 'arg' && node[1] >= count ? node[1] + 1 : count, 0), index => ({ index: -32 - index })), rest: invocation.rest ?? { index: -1 }, self: invocation.self ?? { index: -2 }, captures: invocation.captures ?? generate(a.nodes.reduce((count, node) => node[0] === 'frame' && node[1] >= count ? node[1] + 1 : count, 0), index => ({ index: -64 - index })), loop: { index: -3 }, result: { index: -4 }, entry: [], entryRest: { index: -5 }, anchors: extra(count) }
     /** `anchors` is where the indices of the roots before the last start. @type {(context: Context, bound: PersistentSet<number>, roots: readonly Operand[], done: Done<Block>, anchors?: number) => Work} */
     const region = (context, bound, given, done, anchors = context.anchors) => () => {
         // A root before the last is evaluated for what it does, and a read
@@ -278,7 +278,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                         functionOf(context, addAll(bound, captures), i, fn => deliver(done, statements.length === 0 ? ['function', fn]
                             : ['block', { statements, exit: ['yield', [['function', fn]]] }])))
                 }
-                case ',': { return region(context, bound, node[1], block => deliver(done, block.statements.length === 0 && block.exit[0] === 'yield' ? block.exit[1][0] : ['block', block]), extras[Number(i)]) }
+                case ',': { return region(context, bound, node[1], block => deliver(done, block.statements.length === 0 && block.exit[0] === 'yield' ? block.exit[1][0] : ['block', block]), extra(i)) }
                 case 'throw': { return valueOf(context, bound, node[1], value => deliver(done, ['block', { statements: [], exit: ['throw', value] }])) }
                 case '?:': {
                     return valueOf(context, bound, node[1], condition => region(context, bound, [node[2]], then => region(context, bound, [node[3]], otherwise => deliver(done, ['if', condition, then, otherwise]))))
@@ -304,7 +304,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
         const only = roots.length === 1 ? roots[0] : undefined
         const single = only instanceof Array && !has(only[1])(bound) ? only[1] : null
         const node = single === null ? null : a.nodes[Number(single)]
-        if (single !== null && node !== null && node[0] === ',') { return region(context, bound, node[1], done, extras[Number(single)]) }
+        if (single !== null && node !== null && node[0] === ',') { return region(context, bound, node[1], done, extra(single)) }
         const all = reachable(a, ownOperandsOf, bound)(roots)
         const eager = reachable(a, eagerOperands, bound)(roots)
         const lazyRoots = eager.flatMap(i => lazyOperands(a.nodes[Number(i)]))

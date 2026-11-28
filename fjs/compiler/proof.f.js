@@ -1398,7 +1398,7 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
             // and one at an eager position, its anchor floated to the
             // scope's root, prints as an anchored `const` does
             assert(graphSource('export default [(() => { const x = null.x; return 1; })()];')('output.rs').includes([
-                '    let _b148: Any<A> = (Any::dot(Nullish::Null.to_any(), string_any("x")).end())?;',
+                '    let _b154: Any<A> = (Any::dot(Nullish::Null.to_any(), string_any("x")).end())?;',
                 '    Ok([(string_key("default"), [f64_any(0x3ff0000000000000)].to_array().to_any())].to_object().to_any())',
             ].join('\n')))
         },
