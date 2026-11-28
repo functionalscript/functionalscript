@@ -22,12 +22,19 @@ const blockBindings = ({ statements, exit }) => [
     ...exit[0] === 'loop' ? loopBindings(exit[1]) : [],
 ]
 
-/** What a function declares outside its body. @type {(fn: Fn) => readonly BindingId[]} */
+/**
+ * What a function declares outside its body. A capture that hands a
+ * binding on under its own index, `{ binding: b, value: ['ref', b] }` as a
+ * group's member takes a peer, declares nothing: it is that binding.
+ *
+ * @type {(fn: Fn) => readonly BindingId[]}
+ */
 const functionBindings = ({ parameters, rest, self, captures }) => [
     ...parameters,
     ...rest === null ? [] : [rest],
     ...self === null ? [] : [self],
-    ...captures.map(capture => capture.binding),
+    ...captures.flatMap(({ binding, value }) =>
+        value instanceof Array && value[0] === 'ref' && value[1].index === binding.index ? [] : [binding]),
 ]
 
 /** The bindings and the functions met so far in one body. @type {(found: readonly [readonly BindingId[], readonly Fn[]], node: Value | Block) => readonly [readonly BindingId[], readonly Fn[]]} */

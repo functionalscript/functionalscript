@@ -52,10 +52,11 @@ export const proof = {
             parameters: [id(1), id(2)],
             rest: id(3),
             self: id(4),
-            captures: [{ binding: id(5), value: 0 }],
+            // the second hands binding 9 on as itself, and declares nothing
+            captures: [{ binding: id(5), value: 0 }, { binding: id(9), value: ['ref', id(9)] }, { binding: id(8), value: ['ref', id(9)] }],
             body: block([['define', id(6), inner, 'required']]),
         })
-        same(indices(tree), [1, 2, 3, 4, 5, 6, 20, 21])
+        same(indices(tree), [1, 2, 3, 4, 5, 8, 6, 20, 21])
         same(collisions(tree), [])
     },
     // an index two declarations have is named once, in the order they
