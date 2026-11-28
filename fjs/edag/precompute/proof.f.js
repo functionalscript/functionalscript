@@ -284,12 +284,24 @@ export const proof = {
         assert(run(fn) === fn)
     },
     refused: () => {
-        // a node under two functions is no body the analysis reads
+        // a body the analysis refuses, a function of no canonical length
+        // in it, stays as it is
+        /** @type {Closure} */
+        const fn = ['=>', 0, [], ['[]', [['[]', []], ['=>', 0.5, [], 1]]]]
+        assert(run(fn) === fn)
+    },
+    twoScopes: () => {
+        // a node under two functions is a node of each: it is evaluated
+        // for the body and again for the function the body makes, which
+        // is handed its own through a slot
         /** @type {Exp} */
         const n = ['[]', []]
         /** @type {Closure} */
-        const fn = ['=>', 0, [], ['[]', [n, ['=>', 0, [], n]]]]
-        assert(run(fn) === fn)
+        const fn = ['=>', 1, [], ['[]', [n, ['=>', 0, [['arg', 0]], ['[]', [n, ['frame', 0]]]]]]]
+        const result = closure(fn)
+        same(result, ['=>', 1, [['[]', []], ['[]', []]],
+            ['[]', [['frame', 0], ['=>', 0, [['arg', 0], ['frame', 1]], ['[]', [['frame', 1], ['frame', 0]]]]]]])
+        assert(result[2][0] !== result[2][1])
     },
     values: () => {
         // a value reached twice is answered once, in an array and an object
