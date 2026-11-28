@@ -282,8 +282,9 @@ scope into one entry; `identityAnalysis` keeps every node its own, its
 shared entries the ones [`sharing`](sharing/module.f.js) counts by node
 identity, which is the table the FunctionalScript writer writes from and
 the compiler evaluates by. It returns `Result<Analysis, string>`:
-structural failures, such as a node shared across function scopes or a
-noncanonical function length, return a diagnostic. Complete executable
+a structural failure, a noncanonical function length, returns a
+diagnostic. A node reached from two function scopes is a node of each,
+with an entry in each. Complete executable
 graphs compose the result with `checked` to check their invocation bindings.
 It returns the same analysis on success or an invocation-binding diagnostic;
 an optional function index limits the check to that function and its nested bodies.
@@ -773,12 +774,10 @@ No new optimizer is required by this lowering.
   shared subgraph once per incoming edge (exponential in depth); `parse`
   rebuilds every container, so sharing is lost —
   [identity-aware-parse.md](../rtti/todo/identity-aware-parse.md).
-  So `validate` is shape validation, not complete EDAG validation:
-  identity-dependent canonicality — the rule that an operation-node
-  identity may be shared only within one function's scope,
-  never across a `=>` boundary — goes unchecked. The Stage 2 validator for
-  that boundary is tracked in
-  [compile-modules-to-edag.md](../compiler/todo/compile-modules-to-edag.md).
+  So `validate` is shape validation, not complete EDAG validation. No
+  rule of an EDAG depends on which of its nodes are one object across a
+  `=>` boundary: a node reached from two function scopes is a computation
+  of each ([`analysis`](analysis/module.f.js)).
   In particular `parse` is not a way to canonicalize a graph: it constructs a
   fresh container at every position it visits, so two edges reaching the same
   input reference come back as two distinct outputs, flattening the one

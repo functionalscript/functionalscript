@@ -73,8 +73,12 @@ export const proof = {
             assert(scopeHolds(a, 'self')(2, 1))
             assert(!scopeHolds(a, 'self')(2, 0))
         }
+        // one node in two members is a computation of each
         const shared = /** @type {const} */ (['self', 0])
-        assertError(analysis(['fn', ['group', [], [[0, shared], [0, shared]]], 0]))
+        const two = assertOk(analysis(['fn', ['group', [], [[0, shared], [0, shared]]], 0]))
+        assertStructurallySame(two.nodes.slice(0, 2), [['self', 0], ['self', 0]])
+        assertStructurallySame(two.scope, [2, 2, -1, -1])
+        assertStructurallySame(two.member, [0, 1, -1, -1])
         assertError(analysis(['fn', ['group', [], [[0.5, 0], [0, 0]]], 0]))
     },
     invalidGroupBindings: () => {
@@ -337,7 +341,7 @@ export const proof = {
         // Walking continues after the first failure, but a later failure
         // cannot replace the diagnostic already recorded.
         assertEq(assertError(analysis(['[]', [empty, ['=>', -1, [], empty]]])), 'invalid function length')
-        assertEq(assertError(analysis(['[]', [empty, ['=>', 0, [], empty], ['=>', -1, [], 1]]])), 'a node shared across a function boundary')
+        assertEq(assertError(analysis(['[]', [['=>', 0.5, [], 1], ['=>', -1, [], 1]]])), 'invalid function length')
     },
 
     // A primitive is a leaf, written and evaluated in place: `export
@@ -589,7 +593,11 @@ export const proof = {
             const a = identity(e)
             assertStructurallySame(a.shared.map(i => a.nodes[Number(i)]), [['[]', []], ['.', ['#', 2], 0]])
             assertEq(a.shared.length, sharedNodesOf(e).length + sharedNodesOf(body).length)
-            assertEq(assertError(identityAnalysis(['[]', [x, ['=>', 0, [], x]]])), 'a node shared across a function boundary')
+            // a node of two scopes is shared in each where each reaches it twice
+            const both = identity(['[]', [x, x, ['=>', 0, [], ['[]', [x, x]]], ['=>', 0, [], x]]])
+            assertStructurallySame(both.scope, [-1, 3, 3, -1, 5, -1, -1])
+            assertStructurallySame(both.shared, [0, 1])
+            assert(both.exps[0] === x && both.exps[1] === x && both.exps[4] === x)
         },
     },
     // The expression each entry stands for: the node the walk was handed,
@@ -644,12 +652,37 @@ export const proof = {
             assertStructurallySame(exps.at(-1), e)
         },
     },
-    // A node reached from two scopes is not a graph the compiler emits, and
-    // the EDAG's scope rule forbids it: refused where it is met, from either
-    // side of the boundary.
+    // A node reached from two scopes is a computation of each: it has an
+    // entry in each, as two equal nodes would, and nothing is refused.
     crossScope: {
-        outsideThenInside: () => assertEq(assertError(analysis(['[]', [empty, ['=>', 0, [], empty]]])), 'a node shared across a function boundary'),
-        insideThenOutside: () => assertEq(assertError(analysis(['[]', [['=>', 0, [], empty], empty]])), 'a node shared across a function boundary'),
-        siblingBodies: () => assertEq(assertError(analysis(['[]', [['=>', 0, [], empty], ['=>', 0, [], empty]]])), 'a node shared across a function boundary'),
+        outsideThenInside: () => table(['[]', [empty, ['=>', 0, [], empty]]], {
+            root: ['#', 3],
+            nodes: [['[]', []], ['[]', []], ['=>', 0, [], ['#', 1]], ['[]', [['#', 0], ['#', 2]]]],
+            scope: [-1, 2, -1, -1],
+            shared: [],
+        }),
+        insideThenOutside: () => table(['[]', [['=>', 0, [], empty], empty]], {
+            root: ['#', 3],
+            nodes: [['[]', []], ['=>', 0, [], ['#', 0]], ['[]', []], ['[]', [['#', 1], ['#', 2]]]],
+            scope: [1, -1, -1, -1],
+            shared: [],
+        }),
+        siblingBodies: () => table(['[]', [['=>', 0, [], empty], ['=>', 0, [], empty]]], {
+            root: ['#', 4],
+            nodes: [['[]', []], ['=>', 0, [], ['#', 0]], ['[]', []], ['=>', 0, [], ['#', 2]], ['[]', [['#', 1], ['#', 3]]]],
+            scope: [1, -1, 3, -1, -1],
+            shared: [],
+        }),
+        // a function reached from two scopes opens a scope in each
+        functionInTwoScopes: () => {
+            /** @type {Exp} */
+            const f = ['=>', 0, [], empty]
+            table(['[]', [f, ['=>', 0, [], f]]], {
+                root: ['#', 5],
+                nodes: [['[]', []], ['=>', 0, [], ['#', 0]], ['[]', []], ['=>', 0, [], ['#', 2]], ['=>', 0, [], ['#', 3]], ['[]', [['#', 1], ['#', 4]]]],
+                scope: [1, -1, 3, 4, -1, -1],
+                shared: [],
+            })
+        },
     },
 }

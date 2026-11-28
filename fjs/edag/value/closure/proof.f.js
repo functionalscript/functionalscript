@@ -101,13 +101,14 @@ export const proof = {
         // Equal operations in distinct scopes have distinct node identities.
         accept(['[]', [['=>', 0, [], ['+', 1, 2]], ['=>', 0, [], ['+', 1, 2]]]])
     },
+    // A node reached from two scopes is a computation of each.
     sharedAcrossScopes: () => {
         const data = /** @type {const} */ (['[]', [1]])
-        reject(['[]', [data, ['=>', 0, [], data]]], 'a node shared across a function boundary')
-        reject(['[]', [['=>', 0, [], data], data]], 'a node shared across a function boundary')
-        reject(['=>', 0, [data], data], 'a node shared across a function boundary')
+        accept(['[]', [data, ['=>', 0, [], data]]])
+        accept(['[]', [['=>', 0, [], data], data]])
+        accept(['=>', 0, [data], data])
         const operation = /** @type {const} */ (['+', 1, 2])
-        reject(['[]', [['=>', 0, [], operation], ['=>', 0, [], operation]]], 'a node shared across a function boundary')
-        reject(['=>', 0, [], ['[]', [operation, ['=>', 0, [], operation]]]], 'a node shared across a function boundary')
+        accept(['[]', [['=>', 0, [], operation], ['=>', 0, [], operation]]])
+        accept(['=>', 0, [], ['[]', [operation, ['=>', 0, [], operation]]]])
     },
 }
