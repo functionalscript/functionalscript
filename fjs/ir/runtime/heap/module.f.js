@@ -179,8 +179,9 @@ const startedWith = (pages, end, more) => let_('first', memoryOf('grow', [n(page
  * pages that `need` answers for a block of `k` bytes and a chunk, or by
  * those alone, and `taken` makes the `c` new pages from page `g` on, which
  * page `last` ends, into a region, as `region` writes it, before `then`,
- * which asks `alloc` again, where the block now fits. `more` are the
- * variant's own functions that `region` calls.
+ * which asks `place` again, where the block now fits — not `alloc`, so a
+ * linked `alloc` that counts `new` is only called from a seal. `more` are
+ * the variant's own functions that `region` calls.
  *
  * @type {(need: (k: Term) => Term, region: (g: Term, c: Term, last: Term, then: Term) => Term, more: readonly (readonly [string, Fn])[]) => readonly (readonly [string, Fn])[]}
  */
@@ -200,7 +201,7 @@ const growth = (need, region, more) => [
     ['taken', fn([['t', type], ['n', size], ['g', pages], ['k', pages]], address, (t, k, g, c) =>
         let_('last', add(g, c), last =>
             if_(lt(g, n(lastPage)), if_(le(last, n(lastPage)),
-                region(g, c, last, call('self', 'alloc', [t, k])),
+                region(g, c, last, call('self', 'place', [t, k])),
                 outOfMemory), outOfMemory)))],
     ...more,
 ]
@@ -238,9 +239,10 @@ const releaseRegion = (g, c, last, then) =>
                 () => then)))
 
 /**
- * The release arena: `alloc` moves the pointer, and asks `grown` where the
- * region is full; `dup` does nothing, `drop` answers `false`, and a `free`
- * is a misuse.
+ * The release arena: `place` moves the pointer, and asks `grown` where the
+ * region is full; `alloc` is the export that answers a new owner and calls
+ * `place`; `dup` does nothing, `drop` answers `false`, and a `free` is a
+ * misuse.
  *
  * @type {Module}
  */
@@ -248,13 +250,16 @@ export const module = {
     imports: [memory],
     constants: [['state', { type: stateAt, value: startedWith(1n, 0x1_0000n, at => at) }]],
     functions: [
-        ['alloc', fn([['t', type], ['n', size]], address, (t, k) =>
+        // `place` is the bump; `alloc` wraps it so a linked counts:`new` mark
+        // stays on the export that only a seal calls, while grown/taken retry here.
+        ['place', fn([['t', type], ['n', size]], address, (t, k) =>
             let_('size', rounded(k), s =>
                 let_('top', memoryOf('load32', [state]), top =>
                     let_('next', add(top, s), next =>
                         if_(le(next, memoryOf('load32', [endAt])),
                             let_('moved', memoryOf('store32', [state, next]), () => top),
                             call('self', 'grown', [t, k]))))))],
+        ['alloc', fn([['t', type], ['n', size]], address, (t, k) => call('self', 'place', [t, k]))],
         ...growth(releaseNeed, releaseRegion, []),
         ['dup', fn([['p', address]], unit, () => make([]))],
         ['drop', fn([['p', address]], bool, () => false_)],
@@ -357,11 +362,12 @@ const released = let_('live', memoryOf('load32', [liveAt]), live =>
         let_('counted', memoryOf('store32', [liveAt, sub(live, n(1n))]), () => true_)))
 
 /**
- * The debug arena: `alloc` writes the size word and a header with a count
- * of 1 before each block, `dup` and `drop` count in the header and trap on
- * misuse, `free` marks a released block in its size word, `live` answers
- * how many blocks have a count above 0, and `type_of` the type of a block
- * whose count is above 0.
+ * The debug arena: `place` writes the size word and a header with a count
+ * of 1 before each block, `alloc` wraps `place` as the export that answers
+ * a new owner, `dup` and `drop` count in the header and trap on misuse,
+ * `free` marks a released block in its size word, `live` answers how many
+ * blocks have a count above 0, and `type_of` the type of a block whose
+ * count is above 0.
  *
  * @type {Module}
  */
@@ -372,7 +378,9 @@ export const counted = {
         let_('live.set', memoryOf('store32', [add(at, n(8n)), n(0n)]), () =>
             let_('paged', memoryOf('store32', [add(add(at, n(0x1_0000n)), shl(g, n(2n))), add(at, n(0xFC00n))]), () => at))) }]],
     functions: [
-        ['alloc', fn([['t', type], ['n', size]], address, (t, k) =>
+        // `place` is the bump; `alloc` wraps it so a linked counts:`new` mark
+        // stays on the export that only a seal calls, while grown/taken retry here.
+        ['place', fn([['t', type], ['n', size]], address, (t, k) =>
             let_('size', rounded(k), s =>
                 let_('top', memoryOf('load32', [state]), top =>
                     // the pointer is never past the arena's last byte, so the block after its 16 bytes is a `u(32)`
@@ -389,6 +397,7 @@ export const counted = {
                                                         misuse('a count past 32 bits'))))))),
                                 call('self', 'grown', [t, k]))),
                         misuse('a pointer past the arena')))))],
+        ['alloc', fn([['t', type], ['n', size]], address, (t, k) => call('self', 'place', [t, k]))],
         ...growth(countedNeed, countedRegion, [paged]),
         ['dup', fn([['p', address]], unit, p => headerOf(p, at =>
             let_('count', memoryOf('load32', [at]), count =>

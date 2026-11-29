@@ -10,8 +10,9 @@
  * H3d.
  *
  * - **A long string's block** is a `u32` length, then the UTF-16 units, of
- *   type `0x40` (choice 4). A block holds at most `0x7FFF_FFFA` units, so
- *   that its bytes stay within the most that `alloc` takes, `0xFFFF_FFF8`,
+ *   type `0x40` (choice 4). A block holds at most `0x1FFF_FFE8` units, the
+ *   lowest host ceiling that dual-host proofs must clear (V8's max JS
+ *   string length; [crossing.md](../../../../doc/sasha-gil/ir/crossing.md)),
  *   and a length past that is a misuse, as a forged box is.
  * - **The IR's own results are short, or in the IR heap.** `concat` of two
  *   strings that are short or in the IR heap, and `substring` of one,
@@ -60,8 +61,12 @@ const codeUnit = u(16)
 /** An address in the memory. */
 const address = u(32)
 
-/** The most units that a block holds: its 4 bytes of length and 2 for each unit stay within `0xFFFF_FFF8`, the most that `alloc` takes. */
-const most = /** @type {const} */ (0x7FFF_FFFAn)
+/**
+ * The most units that a block holds: V8's max JavaScript string length, so
+ * every IR string can cross on both hosts
+ * ([crossing.md](../../../../doc/sasha-gil/ir/crossing.md)).
+ */
+export const most = /** @type {const} */ (0x1FFF_FFE8n)
 
 /** The length of a block's string. */
 const blockLength = int(0n, most)
