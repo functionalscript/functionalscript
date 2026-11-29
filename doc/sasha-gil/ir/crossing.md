@@ -1,10 +1,13 @@
 # H3c: the crossing, and the steps after it
 
 **Status:** H3c implemented in #4182; H3d implemented in #4185; H3e notes
-from H3d's measure rows are in #4195; H4 and later still open. This note is also the handoff of the IR heap work: where things
-stand, what H3c does in detail, how to check it, and what comes after (H3d,
-H3e, H4). The design it follows is [long-strings.md](./long-strings.md) (the
-owner chose A on its six choices, 2026-11-27) and [heap.md](./heap.md); the
+from H3d's measure rows are in #4195; H4 design note decided in
+[h4.md](./h4.md) (#4196; owner chose A on each of six choices,
+2026-11-28). H4 coding (H4a–H4d) and later still open. This note
+is also the handoff of the IR heap work: where things stand, what H3c
+does in detail, how to check it, and what comes after (H3d, H3e, H4).
+The design it follows is [long-strings.md](./long-strings.md) (the owner
+chose A on its six choices, 2026-11-27) and [heap.md](./heap.md); the
 task list is [fjs/ir/todo/heap.md](../../../fjs/ir/todo/heap.md).
 
 ## Where things stand (2026-11-28)
@@ -25,6 +28,7 @@ PR's diff is its own step.
 | H3c the crossing | #4182 | `…-h3c` | open — `most` capped, counting host chunked, `linkCrossing` after `linkString` and before `inlineHinted`; wrap-kind proofs on both hosts |
 | H3d link and measure | #4185 | `…-h3d` | open — heap linked by default, release arena / `counted` under `debug` **or** `checkedKind` (either → `checkedWithHeap` + counted arena), measured (heap wins) |
 | H3e notes from H3d | #4195 | `cursor/h3e-notes-b850` | open — H3d rows locked into long-strings.md, heap.md, todo/heap.md, benchmark.md |
+| H4 design note | #4196 | `cursor/h4-design-note-b850` | open — [h4.md](./h4.md): choices taken (A×6, 2026-11-28); coding stack H4a–H4d |
 
 What H3a and H3b built, which H3c uses:
 
@@ -263,20 +267,24 @@ Done in #4195: benchmark.md's H3d rows, and what those numbers change in
 [long-strings.md](./long-strings.md), [heap.md](./heap.md) and
 [`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md).
 
-## H4: a note first
+## H4: note decided; coding next
 
-H4 holds five parts (todo/heap.md): paged size classes behind the same
+The design note is [h4.md](./h4.md): paged size classes behind the same
 interface; a `recover` that recounts from the roots; the record at each
 region's start that leads a walk of every block; the root table for the
 references of constants and of the host; and the tag that a debug build
-copies from a block's header into bits 32 to 47 of its box. That needs a
-note of its own with choices for the owner, as H3 had, before any code.
-New branch names need the owner's OK (proposed: `…-h4doc`, `…-h4a` and up).
+copies from a block's header into bits 32 to 47 of its box. The owner
+chose A on each of its six choices (2026-11-28). Coding stack: H4a
+(region+roots+`enter`/`leave` on the arena) → H4b (paged module) → H4c
+(recount) → H4d (tags+measure). Branch for this note:
+`cursor/h4-design-note-b850` (git-based on H3e). Coding branches
+`cursor/h4a-…` and up, each git-based on the one below.
 
 ## Working on the stack
 
-- **Branches:** `claude/project-thread-4t5hyr-h3c`, `-h3d`, `-h3e` are
-  approved, each on the one before, with a PR once checks pass, its base
+- **Branches:** `claude/project-thread-4t5hyr-h3c`, `-h3d`, and
+  `cursor/h3e-notes-b850` / `cursor/h4-design-note-b850` are the live
+  stack, each on the one before, with a PR once checks pass, its base
   the branch below. Push to no other branch without the owner's OK.
 - **GitHub rebases the lowest open branch** onto main when the PR below it
   merges (committer "GitHub"), so the branches above share no recent base
