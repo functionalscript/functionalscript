@@ -182,7 +182,7 @@ export const proof = /** @type {const} */ ({
         const self = 16
         const state = 17
         const output = 18
-        const callable = 19
+        const callable = 1_000
         /** @type {FastFunction} */
         const original = { target: owner, parameters: [], rest: null, self, captures: [], body: {
             statements: [['loop', { target, parameters: [state], initial: [['ref', self]], results: [output],

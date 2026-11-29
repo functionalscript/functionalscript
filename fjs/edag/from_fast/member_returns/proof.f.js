@@ -15,9 +15,9 @@ import { toFast } from '../../to_fast/module.f.js'
 import { toData } from '../../value/to_unknown/module.f.js'
 import { _id as id, _ref as ref, _result as result, _target as target, _body as body, _calledFunction as calledFunction, _collectingMemo as collectingMemo, _collectedMemo as collectedMemo } from '../proof.f.js'
 
-/** @type {(value: Value, parameters?: readonly BindingId[]) => FastFunction} */
-export const requiredFunction = (value, parameters = []) => {
-    const output = id(33)
+/** Its result is the binding `first`. @type {(value: Value, parameters?: readonly BindingId[], first?: number) => FastFunction} */
+export const requiredFunction = (value, parameters = [], first = 8_000_033) => {
+    const output = id(first)
     return { target, parameters, rest: null, self: null, captures: [],
         body: body(['return', target, ref(output)], [['define', output, value, 'required']]) }
 }

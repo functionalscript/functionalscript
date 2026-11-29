@@ -15,7 +15,7 @@ import { staticRuntime } from '../native_returns/proof.f.js'
 
 /** @type {(initializer: Value, consume: (binding: BindingId) => Block, parameters?: readonly BindingId[]) => FastFunction} */
 export const _deferred = (initializer, consume, parameters = []) => {
-    const lazy = id(33)
+    const lazy = id(6_000_033)
     const consumed = consume(lazy)
     return { target, parameters, rest: null, self: null, captures: [],
         body: { ...consumed, statements: [['define', lazy, initializer, 'lazy'], ...consumed.statements] } }

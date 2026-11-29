@@ -810,11 +810,11 @@ export const proof = {
         anchors: () => {
             const inlined = anchoredTwo(['array', [1]])
             expectEdag(lowered(['String', inlined]), [',', [['[]', [1]], ['String', 2]]])
-            expectEdag(lowered(logicalValue('&&', false, ['String', inlined])), ['?:', false, [',', [['[]', [1]], ['String', 2]]], false])
+            expectEdag(lowered(logicalValue('&&', false, ['String', inlined], 1)), ['?:', false, [',', [['[]', [1]], ['String', 2]]], false])
             // an operand's unused initializer fails eagerly through String,
             // but stays behind the guard when the conversion is lazy
             const failing = anchoredTwo(['.', null, 'x'])
-            assertEq(execute(lowered(logicalValue('&&', false, ['String', failing]))), false)
+            assertEq(execute(lowered(logicalValue('&&', false, ['String', failing], 1))), false)
         },
         throw: {
             anchoredOperand: () => execute(lowered(['String', anchoredTwo(['.', null, 'x'])])),

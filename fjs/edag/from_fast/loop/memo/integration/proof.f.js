@@ -14,9 +14,9 @@ import { _id as id, _ref as ref, _result as result, _target as target, _afterLoo
 import { size } from '../../../../../types/object/size/module.f.js'
 import { generate } from '../../../../../types/array/module.f.js'
 
-/** Run a fresh inner entry on each selected outer iteration, retaining its history. @type {(inner: Loop, limit?: Value, selected?: Value, value?: Value, prefix?: (index: Value) => readonly Statement[]) => Loop} */
-const collectingInnerMemo = (inner, limit = 2, selected = true, value = ref(inner.results[0]), prefix = () => []) => {
-    const count = id(33), saved = id(34), output = id(35), chosen = id(36)
+/** Its four bindings are numbered from `first`: after the inner loop's where that is one of these, so that nested entries are apart. Run a fresh inner entry on each selected outer iteration, retaining its history. @type {(inner: Loop, limit?: Value, selected?: Value, value?: Value, prefix?: (index: Value) => readonly Statement[], first?: number) => Loop} */
+const collectingInnerMemo = (inner, limit = 2, selected = true, value = ref(inner.results[0]), prefix = () => [], first = inner.results[0] >= 7_000_033 ? inner.results[0] + 2 : 7_000_033) => {
+    const count = id(first), saved = id(first + 1), output = id(first + 2), chosen = id(first + 3)
     const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
     return {
         target: loopTarget, parameters: [count, saved], initial: [0, null], results: [output],

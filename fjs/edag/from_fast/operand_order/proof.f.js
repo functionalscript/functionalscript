@@ -18,8 +18,8 @@ import { tryStringify } from '../../../compiler/serializer/module.f.js'
 import { parse } from '../../../compiler/transpiler/module.f.js'
 import { _defaultExport, unresolved } from '../../../compiler/edag/module.f.js'
 
-/** A value block retains required work even when its result ignores it. @type {(value: Value, work: Value) => Value} */
-export const _anchored = (value, work) => ['block', result(value, [['define', id(33), work, 'required']])]
+/** A value block retains required work even when its result ignores it. @type {(value: Value, work: Value, first?: number) => Value} */
+export const _anchored = (value, work, first = 13_000_033) => ['block', result(value, [['define', id(first), work, 'required']])]
 
 /** The callee computation itself fails before any containing arguments. @type {Value} */
 export const _invalid = ['()', 0, []]
@@ -61,7 +61,7 @@ const fails = (graph, runtime) => {
 
 /** Two retained local definitions share their allocation in the operand. @type {() => Exp} */
 const successfulGraph = () => {
-    const local = id(34), box = id(35)
+    const local = id(13_000_034), box = id(13_000_035)
     const operand = /** @type {Value} */ (['block', result(['array', [ref(box), ref(local), ref(local)]], [
         ['define', local, ['array', [4]], 'required'], ['define', box, ['array', [ref(local)]], 'required'],
     ])])
@@ -73,7 +73,7 @@ const sourceGraph = source => _defaultExport(unresolved(assertOk(parse('/operand
 
 /** Helper captures execute before loop-entry initializer work. @type {() => { readonly external: BindingId; readonly block: Block }} */
 export const _loopEntry = () => {
-    const external = id(36), parameter = id(37), output = id(38)
+    const external = id(13_000_036), parameter = id(13_000_037), output = id(13_000_038)
     const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
     const loop = /** @type {Loop} */ ({ target, parameters: [parameter], initial: [_anchored(0, failed('later initial'))], results: [output],
         body: body(['break', target, [ref(external)]]),
@@ -83,7 +83,7 @@ export const _loopEntry = () => {
 
 /** @type {(value: Value, later?: Value) => readonly Value[]} */
 export const _consumers = (value, later = _anchored(1, failed('later'))) => {
-    const first = id(39), second = id(40)
+    const first = id(13_000_039), second = id(13_000_040)
     const fn = /** @type {FastFunction} */ ({ target, parameters: [], rest: null, self: null,
         captures: [{ binding: first, value }, { binding: second, value: later }],
         body: body(['return', target, ['array', [ref(first), ref(second)]]]),
@@ -127,11 +127,11 @@ export const proof = {
         const numeric = /** @type {Value} */ (['object', [[':', 'valueOf', ['function', requiredFunction(failed('numeric key'))]]]])
         const string = /** @type {Value} */ (['object', [[':', 'toString', ['function', requiredFunction(failed('string key'))]]]])
         fails(fromFast(result(['object', [[':', string, _anchored(1, failed('later'))]]])))
-        fails(fromFast(result(['.', ['array', [0]], ['Number', numeric], ['|()', [_anchored(1, failed('later'))]]])))
+        fails(fromFast(result(['.', ['array', [0]], ['Number', numeric], ['|()', [_anchored(1, failed('later'), 5_000)]]])))
     },
     callableValidationStillFollowsArguments: () => {
         firstFailure(fromFast(result(['()', 0, [_anchored(1, failed('argument'))]])), 'argument')
-        firstFailure(fromFast(result(['.', ['object', [[':', 'f', 0]]], 'f', ['|()', [_anchored(1, failed('argument'))]]])), 'argument')
+        firstFailure(fromFast(result(['.', ['object', [[':', 'f', 0]]], 'f', ['|()', [_anchored(1, failed('argument'), 5_010)]]])), 'argument')
     },
     externalLoopCapturesPrecedeEntryAnchors: () => {
         const { external, block } = _loopEntry()

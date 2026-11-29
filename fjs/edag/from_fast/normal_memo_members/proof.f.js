@@ -13,7 +13,7 @@ import { requiredFunction, failed, evaluate, failure, flat, throwingRuntime } fr
 
 /** Demand one normal recipe through repeated loop operands. @type {(initializer: Value, use: (lazy: BindingId) => Value, observe?: (lazy: BindingId, loop: Loop) => Value, limit?: Value, selected?: Value) => Exp} */
 export const _acrossLoop = (initializer, use, observe = (_, loop) => collectedMemo(ref(loop.results[0])), limit = 2, selected = true) => {
-    const lazy = id(33), loop = collectingMemo(use(lazy), limit, selected)
+    const lazy = id(10_000_033), loop = collectingMemo(use(lazy), limit, selected)
     return fromFast(result(observe(lazy, loop), [['define', lazy, initializer, 'lazy'], ['loop', loop]]))
 }
 

@@ -186,7 +186,7 @@ export const proof = /** @type {const} */ ({
         /** @type {Value} */
         let initializer = ['block', body([['loop', reading(a)]], ['yield', [['ref', result]]])]
         for (let depth = 0; depth < 20_000; depth += 1) {
-            const local = depth
+            const local = 100 + depth
             initializer = ['block', body([['define', local, initializer, 'lazy']], ['yield', [['ref', local]]])]
         }
         const plan = planned(body([

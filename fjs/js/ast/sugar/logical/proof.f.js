@@ -47,12 +47,12 @@ export const proof = {
         for (const tag of tags) {
             for (const left of values) {
                 const expected = tag === '&&' ? left && 37 : tag === '||' ? left || 37 : left ?? 37
-                const actual = assertOk(toData(assertOk(evaluated(fromFast(yielded(logicalValue(tag, left, 37)))))))
+                const actual = assertOk(toData(assertOk(evaluated(fromFast(yielded(logicalValue(tag, left, 37, 0)))))))
                 assert(Object.is(actual, expected), [tag, left, actual, expected])
             }
             for (const right of values) {
                 const left = tag === '&&' ? true : tag === '||' ? false : null
-                const actual = assertOk(toData(assertOk(evaluated(fromFast(yielded(logicalValue(tag, left, right)))))))
+                const actual = assertOk(toData(assertOk(evaluated(fromFast(yielded(logicalValue(tag, left, right, 0)))))))
                 assert(Object.is(actual, right), [tag, right, actual])
             }
         }
@@ -68,13 +68,13 @@ export const proof = {
     },
     immutableLeftIdentity: () => {
         const read = /** @type {const} */ (['ref', 7])
-        const reused = logicalValue('||', read, 2)
+        const reused = logicalValue('||', read, 2, 0)
         assert(reused instanceof Array && reused[0] === 'if')
         assertEq(reused[1], read)
         assert(reused[2].exit[0] === 'yield')
         assertEq(reused[2].exit[1][0], read)
         const left = /** @type {Value} */ (['array', []])
-        const expanded = logicalValue('||', left, 2)
+        const expanded = logicalValue('||', left, 2, 0)
         assert(expanded instanceof Array && expanded[0] === 'block')
         const definition = expanded[1].statements[0]
         assert(definition[0] === 'define')
@@ -84,13 +84,12 @@ export const proof = {
         const choice = expanded[1].exit[1][0]
         assert(choice instanceof Array && choice[0] === 'if' && choice[1] instanceof Array && choice[1][0] === 'ref')
         assertEq(choice[1][1], definition[1])
-        // the name is binding `0` unless the caller gives one, as it does
-        // where the tree has a binding `0` already
+        // the name is the binding the caller gives
         assertEq(definition[1], 0)
         const another = logicalValue('||', left, 2, 5)
         assert(another instanceof Array && another[0] === 'block' && another[1].statements[0][0] === 'define')
         assertEq(another[1].statements[0][1], 5)
-        const beside = logicalValue('||', ['array', [read]], 2)
+        const beside = logicalValue('||', ['array', [read]], 2, 0)
         const besideResult = assertOk(evaluated(fromFast(yielded(beside), [[read[1], 7]])))
         assertStructurallySame(assertOk(toData(besideResult)), [7])
         for (const expression of ['(x=>[])(1)', '[]', '({value:1})', '(()=>1)']) {
@@ -117,7 +116,7 @@ export const proof = {
             for (const tag of ['||', '??']) {
                 const binding = 0
                 const read = /** @type {const} */ (['ref', binding])
-                const selected = logicalValue(/** @type {LogicalTag} */ (tag), read, 2)
+                const selected = logicalValue(/** @type {LogicalTag} */ (tag), read, 2, 0)
                 const graph = fromFast({ statements: [['define', binding, left, 'required']], exit: ['yield', [['array', [read, selected]]]] })
                 const result = assertOk(evaluated(graph))
                 assert(result instanceof Array && result[0] === '[]')
@@ -148,7 +147,7 @@ export const proof = {
     },
     primitiveUndefinedHygiene: () => {
         const binding = 0
-        const selected = logicalValue('??', ['ref', binding], 2)
+        const selected = logicalValue('??', ['ref', binding], 2, binding + 1)
         assert(selected instanceof Array && selected[0] === 'if')
         const condition = selected[1]
         assert(condition instanceof Array && condition[0] === 'if' && condition[3].exit[0] === 'yield')

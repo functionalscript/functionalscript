@@ -19,9 +19,9 @@ const simpleFunction = (parameters, value, rest = null) => {
     return ['function', { target: owner, parameters, rest, self: null, captures: [], body: body(['return', owner, value]) }]
 }
 
-/** @type {() => Value} */
-export const _collector = () => {
-    const rest = id(33)
+/** @type {(first?: number) => Value} */
+export const _collector = (first = 17_000_033) => {
+    const rest = id(first)
     return simpleFunction([], ref(rest), rest)
 }
 
@@ -33,7 +33,7 @@ export const proof = /** @type {const} */ ({
             failure(calledFunction(requiredFunction(['.', 'abc', 'slice', ['|()', [['...', source], escape()]]])))
         }
         assertEq(failure(calledFunction(requiredFunction(['array', [['...', failed('spread operand')], escape()]]))), 'spread operand')
-        assertEq(failure(calledFunction(requiredFunction(['()', _collector(), [['...', ['array', [1]]], failed('later argument'), escape()]]))), 'later argument')
+        assertEq(failure(calledFunction(requiredFunction(['()', _collector(5_000), [['...', ['array', [1]]], failed('later argument'), escape()]]))), 'later argument')
         assertEq(failure(calledFunction(requiredFunction(['array', [failed('earlier value'), ['...', escape()]]]))), 'earlier value')
     },
     returningSpreadSkipsExpansionAndTail: () => {

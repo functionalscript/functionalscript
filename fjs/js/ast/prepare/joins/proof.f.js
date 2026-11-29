@@ -86,16 +86,16 @@ const joinCondition = (fn, value) => {
     return statements(fn, [fn.body.statements[0], ['if', join[1], value, join[3], join[4]], ...fn.body.statements.slice(2)])
 }
 
-/** @type {(fn: FastFunction, then: Block, otherwise: Block) => FastFunction} */
+/** @type {(fn: FastFunction, then: Block, otherwise: Block, from?: number) => FastFunction} */
 const joinArms = (fn, then, otherwise) => {
     const join = joinOf(fn)
     return statements(fn, [fn.body.statements[0], ['if', join[1], join[2], then, otherwise], ...fn.body.statements.slice(2)])
 }
 
 /** One callback invocation creates one represented allocation. */
-const duplicate = () => {
+const duplicate = (from = 13) => {
     const target = /** @type {const} */ ({ kind: 'function', index: 0 })
-    const first = id(13), second = id(14)
+    const first = id(from), second = id(from + 1)
     /** @type {Value} */
     const value = ['function', { target, parameters: [first, second], rest: null, self: null, captures: [],
         body: block(['return', target, ['array', [ref(first), ref(first), ref(second), ref(second)]]]) }]
@@ -167,7 +167,7 @@ export const proof = /** @type {const} */ ({
         assertEq(transformed.rest, fn.rest)
         assertEq(transformed.captures, fn.captures)
         assertEq(transformed.body.statements[0], fn.body.statements[0])
-        const operation = duplicate()
+        const operation = duplicate(1_000)
         for (const selected of /** @type {const} */ ([false, true])) {
             const args = /** @type {const} */ ([selected, false, operation, 5, 6])
             const original = evaluated(fn, args)
@@ -198,8 +198,8 @@ export const proof = /** @type {const} */ ({
         const throws = joinArms(fn, terminal, yielded(3))
         const transformed = _immutableJoin(throws)
         assert(transformed !== throws)
-        assertError(called(transformed, [true, false, duplicate()]))
-        assertStructurallySame(evaluated(transformed, [false, false, duplicate()]), evaluated(throws, [false, false, duplicate()]))
+        assertError(called(transformed, [true, false, duplicate(1_000)]))
+        assertStructurallySame(evaluated(transformed, [false, false, duplicate(1_000)]), evaluated(throws, [false, false, duplicate(1_000)]))
     },
     requiredPrefixFailuresPrecedeOwningEarlyReturns: () => {
         const { fn, prefix } = fixture()
@@ -208,8 +208,8 @@ export const proof = /** @type {const} */ ({
         ])
         const transformed = accepted(source)
         assertEq(transformed.body.statements[0], source.body.statements[0])
-        assertError(called(source, [true, true, duplicate()]))
-        assertError(called(transformed, [true, true, duplicate()]))
+        assertError(called(source, [true, true, duplicate(1_000)]))
+        assertError(called(transformed, [true, true, duplicate(1_000)]))
     },
     helperOwnsOnlyTheSuffixReturnAndCapturesEstablishedValues: () => {
         const { fn, joined, operation, prefix } = fixture()
@@ -278,7 +278,7 @@ export const proof = /** @type {const} */ ({
                 const decision = decisionOf(transformed)
                 assertStructurallySame(decision[3].statements[0], nested.statements[0])
                 for (const stopped of /** @type {const} */ ([false, true])) {
-                    const args = /** @type {const} */ ([true, stopped, duplicate()])
+                    const args = /** @type {const} */ ([true, stopped, duplicate(1_000)])
                     if (stopped === earlyFirst && then === thrown) { assertError(called(transformed, args)) }
                     else { assertStructurallySame(evaluated(transformed, args), evaluated(source, args)) }
                 }
@@ -298,14 +298,14 @@ export const proof = /** @type {const} */ ({
         assertEq(transformed.body.statements[3], otherwise.statements[0])
         assertStructurallySame(decisionOf(transformed)[4], block(['yield', []]))
         for (const selected of /** @type {const} */ ([false, true])) {
-            const args = /** @type {const} */ ([selected, false, duplicate()])
+            const args = /** @type {const} */ ([selected, false, duplicate(1_000)])
             assertStructurallySame(evaluated(transformed, args), evaluated(source, args))
         }
         const failure = block(['yield', [0]], [['define', local, ['.', null, 'failure'], 'required']])
         const failing = joinArms(fn, yielded(7), failure)
         const guarded = accepted(failing)
-        assertError(called(guarded, [false, false, duplicate()]))
-        assertStructurallySame(evaluated(guarded, [true, false, duplicate()]), evaluated(failing, [true, false, duplicate()]))
+        assertError(called(guarded, [false, false, duplicate(1_000)]))
+        assertStructurallySame(evaluated(guarded, [true, false, duplicate(1_000)]), evaluated(failing, [true, false, duplicate(1_000)]))
     },
     falseArmShadowsKeepTheirExistingLexicalScope: () => {
         const { fn, selected, prefix } = fixture()
@@ -321,7 +321,7 @@ export const proof = /** @type {const} */ ({
             rejected(shadowed)
             accepted(fresh)
             for (const condition of /** @type {const} */ ([false, true])) {
-                const args = /** @type {const} */ ([condition, false, duplicate()])
+                const args = /** @type {const} */ ([condition, false, duplicate(1_000)])
                 assertStructurallySame(evaluated(shadowed, args), evaluated(fresh, args))
             }
         }
@@ -329,7 +329,7 @@ export const proof = /** @type {const} */ ({
             ['if', [], true, block(['yield', []], [['define', selected, 7, 'required']]), block(['yield', []])],
         ]))
         const transformed = accepted(nested)
-        const args = /** @type {const} */ ([false, false, duplicate()])
+        const args = /** @type {const} */ ([false, false, duplicate(1_000)])
         assertStructurallySame(evaluated(transformed, args), evaluated(nested, args))
     },
     rootFreshnessUsesBindingIdentityAndPriorScopes: () => {

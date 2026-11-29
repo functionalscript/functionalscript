@@ -32,7 +32,7 @@ const normalInnerDecision = inverted => {
     const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
     const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
     const entries = generate(4, index => id(index))
-    const parameters = entries.map((_, index) => id(index))
+    const parameters = entries.map((_, index) => id(100 + index))
     const [selected, stop, work, operation] = parameters
     const joined = id(14), ignored = id(15), output = id(16)
     /** @type {Block} */

@@ -16,7 +16,7 @@ import { hasEntry, entry } from '../../../../types/object/entry/module.f.js'
 
 /** @type {(value: Value, parameters?: readonly BindingId[]) => FastFunction} */
 const requiredFunction = (value, parameters = []) => {
-    const output = id(0)
+    const output = id(21_000_000)
     return { target, parameters, rest: null, self: null, captures: [],
         body: body(['return', target, ref(output)], [['define', output, value, 'required']]) }
 }
@@ -35,7 +35,7 @@ const rawLogical = (tag, left) => /** @type {Value} */ (/** @type {unknown} */ (
 
 /** @type {Value} */
 const constantFunction = ['function', {
-    target: { kind: 'function', index: 0 }, parameters: [id(1)], rest: null, self: null, captures: [],
+    target: { kind: 'function', index: 0 }, parameters: [id(21_000_001)], rest: null, self: null, captures: [],
     body: body(['yield', [0]]),
 }]
 
@@ -210,7 +210,7 @@ export const proof = /** @type {const} */ ({
             target: getterTarget, parameters: [], rest: null, self: null, captures: [{ binding: captured, value: ref(local) }],
             body: body(['return', getterTarget, ['array', [ref(captured), ref(captured)]]]),
         }])
-        const witness = collectingMemo(ref(local), 2)
+        const witness = collectingMemo(ref(local), 2, true, 6_000)
         const outerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const outer = /** @type {Loop} */ ({
             target: outerTarget, parameters: [count], initial: [0], results: [output],
@@ -876,7 +876,7 @@ export const proof = /** @type {const} */ ({
             ['??', 3, 3], ['??', null, 7], ['??', undefined, 7],
         ])
         for (const [tag, left, expected] of cases) {
-            assertEq(evaluate(calledFunction(requiredFunction(logicalValue(tag, left, escape())))), expected)
+            assertEq(evaluate(calledFunction(requiredFunction(logicalValue(tag, left, escape(), 900)))), expected)
         }
     },
     eagerPreviouslyRefusedReturns: () => {

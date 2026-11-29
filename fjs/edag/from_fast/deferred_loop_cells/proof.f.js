@@ -75,7 +75,7 @@ export const proof = /** @type {const} */ ({
         ]))), 9)
         assertEq(evaluate(fromFast(result(ref(owner), [
             ['define', shared, failed('unselected recipe branch'), 'lazy'],
-            ['define', owner, ['?:', true, 9, ownedLoopValue(ref(shared))], 'lazy'],
+            ['define', owner, ['?:', true, 9, ownedLoopValue(ref(shared), 5_000)], 'lazy'],
         ]))), 9)
     },
     callerReadsBeforeAndAfterOwnerKeepOneEstablishedValue: () => {
@@ -226,7 +226,7 @@ export const proof = /** @type {const} */ ({
         transitiveExternalPrerequisiteCannotAcquireCallerOwnership: () => {
             const external = id(89), dependent = id(90), owner = id(91)
             fromFast(result(ref(owner), [
-                ['define', dependent, ['array', [ref(external)]], 'lazy'], ['define', owner, ownedLoopValue(ref(dependent)), 'lazy'],
+                ['define', dependent, ['array', [ref(external)]], 'lazy'], ['define', owner, ownedLoopValue(ref(dependent), 5_010), 'lazy'],
             ]), [[external, ['[]', [4]], 'lazy']])
         },
     },

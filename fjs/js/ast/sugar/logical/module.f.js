@@ -26,13 +26,12 @@ const choice = (tag, read, right) => {
  * An established left reference can be reused. Every other left operand is
  * named `id`, required within this expression's own region. The caller
  * gives the binding: it has the tree, and so a number no other binding of
- * it has. Without one, as a proof of one expression calls it, the name is
- * binding `0`. Conditional selection returns the operand itself, including
+ * it has. Conditional selection returns the operand itself, including
  * its identity.
  *
- * @type {(tag: LogicalTag, left: Value, right: Value, id?: BindingId) => Value}
+ * @type {(tag: LogicalTag, left: Value, right: Value, id: BindingId) => Value}
  */
-export const logicalValue = (tag, left, right, id = 0) => {
+export const logicalValue = (tag, left, right, id) => {
     if (left instanceof Array && left[0] === 'ref') { return choice(tag, left, right) }
     return ['block', { statements: [['define', id, left, 'required']], exit: ['yield', [choice(tag, ['ref', id], right)]] }]
 }

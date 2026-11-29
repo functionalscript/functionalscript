@@ -15,7 +15,7 @@ import { _id as id, _ref as ref, _result as result, _body as body, _counting as 
 
 /** @type {() => Loop} */
 const forever = () => {
-    const state = id(0), output = id(1)
+    const state = id(16_000_000), output = id(16_000_001)
     const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
     return {
         target, parameters: [state], initial: [0], results: [output],

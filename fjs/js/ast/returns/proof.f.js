@@ -193,7 +193,7 @@ export const proof = /** @type {const} */ ({
         /** @type {Block} */
         let block = yielded([7])
         for (let depth = 0; depth < 20_000; depth += 1) {
-            const output = id(13)
+            const output = id(1_000_000 + depth)
             block = yielded([ref(output)], [['block', [output], block]])
         }
         const output = id(14)
@@ -1397,7 +1397,7 @@ export const proof = /** @type {const} */ ({
         /** @type {Value} */
         let value = ['block', returned(7)]
         for (let depth = 0; depth < 20_000; depth += 1) {
-            const captured = id(145)
+            const captured = id(1_000_000 + depth)
             const target = /** @type {const} */ ({ kind: 'function', index: 0 })
             value = ['function', { target, parameters: [], rest: null, self: null,
                 captures: [{ binding: captured, value }], body: body(['return', target, ref(captured)]) }]
@@ -1426,7 +1426,7 @@ export const proof = /** @type {const} */ ({
         let value = ['block', returned(7)]
         for (let depth = 0; depth < 20_000; depth += 1) {
             const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-            const parameter = id(147), result = id(148)
+            const parameter = id(1_000_000 + 2 * depth), result = id(1_000_001 + 2 * depth)
             value = ['block', yielded([ref(result)], [['loop', {
                 target, parameters: [parameter], initial: [value], results: [result],
                 body: body(['break', target, [ref(parameter)]]),

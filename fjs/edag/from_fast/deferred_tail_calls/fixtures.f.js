@@ -13,10 +13,10 @@ const block = (exit, statements = []) => ({ statements, exit })
 /** @type {(value: Value) => Block} */
 const yielded = value => block(['yield', [value]])
 
-/** A closure observes its creating invocation's immutable value. @type {(value: Value) => Value} */
-const capture = value => {
+/** A closure observes its creating invocation's immutable value. Its capture is the binding `first`. @type {(value: Value, first?: number) => Value} */
+const capture = (value, first = 0) => {
     const target = owner()
-    const binding = id(0)
+    const binding = id(first)
     return ['function', { target, parameters: [], rest: null, self: null,
         captures: [{ binding, value }], body: block(['return', target, ref(binding)]) }]
 }
@@ -152,7 +152,7 @@ const rest = () => {
     const cell = id(34)
     return deferred(target, [n, saved], self, cell, ['block', countdown(target, ref(self), ref(n), [
         ['-', ref(n), 1], capture(ref(items)), ['...', ref(items)],
-    ], ['array', [['()', ref(saved), []], ref(items), ref(items), capture(ref(items))]])], terminal(target, ref(cell)), items)
+    ], ['array', [['()', ref(saved), []], ref(items), ref(items), capture(ref(items), 1_000)]])], terminal(target, ref(cell)), items)
 }
 
 /** The observed rest array is the whole public invocation signature. @type {() => FastFunction} */

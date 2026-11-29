@@ -29,9 +29,9 @@ const rest = 2
 /** @type {PreparedFunction} */
 const fn = { target: { kind: 'function', index: 0 }, parameters: [x], rest, self: y, captures: [], body: { statements: [], exit: ['return', { kind: 'function', index: 0 }, ['array', [['ref', x], ['ref', y], ['ref', rest]]]] } }
 
-/** A closure returning its captures in order. @type {(values: readonly Value[]) => Value} */
-const captureReader = values => {
-    const captures = values.map((value, index) => ({ binding: 0x100 + index, value }))
+/** A closure returning its captures in order. Its captures are numbered from `first`. @type {(values: readonly Value[], first?: number) => Value} */
+const captureReader = (values, first = 0x100) => {
+    const captures = values.map((value, index) => ({ binding: first + index, value }))
     return ['function', {
         ...fn, parameters: [], rest: null, self: null, captures,
         body: yielding([['array', captures.map(({ binding }) => ['ref', binding])]]),
@@ -131,14 +131,14 @@ export const proof = {
     },
     nativeFunctionCaptures: () => {
         /** @type {Block['statements']} */
-        const defs = [['define', x, captureReader([])], ['define', y, ['ref', x]], ['define', rest, captureReader([['ref', y]])]]
-        const rust = print(defs, captureReader([['ref', rest], ['ref', y]]))
+        const defs = [['define', x, captureReader([])], ['define', y, ['ref', x]], ['define', rest, captureReader([['ref', y]], 0x110)]]
+        const rust = print(defs, captureReader([['ref', rest], ['ref', y]], 0x120))
         assert(rust.includes('Ok([Function::from_static(&FUNCTION_0).to_any()]'))
         assert(rust.includes('Ok([Function::from_static(&FUNCTION_2).to_any(), Function::from_static(&FUNCTION_0).to_any()]'))
         assert(!rust.includes('frame:') && !rust.includes('A::frame('))
-        const mixed = print(defs, captureReader([['ref', x], 1]))
+        const mixed = print(defs, captureReader([['ref', x], 1], 0x120))
         assert(mixed.includes('Ok([Function::from_static(&FUNCTION_0).to_any(), f64_any(0x3ff0000000000000)]'))
-        const dynamic = print(defs, captureReader([['ref', x], ['+', 1]]))
+        const dynamic = print(defs, captureReader([['ref', x], ['+', 1]], 0x120))
         assert(dynamic.includes('A::function_with_text'))
         assert(dynamic.includes('Ok([A::frame(_self)[0].clone(), A::frame(_self)[1].clone()]'))
     },
@@ -146,7 +146,7 @@ export const proof = {
         /** @type {Block['statements']} */
         const defs = [['define', x, undefined], ['define', y, ['ref', x]]]
         const big = /** @type {const} */ (0x1_0000_0000_0000_0002n)
-        const rust = print(defs, captureReader(['very long string', big, ['ref', y], -0, 'very long string', big, null, true]))
+        const rust = print(defs, captureReader(['very long string', big, ['ref', y], -0, 'very long string', big, null, true], 0x120))
         const string = /** @type {const} */ ('String::from_static(&LITERAL_1).to_any()')
         const bigint = /** @type {const} */ ('BigInt::from_pooled_static(&LITERAL_2).to_any()')
         const expected = /** @type {const} */ ([

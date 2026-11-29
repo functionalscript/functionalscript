@@ -133,7 +133,7 @@ export const proof = /** @type {const} */ ({
         ]
         /** @type {readonly Statement[]} */
         const definitions = [
-            ...deferred.map(/** @returns {Statement} */ value => ['define', id(33), value, 'lazy']),
+            ...deferred.map(/** @returns {Statement} */ (value, index) => ['define', id(200_000 + index), value, 'lazy']),
             ['define', required, ['()', ref(parameter), []], 'required'],
             ['define', id(34), ['array', [ref(required)]], 'lazy'],
         ]

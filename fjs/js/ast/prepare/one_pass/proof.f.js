@@ -132,10 +132,10 @@ const accepted = (fn, guardsOnly = false) => {
 /** @type {(fn: FastFunction) => void} */
 const rejected = fn => { assertEq(_recoverOnePassJoin(fn), fn) }
 
-/** @type {(throws?: boolean) => Value} */
-const operation = (throws = false) => {
+/** Its two parameters are numbered from `from`. @type {(throws?: boolean, from?: number) => Value} */
+const operation = (throws = false, from = 12) => {
     const target = /** @type {const} */ ({ kind: 'function', index: 0 })
-    const first = id(12), second = id(13)
+    const first = id(from), second = id(from + 1)
     return ['function', { target, parameters: [first, second], rest: null, self: null, captures: [],
         body: block(throws ? ['throw', 'selected suffix'] : ['return', target,
             ['array', [ref(first), ref(first), ref(second), ref(second)]],
@@ -182,25 +182,25 @@ export const proof = /** @type {const} */ ({
             assertEq(_recoverOnePassJoin(fn, true), fn)
             for (const selected of /** @type {const} */ ([false, true])) {
                 for (const stop of /** @type {const} */ ([false, true])) {
-                    const args = /** @type {const} */ ([selected, stop, operation(), operation()])
+                    const args = /** @type {const} */ ([selected, stop, operation(), operation(false, 1_000)])
                     assertStructurallySame(evaluated(result, args), evaluated(fn, args))
                 }
             }
         }
         const required = wrapped(normal).fn
-        const failure = /** @type {const} */ ([true, true, operation(), operation(true)])
+        const failure = /** @type {const} */ ([true, true, operation(), operation(true, 1_000)])
         assertError(called(required, failure))
         assertError(called(accepted(required), failure))
-        const skipped = /** @type {const} */ ([true, false, operation(), operation(true)])
+        const skipped = /** @type {const} */ ([true, false, operation(), operation(true, 1_000)])
         assertStructurallySame(evaluated(accepted(required), skipped), evaluated(required, skipped))
         const early = wrapped(inverted).fn
-        const suffixFailure = /** @type {const} */ ([true, false, operation(true), operation()])
+        const suffixFailure = /** @type {const} */ ([true, false, operation(true), operation(false, 1_000)])
         assertEq(evaluated(early, suffixFailure), 42)
         assertEq(evaluated(accepted(early), suffixFailure), 42)
-        assertError(called(accepted(early), [true, true, operation(true), operation()]))
+        assertError(called(accepted(early), [true, true, operation(true), operation(false, 1_000)]))
         const both = wrapped(terminal).fn
-        assertEq(evaluated(accepted(both), [true, false, operation(true), operation()]), 13)
-        assertError(called(accepted(both), [true, false, operation(), operation(true)]))
+        assertEq(evaluated(accepted(both), [true, false, operation(true), operation(false, 1_000)]), 13)
+        assertError(called(accepted(both), [true, false, operation(), operation(true, 1_000)]))
     },
     guardOnlyRecoveryPreservesOwningThrows: () => {
         const source = fixture().fn
@@ -211,7 +211,7 @@ export const proof = /** @type {const} */ ({
         assertError(called(fn, [false, false, operation()]))
         assertError(called(result, [false, false, operation()]))
         assertEq(evaluated(result, [true, true, operation(true)]), 42)
-        assertStructurallySame(evaluated(result, [true, false, operation()]), evaluated(fn, [true, false, operation()]))
+        assertStructurallySame(evaluated(result, [true, false, operation()]), evaluated(fn, [true, false, operation(false, 1_000)]))
     },
     entryAliasesAndCurrentInputSnapshotsStayRequiredAndOrdered: () => {
         const source = fixture(true).fn
@@ -340,7 +340,7 @@ export const proof = /** @type {const} */ ({
         ] } })
         assert(invocationRootOf(repeated) !== null)
         rejected(repeated)
-        assertStructurallySame(evaluated(repeated, [true, false, operation()]), evaluated(fn, [false, false, operation()]))
+        assertStructurallySame(evaluated(repeated, [true, false, operation()]), evaluated(fn, [false, false, operation(false, 1_000)]))
         rejected({ ...fn, self: id(17) })
     },
     ordinaryFunctionsAndNoncanonicalWrappersRetainInputIdentity: () => {
