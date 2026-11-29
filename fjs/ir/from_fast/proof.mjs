@@ -1857,7 +1857,12 @@ export const proof = {
     // bodies of L1 that they reach, by their linked names, and no others.
     programs: () => {
         const m = fromPrograms()
-        assertEq([...m.exports].toSorted().join(' '), Object.keys(programs).toSorted().join(' '))
+        // Program exports vs host heap brackets that linkHeap always exposes.
+        const heapExports = [...m.exports].filter(k => k.startsWith('heap.')).toSorted()
+        const programExports = [...m.exports].filter(k => !k.startsWith('heap.')).toSorted()
+        assertEq(programExports.join(' '), Object.keys(programs).toSorted().join(' '))
+        assertEq(heapExports.join(' '),
+            'heap.enter heap.leave heap.note_throw heap.park heap.recover heap.root heap.unroot')
         // linkHeap drops Heap; linkCrossing adds Memory and Units where a wrapper copies an IR string.
         assertEq(m.imports.map(([k]) => k).join(' '), 'Memory Units Ref String BigInt Containers Functions Native')
         assert(m.defines !== undefined && m.defines.name === 'Any')
@@ -1905,7 +1910,8 @@ export const proof = {
     // its frame through `#self`.
     closures: () => {
         const m = fromClosures()
-        assertEq([...m.exports].toSorted().join(' '), Object.keys(closures).toSorted().join(' '))
+        assertEq([...m.exports].filter(k => !k.startsWith('heap.')).toSorted().join(' '),
+            Object.keys(closures).toSorted().join(' '))
         const text = print({ ...m, imports: [] })
         assert(text.includes('fn #f1(#self: any.only(function), #args: any.only(array)) -> any ='))
         assert(text.includes('Functions.make_function('))
@@ -1920,7 +1926,8 @@ export const proof = {
     // Slice 11c: every export of the spreads, each against JavaScript.
     spreads: () => {
         const m = fromSpreads()
-        assertEq([...m.exports].toSorted().join(' '), Object.keys(spreads).toSorted().join(' '))
+        assertEq([...m.exports].filter(k => !k.startsWith('heap.')).toSorted().join(' '),
+            Object.keys(spreads).toSorted().join(' '))
     },
     spreadsRun: () => runPrograms(fromSpreads(), spreads, ['around', 'spreadCall', 'spreadMixed']),
     spreadsRunDebug: () => runPrograms(fromSpreads(true), spreads, ['around', 'spreadCall', 'spreadMixed']),
