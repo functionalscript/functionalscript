@@ -51,7 +51,8 @@ const schemasFor = recursiveValue => {
     // A reference map is the built-in or the call that set its newest
     // key: the map that call was made on is a reference map, and its key
     // an object or a function, so what is admitted is what a map's call
-    // can make and what writes out as a map.
+    // can make and what writes out as a map. The value it holds is not
+    // `undefined`.
     // Its type is stated, `RefMapValue`, and not derived: the structural
     // check of a schema that names itself twice is deeper than TypeScript
     // instantiates. The proofs pin what it admits.
@@ -59,7 +60,11 @@ const schemasFor = recursiveValue => {
     const refMap = () => {
         /** @type {() => readonly ['or', ...readonly import('../../rtti/types.ts').Type[]]} */
         const key = () => ['or', array, object, func, groupFunction, entrySchema, hasEntrySchema, structEqSchema, refMap, intrinsicSchema, staticSchema]
-        return /** @type {readonly ['or', typeof refMapSchema]} */ (/** @type {unknown} */ (['or', refMapSchema, ['.', ['()', refMap, [key, value]], 1]]))
+        // a call with `undefined` reads, and answers the map it was made
+        // on: no map holds `undefined`
+        /** @type {() => readonly ['or', ...readonly import('../../rtti/types.ts').Type[]]} */
+        const held = () => ['or', primitive, key]
+        return /** @type {readonly ['or', typeof refMapSchema]} */ (/** @type {unknown} */ (['or', refMapSchema, ['.', ['()', refMap, [key, held]], 1]]))
     }
     return { valueList: values, array, property, object, func, groupFunction, refMap }
 }
