@@ -409,13 +409,16 @@ host boundary only as handles
 every **IR** root in it ([A caught throw](#a-caught-throw)); parked
 non-IR boxes are not IR mark roots. Admissions take a monotonic **admit
 id**; Heap `enter` pushes the current admit counter as a birth mark (as
-NaNVM pushes `s.births`); Heap `leave` pops without revoking; Heap
-`recover` (same host bracket as NaNVM `recover`) **revokes** every slot
-whose admit id is **greater than** that mark — including admissions from
-completed nested calls under an abandoned outer `enter` — so a parked
-NaNVM box cannot outlive the handle NaNVM just freed, while a prior
-successful sibling call's retained parks (admit id ≤ the new enter's
-mark) stay live
+NaNVM pushes `s.births`); Heap `leave` pops without revoking; a throw
+captures throw-time `at` (as NaNVM's `throw` does); Heap `recover`
+(same host bracket as NaNVM `recover`) **revokes** every slot whose
+admit id is in **`mark+1..=at`** — including admissions from completed
+nested calls under an abandoned outer `enter`, but **not** admissions
+made after `at` (for example a root created while materializing the
+thrown value with `thrown()` before `recover`) — so a parked NaNVM box
+cannot outlive the handle NaNVM just freed, while a prior successful
+sibling call's retained parks (admit id ≤ the new enter's mark) and the
+thrown value's admission stay live
 ([h4.md choice 3](./h4.md#3-what-the-root-table-stores)).
 
 ## A caught throw
