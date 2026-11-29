@@ -178,7 +178,7 @@ import { literals } from './literals/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
 import { arrayBuilt, objectBuilt } from './spread/module.f.js'
-import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standsFor, values } from './scope/module.f.js'
+import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standIn, standsFor, values } from './scope/module.f.js'
 import { link, linkAny, linkCrossing, linkHeap, linkString, linkedName, uses } from './link/module.f.js'
 import { show } from '../print/module.f.js'
 import { checkedWithHeap, withHeap as anyWithHeap } from '../runtime/any/module.f.js'
@@ -1390,8 +1390,7 @@ const methodCall = (lowerValue, scope, receiver, name, items) => {
         if (t[0] === 'error') { return t }
         const o = asAny(t[1], x)
         // A binding of no FAST binding stands for the receiver, read once.
-        /** @type {BindingId} */
-        const id = { index: -1 }
+        const id = standIn(s)
         if (o === null) { return valueCall(lowerValue, standsFor(s, id, ['term', x]), ['.', ['ref', id], name], items) }
         const [v] = items
         if (items.length !== 1 || isSpread(v)) { return refuse(s)(`a call of the method ${name} with other than one argument is not in this slice`) }
@@ -1635,8 +1634,7 @@ const guarded = (lowerValue, scope, receiver, key, step) => {
         const undefined_ = constant('Any', 'undefined')
         if (others.length === 0) { return ok(undefined_) }
         // A binding of no FAST binding stands for the receiver where it is no `undefined` or `null`.
-        /** @type {BindingId} */
-        const id = { index: -1 }
+        const id = standIn(s)
         /** @type {Value} */
         const first = ['.', ['ref', id], key]
         const read = step === null ? first : unstep(first, step)

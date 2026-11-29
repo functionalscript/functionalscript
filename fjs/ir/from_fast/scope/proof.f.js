@@ -13,7 +13,7 @@ import { error, ok } from '../../../types/result/module.f.js'
 import { any, l0 } from '../../l0/module.f.js'
 import { call, cast, constant, f64, false_, field, get, let_, lit, make, n, only, signature, true_ } from '../../module.f.js'
 import {
-    bindTerm, castCall, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standsFor, values,
+    bindTerm, castCall, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standIn, standsFor, values,
 } from './module.f.js'
 
 /** A scope of the lowering of `f`, with these locals and functions. @type {(locals: readonly Param[], functions: readonly string[]) => _Scope} */
@@ -65,6 +65,19 @@ export const proof = {
     standsFor: () => {
         const id = /** @type {BindingId} */ ({ index: 0 })
         assertStructurallySame(standsFor(empty, id, ['local', 'a']).bindings, [[id, ['local', 'a']]])
+    },
+    // A stand-in made where another is in reach has another index, so
+    // that each read finds its own term by the index alone; none has the
+    // index of a FAST binding, which is no less than zero.
+    standIn: () => {
+        const outer = standIn(empty)
+        const held = standsFor(empty, outer, ['local', 'a'])
+        const inner = standIn(held)
+        const both = standsFor(held, inner, ['local', 'b'])
+        assertStructurallySame([outer.index, inner.index, standIn(both).index], [-1, -2, -3])
+        for (const [id, name] of /** @type {const} */ ([[outer, 'a'], [inner, 'b']])) {
+            assertStructurallySame(both.bindings.find(([b]) => b.index === id.index)?.[1], ['local', name])
+        }
     },
     isPure: () => {
         for (const t of [get('a'), n(1n), constant('Any', 'undefined'), false_, true_, make([['a', n(1n)]]), field(get('a'), 'x')]) { assert(isPure(t)) }
