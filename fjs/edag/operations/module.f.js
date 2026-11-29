@@ -262,14 +262,15 @@ export const operation = evaluator => {
             const spread = isArray(item) && item[0] === '...'
             const [next, result] = operand(/** @type {E} */ (spread ? item[1] : item), state)
             state = next
-            if (result[0] === 'error') { return [state, result] }
+            const [tag, single] = result
+            if (tag === 'error') { return [state, result] }
             if (spread) {
                 const resolved = array([['...', () => result]])
                 const [kind, value] = resolved
                 if (kind === 'error') { return [state, resolved] }
                 values = [...values, ...value[1]]
             } else {
-                values = [...values, result[1]]
+                values = [...values, single]
             }
         }
         return [state, ok(['[]', values])]
