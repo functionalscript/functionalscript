@@ -13,6 +13,7 @@ import { fromFast } from '../../../../edag/from_fast/module.f.js'
 import { memo } from '../../../../edag/memo/module.f.js'
 import { toData } from '../../../../edag/value/to_unknown/module.f.js'
 import { _freshAtRoot, _immutableJoin } from './module.f.js'
+import { collisions } from '../../unique/module.f.js'
 
 /** Equal presentation indices retain independent binding identities. @type {() => BindingId} */
 const id = () => ({ index: 0 })
@@ -131,6 +132,32 @@ const decisionOf = fn => {
 }
 
 export const proof = /** @type {const} */ ({
+    // The continuation is the one binding the extraction makes: numbered
+    // after the function's own, or from where the caller says, and never
+    // the index of the result it takes, which is its helper's parameter.
+    theContinuationIsItsOwnBinding: () => {
+        const target = /** @type {const} */ ({ kind: 'function', index: 0 })
+        /** @type {readonly BindingId[]} */
+        const [selected, prefix, joined, result] = [{ index: 0 }, { index: 1 }, { index: 2 }, { index: 3 }]
+        /** @type {FastFunction} */
+        const fn = { target, parameters: [selected], rest: null, self: null, captures: [],
+            body: block(['return', target, ref(result)], [
+                ['define', prefix, ['array', [5]], 'required'],
+                ['if', [joined], ref(selected), yielded(1), yielded(ref(prefix))],
+                ['define', result, ['array', [ref(joined)]], 'required'],
+            ]) }
+        assertStructurallySame(collisions(['function', fn]), [])
+        for (const [start, expected] of /** @type {const} */ ([[undefined, 4], [2, 4], [0x100, 0x100]])) {
+            const transformed = _immutableJoin(fn, start)
+            assert(transformed !== fn)
+            assertStructurallySame(collisions(['function', transformed]), [])
+            const continuation = transformed.body.statements[1]
+            assert(continuation[0] === 'define')
+            assertEq(continuation[1].index, expected)
+            assertStructurallySame(evaluated(transformed, [true]), [1])
+            assertStructurallySame(evaluated(transformed, [false]), [[5]])
+        }
+    },
     requiredPrefixAndSuffixPreserveAllocationIdentity: () => {
         const { fn } = fixture()
         const transformed = _immutableJoin(fn)

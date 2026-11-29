@@ -22,7 +22,7 @@ import { mapOperator, operatorOperands } from '../module.f.js'
 import { exitValues, freeBindings } from '../control/module.f.js'
 import { _hasReturn, memoCells, recipeCells } from './cells/module.f.js'
 import { bind, call, done, fresh, runFrom } from '../task/module.f.js'
-import { _exposeOperandsTask, liftReturns, liftReturnsTask } from '../returns/module.f.js'
+import { _exposeOperandsTask, liftReturnsTask } from '../returns/module.f.js'
 import { after } from '../unique/module.f.js'
 import { generate } from '../../../types/array/generate/module.f.js'
 import { assert, assertNotNullish } from '../../../asserts/module.f.js'
@@ -490,19 +490,24 @@ const blockTask = (block, context) => {
  * The empty-plan walk only renames free reads of the old self. Definitions,
  * deferred evaluation, transfers and ordinary nested function bodies retain
  * their syntax; capture values still evaluate in the constructing scope.
- * @type {(fn: FastFunction) => FastFunction}
+ * The bindings made are numbered from `next`, or after the function's own
+ * where those reach further: the function, and the first number not taken.
+ * @type {(fn: FastFunction, next: number) => readonly [FastFunction, number]}
  */
-export const _freshSelf = fn => {
+export const _freshSelfFrom = (fn, next) => {
     const original = fn.self
-    if (original === null) { return fn }
+    if (original === null) { return [fn, next] }
     return runFrom(bindings(2, ([self, memo]) => {
         /** @type {_Context} */
         const context = { plan: selfOnlyPlan, aliases: emptyMap, selfAliases: [original], sourceSelf: self,
             recipes: [], memo, owners: null, operand: false, sourceOwner: fn.target, recipeOwner: null,
             completions: false, lexicalOnly: true }
         return bind(blockTask(fn.body, context), body => done(/** @type {FastFunction} */ ({ ...fn, self, body: body.block })))
-    }), after(['function', fn]))[0]
+    }), Math.max(next, after(['function', fn])))
 }
+
+/** {@link _freshSelfFrom} in a run of its own, after the function's bindings. @type {(fn: FastFunction) => FastFunction} */
+export const _freshSelf = fn => _freshSelfFrom(fn, 0)[0]
 
 /**
  * Normalize local lazy values crossing a helper or returning at first demand.
@@ -563,6 +568,17 @@ export const normalizeMemoTask = (root, externalLazyIds = [], functionTarget = n
 /** @type {(root: Block, externalLazyIds?: readonly BindingId[], functionTarget?: FunctionTarget | null, sourceSelf?: BindingId | null) => Block} */
 export const normalizeMemo = (root, externalLazyIds = [], functionTarget = null, sourceSelf = null) => normalize(root, externalLazyIds, functionTarget, false, sourceSelf)
 
-/** Preserve existing physical memo programs while sharing deferred return transport. @type {(root: Block, functionTarget: FunctionTarget, sourceSelf?: BindingId | null) => Block} */
-export const normalizeLazyReturns = (root, functionTarget, sourceSelf = null) => memoCells(root, [], functionTarget, true) === null
-    ? root : normalize(liftReturns(root, functionTarget), [], functionTarget, true, sourceSelf)
+/**
+ * Preserve existing physical memo programs while sharing deferred return
+ * transport. Lifting the returns and normalizing are one run, numbered from
+ * `next`, or after the block's bindings and the self where those reach
+ * further: the block, and the first number not taken.
+ * @type {(root: Block, functionTarget: FunctionTarget, sourceSelf: BindingId | null, next: number) => readonly [Block, number]}
+ */
+export const normalizeLazyReturnsFrom = (root, functionTarget, sourceSelf, next) => memoCells(root, [], functionTarget, true) === null
+    ? [root, next]
+    : runFrom(bind(liftReturnsTask(root, functionTarget), lifted => normalizeTask(lifted, [], functionTarget, true, sourceSelf)),
+        Math.max(next, after(['block', root]), sourceSelf === null ? 0 : sourceSelf.index + 1))
+
+/** {@link normalizeLazyReturnsFrom} in a run of its own. @type {(root: Block, functionTarget: FunctionTarget, sourceSelf?: BindingId | null) => Block} */
+export const normalizeLazyReturns = (root, functionTarget, sourceSelf = null) => normalizeLazyReturnsFrom(root, functionTarget, sourceSelf, 0)[0]
