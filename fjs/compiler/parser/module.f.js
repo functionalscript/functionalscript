@@ -27,7 +27,7 @@ import { at, empty, setReplace } from '../../types/ordered_map/module.f.js'
 import { empty as emptyRefMap } from '../../types/ref_map/module.f.js'
 import { assert, assertNotNullish, assertOk } from '../../asserts/module.f.js'
 import { analyzeBindings } from '../../js/ast/module.f.js'
-import { planPattern } from '../../js/ast/sugar/pattern/module.f.js'
+import { planPattern, sourceBinding } from '../../js/ast/sugar/pattern/module.f.js'
 import { maxLength } from '../../types/function/length/module.f.js'
 import { isKeyword, isReservedGlobal } from '../../js/keywords/module.f.js'
 import { prohibitedAccess } from '../../js/prototype/module.f.js'
@@ -36,7 +36,7 @@ import { blocks, isRefMap, isStructEq, names as boundNames } from './ref_map/mod
 import { isBinary, isUnary } from '../ast/module.f.js'
 import { helperLength, intrinsics, staticIds, staticPath } from '../../edag/module.f.js'
 import { entry, hasEntry } from '../../types/object/entry/module.f.js'
-import { _sourceBinding as sourceBinding, _traced as traced, _completedTrace as completedTrace, _planOrigins as planOrigins, _declared as declared, _isVariable as isVariable, _initialized as initialized, _moduleScope as moduleScope, _regionScope as regionScope, _restoredScope as restoredScope } from './scope/module.f.js'
+import { _traced as traced, _completedTrace as completedTrace, _planOrigins as planOrigins, _declared as declared, _isVariable as isVariable, _initialized as initialized, _moduleScope as moduleScope, _regionScope as regionScope, _restoredScope as restoredScope } from './scope/module.f.js'
 
 // -- resolving the names ------------------------------------------------------
 
@@ -1185,7 +1185,7 @@ const enterForOf = (stack, scope, loop, body) => {
     const [kind, plan] = planned(bodyBindable(inner))(loop.target, null)
     if (kind === 'error') { return [stack, scope, error(plan)] }
     /** @type {_ForOfFrame} */
-    const frame = { forOf: loop, body, target: { kind: 'loop', index: scope.trace.count + 1 }, item: sourceBinding(0), plan, source: null, initial: [] }
+    const frame = { forOf: loop, body, target: { kind: 'loop', index: scope.trace.count + 1 }, item: sourceBinding(loop.start), plan, source: null, initial: [] }
     return [{ top: frame, rest: stack }, inner, ['enter', loop.iterable]]
 }
 
@@ -2131,7 +2131,7 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
         for (const { local } of statement.bindings) {
             const [tag, word] = bindable(scope.names)(local)
             if (tag === 'error') { return error(word) }
-            const id = sourceBinding(scope.trace.bindings.length)
+            const id = sourceBinding(local)
             scope = traced({
                 ...scope, names: extended(scope.names)(word, { id, kind: 'own', assignable: false }), origins: setReplace(word)(id)(scope.origins),
                 trace: { ...scope.trace, bindings: [...scope.trace.bindings, id] },

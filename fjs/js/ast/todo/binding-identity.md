@@ -183,35 +183,40 @@ done.
         alike. `loop/owning` copies no index, and `invocation/tail`
         numbers a comma's operands from where its caller says. The
         fixtures of `control_flow` number their bindings.
-  - [ ] **The parser's source bindings**, the one producer left, and the
-        largest. A source binding is numbered within its function:
-        `sourceBinding(scope.trace.bindings.length)` in
-        [`fjs/compiler/parser`](../../../compiler/parser/module.f.js),
-        where each function's scope starts an empty list;
-        `_sourceBinding(end - index)` in `parser/groups`;
-        `sourceBinding(0)` for a `for…of` item; and a pattern's ids,
-        `0..count` for each pattern and `0` for a discard, in
-        [`sugar/pattern`](../sugar/pattern/module.f.js). So nearly every
-        binding of a module shares its index with another: over the 244
-        `.f.js` files under `fjs/types`, `fjs/compiler/parser` and
-        `fjs/js/ast`, 27,408 of 29,020 source binding objects do, in every
-        file (653 bindings numbered `0` in `parser/module.f.js` alone).
-        `sugar` tells them apart by the object:
-        `environment.findLast(([source]) => source === id)`, and the same
-        for `context.bindings`, the writes and the loop sources. Compared
-        by index, a function's binding `0` would answer for its parent's.
-        What `sugar` makes is unique already, since it makes its own
-        bindings and places no source binding in its output.
-
-        The count has to run through the module: every function's scope,
-        which the parser builds apart and in a pass of its own
-        (`functionScope`) and then merges, starts where the enclosing one
-        stands, and patterns, groups and the `for…of` item take their ids
-        from it. `collisions` cannot check it, since a source tree is no
-        FAST tree: the check is that the ids of `origins` and those a
-        module's source reads are each one index.
-- [ ] `BindingId` as a number. Blocked on the parser's source bindings
-      alone: every other producer and pass numbers what it makes apart.
+  - [x] **The parser's source bindings.** A source binding was numbered
+        within its function, and a pattern's ids `0..count` for each
+        pattern, so nearly every binding of a module shared its index with
+        another. A source binding is numbered by where its token stands,
+        `-(line * 2 ** 32 + column)`
+        ([`sourceBinding`](../sugar/pattern/module.f.js)): the name's
+        token, a pattern's bracket, a discard's token, an import's local
+        name, a `for…of`'s `for`, a group member's name; an empty
+        pattern's check, which has no token, takes the place after its
+        brace. No two tokens stand in one place, so no count is threaded
+        through the scopes the parser builds apart, and a pattern planned
+        twice is numbered alike, which a count could not give. The
+        numbers are negative, so what `sugar` makes, counted from zero,
+        is apart from every source binding whatever the layout of the
+        text. `parser/groups` knows a member by its place in the run
+        where it read its index.
+        [`sourceCollisions`](../../../compiler/parser/unique/module.f.js)
+        is the check: empty on what the parser answers.
+- [ ] `BindingId` as a number. Every producer and pass numbers what it
+      makes apart, so what is left is the mechanical change:
+  - the type in [`types.ts`](../types.ts) and its comment;
+  - where a binding is made, an object literal with `index`: the
+    makers named above (`sourceBinding`, `bindings` and `fresh` in the
+    passes, `freshOf` and `extra` in `edag/to_fast`, `standIn` in
+    `ir/from_fast`) and the proofs' fixtures (`id`, `binding`);
+  - where `.index` is read of a binding: the serializers' names, the
+    `after` and `collisions` of [`unique`](../unique/module.f.js), and
+    `sourceBindings`, which finds a binding by its shape and has to be
+    told another way what a binding is;
+  - the reference maps keyed by a binding, which hold objects only:
+    [`fjs/js/ast`](../module.f.js)'s positions and whatever else passes
+    a binding to `types/ref_map` become maps by number (`types/map`);
+  - comparisons (`===`, `includes`, `indexOf`, `findLast`) stay as they
+    are written.
 - [ ] Targets.
 - [ ] README and `types.ts`.
 
