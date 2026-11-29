@@ -9,6 +9,7 @@ import { compileFile, noRuntime } from './module.f.js'
 import { compileSource, graphSource, readOutput } from './proof.f.js'
 import { virtualAt } from '../effects/node/virtual/module.f.js'
 import { utf8 } from '../text/module.f.js'
+import { source as refMapSource } from './parser/ref_map/module.f.js'
 import { assert, assertEq, assertOk } from '../asserts/module.f.js'
 
 export const proof = {
@@ -53,6 +54,31 @@ export const proof = {
         const [graph] = virtualAt(root)(compileFile(noRuntime, true)('input.json', 'output.js'))
         assertEq(readOutput(written.root, 'output.js'), 'export default {"a":[1,2]};')
         assertEq(readOutput(graph.root, 'output.js'), 'export default {"a":[1,2]};')
+    },
+    // A reference map is written as a reference map: the built-in and the
+    // calls that set its keys. So the output, compiled again, is the same
+    // text, however often, and never a function that only answers alike.
+    referenceMap: () => {
+        const program = `${refMapSource}const a = [1]; const f = x => x;
+            const m = empty(a, 'A')[1]({}, 'B')[1](f, 'F')[1](a, 'A2')[1];
+            export default [m, a, f, m(a)[0], k => m(k)[0]];`
+        const first = compileSource(program)('output.js')
+        assertEq(first.split('new WeakMap()').length, 2, first)
+        // every call that set a key is there, the newest last
+        for (const call of ['$0($24,"A")', '({},"B")', '($25,"F")', '($24,"A2")']) { assert(first.includes(call), first) }
+        assert(first.endsWith('export default [$27,$24,$25,"A2",($31)=>$27($31)[0]];'), first)
+        let text = first
+        for (let i = 0; i < 4; i += 1) {
+            text = compileSource(text)('output.js')
+            assertEq(text, first)
+        }
+        // the map alone, and one a function captures
+        const empty = compileSource(`${refMapSource}export default empty;`)('output.js')
+        assertEq(compileSource(empty)('output.js'), empty)
+        assertEq(empty.split('new WeakMap()').length, 2, empty)
+        const captured = compileSource(`${refMapSource}const k = {}; const m = empty(k, 1)[1]; export const get = x => m(x)[0];`)('output.js')
+        assertEq(captured.split('new WeakMap()').length, 2, captured)
+        assertEq(compileSource(captured)('output.js'), captured)
     },
     capturedOnce: () => {
         // two captures of one value are one, as a source function's are

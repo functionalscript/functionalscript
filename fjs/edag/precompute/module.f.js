@@ -340,6 +340,15 @@ const values = fn => {
                 const [last, result] = fn(next, same(value[2], slots) ? value : ['=>', value[1], slots, value[3]])
                 return answer(last, value, result)
             }
+            // a reference map holding entries: the map it was made from,
+            // the key and the value
+            case '.': {
+                const [, [, map, entry]] = value
+                const before = [map, ...entry]
+                const [next, after] = each(walk)(seen, before)
+                const [made, key, item] = after
+                return answer(next, value, same(before, after) ? value : ['.', ['()', made, [key, item]], 1])
+            }
             // `undefined`, a helper, a built-in and a function of a group
             default: { return [seen, value] }
         }

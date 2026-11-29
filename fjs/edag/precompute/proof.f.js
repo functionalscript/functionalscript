@@ -277,6 +277,22 @@ export const proof = {
         same(inner, ['=>', 0, [['[]', [1, 2]]], ['frame', 0]])
         same(body, ['[]', [['frame', 0], ['arg', 0]]])
     },
+    referenceMap: () => {
+        // a reference map nothing changed in is itself; one holding a
+        // function that changed is the same calls over its answer, and its
+        // key is still the array the value holds beside it
+        /** @type {EdagValue} */
+        const key = ['[]', [1]]
+        /** @type {EdagValue} */
+        const data = ['.', ['()', ['refMap'], [key, 7]], 1]
+        assert(run(data) === data)
+        /** @type {EdagValue} */
+        const filled = ['.', ['()', data, [key, pair]], 1]
+        const result = run(['[]', [filled, key]])
+        same(result, ['[]', [['.', ['()', data, [key, ['=>', 0, [['[]', [1, 2]]], ['frame', 0]]]], 1], key]])
+        const [, [[, [, made, [held]]], beside]] = /** @type {readonly [string, readonly [readonly [string, readonly [string, unknown, readonly unknown[]]], unknown]]} */ (result)
+        assert(made === data && held === key && beside === key)
+    },
     openComma: () => {
         // `f => (f(), f)` has nothing evaluated ahead and stays as it is
         /** @type {Closure} */
