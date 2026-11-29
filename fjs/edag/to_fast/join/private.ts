@@ -19,3 +19,6 @@ export type _Region =
     | readonly ['values', readonly Value[], number]
     | readonly ['skipped', readonly Value[], number]
     | readonly ['block', Block, number]
+
+/** What a task answers, and the next binding the conversion has not taken. */
+export type _Joined<T> = readonly [T, number]

@@ -136,8 +136,10 @@ done.
         have a range of their own.
   - [x] `fjs/edag/to_fast/tail`: the bindings that select a recipe come
         from a supply its caller gives, counted through the conversion.
-  - [ ] `fjs/edag/to_fast/join`: the result of each join, `{ index: 0 }`,
-        and the binding nothing reads, `{ index: -1 }`.
+  - [x] `fjs/edag/to_fast/join`: the result of each join comes from a
+        supply its caller gives, counted through the conversion. The
+        binding nothing reads, `{ index: -1 }`, stays: it is compared and
+        never placed in a tree, and no producer gives a binding that index.
   - [ ] `fjs/js/ast/invocation`: the transition a self call becomes
         copies its target's index; the `selectedFailure` tail fixture
         collides through it.
