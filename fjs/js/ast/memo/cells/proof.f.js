@@ -14,11 +14,11 @@ import { freeBindings } from '../../control/module.f.js'
 import { _hasReturn, memoCells, recipeCells } from './module.f.js'
 import { generate } from '../../../../types/array/module.f.js'
 
-const a = /** @type {const} */ ({ index: 0 })
-const b = /** @type {const} */ ({ index: 0 })
-const alias = /** @type {const} */ ({ index: 0 })
-const known = /** @type {const} */ ({ index: 0 })
-const result = /** @type {const} */ ({ index: 0 })
+const a = 0
+const b = 1
+const alias = 2
+const known = 3
+const result = 4
 const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
 const innerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
 const functionTarget = /** @type {const} */ ({ kind: 'function', index: 0 })
@@ -186,7 +186,7 @@ export const proof = /** @type {const} */ ({
         /** @type {Value} */
         let initializer = ['block', body([['loop', reading(a)]], ['yield', [['ref', result]]])]
         for (let depth = 0; depth < 20_000; depth += 1) {
-            const local = /** @type {const} */ ({ index: depth })
+            const local = depth
             initializer = ['block', body([['define', local, initializer, 'lazy']], ['yield', [['ref', local]]])]
         }
         const plan = planned(body([
@@ -440,9 +440,9 @@ export const proof = /** @type {const} */ ({
         assertEq(setHas(loops[0])(plan.loops), true)
     },
     orderedRecipesAndAliases: () => {
-        const unused = /** @type {const} */ ({ index: 0 })
-        const establishedAlias = /** @type {const} */ ({ index: 0 })
-        const requiredAlias = /** @type {const} */ ({ index: 0 })
+        const unused = 5
+        const establishedAlias = 6
+        const requiredAlias = 7
         const initializer = /** @type {Value} */ (['array', [['ref', known], ['ref', establishedAlias], ['ref', known]]])
         const secondInitializer = /** @type {Value} */ (['object', []])
         const first = reading(b)
@@ -454,7 +454,7 @@ export const proof = /** @type {const} */ ({
             ['define', b, secondInitializer, 'lazy'],
             ['define', alias, ['ref', a], 'lazy'],
             ['define', requiredAlias, ['ref', a], 'required'],
-            ['define', unused, ['array', [['ref', { index: 0 }]]], 'lazy'],
+            ['define', unused, ['array', [['ref', 8]]], 'lazy'],
             ['loop', first], ['loop', second],
         ])
         const plan = planned(source)
@@ -502,9 +502,9 @@ export const proof = /** @type {const} */ ({
         assertEq(setValues(plan.loops)[0].target, loop.target)
     },
     computedDependents: () => {
-        const third = /** @type {const} */ ({ index: 0 })
-        const fourth = /** @type {const} */ ({ index: 0 })
-        const unused = /** @type {const} */ ({ index: 0 })
+        const third = 9
+        const fourth = 10
+        const unused = 11
         const loop = reading(a)
         const source = containing(loop, [
             ['define', a, ['array', []], 'lazy'],
@@ -533,7 +533,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     branchOwnedDependents: () => {
-        const local = /** @type {const} */ ({ index: 0 })
+        const local = 12
         const loop = reading(a)
         const source = body([
             ['define', a, ['array', []], 'lazy'],
@@ -993,10 +993,10 @@ export const proof = /** @type {const} */ ({
             const outer = planned(containing(reading(b), [
                 ['define', a, ['array', []], 'lazy'], ['define', b, ['array', [['ref', a]]], 'lazy'],
             ]))
-            const local = /** @type {const} */ ({ index: 0 })
-            const dependent = /** @type {const} */ ({ index: 0 })
-            const localAlias = /** @type {const} */ ({ index: 0 })
-            const unused = /** @type {const} */ ({ index: 0 })
+            const local = 13
+            const dependent = 14
+            const localAlias = 15
+            const unused = 16
             const value = /** @type {Value} */ (['block', body([
                 ['define', alias, ['ref', a], 'lazy'],
                 ['define', local, ['array', []], 'lazy'],
@@ -1053,10 +1053,10 @@ export const proof = /** @type {const} */ ({
         },
         eagerRegionsAndOpaqueFunctions: () => {
             const outer = planned(containing(reading(a)))
-            const local = /** @type {const} */ ({ index: 0 })
-            const captured = /** @type {const} */ ({ index: 0 })
-            const entered = /** @type {const} */ ({ index: 0 })
-            const hidden = /** @type {const} */ ({ index: 0 })
+            const local = 17
+            const captured = 18
+            const entered = 19
+            const hidden = 20
             const fnBody = body([['define', hidden, ['array', [['ref', a]]], 'lazy']], ['return', functionTarget, ['ref', hidden]])
             const loopBody = body([['define', hidden, ['array', [['ref', a]]], 'lazy']], ['break', target, [['ref', hidden]]])
             const value = /** @type {Value} */ (['block', body([
@@ -1117,8 +1117,8 @@ export const proof = /** @type {const} */ ({
         },
         conditionalsAndStatementResults: () => {
             const outer = planned(containing(reading(a)))
-            const left = /** @type {const} */ ({ index: 0 })
-            const right = /** @type {const} */ ({ index: 0 })
+            const left = 21
+            const right = 22
             const arm = /** @type {Block} */ (body([['define', b, ['array', [['ref', a]]], 'lazy']], ['yield', [['ref', b]]]))
             for (const value of /** @type {readonly Value[]} */ ([
                 ['if', false, arm, arm], ['?:', false, ['block', arm], ['block', arm]],
@@ -1138,7 +1138,7 @@ export const proof = /** @type {const} */ ({
         },
         nestedGetterBoundary: () => {
             const outer = planned(containing(reading(a)))
-            const local = /** @type {const} */ ({ index: 0 })
+            const local = 23
             const initializer = /** @type {Value} */ (['block', body([
                 ['define', local, ['array', [['ref', a]]], 'lazy'],
             ], ['yield', [['ref', local]]])])

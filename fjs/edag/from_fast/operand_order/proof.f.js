@@ -19,7 +19,7 @@ import { parse } from '../../../compiler/transpiler/module.f.js'
 import { _defaultExport, unresolved } from '../../../compiler/edag/module.f.js'
 
 /** A value block retains required work even when its result ignores it. @type {(value: Value, work: Value) => Value} */
-export const _anchored = (value, work) => ['block', result(value, [['define', id(0), work, 'required']])]
+export const _anchored = (value, work) => ['block', result(value, [['define', id(33), work, 'required']])]
 
 /** The callee computation itself fails before any containing arguments. @type {Value} */
 export const _invalid = ['()', 0, []]
@@ -61,7 +61,7 @@ const fails = (graph, runtime) => {
 
 /** Two retained local definitions share their allocation in the operand. @type {() => Exp} */
 const successfulGraph = () => {
-    const local = id(0), box = id(0)
+    const local = id(34), box = id(35)
     const operand = /** @type {Value} */ (['block', result(['array', [ref(box), ref(local), ref(local)]], [
         ['define', local, ['array', [4]], 'required'], ['define', box, ['array', [ref(local)]], 'required'],
     ])])
@@ -73,7 +73,7 @@ const sourceGraph = source => _defaultExport(unresolved(assertOk(parse('/operand
 
 /** Helper captures execute before loop-entry initializer work. @type {() => { readonly external: BindingId; readonly block: Block }} */
 export const _loopEntry = () => {
-    const external = id(0), parameter = id(0), output = id(0)
+    const external = id(36), parameter = id(37), output = id(38)
     const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
     const loop = /** @type {Loop} */ ({ target, parameters: [parameter], initial: [_anchored(0, failed('later initial'))], results: [output],
         body: body(['break', target, [ref(external)]]),
@@ -83,7 +83,7 @@ export const _loopEntry = () => {
 
 /** @type {(value: Value, later?: Value) => readonly Value[]} */
 export const _consumers = (value, later = _anchored(1, failed('later'))) => {
-    const first = id(0), second = id(0)
+    const first = id(39), second = id(40)
     const fn = /** @type {FastFunction} */ ({ target, parameters: [], rest: null, self: null,
         captures: [{ binding: first, value }, { binding: second, value: later }],
         body: body(['return', target, ['array', [ref(first), ref(second)]]]),
@@ -139,7 +139,7 @@ export const proof = {
         firstFailure(fromFast(block, [[external, ['throw', 'capture']]]), 'capture')
     },
     multipleNormalResultsRetainOperandOrderAndSharing: () => {
-        const first = id(0), second = id(0), shared = id(0)
+        const first = id(41), second = id(42), shared = id(43)
         const yielded = body(['yield', [_invalid, _anchored(1, failed('later result'))]])
         firstFailure(fromFast(yielded), ['undefined'])
         firstFailure(fromFast(result(['array', [ref(first), ref(second)]], [['block', [first, second], yielded]])), ['undefined'])
@@ -166,7 +166,7 @@ export const proof = {
         }
     },
     sharedLocalValuesAndCapturesStayFreshPerInvocation: () => {
-        const argument = id(0), local = id(0), box = id(0), captured = id(0)
+        const argument = id(41), local = id(42), box = id(43), captured = id(44)
         const closure = /** @type {Value} */ (['function', { ...requiredFunction(ref(captured)), captures: [{ binding: captured, value: ref(local) }] }])
         const operand = /** @type {Value} */ (['block', result(['array', [ref(box), ref(local), ref(local), closure]], [
             ['define', local, ['array', [ref(argument)]], 'required'],
@@ -175,7 +175,7 @@ export const proof = {
         const fn = /** @type {FastFunction} */ ({ target, parameters: [argument], rest: null, self: null, captures: [],
             body: body(['return', target, ['array', [['.', ref(argument), 'length'], operand]]]),
         })
-        const original = id(0), factory = id(0), first = id(0), second = id(0)
+        const original = id(45), factory = id(46), first = id(47), second = id(48)
         const closureOf = (/** @type {Value} */ value) => /** @type {Value} */ (['.', ['.', value, 1], 3])
         const graph = fromFast(result(['array', [
             ['()', closureOf(ref(first)), []], ['()', closureOf(ref(first)), []], ['()', closureOf(ref(second)), []],
@@ -198,7 +198,7 @@ export const proof = {
         }
     },
     lexicalShadowsAndOuterAliasesSurviveConversion: () => {
-        const outer = id(0), local = id(0), alias = id(0)
+        const outer = id(41), local = id(42), alias = id(43)
         const operand = /** @type {Value} */ (['block', result(['array', [ref(local), ref(alias)]], [
             ['define', alias, ref(outer), 'required'], ['define', local, ['array', [9]], 'required'],
         ])])

@@ -910,7 +910,7 @@ export const proof = {
                 const [tag, value] = parseFromTokens(tokenizeString(`const a = {}; const c = 1; export default ${source};`))
                 assert(tag === 'ok', value)
                 assert(value.body.exit[0] === 'yield')
-                assertEq(_stringifyTree(value.body.exit[1]), `["object",[[":","default",${expected.replaceAll('["cref",0]', `["ref",{"index":${-(0x1_0000_0000 + 7)}}]`).replaceAll('["cref",1]', `["ref",{"index":${-(0x1_0000_0000 + 21)}}]`)}]]]`)
+                assertEq(_stringifyTree(value.body.exit[1]), `["object",[[":","default",${expected.replaceAll('["cref",0]', `["ref",${-(0x1_0000_0000 + 7)}]`).replaceAll('["cref",1]', `["ref",${-(0x1_0000_0000 + 21)}]`)}]]]`)
             }
             expect('a?.b', '["?.",["cref",0],"b"]')
             expect('a?.["b c"]', '["?.",["cref",0],"b c"]')

@@ -463,8 +463,8 @@ that loop's one result. The shared invocation-alias inventory also admits
 prefix references to already established captures and self values. Those
 references introduce no computation or identity; they do not qualify as loop
 entry arguments. Computations, allocations and unestablished lazy values
-remain outside the root prefix. Binding and
-target object identities determine correspondence; presentation indices do not.
+remain outside the root prefix. Binding numbers and
+target object identities determine correspondence; target indices do not.
 The existing scalar reconstruction takes priority and retains its exact shape.
 The body reads invocation inputs through loop iteration bindings. A free read of
 an original function parameter or its transitive prefix alias prevents reuse:

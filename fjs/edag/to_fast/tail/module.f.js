@@ -139,7 +139,7 @@ const recipeTask = source => call(() => {
 })
 
 /** The bindings a conversion makes where its caller names none: each its own, below every index a producer gives. @type {(k: number) => BindingId} */
-const ownFresh = k => ({ index: -0x1_0000 - k })
+const ownFresh = k => -0x1_0000 - k
 
 /**
  * Convert reached terminal blocks and conditional arms. Other expressions

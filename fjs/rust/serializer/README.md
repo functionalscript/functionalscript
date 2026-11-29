@@ -40,9 +40,9 @@ preserves their identities and dependencies. `External` entries associate
 already established binding identities with Rust expressions and optional
 import uses; the target does not rediscover those bindings.
 
-Binding and loop target object identities determine names. Diagnostic indices
-provide readable stems, with distinct suffixes when different identities have
-equal indices. Parameters use their argument positions. In native output a
+A binding's number and a loop target's object identity determine names.
+Indices provide readable stems, with distinct suffixes when different targets
+have equal indices. Parameters use their argument positions. In native output a
 module-level function whose captures are all static and whose body needs no
 runtime can have a `StaticFunction` descriptor. Its body reads captured
 constants directly and loads its own descriptor for a self-reference.

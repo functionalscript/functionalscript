@@ -6,7 +6,7 @@ import { assertStructurallySame as same } from '../../../asserts/module.f.js'
 import { after, collisions, declared } from './module.f.js'
 
 /** @type {(index: number) => BindingId} */
-const id = index => ({ index })
+const id = index => index
 
 /** @type {(statements: Block['statements'], exit?: Block['exit']) => Block} */
 const block = (statements, exit = ['yield', []]) => ({ statements, exit })
@@ -23,7 +23,7 @@ const fn = parts => ['function', {
 }]
 
 /** The indices a tree declares, in order. @type {(root: Value | Block) => readonly number[]} */
-const indices = root => declared(root).map(({ index }) => index)
+const indices = declared
 
 export const proof = {
     // a primitive and an operator declare nothing
@@ -60,8 +60,8 @@ export const proof = {
         same(indices(tree), [1, 2, 3, 4, 5, 8, 6, 20, 21])
         same(collisions(tree), [])
     },
-    // an index two declarations have is named once, in the order they
-    // first repeat, whichever objects carry it
+    // a number two declarations have is named once, in the order they
+    // first repeat
     collisions: () => {
         const one = id(1)
         const tree = block([
@@ -71,13 +71,13 @@ export const proof = {
             ['define', id(3), 0, 'required'],
         ])
         same(collisions(tree), [1, 2])
-        // a capture under another binding of the index it reads is one more
-        // declaration of that index
+        // a capture under the number of a binding it does not read is one
+        // more declaration of that number
         same(collisions(block([
             ['define', one, 0, 'required'],
-            ['define', id(4), fn({ captures: [{ binding: id(1), value: ['ref', one] }] }), 'required'],
+            ['define', id(4), fn({ captures: [{ binding: id(1), value: ['ref', id(4)] }] }), 'required'],
         ])), [1])
-        // the same object declared twice collides with itself
+        // a binding declared twice collides with itself
         same(collisions(block([['define', one, 0, 'required'], ['define', one, 0, 'required']])), [1])
     },
     // the first number after everything declared or read, in the tree and

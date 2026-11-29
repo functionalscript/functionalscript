@@ -21,9 +21,9 @@ import { bind, call, done, fresh, runFrom } from '../task/module.f.js'
 import { after } from '../unique/module.f.js'
 
 /** A binding no other of the run is: its number is the next of the run's supply. @type {Task<BindingId>} */
-const one = bind(fresh(), index => done({ index }))
+const one = fresh()
 /** As many bindings, each its own. @type {(count: number) => Task<readonly BindingId[]>} */
-const some = count => bind(fresh(count), first => done(generate(count, index => ({ index: first + index }))))
+const some = count => bind(fresh(count), first => done(generate(count, index => first + index)))
 /** @type {(id: BindingId) => Value} */
 const ref = id => ['ref', id]
 
@@ -464,7 +464,7 @@ const forwardReturnTask = (block, owner) => call(() => {
 export const _forwardReturns = (block, owner) => runFrom(forwardReturnTask(block, owner), 0)[0]
 
 /** Where a value's lifting numbers its bindings by default: after the destination and every binding the value declares or reads. @type {(value: Value, destination: BindingId) => number} */
-const afterValue = (value, destination) => Math.max(after(value), destination.index + 1)
+const afterValue = (value, destination) => Math.max(after(value), destination + 1)
 
 /** Normalize one value with its exact function owner and any retained physical loop targets; the bindings made are numbered from `next`. @type {(value: Value, destination: BindingId, owner: FunctionTarget | null, permitted?: readonly LoopTarget[], next?: number) => { readonly statement: Statement | null, readonly value: Value, readonly normal: boolean, readonly callee: boolean }} */
 export const liftValueReturns = (value, destination, owner, permitted = [], next = afterValue(value, destination)) =>

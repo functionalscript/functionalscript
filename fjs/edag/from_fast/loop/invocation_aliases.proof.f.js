@@ -10,15 +10,15 @@ import { invocationAliases } from './module.f.js'
 export const proof = /** @type {const} */ ({
     restAliasesKeepTheirOwnInvocationPosition: () => {
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
-        const fixed = /** @type {const} */ ({ index: 0 })
-        const rest = /** @type {const} */ ({ index: 0 })
-        const self = /** @type {const} */ ({ index: 0 })
-        const captured = /** @type {const} */ ({ index: 0 })
-        const fixedAlias = /** @type {const} */ ({ index: 0 })
-        const restAlias = /** @type {const} */ ({ index: 0 })
-        const restAgain = /** @type {const} */ ({ index: 0 })
-        const selfAlias = /** @type {const} */ ({ index: 0 })
-        const captureAlias = /** @type {const} */ ({ index: 0 })
+        const fixed = 0
+        const rest = 1
+        const self = 2
+        const captured = 3
+        const fixedAlias = 4
+        const restAlias = 5
+        const restAgain = 6
+        const selfAlias = 7
+        const captureAlias = 8
         /** @type {FastFunction} */
         const fn = { target: owner, parameters: [fixed], rest, self, captures: [{ binding: captured, value: 7 }],
             body: { statements: [], exit: ['return', owner, 0] } }

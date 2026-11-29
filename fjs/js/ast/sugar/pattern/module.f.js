@@ -33,7 +33,7 @@ import { pushAll } from '../../../../types/stack_walk/module.f.js'
  *
  * @type {(token: ModuleTokenWithMetadata, offset?: number) => BindingId}
  */
-export const sourceBinding = (token, offset = 0) => ({ index: -(token.metadata.line * 0x1_0000_0000 + token.metadata.column + offset) })
+export const sourceBinding = (token, offset = 0) => -(token.metadata.line * 0x1_0000_0000 + token.metadata.column + offset)
 
 /** @type {(rest: Stack, top: Pending) => Stack} */
 const pushed = (rest, top) => ({ top, rest })

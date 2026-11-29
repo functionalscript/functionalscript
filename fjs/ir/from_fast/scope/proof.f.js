@@ -63,7 +63,7 @@ export const proof = {
         assertEq(getOf(empty), null)
     },
     standsFor: () => {
-        const id = /** @type {BindingId} */ ({ index: 0 })
+        const id = 0
         assertStructurallySame(standsFor(empty, id, ['local', 'a']).bindings, [[id, ['local', 'a']]])
     },
     // A stand-in made where another is in reach has another index, so
@@ -74,9 +74,9 @@ export const proof = {
         const held = standsFor(empty, outer, ['local', 'a'])
         const inner = standIn(held)
         const both = standsFor(held, inner, ['local', 'b'])
-        assertStructurallySame([outer.index, inner.index, standIn(both).index], [-1, -2, -3])
+        assertStructurallySame([outer, inner, standIn(both)], [-1, -2, -3])
         for (const [id, name] of /** @type {const} */ ([[outer, 'a'], [inner, 'b']])) {
-            assertStructurallySame(both.bindings.find(([b]) => b.index === id.index)?.[1], ['local', name])
+            assertStructurallySame(both.bindings.find(([b]) => b === id)?.[1], ['local', name])
         }
     },
     isPure: () => {
@@ -105,7 +105,7 @@ export const proof = {
     },
     isSpread: () => {
         assert(isSpread(['...', 1]))
-        assert(!isSpread(1) && !isSpread(['ref', { index: 0 }]))
+        assert(!isSpread(1) && !isSpread(['ref', 0]))
     },
     // A spread is `spread` of its value, which may refuse it.
     settledParts: () => {

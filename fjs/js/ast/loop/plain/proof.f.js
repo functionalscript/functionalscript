@@ -8,10 +8,10 @@
 import { assert, assertEq, assertStructurallySame } from '../../../../asserts/module.f.js'
 import { branchingPlainLoopOf, continueFirstPlainLoopOf, plainLoopOf, resultBlockPlainLoopOf } from './module.f.js'
 
-const state = /** @type {const} */ ({ index: 0 })
-const result = /** @type {const} */ ({ index: 1 })
-const alias = /** @type {const} */ ({ index: 2 })
-const other = /** @type {const} */ ({ index: 3 })
+const state = 0
+const result = 1
+const alias = 2
+const other = 3
 const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
 /** @type {Block} */
 const done = { statements: [], exit: ['break', target, [['ref', state]]] }
@@ -30,7 +30,7 @@ export const proof = /** @type {const} */ ({
     branchingTransitionsYieldOneSelectedVectorBeforeStateChanges: () => {
         /** @type {Definition} */
         const projected = ['define', alias, ['.', ['ref', state], 0], 'required']
-        const shared = /** @type {const} */ ({ index: 4 })
+        const shared = 4
         /** @type {Definition} */
         const reached = ['define', shared, ['array', [['ref', alias]]], 'required']
         for (const width of /** @type {const} */ ([0, 1, 2])) {
@@ -115,7 +115,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(block, { statements: [], exit: ['yield', [1]] })
     },
     normalArmDefinitionsStayInOnePostLoopResultRegion: () => {
-        const shared = /** @type {const} */ ({ index: 4 })
+        const shared = 8
         /** @type {Definition} */
         const projected = ['define', alias, ['.', ['ref', state], 0], 'required']
         /** @type {Block} */
@@ -179,7 +179,7 @@ export const proof = /** @type {const} */ ({
         ])) { assertEq(resultBlockPlainLoopOf(source), null) }
     },
     singleInputNormalDefinitionsComposeWithExistingOrientation: () => {
-        const shared = /** @type {const} */ ({ index: 4 })
+        const shared = 9
         /** @type {Definition} */
         const projected = ['define', alias, ['.', ['ref', state], 0], 'required']
         /** @type {Block} */
@@ -233,7 +233,7 @@ export const proof = /** @type {const} */ ({
         ])) { assertEq(resultBlockPlainLoopOf(source), null) }
     },
     zeroInputNormalDefinitionsKeepTheExistingPlainOrientation: () => {
-        const shared = /** @type {const} */ ({ index: 4 })
+        const shared = 10
         /** @type {Block} */
         const continuing = { statements: [], exit: ['continue', target, []] }
         /** @type {Block} */
@@ -274,8 +274,8 @@ export const proof = /** @type {const} */ ({
         }
     },
     conditionalNormalResultsKeepSelectedRegionsAndExactTransfers: () => {
-        const shared = /** @type {const} */ ({ index: 4 })
-        const selected = /** @type {const} */ ({ index: 5 })
+        const shared = 11
+        const selected = 5
         /** @type {Definition} */
         const prefix = ['define', shared, ['array', [['ref', state]]], 'required']
         /** @type {Definition} */
@@ -395,7 +395,7 @@ export const proof = /** @type {const} */ ({
         ])) { assertEq(continueFirstPlainLoopOf(loop), null) }
     },
     multipleInputsPackSimultaneousValuesInEitherArm: () => {
-        const reached = /** @type {const} */ ({ index: 4 })
+        const reached = 12
         /** @type {Definition} */
         const projected = ['define', alias, ['.', ['ref', state], 0], 'required']
         /** @type {Definition} */
@@ -454,7 +454,7 @@ export const proof = /** @type {const} */ ({
     },
     independentCopiesFollowBodyReadOrder: () => {
         /** @type {import('../../types.ts').BindingId} */
-        const combined = { index: 4 }
+        const combined = 13
         /** @type {readonly import('../../types.ts').Definition[]} */
         const prefix = [
             ['define', alias, ['.', ['ref', state], 0], 'required'],
@@ -472,13 +472,13 @@ export const proof = /** @type {const} */ ({
     },
     schedulesCopiedDependenciesAtTheirFirstStepUse: () => {
         /** @type {BindingId} */
-        const dependent = { index: 4 }
+        const dependent = 14
         /** @type {BindingId} */
-        const local = { index: 5 }
+        const local = 15
         /** @type {BindingId} */
-        const selected = { index: 6 }
+        const selected = 6
         /** @type {BindingId} */
-        const updated = { index: 7 }
+        const updated = 7
         /** @type {readonly Definition[]} */
         const prefix = [
             ['define', alias, ['.', ['ref', state], 0], 'required'],
@@ -501,7 +501,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(plan?.iteration.step.exit, next.exit)
     },
     keepsConditionOnlyAllocationsAndTransitiveCopyDependencies: () => {
-        const projected = /** @type {const} */ ({ index: 4 })
+        const projected = 16
         const prefix = /** @type {Block['statements']} */ ([
             ['define', other, ['array', [['ref', state]]], 'required'],
             ['define', alias, ['ref', other], 'required'],

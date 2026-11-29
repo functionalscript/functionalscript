@@ -18,7 +18,7 @@ import { foldNodes } from '../../../js/ast/control/module.f.js'
 import { collisions } from '../../../js/ast/unique/module.f.js'
 
 /** @type {(index: number) => BindingId} */
-const id = index => ({ index })
+const id = index => index
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
 /** @type {(value: Value, statements?: readonly Statement[]) => Block} */
@@ -35,7 +35,7 @@ const source = (test, value, left = normal(), right = normal(), prefix = [], exi
 const branchOf = block => /** @type {Extract<Statement, readonly ['if', ...unknown[]]>} */ (block.statements.at(-1))
 /** The results every `if` statement joins, an arm's after its own. @type {(block: Block) => readonly number[]} */
 const results = block => block.statements.flatMap(statement => statement[0] !== 'if' ? []
-    : [...statement[1].map(binding => binding.index), ...results(statement[3]), ...results(statement[4])])
+    : [...statement[1].map(binding => binding), ...results(statement[3]), ...results(statement[4])])
 
 /** How many results each `if` statement of the block joins: unchanged where no arm gains a value. @type {(block: Block) => readonly number[]} */
 const joinedCounts = block => block.statements.flatMap(statement => statement[0] === 'if' ? [statement[1].length] : [])
@@ -103,7 +103,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     conditionalDependentsKeepSkippedInitializersUnevaluated: () => {
-        const condition = id(0), prerequisite = id(1), dependent = id(2)
+        const condition = id(10), prerequisite = id(11), dependent = id(12)
         const before = source(ref(condition), ['array', [selected(ref(condition), 7, 0), ref(dependent)]], normal(), normal(), [
             ['define', prerequisite, fail('selected'), 'lazy'],
             ['define', dependent, selected(ref(condition), ref(prerequisite), 0), 'lazy'],
@@ -115,7 +115,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     recursiveDemandsKeepTheOuterMemoAcrossLoopIterations: () => {
-        const condition = id(0), cell = id(1), step = id(2), previous = id(3), pair = id(4), chosen = id(5)
+        const condition = id(13), cell = id(14), step = id(15), previous = id(16), pair = id(17), chosen = id(18)
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const deferred = /** @type {Statement} */ (['define', cell, ['array', [7]], 'lazy'])
         const before = result(['array', [ref(chosen), ['===', ['.', ref(pair), 0], ['.', ref(pair), 1]]]], [
@@ -136,7 +136,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     laterRecipeNameShadowsKeepTheirOwnDeclarationValues: () => {
-        const condition = id(0), cell = id(1), chosen = id(2), used = id(3)
+        const condition = id(19), cell = id(20), chosen = id(21), used = id(22)
         const deferred = /** @type {Statement} */ (['define', cell, ['array', [9]], 'lazy'])
         const shadow = /** @type {Statement} */ (['define', cell, 3, 'required'])
         const consumer = /** @type {Statement} */ (['define', chosen, selected(ref(condition), 7, 0), 'required'])
@@ -155,7 +155,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     exclusiveRecoveryDoesNotAdvancePastEarlierTestOrArmWork: () => {
-        const condition = id(0), cell = id(1), local = id(2), chosen = id(3)
+        const condition = id(23), cell = id(24), local = id(25), chosen = id(26)
         const deferred = /** @type {Statement} */ (['define', cell, fail('later'), 'lazy'])
         const decision = /** @type {Statement} */ (['if', [], ref(condition), normal(), normal()])
         const consumer = /** @type {Statement} */ (['define', chosen, selected(ref(condition), 7, 0), 'required'])
@@ -180,7 +180,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     adjacentRequiredInitializersKeepOneConditionallyDemandedRecipe: () => {
-        const condition = id(0), cell = id(1), chosen = id(2), kept = id(3), later = id(4)
+        const condition = id(27), cell = id(28), chosen = id(29), kept = id(30), later = id(31)
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const call = /** @type {Value} */ (['()', ['function', { target: owner, parameters: [], rest: null, self: null, captures: [],
             body: { statements: [], exit: ['return', owner, ['array', [7]]] } }], []])
@@ -210,7 +210,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     requiredInitializerJoinsKeepAbruptOwnersAndExistingResults: () => {
-        const condition = id(0), kept = id(1), chosen = id(2)
+        const condition = id(32), kept = id(33), chosen = id(34)
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
         /** @type {readonly Exit[]} */
@@ -233,7 +233,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     requiredInitializerJoinsKeepEarlierWorkAndInterveningScopes: () => {
-        const condition = id(0), other = id(0), local = id(1), chosen = id(2)
+        const condition = id(35), other = id(36), local = id(37), chosen = id(38)
         const call = /** @type {Value} */ (['()', ref(other), []])
         const branch = /** @type {Statement} */ (['if', [], ref(condition), normal(), normal()])
         /** @type {readonly Block[]} */
@@ -249,7 +249,7 @@ export const proof = /** @type {const} */ ({
         for (const before of cases) { assertStructurallySame(joinedCounts(_joinResults(before)), joinedCounts(before)) }
     },
     repeatedTestsKeepTheValueAfterAResultShadowsTheirBinding: () => {
-        const condition = id(0), chosen = id(1)
+        const condition = id(39), chosen = id(40)
         const prefix = /** @type {Statement} */ (['define', condition, true, 'required'])
         const branch = /** @type {Statement} */ (['if', [condition], ref(condition), { statements: [], exit: ['yield', [false]] }, { statements: [], exit: ['yield', [true]] }])
         const value = selected(ref(condition), 7, 9)
@@ -263,7 +263,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     selectedValuesAndDeferredCapturesKeepTheirOuterArmScope: () => {
-        const condition = id(0), outer = id(1), chosen = id(2), recipe = id(3), capture = id(4)
+        const condition = id(41), outer = id(42), chosen = id(43), recipe = id(44), capture = id(45)
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         /** @type {readonly Statement[]} */
@@ -308,7 +308,7 @@ export const proof = /** @type {const} */ ({
         assertEq(assertOk(toData(assertOk(evaluate(after, condition, true)))), 9)
     },
     localizedRecipesKeepTheBindingValuesAtTheirDeclaration: () => {
-        const condition = id(0), outer = id(1), recipe = id(2), chosen = id(3), used = id(4)
+        const condition = id(46), outer = id(47), recipe = id(48), chosen = id(49), used = id(50)
         const deferred = /** @type {Statement} */ (['define', recipe, ['array', [ref(outer)]], 'lazy'])
         const prefix = /** @type {Statement} */ (['define', outer, 9, 'required'])
         const choice = /** @type {Statement} */ (['define', chosen, selected(ref(condition), 7, 0), 'required'])
@@ -333,7 +333,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     dependentRecipesDoNotCrossReboundPrefixValues: () => {
-        const condition = id(0), outer = id(1), selectedValue = id(2), dependent = id(3), chosen = id(4)
+        const condition = id(51), outer = id(52), selectedValue = id(53), dependent = id(54), chosen = id(55)
         const prefix = /** @type {Statement} */ (['define', outer, 9, 'required'])
         const recipe = /** @type {Statement} */ (['define', selectedValue, selected(ref(condition), 2, 3), 'lazy'])
         const following = /** @type {Statement} */ (['define', dependent, ['array', [ref(selectedValue), ref(outer)]], 'lazy'])
@@ -356,7 +356,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     laterDeclarationsDoNotCaptureEarlierBindingReads: () => {
-        const condition = id(0), outer = id(1), chosen = id(2), earlier = id(3)
+        const condition = id(56), outer = id(57), chosen = id(58), earlier = id(59)
         const prefix = /** @type {Statement} */ (['define', outer, 9, 'required'])
         const deferred = /** @type {Statement} */ (['define', outer, 3, 'lazy'])
         const consumer = /** @type {Statement} */ (['define', chosen, selected(ref(condition), 7, 0), 'required'])
@@ -377,7 +377,7 @@ export const proof = /** @type {const} */ ({
     },
     terminalLoopKeepsItsInternalNormalJoin: () => {
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const condition = id(0), parameter = id(1)
+        const condition = id(60), parameter = id(61)
         const branch = source(ref(condition), ['+', selected(ref(condition), 2, 3), ref(parameter)])
         assert(branch.exit[0] === 'yield')
         /** @type {Block} */
@@ -393,7 +393,7 @@ export const proof = /** @type {const} */ ({
         assertEq(after.exit[1].body.exit[0], 'continue')
     },
     normalResultsRetainOneContinuationAndAllocation: () => {
-        const condition = id(0), value = id(1), input = id(2)
+        const condition = id(62), value = id(63), input = id(64)
         const allocation = /** @type {Value} */ (['array', [7]])
         const payload = /** @type {Value} */ (['array', [ref(input), selected(ref(condition), ['.', ref(value), 0])]])
         const before = source(ref(condition), payload,
@@ -420,7 +420,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     everyExitKeepsItsOwnerAndFollowingValue: () => {
-        const condition = id(0)
+        const condition = id(65)
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         /** @type {readonly ((value: Value) => Exit)[]} */
@@ -434,7 +434,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     multipleResultsAndValuePrefixesRemainOrdered: () => {
-        const condition = id(0), kept = id(1)
+        const condition = id(66), kept = id(67)
         const prefix = /** @type {Statement} */ (['define', kept, 4, 'required'])
         const choice = /** @type {Value} */ (['if', ref(condition), result(ref(kept), [prefix]), { statements: [], exit: ['throw', 8] }])
         const after = _joinResults(source(ref(condition), ['array', [choice, selected(ref(condition), 9)]]))
@@ -445,7 +445,7 @@ export const proof = /** @type {const} */ ({
         assert(branch[3].exit[1][0] instanceof Array && branch[3].exit[1][0][0] === 'block')
     },
     unrelatedTestsAndEarlierWorkKeepTheirRegions: () => {
-        const condition = id(0), other = id(0)
+        const condition = id(68), other = id(69)
         const call = /** @type {Value} */ (['()', ref(other), []])
         for (const before of [
             source(ref(condition), selected(ref(other), 7)),
@@ -459,7 +459,7 @@ export const proof = /** @type {const} */ ({
     // alike, so a selection on one joins a statement on the other. A test
     // that holds a region, or differs anywhere, is another test.
     equalTestsAreTheSameTest: () => {
-        const condition = id(0), other = id(1)
+        const condition = id(70), other = id(71)
         /** @type {(test: Value, again: Value) => number} */
         const joined = (test, again) => branchOf(_joinResults(source(test, selected(again, 7))))[1].length
         const equal = /** @type {Value} */ (['===', ref(condition), 1])
@@ -482,7 +482,7 @@ export const proof = /** @type {const} */ ({
     // tests the same binding, and a join can put one inside an arm: the
     // block, and the arms, are joined again.
     joinsRunAgainAfterPlacementAndInsideJoinedArms: () => {
-        const condition = id(0), hidden = id(1), chosen = id(2), other = id(3)
+        const condition = id(72), hidden = id(73), chosen = id(74), other = id(75)
         const afterPlacement = result(ref(chosen), [
             ['define', hidden, ['array', [selected(ref(condition), 7, 8)]], 'lazy'],
             ['if', [], ref(condition), normal(), normal()],
@@ -511,7 +511,7 @@ export const proof = /** @type {const} */ ({
     // a block, one inside another's arm, and from the caller's supply where
     // one is given, in the order the joins are made.
     everyJoinTakesItsOwnResult: () => {
-        const condition = id(0), first = id(1), second = id(2), other = id(3)
+        const condition = id(76), first = id(77), second = id(78), other = id(79)
         const siblings = result(['array', [ref(first), ref(second)]], [
             ['if', [], ref(condition), normal(), normal()],
             ['define', first, selected(ref(condition), 1, 2), 'required'],
@@ -534,12 +534,12 @@ export const proof = /** @type {const} */ ({
         }
     },
     selectedResultsJoinPastAnExpansion: () => {
-        const condition = id(0), other = id(0)
+        const condition = id(80), other = id(81)
         const before = source(ref(condition), ['array', [['...', ref(other)], selected(ref(condition), 7)]])
         assertEq(branchOf(_joinResults(before))[1].length, 1)
     },
     opaqueValuesAndStatementRegionsKeepTheirOwners: () => {
-        const condition = id(0), local = id(1)
+        const condition = id(82), local = id(83)
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const fn = /** @type {Value} */ (['function', { target: owner, parameters: [], rest: null, self: null, captures: [{ binding: condition, value: ref(local) }], body: { statements: [], exit: ['return', owner, selected(ref(condition), 7)] } }])
         for (const value of [undefined, ref(local), fn, ['array', []]]) {
@@ -548,13 +548,13 @@ export const proof = /** @type {const} */ ({
         }
         const nested = source(ref(condition), selected(ref(condition), 7))
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const wrapped = result(0, [['define', local, 1, 'required'], ['block', [id(2)], nested], ['loop', { target, parameters: [], initial: [], results: [id(3)], body: { ...nested, exit: ['break', target, [selected(ref(condition), 7)]] } }]])
+        const wrapped = result(0, [['define', local, 1, 'required'], ['block', [id(84)], nested], ['loop', { target, parameters: [], initial: [], results: [id(85)], body: { ...nested, exit: ['break', target, [selected(ref(condition), 7)]] } }]])
         const after = _joinResults(wrapped)
         assertEq(after.statements.length, 3)
         assertStructurallySame(_joinResults(normal()), normal())
     },
     onlyOneArmsFirstReachedDemandBecomesRequired: () => {
-        const condition = id(0), value = id(1), first = id(2), second = id(3)
+        const condition = id(86), value = id(87), first = id(88), second = id(89)
         const recipe = /** @type {Statement} */ (['define', value, ['array', [7]], 'lazy'])
         const choice = selected(ref(condition), 7, ['.', ref(value), 0])
         const right = normal([['define', first, 1, 'required'], ['define', second, ['.', ref(value), 0], 'required']])
@@ -568,17 +568,17 @@ export const proof = /** @type {const} */ ({
         const afterDeferred = _joinResults(source(ref(condition), choice, normal(), normal([['define', first, ['array', []], 'lazy']]), [recipe]))
         assertEq(branchOf(afterDeferred)[4].statements.length, 2)
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const withLoop = normal([['loop', { target, parameters: [id(4)], initial: [ref(value)], results: [], body: { statements: [], exit: ['break', target, []] } }]])
+        const withLoop = normal([['loop', { target, parameters: [id(90)], initial: [ref(value)], results: [], body: { statements: [], exit: ['break', target, []] } }]])
         assertEq(branchOf(_joinResults(source(ref(condition), choice, normal(), withLoop, [recipe])))[4].statements[0][0], 'define')
     },
     lazyAndIndirectFirstUsesRetainMemoStorage: () => {
-        const condition = id(0), value = id(1), other = id(2), resultId = id(3)
+        const condition = id(91), value = id(92), other = id(93), resultId = id(94)
         const recipe = /** @type {Statement} */ (['define', value, ['array', [7]], 'lazy'])
         const reads = normal([['define', resultId, ref(value), 'lazy']])
-        const scoped = normal([['block', [id(4)], result(ref(value))]])
-        const guarded = normal([['if', [id(5)], ref(other), result(ref(value)), result(0)]])
+        const scoped = normal([['block', [id(95)], result(ref(value))]])
+        const guarded = normal([['if', [id(96)], ref(other), result(ref(value)), result(0)]])
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const inLoop = normal([['loop', { target, parameters: [], initial: [], results: [id(6)], body: { statements: [], exit: ['break', target, [ref(value)]] } }]])
+        const inLoop = normal([['loop', { target, parameters: [], initial: [], results: [id(97)], body: { statements: [], exit: ['break', target, [ref(value)]] } }]])
         for (const arm of [reads, scoped, guarded, inLoop]) {
             // The joined arm yields the value, so the arm reads it on every
             // path however it first reaches it: required at the arm's head,
@@ -589,7 +589,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     recipesRetainOneIdentityAtTheirFirstDemand: () => {
-        const condition = id(0), value = id(1), other = id(2)
+        const condition = id(98), value = id(99), other = id(100)
         const recipe = /** @type {Statement} */ (['define', value, ['array', [7]], 'lazy'])
         for (const before of [
             source(ref(condition), ['array', [ref(value), selected(ref(condition), ref(value))]], normal(), normal(), [recipe]),
@@ -604,7 +604,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     sharedSelectedResultsPrecedeFollowingCalls: () => {
-        const condition = id(0), value = id(1), chosen = id(2), called = id(3), callee = id(4), ignored = id(5)
+        const condition = id(101), value = id(102), chosen = id(103), called = id(104), callee = id(105), ignored = id(106)
         const recipe = /** @type {Statement} */ (['define', value, ['array', [7]], 'lazy'])
         const phi = /** @type {Statement} */ (['define', chosen, selected(ref(condition), ['.', ref(value), 0]), 'lazy'])
         const before = source(ref(condition), ref(chosen), normal([['if', [], ['===', ['.', ref(value), 0], 0], { statements: [], exit: ['throw', 9] }, normal()]]), normal(), [recipe, phi])
@@ -618,7 +618,7 @@ export const proof = /** @type {const} */ ({
         assertEq(branchOf(_joinResults(before))[1][0], chosen)
     },
     selectedRecipesCannotCrossEarlierUsesOrWork: () => {
-        const condition = id(0), other = id(1), chosen = id(2), used = id(3)
+        const condition = id(107), other = id(108), chosen = id(109), used = id(110)
         const phi = /** @type {Statement} */ (['define', chosen, selected(ref(condition), 7), 'lazy'])
         const base = source(ref(condition), ref(chosen), normal(), normal(), [phi])
         const afterEffect = /** @type {Block} */ ({ ...base, statements: [...base.statements, ['define', used, ['()', ref(other), []], 'required']] })
@@ -633,7 +633,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     followingTestsConsumeTheSelectedResult: () => {
-        const condition = id(0), chosen = id(1)
+        const condition = id(111), chosen = id(112)
         const phi = /** @type {Statement} */ (['define', chosen, selected(ref(condition), 7), 'lazy'])
         const base = source(ref(condition), 0, normal(), normal(), [phi])
         const after = _joinResults({ ...base, statements: [...base.statements, ['if', [], ['===', ref(chosen), 7], normal(), normal()]] })
@@ -663,7 +663,7 @@ export const proof = /** @type {const} */ ({
     // it stands: past a selected operand, but not through an optional step,
     // and not past a statement that can leave the block.
     recipesReadOnEveryPathAreRequiredWhereTheyStand: () => {
-        const condition = id(0), cell = id(1), callee = id(2), other = id(3)
+        const condition = id(113), cell = id(114), callee = id(115), other = id(116)
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const recipe = /** @type {Statement} */ (['define', cell, ['()', ref(callee), []], 'lazy'])
         const twice = /** @type {Value} */ (['array', [selected(ref(condition), ref(cell), 0), ref(cell)]])
@@ -740,7 +740,7 @@ export const proof = /** @type {const} */ ({
     // Every path that completes the block or leaves it reads the recipe: it
     // is required where it stands. A path that ends unread keeps it deferred.
     recipesReadOnEveryPathThatLeavesAreRequired: () => {
-        const condition = id(0), cell = id(1), callee = id(2), other = id(3), step = id(4), out = id(5)
+        const condition = id(117), cell = id(118), callee = id(119), other = id(120), step = id(121), out = id(122)
         const outer = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const target = /** @type {const} */ ({ kind: 'loop', index: 1 })
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
@@ -792,7 +792,7 @@ export const proof = /** @type {const} */ ({
     // other: a recipe that arm and what follows always read is required at
     // its head and handed out as a result. The path that leaves never meets it.
     recipesAreRequiredInTheArmThatGoesOn: () => {
-        const condition = id(0), cell = id(1), other = id(2), step = id(3), out = id(4), kept = id(5)
+        const condition = id(123), cell = id(124), other = id(125), step = id(126), out = id(127), kept = id(128)
         const target = /** @type {const} */ ({ kind: 'loop', index: 1 })
         const leaving = ending(['break', target, [5]])
         const reading = normal([['define', kept, ['array', [ref(cell)]], 'required']])
@@ -850,7 +850,7 @@ export const proof = /** @type {const} */ ({
     // one is no first demand of the value that holds the loop: a recipe
     // that fails is not met where no pass reads it.
     readsInsideLoopBodiesAreNoFirstDemand: () => {
-        const condition = id(0), cell = id(1), step = id(2), out = id(3), kept = id(4)
+        const condition = id(129), cell = id(130), step = id(131), out = id(132), kept = id(133)
         const target = /** @type {const} */ ({ kind: 'loop', index: 1 })
         const recipe = /** @type {Statement} */ (['define', cell, fail('unread'), 'lazy'])
         const body = /** @type {Block} */ ({
@@ -873,7 +873,7 @@ export const proof = /** @type {const} */ ({
     // its first demand, or at the arm's head where the arm reads it on every
     // path, a selection's test or both of its arms included.
     recipesAreCarriedIntoTheOneArmThatReadsThem: () => {
-        const condition = id(0), cell = id(1), callee = id(2), other = id(3), chosen = id(4), parameter = id(5)
+        const condition = id(134), cell = id(135), callee = id(136), other = id(137), chosen = id(138), parameter = id(139)
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const call = /** @type {Value} */ (['()', ref(callee), []])
         const recipe = /** @type {Statement} */ (['define', cell, call, 'lazy'])
@@ -951,7 +951,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     deferredPrefixesStillFailAcrossRegions: () => {
-        const condition = id(0), earlier = id(1), chosen = id(2), use = id(3), output = id(4)
+        const condition = id(140), earlier = id(141), chosen = id(142), use = id(143), output = id(144)
         const earlierRecipe = /** @type {Statement} */ (['define', earlier, fail('earlier'), 'lazy'])
         const choice = selected(ref(condition), fail('selected'), 0)
         const chosenRecipe = /** @type {Statement} */ (['define', chosen, choice, 'lazy'])
@@ -971,7 +971,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     operandBlocksRetainTheirFirstEvaluation: () => {
-        const condition = id(0), local = id(1), other = id(2)
+        const condition = id(145), local = id(146), other = id(147)
         for (const block of [
             result(selected(ref(condition), 7)),
             result(ref(local), [['define', local, selected(ref(condition), 7), 'required']]),
@@ -990,7 +990,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     deferredCaptureCallsStillFailAcrossFunctionBoundaries: () => {
-        const condition = id(0), earlier = id(1), chosen = id(2), closure = id(3), use = id(4), captureA = id(5), captureB = id(6)
+        const condition = id(148), earlier = id(149), chosen = id(150), closure = id(151), use = id(152), captureA = id(153), captureB = id(154)
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const throwOwner = /** @type {const} */ ({ kind: 'function', index: 1 })
         const thrower = /** @type {Value} */ (['function', { target: throwOwner, parameters: [], rest: null, self: null, captures: [], body: { statements: [], exit: ['throw', 'earlier'] } }])
@@ -1009,7 +1009,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     deferredDependencyChecksShareTheirVisitedBindings: () => {
-        const condition = id(0), shared = id(1), left = id(2), right = id(3), chosen = id(4), used = id(5)
+        const condition = id(155), shared = id(156), left = id(157), right = id(158), chosen = id(159), used = id(160)
         const before = source(ref(condition), ref(chosen), normal(), normal(), [
             ['define', shared, ['array', [7]], 'lazy'],
             ['define', left, ref(shared), 'lazy'], ['define', right, ref(shared), 'lazy'],
@@ -1049,7 +1049,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     existingJoinedBindingsStayAfterTheirDefiningArms: () => {
-        const condition = id(0), joined = id(1), later = id(2)
+        const condition = id(161), joined = id(162), later = id(163)
         const branch = /** @type {Statement} */ (['if', [joined], ref(condition), result(1), result(2)])
         const value = selected(ref(condition), ['+', ref(joined), 1], ['+', ref(joined), 2])
         const direct = result(value, [branch])
@@ -1064,7 +1064,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     dependentRecipesStayDeferredAfterRecoveredResults: () => {
-        const condition = id(0), joined = id(1), later = id(2), alias = id(3)
+        const condition = id(164), joined = id(165), later = id(166), alias = id(167)
         const prefix = /** @type {readonly Statement[]} */ ([
             ['define', joined, selected(ref(condition), 1, 2), 'lazy'],
             ['define', later, fail('deferred'), 'lazy'],

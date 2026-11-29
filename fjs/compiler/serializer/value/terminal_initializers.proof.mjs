@@ -17,12 +17,12 @@ const load = async length => {
     const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
     const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
     /** @type {readonly BindingId[]} */
-    const parameters = Array.from({ length }, (_, index) => ({ index }))
+    const parameters = Array.from({ length }, (_, index) => index)
     /** @type {readonly Value[]} */
     const initial = parameters.map(parameter => ['()', ['ref', parameter], []])
     /** @type {FastFunction} */
     const fn = { target: owner, parameters, rest: null, self: null, captures: [], body: {
-        statements: [], exit: ['loop', { target, parameters: parameters.map(parameter => ({ index: parameter.index + length })),
+        statements: [], exit: ['loop', { target, parameters: parameters.map(parameter => parameter + length),
             initial, results: [], body: { statements: [], exit: ['return', owner,
                 ['block', { statements: [], exit: ['return', owner, 7] }],
             ] } }],

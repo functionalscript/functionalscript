@@ -68,20 +68,23 @@ const converted = (root, shared, text, runtime) => {
     const a = analyzed[1]
     const invalid = functionError(a)
     if (invalid !== null) { return error([invalid, root]) }
-    const base = a.nodes.length + 0x100
-    const width = a.nodes.length + 0x20
     const params = a.nodes.flatMap((n, i) => n[0] === 'arg' && a.scope[Number(i)] === -1 ? [n[1] + 1] : [])
     const frames = a.nodes.flatMap((n, i) => n[0] === 'frame' && a.scope[Number(i)] === -1 ? [n[1] + 1] : [])
-    const parameters = generate(Math.max(0, ...params), i => ({ index: base + i }))
-    const captures = generate(Math.max(0, ...frames), i => ({ index: base + width + i }))
-    const args = { index: base + width * 2 }
-    const rest = { index: base + width * 2 + 1 }
-    const self = { index: base + width * 2 + 2 }
+    // The bindings supplied to the conversion are numbered downward from
+    // `-0x100`, one after another: `fromAnalysis` numbers what it makes
+    // from zero up and the few of its root from `-1` to `-5`, and
+    // `prepare` after them, so a supplied binding is no other's number.
+    const args = -0x100
+    const rest = args - 1
+    const self = args - 2
+    const parameters = generate(Math.max(0, ...params), i => args - 3 - i)
+    const captures = generate(Math.max(0, ...frames), i => args - 3 - parameters.length - i)
+    const base = args - 3 - parameters.length - captures.length
     const supplied = shared.flatMap(([node, name], i) => {
         // A supplied binding is a value of the fragment's own scope: the
         // same node inside a function body is that body's computation.
         const index = a.exps.findIndex((exp, j) => exp === node && a.scope[Number(j)] === -1)
-        return index === -1 ? [] : [{ index, binding: { index: base + width * 3 + i }, text: name }]
+        return index === -1 ? [] : [{ index, binding: base - i, text: name }]
     })
     /** @type {readonly External[]} */
     const external = [

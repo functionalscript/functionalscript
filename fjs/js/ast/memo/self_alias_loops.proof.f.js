@@ -19,16 +19,16 @@ const fixture = (kind, mode, capture) => {
     const nestedOwner = /** @type {const} */ ({ kind: 'function', index: 1 })
     const outer = /** @type {const} */ ({ kind: 'loop', index: 0 })
     const inner = /** @type {const} */ ({ kind: 'loop', index: 1 })
-    const self = /** @type {const} */ ({ index: 0 })
-    const alias = /** @type {const} */ ({ index: 1 })
-    const again = /** @type {const} */ ({ index: 2 })
-    const selected = /** @type {const} */ ({ index: 3 })
-    const cell = /** @type {const} */ ({ index: 4 })
-    const output = /** @type {const} */ ({ index: 5 })
-    const innerOutput = /** @type {const} */ ({ index: 6 })
-    const closure = /** @type {const} */ ({ index: 7 })
-    const captured = /** @type {const} */ ({ index: 8 })
-    const kept = /** @type {const} */ ({ index: 9 })
+    const self = 0
+    const alias = 1
+    const again = 2
+    const selected = 3
+    const cell = 4
+    const output = 5
+    const innerOutput = 6
+    const closure = 7
+    const captured = 8
+    const kept = 9
     /** @type {Value} */
     const comparison = ['===', capture ? ['()', ['ref', closure], []] : ['ref', again], ['ref', self]]
     /** @type {Value} */
@@ -94,11 +94,11 @@ const evaluate = (fn, selected) => assertOk(invoke(fn, selected))
 const shadowFixture = (kind, mode) => {
     const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
     const loop = /** @type {const} */ ({ kind: 'loop', index: 0 })
-    const self = /** @type {const} */ ({ index: 0 })
-    const alias = /** @type {const} */ ({ index: 1 })
-    const cell = /** @type {const} */ ({ index: 2 })
-    const output = /** @type {const} */ ({ index: 3 })
-    const selected = /** @type {const} */ ({ index: 4 })
+    const self = 11
+    const alias = 12
+    const cell = 13
+    const output = 14
+    const selected = 15
     /** @type {Value} */
     const comparison = ['===', ['ref', alias], ['ref', self]]
     /** @type {Block} */
@@ -179,10 +179,10 @@ export const proof = /** @type {const} */ ({
     initialOnlySelfRenamingSurvivesAnUnchangedOrdinaryLoop: () => {
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const self = /** @type {const} */ ({ index: 0 })
-        const state = /** @type {const} */ ({ index: 1 })
-        const output = /** @type {const} */ ({ index: 2 })
-        const callable = /** @type {const} */ ({ index: 3 })
+        const self = 16
+        const state = 17
+        const output = 18
+        const callable = 19
         /** @type {FastFunction} */
         const original = { target: owner, parameters: [], rest: null, self, captures: [], body: {
             statements: [['loop', { target, parameters: [state], initial: [['ref', self]], results: [output],
@@ -209,7 +209,7 @@ export const proof = /** @type {const} */ ({
         const source = shadowFixture('loop', 'required')
         const oldSelf = source.self
         assert(oldSelf !== null)
-        const unused = /** @type {const} */ ({ index: 8 })
+        const unused = 20
         /** @type {FastFunction} */
         const input = { ...source, body: { statements: [
             ['block', [], { statements: [], exit: ['return', source.target, 7] }],
@@ -234,7 +234,7 @@ export const proof = /** @type {const} */ ({
         const source = shadowFixture('block', 'required')
         const oldSelf = source.self
         assert(oldSelf !== null)
-        const result = /** @type {const} */ ({ index: 8 })
+        const result = 21
         /** @type {FastFunction} */
         const input = { ...source, body: { statements: [['define', result, ['block', {
             statements: [], exit: ['return', source.target, ['ref', oldSelf]],
@@ -261,7 +261,7 @@ export const proof = /** @type {const} */ ({
     blockResultsCannotReplaceTheEstablishedSelfAnchor: () => { checkShadow('block') },
     conditionalResultsCannotReplaceTheEstablishedSelfAnchor: () => { checkShadow('if') },
     aliasOnlyRewritingDoesNotRunDeferredPrefixes: () => {
-        const failed = /** @type {const} */ ({ index: 10 })
+        const failed = 10
         for (const mode of /** @type {const} */ (['required', 'lazy'])) {
             const original = fixture('lazy-loop', mode, true)
             const kept = original.body.statements.at(-1)

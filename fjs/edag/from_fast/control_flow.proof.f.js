@@ -33,7 +33,7 @@ const constant = value => {
 /** One fresh allocation is returned through two object properties. @type {(stop: boolean) => Value} */
 const objectFactory = stop => {
     const target = functionTarget()
-    const allocation = id()
+    const allocation = id(14)
     return func(target, [], block(['return', target, ['object', [
         [':', 'a', ref(allocation)], [':', 'b', stop], [':', 'c', ref(allocation)],
     ]]], [['define', allocation, ['array', [41]], 'required']]))
@@ -42,15 +42,15 @@ const objectFactory = stop => {
 /** @type {() => Value} */
 const duplicateArgument = () => {
     const target = functionTarget()
-    const value = id()
+    const value = id(15)
     return func(target, [value], block(['return', target, ['array', [ref(value), ref(value)]]]))
 }
 
 /** @type {() => Value} */
 const allocatedPair = () => {
     const target = functionTarget()
-    const value = id()
-    const allocation = id()
+    const value = id(16)
+    const allocation = id(17)
     return func(target, [value], block(['return', target, ['array', [ref(allocation), ref(allocation)]]], [
         ['define', allocation, ['array', [ref(value)]], 'required'],
     ]))
@@ -59,7 +59,7 @@ const allocatedPair = () => {
 /** @type {(tag: string) => Value} */
 const tagged = tag => {
     const target = functionTarget()
-    const value = id()
+    const value = id(18)
     return func(target, [value], block(['return', target, ['array', [tag, ref(value)]]]))
 }
 
@@ -73,10 +73,10 @@ const failing = () => {
 const multiState = () => {
     const target = functionTarget()
     const loop = loopTarget()
-    const left = id()
-    const right = id()
-    const first = id()
-    const second = id()
+    const left = id(19)
+    const right = id(20)
+    const first = id(21)
+    const second = id(22)
     return { target, parameters: [], rest: null, self: null, captures: [],
         body: block(['return', target, ['array', [ref(second), ref(first)]]], [
             ['loop', { target: loop, parameters: [left, right], initial: [0, 1], results: [first, second],
@@ -93,16 +93,16 @@ const multiState = () => {
 const snapshots = () => {
     const target = functionTarget()
     const loop = loopTarget()
-    const limit = id()
-    const round = id()
-    const left = id()
-    const right = id()
-    const held = id()
-    const created = id()
-    const captured = id()
-    const first = id()
-    const second = id()
-    const saved = id()
+    const limit = id(23)
+    const round = id(24)
+    const left = id(25)
+    const right = id(26)
+    const held = id(27)
+    const created = id(28)
+    const captured = id(29)
+    const first = id(30)
+    const second = id(31)
+    const saved = id(32)
     const closureTarget = functionTarget()
     const closure = func(closureTarget, [], block(['return', closureTarget, ref(captured)]), [{ binding: captured, value: ref(left) }])
     return { target, parameters: [limit], rest: null, self: null, captures: [],
@@ -123,13 +123,13 @@ const snapshots = () => {
 const returningLoop = () => {
     const target = functionTarget()
     const loop = loopTarget()
-    const limit = id()
-    const normal = id()
-    const early = id()
-    const state = id()
-    const first = id()
-    const second = id()
-    const result = id()
+    const limit = id(33)
+    const normal = id(34)
+    const early = id(35)
+    const state = id(36)
+    const first = id(37)
+    const second = id(38)
+    const result = id(39)
     return { target, parameters: [limit, normal, early], rest: null, self: null, captures: [],
         body: block(['return', target, ['()', ref(normal), [ref(result)]]], [
             ['loop', { target: loop, parameters: [state], initial: [0], results: [result],
@@ -148,12 +148,12 @@ const returningLoop = () => {
 const fallingSwitch = () => {
     const target = functionTarget()
     const region = loopTarget()
-    const tag = id()
-    const failLabel = id()
-    const selected = id()
-    const first = id()
-    const result = id()
-    const inner = id()
+    const tag = id(40)
+    const failLabel = id(41)
+    const selected = id(42)
+    const first = id(43)
+    const result = id(44)
+    const inner = id(45)
     /** @type {Value} */
     const laterLabel = ['if', ref(failLabel), block(['throw', 'unreached label']), block(['yield', [1]])]
     return { target, parameters: [tag, failLabel], rest: null, self: null, captures: [],
@@ -174,12 +174,12 @@ const switchInLoop = () => {
     const target = functionTarget()
     const outer = loopTarget()
     const region = loopTarget()
-    const count = id()
-    const total = id()
-    const next = id()
-    const contribution = id()
-    const rounds = id()
-    const result = id()
+    const count = id(46)
+    const total = id(47)
+    const next = id(48)
+    const contribution = id(49)
+    const rounds = id(50)
+    const result = id(51)
     /** @type {Loop} */
     const selected = { target: region, parameters: [], initial: [], results: [contribution],
         body: block(['break', region, [ref(next)]], [
@@ -203,11 +203,11 @@ const switchInLoop = () => {
 const conditionalLoop = () => {
     const target = functionTarget()
     const loop = loopTarget()
-    const limit = id()
-    const failBody = id()
-    const state = id()
-    const result = id()
-    const unused = id()
+    const limit = id(52)
+    const failBody = id(53)
+    const state = id(54)
+    const result = id(55)
+    const unused = id(56)
     return { target, parameters: [limit, failBody], rest: null, self: null, captures: [],
         body: block(['return', target, ref(result)], [
             ['loop', { target: loop, parameters: [state], initial: [0], results: [result], body: block(['yield', []], [
@@ -233,8 +233,8 @@ export const proof = /** @type {const} */ ({
     },
     establishedCallResultKeepsAllocationSharing: () => {
         const target = functionTarget()
-        const factory = id()
-        const local = id()
+        const factory = id(57)
+        const local = id(58)
         /** @type {FastFunction} */
         const fn = { target, parameters: [factory], rest: null, self: null, captures: [],
             body: block(['return', target, ['array', [['.', ref(local), 'a'], ['.', ref(local), 'c']]]], [

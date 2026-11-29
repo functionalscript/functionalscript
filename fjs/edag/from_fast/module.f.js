@@ -477,8 +477,8 @@ export const _prepareFunction = source => call(() => {
                     const matched = scalar !== null && scalarLoopOf(scalar) !== null ? null : invocationRootOf(normalized)
                     if (owning.root === null && matched === null) { return done(normalized) }
                     // the self a resolved root reads, where the function has none
-                    return bind(fresh(), index => done(owning.root !== null ? _directOwningInvocationRoot(normalized, owning.root.target, { index })
-                        : directInvocationRoot(normalized, assertNotNullish(matched), { index })))
+                    return bind(fresh(), self => done(owning.root !== null ? _directOwningInvocationRoot(normalized, owning.root.target, self)
+                        : directInvocationRoot(normalized, assertNotNullish(matched), self)))
                 })
             })))
 })
@@ -894,7 +894,7 @@ const contextFor = (node, environment, transfer, memoPrepared = false) => {
  * binding the tree declares or reads and every binding of its environment.
  * @type {(root: Value | Block, environment: Environment) => number}
  */
-const startOf = (root, environment) => environment.reduce((next, [binding]) => Math.max(next, binding.index + 1), after(root))
+const startOf = (root, environment) => environment.reduce((next, [binding]) => Math.max(next, binding + 1), after(root))
 
 /**
  * Lower a normalized expression, retaining distinct equal operation nodes.

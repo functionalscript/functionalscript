@@ -29,7 +29,7 @@ const shared = value => ['?:', true, value, value]
 export const proof = {
     terminalLoopAdmissionChecksItsBodyAndEntryValues: () => {
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const binding = /** @type {const} */ ({ index: 0 })
+        const binding = 0
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         /** @type {Block} */
         const body = { statements: [], exit: ['continue', target, [['ref', binding]]] }
@@ -53,7 +53,7 @@ export const proof = {
         const made = ['[]', [['arg', 0]]]
         const graph = assertOk(identityAnalysis(['=>', 1, [], made]))
         /** @type {(index: number) => Block} */
-        const deferred = index => ({ statements: [['define', { index }, ['array', []], 'lazy']], exit: ['yield', [0]] })
+        const deferred = index => ({ statements: [['define', index, ['array', []], 'lazy']], exit: ['yield', [0]] })
         assertEq(assertNotNullish(sourceRefusal(graph, deferred(1)))[1], made)
         assertEq(assertNotNullish(sourceRefusal(graph, deferred(100)))[1], null)
         /** @type {Exp} */
@@ -142,8 +142,8 @@ export const proof = {
     },
     /** Direct result regions carry values without creating a capture boundary. */
     regions: () => {
-        const first = { index: 0 }
-        const result = { index: 1 }
+        const first = 0
+        const result = 1
         /** @type {Block} */
         const fast = {
             statements: [

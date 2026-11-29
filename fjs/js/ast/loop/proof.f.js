@@ -8,10 +8,10 @@
 import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import { scalarLoopOf } from './module.f.js'
 
-const state = { index: 0 }
-const result = { index: 1 }
-const alias = { index: 2 }
-const other = { index: 3 }
+const state = 0
+const result = 1
+const alias = 2
+const other = 3
 const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
 /** @type {Block} */
 const done = { statements: [], exit: ['break', target, [['ref', state]]] }

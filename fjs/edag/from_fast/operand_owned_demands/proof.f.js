@@ -16,7 +16,7 @@ import { _deferred as deferred } from '../lazy_returns/proof.f.js'
 
 /** The selected declaration is wholly inside this value's loop region. @type {(initializer: Value) => Value} */
 export const _ownedLoopValue = initializer => {
-    const local = id(0), innerOutput = id(0), outerOutput = id(0)
+    const local = id(33), innerOutput = id(34), outerOutput = id(35)
     const outer = /** @type {const} */ ({ kind: 'loop', index: 0 })
     const inner = /** @type {const} */ ({ kind: 'loop', index: 0 })
     return ['block', result(ref(outerOutput), [['loop', {
@@ -42,7 +42,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     reachedOptionalArgumentSharesItsWhollyOwnedCell: () => {
-        const argument = id(0)
+        const argument = id(36)
         const identity = /** @type {Value} */ (['function', requiredFunction(ref(argument), [argument])])
         const value = evaluate(acrossLoop(['?.()', identity, [_ownedLoopValue(['array', [4]])]], lazy => ref(lazy), (lazy, loop) => ['array', [
             collectedMemo(ref(loop.results[0]), 1), collectedMemo(ref(loop.results[0])), ref(lazy),
@@ -99,7 +99,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     nestedOwnedCellsKeepPrerequisitesAndCapturedIterationValues: () => {
-        const prerequisite = id(0), local = id(0), alias = id(0), count = id(0), saved = id(0), output = id(0), captured = id(0)
+        const prerequisite = id(37), local = id(38), alias = id(39), count = id(40), saved = id(41), output = id(42), captured = id(43)
         const outer = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const inner = collectingMemo(['array', [ref(local), ref(alias)]], 2)
         const getter = /** @type {Value} */ (['function', { ...requiredFunction(ref(captured)), captures: [{ binding: captured, value: ref(local) }] }])
@@ -109,7 +109,7 @@ export const proof = /** @type {const} */ ({
                 ['define', local, ['array', [ref(prerequisite), ref(count)]], 'lazy'], ['define', alias, ref(local), 'lazy'], ['loop', inner],
             ]) })
         const argument = /** @type {Value} */ (['block', result(ref(output), [['define', prerequisite, ['array', [4]], 'lazy'], ['loop', loop]])])
-        const parameter = id(0), identity = /** @type {Value} */ (['function', requiredFunction(ref(parameter), [parameter])])
+        const parameter = id(44), identity = /** @type {Value} */ (['function', requiredFunction(ref(parameter), [parameter])])
         const value = evaluate(acrossLoop(['?.()', identity, [argument]], lazy => ref(lazy), lazy => {
             const previous = /** @type {Value} */ (['.', ref(lazy), 0])
             return ['array', [
@@ -129,7 +129,7 @@ export const proof = /** @type {const} */ ({
         assertEq(value[5][1], value[1])
     },
     functionCaptureValuesStayEagerInsideTheirSelectedRegion: () => {
-        const argument = id(0), captured = id(0)
+        const argument = id(45), captured = id(46)
         const identity = /** @type {Value} */ (['function', requiredFunction(ref(argument), [argument])])
         const skipped = /** @type {Value} */ (['function', { ...requiredFunction(ref(captured)),
             captures: [{ binding: captured, value: _ownedLoopValue(failed('skipped capture')) }],
@@ -152,9 +152,9 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledRecipe(['?.', ordinary, 'length'])), 0)
     },
     unusedRecipesAndUnselectedBranchesKeepOwnedCellsDeferred: () => {
-        const unused = id(0)
+        const unused = id(47)
         const argument = /** @type {Value} */ (['block', result(9, [['define', unused, _ownedLoopValue(failed('unused recipe')), 'lazy']])])
-        const parameter = id(0), identity = /** @type {Value} */ (['function', requiredFunction(ref(parameter), [parameter])])
+        const parameter = id(48), identity = /** @type {Value} */ (['function', requiredFunction(ref(parameter), [parameter])])
         assertEq(evaluate(calledRecipe(['?.()', identity, [argument]])), 9)
         assertStructurallySame(evaluate(calledRecipe(['array', [['...', ['?:', false,
             _ownedLoopValue(failed('unselected normal branch')), ['array', [9]],
@@ -164,7 +164,7 @@ export const proof = /** @type {const} */ ({
         ]]]])), [9])
     },
     selectedDirectDeclarationsExposeWithoutAFreeAliasOrLoop: () => {
-        const local = id(0), parameter = id(0)
+        const local = id(49), parameter = id(50)
         const identity = /** @type {Value} */ (['function', requiredFunction(ref(parameter), [parameter])])
         const argument = /** @type {Value} */ (['block', result(ref(local), [['define', local, mixed(false, ['array', [4]]), 'lazy']])])
         assertEq(evaluate(calledRecipe(['?.()', null, [argument]])), undefined)
@@ -172,7 +172,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledRecipe(['?.()', identity, [['block', result(ref(local), [['define', local, escape(7), 'lazy']])]]])), 7)
     },
     nestedEagerRegionsFindTheirExactOwnedOccurrences: () => {
-        const bound = id(0), state = id(0), output = id(0), parameter = id(0)
+        const bound = id(51), state = id(52), output = id(53), parameter = id(54)
         const selected = _ownedLoopValue(['array', [4]])
         const identity = /** @type {Value} */ (['function', requiredFunction(ref(parameter), [parameter])])
         const test = _ownedLoopValue(['block', result(true)])
@@ -197,7 +197,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     sharedOperandSyntaxKeepsDistinctReachedDeclarationOccurrences: () => {
-        const left = id(0), right = id(0)
+        const left = id(55), right = id(56)
         const pair = /** @type {Value} */ (['function', requiredFunction(['array', [ref(left), ref(right)]], [left, right])])
         const shared = _ownedLoopValue(['array', [4]])
         const value = evaluate(acrossLoop(['?.()', pair, [shared, shared]], lazy => ref(lazy), (lazy, loop) => ['array', [
@@ -210,7 +210,7 @@ export const proof = /** @type {const} */ ({
         assert(value[0][0] !== value[0][1])
     },
     owningFunctionMetadataAndSharingSurviveSevenGraphs: () => {
-        const argument = id(0), rest = id(0), self = id(0), captured = id(0), lazy = id(0), parameter = id(0)
+        const argument = id(57), rest = id(58), self = id(59), captured = id(60), lazy = id(61), parameter = id(62)
         const identity = /** @type {Value} */ (['function', requiredFunction(ref(parameter), [parameter])])
         const initializer = /** @type {Value} */ (['?.()', identity, [_ownedLoopValue(['array', [ref(argument), ref(captured), ref(rest), ['===', ref(self), ref(self)]]])]])
         const loop = collectingMemo(ref(lazy), 2)

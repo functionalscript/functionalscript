@@ -158,7 +158,7 @@ const flows = (root, known = emptyMap) => {
             continue
         }
         const [, node, own] = visit
-        let next = own.ids.reduce((next, id) => Math.max(next, id.index + 1), 0)
+        let next = own.ids.reduce((next, id) => Math.max(next, id + 1), 0)
         let returns = own.returns
         let loops = own.loops
         /** @type {List<_Flow>} */
@@ -186,7 +186,7 @@ const flows = (root, known = emptyMap) => {
 }
 
 /** @type {(next: number, count: number) => readonly BindingId[]} */
-const fresh = (next, count) => generate(count, index => ({ index: next + index }))
+const fresh = (next, count) => generate(count, index => next + index)
 
 /** Whether statements in this region physically write one of its slots. @type {(block: Block, id: BindingId) => boolean} */
 const writes = (block, id) => {

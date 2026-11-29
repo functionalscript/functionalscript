@@ -126,7 +126,7 @@ export const proof = {
         roundTrip(selected)
         const a = assertOk(identityAnalysis(selected))
         const owner = a.nodes.findIndex(node => node[0] === 'group')
-        const binding = { index: 10 }
+        const binding = 10
         assertStructurallySame(fromAnalysis(a, [[owner, binding]]).exit, ['yield', [['.', ['ref', binding], 0]]])
         assertEq(functionFromAnalysis(a, /** @type {readonly ['#', number]} */ (a.root)[1]).target.member, 0)
         const shared = /** @type {const} */ (['[]', []])
@@ -379,17 +379,17 @@ export const proof = {
         roundTrip(['=>', 1, [], ['?:', true, call(['throw', 1]), ['arg', 0]]])
     },
     externalFragments: () => {
-        const binding = { index: 0 }
+        const binding = 0
         const a = assertOk(identityAnalysis(['[]', []]))
         const index = /** @type {readonly ['#', number]} */ (a.root)[1]
         const fast = fromAnalysis(a, [[index, binding]])
         assertEq(/** @type {Extract<Block['exit'], readonly ['yield', readonly Value[]]>} */ (fast.exit)[1][0] instanceof Array, true)
         assertStructurallySame(fromFast(fast, [[binding, 7]]), 7)
-        const parameters = [{ index: 1 }]
-        const rest = { index: 2 }
-        const self = { index: 3 }
-        const captures = [{ index: 4 }]
-        const args = { index: 5 }
+        const parameters = [1]
+        const rest = 2
+        const self = 3
+        const captures = [4]
+        const args = 5
         for (const [graph, expected] of /** @type {readonly (readonly [Exp, BindingId])[]} */ ([
             [['arg', 0], parameters[0]], [['rest'], rest], [['self'], self], [['frame', 0], captures[0]], [['args'], args],
         ])) {

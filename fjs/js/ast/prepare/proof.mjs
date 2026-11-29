@@ -12,7 +12,7 @@ import { prepare, prepareFunction } from './module.f.js'
 import { functionStringify } from '../serializer/module.f.js'
 
 /** @type {(index: number) => BindingId} */
-const id = index => ({ index })
+const id = index => index
 
 /** @type {(fn: FastFunction) => (...args: readonly unknown[]) => any} */
 const compile = fn => Function(`"use strict";return (${functionStringify(prepareFunction(fn))});`)()

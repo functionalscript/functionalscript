@@ -119,8 +119,8 @@ separate features.
 normalization into immutable FAST values. It keeps one required initializer,
 creates fresh versions for assignments, and supplies explicit loop inputs and
 results. A const snapshot retains its own source identity even when its current
-value is another declaration's value. FAST references name binding objects,
-whose numeric indices are presentation metadata; separate equal operations stay
+value is another declaration's value. FAST references name bindings by number,
+unique within a tree; separate equal operations stay
 separate unless they refer to one established binding.
 
 Object literals retain their ordered member and spread entries, so repeated

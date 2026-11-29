@@ -31,9 +31,9 @@ const evaluated = (fn, args = []) => assertOk(toData(assertOk(called(fn, args)))
  * @type {(fn: FastFunction, args: readonly Value[]) => unknown}
  */
 const twice = (fn, args) => {
-    const callee = /** @type {const} */ ({ index: 0 })
-    const first = /** @type {const} */ ({ index: 0 })
-    const second = /** @type {const} */ ({ index: 0 })
+    const callee = 51
+    const first = 52
+    const second = 53
     return data({
         statements: [
             ['define', callee, ['function', fn], 'required'],
@@ -84,7 +84,7 @@ export const proof = /** @type {const} */ ({
     },
     restDemandsKeepFreshArraysAndRepeatedReadIdentity: () => {
         const { rest, restOnly } = _fixtures()
-        const result = /** @type {const} */ ({ index: 0 })
+        const result = 54
         const value = ref(result)
         const values = data({
             statements: [['define', result, ['()', ['function', rest], [3, null, ['array', [9]], 7]], 'required']],

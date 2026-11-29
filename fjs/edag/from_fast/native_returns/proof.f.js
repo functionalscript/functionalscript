@@ -26,7 +26,7 @@ export const wrappers = value => [value, ['block', result(value)], [',', [0, val
 
 export const proof = /** @type {const} */ ({
     lazyInitializerReturnsAtDemand: () => {
-        const lazy = id(0)
+        const lazy = id(33)
         assertEq(evaluate(calledFunction({ target, parameters: [], rest: null, self: null, captures: [],
             body: body(['return', target, ref(lazy)], [['define', lazy, ['()', ['slice'], [escape()]], 'lazy']]) })), 7)
     },
@@ -56,7 +56,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     calleePrefixFailsBeforeLaterReturn: () => {
-        const before = id(0)
+        const before = id(34)
         const callee = /** @type {Value} */ (['block', result(['Number.isInteger'], [
             ['define', before, failed('callee prefix'), 'required'],
         ])])
@@ -72,7 +72,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(requiredFunction(['()', ['charCodeAt'], ['abc', ['...', escape('spread operand')]]]))), 'spread operand')
     },
     normalIntrinsicAndHelperCalls: () => {
-        const stop = id(0)
+        const stop = id(35)
         for (const callee of wrappers(['slice'])) {
             const fn = requiredFunction(['()', callee, ['abcd', mixed(ref(stop), 1), 3]], [stop])
             assertEq(evaluate(calledFunction(fn, [false])), 'bc')
@@ -85,7 +85,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(requiredFunction(['()', ['hasEntry'], [receiver, mixed(false, 'missing')]]))), false)
     },
     resolvedStaticBodyGetsNormalArguments: () => {
-        const stop = id(0)
+        const stop = id(36)
         const runtime = staticRuntime(['=>', 2, [], ['[]', [['arg', 0], ['arg', 1], ['===', ['self'], ['self']], ['rest']]]])
         for (const callee of wrappers(['Object.is'])) {
             const fn = requiredFunction(['()', callee, [1, ['...', ['array', [mixed(ref(stop), 2), 3, 4]]]]], [stop])
@@ -96,7 +96,7 @@ export const proof = /** @type {const} */ ({
         assertEq(failure(normal, throwingCall), 'native invocation')
     },
     returningCalleeSkipsArguments: () => {
-        const stop = id(0)
+        const stop = id(37)
         const callee = /** @type {Value} */ (['if', ref(stop), body(['return', target, 'callee return']), result(['slice'])])
         const fn = requiredFunction(['()', callee, [mixed(false, 'abcd'), 1, 3]], [stop])
         assertEq(evaluate(calledFunction(fn, [false])), 'bc')
@@ -105,7 +105,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(requiredFunction(['()', terminal, [failed('skipped callee argument')]]))), 9)
     },
     callerAndInitializerMemoIdentity: () => {
-        const stop = id(0), caller = id(0), selected = id(0), local = id(0), output = id(0)
+        const stop = id(38), caller = id(39), selected = id(40), local = id(41), output = id(42)
         const runtime = staticRuntime(['=>', 2, [], ['arg', 0]])
         const returned = /** @type {Value} */ (['array', [ref(selected), ref(selected), ref(caller)]])
         const fn = /** @type {FastFunction} */ ({ target, parameters: [stop], rest: null, self: null, captures: [],
@@ -125,7 +125,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     iterationReturnKeepsEscapedCaptureLifetime: () => {
-        const count = id(0), local = id(0), captured = id(0), output = id(0), dead = id(0)
+        const count = id(43), local = id(44), captured = id(45), output = id(46), dead = id(47)
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const getter = /** @type {Value} */ (['function', { target: owner, parameters: [], rest: null, self: null,
             captures: [{ binding: captured, value: ref(local) }], body: body(['return', owner, ['array', [ref(captured), ref(captured)]]]),
@@ -139,7 +139,7 @@ export const proof = /** @type {const} */ ({
             ]) })
         const fn = /** @type {FastFunction} */ ({ target, parameters: [], rest: null, self: null, captures: [],
             body: body(['return', target, ref(output)], [['loop', loop]]) })
-        const factory = id(0), first = id(0), second = id(0)
+        const factory = id(48), first = id(49), second = id(50)
         const value = evaluate(fromFast(result(['array', [['()', ref(first), []], ['()', ref(second), []]]], [
             ['define', factory, ['function', fn], 'required'],
             ['define', first, ['()', ref(factory), []], 'required'], ['define', second, ['()', ref(factory), []], 'required'],
@@ -151,7 +151,7 @@ export const proof = /** @type {const} */ ({
         assert(value[0][0] !== value[1][0])
     },
     metadataAndStableRoundTrips: () => {
-        const stop = id(0), argument = id(0), rest = id(0), self = id(0), captured = id(0), output = id(0)
+        const stop = id(51), argument = id(52), rest = id(53), self = id(54), captured = id(55), output = id(56)
         const runtime = staticRuntime(['=>', 2, [], ['[]', [['arg', 0], ['arg', 1]]]])
         const returned = /** @type {Value} */ (['array', [ref(captured), ref(captured), ref(rest)]])
         const fn = /** @type {FastFunction} */ ({ target, parameters: [stop, argument], rest, self,

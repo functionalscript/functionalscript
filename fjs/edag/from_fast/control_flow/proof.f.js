@@ -7,16 +7,16 @@ import { assert, assertEq, assertStructurallySame } from '../../../asserts/modul
 import { _controlFlowFunctions, block, func, functionTarget, id, ref } from './module.f.js'
 
 export const proof = /** @type {const} */ ({
-    // Equal indices, distinct identities: FAST tells bindings and targets
-    // apart by identity, so each call is a new one.
+    // A binding is the number it is given. A target is still told apart
+    // by identity, so each call makes a new one.
     identities: () => {
-        assertStructurallySame(id(), { index: 0 })
-        assert(id() !== id())
+        assertEq(id(3), 3)
+        assert(id(3) === id(3) && id(3) !== id(4))
         assertStructurallySame(functionTarget(), { kind: 'function', index: 0 })
         assert(functionTarget() !== functionTarget())
     },
     builders: () => {
-        const binding = id()
+        const binding = id(0)
         const target = functionTarget()
         assertStructurallySame(ref(binding), ['ref', binding])
         // a block with no statements unless given some

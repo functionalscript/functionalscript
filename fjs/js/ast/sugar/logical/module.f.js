@@ -32,7 +32,7 @@ const choice = (tag, read, right) => {
  *
  * @type {(tag: LogicalTag, left: Value, right: Value, id?: BindingId) => Value}
  */
-export const logicalValue = (tag, left, right, id = { index: 0 }) => {
+export const logicalValue = (tag, left, right, id = 0) => {
     if (left instanceof Array && left[0] === 'ref') { return choice(tag, left, right) }
     return ['block', { statements: [['define', id, left, 'required']], exit: ['yield', [choice(tag, ['ref', id], right)]] }]
 }

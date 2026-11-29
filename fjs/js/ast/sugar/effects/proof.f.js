@@ -12,7 +12,7 @@ export const proof = {
         for (const value of /** @type {readonly SourceValue[]} */ ([undefined, null, false, 0, '', 0n])) {
             assertEq(size(writes(value, emptyMap)), 0)
         }
-        const id = /** @type {BindingId} */ ({ index: 0 })
+        const id = 0
         const reference = /** @type {const} */ (['ref', id])
         const indexed = writes(reference, emptyMap)
         assertEq(size(indexed), 1)
@@ -20,10 +20,10 @@ export const proof = {
         assertEq(mapHas(indexed, /** @type {const} */ (['ref', id])), false)
     },
     patternDefaultsContributeOnlyWhenTheirRegionRuns: () => {
-        const id = /** @type {BindingId} */ ({ index: 0 })
+        const id = 0
         const selected = /** @type {SourceBlock} */ ({ statements: [['write', id, 1]], exit: ['yield', 2] })
         const fallback = /** @type {SourceValue} */ (['block', selected])
-        const plan = /** @type {const} */ ({ reads: [{ source: null, spread: false }, { source: [0, 'a'], spread: false, default: { value: fallback } }], ids: [{ index: 1 }, { index: 2 }] })
+        const plan = /** @type {const} */ ({ reads: [{ source: null, spread: false }, { source: [0, 'a'], spread: false, default: { value: fallback } }], ids: [1, 2] })
         const root = /** @type {SourceBlock} */ ({ statements: [['initialize', plan, ['object', []]]], exit: ['yield', 0] })
         const indexed = writes(root, emptyMap)
         assertStructurallySame(mapGet(indexed, root), [id])
@@ -35,9 +35,9 @@ export const proof = {
         assertStructurallySame(mapGet(behind, held), [])
     },
     forOfInputAndBodyContributeWrites: () => {
-        const inputId = /** @type {BindingId} */ ({ index: 0 })
-        const bodyId = /** @type {BindingId} */ ({ index: 1 })
-        const item = /** @type {BindingId} */ ({ index: 2 })
+        const inputId = 0
+        const bodyId = 1
+        const item = 2
         const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         const input = /** @type {SourceBlock} */ ({ statements: [['write', inputId, 1]], exit: ['yield', ['array', [2]]] })
         const body = /** @type {SourceBlock} */ ({ statements: [['write', bodyId, ['ref', item]]], exit: ['yield', undefined] })
@@ -49,7 +49,7 @@ export const proof = {
         assertEq(mapGet(indexed, root)?.includes(bodyId), true)
     },
     forUpdatesContributeToNormalAndTerminalLoopEffects: () => {
-        const id = /** @type {BindingId} */ ({ index: 0 })
+        const id = 0
         const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         const body = /** @type {SourceBlock} */ ({ statements: [], exit: ['yield', undefined] })
         const step = /** @type {SourceBlock} */ ({ statements: [['compound-write', id, '+', 1]], exit: ['yield', undefined] })
@@ -64,8 +64,8 @@ export const proof = {
         }
     },
     compoundTargetsAndOperandsContributeWrites: () => {
-        const x = /** @type {BindingId} */ ({ index: 0 })
-        const y = /** @type {BindingId} */ ({ index: 1 })
+        const x = 0
+        const y = 1
         const operand = /** @type {SourceBlock} */ ({ statements: [['compound-write', y, '+', 2]], exit: ['yield', 3] })
         const body = /** @type {SourceBlock} */ ({ statements: [['compound-write', x, '+', ['block', operand]]], exit: ['yield', 0] })
         const indexed = writes(body, emptyMap)
@@ -73,9 +73,9 @@ export const proof = {
         assertStructurallySame(mapGet(indexed, body), [x, y])
     },
     distinctIdsKeepFirstWriteOrder: () => {
-        const a = /** @type {BindingId} */ ({ index: 0 })
-        const b = /** @type {BindingId} */ ({ index: 1 })
-        const otherA = /** @type {BindingId} */ ({ index: 0 })
+        const a = 0
+        const b = 1
+        const otherA = 2
         const first = /** @type {SourceBlock} */ ({ statements: [['write', b, 1]], exit: ['yield', 0] })
         const second = /** @type {SourceBlock} */ ({ statements: [['write', otherA, 1]], exit: ['yield', 0] })
         const root = /** @type {SourceBlock} */ ({
@@ -91,8 +91,8 @@ export const proof = {
         assertEq(found?.[2], b)
     },
     regionsAndInvocationBoundaries: () => {
-        const x = /** @type {BindingId} */ ({ index: 0 })
-        const y = /** @type {BindingId} */ ({ index: 1 })
+        const x = 0
+        const y = 1
         const target = /** @type {FunctionTarget} */ ({ kind: 'function', index: 0 })
         const loop = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         const empty = /** @type {SourceBlock} */ ({ statements: [], exit: ['yield', 0] })
@@ -124,12 +124,12 @@ export const proof = {
         assertStructurallySame(mapGet(indexed, terminalSwitch), [x])
     },
     ordinaryCallsDoNotExecuteHeldBodies: () => {
-        const id = /** @type {BindingId} */ ({ index: 0 })
+        const id = 0
         const value = /** @type {SourceValue} */ (['()', ['ref', id], [0]])
         assertStructurallySame(mapGet(writes(value, emptyMap), value), [])
     },
     terminalBodiesAreIndexedBehindTheirInvocationBoundary: () => {
-        const id = /** @type {BindingId} */ ({ index: 0 })
+        const id = 0
         const target = /** @type {FunctionTarget} */ ({ kind: 'function', index: 0 })
         const loop = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         const body = /** @type {SourceBlock} */ ({ statements: [['compound-write', id, '+', 1]], exit: ['yield', 0] })

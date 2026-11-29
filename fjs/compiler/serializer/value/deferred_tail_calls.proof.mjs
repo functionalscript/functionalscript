@@ -107,8 +107,8 @@ export const proof = /** @type {const} */ ({
     },
     conditionalFirstDemandsKeepSkippedCallsSharedValuesAndOwningReturns: async () => {
         const target = /** @type {const} */ ({ kind: 'function', index: 0 })
-        const ready = { index: 0 }, callback = { index: 0 }, previous = { index: 0 }
-        const shared = { index: 0 }, chosen = { index: 0 }
+        const ready = 51, callback = 52, previous = 53
+        const shared = 54, chosen = 55
         /** @type {(binding: BindingId) => Value} */
         const ref = binding => ['ref', binding]
         /** @type {(value: Value) => Block} */

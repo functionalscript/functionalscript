@@ -20,7 +20,7 @@ import { prepare } from './module.f.js'
 import { generate } from '../../../types/array/module.f.js'
 
 /** @type {(index: number) => BindingId} */
-const id = index => ({ index })
+const id = index => index
 
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
@@ -34,7 +34,7 @@ const normalInnerDecision = inverted => {
     const entries = generate(4, index => id(index))
     const parameters = entries.map((_, index) => id(index))
     const [selected, stop, work, operation] = parameters
-    const joined = id(4), ignored = id(5), output = id(6)
+    const joined = id(14), ignored = id(15), output = id(16)
     /** @type {Block} */
     const alternative = { statements: [], exit: inverted ? ['return', owner, 42] : ['yield', []] }
     /** @type {FastFunction} */
@@ -57,7 +57,7 @@ const normalInnerDecision = inverted => {
 const source = single => {
     const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
     const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-    const left = id(0), right = id(1), first = id(2), second = id(3)
+    const left = id(17), right = id(18), first = id(19), second = id(20)
     /** @type {FastFunction} */
     const fn = {
         target: owner, parameters: [], rest: null, self: null, captures: [],
@@ -138,7 +138,7 @@ export const proof = /** @type {const} */ ({
     zeroInputNonreturningLoopKeepsItsStatelessSpelling: () => {
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const output = id(0)
+        const output = id(21)
         /** @type {Block} */
         const root = { statements: [], exit: ['yield', [['function', {
             target: owner, parameters: [], rest: null, self: null, captures: [],

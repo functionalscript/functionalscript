@@ -21,7 +21,7 @@ const wrapped = value => wrappers(value).slice(1)
 
 /** @type {(value: Value) => Value} */
 const identityMember = value => {
-    const argument = id(0)
+    const argument = id(33)
     const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
     const fn = /** @type {Value} */ (['function', { target: owner, parameters: [argument], rest: null, self: null, captures: [],
         body: body(['return', owner, ref(argument)]),
@@ -31,13 +31,13 @@ const identityMember = value => {
 
 export const proof = /** @type {const} */ ({
     lazyInitializerReturnsAtDemand: () => {
-        const lazy = id(0)
+        const lazy = id(34)
         assertEq(evaluate(calledFunction({ target, parameters: [], rest: null, self: null, captures: [],
             body: body(['return', target, ref(lazy)], [['define', lazy, ['()', ['block', result(identityMember(0))], [escape()]], 'lazy']]) })), 7)
     },
     wrappedOwnCallableArgumentsReturn: () => {
         for (const callee of wrapped(identityMember(0))) {
-            const stop = id(0)
+            const stop = id(35)
             const fn = requiredFunction(['()', callee, [mixed(ref(stop), 9), failed('skipped call tail')]], [stop])
             assertEq(evaluate(calledFunction(fn, [true])), 7)
             assertEq(failure(calledFunction(fn, [false])), 'skipped call tail')
@@ -113,7 +113,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     reachedReceiverKeyAndPrefixFailuresPrecedeArgumentReturn: () => {
-        const prefix = id(0)
+        const prefix = id(36)
         const callee = /** @type {Value} */ (['block', result(identityMember(0), [['define', prefix, failed('callee prefix'), 'required']])])
         assertEq(failure(calledFunction(requiredFunction(['()', callee, [escape()]]))), 'callee prefix')
         for (const callee of wrapped(['.', failed('receiver'), ['Number', escape('key return')]])) {
@@ -140,7 +140,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     selectedMemberNativeAndBareArms: () => {
-        const selected = id(0), argument = id(0)
+        const selected = id(37), argument = id(38)
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const bare = /** @type {Value} */ (['function', { target: owner, parameters: [argument], rest: null, self: null, captures: [],
             body: body(['return', owner, ref(argument)]),
@@ -172,7 +172,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     callerMemoAndReturnedIdentity: () => {
-        const stop = id(0), caller = id(0), selected = id(0), local = id(0), output = id(0)
+        const stop = id(39), caller = id(40), selected = id(41), local = id(42), output = id(43)
         const returned = /** @type {Value} */ (['array', [ref(selected), ref(selected), ref(caller)]])
         const fn = /** @type {FastFunction} */ ({ target, parameters: [stop], rest: null, self: null, captures: [],
             body: body(['return', target, ['array', [ref(output), ref(selected), ref(caller)]]], [
@@ -191,7 +191,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     iterationCaptureOutlivesWrappedCallReturn: () => {
-        const count = id(0), local = id(0), captured = id(0), output = id(0), dead = id(0)
+        const count = id(44), local = id(45), captured = id(46), output = id(47), dead = id(48)
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const getter = /** @type {Value} */ (['function', { target: owner, parameters: [], rest: null, self: null,
             captures: [{ binding: captured, value: ref(local) }], body: body(['return', owner, ['array', [ref(captured), ref(captured)]]]),
@@ -205,7 +205,7 @@ export const proof = /** @type {const} */ ({
             ]) })
         const fn = /** @type {FastFunction} */ ({ target, parameters: [], rest: null, self: null, captures: [],
             body: body(['return', target, ref(output)], [['loop', loop]]) })
-        const factory = id(0), first = id(0), second = id(0)
+        const factory = id(49), first = id(50), second = id(51)
         const value = evaluate(fromFast(result(['array', [['()', ref(first), []], ['()', ref(second), []]]], [
             ['define', factory, ['function', fn], 'required'],
             ['define', first, ['()', ref(factory), []], 'required'], ['define', second, ['()', ref(factory), []], 'required'],
@@ -217,7 +217,7 @@ export const proof = /** @type {const} */ ({
         assert(value[0][0] !== value[1][0])
     },
     metadataAndStableRoundTrips: () => {
-        const stop = id(0), argument = id(0), rest = id(0), self = id(0), captured = id(0), output = id(0)
+        const stop = id(52), argument = id(53), rest = id(54), self = id(55), captured = id(56), output = id(57)
         const returned = /** @type {Value} */ (['array', [ref(captured), ref(captured), ref(rest)]])
         const fn = /** @type {FastFunction} */ ({ target, parameters: [stop, argument], rest, self,
             captures: [{ binding: captured, value: ['array', [4]] }],

@@ -22,7 +22,7 @@ import { functionStringify, render, renderModule, stringify } from './module.f.j
 import { generate } from '../../../types/array/module.f.js'
 
 /** @type {(index: number) => BindingId} */
-const id = index => ({ index })
+const id = index => index
 
 /** @type {(value: Value) => Block} */
 const yielding = value => ({ statements: [], exit: ['yield', [value]] })

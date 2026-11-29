@@ -14,7 +14,7 @@ import {
 } from './module.f.js'
 
 /** A source binding of a given number. @type {(index: number) => BindingId} */
-const sourceBinding = index => ({ index })
+const sourceBinding = index => index
 
 /** A declaration token with a distinct diagnostic position. @type {(name: string, column: number) => ModuleTokenWithMetadata} */
 const token = (name, column) => ({ token: { kind: 'id', value: name }, metadata: { path: '/scope.f.js', line: 1, column }, newline: false })
@@ -33,7 +33,7 @@ const capture = (id, escaped, written) => ({
 export const proof = {
     nestedGroupsAreRestoredWithTheirEnclosingScope: () => {
         const a = [sourceBinding(0), sourceBinding(1)]
-        const b = [sourceBinding(0), sourceBinding(1)]
+        const b = [sourceBinding(2), sourceBinding(3)]
         const root = _moduleScope()
         const inner = { ..._regionScope(root, empty, null), groups: [a] }
         const first = _restoredScope(inner, false)
@@ -43,10 +43,10 @@ export const proof = {
     },
     bindingsAreFreshAndTraceBatchesKeepSourceOrder: () => {
         const first = sourceBinding(0)
-        const sameIndex = sourceBinding(0)
         const second = sourceBinding(1)
-        assertEq(first.index, sameIndex.index)
-        assert(first !== sameIndex)
+        // a binding is its number: one number, one binding
+        assertEq(first, sourceBinding(0))
+        assert(first !== second)
         const root = _moduleScope()
         assertEq(root.outer, null)
         assertEq(root.region, false)

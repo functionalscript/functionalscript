@@ -139,8 +139,8 @@ const gather = (items, visit, done, index = 0, values = []) => () => index === i
     : visit(items[Number(index)], index, value => gather(items, visit, done, index + 1, [...values, value]))
 
 /**
- * Convert a trusted identity table. Binding indices are presentation only;
- * every reference reuses its binding object. Required definitions remain in
+ * Convert a trusted identity table. A binding is its number, and every
+ * binding made here has one no other has. Required definitions remain in
  * their execution region. A value shared between lazy regions has one lazy
  * definition in their common region, including its shared dependencies.
  *
@@ -150,7 +150,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
     const count = a.nodes.length
     const holdsRest = scopeHolds(a, 'rest')
     const holdsSelf = scopeHolds(a, 'self')
-    const ids = a.nodes.map((_, index) => external.find(([node]) => node === index)?.[1] ?? ({ index }))
+    const ids = a.nodes.map((_, index) => external.find(([node]) => node === index)?.[1] ?? index)
     const loops = a.nodes.map((node, i) => node[0] === '=>' ? loopOf(a, i) : null)
     // Every binding made here has an index no other has. The nodes take the
     // first `count`. Each node then has a range `width` wide for a
@@ -180,33 +180,33 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
     const functions = count + count * mostMembers
     /** The `k`th binding `part` of the conversion of a function's body makes: `0` the tail's, `1` the joins'. @type {(index: number, part: 0 | 1, member?: number) => (k: number) => BindingId} */
     const freshOf = (index, part, member) => k =>
-        ({ index: extra(count + 1) + (2 * k + part) * functions + (member === undefined ? index : count + index * mostMembers + member) })
+        extra(count + 1) + (2 * k + part) * functions + (member === undefined ? index : count + index * mostMembers + member)
     /** @type {(base: number, extra: number, index: number, length: number, slots: number, peers: readonly BindingId[], member?: number) => Omit<Context, 'functions' | 'regions' | 'deferred'>} */
     const contextOf = (base, extra, index, length, slots, peers, member) => ({
         target: member === undefined ? { kind: 'function', index } : { kind: 'function', index, member },
-        parameters: generate(length, k => ({ index: base + k })),
-        rest: { index: base + 16 },
-        self: { index: base + 17 },
-        captures: generate(slots, k => ({ index: base + 32 + k })),
+        parameters: generate(length, k => base + k),
+        rest: base + 16,
+        self: base + 17,
+        captures: generate(slots, k => base + 32 + k),
         peers,
-        loop: { index: base + 18 },
-        result: { index: base + 19 },
-        entry: generate(length, k => ({ index: extra + k })),
-        entryRest: { index: extra + length },
+        loop: base + 18,
+        result: base + 19,
+        entry: generate(length, k => extra + k),
+        entryRest: extra + length,
         anchors: extra + length + 1,
     })
     const contexts = a.nodes.map((node, i) => contextOf(count + i * width, extra(i), i, node[0] === '=>' ? node[1] : 0, node[0] === '=>' ? node[2].length : 0, []))
-    // All projections in this region refer to the same declaration objects.
+    // All projections in this region refer to the same declarations.
     const groups = a.nodes.map((node, i) => {
         if (node[0] !== 'group') { return null }
-        const peers = node[2].map((_, k) => ({ index: count + i * width + k }))
-        const slots = node[1].map((_, k) => ({ index: count + i * width + peers.length + k }))
+        const peers = node[2].map((_, k) => count + i * width + k)
+        const slots = node[1].map((_, k) => count + i * width + peers.length + k)
         // each member's range follows the one before it
         const starts = node[2].reduce((/** @type {readonly number[]} */ starts, [length]) =>
             [...starts, starts[Number(starts.length - 1)] + memberNeed(length, slots.length)], [extra(i)])
         return { peers, slots, members: node[2].map(([length], k) => contextOf(starts[Number(k)], starts[Number(k)] + 32 + slots.length, i, length, slots.length, peers, k)) }
     })
-    const rootContext = { peers: [], target: /** @type {FunctionTarget} */ ({ kind: 'function', index: -1 }), parameters: invocation.parameters ?? generate(Math.max(0, ...a.nodes.map(node => node[0] === 'arg' ? node[1] + 1 : 0)), index => ({ index: -32 - index })), rest: invocation.rest ?? { index: -1 }, self: invocation.self ?? { index: -2 }, captures: invocation.captures ?? generate(Math.max(0, ...a.nodes.map(node => node[0] === 'frame' ? node[1] + 1 : 0)), index => ({ index: -64 - index })), loop: { index: -3 }, result: { index: -4 }, entry: [], entryRest: { index: -5 }, anchors: extra(count) }
+    const rootContext = { peers: [], target: /** @type {FunctionTarget} */ ({ kind: 'function', index: -1 }), parameters: invocation.parameters ?? generate(Math.max(0, ...a.nodes.map(node => node[0] === 'arg' ? node[1] + 1 : 0)), index => (-32 - index)), rest: invocation.rest ?? -1, self: invocation.self ?? -2, captures: invocation.captures ?? generate(Math.max(0, ...a.nodes.map(node => node[0] === 'frame' ? node[1] + 1 : 0)), index => (-64 - index)), loop: -3, result: -4, entry: [], entryRest: -5, anchors: extra(count) }
     /** `anchors` is where the indices of the roots before the last start. @type {(context: Context, bound: PersistentSet<number>, roots: readonly Operand[], done: Done<Block>, anchors?: number) => Work} */
     const region = (context, bound, given, done, anchors = context.anchors) => () => {
         // A root before the last is evaluated for what it does, and a read
@@ -418,7 +418,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                 ordered = [...ordered, { binding: ids[Number(i)], value: ['#', i], own: i }]
             }
             if (position < roots.length - 1 && !(root instanceof Array && required.includes(root[1]))) {
-                ordered = [...ordered, { binding: { index: anchors + position }, value: root, own: null }]
+                ordered = [...ordered, { binding: anchors + position, value: root, own: null }]
             }
             reached = [...reached, ...allHere]
         }

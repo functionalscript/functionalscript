@@ -201,22 +201,27 @@ done.
         where it read its index.
         [`sourceCollisions`](../../../compiler/parser/unique/module.f.js)
         is the check: empty on what the parser answers.
-- [ ] `BindingId` as a number. Every producer and pass numbers what it
-      makes apart, so what is left is the mechanical change:
-  - the type in [`types.ts`](../types.ts) and its comment;
-  - where a binding is made, an object literal with `index`: the
-    makers named above (`sourceBinding`, `bindings` and `fresh` in the
-    passes, `freshOf` and `extra` in `edag/to_fast`, `standIn` in
-    `ir/from_fast`) and the proofs' fixtures (`id`, `binding`);
-  - where `.index` is read of a binding: the serializers' names, the
-    `after` and `collisions` of [`unique`](../unique/module.f.js), and
-    `sourceBindings`, which finds a binding by its shape and has to be
-    told another way what a binding is;
-  - the reference maps keyed by a binding, which hold objects only:
-    [`fjs/js/ast`](../module.f.js)'s positions and whatever else passes
-    a binding to `types/ref_map` become maps by number (`types/map`);
-  - comparisons (`===`, `includes`, `indexOf`, `findLast`) stay as they
-    are written.
+- [x] `BindingId` as a number: the type in [`types.ts`](../types.ts) is
+      `number`, and a maker answers the number where it answered an
+      object with `index`.
+  - The reference map of [`fjs/js/ast`](../module.f.js)'s positions is a
+    `types/map`. The JavaScript serializer numbers its capture aliases
+    and source links after every binding it prints, where it made
+    objects. `rust/serializer` names a binding by its number and a
+    target by its index. `compiler/graph` draws a binding's node from a
+    table by number, a number among a node's children being a literal.
+  - The binding nothing reads of `edag/to_fast/join` is no binding,
+    `null`: the root of `fromAnalysis` numbers its rest `-1`.
+    `fjs/edag/rust` numbers the bindings it supplies downward from
+    `-0x100`, apart from what `fromAnalysis` and `prepare` make from zero.
+  - [`sourceBindings`](../../../compiler/parser/unique/module.f.js) reads
+    the declarations a parsed module states and the item of each
+    `for…of` its blocks hold, where it took every object of one `index`
+    for a binding.
+  - The proofs' fixtures number their bindings apart where they made
+    equal objects. Not all do yet: a fixture helper called more than
+    once for one tree, with no number given it, still declares one
+    number in each result.
 - [ ] Targets.
 - [ ] README and `types.ts`.
 

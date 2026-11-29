@@ -70,7 +70,7 @@ const tailValueTask = (blockTask, value, context) => bind(fresh(_tailPrefix(valu
         if (call instanceof Array && call[0] === '()' && _isSelf(call[1], context.aliases)) {
             const args = call[2]
             // the argument vector is a binding of its own
-            return bind(fresh(), index => done(result(_invocationTransition(context.length, args, context.target, { index }, context.rest), mapped.tail || context.insideLoop, mapped.base)))
+            return bind(fresh(), vector => done(result(_invocationTransition(context.length, args, context.target, vector, context.rest), mapped.tail || context.insideLoop, mapped.base)))
         }
         return done(result({ statements: [], exit: ['break', context.target, [mapped.value]] }, mapped.tail, true))
     })
@@ -151,16 +151,16 @@ export const _owningTailCallsTask = fn => {
     return bind(fresh(inputs + 2), first => {
         // Existing lexical binders cannot shadow this reference to the owner.
         /** @type {BindingId} */
-        const self = { index: first }
+        const self = first
         /** @type {_Context} */
         const context = { owner: fn.target, target, aliases: [self, original], insideLoop: false, length: fn.parameters.length, rest: fn.rest !== null }
         /** @type {(body: _Result<Block>) => Task<{ readonly fn: FastFunction; readonly root: Loop | null }>} */
         const finish = body => {
             if (!body.tail) { return done({ fn, root: null }) }
             /** @type {BindingId} */
-            const result = { index: first + 1 }
-            const parameters = fn.parameters.map((_, i) => ({ index: first + 2 + i }))
-            const rest = fn.rest === null ? null : { index: first + 2 + fn.parameters.length }
+            const result = first + 1
+            const parameters = fn.parameters.map((_, i) => first + 2 + i)
+            const rest = fn.rest === null ? null : first + 2 + fn.parameters.length
             /** @type {Loop} */
             const loop = { target, parameters: [...fn.parameters, ...fn.rest === null ? [] : [fn.rest]],
                 initial: [...parameters, ...rest === null ? [] : [rest]].map(binding => ['ref', binding]), results: body.base ? [result] : [], body: body.value }

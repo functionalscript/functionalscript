@@ -61,7 +61,7 @@ export const proof = /** @type {const} */ ({
         assertEq(failure(acrossLoop(['array', [4]], lazy => ['()', ['function', requiredFunction(7)], [['...', ref(lazy)], failed('argument suffix')]])), 'argument suffix')
     },
     spreadCallsPreserveMissingExtraAndRestArguments: () => {
-        const first = id(0), second = id(0), rest = id(0)
+        const first = id(33), second = id(34), rest = id(35)
         const fn = /** @type {Value} */ (['function', { ...requiredFunction(['array', [ref(first), ref(second), ref(rest)]], [first, second]), rest }])
         assertStructurallySame(evaluate(acrossLoop(['array', [1]], lazy => ['()', fn, [['...', ref(lazy)]]])), [1, undefined, []])
         assertStructurallySame(evaluate(acrossLoop(['array', [1, 2, 3, 4]], lazy => ['()', fn, [['...', ref(lazy)]]])), [1, 2, [3, 4]])
@@ -70,7 +70,7 @@ export const proof = /** @type {const} */ ({
         assertEq(failure(acrossLoop(['array', [1]], lazy => ['()', fixed, [['...', ref(lazy)], failed('unused extra argument')]])), 'unused extra argument')
     },
     nativePlainCallReceivesExpandedEstablishedArguments: () => {
-        const payload = id(0), lazy = id(0)
+        const payload = id(36), lazy = id(37)
         const loop = collectingMemo(['()', ['Object.is'], [['...', ref(lazy)]]], 2)
         const graph = fromFast(result(['array', [collectedMemo(ref(loop.results[0])), ['.', ref(lazy), 0], ['.', ref(lazy), 1], ref(payload)]], [
             ['define', payload, ['array', [4]], 'required'], ['define', lazy, ['array', [ref(payload), ref(payload)]], 'lazy'], ['loop', loop],
@@ -136,9 +136,9 @@ export const proof = /** @type {const} */ ({
         assertEq(failure(acrossLoop(['object', [[':', 'x', 4]]], lazy => ['object', [['...', ref(lazy)], [':', 'x', failed('overwriting value')]]])), 'overwriting value')
     },
     sequentialArrayAndObjectSpreadsReuseOneCallerCell: () => {
-        const lazy = id(0)
+        const lazy = id(38)
         const first = collectingMemo(['array', [['...', ref(lazy)]]], 2)
-        const second = collectingMemo(['object', [['...', ref(lazy)]]], 2)
+        const second = collectingMemo(['object', [['...', ref(lazy)]]], 2, true, 2_000)
         const value = evaluate(fromFast(result(['array', [
             collectedMemo(ref(first.results[0])), collectedMemo(ref(second.results[0])), ref(lazy),
         ]], [['define', lazy, ['array', [['array', [4]]]], 'lazy'], ['loop', first], ['loop', second]])))
@@ -150,7 +150,7 @@ export const proof = /** @type {const} */ ({
         assert(value[0] !== value[2])
     },
     initializerLoopSpreadsRetainPrerequisitesAndCapturedIterationCells: () => {
-        const caller = id(0), recipe = id(0), selected = id(0), count = id(0), saved = id(0), local = id(0), output = id(0), captured = id(0)
+        const caller = id(39), recipe = id(40), selected = id(41), count = id(42), saved = id(43), local = id(44), output = id(45), captured = id(46)
         const outer = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const inner = collectingMemo(['array', [['...', ref(local)]]], 2)
         const getter = /** @type {Value} */ (['function', { ...requiredFunction(ref(captured)), captures: [{ binding: captured, value: ref(local) }] }])
@@ -160,7 +160,7 @@ export const proof = /** @type {const} */ ({
                 ['define', local, ['array', [ref(recipe), ref(count)]], 'lazy'], ['loop', inner],
             ]) })
         const initializer = /** @type {Value} */ (['block', result(ref(output), [['define', recipe, ['array', [ref(caller)]], 'lazy'], ['loop', loop]])])
-        const driver = collectingMemo(ref(selected), 2)
+        const driver = collectingMemo(ref(selected), 2, true, 2_010)
         const previous = /** @type {Value} */ (['.', ref(selected), 0])
         const value = evaluate(fromFast(result(['array', [
             ['()', ['.', ref(selected), 1], []], ['()', ['.', previous, 1], []], ['.', ref(selected), 2], ['.', previous, 2],
@@ -177,7 +177,7 @@ export const proof = /** @type {const} */ ({
         assert(value[0] !== value[4])
     },
     spreadMetadataAndSharingSurviveSevenGraphs: () => {
-        const argument = id(0), rest = id(0), self = id(0), captured = id(0), lazy = id(0)
+        const argument = id(47), rest = id(48), self = id(49), captured = id(50), lazy = id(51)
         const loop = collectingMemo(['()', collector(), [['...', ref(lazy)], ['...', ref(rest)]]], 2)
         const fn = /** @type {FastFunction} */ ({ target, parameters: [argument], rest, self,
             captures: [{ binding: captured, value: ['array', [4]] }],

@@ -71,7 +71,7 @@ export const lowered = entry => fromFast({ statements: [], exit: ['yield', [entr
 
 /** A value region with a required initializer whose value is discarded. @type {(initializer: FastValue) => FastValue} */
 const anchoredTwo = initializer => ['block', {
-    statements: [['define', { index: 0 }, initializer, 'required']],
+    statements: [['define', 0, initializer, 'required']],
     exit: ['yield', [2]],
 }]
 

@@ -12,7 +12,7 @@ import { collisions, declared } from '../unique/module.f.js'
 import { prepare } from './module.f.js'
 
 /** @type {(index: number) => BindingId} */
-const id = index => ({ index })
+const id = index => index
 
 /** @type {(index: number) => FunctionTarget} */
 const target = index => ({ kind: 'function', index })
@@ -29,14 +29,14 @@ const declaredIn = node => {
     if (!(node instanceof Array)) { return Object.values(node).flatMap(part => declaredIn(part)) }
     const inside = node.flatMap(part => declaredIn(part))
     const [tag, first] = node
-    if (tag === 'define' || tag === 'slot') { return [/** @type {BindingId} */ (first).index, ...inside] }
+    if (tag === 'define' || tag === 'slot') { return [/** @type {BindingId} */ (first), ...inside] }
     if (tag === 'memo') {
         const { binding, valueSlot, doneSlot } = /** @type {Memo} */ (first)
-        return [binding.index, valueSlot.index, doneSlot.index, ...inside]
+        return [binding, valueSlot, doneSlot, ...inside]
     }
     if (tag === 'function') {
         const { parameters, rest, self } = /** @type {PreparedFunction} */ (first)
-        return [...[...parameters, rest, self].flatMap(binding => binding === null ? [] : [binding.index]), ...inside]
+        return [...[...parameters, rest, self].flatMap(binding => binding === null ? [] : [binding]), ...inside]
     }
     return inside
 }
@@ -73,7 +73,7 @@ export const proof = {
             exit: ['yield', [['function', outer], ['ref', b]]],
         }
         assertStructurallySame(collisions(block), [])
-        const own = declared(block).map(binding => binding.index)
+        const own = declared(block).map(binding => binding)
         const indices = declaredIn(prepare(block))
         assertStructurallySame(repeated(indices), [])
         // the two selves are replaced, and what is made is past the tree's

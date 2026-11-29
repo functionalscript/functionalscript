@@ -21,17 +21,17 @@ const text = (v, result = false) => untagged(unwrap(valueTagged(v, options, [], 
 /** @type {(values: readonly Value[]) => Block} */
 const yielding = values => ({ statements: [], exit: ['yield', values] })
 /** @type {BindingId} */
-const x = { index: 0 }
+const x = 0
 /** @type {BindingId} */
-const y = { index: 1 }
+const y = 1
 /** @type {BindingId} */
-const rest = { index: 2 }
+const rest = 2
 /** @type {PreparedFunction} */
 const fn = { target: { kind: 'function', index: 0 }, parameters: [x], rest, self: y, captures: [], body: { statements: [], exit: ['return', { kind: 'function', index: 0 }, ['array', [['ref', x], ['ref', y], ['ref', rest]]]] } }
 
 /** A closure returning its captures in order. @type {(values: readonly Value[]) => Value} */
 const captureReader = values => {
-    const captures = values.map((value, index) => ({ binding: { index }, value }))
+    const captures = values.map((value, index) => ({ binding: 0x100 + index, value }))
     return ['function', {
         ...fn, parameters: [], rest: null, self: null, captures,
         body: yielding([['array', captures.map(({ binding }) => ['ref', binding])]]),
@@ -79,7 +79,7 @@ export const proof = {
         const once = print([...aliases, ['define', rest, ['array', [['ref', y]]]]], ['ref', rest])
         assert(!once.includes('let _b1:'))
         assert(once.includes('[_b0].to_array()'))
-        const closure = print([...aliases, ['define', rest, ['function', { ...fn, captures: [{ binding: { index: 9 }, value: ['ref', y] }] }]]], ['ref', rest])
+        const closure = print([...aliases, ['define', rest, ['function', { ...fn, captures: [{ binding: 9, value: ['ref', y] }] }]]], ['ref', rest])
         assert(closure.includes('[_b0, runtime.clone()]'))
         const chain = print([...aliases, ['define', rest, ['ref', y]]], ['ref', rest])
         assert(!chain.includes('let _b2:'))
@@ -91,7 +91,7 @@ export const proof = {
         assert(later.includes('[_b0.clone()]'))
         const slot = print([['slot', x, 1, true], ['define', y, ['ref', x]], ['write', x, 2]], ['ref', y])
         assert(slot.includes('let _b1: Any<A> = _b0.clone();'))
-        const memo = print([['define', x, ['+', 1]], ['memo', { binding: y, valueSlot: { index: 3 }, doneSlot: { index: 4 }, initializer: yielding([['ref', x]]) }], ['define', rest, ['array', [['ref', x]]]]], ['demand', y])
+        const memo = print([['define', x, ['+', 1]], ['memo', { binding: y, valueSlot: 3, doneSlot: 4, initializer: yielding([['ref', x]]) }], ['define', rest, ['array', [['ref', x]]]]], ['demand', y])
         assert(memo.includes('[_b0.clone()]'))
         const call = print([...aliases, ['define', rest, ['()', ['ref', y], []]]], ['ref', rest])
         assert(call.includes('Any::call(_b0,'))
@@ -511,15 +511,17 @@ export const proof = {
         assertEq(text(['demand', x], true), '_b0()')
         assert(text(['function', fn]).includes('A::static_function'))
         assert(text(['function', { ...fn, rest: null, self: null }]).includes('runtime.clone()'))
-        const capture = { binding: { index: 9 }, value: /** @type {Value} */ (['array', []]) }
+        const capture = { binding: 9, value: /** @type {Value} */ (['array', []]) }
         assert(text(['function', { ...fn, captures: [capture] }]).includes('[Array::default()'))
         assert(untagged(unwrap(valueTagged(['function', { ...fn, parameters: [], rest: null, self: null, body: yielding([1]) }], { ...options, runtime: null }))[0]).includes('Array::default()'))
         assert(untagged(unwrap(bindingTagged('named', 1, options))[0]).startsWith('let named: Any<A>'))
     },
     identityNames: () => {
-        const first = { index: 0 }
-        const second = { index: 0 }
-        const invalidDebug = { index: -1 }
+        // a binding is its number, so no two share a name; one that is no
+        // safe index is named by its place
+        const first = 0
+        const second = 1
+        const invalidDebug = -1
         /** @type {Block} */
         const b = {
             statements: [['define', first, 1], ['define', second, 2], ['define', invalidDebug, 3]],
@@ -527,9 +529,9 @@ export const proof = {
         }
         const lines = unwrap(scope(b, options)).lines
         assert(lines[0].includes('let _b0:'))
-        assert(lines[1].includes('let _b0_1:'))
+        assert(lines[1].includes('let _b1:'))
         assert(lines[2].includes('let _bv2:'))
-        assert(lines[3].includes('[_b0.clone(), _b0_1.clone(), _bv2.clone()]'))
+        assert(lines[3].includes('[_b0.clone(), _b1.clone(), _bv2.clone()]'))
         /** @type {LoopTarget} */
         const outer = { kind: 'loop', index: 0 }
         /** @type {LoopTarget} */
@@ -607,7 +609,7 @@ export const proof = {
         const body = {
             statements: [
                 ['slot', x, 0, true],
-                ['memo', { binding: y, valueSlot: { index: 3 }, doneSlot: { index: 4 }, initializer: yielding([['array', []]]) }],
+                ['memo', { binding: y, valueSlot: 3, doneSlot: 4, initializer: yielding([['array', []]]) }],
                 ['loop', loop, {
                     statements: [['if', ['<', ['ref', x], 2], { statements: [['write', x, ['+', ['ref', x], 1]]], exit: ['continue', loop] }, { statements: [], exit: ['break', loop] }]],
                     exit: ['yield', []],
@@ -762,7 +764,7 @@ export const proof = {
             unary = ['-', unary]
             binary = ['+', 1, binary]
             regions = ['block', yielding([regions])]
-            required = ['block', { statements: [['define', { index: index + 10 }, index]], exit: ['yield', [required]] }]
+            required = ['block', { statements: [['define', index + 10, index]], exit: ['yield', [required]] }]
             continuation = continuation === undefined ? ['|.', 'x'] : ['|.', 'x', continuation]
         }
         // Prepared input is already admitted; target traversal has no host
