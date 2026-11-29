@@ -100,7 +100,9 @@ export const proof = {
         const body = yielding([['array', ['hi', 'hi', ['function', fn]]]])
         const output = unwrap(scopeTagged(body, { ...options, text: () => 'hi' }, [], true))
         const lines = output.lines.map(untagged)
-        assertEq(lines[0], 'static LITERAL_0: StaticString = ascii("hi");')
+        assertEq(lines[0], 'static LITERAL_POOL: u8 = 0;')
+        assertEq(lines[1], 'static LITERAL_0: StaticString = ascii("hi").in_pool(&LITERAL_POOL);')
+        assert(!print([], 42).includes('LITERAL_POOL'))
         assertEq(lines.join('\n').split('StaticAny::String(&LITERAL_0)').length, 3)
         assert(lines.join('\n').includes('text: Some(&LITERAL_0)'))
         assert(output.uses.vm.includes('StaticFunction'))
@@ -146,7 +148,7 @@ export const proof = {
         const big = /** @type {const} */ (0x1_0000_0000_0000_0002n)
         const rust = print(defs, captureReader(['very long string', big, ['ref', y], -0, 'very long string', big, null, true]))
         const string = /** @type {const} */ ('String::from_static(&LITERAL_1).to_any()')
-        const bigint = /** @type {const} */ ('BigInt::from_static(&LITERAL_2).to_any()')
+        const bigint = /** @type {const} */ ('BigInt::from_pooled_static(&LITERAL_2).to_any()')
         const expected = /** @type {const} */ ([
             string, bigint, 'Nullish::Undefined.to_any()', 'f64_any(0x8000000000000000)',
             string, bigint, 'Nullish::Null.to_any()', 'true.to_any()',
@@ -186,8 +188,8 @@ export const proof = {
     nativeKeys: () => {
         const output = unwrap(scopeTagged(yielding([['object', [[':', 'default', 'default']]]]), options, [], true))
         const lines = output.lines.map(untagged)
-        assertEq(lines.filter(line => line.startsWith('static ')).length, 1)
-        assert(lines[1].includes('(&LITERAL_0, StaticAny::String(&LITERAL_0))'))
+        assertEq(lines.filter(line => line.endsWith('.in_pool(&LITERAL_POOL);')).length, 1)
+        assert(lines[2].includes('(&LITERAL_0, StaticAny::String(&LITERAL_0))'))
         /** @type {readonly Value[]} */
         const values = [
             ['.', ['object', []], 'a', ['|.', 'b']],
@@ -198,11 +200,11 @@ export const proof = {
         assert(printed.uses.unstable.includes('static_read_keys'))
         const rust = printed.lines.map(untagged).join('\n')
         assert(!rust.includes('string_any') && !rust.includes('LITERAL_undefined'))
-        assert(rust.includes('utf16(&[55296])'))
+        assert(rust.includes('utf16(&[55296]).in_pool(&LITERAL_POOL)'))
         const core = unwrap(scopeTagged(yielding([['Math.abs']]), { ...options, runtime: null }, [], true))
         assert(core.lines.join('').includes('StaticString'))
         // A string literal is spelled only in a descriptor, never built when the module runs.
-        assert(rust.includes('StaticString = ascii("a");'))
+        assert(rust.includes('StaticString = ascii("a").in_pool(&LITERAL_POOL);'))
         assert(!quoted(printed.lines.map(untagged)) && !quoted(core.lines.map(untagged)))
     },
     nativePrimitiveObjects: () => {
@@ -234,7 +236,7 @@ export const proof = {
         const output = unwrap(scopeTagged(body, options, [], true))
         const rust = output.lines.map(untagged).join('\n')
         assertEq(rust.split(': StaticArray<A>').length - 1, 4)
-        assert(rust.includes('StaticArray(&[StaticAny::Nullish(Nullish::Null), StaticAny::Nullish(Nullish::Undefined), StaticAny::Boolean(false), StaticAny::Number(f64::from_bits(0x8000000000000000)), StaticAny::String(&LITERAL_0), StaticAny::BigInt(&LITERAL_1)])'))
+        assert(rust.includes('StaticArray(&[StaticAny::Nullish(Nullish::Null), StaticAny::Nullish(Nullish::Undefined), StaticAny::Boolean(false), StaticAny::Number(f64::from_bits(0x8000000000000000)), StaticAny::String(&LITERAL_0), StaticAny::PooledBigInt(&LITERAL_1)])'))
         assertEq(rust.split('= StaticArray(&[]);').length - 1, 2)
         assert(output.uses.vm.includes('StaticAny'))
         assert(!unwrap(scopeTagged(body, options)).uses.vm.includes('StaticArray'))
@@ -294,11 +296,11 @@ export const proof = {
         const body = yielding([['array', [0n, -1n, wide, wide]]])
         const output = unwrap(scopeTagged(body, options, [], true))
         const lines = output.lines.map(untagged)
-        assertEq(lines.filter(line => line.startsWith('static ')).length, 3)
+        assertEq(lines.filter(line => line.endsWith('.in_pool(&LITERAL_POOL);')).length, 3)
         assert(lines.some(line => line.includes('Sign::Positive, words: &[]')))
         assert(lines.some(line => line.includes('Sign::Negative, words: &[0x0000000000000001]')))
         assert(lines.some(line => line.includes('Sign::Positive, words: &[0x0000000000000002, 0x0000000000000001]')))
-        assertEq(lines.join('\n').split('StaticAny::BigInt(&LITERAL_2)').length, 3)
+        assertEq(lines.join('\n').split('StaticAny::PooledBigInt(&LITERAL_2)').length, 3)
     },
     primitives: () => {
         for (const value of [undefined, null, true, false, 0, -0, 1, NaN, Infinity, -Infinity, '', 'a\ud800b', '\u{1f600}', 0n, -(2n ** 63n), 2n ** 64n]) {
