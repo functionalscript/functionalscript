@@ -88,8 +88,9 @@ carries a group member.
 The type cannot change first: with today's equal indices, equal numbers
 would collide at once. So:
 
-1. **A check.** `uniqueBindings(tree)`: every binding a tree defines has an
-   index no other has. Used in proofs, it lists what still collides.
+1. **A check.** [`unique`](../unique/module.f.js)'s `collisions(tree)`:
+   the indices more than one declaration of a tree has. Used in proofs, it
+   lists what still collides.
 2. **Unique indices, objects kept.** Each producer and pass mints from the
    supply. Behaviour is unchanged, since identity still decides, and the
    check turns green one module at a time: the parser's scope, `sugar`,
@@ -125,7 +126,10 @@ done.
 ### Tasks
 
 - [ ] The task owner's decision on the proposal.
-- [ ] `uniqueBindings`, with proofs.
+- [x] The check: [`unique`](../unique/module.f.js)'s `declared` and
+      `collisions`, with proofs. On what `edag/to_fast` answers for a group
+      of two functions it names both members' indices: a member's
+      parameter has its peer's index.
 - [ ] Unique indices from each producer and pass, one pull request each.
 - [ ] `BindingId` as a number.
 - [ ] Targets.
