@@ -611,18 +611,17 @@ export const proof = {
                 'fn passed() -> u(8) =',
                 '    forget(seal(cell, Cells.fresh(8)))',
             ])
-            // A module function that counts `new` keeps the mark after the pass, so a
-            // linked Heap.alloc still seals (H3d).
+            // The linker-produced heap.alloc keeps counts:`new` after the pass (H3d).
             const linked = /** @type {Module} */ ({
                 ...counting,
                 functions: [
                     ...counting.functions.filter(([k]) => ['tag', 'dup', 'drop'].includes(k)),
-                    ['fresh', /** @type {Fn} */ ({ ...fn([['n', u(8)]], u(32), () => n(8n)), counts: /** @type {const} */ ('new') })],
-                    ['made', fn([], sealed('C', 'cell'), () => sealOf(sealed('C', 'cell'), or(n(0x7FF9_0000_0000_0002n), call('self', 'fresh', [n(8n)]))))],
+                    ['heap.alloc', /** @type {Fn} */ ({ ...fn([['n', u(8)]], u(32), () => n(8n)), counts: /** @type {const} */ ('new') })],
+                    ['made', fn([], sealed('C', 'cell'), () => sealOf(sealed('C', 'cell'), or(n(0x7FF9_0000_0000_0002n), call('self', 'heap.alloc', [n(8n)]))))],
                 ],
                 exports: [],
             })
-            assertEq(assertOk(lifetime(linked)).functions.find(([k]) => k === 'fresh')?.[1].counts, 'new')
+            assertEq(assertOk(lifetime(linked)).functions.find(([k]) => k === 'heap.alloc')?.[1].counts, 'new')
         },
         // A value of the linear type that a parameter that owns it takes over.
         // A constant owns its value, so a term that takes one over takes a dup of it, and one that reads it reads it as it is. A
