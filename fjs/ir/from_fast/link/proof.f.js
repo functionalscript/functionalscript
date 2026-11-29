@@ -405,6 +405,27 @@ export const proof = {
             ...withHeapAny,
             functions: withHeapAny.functions.map(([k, f]) => k === 'any.kind' ? plainKind : [k, f]),
         })), 'Any kind does not recognize IR-heap strings')
+        // An unrelated literal 9 in kind is not nibble-9→string classification.
+        assert(plainKind !== undefined)
+        assertEq(assertError(linkString(stringWithHeap)({
+            ...withHeapAny,
+            functions: withHeapAny.functions.map(([k, f]) => k === 'any.kind'
+                ? /** @type {const} */ ([k, { ...f, body: let_('x', lit(u(64), 9n), () => plainKind[1].body) }])
+                : /** @type {const} */ ([k, f])),
+        })), 'Any kind does not recognize IR-heap strings')
+        // Heap strings need a counted Any: missing dup/drop is refused.
+        const defines = withHeapAny.defines
+        assert(defines !== undefined)
+        assertEq(assertError(linkString(stringWithHeap)({
+            ...withHeapAny,
+            defines: {
+                name: 'Any',
+                types: defines.types.map(([n, d]) => {
+                    const { dup: _dup, drop: _drop, copy: _copy, ...rest } = d
+                    return /** @type {const} */ ([n, rest])
+                }),
+            },
+        })), 'Any has no dup')
         const heapLinked = assertOk(linkString(stringWithHeap)(withHeapAny))
         assertStructurallySame(heapLinked.functions.find(([k]) => k === 'join')?.[1].body,
             call('self', 'string.concat', [get('a'), get('b')]))
