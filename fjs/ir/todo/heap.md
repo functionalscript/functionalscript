@@ -18,7 +18,8 @@ IR path
 ([benchmark.md, After H3d](../../../doc/sasha-gil/ir/benchmark.md#after-h3d-linked-ir-heap)).
 Containers, functions, and NaNVM-backed strings still live in NaNVM.
 Remaining work is H4: roots, tags, `recover` recount, and paged size
-classes ([h4.md](../../../doc/sasha-gil/ir/h4.md) on the H4 design PR).
+classes ([#4196](https://github.com/functionalscript/functionalscript/pull/4196);
+`doc/sasha-gil/ir/h4.md` lands with that PR).
 
 ### Proposal
 
