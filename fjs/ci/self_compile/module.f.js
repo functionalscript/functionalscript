@@ -12,18 +12,20 @@
  * checkout: comparing a file written before a change with one written after
  * it compares two programs.
  *
- * The two writes are compared by `git diff --no-index`, the tool the same job
- * already compares the generated files with. The commands are exported so
+ * The two writes are compared by `git diff --no-index`, the tool the `node`
+ * job compares the generated files with. The commands are exported so
  * that the successful-check cache names the check by them, and not by a copy
  * of their text.
  *
  * @module
  *
- * @import { MetaStep } from '../common/types.ts'
+ * @import { Job, MetaStep } from '../common/types.ts'
  */
 
-import { test } from '../common/module.f.js'
+import { test, ubuntuArm } from '../common/module.f.js'
+import { selfCompileTimeout } from '../config/module.f.js'
 import { environmentSteps } from '../environment/module.f.js'
+import { nodeVersionStep } from '../node/module.f.js'
 
 /** Outside the checkout, which a later step of the job compares with what is committed. */
 const directory = /** @type {const} */ ('"$RUNNER_TEMP/self"')
@@ -50,3 +52,22 @@ export const selfCompileSteps = [
     ...environmentSteps(writes),
     test({ run: compare }),
 ]
+
+/** The job's id, and the id of the check it runs. */
+export const selfCompileJobId = /** @type {const} */ ('self-compile')
+
+/**
+ * The check as a job of its own, with its own limit: the two writes take
+ * longer than every other check of the `node` job together, and a job that
+ * runs out of time loses all of its checks.
+ *
+ * @type {Job}
+ */
+export const selfCompileJob = {
+    ...ubuntuArm([
+        nodeVersionStep(),
+        ...environmentSteps(['npm ci']),
+        ...selfCompileSteps,
+    ]),
+    'timeout-minutes': selfCompileTimeout,
+}

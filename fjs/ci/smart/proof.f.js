@@ -228,6 +228,15 @@ export const proof = /** @type {const} */ ({
         assertEq(stepWith(source, install.run).if, "steps.init.outputs.hit-compile != 'true' || steps.init.outputs.hit-self-compile != 'true'")
         assertEq(source.steps.filter(step => step.run === 'mise exec -- npm start ci report self-compile').length, 1)
         assertStructurallySame(checks('node', job([mise, ...steps.map(run => ({ run }))])).map(({ id, rung }) => [id, rung]), [['self-compile', 'fjs']])
+        // In a job of its own it is the only check: the environment, the
+        // Node pin and the dependencies run for it alone, as its steps do.
+        const alone = cached([mise, nodeVersion, install, ...steps.map(run => ({ run }))], 'self-compile')
+        for (const run of [nodeVersion.run, install.run, ...steps]) {
+            assertEq(stepWith(alone, run).if, "steps.init.outputs.hit-self-compile != 'true'")
+        }
+        assertEq(alone.steps.filter(step => step.run === 'mise exec -- npm start ci report self-compile').length, 1)
+        assertStructurallySame(checks('self-compile', job([mise, nodeVersion, install, ...steps.map(run => ({ run }))])).map(({ id, rung, steps: needed }) => [id, rung, needed.length]),
+            [['self-compile', 'fjs', 7]])
     },
     /** Each alternative engine groups its install, pin verification and tests. */
     engines: () => {
