@@ -331,9 +331,10 @@ short-only path (H3c tip, emit B, no IR heap): NaNVM 348.3 µs, counting
 | `longArray` | 2,766 | `drop_ref` 834, `dup_ref` 448, `item` 386, `find` 322, `length` 194 |
 
 `longArray` still pays container / Ref traffic when long IR strings cross
-into an array (choice 1's copies). H3e notes what these rows change in
-long-strings.md and heap.md; a rope stays optional and only if a later
-wall asks for it.
+into an array (choice 1's copies). H3e locks what these rows change into
+[long-strings.md](./long-strings.md), [heap.md](./heap.md) and
+[`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md); a rope stays
+optional and only if a later wall asks for it.
 
 ## Where the time goes (historical: before linkAny)
 
@@ -491,19 +492,19 @@ The first profile, before the levers, had the handle layer at 94% of
 
 **Heap-first (2026-11-28).** H3d linked and measured
 ([After H3d](#after-h3d-linked-ir-heap)); the heap wins on `shortOps` /
-`repeat`. `withHeap` stays a temporary mix of short / IR-heap / NaNVM
-strings; do not over-clean it early. Rope is optional and only if a
-later wall asks for it.
+`repeat` / `longArray`. H3e records those rows in long-strings.md,
+heap.md and [`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md).
+`withHeap` stays a temporary mix of short / IR-heap / NaNVM strings; do
+not over-clean it early. Rope is optional and only if a later wall asks
+for it — H3d's numbers do not.
 
-1. **H3e** (next): notes from H3d's rows in long-strings.md, heap.md and
-   [`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md).
-2. **A rope for `concat`** (only if needed): would make `repeat` linear
+1. **A rope for `concat`** (only if needed): would make `repeat` linear
    if a later wall still asks; H3d's numbers do not.
-3. **Cancel `dup`/`drop` pairs in the lifetime pass** (medium): a few
+2. **Cancel `dup`/`drop` pairs in the lifetime pass** (medium): a few
    percent on reference-heavy programs that still call `Ref.dup_ref` /
    `drop_ref` (and on any leftover `dup`/`drop` pairs).
-4. **Short-string variant C** (S5+): multi-local `str`; compare with B
-   once that lands — not the default next bet ahead of H3 measure.
+3. **Short-string variant C** (S5+): multi-local `str`; compare with B
+   once that lands — not the default next bet after H3 measure.
 
 One limit stays as it was: a loop whose state starts as `f64` and becomes
 `any` is still refused (below). The records pass runs after the lowering,

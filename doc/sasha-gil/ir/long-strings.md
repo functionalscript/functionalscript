@@ -25,11 +25,14 @@ heap.md now follows this note.
 | 5 | Literals and the host | A: both stay NaNVM's in H3, and the root table comes with H4 | neither holds an IR object before then |
 | 6 | How a build asks for debug | A: one `debug` flag | as heap.md's open question 1 proposes |
 
-The trade to measure: choice 1 adds a copy each time a long IR string
+The trade H3d measured: choice 1 adds a copy each time a long IR string
 crosses into NaNVM, as when it enters a container, reaches the host or is
 thrown, and saves the L0 calls of `concat`, `substring`, `length` and
-`unit` on every long string that stays in the IR. Step H3d measures both
-before the heap links by default.
+`unit` on every long string that stays in the IR. Emit B on NaNVM
+(2026-11-28, America/Los_Angeles): `shortOps` ~4× (0 L0), `repeat` ~1.6×
+(0 L0), `longArray` ~1.2× vs the H3c short-only baseline
+([benchmark.md, After H3d](./benchmark.md#after-h3d-linked-ir-heap)). The
+heap wins; no card to keep it off; a rope is not indicated.
 
 ## Where things stand
 
@@ -91,8 +94,8 @@ box into a string of its own.
   its result reaches the host.
 - **Why not C now.** C is what heap.md's order of work planned for H3, and
   the Rust that it needs goes again at step 5, when containers move to the
-  IR heap. If H3d finds the copies costly, C is the fallback for containers
-  that hold long strings.
+  IR heap. H3d's `longArray` (~1.2× with fewer L0 calls) did not find the
+  copies costly enough to keep the heap off or fall back to C.
 
 ## 2. Which long strings live in the IR heap
 
@@ -235,15 +238,17 @@ again.
 
 ## Steps
 
-**Priority.** H3 through measure is the live string path (2026-11-28).
-Rope and other `concat` levers wait on H3d's numbers; do not start a
-parallel rope design before those rows. The three string forms (short /
-IR-heap / NaNVM) behind `withHeap` are temporary until containers move;
-do not over-clean that mix early. Design notes may stay stack-open:
-coding PRs may open under an open design PR when git-based on its head.
+**Priority.** H3 through measure is done (2026-11-28): H3d linked the heap
+by default and measured; H3e records the rows here and in heap.md. Rope
+and other `concat` levers are optional and only if a later wall asks —
+H3d's numbers do not. The three string forms (short / IR-heap / NaNVM)
+behind `withHeap` are temporary until containers move; do not over-clean
+that mix early. Design notes may stay stack-open: coding PRs may open
+under an open design PR when git-based on its head.
 
-With A on every choice, H3 is five stacked PRs, each with its proofs green,
-and nothing links by default before H3d's numbers.
+With A on every choice, H3 is five stacked PRs, each with its proofs green.
+H3d linked the heap by default after the measure; the rows are in
+[benchmark.md](./benchmark.md#after-h3d-linked-ir-heap).
 
 1. **H3a, IR references in Any.** `kind` maps nibble 9 to 4, and the hooks
    send an IR reference to the Heap's `dup`, `drop` and `free`, so Any
@@ -271,14 +276,14 @@ and nothing links by default before H3d's numbers.
    program proof shows that none crosses.
    The detailed plan, with every import that it wraps, is
    [crossing.md](./crossing.md).
-4. **H3d, link and measure.** `linkHeap` after `linkAny` and `linkString`,
-   with the release arena by default and `counted` under `debug`. Every
-   program proof runs on both hosts, and `repeat`, `shortOps` and a
-   benchmark of containers of long strings are measured against today's
-   long path.
-5. **H3e, the notes.** benchmark.md's new rows, and what H3d's numbers
-   change in this note and in heap.md, whose order of work and open
-   questions 1 and 2 already follow this note.
+4. **H3d, link and measure.** Done (#4185): `linkHeap` after `linkAny` and
+   `linkString`, release arena by default and `counted` under `debug`,
+   every program proof on both hosts. Emit B: `shortOps` 3.56 ms → 840 µs
+   (~4×, 0 L0), `repeat` 1.16 ms → 743 µs (~1.6×, 0 L0), `longArray`
+   348.3 µs → 296.5 µs (~1.2× vs H3c short-only). Heap wins; no keep-off
+   card; rope not indicated.
+5. **H3e, the notes.** Done: benchmark.md's H3d rows, and what those
+   numbers change in this note and in heap.md (this PR).
 
 ## Open questions
 
@@ -290,8 +295,10 @@ and nothing links by default before H3d's numbers.
   It is a small addition to the host.
 - **The root table's layout**, with handles and generations as NaNVM's
   slots have, is H4's, beside the recount.
-- **No benchmark holds containers of long strings yet.** H3d adds one, to
-  price choice 1's copies.
+- **Containers of long strings.** H3d's `longArray` prices choice 1's
+  copies (~1.2× on NaNVM vs the short-only path; still pays container /
+  Ref L0 when long IR strings cross into an array). No card to keep the
+  heap off.
 
 ## Sources
 

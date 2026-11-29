@@ -721,9 +721,12 @@ Each step is one stack of pull requests, and each keeps every proof green.
    reference into the IR heap, and a long IR string that crosses into
    NaNVM is copied into a NaNVM string there. So NaNVM needs no `dup` or
    `drop` of the heap's, and the root table moves to H4, beside the
-   recount that reads it. **Live priority (2026-11-28):** finish H3
-   through measure before rope or other `concat` levers; H3d's numbers
-   decide whether a rope is needed.
+   recount that reads it. **H3 through measure is done (2026-11-28):**
+   H3d linked the heap and measured
+   ([benchmark.md, After H3d](./benchmark.md#after-h3d-linked-ir-heap));
+   the heap wins (`shortOps` ~4×, `repeat` ~1.6×, `longArray` ~1.2×), with
+   no keep-off card. A rope is optional and only if a later wall asks —
+   H3d's numbers do not indicate one.
 4. **H4, paged size classes** with the recount from the roots, measured
    against the arena, which is the ceiling, and against NaNVM. The root
    table comes with them, since the recount is its first reader
