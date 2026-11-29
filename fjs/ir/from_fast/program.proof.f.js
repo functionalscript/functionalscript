@@ -229,13 +229,9 @@ const withoutLinkedAny = m => {
      * @type {(t: Term) => Term | null}
      */
     const collapsedCrossing = t => {
-        /** @type {readonly (readonly [string, Term])[]} */
-        let binds = []
-        let body = t
-        while (body[0] === 'let') {
-            binds = [...binds, [body[1], body[2]]]
-            body = body[3]
-        }
+        /** @type {(e: Term, done: readonly (readonly [string, Term])[]) => readonly [Term, readonly (readonly [string, Term])[]]} */
+        const peel = (e, done) => e[0] === 'let' ? peel(e[3], [...done, [e[1], e[2]]]) : [e, done]
+        const [body, binds] = peel(t, [])
         if (body[0] !== 'call' || !isCrossingImport(body[1], body[2])) { return null }
         if (binds.length === 0) { return null }
         // A borrowed param may stay in place as a literal or `code`, so only every get must resolve.
@@ -248,7 +244,7 @@ const withoutLinkedAny = m => {
         }
         /** Whether a block label is an inline widen `#iN.` / `#cN.`. @type {(label: string) => boolean} */
         const inlineWiden = label => {
-            if (label.length < 4 || label[0] !== '#' || label[label.length - 1] !== '.') { return false }
+            if (label.length < 4 || label[0] !== '#' || label[Number(label.length - 1)] !== '.') { return false }
             if (label[1] !== 'i' && label[1] !== 'c') { return false }
             const digits = label.slice(2, -1)
             return digits.length > 0 && [...digits].every(ch => ch >= '0' && ch <= '9')
