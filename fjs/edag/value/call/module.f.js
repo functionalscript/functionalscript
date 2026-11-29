@@ -24,7 +24,7 @@
  *
  * @module
  * @import { ItemsOver } from '../../types.ts'
- * @import { Values, Array as ValueArray } from '../types.ts'
+ * @import { EdagValue, Values, Array as ValueArray } from '../types.ts'
  * @import { ValueResult, ValueThunk } from '../control/types.ts'
  * @import { Body, Invoke, Outcome } from './types.ts'
  */
@@ -43,12 +43,32 @@ import { helperLength, isHelper } from '../../module.f.js'
  * @type {(length: number, values: Values) => readonly [Values, ValueArray]}
  */
 export const bind = (length, values) => {
+    // as many as the function takes, the usual call: the values are the
+    // fixed arguments as they are
+    if (values.length === length) { return [values, ['[]', []]] }
+    if (values.length > length) { return [values.slice(0, length), ['[]', values.slice(length)]] }
     /** @type {Values} */
-    let fixed = []
-    for (let i = 0; i < length; i += 1) {
-        fixed = [...fixed, i < values.length ? values[Number(i)] : ['undefined']]
-    }
-    return [fixed, ['[]', values.slice(length)]]
+    let fixed = values
+    for (let i = values.length; i < length; i += 1) { fixed = [...fixed, ['undefined']] }
+    return [fixed, ['[]', []]]
+}
+
+/**
+ * Bind evaluated arguments to a bare call without making it: {@link prepare}
+ * for a caller that holds the callee and the values already.
+ *
+ * @type {(fn: EdagValue, values: Values) => Outcome}
+ */
+export const prepareValues = (fn, values) => {
+    if (!isFunction(fn)) { return error(['undefined']) }
+    // a helper takes as many as its `length` says; a static function's are
+    // bound where its body is found, so none is here
+    const length = fn[0] === '=>' || fn[0] === 'fn' ? codeLength(fn)
+        : isHelper(fn) ? helperLength(fn[0])
+        : fn[0] === '.' ? helperLength('refMap')
+        : 0
+    const [fixed, rest] = bind(length, values)
+    return ['call', fn, fixed, rest]
 }
 
 /** Bind arguments to a bare call without making it. @type {(callee: ValueResult, args: ItemsOver<ValueThunk>) => Outcome} */
@@ -58,15 +78,7 @@ export const prepare = (callee, args) => {
     const argumentsResult = array(args)
     const [argumentKind, argumentsArray] = argumentsResult
     if (argumentKind === 'error') { return argumentsResult }
-    if (!isFunction(fn)) { return error(['undefined']) }
-    // a helper takes as many as its `length` says; a static function's are
-    // bound where its body is found, so none is here
-    const length = fn[0] === '=>' || fn[0] === 'fn' ? codeLength(fn)
-        : isHelper(fn) ? helperLength(fn[0])
-        : fn[0] === '.' ? helperLength('refMap')
-        : 0
-    const [fixed, rest] = bind(length, argumentsArray[1])
-    return ['call', fn, fixed, rest]
+    return prepareValues(fn, argumentsArray[1])
 }
 
 /** Make the call an outcome leaves, if one, where its value is needed now. @type {(invoke: Invoke) => (outcome: Outcome) => ValueResult} */
