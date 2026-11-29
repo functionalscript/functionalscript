@@ -12,6 +12,7 @@
 import { operatorOperands } from '../../module.f.js'
 import { exitValues, freeBindings } from '../../control/module.f.js'
 import { bind, call, done, run } from '../../task/module.f.js'
+import { after } from '../../unique/module.f.js'
 import { next } from '../../../../types/list/module.f.js'
 import { toArray } from '../../../../types/list/alt/module.f.js'
 
@@ -96,9 +97,11 @@ const branchTask = (source, result, owner, continuation) => {
  * Explicit self functions keep the existing plan: extracting their suffix
  * could hide an owning self tail call, including one through a local alias.
  * Ordinary nested function bodies retain their independent owners.
- * @type {(fn: FastFunction) => FastFunction}
+ * The continuation is the one binding made: numbered `start`, or after the
+ * function's bindings where those reach further.
+ * @type {(fn: FastFunction, start?: number) => FastFunction}
  */
-export const _immutableJoin = fn => {
+export const _immutableJoin = (fn, start = 0) => {
     const exit = fn.body.exit
     if (fn.self !== null || exit[0] !== 'return' || !plainValue(exit[2])) { return fn }
     const index = fn.body.statements.findIndex(statement => statement[0] !== 'define')
@@ -108,7 +111,7 @@ export const _immutableJoin = fn => {
     const suffix = fn.body.statements.slice(index + 1)
     const prefixBindings = requiredBindings(prefix)
     if (prefixBindings === null || requiredBindings(suffix) === null) { return fn }
-    const continuation = /** @type {const} */ ({ index: join[1][0].index })
+    const continuation = { index: Math.max(start, after(['function', fn])) }
     const target = /** @type {const} */ ({ kind: 'function', index: fn.target.index })
     const then = run(branchTask(join[3], true, fn.target, continuation))
     if (then === null) { return fn }
