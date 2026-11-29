@@ -73,6 +73,9 @@ export const proof = /** @type {const} */ ({
         reject(['.', ['()', ['=>', 2, [], 0], [['[]', []], 7]], 1])
         reject(['.', ['()', ['refMap'], [1, 7]], 1])
         reject(['.', ['()', ['refMap'], [['undefined'], 7]], 1])
+        // holding `undefined`, which a call reads with and never sets
+        reject(['.', ['()', ['refMap'], [['[]', []], ['undefined']]], 1])
+        accept(['.', ['()', ['refMap'], [['[]', []], null]], 1])
         accept(['.', ['()', ['refMap'], [['.', ['()', ['refMap'], [['Object.is'], 1]], 1], ['=>', 0, [], 7]]], 1])
     },
     schemas: () => {
