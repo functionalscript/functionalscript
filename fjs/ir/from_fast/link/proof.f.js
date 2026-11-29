@@ -374,7 +374,7 @@ export const proof = {
                 ['join', fn([['a', string], ['b', string]], string, (a, b) => call('String', 'concat', [a, b]))],
             ],
             exports: ['join'],
-        })))), 'Any does not use Heap')
+        })))), 'Any.dup does not use Heap')
         const withHeapAny = assertOk(linkAny(anyWithHeap)({
             imports: l0,
             functions: [
@@ -384,6 +384,27 @@ export const proof = {
             exports: ['join', 'part'],
         }))
         assert(withHeapAny.imports.find(([k]) => k === 'Heap') !== undefined)
+        // Each hook must be heap-aware: dup alone is not enough.
+        const plainDrop = assertOk(linkAny(anyModule)({
+            imports: l0,
+            functions: [['f', fn([], f64, lit(f64c, 1))]],
+            exports: ['f'],
+        })).functions.find(([k]) => k === 'any.drop')
+        assert(plainDrop !== undefined)
+        assertEq(assertError(linkString(stringWithHeap)({
+            ...withHeapAny,
+            functions: withHeapAny.functions.map(([k, f]) => k === 'any.drop' ? plainDrop : [k, f]),
+        })), 'Any.drop does not use Heap')
+        const plainKind = assertOk(linkAny(anyModule)({
+            imports: l0,
+            functions: [['f', fn([], f64, lit(f64c, 1))]],
+            exports: ['f'],
+        })).functions.find(([k]) => k === 'any.kind')
+        assert(plainKind !== undefined)
+        assertEq(assertError(linkString(stringWithHeap)({
+            ...withHeapAny,
+            functions: withHeapAny.functions.map(([k, f]) => k === 'any.kind' ? plainKind : [k, f]),
+        })), 'Any kind does not recognize IR-heap strings')
         const heapLinked = assertOk(linkString(stringWithHeap)(withHeapAny))
         assertStructurallySame(heapLinked.functions.find(([k]) => k === 'join')?.[1].body,
             call('self', 'string.concat', [get('a'), get('b')]))
@@ -485,6 +506,17 @@ export const proof = {
         }))
         assertEq(assertError(linkHeap(releaseHeap)(checked)), 'the Heap arena has no type_of')
         assertOk(checkPlain(assertOk(linkHeap(countedHeap)(checked))))
+        // A constant named alloc does not satisfy a Heap.alloc call.
+        /** @type {Module} */
+        const allocConstOnly = {
+            ...releaseHeap,
+            functions: releaseHeap.functions.filter(([k]) => k !== 'alloc'),
+            constants: [
+                ...(releaseHeap.constants ?? []),
+                /** @type {const} */ (['alloc', { type: u(32), value: lit(u(32), 0n) }]),
+            ],
+        }
+        assertEq(assertError(linkHeap(allocConstOnly)(withString)), 'the Heap arena has no alloc')
     },
     linkCrossing: () => {
         assertEq(linkedCrossingName('push'), 'cross.push')
