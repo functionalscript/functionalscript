@@ -26,7 +26,7 @@ PR's diff is its own step.
 | H3a IR references in Any | #4159 | `…-h3a` | merged |
 | H3b long strings in the IR | #4163 | `…-h3b` | merged |
 | H3c the crossing | #4182 | `…-h3c` | open — `most` capped, counting host chunked, `linkCrossing` after `linkString` and before `inlineHinted`; wrap-kind proofs on both hosts |
-| H3d link and measure | #4185 | `…-h3d` | open — heap linked by default, release arena / `counted` under `debug`, measured (heap wins) |
+| H3d link and measure | #4185 | `…-h3d` | open — heap linked by default, release arena / `counted` under `debug` **or** `checkedKind` (either → `checkedWithHeap` + counted arena), measured (heap wins) |
 | H3e notes from H3d | #4195 | `cursor/h3e-notes-b850` | open — H3d rows locked into long-strings.md, heap.md, todo/heap.md, benchmark.md |
 | H4 design note | #4196 | `cursor/h4-design-note-b850` | open — [h4.md](./h4.md): choices taken (A×6, 2026-11-28); coding stack H4a–H4d |
 
