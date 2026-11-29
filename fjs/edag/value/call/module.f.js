@@ -43,14 +43,21 @@ import { helperLength, isHelper } from '../../module.f.js'
  * @type {(length: number, values: Values) => readonly [Values, ValueArray]}
  */
 export const bind = (length, values) => {
+    // The rest is made from the values in every case, an empty one too. An
+    // array written here as a literal is the same for every call to what
+    // may evaluate it once, a compiler included, and a rest array is a
+    // value of the program: two calls would then answer one array where
+    // they answered two, and what is written from them would differ.
+    /** @type {ValueArray} */
+    const rest = ['[]', values.slice(length)]
     // as many as the function takes, the usual call: the values are the
     // fixed arguments as they are
-    if (values.length === length) { return [values, ['[]', []]] }
-    if (values.length > length) { return [values.slice(0, length), ['[]', values.slice(length)]] }
+    if (values.length === length) { return [values, rest] }
+    if (values.length > length) { return [values.slice(0, length), rest] }
     /** @type {Values} */
     let fixed = values
     for (let i = values.length; i < length; i += 1) { fixed = [...fixed, ['undefined']] }
-    return [fixed, ['[]', []]]
+    return [fixed, rest]
 }
 
 /**

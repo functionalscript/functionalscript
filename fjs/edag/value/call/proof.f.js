@@ -169,6 +169,10 @@ export const proof = {
         assertStructurallySame(more, ['[]', [record]])
         assertStructurallySame(bind(4, two), [[data, record, ['undefined'], ['undefined']], ['[]', []]])
         assertStructurallySame(bind(0, []), [[], ['[]', []]])
+        // each call's rest is an array of its own, an empty one too
+        for (const [length, values] of /** @type {const} */ ([[0, []], [2, two], [4, two], [1, two]])) {
+            assert(bind(length, values)[1] !== bind(length, values)[1])
+        }
     },
     prepared: () => {
         const prepared = prepare(ok(functionValue), [() => ok(data), () => ok(record)])
