@@ -36,38 +36,45 @@ heap wins; no card to keep it off; a rope is not indicated.
 
 ## Where things stand
 
-Today every string that no short box holds lives in NaNVM, and the heap
-from H2 has no client yet.
+After H3d (#4185), programs default-link the IR heap. Long strings that
+the IR's own `concat` and `substring` make live in IR blocks; NaNVM still
+holds its own long strings, and a long IR string is copied into a NaNVM
+string wherever it crosses ([crossing.md](./crossing.md)).
 
 - **Short strings are in the IR.** A string that fits one of Sergey's tags
   is its own box, and String's B variant reads its length and units with
   bit operations ([short-strings.md](./short-strings.md)). NaNVM decodes
   such a box into a string of its own whenever it takes one, in `unbox`
   ([abi.rs](../../../nanvm/lib/src/l0/abi.rs)).
-- **Long strings are NaNVM's.** Every other string is a reference,
-  `0x7FF0_0000_0000_0002 | kind << 48 | handle << 2`, whose 46-bit handle
-  is 32 bits of index and, above them, 14 of generation. `length` and
-  `unit` on one are L0 imports, and so are `concat` and `substring` of any
-  strings.
-- **Containers and functions are NaNVM's**, and NaNVM's `item`, `key`,
-  `join` and `text` answer NaNVM strings, as do L1's natives
-  `numberToString` and `bigintToString`.
-- **Any's hooks count through `Ref`.** `dup` and `drop` test `isRef`, a
-  mask and a compare, and call `Ref.dup_ref` or `Ref.drop_ref` on a
-  reference ([any/module.f.js](../../../fjs/ir/runtime/any/module.f.js)).
-- **The heap has two arenas and no client**: `module` for release and
-  `counted` for debug, behind one interface, in `fjs/ir/runtime/heap` (H2c
-  and H2d, #4151 and #4155).
-- **A value crosses into NaNVM in three places**: as the argument of an L0
-  function or an L1 native that takes an `any` or a string, such as `push`,
-  `push_property`, `find`, `join`, `make_function`, `throw` or
-  `stringToNumber`; as the result of the program's code that NaNVM calls
-  through a code index; and as the result of each function that the
-  module exports, which the host calls by name and reads through NaNVM.
-  Today's `init` answers nothing ([README, `init`](../../../fjs/ir/README.md)),
-  so the named exports are where a program's results cross; L0 §20's
-  `init`, which answers the main module's default export, is one more such
-  result once it is built.
+- **Long IR strings live in the heap.** A result of the IR's `concat` or
+  `substring` that no short box holds is a reference of kind nibble 9 into
+  a flat block (length, then units). `length`, `unit`, `concat` and
+  `substring` on short and IR forms run in the IR through
+  `runtime/string/heap.f.js`; a NaNVM string among the operands still
+  takes L0.
+- **NaNVM's long strings remain.** Literals, host values, and anything
+  that crossed stay NaNVM references,
+  `0x7FF0_0000_0000_0002 | kind << 48 | handle << 2`. Containers and
+  functions are still NaNVM's, and NaNVM's `item`, `key`, `join` and
+  `text` answer NaNVM strings, as do L1's natives `numberToString` and
+  `bigintToString`.
+- **Any's hooks send IR references to the Heap.** `withHeap` (and
+  `checkedWithHeap` under `debug`) routes kind-9 references to the Heap's
+  `dup`, `drop` and `free`, and every other reference to `Ref` as before
+  ([any/module.f.js](../../../fjs/ir/runtime/any/module.f.js)).
+- **The heap is linked by default**: release arena `module`, or `counted`
+  under `debug`, behind one interface in `fjs/ir/runtime/heap` (H2c and
+  H2d, #4151 and #4155); H3d's `linkHeap` picks them with String and Any.
+- **A value crosses into NaNVM in three places**, wrapped by
+  `linkCrossing`: as the argument of an L0 function or an L1 native that
+  takes an `any` or a string, such as `push`, `push_property`, `find`,
+  `join`, `make_function`, `throw` or `stringToNumber`; as the result of
+  the program's code that NaNVM calls through a code index; and as the
+  result of each function that the module exports, which the host calls
+  by name and reads through NaNVM. Today's `init` answers nothing
+  ([README, `init`](../../../fjs/ir/README.md)), so the named exports are
+  where a program's results cross; L0 §20's `init`, which answers the
+  main module's default export, is one more such result once it is built.
 
 ## 1. Whether NaNVM holds references into the IR heap
 
