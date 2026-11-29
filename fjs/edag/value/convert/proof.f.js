@@ -46,6 +46,14 @@ export const proof = {
         const holder = /** @type {const} */ (['=>', 0, [['=>', 1, [], body], ['=>', 1, [], body]], ['frame', 0]])
         assertEq(assertOk(toString(holder, skipped)), '()=>$0')
     },
+    // A reference map holding entries has the text of the empty one: the
+    // built-in's, whatever it holds.
+    referenceMap: () => {
+        const map = /** @type {const} */ (['.', ['()', ['refMap'], [['[]', []], 1]], 1])
+        const text = assertOk(toString(['refMap'], skipped))
+        assert(text.includes('new WeakMap()'), text)
+        assertEq(assertOk(toString(map, skipped)), text)
+    },
     arrays: () => {
         const value = /** @type {const} */ (['[]', [null, undefinedValue, ['[]', [1, 2]], fn]])
         assertEq(assertOk(toString(value, skipped)), ',,1,2,()=>5')

@@ -19,7 +19,7 @@
  * `../../rtti/todo/identity-aware-parse.md`.
  *
  * @module
- * @import { EdagValue } from './types.ts'
+ * @import { EdagValue, RefMapValue } from './types.ts'
  * @import { Phantom } from '../../types/phantom/types.ts'
  */
 
@@ -29,6 +29,7 @@ import { array as rttiArray, number, string } from '../../rtti/module.f.js'
 const entrySchema = /** @type {const} */ (['entry'])
 const hasEntrySchema = /** @type {const} */ (['hasEntry'])
 const structEqSchema = /** @type {const} */ (['structEq'])
+const refMapSchema = /** @type {const} */ (['refMap'])
 const intrinsicSchema = /** @type {const} */ ([intrinsicId])
 const staticSchema = /** @type {const} */ ([staticId])
 
@@ -47,19 +48,37 @@ const schemasFor = recursiveValue => {
     const func = /** @type {const} */ (['=>', number, values, exp])
     const group = /** @type {const} */ (['group', values, rttiArray(groupMember)])
     const groupFunction = /** @type {const} */ (['fn', group, number])
-    return { valueList: values, array, property, object, func, groupFunction }
+    // A reference map is the built-in or the call that set its newest
+    // key: the map that call was made on is a reference map, and its key
+    // an object or a function, so what is admitted is what a map's call
+    // can make and what writes out as a map. The value it holds is not
+    // `undefined`.
+    // Its type is stated, `RefMapValue`, and not derived: the structural
+    // check of a schema that names itself twice is deeper than TypeScript
+    // instantiates. The proofs pin what it admits.
+    /** @type {Phantom<() => readonly ['or', typeof refMapSchema], RefMapValue>} */
+    const refMap = () => {
+        /** @type {() => readonly ['or', ...readonly import('../../rtti/types.ts').Type[]]} */
+        const key = () => ['or', array, object, func, groupFunction, entrySchema, hasEntrySchema, structEqSchema, refMap, intrinsicSchema, staticSchema]
+        // a call with `undefined` reads, and answers the map it was made
+        // on: no map holds `undefined`
+        /** @type {() => readonly ['or', ...readonly import('../../rtti/types.ts').Type[]]} */
+        const held = () => ['or', primitive, key]
+        return /** @type {readonly ['or', typeof refMapSchema]} */ (/** @type {unknown} */ (['or', refMapSchema, ['.', ['()', refMap, [key, held]], 1]]))
+    }
+    return { valueList: values, array, property, object, func, groupFunction, refMap }
 }
 
 /**
  * The raw recursive schema, pinned separately from its phantom annotation.
  * Undefined is tagged just as in EDAG, rather than a bare missing position.
  * @type {() => readonly ['or', typeof primitive, readonly ['undefined'],
- *  typeof array, typeof object, typeof func, typeof groupFunction, typeof entryFunction, typeof hasEntryFunction, typeof structEqSchema, typeof intrinsicFunction, typeof staticFunction]}
+ *  typeof array, typeof object, typeof func, typeof groupFunction, typeof entryFunction, typeof hasEntryFunction, typeof structEqSchema, ReturnType<typeof schemasFor>['refMap'], typeof intrinsicFunction, typeof staticFunction]}
  */
 export const _value = () => {
     const schemas = schemasFor(_value)
     return ['or', primitive, ['undefined'], schemas.array, schemas.object, schemas.func, schemas.groupFunction,
-        entrySchema, hasEntrySchema, structEqSchema, intrinsicSchema, staticSchema]
+        entrySchema, hasEntrySchema, structEqSchema, schemas.refMap, intrinsicSchema, staticSchema]
 }
 
 /** Shape of an evaluated value, excluding computation outside function bodies. @type {Phantom<typeof _value, EdagValue>} */
@@ -84,6 +103,9 @@ export const func = schemas.func
 
 /** A group member selected from a group whose captures are evaluated. */
 export const groupFunction = schemas.groupFunction
+
+/** A reference map: the built-in, or the call that set its newest key on a reference map, the key an object or a function. */
+export const refMap = schemas.refMap
 
 /**
  * The `entry` helper as a value, the EDAG's `['entry']` established: a

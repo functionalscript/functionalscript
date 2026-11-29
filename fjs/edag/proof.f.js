@@ -47,7 +47,7 @@ import { runPure } from '../effects/module.f.js'
 import {
     exp, fromValue, isStatic, mapItems, mapSteps, op0Id, op1Id, op12Id, op2Id, op3Id,
     helperIds, helperLength, helpers, intrinsicIds, intrinsics, isFunctionNode, isHelper, isIntrinsic,
-    noRefMap, noStatic, optionLambda, optionPropertyLambda, propertyLambda, staticIds, staticPath, staticText, stepOperands,
+    noStatic, optionLambda, optionPropertyLambda, propertyLambda, staticIds, staticPath, staticText, stepOperands,
 } from './module.f.js'
 
 /**
@@ -255,7 +255,6 @@ export const proof = {
         assertStructurallySame(staticIds.map(staticPath), [['encodeURIComponent'], ['Object', 'is'], ['Object', 'entries'], ['Object', 'keys'], ['Object', 'values'], ['String', 'fromCharCode'], ['Object', 'fromEntries'], ['Number', 'isInteger'], ['Number', 'isSafeInteger'], ['Number', 'isNaN'], ['Number', 'isFinite'], ['Math', 'log2'], ['Math', 'trunc'], ['Math', 'floor'], ['Math', 'abs'], ['Math', 'sqrt'], ['Math', 'ceil'], ['Math', 'imul'], ['Math', 'max'], ['Math', 'min'], ['Math', 'fround'], ['Math', 'clz32'], ['Math', 'round']])
         assertStructurallySame(staticIds.map(staticText), ['function encodeURIComponent() { [native code] }', 'function is() { [native code] }', 'function entries() { [native code] }', 'function keys() { [native code] }', 'function values() { [native code] }', 'function fromCharCode() { [native code] }', 'function fromEntries() { [native code] }', 'function isInteger() { [native code] }', 'function isSafeInteger() { [native code] }', 'function isNaN() { [native code] }', 'function isFinite() { [native code] }', 'function log2() { [native code] }', 'function trunc() { [native code] }', 'function floor() { [native code] }', 'function abs() { [native code] }', 'function sqrt() { [native code] }', 'function ceil() { [native code] }', 'function imul() { [native code] }', 'function max() { [native code] }', 'function min() { [native code] }', 'function fround() { [native code] }', 'function clz32() { [native code] }', 'function round() { [native code] }'])
         assertEq(noStatic('Object.is'), 'no binding for the static Object.is')
-        assertEq(noRefMap, 'no reference map in this executor')
         for (const id of staticIds) { assert(isStatic([id]), id) }
         for (const node of [['Object'], ['Number.is'], ['Number.isinteger'], ['entry'], ['Object.is', 0], [], [['Object.is']], 'Object.is', undefined]) {
             assert(!isStatic(node), node)

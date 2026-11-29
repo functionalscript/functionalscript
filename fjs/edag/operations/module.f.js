@@ -13,7 +13,7 @@
  *
  * @module
  * @import { ExpOp, StepOver, ItemsOver, Over } from '../types.ts'
- * @import { EdagValue, Values, Property, Array as ValueArray, Closure, CodeFunction, Function as ValueFunction, Intrinsic, Runtime, Static } from '../value/types.ts'
+ * @import { EdagValue, Values, Property, Array as ValueArray, Closure, CodeFunction, FilledRefMap, Function as ValueFunction, Intrinsic, RefMapValue, Runtime, Static } from '../value/types.ts'
  * @import { ValueResult } from '../value/control/types.ts'
  * @import { Body, Invoke, Outcome } from '../value/call/types.ts'
  * @import { Context, Evaluation, Evaluator, Tail } from './types.ts'
@@ -29,14 +29,14 @@ import { codeLength, func } from '../value/function/module.f.js'
 import { bind, call, invoker, prepare, settle } from '../value/call/module.f.js'
 import { entry, findProperty, functionAt, hasEntry, read } from '../value/property/module.f.js'
 import { throwValue } from '../value/control/module.f.js'
-import { isNullish, truthy, structEq, instanceOf, unary as semanticUnary, binary as semanticBinary } from '../value/semantics/module.f.js'
+import { isFunction, isNullish, isUndefined, strictEqual, truthy, structEq, instanceOf, unary as semanticUnary, binary as semanticBinary } from '../value/semantics/module.f.js'
 import { unary as numericUnary, binary as numericBinary } from '../value/numeric/module.f.js'
 import { binary as relational } from '../value/relational/module.f.js'
 import { toPrimitive, toString, toNumber } from '../value/convert/module.f.js'
 import { admits, callee, hasMethod, method } from '../value/method/module.f.js'
 import { staticBody } from '../value/property/module.f.js'
 import { ownEntries } from '../value/entries/module.f.js'
-import { isIntrinsic, isStatic, noRefMap, noStatic } from '../module.f.js'
+import { isIntrinsic, isStatic, noStatic } from '../module.f.js'
 import { entry as objectEntry } from '../../types/object/entry/module.f.js'
 import { assertNotNullish } from '../../asserts/module.f.js'
 
@@ -78,6 +78,34 @@ const then = (evaluation, next) => {
  */
 export const entryCall = ([receiver, key], invoke) =>
     isNullish(receiver) ? error(['undefined']) : okThen(name => entry(receiver, name))(toString(key, invoke))
+
+/** What a reference map holds for `key`, the newest entry first, or `undefined`. @type {(map: EdagValue, key: EdagValue) => EdagValue} */
+const refMapFind = (map, key) => {
+    let rest = map
+    while (isArray(rest) && rest[0] === '.') {
+        const [, [, older, [held, value]]] = /** @type {FilledRefMap} */ (rest)
+        if (strictEqual(held, key)) { return value }
+        rest = older
+    }
+    return ['undefined']
+}
+
+/**
+ * A reference map called, `['refMap']`'s body and that of every map made
+ * from it ([reference map](../../../spec/built-ins/reference-map/README.md)):
+ * the value held for `key` and, with a `value`, the map with it set, which
+ * is the expression that sets it, so that a map written out is the
+ * built-in and its calls. A key is an object or a function.
+ *
+ * @type {(map: RefMapValue, key: EdagValue, value: EdagValue) => ValueResult}
+ */
+const refMapCall = (map, key, value) => {
+    const old = refMapFind(map, key)
+    if (isUndefined(value)) { return ok(['[]', [old, map]]) }
+    return isFunction(key) || isArray(key) && (key[0] === '[]' || key[0] === '{}')
+        ? ok(['[]', [old, ['.', ['()', map, [key, value]], 1]]])
+        : error('a reference map key is an object or a function')
+}
 
 /**
  * The `hasEntry` helper called, `['hasEntry']`'s body: whether the entry
@@ -193,6 +221,7 @@ export const invokerWith = run => runtime => {
         const body = (callee, bound, remaining) => callee[0] === 'entry' ? entryCall(bound, invoke)
             : callee[0] === 'hasEntry' ? hasEntryCall(bound, invoke)
             : callee[0] === 'structEq' ? ok(structEq(bound[0], bound[1]))
+            : callee[0] === 'refMap' || callee[0] === '.' ? refMapCall(callee, bound[0], bound[1])
             : isIntrinsic(callee) ? intrinsicCall(callee, bound, invoke)
             : isStatic(callee) ? staticCall(runtime, callee, remaining, closure, invoke)
             : closure(callee, bound, remaining, callee)
@@ -382,13 +411,10 @@ export const operation = evaluator => {
             case 'entry': { return [state, ok(['entry'])] }
             case 'hasEntry': { return [state, ok(['hasEntry'])] }
             case 'structEq': { return [state, ok(['structEq'])] }
-            // the empty reference map: a new map of the runtime's, an
-            // ordinary function, asked for wherever the node is
-            // established; with no runtime the read fails naming it
-            case 'refMap': {
-                const make = functionAt(runtime, ['refMap'])
-                return [state, make === undefined ? error(noRefMap) : invoke(make, [], ['[]', []])]
-            }
+            // the empty reference map as a value: the built-in itself,
+            // as `entry` is, so that what writes the value writes the
+            // built-in, and what reads that text reads a reference map
+            case 'refMap': { return [state, ok(['refMap'])] }
             // an intrinsic as a value: the node, fresh as `entry` is, its
             // call `intrinsicCall`'s; named here as the statics are below
             case 'slice': case 'charCodeAt': { return [state, ok(/** @type {Intrinsic} */ ([node[0]]))] }

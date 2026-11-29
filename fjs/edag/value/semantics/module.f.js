@@ -36,11 +36,11 @@ export const truthy = value => Boolean(untagUndefined(value))
 
 /**
  * Whether a value is a function: a closure, a helper (`entry`, `slice`),
- * or a static function, `Object.is`.
+ * a reference map, or a static function, `Object.is`.
  *
  * @type {(value: EdagValue) => value is ValueFunction}
  */
-export const isFunction = value => isArray(value) && (value[0] === '=>' || value[0] === 'fn' || isHelper(value) || isStatic(value))
+export const isFunction = value => isArray(value) && (value[0] === '=>' || value[0] === 'fn' || value[0] === '.' || isHelper(value) || isStatic(value))
 
 /** JavaScript typeof of the represented value. @type {(value: EdagValue) => string} */
 export const typeOf = value => isFunction(value) ? 'function' : typeof untagUndefined(value)

@@ -38,7 +38,9 @@ export const toPrimitive = (value, hint, invoke) => {
             // text.
             // The function's captures may hold two functions made from
             // one arrow, which share their body until given their own.
-            const table = assertOk(identityAnalysis(ownBodies(value)))
+            // A reference map holding entries has the text of the built-in
+            // it is: its entries are values, not code.
+            const table = assertOk(identityAnalysis(value[0] === '.' ? ['refMap'] : ownBodies(value)))
             return ok(functionText(table, /** @type {readonly ['#', number]} */ (table.root)[1]))
         }
     }

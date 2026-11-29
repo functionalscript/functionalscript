@@ -6,10 +6,9 @@
 ### Problem
 
 A [reference map](../../../spec/built-ins/reference-map/README.md) promises a call in
-`O(log n)` steps. The interpreters answer the EDAG's `['refMap']` with the
-runtime's map ([`../../js/ref_map`](../../js/ref_map/module.f.js)), which is
-ordinary FunctionalScript: a list of pairs searched with `===`. Every answer
-is right and a call takes `O(n)` steps.
+`O(log n)` steps. The interpreters hold a map as the calls that set its
+keys ([`FilledRefMap`](../value/types.ts)), searched newest first with
+`===`. Every answer is right and a call takes `O(n)` steps.
 
 A fast map needs a lookup table keyed on the identity of the interpreter's
 values, and a table is not a value: every evaluated value is an EDAG
@@ -60,5 +59,5 @@ finds a key's pair quickly.
 - [Host values](./host-values.md) — the options side by side; values as the host's own make this store unnecessary.
 - [A map as a value of its own](./reference-map-value.md) — the index kept inside the value.
 - [Reference map](../../../spec/built-ins/reference-map/README.md) — the page, and its [design record](../../../spec/design/object-identity.md#reference-map).
-- [`fjs/js/ref_map`](../../js/ref_map/module.f.js) — the map the interpreters
-  use today.
+- [`refMapCall`](../operations/module.f.js) — the map the interpreters use
+  today.
