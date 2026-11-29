@@ -30,9 +30,9 @@ import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { hostOf } from '../../wasm/testlib.mjs'
 import { withHeap as anyWithHeap } from '../any/module.f.js'
-import { BLOCK, isIrStringBits } from '../box/module.f.js'
+import { BLOCK, IR_STRING, isIrStringBits } from '../box/module.f.js'
 import { counted, module as release } from '../heap/module.f.js'
-import { withHeap } from './heap.f.js'
+import { most, withHeap } from './heap.f.js'
 import { concat, substring, unit } from './model/module.f.js'
 import { isShort, maxEnabledLen, pack, v1EnabledTags } from './short.f.js'
 
@@ -98,7 +98,10 @@ const load = arena => {
     /**
      * The arena's functions that the proofs call; `live` only in debug.
      *
-     * @typedef {{ readonly live?: () => number }} Heap
+     * @typedef {{
+     *     readonly alloc: (t: number, n: number) => number
+     *     readonly live?: () => number
+     * }} Heap
      */
     const h = hostOf([])
     const { memory } = h.imports
@@ -348,6 +351,29 @@ export const proof = {
                 assert(runOf(loaded, seed, 400) > 0)
                 balanced(loaded)
             }
+        }
+    },
+    // A concat past the shared most is out of memory on both arenas: two forged blocks whose
+    // lengths each stay within most, but whose sum does not, misuse before any copy.
+    most: () => {
+        assertEq(most, 0x1FFF_FFE8n)
+        const half = Number(most / 2n) + 1
+        for (const arena of [releaseArena, debugArena]) {
+            const loaded = load(arena)
+            const { s, any, heap, memory } = loaded
+            const view = new DataView(memory.buffer)
+            /** @type {(len: number) => bigint} */
+            const forged = len => {
+                const p = heap.alloc(stringType, 8)
+                view.setUint32(p, len, true)
+                return BigInt.asIntN(64, IR_STRING | BigInt(p))
+            }
+            const a = forged(half)
+            const b = forged(half)
+            assert(fails(() => s.concat(a, b)))
+            assertEq(any.forget(a), 1)
+            assertEq(any.forget(b), 1)
+            balanced(loaded)
         }
     },
 }

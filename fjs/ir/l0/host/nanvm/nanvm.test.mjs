@@ -2,11 +2,12 @@
  * The emitter's host proofs again, each module run on NaNVM's `.wasm`
  * through the [NaNVM host](./module.mjs) in place of the counting host
  * ([slice 12](../../../todo/slices.md)): the WebAssembly proofs, the
- * lifetime pass's, the FAST lowering's, the random programs, those of
- * Any's variants that know the IR heap, whose arena then has a memory of
- * its own beside NaNVM's, and those of String's module that knows it,
- * whose arena then grows NaNVM's own memory. A proof
- * that runs no module runs once more on the counting host, as it is.
+ * lifetime pass's, the FAST lowering's, the crossing wrap-kind proofs,
+ * the random programs, those of Any's variants that know the IR heap,
+ * whose arena then has a memory of its own beside NaNVM's, and those of
+ * String's module that knows it, whose arena then grows NaNVM's own
+ * memory. A proof that runs no module runs once more on the counting
+ * host, as it is.
  * L1's native rows run in NaNVM's Rust too, and are compared with
  * JavaScript on random floats, texts and bigints
  * ([slice 12c](../../../todo/slices.md)). A module that defines Any sees
@@ -35,6 +36,7 @@
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { proof as fromFast } from '../../../from_fast/proof.mjs'
+import { proof as crossing } from '../../../from_fast/link/crossing.proof.mjs'
 import { proof as random } from '../../../from_fast/random/proof.mjs'
 import { proof as lifetime } from '../../../lifetime/proof.mjs'
 import { proof as anyOnHeap } from '../../../runtime/any/proof.mjs'
@@ -56,7 +58,7 @@ const path = new URL('../../../../../target/wasm32-unknown-unknown/release/nanvm
 const host = nanvmHost(new WebAssembly.Module(readFileSync(path)))
 
 /** @type {readonly (readonly [string, Readonly<Record<string, unknown>>])[]} */
-const suites = [['wasm', wasm], ['lifetime', lifetime], ['from_fast', fromFast], ['random', random], ['any', anyOnHeap], ['string', stringOnHeap]]
+const suites = [['wasm', wasm], ['lifetime', lifetime], ['from_fast', fromFast], ['crossing', crossing], ['random', random], ['any', anyOnHeap], ['string', stringOnHeap]]
 
 let ran = 0
 for (const [name, proofs] of suites) {

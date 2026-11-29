@@ -1858,7 +1858,8 @@ export const proof = {
     programs: () => {
         const m = fromPrograms()
         assertEq([...m.exports].toSorted().join(' '), Object.keys(programs).toSorted().join(' '))
-        assertEq(m.imports.map(([k]) => k).join(' '), 'Ref String BigInt Containers Functions Native')
+        // linkCrossing adds Memory and Units where a wrapper copies an IR string.
+        assertEq(m.imports.map(([k]) => k).join(' '), 'Memory Units Ref String BigInt Containers Functions Native')
         assert(m.defines !== undefined && m.defines.name === 'Any')
         const names = m.functions.map(([k]) => k)
         assert(names.includes('l1.add') && names.includes('l1.toPrimitive'))
@@ -1881,8 +1882,13 @@ export const proof = {
     // it, and every other object stays one.
     records: () => {
         const m = fromRecords()
+        // An export whose body moved to cross.body.f is printed from that body.
         /** @type {(name: string) => string} */
-        const text = name => print({ ...m, imports: [], functions: m.functions.filter(([k]) => k === name) })
+        const text = name => {
+            const body = m.functions.find(([k]) => k === `cross.body.${name}`)
+            const src = body !== undefined ? body : m.functions.find(([k]) => k === name)
+            return print({ ...m, imports: [], functions: src !== undefined ? [src] : [] })
+        }
         for (const name of ['pair', 'counted', 'both', 'nested', 'chosen']) { assert(!text(name).includes('begin_object'), name) }
         for (const name of ['whole', 'missing', 'twice', 'given', 'reordered', 'kept']) { assert(text(name).includes('begin_object'), name) }
     },
