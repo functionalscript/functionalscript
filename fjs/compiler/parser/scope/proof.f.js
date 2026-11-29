@@ -10,15 +10,18 @@ import { assert, assertEq, assertStructurallySame } from '../../../asserts/modul
 import { at, empty, setReplace } from '../../../types/ordered_map/module.f.js'
 import {
     _completedTrace, _declared, _initialized, _isVariable, _moduleScope,
-    _planOrigins, _regionScope, _restoredScope, _sourceBinding, _traced,
+    _planOrigins, _regionScope, _restoredScope, _traced,
 } from './module.f.js'
+
+/** A source binding of a given number. @type {(index: number) => BindingId} */
+const sourceBinding = index => ({ index })
 
 /** A declaration token with a distinct diagnostic position. @type {(name: string, column: number) => ModuleTokenWithMetadata} */
 const token = (name, column) => ({ token: { kind: 'id', value: name }, metadata: { path: '/scope.f.js', line: 1, column }, newline: false })
 
 /** A named read gives the proof one lexical identity and its declaration origin. @type {(name: string, index: number) => _Plan} */
 const namedPlan = (name, index) => ({
-    reads: [{ source: null, spread: false }], ids: [_sourceBinding(index)],
+    reads: [{ source: null, spread: false }], ids: [sourceBinding(index)],
     names: [[token(name, index + 1), 0]], metadata: token(name, index + 1).metadata,
 })
 
@@ -29,8 +32,8 @@ const capture = (id, escaped, written) => ({
 
 export const proof = {
     nestedGroupsAreRestoredWithTheirEnclosingScope: () => {
-        const a = [_sourceBinding(0), _sourceBinding(1)]
-        const b = [_sourceBinding(0), _sourceBinding(1)]
+        const a = [sourceBinding(0), sourceBinding(1)]
+        const b = [sourceBinding(0), sourceBinding(1)]
         const root = _moduleScope()
         const inner = { ..._regionScope(root, empty, null), groups: [a] }
         const first = _restoredScope(inner, false)
@@ -39,9 +42,9 @@ export const proof = {
         assertEq(second.groups?.[1], b)
     },
     bindingsAreFreshAndTraceBatchesKeepSourceOrder: () => {
-        const first = _sourceBinding(0)
-        const sameIndex = _sourceBinding(0)
-        const second = _sourceBinding(1)
+        const first = sourceBinding(0)
+        const sameIndex = sourceBinding(0)
+        const second = sourceBinding(1)
         assertEq(first.index, sameIndex.index)
         assert(first !== sameIndex)
         const root = _moduleScope()
@@ -64,7 +67,7 @@ export const proof = {
         assertStructurallySame(_completedTrace(root).events, [])
     },
     originsDistinguishHiddenReadsAndNamedDeclarations: () => {
-        const ids = [0, 1, 2, 3, 4].map(_sourceBinding)
+        const ids = [0, 1, 2, 3, 4].map(sourceBinding)
         const left = token('left', 7)
         const right = token('right', 15)
         const metadata = token('pattern', 3).metadata
@@ -126,7 +129,7 @@ export const proof = {
     },
     regionsShareTheirFunctionOwnerAndIsolateLocalSetup: () => {
         const root = _moduleScope()
-        const id = _sourceBinding(3)
+        const id = sourceBinding(3)
         const names = setReplace('local')(/** @type {const} */ ({ id, kind: 'own', assignable: true }))(empty)
         const enclosing = { first: names, tail: null }
         const moduleRegion = _regionScope(root, names, enclosing)
@@ -154,7 +157,7 @@ export const proof = {
     restoringRegionsKeepsEscapedCapturesAndOutwardEvidence: () => {
         const outerPlan = namedPlan('outer', 1)
         const localPlan = namedPlan('local', 2)
-        const external = _sourceBinding(3)
+        const external = sourceBinding(3)
         const preceding = capture(outerPlan.ids[0], false, false)
         /** @type {_Scope} */
         const outer = { ..._initialized(_declared(_moduleScope(), outerPlan, 'const'), outerPlan), captures: [preceding] }
@@ -183,7 +186,7 @@ export const proof = {
     restoringFunctionsKeepsTheirBindingsSeparateAndMarksHeldCaptures: () => {
         const outerPlan = namedPlan('outer', 1)
         const localPlan = namedPlan('parameter', 2)
-        const external = _sourceBinding(3)
+        const external = sourceBinding(3)
         const preceding = capture(outerPlan.ids[0], false, false)
         /** @type {_Scope} */
         const outer = { ..._initialized(_declared(_moduleScope(), outerPlan, 'let'), outerPlan), captures: [preceding] }
