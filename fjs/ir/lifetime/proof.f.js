@@ -3,7 +3,7 @@
  * writes for it, as text, which the checker takes, and a refusal for each
  * value of a linear type that the pass would have to copy or drop.
  *
- * @import { Interface, Module, Param, Sealed, Term, Type } from '../types.ts'
+ * @import { Fn, Interface, Module, Param, Sealed, Term, Type } from '../types.ts'
  */
 
 import { assertEq, assertError, assertOk } from '../../asserts/module.f.js'
@@ -613,15 +613,15 @@ export const proof = {
             ])
             // A module function that counts `new` keeps the mark after the pass, so a
             // linked Heap.alloc still seals (H3d).
-            const linked = {
+            const linked = /** @type {Module} */ ({
                 ...counting,
                 functions: [
                     ...counting.functions.filter(([k]) => ['tag', 'dup', 'drop'].includes(k)),
-                    ['fresh', countsBits('new', fn([['n', u(8)]], u(32), () => n(8n)))],
+                    ['fresh', /** @type {Fn} */ ({ ...fn([['n', u(8)]], u(32), () => n(8n)), counts: /** @type {const} */ ('new') })],
                     ['made', fn([], sealed('C', 'cell'), () => sealOf(sealed('C', 'cell'), or(n(0x7FF9_0000_0000_0002n), call('self', 'fresh', [n(8n)]))))],
                 ],
                 exports: [],
-            }
+            })
             assertEq(assertOk(lifetime(linked)).functions.find(([k]) => k === 'fresh')?.[1].counts, 'new')
         },
         // A value of the linear type that a parameter that owns it takes over.

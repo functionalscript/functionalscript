@@ -106,6 +106,8 @@ const withoutLinkedAny = m => {
         /** @type {const} */ (['stringToBigInt', 'Native', 'stringToBigInt']),
         /** @type {const} */ (['bigintLess', 'Native', 'bigintLess']),
     ]
+    /** @type {(mod: string, op: string) => boolean} */
+    const isCrossingImport = (mod, op) => crossing.some(([, iface, name]) => iface === mod && name === op)
     /** @type {(name: string) => readonly [string, string] | null} */
     const linked = name => {
         if (name.startsWith('any.')) { return /** @type {const} */ (['Any', name.slice(4)]) }
@@ -116,39 +118,224 @@ const withoutLinkedAny = m => {
         const hit = crossing.find(([k]) => k === name.slice(6))
         return hit === undefined ? null : /** @type {const} */ ([hit[1], hit[2]])
     }
+    /** Structural equality for small Term fragments (variant lists, gets). @type {(a: unknown, b: unknown) => boolean} */
+    const same = (a, b) => {
+        if (a === b) { return true }
+        if (a instanceof Array && b instanceof Array) {
+            return a.length === b.length && a.every((x, i) => same(x, b[Number(i)]))
+        }
+        return false
+    }
+    /** @type {(t: Term) => boolean} */
+    const hasMakeString = t => {
+        if (t[0] === 'call' && t[1] === 'Units' && t[2] === 'make_string') { return true }
+        switch (t[0]) {
+            case 'let': { return hasMakeString(t[2]) || hasMakeString(t[3]) }
+            case 'op': { return t[2].some(hasMakeString) }
+            case 'call': { return t[3].some(hasMakeString) }
+            case 'call_ref': { return hasMakeString(t[1]) || t[2].some(hasMakeString) }
+            case 'make': { return t[1].some(([, x]) => hasMakeString(x)) }
+            case 'field': { return hasMakeString(t[1]) }
+            case 'variant': case 'block': { return hasMakeString(t[3]) }
+            case 'match': { return hasMakeString(t[1]) || t[2].some(([, , x]) => hasMakeString(x)) }
+            case 'loop': { return t[2].some(([, , x]) => hasMakeString(x)) || hasMakeString(t[3]) }
+            case 'br': { return hasMakeString(t[2]) }
+            default: { return false }
+        }
+    }
+    /** Whether `t` is `eq(and(bits, _), _)` over the local `bits`. @type {(t: Term, bits: string) => boolean} */
+    const isIrTest = (t, bits) => t[0] === 'op' && t[1] === 'eq'
+        && t[2].length === 2
+        && t[2][0][0] === 'op' && t[2][0][1] === 'and'
+        && t[2][0][2].length >= 1 && t[2][0][2][0][0] === 'get' && t[2][0][2][0][1] === bits
+    /**
+     * `if_` is a two-arm match of true/false. The true and false bodies, or null.
+     *
+     * @type {(t: Term) => readonly [Term, Term] | null}
+     */
+    const ifArms = t => {
+        if (t[0] !== 'match' || t[2].length !== 2) { return null }
+        const [a, b] = t[2]
+        if (a[1] !== null || b[1] !== null) { return null }
+        if (!same(a[0], ['true']) || !same(b[0], ['false'])) { return null }
+        return [a[2], b[2]]
+    }
+    /**
+     * If `t` is takeOwned(v) — `let bits = unseal(v); if isIr(bits) then copyIr else v` —
+     * the original `v`. After `linkCrossing` then `inline`, import wrappers leave this shape.
+     *
+     * @type {(t: Term) => Term | null}
+     */
+    const ownedOf = t => {
+        if (t[0] !== 'let') { return null }
+        const bits = t[1]
+        const unsealed = t[2]
+        const iff = t[3]
+        if (unsealed[0] !== 'op' || unsealed[1] !== 'unseal' || unsealed[2].length !== 1) { return null }
+        const v = unsealed[2][0]
+        if (iff[0] !== 'match' || !isIrTest(iff[1], bits)) { return null }
+        const arms = ifArms(iff)
+        if (arms === null || !same(arms[1], v) || !hasMakeString(arms[0])) { return null }
+        return v
+    }
+    /**
+     * If `t` is a borrowed wrap — `let bb = unseal(v); if isIr(bb) then use(copyIr) else use(v)` —
+     * the else branch (use of the original). The then arm may bind `copyIr` in a let or
+     * pass that let-chain as a call argument after inline.
+     *
+     * @type {(t: Term) => Term | null}
+     */
+    const borrowedOf = t => {
+        if (t[0] !== 'let') { return null }
+        const bb = t[1]
+        const unsealed = t[2]
+        const iff = t[3]
+        if (unsealed[0] !== 'op' || unsealed[1] !== 'unseal' || unsealed[2].length !== 1) { return null }
+        if (iff[0] !== 'match' || !isIrTest(iff[1], bb)) { return null }
+        const arms = ifArms(iff)
+        if (arms === null || !hasMakeString(arms[0])) { return null }
+        return arms[1]
+    }
+    /** Replace free gets of `name` with `value`. @type {(t: Term, name: string, value: Term) => Term} */
+    const subst = (t, name, value) => {
+        switch (t[0]) {
+            case 'get': { return t[1] === name ? value : t }
+            case 'let': {
+                const e = subst(t[2], name, value)
+                return t[1] === name ? ['let', t[1], e, t[3]] : ['let', t[1], e, subst(t[3], name, value)]
+            }
+            case 'op': { return t[3] === undefined ? ['op', t[1], t[2].map(x => subst(x, name, value))] : ['op', t[1], t[2].map(x => subst(x, name, value)), t[3]] }
+            case 'call': { return ['call', t[1], t[2], t[3].map(x => subst(x, name, value))] }
+            case 'call_ref': { return ['call_ref', subst(t[1], name, value), t[2].map(x => subst(x, name, value))] }
+            case 'make': { return ['make', t[1].map(([k, x]) => /** @type {const} */ ([k, subst(x, name, value)]))] }
+            case 'field': { return ['field', subst(t[1], name, value), t[2]] }
+            case 'variant': { return ['variant', t[1], t[2], subst(t[3], name, value)] }
+            case 'match': {
+                return ['match', subst(t[1], name, value), t[2].map(([vs, b, x]) => /** @type {const} */ ([
+                    vs, b, b === name ? x : subst(x, name, value),
+                ]))]
+            }
+            case 'block': { return ['block', t[1], t[2], t[1] === name ? t[3] : subst(t[3], name, value)] }
+            case 'loop': {
+                const bound = t[2].some(([k]) => k === name) || t[1] === name
+                return ['loop', t[1], t[2].map(([k, type, x]) => /** @type {const} */ ([k, type, subst(x, name, value)])), bound ? t[3] : subst(t[3], name, value)]
+            }
+            case 'br': { return ['br', t[1], subst(t[2], name, value)] }
+            default: { return t }
+        }
+    }
+    /**
+     * `let x1=e1; …; Crossing.op(get x1, …)` from an inlined wrapper → `Crossing.op(e1, …)`.
+     *
+     * @type {(t: Term) => Term | null}
+     */
+    const collapsedCrossing = t => {
+        /** @type {readonly (readonly [string, Term])[]} */
+        let binds = []
+        let body = t
+        while (body[0] === 'let') {
+            binds = [...binds, [body[1], body[2]]]
+            body = body[3]
+        }
+        if (body[0] !== 'call' || !isCrossingImport(body[1], body[2])) { return null }
+        if (binds.length === 0) { return null }
+        // A borrowed param may stay in place as a literal or `code`, so only every get must resolve.
+        if (!body[3].every(a => a[0] !== 'get' || binds.some(([k]) => k === a[1]))) { return null }
+        if (!body[3].some(a => a[0] === 'get')) { return null }
+        /** @type {(k: string) => Term | null} */
+        const at = k => {
+            const hit = binds.find(([j]) => j === k)
+            return hit === undefined ? null : hit[1]
+        }
+        /** Whether a block label is an inline widen `#iN.` / `#cN.`. @type {(label: string) => boolean} */
+        const inlineWiden = label => {
+            if (label.length < 4 || label[0] !== '#' || label[label.length - 1] !== '.') { return false }
+            if (label[1] !== 'i' && label[1] !== 'c') { return false }
+            const digits = label.slice(2, -1)
+            return digits.length > 0 && [...digits].every(ch => ch >= '0' && ch <= '9')
+        }
+        /** Follow get-chains through the binding map to the argument that was bound. @type {(e: Term, seen: readonly string[]) => Term} */
+        const resolve = (e, seen) => {
+            if (e[0] === 'get' && !seen.includes(e[1])) {
+                const next = at(e[1])
+                if (next !== null) { return resolve(next, [...seen, e[1]]) }
+            }
+            // Inline may widen a narrower argument with `block #iN./#cN.: T (...)`; goldens show the value.
+            return e[0] === 'block' && inlineWiden(e[1]) ? e[3] : e
+        }
+        return ['call', body[1], body[2], body[3].map(a => a[0] === 'get' ? resolve(a, []) : a)]
+    }
+    /**
+     * Undo inlined `linkCrossing` wrappers so goldens still show `Containers.push` and kin:
+     * peel takeOwned / borrowed shapes, then collapse the wrapper's parameter lets.
+     *
+     * @type {(t: Term) => Term}
+     */
+    const undoCrossing = t => {
+        /** @type {(x: Term) => Term} */
+        const map = x => {
+            switch (x[0]) {
+                case 'let': { return ['let', x[1], undoCrossing(x[2]), undoCrossing(x[3])] }
+                case 'op': { return x[3] === undefined ? ['op', x[1], x[2].map(undoCrossing)] : ['op', x[1], x[2].map(undoCrossing), x[3]] }
+                case 'call': { return ['call', x[1], x[2], x[3].map(undoCrossing)] }
+                case 'call_ref': { return ['call_ref', undoCrossing(x[1]), x[2].map(undoCrossing)] }
+                case 'make': { return ['make', x[1].map(([k, y]) => /** @type {const} */ ([k, undoCrossing(y)]))] }
+                case 'field': { return ['field', undoCrossing(x[1]), x[2]] }
+                case 'variant': { return ['variant', x[1], x[2], undoCrossing(x[3])] }
+                case 'match': { return ['match', undoCrossing(x[1]), x[2].map(([vs, b, y]) => /** @type {const} */ ([vs, b, undoCrossing(y)]))] }
+                case 'block': { return ['block', x[1], x[2], undoCrossing(x[3])] }
+                case 'loop': { return ['loop', x[1], x[2].map(([k, type, y]) => /** @type {const} */ ([k, type, undoCrossing(y)])), undoCrossing(x[3])] }
+                case 'br': { return ['br', x[1], undoCrossing(x[2])] }
+                default: { return x }
+            }
+        }
+        /** @type {(cur: Term) => Term} */
+        const peel = cur => {
+            if (cur[0] === 'let') {
+                const src = ownedOf(cur[2])
+                if (src !== null) { return peel(subst(cur[3], cur[1], src)) }
+                const borrowed = borrowedOf(cur)
+                if (borrowed !== null) { return peel(borrowed) }
+            }
+            const collapsed = collapsedCrossing(cur)
+            return collapsed !== null ? peel(collapsed) : cur
+        }
+        return peel(map(t))
+    }
     /** @type {(t: Term) => Term} */
     const rewrite = t => {
-        switch (t[0]) {
-            case 'let': { return ['let', t[1], rewrite(t[2]), rewrite(t[3])] }
-            case 'op': { return t[3] === undefined ? ['op', t[1], t[2].map(rewrite)] : ['op', t[1], t[2].map(rewrite), t[3]] }
+        const u = undoCrossing(t)
+        switch (u[0]) {
+            case 'let': { return ['let', u[1], rewrite(u[2]), rewrite(u[3])] }
+            case 'op': { return u[3] === undefined ? ['op', u[1], u[2].map(rewrite)] : ['op', u[1], u[2].map(rewrite), u[3]] }
             case 'call': {
-                const hit = t[1] === 'self' ? linked(t[2]) : null
-                if (hit !== null) { return ['call', hit[0], hit[1], t[3].map(rewrite)] }
+                const hit = u[1] === 'self' ? linked(u[2]) : null
+                if (hit !== null) { return ['call', hit[0], hit[1], u[3].map(rewrite)] }
                 // An internal call of a moved export body reads as the export's own name.
-                if (t[1] === 'self' && t[2].startsWith('cross.body.')) {
-                    return ['call', 'self', t[2].slice(11), t[3].map(rewrite)]
+                if (u[1] === 'self' && u[2].startsWith('cross.body.')) {
+                    return ['call', 'self', u[2].slice(11), u[3].map(rewrite)]
                 }
-                return ['call', t[1], t[2], t[3].map(rewrite)]
+                return ['call', u[1], u[2], u[3].map(rewrite)]
             }
             case 'code': {
                 // A code redirected to cross.code.f reads as the function's own name in goldens.
-                return t[1].startsWith('cross.code.') ? ['code', t[1].slice(11)]
-                    : t[1].startsWith('cross.body.') ? ['code', t[1].slice(11)]
-                    : t
+                return u[1].startsWith('cross.code.') ? ['code', u[1].slice(11)]
+                    : u[1].startsWith('cross.body.') ? ['code', u[1].slice(11)]
+                    : u
             }
-            case 'call_ref': { return ['call_ref', rewrite(t[1]), t[2].map(rewrite)] }
-            case 'make': { return ['make', t[1].map(([k, x]) => /** @type {const} */ ([k, rewrite(x)]))] }
-            case 'field': { return ['field', rewrite(t[1]), t[2]] }
-            case 'variant': { return ['variant', t[1], t[2], rewrite(t[3])] }
-            case 'match': { return ['match', rewrite(t[1]), t[2].map(([vs, b, x]) => /** @type {const} */ ([vs, b, rewrite(x)]))] }
-            case 'block': { return ['block', t[1], t[2], rewrite(t[3])] }
-            case 'loop': { return ['loop', t[1], t[2].map(([k, type, x]) => /** @type {const} */ ([k, type, rewrite(x)])), rewrite(t[3])] }
-            case 'br': { return ['br', t[1], rewrite(t[2])] }
+            case 'call_ref': { return ['call_ref', rewrite(u[1]), u[2].map(rewrite)] }
+            case 'make': { return ['make', u[1].map(([k, x]) => /** @type {const} */ ([k, rewrite(x)]))] }
+            case 'field': { return ['field', rewrite(u[1]), u[2]] }
+            case 'variant': { return ['variant', u[1], u[2], rewrite(u[3])] }
+            case 'match': { return ['match', rewrite(u[1]), u[2].map(([vs, b, x]) => /** @type {const} */ ([vs, b, rewrite(x)]))] }
+            case 'block': { return ['block', u[1], u[2], rewrite(u[3])] }
+            case 'loop': { return ['loop', u[1], u[2].map(([k, type, x]) => /** @type {const} */ ([k, type, rewrite(x)])), rewrite(u[3])] }
+            case 'br': { return ['br', u[1], rewrite(u[2])] }
             case 'constant': {
-                const hit = t[1] === 'self' ? linked(t[2]) : null
-                return hit !== null ? ['constant', hit[0], hit[1]] : t
+                const hit = u[1] === 'self' ? linked(u[2]) : null
+                return hit !== null ? ['constant', hit[0], hit[1]] : u
             }
-            default: { return t }
+            default: { return u }
         }
     }
     /** @type {(name: string) => boolean} */
@@ -982,7 +1169,8 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
-        assertEq(refusedProgram('export const f = () => (1n + 2n)'), 'f: the body is int(3, 3), not any')
+        // linkCrossing moves the export body to cross.body.f before the inline check.
+        assertEq(refusedProgram('export const f = () => (1n + 2n)'), 'cross.body.f: the body is int(3, 3), not any')
         // Two equal bigint arms merge as one integer type, and each arm is boxed where it answers.
         assertEq(program('export const f = a => a ? 1n : 1n').split('Native.stringToBigInt("1")').length, 3)
         // A constant that `init` computes is read as itself, so a throw in it is kept.
@@ -1008,10 +1196,10 @@ export const proof = {
             '',
         ].join('\n'))
         // The lowering ends with the inline pass, which types the plain stage, so a program that the checker refuses is refused there.
-        assertEq(refusedProgram('export const f = () => -(1n + 2n)'), 'f: the body is int(-3, -3), not any')
-        assertEq(refusedProgram('export const f = a => ({ a: 1 }).b'), 'f: { a: f64c } has no field b')
-        assertEq(refusedProgram('export const f = a => ({ a: 1 }).b ? a : 1'), 'f: { a: f64c } has no field b')
-        assertEq(refusedProgram('export const g = a => a\nexport const f = a => g(({ a: 1 }).b)'), 'f: { a: f64c } has no field b')
+        assertEq(refusedProgram('export const f = () => -(1n + 2n)'), 'cross.body.f: the body is int(-3, -3), not any')
+        assertEq(refusedProgram('export const f = a => ({ a: 1 }).b'), 'cross.body.f: { a: f64c } has no field b')
+        assertEq(refusedProgram('export const f = a => ({ a: 1 }).b ? a : 1'), 'cross.body.f: { a: f64c } has no field b')
+        assertEq(refusedProgram('export const g = a => a\nexport const f = a => g(({ a: 1 }).b)'), 'cross.body.f: { a: f64c } has no field b')
         assertEq(program('export const g = a => a\nexport const f = a => g(1n)'), [
             'fn f(p0: any) -> any =',
             '    g(Native.stringToBigInt("1"))',
@@ -1022,8 +1210,8 @@ export const proof = {
             'export f, g',
             '',
         ].join('\n'))
-        assertEq(refusedProgram('export const g = a => a\nexport const f = a => g(1n + 2n)'), 'f: g\'s p0 is any, not int(3, 3)')
-        assertEq(refusedProgram('export const g = a => a\nexport const f = a => g(a, 1)'), 'f: g takes one argument, not 2')
+        assertEq(refusedProgram('export const g = a => a\nexport const f = a => g(1n + 2n)'), 'cross.body.f: cross.body.g\'s p0 is any, not int(3, 3)')
+        assertEq(refusedProgram('export const g = a => a\nexport const f = a => g(a, 1)'), 'cross.body.f: cross.body.g takes one argument, not 2')
         assertEq(assertError(over({}, 'export const f = a => typeof (1n + 2n)', programRuntime)), 'f: typeof of int(3, 3) is not in this slice')
         assertEq(assertError(over({}, 'export const f = a => (1n + 2n) + a', programRuntime)), 'f: add of int(3, 3) and any is not in this slice')
         assertEq(assertError(over({}, 'export const f = a => ({ a: 1 }).b + a', programRuntime)), 'f: { a: f64c } has no field b')

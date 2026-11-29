@@ -2259,9 +2259,9 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     /** @type {Module} */
     const m = { imports: interfaces, constants, functions: everything, exports: lowered.map(([key]) => key) }
     if (l1 === null) { return ok(literals(m)) }
-    // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then Any's withHeap so scalar ops and IR-heap strings are local, then String's heap path (length/unit/concat/substring), then the Heap arena (release, or counted under debug / checkedKind), then the calls that a hint asks for inlined, then each crossing into NaNVM wrapped
+    // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then Any's withHeap so scalar ops and IR-heap strings are local, then String's heap path (length/unit/concat/substring), then the Heap arena (release, or counted under debug / checkedKind), then each crossing into NaNVM wrapped (wrappers hinted always so the next step inlines them), then the calls that a hint asks for inlined
     // `debug` links every debug variant; `checkedKind` is the Any part's name and also
     // selects the counted arena, since checkedWithHeap asks Heap.type_of.
     const checkedKind = runtime !== null && (runtime.debug === true || runtime.checkedKind === true)
-    return okThen(linkCrossing)(okThen(inlineHinted)(okThen(linkHeap(checkedKind ? countedHeap : releaseHeap))(okThen(linkString(stringWithHeap))(okThen(linkAny(checkedKind ? checkedWithHeap : anyWithHeap))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m)))))))
+    return okThen(inlineHinted)(okThen(linkCrossing)(okThen(linkHeap(checkedKind ? countedHeap : releaseHeap))(okThen(linkString(stringWithHeap))(okThen(linkAny(checkedKind ? checkedWithHeap : anyWithHeap))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m)))))))
 }

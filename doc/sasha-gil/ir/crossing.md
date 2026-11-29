@@ -1,11 +1,11 @@
 # H3c: the crossing, and the steps after it
 
-**Status:** plan, not started. This note is also the handoff of the IR heap
-work, so that another assistant can pick it up: where things stand, what
-H3c does in detail, how to check it, and what comes after (H3d, H3e, H4).
-The design it follows is [long-strings.md](./long-strings.md) (the owner
-chose A on its six choices, 2026-11-27) and [heap.md](./heap.md); the task
-list is [fjs/ir/todo/heap.md](../../../fjs/ir/todo/heap.md).
+**Status:** H3c implemented in #4182; H3d and later still open. This note is
+also the handoff of the IR heap work: where things stand, what H3c does in
+detail, how to check it, and what comes after (H3d, H3e, H4). The design it
+follows is [long-strings.md](./long-strings.md) (the owner chose A on its
+six choices, 2026-11-27) and [heap.md](./heap.md); the task list is
+[fjs/ir/todo/heap.md](../../../fjs/ir/todo/heap.md).
 
 ## Where things stand (2026-11-28)
 
@@ -22,7 +22,7 @@ PR's diff is its own step.
 | H3 note | #4156 | `…-h3doc` | merged |
 | H3a IR references in Any | #4159 | `…-h3a` | merged |
 | H3b long strings in the IR | #4163 | `…-h3b` | merged |
-| H3c the crossing | this note | `…-h3c` | the plan below (#4165 was merged onto the H3b branch by mistake; this is the same tip, for `main`) |
+| H3c the crossing | #4182 | `…-h3c` | open — `most` capped, counting host chunked, `linkCrossing` after `linkString` and before `inlineHinted`; wrap-kind proofs on both hosts |
 
 What H3a and H3b built, which H3c uses:
 
@@ -60,8 +60,9 @@ What H3a and H3b built, which H3c uses:
 - **Nothing links the heap yet.** The pipeline in
   `fjs/ir/from_fast/module.f.js` (end of the program lowering) is
   `link(l1)` → `records` → `literals` → `linkAny` → `linkString` →
-  `inlineHinted`, and `linkString` takes the short-only String. H3d
-  switches it.
+  `linkCrossing` → `inlineHinted`, and `linkString` takes the short-only
+  String. H3d switches String and Any to the heap variants; `linkCrossing`
+  stays where it is so its `inline: 'always'` wrappers are applied.
 
 ## H3c: the crossing
 

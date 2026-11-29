@@ -1,5 +1,5 @@
 /**
- * @import { Interface, Module, Param, Signature, Term, Type } from '../types.ts'
+ * @import { Fn, Interface, Module, Param, Signature, Term, Type } from '../types.ts'
  */
 
 import { assert, assertEq, assertError, assertNotNullish, assertOk } from '../../asserts/module.f.js'
@@ -1041,15 +1041,15 @@ export const proof = {
         assertEq(assertError(checkPlain({ ...plus(cell, seal(cell, fresh)), imports: [cells, ['Alias', { abi: 'test:cells', types: [], functions: [['fresh', signature([['n', u(8)]], u(32))]] }]] })),
             'the functions Cells.fresh, which counts new, and Alias.fresh, which counts nothing, are both the import fresh of test:cells, and its names count on bits alike')
         // A module function that counts new keeps the mark through checkPlain (linked Heap.alloc).
-        const linked = {
+        const linked = /** @type {Module} */ ({
             ...counting,
             functions: [
                 ...counting.functions.filter(([k]) => ['tag', 'dup', 'drop'].includes(k)),
-                ['fresh', countsBits('new', fn([['n', u(8)]], u(32), () => n(8n)))],
+                ['fresh', /** @type {Fn} */ ({ ...fn([['n', u(8)]], u(32), () => n(8n)), counts: /** @type {const} */ ('new') })],
                 ['made', fn([], cell, () => seal(cell, or(tag, call('self', 'fresh', [n(8n)]))))],
             ],
             exports: [],
-        }
+        })
         assertEq(assertOk(checkPlain(linked)).functions.find(([k]) => k === 'fresh')?.[1].counts, 'new')
     },
     // A module seals a counted type that it defines from bits that hold no address: literals, and integers of 16 bits

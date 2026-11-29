@@ -4,7 +4,9 @@
  * copies a long IR string into NaNVM and leaves the IR reference for the
  * lifetime pass to drop, on the counting host with the debug arena so a
  * missed drop shows as a leak. Values of nibble 9 that are no IR string
- * pass through. Prefer the js-only entry / `node --test` for this file.
+ * pass through. [NaNVM's test](../../l0/host/nanvm/nanvm.test.mjs) runs
+ * these again with NaNVM's `.wasm` as the host. Prefer the js-only entry /
+ * `node --test` for this file.
  *
  * @import { Module } from '../../types.ts'
  */
@@ -164,7 +166,7 @@ export const proof = {
         assertEq(heap.live(), 0)
         assertEq(h.live().length, 0)
     },
-    // Nibble 9 that is no IR string passes through: a finite number, a short string, a NaNVM string.
+    // Nibble 9 that is no IR string passes through: a finite number whose bits have nibble 9, a short string, a NaNVM string.
     nibble9: () => {
         const loaded = load()
         const { any: anyExports, heap, h } = loaded
@@ -173,18 +175,19 @@ export const proof = {
                 call('Containers', 'push', [call('Containers', 'begin_array', [lit(u(31), 1n)]), v]))],
         ], ['run'])
         const run = /** @type {(v: bigint) => number} */ (instanceOf(loaded, program).run)
-        // Finite number whose high nibble region can hold 9 without being a reference.
-        const num = h.own(1.5)
+        // 1.5625 is 0x3FF9_0000_0000_0000: bits 48–51 are 9, but it is no reference.
+        const num = h.own(1.5625)
+        assertEq((BigInt.asUintN(64, num) & KIND) >> 48n, 9n)
         assertEq(((BigInt.asUintN(64, num) & (REF_TAG | KIND)) === IR_STRING), false)
         const a0 = h.imports.seal(run(num))
-        assertEq(JSON.stringify(h.read(a0)), '[1.5]')
+        assertEq(JSON.stringify(h.read(a0)), '[1.5625]')
         assertEq(anyExports.forget(a0), 1)
-        // Short string (nibble may appear in tag encodings).
+        // Short string (no IR string; passes through even when its tag bits look like a nibble).
         const sh = short('a')
         const a1 = h.imports.seal(run(sh))
         assertEq(JSON.stringify(h.read(a1)), '["a"]')
         assertEq(anyExports.forget(a1), 1)
-        // NaNVM's own long string.
+        // NaNVM's own long string (host reference, not an IR block).
         const host = h.own('host!')
         const a2 = h.imports.seal(run(host))
         assertEq(JSON.stringify(h.read(a2)), '["host!"]')

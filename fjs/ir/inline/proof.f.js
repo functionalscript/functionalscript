@@ -341,6 +341,28 @@ export const proof = {
         ].join('\n'))
         assertEq(assertError(inline(closing(hint({ inline: 'always' }, fn([own('x', l)], unit, x => return_(call('L', 'close', [x]))))))), 'c is inline always and owns its linear x, which a copy in a block could not take over')
     },
+    // Crossing wrappers use `#c` prefixes that do not shift `#i`; nested copies claim distinct `#cN`.
+    crossingPrefix: () => {
+        const crossAdd = hint({ inline: 'always' }, fn([['x', f64]], f64, x => add(x, one)))
+        const crossTwice = hint({ inline: 'always' }, fn([['y', f64]], f64, y =>
+            call('self', 'cross.add', [call('self', 'cross.add', [y])])))
+        const text = passed({
+            imports: [],
+            functions: [
+                ['cross.add', crossAdd],
+                ['cross.twice', crossTwice],
+                ['add1', add1],
+                ['f', fn([['a', f64]], f64, a =>
+                    add(call('self', 'cross.twice', [a]), call('self', 'add1', [a])))],
+            ],
+            exports: ['f'],
+        })
+        // Nested cross.add copies claim `#c0`/`#c1`/`#c2`; the bound one that is not in-place shows as `#c2`.
+        assertEq(text.includes('#c2.'), true)
+        // add1 stays on the `#i` series; with an in-place argument it needs no `#i` let, and none is shifted.
+        assertEq(text.includes('#i'), false)
+        assertEq(text.includes('add(a, 1.0)'), true)
+    },
     // A module that the checker refuses is refused.
     refused: () => assertEq(assertError(inline({ imports: [], functions: [['f', hint({ inline: 'always' }, fn([], f64, () => call('self', 'f', [])))]], exports: [] })),
         'f is inline always and calls itself through functions inline always, so its copies would never end'),
