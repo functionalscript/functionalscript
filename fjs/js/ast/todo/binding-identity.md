@@ -1,0 +1,141 @@
+## A binding is its number
+
+**Priority:** P1 — precedes precomputation
+([#4111](https://github.com/functionalscript/functionalscript/pull/4111))
+**Status:** open — proposal, awaiting the task owner's decision
+
+### Problem
+
+FAST tells bindings apart by which object each is.
+[`types.ts`](../types.ts) declares
+
+```ts
+/** Identity is object identity; the index only supplies deterministic presentation. */
+export type BindingId = { readonly index: number }
+export type LoopTarget = { readonly kind: 'loop'; readonly index: number }
+export type FunctionTarget = { readonly kind: 'function'; readonly index: number; readonly member?: number }
+```
+
+and the [README](../README.md) says "equal indices do not alias bindings".
+Producers and passes rely on it: they make different bindings with equal
+content.
+
+```js
+const binding = () => ({ index: 0 })              // returns
+const binding = (index = 0) => ({ index })        // memo
+const id = () => ({ index: 0 })                   // edag/from_fast/control_flow
+context.parameters.map(binding => ({ ...binding })) // edag/to_fast: a copy, to be another binding
+```
+
+Under the [value-identity proposal](../../../../spec/todo/value-identity.md)
+a program may not rely on two values of equal content being two objects.
+An executor that shares equal values, as precomputation does, makes those
+bindings one: `() => ({ index: 0 })` reads no argument, so it is evaluated
+once. A reference then resolves to the first table entry of that content,
+and the compiler reads another local, silently.
+
+The [identity audit](../../../../todo/identity-dependence.md) found about
+330 places that compare, search or key by these objects, in `fjs/js/ast`,
+`fjs/edag/to_fast` and `from_fast`, `fjs/ir/from_fast`, `fjs/rust/serializer`
+and `fjs/compiler/parser`. It is the largest cause there, and the same
+design as the `reference` that `fjs/ebnf` gave up.
+
+### Proposal
+
+**A binding is a number, unique within its tree.**
+
+```ts
+/** Unique among the bindings of one FAST tree, nested functions included. */
+export type BindingId = number
+```
+
+A number has no identity apart from its content, so nothing can rely on
+one. Two bindings are the same binding exactly where their numbers are
+equal, on every executor.
+
+**Why a number and not a unique `index` in the object.** With the object
+kept and its index made unique, every one of the 330 places has to change
+from `a === b` to `a.index === b.index`, from `includes(b)` to
+`some(x => x.index === b.index)`, and from a reference map to a map by
+index, and a place missed is still wrong on a sharing executor with
+nothing to show it. With a number, `===`, `includes`, `indexOf` and the
+maps of `types/map` and `types/set` already compare by content: those
+places stay as written and become right. What changes is where a binding
+is made, about thirty places, and where `.index` is read.
+
+**A supply of fresh numbers.** A pass that needs a new binding takes the
+next number after every binding of the tree it was given.
+[`prepare`](../prepare/module.f.js) does this already, `fresh(next, count)`
+from the largest index present. Each producer and pass does the same:
+count once on entry, then thread the count through its own state. Nothing
+is carried between passes, so their signatures stay as they are.
+
+**What a copy meant.** Where a pass copies a binding to make another one,
+`({ ...binding })`, it takes a fresh number. Where it copies an index to
+tie a new binding to an old one for presentation, `{ index: target.index }`,
+the tie goes: presentation is the serializer's, which numbers names by
+first occurrence as it does now.
+
+**Targets.** A loop target and a function target are compared the same
+way, about fifty places, and are made with equal content less often but in
+the same manner (`functionTarget = () => ({ kind: 'function', index: 0 })`).
+The same rule: unique within the tree, compared by content. Whether they
+become numbers too is an open question below, since a function target
+carries a group member.
+
+### Order of work
+
+The type cannot change first: with today's equal indices, equal numbers
+would collide at once. So:
+
+1. **A check.** `uniqueBindings(tree)`: every binding a tree defines has an
+   index no other has. Used in proofs, it lists what still collides.
+2. **Unique indices, objects kept.** Each producer and pass mints from the
+   supply. Behaviour is unchanged, since identity still decides, and the
+   check turns green one module at a time: the parser's scope, `sugar`,
+   `returns`, `memo`, `prepare/joins`, `invocation`, then `edag/to_fast`
+   and `from_fast`. One pull request each.
+3. **The type becomes a number.** One mechanical pull request: the minting
+   sites and the `.index` reads. The comparisons do not change.
+4. **Targets**, by the same three steps.
+5. The README and `types.ts` say that the number is the identity.
+
+Each step leaves the tree working, and the check is what says a step is
+done.
+
+### Open questions
+
+1. **Targets as numbers.** A loop target can be a number as a binding is.
+   A function target has `member`, read in six places of `fjs/js/ast`. It
+   could stay a record compared by content, or be a number with the member
+   kept on the function. To settle when step 4 is reached.
+2. **The scope of uniqueness.** Proposed: one tree, nested functions
+   included, because a capture pairs an inner binding with an outer value
+   and both meet in one map. A whole module is one tree at the parser and
+   one per function later. If two trees are ever compared with each other,
+   it has to be wider.
+3. **Reference maps.** `types/ref_map` holds object keys only, and FAST
+   uses it for bindings in a few places. With numbers those become
+   `types/map`. Whether a map by number is fast enough where the reference
+   map was chosen for speed is to measure.
+4. **Other node identities.** The audit also found tables joined back to
+   statements, loops and functions by object, which fail only if one
+   object becomes two. They are not part of this proposal.
+
+### Tasks
+
+- [ ] The task owner's decision on the proposal.
+- [ ] `uniqueBindings`, with proofs.
+- [ ] Unique indices from each producer and pass, one pull request each.
+- [ ] `BindingId` as a number.
+- [ ] Targets.
+- [ ] README and `types.ts`.
+
+### Related
+
+- [`../../../../todo/identity-dependence.md`](../../../../todo/identity-dependence.md)
+  — the audit, section 1.
+- [`../../../../spec/todo/value-identity.md`](../../../../spec/todo/value-identity.md)
+  — the rule.
+- [`../../../../spec/design/function-groups.md`](../../../../spec/design/function-groups.md)
+  — the same change made for grammar rules.
