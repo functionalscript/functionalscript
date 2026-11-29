@@ -6,7 +6,8 @@
 
 import { main, packageConsumer, websiteJob, repositoryWorkflow, websiteWorkflow, websitePath, personalNotesPath, personalNotesWorkflow, personalNotesJob } from './module.f.js'
 import { ciWorkflow, main as builtIn } from '../module.f.js'
-import { compare, prepare, selfCompileSteps, writes } from '../self_compile/module.f.js'
+import { compare, prepare, selfCompileJob, selfCompileJobId, writes } from '../self_compile/module.f.js'
+import { jobTimeout } from '../config/module.f.js'
 import { exitCode } from '../../effects/node/module.f.js'
 import { virtualAt } from '../../effects/node/virtual/module.f.js'
 import { utf8ToString } from '../../text/utf8/module.f.js'
@@ -53,16 +54,28 @@ export const proof = {
     sharedChecks: () => {
         const generated = unwrap(parseGitHubAction(unwrap(jsonParse(workflowOf(main())))))
         assertStructurallySame(generated, repositoryWorkflow)
-        const checks = ciWorkflow({ nodeExtra: () => [], sourceExtra: selfCompileSteps, packageConsumer, smart: true })(true)
+        const checks = ciWorkflow({ nodeExtra: () => [], sourceJobs: { [selfCompileJobId]: selfCompileJob }, packageConsumer, smart: true })(true)
         assertStructurallySame(generated, checks)
-        // The canonical source job writes the compiler twice and compares the
-        // writes, after its tests and before it packs, as one cached check.
-        const runs = (generated.jobs.node?.steps ?? []).map(step => step.run ?? '')
+        // A job of its own writes the compiler twice and compares the
+        // writes, as one cached check; the canonical source job has
+        // none of it.
+        const self = assertNotNullish(generated.jobs['self-compile'])
+        const steps = self.steps
+        const runs = steps.map(step => step.run ?? '')
         const at = runs.indexOf(`mise exec -- ${writes[0]}`)
         assertStructurallySame(runs.slice(at - 1, at + 4), [prepare, `mise exec -- ${writes[0]}`, `mise exec -- ${writes[1]}`, compare, 'mise exec -- npm start ci report self-compile'])
-        assert(runs.indexOf('mise exec -- npm start t') < at && at < runs.findIndex(run => run.startsWith('mise exec -- npm pack ')))
-        assert((generated.jobs.node?.steps ?? []).slice(at - 1, at + 4).every(step => step.if === "steps.init.outputs.hit-self-compile != 'true'"))
-        assertEq(Object.keys(generated.jobs).length, 12)
+        assert(runs.indexOf('mise exec -- npm ci') < at)
+        const gate = "steps.init.outputs.hit-self-compile != 'true'"
+        assert(steps.slice(at - 1, at + 4).every(step => step.if === gate))
+        // nothing of the job runs for another check, a platform's Rust pin included
+        assert(steps.every(step => step.if === undefined || step.if === gate || step.if.startsWith('always() ')))
+        assertEq(self['timeout-minutes'], jobTimeout)
+        assertEq(self['runs-on'], generated.jobs.node?.['runs-on'])
+        const node = assertNotNullish(generated.jobs.node)
+        assert(!node.steps.some(step => step.run?.includes('first.f.js') === true || step.run?.includes('self-compile') === true))
+        assertEq(node['timeout-minutes'], jobTimeout)
+        assertStructurallySame(generated.jobs.package?.needs, ['node'])
+        assertEq(Object.keys(generated.jobs).length, 13)
         assertStructurallySame(generated.on, { pull_request: {}, merge_group: {} })
         const [state] = virtualAt({})(main())
         const github = state.root['.github']

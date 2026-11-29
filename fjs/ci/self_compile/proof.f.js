@@ -4,8 +4,9 @@
  * writes compared, in that order.
  */
 
-import { assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { compare, prepare, selfCompileSteps, writes } from './module.f.js'
+import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
+import { compare, prepare, selfCompileJob, selfCompileJobId, selfCompileSteps, writes } from './module.f.js'
+import { images, jobTimeout } from '../config/module.f.js'
 
 export const proof = /** @type {const} */ ({
     steps: () => {
@@ -15,6 +16,16 @@ export const proof = /** @type {const} */ ({
             ['test', `env ${writes[1]}`],
             ['test', compare],
         ])
+    },
+    // the job: the pinned Node, the dependencies, then the check's steps
+    // and nothing else, on the canonical runner
+    job: () => {
+        assertEq(selfCompileJobId, 'self-compile')
+        assertEq(selfCompileJob['runs-on'], images.ubuntu.arm)
+        assertEq(selfCompileJob['timeout-minutes'], jobTimeout)
+        const runs = selfCompileJob.steps.map(step => step.run ?? step.uses ?? '')
+        assertStructurallySame(runs.slice(-5), ['env npm ci', prepare, `env ${writes[0]}`, `env ${writes[1]}`, compare])
+        assert(runs.slice(0, -5).some(run => run.includes('node --version')))
     },
     // the second write is by the first one, run as the compiler, and both
     // are of the same input; the comparison is of those two files

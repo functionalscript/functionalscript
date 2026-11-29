@@ -180,10 +180,11 @@ const canonicalJobs = (sourceExtra = []) => ({
 /** Jobs shared by workflow generation and successful-check initialization.
  * @type {(setup: Setup) => (rust: boolean) => Jobs}
  */
-export const ciJobs = ({ nodeExtra, sourceExtra, mergeQueueOnly = [] }) => rust => miseJobs({
+export const ciJobs = ({ nodeExtra, sourceExtra, sourceJobs, mergeQueueOnly = [] }) => rust => miseJobs({
     ...Object.fromEntries(os.flatMap(o =>
         architecture.map(a => platformJob(rust, nodeExtra(o, a), mergeQueueOnly.includes(o))(o)(a)))),
     ...canonicalJobs(sourceExtra),
+    ...sourceJobs,
 }, rust)
 
 /**
