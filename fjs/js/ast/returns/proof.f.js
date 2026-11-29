@@ -8,6 +8,7 @@ import { binaryTags, unaryTags } from '../../../compiler/ast/module.f.js'
 import { intrinsicIds, staticIds } from '../../../edag/module.f.js'
 import { _expandObjectSpread, _expandSpread, _exposeOperands, _forwardReturns, liftReturns, liftValueReturns } from './module.f.js'
 import { generate } from '../../../types/array/module.f.js'
+import { after, collisions, declared } from '../unique/module.f.js'
 
 const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
 const other = /** @type {const} */ ({ kind: 'function', index: 0 })
@@ -15,6 +16,11 @@ const other = /** @type {const} */ ({ kind: 'function', index: 0 })
 const id = () => ({ index: 0 })
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
+/** @type {<T>(value: T | null) => T} */
+const assertNotNull = value => {
+    assert(value !== null)
+    return value
+}
 /** @type {(exit: Exit, statements?: readonly Statement[]) => Block} */
 const body = (exit, statements = []) => ({ statements, exit })
 /** @type {(value: Value) => Block} */
@@ -42,7 +48,41 @@ const regions = root => {
     return result
 }
 
+/** The indices a tree declares, in order. @type {(root: Value | Block) => readonly number[]} */
+const indices = root => declared(root).map(({ index }) => index)
+
 export const proof = /** @type {const} */ ({
+    // Every binding the pass makes has an index no other of the tree has:
+    // they are numbered after the tree's, or from where the caller says.
+    // Made as they were, each with the index `0`, they would be told
+    // apart only by which object each is.
+    everyBindingIsItsOwn: () => {
+        /** @type {readonly BindingId[]} */
+        const [a, b, c, d] = generate(4, index => ({ index: index + 1 }))
+        /** A value that may return from its owner before it is read. @type {(value: Value) => Value} */
+        const maybe = value => ['block', yielded([value], [['if', [], ref(c), returned(value), yielded([])]])]
+        /** @type {Value} */
+        const items = ['array', [ref(a), maybe(1), ref(b), maybe(2)]]
+        const tree = body(['return', owner, ref(d)], [['define', d, items, 'required']])
+        assertEq(after(tree), 5)
+        const lifted = liftReturns(tree, owner)
+        assertStructurallySame(indices(lifted), [4, 5, 6, 10, 11])
+        assertStructurallySame(collisions(lifted), [])
+        assertStructurallySame(indices(liftReturns(tree, owner, 0x100)), [4, 0x100, 0x101, 0x105, 0x106])
+        // one index for all, as before, collides
+        assertStructurallySame(collisions(body(['yield', []], generate(2, () => ['define', id(), 0, 'required']))), [0])
+        // a value's are numbered after its destination too
+        const value = liftValueReturns(items, d, owner)
+        assert(value.statement !== null)
+        assertStructurallySame(indices(body(['yield', []], [value.statement])), [4, 5, 6, 10, 11])
+        assertStructurallySame(indices(body(['yield', []], [assertNotNull(liftValueReturns(items, d, owner, [], 0x100).statement)])), [4, 0x100, 0x101, 0x105, 0x106])
+        const exposed = _exposeOperands(['.', ref(a), 'x', ['|()', [ref(b)]]], d, owner)
+        assert(exposed.statement !== null)
+        assertStructurallySame(collisions(body(['yield', []], [exposed.statement])), [])
+        const from = _exposeOperands(['.', ref(a), 'x', ['|()', [ref(b)]]], d, owner, 0x100)
+        assert(from.statement !== null)
+        assert(indices(body(['yield', []], [from.statement])).every(index => index === 4 || index >= 0x100))
+    },
     terminalLoopBodyLiftingDoesNotDuplicateOrdinaryInitializers: () => {
         const parameter = id(), callee = id(), value = id()
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
