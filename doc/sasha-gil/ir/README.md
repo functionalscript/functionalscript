@@ -26,10 +26,10 @@ has its own table.
 | [runtime-in-ir.md](./runtime-in-ir.md) | Built: slice 1 of the runtime written in the IR, all four checkpoints merged (#4094–#4116). Any over Sergey's NaN box, linked into programs; NaNVM keeps references but speaks the box; the IR's bit operators; four checkpoints |
 | [short-strings.md](./short-strings.md) | Design approved (#4118), built through S4 (#4121–#4127): short strings as a runtime-in-IR phase. String runtime-module interface, interchangeable implementations (host-backed, NaN memory-saving, NaN CPU-saving). After S4 the live string path is Heap-first (H3), not rope |
 | [heap.md](./heap.md) | Proposed, with the owner's choices in it: a Heap module written in the IR, one interface and a module for each variant. The bump arena first, which in release neither counts nor frees and in debug counts in a header and traps on misuse; then paged size classes as the production heap, and a line heap as an experiment. Memory enters the IR as an interface whose calls the emitter writes as instructions, and a caught throw is recovered by a recount from the roots. The alternatives weighed, mimalloc compiled to WASM and WasmGC among them |
-| [long-strings.md](./long-strings.md) | Decided (2026-11-27, option A on each of six choices): the Heap's first client. The long strings that the IR's own `concat` and `substring` make live in the IR heap, behind a kind nibble of their own, and NaNVM holds no reference into it: a long IR string is copied into a NaNVM string wherever it crosses, so the root table waits for H4. Steps H3a to H3e, and an experiment with 8-bit units |
+| [long-strings.md](./long-strings.md) | Decided (2026-11-27, option A on each of six choices): the Heap's first client. The long strings that the IR's own `concat` and `substring` make live in the IR heap, behind a kind nibble of their own, and NaNVM holds no reference into it: a long IR string is copied into a NaNVM string wherever it crosses, so the root table waits for H4. H3a–H3e done through measure (heap wins; rope not indicated); 8-bit units remain an experiment |
 | [comparison-refinement.md](./comparison-refinement.md) | Written (2026-11-28): formal rules for shipped H2b comparison-narrowing — interval lattice, sound transfer for `lt`/`le`/`eq` and negations, conservative joins and loops — checkable by the checker; docs/spec alongside H3, not a redesign |
 | [defined-hooks.md](./defined-hooks.md) | Decided (choice C): how a module counts a type that it defines. Its `dup` and `drop` are functions over the carrier's bits, the lifetime pass wraps them with `unseal`, `release` and `seal`, and Any's hooks call NaNVM only for a reference |
-| [benchmark.md](./benchmark.md) | A measurement of untyped programs lowered to WASM on NaNVM's `.wasm`, beside JavaScript and the counting host: after slice 12, after the first three levers, and after the number paths, object reads in place and bulk `concat` (#4055 to #4057). Where the time goes (still NaNVM's handle layer), and the levers left |
+| [benchmark.md](./benchmark.md) | A measurement of untyped programs lowered to WASM on NaNVM's `.wasm`, beside JavaScript and the counting host: after slice 12, after the first three levers, after linkAny / short strings, and after H3d (linked IR heap: `shortOps` ~4×, `repeat` ~1.6×, `longArray` ~1.2×). Where the time goes, and the levers left |
 
 A note's companion files are named after it: `definition.check.mjs` and
 the other `definition.*.mjs` files belong to
@@ -61,21 +61,24 @@ for L1's native rows.
 
 ## Next
 
-**Heap-first (2026-11-28).** On the string path, finish H3 through
-measure before any other string lever: H3a→H3e in
+**Heap-first (2026-11-28).** H3 through measure is done: H3a→H3e in
 [long-strings.md](./long-strings.md) and
-[`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md). Rope (if any)
-waits on H3d numbers — do not start a parallel rope design before those
-rows. `withHeap` and the mixed short / IR-heap / NaNVM String surfaces
-are a temporary fork until NaNVM strings go away; do not over-clean them
-early. Design-first work may stay stack-open: coding PRs may open while
-a design PR is still under review, as long as they are git-based under
-that design branch.
+[`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md); H3d's emit-B rows
+show the heap wins (`shortOps` ~4×, `repeat` ~1.6×, `longArray` ~1.2×),
+with no keep-off card
+([benchmark.md, After H3d](./benchmark.md#after-h3d-linked-ir-heap)).
+Rope (if any) is optional and only if a later wall asks — do not start a
+parallel rope design from these rows. `withHeap` and the mixed short /
+IR-heap / NaNVM String surfaces are a temporary fork until NaNVM strings
+go away; do not over-clean them early. Design-first work may stay
+stack-open: coding PRs may open while a design PR is still under review,
+as long as they are git-based under that design branch.
 
 Slice 1 of the runtime-in-IR work and short strings S1–S4 are built
 ([runtime-in-ir.md](./runtime-in-ir.md), [short-strings.md](./short-strings.md)).
-The Heap's bump arenas are on `main` through H2d; H3a (Any `withHeap`)
-is on `main`; H3b–H3e remain the live coding line.
+The Heap's bump arenas are on `main` through H2d; H3a–H3b (Any
+`withHeap`, long IR strings) are on `main`; H3c–H3e are the open stack
+through notes; H4 is next.
 
 Still waiting for the owner:
 

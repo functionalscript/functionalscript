@@ -25,46 +25,62 @@ heap.md now follows this note.
 | 5 | Literals and the host | A: both stay NaNVM's in H3, and the root table comes with H4 | neither holds an IR object before then |
 | 6 | How a build asks for debug | A: one `debug` flag | as heap.md's open question 1 proposes |
 
-The trade to measure: choice 1 adds a copy each time a long IR string
+The trade H3d measured: choice 1 adds a copy each time a long IR string
 crosses into NaNVM, as when it enters a container, reaches the host or is
 thrown, and saves the L0 calls of `concat`, `substring`, `length` and
-`unit` on every long string that stays in the IR. Step H3d measures both
-before the heap links by default.
+`unit` on every long string that stays in the IR. Emit B on NaNVM
+(2026-11-28, America/Los_Angeles): `shortOps` ~4× (0 L0), `repeat` ~1.6×
+(0 L0), `longArray` ~1.2× vs the H3c short-only baseline
+([benchmark.md, After H3d](./benchmark.md#after-h3d-linked-ir-heap)). The
+heap wins; no card to keep it off; a rope is not indicated.
 
 ## Where things stand
 
-Today every string that no short box holds lives in NaNVM, and the heap
-from H2 has no client yet.
+After H3d (#4185), programs default-link the IR heap. Long strings that
+the IR's own `concat` and `substring` make live in IR blocks; NaNVM still
+holds its own long strings, and a long IR string is copied into a NaNVM
+string wherever it crosses ([crossing.md](./crossing.md)).
 
 - **Short strings are in the IR.** A string that fits one of Sergey's tags
   is its own box, and String's B variant reads its length and units with
   bit operations ([short-strings.md](./short-strings.md)). NaNVM decodes
   such a box into a string of its own whenever it takes one, in `unbox`
   ([abi.rs](../../../nanvm/lib/src/l0/abi.rs)).
-- **Long strings are NaNVM's.** Every other string is a reference,
-  `0x7FF0_0000_0000_0002 | kind << 48 | handle << 2`, whose 46-bit handle
-  is 32 bits of index and, above them, 14 of generation. `length` and
-  `unit` on one are L0 imports, and so are `concat` and `substring` of any
-  strings.
-- **Containers and functions are NaNVM's**, and NaNVM's `item`, `key`,
-  `join` and `text` answer NaNVM strings, as do L1's natives
-  `numberToString` and `bigintToString`.
-- **Any's hooks count through `Ref`.** `dup` and `drop` test `isRef`, a
-  mask and a compare, and call `Ref.dup_ref` or `Ref.drop_ref` on a
-  reference ([any/module.f.js](../../../fjs/ir/runtime/any/module.f.js)).
-- **The heap has two arenas and no client**: `module` for release and
-  `counted` for debug, behind one interface, in `fjs/ir/runtime/heap` (H2c
-  and H2d, #4151 and #4155).
-- **A value crosses into NaNVM in three places**: as the argument of an L0
-  function or an L1 native that takes an `any` or a string, such as `push`,
-  `push_property`, `find`, `join`, `make_function`, `throw` or
-  `stringToNumber`; as the result of the program's code that NaNVM calls
-  through a code index; and as the result of each function that the
-  module exports, which the host calls by name and reads through NaNVM.
-  Today's `init` answers nothing ([README, `init`](../../../fjs/ir/README.md)),
-  so the named exports are where a program's results cross; L0 §20's
-  `init`, which answers the main module's default export, is one more such
-  result once it is built.
+- **Long IR strings live in the heap.** A result of the IR's `concat` or
+  `substring` that no short box holds is a reference of kind nibble 9 into
+  a flat block (length, then units). `length`, `unit`, `concat` and
+  `substring` on short and IR forms run in the IR through
+  `runtime/string/heap.f.js`; a NaNVM string among the operands still
+  takes L0.
+- **NaNVM's long strings remain.** Literals, host values, and anything
+  that crossed stay NaNVM references,
+  `0x7FF0_0000_0000_0002 | kind << 48 | handle << 2`. Containers and
+  functions are still NaNVM's, and NaNVM's `item`, `key`, `join` and
+  `text` answer NaNVM strings, as do L1's natives `numberToString` and
+  `bigintToString`.
+- **Any's hooks send IR references to the Heap.** `withHeap` (and
+  `checkedWithHeap` under `debug` **or** `checkedKind`) routes kind-9
+  references to the Heap's `dup`, `drop` and `free`, and every other
+  reference to `Ref` as before
+  ([any/module.f.js](../../../fjs/ir/runtime/any/module.f.js)). Either
+  flag selects the checked Any + counted arena path in
+  `from_fast/module.f.js`.
+- **The heap is linked by default**: release arena `module`, or `counted`
+  under `debug` **or** `checkedKind` (either flag → `checkedWithHeap` +
+  `countedHeap`), behind one interface in `fjs/ir/runtime/heap` (H2c and
+  H2d, #4151 and #4155). from_fast passes the heap Any and String into
+  `linkAny` / `linkString`, then `linkHeap` merges the selected arena
+  ([crossing.md](./crossing.md)).
+- **A value crosses into NaNVM in three places**, wrapped by
+  `linkCrossing`: as the argument of an L0 function or an L1 native that
+  takes an `any` or a string, such as `push`, `push_property`, `find`,
+  `join`, `make_function`, `throw` or `stringToNumber`; as the result of
+  the program's code that NaNVM calls through a code index; and as the
+  result of each function that the module exports, which the host calls
+  by name and reads through NaNVM. Today's `init` answers nothing
+  ([README, `init`](../../../fjs/ir/README.md)), so the named exports are
+  where a program's results cross; L0 §20's `init`, which answers the
+  main module's default export, is one more such result once it is built.
 
 ## 1. Whether NaNVM holds references into the IR heap
 
@@ -91,8 +107,8 @@ box into a string of its own.
   its result reaches the host.
 - **Why not C now.** C is what heap.md's order of work planned for H3, and
   the Rust that it needs goes again at step 5, when containers move to the
-  IR heap. If H3d finds the copies costly, C is the fallback for containers
-  that hold long strings.
+  IR heap. H3d's `longArray` (~1.2× with fewer L0 calls) did not find the
+  copies costly enough to keep the heap off or fall back to C.
 
 ## 2. Which long strings live in the IR heap
 
@@ -235,15 +251,17 @@ again.
 
 ## Steps
 
-**Priority.** H3 through measure is the live string path (2026-11-28).
-Rope and other `concat` levers wait on H3d's numbers; do not start a
-parallel rope design before those rows. The three string forms (short /
-IR-heap / NaNVM) behind `withHeap` are temporary until containers move;
-do not over-clean that mix early. Design notes may stay stack-open:
-coding PRs may open under an open design PR when git-based on its head.
+**Priority.** H3 through measure is done (2026-11-28): H3d linked the heap
+by default and measured; H3e records the rows here and in heap.md. Rope
+and other `concat` levers are optional and only if a later wall asks —
+H3d's numbers do not. The three string forms (short / IR-heap / NaNVM)
+behind `withHeap` are temporary until containers move; do not over-clean
+that mix early. Design notes may stay stack-open: coding PRs may open
+under an open design PR when git-based on its head.
 
-With A on every choice, H3 is five stacked PRs, each with its proofs green,
-and nothing links by default before H3d's numbers.
+With A on every choice, H3 is five stacked PRs, each with its proofs green.
+H3d linked the heap by default after the measure; the rows are in
+[benchmark.md](./benchmark.md#after-h3d-linked-ir-heap).
 
 1. **H3a, IR references in Any.** `kind` maps nibble 9 to 4, and the hooks
    send an IR reference to the Heap's `dup`, `drop` and `free`, so Any
@@ -271,14 +289,14 @@ and nothing links by default before H3d's numbers.
    program proof shows that none crosses.
    The detailed plan, with every import that it wraps, is
    [crossing.md](./crossing.md).
-4. **H3d, link and measure.** `linkHeap` after `linkAny` and `linkString`,
-   with the release arena by default and `counted` under `debug`. Every
-   program proof runs on both hosts, and `repeat`, `shortOps` and a
-   benchmark of containers of long strings are measured against today's
-   long path.
-5. **H3e, the notes.** benchmark.md's new rows, and what H3d's numbers
-   change in this note and in heap.md, whose order of work and open
-   questions 1 and 2 already follow this note.
+4. **H3d, link and measure.** Done (#4185): `linkHeap` after `linkAny` and
+   `linkString`, release arena by default and `counted` under `debug`,
+   every program proof on both hosts. Emit B: `shortOps` 3.56 ms → 840 µs
+   (~4×, 0 L0), `repeat` 1.16 ms → 743 µs (~1.6×, 0 L0), `longArray`
+   348.3 µs → 296.5 µs (~1.2× vs H3c short-only). Heap wins; no keep-off
+   card; rope not indicated.
+5. **H3e, the notes.** Done: benchmark.md's H3d rows, and what those
+   numbers change in this note and in heap.md (this PR).
 
 ## Open questions
 
@@ -290,8 +308,10 @@ and nothing links by default before H3d's numbers.
   It is a small addition to the host.
 - **The root table's layout**, with handles and generations as NaNVM's
   slots have, is H4's, beside the recount.
-- **No benchmark holds containers of long strings yet.** H3d adds one, to
-  price choice 1's copies.
+- **Containers of long strings.** H3d's `longArray` prices choice 1's
+  copies (~1.2× on NaNVM vs the short-only path; still pays container /
+  Ref L0 when long IR strings cross into an array). No card to keep the
+  heap off.
 
 ## Sources
 

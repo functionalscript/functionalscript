@@ -257,13 +257,13 @@ in [After records + length binders](#after-records--length-binders).
 
 ### After records + length binders
 
-On branch `cursor/shortops-records-length-d9cd` (stacked on the S4 decision
-gate), 2026-11-25 (America/Los_Angeles). The records pass used to skip any
-function whose binders contained `.` / `/` / `\`, so a single `.length`
-(cast arms `p0.array` / `p0.string` / `p0.other`) kept the whole loop
-state as a Containers object. The pass now splits unless a generated name
-collides with an existing binder. Median of three runs on this container
-(4-core Intel Xeon, Node 26.13.1).
+At `5594e2c164` on branch `cursor/shortops-records-length-d9cd` (stacked on
+the S4 decision gate), 2026-11-25 (America/Los_Angeles). The records pass
+used to skip any function whose binders contained `.` / `/` / `\`, so a
+single `.length` (cast arms `p0.array` / `p0.string` / `p0.other`) kept
+the whole loop state as a Containers object. The pass now splits unless a
+generated name collides with an existing binder. Median of three runs on
+this container (4-core Intel Xeon, Node 26.13.1).
 
 | Program | Emit | JavaScript | IR on NaNVM's `.wasm` | IR on the counting host | NaNVM / JavaScript | L0 calls |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -298,19 +298,24 @@ heap ([After H3d](#after-h3d-linked-ir-heap)).
 ### After H3d (linked IR heap)
 
 2026-11-28 (America/Los_Angeles), Node 26.13.1, emit B, on this container
-(4-core Intel Xeon at 2.1 GHz), tip of H3d on H3c. Programs default-link
-Any's `withHeap`, String's heap path, and the release arena; `debug` /
-`checkedKind` take the counted arena. Median of batches as the runner
-does. Compared to [records + length binders](#after-records--length-binders)
-under B: `shortOps` 3.56 ms → 840 µs (~4×), `repeat` 1.16 ms → 743 µs
-(~1.6×). Both make **no L0 calls** during the program (were 10,000 /
-10,984). The heap wins; no card to keep it off by default.
+(4-core Intel Xeon at 2.1 GHz), at `e9b5f88e03` (H3d measure commit on
+H3c). Programs default-link Any's `withHeap`, String's heap path, and the
+release arena; `debug` / `checkedKind` take the counted arena. Median of
+batches as the runner does. Compared to
+[records + length binders](#after-records--length-binders) under B at
+`5594e2c164` (the revision that introduced those rows): `shortOps`
+3.56 ms → 840 µs (~4×), `repeat` 1.16 ms → 743 µs (~1.6×). Both make
+**no L0 calls** during the program (were 10,000 / 10,984). The heap
+wins; no card to keep it off by default.
 
-`longArray` is new in H3d, so its before number is the same program on the
-short-only path (H3c tip, emit B, no IR heap): NaNVM 348.3 µs, counting
-1.09 ms, 3,480 L0 calls (`drop_ref` 1,159, `dup_ref` 771, `item` 386,
-`find` 322, `length` 194). After H3d: 296.5 µs / 982.2 µs / 2,766 L0
-(~1.2× on NaNVM). The heap wins on it too; still no card.
+`longArray` is new in H3d (`e9b5f88e03`), so it has no prior row on H3c.
+Its before number is that same program run on the short-only path: H3c
+tip `244d2b5606` (emit B, no IR heap) with `longArray` staged from
+`e9b5f88e03` for the measure only (not committed on H3c): NaNVM 348.3 µs,
+counting 1.09 ms, 3,480 L0 calls (`drop_ref` 1,159, `dup_ref` 771,
+`item` 386, `find` 322, `length` 194). After H3d at `e9b5f88e03`: 296.5 µs
+/ 982.2 µs / 2,766 L0 (~1.2× on NaNVM). The heap wins on it too; still no
+card.
 
 | Program | JavaScript | Typed IR as WASM | IR on NaNVM's `.wasm` | IR on the counting host | NaNVM / JavaScript | Counting / NaNVM |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -331,9 +336,10 @@ short-only path (H3c tip, emit B, no IR heap): NaNVM 348.3 µs, counting
 | `longArray` | 2,766 | `drop_ref` 834, `dup_ref` 448, `item` 386, `find` 322, `length` 194 |
 
 `longArray` still pays container / Ref traffic when long IR strings cross
-into an array (choice 1's copies). H3e notes what these rows change in
-long-strings.md and heap.md; a rope stays optional and only if a later
-wall asks for it.
+into an array (choice 1's copies). H3e locks what these rows change into
+[long-strings.md](./long-strings.md), [heap.md](./heap.md) and
+[`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md); a rope stays
+optional and only if a later wall asks for it.
 
 ## Where the time goes (historical: before linkAny)
 
@@ -491,19 +497,19 @@ The first profile, before the levers, had the handle layer at 94% of
 
 **Heap-first (2026-11-28).** H3d linked and measured
 ([After H3d](#after-h3d-linked-ir-heap)); the heap wins on `shortOps` /
-`repeat`. `withHeap` stays a temporary mix of short / IR-heap / NaNVM
-strings; do not over-clean it early. Rope is optional and only if a
-later wall asks for it.
+`repeat` / `longArray`. H3e records those rows in long-strings.md,
+heap.md and [`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md).
+`withHeap` stays a temporary mix of short / IR-heap / NaNVM strings; do
+not over-clean it early. Rope is optional and only if a later wall asks
+for it — H3d's numbers do not.
 
-1. **H3e** (next): notes from H3d's rows in long-strings.md, heap.md and
-   [`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md).
-2. **A rope for `concat`** (only if needed): would make `repeat` linear
+1. **A rope for `concat`** (only if needed): would make `repeat` linear
    if a later wall still asks; H3d's numbers do not.
-3. **Cancel `dup`/`drop` pairs in the lifetime pass** (medium): a few
+2. **Cancel `dup`/`drop` pairs in the lifetime pass** (medium): a few
    percent on reference-heavy programs that still call `Ref.dup_ref` /
    `drop_ref` (and on any leftover `dup`/`drop` pairs).
-4. **Short-string variant C** (S5+): multi-local `str`; compare with B
-   once that lands — not the default next bet ahead of H3 measure.
+3. **Short-string variant C** (S5+): multi-local `str`; compare with B
+   once that lands — not the default next bet after H3 measure.
 
 One limit stays as it was: a loop whose state starts as `f64` and becomes
 `any` is still refused (below). The records pass runs after the lowering,

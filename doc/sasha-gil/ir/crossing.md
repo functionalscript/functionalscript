@@ -1,7 +1,7 @@
 # H3c: the crossing, and the steps after it
 
-**Status:** H3c implemented in #4182; H3d implemented in #4185; H3e and later
-still open. This note is also the handoff of the IR heap work: where things
+**Status:** H3c implemented in #4182; H3d implemented in #4185; H3e notes
+from H3d's measure rows are in #4195; H4 and later still open. This note is also the handoff of the IR heap work: where things
 stand, what H3c does in detail, how to check it, and what comes after (H3d,
 H3e, H4). The design it follows is [long-strings.md](./long-strings.md) (the
 owner chose A on its six choices, 2026-11-27) and [heap.md](./heap.md); the
@@ -23,7 +23,8 @@ PR's diff is its own step.
 | H3a IR references in Any | #4159 | `…-h3a` | merged |
 | H3b long strings in the IR | #4163 | `…-h3b` | merged |
 | H3c the crossing | #4182 | `…-h3c` | open — `most` capped, counting host chunked, `linkCrossing` after `linkString` and before `inlineHinted`; wrap-kind proofs on both hosts |
-| H3d link and measure | #4185 | `…-h3d` | open — heap linked by default, release arena / `counted` under `debug`, measured |
+| H3d link and measure | #4185 | `…-h3d` | open — heap linked by default, release arena / `counted` under `debug` **or** `checkedKind` (either → `checkedWithHeap` + counted arena), measured (heap wins) |
+| H3e notes from H3d | #4195 | `cursor/h3e-notes-b850` | open — H3d rows locked into long-strings.md, heap.md, todo/heap.md, benchmark.md |
 
 What H3a and H3b built, which H3c uses:
 
@@ -58,12 +59,15 @@ What H3a and H3b built, which H3c uses:
   box's kind against the value they keep, so a box of nibble 9 traps with
   `not a value` (`nanvm/lib/src/l0/abi.rs`). That is what makes the proof
   of H3c cheap: if any IR string reaches the host, a program proof traps.
-- **Nothing links the heap yet.** The pipeline in
+- **H3d links the heap by default.** The pipeline in
   `fjs/ir/from_fast/module.f.js` (end of the program lowering) is
   `link(l1)` → `records` → `literals` → `linkAny` → `linkString` →
-  `linkCrossing` → `inlineHinted`, and `linkString` takes the short-only
-  String. H3d switches String and Any to the heap variants; `linkCrossing`
-  stays where it is so its `inline: 'always'` wrappers are applied.
+  `linkHeap` → `linkCrossing` → `inlineHinted`. `linkAny` takes Any's
+  `withHeap` (or `checkedWithHeap` under `debug` / `checkedKind`);
+  `linkString` takes String's heap path; `linkHeap` then merges the
+  selected arena (release, or `counted` under the same flag);
+  `linkCrossing` stays after them so its `inline: 'always'` wrappers are
+  applied by `inlineHinted`.
 
 ## H3c: the crossing
 
@@ -231,26 +235,33 @@ H3c.
 
 ## H3d: link and measure
 
-- `linkHeap`: the Heap module, Any's `withHeap` in place of today's Any,
-  `heap.f.js`'s String in place of the short-only one, and H3c's
-  `linkCrossing`; the release arena by default and `counted` under one
-  `debug` flag (choice 6), which the runtime options in
-  `fjs/ir/from_fast/module.f.js` carry, as `checkedKind` does today.
-- Every program proof on both hosts and both arenas.
-- **Measure** against today's long path: `repeat` and `shortOps`
-  (`doc/sasha-gil/ir/benchmark.md`), and a new benchmark of arrays of long
-  strings (built by `concat`, then `join`ed), which prices choice 1's
-  copies.
-- If the heap loses, a card to the owner: keep it off by default, or the
-  note's fallback C for containers (long-strings.md, choice 1).
-- Maybe: `read_units` on the counting host (long-strings.md, open
-  questions), so that a mixed `concat` stays in the IR; only if the
-  numbers show that path matters.
+Done in #4185. The from_fast pipeline passes Any's `withHeap` (or
+`checkedWithHeap`) into `linkAny`, String's `heap.f.js` into
+`linkString`, then merges the selected Heap arena with `linkHeap`
+(release by default; `counted` under one `debug` / `checkedKind` flag,
+choice 6, carried in the runtime options as `checkedKind` is today), then
+H3c's `linkCrossing`. Every program proof on both hosts and both arenas.
+
+**Measure (emit B, 2026-11-28, America/Los_Angeles)** against the prior
+long path and H3c's short-only `longArray`
+([benchmark.md, After H3d](./benchmark.md#after-h3d-linked-ir-heap)):
+
+| Program | Prior B (NaNVM) | H3d | L0 |
+| --- | --- | --- | --- |
+| `shortOps` | 3.56 ms | 840 µs (~4×) | 0 (was 10k) |
+| `repeat` | 1.16 ms | 743 µs (~1.6×) | 0 (was ~11k) |
+| `longArray` | 348.3 µs (H3c short-only) | 296.5 µs (~1.2×) | 2766 (was 3480) |
+
+**Verdict:** the heap wins; no card to keep it off by default, and no
+fallback C for containers. A rope is not indicated. `read_units` on the
+counting host stays open only if a later wall shows that mixed path
+matters.
 
 ## H3e: the notes
 
-benchmark.md's new rows, and what H3d's numbers change in long-strings.md,
-heap.md and `fjs/ir/todo/heap.md`.
+Done in #4195: benchmark.md's H3d rows, and what those numbers change in
+[long-strings.md](./long-strings.md), [heap.md](./heap.md) and
+[`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md).
 
 ## H4: a note first
 
