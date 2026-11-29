@@ -1,7 +1,7 @@
 /** @import { Task } from './types.ts' */
 
 import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
-import { bind, call, done, run } from './module.f.js'
+import { bind, call, done, fresh, run, runFrom } from './module.f.js'
 
 export const proof = /** @type {const} */ ({
     results: () => {
@@ -12,6 +12,15 @@ export const proof = /** @type {const} */ ({
     continuationOrder: () => {
         const first = bind(call(() => done(2)), value => call(() => done(value + 3)))
         assertEq(run(bind(first, value => done(value * 4))), 20)
+    },
+    // Each `fresh` of one run takes numbers no other does, in the order
+    // the tasks are reached, from where the run starts; the run answers
+    // the first number left.
+    supply: () => {
+        const three = bind(fresh(), a => bind(call(() => fresh(2)), b => bind(fresh(), c => done(/** @type {const} */ ([a, b, c])))))
+        assertStructurallySame(runFrom(three, 10), [[10, 11, 13], 14])
+        assertStructurallySame(run(three), [0, 1, 3])
+        assertStructurallySame(runFrom(done(7), 5), [7, 5])
     },
     deepContinuations: () => {
         /** @type {(depth: number) => Task<number>} */

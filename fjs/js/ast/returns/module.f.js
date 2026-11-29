@@ -17,10 +17,13 @@ import { isBinary, isUnary, lazyLayers } from '../../../compiler/ast/module.f.js
 import { isHelper, isStatic } from '../../../edag/module.f.js'
 import { isSpread, mapOperator, operatorOperands } from '../module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
-import { bind, call, done, run } from '../task/module.f.js'
+import { bind, call, done, fresh, runFrom } from '../task/module.f.js'
+import { after } from '../unique/module.f.js'
 
-/** @type {() => BindingId} */
-const binding = () => ({ index: 0 })
+/** A binding no other of the run is: its number is the next of the run's supply. @type {Task<BindingId>} */
+const one = bind(fresh(), index => done({ index }))
+/** As many bindings, each its own. @type {(count: number) => Task<readonly BindingId[]>} */
+const some = count => bind(fresh(count), first => done(generate(count, index => ({ index: first + index }))))
 /** @type {(id: BindingId) => Value} */
 const ref = id => ['ref', id]
 
@@ -53,21 +56,23 @@ const sequenceTask = (valueTask, input, owner, plainCall, permitted, spreads = [
     /** @type {(index: number, statements: List<Statement>, values: List<Value>, lifted: boolean, lastCallee: boolean) => Task<_Sequence>} */
     const each = (index, statements, values, lifted, lastCallee) => call(() => {
         if (index === input.length) { return finish(statements, values, true, lifted, lastCallee) }
-        const id = binding()
-        return bind(valueTask(input[Number(index)], id, owner, permitted), result => {
-            if (plainCall && index === 0 && !result.callee) { return finish(null, null, true, false, false, false) }
-            const statement = result.statement ?? /** @type {Statement} */ (['define', id, result.value, 'required'])
-            const next = /** @type {List<Statement>} */ ({ first: statement, tail: statements })
-            if (!result.normal) { return finish(next, values, false, true, true) }
-            const kind = spreads[Number(index)]
-            if (kind !== undefined) {
-                const expanded = binding()
-                const expansion = /** @type {Statement} */ (['define', expanded,
-                    kind === 'object' ? _expandObjectSpread(ref(id)) : _expandSpread(ref(id)), 'required'])
-                return each(index + 1, { first: expansion, tail: next }, { first: ref(expanded), tail: values },
-                    lifted || result.statement !== null, result.callee)
-            }
-            return each(index + 1, next, { first: ref(id), tail: values }, lifted || result.statement !== null, result.callee)
+        return bind(one, id => {
+            return bind(valueTask(input[Number(index)], id, owner, permitted), result => {
+                if (plainCall && index === 0 && !result.callee) { return finish(null, null, true, false, false, false) }
+                const statement = result.statement ?? /** @type {Statement} */ (['define', id, result.value, 'required'])
+                const next = /** @type {List<Statement>} */ ({ first: statement, tail: statements })
+                if (!result.normal) { return finish(next, values, false, true, true) }
+                const kind = spreads[Number(index)]
+                if (kind !== undefined) {
+                    return bind(one, expanded => {
+                        const expansion = /** @type {Statement} */ (['define', expanded,
+                            kind === 'object' ? _expandObjectSpread(ref(id)) : _expandSpread(ref(id)), 'required'])
+                        return each(index + 1, { first: expansion, tail: next }, { first: ref(expanded), tail: values },
+                            lifted || result.statement !== null, result.callee)
+                    })
+                }
+                return each(index + 1, next, { first: ref(id), tail: values }, lifted || result.statement !== null, result.callee)
+            })
         })
     })
     return each(0, null, null, false, false)
@@ -138,36 +143,31 @@ const chainYield = (values, callee = true) => ({ block: { statements: [], exit: 
 /** Skipping an open region retains only the transport needed by its forced suffix. @type {(end: _ChainEnd) => _ChainRegion} */
 const chainSkip = end => chainYield(end.args !== null && end.member ? [false, undefined, 0] : [undefined])
 
-/** Prefix nesting is linear in chain length; no suffix statement array is copied. @type {(statements: readonly Statement[], next: _ChainRegion, lifted: boolean, end: _ChainEnd) => _ChainRegion} */
-const chainPrefix = (statements, next, lifted, end) => {
-    const ids = generate(end.args !== null && end.member ? 3 : 1, () => binding())
-    return {
-        ...next, lifted: lifted || next.lifted,
-        block: { statements: [...statements, ['block', ids, next.block]], exit: next.normal ? ['yield', ids.map(ref)] : ['yield', []] },
-    }
-}
+/** Prefix nesting is linear in chain length; no suffix statement array is copied. @type {(statements: readonly Statement[], next: _ChainRegion, lifted: boolean, end: _ChainEnd) => Task<_ChainRegion>} */
+const chainPrefix = (statements, next, lifted, end) => bind(some(end.args !== null && end.member ? 3 : 1), ids => done({
+    ...next, lifted: lifted || next.lifted,
+    block: { statements: [...statements, ['block', ids, next.block]], exit: next.normal ? ['yield', ids.map(ref)] : ['yield', []] },
+}))
 
 /** Establish one original operand before the next chain operation. @type {(valueTask: _ValueTask, source: Value, owner: FunctionTarget | null, end: _ChainEnd, next: (value: Value) => Task<_ChainRegion>, permitted: readonly LoopTarget[]) => Task<_ChainRegion>} */
 const chainOperand = (valueTask, source, owner, end, next, permitted) => {
-    const id = binding()
-    return bind(valueTask(source, id, owner, permitted), result => {
-        const statement = result.statement ?? /** @type {Statement} */ (['define', id, result.value, 'required'])
-        if (!result.normal) { return done({ block: { statements: [statement], exit: ['yield', []] }, normal: false, lifted: true, callee: true }) }
-        return bind(next(ref(id)), tail => done(chainPrefix([statement], tail, result.statement !== null, end)))
+    return bind(one, id => {
+        return bind(valueTask(source, id, owner, permitted), result => {
+            const statement = result.statement ?? /** @type {Statement} */ (['define', id, result.value, 'required'])
+            if (!result.normal) { return done({ block: { statements: [statement], exit: ['yield', []] }, normal: false, lifted: true, callee: true }) }
+            return bind(next(ref(id)), tail => chainPrefix([statement], tail, result.statement !== null, end))
+        })
     })
 }
 
 /** A nullish receiver/callee test reads an already established value. @type {(value: Value) => Value} */
 const present = value => ['?:', ['===', value, null], false, ['!==', value, undefined]]
 
-/** Optional regions join before a forced suffix, retaining receiver and key separately. @type {(test: Value, reached: _ChainRegion, end: _ChainEnd) => _ChainRegion} */
-const chainGuard = (test, reached, end) => {
-    const ids = generate(end.args !== null && end.member ? 3 : 1, () => binding())
-    return {
-        block: { statements: [['if', ids, test, reached.block, chainSkip(end).block]], exit: ['yield', ids.map(ref)] },
-        normal: true, lifted: reached.lifted, callee: reached.callee,
-    }
-}
+/** Optional regions join before a forced suffix, retaining receiver and key separately. @type {(test: Value, reached: _ChainRegion, end: _ChainEnd) => Task<_ChainRegion>} */
+const chainGuard = (test, reached, end) => bind(some(end.args !== null && end.member ? 3 : 1), ids => done({
+    block: { statements: [['if', ids, test, reached.block, chainSkip(end).block]], exit: ['yield', ids.map(ref)] },
+    normal: true, lifted: reached.lifted, callee: reached.callee,
+}))
 
 /** Original arguments and spread expansions stay in their selected region. @type {(chainValue: _ChainValueTask, valueTask: _ValueTask, args: readonly Item<Value>[], invoke: (args: readonly Item<Value>[]) => Value, step: Step<Value> | undefined, owner: FunctionTarget | null, end: _ChainEnd, permitted: readonly LoopTarget[]) => Task<_ChainRegion>} */
 const chainArguments = (chainValue, valueTask, args, invoke, step, owner, end, permitted) =>
@@ -175,32 +175,35 @@ const chainArguments = (chainValue, valueTask, args, invoke, step, owner, end, p
         if (!result.normal) { return done({ block: { statements: result.statements, exit: ['yield', []] }, normal: false, lifted: true, callee: true }) }
         const value = invoke(mappedItems(args, assertNotNullish(entry(result, 'values'))))
         if (step === undefined) { return done({ block: { statements: result.statements, exit: ['yield', [value]] }, normal: true, lifted: result.lifted, callee: true }) }
-        const id = binding()
-        return bind(chainValue(valueTask, ref(id), step, owner, end, permitted), tail => done(chainPrefix([
-            ...result.statements, ['define', id, value, 'required'],
-        ], tail, result.lifted, end)))
+        return bind(one, id => {
+            return bind(chainValue(valueTask, ref(id), step, owner, end, permitted), tail => chainPrefix([
+                ...result.statements, ['define', id, value, 'required'],
+            ], tail, result.lifted, end))
+        })
     })
 
 /** Bare calls use callee nullishness; their arguments never acquire a receiver. @type {(chainValue: _ChainValueTask, valueTask: _ValueTask, value: Value, args: readonly Item<Value>[], step: Step<Value> | undefined, optional: boolean, owner: FunctionTarget | null, end: _ChainEnd, permitted: readonly LoopTarget[]) => Task<_ChainRegion>} */
 const chainCall = (chainValue, valueTask, value, args, step, optional, owner, end, permitted) =>
-    bind(chainArguments(chainValue, valueTask, args, args => ['()', value, args], step, owner, end, permitted), reached => done(optional ? chainGuard(present(value), reached, end) : reached))
+    bind(chainArguments(chainValue, valueTask, args, args => ['()', value, args], step, owner, end, permitted), reached => optional ? chainGuard(present(value), reached, end) : done(reached))
 
 /** A final property is a detached value; call continuations retain their receiver. @type {(chainValue: _ChainValueTask, valueTask: _ValueTask, receiver: Value, key: Key<Value>, step: Step<Value> | undefined, owner: FunctionTarget | null, end: _ChainEnd, permitted: readonly LoopTarget[]) => Task<_ChainRegion>} */
 const chainMember = (chainValue, valueTask, receiver, key, step, owner, end, permitted) => call(() => {
     if (step === undefined) { return done(chainYield([['.', receiver, key]])) }
     if (step[0] === '|.') {
-        const id = binding()
-        return bind(chainValue(valueTask, ref(id), step, owner, end, permitted), tail => done(chainPrefix([
-            ['define', id, ['.', receiver, key], 'required'],
-        ], tail, false, end)))
+        return bind(one, id => {
+            return bind(chainValue(valueTask, ref(id), step, owner, end, permitted), tail => chainPrefix([
+                ['define', id, ['.', receiver, key], 'required'],
+            ], tail, false, end))
+        })
     }
-    const guard = binding()
-    const query = /** @type {Statement} */ (['define', guard, ['memberPresent', receiver, key], 'required'])
-    if (step[0] === '|!()') {
-        return done(chainPrefix([query], chainYield([true, receiver, key instanceof Array ? key[1] : key]), false, end))
-    }
-    return bind(chainArguments(chainValue, valueTask, step[1], args => ['.', receiver, key, ['|()', args]], step[2], owner, end, permitted), reached =>
-        done(chainPrefix([query], step[0] === '|?.()' ? chainGuard(ref(guard), reached, end) : reached, false, end)))
+    return bind(one, guard => {
+        const query = /** @type {Statement} */ (['define', guard, ['memberPresent', receiver, key], 'required'])
+        if (step[0] === '|!()') {
+            return chainPrefix([query], chainYield([true, receiver, key instanceof Array ? key[1] : key]), false, end)
+        }
+        return bind(chainArguments(chainValue, valueTask, step[1], args => ['.', receiver, key, ['|()', args]], step[2], owner, end, permitted), reached =>
+            bind(step[0] === '|?.()' ? chainGuard(ref(guard), reached, end) : done(reached), guarded => chainPrefix([query], guarded, false, end)))
+    })
 })
 
 /** Numeric conversion is required before lookup and reused by query and call. @type {(chainValue: _ChainValueTask, valueTask: _ValueTask, receiver: Value, key: Key<Value>, step: Step<Value> | undefined, owner: FunctionTarget | null, end: _ChainEnd, permitted: readonly LoopTarget[]) => Task<_ChainRegion>} */
@@ -218,22 +221,24 @@ const chainValue = (valueTask, value, step, owner, end, permitted) => call(() =>
 /** Replay the single forced suffix after the optional region has joined. @type {(valueTask: _ValueTask, _region: _ChainRegion, end: _ChainEnd, owner: FunctionTarget | null, permitted: readonly LoopTarget[]) => Task<_ChainRegion>} */
 const forcedChain = (valueTask, region, end, owner, permitted) => {
     if (end.args === null || !region.normal) { return done(region) }
-    const ids = generate(end.member ? 3 : 1, () => binding())
     const items = end.args
-    return bind(sequenceTask(valueTask, items.map(item => isSpread(item) ? item[1] : item), owner, false, permitted, items.map(itemExpansion)), /** @returns {Task<_ChainRegion>} */ args => {
-        const prefix = /** @type {readonly Statement[]} */ ([['block', ids, region.block], ...args.statements])
-        if (!args.normal) { return done({ block: { statements: prefix, exit: ['yield', []] }, normal: false, lifted: true, callee: true }) }
-        const values = mappedItems(items, assertNotNullish(entry(args, 'values')))
-        const plainCall = /** @type {Value} */ (['()', end.member ? undefined : ref(ids[0]), values])
-        if (!end.member) { return done({ block: { statements: prefix, exit: ['yield', [plainCall]] }, normal: true, lifted: region.lifted || args.lifted, callee: true }) }
-        const key = /** @type {Key<Value>} */ (end.key instanceof Array ? ['Number', ref(ids[2])] : end.key)
-        const result = binding()
-        return done({
-            block: { statements: [...prefix, ['if', [result], ref(ids[0]),
-                { statements: [], exit: ['yield', [['.', ref(ids[1]), key, ['|()', values]]]] },
-                { statements: [], exit: ['yield', [plainCall]] },
-            ]], exit: ['yield', [ref(result)]] },
-            normal: true, lifted: region.lifted || args.lifted, callee: true,
+    return bind(some(end.member ? 3 : 1), ids => {
+        return bind(sequenceTask(valueTask, items.map(item => isSpread(item) ? item[1] : item), owner, false, permitted, items.map(itemExpansion)), /** @returns {Task<_ChainRegion>} */ args => {
+            const prefix = /** @type {readonly Statement[]} */ ([['block', ids, region.block], ...args.statements])
+            if (!args.normal) { return done({ block: { statements: prefix, exit: ['yield', []] }, normal: false, lifted: true, callee: true }) }
+            const values = mappedItems(items, assertNotNullish(entry(args, 'values')))
+            const plainCall = /** @type {Value} */ (['()', end.member ? undefined : ref(ids[0]), values])
+            if (!end.member) { return done({ block: { statements: prefix, exit: ['yield', [plainCall]] }, normal: true, lifted: region.lifted || args.lifted, callee: true }) }
+            const key = /** @type {Key<Value>} */ (end.key instanceof Array ? ['Number', ref(ids[2])] : end.key)
+            return bind(one, result => {
+                return done({
+                    block: { statements: [...prefix, ['if', [result], ref(ids[0]),
+                        { statements: [], exit: ['yield', [['.', ref(ids[1]), key, ['|()', values]]]] },
+                        { statements: [], exit: ['yield', [plainCall]] },
+                    ]], exit: ['yield', [ref(result)]] },
+                    normal: true, lifted: region.lifted || args.lifted, callee: true,
+                })
+            })
         })
     })
 }
@@ -244,7 +249,7 @@ const chainTask = (valueTask, source, destination, owner, permitted, expose = fa
     return bind(chainOperand(valueTask, source[1], owner, end, base => {
         const reached = source[0] === '?.()' ? chainCall(chainValue, valueTask, base, source[2], source[3], true, owner, end, permitted)
             : chainProperty(chainValue, valueTask, base, source[2], source[3], owner, end, permitted)
-        return source[0] === '?.' ? bind(reached, result => done(chainGuard(present(base), result, end))) : reached
+        return source[0] === '?.' ? bind(reached, result => chainGuard(present(base), result, end)) : reached
     }, permitted), region => bind(forcedChain(valueTask, region, end, owner, permitted), result => done(result.lifted || expose ? {
         statement: ['block', [destination], result.block], value: ref(destination), normal: result.normal, callee: result.callee,
     } : plain(source, result.callee))))
@@ -302,7 +307,7 @@ const blockTask = (valueTask, source, context, mode) => {
                 const values = /** @type {Extract<Exit, readonly ['yield', ...unknown[]]>} */ (exit)[1]
                 const value = ownReturn ? /** @type {Extract<Exit, readonly ['return', ...unknown[]]>} */ (exit)[2]
                     : values.length === 1 ? values[0] : /** @type {Value} */ (['array', values])
-                return bind(valueTask(value, binding(), context.owner, context.permitted), result => {
+                return bind(bind(one, id => valueTask(value, id, context.owner, context.permitted)), result => {
                     if (result.statement === null) { return complete(exit, statements, false, result.callee) }
                     const next = /** @type {List<Statement>} */ ({ first: result.statement, tail: statements })
                     if (!result.normal) { return finish(next, ['yield', []], false, true, true, true) }
@@ -343,7 +348,7 @@ const blockTask = (valueTask, source, context, mode) => {
             return bind(blockTask(valueTask, statement[2], context, 'statement'), result => append(
                 result.block === statement[2] ? statement : ['block', statement[1], result.block], result.normal, result.returns, result.lifted))
         }
-        return bind(valueTask(statement[2], binding(), context.owner, context.permitted), test => {
+        return bind(bind(one, id => valueTask(statement[2], id, context.owner, context.permitted)), test => {
             if (!test.normal) { return append(/** @type {Statement} */ (test.statement), false, true, true) }
             return bind(blockTask(valueTask, statement[3], context, 'statement'), then =>
                 bind(blockTask(valueTask, statement[4], context, 'statement'), otherwise => append(
@@ -386,7 +391,7 @@ const valueTask = (source, destination, owner, permitted) => call(() => {
     if (source[0] !== 'if' && source[0] !== '?:') { return done(plain(source)) }
     const then = source[0] === 'if' ? source[2] : /** @type {Block} */ ({ statements: [], exit: ['yield', [source[2]]] })
     const otherwise = source[0] === 'if' ? source[3] : /** @type {Block} */ ({ statements: [], exit: ['yield', [source[3]]] })
-    return bind(valueTask(source[1], binding(), owner, permitted), test => {
+    return bind(bind(one, id => valueTask(source[1], id, owner, permitted)), test => {
         if (!test.normal) { return done({
             statement: ['block', [destination], { statements: [/** @type {Statement} */ (test.statement)], exit: ['yield', []] }],
             value: ref(destination), normal: false, callee: true,
@@ -395,13 +400,14 @@ const valueTask = (source, destination, owner, permitted) => call(() => {
             bind(blockTask(valueTask, otherwise, operandContext(owner, permitted), 'value'), b => {
                 const callee = a.callee && b.callee
                 if (test.statement === null && !a.returns && !b.returns) { return done(plain(source, callee)) }
-                const result = test.statement === null ? destination : binding()
-                const conditional = /** @type {Statement} */ (['if', [result], test.value, a.block, b.block])
-                return done({
-                    statement: test.statement === null ? conditional : ['block', [destination], {
-                        statements: [test.statement, conditional], exit: ['yield', [ref(result)]],
-                    }],
-                    value: ref(destination), normal: a.normal || b.normal, callee,
+                return bind(test.statement === null ? done(destination) : one, result => {
+                    const conditional = /** @type {Statement} */ (['if', [result], test.value, a.block, b.block])
+                    return done({
+                        statement: test.statement === null ? conditional : ['block', [destination], {
+                            statements: [test.statement, conditional], exit: ['yield', [ref(result)]],
+                        }],
+                        value: ref(destination), normal: a.normal || b.normal, callee,
+                    })
                 })
             }))
     })
@@ -410,10 +416,12 @@ const valueTask = (source, destination, owner, permitted) => call(() => {
 /**
  * Normalize required and loop-entry initializers, return/transfer payloads and statement results.
  * No owning return to expose means no change to the input block identity.
- * @type {(block: Block, owner: FunctionTarget) => Block}
+ * The bindings made are numbered from `next`, by default after every
+ * binding the block declares or reads.
+ * @type {(block: Block, owner: FunctionTarget, next?: number) => Block}
  */
-export const liftReturns = (block, owner) => {
-    const result = run(blockTask(valueTask, block, { owner, operand: false, loops: null, permitted: [] }, 'none'))
+export const liftReturns = (block, owner, next = after(block)) => {
+    const [result] = runFrom(blockTask(valueTask, block, { owner, operand: false, loops: null, permitted: [] }, 'none'), next)
     return result.lifted ? result.block : block
 }
 
@@ -447,17 +455,24 @@ const forwardReturnTask = (block, owner) => call(() => {
  * existing destination-based API. No continuation computation is copied.
  * @type {(block: Block, owner: FunctionTarget) => Block}
  */
-export const _forwardReturns = (block, owner) => run(forwardReturnTask(block, owner))
+export const _forwardReturns = (block, owner) => runFrom(forwardReturnTask(block, owner), 0)[0]
 
-/** Normalize one value with its exact function owner and any retained physical loop targets. @type {(value: Value, destination: BindingId, owner: FunctionTarget | null, permitted?: readonly LoopTarget[]) => { readonly statement: Statement | null, readonly value: Value, readonly normal: boolean, readonly callee: boolean }} */
-export const liftValueReturns = (value, destination, owner, permitted = []) => run(valueTask(value, destination, owner, permitted))
+/** Where a value's lifting numbers its bindings by default: after the destination and every binding the value declares or reads. @type {(value: Value, destination: BindingId) => number} */
+const afterValue = (value, destination) => Math.max(after(value), destination.index + 1)
+
+/** Normalize one value with its exact function owner and any retained physical loop targets; the bindings made are numbered from `next`. @type {(value: Value, destination: BindingId, owner: FunctionTarget | null, permitted?: readonly LoopTarget[], next?: number) => { readonly statement: Statement | null, readonly value: Value, readonly normal: boolean, readonly callee: boolean }} */
+export const liftValueReturns = (value, destination, owner, permitted = [], next = afterValue(value, destination)) =>
+    runFrom(valueTask(value, destination, owner, permitted), next)[0]
 
 /**
  * Make one operation's evaluation regions explicit before threading normal or
  * returning deferred demands. Nested operands retain their lifting boundary.
- * @type {(source: Operator<Value>, destination: BindingId, owner: FunctionTarget | null) => { readonly statement: Statement | null, readonly value: Value, readonly normal: boolean, readonly callee: boolean }}
+ * The bindings made are numbered from `next`.
+ * @type {(source: Operator<Value>, destination: BindingId, owner: FunctionTarget | null, next?: number) => { readonly statement: Statement | null, readonly value: Value, readonly normal: boolean, readonly callee: boolean }}
  */
-export const _exposeOperands = (source, destination, owner) => {
+export const _exposeOperands = (source, destination, owner, next = afterValue(source, destination)) => {
+    /** @type {(task: Task<_Value>) => _Value} */
+    const run = task => runFrom(task, next)[0]
     if (source[0] === '.' || source[0] === '?.' || source[0] === '?.()') {
         return run(chainTask(valueTask, source, destination, owner, [], true))
     }
