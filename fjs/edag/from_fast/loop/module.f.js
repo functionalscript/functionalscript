@@ -152,7 +152,7 @@ export const scalarHelper = loop => {
     }
 }
 
-/** How many bindings {@link aggregateHelper} makes: its argument, its state and its result. */
+/** How many bindings {@link aggregateHelper} makes: its argument, its state and its result. @type {number} */
 export const aggregateWidth = 3
 
 /**
