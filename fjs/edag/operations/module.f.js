@@ -187,12 +187,20 @@ export const invokerWith = run => runtime => {
         const [length, body] = members[Number(index)]
         return run(['=>', length, frame, body], { frame, args: [], fixed, rest, self: fn, runtime })
     }
+    /** A call of the empty reference map: the runtime's empty map, made for the call, asked the same. @type {(fixed: Values, rest: ValueArray) => Outcome} */
+    const emptyRefMapCall = (fixed, rest) => {
+        const make = functionAt(runtime, ['refMap'])
+        if (make === undefined) { return error(noRefMap) }
+        const [kind, map] = invoke(make, [], ['[]', []])
+        return kind === 'error' ? error(map) : closure(/** @type {CodeFunction} */ (map), fixed, rest, /** @type {ValueFunction} */ (map))
+    }
     /** @type {Invoke} */
     const invoke = (fn, fixed, rest) => {
         /** @type {Body} */
         const body = (callee, bound, remaining) => callee[0] === 'entry' ? entryCall(bound, invoke)
             : callee[0] === 'hasEntry' ? hasEntryCall(bound, invoke)
             : callee[0] === 'structEq' ? ok(structEq(bound[0], bound[1]))
+            : callee[0] === 'refMap' ? emptyRefMapCall(bound, remaining)
             : isIntrinsic(callee) ? intrinsicCall(callee, bound, invoke)
             : isStatic(callee) ? staticCall(runtime, callee, remaining, closure, invoke)
             : closure(callee, bound, remaining, callee)
@@ -382,13 +390,11 @@ export const operation = evaluator => {
             case 'entry': { return [state, ok(['entry'])] }
             case 'hasEntry': { return [state, ok(['hasEntry'])] }
             case 'structEq': { return [state, ok(['structEq'])] }
-            // the empty reference map: a new map of the runtime's, an
-            // ordinary function, asked for wherever the node is
-            // established; with no runtime the read fails naming it
-            case 'refMap': {
-                const make = functionAt(runtime, ['refMap'])
-                return [state, make === undefined ? error(noRefMap) : invoke(make, [], ['[]', []])]
-            }
+            // the empty reference map as a value: the built-in itself,
+            // as `entry` is, so that what writes the value writes the
+            // built-in and not the runtime's map; its call asks a new map
+            // of the runtime's. With no runtime the read fails naming it
+            case 'refMap': { return [state, functionAt(runtime, ['refMap']) === undefined ? error(noRefMap) : ok(['refMap'])] }
             // an intrinsic as a value: the node, fresh as `entry` is, its
             // call `intrinsicCall`'s; named here as the statics are below
             case 'slice': case 'charCodeAt': { return [state, ok(/** @type {Intrinsic} */ ([node[0]]))] }
