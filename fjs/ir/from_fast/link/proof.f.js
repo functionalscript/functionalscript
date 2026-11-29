@@ -12,7 +12,7 @@
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { checkPlain } from '../../check/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, own, trap, true_, trunc_sat, u, variant,
+    add, block, bool, br, call, call_ref, codeOf, constant, eq, f64, f64c, field, fn, get, i, if_, let_, lit, loop, make, match, never, own, trap, true_, trunc_sat, u, variant,
 } from '../../module.f.js'
 import { any, builder, l0, memory, object, ref, string, units } from '../../l0/module.f.js'
 import { checkedWithHeap, module as anyModule, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
@@ -411,6 +411,16 @@ export const proof = {
             ...withHeapAny,
             functions: withHeapAny.functions.map(([k, f]) => k === 'any.kind'
                 ? /** @type {const} */ ([k, { ...f, body: let_('x', lit(u(64), 9n), () => plainKind[1].body) }])
+                : /** @type {const} */ ([k, f])),
+        })), 'Any kind does not recognize IR-heap strings')
+        // A dummy `eq(0, 9) → 4` is not classifying the input's kind nibble.
+        assertEq(assertError(linkString(stringWithHeap)({
+            ...withHeapAny,
+            functions: withHeapAny.functions.map(([k, f]) => k === 'any.kind'
+                ? /** @type {const} */ ([k, {
+                    ...f,
+                    body: if_(eq(lit(u(64), 0n), lit(u(64), 9n)), lit(u(64), 4n), plainKind[1].body),
+                }])
                 : /** @type {const} */ ([k, f])),
         })), 'Any kind does not recognize IR-heap strings')
         // Heap strings need a counted Any: missing dup/drop is refused.
