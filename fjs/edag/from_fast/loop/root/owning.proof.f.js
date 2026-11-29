@@ -40,7 +40,7 @@ const evaluate = (source, args) => memo(assertOk(identityAnalysis(fromFast({ sta
 /** @type {(hasRest: boolean) => Loop} */
 const nestedRoot = hasRest => {
     const transition = _invocationTransition(hasRest ? 2 : 1,
-        hasRest ? [['-', ref(n), 1], ref(rest), ['...', ref(rest)]] : [['-', ref(n), 1]], target, hasRest)
+        hasRest ? [['-', ref(n), 1], ref(rest), ['...', ref(rest)]] : [['-', ref(n), 1]], target, { index: target.index }, hasRest)
     /** @type {Block} */
     const exit = { statements: [], exit: ['break', target, [hasRest
         ? ['array', [['===', ref(rest), ref(saved)], ref(rest), ref(saved)]] : 7]] }
@@ -77,7 +77,7 @@ export const proof = /** @type {const} */ ({
     },
     exactRestRecipesStillUseTheirEstablishedInverse: () => {
         const args = /** @type {const} */ ([['-', ['ref', n], 1], ['ref', rest], ['...', ['ref', rest]]])
-        const transition = _invocationTransition(2, args, target, true)
+        const transition = _invocationTransition(2, args, target, { index: target.index }, true)
         /** @type {Loop} */
         const loop = { target, parameters: [n, saved, rest], initial: [ref(entryN), ref(entrySaved), ref(entryRest)],
             results: [result], body: { statements: [['if', [], ['>', ref(n), 0], transition,

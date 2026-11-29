@@ -605,7 +605,7 @@ const prepareValueWith = prepareBlock => {
                     && (memberCall ? input : input.slice(1)).some(child => nonlocalValue(child, context))) {
                     if (context.owner !== null || memberCall) {
                         const [destination] = fresh(context.next, 1)
-                        const lifted = liftValueReturns(operation, destination, context.owner, memberCall ? context.loops.map(loop => loop.target) : [])
+                        const lifted = liftValueReturns(operation, destination, context.owner, memberCall ? context.loops.map(loop => loop.target) : [], context.next + 1)
                         if (lifted.statement !== null) {
                             const summary = flows(['statement', lifted.statement], context.flows)
                             return bind(statementValue(prepareBlock, prepareValue, lifted.statement, {

@@ -93,7 +93,7 @@ export const proof = {
     },
     restInvocationsKeepFreshStateAndStableOrdinaryGraphs: () => {
         const args = /** @type {const} */ ([['-', ref(x), 1], ref(y), ['...', ref(currentRest)]])
-        const loop = restLoopOf(body(['yield', []], [['if', [], ['>', ref(x), 0], _restTransition(2, args, loopTarget),
+        const loop = restLoopOf(body(['yield', []], [['if', [], ['>', ref(x), 0], _restTransition(2, args, loopTarget, { index: loopTarget.index }),
             body(['break', loopTarget, [['array', [ref(currentRest), ref(currentRest), ref(y)]]]])]]))
         const fn = restRoot(loop)
         assertEq(invocationRootOf(fn), loop)
@@ -139,7 +139,7 @@ export const proof = {
         assertEq(invocationRootOf({ ...restRoot(loop), body: body(['return', target, ref(output)], [['loop', { ...loop, body: body(['break', loopTarget, [ref(entryRest)]]) }]]) }), null)
     },
     restRootsRequireTheExactFreshTransitionRecipe: () => {
-        const recipe = _restTransition(2, [ref(x), ref(y), ['...', ref(currentRest)]], loopTarget)
+        const recipe = _restTransition(2, [ref(x), ref(y), ['...', ref(currentRest)]], loopTarget, { index: loopTarget.index })
         const loop = restLoopOf(recipe)
         assertEq(invocationRootOf(restRoot(loop)), loop)
         for (const region of /** @type {readonly Block[]} */ ([

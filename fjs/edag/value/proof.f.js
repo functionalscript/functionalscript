@@ -10,7 +10,7 @@ import { validate } from '../../rtti/validate/module.f.js'
 import { parse } from '../../rtti/parse/module.f.js'
 import { toData, validate as dataValidate } from '../../rtti/data/module.f.js'
 import { exp } from '../module.f.js'
-import { _value, value, values, array, property, object, func, filledRefMap } from './module.f.js'
+import { _value, value, values, array, property, object, func, refMap } from './module.f.js'
 
 /** Every accepted value shape is also an EDAG expression shape. @type {(v: Unknown) => void} */
 const accept = v => {
@@ -68,6 +68,15 @@ export const proof = /** @type {const} */ ({
         reject(['.', ['()', ['refMap'], [['[]', []]]], 1])
         reject(['.', ['()', ['refMap'], [['arg', 0], 1]], 1])
         reject(['.', ['[]', []], 1])
+        // made on what is no reference map, or under what is no reference
+        reject(['.', ['()', 0, [['[]', []], 7]], 1])
+        reject(['.', ['()', ['=>', 2, [], 0], [['[]', []], 7]], 1])
+        reject(['.', ['()', ['refMap'], [1, 7]], 1])
+        reject(['.', ['()', ['refMap'], [['undefined'], 7]], 1])
+        // holding `undefined`, which a call reads with and never sets
+        reject(['.', ['()', ['refMap'], [['[]', []], ['undefined']]], 1])
+        accept(['.', ['()', ['refMap'], [['[]', []], null]], 1])
+        accept(['.', ['()', ['refMap'], [['.', ['()', ['refMap'], [['Object.is'], 1]], 1], ['=>', 0, [], 7]]], 1])
     },
     schemas: () => {
         assertEq(value, _value)
@@ -77,7 +86,8 @@ export const proof = /** @type {const} */ ({
         assertOk(validate(property)([':', 'x', 1]))
         assertOk(validate(object)(['{}', [[':', 'x', 1]]]))
         assertOk(validate(func)(['=>', 1, [2], ['arg', 0]]))
-        assertOk(validate(filledRefMap)(['.', ['()', ['refMap'], [['[]', []], 1]], 1]))
+        assertOk(validate(refMap)(['refMap']))
+        assertOk(validate(refMap)(['.', ['()', ['refMap'], [['[]', []], 1]], 1]))
     },
     computations: () => {
         for (const node of [

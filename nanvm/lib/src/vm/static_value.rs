@@ -11,6 +11,8 @@ pub enum StaticString {
     /// One code unit per byte. Every byte is below `0x80`, which nothing checks
     /// when it is read: [`ascii`] is the checked way to write one.
     Ascii(&'static [u8]),
+    PooledUtf16(&'static [u16], &'static u8),
+    PooledAscii(&'static [u8], &'static u8),
 }
 
 pub const fn utf16(units: &'static [u16]) -> StaticString {
@@ -23,18 +25,38 @@ pub const fn ascii(text: &'static str) -> StaticString {
     StaticString::Ascii(text.as_bytes())
 }
 
+impl StaticString {
+    /// Associates this descriptor with a generated literal pool. Each pool
+    /// uses its own named static byte and one descriptor per UTF-16 sequence,
+    /// including sequences that can also be represented as ASCII.
+    pub const fn in_pool(self, pool: &'static u8) -> Self {
+        match self {
+            Self::Utf16(units) | Self::PooledUtf16(units, _) => Self::PooledUtf16(units, pool),
+            Self::Ascii(bytes) | Self::PooledAscii(bytes, _) => Self::PooledAscii(bytes, pool),
+        }
+    }
+
+    /// The pool marker a VM can retain when it loads this descriptor.
+    pub fn literal_pool(&self) -> Option<&'static u8> {
+        match self {
+            Self::PooledUtf16(_, pool) | Self::PooledAscii(_, pool) => Some(*pool),
+            Self::Utf16(_) | Self::Ascii(_) => None,
+        }
+    }
+}
+
 impl SizedIndex<usize> for StaticString {
     type Output = u16;
     fn length(&self) -> usize {
         match self {
-            Self::Utf16(units) => units.len(),
-            Self::Ascii(bytes) => bytes.len(),
+            Self::Utf16(units) | Self::PooledUtf16(units, _) => units.len(),
+            Self::Ascii(bytes) | Self::PooledAscii(bytes, _) => bytes.len(),
         }
     }
     fn item(&self, i: usize) -> u16 {
         match self {
-            Self::Utf16(units) => units[i],
-            Self::Ascii(bytes) => bytes[i].into(),
+            Self::Utf16(units) | Self::PooledUtf16(units, _) => units[i],
+            Self::Ascii(bytes) | Self::PooledAscii(bytes, _) => bytes[i].into(),
         }
     }
 }
@@ -43,6 +65,20 @@ impl SizedIndex<usize> for StaticString {
 pub struct StaticBigInt {
     pub sign: Sign,
     pub words: &'static [u64],
+}
+
+/// A bigint emitted once per value in a generated literal pool.
+pub struct PooledBigInt {
+    pub value: StaticBigInt,
+    pub pool: &'static u8,
+}
+
+impl StaticBigInt {
+    /// `pool` must be a named static unique to the set of descriptors in
+    /// which each bigint value occurs exactly once.
+    pub const fn in_pool(self, pool: &'static u8) -> PooledBigInt {
+        PooledBigInt { value: self, pool }
+    }
 }
 
 pub struct StaticArray<A: IVm>(pub &'static [StaticAny<A>]);
@@ -62,6 +98,7 @@ pub enum StaticAny<A: IVm> {
     Number(f64),
     String(&'static StaticString),
     BigInt(&'static StaticBigInt),
+    PooledBigInt(&'static PooledBigInt),
     Array(&'static StaticArray<A>),
     Object(&'static StaticObject<A>),
     Function(&'static StaticFunction<A>),
@@ -75,6 +112,7 @@ impl<A: IStaticVm> StaticAny<A> {
             Self::Number(v) => (*v).to_any(),
             Self::String(v) => String::from_static(v).to_any(),
             Self::BigInt(v) => BigInt::from_static(v).to_any(),
+            Self::PooledBigInt(v) => BigInt::from_pooled_static(v).to_any(),
             Self::Array(v) => Array::from_static(v).to_any(),
             Self::Object(v) => Object::from_static(v).to_any(),
             Self::Function(v) => Function::from_static(v).to_any(),
@@ -87,6 +125,9 @@ impl<A: IStaticVm> StaticAny<A> {
 pub trait IStaticVm: IVm {
     fn load_string(value: &'static StaticString) -> Self::InternalString;
     fn load_bigint(value: &'static StaticBigInt) -> Self::InternalBigInt;
+    fn load_pooled_bigint(value: &'static PooledBigInt) -> Self::InternalBigInt {
+        Self::load_bigint(&value.value)
+    }
     fn load_array(value: &'static StaticArray<Self>) -> Self::InternalArray;
     fn load_object(value: &'static StaticObject<Self>) -> Self::InternalObject;
     fn load_function(value: &'static StaticFunction<Self>) -> Self::InternalFunction;
@@ -97,7 +138,7 @@ mod tests {
     use super::*;
     use crate::{
         naive::Naive,
-        vm::{IComplex, ToArray, ToString},
+        vm::{ContainerWrapper, IComplex, IContainer, ToArray, ToString},
     };
 
     static CAPTURED: StaticArray<Naive> = StaticArray(&[StaticAny::Number(42.0)]);
@@ -220,5 +261,74 @@ mod tests {
         for (descriptor, expected) in fixtures {
             assert!(descriptor.load().same_value(&expected));
         }
+    }
+
+    static PROGRAM: u8 = 0;
+    static RUNTIME: u8 = 0;
+
+    /// Check the pointer shortcut as well as the observable result. A content
+    /// comparison would give the same result for every same-pool pair.
+    fn check_equality<T: ContainerWrapper + PartialEq>(
+        a: &T,
+        b: &T,
+        shortcut: Option<bool>,
+        equal: bool,
+    ) {
+        for (a, b) in [(a, b), (b, a)] {
+            assert_eq!(a.internal().literal_eq(b.internal()), shortcut);
+            assert_eq!(a == b, equal);
+        }
+    }
+
+    #[test]
+    fn pooled_string_equality() {
+        static AB: StaticString = ascii("ab").in_pool(&PROGRAM);
+        static AC: StaticString = ascii("ac").in_pool(&PROGRAM);
+        static RUNTIME_AB: StaticString = utf16(&[0x61, 0x62]).in_pool(&RUNTIME);
+        static SURROGATE: StaticString = utf16(&[0xd800]).in_pool(&PROGRAM);
+        let load = String::<Naive>::from_static;
+        let ab = load(&AB);
+        check_equality(&ab, &load(&AB), Some(true), true);
+        check_equality(&ab, &load(&AC), Some(false), false);
+        check_equality(&ab, &load(&RUNTIME_AB), None, true);
+        check_equality(&load(&AC), &load(&RUNTIME_AB), None, false);
+        check_equality(&ab, &load(const { &ascii("ab") }), None, true);
+        check_equality(&load(&SURROGATE), &[0xd800].to_string(), None, true);
+    }
+
+    #[test]
+    fn pooled_bigint_equality() {
+        const MAGNITUDE: &[u64] = &[5, 1];
+        const POSITIVE: StaticBigInt = StaticBigInt {
+            sign: Sign::Positive,
+            words: MAGNITUDE,
+        };
+        static POS: PooledBigInt = POSITIVE.in_pool(&PROGRAM);
+        static NEXT: PooledBigInt = StaticBigInt {
+            sign: Sign::Positive,
+            words: &[6, 1],
+        }
+        .in_pool(&PROGRAM);
+        static NEG: PooledBigInt = StaticBigInt {
+            sign: Sign::Negative,
+            words: MAGNITUDE,
+        }
+        .in_pool(&PROGRAM);
+        static RUNTIME_POS: PooledBigInt = POSITIVE.in_pool(&RUNTIME);
+        let load = BigInt::<Naive>::from_pooled_static;
+        let pos = load(&POS);
+        check_equality(&pos, &load(&POS), Some(true), true);
+        check_equality(&pos, &load(&NEXT), Some(false), false);
+        check_equality(&pos, &load(&NEG), Some(false), false);
+        check_equality(&pos, &load(&RUNTIME_POS), None, true);
+        check_equality(&load(&NEG), &load(&RUNTIME_POS), None, false);
+        check_equality(&pos, &BigInt::from_static(&POSITIVE), None, true);
+        check_equality(
+            &pos,
+            &BigInt::normalize_new(Sign::Positive, MAGNITUDE.iter().copied()),
+            None,
+            true,
+        );
+        assert_eq!(StaticAny::<Naive>::PooledBigInt(&POS).load(), pos.to_any());
     }
 }

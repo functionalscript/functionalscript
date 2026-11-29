@@ -3,7 +3,7 @@
  */
 
 import { assertStructurallySame as same } from '../../../asserts/module.f.js'
-import { collisions, declared } from './module.f.js'
+import { after, collisions, declared } from './module.f.js'
 
 /** @type {(index: number) => BindingId} */
 const id = index => ({ index })
@@ -79,5 +79,16 @@ export const proof = {
         ])), [1])
         // the same object declared twice collides with itself
         same(collisions(block([['define', one, 0, 'required'], ['define', one, 0, 'required']])), [1])
+    },
+    // the first number after everything declared or read, in the tree and
+    // in the functions it makes; negative indices leave it at zero
+    after: () => {
+        same(after(1), 0)
+        same(after(['array', [1, ['ref', id(7)]]]), 8)
+        same(after(['ref', id(-3)]), 0)
+        same(after(block([['define', id(2), ['ref', id(1)], 'required']], ['yield', [['ref', id(4)]]])), 5)
+        const inner = fn({ parameters: [id(3)], body: block([['define', id(21), ['ref', id(30)], 'required']]) })
+        same(after(block([['define', id(6), inner, 'required']])), 31)
+        same(after(fn({ rest: id(9), captures: [{ binding: id(5), value: ['ref', id(12)] }] })), 13)
     },
 }

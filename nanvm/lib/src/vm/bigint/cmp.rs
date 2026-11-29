@@ -7,8 +7,8 @@ impl<A: IVm> PartialOrd for BigInt<A> {
     }
 }
 
-/// The single owner of how two `BigInt`s relate: [`PartialEq`] (in
-/// `partial_eq.rs`) and [`PartialOrd`] both delegate here.
+/// Numeric ordering, also used for equality when the operands do not share
+/// a literal pool.
 ///
 /// Invariant: both operands are normalized — no leading (most-significant)
 /// zero words, and zero is always `Sign::Positive` with no words (no negative

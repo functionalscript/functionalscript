@@ -95,3 +95,31 @@ export const collisions = root => {
     const repeated = indices.filter((index, i) => indices.indexOf(index) !== i)
     return repeated.filter((index, i) => repeated.indexOf(index) === i)
 }
+
+/** The first number after `next` and every index of `ids`. @type {(next: number, ids: readonly BindingId[]) => number} */
+const past = (next, ids) => ids.reduce((most, { index }) => Math.max(most, index + 1), next)
+
+/** {@link past} the binding a node reads, if it is a read. @type {(next: number, node: Value | Block) => number} */
+const pastRead = (next, node) => node instanceof Array && node[0] === 'ref' ? past(next, [node[1]]) : next
+
+/**
+ * The first number after every binding a tree declares or reads, the
+ * functions it makes included, and no less than `0`: where a pass given
+ * the tree starts numbering the bindings it makes, so that none has the
+ * index of one already there. A binding the tree only reads is declared
+ * outside it and counts the same.
+ *
+ * @type {(root: Value | Block) => number}
+ */
+export const after = root => {
+    /** @type {readonly (Value | Block)[]} */
+    let pending = [root]
+    let next = 0
+    while (pending.length !== 0) {
+        const [node, ...rest] = pending
+        const [own, nested] = found(node)
+        next = foldNodes(pastRead, past(past(next, own), nested.flatMap(functionBindings)))(node)
+        pending = [...nested.map(fn => fn.body), ...rest]
+    }
+    return next
+}
