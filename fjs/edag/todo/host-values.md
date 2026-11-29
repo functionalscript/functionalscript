@@ -11,9 +11,9 @@ An evaluated value is an EDAG node ([`../value/types.ts`](../value/types.ts),
 body]`. Everything the interpreters do is done on that representation, and
 three costs follow from it.
 
-- **A reference map is a list.** The interpreters answer the EDAG's
-  `['refMap']` with [`fjs/js/ref_map`](../../js/ref_map/module.f.js), pairs
-  searched with `===`, where the
+- **A reference map is a list.** The interpreters hold a map as the calls
+  that set its keys ([`FilledRefMap`](../value/types.ts)), searched newest
+  first with `===`, where the
   [contract](../../../spec/built-ins/reference-map/README.md) asks
   `O(log n)`. [`fjs/types/map`](../../types/map/module.f.js) is built on the
   reference map, and the analysis and sharing passes are built on that map,

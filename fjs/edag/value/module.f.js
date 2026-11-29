@@ -29,6 +29,7 @@ import { array as rttiArray, number, string } from '../../rtti/module.f.js'
 const entrySchema = /** @type {const} */ (['entry'])
 const hasEntrySchema = /** @type {const} */ (['hasEntry'])
 const structEqSchema = /** @type {const} */ (['structEq'])
+const refMapSchema = /** @type {const} */ (['refMap'])
 const intrinsicSchema = /** @type {const} */ ([intrinsicId])
 const staticSchema = /** @type {const} */ ([staticId])
 
@@ -47,19 +48,20 @@ const schemasFor = recursiveValue => {
     const func = /** @type {const} */ (['=>', number, values, exp])
     const group = /** @type {const} */ (['group', values, rttiArray(groupMember)])
     const groupFunction = /** @type {const} */ (['fn', group, number])
-    return { valueList: values, array, property, object, func, groupFunction }
+    const filledRefMap = /** @type {const} */ (['.', ['()', value, [value, value]], 1])
+    return { valueList: values, array, property, object, func, groupFunction, filledRefMap }
 }
 
 /**
  * The raw recursive schema, pinned separately from its phantom annotation.
  * Undefined is tagged just as in EDAG, rather than a bare missing position.
  * @type {() => readonly ['or', typeof primitive, readonly ['undefined'],
- *  typeof array, typeof object, typeof func, typeof groupFunction, typeof entryFunction, typeof hasEntryFunction, typeof structEqSchema, typeof intrinsicFunction, typeof staticFunction]}
+ *  typeof array, typeof object, typeof func, typeof groupFunction, typeof entryFunction, typeof hasEntryFunction, typeof structEqSchema, typeof refMapSchema, ReturnType<typeof schemasFor>['filledRefMap'], typeof intrinsicFunction, typeof staticFunction]}
  */
 export const _value = () => {
     const schemas = schemasFor(_value)
     return ['or', primitive, ['undefined'], schemas.array, schemas.object, schemas.func, schemas.groupFunction,
-        entrySchema, hasEntrySchema, structEqSchema, intrinsicSchema, staticSchema]
+        entrySchema, hasEntrySchema, structEqSchema, refMapSchema, schemas.filledRefMap, intrinsicSchema, staticSchema]
 }
 
 /** Shape of an evaluated value, excluding computation outside function bodies. @type {Phantom<typeof _value, EdagValue>} */
@@ -84,6 +86,9 @@ export const func = schemas.func
 
 /** A group member selected from a group whose captures are evaluated. */
 export const groupFunction = schemas.groupFunction
+
+/** A reference map holding entries: the map it was made from, the key and the value, as the call that sets them. */
+export const filledRefMap = schemas.filledRefMap
 
 /**
  * The `entry` helper as a value, the EDAG's `['entry']` established: a

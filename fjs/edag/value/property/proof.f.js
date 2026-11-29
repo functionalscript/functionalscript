@@ -103,6 +103,15 @@ export const proof = {
             }
         }
     },
+    // A reference map holding entries is a function of two, as the empty
+    // one is, with no property of its own.
+    referenceMap: () => {
+        const map = /** @type {const} */ (['.', ['()', ['refMap'], [data, 1]], 1])
+        expectValue(map, 'length', 2)
+        expectValue(['refMap'], 'length', 2)
+        missing(map, '1')
+        missing(map, 'name')
+    },
     primitiveReceivers: () => {
         for (const receiver of [false, true, 0, -0, NaN, Infinity, -Infinity, 0n, 1n, -1n]) {
             missing(receiver, 'length')

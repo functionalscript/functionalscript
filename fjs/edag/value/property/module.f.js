@@ -125,6 +125,8 @@ export const read = (receiver, key, runtime, invoke) => {
     if (isStatic(value)) { return key === 'length' ? staticLength(value, runtime, invoke) : ok(['undefined']) }
     // a helper owns the `length` every function does, its own
     if (isHelper(value)) { return ok(key === 'length' ? helperLength(value[0]) : ['undefined']) }
+    // a reference map holding entries is the function the empty one is
+    if (value[0] === '.') { return ok(key === 'length' ? helperLength('refMap') : ['undefined']) }
     switch (value[0]) {
         case '[]': { return indexed(value[1], key) }
         case '{}': { return field(value, key) }

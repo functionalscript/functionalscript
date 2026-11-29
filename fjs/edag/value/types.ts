@@ -45,7 +45,21 @@ export type Intrinsic = readonly [IntrinsicId]
 /** A static function as a value, the EDAG's node: the built-in by its name, one function however often read, its call and `length` the executor's to answer. */
 export type Static = readonly [StaticId]
 
-export type Function = Closure | GroupFunction | EntryFunction | HasEntryFunction | readonly ['structEq'] | Intrinsic | Static
+/** The empty reference map as a value: the built-in itself, as the EDAG names it. */
+export type EmptyRefMap = readonly ['refMap']
+
+/**
+ * A reference map holding entries, as a value: the expression that makes
+ * it, `map(key, value)[1]`, the map it was made from first. It is a function
+ * of `length` `2` as the empty map is. Written out, it is the built-in and
+ * the calls that filled it, so what reads the text reads a reference map.
+ */
+export type FilledRefMap = readonly ['.', readonly ['()', EdagValue, readonly [EdagValue, EdagValue]], 1]
+
+/** A reference map as a value. */
+export type RefMapValue = EmptyRefMap | FilledRefMap
+
+export type Function = Closure | GroupFunction | EntryFunction | HasEntryFunction | readonly ['structEq'] | RefMapValue | Intrinsic | Static
 
 /**
  * The runtime an executor answers member, static and runtime-backed

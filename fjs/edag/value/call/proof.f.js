@@ -156,6 +156,15 @@ export const proof = {
         const failure = error(record)
         assertEq(prepare(failure, [skipped]), failure)
         assertStructurallySame(prepare(ok(data), []), ['error', ['undefined']])
+        // a reference map binds its two, the key and the value, holding
+        // entries or none
+        const filled = /** @type {const} */ (['.', ['()', ['refMap'], [data, 1]], 1])
+        for (const map of [/** @type {const} */ (['refMap']), filled]) {
+            const bound = prepare(ok(map), [() => ok(data)])
+            assert(bound[0] === 'call')
+            assertStructurallySame(bound[2], [data, ['undefined']])
+            assertStructurallySame(bound[3], ['[]', []])
+        }
         // the `entry` helper binds its two; a static function binds none
         // here, its arguments all rest for the invoker to bind to the body
         // it finds

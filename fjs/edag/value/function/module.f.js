@@ -126,6 +126,15 @@ const own = (seen, value) => {
             const result = ['=>', value[1], slots, /** @type {Exp} */ (body)]
             return [next(value, result)[1], result]
         }
+        // a reference map holding entries: the map it was made from, the
+        // key and the value
+        case '.': {
+            const [, [, map, entry]] = value
+            const [next, [ownMap, key, item]] = each(own)(seen, [map, ...entry])
+            /** @type {EdagValue} */
+            const result = ['.', ['()', ownMap, [key, item]], 1]
+            return [next(value, result)[1], result]
+        }
         // `undefined`, a helper and a built-in have no items and no body
         default: { return [seen, value] }
     }

@@ -5,9 +5,9 @@
 
 ### Problem
 
-The interpreters answer the EDAG's `['refMap']` with
-[`fjs/js/ref_map`](../../js/ref_map/module.f.js), a list of pairs searched
-with `===`, so a call takes `O(n)` steps where the
+The interpreters hold a reference map as the calls that set its keys
+([`FilledRefMap`](../value/types.ts)), searched newest first with `===`,
+so a call takes `O(n)` steps where the
 [contract](../../../spec/built-ins/reference-map/README.md) asks `O(log n)`.
 The measurement is in [host values](./host-values.md#problem): 8,000 keys
 set and read take 477 s.
@@ -33,10 +33,8 @@ Keep `EdagValue` as it is and add one form to it, a map the interpreter made:
 
 The form is the interpreter's alone. It is no EDAG, and it is normalized
 where a value leaves the interpreter, on serialization and on conversion to
-FAST: to the fold over the empty map that the
-[design record](../../../spec/design/object-identity.md#reference-map)
-describes, or to the runtime's function with its pairs, as a map is written
-today.
+FAST: to the calls on the empty map that set its keys, which is the form
+a map has today.
 
 Nothing is threaded through invocations: the value carries its own index.
 
@@ -48,8 +46,7 @@ Nothing is threaded through invocations: the value carries its own index.
   holds and what is written, and where normalization is the boundary
   between them.
 - **A map is a function.** A call of it, its `length`, `typeof` and its
-  text each need a case, where today a map is an ordinary closure and needs
-  none.
+  text each have a case already, for the map held as its calls.
 - **Keys that are no closure.** A static function is one function however
   often read, and an intrinsic is fresh where its node is established
   ([`../value/types.ts`](../value/types.ts)). Whether the nodes the
