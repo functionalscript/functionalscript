@@ -1,8 +1,7 @@
 # H3c: the crossing, and the steps after it
 
 **Status:** H3c implemented in #4182; H3d implemented in #4185; H3e notes
-from H3d's measure rows are in this stack (open PR on `-h3e`); H4 and later
-still open. This note is also the handoff of the IR heap work: where things
+from H3d's measure rows are in #4195; H4 and later still open. This note is also the handoff of the IR heap work: where things
 stand, what H3c does in detail, how to check it, and what comes after (H3d,
 H3e, H4). The design it follows is [long-strings.md](./long-strings.md) (the
 owner chose A on its six choices, 2026-11-27) and [heap.md](./heap.md); the
@@ -25,7 +24,7 @@ PR's diff is its own step.
 | H3b long strings in the IR | #4163 | `…-h3b` | merged |
 | H3c the crossing | #4182 | `…-h3c` | open — `most` capped, counting host chunked, `linkCrossing` after `linkString` and before `inlineHinted`; wrap-kind proofs on both hosts |
 | H3d link and measure | #4185 | `…-h3d` | open — heap linked by default, release arena / `counted` under `debug`, measured (heap wins) |
-| H3e notes from H3d | this stack | `…-h3e` / `cursor/h3e-notes-b850` | open — H3d rows locked into long-strings.md, heap.md, todo/heap.md, benchmark.md |
+| H3e notes from H3d | #4195 | `cursor/h3e-notes-b850` | open — H3d rows locked into long-strings.md, heap.md, todo/heap.md, benchmark.md |
 
 What H3a and H3b built, which H3c uses:
 
@@ -257,8 +256,8 @@ matters.
 
 ## H3e: the notes
 
-Done in this stack: benchmark.md's H3d rows, and what those numbers change
-in [long-strings.md](./long-strings.md), [heap.md](./heap.md) and
+Done in #4195: benchmark.md's H3d rows, and what those numbers change in
+[long-strings.md](./long-strings.md), [heap.md](./heap.md) and
 [`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md).
 
 ## H4: a note first
