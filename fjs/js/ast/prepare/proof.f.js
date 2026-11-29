@@ -966,7 +966,8 @@ export const proof = {
         assertEq(functionValue[1].parameters[0], parameter)
         assertEq(functionValue[1].rest, rest)
         assert(functionValue[1].self !== null && functionValue[1].self !== self)
-        assertEq(functionValue[1].self.index, self.index)
+        // the self's own binding has a number of its own
+        assert(functionValue[1].self.index !== self.index)
         assertEq(memo[1].valueSlot.index, 7)
         assertEq(memo[1].doneSlot.index, 8)
         const direct = prepareFunction({ target, parameters: [], rest: null, self: null, captures: [], body: yielding(undefined) })

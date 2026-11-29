@@ -21,16 +21,23 @@ import { entry } from '../../../types/object/entry/module.f.js'
 import { mapOperator, operatorOperands } from '../module.f.js'
 import { exitValues, freeBindings } from '../control/module.f.js'
 import { _hasReturn, memoCells, recipeCells } from './cells/module.f.js'
-import { bind, call, done, run } from '../task/module.f.js'
-import { _exposeOperands, liftReturns } from '../returns/module.f.js'
+import { bind, call, done, fresh, runFrom } from '../task/module.f.js'
+import { _exposeOperandsTask, liftReturns, liftReturnsTask } from '../returns/module.f.js'
+import { after } from '../unique/module.f.js'
+import { generate } from '../../../types/array/generate/module.f.js'
 import { assert, assertNotNullish } from '../../../asserts/module.f.js'
 import { empty as emptyMap, fromEntries, mapEntries, mapGet, mapHas, mapSet } from '../../../types/map/module.f.js'
 import { empty as emptySet, has as setHas } from '../../../types/set/module.f.js'
 import { _isSelf } from '../invocation/module.f.js'
 import { _tailRegion } from '../invocation/tail/module.f.js'
 
-/** @type {(index?: number) => BindingId} */
-const binding = (index = 0) => ({ index })
+/**
+ * Continue with `count` bindings the pass makes, each its own: numbered
+ * from the run's supply, which starts after every binding of the tree the
+ * pass was given.
+ * @type {<T>(count: number, next: (ids: readonly BindingId[]) => Task<T>) => Task<T>}
+ */
+const bindings = (count, next) => bind(fresh(count), first => next(generate(count, index => ({ index: first + index }))))
 /** @type {(id: BindingId) => Value} */
 const ref = id => ['ref', id]
 /** A source binder shadows only this region's active aliases. @type {(aliases: PersistentMap<BindingId, number>, bindings: readonly BindingId[]) => PersistentMap<BindingId, number>} */
@@ -63,21 +70,65 @@ const valuesTask = (valueTask, input, context) => {
         }
         const parts = toArray(values).toReversed()
         const lifted = parts.some(part => part.statements !== null)
-        /** @type {List<Statement>} */
-        let statements = null
-        /** @type {List<Value>} */
-        let stable = null
-        for (const part of parts) {
-            statements = concat(statements)(part.statements)
-            if (lifted) {
-                const id = binding()
-                statements = concat(statements)([['define', id, part.value, 'required']])
-                stable = { first: ref(id), tail: stable }
-            } else { stable = { first: part.value, tail: stable } }
-        }
-        return done({ statements, values: toArray(stable).toReversed(), memo, usesMemo: parts.some(part => part.usesMemo) })
+        return bindings(lifted ? parts.length : 0, ids => {
+            /** @type {List<Statement>} */
+            let statements = null
+            /** @type {List<Value>} */
+            let stable = null
+            for (let i = 0; i < parts.length; i += 1) {
+                const part = parts[Number(i)]
+                statements = concat(statements)(part.statements)
+                if (lifted) {
+                    const id = ids[Number(i)]
+                    statements = concat(statements)([['define', id, part.value, 'required']])
+                    stable = { first: ref(id), tail: stable }
+                } else { stable = { first: part.value, tail: stable } }
+            }
+            return done({ statements, values: toArray(stable).toReversed(), memo, usesMemo: parts.some(part => part.usesMemo) })
+        })
     })
     return each(0, null, context.memo)
+}
+
+/**
+ * {@link recipeFunction} over its initializer, with its returns lifted
+ * where the recipe completes, and the bindings it was given.
+ * @type {(blockTask: _BlockTask, valueTask: _ValueTask, index: number, context: _Context, initializer: Value, initialized: BindingId, memo: BindingId, ownMemo: BindingId) => Task<FastFunction>}
+ */
+const recipeBody = (blockTask, valueTask, index, context, initializer, initialized, memo, ownMemo) => {
+    const source = context.plan.cells[Number(index)]
+    const owned = recipeCells(initializer, context.plan, context.aliases, context.completions ? context.sourceOwner : null)
+    const localMemo = owned.localCount === 0 ? memo : ownMemo
+    const target = /** @type {const} */ ({ kind: 'function', index: source.binding.index })
+    const width = context.plan.cells.length
+    const locals = owned.layout.cells.slice(width)
+    return bindings(locals.length, localIds => {
+        /** @type {readonly _Recipe[]} */
+        const recipes = [...context.recipes, ...localIds.map(binding => ({ binding, width: owned.layout.cells.length }))]
+        /** @type {readonly Statement[]} */
+        const prefix = owned.localCount === 0 ? [] : [['define', localMemo, ['array', [
+            ...context.plan.cells.map((_, slot) => /** @type {Value} */ (['.', ref(memo), slot])),
+            ...locals.map(() => /** @type {Value} */ (['array', [false, undefined]])),
+        ]], 'required']]
+        /** @type {(statements: readonly Statement[], ready: BindingId) => Task<FastFunction>} */
+        const finish = (statements, ready) => {
+            const updated = withCell(context.plan, ready, index, ['array', [true, ref(initialized)]])
+            const pair = /** @type {Value} */ (['array', [ref(initialized), updated]])
+            const body = /** @type {Block} */ ({ statements: [...prefix, ...statements],
+                exit: ['return', target, context.completions ? ['array', ['normal', pair]] : pair] })
+            return done({ target, parameters: [memo], rest: null, self: null,
+                captures: freeBindings(body, [memo]).map(id => ({ binding: id, value: ref(id) })), body })
+        }
+        /** @type {_Context} */
+        const local = { ...context, plan: owned.layout, recipes, memo: localMemo, owners: null, operand: false,
+            recipeOwner: context.completions ? target : null }
+        if (context.completions) {
+            assert(owned.value instanceof Array && owned.value[0] === 'block')
+            return bind(blockTask(owned.value[1], local), recipe => finish(recipe.block.statements, recipe.memo))
+        }
+        return bind(valueTask(owned.value, local), recipe => finish(
+            [...toArray(concat(recipe.statements)([['define', initialized, recipe.value, 'required']]))], recipe.memo))
+    })
 }
 
 /**
@@ -86,44 +137,13 @@ const valuesTask = (valueTask, input, context) => {
  * while retaining updates to the parent layout.
  * @type {(blockTask: _BlockTask, valueTask: _ValueTask, index: number, context: _Context) => Task<FastFunction>}
  */
-const recipeFunction = (blockTask, valueTask, index, context) => call(() => {
+const recipeFunction = (blockTask, valueTask, index, context) => bindings(3, ([initialized, memo, ownMemo]) => {
     const source = context.plan.cells[Number(index)]
-    const initialized = binding(source.binding.index)
-    /** @type {Value} */
-    const initializer = context.completions ? ['block', liftReturns({
+    /** @type {Task<Value>} */
+    const lifted = context.completions ? bind(liftReturnsTask({
         statements: [['define', initialized, source.initializer, 'required']], exit: ['yield', [ref(initialized)]],
-    }, assertNotNullish(context.sourceOwner))] : source.initializer
-    const owned = recipeCells(initializer, context.plan, context.aliases, context.completions ? context.sourceOwner : null)
-    const memo = binding(source.binding.index)
-    const localMemo = owned.localCount === 0 ? memo : binding()
-    const target = /** @type {const} */ ({ kind: 'function', index: source.binding.index })
-    const width = context.plan.cells.length
-    const locals = owned.layout.cells.slice(width)
-    /** @type {readonly _Recipe[]} */
-    const recipes = [...context.recipes, ...locals.map(cell => ({ binding: binding(cell.binding.index), width: owned.layout.cells.length }))]
-    /** @type {readonly Statement[]} */
-    const prefix = owned.localCount === 0 ? [] : [['define', localMemo, ['array', [
-        ...context.plan.cells.map((_, slot) => /** @type {Value} */ (['.', ref(memo), slot])),
-        ...locals.map(() => /** @type {Value} */ (['array', [false, undefined]])),
-    ]], 'required']]
-    /** @type {(statements: readonly Statement[], ready: BindingId) => Task<FastFunction>} */
-    const finish = (statements, ready) => {
-        const updated = withCell(context.plan, ready, index, ['array', [true, ref(initialized)]])
-        const pair = /** @type {Value} */ (['array', [ref(initialized), updated]])
-        const body = /** @type {Block} */ ({ statements: [...prefix, ...statements],
-            exit: ['return', target, context.completions ? ['array', ['normal', pair]] : pair] })
-        return done({ target, parameters: [memo], rest: null, self: null,
-            captures: freeBindings(body, [memo]).map(id => ({ binding: id, value: ref(id) })), body })
-    }
-    /** @type {_Context} */
-    const local = { ...context, plan: owned.layout, recipes, memo: localMemo, owners: null, operand: false,
-        recipeOwner: context.completions ? target : null }
-    if (context.completions) {
-        assert(owned.value instanceof Array && owned.value[0] === 'block')
-        return bind(blockTask(owned.value[1], local), recipe => finish(recipe.block.statements, recipe.memo))
-    }
-    return bind(valueTask(owned.value, local), recipe => finish(
-        [...toArray(concat(recipe.statements)([['define', initialized, recipe.value, 'required']]))], recipe.memo))
+    }, assertNotNullish(context.sourceOwner)), block => done(/** @type {Value} */ (['block', block]))) : done(source.initializer)
+    return bind(lifted, initializer => recipeBody(blockTask, valueTask, index, context, initializer, initialized, memo, ownMemo))
 })
 
 /** Forward abrupt recipe completions; only the source owner invokes its self. @type {(initialized: BindingId, context: _Context) => readonly Statement[]} */
@@ -148,12 +168,9 @@ const completionDispatch = (initialized, context) => {
  * First demand invokes the declaration's recipe; hits reuse its payload.
  * A narrower getter receives only its prefix and cannot replace caller-local
  * state. Its returned prefix rejoins the caller's original suffix.
- * @type {(index: number, context: _Context) => _Value}
+ * @type {(index: number, context: _Context) => Task<_Value>}
  */
-const demand = (index, context) => {
-    const value = binding()
-    const memo = binding()
-    const initialized = binding()
+const demand = (index, context) => bindings(3, ([value, memo, initialized]) => {
     const cell = /** @type {Value} */ (['.', ref(context.memo), index])
     const recipe = context.recipes[Number(index)]
     const completed = /** @type {Value} */ (context.completions ? ['.', ref(initialized), 1] : ref(initialized))
@@ -163,15 +180,15 @@ const demand = (index, context) => {
     const updated = /** @type {Value} */ (sameWidth ? ['.', completed, 1]
         : ['array', context.plan.cells.map((_, slot) => ['.', slot < recipe.width ? ['.', completed, 1] : ref(context.memo), slot])])
     const dispatch = completionDispatch(initialized, context)
-    return {
+    return done(/** @type {_Value} */ ({
         statements: [['if', [value, memo], ['.', cell, 0],
             { statements: [], exit: ['yield', [['.', cell, 1], ref(context.memo)]] },
             { statements: [['define', initialized, ['()', ref(recipe.binding), [input]], 'required'], ...dispatch],
                 exit: ['yield', [['.', completed, 0], updated]] },
         ]],
         value: ref(value), memo, usesMemo: true,
-    }
-}
+    }))
+})
 
 /** @type {(operator: Operator<Value>) => boolean} */
 const guarded = operator => operator[0] === '?.' || operator[0] === '?.()' || operator[0] === '.' && operator.length === 4
@@ -211,15 +228,14 @@ const ownsMemo = (source, plan) => {
     }
 }
 
-/** @type {(test: _Value, then: _Block, otherwise: _Block, source: Value) => _Value} */
+/** @type {(test: _Value, then: _Block, otherwise: _Block, source: Value) => Task<_Value>} */
 const conditionalValue = (test, then, otherwise, source) => {
     const usesMemo = test.usesMemo || then.usesMemo || otherwise.usesMemo
     if (then.normal && then.memo !== test.memo || otherwise.normal && otherwise.memo !== test.memo) {
-        const value = binding()
-        const memo = binding()
-        return { statements: concat(test.statements)([['if', [value, memo], test.value, valueMemoResult(then), valueMemoResult(otherwise)]]), value: ref(value), memo, usesMemo }
+        return bindings(2, ([value, memo]) => done(/** @type {_Value} */ ({
+            statements: concat(test.statements)([['if', [value, memo], test.value, valueMemoResult(then), valueMemoResult(otherwise)]]), value: ref(value), memo, usesMemo })))
     }
-    return { statements: test.statements, value: source, memo: test.memo, usesMemo }
+    return done({ statements: test.statements, value: source, memo: test.memo, usesMemo })
 }
 
 /** Normalize demands inside values while preserving conditional evaluation. @type {(blockTask: _BlockTask) => _ValueTask} */
@@ -230,7 +246,7 @@ const valueTaskWith = blockTask => {
         if (source[0] === 'ref') {
             if (_isSelf(source, context.selfAliases)) { return done(plain(ref(assertNotNullish(context.sourceSelf)), context)) }
             const index = mapGet(context.aliases, source[1])
-            return done(index === undefined ? plain(source, context) : demand(index, context))
+            return index === undefined ? done(plain(source, context)) : demand(index, context)
         }
         if (source[0] === 'function') {
             return bind(valuesTask(valueTask, source[1].captures.map(capture => capture.value), context), values => {
@@ -243,9 +259,8 @@ const valueTaskWith = blockTask => {
         if (source[0] === 'block') {
             return bind(blockTask(source[1], { ...context, operand: true, owners: null }), result => {
                 if (result.normal && result.memo !== context.memo) {
-                    const value = binding()
-                    const memo = binding()
-                    return done(/** @type {_Value} */ ({ statements: [['block', [value, memo], valueMemoResult(result)]], value: ref(value), memo, usesMemo: result.usesMemo }))
+                    return bindings(2, ([value, memo]) => done(/** @type {_Value} */ ({
+                        statements: [['block', [value, memo], valueMemoResult(result)]], value: ref(value), memo, usesMemo: result.usesMemo })))
                 }
                 return done(/** @type {_Value} */ ({ statements: null, value: result.block === source[1] ? source : ['block', result.block], memo: context.memo, usesMemo: result.usesMemo }))
             })
@@ -257,14 +272,15 @@ const valueTaskWith = blockTask => {
                 bind(blockTask(then, { ...context, memo: test.memo, operand: true, owners: null }), a =>
                     bind(blockTask(otherwise, { ...context, memo: test.memo, operand: true, owners: null }), b => {
                         const original = test.value === source[1] && a.block === then && b.block === otherwise ? source : /** @type {Value} */ (['if', test.value, a.block, b.block])
-                        return done(conditionalValue(test, a, b, original))
+                        return conditionalValue(test, a, b, original)
                     })))
         }
         if ((guarded(source) || source[0] === 'object' || itemSpreads(source))
             && (freeBindings({ statements: [], exit: ['yield', [source]] }).some(id => mapHas(context.aliases, id)) || ownsMemo(source, context.plan))) {
-            const value = _exposeOperands(source, binding(), context.sourceOwner)
-            if (value.statement === null) { throw 'deferred completion requires an admitted operand region' }
-            return valueTask(['block', { statements: [value.statement], exit: ['yield', [value.value]] }], context)
+            return bindings(1, ([destination]) => bind(_exposeOperandsTask(source, destination, context.sourceOwner), value => {
+                if (value.statement === null) { throw 'deferred completion requires an admitted operand region' }
+                return valueTask(['block', { statements: [value.statement], exit: ['yield', [value.value]] }], context)
+            }))
         }
         const operands = operatorOperands(source)
         return bind(valuesTask(valueTask, operands, context), values => {
@@ -335,12 +351,8 @@ const loopTask = (blockTask, valueTask, loop, context, terminal = false) => call
                 : finish(loop.body)
         })
     }
-    const state = binding(loop.target.index)
-    const memo = binding(loop.target.index)
-    const result = binding(loop.target.index)
-    const outputMemo = binding(loop.target.index)
     const target = /** @type {const} */ ({ kind: 'loop', index: loop.target.index })
-    return bind(valuesTask(valueTask, loop.initial, context), initial => {
+    return bindings(4, ([state, memo, result, outputMemo]) => bind(valuesTask(valueTask, loop.initial, context), initial => {
         const items = assertNotNullish(entry(initial, 'values'))
         return bind(blockTask(loop.body, { ...context, aliases: withoutAliases(context.aliases, loop.parameters), selfAliases: withoutSelfAliases(context.selfAliases, loop.parameters), memo, owners: { first: { source: loop.target, target }, tail: context.owners }, operand: false }), body => {
             const internal = /** @type {Loop} */ ({
@@ -355,7 +367,7 @@ const loopTask = (blockTask, valueTask, loop, context, terminal = false) => call
                 ...loop.results.map((id, i) => /** @type {Statement} */ (['define', id, ['.', ref(result), i], 'required'])),
             ]), exit: terminal ? ['loop', internal] : null, memo: terminal ? initial.memo : outputMemo, usesMemo: true, changed: true })
         })
-    })
+    }))
 })
 
 /** @type {(blockTask: _BlockTask, valueTask: _ValueTask, exit: Exit, context: _Context) => Task<_Exit>} */
@@ -415,11 +427,12 @@ const blockTask = (block, context) => {
                     const active = mapSet(shadowed, statement[1], selected)
                     if (context.plan.cells[Number(selected)].definition === statement) {
                         const local = context.plan.cells[Number(selected)].iterationLocal
-                        const nextMemo = local ? binding() : memo
-                        /** @type {readonly Statement[]} */
-                        const reset = local ? [['define', nextMemo, withCell(context.plan, memo, selected, ['array', [false, undefined]]), 'required']] : []
-                        return bind(recipeFunction(blockTask, valueTask, selected, current), fn => resume(
-                            [...reset, ['define', context.recipes[Number(selected)].binding, ['function', fn], 'required']], nextMemo, true, local, true, active, shadowedSelf))
+                        return bindings(local ? 1 : 0, ([nextMemo = memo]) => {
+                            /** @type {readonly Statement[]} */
+                            const reset = local ? [['define', nextMemo, withCell(context.plan, memo, selected, ['array', [false, undefined]]), 'required']] : []
+                            return bind(recipeFunction(blockTask, valueTask, selected, current), fn => resume(
+                                [...reset, ['define', context.recipes[Number(selected)].binding, ['function', fn], 'required']], nextMemo, true, local, true, active, shadowedSelf))
+                        })
                     }
                     return resume(null, memo, true, false, true, active, shadowedSelf)
                 }
@@ -448,9 +461,8 @@ const blockTask = (block, context) => {
         if (statement[0] === 'block') {
             return bind(blockTask(statement[2], current), result => {
                 if (result.normal && result.memo !== memo) {
-                    const nextMemo = binding()
-                    return resume([['block', [...statement[1], nextMemo], memoResult(result)]], nextMemo, true, result.usesMemo,
-                        true, withoutAliases(aliases, statement[1]), withoutSelfAliases(selfAliases, statement[1]))
+                    return bindings(1, ([nextMemo]) => resume([['block', [...statement[1], nextMemo], memoResult(result)]], nextMemo, true, result.usesMemo,
+                        true, withoutAliases(aliases, statement[1]), withoutSelfAliases(selfAliases, statement[1])))
                 }
                 return resume([result.block === statement[2] ? statement : ['block', statement[1], result.block]], memo,
                     result.block !== statement[2], result.usesMemo, result.normal, withoutAliases(aliases, statement[1]), withoutSelfAliases(selfAliases, statement[1]))
@@ -460,13 +472,14 @@ const blockTask = (block, context) => {
             bind(blockTask(statement[3], { ...current, memo: test.memo }), then =>
                 bind(blockTask(statement[4], { ...current, memo: test.memo }), otherwise => {
                     const threaded = then.normal && then.memo !== test.memo || otherwise.normal && otherwise.memo !== test.memo
-                    const nextMemo = threaded ? binding() : test.memo
-                    const mapped = /** @type {Statement} */ (threaded
-                        ? ['if', [...statement[1], nextMemo], test.value, memoResult(then), memoResult(otherwise)]
-                        : test.value === statement[2] && then.block === statement[3] && otherwise.block === statement[4] ? statement
-                            : ['if', statement[1], test.value, then.block, otherwise.block])
-                    return resume(concat(test.statements)([mapped]), nextMemo, mapped !== statement || test.statements !== null,
-                        test.usesMemo || then.usesMemo || otherwise.usesMemo, then.normal || otherwise.normal, withoutAliases(aliases, statement[1]), withoutSelfAliases(selfAliases, statement[1]))
+                    return bindings(threaded ? 1 : 0, ([nextMemo = test.memo]) => {
+                        const mapped = /** @type {Statement} */ (threaded
+                            ? ['if', [...statement[1], nextMemo], test.value, memoResult(then), memoResult(otherwise)]
+                            : test.value === statement[2] && then.block === statement[3] && otherwise.block === statement[4] ? statement
+                                : ['if', statement[1], test.value, then.block, otherwise.block])
+                        return resume(concat(test.statements)([mapped]), nextMemo, mapped !== statement || test.statements !== null,
+                            test.usesMemo || then.usesMemo || otherwise.usesMemo, then.normal || otherwise.normal, withoutAliases(aliases, statement[1]), withoutSelfAliases(selfAliases, statement[1]))
+                    })
                 })))
     })
     return each(0, null, context.memo, context.aliases, context.selfAliases, false, false)
@@ -480,13 +493,15 @@ const blockTask = (block, context) => {
  * @type {(fn: FastFunction) => FastFunction}
  */
 export const _freshSelf = fn => {
-    if (fn.self === null) { return fn }
-    const self = binding(fn.self.index)
-    /** @type {_Context} */
-    const context = { plan: selfOnlyPlan, aliases: emptyMap, selfAliases: [fn.self], sourceSelf: self,
-        recipes: [], memo: binding(), owners: null, operand: false, sourceOwner: fn.target, recipeOwner: null,
-        completions: false, lexicalOnly: true }
-    return { ...fn, self, body: run(blockTask(fn.body, context)).block }
+    const original = fn.self
+    if (original === null) { return fn }
+    return runFrom(bindings(2, ([self, memo]) => {
+        /** @type {_Context} */
+        const context = { plan: selfOnlyPlan, aliases: emptyMap, selfAliases: [original], sourceSelf: self,
+            recipes: [], memo, owners: null, operand: false, sourceOwner: fn.target, recipeOwner: null,
+            completions: false, lexicalOnly: true }
+        return bind(blockTask(fn.body, context), body => done(/** @type {FastFunction} */ ({ ...fn, self, body: body.block })))
+    }), after(['function', fn]))[0]
 }
 
 /**
@@ -500,25 +515,32 @@ export const _freshSelf = fn => {
 const normalize = (root, externalLazyIds, functionTarget, returnsOnly, sourceSelf) => {
     const plan = memoCells(root, externalLazyIds, functionTarget, returnsOnly)
     if (plan === null) { return root }
-    const memo = binding()
-    const recipes = plan.cells.map(cell => ({ binding: binding(cell.binding.index), width: plan.cells.length }))
     const completions = functionTarget !== null && plan.cells.some(cell => _hasReturn(cell.initializer, functionTarget))
     // Alias declarations expose their original self read to the common free-
     // binding analysis. Actual tail matching still uses lexical alias snapshots.
     const originalSelf = completions && sourceSelf !== null && freeBindings(plan.block).includes(sourceSelf) ? sourceSelf : null
-    const self = originalSelf === null ? null : binding(originalSelf.index)
-    const context = /** @type {_Context} */ ({ plan, aliases: emptyMap, selfAliases: self === null ? [] : [self, assertNotNullish(originalSelf)], sourceSelf: self, recipes, memo, owners: null, operand: false,
-        sourceOwner: functionTarget, recipeOwner: null, completions })
-    const result = run(blockTask(plan.block, context))
-    const initializer = /** @type {Value} */ (['array', plan.cells.map(() => ['array', [false, undefined]])])
-    /** @type {readonly Statement[]} */
-    const selfSnapshot = self === null ? [] : [['define', self, ref(assertNotNullish(originalSelf)), 'lazy']]
-    return { statements: [
-        // A lexical alias retains the owning function even where a nested
-        // declaration or loop parameter reuses its original binding identity.
-        ...selfSnapshot,
-        ['define', memo, initializer, 'required'], ...result.block.statements,
-    ], exit: result.block.exit }
+    const width = plan.cells.length
+    // the memo, a recipe for each cell, and the self's alias where it has one
+    const task = bindings(width + 2, ([memo, ownSelf, ...recipeIds]) => {
+        const recipes = recipeIds.map(binding => ({ binding, width }))
+        const self = originalSelf === null ? null : ownSelf
+        const context = /** @type {_Context} */ ({ plan, aliases: emptyMap, selfAliases: self === null ? [] : [self, assertNotNullish(originalSelf)], sourceSelf: self, recipes, memo, owners: null, operand: false,
+            sourceOwner: functionTarget, recipeOwner: null, completions })
+        return bind(blockTask(plan.block, context), result => {
+            const initializer = /** @type {Value} */ (['array', plan.cells.map(() => ['array', [false, undefined]])])
+            /** @type {readonly Statement[]} */
+            const selfSnapshot = self === null ? [] : [['define', self, ref(assertNotNullish(originalSelf)), 'lazy']]
+            return done(/** @type {Block} */ ({ statements: [
+                // A lexical alias retains the owning function even where a nested
+                // declaration or loop parameter reuses its original binding identity.
+                ...selfSnapshot,
+                ['define', memo, initializer, 'required'], ...result.block.statements,
+            ], exit: result.block.exit }))
+        })
+    })
+    // after the tree's bindings and those it is told of that it may not read
+    const given = [...externalLazyIds, ...(sourceSelf === null ? [] : [sourceSelf])]
+    return runFrom(task, given.reduce((next, id) => Math.max(next, id.index + 1), after(['block', root])))[0]
 }
 
 /** @type {(root: Block, externalLazyIds?: readonly BindingId[], functionTarget?: FunctionTarget | null, sourceSelf?: BindingId | null) => Block} */
