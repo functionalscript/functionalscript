@@ -144,9 +144,6 @@ export const proof = {
             () => ok(data), ['...', () => ok(record)], skipped,
         ], skipped)), ['undefined'])
     },
-    // `prepare` is the binding alone, the call left to make: the function
-    // and its bindings, as the invoker receives them; a failure is the
-    // call's, as before any invoker
     // `prepareValues` binds values a caller holds already, as `prepare`
     // binds the ones it evaluates; `bind` answers the values themselves
     // where there are as many as the function takes, a prefix and a fresh
@@ -174,6 +171,9 @@ export const proof = {
             assert(bind(length, values)[1] !== bind(length, values)[1])
         }
     },
+    // `prepare` is the binding alone, the call left to make: the function
+    // and its bindings, as the invoker receives them; a failure is the
+    // call's, as before any invoker
     prepared: () => {
         const prepared = prepare(ok(functionValue), [() => ok(data), () => ok(record)])
         assert(prepared[0] === 'call')
