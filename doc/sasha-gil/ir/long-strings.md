@@ -59,11 +59,15 @@ string wherever it crosses ([crossing.md](./crossing.md)).
   `text` answer NaNVM strings, as do L1's natives `numberToString` and
   `bigintToString`.
 - **Any's hooks send IR references to the Heap.** `withHeap` (and
-  `checkedWithHeap` under `debug`) routes kind-9 references to the Heap's
-  `dup`, `drop` and `free`, and every other reference to `Ref` as before
-  ([any/module.f.js](../../../fjs/ir/runtime/any/module.f.js)).
+  `checkedWithHeap` under `debug` **or** `checkedKind`) routes kind-9
+  references to the Heap's `dup`, `drop` and `free`, and every other
+  reference to `Ref` as before
+  ([any/module.f.js](../../../fjs/ir/runtime/any/module.f.js)). Either
+  flag selects the checked Any + counted arena path in
+  `from_fast/module.f.js`.
 - **The heap is linked by default**: release arena `module`, or `counted`
-  under `debug`, behind one interface in `fjs/ir/runtime/heap` (H2c and
+  under `debug` **or** `checkedKind` (either flag → `checkedWithHeap` +
+  `countedHeap`), behind one interface in `fjs/ir/runtime/heap` (H2c and
   H2d, #4151 and #4155). from_fast passes the heap Any and String into
   `linkAny` / `linkString`, then `linkHeap` merges the selected arena
   ([crossing.md](./crossing.md)).

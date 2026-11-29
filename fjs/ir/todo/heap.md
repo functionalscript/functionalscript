@@ -5,10 +5,20 @@
 
 ### Problem
 
-The runtime written in the IR has Any and short strings, and no heap, so
-every object still lives in NaNVM, and every reference still costs import
-calls: `dup_ref`, `drop_ref` and the container imports
+**Original problem (pre-H3d):** the runtime written in the IR had Any and
+short strings, and no heap, so every object still lived in NaNVM, and
+every reference still cost import calls: `dup_ref`, `drop_ref` and the
+container imports
 ([benchmark.md](../../../doc/sasha-gil/ir/benchmark.md#after-the-inline-reference-kind-d1)).
+
+**Now (after H3d / H3e):** the heap is linked by default (release arena;
+`counted` under `debug` / `checkedKind`). Long IR-string references use
+Heap `dup` / `drop` / `free` and no longer pay those L0 ref calls on the
+IR path
+([benchmark.md, After H3d](../../../doc/sasha-gil/ir/benchmark.md#after-h3d-linked-ir-heap)).
+Containers, functions, and NaNVM-backed strings still live in NaNVM.
+Remaining work is H4: roots, tags, `recover` recount, and paged size
+classes ([h4.md](../../../doc/sasha-gil/ir/h4.md) on the H4 design PR).
 
 ### Proposal
 
