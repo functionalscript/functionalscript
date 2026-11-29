@@ -18,6 +18,12 @@ const parsed = source => {
     return value
 }
 
+/** The sorted numbers of a source text's bindings. @type {(text: string) => readonly number[]} */
+const numbers = text => sourceBindings(parsed(text)).map(item => item.index).toSorted((a, b) => a - b)
+
+/** A binding of a number, as a value of no known type. @type {(index: number) => unknown} */
+const binding = index => ({ index })
+
 /** Each program with how many source bindings it has at least. @type {readonly (readonly [string, number])[]} */
 const programs = [
     // two declarations, which were both numbered zero
@@ -53,8 +59,6 @@ export const proof = {
     },
     // A number two bindings have is named once, however many have it.
     sourceCollisions: () => {
-        /** @type {(index: number) => unknown} */
-        const binding = index => ({ index })
         assertStructurallySame(sourceCollisions([binding(3), binding(1), binding(2)]), [])
         assertStructurallySame(sourceCollisions([binding(3), binding(1), binding(3), binding(1), binding(3), binding(2)]), [1, 3])
         // one object held twice is one binding
@@ -72,8 +76,6 @@ export const proof = {
     // numbered alike, and a line added above moves every number.
     numberedByPlace: () => {
         const [source] = programs[2]
-        /** @type {(text: string) => readonly number[]} */
-        const numbers = text => sourceBindings(parsed(text)).map(binding => binding.index).toSorted((a, b) => a - b)
         assertStructurallySame(numbers(source), numbers(source))
         assert(numbers(source).every(index => index < 0))
         assertStructurallySame(numbers(`\n${source}`), numbers(source).map(index => index - 0x1_0000_0000))
