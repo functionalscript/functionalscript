@@ -355,13 +355,16 @@ export const linkHeap = heapModule => program => {
     })(heapModule, program)
     if (m[0] === 'error') { return m }
     // The Heap interface's alloc counts new; the arena bodies do not carry that
-    // mark (standalone proofs call alloc for raw addresses). Once linked, a seal
-    // of a counted string may take heap.alloc's bits, so the flag moves with it.
+    // mark (standalone proofs call alloc for raw addresses). Once the arena's
+    // alloc is linked, a seal of a counted string may take its bits, so the
+    // flag moves with it. A program function already named `heap.alloc` that
+    // stayed because Heap.alloc was never reached must not get the mark.
     const alloc = linkedHeapName('alloc')
     /** @type {Module['functions']} */
-    const functions = m[1].functions.map(([k, f]) => k === alloc
-        ? /** @type {const} */ ([k, { ...f, counts: /** @type {const} */ ('new') }])
-        : /** @type {const} */ ([k, f]))
+    const functions = !needed.includes('alloc') ? m[1].functions
+        : m[1].functions.map(([k, f]) => k === alloc
+            ? /** @type {const} */ ([k, { ...f, counts: /** @type {const} */ ('new') }])
+            : /** @type {const} */ ([k, f]))
     return ok({
         imports,
         defines: /** @type {NonNullable<Module['defines']>} */ (program.defines),

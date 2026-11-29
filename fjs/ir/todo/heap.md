@@ -80,8 +80,9 @@ it counts in a header and traps on misuse. Memory enters the IR as a
       handoff: [crossing.md](../../../doc/sasha-gil/ir/crossing.md)
 - [x] **H3d** — The heap linked, the release arena by default and
       `counted` under `debug`, and measured against today's long path
-      (emit B: `shortOps` ~4× / 0 L0, `repeat` ~1.6× / 0 L0, `longArray`
-      ~1.2×; heap wins, no keep-off card, rope not indicated —
+      (emit B at `e9b5f88e03`: `shortOps` ~4× / 0 L0, `repeat` ~1.6× /
+      0 L0, `longArray` ~1.2×; heap wins, no keep-off card, rope not
+      indicated —
       [benchmark.md, After H3d](../../../doc/sasha-gil/ir/benchmark.md#after-h3d-linked-ir-heap))
 - [x] **H3e** — benchmark.md's H3d rows, and what those numbers change in
       [long-strings.md](../../../doc/sasha-gil/ir/long-strings.md),

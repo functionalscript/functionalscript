@@ -298,19 +298,21 @@ heap ([After H3d](#after-h3d-linked-ir-heap)).
 ### After H3d (linked IR heap)
 
 2026-11-28 (America/Los_Angeles), Node 26.13.1, emit B, on this container
-(4-core Intel Xeon at 2.1 GHz), tip of H3d on H3c. Programs default-link
-Any's `withHeap`, String's heap path, and the release arena; `debug` /
-`checkedKind` take the counted arena. Median of batches as the runner
-does. Compared to [records + length binders](#after-records--length-binders)
-under B: `shortOps` 3.56 ms → 840 µs (~4×), `repeat` 1.16 ms → 743 µs
-(~1.6×). Both make **no L0 calls** during the program (were 10,000 /
-10,984). The heap wins; no card to keep it off by default.
+(4-core Intel Xeon at 2.1 GHz), at `e9b5f88e03` (H3d measure commit on
+H3c). Programs default-link Any's `withHeap`, String's heap path, and the
+release arena; `debug` / `checkedKind` take the counted arena. Median of
+batches as the runner does. Compared to
+[records + length binders](#after-records--length-binders) under B:
+`shortOps` 3.56 ms → 840 µs (~4×), `repeat` 1.16 ms → 743 µs (~1.6×).
+Both make **no L0 calls** during the program (were 10,000 / 10,984). The
+heap wins; no card to keep it off by default.
 
 `longArray` is new in H3d, so its before number is the same program on the
-short-only path (H3c tip, emit B, no IR heap): NaNVM 348.3 µs, counting
-1.09 ms, 3,480 L0 calls (`drop_ref` 1,159, `dup_ref` 771, `item` 386,
-`find` 322, `length` 194). After H3d: 296.5 µs / 982.2 µs / 2,766 L0
-(~1.2× on NaNVM). The heap wins on it too; still no card.
+short-only path (H3c at `244d2b5606`, emit B, no IR heap): NaNVM 348.3 µs,
+counting 1.09 ms, 3,480 L0 calls (`drop_ref` 1,159, `dup_ref` 771,
+`item` 386, `find` 322, `length` 194). After H3d at `e9b5f88e03`: 296.5 µs
+/ 982.2 µs / 2,766 L0 (~1.2× on NaNVM). The heap wins on it too; still no
+card.
 
 | Program | JavaScript | Typed IR as WASM | IR on NaNVM's `.wasm` | IR on the counting host | NaNVM / JavaScript | Counting / NaNVM |
 | --- | --- | --- | --- | --- | --- | --- |
