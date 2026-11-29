@@ -63,6 +63,7 @@
  * @import { Counting, StringEmit } from '../types.ts'
  * @import { _Nanvm } from './private.ts'
  * @import { Host as NativeHost } from '../../../native/host/types.ts'
+ * @import { IrHeapBracket } from '../../../runtime/heap/types.ts'
  */
 
 import { allTags, emitA, emitB, enabledTagsOf } from '../../../runtime/string/short.f.js'
@@ -147,8 +148,6 @@ const isCopy = value => value === undefined || value === null || typeof value ==
  * Optional `irHeap` is the IR Heap instance's `enter` / `leave` /
  * `note_throw` / `recover` (H4a): `note_throw` snapshots admit `at` before
  * `thrown()` may root; `recover` revokes `mark+1..=at` beside NaNVM.
- *
- * @typedef {{ readonly enter: () => unknown, readonly leave: () => unknown, readonly note_throw: () => unknown, readonly recover: () => unknown }} IrHeapBracket
  *
  * @type {(nanvm: WebAssembly.Module) => (values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, irHeap?: IrHeapBracket | null) => Counting}
  */

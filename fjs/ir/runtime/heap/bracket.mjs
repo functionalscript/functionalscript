@@ -6,17 +6,7 @@
  * revokes `mark+1..=at` from that snapshot (or admits-now on a misuse trap).
  *
  * @import { Counting } from '../../l0/host/types.ts'
- */
-
-/**
- * Heap exports the host calls for admit-birth marks and recount depth.
- *
- * @typedef {{
- *     readonly enter: () => unknown
- *     readonly leave: () => unknown
- *     readonly note_throw: () => unknown
- *     readonly recover: () => unknown
- * }} IrHeapBracket
+ * @import { IrHeapBracket } from './types.ts'
  */
 
 /**
