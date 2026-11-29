@@ -154,6 +154,15 @@ done.
         `edag/from_fast` call `liftReturns` once for each function. Two
         calls can number alike until each caller counts across its calls,
         which is its own step.
+  - [x] `fjs/js/ast/sugar`: one count runs through a normalization, given
+        to each function as `next` and answered with its result. It starts
+        after the source's own bindings, and `sugar` passes it to
+        `_exposeOperands`. `sugar/logical` takes its binding from the
+        caller; `edag/from_fast/source` still calls it without one.
+  - [ ] `fjs/js/ast/sugar/pattern`: a pattern's ids are numbered from `0`
+        for each pattern. They are the parser's source bindings, read by
+        `sugar` and never placed in what it makes, so they belong to the
+        parser's step.
   - [ ] `fjs/js/ast/prepare/joins`: `_immutableJoin` copies the index of
         the join's result into a new binding and is given no count.
   - [ ] `fjs/edag/from_fast/loop/owning`: it gives the transition a copy
