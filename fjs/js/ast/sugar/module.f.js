@@ -1070,9 +1070,13 @@ const normalizedBlock = (source, environment, context, next, retained = []) => {
  * @type {(resolved: ResolvedModule, imports: readonly unknown[]) => Result<Module, string>}
  */
 export const tryNormalize = (resolved, imports) => {
-    // the count starts after every binding the source has, so that a number
-    // is one binding's across the source and what is made from it
-    const start = resolved.bindings.reduce((next, fact) => Math.max(next, fact.id.index + 1), 0)
+    // the count starts after every binding the source has, those of its
+    // nested functions included (`origins` names them all), so that a
+    // number is one binding's across the source and what is made from it.
+    // The parser numbers its bindings below zero, so the start is zero for
+    // what it parsed.
+    const start = resolved.origins.reduce((next, origin) => Math.max(next, origin.id.index + 1),
+        resolved.bindings.reduce((next, fact) => Math.max(next, fact.id.index + 1), 0))
     const parameters = bindings(start, resolved.imports.length)
     const established = bindings(start + resolved.imports.length, resolved.imports.length)
     const representatives = resolved.imports.map((_, i) => imports.findIndex(value => Object.is(value, imports[Number(i)])))
