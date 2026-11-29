@@ -104,6 +104,27 @@ export const proof = {
             const forever = ['=>', 0, [], ['()', ['self'], []]]
             assertError(eachWith(undefined, 1_000)([forever], [['()', ['frame', 0], []]])[0])
         },
+        conditionalTail: () => {
+            // `const forever = () => true ? forever() : 0`: the arm a
+            // conditional selects is a tail met with whatever is left, with
+            // none too, and the loop ends with the count however small
+            /** @type {EdagValue} */
+            const forever = ['=>', 0, [], ['?:', true, ['()', ['self'], []], 0]]
+            for (const steps of [1, 2, 3, 4, 5, 1_000]) {
+                assertError(eachWith(undefined, steps)([forever], [['()', ['frame', 0], []]])[0])
+            }
+        },
+        groupTailLoop: () => {
+            // `const a = () => b(); const b = () => a()`: the calls of a
+            // group's members spend one count between them
+            /** @type {EdagValue} */
+            const a = ['fn', ['group', [], [[0, ['()', ['self', 1], []]], [0, ['()', ['self', 0], []]]]], 0]
+            assertError(eachWith(undefined, 1_000)([a], [['()', ['frame', 0], []]])[0])
+            // and one that ends is answered: `const c = () => d(); const d = () => 5`
+            /** @type {EdagValue} */
+            const c = ['fn', ['group', [], [[0, ['()', ['self', 1], []]], [0, 5]]], 0]
+            assertEq(assertOk(eachWith(undefined, 1_000)([c], [['()', ['frame', 0], []]])[0]), 5)
+        },
         recursion: () => {
             // `const more = () => 1 + more()` ends with the count or the depth
             /** @type {EdagValue} */

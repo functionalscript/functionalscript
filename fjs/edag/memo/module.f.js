@@ -180,8 +180,10 @@ const invocation = (context, invoke, call) => {
         if (!isArray(root)) { return [state, ok(root)] }
         const found = kept(state[0], root)
         if (found !== undefined) { return [state, ok(found)] }
-        // a body is entered with a step left, so its root has one
+        // a body is entered with a step left, but an arm a conditional
+        // selects is a tail of its own and may be met with none
         const [values, run, steps] = state
+        if (steps === 0) { return [state, stopped] }
         const [next, outcome] = run(root, [values, run, steps - 1])
         return retained(root, next, outcome)
     }
@@ -245,7 +247,15 @@ const counted = (runtime, depth) => (outcome, steps) => {
             const { tail, start } = invocation(context, invoke, within)
             return tail(f[3], start(allowance))
         }
-        if (fn[0] !== '=>') { return [steps, invokerWith((f, context) => run(f, context)[1])(runtime)(fn, fixed, rest)] }
+        // What is not a closure finds its body through the ordinary
+        // invoker, which would make each call that body leaves with the
+        // allowance again: the call is made here, with what the body left.
+        /** @type {(f: Closure, context: Context) => Outcome} */
+        const member = (f, context) => {
+            const [state, next] = run(f, context)
+            return within(next, state[2])[1]
+        }
+        if (fn[0] !== '=>') { return [steps, invokerWith(member)(runtime)(fn, fixed, rest)] }
         const [state, next] = run(fn, { frame: fn[2], args: [], fixed, rest, self: fn, runtime })
         steps = state[2]
         outcome = next
