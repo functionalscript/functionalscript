@@ -1051,6 +1051,23 @@ export const proof = {
             exports: [],
         })
         assertEq(assertOk(checkPlain(linked)).functions.find(([k]) => k === 'fresh')?.[1].counts, 'new')
+        // Module-function count marks use the interface shape: only `new`, one word, no fail.
+        const hooks = counting.functions.filter(([k]) => ['tag', 'dup', 'drop'].includes(k))
+        assertEq(assertError(checkPlain({
+            ...counting,
+            functions: [...hooks, ['bad', /** @type {Fn} */ ({ ...fn([], u(32), () => trap('x')), counts: /** @type {const} */ ('drop') })]],
+            exports: [],
+        })), 'bad counts drop, so only an interface function does')
+        assertEq(assertError(checkPlain({
+            ...counting,
+            functions: [...hooks, ['bad', /** @type {Fn} */ ({ ...fn([], u(32), () => trap('x')), counts: /** @type {const} */ ('new') })]],
+            exports: [],
+        })), 'bad counts new, so it answers one word of bits, u(64) or u(32), and does not fail')
+        assertEq(assertError(checkPlain({
+            ...counting,
+            functions: [...hooks, ['bad', /** @type {Fn} */ ({ ...fn([], f64, () => lit(f64c, 0)), counts: /** @type {const} */ ('new') })]],
+            exports: [],
+        })), 'bad counts new, so it answers one word of bits, u(64) or u(32), and does not fail')
     },
     // A module seals a counted type that it defines from bits that hold no address: literals, and integers of 16 bits
     // at most, joined by or and shl, as a short box's tag and units are.

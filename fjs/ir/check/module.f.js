@@ -1554,7 +1554,21 @@ const checkStage = (m, owned) => {
         return error(which === 'dup' ? `${own}.${type}'s dup answers ${call}'s result, so it calls ${call} only as its last term`
             : `${own}.${type}'s drop calls ${call} only as its last term, so at most once on each path`)
     }
-    return ok({ imports: m.imports, ...(m.defines === undefined ? {} : { defines: m.defines }), constants: values[1], functions: typed[1].map(withEffect(fails)), exports: m.exports })
+    const checked = typed[1].map(withEffect(fails))
+    // A module function's `counts` is only the linked `new` mark (Heap.alloc):
+    // same shape as an interface's, and never `dup`/`drop`, which only imports have.
+    const miscounted = checked.find(([, { result, fails: mayFail, counts }]) => {
+        if (counts === undefined) { return false }
+        if (counts !== 'new') { return true }
+        return !((equal(result, u(64)) || equal(result, u(32))) && mayFail !== true)
+    })
+    if (miscounted !== undefined) {
+        const [name, { counts }] = miscounted
+        return error(counts !== 'new'
+            ? `${name} counts ${counts}, so only an interface function does`
+            : `${name} counts new, so it answers one word of bits, u(64) or u(32), and does not fail`)
+    }
+    return ok({ imports: m.imports, ...(m.defines === undefined ? {} : { defines: m.defines }), constants: values[1], functions: checked, exports: m.exports })
 }
 
 /**
