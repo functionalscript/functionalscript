@@ -36,7 +36,7 @@
  * @module
  *
  * @import { Exp } from '../types.ts'
- * @import { Closure, EdagValue, Runtime, Values } from '../value/types.ts'
+ * @import { Closure, EdagValue, Group, Runtime, Values } from '../value/types.ts'
  * @import { Node, Operand } from '../analysis/types.ts'
  * @import { PersistentMap } from '../../types/map/types.ts'
  * @import { RefMap } from '../../types/ref_map/types.ts'
@@ -350,7 +350,21 @@ const values = fn => {
                 const [made, key, item] = after
                 return answer(next, value, same(before, after) ? value : ['.', ['()', made, [key, item]], 1])
             }
-            // `undefined`, a helper, a built-in and a function of a group
+            // A function of a group: its bodies are left as they are, and
+            // its captures are answered as every other value's are, so a
+            // value the group holds and another place holds too is one
+            // answer in both. The group is answered once, for all of its
+            // functions.
+            case 'fn': {
+                const [, group, index] = value
+                const [known] = seen(group)
+                if (known !== undefined) { return answer(seen, value, known === group ? value : ['fn', /** @type {Group} */ (known), index]) }
+                const [next, slots] = each(walk)(seen, group[1])
+                /** @type {Group} */
+                const made = same(group[1], slots) ? group : ['group', slots, group[2]]
+                return answer(next(group, made)[1], value, made === group ? value : ['fn', made, index])
+            }
+            // `undefined`, a helper and a built-in
             default: { return [seen, value] }
         }
     }

@@ -228,6 +228,37 @@ export const proof = {
         const member = ['fn', ['group', [], [[0, ['+', 2, 2]]]], 0]
         assertEq(run(member), member)
     },
+    groupCaptures: () => {
+        // `const key = () => 1 + 1`, held by a group of two functions and
+        // beside them: the group's capture is the answer the other place
+        // has, so what one object was is one still, and both functions
+        // are of one group
+        /** @type {Closure} */
+        const key = ['=>', 0, [], ['+', 1, 1]]
+        /** @type {import('../value/types.ts').Group} */
+        const group = ['group', [key, 7], [[0, ['frame', 0]], [0, ['frame', 1]]]]
+        const result = run(['[]', [key, ['fn', group, 0], ['fn', group, 1], ['fn', group, 0]]])
+        assert(result instanceof Array && result[0] === '[]')
+        const [answered, first, second, again] = result[1]
+        same(answered, ['=>', 0, [], 2])
+        assert(first instanceof Array && first[0] === 'fn' && second instanceof Array && second[0] === 'fn')
+        assert(first[1] !== group && first[1] === second[1])
+        assert(first[1][1][0] === answered)
+        assertEq(first[1][1][1], 7)
+        assertEq(first[1][2], group[2])
+        same([first[2], second[2]], [0, 1])
+        assert(again instanceof Array && again[0] === 'fn' && again[1] === first[1])
+        assert(apply(first) === answered)
+        // and answered again it is itself
+        assertEq(run(first), first)
+        // a group whose captures nothing changes is left as it is, for
+        // each of its functions
+        /** @type {import('../value/types.ts').Group} */
+        const plain = ['group', [7], [[0, ['frame', 0]], [0, 1]]]
+        /** @type {EdagValue} */
+        const both = ['[]', [['fn', plain, 0], ['fn', plain, 1]]]
+        assertEq(run(both), both)
+    },
     capturedOnce: () => {
         // `pair(s, s)` of `(a, b) => x => [a, b, x]`: two captures of one
         // value are one
