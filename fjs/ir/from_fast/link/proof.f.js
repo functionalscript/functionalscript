@@ -383,6 +383,18 @@ export const proof = {
         assert(heapLinked.functions.find(([k]) => k === 'string.concat') !== undefined)
         assert(heapLinked.imports.find(([k]) => k === 'Memory') !== undefined)
         assert(heapLinked.imports.find(([k]) => k === 'Units') !== undefined)
+        // Memory/Units come from the String module, not a different canonical entry.
+        assertStructurallySame(heapLinked.imports.find(([k]) => k === 'Memory'),
+            stringWithHeap.imports.find(([k]) => k === 'Memory'))
+        assertStructurallySame(heapLinked.imports.find(([k]) => k === 'Units'),
+            stringWithHeap.imports.find(([k]) => k === 'Units'))
+        // An alternate String Memory ABI is kept when the program has none.
+        const altMemory = /** @type {const} */ (['Memory', { ...memory[1], abi: 'test:alt-memory' }])
+        const altLinked = assertOk(linkString({
+            ...stringWithHeap,
+            imports: stringWithHeap.imports.map(i => i[0] === 'Memory' ? altMemory : i),
+        })(withHeapAny))
+        assertEq(altLinked.imports.find(([k]) => k === 'Memory')?.[1].abi, 'test:alt-memory')
         // Short-only String needs neither Memory nor Units; a program that
         // already imports them for its own calls keeps those imports.
         const withMemory = assertOk(linkString(stringModule)({

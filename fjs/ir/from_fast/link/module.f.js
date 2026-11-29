@@ -248,13 +248,15 @@ const stringOps = ['length', 'unit', 'concat', 'substring']
  * reaches. String's own bodies keep their `String.*` imports, which are the
  * long miss (or, for the heap module, NaNVM's path). The program must
  * already define Any (after `linkAny`); String's standalone module defines
- * Any only so its bodies may `unseal` under check. Memory and Units are
- * imported where the String module needs them. A heap String also needs
- * Heap (after `linkAny` of a withHeap Any), so its bodies' `Heap.alloc`
- * have an import and Any's hooks can classify IR-string boxes; without
- * that import the combination is refused. A program that imports no
- * `String`, that does not define Any, or whose own name collides with a
- * reached linked name, is refused.
+ * Any only so its bodies may `unseal` under check. Memory and Units stay
+ * as the program already had them, or are taken from the String module
+ * where it needs them and the program has none (as {@link linkHeap} does
+ * for Memory) — never a different canonical interface. A heap String also
+ * needs Heap (after `linkAny` of a withHeap Any), so its bodies'
+ * `Heap.alloc` have an import and Any's hooks can classify IR-string
+ * boxes; without that import the combination is refused. A program that
+ * imports no `String`, that does not define Any, or whose own name
+ * collides with a reached linked name, is refused.
  *
  * @type {(stringModule: Module) => (program: Module) => Result<Module, string>}
  */
@@ -277,18 +279,18 @@ export const linkString = stringModule => program => {
         roots: [],
     })(stringModule, program)
     if (m[0] === 'error') { return m }
-    const priorMemory = program.imports.find(([k]) => k === 'Memory')
-    const priorUnits = program.imports.find(([k]) => k === 'Units')
-    const needsMemory = stringModule.imports.find(([k]) => k === 'Memory') !== undefined
-    const needsUnits = stringModule.imports.find(([k]) => k === 'Units') !== undefined
+    const withoutMemUnits = program.imports.filter(([k]) => k !== 'Memory' && k !== 'Units')
     // Keep Memory/Units the program already had (even when the String module
-    // needs none), and add them only where the String module needs them.
+    // needs none); otherwise take the String module's own entries.
+    /** @type {(name: string) => Module['imports']} */
+    const keepOrTake = name => {
+        const prior = program.imports.find(([k]) => k === name)
+        if (prior !== undefined) { return [prior] }
+        const fromString = stringModule.imports.find(([k]) => k === name)
+        return fromString === undefined ? [] : [fromString]
+    }
     /** @type {Module['imports']} */
-    const imports = [
-        ...(priorMemory !== undefined ? [priorMemory] : needsMemory ? [memory] : []),
-        ...(priorUnits !== undefined ? [priorUnits] : needsUnits ? [units] : []),
-        ...program.imports.filter(([k]) => k !== 'Memory' && k !== 'Units'),
-    ]
+    const imports = [...keepOrTake('Memory'), ...keepOrTake('Units'), ...withoutMemUnits]
     return ok({
         imports,
         defines: /** @type {NonNullable<Module['defines']>} */ (program.defines),
