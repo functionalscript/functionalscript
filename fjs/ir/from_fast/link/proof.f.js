@@ -12,7 +12,7 @@
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { checkPlain } from '../../check/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, codeOf, constant, eq, f64, f64c, field, fn, get, i, if_, let_, lit, loop, make, match, never, own, trap, true_, trunc_sat, u, variant,
+    add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, own, trap, true_, trunc_sat, u, variant,
 } from '../../module.f.js'
 import { any, builder, l0, memory, object, ref, string, units } from '../../l0/module.f.js'
 import { checkedWithHeap, module as anyModule, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
@@ -364,17 +364,9 @@ export const proof = {
         })), 'string.unit is already a function or constant of the program')
         // Heap String also redirects concat/substring and adds Memory/Units.
         // Plain Any (no Heap) with a heap String is refused: bodies would call
-        // Heap.alloc with no import, and plain hooks cannot release IR boxes.
+        // Heap.alloc with no import. Hook shape is not inspected — callers
+        // pass linkAny(withHeap) by construction.
         assertEq(assertError(linkString(stringWithHeap)(withAny)), 'the program imports no Heap')
-        // A Heap import alone is not enough: plain Any hooks still mis-classify
-        // nibble-9 boxes. Need linkAny(withHeap), whose dup/drop call Heap.
-        assertEq(assertError(linkString(stringWithHeap)(assertOk(linkAny(anyModule)({
-            imports: [['Heap', heapIface], ...l0],
-            functions: [
-                ['join', fn([['a', string], ['b', string]], string, (a, b) => call('String', 'concat', [a, b]))],
-            ],
-            exports: ['join'],
-        })))), 'Any.dup does not use Heap')
         const withHeapAny = assertOk(linkAny(anyWithHeap)({
             imports: l0,
             functions: [
@@ -384,58 +376,6 @@ export const proof = {
             exports: ['join', 'part'],
         }))
         assert(withHeapAny.imports.find(([k]) => k === 'Heap') !== undefined)
-        // Each hook must be heap-aware: dup alone is not enough.
-        const plainDrop = assertOk(linkAny(anyModule)({
-            imports: l0,
-            functions: [['f', fn([], f64, lit(f64c, 1))]],
-            exports: ['f'],
-        })).functions.find(([k]) => k === 'any.drop')
-        assert(plainDrop !== undefined)
-        assertEq(assertError(linkString(stringWithHeap)({
-            ...withHeapAny,
-            functions: withHeapAny.functions.map(([k, f]) => k === 'any.drop' ? plainDrop : [k, f]),
-        })), 'Any.drop does not use Heap')
-        const plainKind = assertOk(linkAny(anyModule)({
-            imports: l0,
-            functions: [['f', fn([], f64, lit(f64c, 1))]],
-            exports: ['f'],
-        })).functions.find(([k]) => k === 'any.kind')
-        assert(plainKind !== undefined)
-        assertEq(assertError(linkString(stringWithHeap)({
-            ...withHeapAny,
-            functions: withHeapAny.functions.map(([k, f]) => k === 'any.kind' ? plainKind : [k, f]),
-        })), 'Any kind does not recognize IR-heap strings')
-        // An unrelated literal 9 in kind is not nibble-9→string classification.
-        assert(plainKind !== undefined)
-        assertEq(assertError(linkString(stringWithHeap)({
-            ...withHeapAny,
-            functions: withHeapAny.functions.map(([k, f]) => k === 'any.kind'
-                ? /** @type {const} */ ([k, { ...f, body: let_('x', lit(u(64), 9n), () => plainKind[1].body) }])
-                : /** @type {const} */ ([k, f])),
-        })), 'Any kind does not recognize IR-heap strings')
-        // A dummy `eq(0, 9) → 4` is not classifying the input's kind nibble.
-        assertEq(assertError(linkString(stringWithHeap)({
-            ...withHeapAny,
-            functions: withHeapAny.functions.map(([k, f]) => k === 'any.kind'
-                ? /** @type {const} */ ([k, {
-                    ...f,
-                    body: if_(eq(lit(u(64), 0n), lit(u(64), 9n)), lit(u(64), 4n), plainKind[1].body),
-                }])
-                : /** @type {const} */ ([k, f])),
-        })), 'Any kind does not recognize IR-heap strings')
-        // Heap strings need a counted Any: missing dup/drop is refused.
-        const defines = withHeapAny.defines
-        assert(defines !== undefined)
-        assertEq(assertError(linkString(stringWithHeap)({
-            ...withHeapAny,
-            defines: {
-                name: 'Any',
-                types: defines.types.map(([n, d]) => {
-                    const { dup: _dup, drop: _drop, copy: _copy, ...rest } = d
-                    return /** @type {const} */ ([n, rest])
-                }),
-            },
-        })), 'Any has no dup')
         const heapLinked = assertOk(linkString(stringWithHeap)(withHeapAny))
         assertStructurallySame(heapLinked.functions.find(([k]) => k === 'join')?.[1].body,
             call('self', 'string.concat', [get('a'), get('b')]))

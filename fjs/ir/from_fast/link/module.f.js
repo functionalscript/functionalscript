@@ -252,14 +252,11 @@ const stringOps = ['length', 'unit', 'concat', 'substring']
  * module needs that the program lacks (Memory, Units, and any helper its
  * bodies call) are taken from the String module, as {@link linkHeap} does
  * for arena imports — never a different canonical interface. A heap
- * String also needs a counted, heap-aware Any (after `linkAny` of a
- * withHeap Any): its bodies' `Heap.alloc` have an import and each of
- * Any's hooks classifies IR-string boxes (dup and drop must exist and
- * call Heap; kind must exist and call Heap or map nibble 9 to string
- * kind 4). A bare `Heap` import, an uncounted Any, or a partially
- * heap-aware Any is refused. A program that imports no `String`, that
- * does not define Any, or whose own name collides with a reached linked
- * name, is refused.
+ * String (`stringWithHeap`) must come after `linkAny` of a withHeap Any:
+ * the one caller always passes those matched modules, and that construction
+ * supplies the Heap import and the hooks that classify IR-string boxes.
+ * A program that imports no `String`, that does not define Any, or whose
+ * own name collides with a reached linked name, is refused.
  *
  * @type {(stringModule: Module) => (program: Module) => Result<Module, string>}
  */
@@ -268,74 +265,12 @@ export const linkString = stringModule => program => {
     if (program.imports.find(([k]) => k === 'String') === undefined) {
         return error('the program imports no String')
     }
-    // Heap String bodies call Heap.alloc and seal IR boxes; plain Any cannot
-    // classify them. linkAny(withHeap) installs a Heap import and a counted
-    // Any whose hooks are each heap-aware — refuse a missing import, missing
-    // dup/drop/kind, or a module where only some hooks know the IR heap
-    // (dup/drop must call Heap; kind must call Heap or map the input's
-    // kind nibble 9 to string kind 4 — not a dummy `eq(0, 9)`).
-    if (stringModule.imports.find(([k]) => k === 'Heap') !== undefined) {
-        if (program.imports.find(([k]) => k === 'Heap') === undefined) {
-            return error('the program imports no Heap')
-        }
-        /** @type {(t: Term) => boolean} */
-        const usesHeap = t =>
-            ((t[0] === 'call' || t[0] === 'constant') && t[1] === 'Heap')
-            || terms(t).some(usesHeap)
-        /** `and(shr(…, 48), 0xf)` — the kind nibble of a box's bits. */
-        /** @type {(t: Term) => boolean} */
-        const isNibbleExtract = t => {
-            if (t[0] !== 'op' || t[1] !== 'and' || t[2].length !== 2) { return false }
-            const [a, b] = t[2]
-            /** @type {(x: Term, y: Term) => boolean} */
-            const shr48andF = (x, y) => x[0] === 'op' && x[1] === 'shr'
-                && x[2].some(z => z[0] === 'lit' && z[2] === 48n)
-                && y[0] === 'lit' && y[2] === 0xfn
-            return shr48andF(a, b) || shr48andF(b, a)
-        }
-        // Locals bound to a kind nibble in this body.
-        /** @type {(t: Term) => readonly string[]} */
-        const nibbleLocalsOf = t => [
-            ...(t[0] === 'let' && isNibbleExtract(t[2]) ? [t[1]] : []),
-            ...terms(t).flatMap(nibbleLocalsOf),
-        ]
-        // withHeap's kind: match(eq(t, 9), true → 4, …) where t is the
-        // input's kind nibble — not a dummy `eq(0, 9)`.
-        /** @type {(t: Term, nibbles: readonly string[]) => boolean} */
-        const mapsNibble9ToString = (t, nibbles) => {
-            if (t[0] === 'match') {
-                const scrut = t[1]
-                if (scrut[0] === 'op' && scrut[1] === 'eq' && scrut[2].length === 2) {
-                    const [a, b] = scrut[2]
-                    /** @type {(x: Term) => boolean} */
-                    const lit9 = x => x[0] === 'lit' && x[2] === 9n
-                    /** @type {(x: Term) => boolean} */
-                    const nibbleGet = x => x[0] === 'get' && nibbles.includes(x[1])
-                    const isEqNibble9 = (lit9(a) && nibbleGet(b)) || (lit9(b) && nibbleGet(a))
-                    const trueArm = t[2].find(([vs]) => vs !== null && vs.includes('true'))
-                    const then4 = trueArm !== undefined
-                        && trueArm[2][0] === 'lit' && trueArm[2][2] === 4n
-                    if (isEqNibble9 && then4) { return true }
-                }
-            }
-            return terms(t).some(x => mapsNibble9ToString(x, nibbles))
-        }
-        const hooks = (program.defines?.types ?? []).flatMap(([, d]) =>
-            /** @type {const} */ ([['dup', d.dup], ['drop', d.drop], ['kind', d.kind]]))
-        for (const [role, name] of hooks) {
-            if (name === undefined) { return error(`Any has no ${role}`) }
-            const f = program.functions.find(([k]) => k === name)
-            if (f === undefined) { return error(`Any has no ${role}`) }
-            const body = f[1].body
-            const okHook = role === 'kind'
-                ? usesHeap(body) || mapsNibble9ToString(body, nibbleLocalsOf(body))
-                : usesHeap(body)
-            if (!okHook) {
-                return error(role === 'kind'
-                    ? 'Any kind does not recognize IR-heap strings'
-                    : `Any.${role} does not use Heap`)
-            }
-        }
+    // Heap String bodies call Heap.alloc; after linkAny(withHeap) the
+    // program already imports Heap. Refuse a missing import — do not
+    // inspect Any's hook bodies (matched modules arrive by construction).
+    if (stringModule.imports.find(([k]) => k === 'Heap') !== undefined
+        && program.imports.find(([k]) => k === 'Heap') === undefined) {
+        return error('the program imports no Heap')
     }
     const redirected = stringOps.filter(name => stringModule.exports.includes(name))
     const m = merged({
@@ -388,19 +323,19 @@ export const linkHeap = heapModule => program => {
     // linkAny, String bodies, the program's own). Refuse an arena that
     // lacks the matching kind of member — a function call needs a
     // function, a constant read needs a constant.
+    /** @type {(t: Term) => readonly (readonly ['call' | 'constant', string])[]} */
+    const heapUses = t => [
+        ...(t[0] === 'call' && t[1] === 'Heap' ? /** @type {const} */ ([['call', t[2]]]) : []),
+        ...(t[0] === 'constant' && t[1] === 'Heap' ? /** @type {const} */ ([['constant', t[2]]]) : []),
+        ...terms(t).flatMap(heapUses),
+    ]
+    const raw = [
+        ...program.functions.flatMap(([, f]) => heapUses(f.body)),
+        ...(program.constants ?? []).flatMap(([, c]) => heapUses(c.value)),
+    ]
     /** @type {readonly (readonly ['call' | 'constant', string])[]} */
-    let needed = []
-    const note = renamed((module, name, use) => {
-        if (module === 'Heap') {
-            const kind = use === 'constant' ? /** @type {const} */ ('constant') : /** @type {const} */ ('call')
-            if (!needed.some(([u, n]) => u === kind && n === name)) {
-                needed = [...needed, [kind, name]]
-            }
-        }
-        return null
-    })
-    for (const [, f] of program.functions) { note(f.body) }
-    for (const [, c] of program.constants ?? []) { note(c.value) }
+    const needed = raw.filter((item, i) =>
+        raw.findIndex(([u, n]) => u === item[0] && n === item[1]) === i)
     const missing = needed.find(([use, name]) =>
         !(use === 'constant' ? arenaConsts.includes(name) : arenaFns.includes(name)))
     if (missing !== undefined) {
