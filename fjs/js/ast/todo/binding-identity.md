@@ -156,22 +156,23 @@ done.
         binds `returns`' task forms (`_exposeOperandsTask`,
         `liftReturnsTask`) in the same run, so one count covers both. The
         fresh self and a recipe no longer copy an index.
-  - [ ] `prepare` counts for itself beside `memo`: it numbers its slots
-        after the tree it was given and calls `_freshSelf` and
-        `normalizeLazyReturns` for each function, each in a run of its
-        own. A number `memo` takes in one call can be one `prepare`, or
-        another call, takes too.
+  - [x] `fjs/js/ast/prepare`: one count runs through a preparation. A
+        function's fresh self and memo cells (`_freshSelfFrom`,
+        `normalizeLazyReturnsFrom`) and its joins' continuations are
+        numbered from the region's count, and its own slots after them, so
+        a function made inside another takes no number its parent has.
   - [x] `fjs/js/ast/sugar`: one count runs through a normalization, given
         to each function as `next` and answered with its result. It starts
         after the source's own bindings, and `sugar` passes it to
         `_exposeOperands`. `sugar/logical` takes its binding from the
         caller.
-  - [ ] `fjs/js/ast/sugar/pattern`: a pattern's ids are numbered from `0`
-        for each pattern. They are the parser's source bindings, read by
-        `sugar` and never placed in what it makes, so they belong to the
-        parser's step.
-  - [ ] `fjs/js/ast/prepare/joins`: `_immutableJoin` copies the index of
-        the join's result into a new binding and is given no count.
+  - [x] `fjs/js/ast/prepare/joins`: `_immutableJoin` numbers its
+        continuation from a start its caller gives, or after the
+        function's bindings, and copies no index.
+  - [x] `fjs/ir/from_fast`: the binding that stands for a receiver,
+        `{ index: -1 }` before, is `standIn(scope)`: below zero by how
+        many bindings the scope holds. One made in another's reach, a call
+        in a call's argument, has another index.
   - [x] `fjs/edag/from_fast`: a conversion is one run, whose supply
         starts after every binding of the tree and the environment given.
         Each function's lifted returns, memo cells, owning invocation
@@ -182,7 +183,40 @@ done.
         alike. `loop/owning` copies no index, and `invocation/tail`
         numbers a comma's operands from where its caller says. The
         fixtures of `control_flow` number their bindings.
-- [ ] `BindingId` as a number.
+  - [x] **The parser's source bindings.** A source binding was numbered
+        within its function, and a pattern's ids `0..count` for each
+        pattern, so nearly every binding of a module shared its index with
+        another. A source binding is numbered by where its token stands,
+        `-(line * 2 ** 32 + column)`
+        ([`sourceBinding`](../sugar/pattern/module.f.js)): the name's
+        token, a pattern's bracket, a discard's token, an import's local
+        name, a `for…of`'s `for`, a group member's name; an empty
+        pattern's check, which has no token, takes the place after its
+        brace. No two tokens stand in one place, so no count is threaded
+        through the scopes the parser builds apart, and a pattern planned
+        twice is numbered alike, which a count could not give. The
+        numbers are negative, so what `sugar` makes, counted from zero,
+        is apart from every source binding whatever the layout of the
+        text. `parser/groups` knows a member by its place in the run
+        where it read its index.
+        [`sourceCollisions`](../../../compiler/parser/unique/module.f.js)
+        is the check: empty on what the parser answers.
+- [ ] `BindingId` as a number. Every producer and pass numbers what it
+      makes apart, so what is left is the mechanical change:
+  - the type in [`types.ts`](../types.ts) and its comment;
+  - where a binding is made, an object literal with `index`: the
+    makers named above (`sourceBinding`, `bindings` and `fresh` in the
+    passes, `freshOf` and `extra` in `edag/to_fast`, `standIn` in
+    `ir/from_fast`) and the proofs' fixtures (`id`, `binding`);
+  - where `.index` is read of a binding: the serializers' names, the
+    `after` and `collisions` of [`unique`](../unique/module.f.js), and
+    `sourceBindings`, which finds a binding by its shape and has to be
+    told another way what a binding is;
+  - the reference maps keyed by a binding, which hold objects only:
+    [`fjs/js/ast`](../module.f.js)'s positions and whatever else passes
+    a binding to `types/ref_map` become maps by number (`types/map`);
+  - comparisons (`===`, `includes`, `indexOf`, `findLast`) stay as they
+    are written.
 - [ ] Targets.
 - [ ] README and `types.ts`.
 
