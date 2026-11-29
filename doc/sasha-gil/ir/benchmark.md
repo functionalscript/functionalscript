@@ -307,8 +307,10 @@ batches as the runner does. Compared to
 Both make **no L0 calls** during the program (were 10,000 / 10,984). The
 heap wins; no card to keep it off by default.
 
-`longArray` is new in H3d, so its before number is the same program on the
-short-only path (H3c at `244d2b5606`, emit B, no IR heap): NaNVM 348.3 µs,
+`longArray` is new in H3d (`e9b5f88e03`), so it has no prior row on H3c.
+Its before number is that same program run on the short-only path: H3c
+tip `244d2b5606` (emit B, no IR heap) with `longArray` staged from
+`e9b5f88e03` for the measure only (not committed on H3c): NaNVM 348.3 µs,
 counting 1.09 ms, 3,480 L0 calls (`drop_ref` 1,159, `dup_ref` 771,
 `item` 386, `find` 322, `length` 194). After H3d at `e9b5f88e03`: 296.5 µs
 / 982.2 µs / 2,766 L0 (~1.2× on NaNVM). The heap wins on it too; still no
