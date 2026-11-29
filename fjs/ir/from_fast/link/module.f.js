@@ -249,7 +249,10 @@ const stringOps = ['length', 'unit', 'concat', 'substring']
  * long miss (or, for the heap module, NaNVM's path). The program must
  * already define Any (after `linkAny`); String's standalone module defines
  * Any only so its bodies may `unseal` under check. Memory and Units are
- * imported where the String module needs them. A program that imports no
+ * imported where the String module needs them. A heap String also needs
+ * Heap (after `linkAny` of a withHeap Any), so its bodies' `Heap.alloc`
+ * have an import and Any's hooks can classify IR-string boxes; without
+ * that import the combination is refused. A program that imports no
  * `String`, that does not define Any, or whose own name collides with a
  * reached linked name, is refused.
  *
@@ -259,6 +262,13 @@ export const linkString = stringModule => program => {
     if (definedBy(program) !== 'Any') { return error('the program does not define Any') }
     if (program.imports.find(([k]) => k === 'String') === undefined) {
         return error('the program imports no String')
+    }
+    // Heap String bodies call Heap.alloc and seal IR boxes; plain Any cannot
+    // classify them. linkAny(withHeap) is what installs both the Heap import
+    // and the heap-aware hooks — refuse any other order.
+    if (stringModule.imports.find(([k]) => k === 'Heap') !== undefined
+        && program.imports.find(([k]) => k === 'Heap') === undefined) {
+        return error('the program imports no Heap')
     }
     const redirected = stringOps.filter(name => stringModule.exports.includes(name))
     const m = merged({

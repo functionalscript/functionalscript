@@ -363,6 +363,9 @@ export const proof = {
             ],
         })), 'string.unit is already a function or constant of the program')
         // Heap String also redirects concat/substring and adds Memory/Units.
+        // Plain Any (no Heap) with a heap String is refused: bodies would call
+        // Heap.alloc with no import, and plain hooks cannot release IR boxes.
+        assertEq(assertError(linkString(stringWithHeap)(withAny)), 'the program imports no Heap')
         const withHeapAny = assertOk(linkAny(anyWithHeap)({
             imports: l0,
             functions: [
