@@ -64,7 +64,9 @@ string wherever it crosses ([crossing.md](./crossing.md)).
   ([any/module.f.js](../../../fjs/ir/runtime/any/module.f.js)).
 - **The heap is linked by default**: release arena `module`, or `counted`
   under `debug`, behind one interface in `fjs/ir/runtime/heap` (H2c and
-  H2d, #4151 and #4155); H3d's `linkHeap` picks them with String and Any.
+  H2d, #4151 and #4155). from_fast passes the heap Any and String into
+  `linkAny` / `linkString`, then `linkHeap` merges the selected arena
+  ([crossing.md](./crossing.md)).
 - **A value crosses into NaNVM in three places**, wrapped by
   `linkCrossing`: as the argument of an L0 function or an L1 native that
   takes an `any` or a string, such as `push`, `push_property`, `find`,

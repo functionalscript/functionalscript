@@ -62,10 +62,12 @@ What H3a and H3b built, which H3c uses:
 - **H3d links the heap by default.** The pipeline in
   `fjs/ir/from_fast/module.f.js` (end of the program lowering) is
   `link(l1)` → `records` → `literals` → `linkAny` → `linkString` →
-  `linkCrossing` → `inlineHinted`. H3d's `linkHeap` switches String and
-  Any to the heap variants (`withHeap`, release arena; `counted` under
-  `debug`); `linkCrossing` stays where it is so its `inline: 'always'`
-  wrappers are applied.
+  `linkHeap` → `linkCrossing` → `inlineHinted`. `linkAny` takes Any's
+  `withHeap` (or `checkedWithHeap` under `debug` / `checkedKind`);
+  `linkString` takes String's heap path; `linkHeap` then merges the
+  selected arena (release, or `counted` under the same flag);
+  `linkCrossing` stays after them so its `inline: 'always'` wrappers are
+  applied by `inlineHinted`.
 
 ## H3c: the crossing
 
@@ -233,11 +235,12 @@ H3c.
 
 ## H3d: link and measure
 
-Done in #4185. `linkHeap`: the Heap module, Any's `withHeap`,
-`heap.f.js`'s String, and H3c's `linkCrossing`; the release arena by
-default and `counted` under one `debug` flag (choice 6), which the
-runtime options in `fjs/ir/from_fast/module.f.js` carry, as `checkedKind`
-does today. Every program proof on both hosts and both arenas.
+Done in #4185. The from_fast pipeline passes Any's `withHeap` (or
+`checkedWithHeap`) into `linkAny`, String's `heap.f.js` into
+`linkString`, then merges the selected Heap arena with `linkHeap`
+(release by default; `counted` under one `debug` / `checkedKind` flag,
+choice 6, carried in the runtime options as `checkedKind` is today), then
+H3c's `linkCrossing`. Every program proof on both hosts and both arenas.
 
 **Measure (emit B, 2026-11-28, America/Los_Angeles)** against the prior
 long path and H3c's short-only `longArray`
