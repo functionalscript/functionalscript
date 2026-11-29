@@ -119,7 +119,18 @@ done.
    uses it for bindings in a few places. With numbers those become
    `types/map`. Whether a map by number is fast enough where the reference
    map was chosen for speed is to measure.
-4. **Other node identities.** The audit also found tables joined back to
+4. **Where a pass starts counting.** A pass given a function or a block
+   numbers after the bindings of what it is given
+   ([`unique`](../unique/module.f.js)'s `after`), and knows nothing of
+   what its caller declares around that: a parameter the body does not
+   read, a binding of an enclosing block. Such a binding can get the
+   number of one the pass makes. `prepare` avoids it for the functions it
+   prepares itself, which take no number their parent has, by one count
+   through the preparation; a caller that prepares a body apart from its
+   function does not, and a host proof that did was renumbered. Either
+   every such pass takes its start from the caller, or a pass is only
+   ever given a whole tree. Open.
+5. **Other node identities.** The audit also found tables joined back to
    statements, loops and functions by object, which fail only if one
    object becomes two. They are not part of this proposal.
 
@@ -138,8 +149,8 @@ done.
         from a supply its caller gives, counted through the conversion.
   - [x] `fjs/edag/to_fast/join`: the result of each join comes from a
         supply its caller gives, counted through the conversion. The
-        binding nothing reads, `{ index: -1 }`, stays: it is compared and
-        never placed in a tree, and no producer gives a binding that index.
+        binding nothing reads, `{ index: -1 }` then, is no binding now,
+        `null` (below).
   - [x] `fjs/js/ast/invocation`: the transition a self call becomes
         makes no binding; its argument vector's is the caller's to give.
         `to_fast/tail` gives one from its supply, and the
@@ -170,9 +181,10 @@ done.
         continuation from a start its caller gives, or after the
         function's bindings, and copies no index.
   - [x] `fjs/ir/from_fast`: the binding that stands for a receiver,
-        `{ index: -1 }` before, is `standIn(scope)`: below zero by how
-        many bindings the scope holds. One made in another's reach, a call
-        in a call's argument, has another index.
+        `{ index: -1 }` before, is `standIn(scope)`: a half below zero,
+        less how many bindings the scope holds, `-0.5 - n`. A FAST binding
+        is a whole number, so a stand-in is the number of none, and one
+        made in another's reach, a call in a call's argument, has another.
   - [x] `fjs/edag/from_fast`: a conversion is one run, whose supply
         starts after every binding of the tree and the environment given.
         Each function's lifted returns, memo cells, owning invocation
@@ -214,14 +226,19 @@ done.
     `null`: the root of `fromAnalysis` numbers its rest `-1`.
     `fjs/edag/rust` numbers the bindings it supplies downward from
     `-0x100`, apart from what `fromAnalysis` and `prepare` make from zero.
+  - `fromAnalysis` numbers apart from what its caller supplies, the
+    external bindings and an invocation's: what it makes is above all of
+    them, from `origin`, and its root's own are below all of them, from
+    `floor`. A node's range is as wide as the most captures a function
+    has, or a group's peers and captures: captures that are literals are
+    no nodes, and a range the node count wide ran into the next part.
   - [`sourceBindings`](../../../compiler/parser/unique/module.f.js) reads
     the declarations a parsed module states and the item of each
     `for…of` its blocks hold, where it took every object of one `index`
     for a binding.
   - The proofs' fixtures number their bindings apart where they made
-    equal objects. Not all do yet: a fixture helper called more than
-    once for one tree, with no number given it, still declares one
-    number in each result.
+    equal objects. What still declares one number twice in a tree
+    declared one object twice before.
 - [ ] Targets.
 - [ ] README and `types.ts`.
 
