@@ -103,31 +103,31 @@ const recipeBody = (blockTask, valueTask, index, context, initializer, initializ
     const width = context.plan.cells.length
     const locals = owned.layout.cells.slice(width)
     return bindings(locals.length, localIds => {
-    /** @type {readonly _Recipe[]} */
-    const recipes = [...context.recipes, ...localIds.map(binding => ({ binding, width: owned.layout.cells.length }))]
-    /** @type {readonly Statement[]} */
-    const prefix = owned.localCount === 0 ? [] : [['define', localMemo, ['array', [
-        ...context.plan.cells.map((_, slot) => /** @type {Value} */ (['.', ref(memo), slot])),
-        ...locals.map(() => /** @type {Value} */ (['array', [false, undefined]])),
-    ]], 'required']]
-    /** @type {(statements: readonly Statement[], ready: BindingId) => Task<FastFunction>} */
-    const finish = (statements, ready) => {
-        const updated = withCell(context.plan, ready, index, ['array', [true, ref(initialized)]])
-        const pair = /** @type {Value} */ (['array', [ref(initialized), updated]])
-        const body = /** @type {Block} */ ({ statements: [...prefix, ...statements],
-            exit: ['return', target, context.completions ? ['array', ['normal', pair]] : pair] })
-        return done({ target, parameters: [memo], rest: null, self: null,
-            captures: freeBindings(body, [memo]).map(id => ({ binding: id, value: ref(id) })), body })
-    }
-    /** @type {_Context} */
-    const local = { ...context, plan: owned.layout, recipes, memo: localMemo, owners: null, operand: false,
-        recipeOwner: context.completions ? target : null }
-    if (context.completions) {
-        assert(owned.value instanceof Array && owned.value[0] === 'block')
-        return bind(blockTask(owned.value[1], local), recipe => finish(recipe.block.statements, recipe.memo))
-    }
-    return bind(valueTask(owned.value, local), recipe => finish(
-        [...toArray(concat(recipe.statements)([['define', initialized, recipe.value, 'required']]))], recipe.memo))
+        /** @type {readonly _Recipe[]} */
+        const recipes = [...context.recipes, ...localIds.map(binding => ({ binding, width: owned.layout.cells.length }))]
+        /** @type {readonly Statement[]} */
+        const prefix = owned.localCount === 0 ? [] : [['define', localMemo, ['array', [
+            ...context.plan.cells.map((_, slot) => /** @type {Value} */ (['.', ref(memo), slot])),
+            ...locals.map(() => /** @type {Value} */ (['array', [false, undefined]])),
+        ]], 'required']]
+        /** @type {(statements: readonly Statement[], ready: BindingId) => Task<FastFunction>} */
+        const finish = (statements, ready) => {
+            const updated = withCell(context.plan, ready, index, ['array', [true, ref(initialized)]])
+            const pair = /** @type {Value} */ (['array', [ref(initialized), updated]])
+            const body = /** @type {Block} */ ({ statements: [...prefix, ...statements],
+                exit: ['return', target, context.completions ? ['array', ['normal', pair]] : pair] })
+            return done({ target, parameters: [memo], rest: null, self: null,
+                captures: freeBindings(body, [memo]).map(id => ({ binding: id, value: ref(id) })), body })
+        }
+        /** @type {_Context} */
+        const local = { ...context, plan: owned.layout, recipes, memo: localMemo, owners: null, operand: false,
+            recipeOwner: context.completions ? target : null }
+        if (context.completions) {
+            assert(owned.value instanceof Array && owned.value[0] === 'block')
+            return bind(blockTask(owned.value[1], local), recipe => finish(recipe.block.statements, recipe.memo))
+        }
+        return bind(valueTask(owned.value, local), recipe => finish(
+            [...toArray(concat(recipe.statements)([['define', initialized, recipe.value, 'required']]))], recipe.memo))
     })
 }
 
@@ -473,12 +473,12 @@ const blockTask = (block, context) => {
                 bind(blockTask(statement[4], { ...current, memo: test.memo }), otherwise => {
                     const threaded = then.normal && then.memo !== test.memo || otherwise.normal && otherwise.memo !== test.memo
                     return bindings(threaded ? 1 : 0, ([nextMemo = test.memo]) => {
-                    const mapped = /** @type {Statement} */ (threaded
-                        ? ['if', [...statement[1], nextMemo], test.value, memoResult(then), memoResult(otherwise)]
-                        : test.value === statement[2] && then.block === statement[3] && otherwise.block === statement[4] ? statement
-                            : ['if', statement[1], test.value, then.block, otherwise.block])
-                    return resume(concat(test.statements)([mapped]), nextMemo, mapped !== statement || test.statements !== null,
-                        test.usesMemo || then.usesMemo || otherwise.usesMemo, then.normal || otherwise.normal, withoutAliases(aliases, statement[1]), withoutSelfAliases(selfAliases, statement[1]))
+                        const mapped = /** @type {Statement} */ (threaded
+                            ? ['if', [...statement[1], nextMemo], test.value, memoResult(then), memoResult(otherwise)]
+                            : test.value === statement[2] && then.block === statement[3] && otherwise.block === statement[4] ? statement
+                                : ['if', statement[1], test.value, then.block, otherwise.block])
+                        return resume(concat(test.statements)([mapped]), nextMemo, mapped !== statement || test.statements !== null,
+                            test.usesMemo || then.usesMemo || otherwise.usesMemo, then.normal || otherwise.normal, withoutAliases(aliases, statement[1]), withoutSelfAliases(selfAliases, statement[1]))
                     })
                 })))
     })
