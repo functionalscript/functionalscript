@@ -41,19 +41,23 @@ on the pull request that filed the proposal, and accepted the rest in the
   body written twice, in one module or in two, is two functions that are not
   `===`, on a JavaScript engine and compiled alike. The leaf is never merged
   with another.
-- **The interpreters answer the node with the runtime's map**, not with a
-  value of their own. Every evaluated value is an EDAG expression, which the
-  serializer, the function-text renderer and the memo interpreter's call
-  rely on, and a lookup table is not one; nor have the interpreters a store
-  that lasts across invocations to keep it beside the map. So
-  [`fjs/js/ref_map`](../../fjs/js/ref_map/module.f.js) writes the map in
-  FunctionalScript alone, a list of pairs searched with `===`, and the
-  runtime hands a new one out wherever the node is established. A map is
-  then an ordinary function to an interpreter. Every answer is the same;
-  a call takes `O(n)` steps there, and
+- **The interpreters answer the node with itself, and a map holding a key
+  is the call that set it**, `['.', ['()', map, [key, value]], 1]`. Every
+  evaluated value is an EDAG expression, which the serializer, the
+  function-text renderer and the memo interpreter's call rely on, and a
+  lookup table is not one; nor have the interpreters a store that lasts
+  across invocations to keep it beside the map. The calls are an
+  expression, and the one that makes the map: written out, it is the
+  built-in and its calls, which every reader recognizes as a reference
+  map. A read searches them newest first with `===`. Every answer is the
+  same; a call takes `O(n)` steps there, and
   [a store](../../fjs/edag/todo/reference-map-store.md) is what would
   restore the bound. This replaces the value first accepted,
-  `['refMap', index, sets]`.
+  `['refMap', index, sets]`, and the map first implemented, a function of
+  the runtime's written in FunctionalScript over a list of pairs: that one
+  was an ordinary function to whatever read its text, so a program
+  written from its value lost the built-in and with it the bound on every
+  executor.
 - **The body is recognized by one matcher** that compares the parsed function
   with a canonical tree up to a consistent renaming of bindings. The body is
   about 35 lines, where `entry` is two statements; a further admitted body is

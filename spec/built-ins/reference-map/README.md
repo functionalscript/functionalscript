@@ -126,20 +126,22 @@ map's text.
 | --- | --- | --- |
 | A JavaScript engine running the source | the function above | `O(log n)` |
 | NaNVM | its own, a trie over each key's address ([`ref_map`](../../../nanvm/lib/src/vm/unstable/README.md)) | `O(log n)` |
-| The EDAG interpreters | the runtime's, a list of pairs searched with `===` ([`fjs/js/ref_map`](../../../fjs/js/ref_map/module.f.js)) | `O(n)` |
+| The EDAG interpreters | the calls that set its keys, searched newest first with `===` ([`FilledRefMap`](../../../fjs/edag/value/types.ts)) | `O(n)` |
 
 The interpreters hold every value as an EDAG expression and have no store
 that lasts across calls, so they have nowhere to keep a lookup table
 ([store](../../../fjs/edag/todo/reference-map-store.md)). A map one of them
-has used is the runtime's function with its pairs, and is written out as
-that; read back, it holds the same keys, each still the reference the rest
-of the written value holds.
+has set a key in is the expression that set it, `map(key, value)[1]`, down
+to the built-in.
 
-`String(m)` is the text of the function an executor holds: the canonical
-body on NaNVM and for an unused `empty`, and the runtime's function for a map
-an interpreter has used, as the
-[function-source exception](../../principles/README.md#function-source-representation-exception)
-allows.
+**A reference map is written as a reference map.** Whatever executor made
+it and however many keys it holds, a map written out is the built-in and
+the calls that filled it, never another function with the same answers. So
+what reads the text reads a reference map again, with the same keys, each
+still the reference the rest of the written value holds, and the bound of
+whatever executor reads it.
+
+`String(m)` is the canonical body, for every map on every executor.
 
 The design, the alternatives and the measurements are in
 [object identity](../../design/object-identity.md).

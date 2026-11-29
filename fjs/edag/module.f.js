@@ -801,14 +801,6 @@ export const staticText = id => nativeFunctionText(`${staticPath(id).at(-1)}`)
 export const noStatic = name => `no binding for the static ${name}`
 
 /**
- * The failure of an executor asked for the empty reference map,
- * `['refMap']`, with no map to answer: an interpreter with no runtime to
- * take the runtime's from. It fails naming the map, never answering a
- * function that is not one.
- */
-export const noRefMap = /** @type {const} */ ('no reference map in this executor')
-
-/**
  * The intrinsics: the member functions no body can define — the
  * primitives of `fjs/js/runtime/README.md`, under the code's word for
  * them, since `Primitive` is the EDAG's name for a literal value — which
@@ -937,11 +929,12 @@ export const isFunctionNode = node => node instanceof Array && (node[0] === '=>'
  * ([reference map](../../spec/built-ins/reference-map/README.md)), as a value: a function of
  * `length` `2`, fresh where it is established as `entry` is, whose call
  * `['()', ['refMap'], [key, value]]` reads a reference key or answers a new
- * map with the key set. An interpreter answers it with a new map of the
- * runtime's, `runtime.refMap()`, an ordinary function
- * ([`../js/ref_map`](../js/ref_map/module.f.js)), and with no runtime
- * refuses it ({@link noRefMap}); the Rust output writes NaNVM's own map,
- * `ref_map`, which needs no runtime.
+ * map with the key set. An interpreter answers it with the node itself,
+ * and a map with a key set is the call that set it,
+ * `['.', ['()', map, [key, value]], 1]`
+ * ([`./value`](./value/types.ts)), so an evaluated map written out is the
+ * built-in and its calls and reads back as a reference map; the Rust
+ * output writes NaNVM's own map, `ref_map`. Neither needs a runtime.
  *
  * The intrinsics, {@link intrinsicId}, are the helpers calling a member
  * function no body defines, `['slice']`.

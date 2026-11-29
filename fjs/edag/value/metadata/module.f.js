@@ -85,6 +85,15 @@ const validateNode = (validate, value, visited) => {
             const r = validateValues(validate, value[2], visited)
             return r[0] === 'error' ? prependPath('2', r) : r
         }
+        // a reference map holding entries: the map it was made from, the
+        // key and the value
+        case '.': {
+            const [, [, map, entry]] = value
+            const made = validate(map, visited)
+            if (made[0] === 'error') { return prependPath('1', prependPath('1', made)) }
+            const r = validateValues(validate, entry, made[1])
+            return r[0] === 'error' ? prependPath('1', prependPath('2', r)) : r
+        }
         default: { return ok(visited) }
     }
 }

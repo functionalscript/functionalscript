@@ -19,7 +19,6 @@ import { toData } from '../value/to_unknown/module.f.js'
 import { call } from '../value/call/module.f.js'
 import { generate } from '../../types/array/module.f.js'
 import { ok } from '../../types/result/module.f.js'
-import { noRefMap } from '../module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 
 const context = { frame: [], args: [10, 20] }
@@ -348,7 +347,8 @@ export const proof = {
             ['.', ['()', later, [['{}', []]]], 0],
             ['.', ['()', empty, [key]], 0],
         ]]), [7, true, false, undefined, undefined])
-        assertStructurallySame(memo(assertOk(analysis(empty)))(context), ['error', noRefMap])
+        // no runtime is asked for one
+        assertStructurallySame(memo(assertOk(analysis(empty)))(context), ['ok', ['refMap']])
     },
     chains: () => {
         /** @type {Exp} */

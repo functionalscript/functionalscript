@@ -35,13 +35,6 @@ A member name without a body is absent, and each VM answers it from its own
 native table. The proposal and the steps still to take are
 [`../todo/runtime.md`](../todo/runtime.md).
 
-`runtime.refMap` answers a new empty reference map
-([`../ref_map`](../ref_map/module.f.js),
-[reference map](../../../spec/built-ins/reference-map/README.md)): the map written in
-FunctionalScript alone, a list of pairs searched with `===`, which an
-executor with no map of its own answers the EDAG's `['refMap']` with,
-calling it wherever the node is established.
-
 `runtime.structEq(a, b)` compares arrays by index and records in own entry order.
 The Rust backend captures this FJS function when it creates a `['structEq']`
 helper. The common runtime supplies its SameValue function and native entry

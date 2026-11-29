@@ -86,6 +86,19 @@ export const proof = {
         assertEq(codeLength(b), 1)
     },
     ownBodies: {
+        // A reference map holding entries is copied as the calls it is:
+        // its key is the array it was, where the value holds it again.
+        referenceMap: () => {
+            const key = /** @type {const} */ (['[]', [1]])
+            const map = /** @type {const} */ (['.', ['()', ['refMap'], [key, ['=>', 0, [], 7]]], 1])
+            const copy = ownBodies(['[]', [map, key, map]])
+            assertStructurallySame(copy, ['[]', [map, key, map]])
+            assert(copy instanceof Array && copy[0] === '[]')
+            const [first, held, second] = copy[1]
+            assert(first !== map && first === second)
+            assert(first instanceof Array && first[0] === '.')
+            assertEq(first[1][2][0], held)
+        },
         // What has no items and no body is the value itself.
         leaves: () => {
             for (const value of [null, false, 0, -0, '', '=>', 1n]) {

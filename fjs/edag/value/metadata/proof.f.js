@@ -95,6 +95,13 @@ export const proof = {
         reject(['=>', 0, [0, bad], 0], ['2', '1', '1', '1', '1'], 'object properties are not in enumeration order')
         reject(['[]', [['{}', [[':', 'x', bad]]]]], ['1', '0', '1', '0', '2', '1', '1', '1'], 'object properties are not in enumeration order')
         reject(['=>', 0, [['{}', [[':', 'x', 0], [':', 'x', 1]]]], 0], ['2', '0', '1', '1', '1'], 'duplicate object property')
+        // a reference map holding entries: its key, its value and the map
+        // it was made from
+        const key = /** @type {const} */ (['[]', []])
+        accept(['.', ['()', ['refMap'], [key, 1]], 1])
+        reject(['.', ['()', ['refMap'], [bad, 1]], 1], ['1', '2', '0', '1', '1', '1'], 'object properties are not in enumeration order')
+        reject(['.', ['()', ['refMap'], [key, bad]], 1], ['1', '2', '1', '1', '1', '1'], 'object properties are not in enumeration order')
+        reject(['.', ['()', ['.', ['()', ['refMap'], [bad, 1]], 1], [key, 2]], 1], ['1', '1', '1', '2', '0', '1', '1', '1'], 'object properties are not in enumeration order')
     },
     opaqueBodies: () => {
         // These are unevaluated expressions, not evaluated value metadata.
