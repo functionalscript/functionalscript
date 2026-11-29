@@ -121,8 +121,8 @@ each variant does:
 
 | Function | Release arena, `module` | Debug arena, `counted` | Paged size classes |
 | --- | --- | --- | --- |
-| `alloc(t, n)`: a block of `n` bytes, 8-aligned, for an object of type `t`; answers `(p, tag)` (tag is 0 in release) | moves the pointer | moves the pointer past a header with a count of 1 and the type `t` | pops the free list of `n`'s class and writes the same header |
-| `dup(box)` / `drop(box)`: one owner more / less; take the IR box (or `(p, tag)`), validate the tag, then count | `dup` nothing; `drop` answers `false` | add / take 1; trap on count 0 or tag mismatch; `drop` answers `true` at 0 | the same |
+| `alloc(t, n)`: a block of `n` bytes, 8-aligned, for an object of type `t`; answers one `u64` `(tag << 32) \| p` (tag is 0 in release; H3 still address-only) | moves the pointer | moves the pointer past a header with a count of 1 and the type `t` | pops the free list of `n`'s class and writes the same header |
+| `dup(box)` / `drop(box)`: one owner more / less; take the IR box, validate the tag, then count | `dup` nothing; `drop` answers `false` | add / take 1; trap on count 0 or tag mismatch; `drop` answers `true` at 0 | the same |
 | `check(box)`: validate the tag; answer `p` for a borrowed read | address extraction (tag is 0) | same compare as `dup` / `drop`, then `p` | the same |
 | `free(box)`, once released | never called | marks the block freed and advances the tag; traps on a count above 0 or a second `free`: the block is never reused | pushes the block on its class's list (tag advanced) |
 | `live()` | not exported | the blocks whose count has not reached 0 | the same, in debug builds |
@@ -255,8 +255,9 @@ release arena counts nothing and keeps no header.
 - **Tags, in debug and test builds only.** A wasm32 offset without its 2
   alignment bits takes 30 of the box's 46 payload bits and leaves 16, and so
   does a Rust offset under the same cap. Each block keeps a tag in its
-  header; `alloc` answers `(p, tag)` and the allocating client seals the tag
-  into the box ([h4.md, choice 4](./h4.md#4-how-the-debug-tag-reaches-the-box)).
+  header; `alloc` answers a `u64` token `(tag << 32) | p` and the
+  allocating client seals it into the box with a literal `or`
+  ([h4.md, choice 4](./h4.md#4-how-the-debug-tag-reaches-the-box)).
   **Every reuse path advances the tag:** an explicit `free`, and the
   recount's sweep when it newly reclaims an unreachable block onto a free
   list ([The recount](#a-caught-throw)). A block whose tag has taken all

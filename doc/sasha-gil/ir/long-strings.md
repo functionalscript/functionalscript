@@ -145,11 +145,12 @@ block's header
 carries it in those bits: `0x7FF9_0000_0000_0002 | tag << 32 | p`. H4
 decided how the tag reaches the box
 ([h4.md, choice 4](./h4.md#4-how-the-debug-tag-reaches-the-box)):
-`alloc` answers `(p, tag)`; **String's `block` seals** the tag into the
-box; **`dup` / `drop` / `check` / `root` take the box** so every heap
-dereference validates it. Any is not on the alloc→box path and does not
-seal. Until H4d lands, H3's linked `alloc` stays address-only (implicit
-tag 0).
+`alloc` answers one `u64` `(tag << 32) | p`; **String's `block` seals**
+with today's `seal(string, or(IR_STRING, alloc(…)))` so `counts: 'new'`
+provenance stays under the seal; **`dup` / `drop` / `check` / `root` take
+the box** so every heap dereference validates it. Any is not on the
+alloc→box path and does not seal. Until H4d lands, H3's linked `alloc`
+stays address-only (implicit tag 0).
 
 | Option | Bits | For | Against |
 | --- | --- | --- | --- |
