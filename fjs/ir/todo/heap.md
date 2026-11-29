@@ -86,13 +86,13 @@ it counts in a header and traps on misuse. Memory enters the IR as a
 - [x] **H3e** — benchmark.md's H3d rows, and what those numbers change in
       [long-strings.md](../../../doc/sasha-gil/ir/long-strings.md),
       [heap.md](../../../doc/sasha-gil/ir/heap.md) and this `todo/`
-- [ ] **H4 note** — Design with owner choices:
+- [x] **H4 note** — Design with owner choices:
       [h4.md](../../../doc/sasha-gil/ir/h4.md) (paged size classes, region
       walk, root table, recount `recover`, debug/test box tag; coding
-      stack H4a–H4d). No H4 code until choices are taken
-- [ ] **H4a–H4d** — Implement per [h4.md](../../../doc/sasha-gil/ir/h4.md)
-      once the owner confirms the choices: region+roots on the arena,
-      paged module, recount, tags+measure
+      stack H4a–H4d). Owner chose A on each of six choices, 2026-11-28
+- [ ] **H4a–H4d** — Implement per [h4.md](../../../doc/sasha-gil/ir/h4.md):
+      region+roots+`enter`/`leave` on the arena, paged module, recount,
+      tags+measure
       ([long-strings.md, choice 3](../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap))
 
 ### Related
