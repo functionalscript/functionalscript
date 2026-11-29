@@ -126,7 +126,8 @@ each variant does:
 | `check(box)`: validate the tag; answer `p` for a borrowed read | address extraction (tag is 0) | same compare as `dup` / `drop`, then `p` | the same |
 | `free(box)`, once released | never called | marks the block freed and advances the tag; traps on a count above 0 or a second `free`: the block is never reused | pushes the block on its class's list (tag advanced) |
 | `live()` | not exported | the blocks whose count has not reached 0 | the same, in debug builds |
-| `root(box)`: keep an owned boxed reference where the heap finds it, and answer its entry | puts it in the root table (after the same tag check) | the same | the same |
+| `root(box)`: keep an owned **IR** boxed reference where the heap finds it, and answer its entry | puts it in the root table **after** the same tag / live-block check as `dup` / `check` | the same | the same |
+| `park(box)`: keep an owned **opaque** box (short / NaNVM string bits, and later non-IR forms) in that same table without IR address validation | puts the bits in the root table; no tag / live-block check | the same | the same |
 | `unroot(i)`: hand back the boxed reference of entry `i` | frees the entry; answers that same box | the same | the same |
 | `enter()` / `leave()` | count host call depth | the same | the same; outermost `leave` recounts only if pending |
 | `recover()` | clears the thrown value; marks pending (or outermost recounts) | the same | recounts from the roots when outermost |
@@ -382,9 +383,16 @@ reserves.
 
 The heap is a module of its own. It sees neither the program's globals nor
 the host's handles, so the references that they hold are handed to it.
-`root(box)` moves an owned boxed reference into a table that the heap keeps
-in its memory (after the same tag check as `dup` / `check`) and answers the
-entry; `unroot(i)` hands that same boxed reference back.
+`root(box)` moves an owned **IR** boxed reference into a table that the
+heap keeps in its memory **after** the same tag / live-block check as
+`dup` / `check`, and answers the entry. `park(box)` moves an owned
+**opaque** box into that **same** table **without** IR address validation
+— short and NaNVM string forms use this path
+([h4.md choice 3](./h4.md#3-what-the-root-table-stores)). `unroot(i)`
+hands that same boxed reference back for either admission. Program code
+does not call these bit-level exports on a sealed `string`; typed
+`String.root` / `String.unroot` choose `root` vs `park` by form and reseal
+on unroot.
 
 - **Constants.** The start function and `init` root each constant that
   holds a heap object, once, and never unroot it. The program goes on
@@ -398,7 +406,8 @@ entry; `unroot(i)` hands that same boxed reference back.
 So the table is the one that references need anyway, since they cross the
 host boundary only as handles
 ([pointer-width.md](./pointer-width.md#decision)), and the recount finds
-every root in it ([A caught throw](#a-caught-throw)).
+every **IR** root in it ([A caught throw](#a-caught-throw)); parked
+non-IR boxes stay owned across recover but are not IR mark roots.
 
 ## A caught throw
 
