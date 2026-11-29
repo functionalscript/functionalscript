@@ -24,9 +24,9 @@
 import { isArray } from '../../types/array/module.f.js'
 import { error, ok, okThen } from '../../types/result/module.f.js'
 import { array } from '../value/array/module.f.js'
-import { object } from '../value/object/module.f.js'
+import { object, objectOf } from '../value/object/module.f.js'
 import { codeLength, func } from '../value/function/module.f.js'
-import { bind, call, invoker, prepare, settle } from '../value/call/module.f.js'
+import { bind, call, invoker, prepareValues, settle } from '../value/call/module.f.js'
 import { entry, findProperty, functionAt, hasEntry, read } from '../value/property/module.f.js'
 import { throwValue } from '../value/control/module.f.js'
 import { isFunction, isNullish, isUndefined, strictEqual, truthy, structEq, instanceOf, unary as semanticUnary, binary as semanticBinary } from '../value/semantics/module.f.js'
@@ -262,17 +262,22 @@ export const operation = evaluator => {
             const spread = isArray(item) && item[0] === '...'
             const [next, result] = operand(/** @type {E} */ (spread ? item[1] : item), state)
             state = next
-            const resolved = array([spread ? ['...', () => result] : () => result])
-            const [kind, value] = resolved
-            if (kind === 'error') { return [state, resolved] }
-            values = [...values, ...value[1]]
+            if (result[0] === 'error') { return [state, result] }
+            if (spread) {
+                const resolved = array([['...', () => result]])
+                const [kind, value] = resolved
+                if (kind === 'error') { return [state, resolved] }
+                values = [...values, ...value[1]]
+            } else {
+                values = [...values, result[1]]
+            }
         }
         return [state, ok(['[]', values])]
     }
 
     /** The call prepared and left, after its arguments. @type {(callee: EdagValue, args: ItemsOver<E>, state: S) => Tail<S>} */
     const callValue = (callee, args, state) => then(items(args, state), (value, next) =>
-        [next, prepare(ok(callee), /** @type {ValueArray} */ (value)[1].map(v => () => ok(v)))])
+        [next, prepareValues(callee, /** @type {ValueArray} */ (value)[1])])
 
     /** Continue past a call step, or leave its call where no step follows. @type {(after: Tail<S>, continuation: StepOver<E> | undefined, nextStep: (value: EdagValue, step: StepOver<E>, state: S) => Tail<S>) => Tail<S>} */
     const continued = (after, continuation, nextStep) => continuation === undefined ? after
@@ -319,7 +324,7 @@ export const operation = evaluator => {
             // a built-in method is answered as a value; a represented
             // function's call is left for the executor
             const result = builtin ? method(receiver, name, values, invoke, runtime)
-                : prepare(ok(callee), values.map(v => () => ok(v)))
+                : prepareValues(callee, values)
             return continued([afterArgs, result], continuation, nextStep)
         })
         if (tag !== '|?.()') {
@@ -368,7 +373,7 @@ export const operation = evaluator => {
                 properties = [...properties, [':', key, v]]
             }
     }
-    return [state, object(properties.map(p => () => ok(p)))]
+    return [state, ok(objectOf(properties))]
     }
 
     /** @type {(node: readonly [import('../types.ts').Op2Id | import('../types.ts').Op12Id, E, E], state: S) => Evaluation<S>} */

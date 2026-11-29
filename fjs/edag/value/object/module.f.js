@@ -39,6 +39,16 @@ const spreadProperties = value => {
     return []
 }
 
+/**
+ * The object of evaluated properties in the order they were written: a key
+ * written again keeps its first place and takes the later value, and
+ * integer keys come first in ascending order, as an object's own do.
+ *
+ * @type {(properties: readonly Property[]) => ValueObject}
+ */
+export const objectOf = properties =>
+    ['{}', propertiesFromEntries(entries(fromEntries(properties.map(([, key, value]) => [key, value]))))]
+
 /** Build an object from deferred string-key properties and spreads. @type {(items: ObjectItems) => Result<ValueObject, EdagValue>} */
 export const object = items => {
     /** @type {readonly Property[]} */
@@ -51,6 +61,5 @@ export const object = items => {
         if (kind === 'error') { return result }
         properties = [...properties, ...resolved]
     }
-    const normalized = entries(fromEntries(properties.map(([, key, value]) => [key, value])))
-    return ok(['{}', propertiesFromEntries(normalized)])
+    return ok(objectOf(properties))
 }
