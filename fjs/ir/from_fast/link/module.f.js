@@ -248,17 +248,18 @@ const stringOps = ['length', 'unit', 'concat', 'substring']
  * reaches. String's own bodies keep their `String.*` imports, which are the
  * long miss (or, for the heap module, NaNVM's path). The program must
  * already define Any (after `linkAny`); String's standalone module defines
- * Any only so its bodies may `unseal` under check. Memory and Units stay
- * as the program already had them, or are taken from the String module
- * where it needs them and the program has none (as {@link linkHeap} does
- * for Memory) — never a different canonical interface. A heap String also
- * needs a counted, heap-aware Any (after `linkAny` of a withHeap Any): its
- * bodies' `Heap.alloc` have an import and each of Any's hooks classifies
- * IR-string boxes (dup and drop must exist and call Heap; kind must exist
- * and call Heap or map nibble 9 to string kind 4). A bare `Heap` import,
- * an uncounted Any, or a partially heap-aware Any is refused. A program
- * that imports no `String`, that does not define Any, or whose own name
- * collides with a reached linked name, is refused.
+ * Any only so its bodies may `unseal` under check. Imports the String
+ * module needs that the program lacks (Memory, Units, and any helper its
+ * bodies call) are taken from the String module, as {@link linkHeap} does
+ * for arena imports — never a different canonical interface. A heap
+ * String also needs a counted, heap-aware Any (after `linkAny` of a
+ * withHeap Any): its bodies' `Heap.alloc` have an import and each of
+ * Any's hooks classifies IR-string boxes (dup and drop must exist and
+ * call Heap; kind must exist and call Heap or map nibble 9 to string
+ * kind 4). A bare `Heap` import, an uncounted Any, or a partially
+ * heap-aware Any is refused. A program that imports no `String`, that
+ * does not define Any, or whose own name collides with a reached linked
+ * name, is refused.
  *
  * @type {(stringModule: Module) => (program: Module) => Result<Module, string>}
  */
@@ -343,18 +344,12 @@ export const linkString = stringModule => program => {
         roots: [],
     })(stringModule, program)
     if (m[0] === 'error') { return m }
-    const withoutMemUnits = program.imports.filter(([k]) => k !== 'Memory' && k !== 'Units')
-    // Keep Memory/Units the program already had (even when the String module
-    // needs none); otherwise take the String module's own entries.
-    /** @type {(name: string) => Module['imports']} */
-    const keepOrTake = name => {
-        const prior = program.imports.find(([k]) => k === name)
-        if (prior !== undefined) { return [prior] }
-        const fromString = stringModule.imports.find(([k]) => k === name)
-        return fromString === undefined ? [] : [fromString]
-    }
+    // String-module imports the program lacks (Memory, Units, Metrics, …):
+    // keep the program's entry when present, otherwise take the module's.
+    const fromString = stringModule.imports.filter(([k]) =>
+        program.imports.find(([j]) => j === k) === undefined)
     /** @type {Module['imports']} */
-    const imports = [...keepOrTake('Memory'), ...keepOrTake('Units'), ...withoutMemUnits]
+    const imports = [...fromString, ...program.imports]
     return ok({
         imports,
         defines: /** @type {NonNullable<Module['defines']>} */ (program.defines),
