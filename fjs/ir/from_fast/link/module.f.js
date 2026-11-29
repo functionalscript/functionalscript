@@ -371,12 +371,18 @@ export const linkHeap = heapModule => program => {
         : m[1].functions.map(([k, f]) => k === alloc
             ? /** @type {const} */ ([k, { ...f, counts: /** @type {const} */ ('new') }])
             : /** @type {const} */ ([k, f]))
+    // Host `irHeap` brackets need WASM exports, not only merged bodies: keep
+    // enter/leave/recover (and the bit-level root ops) on the instance.
+    const hostHeap = ['enter', 'leave', 'recover', 'root', 'park', 'unroot']
+        .map(linkedHeapName)
+        .filter(name => functions.find(([k]) => k === name) !== undefined
+            && !program.exports.includes(name))
     return ok({
         imports,
         defines: /** @type {NonNullable<Module['defines']>} */ (program.defines),
         ...m[1],
         functions,
-        exports: program.exports,
+        exports: [...program.exports, ...hostHeap],
     })
 }
 

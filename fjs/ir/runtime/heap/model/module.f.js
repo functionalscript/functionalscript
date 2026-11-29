@@ -351,6 +351,26 @@ export const leave = a => {
 }
 
 /**
+ * Clear slot `index` after an unroot or revoke. Generation `0xFFFF` retires
+ * the slot (off the free list), matching the IR arena's `freeSlot`.
+ *
+ * @type {(a: Arena, index: number, slot: RootSlot) => Arena}
+ */
+const freeRoot = (a, index, slot) => {
+    const retired = slot.gen === 0xFFFF
+    const nextGen = retired ? slot.gen : slot.gen + 1
+    const freed = retired
+        ? /** @type {RootSlot} */ ({ box: 0n, gen: nextGen })
+        : /** @type {RootSlot} */ ({ box: 0n, gen: nextGen, nextFree: a.rootsFree })
+    return {
+        ...a,
+        rootsFree: retired ? a.rootsFree : index,
+        rootsLive: a.rootsLive - 1,
+        roots: setReplace(`${index}`)(freed)(a.roots),
+    }
+}
+
+/**
  * Revoke every live slot whose admit id is greater than the popped mark
  * (NaNVM `free_born(mark+1..=…)`), pop depth, and mark pending — cleared
  * again when the abandon is outermost.
@@ -359,19 +379,12 @@ export const leave = a => {
  */
 export const recover = a => {
     if (a.marks.length === 0) { return { ...a, pending: false } }
-    const mark = a.marks[a.marks.length - 1]
+    const mark = a.marks[Number(a.marks.length - 1)]
     const depth = a.depth - 1
     const revoked = fold((/** @type {readonly [string, RootSlot]} */ e) => (/** @type {Arena} */ acc) => {
         const [key, slot] = e
         if (slot.box === 0n || slot.admit === undefined || slot.admit <= mark) { return acc }
-        const nextGen = slot.gen === 0xFFFF ? slot.gen : slot.gen + 1
-        const freed = /** @type {RootSlot} */ ({ box: 0n, gen: nextGen, nextFree: acc.rootsFree })
-        return {
-            ...acc,
-            rootsFree: Number(key),
-            rootsLive: acc.rootsLive - 1,
-            roots: setReplace(key)(freed)(acc.roots),
-        }
+        return freeRoot(acc, Number(key), slot)
     })(a)(entries(a.roots))
     return {
         ...revoked,
@@ -433,9 +446,5 @@ export const unroot = (a, h) => {
     const slot = entryAt(`${index}`)(a.roots)
     if (slot === null || slot.box === 0n || slot.gen !== want) { return null }
     if (a.rootsLive === 0) { return null }
-    const box = slot.box
-    const nextGen = slot.gen === 0xFFFF ? slot.gen : slot.gen + 1
-    const freed = /** @type {RootSlot} */ ({ box: 0n, gen: nextGen, nextFree: a.rootsFree })
-    const roots = setReplace(`${index}`)(freed)(a.roots)
-    return [{ ...a, rootsFree: index, rootsLive: a.rootsLive - 1, roots }, box]
+    return [freeRoot(a, index, slot), slot.box]
 }

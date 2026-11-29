@@ -11,7 +11,7 @@
  */
 
 import { assert, assertEq, assertNotNullish } from '../../../../asserts/module.f.js'
-import { setReplace } from '../../../../types/ordered_map/module.f.js'
+import { at, setReplace } from '../../../../types/ordered_map/module.f.js'
 import {
     alloc, allocCounted, block, drop, dup, enter, free, leave, other, park, recover, root, round,
     start, startCounted, typeOf, unroot,
@@ -148,6 +148,10 @@ export const proof = {
         assertEq(`${e.depth} ${e.pending} ${e.marks.length}`, '0 false 0')
         assertEq(leave(e), null)
         assertEq(recover(e).pending, false)
+        assertEq(enter({ ...a, depth: 0x7FFF_FFFF }), null)
+        /** @type {(n: number) => readonly number[]} */
+        const zeros = n => n === 0 ? [] : [...zeros(n - 1), 0]
+        assertEq(enter({ ...a, marks: zeros(0x100) }), null)
     },
     roots: () => {
         const a = assertNotNullish(start(1, 0x1_0000))
@@ -159,6 +163,11 @@ export const proof = {
         assertEq(unroot(c, h), null)
         assertEq(root(a, 0n), null)
         assertEq(root(a, 0x1_0000_0010n), null)
+        assertEq(root({ ...a, rootsFree: 0xFFFF_FFFF }, box), null)
+        assertEq(root({ ...a, rootsLive: 0xFFFF_FFFF }, box), null)
+        assertEq(root({ ...a, admits: 0xFFFF_FFFF }, box), null)
+        assertEq(root({ ...a, rootsFree: -1 }, box), null)
+        assertEq(root({ ...a, rootsFree: 0xFBE }, box), null)
         const [d, h2] = assertNotNullish(root(c, box))
         assertEq(h2 >>> 16, 1)
         assertEq(unroot(d, h), null)
@@ -168,6 +177,29 @@ export const proof = {
         assertEq(`${e.rootsLive} ${hp & 0xFFFF}`, '1 0')
         const [f, parked] = assertNotNullish(unroot(e, hp))
         assertEq(`${parked === opaque} ${f.rootsLive}`, 'true 0')
+        // Free-list link and last-slot sentinel, as the IR arena's free list does.
+        const linked = {
+            ...f,
+            rootsFree: 2,
+            roots: setReplace('2')(/** @type {import('./types.ts').RootSlot} */ (
+                { box: 0n, gen: 0, nextFree: 5 }
+            ))(f.roots),
+        }
+        const [g, h3] = assertNotNullish(root(linked, box))
+        assertEq(`${h3 & 0xFFFF} ${g.rootsFree}`, '2 5')
+        const last = {
+            ...f,
+            rootsFree: 0xFBD,
+            roots: setReplace('4029')(/** @type {import('./types.ts').RootSlot} */ (
+                { box: 0n, gen: 3 }
+            ))(f.roots),
+        }
+        const [lasted, hl] = assertNotNullish(root(last, box))
+        assertEq(`${hl & 0xFFFF} ${hl >>> 16} ${lasted.rootsFree}`, '4029 3 4294967295')
+        assertEq(unroot(f, 0xFBE), null)
+        // Live slot with a zero live-count is refused before freeRoot.
+        const [liveAgain, hLive] = assertNotNullish(root(f, box))
+        assertEq(unroot({ ...liveAgain, rootsLive: 0 }, hLive), null)
     },
     admitRange: () => {
         const a = assertNotNullish(start(1, 0x1_0000))
@@ -194,5 +226,40 @@ export const proof = {
         assertEq(unroot(afterThrow, h2), null)
         const [ok, bits] = assertNotNullish(unroot(afterThrow, h1))
         assertEq(`${bits === 0x1_0030n} ${ok.rootsLive}`, 'true 0')
+    },
+    // Generation `0xFFFF` retires the slot (off the free list), as the IR arena's `freeSlot`.
+    retireGen: () => {
+        const a = assertNotNullish(start(1, 0x1_0000))
+        /** @type {import('./types.ts').RootSlot} */
+        const saturated = { box: 0x1_0010n, gen: 0xFFFF, admit: 1 }
+        const live = {
+            ...a,
+            rootsFree: 1,
+            rootsLive: 1,
+            admits: 1,
+            roots: setReplace('0')(saturated)(a.roots),
+        }
+        const h = (0xFFFF << 16) | 0
+        const [b, out] = assertNotNullish(unroot(live, h))
+        assertEq(`${out === 0x1_0010n} ${b.rootsLive} ${b.rootsFree}`, 'true 0 1')
+        const slot = at('0')(b.roots)
+        assert(slot !== null)
+        assertEq(`${slot.box === 0n} ${slot.gen} ${slot.nextFree === undefined}`, 'true 65535 true')
+        /** @type {import('./types.ts').RootSlot} */
+        const revoked = { box: 0x1_0020n, gen: 0xFFFF, admit: 1 }
+        const nested = {
+            ...a,
+            rootsFree: 1,
+            rootsLive: 1,
+            admits: 1,
+            depth: 1,
+            marks: [0],
+            roots: setReplace('0')(revoked)(a.roots),
+        }
+        const abandoned = recover(nested)
+        assertEq(`${abandoned.rootsLive} ${abandoned.rootsFree}`, '0 1')
+        const cleared = at('0')(abandoned.roots)
+        assert(cleared !== null)
+        assertEq(`${cleared.box === 0n} ${cleared.gen} ${cleared.nextFree === undefined}`, 'true 65535 true')
     },
 }
