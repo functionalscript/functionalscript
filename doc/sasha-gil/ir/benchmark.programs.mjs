@@ -80,6 +80,28 @@ export const repeat = (n, e) => {
     return s.t.length
 }
 
+/**
+ * Arrays of long strings (H3d): each step `concat`s a long seed into the
+ * array, then the loop `join`s by `concat`. Prices the copies when a long
+ * IR string crosses into a container (long-strings.md, choice 1).
+ *
+ * @type {(n: any, e: any) => any}
+ */
+export const longArray = (n, e) => {
+    const zero = n - n
+    // three units or more: no short box holds it
+    const long = e + e + e
+    let s = { i: zero, a: [] }
+    while (s.i < n) {
+        s = { i: s.i + 1, a: [...s.a, long + long] }
+    }
+    let j = { k: zero, t: '' }
+    while (j.k < s.a.length) {
+        j = { k: j.k + 1, t: j.t + s.a[Number(j.k)] }
+    }
+    return j.t.length
+}
+
 /** @type {(n: any, one: any) => any} */
 export const bigSum = (n, one) => {
     // `n - n` is a bigint of `any`: a literal would type the loop's state as a range

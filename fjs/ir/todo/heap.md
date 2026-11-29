@@ -5,10 +5,21 @@
 
 ### Problem
 
-The runtime written in the IR has Any and short strings, and no heap, so
-every object still lives in NaNVM, and every reference still costs import
-calls: `dup_ref`, `drop_ref` and the container imports
+**Original problem (pre-H3d):** the runtime written in the IR had Any and
+short strings, and no heap, so every object still lived in NaNVM, and
+every reference still cost import calls: `dup_ref`, `drop_ref` and the
+container imports
 ([benchmark.md](../../../doc/sasha-gil/ir/benchmark.md#after-the-inline-reference-kind-d1)).
+
+**Now (after H3d / H3e):** the heap is linked by default (release arena;
+`counted` under `debug` / `checkedKind`). Long IR-string references use
+Heap `dup` / `drop` / `free` and no longer pay those L0 ref calls on the
+IR path
+([benchmark.md, After H3d](../../../doc/sasha-gil/ir/benchmark.md#after-h3d-linked-ir-heap)).
+Containers, functions, and NaNVM-backed strings still live in NaNVM.
+Remaining work is H4: roots, tags, `recover` recount, and paged size
+classes ([#4196](https://github.com/functionalscript/functionalscript/pull/4196);
+`doc/sasha-gil/ir/h4.md` lands with that PR).
 
 ### Proposal
 
@@ -75,20 +86,25 @@ it counts in a header and traps on misuse. Memory enters the IR as a
       `make_string` reads any bytes of the memory (the owner's choices,
       2026-11-28); a FunctionalScript model of the forms is proved
       against the IR on both arenas and on NaNVM
-- [ ] **H3c** — The crossing: a long IR string that crosses into NaNVM
+- [x] **H3c** — The crossing: a long IR string that crosses into NaNVM
       becomes a NaNVM string, and the IR drops its reference; plan and
       handoff: [crossing.md](../../../doc/sasha-gil/ir/crossing.md)
-- [ ] **H3d** — The heap linked, the release arena by default and
+- [x] **H3d** — The heap linked, the release arena by default and
       `counted` under `debug`, and measured against today's long path
-- [ ] **H3e** — benchmark.md's new rows, and what H3d's numbers change in
-      the notes
-- [ ] **H4** — Paged size classes behind the same interface, and a `recover`
-      that recounts from the roots, with the record at each region's start
-      that leads a walk of every block from region to region, which the
-      debug arena takes too, the root table that holds the references
-      of constants and of the host, which the recount reads, and the tag
-      that a debug or test build copies from a block's header into bits 32
-      to 47 of its box
+      (emit B at `e9b5f88e03`: `shortOps` ~4× / 0 L0, `repeat` ~1.6× /
+      0 L0, `longArray` ~1.2×; heap wins, no keep-off card, rope not
+      indicated —
+      [benchmark.md, After H3d](../../../doc/sasha-gil/ir/benchmark.md#after-h3d-linked-ir-heap))
+- [x] **H3e** — benchmark.md's H3d rows, and what those numbers change in
+      [long-strings.md](../../../doc/sasha-gil/ir/long-strings.md),
+      [heap.md](../../../doc/sasha-gil/ir/heap.md) and this `todo/`
+- [x] **H4 note** — Design with owner choices:
+      [h4.md](../../../doc/sasha-gil/ir/h4.md) (paged size classes, region
+      walk, root table, recount `recover`, debug/test box tag; coding
+      stack H4a–H4d). Owner chose A on each of six choices, 2026-11-28
+- [ ] **H4a–H4d** — Implement per [h4.md](../../../doc/sasha-gil/ir/h4.md):
+      region+roots+`enter`/`leave` on the arena, paged module, recount,
+      tags+measure
       ([long-strings.md, choice 3](../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap))
 
 ### Related

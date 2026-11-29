@@ -39,10 +39,11 @@ which this slice leaves in NaNVM.
   carrier.
 - **Short strings and the Heap follow this slice.** Short strings S1–S4
   are built ([short-strings.md](./short-strings.md)). The live string path
-  is **Heap-first**: finish H3 through measure
-  ([long-strings.md](./long-strings.md)); rope waits on H3d numbers. Short
-  bigints remain a sibling phase after that gate. Slice 1 itself makes no
-  string or bigint inline, so nothing that reads one changes here.
+  is **Heap-first**: H3 through measure is done
+  ([long-strings.md](./long-strings.md)); H3d's numbers do not indicate a
+  rope. Short bigints remain a sibling phase after that gate. Slice 1
+  itself makes no string or bigint inline, so nothing that reads one
+  changes here.
 - **Four checkpoints**, each a PR that keeps every proof green: this
   note, the IR operators, NaNVM speaking the box, then Any in the IR.
 

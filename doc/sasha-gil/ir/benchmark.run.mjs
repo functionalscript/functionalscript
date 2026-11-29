@@ -71,6 +71,8 @@ const cases = [
     ['callMany', [(a, b) => a + b, 1_000]],
     ['shortOps', ['a', 10_000]],
     ['repeat', [1_000, '']],
+    // H3d: arrays of long strings via concat, then joined (prices IR→container copies)
+    ['longArray', [64, 'ab']],
     ['bigSum', [1_000n, 1n]],
 ]
 

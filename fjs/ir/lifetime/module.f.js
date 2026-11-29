@@ -694,7 +694,7 @@ const go = (env, typed, mode, owned, live, n) => {
  *
  * @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, own: string | null) => (entry: readonly [string, FunctionOf<Typed>]) => Result<readonly [string, FunctionOf<Term>], string>}
  */
-const lifetimeFn = (functions, imports, own) => ([fn, { params, result, body, inline }]) => {
+const lifetimeFn = (functions, imports, own) => ([fn, { params, result, body, inline, counts }]) => {
     /** @type {readonly (readonly [string, _Local])[]} */
     const locals = params.map(p => {
         const [k, t] = p
@@ -708,7 +708,17 @@ const lifetimeFn = (functions, imports, own) => ([fn, { params, result, body, in
     const { term, owned, n: n1 } = r[1]
     const d = completes(plain) ? after(env, term, owned, n1) : ok([term, n1])
     // The hint stays: the emitter copies a hook hinted `always`, whose calls this pass writes.
-    return d[0] === 'error' ? d : ok([fn, { params, result, body: d[1][0], ...(inline === undefined ? {} : { inline }) }])
+    // `counts` stays too (from the typed function, or the plain module if a prior
+    // check stripped it): a linked Heap.alloc that counts `new` must still, so a
+    // seal of its bits remains valid ([crossing.md](../../../doc/sasha-gil/ir/crossing.md) H3d).
+    const kept = counts ?? at(fn)(functions)?.counts
+    return d[0] === 'error' ? d : ok([fn, {
+        params,
+        result,
+        body: d[1][0],
+        ...(inline === undefined ? {} : { inline }),
+        ...(kept === undefined ? {} : { counts: kept }),
+    }])
 }
 
 /**

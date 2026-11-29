@@ -294,7 +294,12 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA) => {
     const units = (ptr, len) => {
         const bytes = new DataView(memory.buffer)
         if (ptr < 0 || len < 0 || ptr + 2 * len > bytes.byteLength) { throw 'fjs:l0 host: make_string past the memory' }
-        return String.fromCharCode(...Array.from({ length: len }, (_, k) => bytes.getUint16(ptr + 2 * k, true)))
+        // in chunks, as NaNVM's JS reader does: V8 caps how many arguments a call takes
+        let out = ''
+        for (let k = 0; k < len; k += 0x1000) {
+            out += String.fromCharCode(...Array.from({ length: Math.min(0x1000, len - k) }, (_, j) => bytes.getUint16(ptr + 2 * (k + j), true)))
+        }
+        return out
     }
     /** The first boxes, one per value. */
     const first = values.map(make)

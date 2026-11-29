@@ -211,6 +211,26 @@ export const proof = {
         const e = h.imports.make_string(base, 0)
         assertEq(`${h.read(s)} ${JSON.stringify(h.read(e))} ${cells(h)}`, `a\u{1F600} "" ${handleOf(s)}:1,${handleOf(e)}:1`)
     },
+    // make_string copies units in chunks of 0x1000, so a length past V8's spread into fromCharCode still answers.
+    makeStringChunked: () => {
+        const len = 0x3_0000
+        const h = counting([], 2 * len)
+        const base = h.imports.data_base.value
+        assert(typeof base === 'number' && base > 0, base)
+        const bytes = new Uint8Array(h.imports.memory.buffer)
+        for (let k = 0; k < len; k++) {
+            const c = 0x41 + (k & 0x19)
+            bytes[base + 2 * k] = c
+            bytes[base + 2 * k + 1] = 0
+        }
+        const s = h.imports.make_string(base, len)
+        const text = /** @type {string} */ (h.read(s))
+        assertEq(text.length, len)
+        assertEq(text[0], 'A')
+        assertEq(text[len - 1], String.fromCharCode(0x41 + ((len - 1) & 0x19)))
+        h.imports.drop(s)
+        assertEq(cells(h), '')
+    },
     // A builder is a handle of its own: push takes over a count of a cell as its next item, and seal ends the builder and
     // makes a cell of the array, which holds an array that it holds as its value. So does begin_object with push_property,
     // and a repeated key keeps its first position and its last value.
