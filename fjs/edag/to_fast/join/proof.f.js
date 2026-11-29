@@ -33,6 +33,10 @@ const source = (test, value, left = normal(), right = normal(), prefix = [], exi
 })
 /** @type {(block: Block) => Extract<Statement, readonly ['if', ...unknown[]]>} */
 const branchOf = block => /** @type {Extract<Statement, readonly ['if', ...unknown[]]>} */ (block.statements.at(-1))
+/** The results every `if` statement joins, an arm's after its own. @type {(block: Block) => readonly number[]} */
+const results = block => block.statements.flatMap(statement => statement[0] !== 'if' ? []
+    : [...statement[1].map(binding => binding.index), ...results(statement[3]), ...results(statement[4])])
+
 /** How many results each `if` statement of the block joins: unchanged where no arm gains a value. @type {(block: Block) => readonly number[]} */
 const joinedCounts = block => block.statements.flatMap(statement => statement[0] === 'if' ? [statement[1].length] : [])
 /** How many recipes stay deferred, in the block and in every region inside it. @type {(block: Block) => number} */
@@ -519,9 +523,6 @@ export const proof = /** @type {const} */ ({
             ['if', [], ref(condition), normal([['if', [], ['===', ref(other), 1], normal(), normal()]]), normal()],
             ['define', first, selected(ref(condition), selected(['===', ref(other), 1], 5, 6), 0), 'required'],
         ])
-        /** The results every `if` statement joins, an arm's after its own. @type {(block: Block) => readonly number[]} */
-        const results = block => block.statements.flatMap(statement => statement[0] !== 'if' ? []
-            : [...statement[1].map(binding => binding.index), ...results(statement[3]), ...results(statement[4])])
         for (const block of [siblings, nested]) {
             const joined = _joinResults(block)
             assertEq(results(joined).length, 2)
