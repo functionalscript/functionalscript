@@ -1040,34 +1040,40 @@ export const proof = {
         assertEq(assertError(checkPlain(signed(mayFail(countsBits('new', signature([['n', u(8)]], u(32))))))), answers)
         assertEq(assertError(checkPlain({ ...plus(cell, seal(cell, fresh)), imports: [cells, ['Alias', { abi: 'test:cells', types: [], functions: [['fresh', signature([['n', u(8)]], u(32))]] }]] })),
             'the functions Cells.fresh, which counts new, and Alias.fresh, which counts nothing, are both the import fresh of test:cells, and its names count on bits alike')
-        // A module function that counts new keeps the mark through checkPlain (linked Heap.alloc).
+        // Only the linker-produced heap.alloc may count new on a module function.
         const linked = /** @type {Module} */ ({
             ...counting,
             functions: [
                 ...counting.functions.filter(([k]) => ['tag', 'dup', 'drop'].includes(k)),
-                ['fresh', /** @type {Fn} */ ({ ...fn([['n', u(8)]], u(32), () => n(8n)), counts: /** @type {const} */ ('new') })],
-                ['made', fn([], cell, () => seal(cell, or(tag, call('self', 'fresh', [n(8n)]))))],
+                ['heap.alloc', /** @type {Fn} */ ({ ...fn([['n', u(8)]], u(32), () => n(8n)), counts: /** @type {const} */ ('new') })],
+                ['made', fn([], cell, () => seal(cell, or(tag, call('self', 'heap.alloc', [n(8n)]))))],
             ],
             exports: [],
         })
-        assertEq(assertOk(checkPlain(linked)).functions.find(([k]) => k === 'fresh')?.[1].counts, 'new')
-        // Module-function count marks use the interface shape: only `new`, one word, no fail.
+        assertEq(assertOk(checkPlain(linked)).functions.find(([k]) => k === 'heap.alloc')?.[1].counts, 'new')
+        // Module-function count marks: only heap.alloc, shape as an interface's.
         const hooks = counting.functions.filter(([k]) => ['tag', 'dup', 'drop'].includes(k))
         assertEq(assertError(checkPlain({
             ...counting,
             functions: [...hooks, ['bad', /** @type {Fn} */ ({ ...fn([], u(32), () => trap('x')), counts: /** @type {const} */ ('drop') })]],
             exports: [],
         })), 'bad counts drop, so only an interface function does')
+        // An authored alias must not count new even when the shape is right.
         assertEq(assertError(checkPlain({
             ...counting,
-            functions: [...hooks, ['bad', /** @type {Fn} */ ({ ...fn([], u(32), () => trap('x')), counts: /** @type {const} */ ('new') })]],
+            functions: [...hooks, ['fresh', /** @type {Fn} */ ({ ...fn([], u(32), () => n(8n)), counts: /** @type {const} */ ('new') })]],
             exports: [],
-        })), 'bad counts new, so it answers one word of bits, u(64) or u(32), and does not fail')
+        })), 'fresh counts new, so only heap.alloc does')
         assertEq(assertError(checkPlain({
             ...counting,
-            functions: [...hooks, ['bad', /** @type {Fn} */ ({ ...fn([], f64, () => lit(f64c, 0)), counts: /** @type {const} */ ('new') })]],
+            functions: [...hooks, ['heap.alloc', /** @type {Fn} */ ({ ...fn([], u(32), () => trap('x')), counts: /** @type {const} */ ('new') })]],
             exports: [],
-        })), 'bad counts new, so it answers one word of bits, u(64) or u(32), and does not fail')
+        })), 'heap.alloc counts new, so it answers one word of bits, u(64) or u(32), and does not fail')
+        assertEq(assertError(checkPlain({
+            ...counting,
+            functions: [...hooks, ['heap.alloc', /** @type {Fn} */ ({ ...fn([], f64, () => lit(f64c, 0)), counts: /** @type {const} */ ('new') })]],
+            exports: [],
+        })), 'heap.alloc counts new, so it answers one word of bits, u(64) or u(32), and does not fail')
     },
     // A module seals a counted type that it defines from bits that hold no address: literals, and integers of 16 bits
     // at most, joined by or and shl, as a short box's tag and units are.
