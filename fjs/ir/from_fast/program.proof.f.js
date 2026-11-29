@@ -354,23 +354,6 @@ const withoutLinkedAny = (m, keepCrossing = false) => {
     }
 }
 
-/**
- * Drop every `cross.body.` prefix so a lifetime refusal names the user's export.
- * `lower` already strips the same prefix on its own errors.
- *
- * @type {(s: string) => string}
- */
-const withoutCrossBody = s => {
-    const p = 'cross.body.'
-    /** @type {(out: string, i: number) => string} */
-    const go = (out, i) => {
-        if (i >= s.length) { return out }
-        if (s.slice(i, i + p.length) === p) { return go(out, i + p.length) }
-        return go(`${out}${s[Number(i)]}`, i + 1)
-    }
-    return go('', 0)
-}
-
 /** The IR of a program's text over an L1 without `get`, where the program exports its own, printed without the interfaces that it imports. @type {(text: string) => string} */
 const ownGet = text => print(withoutLinkedAny(assertOk(over({}, text, { ...programRuntime, l1: { ...standIn, functions: standIn.functions.filter(([k]) => k !== 'get') } }))))
 
@@ -388,13 +371,14 @@ const programCrossing = text => print(withoutLinkedAny(assertOk(over({}, text, p
 /**
  * Why a program is refused: by the inline pass at the end of the lowering,
  * or by the lifetime pass, each of which types the plain stage as the
- * checker does.
+ * checker does. `lower` already reports under the export's name; lifetime
+ * refusals must do the same where they are made.
  *
  * @type {(text: string) => string}
  */
 const refusedProgram = text => {
     const m = over({}, text, programRuntime)
-    return withoutCrossBody(m[0] === 'error' ? m[1] : assertError(lifetime(m[1])))
+    return m[0] === 'error' ? m[1] : assertError(lifetime(m[1]))
 }
 
 /**
