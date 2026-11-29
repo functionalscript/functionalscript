@@ -10,7 +10,7 @@ import { partialRun } from '../effects/mock/module.f.js'
 import { utf8ToString } from '../text/utf8/module.f.js'
 import { error, unwrap } from '../types/result/module.f.js'
 import { parse as jsonParse, toJson } from '../media/json/module.f.js'
-import { install, test, parseGitHubAction, uses } from './common/module.f.js'
+import { install, test, parseGitHubAction, ubuntuArm, uses } from './common/module.f.js'
 import { images, jobTimeout, node, typescript } from './config/module.f.js'
 import { rustPlatformCommands, wasmTargets } from './rust/module.f.js'
 import { empty } from '../types/bit_vec/module.f.js'
@@ -121,6 +121,21 @@ export const proof = {
         assert(has(generate(true, () => [], true), 'node', 'ci init'))
         const [, queued] = virtualAt({})(ci({ nodeExtra: () => [], mergeQueueOnly: ['macos'] }))
         assertEq(exitCode(queued), 0)
+        // A project's own long check is one more canonical job: given the
+        // environment and the cache gate, with the limit it was built with,
+        // and no platform's Rust pin for the hyphen in its name.
+        const [long, added] = virtualAt({ 'Cargo.toml': [empty] })(ci({
+            nodeExtra: () => [],
+            sourceJobs: { 'long-check': { ...ubuntuArm([test({ run: 'npm start t' })]), 'timeout-minutes': 64 } },
+            smart: true,
+        }))
+        assertEq(exitCode(added), 0)
+        const own = workflow(long, 'gen.ci.yml')
+        assertEq(Object.keys(own.jobs).length, 13)
+        assertEq(own.jobs['long-check']?.['timeout-minutes'], 64)
+        assert(has(own, 'long-check', 'ci init') && has(own, 'long-check', 'npm start t'))
+        assert(own.jobs['long-check']?.steps.some(step => step.uses?.startsWith('jdx/mise-action@')) === true)
+        assert(!has(own, 'long-check', 'rustc --version') && has(own, 'ubuntu-arm', 'rustc --version'))
     },
     artifactConsumer: () => {
         for (const smart of [false, true]) {
