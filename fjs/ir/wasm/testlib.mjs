@@ -387,12 +387,15 @@ export const run = (m, twins, inputs, abandons = []) => {
     assert(WebAssembly.validate(bytes))
     const compiled = new WebAssembly.Module(bytes)
     const { data, entries } = layoutOf(compiled)
+    /** linkHeap host brackets: irHeap wiring, not program twins. */
+    const hostHeap = new Set([
+        'heap.enter', 'heap.leave', 'heap.note_throw', 'heap.recover',
+        'heap.root', 'heap.park', 'heap.unroot',
+    ])
     for (const name of checked.exports) {
-        // Host heap brackets (heap.enter / note_throw / …) are WASM exports
-        // for irHeap wiring, not program twins — skip when no twin is given.
-        const twin = twins[name]
-        if (twin === undefined) { continue }
+        if (hostHeap.has(name)) { continue }
         const [, { params, result, fails }] = assertNotNullish(checked.functions.find(([k]) => k === name))
+        const twin = assertNotNullish(twins[name], name)
         for (const xs of inputs[name] ?? product(params.map(([, t]) => edges(t)))) {
             const values = xs.flatMap(v => isAny(v) ? [v.any] : [])
             const h = host(values, data, entries)
