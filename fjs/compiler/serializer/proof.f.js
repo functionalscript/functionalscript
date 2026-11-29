@@ -322,13 +322,13 @@ export const proof = {
         }
         /** @type {Exp} */
         const shared = ['[]', []]
+        // A node of two scopes is written in each, as two equal nodes are.
         /** @type {Exp} */
-        const invalid = ['[]', [shared, ['=>', 0, [], shared]]]
-        assertEq(assertError(tryStringify(invalid)), 'a node shared across a function boundary')
-        assertEq(assertError(tryFunctionText(['=>', 0, [], invalid])), 'a node shared across a function boundary')
-        // Erasing captures must not hide sharing across the body boundary.
-        assertEq(assertError(tryFunctionText(['=>', 0, [shared], ['[]', [shared, ['frame', 0]]]])), 'a node shared across a function boundary')
-        assertEq(assertError(tryModuleStringify(['{}', [[':', 'f', invalid]]])), 'a node shared across a function boundary')
+        const both = ['[]', [shared, ['=>', 0, [], shared]]]
+        assertEq(assertOk(tryStringify(both)), 'export default [[],()=>[]];')
+        assertEq(assertOk(tryFunctionText(['=>', 0, [], both])), '()=>[[],()=>[]]')
+        assertEq(assertOk(tryFunctionText(['=>', 0, [shared], ['[]', [shared, ['frame', 0]]]])), '()=>[[],$0]')
+        assertEq(assertOk(tryModuleStringify(['{}', [[':', 'f', both]]])), 'export const f=[[],()=>[]];')
     },
     namedExports: {
         roundTrip: () => {

@@ -153,14 +153,17 @@ export const proof = {
             const a = ['arg', 0]
             assertStructurallySame(scoped(['=>', 1, [], ['?:', ['<', a, 10], call(['+', a, a]), a]]), ["Ok(A::static_function(|_self, _args| {","    let mut _b261: Any<A> = _args.argument(0);","    '_loop6: while Any::<A>::to_boolean(&{","        let _b262: Any<A> = _b261.clone();","        (Any::lt(_b262.clone(), f64_any(0x4024000000000000)))?","    }) {","        let _b259: Any<A> = _b261.clone();","        let _b263: Any<A> = (_b259.clone() + _b259.clone())?;","        _b261 = _b263.clone();","    }","    let _b260: Any<A> = _b261;","    Ok(_b260.clone())","}, 1, Array::default(), Some(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return $2<10;})()){const $3=$1;const $4=$3+$3;$1=$4;}return $1;}\")).to_any())"])
         },
-        // the recognizer is asked of the function's own table: a fragment
-        // that has none — a slot shared with the body, across the
-        // function's own boundary — is no loop, and a comma around the
-        // body holding the `?:` alone is the loop's body
+        // the recognizer is asked of the function's own table: a slot the
+        // body shares, across the function's own boundary, is the body's
+        // own node there, and a comma around the body holding the `?:`
+        // alone is the loop's body
         table: () => {
             /** @type {Exp} */
             const s = ['[]', [1]]
-            assertEq(scope(['=>', 1, [s], ['?:', s, call(1), ['arg', 0]]])[0], 'error')
+            assertEq(scope(['=>', 1, [s], ['?:', s, call(1), ['arg', 0]]])[0], 'ok')
+            // a fragment the analysis refuses has no table
+            assertEq(scope(['=>', 0.5, [], 1])[0], 'error')
+            assertEq(nodeExpr(['=>', 0.5, [], 1])[0], 'error')
             assertEq(scoped(['=>', 1, [], [',', [['?:', true, call(1), ['arg', 0]]]]])[2], "    '_loop5: while Any::<A>::to_boolean(&{")
         },
         /** Calling a recognized loop function preserves the function boundary. */
@@ -1161,6 +1164,13 @@ export const proof = {
     emptySequence: () => assertEq(printed([',', []]), 'Ok(Nullish::Undefined.to_any())'),
     fragmentBoundary: () => {
         assertEq(printedWith([[['[]', []], 'unused']])(1), 'f64_any(0x3ff0000000000000)')
+        // A supplied binding is the fragment's own occurrence of the node,
+        // wherever a function body's occurrence of it comes in the walk.
+        /** @type {Exp} */
+        const x = ['[]', []]
+        const made = 'A::static_function(|_self, _args| { Ok(Array::default().to_any()) }, 0, Array::default(), Some("()=>[]")).to_any()'
+        assertEq(printedWith([[x, 'shared_x']])(['[]', [['=>', 0, [], x], x]]), `[${made}, shared_x].to_array().to_any()`)
+        assertEq(printedWith([[x, 'shared_x']])(['[]', [x, ['=>', 0, [], x]]]), `[shared_x, ${made}].to_array().to_any()`)
         assertEq(printed(['arg', 2]), 'args.argument(2)')
         assertEq(printed(['frame', 1]), 'A::frame(self_)[1].clone()')
         assertEq(printed(['rest']), 'rest.clone().to_any()')

@@ -545,6 +545,7 @@ export const proof = {
     admission: () => {
         assertEq(assertError(toFast(['arg', 0])), 'invalid fixed parameter index or scope')
         const node = /** @type {const} */ (['[]', []])
-        assertEq(assertError(toFast(['[]', [node, ['=>', 0, [], node]]])), 'a node shared across a function boundary')
+        // a node of two scopes is a node of each, and is admitted
+        assertOk(toFast(['[]', [node, ['=>', 0, [], node]]]))
     },
 }

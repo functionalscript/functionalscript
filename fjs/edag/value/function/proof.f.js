@@ -131,9 +131,9 @@ export const proof = {
             assertEq(template[1][0], operation)
             assertEq(template[1][2], left)
         },
-        // A function made by a body shares that body's code; with bodies
-        // of their own, the maker and what it made coexist in one closed
-        // value, which the analysis refuses of the value as made.
+        // A function made by a body shares that body's code, which the
+        // analysis reads in each; with bodies of their own, the maker and
+        // what it made share no node.
         nestedFunctions: () => {
             const inner = /** @type {const} */ (['[]', [['frame', 0], ['arg', 0]]])
             const template = /** @type {const} */ (['=>', 1, [['arg', 0]], inner])
@@ -141,7 +141,7 @@ export const proof = {
             const made = assertOk(func(1, [() => ok(data)], inner))
             const again = assertOk(func(1, [() => ok(data)], inner))
             const graph = /** @type {const} */ (['[]', [data, maker, made, again]])
-            assertEq(validateClosure(graph)[0], 'error')
+            assertEq(assertOk(validateClosure(graph)), graph)
             const [, [captured, ownMaker, ownMade, ownAgain]] = /** @type {readonly ['[]', readonly [EdagValue, Closure, Closure, Closure]]} */ (ownBodies(graph))
             assertStructurallySame(ownMaker[3], template)
             assertStructurallySame(ownMade[3], inner)
