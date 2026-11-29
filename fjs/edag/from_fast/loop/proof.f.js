@@ -6,7 +6,8 @@
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
-import { aggregateHelper, invocationAliases, namesBinding, readsEntryParameters, rootLoopOf, scalarHelper } from './module.f.js'
+import { aggregateHelper, aggregateWidth, invocationAliases, namesBinding, readsEntryParameters, rootLoopOf, scalarHelper } from './module.f.js'
+import { after, collisions } from '../../../js/ast/unique/module.f.js'
 import { dedup } from '../../../types/array/module.f.js'
 
 const parameter = { index: 0 }
@@ -65,15 +66,16 @@ export const proof = {
         assert(rootLoopOf(helper) !== null)
     },
     aggregateHelper: () => {
-        // Presentation indices deliberately coincide; the state, invocation
-        // input, result and captures keep separate resolved identities.
+        // The source's indices coincide, as a proof's fixture may; the
+        // helper's invocation input, state and result are bindings of its
+        // own, numbered from where the caller says.
         const first = /** @type {const} */ ({ index: 0 })
         const second = /** @type {const} */ ({ index: 0 })
         const local = /** @type {const} */ ({ index: 0 })
         const definition = /** @type {const} */ (['define', local, ['array', [['ref', second], ['ref', state], ['ref', first], ['ref', second]]], 'required'])
         const source = /** @type {Loop} */ ({ ...loop, parameters: [state, alias], initial: [1, 2], results: [result, other],
             body: { statements: [definition], exit: ['break', loopTarget, [['ref', local], ['ref', alias]]] } })
-        const helper = aggregateHelper(source)
+        const helper = aggregateHelper(source, 0x100)
         const packed = rootLoopOf(helper)
         assert(packed !== null)
         assertEq(helper.parameters.length, 1)
@@ -85,8 +87,9 @@ export const proof = {
         assertEq(packed.results.length, 1)
         const identities = /** @type {const} */ ([helper.parameters[0], packed.parameters[0], packed.results[0]])
         assertEq(dedup(identities).length, 3)
+        assertStructurallySame(identities.map(identity => identity.index), [0x100, 0x101, 0x102])
+        assertEq(aggregateWidth, 3)
         for (const identity of identities) {
-            assertEq(identity.index, loopTarget.index)
             assert(!source.parameters.includes(identity))
             assert(!source.results.includes(identity))
         }
@@ -101,9 +104,27 @@ export const proof = {
         ])
         assertEq(packed.body.statements[2], definition)
         assertStructurallySame(packed.body.exit, ['break', loopTarget, [['array', [['ref', local], ['ref', alias]]]]])
+        // by default after every binding the loop declares or reads
         const another = aggregateHelper(source)
         assert(another.target !== helper.target)
         assert(another.parameters[0] !== helper.parameters[0])
+        assertEq(another.parameters[0].index, after({ statements: [['loop', source]], exit: ['yield', []] }))
+    },
+    // A loop whose bindings are apart gets a helper whose own three are
+    // apart from them and from each other; numbered from a number the loop
+    // already has, as the helper once copied one, they collide.
+    helperBindingsAreItsOwn: () => {
+        const outer = /** @type {const} */ ({ index: 0 })
+        const count = /** @type {const} */ ({ index: 1 })
+        const total = /** @type {const} */ ({ index: 2 })
+        const sum = /** @type {const} */ ({ index: 3 })
+        const local = /** @type {const} */ ({ index: 4 })
+        const source = /** @type {Loop} */ ({ target: loopTarget, parameters: [count, total], initial: [0, 0], results: [sum],
+            body: { statements: [['define', local, ['+', ['ref', count], ['ref', outer]], 'required']], exit: ['break', loopTarget, [['ref', local]]] } })
+        const helper = aggregateHelper(source)
+        assertStructurallySame(collisions(['function', helper]), [])
+        assertStructurallySame([helper.parameters[0].index, ...(rootLoopOf(helper)?.parameters ?? []).map(binding => binding.index)], [5, 6])
+        assertStructurallySame(collisions(['function', aggregateHelper(source, 1)]), [1, 2])
     },
     aggregateResultSignatures: () => {
         // Every normal result is an aggregate, including zero and one result;

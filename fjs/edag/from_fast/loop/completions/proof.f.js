@@ -1,9 +1,11 @@
 /**
- * @import { BindingId, Block, Exit, Function as FastFunction, Loop, Statement, Value } from '../../../../js/ast/types.ts'
+ * @import { BindingId, Block, Exit, Function as FastFunction, Loop, LoopTarget, Statement, Value } from '../../../../js/ast/types.ts'
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../../../asserts/module.f.js'
-import { completeBlockTransfers, completeTransfers } from './module.f.js'
+import { completeBlockTransfers, completeBlockTransfersTask, completeTransfers, completeTransfersTask } from './module.f.js'
+import { after, collisions } from '../../../../js/ast/unique/module.f.js'
+import { bind, done, runFrom } from '../../../../js/ast/task/module.f.js'
 import { proof as terminalLoops } from '../../terminal_loops.proof.f.js'
 import { generate } from '../../../../types/array/module.f.js'
 
@@ -69,6 +71,34 @@ export const proof = {
         const foreignSource = containing(loopOf(body(['return', foreign, 6])))
         assertEq(completeTransfers(foreignSource, null), foreignSource)
     },
+    // Each completed loop's packet is a binding of its own: two loops of
+    // one block, two blocks completed in one run, and nothing shared with
+    // the bindings there were. Numbered from one the block has, as a packet
+    // once copied its loop's index, they collide.
+    everyPacketIsItsOwn: () => {
+        const first = /** @type {const} */ ({ kind: 'loop', index: 0 })
+        const second = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const a = /** @type {const} */ ({ index: 0 })
+        const b = /** @type {const} */ ({ index: 1 })
+        /** @type {(loop: LoopTarget, result: BindingId) => Statement} */
+        const returning = (loop, result) => ['loop', { target: loop, parameters: [], initial: [], results: [result],
+            body: body(['break', loop, [1]], [['if', [], true, body(['return', target, 7]), body(['yield', []])]]) }]
+        const source = fn(body(['return', target, ['array', [['ref', a], ['ref', b]]]], [returning(first, a), returning(second, b)]))
+        assertStructurallySame(collisions(['function', source]), [])
+        const normalized = completeTransfers(source, null)
+        assert(normalized !== source)
+        assertStructurallySame(collisions(['function', normalized]), [])
+        assertStructurallySame(collisions(['function', completeTransfers(source, null, 0)]), [0, 1])
+        // one run, one count: the second block's packets follow the first's
+        const [functions, next] = runFrom(bind(completeTransfersTask(source, null), one =>
+            bind(completeTransfersTask(source, null), two => done([one, two]))), 2)
+        assertEq(next, 6)
+        assertStructurallySame(functions.map(completed => firstLoop(completed).results[0].index), [2, 4])
+        // a block with no owner keeps its returns, and still takes its numbers
+        const [block, following] = runFrom(completeBlockTransfersTask(source.body), 2)
+        assertEq(block, source.body)
+        assertEq(following, 4)
+    },
     completionLayout: () => {
         const state = /** @type {const} */ ({ index: 0 })
         const initial = /** @type {Value} */ (['array', [4]])
@@ -93,7 +123,10 @@ export const proof = {
         assertEq(wrapped.initial, loop.initial)
         assertEq(wrapped.results.length, 1)
         const completion = wrapped.results[0]
-        assertEq(completion.index, loop.target.index)
+        // the packet is a binding of its own: numbered after the function's
+        // bindings, or from where the caller says
+        assertEq(completion.index, after(['function', source]))
+        assertEq(firstLoop(completeTransfers(source, null, 0x100)).results[0].index, 0x100)
         assert(completion !== output)
         assert(completion !== state)
         assertEq(wrapped.body.exit, loop.body.exit)

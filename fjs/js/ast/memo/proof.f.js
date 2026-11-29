@@ -8,7 +8,8 @@ import { identityAnalysis } from '../../../edag/analysis/module.f.js'
 import { memo } from '../../../edag/memo/module.f.js'
 import { toData } from '../../../edag/value/to_unknown/module.f.js'
 import { fromFast } from '../../../edag/from_fast/module.f.js'
-import { normalizeLazyReturns, normalizeMemo } from './module.f.js'
+import { normalizeLazyReturns, normalizeMemo, normalizeMemoTask } from './module.f.js'
+import { bind, done, runFrom } from '../task/module.f.js'
 import { collisions } from '../unique/module.f.js'
 import { proof as deferredReturns } from '../../../edag/from_fast/lazy_returns/proof.f.js'
 import { proof as initializerLoops } from '../../../edag/from_fast/initializer_loop_cells/proof.f.js'
@@ -147,6 +148,11 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(collisions(lifted), [])
         assertEq(evaluate(yielded(['()', ['function', { target: functionTarget, parameters: [], rest: null, self: null,
             captures: [], body: lifted }], []])), 8)
+        // as a task of a caller's run, two blocks share one count
+        const [pair, next] = runFrom(bind(normalizeMemoTask(exposed), one => bind(normalizeMemoTask(exposed), two => done([one, two]))), 0x100)
+        assertStructurallySame(collisions(body(['yield', []], pair.flatMap(block => block.statements))).filter(index => index >= 0x100), [])
+        assert(next > 0x100)
+        assertEq(runFrom(normalizeMemoTask(body(['yield', []])), 7)[1], 7)
         // where the input's bindings share an index, the pass's are still
         // apart from one another: only the input's index repeats
         assertStructurallySame(collisions(normalizeMemo(crossing(['?.', ref(lazy), 'length']))), [0])
