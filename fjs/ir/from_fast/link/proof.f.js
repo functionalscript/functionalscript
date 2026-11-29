@@ -15,8 +15,8 @@ import {
     add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, own, trap, true_, trunc_sat, u, variant,
 } from '../../module.f.js'
 import { any, builder, l0, memory, object, ref, string, units } from '../../l0/module.f.js'
-import { module as anyModule, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
-import { iface as heapIface, module as releaseHeap } from '../../runtime/heap/module.f.js'
+import { checkedWithHeap, module as anyModule, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
+import { counted as countedHeap, iface as heapIface, module as releaseHeap } from '../../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 import { module as stringModule } from '../../runtime/string/ir.f.js'
 import { sourceOf } from '../testlib.f.js'
@@ -457,6 +457,14 @@ export const proof = {
         const needsMemory = assertOk(linkHeap(releaseHeap)(withHeapAny))
         assert(needsMemory.imports.find(([k]) => k === 'Memory') !== undefined)
         assert(withHeapAny.imports.find(([k]) => k === 'Memory') === undefined)
+        // checkedWithHeap reaches Heap.type_of; the release arena has none.
+        const checked = assertOk(linkAny(checkedWithHeap)({
+            imports: l0,
+            functions: [['f', fn([], f64, lit(f64c, 1))]],
+            exports: ['f'],
+        }))
+        assertEq(assertError(linkHeap(releaseHeap)(checked)), 'the Heap arena has no type_of')
+        assertOk(checkPlain(assertOk(linkHeap(countedHeap)(checked))))
     },
     linkCrossing: () => {
         assertEq(linkedCrossingName('push'), 'cross.push')

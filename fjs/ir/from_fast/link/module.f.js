@@ -309,8 +309,10 @@ export const linkedHeapName = name => `heap.${name}`
  * rewrites every `Heap.*` call and constant to a linked name `heap.alloc`,
  * and merges the bodies of the arena that the program reaches. The program
  * must already define Any and import Heap (after `linkAny` of a withHeap
- * Any). A program that imports no `Heap`, that does not define Any, or
- * whose own name collides with a reached linked name, is refused.
+ * Any). A program that imports no `Heap`, that does not define Any, whose
+ * own name collides with a reached linked name, or whose reached `Heap`
+ * members the arena does not define (checked Any needs `type_of`; the
+ * release arena has none), is refused.
  *
  * @type {(heapModule: Module) => (program: Module) => Result<Module, string>}
  */
@@ -318,6 +320,27 @@ export const linkHeap = heapModule => program => {
     if (definedBy(program) !== 'Any') { return error('the program does not define Any') }
     if (program.imports.find(([k]) => k === 'Heap') === undefined) {
         return error('the program imports no Heap')
+    }
+    const arena = [
+        ...heapModule.functions.map(([k]) => k),
+        ...(heapModule.constants ?? []).map(([k]) => k),
+    ]
+    // Heap members the program still calls or reads (Any's hooks after
+    // linkAny, String bodies, the program's own). Refuse an arena that
+    // lacks one — checkedWithHeap needs type_of; release has none.
+    /** @type {readonly string[]} */
+    let needed = []
+    const note = renamed((module, name) => {
+        if (module === 'Heap' && !needed.includes(name)) {
+            needed = [...needed, name]
+        }
+        return null
+    })
+    for (const [, f] of program.functions) { note(f.body) }
+    for (const [, c] of program.constants ?? []) { note(c.value) }
+    const missing = needed.find(name => !arena.includes(name))
+    if (missing !== undefined) {
+        return error(`the Heap arena has no ${missing}`)
     }
     const withoutHeap = program.imports.filter(([k]) => k !== 'Heap')
     const memoryImport = heapModule.imports.find(([k]) => k === 'Memory')
