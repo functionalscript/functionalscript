@@ -130,7 +130,8 @@ each variant does:
 | `park(box)`: keep an owned **opaque** box (short / NaNVM string bits, and later non-IR forms) in that same table without IR address validation | puts the bits in the root table; no tag / live-block check | the same | the same |
 | `unroot(i)`: hand back the boxed reference of entry `i` | frees the entry; answers that same box | the same | the same |
 | `enter()` / `leave()` | count host call depth | the same | the same; outermost `leave` recounts only if pending |
-| `recover()` | clears the thrown value; marks pending (or outermost recounts) | the same | recounts from the roots when outermost |
+| `note_throw()` | snapshot admit counter as throw-time `at` | the same | the same |
+| `recover()` | revoke `mark+1..=at` (noted `at`, else admits now); marks pending (or outermost recounts) | the same | recounts from the roots when outermost |
 
 H3 still links address-only `alloc` / `dup(p)` / `drop(p)` / `free(p)`;
 the widenings above are H4's contract
@@ -410,16 +411,19 @@ every **IR** root in it ([A caught throw](#a-caught-throw)); parked
 non-IR boxes are not IR mark roots. Admissions take a monotonic **admit
 id**; Heap `enter` pushes the current admit counter as a birth mark (as
 NaNVM pushes `s.births`); Heap `leave` pops without revoking; a throw
-captures throw-time `at` (as NaNVM's `throw` does); Heap `recover`
-(same host bracket as NaNVM `recover`) **revokes** every slot whose
-admit id is in **`mark+1..=at`** — including admissions from completed
-nested calls under an abandoned outer `enter`, but **not** admissions
-made after `at` (for example a root created while materializing the
-thrown value with `thrown()` before `recover`) — so a parked NaNVM box
-cannot outlive the handle NaNVM just freed, while a prior successful
-sibling call's retained parks (admit id ≤ the new enter's mark) and the
-thrown value's admission stay live
+calls Heap **`note_throw`**, which snapshots throw-time `at` (as NaNVM's
+`throw` does); Heap `recover` (same host bracket as NaNVM `recover`)
+**revokes** every slot whose admit id is in **`mark+1..=at`** — including
+admissions from completed nested calls under an abandoned outer `enter`,
+but **not** admissions made after `at` (for example a root created while
+materializing the thrown value with `thrown()` before `recover`) — so a
+parked NaNVM box cannot outlive the handle NaNVM just freed, while a
+prior successful sibling call's retained parks (admit id ≤ the new
+enter's mark) and the thrown value's admission stay live
 ([h4.md choice 3](./h4.md#3-what-the-root-table-stores)).
+`String.unroot` of a parked **NaNVM** box must **refresh birth** under
+the current enter, not reseal the stored bits
+([h4.md](./h4.md#3-what-the-root-table-stores)).
 
 ## A caught throw
 
@@ -459,6 +463,11 @@ and the runtime's own. The thrown value and a call's result are handles by
 then.
 The recount:
 
+0. **persists prior free/live** for every block (a bit, or membership on a
+   free list / retired), **before** any count is cleared — otherwise step 1
+   makes already-free and newly unreachable blocks look the same when tags
+   must advance
+   ([h4.md choice 4](./h4.md#4-how-the-debug-tag-reaches-the-box));
 1. sets the count of every block to 0;
 2. walks from the roots with its own work list, adds 1 for each reference
    that it meets, and queues an object the first time it reaches it;
@@ -470,10 +479,11 @@ The recount:
    page's count. A retired block is passed over, and a page left with no
    used block goes where a free would send it. In debug/test builds the
    sweep **advances (or retires) the tag of each block it newly
-   reclaims** — the same step an explicit `free` would take — so a stale
-   box cannot pass `check` after recovery reuse. Blocks that were already
-   free before step 1 (count already 0, already on a list, or retired) are
-   only put back on their list; their tags are not advanced again.
+   reclaims** — using the step-0 snapshot so already-free blocks are not
+   advanced again — the same step an explicit `free` would take, so a
+   stale box cannot pass `check` after recovery reuse. (Equivalent:
+   advance tags in a phase that still has prior free/live, then zero and
+   rebuild.)
 
 It is exact and costs nothing on the normal path. A recovered throw costs
 about one mark and sweep of the heap. It needs what every counting variant
