@@ -48,7 +48,8 @@ const loops = fn => fn.body.statements.some(statement => statement[0] === 'loop'
 /** The selected recursive call reads this invocation's fresh self binding. @type {(fn: PreparedFunction, previous: BindingId) => void} */
 const preparedSelfCall = (fn, previous) => {
     assert(fn.self !== null && fn.self !== previous)
-    assertEq(fn.self.index, previous.index)
+    // the fresh self has a number of its own
+    assert(fn.self.index !== previous.index)
     const exit = fn.body.exit
     assert(exit[0] === 'return')
     assertEq(exit[1], fn.target)

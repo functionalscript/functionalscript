@@ -414,16 +414,22 @@ const valueTask = (source, destination, owner, permitted) => call(() => {
 })
 
 /**
+ * {@link liftReturns} as a task of the caller's run: the bindings made are
+ * numbered from the run's supply, so a pass that makes bindings of its own
+ * around this one shares one count with it.
+ * @type {(block: Block, owner: FunctionTarget) => Task<Block>}
+ */
+export const liftReturnsTask = (block, owner) =>
+    bind(blockTask(valueTask, block, { owner, operand: false, loops: null, permitted: [] }, 'none'), result => done(result.lifted ? result.block : block))
+
+/**
  * Normalize required and loop-entry initializers, return/transfer payloads and statement results.
  * No owning return to expose means no change to the input block identity.
  * The bindings made are numbered from `next`, by default after every
  * binding the block declares or reads.
  * @type {(block: Block, owner: FunctionTarget, next?: number) => Block}
  */
-export const liftReturns = (block, owner, next = after(block)) => {
-    const [result] = runFrom(blockTask(valueTask, block, { owner, operand: false, loops: null, permitted: [] }, 'none'), next)
-    return result.lifted ? result.block : block
-}
+export const liftReturns = (block, owner, next = after(block)) => runFrom(liftReturnsTask(block, owner), next)[0]
 
 /** The final normal result belongs directly to this function return. @type {(block: Block, owner: FunctionTarget) => Block} */
 const returnedBlock = (block, owner) => block.exit[0] === 'yield' && block.exit[1].length === 1
@@ -465,20 +471,26 @@ export const liftValueReturns = (value, destination, owner, permitted = [], next
     runFrom(valueTask(value, destination, owner, permitted), next)[0]
 
 /**
+ * {@link _exposeOperands} as a task of the caller's run, its bindings
+ * numbered from the run's supply as {@link liftReturnsTask}'s are.
+ * @type {(source: Operator<Value>, destination: BindingId, owner: FunctionTarget | null) => Task<_Value>}
+ */
+export const _exposeOperandsTask = (source, destination, owner) => {
+    if (source[0] === '.' || source[0] === '?.' || source[0] === '?.()') {
+        return chainTask(valueTask, source, destination, owner, [], true)
+    }
+    if (source[0] === '()' && source[1] instanceof Array && source[1][0] === '.' && source[1].length === 3) {
+        const member = source[1]
+        return chainTask(valueTask, ['.', member[1], member[2], ['|()', source[2]]], destination, owner, [], true)
+    }
+    return eagerTask(valueTask, source, destination, owner, [], true)
+}
+
+/**
  * Make one operation's evaluation regions explicit before threading normal or
  * returning deferred demands. Nested operands retain their lifting boundary.
  * The bindings made are numbered from `next`.
  * @type {(source: Operator<Value>, destination: BindingId, owner: FunctionTarget | null, next?: number) => { readonly statement: Statement | null, readonly value: Value, readonly normal: boolean, readonly callee: boolean }}
  */
-export const _exposeOperands = (source, destination, owner, next = afterValue(source, destination)) => {
-    /** @type {(task: Task<_Value>) => _Value} */
-    const run = task => runFrom(task, next)[0]
-    if (source[0] === '.' || source[0] === '?.' || source[0] === '?.()') {
-        return run(chainTask(valueTask, source, destination, owner, [], true))
-    }
-    if (source[0] === '()' && source[1] instanceof Array && source[1][0] === '.' && source[1].length === 3) {
-        const member = source[1]
-        return run(chainTask(valueTask, ['.', member[1], member[2], ['|()', source[2]]], destination, owner, [], true))
-    }
-    return run(eagerTask(valueTask, source, destination, owner, [], true))
-}
+export const _exposeOperands = (source, destination, owner, next = afterValue(source, destination)) =>
+    runFrom(_exposeOperandsTask(source, destination, owner), next)[0]
