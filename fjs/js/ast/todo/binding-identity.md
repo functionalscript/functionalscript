@@ -157,14 +157,23 @@ done.
         `liftReturnsTask`) in the same run, so one count covers both. The
         fresh self and a recipe no longer copy an index.
   - [ ] The other callers of `returns` give it fragments and no start:
-        `sugar` calls `_exposeOperands`, and `edag/from_fast` calls
-        `liftReturns` once for each function. Two calls can number alike
-        until each caller counts across its calls, which is its own step.
+        `edag/from_fast` calls `liftReturns` once for each function. Two
+        calls can number alike until the caller counts across its calls,
+        which is its own step.
   - [ ] The callers of `memo` count for themselves: `prepare` numbers its
         slots after the tree it was given and calls `_freshSelf` and
         `normalizeLazyReturns` for each function, and `edag/from_fast`
         calls `normalizeMemo` for each block. A number `memo` takes in one
         call can be one its caller, or another call, takes too.
+  - [x] `fjs/js/ast/sugar`: one count runs through a normalization, given
+        to each function as `next` and answered with its result. It starts
+        after the source's own bindings, and `sugar` passes it to
+        `_exposeOperands`. `sugar/logical` takes its binding from the
+        caller; `edag/from_fast/source` still calls it without one.
+  - [ ] `fjs/js/ast/sugar/pattern`: a pattern's ids are numbered from `0`
+        for each pattern. They are the parser's source bindings, read by
+        `sugar` and never placed in what it makes, so they belong to the
+        parser's step.
   - [ ] `fjs/js/ast/prepare/joins`: `_immutableJoin` copies the index of
         the join's result into a new binding and is given no count.
   - [ ] `fjs/edag/from_fast/loop/owning`: it gives the transition a copy
