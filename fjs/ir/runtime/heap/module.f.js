@@ -214,13 +214,15 @@ const rounded = k => if_(eq(k, n(0n)), n(8n), and(add(k, n(7n)), n(0xFFFF_FFF8n)
  */
 const metaStarted = (meta, then) =>
     let_('capacity', memoryOf('store32', [or(meta, n(0x10n)), n(rootsCapacity)]), () =>
-        loop('slot', [['i', int(0n, rootsCapacity), n(0n)]], i =>
-            if_(lt(i, n(rootsCapacity)),
-                let_('slot', add(add(meta, n(0x20n)), shl(i, n(4n))), slot =>
-                    let_('linked', memoryOf('store32', [or(slot, n(0xCn)),
-                        if_(eq(add(i, n(1n)), n(rootsCapacity)), n(freeSentinel), add(i, n(1n)))]), () =>
-                        next('slot', [['i', add(i, n(1n))]]))),
-                then)))
+        // throwAt unset until note_throw; recover then uses admits now.
+        let_('throw.clear', memoryOf('store32', [or(meta, n(0xFBF0n)), n(0xFFFF_FFFFn)]), () =>
+            loop('slot', [['i', int(0n, rootsCapacity), n(0n)]], i =>
+                if_(lt(i, n(rootsCapacity)),
+                    let_('slot', add(add(meta, n(0x20n)), shl(i, n(4n))), slot =>
+                        let_('linked', memoryOf('store32', [or(slot, n(0xCn)),
+                            if_(eq(add(i, n(1n)), n(rootsCapacity)), n(freeSentinel), add(i, n(1n)))]), () =>
+                            next('slot', [['i', add(i, n(1n))]]))),
+                    then))))
 
 /**
  * The state that `init` evaluates: `pages` pages that the memory grows by,
@@ -368,18 +370,24 @@ const enterLeaveRecover = meta => {
                 if_(eq(len, n(0n)), misuse('leave at depth 0'),
                     let_('popped', memoryOf('store32', [marksLenAt, sub(len, n(1n))]), () =>
                         storeDepth(d, sub(depth, n(1n))))))))
+    /** @type {(mark: Term, at: Term, depth: Term) => Term} */
+    const afterAt = (mark, at, depth) => if_(eq(depth, n(0n)),
+        revokeSlots(mark, at, memoryOf('store32', [depthAt, n(0n)])),
+        revokeSlots(mark, at, storeRecoverDepth(sub(depth, n(1n)))))
     /** @type {(d: Term) => Term} */
     const recoverBody = d => let_('depth', and(d, n(0x7FFF_FFFFn)), depth =>
-        let_('at', memoryOf('load32', [throwAt]), at =>
-            let_('len', memoryOf('load32', [marksLenAt]), len =>
-                if_(eq(len, n(0n)),
-                    memoryOf('store32', [depthAt, n(0n)]),
-                    let_('idx', sub(len, n(1n)), idx =>
-                        let_('mark', memoryOf('load32', [and(or(marksBase, shl(idx, n(2n))), n(0xFFFF_FFFFn))]), mark =>
-                            let_('popped', memoryOf('store32', [marksLenAt, idx]), () =>
-                                if_(eq(depth, n(0n)),
-                                    revokeSlots(mark, at, memoryOf('store32', [depthAt, n(0n)])),
-                                    revokeSlots(mark, at, storeRecoverDepth(sub(depth, n(1n))))))))))))
+        let_('noted', memoryOf('load32', [throwAt]), noted =>
+            let_('at', if_(eq(noted, n(0xFFFF_FFFFn)), memoryOf('load32', [admitsAt]), noted), at =>
+                let_('throw.cleared', memoryOf('store32', [throwAt, n(0xFFFF_FFFFn)]), () =>
+                    let_('len', memoryOf('load32', [marksLenAt]), len =>
+                        if_(eq(len, n(0n)),
+                            memoryOf('store32', [depthAt, n(0n)]),
+                            let_('idx', sub(len, n(1n)), idx =>
+                                let_('mark', memoryOf('load32', [
+                                    and(or(marksBase, shl(idx, n(2n))), n(0xFFFF_FFFFn)),
+                                ]), mark =>
+                                    let_('popped', memoryOf('store32', [marksLenAt, idx]), () =>
+                                        afterAt(mark, at, depth))))))))))
     return [
         ['enter', fn([], unit, () => let_('d', memoryOf('load32', [depthAt]), enterBody))],
         ['leave', fn([], unit, () => let_('d', memoryOf('load32', [depthAt]), leaveBody))],

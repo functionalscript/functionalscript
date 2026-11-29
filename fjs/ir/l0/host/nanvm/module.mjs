@@ -298,8 +298,7 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
                 return v
             } catch (e) {
                 if (n.has_thrown() === 0) {
-                    // a misuse threw nothing: free what the call made, and end its mark
-                    irHeap?.note_throw()
+                    // Misuse: skip note_throw; recover uses admits-now.
                     n.recover()
                     irHeap?.recover()
                     prune()
@@ -348,7 +347,11 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         first,
         native: /** @type {NativeHost} */ (/** @type {unknown} */ (instance.exports)),
         has_thrown: () => n.has_thrown() === 0 ? 0 : 1,
-        thrown: n.thrown,
+        thrown: () => {
+            // Top-level testlib materializes before recover; snapshot first.
+            irHeap?.note_throw()
+            return n.thrown()
+        },
         trap: e => {
             // the text comes through memory, as bytes that the host reads do
             const len = n.trap_text_length()
@@ -359,7 +362,7 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
             return String.fromCharCode(...Array.from({ length: len }, (_, k) => view.getUint16(ptr + 2 * k, true)))
         },
         recover: () => {
-            irHeap?.note_throw()
+            // No note_throw: thrown() already noted, or misuse uses admits-now.
             const before = others()
             n.recover()
             irHeap?.recover()
@@ -369,6 +372,7 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         read,
         own,
         fail: value => {
+            irHeap?.note_throw()
             fail(value)
         },
         keep: () => {

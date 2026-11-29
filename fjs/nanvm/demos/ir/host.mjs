@@ -7,8 +7,9 @@
  * @module
  */
 
-import { nanvmHost } from '../../../ir/l0/host/nanvm/module.mjs'
+import { emitB, nanvmHost } from '../../../ir/l0/host/nanvm/module.mjs'
 import { host as nativeHost } from '../../../ir/native/host/module.mjs'
+import { bindIrHeap, emptyIrHeap } from '../../../ir/runtime/heap/bracket.mjs'
 import { layoutOf } from '../../../ir/wasm/layout.mjs'
 
 export { layoutOf }
@@ -17,7 +18,9 @@ export { layoutOf }
  * A ready IR program: compiled L0 + program modules, layout, and the export
  * to invoke. `invoke` makes a fresh NaNVM host and instance, then times only
  * the export call (plus host read/drop), matching the Rust→WASM path where
- * sample load sits outside the timed `run_sample`.
+ * sample load sits outside the timed `run_sample`. When the program exports
+ * Heap brackets (`heap.enter` / …), they are bound into the host so
+ * keep / nested calls / recover drive the linked heap.
  *
  * @type {(l0: WebAssembly.Module, program: WebAssembly.Module, exportName: string) => {
  *   readonly invoke: () => {
@@ -33,11 +36,13 @@ export const bindIr = (l0, program, exportName) => {
     const make = nanvmHost(l0)
     return {
         invoke: () => {
-            const h = make([], data, entries)
+            const irHeap = emptyIrHeap()
+            const h = make([], data, entries, emitB, irHeap)
             const { exports } = new WebAssembly.Instance(program, {
                 'fjs:l0': h.imports,
                 'fjs:l1-native': h.native ?? nativeHost(h.read, h.own, h.fail),
             })
+            bindIrHeap(irHeap, exports)
             if (typeof exports.init === 'function') { exports.init() }
             h.keep()
             const f = exports[exportName]

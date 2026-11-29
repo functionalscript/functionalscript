@@ -99,7 +99,7 @@ export const start = (pages, most) => {
         pending: false,
         admits: 0,
         marks: [],
-        throwAt: 0,
+        throwAt: null,
         rootsFree: 0,
         rootsLive: 0,
         roots: empty,
@@ -250,7 +250,7 @@ export const startCounted = (pages, most) => {
             pending: false,
             admits: 0,
             marks: [],
-            throwAt: 0,
+            throwAt: null,
             rootsFree: 0,
             rootsLive: 0,
             roots: empty,
@@ -389,9 +389,9 @@ export const noteThrow = a => ({ ...a, throwAt: a.admits })
  * @type {(a: Arena) => Arena}
  */
 export const recover = a => {
-    if (a.marks.length === 0) { return { ...a, pending: false } }
+    if (a.marks.length === 0) { return { ...a, pending: false, throwAt: null } }
     const mark = a.marks[Number(a.marks.length - 1)]
-    const at = a.throwAt
+    const at = a.throwAt === null ? a.admits : a.throwAt
     const depth = a.depth - 1
     const revoked = fold((/** @type {readonly [string, RootSlot]} */ e) => (/** @type {Arena} */ acc) => {
         const [key, slot] = e
@@ -404,6 +404,7 @@ export const recover = a => {
         depth,
         marks: a.marks.slice(0, -1),
         pending: depth === 0 ? false : true,
+        throwAt: null,
     }
 }
 
