@@ -1555,9 +1555,10 @@ const checkStage = (m, owned) => {
             : `${own}.${type}'s drop calls ${call} only as its last term, so at most once on each path`)
     }
     const checked = typed[1].map(withEffect(fails))
-    // A module function's `counts` is only the linker-produced Heap.alloc
-    // (`heap.alloc`): same shape as an interface's, never `dup`/`drop`, and
-    // never an authored alias — only that linked name may count `new`.
+    // A module function's `counts` is only linkHeap's Heap.alloc
+    // (`heap.alloc`): same shape as an interface's, never `dup`/`drop`.
+    // Only linkHeap writes this mark (by construction); checkPlain trusts
+    // the linked name and shape, and does not try to prove provenance.
     const miscounted = checked.find(([name, { result, fails: mayFail, counts }]) => {
         if (counts === undefined) { return false }
         if (counts !== 'new') { return true }
