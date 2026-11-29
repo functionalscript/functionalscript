@@ -240,6 +240,17 @@ export const proof = {
         assert(result[2][0] === s)
         agree(fn, result, [7])
     },
+    capturedOnceByValue: () => {
+        // one value is one capture whichever node holds it: `undefined`
+        // and a built-in spelled twice, a number and `NaN`; `0` and `-0`
+        // are two values, and two equal arrays are two
+        /** @type {Closure} */
+        const fn = ['=>', 1, [['undefined'], ['undefined'], ['Object.is'], ['Object.is'], 1, 1, NaN, NaN, 0, -0, ['[]', []], ['[]', []]],
+            ['[]', [['frame', 0], ['frame', 1], ['frame', 2], ['frame', 3], ['frame', 4], ['frame', 5], ['frame', 6], ['frame', 7], ['frame', 8], ['frame', 9], ['frame', 10], ['frame', 11], ['arg', 0]]]]
+        const result = closure(fn)
+        same(result, ['=>', 1, [['undefined'], ['Object.is'], 1, NaN, 0, -0, ['[]', []], ['[]', []]],
+            ['[]', [['frame', 0], ['frame', 0], ['frame', 1], ['frame', 1], ['frame', 2], ['frame', 2], ['frame', 3], ['frame', 3], ['frame', 4], ['frame', 5], ['frame', 6], ['frame', 7], ['arg', 0]]]])
+    },
     capturedOnceNested: () => {
         // a function the body makes reads the one slot twice, and its other
         // slots, a primitive and a node, stay

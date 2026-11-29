@@ -48,6 +48,7 @@ import { empty as none } from '../../types/ref_map/module.f.js'
 import { ok, unwrap } from '../../types/result/module.f.js'
 import { identityAnalysis, operandsOf, ownOperandsOf, restoreNode } from '../analysis/module.f.js'
 import { eachWith } from '../memo/module.f.js'
+import { is } from '../value/semantics/module.f.js'
 
 /**
  * The expression built for an entry. It may be `null`, a node evaluated to
@@ -362,7 +363,10 @@ const values = fn => {
  */
 const once = values((seen, fn) => {
     const [, length, slots, body] = fn
-    const merged = single(length, slots.map((value, i) => value instanceof Array ? slots.indexOf(value) : i), body)
+    // by SameValue, never by which node holds the value: `undefined` and
+    // a built-in are one value however many nodes spell them, and `0` and
+    // `-0` are two
+    const merged = single(length, slots.map(value => slots.findIndex(other => is(other, value))), body)
     return [seen, merged === null ? fn : ['=>', length, merged[0].map(i => slots[Number(i)]), merged[1]]]
 })
 
