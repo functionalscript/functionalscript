@@ -5,8 +5,11 @@
  * merges a program with the bodies of L1 that it reaches, `linkAny`, which
  * merges Any's IR module the same way so scalar ops become the program's
  * own functions ([checkpoint 4e](../../../../doc/sasha-gil/ir/runtime-in-ir.md)),
- * `linkString`, which merges String's short-path `length` / `unit` after
- * Any ([short-strings.md](../../../../doc/sasha-gil/ir/short-strings.md) S3),
+ * `linkString`, which merges String's IR path after Any
+ * ([short-strings.md](../../../../doc/sasha-gil/ir/short-strings.md) S3;
+ * [long-strings.md](../../../../doc/sasha-gil/ir/long-strings.md) H3d),
+ * `linkHeap`, which merges a Heap arena after String
+ * ([crossing.md](../../../../doc/sasha-gil/ir/crossing.md) H3d),
  * `linkCrossing`, which wraps each place a value crosses into NaNVM so a
  * long IR string becomes a NaNVM string
  * ([crossing.md](../../../../doc/sasha-gil/ir/crossing.md)),
@@ -201,8 +204,11 @@ export const linkAny = any => program => {
     const withoutAny = program.imports.filter(([k]) => k !== 'Any')
     const refImport = any.imports.find(([k]) => k === 'Ref')
     if (refImport === undefined) { return error('Any imports no Ref') }
+    // Imports that Any needs and the program does not yet have: Ref, and Heap
+    // where Any's hooks count references into the IR heap (H3a / H3d).
+    const needed = any.imports.filter(([k]) => withoutAny.find(([j]) => j === k) === undefined)
     /** @type {Module['imports']} */
-    const imports = withoutAny.find(([k]) => k === 'Ref') !== undefined ? withoutAny : [refImport, ...withoutAny]
+    const imports = [...needed, ...withoutAny]
     /** The hooks that a module which defines `any` must hold. */
     const hooks = any.defines.types.flatMap(([, d]) => [d.kind, d.dup, d.drop].flatMap(x => x === undefined ? [] : [x]))
     const m = merged({ prefix: linkedAnyName, redirect: module => module === 'Any', roots: hooks })(any, program)
@@ -224,24 +230,33 @@ export const linkAny = any => program => {
 export const linkedStringName = name => `string.${name}`
 
 /**
- * String ops that the short path replaces. Allocators and the rest stay
- * L0 imports; the long miss of length/unit still calls `String.*`.
+ * String ops that an IR String module may take over. Allocators stay L0
+ * imports; a short-only module exports length/unit, and the heap module
+ * also exports concat/substring ([crossing.md](../../../../doc/sasha-gil/ir/crossing.md) H3d).
  *
  * @type {readonly string[]}
  */
-const stringShortOps = ['length', 'unit']
+const stringOps = ['length', 'unit', 'concat', 'substring']
 
 /**
- * A program that links String's short-path IR
- * ([short-strings.md](../../../../doc/sasha-gil/ir/short-strings.md) S3):
+ * A program that links a String IR module
+ * ([short-strings.md](../../../../doc/sasha-gil/ir/short-strings.md) S3;
+ * [long-strings.md](../../../../doc/sasha-gil/ir/long-strings.md) H3d):
  * keeps the `String` import for the long miss and for allocators, rewrites
- * every call `String.length` / `String.unit` of the program to a linked
- * name `string.length`, and merges the bodies of String that the program
+ * every call of an op that the String module exports to a linked name
+ * `string.length`, and merges the bodies of String that the program
  * reaches. String's own bodies keep their `String.*` imports, which are the
- * long miss. The program must already define Any (after `linkAny`);
- * String's standalone module defines Any only so its bodies may `unseal`
- * under check. A program that imports no `String`, that does not define
- * Any, or whose own name collides with a reached linked name, is refused.
+ * long miss (or, for the heap module, NaNVM's path). The program must
+ * already define Any (after `linkAny`); String's standalone module defines
+ * Any only so its bodies may `unseal` under check. Imports the String
+ * module needs that the program lacks (Memory, Units, and any helper its
+ * bodies call) are taken from the String module, as {@link linkHeap} does
+ * for arena imports — never a different canonical interface. A heap
+ * String (`stringWithHeap`) must come after `linkAny` of a withHeap Any:
+ * the one caller always passes those matched modules, and that construction
+ * supplies the Heap import and the hooks that classify IR-string boxes.
+ * A program that imports no `String`, that does not define Any, or whose
+ * own name collides with a reached linked name, is refused.
  *
  * @type {(stringModule: Module) => (program: Module) => Result<Module, string>}
  */
@@ -250,15 +265,115 @@ export const linkString = stringModule => program => {
     if (program.imports.find(([k]) => k === 'String') === undefined) {
         return error('the program imports no String')
     }
+    // Heap String bodies call Heap.alloc; after linkAny(withHeap) the
+    // program already imports Heap. Refuse a missing import — do not
+    // inspect Any's hook bodies (matched modules arrive by construction).
+    if (stringModule.imports.find(([k]) => k === 'Heap') !== undefined
+        && program.imports.find(([k]) => k === 'Heap') === undefined) {
+        return error('the program imports no Heap')
+    }
+    const redirected = stringOps.filter(name => stringModule.exports.includes(name))
     const m = merged({
         prefix: linkedStringName,
-        redirect: (module, name, use) => module === 'String' && use === 'call' && stringShortOps.includes(name),
+        redirect: (module, name, use) => module === 'String' && use === 'call' && redirected.includes(name),
         roots: [],
     })(stringModule, program)
-    return m[0] === 'error' ? m : ok({
-        imports: program.imports,
+    if (m[0] === 'error') { return m }
+    // String-module imports the program lacks (Memory, Units, Metrics, …):
+    // keep the program's entry when present, otherwise take the module's.
+    const fromString = stringModule.imports.filter(([k]) =>
+        program.imports.find(([j]) => j === k) === undefined)
+    /** @type {Module['imports']} */
+    const imports = [...fromString, ...program.imports]
+    return ok({
+        imports,
         defines: /** @type {NonNullable<Module['defines']>} */ (program.defines),
         ...m[1],
+        exports: program.exports,
+    })
+}
+
+/** The name of a Heap function or constant in a program that links it: `heap.alloc`. @type {(name: string) => string} */
+export const linkedHeapName = name => `heap.${name}`
+
+/**
+ * A program that links a Heap arena
+ * ([crossing.md](../../../../doc/sasha-gil/ir/crossing.md) H3d): drops the
+ * `Heap` import, keeps the program's other imports and adds any the arena
+ * needs that the program lacks (Memory, and any helper the arena calls),
+ * rewrites every `Heap.*` call and constant to a linked name `heap.alloc`,
+ * and merges the bodies of the arena that the program reaches. The program
+ * must already define Any and import Heap (after `linkAny` of a withHeap
+ * Any). A program that imports no `Heap`, that does not define Any, whose
+ * own name collides with a reached linked name, or whose reached `Heap`
+ * calls/reads the arena does not define as the same kind of member
+ * (checked Any needs a `type_of` function; a constant named `alloc` does
+ * not satisfy a `Heap.alloc` call), is refused.
+ *
+ * @type {(heapModule: Module) => (program: Module) => Result<Module, string>}
+ */
+export const linkHeap = heapModule => program => {
+    if (definedBy(program) !== 'Any') { return error('the program does not define Any') }
+    if (program.imports.find(([k]) => k === 'Heap') === undefined) {
+        return error('the program imports no Heap')
+    }
+    const arenaFns = heapModule.functions.map(([k]) => k)
+    const arenaConsts = (heapModule.constants ?? []).map(([k]) => k)
+    // Heap members the program still calls or reads (Any's hooks after
+    // linkAny, String bodies, the program's own). Refuse an arena that
+    // lacks the matching kind of member — a function call needs a
+    // function, a constant read needs a constant.
+    /** @type {(t: Term) => readonly (readonly ['call' | 'constant', string])[]} */
+    const heapUses = t => [
+        ...(t[0] === 'call' && t[1] === 'Heap' ? /** @type {const} */ ([['call', t[2]]]) : []),
+        ...(t[0] === 'constant' && t[1] === 'Heap' ? /** @type {const} */ ([['constant', t[2]]]) : []),
+        ...terms(t).flatMap(heapUses),
+    ]
+    const raw = [
+        ...program.functions.flatMap(([, f]) => heapUses(f.body)),
+        ...(program.constants ?? []).flatMap(([, c]) => heapUses(c.value)),
+    ]
+    /** @type {readonly (readonly ['call' | 'constant', string])[]} */
+    const needed = raw.filter((item, i) =>
+        raw.findIndex(([u, n]) => u === item[0] && n === item[1]) === i)
+    const missing = needed.find(([use, name]) =>
+        !(use === 'constant' ? arenaConsts.includes(name) : arenaFns.includes(name)))
+    if (missing !== undefined) {
+        const [use, name] = missing
+        return error(use === 'constant'
+            ? `the Heap arena has no constant ${name}`
+            : `the Heap arena has no ${name}`)
+    }
+    const withoutHeap = program.imports.filter(([k]) => k !== 'Heap')
+    // Arena imports the program lacks (Memory, Metrics, …): keep the
+    // program's entry when present, otherwise take the arena's.
+    const fromArena = heapModule.imports.filter(([k]) =>
+        withoutHeap.find(([j]) => j === k) === undefined)
+    /** @type {Module['imports']} */
+    const imports = [...fromArena, ...withoutHeap]
+    const m = merged({
+        prefix: linkedHeapName,
+        redirect: module => module === 'Heap',
+        roots: [],
+    })(heapModule, program)
+    if (m[0] === 'error') { return m }
+    // The Heap interface's alloc counts new; the arena bodies do not carry that
+    // mark (standalone proofs call alloc for raw addresses). Once the arena's
+    // alloc is linked, a seal of a counted string may take its bits, so the
+    // flag moves with it. A program function already named `heap.alloc` that
+    // stayed because Heap.alloc was never reached must not get the mark.
+    const alloc = linkedHeapName('alloc')
+    const allocReached = needed.some(([use, name]) => use === 'call' && name === 'alloc')
+    /** @type {Module['functions']} */
+    const functions = !allocReached ? m[1].functions
+        : m[1].functions.map(([k, f]) => k === alloc
+            ? /** @type {const} */ ([k, { ...f, counts: /** @type {const} */ ('new') }])
+            : /** @type {const} */ ([k, f]))
+    return ok({
+        imports,
+        defines: /** @type {NonNullable<Module['defines']>} */ (program.defines),
+        ...m[1],
+        functions,
         exports: program.exports,
     })
 }

@@ -1,7 +1,7 @@
 /**
  * Proofs of [how a program links L1](./module.f.js): the linked names, the
  * names that a term calls or reads, `link`, `linkAny`, `linkString`,
- * `linkCrossing` and `errorTable`.
+ * `linkHeap`, `linkCrossing` and `errorTable`.
  *
  * @module
  *
@@ -15,11 +15,13 @@ import {
     add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, own, trap, true_, trunc_sat, u, variant,
 } from '../../module.f.js'
 import { any, builder, l0, memory, object, ref, string, units } from '../../l0/module.f.js'
-import { module as anyModule } from '../../runtime/any/module.f.js'
+import { checkedWithHeap, module as anyModule, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
+import { counted as countedHeap, iface as heapIface, module as releaseHeap } from '../../runtime/heap/module.f.js'
+import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 import { module as stringModule } from '../../runtime/string/ir.f.js'
 import { sourceOf } from '../testlib.f.js'
 import {
-    errorTable, link, linkAny, linkCrossing, linkString, linkedAnyName, linkedCrossingName, linkedName, linkedStringName, uses,
+    errorTable, link, linkAny, linkCrossing, linkHeap, linkString, linkedAnyName, linkedCrossingName, linkedHeapName, linkedName, linkedStringName, uses,
 } from './module.f.js'
 
 /**
@@ -360,6 +362,194 @@ export const proof = {
                 ['string.unit', { type: f64, value: lit(f64c, 0) }],
             ],
         })), 'string.unit is already a function or constant of the program')
+        // Heap String also redirects concat/substring and adds Memory/Units.
+        // Plain Any (no Heap) with a heap String is refused: bodies would call
+        // Heap.alloc with no import. Hook shape is not inspected — callers
+        // pass linkAny(withHeap) by construction.
+        assertEq(assertError(linkString(stringWithHeap)(withAny)), 'the program imports no Heap')
+        const withHeapAny = assertOk(linkAny(anyWithHeap)({
+            imports: l0,
+            functions: [
+                ['join', fn([['a', string], ['b', string]], string, (a, b) => call('String', 'concat', [a, b]))],
+                ['part', fn([['s', string], ['i', u(31)], ['j', u(31)]], string, (s, i, j) => call('String', 'substring', [s, i, j]))],
+            ],
+            exports: ['join', 'part'],
+        }))
+        assert(withHeapAny.imports.find(([k]) => k === 'Heap') !== undefined)
+        const heapLinked = assertOk(linkString(stringWithHeap)(withHeapAny))
+        assertStructurallySame(heapLinked.functions.find(([k]) => k === 'join')?.[1].body,
+            call('self', 'string.concat', [get('a'), get('b')]))
+        assertStructurallySame(heapLinked.functions.find(([k]) => k === 'part')?.[1].body,
+            call('self', 'string.substring', [get('s'), get('i'), get('j')]))
+        assert(heapLinked.functions.find(([k]) => k === 'string.concat') !== undefined)
+        assert(heapLinked.imports.find(([k]) => k === 'Memory') !== undefined)
+        assert(heapLinked.imports.find(([k]) => k === 'Units') !== undefined)
+        // Memory/Units come from the String module, not a different canonical entry.
+        assertStructurallySame(heapLinked.imports.find(([k]) => k === 'Memory'),
+            stringWithHeap.imports.find(([k]) => k === 'Memory'))
+        assertStructurallySame(heapLinked.imports.find(([k]) => k === 'Units'),
+            stringWithHeap.imports.find(([k]) => k === 'Units'))
+        // An alternate String Memory ABI is kept when the program has none.
+        const altMemory = /** @type {const} */ (['Memory', { ...memory[1], abi: 'test:alt-memory' }])
+        const altLinked = assertOk(linkString({
+            ...stringWithHeap,
+            imports: stringWithHeap.imports.map(i => i[0] === 'Memory' ? altMemory : i),
+        })(withHeapAny))
+        assertEq(altLinked.imports.find(([k]) => k === 'Memory')?.[1].abi, 'test:alt-memory')
+        // Short-only String needs neither Memory nor Units; a program that
+        // already imports them for its own calls keeps those imports.
+        const withMemory = assertOk(linkString(stringModule)({
+            ...withAny,
+            imports: [memory, units, ...withAny.imports],
+        }))
+        assert(withMemory.imports.find(([k]) => k === 'Memory') !== undefined)
+        assert(withMemory.imports.find(([k]) => k === 'Units') !== undefined)
+        // A helper the String module imports (besides Memory/Units) is carried too.
+        /** @type {Module['imports'][number]} */
+        const stringMetrics = ['Metrics', { abi: 'test:string-metrics', types: [], functions: [
+            ['note', { params: [], result: f64 }],
+        ] }]
+        const withStringMetrics = assertOk(linkString({
+            ...stringWithHeap,
+            imports: [...stringWithHeap.imports, stringMetrics],
+            functions: stringWithHeap.functions.map(([k, f]) => k === 'concat'
+                ? /** @type {const} */ ([k, { ...f, body: let_('ignored', call('Metrics', 'note', []), () => f.body) }])
+                : /** @type {const} */ ([k, f])),
+        })(withHeapAny))
+        assertStructurallySame(withStringMetrics.imports.find(([k]) => k === 'Metrics'), stringMetrics)
+        assertOk(checkPlain(withStringMetrics))
+    },
+    linkHeap: () => {
+        assertEq(linkedHeapName('alloc'), 'heap.alloc')
+        assertEq(assertError(linkHeap(releaseHeap)({
+            imports: l0,
+            functions: [],
+            exports: [],
+        })), 'the program does not define Any')
+        const withHeapAny = assertOk(linkAny(anyWithHeap)({
+            imports: l0,
+            functions: [
+                ['join', fn([['a', string], ['b', string]], string, (a, b) => call('String', 'concat', [a, b]))],
+            ],
+            exports: ['join'],
+        }))
+        assertEq(assertError(linkHeap(releaseHeap)({
+            ...withHeapAny,
+            imports: withHeapAny.imports.filter(([k]) => k !== 'Heap'),
+        })), 'the program imports no Heap')
+        const withString = assertOk(linkString(stringWithHeap)(withHeapAny))
+        const linked = assertOk(linkHeap(releaseHeap)(withString))
+        assert(linked.imports.find(([k]) => k === 'Heap') === undefined)
+        assert(linked.imports.find(([k]) => k === 'Memory') !== undefined)
+        assert(linked.functions.find(([k]) => k === 'heap.alloc') !== undefined)
+        assertEq(linked.functions.find(([k]) => k === 'heap.alloc')?.[1].counts, 'new')
+        // taken retries through place, so counts:`new` on alloc does not break growth.
+        assert(linked.functions.find(([k]) => k === 'heap.place') !== undefined)
+        assertOk(checkPlain(linked))
+        assert(linked.functions.find(([k]) => k === 'heap.dup') !== undefined)
+        // Heap.alloc in the linked string body becomes self.heap.alloc.
+        assert(uses(/** @type {NonNullable<ReturnType<typeof linked.functions.find>>} */ (
+            linked.functions.find(([k]) => k === 'string.concat')
+        )[1].body).includes('heap.alloc'))
+        assertEq(assertError(linkHeap(releaseHeap)({
+            ...withString,
+            functions: [
+                ...withString.functions,
+                ['heap.alloc', fn([], f64, lit(f64c, 0))],
+            ],
+        })), 'heap.alloc is already a function or constant of the program')
+        // Memory already present stays; a program that only reaches Heap.dup needs no alloc.
+        const hooksOnly = assertOk(linkHeap(releaseHeap)(assertOk(linkAny(anyWithHeap)({
+            imports: [['Heap', heapIface], memory, ...l0],
+            functions: [['f', fn([], f64, lit(f64c, 1))]],
+            exports: ['f'],
+        }))))
+        assert(hooksOnly.imports.find(([k]) => k === 'Heap') === undefined)
+        assert(hooksOnly.imports.find(([k]) => k === 'Memory') !== undefined)
+        assert(hooksOnly.functions.find(([k]) => k === 'heap.dup') !== undefined)
+        assert(hooksOnly.functions.find(([k]) => k === 'heap.alloc') === undefined)
+        // A program `heap.alloc` kept when Heap.alloc is never reached must not
+        // get counts:`new` (that mark is only for the linked arena allocator).
+        const ownAlloc = assertOk(linkHeap(releaseHeap)(assertOk(linkAny(anyWithHeap)({
+            imports: [['Heap', heapIface], memory, ...l0],
+            functions: [
+                ['f', fn([], f64, lit(f64c, 1))],
+                ['heap.alloc', fn([], u(32), lit(u(32), 0n))],
+            ],
+            exports: ['f'],
+        }))))
+        assertEq(ownAlloc.functions.find(([k]) => k === 'heap.alloc')?.[1].counts, undefined)
+        // Without Memory yet, linkHeap adds the arena's Memory import.
+        const needsMemory = assertOk(linkHeap(releaseHeap)(withHeapAny))
+        assert(needsMemory.imports.find(([k]) => k === 'Memory') !== undefined)
+        assert(withHeapAny.imports.find(([k]) => k === 'Memory') === undefined)
+        // A helper the arena imports (besides Memory) is carried too.
+        /** @type {Module['imports'][number]} */
+        const metrics = ['Metrics', { abi: 'test:metrics', types: [], functions: [
+            ['note', { params: [], result: f64 }],
+        ] }]
+        const withMetrics = assertOk(linkHeap({
+            ...releaseHeap,
+            imports: [...releaseHeap.imports, metrics],
+            functions: releaseHeap.functions.map(([k, f]) => k === 'alloc'
+                ? /** @type {const} */ ([k, { ...f, body: let_('ignored', call('Metrics', 'note', []), () => f.body) }])
+                : /** @type {const} */ ([k, f])),
+        })(withString))
+        assertStructurallySame(withMetrics.imports.find(([k]) => k === 'Metrics'), metrics)
+        assertOk(checkPlain(withMetrics))
+        // checkedWithHeap reaches Heap.type_of; the release arena has none.
+        const checked = assertOk(linkAny(checkedWithHeap)({
+            imports: l0,
+            functions: [['f', fn([], f64, lit(f64c, 1))]],
+            exports: ['f'],
+        }))
+        assertEq(assertError(linkHeap(releaseHeap)(checked)), 'the Heap arena has no type_of')
+        assertOk(checkPlain(assertOk(linkHeap(countedHeap)(checked))))
+        // A constant named alloc does not satisfy a Heap.alloc call.
+        /** @type {Module} */
+        const allocConstOnly = {
+            ...releaseHeap,
+            functions: releaseHeap.functions.filter(([k]) => k !== 'alloc'),
+            constants: [
+                ...(releaseHeap.constants ?? []),
+                /** @type {const} */ (['alloc', { type: u(32), value: lit(u(32), 0n) }]),
+            ],
+        }
+        assertEq(assertError(linkHeap(allocConstOnly)(withString)), 'the Heap arena has no alloc')
+        // A Heap constant read is collected; the arena must define it.
+        const readsState = assertOk(linkHeap(releaseHeap)({
+            ...withHeapAny,
+            functions: [
+                ...withHeapAny.functions,
+                ['at', fn([], u(32), () => constant('Heap', 'state'))],
+            ],
+            exports: [...withHeapAny.exports, 'at'],
+        }))
+        assert(readsState.constants?.find(([k]) => k === 'heap.state') !== undefined)
+        // A program constant that reads Heap is walked the same way.
+        const fromConst = assertOk(linkHeap(releaseHeap)({
+            ...withHeapAny,
+            constants: [['#at', { type: u(32), value: constant('Heap', 'state') }]],
+        }))
+        assert(fromConst.constants?.find(([k]) => k === 'heap.state') !== undefined)
+        // linkAny always writes constants: []; a program with no constants key
+        // still links (covers program.constants ?? []).
+        const { constants: _progConsts, ...noProgConsts } = withHeapAny
+        assertOk(linkHeap(releaseHeap)(noProgConsts))
+        // Missing Heap constant on the arena (including when it has no constants).
+        const wantsState = /** @type {Module} */ ({
+            ...withHeapAny,
+            functions: [
+                ...withHeapAny.functions,
+                ['at', fn([], u(32), () => constant('Heap', 'state'))],
+            ],
+            exports: [...withHeapAny.exports, 'at'],
+        })
+        assertEq(assertError(linkHeap({ ...releaseHeap, constants: [] })(wantsState)),
+            'the Heap arena has no constant state')
+        const { constants: _noConsts, ...arenaWithoutConsts } = releaseHeap
+        assertEq(assertError(linkHeap(arenaWithoutConsts)(wantsState)),
+            'the Heap arena has no constant state')
     },
     linkCrossing: () => {
         assertEq(linkedCrossingName('push'), 'cross.push')

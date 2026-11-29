@@ -1,11 +1,11 @@
 # H3c: the crossing, and the steps after it
 
-**Status:** H3c implemented in #4182; H3d and later still open. This note is
-also the handoff of the IR heap work: where things stand, what H3c does in
-detail, how to check it, and what comes after (H3d, H3e, H4). The design it
-follows is [long-strings.md](./long-strings.md) (the owner chose A on its
-six choices, 2026-11-27) and [heap.md](./heap.md); the task list is
-[fjs/ir/todo/heap.md](../../../fjs/ir/todo/heap.md).
+**Status:** H3c implemented in #4182; H3d implemented in #4185; H3e and later
+still open. This note is also the handoff of the IR heap work: where things
+stand, what H3c does in detail, how to check it, and what comes after (H3d,
+H3e, H4). The design it follows is [long-strings.md](./long-strings.md) (the
+owner chose A on its six choices, 2026-11-27) and [heap.md](./heap.md); the
+task list is [fjs/ir/todo/heap.md](../../../fjs/ir/todo/heap.md).
 
 ## Where things stand (2026-11-28)
 
@@ -23,6 +23,7 @@ PR's diff is its own step.
 | H3a IR references in Any | #4159 | `…-h3a` | merged |
 | H3b long strings in the IR | #4163 | `…-h3b` | merged |
 | H3c the crossing | #4182 | `…-h3c` | open — `most` capped, counting host chunked, `linkCrossing` after `linkString` and before `inlineHinted`; wrap-kind proofs on both hosts |
+| H3d link and measure | #4185 | `…-h3d` | open — heap linked by default, release arena / `counted` under `debug`, measured |
 
 What H3a and H3b built, which H3c uses:
 

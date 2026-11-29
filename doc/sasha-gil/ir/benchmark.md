@@ -51,6 +51,10 @@ are historical for numeric loops once Any is linked — see
   **1.3×** faster. Both remain hundreds of times JavaScript — record
   `find`/`item` and `Ref` still dominate. See
   [After short strings (S4)](#after-short-strings-s4).
+- **After H3d (linked IR heap),** `shortOps` is about **29×** JavaScript
+  and `repeat` about **197×**, with **no L0 calls** during either
+  program; about 4× / 1.6× vs the prior B rows. See
+  [After H3d](#after-h3d-linked-ir-heap).
 
 ## Setup
 
@@ -81,6 +85,7 @@ lowering takes today:
 | `callMany(f, n)` | `acc = f(acc, i)`, where `f` is a JavaScript function, n = 1,000 |
 | `shortOps(s, n)` | `acc + s.length + (s + s).length`, short-only (v1 tags; `s = 'a'`), n = 10,000 |
 | `repeat(n, e)` | `t = t + 'ab'`, a string of 2,000 units at the end, n = 1,000 |
+| `longArray(n, e)` | n long strings via `concat` into an array, then join by `concat` (H3d; prices IR→container copies) |
 | `bigSum(n, one)` | `acc + i * i` on bigints, n = 1,000 |
 
 `n` is 10,000 unless the table says otherwise.
@@ -287,7 +292,48 @@ Full suite under emit B:
 
 `shortOps` under B is still ~120× JavaScript; the remaining cost is
 `concat` (and short-path length already linked). A rope for `concat` and
-variant C (S5+) stay the larger string levers.
+variant C (S5+) stay the larger string levers — until H3d links the IR
+heap ([After H3d](#after-h3d-linked-ir-heap)).
+
+### After H3d (linked IR heap)
+
+2026-11-28 (America/Los_Angeles), Node 26.13.1, emit B, on this container
+(4-core Intel Xeon at 2.1 GHz), tip of H3d on H3c. Programs default-link
+Any's `withHeap`, String's heap path, and the release arena; `debug` /
+`checkedKind` take the counted arena. Median of batches as the runner
+does. Compared to [records + length binders](#after-records--length-binders)
+under B: `shortOps` 3.56 ms → 840 µs (~4×), `repeat` 1.16 ms → 743 µs
+(~1.6×). Both make **no L0 calls** during the program (were 10,000 /
+10,984). The heap wins; no card to keep it off by default.
+
+`longArray` is new in H3d, so its before number is the same program on the
+short-only path (H3c tip, emit B, no IR heap): NaNVM 348.3 µs, counting
+1.09 ms, 3,480 L0 calls (`drop_ref` 1,159, `dup_ref` 771, `item` 386,
+`find` 322, `length` 194). After H3d: 296.5 µs / 982.2 µs / 2,766 L0
+(~1.2× on NaNVM). The heap wins on it too; still no card.
+
+| Program | JavaScript | Typed IR as WASM | IR on NaNVM's `.wasm` | IR on the counting host | NaNVM / JavaScript | Counting / NaNVM |
+| --- | --- | --- | --- | --- | --- | --- |
+| `sumTo` | 25.2 µs | 5.0 µs | 22.6 µs | 25.6 µs | 1× | 1.1× |
+| `sumToAny` | 25.6 µs | | 157.6 µs | 155.5 µs | 6× | 1.0× |
+| `fib` | 314 ns | 46 ns | 215 ns | 574 ns | 1× | 2.7× |
+| `readFields` | 25.2 µs | | 4.53 ms | 30.46 ms | 180× | 6.7× |
+| `callMany` | 2.6 µs | | 1.30 ms | 3.32 ms | 507× | 2.6× |
+| `shortOps` | 28.9 µs | | 839.8 µs | 872.9 µs | 29× | 1.0× |
+| `repeat` | 3.8 µs | | 742.5 µs | 1.66 ms | 197× | 2.2× |
+| `longArray` | 3.1 µs | | 296.5 µs | 982.2 µs | 95× | 3.3× |
+| `bigSum` | 7.7 µs | | 1.89 ms | 7.36 ms | 247× | 3.9× |
+
+| Program | L0 calls | Most called |
+| --- | --- | --- |
+| `shortOps` | 0 | |
+| `repeat` | 0 | |
+| `longArray` | 2,766 | `drop_ref` 834, `dup_ref` 448, `item` 386, `find` 322, `length` 194 |
+
+`longArray` still pays container / Ref traffic when long IR strings cross
+into an array (choice 1's copies). H3e notes what these rows change in
+long-strings.md and heap.md; a rope stays optional and only if a later
+wall asks for it.
 
 ## Where the time goes (historical: before linkAny)
 
@@ -443,18 +489,16 @@ The first profile, before the levers, had the handle layer at 94% of
 
 ### Left
 
-**Heap-first (2026-11-28).** Finish H3 through measure
-([long-strings.md](./long-strings.md)) before any other string lever.
-`shortOps` under B is mostly `concat`; H3 puts those long results in the
-IR heap. Rope (if any) is decided from H3d numbers — do not start a
-parallel rope design before those rows. `withHeap` is a temporary mix of
-short / IR-heap / NaNVM strings; do not over-clean it early.
+**Heap-first (2026-11-28).** H3d linked and measured
+([After H3d](#after-h3d-linked-ir-heap)); the heap wins on `shortOps` /
+`repeat`. `withHeap` stays a temporary mix of short / IR-heap / NaNVM
+strings; do not over-clean it early. Rope is optional and only if a
+later wall asks for it.
 
-1. **H3b–H3e** (live): long IR strings, the crossing, default-link +
-   measure, then notes from the numbers
-   ([`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md)).
-2. **A rope for `concat`** (only after H3d rows): would make `repeat`
-   linear if the heap path still leaves that wall.
+1. **H3e** (next): notes from H3d's rows in long-strings.md, heap.md and
+   [`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md).
+2. **A rope for `concat`** (only if needed): would make `repeat` linear
+   if a later wall still asks; H3d's numbers do not.
 3. **Cancel `dup`/`drop` pairs in the lifetime pass** (medium): a few
    percent on reference-heavy programs that still call `Ref.dup_ref` /
    `drop_ref` (and on any leftover `dup`/`drop` pairs).
