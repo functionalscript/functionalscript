@@ -5,7 +5,7 @@
 import { definedEntries } from '../../types/object/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { node, rust as rustVersion } from '../config/module.f.js'
-import { test, uses } from '../common/module.f.js'
+import { os, test, uses } from '../common/module.f.js'
 import { commandPrefix } from '../environment/module.f.js'
 
 /** Setup reads the checkout's committed baseline lock. */
@@ -78,6 +78,9 @@ const migratedStep = step => {
     }
 }
 
+/** Whether a job is a platform's, `ubuntu-arm`, and not a canonical one, whose id may have a hyphen too. @type {(id: string) => boolean} */
+const isPlatform = id => os.some(o => id.startsWith(`${o}-`))
+
 /**
  * CI execution using the checkout's committed tool manifest and lock.
  * @type {(jobs: Jobs, rust: boolean) => Jobs}
@@ -95,7 +98,7 @@ export const miseJobs = (jobs, rust) => Object.fromEntries(definedEntries(jobs).
             ...kept.slice(checkout, checkout + 1),
             miseInstall.step,
             ...(id.startsWith('windows-') ? [/** @type {{ readonly step: Step }} */ (miseVersionStep('node --version', `v${node}`)).step] : []),
-            ...(rust && id.includes('-') ? [{ run: `test "$(mise exec -- rustc --version | cut -d' ' -f1,2)" = "rustc ${rustVersion}"`, shell: 'bash' }] : []),
+            ...(rust && isPlatform(id) ? [{ run: `test "$(mise exec -- rustc --version | cut -d' ' -f1,2)" = "rustc ${rustVersion}"`, shell: 'bash' }] : []),
             ...(rust && id === 'ubuntu-intel' ? [{
                 run: 'sudo apt-get update && sudo apt-get install -y gcc-multilib libc6-dev-i386',
                 shell: 'bash',

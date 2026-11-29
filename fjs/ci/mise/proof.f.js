@@ -45,7 +45,7 @@ export const proof = {
     },
     migration: () => {
         /** @type {Jobs} */
-        const jobs = { 'ubuntu-intel': source, 'ubuntu-arm': source, 'windows-arm': source, node: source, spidermonkey: source }
+        const jobs = { 'ubuntu-intel': source, 'ubuntu-arm': source, 'windows-arm': source, node: source, spidermonkey: source, 'self-compile': source }
         const migrated = miseJobs(jobs, true)
         for (const [id, job] of definedEntries(migrated)) {
             const steps = job.steps
@@ -63,7 +63,8 @@ export const proof = {
             assert(steps.some(s => s.run === 'node consumer.mjs' && s['working-directory'] === '../consumer'))
             assertEq(steps.filter(s => s.uses?.startsWith('actions/setup-node@')).length, 1)
             assertEq(steps.some(s => s.run?.includes('gcc-multilib')), id === 'ubuntu-intel')
-            assertEq(steps.some(s => s.run?.includes('rustc --version')), id.includes('-'))
+            // a platform's job checks the Rust pin; a canonical one does not, whatever its id
+            assertEq(steps.some(s => s.run?.includes('rustc --version')), ['ubuntu-intel', 'ubuntu-arm', 'windows-arm'].includes(id))
             assertEq(steps.some(s => s.run === 'mise -E spidermonkey install --locked http:spidermonkey'), id === 'spidermonkey')
         }
         const noRust = miseJobs({ 'ubuntu-intel': source }, false)
