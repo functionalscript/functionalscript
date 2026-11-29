@@ -1040,7 +1040,7 @@ export const proof = {
         assertEq(assertError(checkPlain(signed(mayFail(countsBits('new', signature([['n', u(8)]], u(32))))))), answers)
         assertEq(assertError(checkPlain({ ...plus(cell, seal(cell, fresh)), imports: [cells, ['Alias', { abi: 'test:cells', types: [], functions: [['fresh', signature([['n', u(8)]], u(32))]] }]] })),
             'the functions Cells.fresh, which counts new, and Alias.fresh, which counts nothing, are both the import fresh of test:cells, and its names count on bits alike')
-        // Only the linker-produced heap.alloc may count new on a module function.
+        // linkHeap's heap.alloc may count new; this fixture is that linked shape.
         const linked = /** @type {Module} */ ({
             ...counting,
             functions: [
