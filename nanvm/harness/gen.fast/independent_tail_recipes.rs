@@ -8,270 +8,270 @@ use nanvm_lib::vm::{Any, Array, IStaticFunction, Nullish, ToAny, ToArray, ToObje
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     let _b15: Any<A> = A::static_function(|_self, _args| {
-        let _b9364: Any<A> = _args.argument(0);
-        let _b9365: Any<A> = _args.argument(1);
-        let mut _b9366: Any<A> = _b9364.clone();
-        let mut _b9367: Any<A> = _b9365.clone();
-        let mut _b9368: Any<A> = Nullish::Undefined.to_any();
+        let _b9598: Any<A> = _args.argument(0);
+        let _b9599: Any<A> = _args.argument(1);
+        let mut _b9600: Any<A> = _b9598.clone();
+        let mut _b9601: Any<A> = _b9599.clone();
+        let mut _b9602: Any<A> = Nullish::Undefined.to_any();
         '_loop15: loop {
-            let _b1728: Any<A> = _b9366.clone();
-            let _b1729: Any<A> = _b9367.clone();
+            let _b1728: Any<A> = _b9600.clone();
+            let _b1729: Any<A> = _b9601.clone();
             if Any::<A>::to_boolean(&(Any::gt(_b1728.clone(), f64_any(0x0)))?) {
-                let mut _b9369: Any<A> = Nullish::Undefined.to_any();
+                let mut _b9603: Any<A> = Nullish::Undefined.to_any();
                 if Any::<A>::to_boolean(&_b1729) {
-                    let mut _b9370: Any<A> = Nullish::Undefined.to_any();
+                    let mut _b9604: Any<A> = Nullish::Undefined.to_any();
                     if Any::<A>::to_boolean(&(_b1728.clone() % f64_any(0x4000000000000000))?) {
-                        let _b9371: Any<A> = f64_any(0x0);
-                        _b9370 = _b9371.clone();
+                        let _b9605: Any<A> = f64_any(0x0);
+                        _b9604 = _b9605.clone();
                     } else {
-                        let _b9372: Any<A> = f64_any(0x3ff0000000000000);
-                        _b9370 = _b9372.clone();
+                        let _b9606: Any<A> = f64_any(0x3ff0000000000000);
+                        _b9604 = _b9606.clone();
                     }
-                    let _b9224: Any<A> = _b9370.clone();
-                    let _b9373: Any<A> = _b9224.clone();
-                    _b9369 = _b9373.clone();
+                    let _b9380: Any<A> = _b9604.clone();
+                    let _b9607: Any<A> = _b9380.clone();
+                    _b9603 = _b9607.clone();
                 } else {
-                    let mut _b9374: Any<A> = Nullish::Undefined.to_any();
+                    let mut _b9608: Any<A> = Nullish::Undefined.to_any();
                     if Any::<A>::to_boolean(&(_b1728.clone() % f64_any(0x4008000000000000))?) {
-                        let _b9375: Any<A> = f64_any(0x0);
-                        _b9374 = _b9375.clone();
+                        let _b9609: Any<A> = f64_any(0x0);
+                        _b9608 = _b9609.clone();
                     } else {
-                        let _b9376: Any<A> = f64_any(0x3ff0000000000000);
-                        _b9374 = _b9376.clone();
+                        let _b9610: Any<A> = f64_any(0x3ff0000000000000);
+                        _b9608 = _b9610.clone();
                     }
-                    let _b9302: Any<A> = _b9374.clone();
-                    let _b9377: Any<A> = _b9302.clone();
-                    _b9369 = _b9377.clone();
+                    let _b9536: Any<A> = _b9608.clone();
+                    let _b9611: Any<A> = _b9536.clone();
+                    _b9603 = _b9611.clone();
                 }
-                let _b9068: Any<A> = _b9369.clone();
+                let _b9068: Any<A> = _b9603.clone();
                 if Any::<A>::to_boolean(&(strict_eq(_b9068.clone(), f64_any(0x0)))?) {
-                    let _b9378: Any<A> = (_b1728.clone() - f64_any(0x3ff0000000000000))?;
-                    let _b9379: Any<A> = false.to_any();
-                    _b9366 = _b9378.clone();
-                    _b9367 = _b9379.clone();
+                    let _b9612: Any<A> = (_b1728.clone() - f64_any(0x3ff0000000000000))?;
+                    let _b9613: Any<A> = false.to_any();
+                    _b9600 = _b9612.clone();
+                    _b9601 = _b9613.clone();
                     continue '_loop15;
                 } else {
-                    let _b9380: Any<A> = (_b1728.clone() - f64_any(0x3ff0000000000000))?;
-                    let _b9381: Any<A> = true.to_any();
-                    _b9366 = _b9380.clone();
-                    _b9367 = _b9381.clone();
+                    let _b9614: Any<A> = (_b1728.clone() - f64_any(0x3ff0000000000000))?;
+                    let _b9615: Any<A> = true.to_any();
+                    _b9600 = _b9614.clone();
+                    _b9601 = _b9615.clone();
                     continue '_loop15;
                 }
             } else {
-                let _b9382: Any<A> = f64_any(0x0);
-                _b9368 = _b9382.clone();
+                let _b9616: Any<A> = f64_any(0x0);
+                _b9602 = _b9616.clone();
                 break '_loop15;
             }
         }
-        let _b1747: Any<A> = _b9368.clone();
+        let _b1747: Any<A> = _b9602.clone();
         Ok(_b1747.clone())
     }, 2, Array::default(), Some("($0,$1)=>{const $2=$0;const $3=$1;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($7>0){let $9=undefined;if($8){let $10=undefined;if($7%2){const $11=0;$10=$11;}else{const $12=1;$10=$12;}const $13=$10;const $14=$13;$9=$14;}else{let $15=undefined;if($7%3){const $16=0;$15=$16;}else{const $17=1;$15=$17;}const $18=$15;const $19=$18;$9=$19;}const $20=$9;if($20===0){const $21=$7-1;const $22=false;$4=$21;$5=$22;continue L0;}else{const $23=$7-1;const $24=true;$4=$23;$5=$24;continue L0;}}else{const $25=0;$6=$25;break L0;}}const $26=$6;return $26;}")).to_any();
     let _b34: Any<A> = A::static_function(|_self, _args| {
-        let _b9383: Any<A> = _args.argument(0);
-        let _b9384: Any<A> = _args.argument(1);
-        let _b9385: Any<A> = _args.argument(2);
-        let _b9386: Any<A> = _args.argument(3);
-        let mut _b9387: Any<A> = _b9383.clone();
-        let mut _b9388: Any<A> = _b9384.clone();
-        let mut _b9389: Any<A> = _b9385.clone();
-        let mut _b9390: Any<A> = _b9386.clone();
-        let mut _b9391: Any<A> = Nullish::Undefined.to_any();
+        let _b9617: Any<A> = _args.argument(0);
+        let _b9618: Any<A> = _args.argument(1);
+        let _b9619: Any<A> = _args.argument(2);
+        let _b9620: Any<A> = _args.argument(3);
+        let mut _b9621: Any<A> = _b9617.clone();
+        let mut _b9622: Any<A> = _b9618.clone();
+        let mut _b9623: Any<A> = _b9619.clone();
+        let mut _b9624: Any<A> = _b9620.clone();
+        let mut _b9625: Any<A> = Nullish::Undefined.to_any();
         '_loop34: loop {
-            let _b3818: Any<A> = _b9387.clone();
-            let _b3819: Any<A> = _b9388.clone();
-            let _b3820: Any<A> = _b9389.clone();
-            let _b3821: Any<A> = _b9390.clone();
+            let _b3818: Any<A> = _b9621.clone();
+            let _b3819: Any<A> = _b9622.clone();
+            let _b3820: Any<A> = _b9623.clone();
+            let _b3821: Any<A> = _b9624.clone();
             if Any::<A>::to_boolean(&(Any::gt(_b3818.clone(), f64_any(0x0)))?) {
-                let mut _b9392: Any<A> = Nullish::Undefined.to_any();
+                let mut _b9626: Any<A> = Nullish::Undefined.to_any();
                 if Any::<A>::to_boolean(&_b3819) {
-                    let mut _b9393: Any<A> = Nullish::Undefined.to_any();
+                    let mut _b9627: Any<A> = Nullish::Undefined.to_any();
                     if Any::<A>::to_boolean(&(_b3818.clone() % f64_any(0x4000000000000000))?) {
-                        let _b9394: Any<A> = f64_any(0x0);
-                        _b9393 = _b9394.clone();
+                        let _b9628: Any<A> = f64_any(0x0);
+                        _b9627 = _b9628.clone();
                     } else {
-                        let _b9395: Any<A> = f64_any(0x3ff0000000000000);
-                        _b9393 = _b9395.clone();
+                        let _b9629: Any<A> = f64_any(0x3ff0000000000000);
+                        _b9627 = _b9629.clone();
                     }
-                    let _b9243: Any<A> = _b9393.clone();
-                    let _b9396: Any<A> = _b9243.clone();
-                    _b9392 = _b9396.clone();
+                    let _b9399: Any<A> = _b9627.clone();
+                    let _b9630: Any<A> = _b9399.clone();
+                    _b9626 = _b9630.clone();
                 } else {
-                    let mut _b9397: Any<A> = Nullish::Undefined.to_any();
+                    let mut _b9631: Any<A> = Nullish::Undefined.to_any();
                     if Any::<A>::to_boolean(&(_b3818.clone() % f64_any(0x4008000000000000))?) {
-                        let _b9398: Any<A> = f64_any(0x0);
-                        _b9397 = _b9398.clone();
+                        let _b9632: Any<A> = f64_any(0x0);
+                        _b9631 = _b9632.clone();
                     } else {
-                        let _b9399: Any<A> = f64_any(0x3ff0000000000000);
-                        _b9397 = _b9399.clone();
+                        let _b9633: Any<A> = f64_any(0x3ff0000000000000);
+                        _b9631 = _b9633.clone();
                     }
-                    let _b9321: Any<A> = _b9397.clone();
-                    let _b9400: Any<A> = _b9321.clone();
-                    _b9392 = _b9400.clone();
+                    let _b9555: Any<A> = _b9631.clone();
+                    let _b9634: Any<A> = _b9555.clone();
+                    _b9626 = _b9634.clone();
                 }
-                let _b9087: Any<A> = _b9392.clone();
+                let _b9087: Any<A> = _b9626.clone();
                 if Any::<A>::to_boolean(&(strict_eq(_b9087.clone(), f64_any(0x0)))?) {
-                    let _b9401: Any<A> = (_b3818.clone() - f64_any(0x3ff0000000000000))?;
-                    let _b9402: Any<A> = false.to_any();
-                    let _b9403: Any<A> = _b3821.clone();
-                    let _b9404: Any<A> = _b3820.clone();
-                    _b9387 = _b9401.clone();
-                    _b9388 = _b9402.clone();
-                    _b9389 = _b9403.clone();
-                    _b9390 = _b9404.clone();
+                    let _b9635: Any<A> = (_b3818.clone() - f64_any(0x3ff0000000000000))?;
+                    let _b9636: Any<A> = false.to_any();
+                    let _b9637: Any<A> = _b3821.clone();
+                    let _b9638: Any<A> = _b3820.clone();
+                    _b9621 = _b9635.clone();
+                    _b9622 = _b9636.clone();
+                    _b9623 = _b9637.clone();
+                    _b9624 = _b9638.clone();
                     continue '_loop34;
                 } else {
-                    let _b9405: Any<A> = (_b3818.clone() - f64_any(0x3ff0000000000000))?;
-                    let _b9406: Any<A> = true.to_any();
-                    let _b9407: Any<A> = _b3820.clone();
-                    let _b9408: Any<A> = _b3821.clone();
-                    _b9387 = _b9405.clone();
-                    _b9388 = _b9406.clone();
-                    _b9389 = _b9407.clone();
-                    _b9390 = _b9408.clone();
+                    let _b9639: Any<A> = (_b3818.clone() - f64_any(0x3ff0000000000000))?;
+                    let _b9640: Any<A> = true.to_any();
+                    let _b9641: Any<A> = _b3820.clone();
+                    let _b9642: Any<A> = _b3821.clone();
+                    _b9621 = _b9639.clone();
+                    _b9622 = _b9640.clone();
+                    _b9623 = _b9641.clone();
+                    _b9624 = _b9642.clone();
                     continue '_loop34;
                 }
             } else {
-                let _b9409: Any<A> = [_b3820.clone(), _b3821.clone()].to_array().to_any();
-                _b9391 = _b9409.clone();
+                let _b9643: Any<A> = [_b3820.clone(), _b3821.clone()].to_array().to_any();
+                _b9625 = _b9643.clone();
                 break '_loop34;
             }
         }
-        let _b3837: Any<A> = _b9391.clone();
+        let _b3837: Any<A> = _b9625.clone();
         Ok(_b3837.clone())
     }, 4, Array::default(), Some("($0,$1,$2,$3)=>{const $4=$0;const $5=$1;const $6=$2;const $7=$3;let $8=$4;let $9=$5;let $10=$6;let $11=$7;let $12=undefined;L0:while(true){const $13=$8;const $14=$9;const $15=$10;const $16=$11;if($13>0){let $17=undefined;if($14){let $18=undefined;if($13%2){const $19=0;$18=$19;}else{const $20=1;$18=$20;}const $21=$18;const $22=$21;$17=$22;}else{let $23=undefined;if($13%3){const $24=0;$23=$24;}else{const $25=1;$23=$25;}const $26=$23;const $27=$26;$17=$27;}const $28=$17;if($28===0){const $29=$13-1;const $30=false;const $31=$16;const $32=$15;$8=$29;$9=$30;$10=$31;$11=$32;continue L0;}else{const $33=$13-1;const $34=true;const $35=$15;const $36=$16;$8=$33;$9=$34;$10=$35;$11=$36;continue L0;}}else{const $37=[$15,$16];$12=$37;break L0;}}const $38=$12;return $38;}")).to_any();
     let _b54: Any<A> = A::static_function(|_self, _args| {
-        let _b9410: Any<A> = _args.argument(0);
-        let _b9411: Any<A> = _args.argument(1);
-        let _b9412: Any<A> = _args.argument(2);
-        let mut _b9413: Any<A> = _b9410.clone();
-        let mut _b9414: Any<A> = _b9411.clone();
-        let mut _b9415: Any<A> = _b9412.clone();
-        let mut _b9416: Any<A> = Nullish::Undefined.to_any();
+        let _b9644: Any<A> = _args.argument(0);
+        let _b9645: Any<A> = _args.argument(1);
+        let _b9646: Any<A> = _args.argument(2);
+        let mut _b9647: Any<A> = _b9644.clone();
+        let mut _b9648: Any<A> = _b9645.clone();
+        let mut _b9649: Any<A> = _b9646.clone();
+        let mut _b9650: Any<A> = Nullish::Undefined.to_any();
         '_loop54: loop {
-            let _b6018: Any<A> = _b9413.clone();
-            let _b6019: Any<A> = _b9414.clone();
-            let _b6020: Any<A> = _b9415.clone();
+            let _b6018: Any<A> = _b9647.clone();
+            let _b6019: Any<A> = _b9648.clone();
+            let _b6020: Any<A> = _b9649.clone();
             if Any::<A>::to_boolean(&(Any::gt(_b6018.clone(), f64_any(0x0)))?) {
-                let mut _b9417: Any<A> = Nullish::Undefined.to_any();
+                let mut _b9651: Any<A> = Nullish::Undefined.to_any();
                 if Any::<A>::to_boolean(&_b6019) {
-                    let mut _b9418: Any<A> = Nullish::Undefined.to_any();
+                    let mut _b9652: Any<A> = Nullish::Undefined.to_any();
                     if Any::<A>::to_boolean(&(_b6018.clone() % f64_any(0x4000000000000000))?) {
-                        let _b9419: Any<A> = f64_any(0x0);
-                        _b9418 = _b9419.clone();
+                        let _b9653: Any<A> = f64_any(0x0);
+                        _b9652 = _b9653.clone();
                     } else {
-                        let _b9420: Any<A> = f64_any(0x3ff0000000000000);
-                        _b9418 = _b9420.clone();
+                        let _b9654: Any<A> = f64_any(0x3ff0000000000000);
+                        _b9652 = _b9654.clone();
                     }
-                    let _b9263: Any<A> = _b9418.clone();
-                    let _b9421: Any<A> = _b9263.clone();
-                    _b9417 = _b9421.clone();
+                    let _b9419: Any<A> = _b9652.clone();
+                    let _b9655: Any<A> = _b9419.clone();
+                    _b9651 = _b9655.clone();
                 } else {
-                    let mut _b9422: Any<A> = Nullish::Undefined.to_any();
+                    let mut _b9656: Any<A> = Nullish::Undefined.to_any();
                     if Any::<A>::to_boolean(&(_b6018.clone() % f64_any(0x4008000000000000))?) {
-                        let _b9423: Any<A> = f64_any(0x3ff0000000000000);
-                        _b9422 = _b9423.clone();
+                        let _b9657: Any<A> = f64_any(0x3ff0000000000000);
+                        _b9656 = _b9657.clone();
                     } else {
-                        let _b9424: Any<A> = f64_any(0x0);
-                        _b9422 = _b9424.clone();
+                        let _b9658: Any<A> = f64_any(0x0);
+                        _b9656 = _b9658.clone();
                     }
-                    let _b9341: Any<A> = _b9422.clone();
-                    let _b9425: Any<A> = _b9341.clone();
-                    _b9417 = _b9425.clone();
+                    let _b9575: Any<A> = _b9656.clone();
+                    let _b9659: Any<A> = _b9575.clone();
+                    _b9651 = _b9659.clone();
                 }
-                let _b9107: Any<A> = _b9417.clone();
+                let _b9107: Any<A> = _b9651.clone();
                 if Any::<A>::to_boolean(&(strict_eq(_b9107.clone(), f64_any(0x0)))?) {
                     let _b54_94: Any<A> = [(_b6018.clone() - f64_any(0x3ff0000000000000))?, false.to_any(), _b6020.clone(), if Any::<A>::to_boolean(&_b6020) { (Err::<Any<A>, Any<A>>(f64_any(0x401c000000000000)))? } else { Nullish::Undefined.to_any() }].to_array().to_any();
-                    let _b9426: Any<A> = (Any::dot(_b54_94.clone(), f64_any(0x0)).end())?;
-                    let _b9427: Any<A> = (Any::dot(_b54_94.clone(), f64_any(0x3ff0000000000000)).end())?;
-                    let _b9428: Any<A> = (Any::dot(_b54_94.clone(), f64_any(0x4000000000000000)).end())?;
-                    _b9413 = _b9426.clone();
-                    _b9414 = _b9427.clone();
-                    _b9415 = _b9428.clone();
+                    let _b9660: Any<A> = (Any::dot(_b54_94.clone(), f64_any(0x0)).end())?;
+                    let _b9661: Any<A> = (Any::dot(_b54_94.clone(), f64_any(0x3ff0000000000000)).end())?;
+                    let _b9662: Any<A> = (Any::dot(_b54_94.clone(), f64_any(0x4000000000000000)).end())?;
+                    _b9647 = _b9660.clone();
+                    _b9648 = _b9661.clone();
+                    _b9649 = _b9662.clone();
                     continue '_loop54;
                 } else {
-                    let _b9429: Any<A> = (_b6018.clone() - f64_any(0x3ff0000000000000))?;
-                    let _b9430: Any<A> = true.to_any();
-                    let _b9431: Any<A> = _b6020.clone();
-                    _b9413 = _b9429.clone();
-                    _b9414 = _b9430.clone();
-                    _b9415 = _b9431.clone();
+                    let _b9663: Any<A> = (_b6018.clone() - f64_any(0x3ff0000000000000))?;
+                    let _b9664: Any<A> = true.to_any();
+                    let _b9665: Any<A> = _b6020.clone();
+                    _b9647 = _b9663.clone();
+                    _b9648 = _b9664.clone();
+                    _b9649 = _b9665.clone();
                     continue '_loop54;
                 }
             } else {
-                let _b9432: Any<A> = f64_any(0x0);
-                _b9416 = _b9432.clone();
+                let _b9666: Any<A> = f64_any(0x0);
+                _b9650 = _b9666.clone();
                 break '_loop54;
             }
         }
-        let _b6037: Any<A> = _b9416.clone();
+        let _b6037: Any<A> = _b9650.clone();
         Ok(_b6037.clone())
     }, 3, Array::default(), Some("($0,$1,$2)=>{const $3=$0;const $4=$1;const $5=$2;let $6=$3;let $7=$4;let $8=$5;let $9=undefined;L0:while(true){const $10=$6;const $11=$7;const $12=$8;if($10>0){let $13=undefined;if($11){let $14=undefined;if($10%2){const $15=0;$14=$15;}else{const $16=1;$14=$16;}const $17=$14;const $18=$17;$13=$18;}else{let $19=undefined;if($10%3){const $20=1;$19=$20;}else{const $21=0;$19=$21;}const $22=$19;const $23=$22;$13=$23;}const $24=$13;if($24===0){const $25=[$10-1,false,$12,$12?(()=>{throw 7;})():undefined];const $26=$25[0];const $27=$25[1];const $28=$25[2];$6=$26;$7=$27;$8=$28;continue L0;}else{const $29=$10-1;const $30=true;const $31=$12;$6=$29;$7=$30;$8=$31;continue L0;}}else{const $32=0;$9=$32;break L0;}}const $33=$9;return $33;}")).to_any();
     let _b76: Any<A> = A::static_function(|_self, _args| {
-        let _b9433: Any<A> = _args.argument(0);
-        let _b9434: Any<A> = _args.argument(1);
-        let _b9435: Any<A> = _args.argument(2);
-        let mut _b9436: Any<A> = _b9433.clone();
-        let mut _b9437: Any<A> = _b9434.clone();
-        let mut _b9438: Any<A> = _b9435.clone();
-        let mut _b9439: Any<A> = Nullish::Undefined.to_any();
+        let _b9667: Any<A> = _args.argument(0);
+        let _b9668: Any<A> = _args.argument(1);
+        let _b9669: Any<A> = _args.argument(2);
+        let mut _b9670: Any<A> = _b9667.clone();
+        let mut _b9671: Any<A> = _b9668.clone();
+        let mut _b9672: Any<A> = _b9669.clone();
+        let mut _b9673: Any<A> = Nullish::Undefined.to_any();
         '_loop76: loop {
-            let _b8438: Any<A> = _b9436.clone();
-            let _b8439: Any<A> = _b9437.clone();
-            let _b8440: Any<A> = _b9438.clone();
+            let _b8438: Any<A> = _b9670.clone();
+            let _b8439: Any<A> = _b9671.clone();
+            let _b8440: Any<A> = _b9672.clone();
             let _b61: Any<A> = [_b8438.clone()].to_array().to_any();
             let _b63: Any<A> = A::static_function(|_self, _args| { Ok(A::frame(_self)[0].clone()) }, 0, [_b61.clone()].to_array(), Some("()=>$0")).to_any();
             if Any::<A>::to_boolean(&(Any::gt(_b8438.clone(), f64_any(0x0)))?) {
-                let mut _b9440: Any<A> = Nullish::Undefined.to_any();
+                let mut _b9674: Any<A> = Nullish::Undefined.to_any();
                 if Any::<A>::to_boolean(&_b8439) {
-                    let mut _b9441: Any<A> = Nullish::Undefined.to_any();
+                    let mut _b9675: Any<A> = Nullish::Undefined.to_any();
                     if Any::<A>::to_boolean(&(_b8438.clone() % f64_any(0x4000000000000000))?) {
-                        let _b9442: Any<A> = f64_any(0x0);
-                        _b9441 = _b9442.clone();
+                        let _b9676: Any<A> = f64_any(0x0);
+                        _b9675 = _b9676.clone();
                     } else {
-                        let _b9443: Any<A> = f64_any(0x3ff0000000000000);
-                        _b9441 = _b9443.clone();
+                        let _b9677: Any<A> = f64_any(0x3ff0000000000000);
+                        _b9675 = _b9677.clone();
                     }
-                    let _b9285: Any<A> = _b9441.clone();
-                    let _b9444: Any<A> = _b9285.clone();
-                    _b9440 = _b9444.clone();
+                    let _b9441: Any<A> = _b9675.clone();
+                    let _b9678: Any<A> = _b9441.clone();
+                    _b9674 = _b9678.clone();
                 } else {
-                    let mut _b9445: Any<A> = Nullish::Undefined.to_any();
+                    let mut _b9679: Any<A> = Nullish::Undefined.to_any();
                     if Any::<A>::to_boolean(&(_b8438.clone() % f64_any(0x4008000000000000))?) {
-                        let _b9446: Any<A> = f64_any(0x0);
-                        _b9445 = _b9446.clone();
+                        let _b9680: Any<A> = f64_any(0x0);
+                        _b9679 = _b9680.clone();
                     } else {
-                        let _b9447: Any<A> = f64_any(0x3ff0000000000000);
-                        _b9445 = _b9447.clone();
+                        let _b9681: Any<A> = f64_any(0x3ff0000000000000);
+                        _b9679 = _b9681.clone();
                     }
-                    let _b9363: Any<A> = _b9445.clone();
-                    let _b9448: Any<A> = _b9363.clone();
-                    _b9440 = _b9448.clone();
+                    let _b9597: Any<A> = _b9679.clone();
+                    let _b9682: Any<A> = _b9597.clone();
+                    _b9674 = _b9682.clone();
                 }
-                let _b9129: Any<A> = _b9440.clone();
+                let _b9129: Any<A> = _b9674.clone();
                 if Any::<A>::to_boolean(&(strict_eq(_b9129.clone(), f64_any(0x0)))?) {
-                    let _b9449: Any<A> = (_b8438.clone() - f64_any(0x3ff0000000000000))?;
-                    let _b9450: Any<A> = false.to_any();
-                    let _b9451: Any<A> = _b63.clone();
-                    _b9436 = _b9449.clone();
-                    _b9437 = _b9450.clone();
-                    _b9438 = _b9451.clone();
+                    let _b9683: Any<A> = (_b8438.clone() - f64_any(0x3ff0000000000000))?;
+                    let _b9684: Any<A> = false.to_any();
+                    let _b9685: Any<A> = _b63.clone();
+                    _b9670 = _b9683.clone();
+                    _b9671 = _b9684.clone();
+                    _b9672 = _b9685.clone();
                     continue '_loop76;
                 } else {
-                    let _b9452: Any<A> = (_b8438.clone() - f64_any(0x3ff0000000000000))?;
-                    let _b9453: Any<A> = true.to_any();
-                    let _b9454: Any<A> = _b63.clone();
-                    _b9436 = _b9452.clone();
-                    _b9437 = _b9453.clone();
-                    _b9438 = _b9454.clone();
+                    let _b9686: Any<A> = (_b8438.clone() - f64_any(0x3ff0000000000000))?;
+                    let _b9687: Any<A> = true.to_any();
+                    let _b9688: Any<A> = _b63.clone();
+                    _b9670 = _b9686.clone();
+                    _b9671 = _b9687.clone();
+                    _b9672 = _b9688.clone();
                     continue '_loop76;
                 }
             } else {
-                let _b9455: Any<A> = [_b61.clone(), _b61.clone(), _b63.clone(), (Any::call(_b8440.clone(), Array::default().to_any()))?].to_array().to_any();
-                _b9439 = _b9455.clone();
+                let _b9689: Any<A> = [_b61.clone(), _b61.clone(), _b63.clone(), (Any::call(_b8440.clone(), Array::default().to_any()))?].to_array().to_any();
+                _b9673 = _b9689.clone();
                 break '_loop76;
             }
         }
-        let _b8457: Any<A> = _b9439.clone();
+        let _b8457: Any<A> = _b9673.clone();
         Ok(_b8457.clone())
     }, 3, Array::default(), Some("($0,$1,$2)=>{const $3=$0;const $4=$1;const $5=$2;let $6=$3;let $7=$4;let $8=$5;let $9=undefined;L0:while(true){const $10=$6;const $11=$7;const $12=$8;const $13=[$10];const $14=()=>$13;if($10>0){let $15=undefined;if($11){let $16=undefined;if($10%2){const $17=0;$16=$17;}else{const $18=1;$16=$18;}const $19=$16;const $20=$19;$15=$20;}else{let $21=undefined;if($10%3){const $22=0;$21=$22;}else{const $23=1;$21=$23;}const $24=$21;const $25=$24;$15=$25;}const $26=$15;if($26===0){const $27=$10-1;const $28=false;const $29=$14;$6=$27;$7=$28;$8=$29;continue L0;}else{const $30=$10-1;const $31=true;const $32=$14;$6=$30;$7=$31;$8=$32;continue L0;}}else{const $33=[$13,$13,$14,$12()];$9=$33;break L0;}}const $34=$9;return $34;}")).to_any();
     Ok([(string_key("scalar"), _b15.clone()), (string_key("vectors"), _b34.clone()), (string_key("selectedFailure"), _b54.clone()), (string_key("snapshots"), _b76.clone())].to_object().to_any())
