@@ -473,7 +473,7 @@ export const liftValueReturns = (value, destination, owner, permitted = [], next
 /**
  * {@link _exposeOperands} as a task of the caller's run, its bindings
  * numbered from the run's supply as {@link liftReturnsTask}'s are.
- * @type {(source: Operator<Value>, destination: BindingId, owner: FunctionTarget | null) => Task<_Value>}
+ * @type {(source: Operator<Value>, destination: BindingId, owner: FunctionTarget | null) => Task<{ readonly statement: Statement | null, readonly value: Value, readonly normal: boolean, readonly callee: boolean }>}
  */
 export const _exposeOperandsTask = (source, destination, owner) => {
     if (source[0] === '.' || source[0] === '?.' || source[0] === '?.()') {
