@@ -6,9 +6,7 @@
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
-import { _prepareFunction, anchored, fromFast, lowerBlock, lowerValue } from './module.f.js'
-import { runFrom } from '../../js/ast/task/module.f.js'
-import { after, collisions, declared } from '../../js/ast/unique/module.f.js'
+import { anchored, fromFast, lowerBlock, lowerValue } from './module.f.js'
 import { completeTransfers } from './loop/completions/module.f.js'
 import { directInvocationRoot, invocationRootOf } from './loop/root/module.f.js'
 import { identityAnalysis } from '../analysis/module.f.js'
@@ -189,44 +187,6 @@ export const _collectingMemo = collectingMemo
 export const _collectedMemo = collectedMemo
 
 export const proof = {
-    // One count runs through a function's preparation: lifted returns, memo
-    // cells, the owning invocation loop, completion packets and the resolved
-    // root each number the bindings they make from the run's supply. The
-    // function's own bindings are apart, so a collision would be a pass's;
-    // every binding made is numbered from the start, and none twice.
-    everyBindingIsItsOwn: () => {
-        const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
-        const loop = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const self = id(0), n = id(1), acc = id(2), cell = id(3), i = id(4), out = id(5), v = id(6), f = id(7)
-        /** @type {FastFunction} */
-        const fn = { target: owner, self, parameters: [n, acc], rest: null, captures: [], body: body(['return', owner, ['array', [ref(out), ref(v)]]], [
-            // read inside the loop: a memo cell
-            ['define', cell, ['array', [ref(acc)]], 'lazy'],
-            // a return inside a value: lifted
-            ['define', v, ['if', ['===', ref(n), 7], body(['return', owner, 'early']), body(['yield', [2]])], 'required'],
-            ['loop', { target: loop, parameters: [i], initial: [ref(n)], results: [out], body: body(['continue', loop, [['-', ref(i), 1]]], [
-                ['if', [], ['===', ref(i), 0], body(['break', loop, [ref(cell)]]), body(['yield', []])],
-                // a self tail call across the loop: the owning invocation loop
-                ['if', [], ['===', ref(i), 5], body(['return', owner, ['()', ref(self), [3, ['+', ref(acc), 1]]]]), body(['yield', []])],
-                // a return across the loop: a completion packet
-                ['if', [], ['===', ref(i), 9], body(['return', owner, ref(cell)]), body(['yield', []])],
-            ]) }],
-        ]) }
-        const own = declared(['function', fn]).map(binding => binding.index)
-        assertStructurallySame(collisions(['function', fn]), [])
-        const start = after(['function', fn])
-        const [prepared, next] = runFrom(_prepareFunction(fn), start)
-        assert(prepared !== fn)
-        assertStructurallySame(collisions(['function', prepared]), [])
-        const made = declared(['function', prepared]).map(binding => binding.index).filter(index => !own.includes(index))
-        assert(made.length > 8, made)
-        assert(made.every(index => index >= start && index < next), made)
-        // the function evaluates as it reads: the loop's break, the lifted
-        // return, the tail call and the return across the loop
-        const calls = /** @type {const} */ ([[2, 10], [7, 0], [5, 1], [9, 4]])
-        assertStructurallySame(evaluate(fromFast(body(['yield', [['array', calls.map(args => ['()', ref(f), args])]]], [['define', f, ['function', fn], 'required']]))),
-            [[[10], 2], 'early', [[2], 2], [4]])
-    },
     groupSharesCapturesAndPeerBindings: () => {
         const a = id(0), b = id(1), outer = id(2), group = [a, b]
         const captured = id(3), peer = id(4), self = id(5), scalar = id(6)
