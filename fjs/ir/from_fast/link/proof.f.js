@@ -516,6 +516,40 @@ export const proof = {
             ],
         }
         assertEq(assertError(linkHeap(allocConstOnly)(withString)), 'the Heap arena has no alloc')
+        // A Heap constant read is collected; the arena must define it.
+        const readsState = assertOk(linkHeap(releaseHeap)({
+            ...withHeapAny,
+            functions: [
+                ...withHeapAny.functions,
+                ['at', fn([], u(32), () => constant('Heap', 'state'))],
+            ],
+            exports: [...withHeapAny.exports, 'at'],
+        }))
+        assert(readsState.constants?.find(([k]) => k === 'heap.state') !== undefined)
+        // A program constant that reads Heap is walked the same way.
+        const fromConst = assertOk(linkHeap(releaseHeap)({
+            ...withHeapAny,
+            constants: [['#at', { type: u(32), value: constant('Heap', 'state') }]],
+        }))
+        assert(fromConst.constants?.find(([k]) => k === 'heap.state') !== undefined)
+        // linkAny always writes constants: []; a program with no constants key
+        // still links (covers program.constants ?? []).
+        const { constants: _progConsts, ...noProgConsts } = withHeapAny
+        assertOk(linkHeap(releaseHeap)(noProgConsts))
+        // Missing Heap constant on the arena (including when it has no constants).
+        const wantsState = /** @type {Module} */ ({
+            ...withHeapAny,
+            functions: [
+                ...withHeapAny.functions,
+                ['at', fn([], u(32), () => constant('Heap', 'state'))],
+            ],
+            exports: [...withHeapAny.exports, 'at'],
+        })
+        assertEq(assertError(linkHeap({ ...releaseHeap, constants: [] })(wantsState)),
+            'the Heap arena has no constant state')
+        const { constants: _noConsts, ...arenaWithoutConsts } = releaseHeap
+        assertEq(assertError(linkHeap(arenaWithoutConsts)(wantsState)),
+            'the Heap arena has no constant state')
     },
     linkCrossing: () => {
         assertEq(linkedCrossingName('push'), 'cross.push')
