@@ -26,7 +26,7 @@ import { error, ok, okThen } from '../../types/result/module.f.js'
 import { array } from '../value/array/module.f.js'
 import { object } from '../value/object/module.f.js'
 import { codeLength, func } from '../value/function/module.f.js'
-import { bind, call, invoker, prepare, settle } from '../value/call/module.f.js'
+import { bind, call, invoker, prepareValues, settle } from '../value/call/module.f.js'
 import { entry, findProperty, functionAt, hasEntry, read } from '../value/property/module.f.js'
 import { throwValue } from '../value/control/module.f.js'
 import { isFunction, isNullish, isUndefined, strictEqual, truthy, structEq, instanceOf, unary as semanticUnary, binary as semanticBinary } from '../value/semantics/module.f.js'
@@ -272,7 +272,7 @@ export const operation = evaluator => {
 
     /** The call prepared and left, after its arguments. @type {(callee: EdagValue, args: ItemsOver<E>, state: S) => Tail<S>} */
     const callValue = (callee, args, state) => then(items(args, state), (value, next) =>
-        [next, prepare(ok(callee), /** @type {ValueArray} */ (value)[1].map(v => () => ok(v)))])
+        [next, prepareValues(callee, /** @type {ValueArray} */ (value)[1])])
 
     /** Continue past a call step, or leave its call where no step follows. @type {(after: Tail<S>, continuation: StepOver<E> | undefined, nextStep: (value: EdagValue, step: StepOver<E>, state: S) => Tail<S>) => Tail<S>} */
     const continued = (after, continuation, nextStep) => continuation === undefined ? after
@@ -319,7 +319,7 @@ export const operation = evaluator => {
             // a built-in method is answered as a value; a represented
             // function's call is left for the executor
             const result = builtin ? method(receiver, name, values, invoke, runtime)
-                : prepare(ok(callee), values.map(v => () => ok(v)))
+                : prepareValues(callee, values)
             return continued([afterArgs, result], continuation, nextStep)
         })
         if (tag !== '|?.()') {
