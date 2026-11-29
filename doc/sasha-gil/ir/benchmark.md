@@ -257,13 +257,13 @@ in [After records + length binders](#after-records--length-binders).
 
 ### After records + length binders
 
-On branch `cursor/shortops-records-length-d9cd` (stacked on the S4 decision
-gate), 2026-11-25 (America/Los_Angeles). The records pass used to skip any
-function whose binders contained `.` / `/` / `\`, so a single `.length`
-(cast arms `p0.array` / `p0.string` / `p0.other`) kept the whole loop
-state as a Containers object. The pass now splits unless a generated name
-collides with an existing binder. Median of three runs on this container
-(4-core Intel Xeon, Node 26.13.1).
+At `5594e2c164` on branch `cursor/shortops-records-length-d9cd` (stacked on
+the S4 decision gate), 2026-11-25 (America/Los_Angeles). The records pass
+used to skip any function whose binders contained `.` / `/` / `\`, so a
+single `.length` (cast arms `p0.array` / `p0.string` / `p0.other`) kept
+the whole loop state as a Containers object. The pass now splits unless a
+generated name collides with an existing binder. Median of three runs on
+this container (4-core Intel Xeon, Node 26.13.1).
 
 | Program | Emit | JavaScript | IR on NaNVM's `.wasm` | IR on the counting host | NaNVM / JavaScript | L0 calls |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -302,10 +302,11 @@ heap ([After H3d](#after-h3d-linked-ir-heap)).
 H3c). Programs default-link Any's `withHeap`, String's heap path, and the
 release arena; `debug` / `checkedKind` take the counted arena. Median of
 batches as the runner does. Compared to
-[records + length binders](#after-records--length-binders) under B:
-`shortOps` 3.56 ms → 840 µs (~4×), `repeat` 1.16 ms → 743 µs (~1.6×).
-Both make **no L0 calls** during the program (were 10,000 / 10,984). The
-heap wins; no card to keep it off by default.
+[records + length binders](#after-records--length-binders) under B at
+`5594e2c164` (the revision that introduced those rows): `shortOps`
+3.56 ms → 840 µs (~4×), `repeat` 1.16 ms → 743 µs (~1.6×). Both make
+**no L0 calls** during the program (were 10,000 / 10,984). The heap
+wins; no card to keep it off by default.
 
 `longArray` is new in H3d (`e9b5f88e03`), so it has no prior row on H3c.
 Its before number is that same program run on the short-only path: H3c
