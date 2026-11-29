@@ -11,7 +11,7 @@
 import { assert, assertEq, assertOk, assertError, assertStructurallySame } from '../../../asserts/module.f.js'
 import { ok, error } from '../../../types/result/module.f.js'
 import { func } from '../function/module.f.js'
-import { call, invoker, prepare, settle } from './module.f.js'
+import { bind, call, invoker, prepare, prepareValues, settle } from './module.f.js'
 import { generate } from '../../../types/array/module.f.js'
 
 /** An argument or invocation that must never be demanded. @type {() => never} */
@@ -147,6 +147,29 @@ export const proof = {
     // `prepare` is the binding alone, the call left to make: the function
     // and its bindings, as the invoker receives them; a failure is the
     // call's, as before any invoker
+    // `prepareValues` binds values a caller holds already, as `prepare`
+    // binds the ones it evaluates; `bind` answers the values themselves
+    // where there are as many as the function takes, a prefix and a fresh
+    // rest where there are more, and pads with `undefined` where fewer.
+    preparedValues: () => {
+        const outcome = prepareValues(functionValue, [data, record])
+        assert(outcome[0] === 'call')
+        assertEq(outcome[1], functionValue)
+        assertEq(outcome[2][0], data)
+        assertStructurallySame(outcome[3], ['[]', [record]])
+        assertStructurallySame(prepareValues(data, []), ['error', ['undefined']])
+        /** @type {readonly [typeof data, typeof record]} */
+        const two = [data, record]
+        const [exact, none] = bind(2, two)
+        assertEq(exact, two)
+        assertStructurallySame(none, ['[]', []])
+        const [prefix, more] = bind(1, two)
+        assertStructurallySame(prefix, [data])
+        assertEq(prefix[0], data)
+        assertStructurallySame(more, ['[]', [record]])
+        assertStructurallySame(bind(4, two), [[data, record, ['undefined'], ['undefined']], ['[]', []]])
+        assertStructurallySame(bind(0, []), [[], ['[]', []]])
+    },
     prepared: () => {
         const prepared = prepare(ok(functionValue), [() => ok(data), () => ok(record)])
         assert(prepared[0] === 'call')
