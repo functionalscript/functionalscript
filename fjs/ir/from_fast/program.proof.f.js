@@ -350,7 +350,9 @@ const withoutLinkedAny = (m, keepCrossing = false) => {
                 const src = body !== undefined ? body[1] : f
                 return /** @type {const} */ ([k, { ...src, body: rewrite(src.body) }])
             }),
-        exports: m.exports,
+        // Host heap brackets stay on the linked module; goldens omit them
+        // (link/proof.f.js covers heap.enter / note_throw / …).
+        exports: m.exports.filter(k => !k.startsWith('heap.')),
     }
 }
 
