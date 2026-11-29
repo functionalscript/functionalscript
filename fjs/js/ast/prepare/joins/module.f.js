@@ -111,6 +111,7 @@ export const _immutableJoin = (fn, start = 0) => {
     const suffix = fn.body.statements.slice(index + 1)
     const prefixBindings = requiredBindings(prefix)
     if (prefixBindings === null || requiredBindings(suffix) === null) { return fn }
+    /** @type {BindingId} */
     const continuation = { index: Math.max(start, after(['function', fn])) }
     const target = /** @type {const} */ ({ kind: 'function', index: fn.target.index })
     const then = run(branchTask(join[3], true, fn.target, continuation))

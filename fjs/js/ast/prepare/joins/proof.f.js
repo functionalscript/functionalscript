@@ -137,7 +137,8 @@ export const proof = /** @type {const} */ ({
     // the index of the result it takes, which is its helper's parameter.
     theContinuationIsItsOwnBinding: () => {
         const target = /** @type {const} */ ({ kind: 'function', index: 0 })
-        const selected = { index: 0 }, prefix = { index: 1 }, joined = { index: 2 }, result = { index: 3 }
+        /** @type {readonly BindingId[]} */
+        const [selected, prefix, joined, result] = [{ index: 0 }, { index: 1 }, { index: 2 }, { index: 3 }]
         /** @type {FastFunction} */
         const fn = { target, parameters: [selected], rest: null, self: null, captures: [],
             body: block(['return', target, ref(result)], [
@@ -146,7 +147,7 @@ export const proof = /** @type {const} */ ({
                 ['define', result, ['array', [ref(joined)]], 'required'],
             ]) }
         assertStructurallySame(collisions(['function', fn]), [])
-        for (const [start, expected] of [[undefined, 4], [2, 4], [0x100, 0x100]]) {
+        for (const [start, expected] of /** @type {const} */ ([[undefined, 4], [2, 4], [0x100, 0x100]])) {
             const transformed = _immutableJoin(fn, start)
             assert(transformed !== fn)
             assertStructurallySame(collisions(['function', transformed]), [])
