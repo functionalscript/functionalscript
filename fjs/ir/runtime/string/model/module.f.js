@@ -19,8 +19,9 @@
  *   does not hold, where the module fails. Of a string that is short or in
  *   the IR heap, every unit is the string itself, and any other part what
  *   the IR makes; of the host's, the host's part, as for `concat`.
- * - **No cap.** A sum past `0x7FFF_FFFA` units is out of memory in the
- *   module, which no proof reaches, so the model has none.
+ * - **No cap in the model.** A sum past `0x1FFF_FFE8` units is out of
+ *   memory in the module ([crossing.md](../../../../../doc/sasha-gil/ir/crossing.md));
+ *   no proof of the model reaches that, so the model has none.
  *
  * @module
  *

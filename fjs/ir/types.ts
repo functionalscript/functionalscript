@@ -235,13 +235,16 @@ export type Hints = {
 
 /**
  * A function: its parameters, its result, a body that the label `return`
- * leaves, and, if it has one, its inline hint.
+ * leaves, and, if it has one, its inline hint. `counts` is the same mark as
+ * on a {@link Signature}: a linked body that answers a new owner (Heap's
+ * `alloc`) keeps it so only a `seal` takes its bits.
  */
 export type FunctionOf<T> = {
     readonly params: readonly Param[]
     readonly result: Type
     readonly body: T
     readonly inline?: Inline
+    readonly counts?: 'dup' | 'drop' | 'new'
 }
 
 /**
