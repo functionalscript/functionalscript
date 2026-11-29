@@ -16,8 +16,6 @@ import { empty, setReplace } from '../../../types/ordered_map/module.f.js'
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { nameOf } from '../syntax/module.f.js'
 
-/** Source identity is independent of the value its initialization computes. @type {(index: number) => BindingId} */
-export const _sourceBinding = index => ({ index })
 
 /** @type {(scope: _Scope, events: readonly BindingEvent[]) => _Scope} */
 export const _traced = (scope, events) => ({ ...scope, trace: { ...scope.trace, events: concat(scope.trace.events)(events), count: scope.trace.count + events.length } })
