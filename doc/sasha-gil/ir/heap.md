@@ -121,18 +121,22 @@ each variant does:
 
 | Function | Release arena, `module` | Debug arena, `counted` | Paged size classes |
 | --- | --- | --- | --- |
-| `alloc(t, n)`: a block of `n` bytes, 8-aligned, for an object of type `t` | moves the pointer | moves the pointer past a header with a count of 1 and the type `t` | pops the free list of `n`'s class and writes the same header |
-| `dup(p)`: one owner more | nothing | adds 1, and traps on a count of 0 | the same |
-| `drop(p)`: one owner less | answers `false` | takes 1, traps on 0, and answers `true` at 0 | the same |
-| `free(p)`, once released | never called | marks the block freed, and traps on a count above 0 or a second `free`: the block is never reused | pushes the block on its class's list |
+| `alloc(t, n)`: a block of `n` bytes, 8-aligned, for an object of type `t`; answers `(p, tag)` (tag is 0 in release) | moves the pointer | moves the pointer past a header with a count of 1 and the type `t` | pops the free list of `n`'s class and writes the same header |
+| `dup(box)` / `drop(box)`: one owner more / less; take the IR box (or `(p, tag)`), validate the tag, then count | `dup` nothing; `drop` answers `false` | add / take 1; trap on count 0 or tag mismatch; `drop` answers `true` at 0 | the same |
+| `check(box)`: validate the tag; answer `p` for a borrowed read | address extraction (tag is 0) | same compare as `dup` / `drop`, then `p` | the same |
+| `free(box)`, once released | never called | marks the block freed and advances the tag; traps on a count above 0 or a second `free`: the block is never reused | pushes the block on its class's list (tag advanced) |
 | `live()` | not exported | the blocks whose count has not reached 0 | the same, in debug builds |
-| `root(p)`: keep an owned reference where the heap finds it, and answer its entry | puts it in the root table | the same | the same |
-| `unroot(i)`: hand back the reference of entry `i` | frees the entry | the same | the same |
-| `recover()` | clears the thrown value | the same | recounts from the roots |
+| `root(box)`: keep an owned boxed reference where the heap finds it, and answer its entry | puts it in the root table (after the same tag check) | the same | the same |
+| `unroot(i)`: hand back the boxed reference of entry `i` | frees the entry; answers that same box | the same | the same |
+| `enter()` / `leave()` | count host call depth | the same | the same; outermost `leave` recounts only if pending |
+| `recover()` | clears the thrown value; marks pending (or outermost recounts) | the same | recounts from the roots when outermost |
 
-`t` is the header's type byte, the kind included, which `release` and the
-recount read: `alloc(O, fields, capacity)` lowers to `alloc` with `O`'s
-type and size, both of which the data lowering knows
+H3 still links address-only `alloc` / `dup(p)` / `drop(p)` / `free(p)`;
+the widenings above are H4's contract
+([h4.md](./h4.md#1-page-size-and-size-classes)). `t` is the header's type
+byte, the kind included, which `release` and the recount read:
+`alloc(O, fields, capacity)` lowers to `alloc` with `O`'s type and size,
+both of which the data lowering knows
 ([What every counting variant shares](#what-every-counting-variant-shares)).
 `drop` answers whether the caller must release what the block holds: the
 derived `release` then drops each counted field and calls `free`. `enter`
@@ -140,7 +144,9 @@ and `leave` count the program calls in progress, so that `recover` knows
 when no program frame is live
 ([A caught throw](#a-caught-throw)). `root` and `unroot` keep the
 references that constants and the host hold, which the heap cannot see
-where they are ([The root table](#the-root-table)).
+where they are ([The root table](#the-root-table)). The allocating client
+(today String's `block`) seals `tag` into the box; every heap dereference
+validates it ([h4.md, choice 4](./h4.md#4-how-the-debug-tag-reaches-the-box)).
 
 A program that uses the heap correctly gives the same results on every
 variant, and the debug arena traps where it does not.
@@ -249,21 +255,24 @@ release arena counts nothing and keeps no header.
 - **Tags, in debug and test builds only.** A wasm32 offset without its 2
   alignment bits takes 30 of the box's 46 payload bits and leaves 16, and so
   does a Rust offset under the same cap. Each block keeps a tag in its
-  header, `alloc` copies it into the reference that it answers, and a free
-  moves it on, so a stale reference traps even after its block is reused. A
-  block whose tag has taken all 65,536 values is retired, never reused: it
-  keeps a count of 0 and takes a reserved type, which the recount's sweep
-  passes over, so no reference ever names two objects. That is how NaNVM
-  keeps its 14-bit generations exact today: `Slab::take` retires a slot
-  whose generations are spent ([abi.rs](../../../nanvm/lib/src/l0/abi.rs)).
-  A retired block costs memory only in the builds that check, and only once
-  it has been allocated 65,536 times. For the same reason, storage keeps its
-  shape in those builds: a page that empties stays with its class instead of
-  going back to the pool, and the pages of a freed large object are not
-  reused, so a header never moves and its tag only moves on. A tag costs a
-  compare on every access through a reference, the one check with a steady
-  cost, so release builds leave it out; count-0 traps and the debug arena
-  catch stale references in tests.
+  header; `alloc` answers `(p, tag)` and the allocating client seals the tag
+  into the box ([h4.md, choice 4](./h4.md#4-how-the-debug-tag-reaches-the-box)).
+  **Every reuse path advances the tag:** an explicit `free`, and the
+  recount's sweep when it newly reclaims an unreachable block onto a free
+  list ([The recount](#a-caught-throw)). A block whose tag has taken all
+  65,536 values is retired, never reused: it keeps a count of 0 and takes a
+  reserved type, which the recount's sweep passes over, so no reference ever
+  names two objects. That is how NaNVM keeps its 14-bit generations exact
+  today: `Slab::take` retires a slot whose generations are spent
+  ([abi.rs](../../../nanvm/lib/src/l0/abi.rs)). A retired block costs memory
+  only in the builds that check, and only once it has been allocated 65,536
+  times. For the same reason, storage keeps its shape in those builds: a
+  page that empties stays with its class instead of going back to the pool,
+  and the pages of a freed large object are not reused, so a header never
+  moves and its tag only moves on. A tag costs a compare on every access
+  through a reference, the one check with a steady cost, so release builds
+  leave it out; count-0 traps and the debug arena catch stale references in
+  tests.
 - **The size class comes from the type.** The data lowering knows each
   object's size. For a record or a literal array it is a constant, so
   `alloc` inlines with a constant class; for `concat` it is computed in
@@ -372,8 +381,9 @@ reserves.
 
 The heap is a module of its own. It sees neither the program's globals nor
 the host's handles, so the references that they hold are handed to it.
-`root(p)` moves an owned reference into a table that the heap keeps in its
-memory and answers the entry; `unroot(i)` hands the reference back.
+`root(box)` moves an owned boxed reference into a table that the heap keeps
+in its memory (after the same tag check as `dup` / `check`) and answers the
+entry; `unroot(i)` hands that same boxed reference back.
 
 - **Constants.** The start function and `init` root each constant that
   holds a heap object, once, and never unroot it. The program goes on
@@ -436,7 +446,12 @@ The recount:
    builders that abandoned frames left open included, goes back on its
    list, so none is listed twice, and every other block adds 1 to its
    page's count. A retired block is passed over, and a page left with no
-   used block goes where a free would send it.
+   used block goes where a free would send it. In debug/test builds the
+   sweep **advances (or retires) the tag of each block it newly
+   reclaims** — the same step an explicit `free` would take — so a stale
+   box cannot pass `check` after recovery reuse. Blocks that were already
+   free before step 1 (count already 0, already on a list, or retired) are
+   only put back on their list; their tags are not advanced again.
 
 It is exact and costs nothing on the normal path. A recovered throw costs
 about one mark and sweep of the heap. It needs what every counting variant

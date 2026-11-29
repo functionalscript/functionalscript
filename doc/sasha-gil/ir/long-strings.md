@@ -142,10 +142,14 @@ Bits 32 to 47 stay 0 in H3, since no block is reused. From H4 on, where
 blocks are reused, a debug or test build keeps a 16-bit tag in each
 block's header
 ([heap.md](./heap.md#what-every-counting-variant-shares)), and the box
-carries it in those bits: `0x7FF9_0000_0000_0002 | tag << 32 | p`. `alloc`
-answers only an address today, so H4 also decides how the tag reaches the
-box: from `alloc`, beside the address, or from the header, where Any boxes
-the address.
+carries it in those bits: `0x7FF9_0000_0000_0002 | tag << 32 | p`. H4
+decided how the tag reaches the box
+([h4.md, choice 4](./h4.md#4-how-the-debug-tag-reaches-the-box)):
+`alloc` answers `(p, tag)`; **String's `block` seals** the tag into the
+box; **`dup` / `drop` / `check` / `root` take the box** so every heap
+dereference validates it. Any is not on the alloc→box path and does not
+seal. Until H4d lands, H3's linked `alloc` stays address-only (implicit
+tag 0).
 
 | Option | Bits | For | Against |
 | --- | --- | --- | --- |
@@ -155,10 +159,11 @@ the address.
 
 - **Any's hooks under A.** `isRef` stays a mask and a compare. The hooks
   then compare `tttt` with 9: an IR reference goes to the Heap's `dup` and
-  `drop`, and at a count of 0 to its `free`, and any other reference to
-  `Ref`, as today. In release the arena's `dup` does nothing and its `drop`
-  answers `false`, so with inline hints on both, an IR reference costs the
-  hooks the compare and an `if` on `false`.
+  `drop` (passing the **box**, once H4 widens them), and at a count of 0
+  to its `free`, and any other reference to `Ref`, as today. In release the
+  arena's `dup` does nothing and its `drop` answers `false`, so with inline
+  hints on both, an IR reference costs the hooks the compare and an `if` on
+  `false`.
 - **`kind`** answers 4 for nibble 9. A debug build's checked Any can also
   ask the debug arena whether the block's count is above 0, as `kind_ref`
   checks a handle: one more debug export, which H3a adds.
