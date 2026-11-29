@@ -529,6 +529,20 @@ export const proof = {
         const needsMemory = assertOk(linkHeap(releaseHeap)(withHeapAny))
         assert(needsMemory.imports.find(([k]) => k === 'Memory') !== undefined)
         assert(withHeapAny.imports.find(([k]) => k === 'Memory') === undefined)
+        // A helper the arena imports (besides Memory) is carried too.
+        /** @type {Module['imports'][number]} */
+        const metrics = ['Metrics', { abi: 'test:metrics', types: [], functions: [
+            ['note', { params: [], result: f64 }],
+        ] }]
+        const withMetrics = assertOk(linkHeap({
+            ...releaseHeap,
+            imports: [...releaseHeap.imports, metrics],
+            functions: releaseHeap.functions.map(([k, f]) => k === 'alloc'
+                ? /** @type {const} */ ([k, { ...f, body: let_('ignored', call('Metrics', 'note', []), () => f.body) }])
+                : /** @type {const} */ ([k, f])),
+        })(withString))
+        assertStructurallySame(withMetrics.imports.find(([k]) => k === 'Metrics'), metrics)
+        assertOk(checkPlain(withMetrics))
         // checkedWithHeap reaches Heap.type_of; the release arena has none.
         const checked = assertOk(linkAny(checkedWithHeap)({
             imports: l0,

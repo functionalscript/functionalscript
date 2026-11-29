@@ -369,7 +369,8 @@ export const linkedHeapName = name => `heap.${name}`
 /**
  * A program that links a Heap arena
  * ([crossing.md](../../../../doc/sasha-gil/ir/crossing.md) H3d): drops the
- * `Heap` import, keeps Memory (adds it from the arena where missing),
+ * `Heap` import, keeps the program's other imports and adds any the arena
+ * needs that the program lacks (Memory, and any helper the arena calls),
  * rewrites every `Heap.*` call and constant to a linked name `heap.alloc`,
  * and merges the bodies of the arena that the program reaches. The program
  * must already define Any and import Heap (after `linkAny` of a withHeap
@@ -414,11 +415,12 @@ export const linkHeap = heapModule => program => {
             : `the Heap arena has no ${name}`)
     }
     const withoutHeap = program.imports.filter(([k]) => k !== 'Heap')
-    const memoryImport = heapModule.imports.find(([k]) => k === 'Memory')
+    // Arena imports the program lacks (Memory, Metrics, …): keep the
+    // program's entry when present, otherwise take the arena's.
+    const fromArena = heapModule.imports.filter(([k]) =>
+        withoutHeap.find(([j]) => j === k) === undefined)
     /** @type {Module['imports']} */
-    const imports = memoryImport === undefined || withoutHeap.find(([k]) => k === 'Memory') !== undefined
-        ? withoutHeap
-        : [memoryImport, ...withoutHeap]
+    const imports = [...fromArena, ...withoutHeap]
     const m = merged({
         prefix: linkedHeapName,
         redirect: module => module === 'Heap',
