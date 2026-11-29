@@ -11,8 +11,13 @@
  * @import { BindingId, Block, Capture, Function as FastFunction, FunctionTarget, Statement, Value } from '../../../js/ast/types.ts'
  */
 
-/** Equal presentation indices deliberately retain distinct identities. @type {() => BindingId} */
-export const id = () => ({ index: 0 })
+/**
+ * A binding of a fixture. The functions of this table number theirs, each
+ * once in its function; a proof that builds a tree of its own may leave the
+ * number out where it tells its bindings apart some other way.
+ * @type {(index?: number) => BindingId}
+ */
+export const id = (index = 0) => ({ index })
 /** @type {() => FunctionTarget} */
 export const functionTarget = () => ({ kind: 'function', index: 0 })
 /** @type {(binding: BindingId) => Value} */
@@ -25,13 +30,13 @@ export const func = (target, parameters, body, captures = []) => ['function', { 
 /** The task owner's nested m example keeps its normal continuation outside the branch. @type {() => FastFunction} */
 const nestedMutable = () => {
     const target = functionTarget()
-    const selected = id()
-    const incoming = id()
-    const factory = id()
-    const following = id()
-    const local = id()
-    const updated = id()
-    const joined = id()
+    const selected = id(0)
+    const incoming = id(1)
+    const factory = id(2)
+    const following = id(3)
+    const local = id(4)
+    const updated = id(5)
+    const joined = id(6)
     return { target, parameters: [selected, incoming, factory, following], rest: null, self: null, captures: [],
         body: block(['return', target, ['()', ref(following), [ref(joined)]]], [
             ['if', [joined], ref(selected), block(['yield', [ref(updated)]], [
@@ -46,13 +51,13 @@ const nestedMutable = () => {
 /** K(z) is reached with different immutable values; a helper is another valid encoding. @type {(helper: boolean) => FastFunction} */
 const parameterized = helper => {
     const target = functionTarget()
-    const selected = id()
-    const stop = id()
-    const operation = id()
-    const joined = id()
-    const continuation = id()
-    const input = id()
-    const capture = id()
+    const selected = id(0)
+    const stop = id(1)
+    const operation = id(2)
+    const joined = id(3)
+    const continuation = id(4)
+    const input = id(5)
+    const capture = id(6)
     const continuationTarget = functionTarget()
     const continuationValue = func(continuationTarget, [input], block(['return', continuationTarget, ['()', ref(capture), [['+', ref(input), 5]]]]), [
         { binding: capture, value: ref(operation) },

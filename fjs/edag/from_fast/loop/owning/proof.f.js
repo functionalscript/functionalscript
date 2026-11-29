@@ -3,7 +3,9 @@
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../../../asserts/module.f.js'
-import { _owningTailCalls } from './module.f.js'
+import { _owningTailCalls, _owningTailCallsTask } from './module.f.js'
+import { runFrom } from '../../../../js/ast/task/module.f.js'
+import { after, collisions, declared } from '../../../../js/ast/unique/module.f.js'
 
 const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
 const foreign = /** @type {const} */ ({ kind: 'function', index: 0 })
@@ -47,6 +49,41 @@ const normalized = source => {
 }
 
 export const proof = /** @type {const} */ ({
+    // A function whose bindings are apart, with two parameters and a rest
+    // and two self tail calls across a loop, one behind a comma: the self's
+    // alias, the entry bindings, the result, each call's argument vector and
+    // each comma operand's binding are apart from them and from each other.
+    // Numbered from one the function has, as they once copied its indices,
+    // they collide.
+    everyBindingIsItsOwn: () => {
+        const own = /** @type {const} */ ({ index: 0 })
+        const count = /** @type {const} */ ({ index: 1 })
+        const total = /** @type {const} */ ({ index: 2 })
+        const more = /** @type {const} */ ({ index: 3 })
+        /** @type {(first: Value) => Value} */
+        const again = first => ['()', ref(own), [first, ref(total), ['...', ref(more)]]]
+        /** @type {FastFunction} */
+        const source = { target: owner, parameters: [count, total], rest: more, self: own, captures: [], body: body(['loop', loopOf(body(['return', owner, 7], [
+            ['if', [], ref(count), body(['return', owner, again(1)]), body(['yield', []])],
+            ['if', [], ref(total), body(['return', owner, [',', [ref(count), ref(total), again(2)]]]), body(['yield', []])],
+        ]))]) }
+        assertStructurallySame(collisions(['function', source]), [])
+        const start = after(['function', source])
+        assertEq(start, 4)
+        const [result, next] = runFrom(_owningTailCallsTask(source), start)
+        assert(result.root !== null)
+        assertStructurallySame(collisions(['function', result.fn]), [])
+        const made = declared(['function', result.fn]).map(binding => binding.index).filter(index => index >= start)
+        // the alias, the result, three entries, two comma operands, two vectors
+        assertEq(made.length, 9)
+        assert(made.every(index => index < next), made)
+        assertStructurallySame(_owningTailCalls(source).fn, result.fn)
+        assert(collisions(['function', _owningTailCalls(source, 0).fn]).length !== 0)
+        // a function with no self makes nothing and takes no number
+        /** @type {FastFunction} */
+        const missing = { ...source, self: null }
+        assertStructurallySame(runFrom(_owningTailCallsTask(missing), 4), [{ fn: missing, root: null }, 4])
+    },
     functionsWithoutCrossingTailCallsKeepTheirIdentity: () => {
         /** @type {FastFunction} */
         const missing = { ...crossed(7), self: null }
