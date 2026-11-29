@@ -464,6 +464,20 @@ export const proof = {
         }))
         assert(withMemory.imports.find(([k]) => k === 'Memory') !== undefined)
         assert(withMemory.imports.find(([k]) => k === 'Units') !== undefined)
+        // A helper the String module imports (besides Memory/Units) is carried too.
+        /** @type {Module['imports'][number]} */
+        const stringMetrics = ['Metrics', { abi: 'test:string-metrics', types: [], functions: [
+            ['note', { params: [], result: f64 }],
+        ] }]
+        const withStringMetrics = assertOk(linkString({
+            ...stringWithHeap,
+            imports: [...stringWithHeap.imports, stringMetrics],
+            functions: stringWithHeap.functions.map(([k, f]) => k === 'concat'
+                ? /** @type {const} */ ([k, { ...f, body: let_('ignored', call('Metrics', 'note', []), () => f.body) }])
+                : /** @type {const} */ ([k, f])),
+        })(withHeapAny))
+        assertStructurallySame(withStringMetrics.imports.find(([k]) => k === 'Metrics'), stringMetrics)
+        assertOk(checkPlain(withStringMetrics))
     },
     linkHeap: () => {
         assertEq(linkedHeapName('alloc'), 'heap.alloc')
