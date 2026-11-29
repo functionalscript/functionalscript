@@ -6,9 +6,9 @@
  * @import { PropertyThunk, ObjectItems } from './types.ts'
  */
 
-import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { ok, error } from '../../../types/result/module.f.js'
-import { object } from './module.f.js'
+import { object, objectOf } from './module.f.js'
 
 /** A later operand that must never be evaluated. @type {() => never} */
 const skipped = () => { assert(false, 'an operand after a failure was evaluated') }
@@ -36,6 +36,16 @@ const expectProperties = (items, expected) => {
 }
 
 export const proof = {
+    // Evaluated properties as they were written: a key written again keeps
+    // its first place and takes the later value, and integer keys come
+    // first in ascending order.
+    objectOf: () => {
+        assertStructurallySame(objectOf([]), ['{}', []])
+        assertStructurallySame(objectOf([[':', 'b', 1], [':', 'a', 2], [':', 'b', 3]]), ['{}', [[':', 'b', 3], [':', 'a', 2]]])
+        assertStructurallySame(objectOf([[':', 'x', 1], [':', '10', 2], [':', '2', 3]]), ['{}', [[':', '2', 3], [':', '10', 2], [':', 'x', 1]]])
+        const held = /** @type {const} */ (['[]', [1]])
+        assertEq(objectOf([[':', 'a', held]])[1][0][2], held)
+    },
     empty: () => {
         expectProperties([], [])
         expectProperties([
