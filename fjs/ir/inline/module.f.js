@@ -154,28 +154,24 @@ const each = (write, pass, names, ts, n) => ts.reduce(
  */
 const copy = (write, pass, f, xs, args, n, name) => {
     const isCross = name.startsWith('cross.')
-    /** @type {string} */
-    let p
-    /** @type {number} */
-    let n1
-    /** @type {readonly string[]} */
-    let cross = pass.cross
-    if (isCross) {
-        // `#c` prefixes are unique among themselves and do not advance the `#i` counter.
+    // `#c` prefixes are unique among themselves and do not advance the `#i` counter.
+    /** @type {() => readonly [string, number, readonly string[]]} */
+    const crossPrefix = () => {
         /** @type {(c: number) => string} */
         const claimed = c => {
             const prefix = `#c${c}.`
-            return [...pass.taken, ...cross].some(x => x.slice(0, prefix.length) === prefix)
+            return [...pass.taken, ...pass.cross].some(x => x.slice(0, prefix.length) === prefix)
                 ? claimed(c + 1) : prefix
         }
-        p = claimed(0)
-        cross = [...cross, p]
-        n1 = n
-    } else {
-        const next = fresh(pass.taken, n)
-        p = next[0]
-        n1 = next[1]
+        const p = claimed(0)
+        return [p, n, [...pass.cross, p]]
     }
+    /** @type {() => readonly [string, number, readonly string[]]} */
+    const inlinePrefix = () => {
+        const [p, n1] = fresh(pass.taken, n)
+        return [p, n1, pass.cross]
+    }
+    const [p, n1, cross] = isCross ? crossPrefix() : inlinePrefix()
     const parts = f.params.map((param, j) => /** @type {const} */ ([param, xs[Number(j)][0], args[Number(j)]]))
     // A parameter that the body compares narrows in place only as a local that no other compared parameter
     // receives: `lt(a, b)` of one local twice would narrow it twice, and the second range would hide the first.
