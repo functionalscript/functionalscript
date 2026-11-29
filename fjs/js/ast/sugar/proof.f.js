@@ -63,6 +63,7 @@ export const proof = {
     // other binding of the module has. `normalize` here checks that; these
     // are trees with many bindings to tell apart.
     everyBindingIsItsOwn: () => {
+        /** @type {readonly string[]} */
         const sources = [
             'export default ([a, b = 1], { c, ...d }) => [a, b, c, d]',
             'export default (a, b, c) => [a() || b(), a() && c(), a() ?? b()]',
