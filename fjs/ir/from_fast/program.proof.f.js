@@ -89,10 +89,11 @@ const programRuntime = { ...runtime, l1: standIn }
  * `String.*` / `Containers.push` again so the golden still shows the import
  * form. Short-path linking and the crossing are proved in
  * [`link/proof.f.js`](./link/proof.f.js) and the string IR proofs.
+ * Pass `keepCrossing` true to leave inlined crossing wrappers visible.
  *
- * @type {(m: Module) => Module}
+ * @type {(m: Module, keepCrossing?: boolean) => Module}
  */
-const withoutLinkedAny = m => {
+const withoutLinkedAny = (m, keepCrossing = false) => {
     /** Where a crossing wrapper's call goes back to. */
     const crossing = [
         /** @type {const} */ (['push', 'Containers', 'push']),
@@ -242,10 +243,9 @@ const withoutLinkedAny = m => {
             const hit = binds.find(([j]) => j === k)
             return hit === undefined ? null : hit[1]
         }
-        /** Whether a block label is an inline widen `#iN.` / `#cN.`. @type {(label: string) => boolean} */
+        /** Whether a block label is an inline widen `#iN.`. @type {(label: string) => boolean} */
         const inlineWiden = label => {
-            if (label.length < 4 || label[0] !== '#' || label[Number(label.length - 1)] !== '.') { return false }
-            if (label[1] !== 'i' && label[1] !== 'c') { return false }
+            if (label.length < 4 || label[0] !== '#' || label[1] !== 'i' || label[Number(label.length - 1)] !== '.') { return false }
             const digits = label.slice(2, -1)
             return digits.length > 0 && [...digits].every(ch => ch >= '0' && ch <= '9')
         }
@@ -255,14 +255,15 @@ const withoutLinkedAny = m => {
                 const next = at(e[1])
                 if (next !== null) { return resolve(next, [...seen, e[1]]) }
             }
-            // Inline may widen a narrower argument with `block #iN./#cN.: T (...)`; goldens show the value.
+            // Inline may widen a narrower argument with `block #iN.: T (...)`; goldens show the value.
             return e[0] === 'block' && inlineWiden(e[1]) ? e[3] : e
         }
         return ['call', body[1], body[2], body[3].map(a => a[0] === 'get' ? resolve(a, []) : a)]
     }
     /**
-     * Undo inlined `linkCrossing` wrappers so goldens still show `Containers.push` and kin:
-     * peel takeOwned / borrowed shapes, then collapse the wrapper's parameter lets.
+     * Undo inlined `linkCrossing` wrappers so most goldens still show `Containers.push`
+     * and kin: peel takeOwned / borrowed shapes, then collapse the wrapper's parameter
+     * lets. {@link programCrossing} skips this so one golden keeps the wrapper visible.
      *
      * @type {(t: Term) => Term}
      */
@@ -299,7 +300,7 @@ const withoutLinkedAny = m => {
     }
     /** @type {(t: Term) => Term} */
     const rewrite = t => {
-        const u = undoCrossing(t)
+        const u = keepCrossing ? t : undoCrossing(t)
         switch (u[0]) {
             case 'let': { return ['let', u[1], rewrite(u[2]), rewrite(u[3])] }
             case 'op': { return u[3] === undefined ? ['op', u[1], u[2].map(rewrite)] : ['op', u[1], u[2].map(rewrite), u[3]] }
@@ -352,11 +353,36 @@ const withoutLinkedAny = m => {
     }
 }
 
+/**
+ * Drop every `cross.body.` prefix so a lifetime refusal names the user's export.
+ * `lower` already strips the same prefix on its own errors.
+ *
+ * @type {(s: string) => string}
+ */
+const withoutCrossBody = s => {
+    const p = 'cross.body.'
+    /** @type {(out: string, i: number) => string} */
+    const go = (out, i) => {
+        if (i >= s.length) { return out }
+        if (s.slice(i, i + p.length) === p) { return go(out, i + p.length) }
+        return go(`${out}${s[Number(i)]}`, i + 1)
+    }
+    return go('', 0)
+}
+
 /** The IR of a program's text over an L1 without `get`, where the program exports its own, printed without the interfaces that it imports. @type {(text: string) => string} */
 const ownGet = text => print(withoutLinkedAny(assertOk(over({}, text, { ...programRuntime, l1: { ...standIn, functions: standIn.functions.filter(([k]) => k !== 'get') } }))))
 
 /** The IR of a program's text, which no table types, printed without the interfaces that it imports. @type {(text: string) => string} */
 const program = text => print(withoutLinkedAny(assertOk(over({}, text, programRuntime))))
+
+/**
+ * As {@link program}, but leaves inlined `linkCrossing` wrappers in place so a
+ * golden can show the IR-string conversion around e.g. `Containers.push`.
+ *
+ * @type {(text: string) => string}
+ */
+const programCrossing = text => print(withoutLinkedAny(assertOk(over({}, text, programRuntime)), true))
 
 /**
  * Why a program is refused: by the inline pass at the end of the lowering,
@@ -367,7 +393,7 @@ const program = text => print(withoutLinkedAny(assertOk(over({}, text, programRu
  */
 const refusedProgram = text => {
     const m = over({}, text, programRuntime)
-    return m[0] === 'error' ? m[1] : assertError(lifetime(m[1]))
+    return withoutCrossBody(m[0] === 'error' ? m[1] : assertError(lifetime(m[1])))
 }
 
 /**
@@ -455,8 +481,8 @@ export const proof = {
         // A bigint wider than ±2^53 is L1's to convert, which rounds it.
         assertEq(program('export const f = () => Number(9007199254740993n)'), [
             'fn f() -> any =',
-            '    let #i0.x = l1.number(Native.stringToBigInt("9007199254740993"))',
-            '    seal(any.only(number), to_bits(canon(#i0.x)))',
+            '    let #i1.x = l1.number(Native.stringToBigInt("9007199254740993"))',
+            '    seal(any.only(number), to_bits(canon(#i1.x)))',
             '',
             'fn l1.number(v: any) -> f64 =',
             '    0.0',
@@ -1162,8 +1188,8 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
-        // linkCrossing moves the export body to cross.body.f before the inline check.
-        assertEq(refusedProgram('export const f = () => (1n + 2n)'), 'cross.body.f: the body is int(3, 3), not any')
+        // linkCrossing moves the export body to cross.body.f; refusals still name the export.
+        assertEq(refusedProgram('export const f = () => (1n + 2n)'), 'f: the body is int(3, 3), not any')
         // Two equal bigint arms merge as one integer type, and each arm is boxed where it answers.
         assertEq(program('export const f = a => a ? 1n : 1n').split('Native.stringToBigInt("1")').length, 3)
         // A constant that `init` computes is read as itself, so a throw in it is kept.
@@ -1189,10 +1215,10 @@ export const proof = {
             '',
         ].join('\n'))
         // The lowering ends with the inline pass, which types the plain stage, so a program that the checker refuses is refused there.
-        assertEq(refusedProgram('export const f = () => -(1n + 2n)'), 'cross.body.f: the body is int(-3, -3), not any')
-        assertEq(refusedProgram('export const f = a => ({ a: 1 }).b'), 'cross.body.f: { a: f64c } has no field b')
-        assertEq(refusedProgram('export const f = a => ({ a: 1 }).b ? a : 1'), 'cross.body.f: { a: f64c } has no field b')
-        assertEq(refusedProgram('export const g = a => a\nexport const f = a => g(({ a: 1 }).b)'), 'cross.body.f: { a: f64c } has no field b')
+        assertEq(refusedProgram('export const f = () => -(1n + 2n)'), 'f: the body is int(-3, -3), not any')
+        assertEq(refusedProgram('export const f = a => ({ a: 1 }).b'), 'f: { a: f64c } has no field b')
+        assertEq(refusedProgram('export const f = a => ({ a: 1 }).b ? a : 1'), 'f: { a: f64c } has no field b')
+        assertEq(refusedProgram('export const g = a => a\nexport const f = a => g(({ a: 1 }).b)'), 'f: { a: f64c } has no field b')
         assertEq(program('export const g = a => a\nexport const f = a => g(1n)'), [
             'fn f(p0: any) -> any =',
             '    g(Native.stringToBigInt("1"))',
@@ -1203,8 +1229,34 @@ export const proof = {
             'export f, g',
             '',
         ].join('\n'))
-        assertEq(refusedProgram('export const g = a => a\nexport const f = a => g(1n + 2n)'), 'cross.body.f: cross.body.g\'s p0 is any, not int(3, 3)')
-        assertEq(refusedProgram('export const g = a => a\nexport const f = a => g(a, 1)'), 'cross.body.f: cross.body.g takes one argument, not 2')
+        assertEq(refusedProgram('export const g = a => a\nexport const f = a => g(1n + 2n)'), 'f: g\'s p0 is any, not int(3, 3)')
+        assertEq(refusedProgram('export const g = a => a\nexport const f = a => g(a, 1)'), 'f: g takes one argument, not 2')
+        // Inlined crossing wrapper around Containers.push of a parameter, without undoCrossing.
+        assertEq(programCrossing('export const f = a => [a]'), [
+            'fn f(p0: any) -> any =',
+            '    match',
+            '        Containers.seal(',
+            '            let #i0.b = Containers.begin_array(1)',
+            '            let #i0.v = p0',
+            '            let #i0.o1 =',
+            '                let #i0.bits = unseal(#i0.v)',
+            '                if eq(and(#i0.bits, 18446462598732840963), 9221401712017801218)',
+            '                then',
+            '                    let #i0.p = and(#i0.bits, 4294967288)',
+            '                    let #i0.len = Memory.load32(#i0.p)',
+            '                    if le(#i0.len, 536870888) then Units.make_string(or(#i0.p, 4), #i0.len) else misuse(\'not a value\')',
+            '                else',
+            '                    #i0.v',
+            '            Containers.push(#i0.b, #i0.o1)',
+            '        )',
+            '      array as array =>',
+            '        array',
+            '      else =>',
+            '        trap(\'not array\')',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
         assertEq(assertError(over({}, 'export const f = a => typeof (1n + 2n)', programRuntime)), 'f: typeof of int(3, 3) is not in this slice')
         assertEq(assertError(over({}, 'export const f = a => (1n + 2n) + a', programRuntime)), 'f: add of int(3, 3) and any is not in this slice')
         assertEq(assertError(over({}, 'export const f = a => ({ a: 1 }).b + a', programRuntime)), 'f: { a: f64c } has no field b')

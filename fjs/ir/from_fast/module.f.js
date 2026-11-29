@@ -2096,6 +2096,23 @@ const madeClosures = (lowerClosure, closures, todo) => {
 }
 
 /**
+ * Drop every `cross.body.` prefix so a refusal names the user's export,
+ * not the body that {@link linkCrossing} moved aside for the wrapper.
+ *
+ * @type {(s: string) => string}
+ */
+const withoutCrossBody = s => {
+    const p = 'cross.body.'
+    /** @type {(out: string, i: number) => string} */
+    const go = (out, i) => {
+        if (i >= s.length) { return out }
+        if (s.slice(i, i + p.length) === p) { return go(out, i + p.length) }
+        return go(`${out}${s[Number(i)]}`, i + 1)
+    }
+    return go('', 0)
+}
+
+/**
  * The lowering of a module: the signatures of the exported functions to
  * lower, by their names, and the runtime, where the module is lowered over
  * it: the specifiers by which it imports the L0 view and L1's native rows,
@@ -2256,5 +2273,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     const m = { imports: interfaces, constants, functions: everything, exports: lowered.map(([key]) => key) }
     if (l1 === null) { return ok(literals(m)) }
     // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then Any's bodies linked in so scalar ops and those boxes are local, then String's short-path length/unit, then each crossing into NaNVM wrapped (wrappers hinted always so the next step inlines them), then the calls that a hint asks for inlined
-    return okThen(inlineHinted)(okThen(linkCrossing)(okThen(linkString(stringModule))(okThen(linkAny(runtime !== null && runtime.checkedKind === true ? checkedAny : anyModule))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))
+    const linked = okThen(inlineHinted)(okThen(linkCrossing)(okThen(linkString(stringModule))(okThen(linkAny(runtime !== null && runtime.checkedKind === true ? checkedAny : anyModule))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))
+    // linkCrossing moves export bodies to `cross.body.*`; refuse under the export's own name.
+    return linked[0] === 'error' ? error(withoutCrossBody(linked[1])) : linked
 }

@@ -27,12 +27,10 @@ export type _Pass = {
     readonly inlined: (name: string) => CheckedFn | null
     /** The names of locals and labels that the function or the constant binds already. */
     readonly taken: readonly string[]
-    /** `#cN.` prefixes already claimed by inlined `cross.*` copies in this body. */
-    readonly cross: readonly string[]
 }
 
-/** A term that the pass wrote, the next `#i` prefix number, and the `#c` prefixes claimed so far. */
-export type _Written = readonly [Term, number, readonly string[]]
+/** A term that the pass wrote, and the number of the next prefix. */
+export type _Written = readonly [Term, number]
 
 /**
  * The pass's writer of a typed term, which the helpers that it calls take

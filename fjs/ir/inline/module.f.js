@@ -9,9 +9,7 @@
  *   becomes `let #i0.a = a in let #i0.b = b in body`, every local and
  *   label of the body with the call's own prefix, `#i0.`, which no name
  *   of the function starts with, so nothing that the copy binds is bound
- *   twice. Crossing wrappers (`cross.*`) take a `#c0.` prefix instead, so
- *   their copies do not shift the `#i` indices that other always-inlines
- *   use. Where the body has a `br return`, or is narrower than `f`'s
+ *   twice. Where the body has a `br return`, or is narrower than `f`'s
  *   result `R`, the copy is `block #i0.return: R (...)`, which the `br`
  *   leaves, with the arguments bound inside it, in their order, so that
  *   the body consumes what it owns there.
@@ -72,17 +70,15 @@ const bound = ([, t]) => [
 ]
 
 /**
- * The first prefix `#${mark}<k>.`, from `k = n`, that no name of `taken`
- * starts with, and the number after it. No two prefixes start one another,
- * so the names of two copies never meet. Crossing wrappers (`cross.*`) use
- * `#c` so their copies do not shift the `#i` indices that program goldens
- * pin; every other always-inline uses `#i`.
+ * The first prefix `#i<k>.`, from `k = n`, that no name of `taken` starts
+ * with, and the number after it. No two prefixes start one another, so the
+ * names of two copies never meet.
  *
- * @type {(taken: readonly string[], n: number, mark?: string) => readonly [string, number]}
+ * @type {(taken: readonly string[], n: number) => readonly [string, number]}
  */
-const fresh = (taken, n, mark = 'i') => {
-    const p = `#${mark}${n}.`
-    return taken.some(x => x.slice(0, p.length) === p) ? fresh(taken, n + 1, mark) : [p, n + 1]
+const fresh = (taken, n) => {
+    const p = `#i${n}.`
+    return taken.some(x => x.slice(0, p.length) === p) ? fresh(taken, n + 1) : [p, n + 1]
 }
 
 /** Each name as it is. @type {_Names} */
@@ -133,45 +129,25 @@ const compares = x => {
  * Terms written in their order, from the prefix number `n`, and the number
  * after the last.
  *
- * @type {(write: _Write, pass: _Pass, names: _Names, ts: readonly Typed[], n: number) => readonly [readonly Term[], number, readonly string[]]}
+ * @type {(write: _Write, pass: _Pass, names: _Names, ts: readonly Typed[], n: number) => readonly [readonly Term[], number]}
  */
 const each = (write, pass, names, ts, n) => ts.reduce(
-    /** @type {(r: readonly [readonly Term[], number, readonly string[]], t: Typed) => readonly [readonly Term[], number, readonly string[]]} */
-    ([done, k, cross], t) => {
-        const [x, k1, cross1] = write({ ...pass, cross }, names, t, k)
-        return [[...done, x], k1, cross1]
+    /** @type {(r: readonly [readonly Term[], number], t: Typed) => readonly [readonly Term[], number]} */
+    ([done, k], t) => {
+        const [x, k1] = write(pass, names, t, k)
+        return [[...done, x], k1]
     },
-    [[], n, pass.cross],
+    [[], n],
 )
 
 /**
  * A copy of `f`'s body in place of a call of it, of the arguments `xs` as
- * the caller typed them and `args` as the pass wrote them. `name` is the
- * function's own name in the module: `cross.*` copies take a `#c` prefix
- * and leave the `#i` counter alone.
+ * the caller typed them and `args` as the pass wrote them.
  *
- * @type {(write: _Write, pass: _Pass, f: CheckedFn, xs: readonly Typed[], args: readonly Term[], n: number, name: string) => _Written}
+ * @type {(write: _Write, pass: _Pass, f: CheckedFn, xs: readonly Typed[], args: readonly Term[], n: number) => _Written}
  */
-const copy = (write, pass, f, xs, args, n, name) => {
-    const isCross = name.startsWith('cross.')
-    // `#c` prefixes are unique among themselves and do not advance the `#i` counter.
-    /** @type {() => readonly [string, number, readonly string[]]} */
-    const crossPrefix = () => {
-        /** @type {(c: number) => string} */
-        const claimed = c => {
-            const prefix = `#c${c}.`
-            return [...pass.taken, ...pass.cross].some(x => x.slice(0, prefix.length) === prefix)
-                ? claimed(c + 1) : prefix
-        }
-        const p = claimed(0)
-        return [p, n, [...pass.cross, p]]
-    }
-    /** @type {() => readonly [string, number, readonly string[]]} */
-    const inlinePrefix = () => {
-        const [p, n1] = fresh(pass.taken, n)
-        return [p, n1, pass.cross]
-    }
-    const [p, n1, cross] = isCross ? crossPrefix() : inlinePrefix()
+const copy = (write, pass, f, xs, args, n) => {
+    const [p, n1] = fresh(pass.taken, n)
     const parts = f.params.map((param, j) => /** @type {const} */ ([param, xs[Number(j)][0], args[Number(j)]]))
     // A parameter that the body compares narrows in place only as a local that no other compared parameter
     // receives: `lt(a, b)` of one local twice would narrow it twice, and the second range would hide the first.
@@ -182,7 +158,7 @@ const copy = (write, pass, f, xs, args, n, name) => {
         && (compared.every(([q]) => q !== param[0]) || alone(param[0], a)) ? [/** @type {const} */ ([param[0], a])] : [])
     /** @type {_Names} */
     const names = { local: x => inPlace.find(([k]) => k === x)?.[1] ?? get(`${p}${x}`), rename: x => `${p}${x}`, loops: [] }
-    const [body, n2, cross2] = write({ ...pass, cross }, names, f.body, n1)
+    const [body, n2] = write(pass, names, f.body, n1)
     const bound = parts
         .filter(([[k]]) => !inPlace.some(([x]) => x === k))
         .reduceRight(
@@ -190,7 +166,7 @@ const copy = (write, pass, f, xs, args, n, name) => {
             (b, [[k, t], type, a]) => ['let', `${p}${k}`, equal(type, t) ? a : block(p, t, a), b],
             body,
         )
-    return [blocked(f) ? block(`${p}return`, f.result, bound) : bound, n2, cross2]
+    return [blocked(f) ? block(`${p}return`, f.result, bound) : bound, n2]
 }
 
 /**
@@ -205,61 +181,61 @@ const write = (pass, names, [type, t], n) => {
     /** @type {(x: Typed, k: number) => _Written} */
     const one = (x, k) => write(pass, names, x, k)
     switch (t[0]) {
-        case 'get': { return [local(t[1]), n, pass.cross] }
+        case 'get': { return [local(t[1]), n] }
         case 'let': {
-            const [e, n1, cross1] = one(t[2], n)
-            const [b, n2, cross2] = write({ ...pass, cross: cross1 }, names, t[3], n1)
-            return [['let', rename(t[1]), e, b], n2, cross2]
+            const [e, n1] = one(t[2], n)
+            const [b, n2] = one(t[3], n1)
+            return [['let', rename(t[1]), e, b], n2]
         }
         case 'op': {
-            const [xs, n1, cross1] = each(write, pass, names, t[2], n)
+            const [xs, n1] = each(write, pass, names, t[2], n)
             // The typed form keeps the type that `trunc_sat` saturates to, and that `seal` makes, as the operator's own.
-            return [t[1] === 'trunc_sat' || t[1] === 'seal' ? ['op', t[1], xs, /** @type {Int | Sealed} */ (type)] : ['op', t[1], xs], n1, cross1]
+            return [t[1] === 'trunc_sat' || t[1] === 'seal' ? ['op', t[1], xs, /** @type {Int | Sealed} */ (type)] : ['op', t[1], xs], n1]
         }
         case 'call': {
             const [, module, name, xs] = t
-            const [args, n1, cross1] = each(write, pass, names, xs, n)
+            const [args, n1] = each(write, pass, names, xs, n)
             const f = module === 'self' ? pass.inlined(name) : null
-            return f === null ? [['call', module, name, args], n1, cross1] : copy(write, { ...pass, cross: cross1 }, f, xs, args, n1, name)
+            return f === null ? [['call', module, name, args], n1] : copy(write, pass, f, xs, args, n1)
         }
         case 'call_ref': {
-            const [c, n1, cross1] = one(t[1], n)
-            const [args, n2, cross2] = each(write, { ...pass, cross: cross1 }, names, t[2], n1)
-            return [['call_ref', c, args], n2, cross2]
+            const [c, n1] = one(t[1], n)
+            const [args, n2] = each(write, pass, names, t[2], n1)
+            return [['call_ref', c, args], n2]
         }
         case 'make': {
-            const [xs, n1, cross1] = each(write, pass, names, t[1].map(([, x]) => x), n)
-            return [['make', t[1].map(([k], j) => /** @type {const} */ ([k, xs[Number(j)]]))], n1, cross1]
+            const [xs, n1] = each(write, pass, names, t[1].map(([, x]) => x), n)
+            return [['make', t[1].map(([k], j) => /** @type {const} */ ([k, xs[Number(j)]]))], n1]
         }
         case 'field': {
-            const [e, n1, cross1] = one(t[1], n)
-            return [['field', e, t[2]], n1, cross1]
+            const [e, n1] = one(t[1], n)
+            return [['field', e, t[2]], n1]
         }
         case 'variant': {
-            const [e, n1, cross1] = one(t[3], n)
-            return [['variant', t[1], t[2], e], n1, cross1]
+            const [e, n1] = one(t[3], n)
+            return [['variant', t[1], t[2], e], n1]
         }
         case 'match': {
-            const [e, n1, cross1] = one(t[1], n)
-            const [bodies, n2, cross2] = each(write, { ...pass, cross: cross1 }, names, t[2].map(([, , body]) => body), n1)
-            return [['match', e, t[2].map(([, binder, , written], j) => /** @type {const} */ ([written, binder === null ? null : rename(binder), bodies[Number(j)]]))], n2, cross2]
+            const [e, n1] = one(t[1], n)
+            const [bodies, n2] = each(write, pass, names, t[2].map(([, , body]) => body), n1)
+            return [['match', e, t[2].map(([, binder, , written], j) => /** @type {const} */ ([written, binder === null ? null : rename(binder), bodies[Number(j)]]))], n2]
         }
         case 'block': {
-            const [e, n1, cross1] = write(pass, within(names, t[1], false), t[3], n)
-            return [['block', rename(t[1]), t[2], e], n1, cross1]
+            const [e, n1] = write(pass, within(names, t[1], false), t[3], n)
+            return [['block', rename(t[1]), t[2], e], n1]
         }
         case 'loop': {
-            const [firsts, n1, cross1] = each(write, pass, names, t[2].map(([, , first]) => first), n)
-            const [body, n2, cross2] = write({ ...pass, cross: cross1 }, within(names, t[1], true), t[3], n1)
-            return [['loop', rename(t[1]), t[2].map(([k, x], j) => /** @type {const} */ ([rename(k), x, firsts[Number(j)]])), body], n2, cross2]
+            const [firsts, n1] = each(write, pass, names, t[2].map(([, , first]) => first), n)
+            const [body, n2] = write(pass, within(names, t[1], true), t[3], n1)
+            return [['loop', rename(t[1]), t[2].map(([k, x], j) => /** @type {const} */ ([rename(k), x, firsts[Number(j)]])), body], n2]
         }
         case 'br': {
-            const [e, n1, cross1] = one(t[2], n)
+            const [e, n1] = one(t[2], n)
             // A repeat names the loop's parameters, which are locals of the body.
             const next = e[0] === 'make' && names.loops.includes(t[1]) ? ['make', e[1].map(([k, x]) => /** @type {const} */ ([rename(k), x]))] : e
-            return [['br', rename(t[1]), /** @type {Term} */ (next)], n1, cross1]
+            return [['br', rename(t[1]), /** @type {Term} */ (next)], n1]
         }
-        default: { return [t, n, pass.cross] }
+        default: { return [t, n] }
     }
 }
 
@@ -288,7 +264,7 @@ const uncopied = (inlined, linear) => {
 }
 
 /** A body or a constant's term, written from scratch: its own names as they are. @type {(inlined: _Pass['inlined'], taken: readonly string[], t: Typed) => Term} */
-const top = (inlined, taken, t) => write({ inlined, taken, cross: [] }, asIs, t, 0)[0]
+const top = (inlined, taken, t) => write({ inlined, taken }, asIs, t, 0)[0]
 
 /**
  * The hooks of the types that a module defines: each `kind`, `dup` and
@@ -466,7 +442,7 @@ export const inlineHooks = m => {
     /** @type {(name: string) => CheckedFn | null} */
     const inlined = name => hooked.includes(name) ? assertNotNullish(m.functions.find(([k]) => k === name))[1] : null
     /** @type {(taken: readonly string[], t: Typed) => Typed} */
-    const top = (taken, t) => expand({ inlined, taken, cross: [] }, asIsTyped, t, 0)[0]
+    const top = (taken, t) => expand({ inlined, taken }, asIsTyped, t, 0)[0]
     return {
         ...m,
         constants: m.constants.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: top(bound(c.value), c.value) }])),
