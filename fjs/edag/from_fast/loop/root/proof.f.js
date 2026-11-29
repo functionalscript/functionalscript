@@ -12,6 +12,7 @@ import { fromFast } from '../../module.f.js'
 import { rootLoopOf } from '../module.f.js'
 import { directInvocationRoot, invocationRootOf } from './module.f.js'
 import { _restTransition } from '../../../../js/ast/invocation/module.f.js'
+import { after, collisions } from '../../../../js/ast/unique/module.f.js'
 import { generate } from '../../../../types/array/module.f.js'
 
 /** @type {(index: number) => BindingId} */
@@ -65,6 +66,24 @@ const evaluate = (fn, args) => {
 }
 
 export const proof = {
+    // A function with no self is given one for its root to read: the
+    // caller's binding, or by default one after every binding it has, so it
+    // is apart from them. A function with a self keeps it.
+    theSelfIsItsOwnBinding: () => {
+        const loop = loopOf(body(['continue', loopTarget, [ref(x), ref(y)]], [
+            ['if', [], ['<', ref(x), 2], body(['continue', loopTarget, [['+', ref(x), 1], ref(y)]]), body(['break', loopTarget, [ref(x)]])],
+        ]))
+        const fn = root(loop)
+        assertStructurallySame(collisions(['function', fn]), [])
+        const resolved = directInvocationRoot(fn, loop)
+        assertEq(resolved.self?.index, after(['function', fn]))
+        assertStructurallySame(collisions(['function', resolved]), [])
+        const given = id(0x100)
+        assertEq(directInvocationRoot(fn, loop, given).self, given)
+        // a copy of an index the function has, as the self once was, collides
+        assertStructurallySame(collisions(['function', directInvocationRoot(fn, loop, id(0))]), [0])
+        assertEq(directInvocationRoot({ ...fn, self }, loop, given).self, self)
+    },
     terminalInvocationRootReusesItsOwner: () => {
         /** @type {Loop} */
         const loop = { ...loopOf(body(['continue', loopTarget, [ref(x), ref(y)]])), results: [] }

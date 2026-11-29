@@ -12,7 +12,8 @@ import { fromFast } from '../module.f.js'
 
 /** Source logical selection as canonical conditionals, retaining operand identities. @type {(tag: LogicalTag, left: Exp, right: Exp) => Exp} */
 export const logicalExp = (tag, left, right) => {
+    // the operands and the operator's own binding: three numbers, each once
     const lhs = { index: 0 }
     const rhs = { index: 1 }
-    return fromFast({ statements: [], exit: ['yield', [logicalValue(tag, ['ref', lhs], ['ref', rhs])]] }, [[lhs, left], [rhs, right]])
+    return fromFast({ statements: [], exit: ['yield', [logicalValue(tag, ['ref', lhs], ['ref', rhs], { index: 2 })]] }, [[lhs, left], [rhs, right]])
 }

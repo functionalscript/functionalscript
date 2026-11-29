@@ -25,13 +25,14 @@ import { isSpread, mapOperator, operatorOperands } from '../../js/ast/module.f.j
 import { scalarLoopOf } from '../../js/ast/loop/module.f.js'
 import { invariantState } from '../../js/ast/loop/invariant/module.f.js'
 import { exitValues, freeLoopBindings } from '../../js/ast/control/module.f.js'
-import { aggregateHelper, rootLoopOf, scalarHelper } from './loop/module.f.js'
+import { aggregateHelper, aggregateWidth, rootLoopOf, scalarHelper } from './loop/module.f.js'
 import { _directOwningInvocationRoot, directInvocationRoot, invocationRootOf } from './loop/root/module.f.js'
-import { _owningTailCalls } from './loop/owning/module.f.js'
-import { completeBlockTransfers, completeTransfers } from './loop/completions/module.f.js'
-import { normalizeMemo } from '../../js/ast/memo/module.f.js'
-import { liftReturns, _forwardReturns } from '../../js/ast/returns/module.f.js'
-import { bind, call, done, run } from '../../js/ast/task/module.f.js'
+import { _owningTailCallsTask } from './loop/owning/module.f.js'
+import { completeBlockTransfersTask, completeTransfersTask } from './loop/completions/module.f.js'
+import { normalizeMemoTask } from '../../js/ast/memo/module.f.js'
+import { liftReturnsTask, _forwardReturns } from '../../js/ast/returns/module.f.js'
+import { bind, call, done, fresh, runFrom } from '../../js/ast/task/module.f.js'
+import { after } from '../../js/ast/unique/module.f.js'
 import { step } from '../../common/monoid/module.f.js'
 import { maxLength } from '../../types/function/length/module.f.js'
 import { demandsInOrder, requiredPrefixLength } from '../demand/module.f.js'
@@ -456,20 +457,38 @@ const scalarRoot = (blockTask, valueTask, fn, loop, context, self) => call(() =>
     return aliases(0, context.scope)
 })
 
-/** @type {(source: FastFunction) => FastFunction} */
-const prepareFunction = source => {
+/**
+ * A function as graph construction reads it. Each pass it goes through
+ * numbers the bindings it makes from the supply of the one run, so no two
+ * of them, in this function or another, have one number. Exported, as its
+ * `_` says, for the proof that reads the bindings a preparation makes.
+ * @type {(source: FastFunction) => Task<FastFunction>}
+ */
+export const _prepareFunction = source => call(() => {
     if (source.parameters.length > maxLength) { throw 'a function exceeds the fixed-parameter limit' }
-    const lifted = _forwardReturns(liftReturns(source.body, source.target), source.target)
-    const memoized = normalizeMemo(lifted, [], source.target, source.self)
-    const owning = _owningTailCalls(memoized === source.body ? source : { ...source, body: memoized })
-    const prepared = owning.fn
-    const originalScalar = rootLoopOf(prepared)
-    const originalRoot = owning.root ?? (originalScalar !== null && scalarLoopOf(originalScalar) !== null ? originalScalar : invocationRootOf(prepared))
-    const normalized = completeTransfers(prepared, originalRoot)
-    const scalar = rootLoopOf(normalized)
-    const matched = scalar !== null && scalarLoopOf(scalar) !== null ? null : invocationRootOf(normalized)
-    return owning.root !== null ? _directOwningInvocationRoot(normalized, owning.root.target)
-        : matched !== null ? directInvocationRoot(normalized, matched) : normalized
+    return bind(liftReturnsTask(source.body, source.target), raw =>
+        bind(normalizeMemoTask(_forwardReturns(raw, source.target), [], source.target, source.self), memoized =>
+            bind(_owningTailCallsTask(memoized === source.body ? source : { ...source, body: memoized }), owning => {
+                const prepared = owning.fn
+                const originalScalar = rootLoopOf(prepared)
+                const originalRoot = owning.root ?? (originalScalar !== null && scalarLoopOf(originalScalar) !== null ? originalScalar : invocationRootOf(prepared))
+                return bind(completeTransfersTask(prepared, originalRoot), normalized => {
+                    const scalar = rootLoopOf(normalized)
+                    const matched = scalar !== null && scalarLoopOf(scalar) !== null ? null : invocationRootOf(normalized)
+                    if (owning.root === null && matched === null) { return done(normalized) }
+                    // the self a resolved root reads, where the function has none
+                    return bind(fresh(), index => done(owning.root !== null ? _directOwningInvocationRoot(normalized, owning.root.target, { index })
+                        : directInvocationRoot(normalized, assertNotNullish(matched), { index })))
+                })
+            })))
+})
+
+/** {@link _prepareFunction} of each function in order. @type {(sources: readonly FastFunction[]) => Task<readonly FastFunction[]>} */
+const prepareFunctions = sources => {
+    /** @type {(index: number, prepared: List<FastFunction>) => Task<readonly FastFunction[]>} */
+    const each = (index, prepared) => call(() => index === sources.length ? done(toArray(prepared).toReversed())
+        : bind(_prepareFunction(sources[Number(index)]), fn => each(index + 1, { first: fn, tail: prepared })))
+    return each(0, null)
 }
 
 /** Lay out all eager captures once. Only operations need frame slots.
@@ -506,8 +525,7 @@ const functionBody = (blockTask, valueTask, source, fn, captures, self, context)
 const frameRead = (exp, slots, reads) => exp instanceof Array ? reads[Number(slots.findIndex(slot => sameCapture(slot, exp)))] : exp
 
 /** @type {(blockTask: _BlockTask, valueTask: _ValueTask, fn: FastFunction, context: Context) => Task<Lowered>} */
-const functionValue = (blockTask, valueTask, source, context) => call(() => {
-    const fn = prepareFunction(source)
+const functionValue = (blockTask, valueTask, source, context) => bind(_prepareFunction(source), fn => {
     return bind(lowerValues(valueTask, fn.captures.map(capture => capture.value), { ...context, transfer: { kind: 'default' } }), captures => {
         const frame = captureFrame(captures)
         const reads = frame.slots.map((_, i) => /** @type {Exp} */ (['frame', i]))
@@ -527,34 +545,35 @@ const groupTask = (blockTask, valueTask, statements, start, ids, context) => {
         assert(definition[0] === 'define' && definition[1] === id && definition[2] instanceof Array && definition[2][0] === 'function')
         return definition[2][1]
     })
-    const functions = sources.map(prepareFunction)
-    const external = functions.flatMap(fn => fn.captures.filter(capture => peerIndex(ids, capture.value) < 0))
-    return bind(lowerValues(valueTask, external.map(capture => capture.value), { ...context, transfer: { kind: 'default' } }), values => {
-        const frame = captureFrame(values)
-        /** @type {(index: number, offset: number, bodies: List<GroupMember>) => Task<{ readonly scope: Scope; readonly anchors: readonly Exp[] }>} */
-        const each = (index, offset, bodies) => call(() => {
-            if (index === ids.length) {
-                /** @type {Group} */
-                const group = ['group', frame.slots, toArray(bodies).toReversed()]
-                return done({ scope: scopeOf(ids.map((id, i) => [id, ['fn', group, i]]), context.scope), anchors: [...frame.anchors, ...frame.slots] })
-            }
-            const fn = functions[Number(index)]
-            const peers = ids.map((_, i) => /** @type {Exp} */ (['self', i]))
-            const reads = frame.slots.map((_, i) => /** @type {Exp} */ (['frame', i]))
-            /** @type {Environment} */
-            let bindings = []
-            let next = offset
-            for (const capture of fn.captures) {
-                const peer = peerIndex(ids, capture.value)
-                const value = peer >= 0 ? peers[Number(peer)] : frameRead(frame.captured[Number(next)], frame.slots, reads)
-                if (peer < 0) { next += 1 }
-                bindings = [...bindings, [capture.binding, value]]
-            }
-            const following = next
-            return bind(functionBody(blockTask, valueTask, sources[Number(index)], fn, bindings, peers[Number(index)], context), body =>
-                each(index + 1, following, { first: body, tail: bodies }))
+    return bind(prepareFunctions(sources), functions => {
+        const external = functions.flatMap(fn => fn.captures.filter(capture => peerIndex(ids, capture.value) < 0))
+        return bind(lowerValues(valueTask, external.map(capture => capture.value), { ...context, transfer: { kind: 'default' } }), values => {
+            const frame = captureFrame(values)
+            /** @type {(index: number, offset: number, bodies: List<GroupMember>) => Task<{ readonly scope: Scope; readonly anchors: readonly Exp[] }>} */
+            const each = (index, offset, bodies) => call(() => {
+                if (index === ids.length) {
+                    /** @type {Group} */
+                    const group = ['group', frame.slots, toArray(bodies).toReversed()]
+                    return done({ scope: scopeOf(ids.map((id, i) => [id, ['fn', group, i]]), context.scope), anchors: [...frame.anchors, ...frame.slots] })
+                }
+                const fn = functions[Number(index)]
+                const peers = ids.map((_, i) => /** @type {Exp} */ (['self', i]))
+                const reads = frame.slots.map((_, i) => /** @type {Exp} */ (['frame', i]))
+                /** @type {Environment} */
+                let bindings = []
+                let next = offset
+                for (const capture of fn.captures) {
+                    const peer = peerIndex(ids, capture.value)
+                    const value = peer >= 0 ? peers[Number(peer)] : frameRead(frame.captured[Number(next)], frame.slots, reads)
+                    if (peer < 0) { next += 1 }
+                    bindings = [...bindings, [capture.binding, value]]
+                }
+                const following = next
+                return bind(functionBody(blockTask, valueTask, sources[Number(index)], fn, bindings, peers[Number(index)], context), body =>
+                    each(index + 1, following, { first: body, tail: bodies }))
+            })
+            return each(0, 0, null)
         })
-        return each(0, 0, null)
     })
 }
 
@@ -564,24 +583,27 @@ const loopTask = (blockTask, valueTask, loop, context) => call(() => {
     return bind(lowerValues(valueTask, state.aliases.map(alias => alias.value), context), aliases => {
         const local = /** @type {Context} */ ({ ...context, scope: scopeOf(state.aliases.map((alias, index) => [alias.parameter, aliases[Number(index)].exp]), context.scope) })
         const scalar = scalarLoopOf(state.loop) !== null
-        const helper = scalar ? scalarHelper(state.loop) : aggregateHelper(state.loop)
-        return bind(functionValue(blockTask, valueTask, helper, local), fn =>
-            bind(valueTask(scalar ? state.loop.initial[0] : ['array', state.loop.initial], local), initial => {
-                // An optimized-away source read can leave an invariant entry
-                // outside the helper's captures. Its required demand remains.
-                const demanded = state.aliases.flatMap((alias, index) => {
-                    const value = aliases[Number(index)].exp
-                    return !(value instanceof Array) || value === initial.exp || helper.captures.some(capture => capture.binding === alias.parameter) ? [] : [value]
-                })
-                const placed = orderedOperands([fn, initial], values => ['()', values[0], [values[1]]])
-                const placedValues = assertNotNullish(entry(placed, 'values'))
-                /** @type {Lowered} */
-                const value = { exp: ['()', placedValues[0], [placedValues[1]]], anchors: [...demanded, ...placed.anchors] }
-                return done({ value, results: state.loop.results, bindings: [
-                    ...state.loop.results.map((binding, i) => /** @type {Environment[number]} */ ([binding, scalar ? value.exp : ['.', value.exp, i]])),
-                    ...state.aliases.map((alias, index) => /** @type {Environment[number]} */ ([alias.result, aliases[Number(index)].exp])),
-                ] })
-            }))
+        // an aggregate helper's argument, state and result are its own
+        return bind(scalar ? done(0) : fresh(aggregateWidth), next => {
+            const helper = scalar ? scalarHelper(state.loop) : aggregateHelper(state.loop, next)
+            return bind(functionValue(blockTask, valueTask, helper, local), fn =>
+                bind(valueTask(scalar ? state.loop.initial[0] : ['array', state.loop.initial], local), initial => {
+                    // An optimized-away source read can leave an invariant entry
+                    // outside the helper's captures. Its required demand remains.
+                    const demanded = state.aliases.flatMap((alias, index) => {
+                        const value = aliases[Number(index)].exp
+                        return !(value instanceof Array) || value === initial.exp || helper.captures.some(capture => capture.binding === alias.parameter) ? [] : [value]
+                    })
+                    const placed = orderedOperands([fn, initial], values => ['()', values[0], [values[1]]])
+                    const placedValues = assertNotNullish(entry(placed, 'values'))
+                    /** @type {Lowered} */
+                    const value = { exp: ['()', placedValues[0], [placedValues[1]]], anchors: [...demanded, ...placed.anchors] }
+                    return done({ value, results: state.loop.results, bindings: [
+                        ...state.loop.results.map((binding, i) => /** @type {Environment[number]} */ ([binding, scalar ? value.exp : ['.', value.exp, i]])),
+                        ...state.aliases.map((alias, index) => /** @type {Environment[number]} */ ([alias.result, aliases[Number(index)].exp])),
+                    ] })
+                }))
+        })
     })
 })
 /** @type {(source: Operator<Value>, values: readonly Lowered[]) => Lowered} */
@@ -606,15 +628,15 @@ const combined = (source, values) => {
 /** Operand owners retain completion boundaries; eager memo planning runs once. @type {(blockTask: _BlockTask, block: Block, context: Context, normalize?: boolean) => Task<Lowered>} */
 const regionTask = (blockTask, block, context, normalize = false) => call(() => {
     if (block.exit[0] !== 'yield' && block.exit[0] !== 'throw' && block.exit[0] !== 'loop') { throw 'nonlocal transfers in value regions require structured completion lowering' }
-    const memoized = normalize && !context.memoPrepared ? normalizeMemo(block, lazyBindings(context.scope)) : block
-    if (memoized !== block && context.transfer.kind !== 'default') { throw 'memo normalization requires the default transfer owner' }
-    const normalized = normalize ? completeBlockTransfers(memoized) : block
-    const local = normalize ? { ...context,
-        functionTarget: null,
-        memoPrepared: true,
-        summaries: normalized === block ? context.summaries : mapOf([...mapEntries(context.summaries), ...mapEntries(summaries(['block', normalized], context.summaries, context.external))]),
-    } : context
-    return blockTask(normalized, local)
+    if (!normalize) { return blockTask(block, context) }
+    return bind(context.memoPrepared ? done(block) : normalizeMemoTask(block, lazyBindings(context.scope)), memoized => {
+        if (memoized !== block && context.transfer.kind !== 'default') { throw 'memo normalization requires the default transfer owner' }
+        return bind(completeBlockTransfersTask(memoized), normalized => blockTask(normalized, { ...context,
+            functionTarget: null,
+            memoPrepared: true,
+            summaries: normalized === block ? context.summaries : mapOf([...mapEntries(context.summaries), ...mapEntries(summaries(['block', normalized], context.summaries, context.external))]),
+        }))
+    })
 })
 
 /** @type {(blockTask: _BlockTask, valueTask: _ValueTask, condition: Value, then: Block, otherwise: Block, context: Context, normalize?: boolean) => Task<Lowered>} */
@@ -868,22 +890,27 @@ const contextFor = (node, environment, transfer, memoPrepared = false) => {
 }
 
 /**
+ * Where a conversion starts numbering the bindings it makes: after every
+ * binding the tree declares or reads and every binding of its environment.
+ * @type {(root: Value | Block, environment: Environment) => number}
+ */
+const startOf = (root, environment) => environment.reduce((next, [binding]) => Math.max(next, binding.index + 1), after(root))
+
+/**
  * Lower a normalized expression, retaining distinct equal operation nodes.
  * @type {(root: Value, environment: Environment, transfer?: Transfer) => Lowered}
  */
-export const lowerValue = (root, environment, transfer) => run(valueTask(root, contextFor(['value', root], environment, transfer)))
+export const lowerValue = (root, environment, transfer) => runFrom(valueTask(root, contextFor(['value', root], environment, transfer)), startOf(root, environment))[0]
 
 /**
  * Required definitions retain eager anchors; lazy definitions provide node
  * identity without establishing an extra evaluation themselves.
  * @type {(block: Block, environment?: Environment, transfer?: Transfer) => Lowered}
  */
-export const lowerBlock = (block, environment = [], transfer) => {
-    const memoized = normalizeMemo(block, lazyBindings(scopeOf(environment)))
+export const lowerBlock = (block, environment = [], transfer) => runFrom(bind(normalizeMemoTask(block, lazyBindings(scopeOf(environment))), memoized => {
     if (memoized !== block && transfer !== undefined) { throw 'memo normalization requires the default transfer owner' }
-    const normalized = completeBlockTransfers(memoized)
-    return run(blockTask(normalized, contextFor(['block', normalized], environment, transfer, true)))
-}
+    return bind(completeBlockTransfersTask(memoized), normalized => blockTask(normalized, contextFor(['block', normalized], environment, transfer, true)))
+}), startOf(block, environment))[0]
 
 /** The graph at a normalized FAST block's result boundary. @type {(block: Block, environment?: Environment) => Exp} */
 export const fromFast = (block, environment = []) => anchored(lowerBlock(block, environment))

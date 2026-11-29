@@ -29,7 +29,7 @@ import { assert, assertNotNullish } from '../../../asserts/module.f.js'
 import { empty as emptyMap, fromEntries, mapEntries, mapGet, mapHas, mapSet } from '../../../types/map/module.f.js'
 import { empty as emptySet, has as setHas } from '../../../types/set/module.f.js'
 import { _isSelf } from '../invocation/module.f.js'
-import { _tailRegion } from '../invocation/tail/module.f.js'
+import { _tailPrefix, _tailRegion } from '../invocation/tail/module.f.js'
 
 /**
  * Continue with `count` bindings the pass makes, each its own: numbered
@@ -304,8 +304,8 @@ const returnedBlockTask = (blockTask, block, context) => blockTask(block.exit[0]
  */
 const returnedValueTask = (blockTask, valueTask, source, context) => {
     /** @type {() => Task<_Exit>} */
-    const visit = () => {
-        const region = _tailRegion(source)
+    const visit = () => bind(fresh(_tailPrefix(source)), /** @type {(first: number) => Task<_Exit>} */ (first => {
+        const region = _tailRegion(source, first)
         if (region.kind === 'block') {
             return bind(returnedBlockTask(blockTask, region.block, context), result => done({ statements: result.block.statements,
                 exit: result.block.exit, memo: result.memo, normal: false, usesMemo: result.usesMemo }))
@@ -325,7 +325,7 @@ const returnedValueTask = (blockTask, valueTask, source, context) => {
             exit: ['return', assertNotNullish(context.recipeOwner), ['array', [tail ? 'tail' : 'return', assertNotNullish(entry(values, 'values'))[0]]]],
             memo: values.memo, normal: false, usesMemo: values.usesMemo,
         }))
-    }
+    }))
     return call(visit)
 }
 
@@ -510,18 +510,19 @@ export const _freshSelf = fn => {
  * required cells make repeated normalization a no-op. External lazy bindings
  * have no available recipe and remain explicit admission boundaries. Only a
  * source function supplies the owner for returns across statement helpers.
- * @type {(root: Block, externalLazyIds: readonly BindingId[], functionTarget: FunctionTarget | null, returnsOnly: boolean, sourceSelf: BindingId | null) => Block}
+ * The bindings made are numbered from the supply of the caller's run.
+ * @type {(root: Block, externalLazyIds: readonly BindingId[], functionTarget: FunctionTarget | null, returnsOnly: boolean, sourceSelf: BindingId | null) => Task<Block>}
  */
-const normalize = (root, externalLazyIds, functionTarget, returnsOnly, sourceSelf) => {
+const normalizeTask = (root, externalLazyIds, functionTarget, returnsOnly, sourceSelf) => {
     const plan = memoCells(root, externalLazyIds, functionTarget, returnsOnly)
-    if (plan === null) { return root }
+    if (plan === null) { return done(root) }
     const completions = functionTarget !== null && plan.cells.some(cell => _hasReturn(cell.initializer, functionTarget))
     // Alias declarations expose their original self read to the common free-
     // binding analysis. Actual tail matching still uses lexical alias snapshots.
     const originalSelf = completions && sourceSelf !== null && freeBindings(plan.block).includes(sourceSelf) ? sourceSelf : null
     const width = plan.cells.length
     // the memo, a recipe for each cell, and the self's alias where it has one
-    const task = bindings(width + 2, ([memo, ownSelf, ...recipeIds]) => {
+    return bindings(width + 2, ([memo, ownSelf, ...recipeIds]) => {
         const recipes = recipeIds.map(binding => ({ binding, width }))
         const self = originalSelf === null ? null : ownSelf
         const context = /** @type {_Context} */ ({ plan, aliases: emptyMap, selfAliases: self === null ? [] : [self, assertNotNullish(originalSelf)], sourceSelf: self, recipes, memo, owners: null, operand: false,
@@ -538,10 +539,26 @@ const normalize = (root, externalLazyIds, functionTarget, returnsOnly, sourceSel
             ], exit: result.block.exit }))
         })
     })
-    // after the tree's bindings and those it is told of that it may not read
-    const given = [...externalLazyIds, ...(sourceSelf === null ? [] : [sourceSelf])]
-    return runFrom(task, given.reduce((next, id) => Math.max(next, id.index + 1), after(['block', root])))[0]
 }
+
+/**
+ * {@link normalizeTask} in a run of its own, which starts after the tree's
+ * bindings and those it is told of that it may not read.
+ * @type {(root: Block, externalLazyIds: readonly BindingId[], functionTarget: FunctionTarget | null, returnsOnly: boolean, sourceSelf: BindingId | null) => Block}
+ */
+const normalize = (root, externalLazyIds, functionTarget, returnsOnly, sourceSelf) => {
+    const given = [...externalLazyIds, ...(sourceSelf === null ? [] : [sourceSelf])]
+    return runFrom(normalizeTask(root, externalLazyIds, functionTarget, returnsOnly, sourceSelf),
+        given.reduce((next, id) => Math.max(next, id.index + 1), after(['block', root])))[0]
+}
+
+/**
+ * {@link normalizeMemo} as a task of the caller's run: the bindings made are
+ * numbered from the run's supply, so a pass that normalizes several blocks
+ * shares one count between them.
+ * @type {(root: Block, externalLazyIds?: readonly BindingId[], functionTarget?: FunctionTarget | null, sourceSelf?: BindingId | null) => Task<Block>}
+ */
+export const normalizeMemoTask = (root, externalLazyIds = [], functionTarget = null, sourceSelf = null) => normalizeTask(root, externalLazyIds, functionTarget, false, sourceSelf)
 
 /** @type {(root: Block, externalLazyIds?: readonly BindingId[], functionTarget?: FunctionTarget | null, sourceSelf?: BindingId | null) => Block} */
 export const normalizeMemo = (root, externalLazyIds = [], functionTarget = null, sourceSelf = null) => normalize(root, externalLazyIds, functionTarget, false, sourceSelf)
