@@ -24,7 +24,7 @@
 import { isArray } from '../../types/array/module.f.js'
 import { error, ok, okThen } from '../../types/result/module.f.js'
 import { array } from '../value/array/module.f.js'
-import { object } from '../value/object/module.f.js'
+import { object, objectOf } from '../value/object/module.f.js'
 import { codeLength, func } from '../value/function/module.f.js'
 import { bind, call, invoker, prepareValues, settle } from '../value/call/module.f.js'
 import { entry, findProperty, functionAt, hasEntry, read } from '../value/property/module.f.js'
@@ -373,7 +373,7 @@ export const operation = evaluator => {
                 properties = [...properties, [':', key, v]]
             }
     }
-    return [state, object(properties.map(p => () => ok(p)))]
+    return [state, ok(objectOf(properties))]
     }
 
     /** @type {(node: readonly [import('../types.ts').Op2Id | import('../types.ts').Op12Id, E, E], state: S) => Evaluation<S>} */
