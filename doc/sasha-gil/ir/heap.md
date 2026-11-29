@@ -731,6 +731,8 @@ Each step is one stack of pull requests, and each keeps every proof green.
    against the arena, which is the ceiling, and against NaNVM. The root
    table comes with them, since the recount is its first reader
    ([long-strings.md, choice 5](./long-strings.md#5-literals-and-the-host)).
+   Design note and coding stack:
+   [h4.md](./h4.md) (choices proposed 2026-11-28).
 5. **Containers, functions and bigints** move to the IR heap kind by kind,
    until NaNVM holds no objects, and the copies at its crossings go with
    it ([long-strings.md](./long-strings.md#what-ends-with-nanvm)).
