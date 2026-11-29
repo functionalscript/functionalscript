@@ -252,11 +252,11 @@ const stringOps = ['length', 'unit', 'concat', 'substring']
  * as the program already had them, or are taken from the String module
  * where it needs them and the program has none (as {@link linkHeap} does
  * for Memory) — never a different canonical interface. A heap String also
- * needs Heap (after `linkAny` of a withHeap Any), so its bodies'
- * `Heap.alloc` have an import and Any's hooks can classify IR-string
- * boxes; without that import the combination is refused. A program that
- * imports no `String`, that does not define Any, or whose own name
- * collides with a reached linked name, is refused.
+ * needs a heap-aware Any (after `linkAny` of a withHeap Any): its bodies'
+ * `Heap.alloc` have an import and Any's hooks classify IR-string boxes.
+ * A bare `Heap` import with plain Any is not enough and is refused. A
+ * program that imports no `String`, that does not define Any, or whose
+ * own name collides with a reached linked name, is refused.
  *
  * @type {(stringModule: Module) => (program: Module) => Result<Module, string>}
  */
@@ -266,11 +266,28 @@ export const linkString = stringModule => program => {
         return error('the program imports no String')
     }
     // Heap String bodies call Heap.alloc and seal IR boxes; plain Any cannot
-    // classify them. linkAny(withHeap) is what installs both the Heap import
-    // and the heap-aware hooks — refuse any other order.
-    if (stringModule.imports.find(([k]) => k === 'Heap') !== undefined
-        && program.imports.find(([k]) => k === 'Heap') === undefined) {
-        return error('the program imports no Heap')
+    // classify them. linkAny(withHeap) installs both the Heap import and
+    // hooks that call Heap — refuse a missing import or plain hooks that
+    // only happen to share an import named Heap.
+    if (stringModule.imports.find(([k]) => k === 'Heap') !== undefined) {
+        if (program.imports.find(([k]) => k === 'Heap') === undefined) {
+            return error('the program imports no Heap')
+        }
+        const hookNames = (program.defines?.types ?? []).flatMap(([, d]) =>
+            [d.dup, d.drop].flatMap(x => x === undefined ? [] : [x]))
+        /** @type {boolean} */
+        let hooksUseHeap = false
+        const note = renamed((module, _name) => {
+            if (module === 'Heap') { hooksUseHeap = true }
+            return null
+        })
+        for (const name of hookNames) {
+            const f = program.functions.find(([k]) => k === name)
+            if (f !== undefined) { note(f[1].body) }
+        }
+        if (!hooksUseHeap) {
+            return error('Any does not use Heap')
+        }
     }
     const redirected = stringOps.filter(name => stringModule.exports.includes(name))
     const m = merged({

@@ -366,6 +366,15 @@ export const proof = {
         // Plain Any (no Heap) with a heap String is refused: bodies would call
         // Heap.alloc with no import, and plain hooks cannot release IR boxes.
         assertEq(assertError(linkString(stringWithHeap)(withAny)), 'the program imports no Heap')
+        // A Heap import alone is not enough: plain Any hooks still mis-classify
+        // nibble-9 boxes. Need linkAny(withHeap), whose dup/drop call Heap.
+        assertEq(assertError(linkString(stringWithHeap)(assertOk(linkAny(anyModule)({
+            imports: [['Heap', heapIface], ...l0],
+            functions: [
+                ['join', fn([['a', string], ['b', string]], string, (a, b) => call('String', 'concat', [a, b]))],
+            ],
+            exports: ['join'],
+        })))), 'Any does not use Heap')
         const withHeapAny = assertOk(linkAny(anyWithHeap)({
             imports: l0,
             functions: [
