@@ -131,6 +131,10 @@ done.
       of two functions it names both members' indices: a member's
       parameter has its peer's index.
 - [ ] Unique indices from each producer and pass, one pull request each.
+  - [x] `fjs/edag/to_fast`'s `fromAnalysis`: a group's members, a loop's
+        entry parameters and the roots before the last of a comma each
+        have a range of their own. What `to_fast/tail` and `to_fast/join`
+        make is not covered yet.
 - [ ] `BindingId` as a number.
 - [ ] Targets.
 - [ ] README and `types.ts`.

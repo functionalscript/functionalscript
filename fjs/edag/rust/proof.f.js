@@ -135,8 +135,8 @@ export const proof = {
         // `rustc` would warn of; the condition's own temporaries precede
         // the test, a comma's included
         asserts: () => {
-            assertStructurallySame(scoped(loop(true, [',', [['+', 1, 2], ['[]', [['arg', 0]]], call(['arg', 0])]])), ["Ok(A::static_function(|_self, _args| {","    let _b432: Any<A> = _args.argument(0);","    '_loop9: while Any::<A>::to_boolean(&{","        let _b433: Any<A> = _b432.clone();","        true.to_any()","    }) {","        let _b406: Any<A> = _b432.clone();","        let _b430: Any<A> = (f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000))?;","        let _b431: Any<A> = [_b406.clone()].to_array().to_any();","    }","    let _b407: Any<A> = _b432;","    Ok(_b407.clone())","}, 1, Array::default(), Some(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return true;})()){const $3=$1;const $4=1+2;const $5=[$3];$1=$1;}return $1;}\")).to_any())"])
-            assertStructurallySame(scoped(loop([',', [['+', 1, 2], true]], call(1))), ["Ok(A::static_function(|_self, _args| {","    let mut _b281: Any<A> = _args.argument(0);","    '_loop6: while Any::<A>::to_boolean(&{","        let _b282: Any<A> = _b281.clone();","        let _b280: Any<A> = (f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000))?;","        true.to_any()","    }) {","        let _b259: Any<A> = _b281.clone();","        let _b283: Any<A> = f64_any(0x3ff0000000000000);","        _b281 = _b283.clone();","    }","    let _b260: Any<A> = _b281;","    Ok(_b260.clone())","}, 1, Array::default(), Some(\"($0)=>{let $1=$0;while((()=>{const $2=$1;const $3=1+2;return true;})()){const $4=$1;const $5=1;$1=$5;}return $1;}\")).to_any())"])
+            assertStructurallySame(scoped(loop(true, [',', [['+', 1, 2], ['[]', [['arg', 0]]], call(['arg', 0])]])), ["Ok(A::static_function(|_self, _args| {","    let _b470: Any<A> = _args.argument(0);","    '_loop9: while Any::<A>::to_boolean(&{","        let _b471: Any<A> = _b470.clone();","        true.to_any()","    }) {","        let _b406: Any<A> = _b470.clone();","        let _b468: Any<A> = (f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000))?;","        let _b469: Any<A> = [_b406.clone()].to_array().to_any();","    }","    let _b407: Any<A> = _b470;","    Ok(_b407.clone())","}, 1, Array::default(), Some(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return true;})()){const $3=$1;const $4=1+2;const $5=[$3];$1=$1;}return $1;}\")).to_any())"])
+            assertStructurallySame(scoped(loop([',', [['+', 1, 2], true]], call(1))), ["Ok(A::static_function(|_self, _args| {","    let mut _b283: Any<A> = _args.argument(0);","    '_loop6: while Any::<A>::to_boolean(&{","        let _b284: Any<A> = _b283.clone();","        let _b282: Any<A> = (f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000))?;","        true.to_any()","    }) {","        let _b259: Any<A> = _b283.clone();","        let _b285: Any<A> = f64_any(0x3ff0000000000000);","        _b283 = _b285.clone();","    }","    let _b260: Any<A> = _b283;","    Ok(_b260.clone())","}, 1, Array::default(), Some(\"($0)=>{let $1=$0;while((()=>{const $2=$1;const $3=1+2;return true;})()){const $4=$1;const $5=1;$1=$5;}return $1;}\")).to_any())"])
         },
         // a next value that throws is assigned as any is: the `Err` the
         // round's `?` returns, so the loop throws where the recursion threw
@@ -208,7 +208,7 @@ export const proof = {
             // transition to the current value needs no assignment or mut.
             arguments: () => {
                 assertEq(scope(['()', ['=>', 1, [], ['?:', ['arg', 1], call(['arg', 1]), ['arg', 0]]], [1]])[0], 'error')
-                assertStructurallySame(scoped(['()', loop(true, [',', [['+', 1, 2], call(['arg', 0])]]), [1]]), ["let _b7: Any<A> = A::static_function(|_self, _args| {","    let _b379: Any<A> = _args.argument(0);","    '_loop7: while Any::<A>::to_boolean(&{","        let _b380: Any<A> = _b379.clone();","        true.to_any()","    }) {","        let _b314: Any<A> = _b379.clone();","        let _b378: Any<A> = (f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000))?;","    }","    let _b315: Any<A> = _b379;","    Ok(_b315.clone())","}, 1, Array::default(), Some(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return true;})()){const $3=$1;const $4=1+2;$1=$1;}return $1;}\")).to_any();","Any::call(_b7.clone(), [f64_any(0x3ff0000000000000)].to_array().to_any())"])
+                assertStructurallySame(scoped(['()', loop(true, [',', [['+', 1, 2], call(['arg', 0])]]), [1]]), ["let _b7: Any<A> = A::static_function(|_self, _args| {","    let _b402: Any<A> = _args.argument(0);","    '_loop7: while Any::<A>::to_boolean(&{","        let _b403: Any<A> = _b402.clone();","        true.to_any()","    }) {","        let _b314: Any<A> = _b402.clone();","        let _b401: Any<A> = (f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000))?;","    }","    let _b315: Any<A> = _b402;","    Ok(_b315.clone())","}, 1, Array::default(), Some(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return true;})()){const $3=$1;const $4=1+2;$1=$1;}return $1;}\")).to_any();","Any::call(_b7.clone(), [f64_any(0x3ff0000000000000)].to_array().to_any())"])
             },
             // Different argument lists, spreads, sharing and guarded call
             // positions use the same prepared function construction path.
@@ -245,7 +245,7 @@ export const proof = {
             assertStructurallySame(scoped(empty), ["let _b2: Any<A> = A::static_function(|_self, _args| { '_loop2: loop { continue '_loop2; } }, 0, Array::default(), Some(\"()=>{L0:while(true){continue L0;}}\")).to_any();","Ok(_b2.clone())"])
             /** @type {Exp} */
             const minted = ['[]', [['arg', 0]]]
-            assertStructurallySame(scoped(loop(['.', minted, 0], call(['.', minted, 'length']))), ["let _b8: Any<A> = A::static_function(|_self, _args| {","    let _b357: Any<A> = _args.argument(0);","    let mut _b358: Any<A> = _b357.clone();","    let mut _b359: Any<A> = Nullish::Undefined.to_any();","    '_loop8: loop {","        let _b337_5: Any<A> = _b358.clone();","        let _b1: Any<A> = [_b337_5.clone()].to_array().to_any();","        if Any::<A>::to_boolean(&(Any::dot(_b1.clone(), f64_any(0x0)).end())?) {","            let _b360: Any<A> = (Any::dot(_b1.clone(), string_any(\"length\")).end())?;","            _b358 = _b360.clone();","            continue '_loop8;","        } else {","            let _b361: Any<A> = _b337_5.clone();","            _b359 = _b361.clone();","            break '_loop8;","        }","    }","    let _b356: Any<A> = _b359.clone();","    Ok(_b356.clone())","}, 1, Array::default(), Some(\"($0)=>{const $1=$0;let $2=$1;let $3=undefined;L0:while(true){const $4=$2;const $5=[$4];if($5[0]){const $6=$5.length;$2=$6;continue L0;}else{const $7=$4;$3=$7;break L0;}}const $8=$3;return $8;}\")).to_any();","Ok(_b8.clone())"])
+            assertStructurallySame(scoped(loop(['.', minted, 0], call(['.', minted, 'length']))), ["let _b8: Any<A> = A::static_function(|_self, _args| {","    let _b395: Any<A> = _args.argument(0);","    let mut _b396: Any<A> = _b395.clone();","    let mut _b397: Any<A> = Nullish::Undefined.to_any();","    '_loop8: loop {","        let _b337: Any<A> = _b396.clone();","        let _b1: Any<A> = [_b337.clone()].to_array().to_any();","        if Any::<A>::to_boolean(&(Any::dot(_b1.clone(), f64_any(0x0)).end())?) {","            let _b398: Any<A> = (Any::dot(_b1.clone(), string_any(\"length\")).end())?;","            _b396 = _b398.clone();","            continue '_loop8;","        } else {","            let _b399: Any<A> = _b337.clone();","            _b397 = _b399.clone();","            break '_loop8;","        }","    }","    let _b356: Any<A> = _b397.clone();","    Ok(_b356.clone())","}, 1, Array::default(), Some(\"($0)=>{const $1=$0;let $2=$1;let $3=undefined;L0:while(true){const $4=$2;const $5=[$4];if($5[0]){const $6=$5.length;$2=$6;continue L0;}else{const $7=$4;$3=$7;break L0;}}const $8=$3;return $8;}\")).to_any();","Ok(_b8.clone())"])
             /** @type {Exp} */
             const n = ['+', ['arg', 0], 1]
             assertStructurallySame(scoped(loop(['<', n, 10], call(n))).slice(2, 8), ["    '_loop7: while Any::<A>::to_boolean(&{","        let _b309: Any<A> = _b308.clone();","        (Any::lt((_b309.clone() + f64_any(0x3ff0000000000000))?, f64_any(0x4024000000000000)))?","    }) {","        let _b306: Any<A> = _b308.clone();","        let _b310: Any<A> = (_b306.clone() + f64_any(0x3ff0000000000000))?;"])
@@ -766,20 +766,20 @@ export const proof = {
          * operand's operation Result can be the scope's own Result.
          */
         commaRoot: () => {
-            assertStructurallySame(scoped([',', [['-', 1], ['[]', []], 2]]), ["let _b108: Any<A> = (<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)))?;","let _b109: Any<A> = Array::default().to_any();","Ok(f64_any(0x4000000000000000))"])
-            assertStructurallySame(scoped([',', [['-', 1], ['*', 2, 3]]]), ["let _b108: Any<A> = (<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)))?;","f64_any(0x4000000000000000) * f64_any(0x4008000000000000)"])
+            assertStructurallySame(scoped([',', [['-', 1], ['[]', []], 2]]), ["let _b114: Any<A> = (<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)))?;","let _b115: Any<A> = Array::default().to_any();","Ok(f64_any(0x4000000000000000))"])
+            assertStructurallySame(scoped([',', [['-', 1], ['*', 2, 3]]]), ["let _b112: Any<A> = (<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)))?;","f64_any(0x4000000000000000) * f64_any(0x4008000000000000)"])
             // A last operand shared with a discarded one is a temporary,
             // and the comma answers its name.
             /** @type {Exp} */
             const c = ['[]', []]
-            assertStructurallySame(scoped([',', [['[]', [c]], c]]), ["let _b0: Any<A> = Array::default().to_any();","let _b108: Any<A> = [_b0.clone()].to_array().to_any();","Ok(_b0.clone())"])
+            assertStructurallySame(scoped([',', [['[]', [c]], c]]), ["let _b0: Any<A> = Array::default().to_any();","let _b112: Any<A> = [_b0.clone()].to_array().to_any();","Ok(_b0.clone())"])
         },
         /**
          * A comma below the root becomes an expression block, establishing
          * its discarded operands before producing its last value.
          */
         commaTemporary: () => {
-            assertStructurallySame(scoped(['.', [',', [['-', 1], ['{}', [[':', 'a', 1]]]]], 'a']), ["Any::dot({","    let _b148: Any<A> = (<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)))?;","    [(string_key(\"a\"), f64_any(0x3ff0000000000000))].to_object().to_any()","}, string_any(\"a\")).end()"])
+            assertStructurallySame(scoped(['.', [',', [['-', 1], ['{}', [[':', 'a', 1]]]]], 'a']), ["Any::dot({","    let _b152: Any<A> = (<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)))?;","    [(string_key(\"a\"), f64_any(0x3ff0000000000000))].to_object().to_any()","}, string_any(\"a\")).end()"])
         },
         sharedOnlyThroughLazyOperands: () => {
             /** @type {Exp} */
@@ -1054,7 +1054,7 @@ export const proof = {
         // operand.
         assertStructurallySame(scoped(['[]', [c]]), ["Ok([Array::default().to_any()].to_array().to_any())"])
         assertStructurallySame(scoped(['{}', [[':', 'k', c]]]), ["Ok([(string_key(\"k\"), Array::default().to_any())].to_object().to_any())"])
-        assertStructurallySame(scoped([',', [c, 1]]), ["let _b70: Any<A> = Array::default().to_any();","Ok(f64_any(0x3ff0000000000000))"])
+        assertStructurallySame(scoped([',', [c, 1]]), ["let _b72: Any<A> = Array::default().to_any();","Ok(f64_any(0x3ff0000000000000))"])
         assertStructurallySame(scoped(['*', 1, c]), ["f64_any(0x3ff0000000000000) * Array::default().to_any()"])
         assertStructurallySame(scoped(['.', c, 'length']), ["Any::dot(Array::default().to_any(), string_any(\"length\")).end()"])
         assertStructurallySame(scoped(conditional('&&', c, 1)), ["let _b0: Any<A> = Array::default().to_any();","if Any::<A>::to_boolean(&_b0) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(_b0.clone()) }"])

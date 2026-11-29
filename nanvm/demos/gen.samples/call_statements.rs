@@ -12,7 +12,7 @@ pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     }, 0, [runtime.clone()].to_array(), Some("(...$0)=>$0[0]?undefined:(()=>{throw $0[1];})()")).to_any();
     Ok([(string_key("default"), {
         let _b15: Any<A> = A::static_function(|_self, _args| {
-            let _b1288: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::lt(_args.argument(1), (Any::dot(_args.argument(0), string_any("length")).end())?))?, string_any("out of range")].to_array().to_any()))?;
+            let _b1330: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::lt(_args.argument(1), (Any::dot(_args.argument(0), string_any("length")).end())?))?, string_any("out of range")].to_array().to_any()))?;
             Any::dot(_args.argument(0), string_any("at")).end_call(&A::frame(_self)[1], || Ok([_args.argument(1)].to_array().to_any()))
         }, 2, [_b6.clone(), runtime.clone()].to_array(), Some("($1,$2)=>{const $3=$0($2<$1.length,\"out of range\");return $1.at($2);}")).to_any();
         A::static_function(|_self, _args| {

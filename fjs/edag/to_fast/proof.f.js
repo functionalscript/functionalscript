@@ -25,6 +25,7 @@ import { read } from '../value/property/module.f.js'
 import { strictEqual } from '../value/semantics/module.f.js'
 import { ok } from '../../types/result/module.f.js'
 import { prepare } from '../../js/ast/prepare/module.f.js'
+import { collisions } from '../../js/ast/unique/module.f.js'
 import { stringify } from '../../js/ast/serializer/module.f.js'
 import { tryFunctionText, tryStringify } from '../../compiler/serializer/module.f.js'
 import { parse } from '../../compiler/source/module.f.js'
@@ -541,6 +542,37 @@ export const proof = {
         }
         assertEq(length, count)
         assertEq(restored, 1)
+    },
+    // Every binding a conversion makes has an index no other has, so the
+    // tree is told apart by its indices alone
+    // ([a binding is its number](../../js/ast/todo/binding-identity.md)).
+    uniqueBindings: () => {
+        /** @type {Exp} */
+        const shared = ['[]', [['arg', 0]]]
+        /** @type {readonly Exp[]} */
+        const cases = [
+            // a function and one it makes, each with a parameter and a capture
+            ['=>', 1, [], ['[]', [['arg', 0], ['=>', 1, [['arg', 0]], ['[]', [['arg', 0], ['frame', 0]]]]]]],
+            // a loop: entry parameters beside the iteration's
+            ['=>', 1, [], ['?:', ['<', ['arg', 0], 10], ['()', ['self'], [['+', ['arg', 0], 1]]], ['arg', 0]]],
+            // a rest parameter, and a self call that is no loop
+            ['=>', 1, [], ['[]', [['rest'], ['()', ['self'], [['arg', 0]]]]]],
+            // roots before the last, in two commas
+            ['=>', 1, [], ['[]', [[',', [['()', ['arg', 0], []], shared, 1]], [',', [['()', ['arg', 0], [1]], shared, 2]]]]],
+            // a group over a slot: a member's parameter is not its peer
+            ['fn', ['group', [['[]', []]], [
+                [1, ['()', ['self', 1], [['arg', 0], ['frame', 0]]]],
+                [2, ['()', ['self', 0], [['arg', 1]]]],
+            ]], 0],
+            // two groups
+            ['[]', [
+                ['fn', ['group', [], [[1, ['()', ['self', 1], [['arg', 0]]]], [1, ['()', ['self', 0], [['arg', 0]]]]]], 0],
+                ['fn', ['group', [], [[1, ['()', ['self', 1], [['arg', 0]]]], [1, ['()', ['self', 0], [['arg', 0]]]]]], 1],
+            ]],
+        ]
+        for (const e of cases) {
+            assertStructurallySame(collisions(assertOk(toFast(e))), [])
+        }
     },
     admission: () => {
         assertEq(assertError(toFast(['arg', 0])), 'invalid fixed parameter index or scope')
