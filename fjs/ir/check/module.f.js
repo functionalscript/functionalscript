@@ -1186,12 +1186,20 @@ const unscoped = (env, imports, functions, locals, results, loaded = imports) =>
 }
 
 /** A function whose signature the checker took: a body of its result's type, with its inline hint, which the passes after the checker read. @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, FunctionOf<Term>]) => Result<readonly [string, FunctionOf<Typed>], string>} */
-const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline }]) => {
+const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts }]) => {
     /** @type {_Env} */
     const env = { name, locals: localsOf(params), labels: label_('return', ['block', result])(empty), functions, imports, constants, own, owned, body: true }
     const b = term(env, body)
     if (b[0] === 'error') { return b }
-    return sub(env, b[1][0], result) ? ok([name, { params, result, body: b[1], ...(inline === undefined ? {} : { inline }) }])
+    // `counts` stays with the typed function: a linked Heap.alloc that counts
+    // `new` must still, so a later seal of its bits remains valid.
+    return sub(env, b[1][0], result) ? ok([name, {
+        params,
+        result,
+        body: b[1],
+        ...(inline === undefined ? {} : { inline }),
+        ...(counts === undefined ? {} : { counts }),
+    }])
         : error(`${name}: the body is ${show(b[1][0])}, not ${show(result)}`)
 }
 

@@ -152,17 +152,17 @@ const fromL1Whole = () => assertOk(lifetime(fromText(new URL('../../wasm/runtime
 /** The plain stage of every export of L1, which a program links. @type {() => Module} */
 const plainL1 = () => fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Whole, l1Runtime(errors))
 
-/** The owned stage of the programs, which no table types, with the bodies of L1 that they reach linked in. @type {() => Module} */
-const fromPrograms = () => assertOk(lifetime(fromText(new URL('./programs.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1() })))
+/** The owned stage of the programs, which no table types, with the bodies of L1 that they reach linked in. @type {(debug?: boolean) => Module} */
+const fromPrograms = (debug = false) => assertOk(lifetime(fromText(new URL('./programs.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
-/** The programs of the records pass, lowered as the programs are. @type {() => Module} */
-const fromRecords = () => assertOk(lifetime(fromText(new URL('./records.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1() })))
+/** The programs of the records pass, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromRecords = (debug = false) => assertOk(lifetime(fromText(new URL('./records.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
-/** The closures of slice 11b, lowered as the programs are. @type {() => Module} */
-const fromClosures = () => assertOk(lifetime(fromText(new URL('./closures.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1() })))
+/** The closures of slice 11b, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromClosures = (debug = false) => assertOk(lifetime(fromText(new URL('./closures.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
-/** The spreads and rest parameters of slice 11c, lowered as the programs are. @type {() => Module} */
-const fromSpreads = () => assertOk(lifetime(fromText(new URL('./spreads.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1() })))
+/** The spreads and rest parameters of slice 11c, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromSpreads = (debug = false) => assertOk(lifetime(fromText(new URL('./spreads.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** Each function of a module, taking its arguments as a list. @type {(m: object) => StringMap<_Twin>} */
 const twinsOf = m => Object.fromEntries(Object.entries(m).map(([name, f]) => {
@@ -1858,18 +1858,21 @@ export const proof = {
     programs: () => {
         const m = fromPrograms()
         assertEq([...m.exports].toSorted().join(' '), Object.keys(programs).toSorted().join(' '))
-        // linkCrossing adds Memory and Units where a wrapper copies an IR string.
+        // linkHeap drops Heap; linkCrossing adds Memory and Units where a wrapper copies an IR string.
         assertEq(m.imports.map(([k]) => k).join(' '), 'Memory Units Ref String BigInt Containers Functions Native')
         assert(m.defines !== undefined && m.defines.name === 'Any')
         const names = m.functions.map(([k]) => k)
         assert(names.includes('l1.add') && names.includes('l1.toPrimitive'))
         // Any's isRef is hinted always, so the inline pass writes it into its callers and leaves it out; program.proof.f.js checks the scalar functions.
         assert(names.includes('any.kind') && !names.includes('any.isRef'))
+        assert(names.includes('heap.dup') && !names.includes('heap.type_of'))
         assert(names.includes('kind'))
         assert(!names.includes('l1.toIterable') && !names.includes('l1.objectSpread'))
         const text = print({ ...m, imports: [] })
         assert(text.includes('fn sum3(p0: any, p1: any, p2: any) -> any ='))
         assert(text.includes('any.kind(') && !text.includes('Any.kind('))
+        // debug / counted arena links type_of.
+        assert(fromPrograms(true).functions.find(([k]) => k === 'heap.type_of') !== undefined)
     },
     // Each program answers what JavaScript answers on the values of the
     // parity table, an object of a nested object, one of a function and a
@@ -1877,6 +1880,8 @@ export const proof = {
     // JavaScript throws. A throw of L1 leaves what the caller made for it
     // behind, a boxed key or number, which the host recovers.
     programsRun: () => runPrograms(fromPrograms(), programs, ['allBelow', 'apply', 'below', 'bits', 'called', 'countDown', 'first', 'method', 'mixed', 'pair', 'sum3', 'twice']),
+    // The same programs on the counted arena (`debug: true`).
+    programsRunDebug: () => runPrograms(fromPrograms(true), programs, ['allBelow', 'apply', 'below', 'bits', 'called', 'countDown', 'first', 'method', 'mixed', 'pair', 'sum3', 'twice']),
     // The records pass: the objects that a program only reads back by keys
     // that they have are split, so no function that reads one back builds
     // it, and every other object stays one.
@@ -1894,6 +1899,7 @@ export const proof = {
     },
     // Each answers what JavaScript answers, split or not.
     recordsRun: () => runPrograms(fromRecords(), records, ['both', 'counted', 'given', 'kept', 'reordered']),
+    recordsRunDebug: () => runPrograms(fromRecords(true), records, ['both', 'counted', 'given', 'kept', 'reordered']),
     // Slice 11b: every export of the closures, and the lifted code of each
     // function that they make as a value, `(#self, #args) -> any`, which reads
     // its frame through `#self`.
@@ -1910,10 +1916,12 @@ export const proof = {
     // JavaScript's on probes of its own; `given` passes one to a function of
     // JavaScript, which calls it.
     closuresRun: () => runPrograms(fromClosures(), closures, ['applied', 'callTwice', 'given', 'sameLocal', 'viaCallback']),
+    closuresRunDebug: () => runPrograms(fromClosures(true), closures, ['applied', 'callTwice', 'given', 'sameLocal', 'viaCallback']),
     // Slice 11c: every export of the spreads, each against JavaScript.
     spreads: () => {
         const m = fromSpreads()
         assertEq([...m.exports].toSorted().join(' '), Object.keys(spreads).toSorted().join(' '))
     },
     spreadsRun: () => runPrograms(fromSpreads(), spreads, ['around', 'spreadCall', 'spreadMixed']),
+    spreadsRunDebug: () => runPrograms(fromSpreads(true), spreads, ['around', 'spreadCall', 'spreadMixed']),
 }

@@ -84,11 +84,12 @@ const programRuntime = { ...runtime, l1: standIn }
 
 /**
  * A linked program as the program goldens read it: without Any's defines
- * and `any.*` / `string.*` / `cross.*` bodies, and with each linked `any.X` /
- * `string.length` / `string.unit` / `cross.push` written as `Any.X` /
- * `String.*` / `Containers.push` again so the golden still shows the import
- * form. Short-path linking and the crossing are proved in
- * [`link/proof.f.js`](./link/proof.f.js) and the string IR proofs.
+ * and `any.*` / `string.*` / `heap.*` / `cross.*` bodies, and with each
+ * linked `any.X` / `string.length` / `string.unit` / `cross.push` written as
+ * `Any.X` / `String.*` / `Containers.push` again so the golden still shows
+ * the import form. Heap linking, short-path / heap String, and the crossing
+ * are proved in [`link/proof.f.js`](./link/proof.f.js) and the string IR
+ * proofs.
  *
  * @type {(m: Module) => Module}
  */
@@ -151,7 +152,7 @@ const withoutLinkedAny = m => {
         }
     }
     /** @type {(name: string) => boolean} */
-    const linkedName = name => linked(name) !== null || name.startsWith('cross.')
+    const linkedName = name => linked(name) !== null || name.startsWith('cross.') || name.startsWith('heap.')
     return {
         imports: [],
         constants: (m.constants ?? [])
@@ -205,14 +206,16 @@ export const proof = {
     // Slice 11a: an untyped program, each export of `any` alone, whose
     // operators of `any` call L1, which links into the same module.
     programs: () => {
-        // linkAny defines Any, drops its import, and keeps Ref for the hooks;
-        // linkString keeps String and adds string.length/unit when reached;
-        // linkCrossing adds Memory and Units where a wrapper copies.
+        // linkAny defines Any (withHeap), drops its import, keeps Ref, and adds Heap;
+        // linkString keeps String and adds string.length/unit/concat/substring when reached;
+        // linkHeap drops Heap and merges the arena; linkCrossing adds Memory and Units where a wrapper copies.
         {
             const m = assertOk(over({}, 'export const f = (a, b) => a + b * 2', programRuntime))
             assertEq(m.imports.map(([k]) => k).join(' '), 'Memory Units Ref String BigInt Containers Functions Native')
             assert(definedBy(m) === 'Any')
             assert(m.functions.find(([k]) => k === 'any.dup') !== undefined)
+            assert(m.functions.find(([k]) => k === 'heap.dup') !== undefined)
+            assert(m.imports.find(([k]) => k === 'Heap') === undefined)
             // Any's isRef and its scalar functions are hinted always, so the inline pass writes them where they are called and leaves them out.
             for (const k of ['isRef', 'to_f64', 'from_f64', 'to_bool', 'from_bool', 'same']) { assert(m.functions.find(([j]) => j === `any.${k}`) === undefined) }
             const withLen = assertOk(over({}, 'export const f = a => a.length', programRuntime))
@@ -2146,7 +2149,9 @@ export const proof = {
             exports: ['f'],
         })
     },
-    // A program reads a reference's kind from its bits; `checkedKind`, for a debug build, links the Any whose `kind` asks L0's checked `kind_ref`.
+    // A program reads a reference's kind from its bits; `checkedKind` / `debug`
+    // link checkedWithHeap (kind_ref for NaNVM refs, type_of for IR-heap refs)
+    // and the counted arena.
     checkedKind: () => {
         /** @type {(r: Parameters<typeof lower>[1]) => string} */
         const kindOf = r => {
@@ -2157,6 +2162,14 @@ export const proof = {
         }
         assert(!kindOf(programRuntime).includes('Ref.kind_ref('))
         assert(kindOf({ ...programRuntime, checkedKind: true }).includes('Ref.kind_ref('))
+        assert(kindOf({ ...programRuntime, debug: true }).includes('Ref.kind_ref('))
         assert(!kindOf({ ...programRuntime, checkedKind: false }).includes('Ref.kind_ref('))
+        // counted arena (type_of); release has no type_of.
+        assert(assertOk(over({}, 'export const f = v => typeof v', { ...programRuntime, checkedKind: true }))
+            .functions.find(([k]) => k === 'heap.type_of') !== undefined)
+        assert(assertOk(over({}, 'export const f = v => typeof v', { ...programRuntime, debug: true }))
+            .functions.find(([k]) => k === 'heap.type_of') !== undefined)
+        assert(assertOk(over({}, 'export const f = v => typeof v', programRuntime))
+            .functions.find(([k]) => k === 'heap.type_of') === undefined)
     },
 }

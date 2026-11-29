@@ -68,13 +68,13 @@ export const proof = {
     effect: () => {
         /** @type {(m: Module) => string} */
         const fails = m => assertOk(check(m)).functions.map(([k, { fails }]) => `${k}: ${fails}`).join(', ')
-        assertEq(fails(module), 'alloc: false, grown: false, taken: false, dup: false, drop: false, free: false')
-        assertEq(fails(counted), 'alloc: false, grown: false, taken: false, paged: false, dup: false, drop: false, free: false, live: false, type_of: false')
+        assertEq(fails(module), 'place: false, alloc: false, grown: false, taken: false, dup: false, drop: false, free: false')
+        assertEq(fails(counted), 'place: false, alloc: false, grown: false, taken: false, paged: false, dup: false, drop: false, free: false, live: false, type_of: false')
     },
-    // The release fast path loads the pointer, moves it past the rounded size where the region holds it, and answers
-    // where it was.
-    fastPath: () => assertEq(wat(module, 'alloc'), [
-        "  (func $alloc (;0;) (type 0) (param $t i32) (param $n i32) (result i32)",
+    // The release fast path lives in `place`: it loads the pointer, moves it past the rounded size where the region
+    // holds it, and answers where it was. `alloc` is a thin wrapper that calls `place`.
+    fastPath: () => assertEq(wat(module, 'place'), [
+        "  (func $place (;0;) (type 0) (param $t i32) (param $n i32) (result i32)",
         "    (local $size i32) (local $top i32) (local $next i64)",
         "    local.get $n",
         "    i32.const 0",
@@ -122,7 +122,7 @@ export const proof = {
     // The debug `dup` refuses an address that is not 8-aligned, is below the first block or whose bit is not set in
     // its page's bitmap, which the directory finds, and a count of 0 or one that cannot grow, then adds 1.
     countedDup: () => assertEq(wat(counted, 'dup'), [
-        "  (func $dup (;4;) (type 3) (param $p i32)",
+        "  (func $dup (;5;) (type 3) (param $p i32)",
         "    (local $bitmap i32) (local $header i32) (local $count i32)",
         "    local.get $p",
         "    i32.const 7",
