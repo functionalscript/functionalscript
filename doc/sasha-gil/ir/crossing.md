@@ -2,7 +2,7 @@
 
 **Status:** H3c implemented in #4182; H3d implemented in #4185; H3e notes
 from H3d's measure rows are in #4195; H4 design note proposed in
-[h4.md](./h4.md) (this stack). H4 coding and later still open. This note
+[h4.md](./h4.md) (#4196). H4 coding and later still open. This note
 is also the handoff of the IR heap work: where things stand, what H3c
 does in detail, how to check it, and what comes after (H3d, H3e, H4).
 The design it follows is [long-strings.md](./long-strings.md) (the owner
@@ -27,7 +27,7 @@ PR's diff is its own step.
 | H3c the crossing | #4182 | `…-h3c` | open — `most` capped, counting host chunked, `linkCrossing` after `linkString` and before `inlineHinted`; wrap-kind proofs on both hosts |
 | H3d link and measure | #4185 | `…-h3d` | open — heap linked by default, release arena / `counted` under `debug`, measured (heap wins) |
 | H3e notes from H3d | #4195 | `cursor/h3e-notes-b850` | open — H3d rows locked into long-strings.md, heap.md, todo/heap.md, benchmark.md |
-| H4 design note | this stack | `cursor/h4-design-note-b850` | open — [h4.md](./h4.md): paged size classes, region walk, root table, recount, debug tag; choices proposed |
+| H4 design note | #4196 | `cursor/h4-design-note-b850` | open — [h4.md](./h4.md): paged size classes, region walk, root table, recount, debug tag; choices proposed |
 
 What H3a and H3b built, which H3c uses:
 
