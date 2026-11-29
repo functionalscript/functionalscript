@@ -21,7 +21,7 @@
  * - **`root` / `park` / `unroot`**: one slot table; `root` admits boxes
  *   whose bits 32–47 are 0; `park` admits any non-zero opaque box; each
  *   admission stamps a monotonic admit id.
- * - **`enter` / `leave` / `recover`**: depth, pending, and an admit birth
+ * - **`enter` / `leave` / `noteThrow` / `recover`**: depth, pending, and an admit birth
  *   mark stack (NaNVM `free_born` shape); no recount body.
  *
  * @module
@@ -56,8 +56,8 @@ const bitmap = /** @type {const} */ (0x400)
 /** Mark-stack capacity on the meta page (u32 entries after the root slots). */
 const marksCapacity = /** @type {const} */ (0x100)
 
-/** Root-table slot count: `(0x1_0000 - 0x20 - marksCapacity * 4) / 0x10`. */
-const rootsCapacity = /** @type {const} */ (0xFBE)
+/** Root-table slot count: leaves 4 bytes at `0xFBF0` for throw-time `at`. */
+const rootsCapacity = /** @type {const} */ (0xFBD)
 
 /** Free-list sentinel: no next free slot. */
 const freeSentinel = /** @type {const} */ (0xFFFF_FFFF)
@@ -99,6 +99,7 @@ export const start = (pages, most) => {
         pending: false,
         admits: 0,
         marks: [],
+        throwAt: 0,
         rootsFree: 0,
         rootsLive: 0,
         roots: empty,
@@ -249,6 +250,7 @@ export const startCounted = (pages, most) => {
             pending: false,
             admits: 0,
             marks: [],
+            throwAt: 0,
             rootsFree: 0,
             rootsLive: 0,
             roots: empty,
@@ -371,19 +373,30 @@ const freeRoot = (a, index, slot) => {
 }
 
 /**
- * Revoke every live slot whose admit id is greater than the popped mark
- * (NaNVM `free_born(mark+1..=…)`), pop depth, and mark pending — cleared
- * again when the abandon is outermost.
+ * Snapshot the current admit counter as throw-time `at` (NaNVM's `throw`).
+ * Call before materializing a thrown value that may root, then `recover`.
+ *
+ * @type {(a: Arena) => Arena}
+ */
+export const noteThrow = a => ({ ...a, throwAt: a.admits })
+
+/**
+ * Revoke every live slot whose admit id is in `mark+1..=throwAt` (NaNVM
+ * `free_born`), pop depth, and mark pending — cleared again when the
+ * abandon is outermost. `throwAt` comes from `noteThrow`; admissions made
+ * while materializing `thrown()` after that snapshot survive.
  *
  * @type {(a: Arena) => Arena}
  */
 export const recover = a => {
     if (a.marks.length === 0) { return { ...a, pending: false } }
     const mark = a.marks[Number(a.marks.length - 1)]
+    const at = a.throwAt
     const depth = a.depth - 1
     const revoked = fold((/** @type {readonly [string, RootSlot]} */ e) => (/** @type {Arena} */ acc) => {
         const [key, slot] = e
-        if (slot.box === 0n || slot.admit === undefined || slot.admit <= mark) { return acc }
+        if (slot.box === 0n || slot.admit === undefined
+            || slot.admit <= mark || slot.admit > at) { return acc }
         return freeRoot(acc, Number(key), slot)
     })(a)(entries(a.roots))
     return {

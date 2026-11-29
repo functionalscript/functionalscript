@@ -113,9 +113,11 @@ const handle = u(32)
 const marksCapacity = /** @type {const} */ (0x100n)
 
 /**
- * Root-table slot count: `(0x1_0000 - 0x20 - marksCapacity * 4) / 0x10`.
+ * Root-table slot count: leaves 4 bytes at `0xFBF0` for throw-time `at`
+ * before the mark stack at `0xFC00`
+ * (`(0xFBF0 - 0x20) / 0x10`).
  */
-const rootsCapacity = /** @type {const} */ (0xFBEn)
+const rootsCapacity = /** @type {const} */ (0xFBDn)
 
 /** Free-list sentinel: no next free slot. */
 const freeSentinel = /** @type {const} */ (0xFFFF_FFFFn)
@@ -129,7 +131,8 @@ const freeSentinel = /** @type {const} */ (0xFFFF_FFFFn)
  * it; `free(p)`, after the release; `root(b)` / `park(b)` / `unroot(h)` for
  * the root table (`root` keeps IR boxes whose tag bits 32–47 are 0 until
  * H4d; `park` stores opaque short/NaNVM bits with no IR check); and
- * `enter` / `leave` / `recover` for call depth and the pending-recount mark
+ * `enter` / `leave` / `note_throw` / `recover` for call depth, throw-time
+ * admit snapshot, and the pending-recount mark
  * ([h4.md](../../../../doc/sasha-gil/ir/h4.md)).
  *
  * @type {Interface}
@@ -147,6 +150,7 @@ export const iface = {
         ['unroot', signature([['h', handle]], box)],
         ['enter', signature([], unit)],
         ['leave', signature([], unit)],
+        ['note_throw', signature([], unit)],
         ['recover', signature([], unit)],
     ],
 }
@@ -287,11 +291,11 @@ const openRegion = (meta, at, then) =>
                                     let_('restart', memoryOf('store32', [state, or(at, n(0x10n))]), () => then)))))))))
 
 /**
- * `enter` / `leave` / `recover` for `meta`: depth in bits 0–30 of
- * `depthAt`, pending in bit 31, and a birth-mark stack of admit counters
- * (NaNVM `free_born` shape). H4a clears pending at depth 0 and does not
- * recount; `recover` revokes live slots whose admit id is greater than the
- * popped mark.
+ * `enter` / `leave` / `note_throw` / `recover` for `meta`: depth in bits
+ * 0–30 of `depthAt`, pending in bit 31, and a birth-mark stack of admit
+ * counters (NaNVM `free_born` shape). H4a clears pending at depth 0 and
+ * does not recount; `note_throw` stores throw-time `at`, and `recover`
+ * revokes live slots whose admit id is in `mark+1..=at`.
  *
  * @type {(meta: Term) => readonly (readonly [string, Fn])[]}
  */
@@ -299,7 +303,8 @@ const enterLeaveRecover = meta => {
     // meta is page-aligned; keep mark/root field addresses as `u(32)` with `or`.
     const admitsAt = or(meta, n(0x18n))
     const marksLenAt = or(meta, n(0x1Cn))
-    // marks sit after the root slots: 0x20 + rootsCapacity * 0x10 = 0xFC00.
+    // throwAt, then marks: roots end at 0xFBF0; marks at 0xFC00.
+    const throwAt = or(meta, n(0xFBF0n))
     const marksBase = or(meta, n(0xFC00n))
     const rootsFreeAt = or(meta, n(0xCn))
     const rootsLiveAt = or(meta, n(0x14n))
@@ -311,11 +316,11 @@ const enterLeaveRecover = meta => {
             let_('linked', memoryOf('store32', [or(slot, n(0xCn)), memoryOf('load32', [rootsFreeAt])]), () =>
                 memoryOf('store32', [rootsFreeAt, index]))))
     /**
-     * Revoke live slots with admit id greater than `mark`, then `then`.
+     * Revoke live slots with admit id in `mark+1..=at`, then `then`.
      *
-     * @type {(mark: Term, then: Term) => Term}
+     * @type {(mark: Term, at: Term, then: Term) => Term}
      */
-    const revokeSlots = (mark, then) =>
+    const revokeSlots = (mark, at, then) =>
         loop('revoke', [['i', int(0n, rootsCapacity), n(0n)]], i =>
             if_(lt(i, n(rootsCapacity)),
                 let_('slot', and(add(rootsBase, shl(i, n(4n))), n(0xFFFF_FFFFn)), slot =>
@@ -323,7 +328,7 @@ const enterLeaveRecover = meta => {
                         if_(eq(b, n(0n)),
                             next('revoke', [['i', add(i, n(1n))]]),
                             let_('admit', memoryOf('load32', [or(slot, n(0xCn))]), admit =>
-                                if_(le(admit, mark),
+                                if_(if_(le(admit, mark), true_, lt(at, admit)),
                                     next('revoke', [['i', add(i, n(1n))]]),
                                     let_('gen', and(memoryOf('load32', [or(slot, n(8n))]), n(0xFFFFn)), gen =>
                                         let_('cleared', memoryOf('store64', [slot, n(0n)]), () =>
@@ -365,18 +370,21 @@ const enterLeaveRecover = meta => {
                         storeDepth(d, sub(depth, n(1n))))))))
     /** @type {(d: Term) => Term} */
     const recoverBody = d => let_('depth', and(d, n(0x7FFF_FFFFn)), depth =>
-        let_('len', memoryOf('load32', [marksLenAt]), len =>
-            if_(eq(len, n(0n)),
-                memoryOf('store32', [depthAt, n(0n)]),
-                let_('idx', sub(len, n(1n)), idx =>
-                    let_('mark', memoryOf('load32', [and(or(marksBase, shl(idx, n(2n))), n(0xFFFF_FFFFn))]), mark =>
-                        let_('popped', memoryOf('store32', [marksLenAt, idx]), () =>
-                            if_(eq(depth, n(0n)),
-                                revokeSlots(mark, memoryOf('store32', [depthAt, n(0n)])),
-                                revokeSlots(mark, storeRecoverDepth(sub(depth, n(1n)))))))))))
+        let_('at', memoryOf('load32', [throwAt]), at =>
+            let_('len', memoryOf('load32', [marksLenAt]), len =>
+                if_(eq(len, n(0n)),
+                    memoryOf('store32', [depthAt, n(0n)]),
+                    let_('idx', sub(len, n(1n)), idx =>
+                        let_('mark', memoryOf('load32', [and(or(marksBase, shl(idx, n(2n))), n(0xFFFF_FFFFn))]), mark =>
+                            let_('popped', memoryOf('store32', [marksLenAt, idx]), () =>
+                                if_(eq(depth, n(0n)),
+                                    revokeSlots(mark, at, memoryOf('store32', [depthAt, n(0n)])),
+                                    revokeSlots(mark, at, storeRecoverDepth(sub(depth, n(1n))))))))))))
     return [
         ['enter', fn([], unit, () => let_('d', memoryOf('load32', [depthAt]), enterBody))],
         ['leave', fn([], unit, () => let_('d', memoryOf('load32', [depthAt]), leaveBody))],
+        ['note_throw', fn([], unit, () =>
+            memoryOf('store32', [throwAt, memoryOf('load32', [admitsAt])]))],
         ['recover', fn([], unit, () => let_('d', memoryOf('load32', [depthAt]), recoverBody))],
     ]
 }
@@ -520,7 +528,7 @@ export const module = {
         ...rootFns(releaseMeta),
         ...enterLeaveRecover(releaseMeta),
     ],
-    exports: ['alloc', 'dup', 'drop', 'free', 'root', 'park', 'unroot', 'enter', 'leave', 'recover'],
+    exports: ['alloc', 'dup', 'drop', 'free', 'root', 'park', 'unroot', 'enter', 'leave', 'note_throw', 'recover'],
 }
 
 /** An address that no block of the debug arena has. */
@@ -679,5 +687,5 @@ export const counted = {
         ['type_of', fn([['p', address]], type, p => headerOf(p, at =>
             if_(eq(memoryOf('load32', [at]), n(0n)), misuse('count of 0'), memoryOf('load8', [add(at, n(5n))]))))],
     ],
-    exports: ['alloc', 'dup', 'drop', 'free', 'root', 'park', 'unroot', 'enter', 'leave', 'recover', 'live', 'type_of'],
+    exports: ['alloc', 'dup', 'drop', 'free', 'root', 'park', 'unroot', 'enter', 'leave', 'note_throw', 'recover', 'live', 'type_of'],
 }

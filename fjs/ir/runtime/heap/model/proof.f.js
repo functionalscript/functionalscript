@@ -13,7 +13,7 @@
 import { assert, assertEq, assertNotNullish } from '../../../../asserts/module.f.js'
 import { at, setReplace } from '../../../../types/ordered_map/module.f.js'
 import {
-    alloc, allocCounted, block, drop, dup, enter, free, leave, other, park, recover, root, round,
+    alloc, allocCounted, block, drop, dup, enter, free, leave, noteThrow, other, park, recover, root, round,
     start, startCounted, typeOf, unroot,
 } from './module.f.js'
 
@@ -167,7 +167,7 @@ export const proof = {
         assertEq(root({ ...a, rootsLive: 0xFFFF_FFFF }, box), null)
         assertEq(root({ ...a, admits: 0xFFFF_FFFF }, box), null)
         assertEq(root({ ...a, rootsFree: -1 }, box), null)
-        assertEq(root({ ...a, rootsFree: 0xFBE }, box), null)
+        assertEq(root({ ...a, rootsFree: 0xFBD }, box), null)
         const [d, h2] = assertNotNullish(root(c, box))
         assertEq(h2 >>> 16, 1)
         assertEq(unroot(d, h), null)
@@ -189,14 +189,14 @@ export const proof = {
         assertEq(`${h3 & 0xFFFF} ${g.rootsFree}`, '2 5')
         const last = {
             ...f,
-            rootsFree: 0xFBD,
-            roots: setReplace('4029')(/** @type {import('./types.ts').RootSlot} */ (
+            rootsFree: 0xFBC,
+            roots: setReplace('4028')(/** @type {import('./types.ts').RootSlot} */ (
                 { box: 0n, gen: 3 }
             ))(f.roots),
         }
         const [lasted, hl] = assertNotNullish(root(last, box))
-        assertEq(`${hl & 0xFFFF} ${hl >>> 16} ${lasted.rootsFree}`, '4029 3 4294967295')
-        assertEq(unroot(f, 0xFBE), null)
+        assertEq(`${hl & 0xFFFF} ${hl >>> 16} ${lasted.rootsFree}`, '4028 3 4294967295')
+        assertEq(unroot(f, 0xFBD), null)
         // Live slot with a zero live-count is refused before freeRoot.
         const [liveAgain, hLive] = assertNotNullish(root(f, box))
         assertEq(unroot({ ...liveAgain, rootsLive: 0 }, hLive), null)
@@ -211,7 +211,7 @@ export const proof = {
         const [withChild, hc] = assertNotNullish(park(nested, child))
         const afterNest = assertNotNullish(leave(withChild))
         assertEq(`${afterNest.rootsLive} ${afterNest.depth}`, '2 1')
-        const abandoned = recover(afterNest)
+        const abandoned = recover(noteThrow(afterNest))
         assertEq(`${abandoned.depth} ${abandoned.pending} ${abandoned.rootsLive}`, '0 false 1')
         assertEq(unroot(abandoned, hc), null)
         const [kept, out] = assertNotNullish(unroot(abandoned, hd))
@@ -221,11 +221,26 @@ export const proof = {
         const afterFirst = assertNotNullish(leave(seq1))
         const second = assertNotNullish(enter(afterFirst))
         const [seq2, h2] = assertNotNullish(park(second, 0x1_0040n))
-        const afterThrow = recover(seq2)
+        const afterThrow = recover(noteThrow(seq2))
         assertEq(`${afterThrow.rootsLive}`, '1')
         assertEq(unroot(afterThrow, h2), null)
         const [ok, bits] = assertNotNullish(unroot(afterThrow, h1))
         assertEq(`${bits === 0x1_0030n} ${ok.rootsLive}`, 'true 0')
+    },
+    // `noteThrow` closes the revoke range: admissions after `throwAt` (as in thrown()) survive.
+    throwAt: () => {
+        const a = assertNotNullish(start(1, 0x1_0000))
+        const entered = assertNotNullish(enter(a))
+        const [withAbandoned, ha] = assertNotNullish(park(entered, 0x1_0010n))
+        const noted = noteThrow(withAbandoned)
+        assertEq(`${noted.throwAt}`, '1')
+        const [withThrown, ht] = assertNotNullish(park(noted, 0x1_0020n))
+        assertEq(`${withThrown.admits} ${withThrown.throwAt}`, '2 1')
+        const after = recover(withThrown)
+        assertEq(`${after.rootsLive} ${after.depth}`, '1 0')
+        assertEq(unroot(after, ha), null)
+        const [kept, out] = assertNotNullish(unroot(after, ht))
+        assertEq(`${out === 0x1_0020n} ${kept.rootsLive}`, 'true 0')
     },
     // Generation `0xFFFF` retires the slot (off the free list), as the IR arena's `freeSlot`.
     retireGen: () => {
@@ -256,7 +271,7 @@ export const proof = {
             marks: [0],
             roots: setReplace('0')(revoked)(a.roots),
         }
-        const abandoned = recover(nested)
+        const abandoned = recover(noteThrow(nested))
         assertEq(`${abandoned.rootsLive} ${abandoned.rootsFree}`, '0 1')
         const cleared = at('0')(abandoned.roots)
         assert(cleared !== null)

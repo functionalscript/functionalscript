@@ -144,11 +144,11 @@ const isCopy = value => value === undefined || value === null || typeof value ==
  * or always a dyn-ref (A). Default is {@link emitB} (S4 decision gate);
  * pass {@link emitA} for the control.
  *
- * Optional `irHeap` is the IR Heap instance's `enter` / `leave` / `recover`
- * (H4a): called in the same brackets as NaNVM's mark stack so parked boxes
- * die with abandoned frames.
+ * Optional `irHeap` is the IR Heap instance's `enter` / `leave` /
+ * `note_throw` / `recover` (H4a): `note_throw` snapshots admit `at` before
+ * `thrown()` may root; `recover` revokes `mark+1..=at` beside NaNVM.
  *
- * @typedef {{ readonly enter: () => unknown, readonly leave: () => unknown, readonly recover: () => unknown }} IrHeapBracket
+ * @typedef {{ readonly enter: () => unknown, readonly leave: () => unknown, readonly note_throw: () => unknown, readonly recover: () => unknown }} IrHeapBracket
  *
  * @type {(nanvm: WebAssembly.Module) => (values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, irHeap?: IrHeapBracket | null) => Counting}
  */
@@ -299,11 +299,14 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
             } catch (e) {
                 if (n.has_thrown() === 0) {
                     // a misuse threw nothing: free what the call made, and end its mark
+                    irHeap?.note_throw()
                     n.recover()
                     irHeap?.recover()
                     prune()
                     throw e
                 }
+                // Snapshot admit `at` before thrown() may root; recover after.
+                irHeap?.note_throw()
                 const t = n.thrown()
                 const v = read(t)
                 n.drop(t)
@@ -356,6 +359,7 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
             return String.fromCharCode(...Array.from({ length: len }, (_, k) => view.getUint16(ptr + 2 * k, true)))
         },
         recover: () => {
+            irHeap?.note_throw()
             const before = others()
             n.recover()
             irHeap?.recover()

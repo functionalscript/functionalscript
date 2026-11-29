@@ -1,7 +1,9 @@
 /**
- * Host adapter that brackets an IR Heap's `enter` / `leave` / `recover`
- * beside a counting host's keep/recover (and, when wired into NaNVM, beside
- * its mark stack). Pure host effect boundary — no business logic.
+ * Host adapter that brackets an IR Heap's `enter` / `leave` / `note_throw` /
+ * `recover` beside a counting host's keep/recover (and, when wired into
+ * NaNVM, beside its mark stack). Pure host effect boundary — no business
+ * logic. Call `note_throw` before materializing a thrown value that may
+ * root; `recover` revokes `mark+1..=at` from that snapshot.
  *
  * @import { Counting } from '../../l0/host/types.ts'
  */
@@ -12,15 +14,16 @@
  * @typedef {{
  *     readonly enter: () => unknown
  *     readonly leave: () => unknown
+ *     readonly note_throw: () => unknown
  *     readonly recover: () => unknown
  * }} IrHeapBracket
  */
 
 /**
  * A counting host whose `keep` / `recover` also drive `heap.enter` /
- * `heap.recover`. Success-path `leave` is for nested NaNVM calls that use
- * {@link bracketCall}; export-style `keep` without `leave` matches today's
- * testlib (fresh host per case).
+ * `heap.note_throw` / `heap.recover`. Success-path `leave` is for nested
+ * NaNVM calls that use {@link bracketCall}; export-style `keep` without
+ * `leave` matches today's testlib (fresh host per case).
  *
  * @type {(h: Counting, heap: IrHeapBracket) => Counting}
  */
@@ -31,9 +34,9 @@ export const withIrHeap = (h, heap) => ({
         heap.enter()
     },
     recover: () => {
-        const freed = h.recover()
+        heap.note_throw()
         heap.recover()
-        return freed
+        return h.recover()
     },
 })
 
@@ -50,6 +53,7 @@ export const bracketCall = (heap, body) => {
         heap.leave()
         return v
     } catch (e) {
+        heap.note_throw()
         heap.recover()
         throw e
     }

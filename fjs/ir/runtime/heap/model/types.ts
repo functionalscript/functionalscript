@@ -38,6 +38,8 @@ export type Arena = {
     readonly pending: boolean
     readonly admits: number
     readonly marks: readonly number[]
+    /** Throw-time admit snapshot from `noteThrow`; `recover` revokes through it. */
+    readonly throwAt: number
     readonly rootsFree: number
     readonly rootsLive: number
     readonly roots: OrderedMap<RootSlot>

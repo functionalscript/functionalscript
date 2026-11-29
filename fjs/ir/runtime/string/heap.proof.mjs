@@ -109,7 +109,7 @@ const load = arena => {
     const heap = new WebAssembly.Instance(arena, { 'fjs:l0': { memory } }).exports
     const init = /** @type {() => void} */ (heap.init)
     init()
-    const h = withIrHeap(raw, /** @type {{ enter: () => unknown, leave: () => unknown, recover: () => unknown }} */ (heap))
+    const h = withIrHeap(raw, /** @type {{ enter: () => unknown, leave: () => unknown, note_throw: () => unknown, recover: () => unknown }} */ (heap))
     const imports = { 'fjs:l0': h.imports, 'fjs:ir/heap': heap }
     const s = new WebAssembly.Instance(strings, imports).exports
     const any = new WebAssembly.Instance(anyHeap, imports).exports

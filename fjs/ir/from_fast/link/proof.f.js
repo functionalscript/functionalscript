@@ -445,11 +445,11 @@ export const proof = {
         assertEq(linked.functions.find(([k]) => k === 'heap.alloc')?.[1].counts, 'new')
         // taken retries through place, so counts:`new` on alloc does not break growth.
         assert(linked.functions.find(([k]) => k === 'heap.place') !== undefined)
-        // Host `irHeap` needs enter/leave/recover (and root ops) as WASM exports.
+        // Host `irHeap` needs enter/leave/note_throw/recover (and root ops) as WASM exports.
         assertStructurallySame(
-            ['heap.enter', 'heap.leave', 'heap.recover', 'heap.root', 'heap.park', 'heap.unroot']
+            ['heap.enter', 'heap.leave', 'heap.note_throw', 'heap.recover', 'heap.root', 'heap.park', 'heap.unroot']
                 .map(name => linked.exports.includes(name)),
-            [true, true, true, true, true, true],
+            [true, true, true, true, true, true, true],
         )
         assertOk(checkPlain(linked))
         assert(linked.functions.find(([k]) => k === 'heap.dup') !== undefined)
