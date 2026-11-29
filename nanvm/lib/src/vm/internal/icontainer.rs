@@ -19,6 +19,19 @@ pub trait IContainer<A: IVm>: IComplex<A> {
     fn header(&self) -> &Self::Header;
     fn items(&self) -> &Self::Items;
 
+    /// The address of a generated literal pool's marker. For two containers
+    /// carrying the same marker, `ptr_eq` must agree with value equality.
+    /// VMs that copy literals into ordinary allocations use the default.
+    fn literal_pool(&self) -> Option<&'static u8> {
+        None
+    }
+
+    /// Pointer identity decides value equality within one deduplicated pool.
+    fn literal_eq(&self, other: &Self) -> Option<bool> {
+        let pool = self.literal_pool()?;
+        core::ptr::eq(pool, other.literal_pool()?).then(|| self.ptr_eq(other))
+    }
+
     // extensions
 
     fn new_ok(header: Self::Header, i: impl IntoIterator<Item = Self::Item>) -> Self {
