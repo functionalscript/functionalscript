@@ -2255,6 +2255,6 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     /** @type {Module} */
     const m = { imports: interfaces, constants, functions: everything, exports: lowered.map(([key]) => key) }
     if (l1 === null) { return ok(literals(m)) }
-    // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then Any's bodies linked in so scalar ops and those boxes are local, then String's short-path length/unit, then the calls that a hint asks for inlined, then each crossing into NaNVM wrapped (always-inlined at H3d with the heap)
-    return okThen(linkCrossing)(okThen(inlineHinted)(okThen(linkString(stringModule))(okThen(linkAny(runtime !== null && runtime.checkedKind === true ? checkedAny : anyModule))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))
+    // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then Any's bodies linked in so scalar ops and those boxes are local, then String's short-path length/unit, then each crossing into NaNVM wrapped (wrappers hinted always so the next step inlines them), then the calls that a hint asks for inlined
+    return okThen(inlineHinted)(okThen(linkCrossing)(okThen(linkString(stringModule))(okThen(linkAny(runtime !== null && runtime.checkedKind === true ? checkedAny : anyModule))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))
 }
