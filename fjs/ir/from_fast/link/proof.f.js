@@ -453,6 +453,17 @@ export const proof = {
         assert(hooksOnly.imports.find(([k]) => k === 'Memory') !== undefined)
         assert(hooksOnly.functions.find(([k]) => k === 'heap.dup') !== undefined)
         assert(hooksOnly.functions.find(([k]) => k === 'heap.alloc') === undefined)
+        // A program `heap.alloc` kept when Heap.alloc is never reached must not
+        // get counts:`new` (that mark is only for the linked arena allocator).
+        const ownAlloc = assertOk(linkHeap(releaseHeap)(assertOk(linkAny(anyWithHeap)({
+            imports: [['Heap', heapIface], memory, ...l0],
+            functions: [
+                ['f', fn([], f64, lit(f64c, 1))],
+                ['heap.alloc', fn([], u(32), lit(u(32), 0n))],
+            ],
+            exports: ['f'],
+        }))))
+        assertEq(ownAlloc.functions.find(([k]) => k === 'heap.alloc')?.[1].counts, undefined)
         // Without Memory yet, linkHeap adds the arena's Memory import.
         const needsMemory = assertOk(linkHeap(releaseHeap)(withHeapAny))
         assert(needsMemory.imports.find(([k]) => k === 'Memory') !== undefined)
