@@ -9,6 +9,7 @@ import { memo } from '../../../edag/memo/module.f.js'
 import { toData } from '../../../edag/value/to_unknown/module.f.js'
 import { fromFast } from '../../../edag/from_fast/module.f.js'
 import { normalizeLazyReturns, normalizeMemo } from './module.f.js'
+import { collisions } from '../unique/module.f.js'
 import { proof as deferredReturns } from '../../../edag/from_fast/lazy_returns/proof.f.js'
 import { proof as initializerLoops } from '../../../edag/from_fast/initializer_loop_cells/proof.f.js'
 import { _ownedLoopValue as ownedLoopValue, proof as ownedOperands } from '../../../edag/from_fast/operand_owned_demands/proof.f.js'
@@ -48,6 +49,21 @@ const counting = value => ({
 const crossing = (value = ref(lazy), recipe = ['array', []]) => yielded(['array', [ref(output), ref(lazy)]], [
     ['define', lazy, recipe, 'lazy'], ['loop', counting(value)],
 ])
+
+/** The loop result of {@link crossingApart}. */
+const apartResult = id(3)
+
+/** {@link crossing} with a binding of its own for each declaration, and one loop target. @type {(value: (lazy: BindingId) => Value, recipe: Value) => Block} */
+const crossingApart = (value, recipe) => {
+    const own = id(1), counter = id(2), result = apartResult
+    return yielded(['array', [ref(result), ref(own)]], [
+        ['define', own, recipe, 'lazy'],
+        ['loop', { target: loopTarget, parameters: [counter], initial: [0], results: [result],
+            body: body(['continue', loopTarget, [ref(counter)]], [
+                ['if', [], ['<', ref(counter), 2], body(['continue', loopTarget, [['+', ref(counter), 1]]]), body(['break', loopTarget, [value(own)]])],
+            ]) }],
+    ])
+}
 
 /** Internally selected cells are absent from the operand's free bindings. @type {(consume: (argument: Value) => Value, initializer?: Value) => Block} */
 const ownedMemoOperand = (consume, initializer = ['array', [4, 5]]) => crossing(ref(lazy), consume(ownedLoopValue(initializer)))
@@ -114,6 +130,27 @@ const loopPacket = (exit, kind, target, values, memo) => {
 }
 
 export const proof = /** @type {const} */ ({
+    // Every binding the pass makes is its own: the memo, the recipes, a
+    // loop's transport, a demand's three, the destination of an operation
+    // whose operands are exposed and what that exposure makes, and what
+    // lifting a recipe's returns makes. The input's bindings are apart, so
+    // a collision would be the pass's.
+    everyBindingIsItsOwn: () => {
+        const exposed = crossingApart(own => ['?.', ref(own), 'length'], ['array', []])
+        const normalized = normalizeMemo(exposed)
+        assert(normalized !== exposed)
+        assertStructurallySame(collisions(exposed), [])
+        assertStructurallySame(collisions(normalized), [])
+        assertStructurallySame(evaluate(exposed), [0, []])
+        const returning = crossingApart(ref, ['block', body(['return', functionTarget, 8])])
+        const lifted = normalizeLazyReturns({ ...returning, exit: ['return', functionTarget, ref(apartResult)] }, functionTarget)
+        assertStructurallySame(collisions(lifted), [])
+        assertEq(evaluate(yielded(['()', ['function', { target: functionTarget, parameters: [], rest: null, self: null,
+            captures: [], body: lifted }], []])), 8)
+        // where the input's bindings share an index, the pass's are still
+        // apart from one another: only the input's index repeats
+        assertStructurallySame(collisions(normalizeMemo(crossing(['?.', ref(lazy), 'length']))), [0])
+    },
     skippedTerminalOperandsKeepTheirOwnedMemoRegions: () => {
         const local = id(0)
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })

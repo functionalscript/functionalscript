@@ -187,7 +187,8 @@ export const proof = /** @type {const} */ ({
         assertEq(raw.parameters[0], argument)
         assertEq(raw.rest, rest)
         assert(raw.self !== null && raw.self !== self)
-        assertEq(raw.self.index, self.index)
+        // the self's own binding has a number of its own
+        assert(raw.self.index !== self.index)
         assertEq(raw.captures.length, 1)
         assertEq(raw.captures[0].binding, captured)
         let graph = fromFast(result(['function', fn]))
