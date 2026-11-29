@@ -407,10 +407,12 @@ So the table is the one that references need anyway, since they cross the
 host boundary only as handles
 ([pointer-width.md](./pointer-width.md#decision)), and the recount finds
 every **IR** root in it ([A caught throw](#a-caught-throw)); parked
-non-IR boxes are not IR mark roots. Admissions record enter depth;
-Heap `recover` (called in the same host bracket as NaNVM `recover`)
-**revokes** slots admitted by abandoned frames so a parked NaNVM box
-cannot outlive the handle NaNVM just freed
+non-IR boxes are not IR mark roots. Admissions record a per-`enter`
+**admit epoch** (mark stack, as NaNVM's birth mark); Heap `leave` pops
+without revoking; Heap `recover` (same host bracket as NaNVM `recover`)
+**revokes** slots of that abandoned invocation so a parked NaNVM box
+cannot outlive the handle NaNVM just freed, without touching a prior
+successful call's retained parks at the same depth
 ([h4.md choice 3](./h4.md#3-what-the-root-table-stores)).
 
 ## A caught throw
