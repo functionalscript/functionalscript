@@ -558,10 +558,10 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
                 _b1395657 = _b1395667.clone();
                 break '_loop807;
             } else {
-                let _b807_354: Any<A> = (spread_array([value_item((Any::dot((Any::dot(_b790.clone(), f64_any(0x4000000000000000)).end())?, f64_any(0x0)).end())?), value_item((Any::dot((Any::dot(_b790.clone(), f64_any(0x4000000000000000)).end())?, f64_any(0x3ff0000000000000)).end())?), spread_item((Any::dot((Any::dot(_b790.clone(), f64_any(0x4000000000000000)).end())?, f64_any(0x4000000000000000)).end())?)?]))?;
-                let _b1395668: Any<A> = (Any::dot(_b807_354.clone(), f64_any(0x0)).end())?;
-                let _b1395669: Any<A> = (Any::dot(_b807_354.clone(), f64_any(0x3ff0000000000000)).end())?;
-                let _b1395670: Any<A> = (Any::call(A::static_function(|_self, _args| Any::dot(_args.argument(0), string_any("slice")).end_call_native(|| Ok([_args.argument(1), _args.argument(2)].to_array().to_any())), 3, Array::default(), Some("($0,$1,$2)=>$0.slice($1,$2)")).to_any(), [_b807_354.clone(), f64_any(0x4000000000000000)].to_array().to_any()))?;
+                let _b1394049: Any<A> = (spread_array([value_item((Any::dot((Any::dot(_b790.clone(), f64_any(0x4000000000000000)).end())?, f64_any(0x0)).end())?), value_item((Any::dot((Any::dot(_b790.clone(), f64_any(0x4000000000000000)).end())?, f64_any(0x3ff0000000000000)).end())?), spread_item((Any::dot((Any::dot(_b790.clone(), f64_any(0x4000000000000000)).end())?, f64_any(0x4000000000000000)).end())?)?]))?;
+                let _b1395668: Any<A> = (Any::dot(_b1394049.clone(), f64_any(0x0)).end())?;
+                let _b1395669: Any<A> = (Any::dot(_b1394049.clone(), f64_any(0x3ff0000000000000)).end())?;
+                let _b1395670: Any<A> = (Any::call(A::static_function(|_self, _args| Any::dot(_args.argument(0), string_any("slice")).end_call_native(|| Ok([_args.argument(1), _args.argument(2)].to_array().to_any())), 3, Array::default(), Some("($0,$1,$2)=>$0.slice($1,$2)")).to_any(), [_b1394049.clone(), f64_any(0x4000000000000000)].to_array().to_any()))?;
                 _b1395654 = _b1395668.clone();
                 _b1395655 = _b1395669.clone();
                 _b1395656 = _b1395670.clone();
@@ -599,8 +599,8 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
                 _b1395673 = _b1395674.clone();
                 break '_loop881;
             } else {
-                let _b881_381: Any<A> = (spread_array([spread_item((Any::dot((Any::dot(_b868.clone(), f64_any(0x4000000000000000)).end())?, f64_any(0x0)).end())?)?]))?;
-                let _b1395675: Any<A> = (Any::call(A::static_function(|_self, _args| Any::dot(_args.argument(0), string_any("slice")).end_call_native(|| Ok([_args.argument(1), _args.argument(2)].to_array().to_any())), 3, Array::default(), Some("($0,$1,$2)=>$0.slice($1,$2)")).to_any(), [_b881_381.clone(), f64_any(0x0)].to_array().to_any()))?;
+                let _b1394123: Any<A> = (spread_array([spread_item((Any::dot((Any::dot(_b868.clone(), f64_any(0x4000000000000000)).end())?, f64_any(0x0)).end())?)?]))?;
+                let _b1395675: Any<A> = (Any::call(A::static_function(|_self, _args| Any::dot(_args.argument(0), string_any("slice")).end_call_native(|| Ok([_args.argument(1), _args.argument(2)].to_array().to_any())), 3, Array::default(), Some("($0,$1,$2)=>$0.slice($1,$2)")).to_any(), [_b1394123.clone(), f64_any(0x0)].to_array().to_any()))?;
                 _b1395672 = _b1395675.clone();
                 continue '_loop881;
             }

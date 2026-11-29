@@ -67,7 +67,7 @@ const tailValueTask = (blockTask, value, context) => call(() => {
     return bind(valueTask(blockTask, region.value, context), mapped => {
         const call = mapped.value
         if (call instanceof Array && call[0] === '()' && _isSelf(call[1], context.aliases)) {
-            return done(result(_invocationTransition(context.length, call[2], context.target, context.rest), mapped.tail || context.insideLoop, mapped.base))
+            return done(result(_invocationTransition(context.length, call[2], context.target, { index: context.target.index }, context.rest), mapped.tail || context.insideLoop, mapped.base))
         }
         return done(result({ statements: [], exit: ['break', context.target, [mapped.value]] }, mapped.tail, true))
     })

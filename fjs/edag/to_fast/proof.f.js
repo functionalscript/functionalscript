@@ -574,11 +574,11 @@ export const proof = {
         for (const e of cases) {
             assertStructurallySame(collisions(assertOk(toFast(e))), [])
         }
-        // what the tail conversion makes to select a recipe has an index
-        // of its own too; `selectedFailure` still collides, through the
-        // invocation transition, which is not this conversion's
-        const { scalar, vectors, snapshots } = _independentTailRecipes()
-        for (const e of [scalar, vectors, snapshots]) {
+        // what the tail conversion makes has an index of its own too: the
+        // binding that selects a recipe, and the argument vector of the
+        // transition a self call becomes
+        const { scalar, vectors, selectedFailure, snapshots } = _independentTailRecipes()
+        for (const e of [scalar, vectors, selectedFailure, snapshots]) {
             assertStructurallySame(collisions(assertOk(toFast(e))), [])
         }
     },
