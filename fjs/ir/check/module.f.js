@@ -1186,12 +1186,20 @@ const unscoped = (env, imports, functions, locals, results, loaded = imports) =>
 }
 
 /** A function whose signature the checker took: a body of its result's type, with its inline hint, which the passes after the checker read. @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, FunctionOf<Term>]) => Result<readonly [string, FunctionOf<Typed>], string>} */
-const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline }]) => {
+const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts }]) => {
     /** @type {_Env} */
     const env = { name, locals: localsOf(params), labels: label_('return', ['block', result])(empty), functions, imports, constants, own, owned, body: true }
     const b = term(env, body)
     if (b[0] === 'error') { return b }
-    return sub(env, b[1][0], result) ? ok([name, { params, result, body: b[1], ...(inline === undefined ? {} : { inline }) }])
+    // `counts` stays with the typed function: a linked Heap.alloc that counts
+    // `new` must still, so a later seal of its bits remains valid.
+    return sub(env, b[1][0], result) ? ok([name, {
+        params,
+        result,
+        body: b[1],
+        ...(inline === undefined ? {} : { inline }),
+        ...(counts === undefined ? {} : { counts }),
+    }])
         : error(`${name}: the body is ${show(b[1][0])}, not ${show(result)}`)
 }
 
@@ -1546,7 +1554,26 @@ const checkStage = (m, owned) => {
         return error(which === 'dup' ? `${own}.${type}'s dup answers ${call}'s result, so it calls ${call} only as its last term`
             : `${own}.${type}'s drop calls ${call} only as its last term, so at most once on each path`)
     }
-    return ok({ imports: m.imports, ...(m.defines === undefined ? {} : { defines: m.defines }), constants: values[1], functions: typed[1].map(withEffect(fails)), exports: m.exports })
+    const checked = typed[1].map(withEffect(fails))
+    // A module function's `counts` is only linkHeap's Heap.alloc
+    // (`heap.alloc`): same shape as an interface's, never `dup`/`drop`.
+    // Only linkHeap writes this mark (by construction); checkPlain trusts
+    // the linked name and shape, and does not try to prove provenance.
+    const miscounted = checked.find(([name, { result, fails: mayFail, counts }]) => {
+        if (counts === undefined) { return false }
+        if (counts !== 'new') { return true }
+        if (name !== 'heap.alloc') { return true }
+        return !((equal(result, u(64)) || equal(result, u(32))) && mayFail !== true)
+    })
+    if (miscounted !== undefined) {
+        const [name, { counts }] = miscounted
+        return error(counts !== 'new'
+            ? `${name} counts ${counts}, so only an interface function does`
+            : name !== 'heap.alloc'
+                ? `${name} counts new, so only heap.alloc does`
+                : `${name} counts new, so it answers one word of bits, u(64) or u(32), and does not fail`)
+    }
+    return ok({ imports: m.imports, ...(m.defines === undefined ? {} : { defines: m.defines }), constants: values[1], functions: checked, exports: m.exports })
 }
 
 /**

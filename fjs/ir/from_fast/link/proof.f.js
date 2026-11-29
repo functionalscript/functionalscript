@@ -1,7 +1,7 @@
 /**
  * Proofs of [how a program links L1](./module.f.js): the linked names, the
- * names that a term calls or reads, `link`, `linkAny`, `linkString` and
- * `errorTable`.
+ * names that a term calls or reads, `link`, `linkAny`, `linkString`,
+ * `linkHeap`, `linkCrossing` and `errorTable`.
  *
  * @module
  *
@@ -10,13 +10,19 @@
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
+import { checkPlain } from '../../check/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, field, fn, get, let_, lit, loop, make, match, trap, true_, trunc_sat, u, variant,
+    add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, own, trap, true_, trunc_sat, u, variant,
 } from '../../module.f.js'
-import { l0, ref, string } from '../../l0/module.f.js'
+import { any, builder, l0, memory, object, ref, string, units } from '../../l0/module.f.js'
+import { checkedWithHeap, module as anyModule, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
+import { counted as countedHeap, iface as heapIface, module as releaseHeap } from '../../runtime/heap/module.f.js'
+import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 import { module as stringModule } from '../../runtime/string/ir.f.js'
 import { sourceOf } from '../testlib.f.js'
-import { errorTable, link, linkAny, linkString, linkedAnyName, linkedName, linkedStringName, uses } from './module.f.js'
+import {
+    errorTable, link, linkAny, linkCrossing, linkHeap, linkString, linkedAnyName, linkedCrossingName, linkedHeapName, linkedName, linkedStringName, uses,
+} from './module.f.js'
 
 /**
  * A term of every kind, which calls, reads and names a function and a
@@ -356,6 +362,352 @@ export const proof = {
                 ['string.unit', { type: f64, value: lit(f64c, 0) }],
             ],
         })), 'string.unit is already a function or constant of the program')
+        // Heap String also redirects concat/substring and adds Memory/Units.
+        // Plain Any (no Heap) with a heap String is refused: bodies would call
+        // Heap.alloc with no import. Hook shape is not inspected — callers
+        // pass linkAny(withHeap) by construction.
+        assertEq(assertError(linkString(stringWithHeap)(withAny)), 'the program imports no Heap')
+        const withHeapAny = assertOk(linkAny(anyWithHeap)({
+            imports: l0,
+            functions: [
+                ['join', fn([['a', string], ['b', string]], string, (a, b) => call('String', 'concat', [a, b]))],
+                ['part', fn([['s', string], ['i', u(31)], ['j', u(31)]], string, (s, i, j) => call('String', 'substring', [s, i, j]))],
+            ],
+            exports: ['join', 'part'],
+        }))
+        assert(withHeapAny.imports.find(([k]) => k === 'Heap') !== undefined)
+        const heapLinked = assertOk(linkString(stringWithHeap)(withHeapAny))
+        assertStructurallySame(heapLinked.functions.find(([k]) => k === 'join')?.[1].body,
+            call('self', 'string.concat', [get('a'), get('b')]))
+        assertStructurallySame(heapLinked.functions.find(([k]) => k === 'part')?.[1].body,
+            call('self', 'string.substring', [get('s'), get('i'), get('j')]))
+        assert(heapLinked.functions.find(([k]) => k === 'string.concat') !== undefined)
+        assert(heapLinked.imports.find(([k]) => k === 'Memory') !== undefined)
+        assert(heapLinked.imports.find(([k]) => k === 'Units') !== undefined)
+        // Memory/Units come from the String module, not a different canonical entry.
+        assertStructurallySame(heapLinked.imports.find(([k]) => k === 'Memory'),
+            stringWithHeap.imports.find(([k]) => k === 'Memory'))
+        assertStructurallySame(heapLinked.imports.find(([k]) => k === 'Units'),
+            stringWithHeap.imports.find(([k]) => k === 'Units'))
+        // An alternate String Memory ABI is kept when the program has none.
+        const altMemory = /** @type {const} */ (['Memory', { ...memory[1], abi: 'test:alt-memory' }])
+        const altLinked = assertOk(linkString({
+            ...stringWithHeap,
+            imports: stringWithHeap.imports.map(i => i[0] === 'Memory' ? altMemory : i),
+        })(withHeapAny))
+        assertEq(altLinked.imports.find(([k]) => k === 'Memory')?.[1].abi, 'test:alt-memory')
+        // Short-only String needs neither Memory nor Units; a program that
+        // already imports them for its own calls keeps those imports.
+        const withMemory = assertOk(linkString(stringModule)({
+            ...withAny,
+            imports: [memory, units, ...withAny.imports],
+        }))
+        assert(withMemory.imports.find(([k]) => k === 'Memory') !== undefined)
+        assert(withMemory.imports.find(([k]) => k === 'Units') !== undefined)
+        // A helper the String module imports (besides Memory/Units) is carried too.
+        /** @type {Module['imports'][number]} */
+        const stringMetrics = ['Metrics', { abi: 'test:string-metrics', types: [], functions: [
+            ['note', { params: [], result: f64 }],
+        ] }]
+        const withStringMetrics = assertOk(linkString({
+            ...stringWithHeap,
+            imports: [...stringWithHeap.imports, stringMetrics],
+            functions: stringWithHeap.functions.map(([k, f]) => k === 'concat'
+                ? /** @type {const} */ ([k, { ...f, body: let_('ignored', call('Metrics', 'note', []), () => f.body) }])
+                : /** @type {const} */ ([k, f])),
+        })(withHeapAny))
+        assertStructurallySame(withStringMetrics.imports.find(([k]) => k === 'Metrics'), stringMetrics)
+        assertOk(checkPlain(withStringMetrics))
+    },
+    linkHeap: () => {
+        assertEq(linkedHeapName('alloc'), 'heap.alloc')
+        assertEq(assertError(linkHeap(releaseHeap)({
+            imports: l0,
+            functions: [],
+            exports: [],
+        })), 'the program does not define Any')
+        const withHeapAny = assertOk(linkAny(anyWithHeap)({
+            imports: l0,
+            functions: [
+                ['join', fn([['a', string], ['b', string]], string, (a, b) => call('String', 'concat', [a, b]))],
+            ],
+            exports: ['join'],
+        }))
+        assertEq(assertError(linkHeap(releaseHeap)({
+            ...withHeapAny,
+            imports: withHeapAny.imports.filter(([k]) => k !== 'Heap'),
+        })), 'the program imports no Heap')
+        const withString = assertOk(linkString(stringWithHeap)(withHeapAny))
+        const linked = assertOk(linkHeap(releaseHeap)(withString))
+        assert(linked.imports.find(([k]) => k === 'Heap') === undefined)
+        assert(linked.imports.find(([k]) => k === 'Memory') !== undefined)
+        assert(linked.functions.find(([k]) => k === 'heap.alloc') !== undefined)
+        assertEq(linked.functions.find(([k]) => k === 'heap.alloc')?.[1].counts, 'new')
+        // taken retries through place, so counts:`new` on alloc does not break growth.
+        assert(linked.functions.find(([k]) => k === 'heap.place') !== undefined)
+        assertOk(checkPlain(linked))
+        assert(linked.functions.find(([k]) => k === 'heap.dup') !== undefined)
+        // Heap.alloc in the linked string body becomes self.heap.alloc.
+        assert(uses(/** @type {NonNullable<ReturnType<typeof linked.functions.find>>} */ (
+            linked.functions.find(([k]) => k === 'string.concat')
+        )[1].body).includes('heap.alloc'))
+        assertEq(assertError(linkHeap(releaseHeap)({
+            ...withString,
+            functions: [
+                ...withString.functions,
+                ['heap.alloc', fn([], f64, lit(f64c, 0))],
+            ],
+        })), 'heap.alloc is already a function or constant of the program')
+        // Memory already present stays; a program that only reaches Heap.dup needs no alloc.
+        const hooksOnly = assertOk(linkHeap(releaseHeap)(assertOk(linkAny(anyWithHeap)({
+            imports: [['Heap', heapIface], memory, ...l0],
+            functions: [['f', fn([], f64, lit(f64c, 1))]],
+            exports: ['f'],
+        }))))
+        assert(hooksOnly.imports.find(([k]) => k === 'Heap') === undefined)
+        assert(hooksOnly.imports.find(([k]) => k === 'Memory') !== undefined)
+        assert(hooksOnly.functions.find(([k]) => k === 'heap.dup') !== undefined)
+        assert(hooksOnly.functions.find(([k]) => k === 'heap.alloc') === undefined)
+        // A program `heap.alloc` kept when Heap.alloc is never reached must not
+        // get counts:`new` (that mark is only for the linked arena allocator).
+        const ownAlloc = assertOk(linkHeap(releaseHeap)(assertOk(linkAny(anyWithHeap)({
+            imports: [['Heap', heapIface], memory, ...l0],
+            functions: [
+                ['f', fn([], f64, lit(f64c, 1))],
+                ['heap.alloc', fn([], u(32), lit(u(32), 0n))],
+            ],
+            exports: ['f'],
+        }))))
+        assertEq(ownAlloc.functions.find(([k]) => k === 'heap.alloc')?.[1].counts, undefined)
+        // Without Memory yet, linkHeap adds the arena's Memory import.
+        const needsMemory = assertOk(linkHeap(releaseHeap)(withHeapAny))
+        assert(needsMemory.imports.find(([k]) => k === 'Memory') !== undefined)
+        assert(withHeapAny.imports.find(([k]) => k === 'Memory') === undefined)
+        // A helper the arena imports (besides Memory) is carried too.
+        /** @type {Module['imports'][number]} */
+        const metrics = ['Metrics', { abi: 'test:metrics', types: [], functions: [
+            ['note', { params: [], result: f64 }],
+        ] }]
+        const withMetrics = assertOk(linkHeap({
+            ...releaseHeap,
+            imports: [...releaseHeap.imports, metrics],
+            functions: releaseHeap.functions.map(([k, f]) => k === 'alloc'
+                ? /** @type {const} */ ([k, { ...f, body: let_('ignored', call('Metrics', 'note', []), () => f.body) }])
+                : /** @type {const} */ ([k, f])),
+        })(withString))
+        assertStructurallySame(withMetrics.imports.find(([k]) => k === 'Metrics'), metrics)
+        assertOk(checkPlain(withMetrics))
+        // checkedWithHeap reaches Heap.type_of; the release arena has none.
+        const checked = assertOk(linkAny(checkedWithHeap)({
+            imports: l0,
+            functions: [['f', fn([], f64, lit(f64c, 1))]],
+            exports: ['f'],
+        }))
+        assertEq(assertError(linkHeap(releaseHeap)(checked)), 'the Heap arena has no type_of')
+        assertOk(checkPlain(assertOk(linkHeap(countedHeap)(checked))))
+        // A constant named alloc does not satisfy a Heap.alloc call.
+        /** @type {Module} */
+        const allocConstOnly = {
+            ...releaseHeap,
+            functions: releaseHeap.functions.filter(([k]) => k !== 'alloc'),
+            constants: [
+                ...(releaseHeap.constants ?? []),
+                /** @type {const} */ (['alloc', { type: u(32), value: lit(u(32), 0n) }]),
+            ],
+        }
+        assertEq(assertError(linkHeap(allocConstOnly)(withString)), 'the Heap arena has no alloc')
+        // A Heap constant read is collected; the arena must define it.
+        const readsState = assertOk(linkHeap(releaseHeap)({
+            ...withHeapAny,
+            functions: [
+                ...withHeapAny.functions,
+                ['at', fn([], u(32), () => constant('Heap', 'state'))],
+            ],
+            exports: [...withHeapAny.exports, 'at'],
+        }))
+        assert(readsState.constants?.find(([k]) => k === 'heap.state') !== undefined)
+        // A program constant that reads Heap is walked the same way.
+        const fromConst = assertOk(linkHeap(releaseHeap)({
+            ...withHeapAny,
+            constants: [['#at', { type: u(32), value: constant('Heap', 'state') }]],
+        }))
+        assert(fromConst.constants?.find(([k]) => k === 'heap.state') !== undefined)
+        // linkAny always writes constants: []; a program with no constants key
+        // still links (covers program.constants ?? []).
+        const { constants: _progConsts, ...noProgConsts } = withHeapAny
+        assertOk(linkHeap(releaseHeap)(noProgConsts))
+        // Missing Heap constant on the arena (including when it has no constants).
+        const wantsState = /** @type {Module} */ ({
+            ...withHeapAny,
+            functions: [
+                ...withHeapAny.functions,
+                ['at', fn([], u(32), () => constant('Heap', 'state'))],
+            ],
+            exports: [...withHeapAny.exports, 'at'],
+        })
+        assertEq(assertError(linkHeap({ ...releaseHeap, constants: [] })(wantsState)),
+            'the Heap arena has no constant state')
+        const { constants: _noConsts, ...arenaWithoutConsts } = releaseHeap
+        assertEq(assertError(linkHeap(arenaWithoutConsts)(wantsState)),
+            'the Heap arena has no constant state')
+    },
+    linkCrossing: () => {
+        assertEq(linkedCrossingName('push'), 'cross.push')
+        assertEq(assertError(linkCrossing({ imports: l0, functions: [], exports: [] })), 'the program does not define Any')
+        /** @type {Module} */
+        const anyStub = {
+            imports: [ref],
+            defines: {
+                name: 'Any',
+                types: [['any', {
+                    variants: ['string', 'undefined', 'number'],
+                    kind: 'kind',
+                    carrier: 'i64',
+                    dup: 'dup',
+                    drop: 'drop',
+                    copy: ['undefined'],
+                }]],
+            },
+            functions: [
+                ['isRef', fn([], f64, lit(f64c, 0))],
+                ['dup', fn([], f64, lit(f64c, 0))],
+                ['drop', fn([], f64, lit(f64c, 0))],
+                ['kind', fn([], f64, lit(f64c, 0))],
+            ],
+            exports: ['kind'],
+        }
+        const withAny = assertOk(linkAny(anyStub)({
+            imports: l0,
+            functions: [
+                // Owned: push's value crosses.
+                ['pushIt', fn([['b', builder], own('v', any)], builder, (b, v) => call('Containers', 'push', [b, v]))],
+                // Borrowed: find's key crosses.
+                ['findIt', fn([['o', object], ['k', string]], i(32), (o, k) => call('Containers', 'find', [o, k]))],
+                // A result that cannot hold a string stays unwrapped.
+                ['len', fn([['s', string]], u(31), s => call('String', 'length', [s]))],
+                // Flat string-bearing export and code index both wrap.
+                ['text', fn([], string, () => lit(string, 'hi'))],
+                // Export with a parameter: the result wrapper maps each param.
+                ['echo', fn([own('v', string)], string, v => v)],
+                // Not exported: only its code term is redirected, and the wrapper keeps its own name as the body.
+                ['onlyCode', fn([own('v', string)], string, v => v)],
+                // Not exported: only its code term is redirected.
+                ['viaCode', fn([], string, () => call_ref(codeOf('text'), []))],
+                // Code of a non-export with params.
+                ['viaOnly', fn([own('v', string)], string, v => call_ref(codeOf('onlyCode'), [v]))],
+                // An internal call of a moved export body is rewritten to cross.body.*.
+                ['viaBody', fn([], string, () => call('self', 'text', []))],
+                // A code that cannot hold a string is left alone.
+                ['viaLen', fn([['s', string]], u(31), s => call_ref(codeOf('len'), [s]))],
+                // A read of a constant: the rewrite's constant use returns null.
+                ['readPush', fn([], builder, () => constant('self', '#push'))],
+            ],
+            constants: [
+                // A constant that names a crossing import is rewritten too.
+                ['#push', { type: builder, value: call('Containers', 'push', [
+                    call('Containers', 'begin_array', [lit(u(31), 0n)]), lit(string, 'x'),
+                ]) }],
+            ],
+            exports: ['pushIt', 'findIt', 'len', 'text', 'echo', 'viaBody'],
+        }))
+        const linked = assertOk(linkCrossing(withAny))
+        assert(linked.imports.find(([k]) => k === 'Memory') !== undefined)
+        assert(linked.imports.find(([k]) => k === 'Units') !== undefined)
+        assertStructurallySame(linked.functions.find(([k]) => k === 'pushIt')?.[1].body,
+            call('self', 'cross.push', [get('b'), get('v')]))
+        assertStructurallySame(linked.functions.find(([k]) => k === 'findIt')?.[1].body,
+            call('self', 'cross.find', [get('o'), get('k')]))
+        // length cannot hold a string as its result, and String.length is not a crossing import.
+        assertStructurallySame(linked.functions.find(([k]) => k === 'len')?.[1].body,
+            call('String', 'length', [get('s')]))
+        assert(linked.functions.find(([k]) => k === 'cross.push') !== undefined)
+        assert(linked.functions.find(([k]) => k === 'cross.find') !== undefined)
+        assertEq(linked.functions.find(([k]) => k === 'cross.push')?.[1].inline, 'always')
+        assertEq(linked.functions.find(([k]) => k === 'cross.find')?.[1].inline, 'always')
+        // Export text moves its body; the export wrapper is always-inlined.
+        assert(linked.functions.find(([k]) => k === 'cross.body.text') !== undefined)
+        assertEq(linked.functions.find(([k]) => k === 'text')?.[1].inline, 'always')
+        // Code-index wrapper stays materialized so checkPlain accepts the redirected code.
+        const codeWrap = linked.functions.find(([k]) => k === 'cross.code.text')
+        assert(codeWrap !== undefined)
+        assertEq(codeWrap?.[1].inline, undefined)
+        assertStructurallySame(linked.functions.find(([k]) => k === 'viaCode')?.[1].body,
+            call_ref(codeOf('cross.code.text'), []))
+        // viaBody's call of the moved export points at the body, then its own result wraps.
+        assertStructurallySame(linked.functions.find(([k]) => k === 'cross.body.viaBody')?.[1].body,
+            call('self', 'cross.body.text', []))
+        // Non-export code wrapper calls the original body by name.
+        assert(linked.functions.find(([k]) => k === 'cross.code.onlyCode') !== undefined)
+        assertStructurallySame(linked.functions.find(([k]) => k === 'viaOnly')?.[1].body,
+            call_ref(codeOf('cross.code.onlyCode'), [get('v')]))
+        // viaLen's code of len is left alone: len cannot hold a string.
+        assertStructurallySame(linked.functions.find(([k]) => k === 'viaLen')?.[1].body,
+            call_ref(codeOf('len'), [get('s')]))
+        // The constant's push call is rewritten.
+        assertStructurallySame(linked.constants?.find(([k]) => k === '#push')?.[1].value,
+            call('self', 'cross.push', [
+                call('Containers', 'begin_array', [lit(u(31), 0n)]), lit(string, 'x'),
+            ]))
+        // Wrapper locals stay fresh when params already use r / bits / p / len
+        // (and their `0` forms, so freshOf walks past the first candidate).
+        /** @type {import('../../types.ts').Module['functions'][number][1]['params']} */
+        const clashParams = [
+            own('r', string), ['r0', string],
+            ['bits', string], ['bits0', string],
+            ['p', string], ['p0', string],
+            ['len', string], ['len0', string],
+        ]
+        const clashArgs = [
+            get('r'), get('r0'), get('bits'), get('bits0'),
+            get('p'), get('p0'), get('len'), get('len0'),
+        ]
+        const clash = assertOk(linkCrossing(assertOk(linkAny(anyModule)({
+            imports: l0,
+            functions: [
+                ['clash', fn(clashParams, string, (r) => r)],
+                ['viaClash', fn(clashParams, string, () => call_ref(codeOf('clash'), clashArgs))],
+            ],
+            exports: ['clash'],
+        }))))
+        assertOk(checkPlain(clash))
+        // Export and code wrappers bind r1, not the parameter names r / r0.
+        const clashExport = clash.functions.find(([k]) => k === 'clash')?.[1].body
+        assert(clashExport?.[0] === 'let')
+        assertEq(clashExport?.[1], 'r1')
+        const clashCode = clash.functions.find(([k]) => k === 'cross.code.clash')?.[1].body
+        assert(clashCode?.[0] === 'let')
+        assertEq(clashCode?.[1], 'r1')
+        assertStructurallySame(clash.functions.find(([k]) => k === 'viaClash')?.[1].body,
+            call_ref(codeOf('cross.code.clash'), clashArgs))
+        // A colliding wrapper name is refused.
+        assertEq(assertError(linkCrossing({
+            ...withAny,
+            functions: [...withAny.functions, ['cross.push', fn([], never, () => trap('x'))]],
+        })), 'cross.push is already a function or constant of the program')
+        // A colliding constant name is refused the same way.
+        assertEq(assertError(linkCrossing({
+            ...withAny,
+            constants: [...(withAny.constants ?? []), ['cross.push', { type: f64, value: lit(f64c, 0) }]],
+        })), 'cross.push is already a function or constant of the program')
+        // Nothing to wrap leaves the program alone.
+        const { constants: _dropped, ...noConst } = withAny
+        assertStructurallySame(assertOk(linkCrossing({
+            ...noConst,
+            functions: [['len', fn([['s', string]], u(31), s => call('String', 'length', [s]))]],
+            exports: ['len'],
+        })), {
+            ...noConst,
+            functions: [['len', fn([['s', string]], u(31), s => call('String', 'length', [s]))]],
+            exports: ['len'],
+        })
+        // Memory and Units already present stay; an export name with no function is skipped.
+        const withMem = assertOk(linkCrossing({
+            ...withAny,
+            imports: [memory, units, ...withAny.imports],
+            exports: [...withAny.exports, 'missing'],
+        }))
+        assertEq(withMem.imports[0][0], 'Memory')
+        assertEq(withMem.imports[1][0], 'Units')
     },
     errorTable: () => {
         assertStructurallySame(assertOk(errorTable(fast("export const error = { a: 'TypeError: a', b: 'RangeError: b' }"))), [['a', 'TypeError: a'], ['b', 'RangeError: b']])
