@@ -76,8 +76,9 @@ as long as they are git-based under that design branch.
 
 Slice 1 of the runtime-in-IR work and short strings S1–S4 are built
 ([runtime-in-ir.md](./runtime-in-ir.md), [short-strings.md](./short-strings.md)).
-The Heap's bump arenas are on `main` through H2d; H3a (Any `withHeap`)
-is on `main`; H3b–H3e are the open stack through notes; H4 is next.
+The Heap's bump arenas are on `main` through H2d; H3a–H3b (Any
+`withHeap`, long IR strings) are on `main`; H3c–H3e are the open stack
+through notes; H4 is next.
 
 Still waiting for the owner:
 
