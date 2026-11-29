@@ -172,7 +172,7 @@ export const _tailCalls = (source, parameters, self, target, rest = null, fresh 
                 })))
             }
             if (value[0] === '()' && value[1] instanceof Array && value[1][0] === 'ref' && value[1][1] === self) {
-                return done({ block: _invocationTransition(parameters.length, value[2], target, rest !== null), changed: true, next })
+                return done({ block: _invocationTransition(parameters.length, value[2], target, fresh(next), rest !== null), changed: true, next: next + 1 })
             }
         }
         return done({ block: { statements: [], exit: ['break', target, [value]] }, changed: false, next })

@@ -140,9 +140,13 @@ done.
         supply its caller gives, counted through the conversion. The
         binding nothing reads, `{ index: -1 }`, stays: it is compared and
         never placed in a tree, and no producer gives a binding that index.
-  - [ ] `fjs/js/ast/invocation`: the transition a self call becomes
-        copies its target's index; the `selectedFailure` tail fixture
-        collides through it.
+  - [x] `fjs/js/ast/invocation`: the transition a self call becomes
+        makes no binding; its argument vector's is the caller's to give.
+        `to_fast/tail` gives one from its supply, and the
+        `selectedFailure` tail fixture no longer collides.
+  - [ ] `fjs/edag/from_fast/loop/owning`: it gives the transition a copy
+        of its loop target's index, and copies the indices of the
+        function's self, parameters and rest.
 - [ ] `BindingId` as a number.
 - [ ] Targets.
 - [ ] README and `types.ts`.
