@@ -3,7 +3,8 @@ use std::rc::Rc;
 
 use crate::{
     naive::Naive,
-    vm::{Any, IComplex, IContainer, StaticArray},
+    sign::Sign,
+    vm::{Any, IComplex, IContainer, PooledBigInt, StaticArray},
 };
 
 /// Runtime indexing lends a reference to a VM value. Materialize the immediate
@@ -24,6 +25,10 @@ enum Items<I: 'static> {
     Borrowed {
         items: &'static [I],
         address: usize,
+    },
+    PooledBigInt {
+        items: &'static [I],
+        descriptor: &'static PooledBigInt,
     },
     Projected {
         source: &'static dyn Project<I>,
@@ -58,6 +63,18 @@ impl<H, I> Container<H, I> {
     }
 }
 
+impl Container<Sign, u64> {
+    pub(super) fn pooled_bigint(descriptor: &'static PooledBigInt) -> Self {
+        Self {
+            header: descriptor.value.sign,
+            items: Items::PooledBigInt {
+                items: descriptor.value.words,
+                descriptor,
+            },
+        }
+    }
+}
+
 impl Container<(), Any<Naive>> {
     pub(super) fn array(value: &'static StaticArray<Naive>) -> Self {
         if value.0.is_empty() {
@@ -76,6 +93,7 @@ impl<H: Clone + PartialEq, I: Clone + Debug> IComplex<Naive> for Container<H, I>
         match &self.items {
             Items::Owned(items) => Rc::as_ptr(items).cast::<()>() as usize,
             Items::Borrowed { address, .. } => *address,
+            Items::PooledBigInt { descriptor, .. } => core::ptr::from_ref(*descriptor) as usize,
             Items::Projected { source, .. } => core::ptr::from_ref(*source).cast::<()>() as usize,
         }
     }
@@ -101,10 +119,16 @@ impl<H: Clone + PartialEq, I: Clone + Debug> IContainer<Naive> for Container<H, 
     fn header(&self) -> &H {
         &self.header
     }
+    fn literal_pool(&self) -> Option<&'static u8> {
+        match self.items {
+            Items::PooledBigInt { descriptor, .. } => Some(descriptor.pool),
+            _ => None,
+        }
+    }
     fn items(&self) -> &[I] {
         match &self.items {
             Items::Owned(items) => items,
-            Items::Borrowed { items, .. } => items,
+            Items::Borrowed { items, .. } | Items::PooledBigInt { items, .. } => items,
             Items::Projected { source, items } => items.get_or_init(|| source.project()),
         }
     }
