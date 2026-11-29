@@ -252,10 +252,11 @@ const stringOps = ['length', 'unit', 'concat', 'substring']
  * as the program already had them, or are taken from the String module
  * where it needs them and the program has none (as {@link linkHeap} does
  * for Memory) — never a different canonical interface. A heap String also
- * needs a heap-aware Any (after `linkAny` of a withHeap Any): its bodies'
- * `Heap.alloc` have an import and each of Any's hooks classifies IR-string
- * boxes (dup/drop call Heap; kind calls Heap or maps nibble 9 to string).
- * A bare `Heap` import or a partially heap-aware Any is refused. A program
+ * needs a counted, heap-aware Any (after `linkAny` of a withHeap Any): its
+ * bodies' `Heap.alloc` have an import and each of Any's hooks classifies
+ * IR-string boxes (dup and drop must exist and call Heap; kind must exist
+ * and call Heap or map nibble 9 to string kind 4). A bare `Heap` import,
+ * an uncounted Any, or a partially heap-aware Any is refused. A program
  * that imports no `String`, that does not define Any, or whose own name
  * collides with a reached linked name, is refused.
  *
@@ -267,10 +268,11 @@ export const linkString = stringModule => program => {
         return error('the program imports no String')
     }
     // Heap String bodies call Heap.alloc and seal IR boxes; plain Any cannot
-    // classify them. linkAny(withHeap) installs a Heap import and hooks that
-    // are each heap-aware — refuse a missing import, or a module where only
-    // some hooks know the IR heap (dup/drop must call Heap; kind must call
-    // Heap or recognize nibble 9 as a string).
+    // classify them. linkAny(withHeap) installs a Heap import and a counted
+    // Any whose hooks are each heap-aware — refuse a missing import, missing
+    // dup/drop/kind, or a module where only some hooks know the IR heap
+    // (dup/drop must call Heap; kind must call Heap or map nibble 9 to
+    // string kind 4, not merely contain a literal 9).
     if (stringModule.imports.find(([k]) => k === 'Heap') !== undefined) {
         if (program.imports.find(([k]) => k === 'Heap') === undefined) {
             return error('the program imports no Heap')
@@ -279,18 +281,28 @@ export const linkString = stringModule => program => {
         const usesHeap = t =>
             ((t[0] === 'call' || t[0] === 'constant') && t[1] === 'Heap')
             || terms(t).some(usesHeap)
-        // withHeap's kind maps nibble 9 to string without calling Heap.
+        // withHeap's kind: match(eq(t, 9), true → 4, …) — nibble 9 is string.
         /** @type {(t: Term) => boolean} */
-        const kindKnowsIrString = t =>
-            (t[0] === 'lit' && t[2] === 9n) || terms(t).some(kindKnowsIrString)
+        const mapsNibble9ToString = t => {
+            if (t[0] === 'match') {
+                const scrut = t[1]
+                const isEq9 = scrut[0] === 'op' && scrut[1] === 'eq'
+                    && scrut[2].some(x => x[0] === 'lit' && x[2] === 9n)
+                const trueArm = t[2].find(([vs]) => vs !== null && vs.includes('true'))
+                const then4 = trueArm !== undefined
+                    && trueArm[2][0] === 'lit' && trueArm[2][2] === 4n
+                if (isEq9 && then4) { return true }
+            }
+            return terms(t).some(mapsNibble9ToString)
+        }
         const hooks = (program.defines?.types ?? []).flatMap(([, d]) =>
-            /** @type {const} */ ([['dup', d.dup], ['drop', d.drop], ['kind', d.kind]])
-                .flatMap(([role, name]) => name === undefined ? [] : [[role, name]]))
+            /** @type {const} */ ([['dup', d.dup], ['drop', d.drop], ['kind', d.kind]]))
         for (const [role, name] of hooks) {
+            if (name === undefined) { return error(`Any has no ${role}`) }
             const f = program.functions.find(([k]) => k === name)
             if (f === undefined) { return error(`Any has no ${role}`) }
             const body = f[1].body
-            const okHook = role === 'kind' ? usesHeap(body) || kindKnowsIrString(body) : usesHeap(body)
+            const okHook = role === 'kind' ? usesHeap(body) || mapsNibble9ToString(body) : usesHeap(body)
             if (!okHook) {
                 return error(role === 'kind'
                     ? 'Any kind does not recognize IR-heap strings'
