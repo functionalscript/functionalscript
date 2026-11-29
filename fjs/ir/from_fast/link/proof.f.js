@@ -380,6 +380,14 @@ export const proof = {
         assert(heapLinked.functions.find(([k]) => k === 'string.concat') !== undefined)
         assert(heapLinked.imports.find(([k]) => k === 'Memory') !== undefined)
         assert(heapLinked.imports.find(([k]) => k === 'Units') !== undefined)
+        // Short-only String needs neither Memory nor Units; a program that
+        // already imports them for its own calls keeps those imports.
+        const withMemory = assertOk(linkString(stringModule)({
+            ...withAny,
+            imports: [memory, units, ...withAny.imports],
+        }))
+        assert(withMemory.imports.find(([k]) => k === 'Memory') !== undefined)
+        assert(withMemory.imports.find(([k]) => k === 'Units') !== undefined)
     },
     linkHeap: () => {
         assertEq(linkedHeapName('alloc'), 'heap.alloc')

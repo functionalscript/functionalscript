@@ -271,10 +271,12 @@ export const linkString = stringModule => program => {
     const priorUnits = program.imports.find(([k]) => k === 'Units')
     const needsMemory = stringModule.imports.find(([k]) => k === 'Memory') !== undefined
     const needsUnits = stringModule.imports.find(([k]) => k === 'Units') !== undefined
+    // Keep Memory/Units the program already had (even when the String module
+    // needs none), and add them only where the String module needs them.
     /** @type {Module['imports']} */
     const imports = [
-        ...(needsMemory ? [priorMemory ?? memory] : []),
-        ...(needsUnits ? [priorUnits ?? units] : []),
+        ...(priorMemory !== undefined ? [priorMemory] : needsMemory ? [memory] : []),
+        ...(priorUnits !== undefined ? [priorUnits] : needsUnits ? [units] : []),
         ...program.imports.filter(([k]) => k !== 'Memory' && k !== 'Units'),
     ]
     return ok({
