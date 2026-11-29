@@ -253,10 +253,11 @@ const stringOps = ['length', 'unit', 'concat', 'substring']
  * where it needs them and the program has none (as {@link linkHeap} does
  * for Memory) — never a different canonical interface. A heap String also
  * needs a heap-aware Any (after `linkAny` of a withHeap Any): its bodies'
- * `Heap.alloc` have an import and Any's hooks classify IR-string boxes.
- * A bare `Heap` import with plain Any is not enough and is refused. A
- * program that imports no `String`, that does not define Any, or whose
- * own name collides with a reached linked name, is refused.
+ * `Heap.alloc` have an import and each of Any's hooks classifies IR-string
+ * boxes (dup/drop call Heap; kind calls Heap or maps nibble 9 to string).
+ * A bare `Heap` import or a partially heap-aware Any is refused. A program
+ * that imports no `String`, that does not define Any, or whose own name
+ * collides with a reached linked name, is refused.
  *
  * @type {(stringModule: Module) => (program: Module) => Result<Module, string>}
  */
@@ -266,27 +267,35 @@ export const linkString = stringModule => program => {
         return error('the program imports no String')
     }
     // Heap String bodies call Heap.alloc and seal IR boxes; plain Any cannot
-    // classify them. linkAny(withHeap) installs both the Heap import and
-    // hooks that call Heap — refuse a missing import or plain hooks that
-    // only happen to share an import named Heap.
+    // classify them. linkAny(withHeap) installs a Heap import and hooks that
+    // are each heap-aware — refuse a missing import, or a module where only
+    // some hooks know the IR heap (dup/drop must call Heap; kind must call
+    // Heap or recognize nibble 9 as a string).
     if (stringModule.imports.find(([k]) => k === 'Heap') !== undefined) {
         if (program.imports.find(([k]) => k === 'Heap') === undefined) {
             return error('the program imports no Heap')
         }
-        const hookNames = (program.defines?.types ?? []).flatMap(([, d]) =>
-            [d.dup, d.drop].flatMap(x => x === undefined ? [] : [x]))
-        /** @type {boolean} */
-        let hooksUseHeap = false
-        const note = renamed((module, _name) => {
-            if (module === 'Heap') { hooksUseHeap = true }
-            return null
-        })
-        for (const name of hookNames) {
+        /** @type {(t: Term) => boolean} */
+        const usesHeap = t =>
+            ((t[0] === 'call' || t[0] === 'constant') && t[1] === 'Heap')
+            || terms(t).some(usesHeap)
+        // withHeap's kind maps nibble 9 to string without calling Heap.
+        /** @type {(t: Term) => boolean} */
+        const kindKnowsIrString = t =>
+            (t[0] === 'lit' && t[2] === 9n) || terms(t).some(kindKnowsIrString)
+        const hooks = (program.defines?.types ?? []).flatMap(([, d]) =>
+            /** @type {const} */ ([['dup', d.dup], ['drop', d.drop], ['kind', d.kind]])
+                .flatMap(([role, name]) => name === undefined ? [] : [[role, name]]))
+        for (const [role, name] of hooks) {
             const f = program.functions.find(([k]) => k === name)
-            if (f !== undefined) { note(f[1].body) }
-        }
-        if (!hooksUseHeap) {
-            return error('Any does not use Heap')
+            if (f === undefined) { return error(`Any has no ${role}`) }
+            const body = f[1].body
+            const okHook = role === 'kind' ? usesHeap(body) || kindKnowsIrString(body) : usesHeap(body)
+            if (!okHook) {
+                return error(role === 'kind'
+                    ? 'Any kind does not recognize IR-heap strings'
+                    : `Any.${role} does not use Heap`)
+            }
         }
     }
     const redirected = stringOps.filter(name => stringModule.exports.includes(name))
@@ -328,8 +337,9 @@ export const linkedHeapName = name => `heap.${name}`
  * must already define Any and import Heap (after `linkAny` of a withHeap
  * Any). A program that imports no `Heap`, that does not define Any, whose
  * own name collides with a reached linked name, or whose reached `Heap`
- * members the arena does not define (checked Any needs `type_of`; the
- * release arena has none), is refused.
+ * calls/reads the arena does not define as the same kind of member
+ * (checked Any needs a `type_of` function; a constant named `alloc` does
+ * not satisfy a `Heap.alloc` call), is refused.
  *
  * @type {(heapModule: Module) => (program: Module) => Result<Module, string>}
  */
@@ -338,26 +348,32 @@ export const linkHeap = heapModule => program => {
     if (program.imports.find(([k]) => k === 'Heap') === undefined) {
         return error('the program imports no Heap')
     }
-    const arena = [
-        ...heapModule.functions.map(([k]) => k),
-        ...(heapModule.constants ?? []).map(([k]) => k),
-    ]
+    const arenaFns = heapModule.functions.map(([k]) => k)
+    const arenaConsts = (heapModule.constants ?? []).map(([k]) => k)
     // Heap members the program still calls or reads (Any's hooks after
     // linkAny, String bodies, the program's own). Refuse an arena that
-    // lacks one — checkedWithHeap needs type_of; release has none.
-    /** @type {readonly string[]} */
+    // lacks the matching kind of member — a function call needs a
+    // function, a constant read needs a constant.
+    /** @type {readonly (readonly ['call' | 'constant', string])[]} */
     let needed = []
-    const note = renamed((module, name) => {
-        if (module === 'Heap' && !needed.includes(name)) {
-            needed = [...needed, name]
+    const note = renamed((module, name, use) => {
+        if (module === 'Heap') {
+            const kind = use === 'constant' ? /** @type {const} */ ('constant') : /** @type {const} */ ('call')
+            if (!needed.some(([u, n]) => u === kind && n === name)) {
+                needed = [...needed, [kind, name]]
+            }
         }
         return null
     })
     for (const [, f] of program.functions) { note(f.body) }
     for (const [, c] of program.constants ?? []) { note(c.value) }
-    const missing = needed.find(name => !arena.includes(name))
+    const missing = needed.find(([use, name]) =>
+        !(use === 'constant' ? arenaConsts.includes(name) : arenaFns.includes(name)))
     if (missing !== undefined) {
-        return error(`the Heap arena has no ${missing}`)
+        const [use, name] = missing
+        return error(use === 'constant'
+            ? `the Heap arena has no constant ${name}`
+            : `the Heap arena has no ${name}`)
     }
     const withoutHeap = program.imports.filter(([k]) => k !== 'Heap')
     const memoryImport = heapModule.imports.find(([k]) => k === 'Memory')
@@ -377,8 +393,9 @@ export const linkHeap = heapModule => program => {
     // flag moves with it. A program function already named `heap.alloc` that
     // stayed because Heap.alloc was never reached must not get the mark.
     const alloc = linkedHeapName('alloc')
+    const allocReached = needed.some(([use, name]) => use === 'call' && name === 'alloc')
     /** @type {Module['functions']} */
-    const functions = !needed.includes('alloc') ? m[1].functions
+    const functions = !allocReached ? m[1].functions
         : m[1].functions.map(([k, f]) => k === alloc
             ? /** @type {const} */ ([k, { ...f, counts: /** @type {const} */ ('new') }])
             : /** @type {const} */ ([k, f]))
