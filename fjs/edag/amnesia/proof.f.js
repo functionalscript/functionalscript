@@ -111,6 +111,11 @@ export const proof = {
         // A group reached through a returned closure stays established too.
         const closure = /** @type {const} */ (['()', ['=>', 0, [], ['=>', 0, [a], ['frame', 0]]], []])
         eq(['===', ['()', closure, []], ['()', closure, []]], true)
+        // A group held in a reference map a call returns stays established:
+        // two reads through that one call answer the same function.
+        const held = /** @type {const} */ (['()', ['=>', 0, [], ['.', ['()', ['refMap'], [['Object.entries'], a]], 1]], []])
+        const read = /** @type {const} */ (['.', ['()', held, [['Object.entries']]], 0])
+        eq(['===', read, ['.', ['()', held, [['Object.entries']]], 0]], true)
         // A shared subtree with only ordinary members can still be recomputed.
         const repeated = /** @type {const} */ (['{}', [[':', 'a', 1]]])
         const plain = /** @type {const} */ (['()', ['=>', 1, [], ['[]', [['arg', 0], ['arg', 0]]]], [repeated]])

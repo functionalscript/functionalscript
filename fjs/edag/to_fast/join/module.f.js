@@ -7,7 +7,7 @@
  * @import { BindingId, Block, Definition, Loop, Statement, Value } from '../../../js/ast/types.ts'
  * @import { Exp } from '../../types.ts'
  * @import { Task } from '../../../js/ast/task/types.ts'
- * @import { _Arm, _Region, _Selected, _Way } from './private.ts'
+ * @import { _Arm, _Joined, _Region, _Selected, _Way } from './private.ts'
  */
 
 import { operatorOperands, mapOperator, unskipped } from '../../../js/ast/module.f.js'
@@ -440,16 +440,17 @@ const recipeJoin = (block, deferred, inherited) => {
  * An adjacent required initializer can consume the selected normal result.
  * Keep declarations between the branch and its consumer outside this profile;
  * moving their reads into the branch would precede their lexical bindings.
- * @type {(block: Block, deferred: readonly Definition[], inherited: readonly Definition[]) => Task<Block | null>}
+ * The join's result is the binding `result`, taken by the caller where a
+ * block is answered.
+ * @type {(block: Block, deferred: readonly Definition[], inherited: readonly Definition[], result: BindingId) => Task<Block | null>}
  */
-const requiredJoin = (block, deferred, inherited) => {
+const requiredJoin = (block, deferred, inherited, result) => {
     /** @type {(index: number) => Task<Block | null>} */
     const each = index => call(() => {
         if (index < 0) { return done(null) }
         const branch = block.statements[Number(index)]
         const following = block.statements[Number(index + 1)]
         if (branch[0] !== 'if' || following[0] !== 'define' || following[3] !== 'required') { return each(index - 1) }
-        const result = /** @type {BindingId} */ ({ index: 0 })
         return bind(selectedTask(following[2], branch[2], result), selected => {
             if (selected === null || !sameScope(branch, selected, deferred) || !firstDemand(selected.value, result, deferred)) { return each(index - 1) }
             const joined = /** @type {Extract<Statement, readonly ['if', ...unknown[]]>} */ (['if', [...branch[1], result], branch[2], yielded(branch[3], selected.then), yielded(branch[4], selected.otherwise)])
@@ -461,105 +462,116 @@ const requiredJoin = (block, deferred, inherited) => {
     return each(block.statements.length - 2)
 }
 
-/** Rejoin a residual selected value without copying its following computation. @type {(block: Block, inherited: readonly Definition[]) => Task<Block>} */
-const joinTask = (block, inherited) => call(() => {
-    // Placing a recipe can put a selection where a join reads it, a required
-    // initializer after the statement that tests the same binding: the
-    // block is joined again until placing changes nothing.
-    /** @type {() => Task<Block>} */
-    const settled = () => {
-        const next = placed(block, inherited)
-        return next === block ? done(next) : joinTask(next, inherited)
-    }
-    const deferred = /** @type {readonly Definition[]} */ ([...inherited, ...block.statements.flatMap(statement => statement[0] === 'define' && statement[3] === 'lazy' ? [statement] : [])])
-    // A join carries a selection's arms into a statement's arms, which were
-    // joined before they held them: the arms are joined again, then the block.
-    /** @type {(joined: Block) => Task<Block>} */
-    const rejoined = joined => {
-        const visible = /** @type {readonly Definition[]} */ ([...inherited, ...joined.statements.flatMap(statement => statement[0] === 'define' && statement[3] === 'lazy' ? [statement] : [])])
-        /** @type {(index: number, statements: readonly Statement[]) => Task<Block>} */
-        const each = (index, statements) => call(() => {
-            if (index === joined.statements.length) { return joinTask({ ...joined, statements }, inherited) }
-            const statement = joined.statements[Number(index)]
-            return statement[0] !== 'if' ? each(index + 1, [...statements, statement])
-                : bind(joinTask(statement[3], visible), then => bind(joinTask(statement[4], visible), otherwise =>
-                    each(index + 1, [...statements, ['if', statement[1], statement[2], then, otherwise]])))
-        })
-        return each(0, [])
-    }
-    return bind(requiredJoin(block, deferred, inherited), required => {
-        if (required !== null) { return rejoined(required) }
-        const recipe = recipeJoin(block, deferred, inherited)
-        if (recipe !== null) { return rejoined(recipe) }
-        const branch = block.statements.at(-1)
-        if (branch === undefined || branch[0] !== 'if') { return settled() }
-        const result = /** @type {BindingId} */ ({ index: 0 })
-        const values = exitValues(block.exit)
-        return bind(selectedTask(['array', values], branch[2], result), selected => {
-            if (selected === null || !sameScope(branch, selected, deferred) || !firstDemand(selected.value, result, deferred)) { return settled() }
-            const joined = /** @type {Statement} */ (['if', [...branch[1], result], branch[2], yielded(branch[3], selected.then), yielded(branch[4], selected.otherwise)])
-            const replacement = /** @type {Extract<Value, readonly ['array', unknown]>} */ (selected.value)[1]
-            const exit = block.exit
-            const mapped = exitOver(/** @type {Exclude<Block['exit'], readonly ['loop', unknown]>} */ (exit), /** @type {readonly Value[]} */ (replacement))
-            return rejoined(localRecipes({ statements: [...block.statements.slice(0, -1), joined], exit: mapped }, /** @type {Extract<Statement, readonly ['if', ...unknown[]]>} */ (joined), inherited, result))
-        })
-    })
-})
-
 /** A block whose statements and exit are the other's own. @type {(a: Block, b: Block) => boolean} */
 const sameBlock = (a, b) => a.exit === b.exit && a.statements.length === b.statements.length && a.statements.every((statement, index) => statement === b.statements[Number(index)])
 
-/** Statement regions share the existing explicit task stack; function bodies were planned separately. @type {(block: Block, inherited?: readonly Definition[]) => Task<Block>} */
-const blockTask = (block, inherited = []) => {
-    /**
-     * The regions inside a value are blocks like any other: a block value's,
-     * and a selection's two arms. A function's body was planned separately.
-     * A value none of whose regions changes is answered as it was.
-     *
-     * Declared here and not beside `blockTask`: the two call each other, and
-     * a module's `const`s are read in order, so neither can stand before
-     * the other at module scope.
-     *
-     * @type {(value: Value, deferred: readonly Definition[]) => Task<Value>}
-     */
-    const valueTask = (value, deferred) => call(() => {
-        if (!(value instanceof Array) || value[0] === 'ref' || value[0] === 'function') { return done(value) }
-        if (value[0] === 'block') { return bind(blockTask(value[1], deferred), region => done(/** @type {Value} */ (sameBlock(region, value[1]) ? value : ['block', region]))) }
-        if (value[0] === 'if') {
-            return bind(valueTask(value[1], deferred), test => bind(blockTask(value[2], deferred), then => bind(blockTask(value[3], deferred), otherwise =>
-                done(/** @type {Value} */ (test === value[1] && sameBlock(then, value[2]) && sameBlock(otherwise, value[3]) ? value : ['if', test, then, otherwise])))))
-        }
-        const operands = operatorOperands(value)
-        /** @type {(index: number, mapped: readonly Value[]) => Task<Value>} */
-        const operand = (index, mapped) => call(() => index === operands.length
-            ? done(mapped.every((item, position) => item === operands[Number(position)]) ? value : mapOperator((_, position) => mapped[Number(position)])(value))
-            : bind(valueTask(operands[Number(index)], deferred), item => operand(index + 1, [...mapped, item])))
-        return operand(0, [])
-    })
-    /** @type {(index: number, statements: readonly Statement[], deferred?: readonly Definition[]) => Task<Block>} */
-    const each = (index, statements, deferred = inherited) => call(() => {
-        if (index === block.statements.length) {
-            const exit = block.exit
-            if (exit[0] === 'loop') { return bind(blockTask(exit[1].body, deferred), body => done({ statements, exit: ['loop', { ...exit[1], body }] })) }
-            /** @type {Value} */
-            const values = ['array', exitValues(exit)]
-            return bind(valueTask(values, deferred), mapped => joinTask({ statements, exit: mapped === values ? exit
-                : exitOver(exit, /** @type {readonly Value[]} */ (/** @type {Extract<Value, readonly ['array', unknown]>} */ (mapped)[1])) }, inherited))
-        }
-        const statement = block.statements[Number(index)]
-        if (statement[0] === 'define') {
-            return bind(valueTask(statement[2], deferred), value => {
-                /** @type {Definition} */
-                const next = value === statement[2] ? statement : ['define', statement[1], value, statement[3]]
-                return each(index + 1, [...statements, next], next[3] === 'lazy' ? [...deferred, next] : deferred)
-            })
-        }
-        if (statement[0] === 'loop') { return bind(blockTask(statement[1].body, deferred), body => each(index + 1, [...statements, ['loop', { ...statement[1], body }]], deferred)) }
-        if (statement[0] === 'block') { return bind(blockTask(statement[2], deferred), body => each(index + 1, [...statements, _forwardResult(['block', statement[1], body])], deferred)) }
-        return bind(blockTask(statement[3], deferred), left => bind(blockTask(statement[4], deferred), right => each(index + 1, [...statements, ['if', statement[1], statement[2], left, right]], deferred)))
-    })
-    return each(0, [])
-}
+/** The bindings a conversion makes where its caller gives no supply: below every index a producer gives, and below the tail conversion's own. @type {(k: number) => BindingId} */
+const ownFresh = k => ({ index: -0x1_0000_0000 - k })
 
-/** Recover selected normal results after common tail-control placement. @type {(block: Block) => Block} */
-export const _joinResults = block => run(blockTask(block))
+/**
+ * Recover selected normal results after common tail-control placement.
+ *
+ * The result of a join is `fresh(k)` for the next `k` not yet taken, counted
+ * from `0` through the whole conversion, so each has an index of its own
+ * where `fresh` answers a different one for every `k`.
+ *
+ * @type {(block: Block, fresh?: (k: number) => BindingId) => Block}
+ */
+export const _joinResults = (block, fresh = ownFresh) => {
+    /** Rejoin a residual selected value without copying its following computation. @type {(block: Block, inherited: readonly Definition[], next: number) => Task<_Joined<Block>>} */
+    const joinTask = (block, inherited, next) => call(() => {
+        // Placing a recipe can put a selection where a join reads it, a required
+        // initializer after the statement that tests the same binding: the
+        // block is joined again until placing changes nothing.
+        /** @type {() => Task<_Joined<Block>>} */
+        const settled = () => {
+            const moved = placed(block, inherited)
+            return moved === block ? done([moved, next]) : joinTask(moved, inherited, next)
+        }
+        const deferred = /** @type {readonly Definition[]} */ ([...inherited, ...block.statements.flatMap(statement => statement[0] === 'define' && statement[3] === 'lazy' ? [statement] : [])])
+        // A join carries a selection's arms into a statement's arms, which were
+        // joined before they held them: the arms are joined again, then the block.
+        /** @type {(joined: Block, next: number) => Task<_Joined<Block>>} */
+        const rejoined = (joined, next) => {
+            const visible = /** @type {readonly Definition[]} */ ([...inherited, ...joined.statements.flatMap(statement => statement[0] === 'define' && statement[3] === 'lazy' ? [statement] : [])])
+            /** @type {(index: number, statements: readonly Statement[], next: number) => Task<_Joined<Block>>} */
+            const each = (index, statements, next) => call(() => {
+                if (index === joined.statements.length) { return joinTask({ ...joined, statements }, inherited, next) }
+                const statement = joined.statements[Number(index)]
+                return statement[0] !== 'if' ? each(index + 1, [...statements, statement], next)
+                    : bind(joinTask(statement[3], visible, next), ([then, afterThen]) => bind(joinTask(statement[4], visible, afterThen), ([otherwise, after]) =>
+                        each(index + 1, [...statements, ['if', statement[1], statement[2], then, otherwise]], after)))
+            })
+            return each(0, [], next)
+        }
+        // the one binding this block's join makes, if it makes one
+        const result = fresh(next)
+        return bind(requiredJoin(block, deferred, inherited, result), required => {
+            if (required !== null) { return rejoined(required, next + 1) }
+            const recipe = recipeJoin(block, deferred, inherited)
+            if (recipe !== null) { return rejoined(recipe, next) }
+            const branch = block.statements.at(-1)
+            if (branch === undefined || branch[0] !== 'if') { return settled() }
+            const values = exitValues(block.exit)
+            return bind(selectedTask(['array', values], branch[2], result), selected => {
+                if (selected === null || !sameScope(branch, selected, deferred) || !firstDemand(selected.value, result, deferred)) { return settled() }
+                const joined = /** @type {Statement} */ (['if', [...branch[1], result], branch[2], yielded(branch[3], selected.then), yielded(branch[4], selected.otherwise)])
+                const replacement = /** @type {Extract<Value, readonly ['array', unknown]>} */ (selected.value)[1]
+                const exit = block.exit
+                const mapped = exitOver(/** @type {Exclude<Block['exit'], readonly ['loop', unknown]>} */ (exit), /** @type {readonly Value[]} */ (replacement))
+                return rejoined(localRecipes({ statements: [...block.statements.slice(0, -1), joined], exit: mapped }, /** @type {Extract<Statement, readonly ['if', ...unknown[]]>} */ (joined), inherited, result), next + 1)
+            })
+        })
+    })
+
+    /** Statement regions share the existing explicit task stack; function bodies were planned separately. @type {(block: Block, inherited: readonly Definition[], next: number) => Task<_Joined<Block>>} */
+    const blockTask = (block, inherited, next) => {
+        /**
+         * The regions inside a value are blocks like any other: a block value's,
+         * and a selection's two arms. A function's body was planned separately.
+         * A value none of whose regions changes is answered as it was.
+         *
+         * @type {(value: Value, deferred: readonly Definition[], next: number) => Task<_Joined<Value>>}
+         */
+        const valueTask = (value, deferred, next) => call(() => {
+            if (!(value instanceof Array) || value[0] === 'ref' || value[0] === 'function') { return done([value, next]) }
+            if (value[0] === 'block') { return bind(blockTask(value[1], deferred, next), ([region, after]) => done([/** @type {Value} */ (sameBlock(region, value[1]) ? value : ['block', region]), after])) }
+            if (value[0] === 'if') {
+                return bind(valueTask(value[1], deferred, next), ([test, afterTest]) => bind(blockTask(value[2], deferred, afterTest), ([then, afterThen]) => bind(blockTask(value[3], deferred, afterThen), ([otherwise, after]) =>
+                    done([/** @type {Value} */ (test === value[1] && sameBlock(then, value[2]) && sameBlock(otherwise, value[3]) ? value : ['if', test, then, otherwise]), after]))))
+            }
+            const operands = operatorOperands(value)
+            /** @type {(index: number, mapped: readonly Value[], next: number) => Task<_Joined<Value>>} */
+            const operand = (index, mapped, next) => call(() => index === operands.length
+                ? done([mapped.every((item, position) => item === operands[Number(position)]) ? value : mapOperator((_, position) => mapped[Number(position)])(value), next])
+                : bind(valueTask(operands[Number(index)], deferred, next), ([item, after]) => operand(index + 1, [...mapped, item], after)))
+            return operand(0, [], next)
+        })
+        /** @type {(index: number, statements: readonly Statement[], deferred: readonly Definition[], next: number) => Task<_Joined<Block>>} */
+        const each = (index, statements, deferred, next) => call(() => {
+            if (index === block.statements.length) {
+                const exit = block.exit
+                if (exit[0] === 'loop') { return bind(blockTask(exit[1].body, deferred, next), ([body, after]) => done([{ statements, exit: ['loop', { ...exit[1], body }] }, after])) }
+                /** @type {Value} */
+                const values = ['array', exitValues(exit)]
+                return bind(valueTask(values, deferred, next), ([mapped, after]) => joinTask({ statements, exit: mapped === values ? exit
+                    : exitOver(exit, /** @type {readonly Value[]} */ (/** @type {Extract<Value, readonly ['array', unknown]>} */ (mapped)[1])) }, inherited, after))
+            }
+            const statement = block.statements[Number(index)]
+            if (statement[0] === 'define') {
+                return bind(valueTask(statement[2], deferred, next), ([value, after]) => {
+                    /** @type {Definition} */
+                    const defined = value === statement[2] ? statement : ['define', statement[1], value, statement[3]]
+                    return each(index + 1, [...statements, defined], defined[3] === 'lazy' ? [...deferred, defined] : deferred, after)
+                })
+            }
+            if (statement[0] === 'loop') { return bind(blockTask(statement[1].body, deferred, next), ([body, after]) => each(index + 1, [...statements, ['loop', { ...statement[1], body }]], deferred, after)) }
+            if (statement[0] === 'block') { return bind(blockTask(statement[2], deferred, next), ([body, after]) => each(index + 1, [...statements, _forwardResult(['block', statement[1], body])], deferred, after)) }
+            return bind(blockTask(statement[3], deferred, next), ([left, afterLeft]) => bind(blockTask(statement[4], deferred, afterLeft), ([right, after]) =>
+                each(index + 1, [...statements, ['if', statement[1], statement[2], left, right]], deferred, after)))
+        })
+        return each(0, [], inherited, next)
+    }
+
+    return run(blockTask(block, [], 0))[0]
+}

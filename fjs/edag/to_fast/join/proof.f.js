@@ -15,6 +15,7 @@ import { parse } from '../../../compiler/transpiler/module.f.js'
 import { unresolved, _defaultExport } from '../../../compiler/edag/module.f.js'
 import { tryModuleStringify } from '../../../compiler/serializer/module.f.js'
 import { foldNodes } from '../../../js/ast/control/module.f.js'
+import { collisions } from '../../../js/ast/unique/module.f.js'
 
 /** @type {(index: number) => BindingId} */
 const id = index => ({ index })
@@ -499,6 +500,35 @@ export const proof = /** @type {const} */ ({
         for (const [before, after] of /** @type {const} */ ([[afterPlacement, placedBlock], [insideArm, armBlock]])) {
             for (const argument of [false, true]) {
                 assertStructurallySame(assertOk(toData(assertOk(evaluate(after, condition, argument)))), assertOk(toData(assertOk(evaluate(before, condition, argument)))))
+            }
+        }
+    },
+    // The result of each join is a binding of its own: one after another in
+    // a block, one inside another's arm, and from the caller's supply where
+    // one is given, in the order the joins are made.
+    everyJoinTakesItsOwnResult: () => {
+        const condition = id(0), first = id(1), second = id(2), other = id(3)
+        const siblings = result(['array', [ref(first), ref(second)]], [
+            ['if', [], ref(condition), normal(), normal()],
+            ['define', first, selected(ref(condition), 1, 2), 'required'],
+            ['if', [], ref(condition), normal(), normal()],
+            ['define', second, selected(ref(condition), 3, 4), 'required'],
+        ])
+        const nested = result(ref(first), [
+            ['define', other, 1, 'required'],
+            ['if', [], ref(condition), normal([['if', [], ['===', ref(other), 1], normal(), normal()]]), normal()],
+            ['define', first, selected(ref(condition), selected(['===', ref(other), 1], 5, 6), 0), 'required'],
+        ])
+        /** The results every `if` statement joins, an arm's after its own. @type {(block: Block) => readonly number[]} */
+        const results = block => block.statements.flatMap(statement => statement[0] !== 'if' ? []
+            : [...statement[1].map(binding => binding.index), ...results(statement[3]), ...results(statement[4])])
+        for (const block of [siblings, nested]) {
+            const joined = _joinResults(block)
+            assertEq(results(joined).length, 2)
+            assertStructurallySame(collisions(joined), [])
+            assertStructurallySame(results(_joinResults(block, k => id(0x100 + k))).toSorted(), [0x100, 0x101])
+            for (const argument of [false, true]) {
+                assertStructurallySame(assertOk(toData(assertOk(evaluate(joined, condition, argument)))), assertOk(toData(assertOk(evaluate(block, condition, argument)))))
             }
         }
     },

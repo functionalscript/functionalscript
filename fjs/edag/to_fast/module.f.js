@@ -172,9 +172,15 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
     const extra = index => count + count * width + index * widest
     // After every part, each function has what a later conversion of its
     // body makes: the bindings of one function a stride apart, so that
-    // they never run out and never meet another function's.
-    /** The `k`th binding the conversion of function `index`'s body makes. @type {(index: number) => (k: number) => BindingId} */
-    const freshOf = index => k => ({ index: extra(count + 1) + k * count + index })
+    // they never run out and never meet another function's. A function is
+    // a node or a member of a group, a group's members numbered after the
+    // nodes; of one function's bindings the tail conversion takes every
+    // other one and the joins the ones between.
+    const mostMembers = a.nodes.reduce((most, node) => node[0] === 'group' && node[2].length > most ? node[2].length : most, 0)
+    const functions = count + count * mostMembers
+    /** The `k`th binding `part` of the conversion of a function's body makes: `0` the tail's, `1` the joins'. @type {(index: number, part: 0 | 1, member?: number) => (k: number) => BindingId} */
+    const freshOf = (index, part, member) => k =>
+        ({ index: extra(count + 1) + (2 * k + part) * functions + (member === undefined ? index : count + index * mostMembers + member) })
     /** @type {(base: number, extra: number, index: number, length: number, slots: number, peers: readonly BindingId[], member?: number) => Omit<Context, 'functions' | 'regions' | 'deferred'>} */
     const contextOf = (base, extra, index, length, slots, peers, member) => ({
         target: member === undefined ? { kind: 'function', index } : { kind: 'function', index, member },
@@ -231,7 +237,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                     const defineMember = ([, body], k, next) => {
                         const member = group.members[Number(k)]
                         return region({ ...member, functions: context.functions, regions: [], deferred: [] }, empty, [body], raw => {
-                            const placed = _joinResults(terminal(raw))
+                            const placed = _joinResults(terminal(raw), freshOf(i, 1, k))
                             const exit = /** @type {Extract<Block['exit'], readonly ['yield', readonly Value[]]>} */ (placed.exit)
                             const uses = freeBindings(placed, [])
                             /** @type {FastFunction} */
@@ -472,8 +478,8 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
             const body = terminal(raw)
             const rest = holdsRest(i) ? context.rest : null
             const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: i })
-            const rawTail = _tailCalls(body, context.parameters, context.self, target, rest, freshOf(i))
-            const tail = rawTail === null ? null : _joinResults(rawTail)
+            const rawTail = _tailCalls(body, context.parameters, context.self, target, rest, freshOf(i, 0))
+            const tail = rawTail === null ? null : _joinResults(rawTail, freshOf(i, 1))
             if (tail !== null) {
                 // Entry parameters and current iteration values are different
                 // bindings, each with an index of its own.
@@ -492,7 +498,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
             }
             // An ordinary body has no joins to recover, and its recipes are
             // placed all the same.
-            const placedBody = _joinResults(body)
+            const placedBody = _joinResults(body, freshOf(i, 1))
             const exit = /** @type {Extract<Block['exit'], readonly ['yield', readonly Value[]]>} */ (placedBody.exit)
             return deliver(done, {
                 parameters: context.parameters, rest, named: holdsSelf(i),

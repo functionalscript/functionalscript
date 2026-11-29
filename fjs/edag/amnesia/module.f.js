@@ -22,7 +22,8 @@ import { settle } from '../value/call/module.f.js'
 
 /**
  * Whether recomputing a call's result could recreate a group reached through
- * that result. A closure's captures are already values, its body is still code.
+ * that result. A closure's captures are already values, its body is still code;
+ * a reference map holds its keys and values.
  * Shared parts of a returned object are inspected once.
  * @type {(value: EdagValue) => boolean}
  */
@@ -35,11 +36,16 @@ const holdsMember = value => {
         pending = tail
         if (!isArray(first)) { continue }
         if (first[0] === 'fn') { return true }
-        if (first[0] !== '[]' && first[0] !== '{}' && first[0] !== '=>') { continue }
+        if (first[0] !== '[]' && first[0] !== '{}' && first[0] !== '=>' && first[0] !== '.') { continue }
         const [known, next] = seen(first, true)
         if (known !== undefined) { continue }
         seen = next
-        const children = first[0] === '[]' ? first[1] : first[0] === '=>' ? first[2] : first[1].map(([, , child]) => child)
+        // a reference map holding entries: the map it was made from, the
+        // key and the value
+        const children = first[0] === '[]' ? first[1]
+            : first[0] === '=>' ? first[2]
+            : first[0] === '.' ? [first[1][1], ...first[1][2]]
+            : first[1].map(([, , child]) => child)
         for (const child of children) { pending = { first: child, tail: pending } }
     }
     return false
