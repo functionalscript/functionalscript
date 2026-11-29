@@ -11,19 +11,22 @@
  * and counts.
  *
  * - **The state lives in the first region.** The constant `state`, which
- *   `init` evaluates, grows the memory by a page, by five in debug, and
+ *   `init` evaluates, grows the memory by two pages, by six in debug, and
  *   keeps where they start. Its first words hold the pointer, `top`, the
- *   end of the region that the pointer is in, `end`, and in debug the count
- *   of live blocks, `live`. The first region's blocks start 16 bytes in,
- *   8-aligned.
+ *   end of the region that the pointer is in, `end`, in debug the count of
+ *   live blocks, `live`, and packed call depth with the pending-recount
+ *   mark. The first region's blocks start 16 bytes in, 8-aligned. A meta
+ *   page after the state's (after the directory in debug) holds the first
+ *   region's walk record and the root table (H4a).
  * - **A block is its size rounded up to 8**, at the pointer, which moves
  *   past it, after the 16 bytes that debug keeps before it. A size is at
  *   most `0xFFFF_FFF8`, so the rounding stays below 4 GiB.
  * - **A full region grows the memory** by the larger of the request and 16
  *   pages, 1 MiB, or by the request alone where the host refuses that. New
  *   pages that follow the region extend it; elsewhere, as where another
- *   allocator grew the memory in between, they start a new region, and the
- *   old one's tail is left. In debug every region is new, as below.
+ *   allocator grew the memory in between, they start a new region with a
+ *   16-byte walk header and blocks at `at+0x10`, and the old one's tail is
+ *   left. In debug every region is new, as below.
  * - **The arena uses no byte past `0xFFFF_0000`**, where the last page of a
  *   4 GiB memory starts, so every address and every end fit 32 bits. A
  *   growth that the host refuses or that would reach past it traps as a
@@ -79,17 +82,20 @@ const size = int(0n, 0xFFFF_FFF8n)
 /** A block's type, the kind included, which the header of a counting variant keeps. */
 const type = u(8)
 
+/** An IR reference box: address in the low 32 bits; H4a keeps tag bits 32–47 at 0. */
+const box = u(64)
+
 /** A size of the memory in pages of 64 KiB, as `Memory` answers one. */
 const pages = int(0n, 0x1_0000n)
 
-/** Where `init` puts the state: at the start of a page, with a page for the first region before `0xFFFF_0000`. */
-const stateAt = int(0n, 0xFFFE_0000n)
+/** Where `init` puts the state: at the start of a page, with a page for the first region and one for meta before `0xFFFF_0000`. */
+const stateAt = int(0n, 0xFFFD_0000n)
 
-/** Where the debug arena's `init` puts the state: at the start of a page, with four pages of directory after it before `0xFFFF_0000`. */
-const countedStateAt = int(0n, 0xFFFA_0000n)
+/** Where the debug arena's `init` puts the state: at the start of a page, with four pages of directory and one of meta after it before `0xFFFF_0000`. */
+const countedStateAt = int(0n, 0xFFF9_0000n)
 
-/** The pages that the debug arena's `init` takes: the state's page, and four for the directory, a word for each page of the memory. */
-const countedPages = /** @type {const} */ (5n)
+/** The pages that the debug arena's `init` takes: the state's page, four for the directory, and one for meta. */
+const countedPages = /** @type {const} */ (6n)
 
 /** The page at which the arena's last region must end: no byte of the arena is past `0xFFFF_0000`. */
 const lastPage = /** @type {const} */ (0xFFFFn)
@@ -97,13 +103,34 @@ const lastPage = /** @type {const} */ (0xFFFFn)
 /** The pages that a full region asks for at least: 1 MiB. */
 const chunk = /** @type {const} */ (16n)
 
+/** A root-table handle: slot index in the low 16 bits, generation above. */
+const handle = u(32)
+
+/**
+ * Mark-stack capacity on the meta page (u32 entries after the root slots).
+ * Leaves room for the header and the mark array on one page.
+ */
+const marksCapacity = /** @type {const} */ (0x100n)
+
+/**
+ * Root-table slot count: `(0x1_0000 - 0x20 - marksCapacity * 4) / 0x10`.
+ */
+const rootsCapacity = /** @type {const} */ (0xFBEn)
+
+/** Free-list sentinel: no next free slot. */
+const freeSentinel = /** @type {const} */ (0xFFFF_FFFFn)
+
 /**
  * The Heap interface: `alloc(t, n)`, a block of `n` bytes, 8-aligned, for
  * an object of type `t`, whose address is its first owner's, so `alloc`
  * counts `new` and only a seal of a counted type takes it, straight from
  * the call; `dup(p)`, one owner more; `drop(p)`, one owner less, which
  * answers whether the caller must release what the block holds and `free`
- * it; and `free(p)`, after the release.
+ * it; `free(p)`, after the release; `root(b)` / `park(b)` / `unroot(h)` for
+ * the root table (`root` keeps IR boxes whose tag bits 32–47 are 0 until
+ * H4d; `park` stores opaque short/NaNVM bits with no IR check); and
+ * `enter` / `leave` / `recover` for call depth and the pending-recount mark
+ * ([h4.md](../../../../doc/sasha-gil/ir/h4.md)).
  *
  * @type {Interface}
  */
@@ -115,6 +142,12 @@ export const iface = {
         ['dup', signature([['p', address]], unit)],
         ['drop', signature([['p', address]], bool)],
         ['free', signature([['p', address]], unit)],
+        ['root', signature([['b', box]], handle)],
+        ['park', signature([['b', box]], handle)],
+        ['unroot', signature([['h', handle]], box)],
+        ['enter', signature([], unit)],
+        ['leave', signature([], unit)],
+        ['recover', signature([], unit)],
     ],
 }
 
@@ -148,6 +181,15 @@ const endAt = add(state, n(4n))
 /** Where the debug arena's state keeps the count of live blocks. */
 const liveAt = add(state, n(8n))
 
+/** Where the state packs call depth (bits 0–30) and the pending-recount mark (bit 31). */
+const depthAt = add(state, n(0xCn))
+
+/** The release arena's meta page: first-region walk record and root table. */
+const releaseMeta = add(state, n(0x1_0000n))
+
+/** The debug arena's meta page: after the four directory pages. */
+const countedMeta = add(state, n(0x5_0000n))
+
 /** Memory that cannot hold one more block. */
 const outOfMemory = misuse('out of memory')
 
@@ -160,6 +202,23 @@ const outOfMemory = misuse('out of memory')
 const rounded = k => if_(eq(k, n(0n)), n(8n), and(add(k, n(7n)), n(0xFFFF_FFF8n)))
 
 /**
+ * The meta page at `meta`: capacity, and the free list of `rootsCapacity`
+ * slots, each 16 bytes, then `then`. Grow zeros the rest of the header and
+ * every slot's box and generation.
+ *
+ * @type {(meta: Term, then: Term) => Term}
+ */
+const metaStarted = (meta, then) =>
+    let_('capacity', memoryOf('store32', [or(meta, n(0x10n)), n(rootsCapacity)]), () =>
+        loop('slot', [['i', int(0n, rootsCapacity), n(0n)]], i =>
+            if_(lt(i, n(rootsCapacity)),
+                let_('slot', add(add(meta, n(0x20n)), shl(i, n(4n))), slot =>
+                    let_('linked', memoryOf('store32', [or(slot, n(0xCn)),
+                        if_(eq(add(i, n(1n)), n(rootsCapacity)), n(freeSentinel), add(i, n(1n)))]), () =>
+                        next('slot', [['i', add(i, n(1n))]]))),
+                then)))
+
+/**
  * The state that `init` evaluates: `pages` pages that the memory grows by,
  * whose first words hold the pointer, 16 bytes in, and the end of the first
  * region, `end` bytes in; `more` writes a variant's own words at the first
@@ -170,7 +229,7 @@ const rounded = k => if_(eq(k, n(0n)), n(8n), and(add(k, n(7n)), n(0xFFFF_FFF8n)
 const startedWith = (pages, end, more) => let_('first', memoryOf('grow', [n(pages)]), g =>
     if_(eq(g, n(-1n)), outOfMemory, if_(lt(g, n(lastPage - pages + 1n)),
         let_('at', mul(g, n(0x1_0000n)), at =>
-            let_('top.set', memoryOf('store32', [at, add(at, n(16n))]), () =>
+            let_('top.set', memoryOf('store32', [at, add(at, n(0x10n))]), () =>
                 let_('end.set', memoryOf('store32', [add(at, n(4n)), add(at, n(end))]), () => more(at, g)))),
         outOfMemory)))
 
@@ -207,6 +266,195 @@ const growth = (need, region, more) => [
 ]
 
 /**
+ * On leave of the current region for a new one at `at`: write `blocks_end`
+ * and `next` into that region's walk record, zero the 16-byte header at
+ * `at`, set `current_region`, set `top` to `at+0x10`, then `then`.
+ *
+ * @type {(meta: Term, at: Term, then: Term) => Term}
+ */
+const openRegion = (meta, at, then) =>
+    let_('top', memoryOf('load32', [state]), top =>
+        let_('cur', memoryOf('load32', [or(meta, n(8n))]), cur =>
+            // `eq(cur, 0)` false refines `cur` to `int(1, 2^32-1)`; `add` then
+            // overflows `u(32)`. `rec` and `at` are page-aligned, so field
+            // offsets are `or` (keeps Memory addresses a `u(32)`).
+            let_('rec', if_(eq(cur, n(0n)), meta, cur), rec =>
+                let_('blocks', memoryOf('store32', [or(rec, n(4n)), top]), () =>
+                    let_('link', memoryOf('store32', [rec, at]), () =>
+                        let_('z0', memoryOf('store64', [at, n(0n)]), () =>
+                            let_('z1', memoryOf('store64', [or(at, n(8n)), n(0n)]), () =>
+                                let_('curr', memoryOf('store32', [or(meta, n(8n)), at]), () =>
+                                    let_('restart', memoryOf('store32', [state, or(at, n(0x10n))]), () => then)))))))))
+
+/**
+ * `enter` / `leave` / `recover` for `meta`: depth in bits 0–30 of
+ * `depthAt`, pending in bit 31, and a birth-mark stack of admit counters
+ * (NaNVM `free_born` shape). H4a clears pending at depth 0 and does not
+ * recount; `recover` revokes live slots whose admit id is greater than the
+ * popped mark.
+ *
+ * @type {(meta: Term) => readonly (readonly [string, Fn])[]}
+ */
+const enterLeaveRecover = meta => {
+    // meta is page-aligned; keep mark/root field addresses as `u(32)` with `or`.
+    const admitsAt = or(meta, n(0x18n))
+    const marksLenAt = or(meta, n(0x1Cn))
+    // marks sit after the root slots: 0x20 + rootsCapacity * 0x10 = 0xFC00.
+    const marksBase = or(meta, n(0xFC00n))
+    const rootsFreeAt = or(meta, n(0xCn))
+    const rootsLiveAt = or(meta, n(0x14n))
+    const rootsBase = or(meta, n(0x20n))
+    /** @type {(slot: Term, gen: Term, index: Term) => Term} */
+    const freeSlot = (slot, gen, index) => if_(eq(gen, n(0xFFFFn)),
+        make([]),
+        let_('bumped', memoryOf('store32', [or(slot, n(8n)), add(gen, n(1n))]), () =>
+            let_('linked', memoryOf('store32', [or(slot, n(0xCn)), memoryOf('load32', [rootsFreeAt])]), () =>
+                memoryOf('store32', [rootsFreeAt, index]))))
+    /**
+     * Revoke live slots with admit id greater than `mark`, then `then`.
+     *
+     * @type {(mark: Term, then: Term) => Term}
+     */
+    const revokeSlots = (mark, then) =>
+        loop('revoke', [['i', int(0n, rootsCapacity), n(0n)]], i =>
+            if_(lt(i, n(rootsCapacity)),
+                let_('slot', and(add(rootsBase, shl(i, n(4n))), n(0xFFFF_FFFFn)), slot =>
+                    let_('b', memoryOf('load64', [slot]), b =>
+                        if_(eq(b, n(0n)),
+                            next('revoke', [['i', add(i, n(1n))]]),
+                            let_('admit', memoryOf('load32', [or(slot, n(0xCn))]), admit =>
+                                if_(le(admit, mark),
+                                    next('revoke', [['i', add(i, n(1n))]]),
+                                    let_('gen', and(memoryOf('load32', [or(slot, n(8n))]), n(0xFFFFn)), gen =>
+                                        let_('cleared', memoryOf('store64', [slot, n(0n)]), () =>
+                                            let_('live', memoryOf('load32', [rootsLiveAt]), live =>
+                                                if_(eq(live, n(0n)), misuse('no live root'),
+                                                    let_('dropped', memoryOf('store32', [rootsLiveAt, sub(live, n(1n))]), () =>
+                                                        let_('freed', freeSlot(slot, gen, i), () =>
+                                                            next('revoke', [['i', add(i, n(1n))]])))))))))))),
+                then))
+    /** @type {(d: Term, depth: Term) => Term} */
+    const bumpDepth = (d, depth) => memoryOf('store32', [depthAt,
+        or(and(d, n(0x8000_0000n)), and(add(depth, n(1n)), n(0x7FFF_FFFFn)))])
+    /** @type {(d: Term, after: Term) => Term} */
+    const storeDepth = (d, after) => if_(eq(after, n(0n)),
+        memoryOf('store32', [depthAt, n(0n)]),
+        memoryOf('store32', [depthAt, or(and(d, n(0x8000_0000n)), after)]))
+    /** @type {(after: Term) => Term} */
+    const storeRecoverDepth = after => memoryOf('store32', [depthAt,
+        if_(eq(after, n(0n)), n(0n), or(n(0x8000_0000n), after))])
+    /** @type {(d: Term) => Term} */
+    const enterBody = d => let_('depth', and(d, n(0x7FFF_FFFFn)), depth =>
+        if_(eq(depth, n(0x7FFF_FFFFn)), misuse('a depth past 31 bits'),
+            let_('len', memoryOf('load32', [marksLenAt]), len =>
+                if_(eq(len, n(marksCapacity)), misuse('a mark stack past capacity'),
+                    let_('pushed', memoryOf('store32', [
+                        and(or(marksBase, shl(len, n(2n))), n(0xFFFF_FFFFn)),
+                        memoryOf('load32', [admitsAt]),
+                    ]), () =>
+                        let_('counted', memoryOf('store32', [
+                            marksLenAt,
+                            and(add(len, n(1n)), n(0xFFFF_FFFFn)),
+                        ]), () => bumpDepth(d, depth)))))))
+    /** @type {(d: Term) => Term} */
+    const leaveBody = d => let_('depth', and(d, n(0x7FFF_FFFFn)), depth =>
+        if_(eq(depth, n(0n)), misuse('leave at depth 0'),
+            let_('len', memoryOf('load32', [marksLenAt]), len =>
+                if_(eq(len, n(0n)), misuse('leave at depth 0'),
+                    let_('popped', memoryOf('store32', [marksLenAt, sub(len, n(1n))]), () =>
+                        storeDepth(d, sub(depth, n(1n))))))))
+    /** @type {(d: Term) => Term} */
+    const recoverBody = d => let_('depth', and(d, n(0x7FFF_FFFFn)), depth =>
+        let_('len', memoryOf('load32', [marksLenAt]), len =>
+            if_(eq(len, n(0n)),
+                memoryOf('store32', [depthAt, n(0n)]),
+                let_('idx', sub(len, n(1n)), idx =>
+                    let_('mark', memoryOf('load32', [and(or(marksBase, shl(idx, n(2n))), n(0xFFFF_FFFFn))]), mark =>
+                        let_('popped', memoryOf('store32', [marksLenAt, idx]), () =>
+                            if_(eq(depth, n(0n)),
+                                revokeSlots(mark, memoryOf('store32', [depthAt, n(0n)])),
+                                revokeSlots(mark, storeRecoverDepth(sub(depth, n(1n)))))))))))
+    return [
+        ['enter', fn([], unit, () => let_('d', memoryOf('load32', [depthAt]), enterBody))],
+        ['leave', fn([], unit, () => let_('d', memoryOf('load32', [depthAt]), leaveBody))],
+        ['recover', fn([], unit, () => let_('d', memoryOf('load32', [depthAt]), recoverBody))],
+    ]
+}
+
+/**
+ * `root` / `park` / `unroot` for the root table on `meta`: one slot table;
+ * `root` admits IR boxes whose tag bits 32–47 are 0 (until H4d); `park`
+ * admits any non-zero opaque box; a handle packs index and generation.
+ *
+ * @type {(meta: Term) => readonly (readonly [string, Fn])[]}
+ */
+const rootFns = meta => {
+    const rootsFreeAt = or(meta, n(0xCn))
+    const rootsLiveAt = or(meta, n(0x14n))
+    const rootsBase = or(meta, n(0x20n))
+    /** @type {(slot: Term, gen: Term, index: Term) => Term} */
+    const freeSlot = (slot, gen, index) => if_(eq(gen, n(0xFFFFn)),
+        make([]),
+        let_('bumped', memoryOf('store32', [or(slot, n(8n)), add(gen, n(1n))]), () =>
+            let_('linked', memoryOf('store32', [or(slot, n(0xCn)), memoryOf('load32', [rootsFreeAt])]), () =>
+                memoryOf('store32', [rootsFreeAt, index]))))
+    /** @type {(slot: Term, gen: Term, index: Term, b: Term) => Term} */
+    const afterDrop = (slot, gen, index, b) => let_('freed', freeSlot(slot, gen, index), () => b)
+    /** @type {(slot: Term, gen: Term, index: Term, b: Term, live: Term) => Term} */
+    const afterLive = (slot, gen, index, b, live) => if_(eq(live, n(0n)), misuse('no live root'),
+        let_('dropped', memoryOf('store32', [rootsLiveAt, sub(live, n(1n))]), () => afterDrop(slot, gen, index, b)))
+    /** @type {(slot: Term, gen: Term, index: Term, b: Term) => Term} */
+    const afterClear = (slot, gen, index, b) => let_('live', memoryOf('load32', [rootsLiveAt]), live =>
+        afterLive(slot, gen, index, b, live))
+    /** @type {(slot: Term, gen: Term, index: Term, b: Term, h: Term) => Term} */
+    const afterGen = (slot, gen, index, b, h) => if_(eq(gen, shr(h, n(16n))),
+        let_('cleared', memoryOf('store64', [slot, n(0n)]), () => afterClear(slot, gen, index, b)),
+        misuse('a stale handle'))
+    /** @type {(slot: Term, index: Term, b: Term, h: Term) => Term} */
+    const afterBox = (slot, index, b, h) => if_(eq(b, n(0n)), misuse('a stale handle'),
+        let_('gen', and(memoryOf('load32', [or(slot, n(8n))]), n(0xFFFFn)), gen => afterGen(slot, gen, index, b, h)))
+    /** @type {(index: Term, h: Term) => Term} */
+    const afterIndex = (index, h) => if_(lt(index, n(rootsCapacity)),
+        let_('slot', and(add(rootsBase, shl(index, n(4n))), n(0xFFFF_FFFFn)), slot =>
+            let_('b', memoryOf('load64', [slot]), b => afterBox(slot, index, b, h))),
+        misuse('a stale handle'))
+    const admitsAt = or(meta, n(0x18n))
+    /** @type {(free: Term, b: Term) => Term} */
+    const takeSlot = (free, b) =>
+        let_('slot', and(add(rootsBase, shl(free, n(4n))), n(0xFFFF_FFFFn)), slot =>
+            let_('gen', and(memoryOf('load32', [or(slot, n(8n))]), n(0xFFFFn)), gen =>
+                let_('rest', memoryOf('load32', [or(slot, n(0xCn))]), rest =>
+                    let_('admits', memoryOf('load32', [admitsAt]), admits =>
+                        if_(eq(admits, n(0xFFFF_FFFFn)), misuse('an admit count past 32 bits'),
+                            let_('next', add(admits, n(1n)), nextAdmit =>
+                                let_('boxed', memoryOf('store64', [slot, b]), () =>
+                                    let_('born', memoryOf('store32', [or(slot, n(0xCn)), nextAdmit]), () =>
+                                        let_('advanced', memoryOf('store32', [admitsAt, nextAdmit]), () =>
+                                            let_('popped', memoryOf('store32', [rootsFreeAt, rest]), () =>
+                                                let_('live', memoryOf('load32', [rootsLiveAt]), live =>
+                                                    if_(lt(live, n(0xFFFF_FFFFn)),
+                                                        let_('counted', memoryOf('store32', [rootsLiveAt, add(live, n(1n))]), () =>
+                                                            or(shl(gen, n(16n)), free)),
+                                                        misuse('a live root count past 32 bits')))))))))))))
+    /** @type {(free: Term, b: Term) => Term} */
+    const afterFree = (free, b) => if_(eq(free, n(freeSentinel)), misuse('no free root'),
+        if_(lt(free, n(rootsCapacity)), takeSlot(free, b), misuse('no free root')))
+    /** @type {(b: Term) => Term} */
+    const admit = b => let_('free', memoryOf('load32', [rootsFreeAt]), free => afterFree(free, b))
+    return [
+        ['root', fn([['b', box]], handle, b =>
+            if_(eq(b, n(0n)), misuse('not a box'),
+                if_(eq(and(shr(b, n(32n)), n(0xFFFFn)), n(0n)),
+                    admit(b),
+                    misuse('not a box'))))],
+        ['park', fn([['b', box]], handle, b =>
+            if_(eq(b, n(0n)), misuse('not a box'), admit(b)))],
+        ['unroot', fn([['h', handle]], box, h =>
+            let_('index', and(h, n(0xFFFFn)), index => afterIndex(index, h)))],
+    ]
+}
+
+/**
  * The pages that the release arena's full region takes for a block of `k`
  * bytes: those that hold it, or, where the region ends where the memory
  * does, those that hold the bytes past its end, since new pages extend it.
@@ -218,24 +466,28 @@ const releaseNeed = k =>
         let_('end', memoryOf('load32', [endAt]), end =>
             // the bytes past the region's end: more than 0, since the region is full, and at most the request, since
             // the pointer is never past the end
+            // A new region keeps a 16-byte walk header, so the non-extend path
+            // asks for those too.
             let_('over', sub(add(memoryOf('load32', [state]), s), end), over =>
                 shr(add(if_(eq(end, mul(memoryOf('size', []), n(0x1_0000n))),
                     if_(lt(n(0n), over), if_(le(over, s), over, outOfMemory), outOfMemory),
-                    s), n(0xFFFFn)), n(16n)))))
+                    add(s, n(0x10n))), n(0xFFFFn)), n(16n)))))
 
 /**
  * The release arena's region of the pages from `g` to `last`: they extend
  * the pointer's region where they follow it, and start a new region
- * elsewhere, whose pointer is their start.
+ * elsewhere, whose pointer is 16 bytes into their start.
  *
  * @type {(g: Term, c: Term, last: Term, then: Term) => Term}
  */
 const releaseRegion = (g, c, last, then) =>
-    let_('at', mul(g, n(0x1_0000n)), at =>
-        let_('stop', mul(last, n(0x1_0000n)), stop =>
+    // mask to `u(32)`: `g`/`last` are page indices whose product type still
+    // admits `0x1_0000 * 0x1_0000`, which Memory refuses as an address.
+    let_('at', and(mul(g, n(0x1_0000n)), n(0xFFFF_FFFFn)), at =>
+        let_('stop', and(mul(last, n(0x1_0000n)), n(0xFFFF_FFFFn)), stop =>
             let_('placed', if_(eq(at, memoryOf('load32', [endAt])),
                 memoryOf('store32', [endAt, stop]),
-                let_('restart', memoryOf('store32', [state, at]), () => memoryOf('store32', [endAt, stop]))),
+                openRegion(releaseMeta, at, memoryOf('store32', [endAt, stop]))),
                 () => then)))
 
 /**
@@ -248,7 +500,8 @@ const releaseRegion = (g, c, last, then) =>
  */
 export const module = {
     imports: [memory],
-    constants: [['state', { type: stateAt, value: startedWith(1n, 0x1_0000n, at => at) }]],
+    constants: [['state', { type: stateAt, value: startedWith(2n, 0x1_0000n, at =>
+        metaStarted(add(at, n(0x1_0000n)), at)) }]],
     functions: [
         // `place` is the bump; `alloc` wraps it so a linked counts:`new` mark
         // stays on the export that only a seal calls, while grown/taken retry here.
@@ -264,8 +517,10 @@ export const module = {
         ['dup', fn([['p', address]], unit, () => make([]))],
         ['drop', fn([['p', address]], bool, () => false_)],
         ['free', fn([['p', address]], unit, () => misuse('free in the release arena, where no drop releases a block'))],
+        ...rootFns(releaseMeta),
+        ...enterLeaveRecover(releaseMeta),
     ],
-    exports: ['alloc', 'dup', 'drop', 'free'],
+    exports: ['alloc', 'dup', 'drop', 'free', 'root', 'park', 'unroot', 'enter', 'leave', 'recover'],
 }
 
 /** An address that no block of the debug arena has. */
@@ -314,7 +569,7 @@ const markStart = p => let_('word', wordOf(memoryOf('load32', [entryOf(p)]), p),
  */
 const headerOf = (p, body) =>
     if_(eq(and(p, n(7n)), n(0n)),
-        if_(lt(p, add(state, n(32n))), notBlock,
+        if_(lt(p, add(state, n(0x20n))), notBlock,
             let_('bitmap', memoryOf('load32', [entryOf(p)]), bitmap =>
                 if_(eq(bitmap, n(0n)), notBlock,
                     if_(eq(and(shr(memoryOf('load32', [wordOf(bitmap, p)]), bitOf(p)), n(1n)), n(0n)), notBlock,
@@ -329,20 +584,22 @@ const headerOf = (p, body) =>
  *
  * @type {(k: Term) => Term}
  */
-const countedNeed = k => let_('held', shr(add(rounded(k), n(16n + 0xFFFFn)), n(16n)), h => add(h, shr(add(h, n(31n)), n(5n))))
+const countedNeed = k => let_('held', shr(add(rounded(k), n(0x10n + 0xFFFFn)), n(16n)), h => add(h, shr(add(h, n(31n)), n(5n))))
 
 /**
  * The debug arena's region of the pages from `g` to `last`: always a new
  * one, since its tail keeps the bitmaps of its pages, a KiB each, from
  * `last * 0xFC00 + g * 0x400` on, where the region ends. `paged` writes
- * their addresses into the directory.
+ * their addresses into the directory. The new region's blocks start 16
+ * bytes in.
  *
  * @type {(g: Term, c: Term, last: Term, then: Term) => Term}
  */
 const countedRegion = (g, c, last, then) =>
     let_('paged', call('self', 'paged', [g, last]), () =>
-        let_('restart', memoryOf('store32', [state, mul(g, n(0x1_0000n))]), () =>
-            let_('ended', memoryOf('store32', [endAt, add(mul(last, n(0xFC00n)), shl(g, n(10n)))]), () => then)))
+        let_('at', and(mul(g, n(0x1_0000n)), n(0xFFFF_FFFFn)), at =>
+            openRegion(countedMeta, at,
+                let_('ended', memoryOf('store32', [endAt, add(mul(last, n(0xFC00n)), shl(g, n(10n)))]), () => then))))
 
 /**
  * Writes the address of each page's bitmap into the directory, for the
@@ -376,7 +633,8 @@ export const counted = {
     // the state's page holds the first region, with the page's bitmap in its last KiB, and the directory's entry for it
     constants: [['state', { type: countedStateAt, value: startedWith(countedPages, 0xFC00n, (at, g) =>
         let_('live.set', memoryOf('store32', [add(at, n(8n)), n(0n)]), () =>
-            let_('paged', memoryOf('store32', [add(add(at, n(0x1_0000n)), shl(g, n(2n))), add(at, n(0xFC00n))]), () => at))) }]],
+            let_('paged', memoryOf('store32', [add(add(at, n(0x1_0000n)), shl(g, n(2n))), add(at, n(0xFC00n))]), () =>
+                metaStarted(add(at, n(0x5_0000n)), at)))) }]],
     functions: [
         // `place` is the bump; `alloc` wraps it so a linked counts:`new` mark
         // stays on the export that only a seal calls, while grown/taken retry here.
@@ -385,15 +643,15 @@ export const counted = {
                 let_('top', memoryOf('load32', [state]), top =>
                     // the pointer is never past the arena's last byte, so the block after its 16 bytes is a `u(32)`
                     if_(le(top, n(0xFFFF_0000n)),
-                        let_('next', add(add(top, n(16n)), s), next =>
+                        let_('next', add(add(top, n(0x10n)), s), next =>
                             if_(le(next, memoryOf('load32', [endAt])),
                                 let_('moved', memoryOf('store32', [state, next]), () =>
                                     let_('sized', memoryOf('store64', [top, k]), () =>
                                         let_('headed', memoryOf('store64', [add(top, n(8n)), or(n(1n), shl(t, n(40n)))]), () =>
-                                            let_('started', markStart(add(top, n(16n))), () =>
+                                            let_('started', markStart(add(top, n(0x10n))), () =>
                                                 let_('live', memoryOf('load32', [liveAt]), live =>
                                                     if_(lt(live, n(0xFFFF_FFFFn)),
-                                                        let_('counted', memoryOf('store32', [liveAt, add(live, n(1n))]), () => add(top, n(16n))),
+                                                        let_('counted', memoryOf('store32', [liveAt, add(live, n(1n))]), () => add(top, n(0x10n))),
                                                         misuse('a count past 32 bits'))))))),
                                 call('self', 'grown', [t, k]))),
                         misuse('a pointer past the arena')))))],
@@ -414,10 +672,12 @@ export const counted = {
                 let_('mark', sub(at, n(4n)), mark =>
                     if_(eq(memoryOf('load32', [mark]), n(0n)), memoryOf('store32', [mark, n(1n)]), misuse('a second free'))),
                 misuse('free of a live block'))))],
+        ...rootFns(countedMeta),
+        ...enterLeaveRecover(countedMeta),
         ['live', fn([], u(32), () => memoryOf('load32', [liveAt]))],
         // the type is the header word's sixth byte, bits 40 to 47
         ['type_of', fn([['p', address]], type, p => headerOf(p, at =>
             if_(eq(memoryOf('load32', [at]), n(0n)), misuse('count of 0'), memoryOf('load8', [add(at, n(5n))]))))],
     ],
-    exports: ['alloc', 'dup', 'drop', 'free', 'live', 'type_of'],
+    exports: ['alloc', 'dup', 'drop', 'free', 'root', 'park', 'unroot', 'enter', 'leave', 'recover', 'live', 'type_of'],
 }

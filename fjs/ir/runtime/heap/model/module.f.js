@@ -5,37 +5,32 @@
  * operations: every address that the arena answers must be the model's,
  * and in debug every count. It keeps what the arena keeps in its state
  * words, and the memory's size in pages, which the arena reads by growing
- * it.
+ * it. H4a adds depth/pending, a meta page with the root table, and a
+ * 16-byte walk header on later regions.
  *
- * - **`start`** is `init`: it grows the memory by a page, where the state
- *   words come first and the first region's blocks start 16 bytes in.
+ * - **`start`** is `init`: it grows the memory by two pages (six in
+ *   debug), where the state words come first and the first region's
+ *   blocks start 16 bytes in; the meta / root table lives on the last
+ *   init page.
  * - **`alloc`** rounds a size up to 8 bytes and moves the pointer past the
  *   block. Where the region is full, the memory grows by the larger of the
  *   request and 16 pages, or by the request alone where the host refuses
  *   that. New pages that follow the region extend it; elsewhere they start
- *   a new region, and the old one's tail is left.
- * - **`other`** is another allocator that grows the memory, as NaNVM does,
- *   so that the arena's next pages do not follow its region.
- * - **The arena uses no byte past `0xFFFF_0000`**, and a growth that the
- *   host refuses or that reaches past it is out of memory, `null`.
- * - **The debug arena**, {@link Counted}, keeps 16 bytes before each block,
- *   and each block by its address, a map from offset to block: the size
- *   that `alloc` was asked for, the type, the count and whether a `free`
- *   took it, with how many blocks have a count above 0. `dup`, `drop`,
- *   `free` and `typeOf` answer `null` where the debug arena traps, which is
- *   wherever no block starts.
- * - **The debug arena's pages.** Its `init` takes five pages: the state's,
- *   whose last KiB is the bitmap of block starts of the first region, and
- *   four for the directory of bitmaps. Each later region keeps a KiB of
- *   bitmap per page in its tail, so it takes a page more for each 32 that
- *   its block needs, ends where the bitmaps start, and is always new.
+ *   a new region with a 16-byte header (blocks at `at+0x10`), and the old
+ *   one's tail is left.
+ * - **`root` / `park` / `unroot`**: one slot table; `root` admits boxes
+ *   whose bits 32–47 are 0; `park` admits any non-zero opaque box; each
+ *   admission stamps a monotonic admit id.
+ * - **`enter` / `leave` / `recover`**: depth, pending, and an admit birth
+ *   mark stack (NaNVM `free_born` shape); no recount body.
  *
  * @module
  *
- * @import { Arena, Block, Counted } from './types.ts'
+ * @import { Arena, Block, Counted, RootSlot } from './types.ts'
  */
 
-import { at as entryAt, empty, setReplace } from '../../../../types/ordered_map/module.f.js'
+import { fold } from '../../../../types/list/module.f.js'
+import { at as entryAt, empty, entries, setReplace } from '../../../../types/ordered_map/module.f.js'
 
 /** The bytes of a page. */
 const page = /** @type {const} */ (0x1_0000)
@@ -49,11 +44,23 @@ const chunk = /** @type {const} */ (16)
 /** The bytes that the debug arena keeps before each block: the size word, then the header. */
 const header = /** @type {const} */ (16)
 
-/** The pages that the debug arena's `init` takes: the state's, and four for the directory. */
-const countedPages = /** @type {const} */ (5)
+/** The pages that the release arena's `init` takes: the state's, and one for meta/roots. */
+const releasePages = /** @type {const} */ (2)
+
+/** The pages that the debug arena's `init` takes: the state's, four for the directory, one for meta. */
+const countedPages = /** @type {const} */ (6)
 
 /** The bytes of a page's bitmap of block starts, which the debug arena keeps in the tail of the page's region. */
 const bitmap = /** @type {const} */ (0x400)
+
+/** Mark-stack capacity on the meta page (u32 entries after the root slots). */
+const marksCapacity = /** @type {const} */ (0x100)
+
+/** Root-table slot count: `(0x1_0000 - 0x20 - marksCapacity * 4) / 0x10`. */
+const rootsCapacity = /** @type {const} */ (0xFBE)
+
+/** Free-list sentinel: no next free slot. */
+const freeSentinel = /** @type {const} */ (0xFFFF_FFFF)
 
 /** `n` rounded up to 8, and 0 to 8 too, so that each block has an address of its own. @type {(n: number) => number} */
 export const round = n => n === 0 ? 8 : n + 7 - (n + 7) % 8
@@ -72,16 +79,30 @@ const grow = (pages, most, k) => pages + k <= most ? pages : null
 
 /**
  * The arena that `init` makes in a memory of `pages` pages, which the host
- * lets grow to `most`: its state at the start of a new page, and its first
- * region the rest of that page. `null` where the memory cannot grow.
+ * lets grow to `most`: its state at the start of a new page, its first
+ * region the rest of that page, and a meta page after. `null` where the
+ * memory cannot grow by two pages before the last.
  *
  * @type {(pages: number, most: number) => Arena | null}
  */
 export const start = (pages, most) => {
-    const g = grow(pages, most, 1)
-    if (g === null || g >= lastPage) { return null }
+    const g = grow(pages, most, releasePages)
+    if (g === null || g + releasePages > lastPage) { return null }
     const state = g * page
-    return { pages: pages + 1, most, state, top: state + 16, end: state + page }
+    return {
+        pages: pages + releasePages,
+        most,
+        state,
+        top: state + 16,
+        end: state + page,
+        depth: 0,
+        pending: false,
+        admits: 0,
+        marks: [],
+        rootsFree: 0,
+        rootsLive: 0,
+        roots: empty,
+    }
 }
 
 /**
@@ -97,8 +118,8 @@ const fit = (a, size) => {
 
 /**
  * The arena after a full region took `k` new pages from page `g` on: they
- * extend the region where they follow it, and start a new one elsewhere.
- * `null` where they reach past the last page.
+ * extend the region where they follow it, and start a new one elsewhere
+ * with a 16-byte walk header. `null` where they reach past the last page.
  *
  * @type {(a: Arena, g: number, k: number) => Arena | null}
  */
@@ -107,7 +128,7 @@ const taken = (a, g, k) => {
     if (g >= lastPage || last > lastPage) { return null }
     const at = g * page
     const end = last * page
-    return at === a.end ? { ...a, end } : { ...a, top: at, end }
+    return at === a.end ? { ...a, end } : { ...a, top: at + 16, end }
 }
 
 /**
@@ -148,11 +169,12 @@ const placedBy = grown => (a, size) => {
 /**
  * The pages that a full region of the release arena takes for `size`
  * bytes: those that hold them, or, where the region ends where the memory
- * does, those that hold the bytes past its end, since new pages extend it.
+ * does, those that hold the bytes past its end, since new pages extend it;
+ * elsewhere a new region also needs its 16-byte walk header.
  *
  * @type {(a: Arena, size: number) => number}
  */
-const releaseNeed = (a, size) => pagesOf(a.end === a.pages * page ? a.top + size - a.end : size)
+const releaseNeed = (a, size) => pagesOf(a.end === a.pages * page ? a.top + size - a.end : size + 16)
 
 /** The release arena's {@link placedBy}. */
 const placed = placedBy(grownBy(releaseNeed, taken))
@@ -171,15 +193,16 @@ const countedNeed = size => {
 
 /**
  * The debug arena after a full region took `k` new pages from page `g` on:
- * always a new region, which ends where the bitmaps of its pages start, a
- * KiB each. `null` where they reach past the last page.
+ * always a new region with a 16-byte walk header, which ends where the
+ * bitmaps of its pages start, a KiB each. `null` where they reach past the
+ * last page.
  *
  * @type {(a: Arena, g: number, k: number) => Arena | null}
  */
 const countedTaken = (a, g, k) => {
     const last = g + k
     if (g >= lastPage || last > lastPage) { return null }
-    return { ...a, top: g * page, end: last * page - k * bitmap }
+    return { ...a, top: g * page + 16, end: last * page - k * bitmap }
 }
 
 /** The debug arena's {@link placedBy}. */
@@ -205,9 +228,9 @@ export const other = (a, k) => grow(a.pages, a.most, k) === null ? a : { ...a, p
 /**
  * The debug arena that `init` makes in a memory of `pages` pages, which the
  * host lets grow to `most`, with no blocks: its state at the start of the
- * first of five new pages, its first region the rest of that page but for
- * the page's bitmap, and its directory the other four. `null` where the
- * memory cannot grow by five pages before the last.
+ * first of six new pages, its first region the rest of that page but for
+ * the page's bitmap, its directory the next four, and meta the sixth.
+ * `null` where the memory cannot grow by six pages before the last.
  *
  * @type {(pages: number, most: number) => Counted | null}
  */
@@ -215,7 +238,24 @@ export const startCounted = (pages, most) => {
     const g = grow(pages, most, countedPages)
     if (g === null || g + countedPages > lastPage) { return null }
     const state = g * page
-    return { arena: { pages: pages + countedPages, most, state, top: state + 16, end: state + page - bitmap }, live: 0, blocks: empty }
+    return {
+        arena: {
+            pages: pages + countedPages,
+            most,
+            state,
+            top: state + 16,
+            end: state + page - bitmap,
+            depth: 0,
+            pending: false,
+            admits: 0,
+            marks: [],
+            rootsFree: 0,
+            rootsLive: 0,
+            roots: empty,
+        },
+        live: 0,
+        blocks: empty,
+    }
 }
 
 /**
@@ -284,4 +324,118 @@ export const free = (c, p) => {
 export const typeOf = (c, p) => {
     const b = block(c, p)
     return b === null || b.count === 0 ? null : b.t
+}
+
+/**
+ * Push the current admit counter as a birth mark and bump depth.
+ *
+ * @type {(a: Arena) => Arena | null}
+ */
+export const enter = a => a.depth === 0x7FFF_FFFF || a.marks.length === marksCapacity ? null
+    : { ...a, depth: a.depth + 1, marks: [...a.marks, a.admits] }
+
+/**
+ * Pop the birth mark without revoking; clear pending at depth 0.
+ *
+ * @type {(a: Arena) => Arena | null}
+ */
+export const leave = a => {
+    if (a.depth === 0 || a.marks.length === 0) { return null }
+    const depth = a.depth - 1
+    return {
+        ...a,
+        depth,
+        marks: a.marks.slice(0, -1),
+        pending: depth === 0 ? false : a.pending,
+    }
+}
+
+/**
+ * Revoke every live slot whose admit id is greater than the popped mark
+ * (NaNVM `free_born(mark+1..=…)`), pop depth, and mark pending — cleared
+ * again when the abandon is outermost.
+ *
+ * @type {(a: Arena) => Arena}
+ */
+export const recover = a => {
+    if (a.marks.length === 0) { return { ...a, pending: false } }
+    const mark = a.marks[a.marks.length - 1]
+    const depth = a.depth - 1
+    const revoked = fold((/** @type {readonly [string, RootSlot]} */ e) => (/** @type {Arena} */ acc) => {
+        const [key, slot] = e
+        if (slot.box === 0n || slot.admit === undefined || slot.admit <= mark) { return acc }
+        const nextGen = slot.gen === 0xFFFF ? slot.gen : slot.gen + 1
+        const freed = /** @type {RootSlot} */ ({ box: 0n, gen: nextGen, nextFree: acc.rootsFree })
+        return {
+            ...acc,
+            rootsFree: Number(key),
+            rootsLive: acc.rootsLive - 1,
+            roots: setReplace(key)(freed)(acc.roots),
+        }
+    })(a)(entries(a.roots))
+    return {
+        ...revoked,
+        depth,
+        marks: a.marks.slice(0, -1),
+        pending: depth === 0 ? false : true,
+    }
+}
+
+/**
+ * Admit `box` into the root table with the next admit id. `null` where the
+ * free list is empty or a counter would overflow.
+ *
+ * @type {(a: Arena, box: bigint) => readonly [Arena, number] | null}
+ */
+const admit = (a, box) => {
+    if (a.rootsFree === freeSentinel || a.rootsLive === 0xFFFF_FFFF || a.admits === 0xFFFF_FFFF) {
+        return null
+    }
+    const index = a.rootsFree
+    if (index < 0 || index >= rootsCapacity) { return null }
+    const slot = entryAt(`${index}`)(a.roots)
+    const gen = slot === null ? 0 : slot.gen
+    const freeNext = slot !== null && slot.box === 0n && slot.nextFree !== undefined
+        ? slot.nextFree
+        : (index + 1 < rootsCapacity ? index + 1 : freeSentinel)
+    const admits = a.admits + 1
+    const roots = setReplace(`${index}`)(/** @type {RootSlot} */ ({ box, gen, admit: admits }))(a.roots)
+    return [{ ...a, admits, rootsFree: freeNext, rootsLive: a.rootsLive + 1, roots }, (gen << 16) | index]
+}
+
+/**
+ * `root(box)`: admit an IR box whose bits 32–47 are 0. `null` on misuse.
+ *
+ * @type {(a: Arena, box: bigint) => readonly [Arena, number] | null}
+ */
+export const root = (a, box) => {
+    if (box === 0n) { return null }
+    if (((box >> 32n) & 0xFFFFn) !== 0n) { return null }
+    return admit(a, box)
+}
+
+/**
+ * `park(box)`: admit an opaque non-zero box with no IR tag check.
+ *
+ * @type {(a: Arena, box: bigint) => readonly [Arena, number] | null}
+ */
+export const park = (a, box) => box === 0n ? null : admit(a, box)
+
+/**
+ * `unroot(h)`: hand back the box of handle `h`, or `null` on a stale handle.
+ *
+ * @type {(a: Arena, h: number) => readonly [Arena, bigint] | null}
+ */
+export const unroot = (a, h) => {
+    const index = h & 0xFFFF
+    const want = (h >>> 16) & 0xFFFF
+    if (index >= rootsCapacity) { return null }
+    const slot = entryAt(`${index}`)(a.roots)
+    if (slot === null || slot.box === 0n || slot.gen !== want) { return null }
+    if (a.rootsLive === 0) { return null }
+    const box = slot.box
+    const nextGen = slot.gen === 0xFFFF ? slot.gen : slot.gen + 1
+    const freed = /** @type {RootSlot} */ ({ box: 0n, gen: nextGen, nextFree: a.rootsFree })
+    const roots = setReplace(`${index}`)(freed)(a.roots)
+    return [{ ...a, rootsFree: index, rootsLive: a.rootsLive - 1, roots }, box]
 }

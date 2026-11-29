@@ -1,7 +1,8 @@
 /**
  * What the model of the IR heap's bump arena ([module.f.js](./module.f.js))
  * keeps, in release and in debug, which its proof and the arena's host
- * proof read too.
+ * proof read too. H4a adds call depth, the pending-recount mark, and a
+ * bit-level root table (free-list head and live count).
  *
  * @module
  */
@@ -9,9 +10,23 @@
 import type { OrderedMap } from '../../../../types/ordered_map/types.ts'
 
 /**
+ * A root-table slot: the parked box bits and the generation in the handle.
+ * A live slot stamps `admit` (NaNVM-style birth id); a free slot keeps
+ * `box` 0 and `nextFree` as the free-list link.
+ */
+export type RootSlot = {
+    readonly box: bigint
+    readonly gen: number
+    readonly admit?: number
+    readonly nextFree?: number
+}
+
+/**
  * What the arena keeps: the memory's size in pages and the most that the
- * host lets it grow to, where its state words are, the pointer, and the end
- * of the region that the pointer is in.
+ * host lets it grow to, where its state words are, the pointer, the end of
+ * the region that the pointer is in, call depth, whether a recount is
+ * pending, the admit counter and enter mark stack, and the root table's
+ * free-list head and live count.
  */
 export type Arena = {
     readonly pages: number
@@ -19,6 +34,13 @@ export type Arena = {
     readonly state: number
     readonly top: number
     readonly end: number
+    readonly depth: number
+    readonly pending: boolean
+    readonly admits: number
+    readonly marks: readonly number[]
+    readonly rootsFree: number
+    readonly rootsLive: number
+    readonly roots: OrderedMap<RootSlot>
 }
 
 /**

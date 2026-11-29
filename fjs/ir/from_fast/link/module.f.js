@@ -354,7 +354,9 @@ export const linkHeap = heapModule => program => {
     const m = merged({
         prefix: linkedHeapName,
         redirect: module => module === 'Heap',
-        roots: [],
+        // Host brackets call these beside NaNVM enter/leave/recover; keep
+        // them even when the program body never names Heap.root/enter.
+        roots: ['enter', 'leave', 'recover', 'root', 'park', 'unroot'],
     })(heapModule, program)
     if (m[0] === 'error') { return m }
     // The Heap interface's alloc counts new; the arena bodies do not carry that
