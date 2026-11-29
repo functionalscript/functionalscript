@@ -143,7 +143,7 @@ both of which the data lowering knows
 derived `release` then drops each counted field and calls `free`. `enter`
 and `leave` count the program calls in progress, so that `recover` knows
 when no program frame is live
-([A caught throw](#a-caught-throw)). `root` and `unroot` keep the
+([A caught throw](#a-caught-throw)). `root`, `park`, and `unroot` keep the
 references that constants and the host hold, which the heap cannot see
 where they are ([The root table](#the-root-table)). The allocating client
 (today String's `block`) seals `tag` into the box; every heap dereference
