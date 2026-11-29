@@ -3,7 +3,7 @@
  * @import { BindingId, Block, Exit, Function as FastFunction, Loop, Operator, Statement, Value } from '../types.ts'
  */
 
-import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertNotNullish, assertStructurallySame } from '../../../asserts/module.f.js'
 import { binaryTags, unaryTags } from '../../../compiler/ast/module.f.js'
 import { intrinsicIds, staticIds } from '../../../edag/module.f.js'
 import { _expandObjectSpread, _expandSpread, _exposeOperands, _forwardReturns, liftReturns, liftValueReturns } from './module.f.js'
@@ -16,11 +16,6 @@ const other = /** @type {const} */ ({ kind: 'function', index: 0 })
 const id = () => ({ index: 0 })
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
-/** @type {<T>(value: T | null) => T} */
-const assertNotNull = value => {
-    assert(value !== null)
-    return value
-}
 /** @type {(exit: Exit, statements?: readonly Statement[]) => Block} */
 const body = (exit, statements = []) => ({ statements, exit })
 /** @type {(value: Value) => Block} */
@@ -75,7 +70,7 @@ export const proof = /** @type {const} */ ({
         const value = liftValueReturns(items, d, owner)
         assert(value.statement !== null)
         assertStructurallySame(indices(body(['yield', []], [value.statement])), [4, 5, 6, 10, 11])
-        assertStructurallySame(indices(body(['yield', []], [assertNotNull(liftValueReturns(items, d, owner, [], 0x100).statement)])), [4, 0x100, 0x101, 0x105, 0x106])
+        assertStructurallySame(indices(body(['yield', []], [assertNotNullish(liftValueReturns(items, d, owner, [], 0x100).statement)])), [4, 0x100, 0x101, 0x105, 0x106])
         const exposed = _exposeOperands(['.', ref(a), 'x', ['|()', [ref(b)]]], d, owner)
         assert(exposed.statement !== null)
         assertStructurallySame(collisions(body(['yield', []], [exposed.statement])), [])
