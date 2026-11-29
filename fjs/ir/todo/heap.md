@@ -40,7 +40,15 @@ it counts in a header and traps on misuse. Memory enters the IR as a
       two integers, or on its negation, narrows a local, and the emitter
       reads it in the narrower word, so the arena's pointer arithmetic
       needs no masks (2026-11-27, the card's recommended option; the
-      owner's answer is still open)
+      owner's answer is still open). Keep as shipped; formal rules below
+- [x] **H2b formal rules** — Lattice, sound transfer, and conservative
+      joins/loops for comparison-narrowing, written so the checker can be
+      checked against them; not a redesign of shipped H2b
+      ([comparison-refinement.md](../../../doc/sasha-gil/ir/comparison-refinement.md);
+      docs/spec alongside H3, 2026-11-28)
+- [x] **H2b transfer model** — Executable FunctionalScript lattice +
+      transfer beside the checker (`fjs/ir/check/refinement`), proofs vs
+      `compared` / join-loop conservatism; not a redesign of shipped H2b
 - [x] **H2c** — The Heap interface and the release arena, `module`, under
       `fjs/ir/runtime/heap`, in the IR's eDSL, with a plain FunctionalScript
       model and a host proof that runs both on the same seeded sequences
@@ -68,7 +76,8 @@ it counts in a header and traps on misuse. Memory enters the IR as a
       2026-11-28); a FunctionalScript model of the forms is proved
       against the IR on both arenas and on NaNVM
 - [ ] **H3c** — The crossing: a long IR string that crosses into NaNVM
-      becomes a NaNVM string, and the IR drops its reference
+      becomes a NaNVM string, and the IR drops its reference; plan and
+      handoff: [crossing.md](../../../doc/sasha-gil/ir/crossing.md)
 - [ ] **H3d** — The heap linked, the release arena by default and
       `counted` under `debug`, and measured against today's long path
 - [ ] **H3e** — benchmark.md's new rows, and what H3d's numbers change in
@@ -95,5 +104,11 @@ it counts in a header and traps on misuse. Memory enters the IR as a
   recover a caught throw, an experiment
 - [long-strings.md](../../../doc/sasha-gil/ir/long-strings.md): H3, the
   first client
+- [comparison-refinement.md](../../../doc/sasha-gil/ir/comparison-refinement.md):
+  formal H2b rules (lattice, transfer, joins/loops); executable model in
+  [`check/refinement`](../check/refinement/module.f.js)
 - [one-byte-strings.md](./one-byte-strings.md): long strings of 8-bit
   units, a String variant of their own, an experiment
+- [addressless-code-units.md](./addressless-code-units.md): close the
+  16-bit `addressless` trust hole after H3 measure (not a blocker for
+  H3c–H3e)
