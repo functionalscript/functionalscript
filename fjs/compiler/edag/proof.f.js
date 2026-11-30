@@ -1037,18 +1037,21 @@ export const proof = {
     },
     // A `const` or a parameter of a binding pattern is sugar over reads the
     // EDAG has: an object pattern's property an access of the source, an
-    // array pattern a spread of the source and accesses of the array it
-    // made, nested patterns reading through — no node of its own, and the
+    // array pattern the source itself if that is an array, a spread of it
+    // otherwise, and accesses of the array read, nested patterns reading
+    // through — no node of its own, and the
     // written form is the lowered one (spec/bindings/destructuring/README.md).
     destructuring: {
         lowered: () => {
             /** @type {Exp} */
             const source = ['{}', [[':', 'a', null], [':', '%', ['[]', [true, false]]]]]
             /** @type {Exp} */
-            const spread = ['[]', [['...', ['.', source, '%']]]]
+            const given = ['.', source, '%']
+            /** @type {Exp} */
+            const read = ['?:', ['instanceof', given, 'Array'], given, ['[]', [['...', given]]]]
             const graph = compile('const { a, "%": [c, d] } = { a: null, "%": [true, false] }; export default [a, c, d];').edag
-            expectEdag(graph, ['[]', [['.', source, 'a'], ['.', spread, 0], ['.', spread, 1]]])
-            // the hidden spread is one node, however many elements read it
+            expectEdag(graph, ['[]', [['.', source, 'a'], ['.', read, 0], ['.', read, 1]]])
+            // the hidden read is one node, however many elements read it
             assert(graph instanceof Array && graph[0] === '[]', graph)
             const [, second, third] = graph[1]
             assert(second instanceof Array && third instanceof Array, graph)
@@ -1070,27 +1073,28 @@ export const proof = {
                 ['=>', 1, [], ['[]', [['.', ['.', ['arg', 0], 'a'], 'b'], ['.', ['arg', 0], 'c']]]])
             // and one fixed parameter, whatever it binds
             expectEdag(compile('export default ([a], b, { c }) => [a, b, c];').edag,
-                ['=>', 3, [], ['[]', [['.', ['[]', [['...', ['arg', 0]]]], 0], ['arg', 1], ['.', ['arg', 2], 'c']]]])
+                ['=>', 3, [], ['[]', [['.', ['?:', ['instanceof', ['arg', 0], 'Array'], ['arg', 0], ['[]', [['...', ['arg', 0]]]]], 0], ['arg', 1], ['.', ['arg', 2], 'c']]]])
         },
         written: () => {
             /** @type {(source: string, expected: string) => void} */
             const writes = (source, expected) => assertEq(unwrap(tryModuleStringify(unresolved(unwrap(parse('')(source))).edag)), expected)
-            writes('const x = [1, 2]; const [a, b] = x; export default [b, a];', 'const $0=[...[1,2]];export default [$0[1],$0[0]];')
+            writes('const x = [1, 2]; const [a, b] = x; export default [b, a];', 'const $0=[1,2];const $1=$0 instanceof Array?$0:[...$0];export default [$1[1],$1[0]];')
             // Preserve the earlier property read before the array expansion.
             writes('const { a, "%": [c, d] } = { a: null, "%": [true, false] }; export default [a, c, d];',
-                'const $0={"a":null,"%":[true,false]};const $1=$0.a;const $2=[...$0["%"]];export default [$1,$2[0],$2[1]];')
-            writes('export default (...r) => { const [x, y] = r; return [y, x]; };', 'export default (...$0)=>{const $1=[...$0];return [$1[1],$1[0]];};')
-            writes('const x = {}; const {} = x; const [] = x; export default 1;', 'const $0={};const $1=$0.length;const $2=[...$0];export default 1;')
+                'const $0={"a":null,"%":[true,false]};const $1=$0.a;const $2=$0["%"];const $3=$2 instanceof Array?$2:[...$2];export default [$1,$3[0],$3[1]];')
+            writes('export default (...r) => { const [x, y] = r; return [y, x]; };', 'export default (...$0)=>{const $1=$0 instanceof Array?$0:[...$0];return [$1[1],$1[0]];};')
+            writes('const x = {}; const {} = x; const [] = x; export default 1;', 'const $0={};const $1=$0.length;const $2=$0 instanceof Array?$0:[...$0];export default 1;')
             // a parameter pattern's reads open the body, and an object
             // pattern's are accesses of the argument, which need no entry
-            writes('export default ([a, b], c) => [b, a, c];', 'export default ($0,$1)=>{const $2=[...$0];return [$2[1],$2[0],$1];};')
+            writes('export default ([a, b], c) => [b, a, c];', 'export default ($0,$1)=>{const $2=$0 instanceof Array?$0:[...$0];return [$2[1],$2[0],$1];};')
             writes('export default ({ a: { b }, c }) => [b, c];', 'export default ($0)=>[$0.a.b,$0.c];')
-            writes('export default ([]) => 0;', 'export default ($0)=>{const $1=[...$0];return 0;};')
+            writes('export default ([]) => 0;', 'export default ($0)=>{const $1=$0 instanceof Array?$0:[...$0];return 0;};')
             writes('export default ({}) => 0;', 'export default ($0)=>{const $1=$0.length;return 0;};')
         },
         // JavaScript's own semantics, which the two reads give: an array
-        // pattern runs through `GetIterator` as a spread does, so a string
-        // yields code points and a source that is not iterable fails; an
+        // pattern reads an array as it is and anything else through
+        // `GetIterator` as a spread does, so a string yields code points
+        // and a source that is not iterable fails; an
         // object pattern reads through `RequireObjectCoercible`, so a
         // nullish source fails and a primitive one owns nothing it names.
         semantics: () => {

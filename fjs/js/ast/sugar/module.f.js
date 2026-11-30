@@ -258,7 +258,19 @@ const expandedWith = stateTask => (plan, value, environment, alias, context, nex
             statements = [...statements, ...chosen.statements]
             count = chosen.next
         }
-        const made = establish(inner, plan.ids[Number(index)], spread ? ['array', [['...', selected]]] : selected, fallback === undefined && !spread && source === null && alias, count)
+        // An array pattern reads what it is given as an iterable: a copy
+        // of it, which fails for what cannot be iterated and takes a
+        // string by its characters. An array is read as it is: iterating
+        // one gives the elements its indices give, so the copy would be
+        // the same array again, made at every read of the pattern.
+        if (spread) {
+            const held = count
+            const given = reference(held)
+            statements = [...statements, ['define', held, selected, 'required']]
+            selected = ['?:', ['instanceof', given, 'Array'], given, ['array', [['...', given]]]]
+            count = count + 1
+        }
+        const made = establish(inner, plan.ids[Number(index)], selected, fallback === undefined && !spread && source === null && alias, count)
         inner = made.environment
         statements = [...statements, ...made.statements]
         count = made.next

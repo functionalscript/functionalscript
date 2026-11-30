@@ -354,7 +354,7 @@ export const proof = {
             // a module's variables: a module is a function, and its `let`,
             // its assignments and its captures follow a body's rules
             assertEq(stringifyModule(assertOk(parseFromTokens(tokenizeString('let a = 0; a = a + 1; export default a;')))), "[\"{}\",[[\":\",\"default\",[\"+\",0,1]]]]")
-            assertEq(stringifyModule(assertOk(parseFromTokens(tokenizeString('let [a] = [1]; export default a;')))), "[\"{}\",[[\":\",\"default\",[\".\",[\"[]\",[[\"...\",[\"[]\",[1]]]]],0]]]]")
+            assertEq(stringifyModule(assertOk(parseFromTokens(tokenizeString('let [a] = [1]; export default a;')))), "[\"{}\",[[\":\",\"default\",[\".\",[\"?:\",[\"instanceof\",[\"[]\",[1]],\"Array\"],[\"[]\",[1]],[\"[]\",[[\"...\",[\"[]\",[1]]]]]],0]]]]")
             assertEq(stringifyModule(assertOk(parseFromTokens(tokenizeString('let a = 0; a = a + 1; export const b = a; export default 1;')))), "[\"{}\",[[\":\",\"b\",[\"+\",0,1]],[\":\",\"default\",1]]]")
             assertEq(stringifyModule(assertOk(parseFromTokens(tokenizeString('let r = 0; export const f = () => r; export default 1;')))), "[\"{}\",[[\":\",\"default\",1],[\":\",\"f\",[\"=>\",0,[],0]]]]")
             assertEq(stringifyModule(assertOk(parseFromTokens(tokenizeString('let f = n => n ? f(n - 1) : 0; export default f;')))), "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"?:\",[\"arg\",0],[\"()\",[\"self\"],[[\"-\",[\"arg\",0],1]]],0]]]]]")
@@ -467,7 +467,7 @@ export const proof = {
             // does; the loop steps the one its block assigns
             const [tag7, value7] = parseFromTokens(tokenizeString('export default n => { let [a, b] = [1, n]; while (a < b) { a = a + 1; } return [a, b]; };'))
             assert(tag7 === 'ok')
-            assertEq(stringifyModule(value7), "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"[]\",[[\"()\",[\"=>\",1,[[\".\",[\"[]\",[[\"...\",[\"[]\",[1,[\"arg\",0]]]]]],1]],[\"?:\",[\"<\",[\"arg\",0],[\"frame\",0]],[\"()\",[\"self\"],[[\"+\",[\"arg\",0],1]]],[\"arg\",0]]],[[\".\",[\"[]\",[[\"...\",[\"[]\",[1,[\"arg\",0]]]]]],0]]],[\".\",[\"[]\",[[\"...\",[\"[]\",[1,[\"arg\",0]]]]]],1]]]]]]]")
+            assertEq(stringifyModule(value7), "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"[]\",[[\"()\",[\"=>\",1,[[\".\",[\"?:\",[\"instanceof\",[\"[]\",[1,[\"arg\",0]]],\"Array\"],[\"[]\",[1,[\"arg\",0]]],[\"[]\",[[\"...\",[\"[]\",[1,[\"arg\",0]]]]]]],1]],[\"?:\",[\"<\",[\"arg\",0],[\"frame\",0]],[\"()\",[\"self\"],[[\"+\",[\"arg\",0],1]]],[\"arg\",0]]],[[\".\",[\"?:\",[\"instanceof\",[\"[]\",[1,[\"arg\",0]]],\"Array\"],[\"[]\",[1,[\"arg\",0]]],[\"[]\",[[\"...\",[\"[]\",[1,[\"arg\",0]]]]]]],0]]],[\".\",[\"?:\",[\"instanceof\",[\"[]\",[1,[\"arg\",0]]],\"Array\"],[\"[]\",[1,[\"arg\",0]]],[\"[]\",[[\"...\",[\"[]\",[1,[\"arg\",0]]]]]]],1]]]]]]]")
             // a `const` after the loop holds the value the last round left,
             // a snapshot, which a later function captures as any `const`;
             // the variable itself it may not

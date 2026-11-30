@@ -4,7 +4,7 @@ use nanvm_lib::vm::unstable::{
     bigint_any, f64_any, property_item, spread_array, spread_item, spread_object, static_read,
     strict_eq, strict_ne, string_any, string_key,
 };
-use nanvm_lib::vm::{Any, IStaticFunction, Nullish, ToAny, ToArray, ToObject};
+use nanvm_lib::vm::{Any, Constructor, IStaticFunction, Nullish, ToAny, ToArray, ToObject};
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
@@ -42,16 +42,16 @@ pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     let _b57: Any<A> = (static_read(&runtime, "Object.entries"))?;
     let _b59: Any<A> = (Any::call(_b56.clone(), [(Any::call(_b57.clone(), [bigint_any(9)].to_array().to_any()))?].to_array().to_any()))?;
     let _b72: Any<A> = (static_read(&runtime, "Object.entries"))?;
-    let _b84: Any<A> = (static_read(&runtime, "Object.entries"))?;
     let _b86: Any<A> = (static_read(&runtime, "Object.entries"))?;
     let _b88: Any<A> = (static_read(&runtime, "Object.entries"))?;
     let _b90: Any<A> = (static_read(&runtime, "Object.entries"))?;
     let _b92: Any<A> = (static_read(&runtime, "Object.entries"))?;
+    let _b94: Any<A> = (static_read(&runtime, "Object.entries"))?;
     Ok([(string_key("default"), [[(strict_eq(_b4.clone(), _b0.clone()))?, _b5.clone(), (strict_eq(_b6.clone(), _b0.clone()))?, (strict_eq((Any::dot(_b22.clone(), string_any("alias")).end())?, _b1.clone()))?, (strict_ne(_b26.clone(), _b3.clone()))?, (strict_ne(_b26.clone(), _b30.clone()))?, (strict_eq((Any::dot(_b26.clone(), string_any("drop")).end())?, _b0.clone()))?, (strict_eq((Any::dot(_b26.clone(), string_any("alias")).end())?, _b1.clone()))?, (strict_eq(_b33.clone(), _b0.clone()))?].to_array().to_any(), (Any::dot((Any::call(_b72.clone(), [_b22.clone()].to_array().to_any()))?, string_any("map")).end_call(&runtime, || Ok([A::static_function(|_self, _args| {
-        let _b75: Any<A> = (spread_array([spread_item(_args.argument(0))?]))?;
-        Ok([(Any::dot(_b75.clone(), f64_any(0x0)).end())?, {
-            let _b77: Any<A> = (Any::dot(_b75.clone(), f64_any(0x3ff0000000000000)).end())?;
-            if Any::<A>::to_boolean(&(strict_eq(_b77.clone(), A::frame(_self)[0].clone()))?) { string_any("member") } else { _b77.clone() }
+        let _b77: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_args.argument(0), Constructor::Array))?) { _args.argument(0) } else { (spread_array([spread_item(_args.argument(0))?]))? };
+        Ok([(Any::dot(_b77.clone(), f64_any(0x0)).end())?, {
+            let _b79: Any<A> = (Any::dot(_b77.clone(), f64_any(0x3ff0000000000000)).end())?;
+            if Any::<A>::to_boolean(&(strict_eq(_b79.clone(), A::frame(_self)[0].clone()))?) { string_any("member") } else { _b79.clone() }
         }].to_array().to_any())
-    }, 1, [_b1.clone(), runtime.clone()].to_array(), Some("($1)=>{const $2=[...$1];return [$2[0],(()=>{const $3=$2[1];return $3===$0?\"member\":$3;})()];}")).to_any()].to_array().to_any())))?, (Any::call(_b84.clone(), [_b43.clone()].to_array().to_any()))?, (Any::call(_b86.clone(), [_b47.clone()].to_array().to_any()))?, [(Any::call(_b88.clone(), [_b51.clone()].to_array().to_any()))?, (Any::call(_b90.clone(), [_b55.clone()].to_array().to_any()))?, (Any::call(_b92.clone(), [_b59.clone()].to_array().to_any()))?].to_array().to_any(), _b0.clone()].to_array().to_any())].to_object().to_any())
+    }, 1, [_b1.clone(), runtime.clone()].to_array(), Some("($1)=>{const $2=$1 instanceof Array?$1:[...$1];return [$2[0],(()=>{const $3=$2[1];return $3===$0?\"member\":$3;})()];}")).to_any()].to_array().to_any())))?, (Any::call(_b86.clone(), [_b43.clone()].to_array().to_any()))?, (Any::call(_b88.clone(), [_b47.clone()].to_array().to_any()))?, [(Any::call(_b90.clone(), [_b51.clone()].to_array().to_any()))?, (Any::call(_b92.clone(), [_b55.clone()].to_array().to_any()))?, (Any::call(_b94.clone(), [_b59.clone()].to_array().to_any()))?].to_array().to_any(), _b0.clone()].to_array().to_any())].to_object().to_any())
 }
