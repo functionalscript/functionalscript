@@ -4,7 +4,7 @@
  * this module only spells those instructions and runtime operations.
  *
  * @module
- * @import { Block, Function as PreparedFunction, Memo, Statement, Value } from '../../js/ast/prepare/types.ts'
+ * @import { Block, Function as PreparedFunction, Memo, Statement, Value, While } from '../../js/ast/prepare/types.ts'
  * @import { BindingId, FunctionTarget, LoopTarget, Entry, Item, Key, Step, Operator } from '../../js/ast/types.ts'
  * @import { Options, Printed, Scope, Use, Uses, External } from './types.ts'
  * @import { _Context, _Descriptor, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Frame, _Names, _Output, _Task } from './private.ts'
@@ -837,7 +837,7 @@ const statementReady = (s, st, members) => {
         case 'loop': { return loopText(s, st) }
         // `'while'`, the one statement left: `children` refuses any other
         default: {
-            const w = st[1]
+            const w = /** @type {While} */ (st[1])
             return map3((initial, condition, body) => [
                 `${kw('let')} ${w.mutable ? `${kw('mut')} ` : ''}${binding(s, w.slot)}: Any<A> = ${initial};`,
                 `'${loopLabel(s, w.target)}: ${kw('while')} ${truth(condition)} ${braced(body)}`,

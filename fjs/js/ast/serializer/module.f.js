@@ -87,6 +87,12 @@ const scan = input => {
                 case 'block': { children = [['block', statement[1]]]; break }
                 case 'if': { children = [['value', statement[1]], ['block', statement[2]], ['block', statement[3]]]; break }
                 case 'loop': { loops = { first: statement[1], tail: loops }; children = [['block', statement[2]]]; break }
+                case 'for-of': {
+                    loops = { first: statement[1].target, tail: loops }
+                    ids = [statement[1].item]
+                    children = [['value', statement[1].source], ['block', statement[1].body]]
+                    break
+                }
                 case 'while': {
                     const loop = statement[1]
                     loops = { first: loop.target, tail: loops }
@@ -563,6 +569,11 @@ const statementText = (expression, renderBlock, context, statement) => {
             // ([spec: loops](../../../spec/control-flow/loops/README.md))
             const unchanged = loop.mutable ? '' : `${name(context, loop.slot)}=${name(context, loop.slot)};`
             return `${keyword('let')} ${declared(context, loop.slot)}=${expression(context, loop.initial)};${keyword('while')}(${expression(context, loop.condition)}){${renderBlock(context, loop.body, 'none')}${unchanged}}`
+        }
+        case 'for-of': {
+            const { item, source, body } = statement[1]
+            // `of` is a name to the tokenizer, and is marked as names are
+            return `${keyword('for')}(${keyword('const')} ${declared(context, item)} of ${expression(context, source)}){${renderBlock(context, body, 'none')}}`
         }
         default: { throw ['not a statement', statement] }
     }
