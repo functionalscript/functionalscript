@@ -9,8 +9,9 @@ import type { BindingId, Block, LoopTarget, Value } from '../../types.ts'
 /**
  * A loop over the items of one array, read out of the statements source
  * normalization makes of `for (const item of source)`. A round reads its
- * item, and neither the array nor the place in it otherwise; it ends by
- * yielding every variable's next value, and nothing else leaves it.
+ * item, and neither the array nor the place in it otherwise; it ends with
+ * every variable's next value, at its end or at each `continue` of its
+ * own, and nothing else leaves it.
  */
 export type ForOfLoop = {
     readonly target: LoopTarget
@@ -24,6 +25,10 @@ export type ForOfLoop = {
     readonly variables: readonly BindingId[]
     readonly initial: readonly Value[]
     readonly results: readonly BindingId[]
-    /** One round; its exit yields the variables' next values, in order. */
+    /**
+     * One round. With one end, its own, its exit yields the variables'
+     * next values, in order; otherwise each of its ends is a `continue`
+     * of `target` with those values.
+     */
     readonly body: Block
 }
