@@ -79,6 +79,9 @@ const addAll = (set, values) => {
 /** Reads already have a stable invocation value. @type {(node: Node) => boolean} */
 const isRead = node => ['arg', 'rest', 'frame', 'self', 'undefined'].includes(node[0])
 
+/** What a node names where it stands: a function's captures, a call's callee. @type {(node: Node) => readonly Operand[]} */
+const namedOperands = node => node[0] === '=>' ? node[2] : node[0] === '()' || node[0] === '?.()' ? [node[1]] : []
+
 /** A graph key's conversion is metadata, not a second Number operation. @type {(a: Analysis, key: Operand) => Key<Operand>} */
 const graphKey = (a, key) => key instanceof Array
     ? ['Number', /** @type {Extract<Node, readonly ['Number', Operand]>} */ (a.nodes[Number(key[1])])[1]]
@@ -355,10 +358,13 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
         // and its captures with it. What they hold is then needed here too,
         // before any operand: a value repeated inside one operand and held
         // by such a function is this region's, not that operand's, or the
-        // capture would be written with a copy of it.
+        // capture would be written with a copy of it. So is a callee or a
+        // capture the root names through its operand: it is named here, not
+        // in that operand's region, and what it holds with it.
         const recursive = eager.filter(i => a.nodes[Number(i)][0] === '=>' && assertNotNullish(at(String(i))(context.functions)).named)
-        const held = reachable(a, ownOperandsOf, bound)(recursive.flatMap(i =>
-            /** @type {Extract<Node, readonly ['=>', number, readonly Operand[], Operand]>} */ (a.nodes[Number(i)])[2]))
+        const below = reachable(a, namedOperands, bound)(roots).filter(i => i !== single && !operands.some(operand => operand instanceof Array && operand[1] === i))
+        const held = reachable(a, ownOperandsOf, bound)([...recursive.flatMap(i =>
+            /** @type {Extract<Node, readonly ['=>', number, readonly Operand[], Operand]>} */ (a.nodes[Number(i)])[2]), ...below.map(i => /** @type {const} */ (['#', i]))])
         const within = repeatedHere.map((i, index) => uses[Number(index)].length === 1 && !held.includes(i))
         const local = uses.flatMap((values, index) => within[Number(index)] && values[0] instanceof Array ? [values[0][1]] : [])
         const sharedHere = repeatedHere.filter((_, index) => !within[Number(index)])
@@ -373,8 +379,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
         // captures immediately. A name needed only inside a later operand
         // stays in that operand's value block.
         const owners = [...shared.filter(i => eager.includes(i)), ...recursive]
-        const prefix = reachable(a, node => node[0] === '=>' ? node[2]
-            : node[0] === '()' || node[0] === '?.()' ? [node[1]] : [], bound)([...roots, ...owners.map(i => /** @type {const} */ (['#', i]))])
+        const prefix = reachable(a, namedOperands, bound)([...roots, ...owners.map(i => /** @type {const} */ (['#', i]))])
         const named = eager.flatMap(i => {
             const node = a.nodes[Number(i)]
             return node[0] === '=>'
