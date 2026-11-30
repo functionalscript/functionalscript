@@ -19,7 +19,7 @@ export type _Helper = {
     readonly next: readonly Value[]
 }
 
-/** Each definition and capture of a tree by its binding, and the bindings a call was handed or that hold one. */
+/** Each definition and capture of a tree by its binding, and the bindings a call or a break was handed or that hold one. */
 export type _Facts = {
     readonly holds: PersistentMap<BindingId, Value>
     readonly passed: PersistentMap<BindingId, boolean>

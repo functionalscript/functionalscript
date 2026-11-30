@@ -165,6 +165,14 @@ export const proof = {
         assert(made instanceof Array && made[0] === 'function')
         assertStructurallySame(made[1].captures, [{ binding: sum, value: ref(kept) }])
         assertStructurallySame(loopOf(made[1].body).initial, [1])
+        // with no variable, the answer is an empty array a capture may hold
+        const empty = _sourceForOf(blockOf({
+            before: [define(other, array([]))], captures: [...whole.captures, { binding: kept, value: ref(other) }],
+            projections: [whole.projections[1]], round: [define(sum, access)], next: ['continue', target, [array([advance])]],
+            stop: ['break', target, [ref(kept)]], argument: array([0]), use: call => ({ statements: [define(total, call)], exit: ['yield', [1]] }),
+        }))
+        assertEq(empty.statements.length, 2)
+        assertEq(loopOf(empty).variables.length, 0)
         for (const argument of /** @type {readonly Value[]} */ ([ref(given), array([0]), array([0, ['...', ref(given)]]), array([1, 0])])) { stays(blockOf({ argument })) }
         stays(blockOf({ use: () => yielding(['.', ['()', ref(helper), [whole.argument, 1]], 0]) }))
         stays(blockOf({ use: () => yielding(['.', ['()', ref(helper), [['...', whole.argument]]], 0]) }))

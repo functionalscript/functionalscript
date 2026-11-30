@@ -42,17 +42,25 @@ const substituted = (from, to) => mapValues(value => {
     return at === -1 ? value : to[Number(at)]
 })
 
+/** What a reference holds, through the definitions and captures that only name it. @type {(values: _Facts['holds'], value: Value) => Value} */
+const held = (values, value) => {
+    let current = value
+    while (current instanceof Array && current[0] === 'ref' && mapHas(values, current[1])) { current = mapGet(values, current[1]) }
+    return current
+}
+
 /**
  * The loop a defined helper is, or null: a function of one state array
  * whose body is one loop over that array and the return of its result. A
  * round reads the state by position alone, each position once, and ends by
  * continuing with an array of the next state or by breaking with an array
- * of the variables. Captures hold established values, which the loop's
- * statements read in their place.
+ * of the variables, written there or, having no variable to hold, held
+ * by what the round names. Captures hold established values, which the
+ * loop's statements read in their place.
  *
- * @type {(statement: Statement) => _Helper | null}
+ * @type {(holds: _Facts['holds']) => (statement: Statement) => _Helper | null}
  */
-const helperOf = statement => {
+const helperOf = holds => statement => {
     if (statement[0] !== 'define' || statement[3] !== 'required') { return null }
     const value = statement[2]
     if (!(value instanceof Array) || value[0] !== 'function') { return null }
@@ -76,14 +84,16 @@ const helperOf = statement => {
     /** @type {FastFunction} */
     const expected = { target: fn.target, parameters: fn.parameters.slice(0, 1), rest: null, self: null, captures: fn.captures, body: {
         statements: [['loop', { target, parameters: [state], initial: fn.parameters.map(ref), results: [result], body: {
-            statements: [...projections, ['if', [], branch[2], branch[3], { statements: [], exit: ['break', target, [['array', variables.map(ref)]]] }]],
+            statements: [...projections, ['if', [], branch[2], branch[3], { statements: [], exit: ['break', target, exitValues(branch[4].exit).slice(0, 1)] }]],
             exit: ['yield', []],
         } }]],
         exit: ['return', fn.target, ref(result)],
     } }
-    if (!structurallySame(fn, expected) || branch[4].exit[1] !== target || names.some(found => found.length !== 1)
-        || reads(state)(body) !== projections.length || !fn.captures.every(capture => established(capture.value))) { return null }
     const inline = substituted(fn.captures.map(capture => capture.binding), fn.captures.map(capture => capture.value))
+    const answer = inline({ statements: [], exit: ['yield', exitValues(branch[4].exit)] }).exit
+    if (!structurallySame(fn, expected) || branch[4].exit[1] !== target || names.some(found => found.length !== 1)
+        || !structurallySame(exitValues(answer).map(value => held(holds, value)), [['array', variables.map(ref)]])
+        || reads(state)(body) !== projections.length || !fn.captures.every(capture => established(capture.value))) { return null }
     const round = inline({ statements, exit: ['yield', /** @type {readonly Value[]} */ (next[1])] })
     return {
         id: statement[1], target, test: exitValues(inline({ statements: [], exit: ['yield', [branch[2]]] }).exit)[0],
@@ -108,13 +118,6 @@ const callOf = (id, value) => {
         pending = [...operatorOperands(node).slice(0, unskipped(node)), ...rest]
     }
     return null
-}
-
-/** What a reference holds, through the definitions and captures that only name it. @type {(values: _Facts['holds'], value: Value) => Value} */
-const held = (values, value) => {
-    let current = value
-    while (current instanceof Array && current[0] === 'ref' && mapHas(values, current[1])) { current = mapGet(values, current[1]) }
-    return current
 }
 
 /**
@@ -182,13 +185,15 @@ const dissolved = values => (block, index, { id, target, test, cursor, variables
 /** @type {readonly [readonly (readonly [BindingId, Value])[], readonly FastFunction[], readonly BindingId[]]} */
 const nothing = [[], [], []]
 
-/** One body's definitions, the functions it makes and the references its calls are handed. */
+/** One body's definitions, the functions it makes and the references its calls and breaks are handed. */
 const found = foldNodes(
     /** @type {(found: typeof nothing, node: Value | Block) => typeof nothing} */
     (([values, functions, passed], node) => {
         if (node === null || typeof node !== 'object') { return [values, functions, passed] }
         if (!(node instanceof Array)) {
-            return [[...values, ...node.statements.flatMap(statement => statement[0] === 'define' ? [/** @type {const} */ ([statement[1], statement[2]])] : [])], functions, passed]
+            const { statements, exit } = node
+            return [[...values, ...statements.flatMap(statement => statement[0] === 'define' ? [/** @type {const} */ ([statement[1], statement[2]])] : [])], functions,
+                exit[0] === 'break' ? [...passed, ...exit[2].flatMap(value => value instanceof Array && value[0] === 'ref' ? [value[1]] : [])] : passed]
         }
         if (node[0] === 'function') { return [[...values, ...node[1].captures.map(capture => /** @type {const} */ ([capture.binding, capture.value]))], [...functions, node[1]], passed] }
         return [values, functions, node[0] === '()' ? [...passed, ...node[2].flatMap(item => item instanceof Array && item[0] === 'ref' ? [item[1]] : [])] : passed]
@@ -196,9 +201,9 @@ const found = foldNodes(
 
 /**
  * What a tree's bindings hold, the functions it makes included, and the
- * bindings a call was handed with those that only name one of them: a
- * state at entry is among these, and the last reader of each can be the
- * helper this pass dissolves.
+ * bindings a call or a break was handed with those that only name one of
+ * them: a state at entry and an empty answer are among these, and the
+ * last reader of each can be the helper this pass dissolves.
  *
  * @type {(root: Block) => _Facts}
  */
@@ -246,7 +251,7 @@ export const _sourceForOf = block => {
             const read = block.statements.filter(statement => statement[0] !== 'define' || !spent(statement[1], block))
             return done(ok(read.length === block.statements.length ? block : { statements: read, exit: block.exit }))
         }
-        const helper = helperOf(block.statements[Number(index)])
+        const helper = helperOf(holds)(block.statements[Number(index)])
         return helper === null ? each(block, index + 1) : bind(fresh(helper.variables.length), first => {
             const made = dissolve(block, index, helper, first)
             return made === null ? each(block, index + 1) : each(made, 0)
