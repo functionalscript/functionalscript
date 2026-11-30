@@ -1,7 +1,7 @@
 ## `continue`, `break` and `return` in a written `for…of`
 
 **Priority:** P3
-**Status:** blocked — follows [the `for…of` statement](./for-of-statement.md)
+**Status:** open
 
 ### Problem
 
@@ -51,5 +51,5 @@ the reader would still produce the same graph.
 
 ### Related
 
-- [the `for…of` statement](./for-of-statement.md)
+- [`for…of` statements](../README.md#forof-statements)
 - [source loops](../../../../edag/to_fast/source/loops/README.md)

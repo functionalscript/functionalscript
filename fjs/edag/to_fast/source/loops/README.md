@@ -193,6 +193,53 @@ The [bounded snapshot contract](todo/general-source-profiles.md#immutable-invoca
 requires semantic source readback and reserialization, without a raw graph/hash
 fixed point. Module-root lazy placement retains its existing contract.
 
+## `for…of` loops
+
+Source normalization makes of `for (const item of source)` a guard,
+`source instanceof Array ? source : [...source]`, and a loop over the
+guard's array with a count beside the loop's variables. Graph conversion
+answers that loop as every other: a helper of one state array,
+`[count, ...variables]`, called once with the state at entry and answering
+the variables in an array.
+
+[`for_of`](../for_of/module.f.js) runs after this coordinator and dissolves
+such a helper back into the guard and an inline loop of one parameter for
+the count and one for each variable, core FAST to core FAST. It does so
+only where every reading holds, and answers the tree as it was given
+otherwise:
+
+- the helper is one loop over its one parameter, which a round reads by
+  position alone, each position once;
+- the test is the count below the guard's array's length, and the array
+  and the count are read nowhere else but as the item;
+- a round ends by continuing with the next count and each variable's next
+  value, and nowhere else: no owning return, no transfer out, no second
+  `continue`;
+- the helper is read once, as the callee of a call its block makes whenever
+  it gets there, after the guard, with definitions alone between them;
+- the call is handed the state at entry: an array written at the call, or
+  held by what the call names through definitions and captures, as it is
+  once a module's constants are precomputed;
+- the answer is read by position alone.
+
+A binding that held nothing but the state at entry goes with the helper. A
+variable no round changes leaves the state and is read as its value at
+entry: the reader drops a `let` that is never written, so an unwritten
+`let` would not read back as itself.
+
+[`forOfLoopOf`](../../../../js/ast/loop/for_of/module.f.js) is the one
+reading of the inline pair, asked here before a helper dissolves and by
+[preparation](../../../../js/ast/prepare/README.md#forof-statements) before
+it writes the statement, so what one makes the other takes. The reader
+makes the guard again at the loop's entry: one evaluation of the source, a
+string by its code points and the failure at entry for what cannot be
+iterated are the loop's own.
+
+What keeps its helper: a body with `continue`, `break` or `return`
+([for-of exits](../../../../js/ast/prepare/todo/for-of-exits.md)), and, in
+a module's value, a loop over a constant array, whose length is
+precomputed out of the test.
+
 ## Eligibility and fallback
 
 The source coordinator first attempts the shared plans above. Before inverse
