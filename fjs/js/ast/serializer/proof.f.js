@@ -256,6 +256,7 @@ export const proof = {
         assertEq(assertOk(invokeSource(source, [7])), 7)
         // every other block keeps its own region: the value named again,
         // as an argument, a spread, a capture, an entry or a step,
+        /** @type {string} */
         const wrapped = '(()=>{const $0=Object.is;return $0('
         /** @type {PreparedFunction} */
         const capturing = { ...identity, parameters: [], captures: [{ binding: a, value: ['ref', f] }] }
