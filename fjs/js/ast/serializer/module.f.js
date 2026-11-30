@@ -467,6 +467,17 @@ const valued = (context, block) => {
     return statements.length === 0 && exit[0] === 'yield' ? exit[1] : null
 }
 
+/** The value a value is written as: its own behind the blocks that are written as the one value they answer. @type {(context: Context, input: Value) => Value} */
+const writtenValue = (context, input) => {
+    let value = syntaxValue(input)
+    while (value instanceof Array && value[0] === 'block') {
+        const values = valued(context, flatten(value[1]))
+        if (values === null) { break }
+        value = syntaxValue(values[0])
+    }
+    return value
+}
+
 /** @type {(context: Context, value: Value) => number} */
 const precedence = (context, input) => {
     const value = syntaxValue(input)
@@ -636,7 +647,7 @@ const operatorText = (expression, context, operator) => {
             const level = precedence(context, operator)
             const [tag, left, right] = operator
             const leftText = expression(context, left, level + (tag === '**' ? 1 : 0))
-            const leftValue = syntaxValue(left)
+            const leftValue = writtenValue(context, left)
             const signedLeaf = typeof leftValue === 'number' && (leftValue < 0 || Object.is(leftValue, -0)) || typeof leftValue === 'bigint' && leftValue < 0n
             const unary = leftValue instanceof Array && prefixTags.includes(leftValue[0]) && leftValue.length === 2
             const l = tag === '**' && (signedLeaf || unary) ? `(${leftText})` : leftText

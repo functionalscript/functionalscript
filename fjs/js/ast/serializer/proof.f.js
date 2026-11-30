@@ -217,6 +217,8 @@ export const proof = {
         assertEq(expression(['-', 1, -2]), '1- -2')
         assertEq(expression(['**', -2n, 3]), '(-2n)**3')
         assertEq(expression(['**', ['-', 2], 3]), '(-2)**3')
+        // a base that is a block with statements of its own is a call, whatever it answers
+        assertEq(expression(['**', ['block', { statements: [['define', id(0), ['+', 1, 1]]], exit: ['yield', [['-', ['*', ['ref', id(0)], ['ref', id(0)]]]]] }], 3]), '(()=>{const $0=1+1;return -($0*$0);})()**3')
     },
     detachedWrappedCallees: () => {
         const member = /** @type {Value} */ (['.', 'abc', 'slice'])
@@ -508,6 +510,8 @@ export const proof = {
             [yielding(['+', 1, and(t, A, B)]), '($0,$1,$2)=>1+($0&&$1)', [[[1, 2, 3], 'ok', 3]]],
             [yielding(['**', or(t, A, B), 2]), '($0,$1,$2)=>($0||$1)**2', [[[0, 3, 3], 'ok', 9]]],
             [yielding(['**', 2, or(t, A, B)]), '($0,$1,$2)=>2**($0||$1)', [[[0, 3, 3], 'ok', 8]]],
+            // a sign over an operator a block's definition folds into is grouped as any signed base is
+            [yielding(['**', ['block', { statements: [['define', t, A]], exit: ['yield', [['-', TB]]] }], 2]), '($0,$1,$2)=>(-($0||$1))**2', [[[0, 3, 3], 'ok', 9]]],
             [yielding(['===', or(t, A, B), and(u, A, C)]), '($0,$1,$2)=>($0||$1)===($0&&$2)', []],
             [yielding(['!', or(t, A, B)]), '($0,$1,$2)=>!($0||$1)', []],
             [yielding(['-', and(t, A, B)]), '($0,$1,$2)=>-($0&&$1)', [[[1, 2, 3], 'ok', -2]]],
