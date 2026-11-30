@@ -874,6 +874,22 @@ export const proof = {
         const c = ['()', a, []]
         writes(f(['[]', [c, c]]), 'export default (...$0)=>{const $1=$0();return [$1,$1];};')
         writes(f(['[]', [['()', a, []], ['()', a, []]]]), 'export default (...$0)=>[$0(),$0()];')
+        // and one it stays where every edge is inside a value a called
+        // function captures: the capture is named in the caller's block,
+        // and the call it holds with it
+        /** @type {Exp} */
+        const held = ['?:', c, c, ['[]', [c]]]
+        /** @type {(captures: readonly Exp[], body: Exp) => Exp} */
+        const called = (captures, body) => f(['()', ['=>', 1, captures, body], [0]])
+        writes(called([held], ['?:', ['arg', 0], ['arg', 0], ['frame', 0]]),
+            'export default (...$0)=>{const $1=$0();const $2=$1?$1:[$1];const $3=($4)=>$4?$4:$2;return $3(0);};')
+        writes(called([['[]', [c, 1]], ['[]', [c, 2]]], ['?:', ['arg', 0], ['frame', 0], ['frame', 1]]),
+            'export default (...$0)=>{const $1=$0();const $2=[$1,1];const $3=[$1,2];const $4=($5)=>$5?$2:$3;return $4(0);};')
+        // a member read as a call is
+        /** @type {Exp} */
+        const r = ['.', a, 0]
+        writes(called([['?:', r, r, ['[]', [r]]]], ['?:', ['arg', 0], ['arg', 0], ['frame', 0]]),
+            'export default (...$0)=>{const $1=$0[0];const $2=$1?$1:[$1];const $3=($4)=>$4?$4:$2;return $3(0);};')
         // a slot is a name, and a callee as it stands
         writes(['=>', 0, [['[]', []]], ['()', ['frame', 0], []]], 'const $0=[];export default ()=>$0();')
         // a shared call under a lazy operand takes its block's `const` after
