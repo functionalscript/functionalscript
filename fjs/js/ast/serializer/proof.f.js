@@ -37,6 +37,23 @@ const expression = value => stringify(yielding(value), 'expression')
 /** A block with a statement of its own: `const x = value + 1`, yielding `x * x`. @type {(binding: BindingId, value: Value) => Block} */
 const squaring = (binding, value) => ({ statements: [['define', binding, ['+', value, 1]]], exit: ['yield', [['*', ['ref', binding], ['ref', binding]]]] })
 
+/** @type {(binding: BindingId, left: Value, right: Value) => Block} */
+const either = (binding, left, right) => ({ statements: [['define', binding, left]], exit: ['yield', [choice(['ref', binding], ['ref', binding], right)]] })
+/** @type {(binding: BindingId, left: Value, right: Value) => Block} */
+const both = (binding, left, right) => ({ statements: [['define', binding, left]], exit: ['yield', [choice(['ref', binding], right, ['ref', binding])]] })
+/** @type {(binding: BindingId, left: Value, right: Value) => Value} */
+const or = (binding, left, right) => ['block', either(binding, left, right)]
+/** @type {(binding: BindingId, left: Value, right: Value) => Value} */
+const and = (binding, left, right) => ['block', both(binding, left, right)]
+/** `value === null ? true : value === undefined`, the test `??` is lowered to. @type {(value: Value) => Value} */
+const absent = value => choice(['===', value, null], true, ['===', value, undefined])
+/** @type {(binding: BindingId, left: Value, right: Value) => Block} */
+const coalesce = (binding, left, right) => ({ statements: [['define', binding, left]], exit: ['yield', [choice(absent(['ref', binding]), right, ['ref', binding])]] })
+/** @type {(binding: BindingId, left: Value, right: Value) => Value} */
+const nc = (binding, left, right) => ['block', coalesce(binding, left, right)]
+/** @type {(index: number) => Value} */
+const named = index => ['ref', id(index)]
+
 /** Read actual FJS source before calling its represented export.
  * @type {(source: string, args?: Values) => ValueResult}
  */
@@ -107,6 +124,7 @@ export const proof = {
         }
     },
     stackSafety: () => {
+        /** @type {number} */
         const count = 20_000
         /** @type {Value} */
         let unary = 1
@@ -440,26 +458,12 @@ export const proof = {
         const C = ['ref', c]
         /** @type {Value} */
         const T = ['ref', t]
-        /** @type {(binding: BindingId, left: Value, right: Value) => Block} */
-        const either = (binding, left, right) => ({ statements: [['define', binding, left]], exit: ['yield', [choice(['ref', binding], ['ref', binding], right)]] })
-        /** @type {(binding: BindingId, left: Value, right: Value) => Block} */
-        const both = (binding, left, right) => ({ statements: [['define', binding, left]], exit: ['yield', [choice(['ref', binding], right, ['ref', binding])]] })
-        /** @type {(binding: BindingId, left: Value, right: Value) => Value} */
-        const or = (binding, left, right) => ['block', either(binding, left, right)]
-        /** @type {(binding: BindingId, left: Value, right: Value) => Value} */
-        const and = (binding, left, right) => ['block', both(binding, left, right)]
         /** @type {(body: Block) => PreparedFunction} */
         const answering = ({ statements, exit }) => ({ target, parameters: [a, b, c], rest: null, self: null, captures: [], body: {
             statements, exit: exit[0] === 'yield' ? ['return', target, exit[1][0]] : exit,
         } })
         /** @type {PreparedFunction} */
         const identity = { target, parameters: [x], rest: null, self: null, captures: [], body: { statements: [], exit: ['return', target, ['ref', x]] } }
-        /** `value === null ? true : value === undefined`, the test `??` is lowered to. @type {(value: Value) => Value} */
-        const absent = value => choice(['===', value, null], true, ['===', value, undefined])
-        /** @type {(binding: BindingId, left: Value, right: Value) => Block} */
-        const coalesce = (binding, left, right) => ({ statements: [['define', binding, left]], exit: ['yield', [choice(absent(['ref', binding]), right, ['ref', binding])]] })
-        /** @type {(binding: BindingId, left: Value, right: Value) => Value} */
-        const nc = (binding, left, right) => ['block', coalesce(binding, left, right)]
         /** A definition of `t` as the call of `a`, before a value that chooses on it. @type {(value: Value) => Block} */
         const after = value => ({ statements: [['define', t, ['()', A, []]]], exit: ['yield', [value]] })
         /** @type {Value} */
@@ -679,6 +683,7 @@ export const proof = {
         assertEq(expression(['block', { statements: [['memo', { binding: a, valueSlot: b, doneSlot: c, initializer: top }]], exit: ['yield', [['demand', a]]] }]),
             '(()=>{const $0=(()=>{let $1,$2=false;return()=>{if(!$2){$1=[]||1;$2=true;}return $1;};})();return $0();})()')
         // Neither a chain nor an operand inside an operand uses the host stack.
+        /** @type {number} */
         const count = 20_000
         /** @type {Block} */
         const chain = {
@@ -690,8 +695,6 @@ export const proof = {
         let nested = count
         for (let index = count - 1; index >= 0; index -= 1) { nested = and(id(index), index, nested) }
         assertEq(expression(nested), `${generate(count, index => `${index}&&`).join('(')}${count}${')'.repeat(count - 1)}`)
-        /** @type {(index: number) => Value} */
-        const named = index => ['ref', id(index)]
         /** @type {Block} */
         const coalesced = {
             statements: [['define', id(0), 0], ...generate(count - 1, index => /** @type {const} */ (['define', id(index + 1), choice(absent(named(index)), index + 1, named(index))]))],
