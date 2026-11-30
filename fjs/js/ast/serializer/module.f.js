@@ -478,6 +478,13 @@ const writtenValue = (context, input) => {
     return value
 }
 
+/** The value a callee is written as: its own behind such blocks and the parentheses of a comma of one, however they nest. @type {(context: Context, input: Value) => Value} */
+const writtenCallee = (context, input) => {
+    let value = writtenValue(context, input)
+    while (value instanceof Array && value[0] === ',' && value[1].length === 1) { value = writtenValue(context, value[1][0]) }
+    return value
+}
+
 /** @type {(context: Context, value: Value) => number} */
 const precedence = (context, input) => {
     const value = syntaxValue(input)
@@ -615,7 +622,7 @@ const operatorText = (expression, context, operator) => {
         }
         case '()': {
             const callee = expression(context, operator[1], 15)
-            const value = calleeValue(writtenValue(context, operator[1]))
+            const value = writtenCallee(context, operator[1])
             const detached = value instanceof Array && ['.', '?.'].includes(value[0])
             // a call after an optional call would continue its chain: `a?.(1)(2)`
             const grouped = detached ? `(${primitive(0)},${callee})` : optionalRegion(context, operator[1]) ? `(${callee})` : callee
