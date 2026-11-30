@@ -195,7 +195,11 @@ const found = foldNodes(
             return [[...values, ...statements.flatMap(statement => statement[0] === 'define' ? [/** @type {const} */ ([statement[1], statement[2]])] : [])], functions,
                 exit[0] === 'break' ? [...passed, ...exit[2].flatMap(value => value instanceof Array && value[0] === 'ref' ? [value[1]] : [])] : passed]
         }
-        if (node[0] === 'function') { return [[...values, ...node[1].captures.map(capture => /** @type {const} */ ([capture.binding, capture.value]))], [...functions, node[1]], passed] }
+        if (node[0] === 'function') {
+            // a group's member takes a peer as the peer's own binding: that capture holds nothing new
+            return [[...values, ...node[1].captures.flatMap(capture => structurallySame(capture.value, ref(capture.binding)) ? []
+                : [/** @type {const} */ ([capture.binding, capture.value])])], [...functions, node[1]], passed]
+        }
         return [values, functions, node[0] === '()' ? [...passed, ...node[2].flatMap(item => item instanceof Array && item[0] === 'ref' ? [item[1]] : [])] : passed]
     }), nothing)
 

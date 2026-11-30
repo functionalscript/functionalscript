@@ -177,6 +177,16 @@ export const proof = {
         stays(blockOf({ use: () => yielding(['.', ['()', ref(helper), [whole.argument, 1]], 0]) }))
         stays(blockOf({ use: () => yielding(['.', ['()', ref(helper), [['...', whole.argument]]], 0]) }))
     },
+    // A group's member takes a peer as the peer's own binding; a call
+    // handed the peer names nothing behind it.
+    peers: () => {
+        /** @type {Block} */
+        const block = { statements: [define(other, ['function', {
+            group: [other], target: outer, parameters: [], rest: null, self: null, captures: [{ binding: other, value: ref(other) }],
+            body: { statements: [], exit: ['return', outer, ['()', ref(given), [ref(other)]]] },
+        }])], exit: ['yield', [ref(other)]] }
+        stays(block)
+    },
     // A variable no round changes is read as its value at entry, under one
     // definition where that value is not established.
     unchanged: () => {
