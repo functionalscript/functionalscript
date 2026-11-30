@@ -436,6 +436,57 @@ const inPlace = (text, from, to) => {
     }).join('\u0000')
 }
 
+/**
+ * Whether a block is one value and nothing else: no statement, and a yield
+ * of a value that is no choice, or a choice between two such blocks, as
+ * `a ? 1 : b ? 2 : 3` is all the way down.
+ *
+ * @type {(block: Block) => boolean}
+ */
+const plain = input => {
+    let block = input
+    while (true) {
+        const { statements, exit } = flatten(block)
+        if (statements.length !== 0 || exit[0] !== 'yield' || exit[1].length !== 1) { return false }
+        const [value] = exit[1]
+        if (!(value instanceof Array) || value[0] !== 'if') { return true }
+        // the chain runs down the arm not taken; the one taken is short
+        const [, , then, otherwise] = value
+        if (!plain(then)) { return false }
+        block = otherwise
+    }
+}
+
+/**
+ * Whether a value a function answers is written as statements: a choice
+ * between two blocks of which one has statements of its own, or chooses
+ * in turn. Such a choice written as an expression puts each block in a
+ * function made and called where it stands, at every call of the function
+ * that answers it; as a statement each block returns for itself.
+ *
+ * @type {(value: Value) => readonly [Value, Block, Block] | null}
+ */
+const chosen = value => {
+    if (!(value instanceof Array) || value[0] !== 'if') { return null }
+    const [, test, then, otherwise] = value
+    return plain(then) && plain(otherwise) ? null : [test, then, otherwise]
+}
+
+/**
+ * `return value;`, or the statement a choice between blocks is:
+ * `if(test){…}` with the block taken returning for itself, then the other
+ * block, in braces of its own where it declares anything.
+ *
+ * @type {(expression: Expression, renderBlock: BlockText, context: Context, value: Value) => string}
+ */
+const returned = (expression, renderBlock, context, value) => {
+    const choice = chosen(value)
+    if (choice === null) { return `${keyword('return')} ${expression(context, value)};` }
+    const [test, then, otherwise] = choice
+    const rest = renderBlock(context, otherwise, 'return')
+    return `${keyword('if')}(${expression(context, test)}){${renderBlock(context, then, 'return')}}${flatten(otherwise).statements.length === 0 ? rest : `${keyword('else')}{${rest}}`}`
+}
+
 /** @type {(expression: Expression, renderBlock: BlockText, context: Context, fn: PreparedFunction) => string} */
 const functionText = (expression, renderBlock, context, fn) => {
     const references = fn.captures.flatMap(capture => capture.value instanceof Array && capture.value[0] === 'ref' ? [capture.value[1]] : [])
@@ -459,7 +510,7 @@ const functionText = (expression, renderBlock, context, fn) => {
     const inner = several
         ? { ...initial, aliases: [...initial.aliases.filter(([from]) => !fn.captures.some(capture => capture.binding === from)), ...fn.captures.map((capture, index) => /** @type {const} */ ([capture.binding, locals[Number(index)]]))] }
         : initial
-    const returns = fn.body.statements.length === 0 && fn.body.exit[0] === 'return'
+    const returns = fn.body.statements.length === 0 && fn.body.exit[0] === 'return' && chosen(fn.body.exit[2]) === null
     const drafted = returns ? expression(inner, /** @type {Extract<Block['exit'], readonly ['return', unknown, Value]>} */ (fn.body.exit)[2]) : renderBlock(inner, fn.body, 'return')
     const placed = several ? inPlace(drafted, locals.map(local => name(inner, local)), fn.captures.map(capture => name(initial, capture.binding))) : drafted
     const link = context.sourceLinks.find(([owner]) => owner === fn)
@@ -551,8 +602,12 @@ const blockText = (outer, input, normal) => {
     const before = block.statements.map(statement => statementText(expression, blockText, context, statement)).join('')
     const exit = block.exit
     switch (exit[0]) {
-        case 'yield': { return `${before}${normal === 'none' || exit[1].length === 0 ? '' : `${normal === 'return' ? keyword('return') : `${keyword('export')} ${keyword('default')}`} ${expression(context, exit[1][0])};`}` }
-        case 'return': { return `${before}${keyword('return')} ${expression(context, exit[2])};` }
+        case 'yield': {
+            return normal === 'none' || exit[1].length === 0 ? before
+                : normal === 'return' ? `${before}${returned(expression, blockText, context, exit[1][0])}`
+                : `${before}${keyword('export')} ${keyword('default')} ${expression(context, exit[1][0])};`
+        }
+        case 'return': { return `${before}${returned(expression, blockText, context, exit[2])}` }
         case 'throw': { return `${before}${keyword('throw')} ${expression(context, exit[1])};` }
         case 'loop': { return `${before}${statementText(expression, blockText, context, exit)}` }
         case 'break': case 'continue': { return `${before}${keyword(exit[0])}${context.runtime ? ` L${context.loops.indexOf(exit[1])}` : ''};` }
