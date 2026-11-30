@@ -815,15 +815,16 @@ export const proof = {
         assertEq(
             reads(_defaultExport(moduleGraph('const o=[1]; const x=o[0]; const y=o[0]; export default (...a)=>[x,y];'))),
             'const $0=[1];const $1=$0[0];const $2=$0[0];export default ()=>[$1,$2];')
-        // where the writer's own order would read the slots in another —
-        // here the body's text is the frame's order backwards, and a shared
+        // where the writer's own order reads the slots in another — here
+        // the body's text is the frame's order backwards, and a shared
         // function hoisted above the `return` reads the later slot first —
-        // the body names its slots in order before anything else, so that
-        // the reader, which orders slots by first reference, gives them back
-        writes(['=>', 0, [c, d], ['[]', [slot(1), slot(0)]]], 'const $0=[1];const $1={};export default ()=>{const $2=$0;const $3=$1;return [$3,$2];};')
+        // the captures are read in place all the same. The reader orders
+        // slots by first reference, so the first parse establishes the
+        // frame's order, and the text is the same from then on
+        assertEq(rewrites(['=>', 0, [c, d], ['[]', [slot(1), slot(0)]]]), 'const $0=[1];const $1={};export default ()=>[$1,$0];')
         assertEq(
-            reads(_defaultExport(moduleGraph('const x=[1]; const y=[2]; export default (...a)=>{const z=x; const f=(...b)=>y; return [z,f,f];};'))),
-            'const $0=[1];const $1=[2];export default ()=>{const $2=$0;const $3=$1;const $4=()=>$3;return [$2,$4,$4];};')
+            rewrites(_defaultExport(moduleGraph('const x=[1]; const y=[2]; export default (...a)=>{const z=x; const f=(...b)=>y; return [z,f,f];};'))),
+            'const $0=[1];const $1=[2];export default ()=>{const $2=()=>$1;return [$0,$2,$2];};')
         // Primitive captures can normalize their frame while preserving its value.
         const primitive = _defaultExport(moduleGraph(assertOk(tryStringify(['=>', 0, [1], slot(0)]))))
         assertEq(moduleValue(['()', primitive, []]), 1)
@@ -1441,16 +1442,15 @@ export const proof = {
             'export default ()=>{const $0=($1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;const $5=[1];if($5[0]){const $6=$5[1];$3=$6;continue;}else{const $7=$4;$3=$7;break;}}return $3;};return $0(0);};')
         writes(['=>', 0, [], ['()', loop([], ['.', shared, 0], call(['.', shared, 1])), [0]]],
             'export default ()=>{const $0=($1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;const $5=[$4];if($5[0]){const $6=$5[1];$3=$6;continue;}else{const $7=$4;$3=$7;break;}}return $3;};return $0(0);};')
-        // Ordered aliases preserve the capture signature when a condition
-        // or transition reads those captures in another order.
-        writes(['=>', 1, [], ['()', loop([['arg', 0], ['[]', []]], true, call(['[]', [['frame', 1], ['frame', 0]]])), [0]]],
-            'export default ($0)=>{const $1=[];const $2=($3)=>{const $4=$0;const $5=$1;let $6=$3;while((()=>{const $7=$6;return true;})()){const $8=$6;const $9=[$5,$4];$6=$9;}return $6;};return $2(0);};')
-        writes(['=>', 1, [], ['()', loop([['arg', 0], ['[]', []], ['{}', []]], ['frame', 0], call(['[]', [['frame', 2], ['frame', 1]]])), [0]]],
-            'export default ($0)=>{const $1=[];const $2={};const $3=($4)=>{const $5=$0;const $6=$1;const $7=$2;let $8=$4;while((()=>{const $9=$8;return $5;})()){const $10=$8;const $11=[$7,$6];$8=$11;}return $8;};return $3(0);};')
-        // Naming the loop function lets its aliases precede the condition,
-        // so a later capture may be read first with the existing grammar.
-        writes(['=>', 1, [], ['()', loop([['arg', 0], ['[]', []]], ['frame', 1], call(['frame', 0])), [0]]],
-            'export default ($0)=>{const $1=[];const $2=($3)=>{const $4=$0;const $5=$1;let $6=$3;while((()=>{const $7=$6;return $5;})()){const $8=$6;const $9=$4;$6=$9;}return $6;};return $2(0);};')
+        // A condition or transition that reads the captures in another
+        // order than the frame's reads them in place; the first parse
+        // establishes the order the text reads them in.
+        assertEq(rewrites(['=>', 1, [], ['()', loop([['arg', 0], ['[]', []]], true, call(['[]', [['frame', 1], ['frame', 0]]])), [0]]]),
+            'export default ($0)=>{const $1=[];const $2=($3)=>{let $4=$3;while((()=>{const $5=$4;return true;})()){const $6=$4;const $7=[$1,$0];$4=$7;}return $4;};return $2(0);};')
+        assertEq(rewrites(['=>', 1, [], ['()', loop([['arg', 0], ['[]', []], ['{}', []]], ['frame', 0], call(['[]', [['frame', 2], ['frame', 1]]])), [0]]]),
+            'export default ($0)=>{const $1=[];const $2={};const $3=($4)=>{let $5=$4;while((()=>{const $6=$5;return $0;})()){const $7=$5;const $8=[$2,$1];$5=$8;}return $5;};return $3(0);};')
+        assertEq(rewrites(['=>', 1, [], ['()', loop([['arg', 0], ['[]', []]], ['frame', 1], call(['frame', 0])), [0]]]),
+            'export default ($0)=>{const $1=[];const $2=($3)=>{let $4=$3;while((()=>{const $5=$4;return $1;})()){const $6=$4;const $7=$0;$4=$7;}return $4;};return $2(0);};')
         // code-only text spells a loop the same way inside a body, and a
         // loop function on its own as the loop `function_text` spells
         assertEq(assertOk(tryFunctionText(['=>', 1, [], counted])), '($0)=>{const $1=($2)=>{let $3=$2;while((()=>{const $4=$3;return $4<$0;})()){const $5=$3;const $6=$5+2;$3=$6;}return $3;};return $1(0);}')
