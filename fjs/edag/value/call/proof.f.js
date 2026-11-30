@@ -151,9 +151,10 @@ export const proof = {
     preparedValues: () => {
         const outcome = prepareValues(functionValue, [data, record])
         assert(outcome[0] === 'call')
-        assertEq(outcome[1], functionValue)
-        assertEq(outcome[2][0], data)
-        assertStructurallySame(outcome[3], ['[]', [record]])
+        const [, fn, [first], others] = outcome
+        assertEq(fn, functionValue)
+        assertEq(first, data)
+        assertStructurallySame(others, ['[]', [record]])
         assertStructurallySame(prepareValues(data, []), ['error', ['undefined']])
         /** @type {readonly [typeof data, typeof record]} */
         const two = [data, record]
