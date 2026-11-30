@@ -484,27 +484,24 @@ const functionText = (expression, renderBlock, context, fn) => {
     // text first refers to them in, so a text read back has its slots in
     // that order and not always the order they had: which slot holds a
     // capture is no part of what a function is.
-    const inner = initial
     const returns = fn.body.statements.length === 0 && fn.body.exit[0] === 'return' && chosen(fn.body.exit[2]) === null
-    const drafted = returns ? expression(inner, /** @type {Extract<Block['exit'], readonly ['return', unknown, Value]>} */ (fn.body.exit)[2]) : renderBlock(inner, fn.body, 'return')
+    const drafted = returns ? expression(initial, /** @type {Extract<Block['exit'], readonly ['return', unknown, Value]>} */ (fn.body.exit)[2]) : renderBlock(initial, fn.body, 'return')
     const link = context.sourceLinks.find(([owner]) => owner === fn)
-    const read = link === undefined ? '' : `${keyword('const')} ${declared(inner, link[2])}=${name(initial, link[1])};`
-    const preface = read
-    const text = drafted
+    const read = link === undefined ? '' : `${keyword('const')} ${declared(initial, link[2])}=${name(initial, link[1])};`
     // a block's text for a body that only returns is its `return` statement
-    const statements = returns ? `${keyword('return')} ${text};` : text
-    const body = returns && preface === '' && !text.startsWith('{') ? text : `{${preface}${statements}}`
+    const statements = returns ? `${keyword('return')} ${drafted};` : drafted
+    const body = returns && read === '' && !drafted.startsWith('{') ? drafted : `{${read}${statements}}`
     const lambda = fn.self !== null && context.runtime
-        ? `(${keyword('function')} ${declared(inner, fn.self)}(${params}){${preface}${statements}})`
+        ? `(${keyword('function')} ${declared(initial, fn.self)}(${params}){${read}${statements}})`
         : `(${params})=>${body}`
     if (!captured || fn.captures.length === 0) { return lambda }
     const input = !context.runtime && fn.captures.length > maxLength ? captureLocals(context, fn)[0] : null
-    const capturedContext = inner
+    const capturedContext = initial
     const parameters = input === null ? fn.captures.map(capture => declared(capturedContext, capture.binding)).join(',') : declared(capturedContext, input)
     const initialize = input === null ? '' : fn.captures.map((capture, index) => `${keyword('const')} ${declared(capturedContext, capture.binding)}=${name(capturedContext, input)}[${primitive(index)}];`).join('')
     // Source recursion keeps the parser's direct const-arrow initializer.
     const returned = !context.runtime && fn.self !== null
-        ? `${keyword('const')} ${declared(inner, fn.self)}=${lambda};${keyword('return')} ${name(inner, fn.self)};`
+        ? `${keyword('const')} ${declared(initial, fn.self)}=${lambda};${keyword('return')} ${name(initial, fn.self)};`
         : `${keyword('return')} (${lambda});`
     const wrapped = input !== null || !context.runtime && fn.self !== null ? `{${initialize}${returned}}` : `(${lambda})`
     const argumentsText = fn.captures.map(capture => expression(context, capture.value, 2)).join(',')
