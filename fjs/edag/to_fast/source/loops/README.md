@@ -213,8 +213,10 @@ otherwise:
 - the test is the count below the guard's array's length, and the array
   and the count are read nowhere else but as the item;
 - a round ends by continuing with the next count and each variable's next
-  value, and nowhere else: no owning return, no transfer out, no second
-  `continue`;
+  value: at its end, or, where the round is a decision, an `if` without
+  results that closes it, at the end of each arm, arm by arm, each handed
+  references and primitives alone. Nothing else leaves it: no owning
+  return, no transfer out, no `continue` anywhere else;
 - the helper is read once, as the callee of a call its block makes whenever
   it gets there, after the guard, with definitions alone between them;
 - the call is handed the state at entry: an array written at the call, or
@@ -223,9 +225,9 @@ otherwise:
 - the answer is read by position alone.
 
 A binding that held nothing but the state at entry goes with the helper. A
-variable no round changes leaves the state and is read as its value at
-entry: the reader drops a `let` that is never written, so an unwritten
-`let` would not read back as itself.
+variable no end of a round changes leaves the state and is read as its
+value at entry: the reader drops a `let` that is never written, so an
+unwritten `let` would not read back as itself.
 
 [`forOfLoopOf`](../../../../js/ast/loop/for_of/module.f.js) is the one
 reading of the inline pair, asked here before a helper dissolves and by
@@ -235,9 +237,15 @@ makes the guard again at the loop's entry: one evaluation of the source, a
 string by its code points and the failure at entry for what cannot be
 iterated are the loop's own.
 
-What keeps its helper: a body with `continue`, `break` or `return`
-([for-of exits](../../../../js/ast/prepare/todo/for-of-exits.md)), and, in
-a module's value, a loop over a constant array, whose length is
+A body with `continue` is such a decision: each `continue` and the end of
+the body are the ends of its arms, one tail call of the helper each, and
+the loop is written with a `continue` closing every arm.
+
+What keeps its helper: a body with `break` or `return`, one whose
+`continue` closes no arm, the round going on after the decision that holds
+it, and one whose `continue` is handed a value made in place, which no
+assignment named ([for-of exits](../../../../js/ast/prepare/todo/for-of-exits.md)), and,
+in a module's value, a loop over a constant array, whose length is
 precomputed out of the test.
 
 ## Eligibility and fallback
