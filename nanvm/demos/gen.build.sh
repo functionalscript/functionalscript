@@ -1,8 +1,8 @@
 #!/bin/sh
 set -e
 case "$(rustc --version)" in
-"rustc 1.100.0 "*) ;;
-*) echo "nanvm/demos/wasm/ is built with Rust 1.100.0, not $(rustc --version): run ./dev.sh sh ./nanvm/demos/gen.build.sh" >&2; exit 1 ;;
+"rustc 1.100.1 "*) ;;
+*) echo "nanvm/demos/wasm/ is built with Rust 1.100.1, not $(rustc --version): run ./dev.sh sh ./nanvm/demos/gen.build.sh" >&2; exit 1 ;;
 esac
 cargo build -p nanvm-demos --release --target wasm32-unknown-unknown
 cargo build -p nanvm-l0-wasm --release --target wasm32-unknown-unknown
