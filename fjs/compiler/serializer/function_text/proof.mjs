@@ -9,7 +9,7 @@
 import { conditional } from '../../../edag/testlib.f.js'
 import { throws } from 'node:assert/strict'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
-import { analysis } from '../../../edag/analysis/module.f.js'
+import { identityAnalysis } from '../../../edag/analysis/module.f.js'
 import { tryFunctionText, tryStringify } from '../module.f.js'
 import { parse } from '../../transpiler/module.f.js'
 import { _defaultExport, unresolved } from '../../edag/module.f.js'
@@ -64,12 +64,7 @@ const forOfOutputs = async source => {
     const canonical = assertOk(tryStringify(restored))
     const reread = graphOfSource(canonical)
     assertEq(assertOk(tryStringify(reread)), canonical)
-    // The text is the same from the second write on, and the program read
-    // from it is the one written. A read the writer spells in place at each
-    // of its uses, a member of an array it names, reads back as equal nodes
-    // where the graph it was written from held one: the tables are compared
-    // with equal nodes merged, and the text above records the rest.
-    assertStructurallySame(assertOk(analysis(reread)), assertOk(analysis(restored)))
+    assertStructurallySame(assertOk(identityAnalysis(reread)), assertOk(identityAnalysis(restored)))
     const originalModule = await import(`data:text/javascript,${encodeURIComponent(text)}`)
     const canonicalModule = await import(`data:text/javascript,${encodeURIComponent(canonical)}`)
     return [compileWhile(graph), originalModule.default, compileWhile(restored), canonicalModule.default]
