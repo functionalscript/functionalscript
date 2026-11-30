@@ -305,7 +305,9 @@ const operatorText = (expression, context, operator) => {
             let value = syntaxValue(operator[1])
             while (value instanceof Array && value[0] === ',' && value[1].length === 1) { value = syntaxValue(value[1][0]) }
             const detached = value instanceof Array && ['.', '?.'].includes(value[0])
-            return `${detached ? `(0,${callee})` : callee}(${itemText(expression, context, operator[2])})`
+            // a call after an optional call would continue its chain: `a?.(1)(2)`
+            const grouped = detached ? `(0,${callee})` : optionalRegion(operator[1]) ? `(${callee})` : callee
+            return `${grouped}(${itemText(expression, context, operator[2])})`
         }
         case '?.()': {
             const callee = expression(context, operator[1], 15)
@@ -360,12 +362,38 @@ const flatten = input => {
     }
 }
 
+/**
+ * The call a block is where it defines one value and answers the call of
+ * it, `const f = g(a); return f(b)`, and nothing else names the value:
+ * `g(a)(b)`. The callee is evaluated before the arguments either way, so
+ * the order is the block's, and the block needs no function made to hold
+ * its one statement. `null` for every other block, and for a function
+ * retaining self, which is written under the name its definition declares.
+ *
+ * @type {(block: Block) => Value | null}
+ */
+const calledOnce = ({ statements, exit }) => {
+    if (statements.length !== 1 || exit[0] !== 'yield' || exit[1].length !== 1) { return null }
+    const [statement] = statements
+    const [result] = exit[1]
+    if (statement[0] !== 'define' || !(result instanceof Array) || result[0] !== '()') { return null }
+    const [, binding, value] = statement
+    const [, callee, items] = result
+    if (!(callee instanceof Array) || callee[0] !== 'ref' || callee[1] !== binding) { return null }
+    const defined = syntaxValue(value)
+    if (defined instanceof Array && defined[0] === 'function' && defined[1].self !== null) { return null }
+    // every binding the value and the arguments name, a capture of a nested
+    // function and a demand included; more than a read only keeps the block
+    return scan([['value', value], ['value', ['array', items]]]).bindings.includes(binding) ? null : ['()', value, items]
+}
+
 /** @type {(expression: Expression, renderBlock: BlockText, context: Context, block: Block) => string} */
 const blockExpression = (expression, renderBlock, context, input) => {
     const block = flatten(input)
-    return block.statements.length === 0 && block.exit[0] === 'yield'
-        ? expression(context, block.exit[1][0])
-        : `(()=>{${renderBlock(context, block, 'return')}})()`
+    if (block.statements.length === 0 && block.exit[0] === 'yield') { return expression(context, block.exit[1][0]) }
+    const call = calledOnce(block)
+    // the call is no definition's own value: no function in it is named by one
+    return call !== null ? expression({ ...context, binding: null }, call) : `(()=>{${renderBlock(context, block, 'return')}})()`
 }
 
 /** The key of a reference: the text between its two `\\u0000`. @type {(reference: string) => string} */
