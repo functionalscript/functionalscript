@@ -407,35 +407,6 @@ const blockExpression = (expression, renderBlock, context, input) => {
     return call !== null ? expression({ ...context, binding: null }, call) : `(()=>{${renderBlock(context, block, 'return')}})()`
 }
 
-/** The key of a reference: the text between its two `\\u0000`. @type {(reference: string) => string} */
-const keyOf = reference => reference.slice(1, -1)
-
-/**
- * A body written under names of its own for what it captures, rewritten to
- * read the captured names in place, or `null` where that would change what
- * the text says. The reader gives a function's capture slots the order its
- * text first refers to them in, so the names can stand in place exactly
- * where that order is the slots' own: each `from` name is found in the
- * text, the first after the one before it.
- *
- * The text is the writer's own: a name is a key between two `\u0000`, as
- * `names` resolves them, so the parts at odd positions are the references,
- * in the order the reader meets them.
- *
- * @type {(text: string, from: readonly string[], to: readonly string[]) => string | null}
- */
-const inPlace = (text, from, to) => {
-    const parts = text.split('\u0000')
-    const keys = from.map(keyOf)
-    const first = keys.map(key => parts.findIndex((part, index) => index % 2 === 1 && part === key))
-    if (first.some((at, index) => at === -1 || index !== 0 && at < first[Number(index - 1)])) { return null }
-    const replacements = to.map(keyOf)
-    return parts.map((part, index) => {
-        const slot = index % 2 === 1 ? keys.indexOf(part) : -1
-        return slot === -1 ? part : replacements[Number(slot)]
-    }).join('\u0000')
-}
-
 /**
  * Whether a block is written as one value, with no function made to hold
  * it: no statement and a yield of a value that is no choice, or of a choice
@@ -508,23 +479,18 @@ const functionText = (expression, renderBlock, context, fn) => {
     /** @type {Context} */
     const initial = { ...context, aliases: [...aliases, ...self], binding: null, external: false }
     const params = [...fn.parameters.map(id => declared(initial, id)), ...fn.rest === null ? [] : [`...${declared(initial, fn.rest)}`]].join(',')
-    // Several captures are read under names of their own, declared before
-    // the body in slot order, so that the text reads back with its slots in
-    // that order whatever the body reads first. Where the body reads them in
-    // slot order already, it reads the captured names in place.
-    const several = !context.runtime && !captured && fn.captures.length > 1
-    const locals = several ? captureLocals(context, fn) : []
-    /** @type {Context} */
-    const inner = several
-        ? { ...initial, aliases: [...initial.aliases.filter(([from]) => !fn.captures.some(capture => capture.binding === from)), ...fn.captures.map((capture, index) => /** @type {const} */ ([capture.binding, locals[Number(index)]]))] }
-        : initial
+    // A capture is read by the name it is captured under, where the body
+    // reads it. The reader gives a function's capture slots the order its
+    // text first refers to them in, so a text read back has its slots in
+    // that order and not always the order they had: which slot holds a
+    // capture is no part of what a function is.
+    const inner = initial
     const returns = fn.body.statements.length === 0 && fn.body.exit[0] === 'return' && chosen(fn.body.exit[2]) === null
     const drafted = returns ? expression(inner, /** @type {Extract<Block['exit'], readonly ['return', unknown, Value]>} */ (fn.body.exit)[2]) : renderBlock(inner, fn.body, 'return')
-    const placed = several ? inPlace(drafted, locals.map(local => name(inner, local)), fn.captures.map(capture => name(initial, capture.binding))) : drafted
     const link = context.sourceLinks.find(([owner]) => owner === fn)
     const read = link === undefined ? '' : `${keyword('const')} ${declared(inner, link[2])}=${name(initial, link[1])};`
-    const preface = read + (placed === null ? fn.captures.map((capture, index) => `${keyword('const')} ${declared(inner, locals[Number(index)])}=${name(initial, capture.binding)};`).join('') : '')
-    const text = placed ?? drafted
+    const preface = read
+    const text = drafted
     // a block's text for a body that only returns is its `return` statement
     const statements = returns ? `${keyword('return')} ${text};` : text
     const body = returns && preface === '' && !text.startsWith('{') ? text : `{${preface}${statements}}`

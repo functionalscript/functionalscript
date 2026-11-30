@@ -259,6 +259,19 @@ export const fjsRoundTrip = source => {
 }
 
 /**
+ * The `.f.js` output of a module whose first output establishes the graph
+ * the round trip holds for: a function there reads its captures in another
+ * order than the source named them, and the reader, which orders a
+ * function's capture slots by first reference, gives the output's order
+ * back. Which slot holds a capture is no part of what a function is, so the
+ * writer adds no text to keep the source's order; compiling the output
+ * gives the same output again, and {@link fjsRoundTrip} holds from there.
+ *
+ * @type {(source: string) => string}
+ */
+const fjsSettles = source => fjsRoundTrip(graphSource(source)('output.f.js'))
+
+/**
  * Modules the FunctionalScript writer accepts, one per thing it has a
  * spelling for that a value output has none of or writes differently: a
  * function in every position, an anchor, an access left unevaluated, and the
@@ -956,11 +969,11 @@ export const proof = {
             assertEq(fjsRoundTrip('const f = (n) => { const g = f; return () => [f, g]; }; export default f;'), 'const $0=($1)=>()=>[$0,$0];export default $0;')
             assertEq(compileSource('const f = (a) => { const b = a; return () => [a, b]; }; export default [String(f), String(f(1))];')('output.json'), '["($0)=>()=>[$0,$0]","()=>[$0,$0]"]')
             // a loop's block whose `const`s read the captures in another
-            // order than the source named them uses the scalar helper's
-            // ordered capture aliases, which read back as the same frame
+            // order than the source named them reads them in place: the
+            // output establishes that order, and reads back as itself
             assertEq(
-                fjsRoundTrip('export default (b, f) => { let w = 0; while (w < 3) { const u0 = f(b); const u1 = b + u0; const u2 = f?.(u1); w = w + 1; } return 0; };'),
-                'export default ($0,$1)=>{const $2=($3)=>{const $4=$1;const $5=$0;let $6=$3;while((()=>{const $7=$6;return $7<3;})()){const $8=$6;const $9=$5+$4($5);const $10=$4?.($9);const $11=$8+1;$6=$11;}return $6;};const $12=$2(0);return 0;};')
+                fjsSettles('export default (b, f) => { let w = 0; while (w < 3) { const u0 = f(b); const u1 = b + u0; const u2 = f?.(u1); w = w + 1; } return 0; };'),
+                'export default ($0,$1)=>{const $2=($3)=>{let $4=$3;while((()=>{const $5=$4;return $5<3;})()){const $6=$4;const $7=$0+$1($0);const $8=$1?.($7);const $9=$6+1;$4=$9;}return $4;};const $10=$2(0);return 0;};')
             // An inlined alias leaves one value use. Removing its redundant
             // anchor also removes the temporary in both function and module
             // output, while preserving the computation at that value use.

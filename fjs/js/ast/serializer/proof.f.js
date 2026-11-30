@@ -404,8 +404,8 @@ export const proof = {
         assertEq(assertOk(invokeSource(guarded, [1, 2])), 9)
         assertEq(assertOk(invokeSource(guarded, [0, 2])), 1)
         assertEq(assertOk(invokeSource(guarded, [1, 0])), 9)
-        // Captures are read in place where the statements read them in slot
-        // order, and under names of their own before the `if` otherwise.
+        // Captures are read in place, by the names they capture, in
+        // whatever order the statements read them.
         const outer = id(5), second = id(6), first = id(7), last = id(8), self = id(9)
         /** @type {(taken: BindingId, other: BindingId) => string} */
         const capturing = (taken, other) => stringify({ statements: [['define', outer, ['array', [1]]], ['define', second, ['array', [2]]]], exit: ['yield', [['function', {
@@ -413,7 +413,7 @@ export const proof = {
             captures: [{ binding: first, value: ['ref', outer] }, { binding: last, value: ['ref', second] }],
         }]]] }, 'expression')
         assertEq(capturing(first, last), '(()=>{const $0=[1];const $1=[2];return ($2,$3)=>{if($2){const $4=[$0];return [$4,$4];}return $1;};})()')
-        assertEq(capturing(last, first), '(()=>{const $0=[1];const $1=[2];return ($2,$3)=>{const $4=$0;const $5=$1;if($2){const $6=[$5];return [$6,$6];}return $4;};})()')
+        assertEq(capturing(last, first), '(()=>{const $0=[1];const $1=[2];return ($2,$3)=>{if($2){const $4=[$1];return [$4,$4];}return $0;};})()')
         // A function retaining self names itself in either block, by its
         // definition's name in source and its own at run time.
         /** @type {Block} */
@@ -487,11 +487,11 @@ export const proof = {
             body: { statements: [], exit: ['return', target, ['array', [['ref', secondCapture], ['ref', captured]]]] },
         }
         const reversed = stringify({ statements: [['define', outer, ['array', [1]]], ['define', second, ['array', [2]]]], exit: ['yield', [['function', reordered]]] }, 'expression')
-        assert(reversed.includes('const $2=$0;const $3=$1;'))
-        // read in slot order, the captures are read as the names they
-        // capture: the reader orders slots by first reference, so the text
-        // says the same without a name for each. A body that is a block, and
-        // one that reads a slot twice, are no different
+        // the captures are read as the names they capture, in the body's own
+        // order and not the slots': no name of the function's stands for one
+        assertEq(reversed, '(()=>{const $0=[1];const $1=[2];return ()=>[$1,$0];})()')
+        // a body that is a block, and one that reads a slot twice, are no
+        // different
         /** @type {Block['statements']} */
         const defined = [['define', outer, ['array', [1]]], ['define', second, ['array', [2]]]]
         /** @type {(body: Block) => string} */
