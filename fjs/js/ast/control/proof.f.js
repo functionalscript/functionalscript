@@ -73,7 +73,7 @@ const everyKind = id => {
     }
 }
 
-/** @type {<T>(node: T) => import('./private.ts')._Rebuilt<T>} */
+/** @type {<T>(node: T) => import('./types.ts').Rebuilt<T>} */
 const kept = node => done(ok(node))
 
 export const proof = {
