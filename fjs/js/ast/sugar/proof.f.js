@@ -263,11 +263,11 @@ export const proof = {
         assert(entry[2] instanceof Array && entry[2][0] === '?:')
         const [, test, array, copy] = entry[2]
         assert(test instanceof Array && test[0] === 'instanceof' && test[2] === 'Array')
-        assertEq(JSON.stringify(array), JSON.stringify(test[1]))
+        assertStructurallySame(array, test[1])
         assert(copy instanceof Array && copy[0] === 'array')
         const spread = copy[1][0]
         assert(spread instanceof Array && spread[0] === '...')
-        assertEq(JSON.stringify(spread[1]), JSON.stringify(test[1]))
+        assertStructurallySame(spread[1], test[1])
         assertEq(loop[1].parameters.length, 2)
         assertEq(loop[1].initial[0], 0)
         assertEq(loop[1].results.length, 1)
