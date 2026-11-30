@@ -10,7 +10,8 @@
  * @module
  *
  * @import { BindingId, Block, Exit, Loop, LoopTarget, Statement, Value } from '../types.ts'
- * @import { _Context as Context, _Link as Link, _Rebuild as Rebuild, _Rebuilt as Rebuilt, _Task as Task } from './private.ts'
+ * @import { _Context as Context, _Link as Link, _Task as Task } from './private.ts'
+ * @import { Rebuild, Rebuilt } from './types.ts'
  */
 
 import { mapOperator, operatorOperands } from '../module.f.js'
