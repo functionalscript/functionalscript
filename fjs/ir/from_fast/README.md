@@ -386,6 +386,7 @@ const program = unwrap(lower({}, { ...l1Runtime(errors), l1 })(fast, imports))
 | `a < b`, `a <= b`, `a > b`, `a >= b` of such operands | `l1.lessThan`, `l1.lessThanOrEqual`, `l1.greaterThan`, `l1.greaterThanOrEqual`, `a` still first |
 | `a === b`, `a !== b` | `l1.strictEquals`, and its `not` |
 | `-x`, `!x`, `typeof x` | `l1.negate`, `not` of `l1.toBoolean`, `l1.typeOf` |
+| `x instanceof Array`, which an array pattern reads its source by, in a program or outside one | `true` of an array alone, `false` of a value that holds no array, and a `match` of the kind of one that may hold an array or another kind; `x` is done first, whatever the answer |
 | a condition, of `?:`, `if`, `&&`, `\|\|` and `??`, that is not a `bool` | `l1.toBoolean` of it |
 | `o.k`, `o[0]`, of `any`, a float or a boolean | `l1.get` |
 | `o?.k` and the steps after it | a `match` of `o`: `undefined` where it is `undefined` or `null`, which short-circuits the whole chain, and the read and the steps of `o.value` else |

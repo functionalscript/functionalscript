@@ -30,7 +30,7 @@ import {
     adder as adderC, applied as appliedC, callTwice as callTwiceC, viaCallback as viaCallbackC, given as givenC, constant as constantC, pair as pairC, methods as methodsC, nested as nestedC, usesModule as usesModuleC, local as localC, returned as returnedC, compose as composeC, doubler as doublerC, sameModule as sameModuleC, sameLocal as sameLocalC, listed as listedC,
 } from './closures.f.js'
 import {
-    prepend as prependS, around as aroundS, chars as charsS, spreadCall as spreadCallS, spreadMixed as spreadMixedS, merged as mergedS, copied as copiedS, nestedSpread as nestedSpreadS, restLifted as restLiftedS, restInlined as restInlinedS, restEmpty as restEmptyS, restModule as restModuleS, forwarded as forwardedS, restCaptured as restCapturedS,
+    prepend as prependS, around as aroundS, chars as charsS, spreadCall as spreadCallS, spreadMixed as spreadMixedS, merged as mergedS, copied as copiedS, nestedSpread as nestedSpreadS, restLifted as restLiftedS, restInlined as restInlinedS, restEmpty as restEmptyS, restModule as restModuleS, forwarded as forwardedS, restCaptured as restCapturedS, swapped as swappedS, second as secondS,
 } from './spreads.f.js'
 import {
     pair as pairR, counted as countedR, both as bothR, nested as nestedR, whole as wholeR, missing as missingR, twice as twiceR, given as givenR, chosen as chosenR, reordered as reorderedR, kept as keptR,
@@ -933,6 +933,152 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
+        // `x instanceof Array` of a value that may be an array or another kind is a match of its kind.
+        assertEq(program('export const f = a => a instanceof Array'), [
+            'fn f(p0: any) -> any =',
+            '    let #i0.b =',
+            '        match p0',
+            '          array =>',
+            '            true',
+            '          else =>',
+            '            false',
+            '    if #i0.b then seal(any.only(boolean), 18442240474082181136) else seal(any.only(boolean), 9218868437227405328)',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        // Its operand is done first where the answer does not read it: `a < 1` may throw.
+        assertEq(program('export const f = a => (a < 1) instanceof Array'), [
+            'const #n0: any.only(number) =',
+            '    let #i0.x =',
+            '        block #i0.: f64',
+            '            1.0',
+            '    seal(any.only(number), to_bits(canon(#i0.x)))',
+            '',
+            'fn f(p0: any) -> any =',
+            '    let #i1.b =',
+            '        let #0 =',
+            '            match p0',
+            '              number as #0 =>',
+            '                let #1 = canon(from_bits(unseal(#0)))',
+            '                lt(#1, 1.0)',
+            '              else =>',
+            '                l1.lessThan(p0, self.#n0)',
+            '        false',
+            '    if #i1.b then seal(any.only(boolean), 18442240474082181136) else seal(any.only(boolean), 9218868437227405328)',
+            '',
+            'fn l1.lessThan(a: any, b: any) -> bool =',
+            '    false',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        // An array pattern reads its source by it: an array as it is, and anything else by its items, which L1's `toIterable` reads.
+        assertEq(program('export const f = ([a]) => a'), [
+            'const #n0: any.only(number) =',
+            '    let #i0.x =',
+            '        block #i0.: f64',
+            '            0.0',
+            '    seal(any.only(number), to_bits(canon(#i0.x)))',
+            '',
+            'fn f(p0: any) -> any =',
+            '    let #0 =',
+            '        if',
+            '            match p0',
+            '              array =>',
+            '                true',
+            '              else =>',
+            '                false',
+            '        then',
+            '            p0',
+            '        else',
+            '            let #0 = l1.toIterable(p0)',
+            '            let S1.n.float = add(0.0, float(Containers.length(#0)))',
+            '            let S1.n = trunc_sat(u(31), S1.n.float)',
+            '            if eq(float(S1.n), S1.n.float)',
+            '            then',
+            '                let S1.b0 = Containers.push_all(Containers.begin_array(S1.n), #0)',
+            '                match Containers.seal(S1.b0)',
+            '                  array as array =>',
+            '                    array',
+            '                  else =>',
+            "                    trap('not array')",
+            '            else',
+            "                trap('inexact')",
+            '    match #0',
+            '      array as #0.array =>',
+            '        let #0.index = trunc_sat(u(31), 0.0)',
+            '        if eq(float(#0.index), 0.0)',
+            '        then',
+            '            if lt(#0.index, Containers.length(#0.array)) then Containers.item(#0.array, #0.index) else Any.undefined',
+            '        else',
+            '            Any.undefined',
+            '      else as #0.other =>',
+            '        l1.get(#0.other, self.#n0)',
+            '',
+            'fn l1.get(a: any, b: any) -> any =',
+            '    a',
+            '',
+            'fn l1.toIterable(v: any) -> any.only(array) =',
+            '    match v',
+            '      array as v.array =>',
+            '        v.array',
+            '      else =>',
+            "        trap('not array')",
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        // A source that is an array alone answers `true`, so what the pattern reads is an array, and no read of it calls L1's `get`.
+        assertEq(program('export const f = a => {\n    const [, b] = [a, 1]\n    return b\n}'), [
+            'const #n0: any.only(number) =',
+            '    let #i0.x =',
+            '        block #i0.: f64',
+            '            1.0',
+            '    seal(any.only(number), to_bits(canon(#i0.x)))',
+            '',
+            'fn f(p0: any) -> any =',
+            '    let #0 =',
+            '        let #0 =',
+            '            match Containers.seal(Containers.push(Containers.push(Containers.begin_array(2), p0), self.#n0))',
+            '              array as array =>',
+            '                array',
+            '              else =>',
+            "                trap('not array')",
+            '        if true',
+            '        then',
+            '            #0',
+            '        else',
+            '            let #1 = l1.toIterable(#0)',
+            '            let S2.n.float = add(0.0, float(Containers.length(#1)))',
+            '            let S2.n = trunc_sat(u(31), S2.n.float)',
+            '            if eq(float(S2.n), S2.n.float)',
+            '            then',
+            '                let S2.b0 = Containers.push_all(Containers.begin_array(S2.n), #1)',
+            '                match Containers.seal(S2.b0)',
+            '                  array as array =>',
+            '                    array',
+            '                  else =>',
+            "                    trap('not array')",
+            '            else',
+            "                trap('inexact')",
+            '    let #0.index = trunc_sat(u(31), 1.0)',
+            '    if eq(float(#0.index), 1.0)',
+            '    then',
+            '        if lt(#0.index, Containers.length(#0)) then Containers.item(#0, #0.index) else Any.undefined',
+            '    else',
+            '        Any.undefined',
+            '',
+            'fn l1.toIterable(v: any) -> any.only(array) =',
+            '    match v',
+            '      array as v.array =>',
+            '        v.array',
+            '      else =>',
+            "        trap('not array')",
+            '',
+            'export f',
+            '',
+        ].join('\n'))
         assertEq(program('export const f = a => {\n    if (a) { return 1 }\n    return true\n}'), [
             'const #n0: any.only(number) =',
             '    let #i0.x =',
@@ -1246,6 +1392,9 @@ export const proof = {
         ].join('\n'))
         assertEq(assertError(over({}, 'export const f = a => typeof (1n + 2n)', programRuntime)), 'f: typeof of int(3, 3) is not in this slice')
         assertEq(assertError(over({}, 'export const f = a => (1n + 2n) + a', programRuntime)), 'f: add of int(3, 3) and any is not in this slice')
+        // `instanceof` refuses what its operand refuses, and an operand of no type.
+        assertEq(assertError(over({}, 'export const f = a => (2n ** 2n) instanceof Array', programRuntime)), 'f: ** is not in this slice')
+        assertEq(assertError(over({}, 'export const f = a => ({ a: 1 }).b instanceof Array', programRuntime)), 'f: { a: f64c } has no field b')
         assertEq(assertError(over({}, 'export const f = a => ({ a: 1 }).b + a', programRuntime)), 'f: { a: f64c } has no field b')
         assertEq(assertError(over({}, 'export const f = a => ((1n + 2n) + a) - a', programRuntime)), 'f: add of int(3, 3) and any is not in this slice')
         assertEq(assertError(over({}, 'export const f = o => (1n + 2n)?.length', programRuntime)), 'f: ?. of int(3, 3) is not in this slice')
@@ -2346,6 +2495,10 @@ export const proof = {
         assertStructurallySame(restModuleS(0), [1, 2])
         assertStructurallySame(forwardedS(list)(1, 2), [1, 2])
         assertStructurallySame(restCapturedS(1), [1, 1, 2])
+        assertStructurallySame(swappedS([1, 2, 3]), [2, 1])
+        assertStructurallySame(swappedS('ab'), ['b', 'a'])
+        assertEq(secondS([1, 2]), 2)
+        assertEq(secondS('a'), undefined)
     },
     link: () => {
         assertEq(assertError(link(standIn)({ imports: [], functions: [], exports: [] })), 'L1 imports Any String BigInt Containers Functions Native, and the program ')
