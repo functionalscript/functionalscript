@@ -11,7 +11,7 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     let _b24: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::lt(A::frame(_self)[0].clone(), f64_any(0x3ff0000000000000)))?) { Ok(f64_any(0x0)) } else { ({
         let _b19: Any<A> = (Any::call(A::frame(_self)[1].clone(), [(A::frame(_self)[0].clone() - f64_any(0x3ff0000000000000))?].to_array().to_any()))?;
         (Any::call(_b19.clone(), Array::default().to_any()))?
-    }) + f64_any(0x3ff0000000000000) } }, 0, [_args.argument(0), Function::new(_self.clone()).to_any()].to_array(), Some("()=>$0<1?0:(()=>{const $2=$1($0-1);return $2();})()+1")).to_any()) }, 1, Array::default(), Some("(function $0($1){return ()=>$1<1?0:(()=>{const $2=$0($1-1);return $2();})()+1;})")).to_any();
+    }) + f64_any(0x3ff0000000000000) } }, 0, [_args.argument(0), Function::new(_self.clone()).to_any()].to_array(), Some("()=>$0<1?0:$1($0-1)()+1")).to_any()) }, 1, Array::default(), Some("(function $0($1){return ()=>$1<1?0:$0($1-1)()+1;})")).to_any();
     let _b62: Any<A> = A::static_function(|_self, _args| {
         let _b5262: Any<A> = _args.argument(0);
         let _group_b5260 = A::function_group([_b5262.clone()], [GroupEntry { code: |_self, _args| { if Any::<A>::to_boolean(&_args.argument(0)) { Ok(A::frame(_self)[0].clone()) } else { Ok(A::group_member(_self, 1).to_any()) } }, length: 1, text: Some("($2)=>$2?$0:$1") }, GroupEntry { code: |_self, _args| { if Any::<A>::to_boolean(&_args.argument(0)) { Ok(A::frame(_self)[0].clone()) } else { Ok(A::group_member(_self, 0).to_any()) } }, length: 1, text: Some("($2)=>$2?$0:$1") }]);

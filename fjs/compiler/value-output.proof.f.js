@@ -66,7 +66,7 @@ export const proof = {
         assertEq(first.split('new WeakMap()').length, 2, first)
         // every call that set a key is there, the newest last
         for (const call of ['$0($24,"A")', '({},"B")', '($25,"F")', '($24,"A2")']) { assert(first.includes(call), first) }
-        assert(first.endsWith('export default [$27,$24,$25,"A2",($31)=>$27($31)[0]];'), first)
+        assert(first.endsWith('export default [$27,$24,$25,"A2",($28)=>$27($28)[0]];'), first)
         let text = first
         for (let i = 0; i < 4; i += 1) {
             text = compileSource(text)('output.js')

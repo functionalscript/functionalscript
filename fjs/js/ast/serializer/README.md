@@ -25,6 +25,16 @@ still appears once, and nonempty alternatives retain their braced scope. A
 prepared terminating branch therefore uses the existing FJS guard spelling;
 the renderer adds no join or completion analysis.
 
+A value block that defines one value and yields the call of it, with nothing
+else naming the value, is written as that call: `g(a)(b)` for
+`const f = g(a); return f(b)`. The callee is evaluated before the arguments
+either way. A callee that is a member is called detached, `(0,a.b)(c)`, and
+one that is an optional call is grouped, `(a?.(b))(c)`. Two definitions keep
+their block: a function retaining self, which is written under its
+definition's name, and a function of no parameters called with no arguments,
+since `(()=>x)()` is the spelling of a block and reads back as one. Every
+other block in a value position is a function made and called in place.
+
 Binding and loop identities determine names; diagnostic indices are not keys.
 The reader gives a function's capture slots the order its text first refers to
 them in. A source function with several captures therefore reads them in place
