@@ -65,7 +65,8 @@ export type While = {
  * array as it is, anything else by what iterating it gives, which fails at
  * entry for what cannot be iterated. `item` is one round's own immutable
  * binding. The loop has no state of its own: a round writes the slots
- * declared before the statement, and what follows reads them.
+ * declared before the statement, and what follows reads them. A round
+ * ends at its end, or at a `continue` of `target`.
  */
 export type ForOf = {
     readonly target: LoopTarget
