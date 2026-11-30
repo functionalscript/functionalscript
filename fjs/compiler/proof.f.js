@@ -269,7 +269,7 @@ export const fjsRoundTrip = source => {
  *
  * @type {(source: string) => string}
  */
-const fjsSettles = source => fjsRoundTrip(graphSource(source)('output.f.js'))
+export const fjsSettles = source => fjsRoundTrip(graphSource(source)('output.f.js'))
 
 /**
  * Modules the FunctionalScript writer accepts, one per thing it has a
