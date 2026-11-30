@@ -558,6 +558,9 @@ const statementTask = (prepareBlock, prepareValue, statement, context) => call((
     }))
 })
 
+/** Whether a value is the plain read of a binding. @type {(value: NormalValue | undefined, id: BindingId) => boolean} */
+const isRef = (value, id) => value instanceof Array && value[0] === 'ref' && value[1] === id
+
 /** Whether a function a tree makes captures a binding: such a binding is never reassigned in source. @type {(id: BindingId, root: NormalValue | NormalBlock) => boolean} */
 const captured = (id, root) => countNodes(node => node instanceof Array && node[0] === 'function'
     && node[1].captures.some(capture => reads(id)(capture.value) !== 0))(root) !== 0
@@ -598,6 +601,7 @@ const forOfTask = (prepareBlock, prepareValue, loop, after, context) => call(() 
             const counted = inner[Number(index)]
             return statement[0] === 'define' ? statement[3] === 'required' && statement[1] === once
                 : counted !== null && counted !== undefined && once !== null && counted.results.some((result, j) => result === once
+                    && isRef(counted.initial[Number(j)], variables[Number(k)])
                     && reads(variables[Number(k)])({ statements: [statement], exit: ['yield', [/** @type {NormalValue} */ (counted.initial[Number(j)])]] }) === 2)
         })
         return index === -1 ? { index: statements.length + k, result: null } : { index, result: once }

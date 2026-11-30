@@ -113,17 +113,20 @@ export const proof = {
         const count = 12
         const taken = 13
         const answer = 14
-        /** @type {(round: Value) => Loop} */
-        const counting = round => ({
-            target: innerTarget, parameters: [count, taken], initial: [0, ref(a)], results: [answer],
+        /** @type {(round: Value, initial: Value) => Loop} */
+        const counting = (round, initial) => ({
+            target: innerTarget, parameters: [count, taken], initial: [0, initial], results: [answer],
             body: { statements: [['if', [], ['<', ref(count), ['.', ref(list), 'length']],
                 { statements: [], exit: ['continue', innerTarget, [['+', ref(count), 1], round]] },
                 { statements: [], exit: ['break', innerTarget, [ref(taken)]] }]], exit: ['yield', []] },
         })
-        /** @type {(round: Value) => string} */
-        const nested = round => text([define(item, access(items, cursor)), guard(list, ref(item)), ['loop', counting(round)]], [ref(answer), ref(item)])
+        /** @type {(round: Value, initial?: Value) => string} */
+        const nested = (round, initial = ref(a)) => text([define(item, access(items, cursor)), guard(list, ref(item)), ['loop', counting(round, initial)]], [ref(answer), ref(item)])
         assertEq(nested(['+', ref(taken), access(list, count)]), 'for(const $4 of $3){$1=$1+$4;}$2=$3;}export default [$1,$2];')
         assertEq(nested(['+', ['+', ref(taken), access(list, count)], ref(a)]),
             'let $4=$1;for(const $5 of $3){$4=$4+$5+$1;}$1=$4;$2=$3;}export default [$1,$2];')
+        // One that starts from anything but the variable itself keeps
+        // what it starts from, in a slot of its own.
+        assertEq(nested(['+', ref(taken), access(list, count)], ['+', ref(a), 1]), 'let $4=$1+1;for(const $5 of $3){$4=$4+$5;}$1=$4;$2=$3;}export default [$1,$2];')
     },
 }
