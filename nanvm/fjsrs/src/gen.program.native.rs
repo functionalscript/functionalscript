@@ -26,7 +26,7 @@ pub fn module(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     static LITERAL_9: StaticString = ascii("write").in_pool(&LITERAL_POOL);
     static LITERAL_10: StaticString = ascii("command").in_pool(&LITERAL_POOL);
     static LITERAL_11: StaticString = ascii("payload").in_pool(&LITERAL_POOL);
-    static LITERAL_12: StaticString = ascii("($0,...$1)=>{const $2=$1[0];const $3=$2===undefined?\"assertion failed\":$2;return !$0?(()=>{throw $3;})():undefined;}").in_pool(&LITERAL_POOL);
+    static LITERAL_12: StaticString = ascii("($0,...$1)=>{const $2=$1[0];const $3=$2===undefined?\"assertion failed\":$2;if(!$0){throw $3;}return undefined;}").in_pool(&LITERAL_POOL);
     static LITERAL_13: StaticString = ascii("assertion failed").in_pool(&LITERAL_POOL);
     static LITERAL_14: StaticString = ascii("($1)=>{const $2=$0($1!==null);return $1;}").in_pool(&LITERAL_POOL);
     static LITERAL_15: StaticString = ascii("($1,$2)=>{const $3=$1!==null;const $4=$0($3?$1!==undefined:$3,$2);return $1;}").in_pool(&LITERAL_POOL);
@@ -79,7 +79,7 @@ pub fn module(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     static LITERAL_62: StaticString = ascii("init").in_pool(&LITERAL_POOL);
     static LITERAL_63: StaticString = ascii("($4,$5)=>{const $6=$4.stack;const $7=$4.length;return $7+$5.length>$0?$3:$1({\"stack\":$2($5)($6),\"length\":$7+$5.length});}").in_pool(&LITERAL_POOL);
     static LITERAL_64: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000100000] }.in_pool(&LITERAL_POOL);
-    static LITERAL_65: StaticString = ascii("($3)=>$3<=0n?$0:(()=>{const $4=$1($3);const $5=$3-1n;const $6=1n<<$5;return ($7)=>$2((()=>{const $8=$4&$7;return $8>>$5!==0n?$8:-($8^$6);})());})()").in_pool(&LITERAL_POOL);
+    static LITERAL_65: StaticString = ascii("($3)=>{if($3<=0n){return $0;}else{const $4=$1($3);const $5=$3-1n;const $6=1n<<$5;return ($7)=>$2((()=>{const $8=$4&$7;return $8>>$5!==0n?$8:-($8^$6);})());}}").in_pool(&LITERAL_POOL);
     static LITERAL_66: StaticString = ascii("($4)=>$3((()=>{const $5=$0&$4;return $5>>$1!==0n?$5:-($5^$2);})())").in_pool(&LITERAL_POOL);
     static LITERAL_67: StaticString = ascii("($1)=>{const $2=$1.uint;const $3=$0($1.length);return $3($2);}").in_pool(&LITERAL_POOL);
     static LITERAL_68: StaticString = ascii("($3)=>$3===null?$0:$3.rest===null?$1($3.value):$2([{\"stack\":$3.rest,\"value\":$3.value,\"pending\":null}])[0]").in_pool(&LITERAL_POOL);
@@ -114,7 +114,7 @@ pub fn module(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     static LITERAL_97: StaticString = ascii("($2)=>{const $3=$0($2);const $4=$3 instanceof Array?$3:[...$3];return [[...$1,...$4[0]],$4[1]];}").in_pool(&LITERAL_POOL);
     static LITERAL_98: StaticString = ascii("($1)=>$1|$0").in_pool(&LITERAL_POOL);
     static LITERAL_99: StaticString = ascii("($3,$4)=>{const $5=Number.isInteger;return (()=>{const $6=$5($3);const $7=$6?$0($3):$6;const $8=$7?Number.isInteger($4):$7;return $8?$1($4):$8;})()?($3-55296<<10)+($4-56320)+$2:null;}").in_pool(&LITERAL_POOL);
-    static LITERAL_100: StaticString = ascii("($6,$7)=>!$0($6)?[$4,$7]:$7===null?$5($6):(()=>{const $8=$2($7,$6);return $8!==null?[[$8],null]:$1([$3($7)])($6);})()").in_pool(&LITERAL_POOL);
+    static LITERAL_100: StaticString = ascii("($6,$7)=>{if(!$0($6)){return [$4,$7];}if($7===null){return $5($6);}else{const $8=$2($7,$6);return $8!==null?[[$8],null]:$1([$3($7)])($6);}}").in_pool(&LITERAL_POOL);
     static LITERAL_101: StaticString = ascii("($2,$3)=>{const $4=$0($3,$2);const $5=$4 instanceof Array?$4:[...$4];const $6=$5[0];return $1($5[1],$6);}").in_pool(&LITERAL_POOL);
     static LITERAL_102: StaticString = ascii("($2)=>[$2===null?$1:[$0($2)],null]").in_pool(&LITERAL_POOL);
     static LITERAL_103: StaticString = ascii("($1)=>$0($1)[0]").in_pool(&LITERAL_POOL);
@@ -141,7 +141,7 @@ pub fn module(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     static LITERAL_124: StaticString = ascii("($0)=>$0.names.join(\", \")").in_pool(&LITERAL_POOL);
     static LITERAL_125: StaticString = ascii("join").in_pool(&LITERAL_POOL);
     static LITERAL_126: StaticString = ascii(", ").in_pool(&LITERAL_POOL);
-    static LITERAL_127: StaticString = ascii("($0,$1)=>(()=>{const $2=$0!==$0;return $2?$2:$1!==$1;})()?NaN:$0>$1?$0:$1>$0?$1:(()=>{const $3=$0===0;return $3?(()=>{const $4=1/$0>0;return $4?$4:1/$1>0;})():$3;})()?0:$0").in_pool(&LITERAL_POOL);
+    static LITERAL_127: StaticString = ascii("($0,$1)=>(()=>{const $2=$0!==$0;return $2?$2:$1!==$1;})()?NaN:$0>$1?$0:$1>$0?$1:(()=>{const $3=$0===0;if($3){const $4=1/$0>0;return $4?$4:1/$1>0;}return $3;})()?0:$0").in_pool(&LITERAL_POOL);
     static LITERAL_128: StaticString = ascii("($1,$2)=>$0($1,$2.length)").in_pool(&LITERAL_POOL);
     static LITERAL_129: StaticString = ascii("($3)=>{const $4=[...$3,$0];const $5=$4.map($1);const $6=$5.reduce($2,-Infinity);return [\"Available commands:\",...$4.map(($7,$8)=>{const $9=$7.description;return \"  \"+String($5[Number($8)].padEnd($6))+\"  \"+String($9)+\"\";})].join(\"\\n\");}").in_pool(&LITERAL_POOL);
     static LITERAL_130: StaticString = ascii("map").in_pool(&LITERAL_POOL);
@@ -161,7 +161,7 @@ pub fn module(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     static LITERAL_144: StaticString = ascii("($3)=>($4)=>{const $5=($6)=>{const $7=$6;let $8=$7;let $9=undefined;L0:while(true){const $10=$8;const $11=$10[0];const $12=$0($11);if($12===$11){const $13=[{\"value\":$11.value,\"rest\":$11.stack}];$9=$13;break L0;}else{if($1($12.value)){const $14=$2;$9=$14;break L0;}else{const $15=[$12];$8=$15;continue L0;}}}const $16=$9;return $16;};return $5([{\"stack\":$4,\"value\":$3,\"pending\":null}])[0];}").in_pool(&LITERAL_POOL);
     static LITERAL_145: StaticString = ascii("($4)=>{const $5=($6)=>{const $7=$6;let $8=$7;let $9=undefined;L0:while(true){const $10=$8;const $11=$10[0];const $12=$1($11);if($12===$11){const $13=[{\"value\":$11.value,\"rest\":$11.stack}];$9=$13;break L0;}else{if($2($12.value)){const $14=$3;$9=$14;break L0;}else{const $15=[$12];$8=$15;continue L0;}}}const $16=$9;return $16;};return $5([{\"stack\":$4,\"value\":$0,\"pending\":null}])[0];}").in_pool(&LITERAL_POOL);
     static LITERAL_146: StaticString = ascii("($2,$3)=>$0($1($3)($2))").in_pool(&LITERAL_POOL);
-    static LITERAL_147: StaticString = ascii("($3)=>$3===null?$0:$3.rest===null?$1($0)($3.value):(()=>{const $4=($5)=>{const $6=$5;let $7=$6;let $8=undefined;L0:while(true){const $9=$7;const $10=$9[0];const $11=$2($10);if($11===$10){const $12=[$10.value];$8=$12;break L0;}else{const $13=[$11];$7=$13;continue L0;}}const $14=$8;return $14;};return $4([{\"stack\":$3.rest,\"value\":$3.value,\"pending\":null}])[0];})()").in_pool(&LITERAL_POOL);
+    static LITERAL_147: StaticString = ascii("($3)=>{if($3===null){return $0;}if($3.rest===null){const $4=$1($0);return $4($3.value);}else{const $5=($6)=>{const $7=$6;let $8=$7;let $9=undefined;L0:while(true){const $10=$8;const $11=$10[0];const $12=$2($11);if($12===$11){const $13=[$11.value];$9=$13;break L0;}else{const $14=[$12];$8=$14;continue L0;}}const $15=$9;return $15;};return $5([{\"stack\":$3.rest,\"value\":$3.value,\"pending\":null}])[0];}}").in_pool(&LITERAL_POOL);
     static LITERAL_148: StaticString = ascii("($2)=>$1($0($2))").in_pool(&LITERAL_POOL);
     static LITERAL_149: StaticString = ascii("($0)=>{const $1=$0 instanceof Array?$0:[...$0];const $2=$1[1];return $1[0]===\"notImplemented\"?\"operation not implemented: \"+String($2)+\"\":$2.message;}").in_pool(&LITERAL_POOL);
     static LITERAL_150: StaticString = ascii("notImplemented").in_pool(&LITERAL_POOL);

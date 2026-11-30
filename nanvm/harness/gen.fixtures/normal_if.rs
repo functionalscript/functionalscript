@@ -29,7 +29,7 @@ pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
             let _b9880: Any<A> = (bigint_any(1) / bigint_any(0))?;
             Ok(f64_any(0x3ff0000000000000))
         } else { Ok(f64_any(0x0)) }
-    }, 1, [runtime.clone()].to_array(), Some("($0)=>{const $1=0;return $0?(()=>{const $2=1n/0n;return 1;})():0;}")).to_any();
+    }, 1, [runtime.clone()].to_array(), Some("($0)=>{const $1=0;if($0){const $2=1n/0n;return 1;}return 0;}")).to_any();
     let _b79: Any<A> = A::static_function(|_self, _args| {
         let _b9964: Any<A> = _args.argument(0);
         let _b9965: Any<A> = _args.argument(1);

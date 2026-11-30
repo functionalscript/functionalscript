@@ -17,7 +17,8 @@ import { call } from '../../../edag/value/call/module.f.js'
 import { ok } from '../../../types/result/module.f.js'
 import { _defaultExport, unresolved } from '../../../compiler/edag/module.f.js'
 import { parse } from '../../../compiler/source/module.f.js'
-import { tagged, untagged } from '../../../text/marked/module.f.js'
+import { fromTagged, tagged, untagged, withNames } from '../../../text/marked/module.f.js'
+import { disagreement } from '../../marked/module.f.js'
 import { functionStringify, render, renderModule, stringify } from './module.f.js'
 import { generate } from '../../../types/array/module.f.js'
 
@@ -32,6 +33,9 @@ const choice = (condition, then, otherwise) => ['if', condition, yielding(then),
 
 /** @type {(value: Value) => string} */
 const expression = value => stringify(yielding(value), 'expression')
+
+/** A block with a statement of its own: `const x = value + 1`, yielding `x * x`. @type {(binding: BindingId, value: Value) => Block} */
+const squaring = (binding, value) => ({ statements: [['define', binding, ['+', value, 1]]], exit: ['yield', [['*', ['ref', binding], ['ref', binding]]]] })
 
 /** Read actual FJS source before calling its represented export.
  * @type {(source: string, args?: Values) => ValueResult}
@@ -299,6 +303,128 @@ export const proof = {
         assertEq(written({ statements: [['define', f, 1], ['define', a, ['Object.is']]], exit: ['yield', [['()', ['ref', a], [2]]]] }), '(()=>{const $0=1;const $1=Object.is;return $1(2);})()')
         assertEq(written({ statements: [['define', f, 1]], exit: ['yield', [['()', 2, [3]]]] }), '(()=>{const $0=1;return 2(3);})()')
         assertEq(written({ statements: [['define', f, ['Object.is']]], exit: ['throw', ['()', ['ref', f], [1]]] }), '(()=>{const $0=Object.is;throw $0(1);})()')
+    },
+    // A choice a function answers, between blocks of which one holds a
+    // statement, is the `if` statement, each block returning for itself: no
+    // function is made and called for a block at every call.
+    returnedChoiceBetweenBlocksIsAStatement: () => {
+        const target = /** @type {const} */ ({ kind: 'function', index: 0 })
+        const a = id(0), b = id(1), x = id(2), y = id(3), z = id(4)
+        /** @type {Value} */
+        const A = ['ref', a]
+        /** @type {Value} */
+        const B = ['ref', b]
+        /** @type {(value: Value) => PreparedFunction} */
+        const answering = value => ({ target, parameters: [a, b], rest: null, self: null, captures: [], body: { statements: [], exit: ['return', target, value] } })
+        /** @type {Block} */
+        const throwing = { statements: [], exit: ['throw', B] }
+        /** @type {Block} */
+        const calling = { statements: [['define', x, ['()', ['Object.is'], [1]]]], exit: ['yield', [['()', ['ref', x], [B]]]] }
+        /** @type {Value} */
+        const early = ['if', A, squaring(x, B), yielding(1)]
+        /**
+         * The value answered, the function's text, and what the text read
+         * back answers, or throws, for each pair of arguments.
+         *
+         * @type {readonly (readonly [Value, string, readonly (readonly [readonly [number, number], 'ok' | 'error', number])[]])[]}
+         */
+        const cases = [
+            // the statements in the block taken, in the other, and in both:
+            // the other block follows the `if`, in braces where it declares
+            [early, '($0,$1)=>{if($0){const $2=$1+1;return $2*$2;}return 1;}', [[[1, 2], 'ok', 9], [[0, 2], 'ok', 1]]],
+            [['if', A, yielding(1), squaring(x, B)], '($0,$1)=>{if($0){return 1;}else{const $2=$1+1;return $2*$2;}}', [[[1, 2], 'ok', 1], [[0, 2], 'ok', 9]]],
+            [['if', A, squaring(x, B), squaring(y, A)], '($0,$1)=>{if($0){const $2=$1+1;return $2*$2;}else{const $3=$0+1;return $3*$3;}}', [[[1, 2], 'ok', 9], [[0, 2], 'ok', 1]]],
+            // a chain of three, each early return after the one before it
+            [['if', A, squaring(x, B), yielding(['if', B, squaring(y, A), yielding(['if', ['===', A, B], squaring(z, 3), yielding(0)])])],
+                '($0,$1)=>{if($0){const $2=$1+1;return $2*$2;}if($1){const $3=$0+1;return $3*$3;}if($0===$1){const $4=3+1;return $4*$4;}return 0;}',
+                [[[1, 2], 'ok', 9], [[0, 3], 'ok', 1], [[0, 0], 'ok', 16], [[0, NaN], 'ok', 0]]],
+            // a choice in turn: in the block taken, after a statement of
+            // the other, and at the end of a chain of values
+            [['if', A, yielding(['if', B, squaring(x, B), yielding(2)]), yielding(3)],
+                '($0,$1)=>{if($0){if($1){const $2=$1+1;return $2*$2;}return 2;}return 3;}', [[[1, 2], 'ok', 9], [[1, 0], 'ok', 2], [[0, 2], 'ok', 3]]],
+            [['if', A, yielding(1), { statements: [['define', x, ['+', B, 1]]], exit: ['yield', [['if', ['ref', x], squaring(y, ['ref', x]), yielding(['ref', x])]]] }],
+                '($0,$1)=>{if($0){return 1;}else{const $2=$1+1;if($2){const $3=$2+1;return $3*$3;}return $2;}}', [[[1, 2], 'ok', 1], [[0, 2], 'ok', 16], [[0, -1], 'ok', 0]]],
+            [['if', A, yielding(1), yielding(['if', B, yielding(2), squaring(x, B)])],
+                '($0,$1)=>{if($0){return 1;}if($1){return 2;}else{const $2=$1+1;return $2*$2;}}', [[[1, 0], 'ok', 1], [[0, 2], 'ok', 2], [[0, 0], 'ok', 1]]],
+            // a block that throws, or returns, is no value: it is the
+            // statement, taken or not
+            [['if', A, throwing, yielding(2)], '($0,$1)=>{if($0){throw $1;}return 2;}', [[[1, 7], 'error', 7], [[0, 7], 'ok', 2]]],
+            [['if', A, yielding(1), throwing], '($0,$1)=>{if($0){return 1;}throw $1;}', [[[1, 7], 'ok', 1], [[0, 7], 'error', 7]]],
+            [['if', A, { statements: [], exit: ['return', target, 5] }, yielding(6)], '($0,$1)=>{if($0){return 5;}return 6;}', [[[1, 0], 'ok', 5], [[0, 0], 'ok', 6]]],
+            // behind result blocks that hold nothing, the choice is the same
+            [['block', yielding(['block', yielding(early)])], '($0,$1)=>{if($0){const $2=$1+1;return $2*$2;}return 1;}', [[[1, 2], 'ok', 9], [[0, 2], 'ok', 1]]],
+            // a choice between values stays the conditional, a chain of
+            // them too, down either arm,
+            [['if', A, yielding(choice(B, 1, 2)), yielding(choice(B, 3, choice(A, 4, 5)))], '($0,$1)=>$0?$1?1:2:$1?3:$0?4:5',
+                [[[1, 1], 'ok', 1], [[1, 0], 'ok', 2], [[0, 1], 'ok', 3], [[0, 0], 'ok', 5]]],
+            // and so does a block written as the call it is, which needs no
+            // function either; beside a block that does, it is a statement
+            [['if', A, calling, yielding(2)], '($0,$1)=>$0?Object.is(1)($1):2', [[[0, 0], 'ok', 2]]],
+            [['if', A, calling, squaring(y, B)], '($0,$1)=>{if($0){const $2=Object.is(1);return $2($1);}else{const $3=$1+1;return $3*$3;}}', [[[0, 2], 'ok', 9]]],
+            // a choice that is not what the function answers is an operand
+            // still; in a block written in place it is what the block's
+            // function answers
+            [['array', [early]], '($0,$1)=>[$0?(()=>{const $2=$1+1;return $2*$2;})():1]', []],
+            [['.', ['array', [['block', { statements: [['define', x, ['+', B, 1]]], exit: ['yield', [['if', A, squaring(y, ['ref', x]), yielding(['ref', x])]]] }]]], 0],
+                '($0,$1)=>[(()=>{const $2=$1+1;if($0){const $3=$2+1;return $3*$3;}return $2;})()][0]', [[[1, 2], 'ok', 16], [[0, 2], 'ok', 3]]],
+        ]
+        for (const [value, text, runs] of cases) {
+            const fn = answering(value)
+            const block = yielding(['function', fn])
+            const source = stringify(block)
+            assertEq(source, `export default ${text};`)
+            // the runtime spelling and the code-only text are the same,
+            assertEq(stringify(block, 'module', true), source)
+            assertEq(functionStringify(fn), text)
+            // and the marks are the tokenizer's
+            assertEq(untagged(render(block)), source)
+            assertEq(disagreement(withNames(assertOk(fromTagged(render(block))))), null)
+            for (const [args, tag, expected] of runs) {
+                const [got, result] = invokeSource(source, args)
+                assertEq(got, tag, source)
+                assertEq(result, expected, source)
+            }
+        }
+        // `return` leaves a function: a module's value and an expression's
+        // stay the conditional, a factory's body is a function's,
+        /** @type {Block} */
+        const top = yielding(['if', true, squaring(x, 2), yielding(1)])
+        assertEq(stringify(top), 'export default true?(()=>{const $0=2+1;return $0*$0;})():1;')
+        assertEq(stringify(top, 'expression'), 'true?(()=>{const $0=2+1;return $0*$0;})():1')
+        assertEq(untagged(renderModule(yielding(['object', [[':', 'default', ['if', true, squaring(x, 2), yielding(1)]]]]))), stringify(top))
+        assertEq(stringify(top, 'factory'), 'export default()=>{if(true){const $0=2+1;return $0*$0;}return 1;};')
+        // and a return from inside a loop or a statement's block is one too
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 0 })
+        assertEq(expression(['function', { ...answering(0), body: { statements: [], exit: ['loop', loop, { statements: [], exit: ['return', target, early] }] } }]),
+            '($0,$1)=>{while(true){if($0){const $2=$1+1;return $2*$2;}return 1;}}')
+        const guarded = stringify(yielding(['function', { ...answering(0), body: {
+            statements: [['if', B, { statements: [], exit: ['return', target, early] }, { statements: [], exit: ['yield', []] }]], exit: ['return', target, 9],
+        } }]))
+        assertEq(guarded, 'export default ($0,$1)=>{if($1){if($0){const $2=$1+1;return $2*$2;}return 1;}return 9;};')
+        assertEq(assertOk(invokeSource(guarded, [1, 2])), 9)
+        assertEq(assertOk(invokeSource(guarded, [0, 2])), 1)
+        assertEq(assertOk(invokeSource(guarded, [1, 0])), 9)
+        // Captures are read in place where the statements read them in slot
+        // order, and under names of their own before the `if` otherwise.
+        const outer = id(5), second = id(6), first = id(7), last = id(8), self = id(9)
+        /** @type {(taken: BindingId, other: BindingId) => string} */
+        const capturing = (taken, other) => stringify({ statements: [['define', outer, ['array', [1]]], ['define', second, ['array', [2]]]], exit: ['yield', [['function', {
+            ...answering(['if', A, { statements: [['define', x, ['array', [['ref', taken]]]]], exit: ['yield', [['array', [['ref', x], ['ref', x]]]]] }, yielding(['ref', other])]),
+            captures: [{ binding: first, value: ['ref', outer] }, { binding: last, value: ['ref', second] }],
+        }]]] }, 'expression')
+        assertEq(capturing(first, last), '(()=>{const $0=[1];const $1=[2];return ($2,$3)=>{if($2){const $4=[$0];return [$4,$4];}return $1;};})()')
+        assertEq(capturing(last, first), '(()=>{const $0=[1];const $1=[2];return ($2,$3)=>{const $4=$0;const $5=$1;if($2){const $6=[$5];return [$6,$6];}return $4;};})()')
+        // A function retaining self names itself in either block, by its
+        // definition's name in source and its own at run time.
+        /** @type {Block} */
+        const recursive = { statements: [['define', outer, ['function', { ...answering(
+            ['if', A, { statements: [['define', x, ['-', A, 1]]], exit: ['yield', [['+', ['()', ['ref', self], [['ref', x], B]], ['ref', x]]]] }, yielding(B)],
+        ), self }]]], exit: ['yield', [['ref', outer]]] }
+        const recursion = stringify(recursive)
+        assertEq(recursion, 'const $0=($1,$2)=>{if($1){const $3=$1-1;return $0($3,$2)+$3;}return $2;};export default $0;')
+        assertEq(stringify(recursive, 'module', true), 'const $0=(function $1($2,$3){if($2){const $4=$2-1;return $1($4,$3)+$4;}return $3;});export default $0;')
+        assertEq(assertOk(invokeSource(recursion, [0, 7])), 7)
+        assertEq(assertOk(invokeSource(recursion, [3, 7])), 10)
     },
     identityCapture: () => {
         const outer = id(0)

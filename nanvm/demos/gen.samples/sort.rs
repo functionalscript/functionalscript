@@ -20,7 +20,7 @@ pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         let _b20: Any<A> = (Any::call(Function::new(_self.clone()).to_any(), [(_args.argument(0) - _b12.clone())?, _b18.clone()].to_array().to_any()))?;
         let _b23: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_b20, Constructor::Array))?) { _b20.clone() } else { (spread_array([spread_item(_b20.clone())?]))? };
         Ok([(spread_array([spread_item(_b17.clone())?, spread_item((Any::dot(_b23.clone(), f64_any(0x0)).end())?)?]))?, (Any::dot(_b23.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any())
-    } }, 2, [_b3.clone(), runtime.clone()].to_array(), Some("(function $1($2,$3){return $2===1?[[$3],$0($3)]:(()=>{const $4=$2>>1;const $5=$1($4,$3);const $6=$5 instanceof Array?$5:[...$5];const $7=$6[0];const $8=$6[1];const $9=$1($2-$4,$8);const $10=$9 instanceof Array?$9:[...$9];return [[...$7,...$10[0]],$10[1]];})();})")).to_any();
+    } }, 2, [_b3.clone(), runtime.clone()].to_array(), Some("(function $1($2,$3){if($2===1){return [[$3],$0($3)];}else{const $4=$2>>1;const $5=$1($4,$3);const $6=$5 instanceof Array?$5:[...$5];const $7=$6[0];const $8=$6[1];const $9=$1($2-$4,$8);const $10=$9 instanceof Array?$9:[...$9];return [[...$7,...$10[0]],$10[1]];}})")).to_any();
     let _b59: Any<A> = A::static_function(|_self, _args| {
         let _b54: Any<A> = A::static_function(|_self, _args| {
             let mut _b25182: Any<A> = _args.argument(0);

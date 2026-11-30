@@ -437,17 +437,19 @@ const inPlace = (text, from, to) => {
 }
 
 /**
- * Whether a block is one value and nothing else: no statement, and a yield
- * of a value that is no choice, or a choice between two such blocks, as
- * `a ? 1 : b ? 2 : 3` is all the way down.
+ * Whether a block is written as one value, with no function made to hold
+ * it: no statement and a yield of a value that is no choice, or of a choice
+ * between two such blocks, as `a ? 1 : b ? 2 : 3` is all the way down; or
+ * the one definition and call that {@link calledOnce} writes as the call.
  *
  * @type {(block: Block) => boolean}
  */
 const plain = input => {
     let block = input
     while (true) {
-        const { statements, exit } = flatten(block)
-        if (statements.length !== 0 || exit[0] !== 'yield' || exit[1].length !== 1) { return false }
+        const flat = flatten(block)
+        const { statements, exit } = flat
+        if (statements.length !== 0 || exit[0] !== 'yield') { return calledOnce(flat) !== null }
         const [value] = exit[1]
         if (!(value instanceof Array) || value[0] !== 'if') { return true }
         // the chain runs down the arm not taken; the one taken is short
@@ -459,14 +461,15 @@ const plain = input => {
 
 /**
  * Whether a value a function answers is written as statements: a choice
- * between two blocks of which one has statements of its own, or chooses
- * in turn. Such a choice written as an expression puts each block in a
- * function made and called where it stands, at every call of the function
- * that answers it; as a statement each block returns for itself.
+ * between two blocks of which one is not {@link plain}. Such a choice
+ * written as an expression puts that block in a function made and called
+ * where it stands, at every call of the function that answers it; as a
+ * statement each block returns for itself.
  *
  * @type {(value: Value) => readonly [Value, Block, Block] | null}
  */
-const chosen = value => {
+const chosen = input => {
+    const value = syntaxValue(input)
     if (!(value instanceof Array) || value[0] !== 'if') { return null }
     const [, test, then, otherwise] = value
     return plain(then) && plain(otherwise) ? null : [test, then, otherwise]
@@ -475,11 +478,16 @@ const chosen = value => {
 /**
  * `return value;`, or the statement a choice between blocks is:
  * `if(test){…}` with the block taken returning for itself, then the other
- * block, in braces of its own where it declares anything.
+ * block, in braces of its own where it declares anything. Each block of a
+ * choice yields its one value, returns or throws, so the block taken never
+ * runs on into the other.
+ *
+ * For a block whose `return` leaves the function the value is the answer
+ * of: a function's body, or a block written as a function called in place.
  *
  * @type {(expression: Expression, renderBlock: BlockText, context: Context, value: Value) => string}
  */
-const returned = (expression, renderBlock, context, value) => {
+const returnText = (expression, renderBlock, context, value) => {
     const choice = chosen(value)
     if (choice === null) { return `${keyword('return')} ${expression(context, value)};` }
     const [test, then, otherwise] = choice
@@ -604,10 +612,10 @@ const blockText = (outer, input, normal) => {
     switch (exit[0]) {
         case 'yield': {
             return normal === 'none' || exit[1].length === 0 ? before
-                : normal === 'return' ? `${before}${returned(expression, blockText, context, exit[1][0])}`
+                : normal === 'return' ? `${before}${returnText(expression, blockText, context, exit[1][0])}`
                 : `${before}${keyword('export')} ${keyword('default')} ${expression(context, exit[1][0])};`
         }
-        case 'return': { return `${before}${returned(expression, blockText, context, exit[2])}` }
+        case 'return': { return `${before}${returnText(expression, blockText, context, exit[2])}` }
         case 'throw': { return `${before}${keyword('throw')} ${expression(context, exit[1])};` }
         case 'loop': { return `${before}${statementText(expression, blockText, context, exit)}` }
         case 'break': case 'continue': { return `${before}${keyword(exit[0])}${context.runtime ? ` L${context.loops.indexOf(exit[1])}` : ''};` }
