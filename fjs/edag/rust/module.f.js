@@ -71,9 +71,10 @@ const converted = (root, shared, text, runtime) => {
     const params = a.nodes.flatMap((n, i) => n[0] === 'arg' && a.scope[Number(i)] === -1 ? [n[1] + 1] : [])
     const frames = a.nodes.flatMap((n, i) => n[0] === 'frame' && a.scope[Number(i)] === -1 ? [n[1] + 1] : [])
     // The bindings supplied to the conversion are numbered downward from
-    // `-0x100`, one after another: `fromAnalysis` numbers what it makes
-    // from zero up and the few of its root from `-1` to `-5`, and
-    // `prepare` after them, so a supplied binding is no other's number.
+    // `-0x100`, one after another. That is only where this module starts
+    // counting: `fromAnalysis` keeps what it makes apart from whatever it
+    // is supplied, above all of it and its root's own below all of it,
+    // and `prepare` counts after them.
     const args = -0x100
     const rest = args - 1
     const self = args - 2

@@ -223,9 +223,11 @@ done.
     target by its index. `compiler/graph` draws a binding's node from a
     table by number, a number among a node's children being a literal.
   - The binding nothing reads of `edag/to_fast/join` is no binding,
-    `null`: the root of `fromAnalysis` numbers its rest `-1`.
-    `fjs/edag/rust` numbers the bindings it supplies downward from
-    `-0x100`, apart from what `fromAnalysis` and `prepare` make from zero.
+    `null`: as `-1` it was the number of a root's rest, and any number
+    is some binding's. `fjs/edag/rust` numbers the bindings it supplies
+    downward from `-0x100`, where they ran into `fromAnalysis`'s ranges
+    before; `fromAnalysis` now keeps apart from whatever it is supplied
+    (next).
   - `fromAnalysis` numbers apart from what its caller supplies, the
     external bindings and an invocation's: what it makes is above all of
     them, from `origin`, and its root's own are below all of them, from
