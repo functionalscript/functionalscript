@@ -510,6 +510,11 @@ export const proof = {
             [yielding(['+', 1, and(t, A, B)]), '($0,$1,$2)=>1+($0&&$1)', [[[1, 2, 3], 'ok', 3]]],
             [yielding(['**', or(t, A, B), 2]), '($0,$1,$2)=>($0||$1)**2', [[[0, 3, 3], 'ok', 9]]],
             [yielding(['**', 2, or(t, A, B)]), '($0,$1,$2)=>2**($0||$1)', [[[0, 3, 3], 'ok', 8]]],
+            // an optional chain a block's definition folds into ends where the block does
+            [yielding(['.', ['block', { statements: [['define', t, A]], exit: ['yield', [['?.', TB, 'x']]] }], 'y']), '($0,$1,$2)=>(($0||$1)?.x).y', [[[null, 3, 3], 'error']]],
+            [yielding(['()', ['block', { statements: [['define', t, A]], exit: ['yield', [['?.()', TB, []]]] }], []]), '($0,$1,$2)=>(($0||$1)?.())()', [[[null, 3, 3], 'error']]],
+            // and a member it folds into is called detached, as the block's answer is
+            [yielding(['()', ['block', { statements: [['define', t, A]], exit: ['yield', [['.', TB, 'x']]] }], []]), '($0,$1,$2)=>(0,($0||$1).x)()', [[[null, 3, 3], 'error']]],
             // a sign over an operator a block's definition folds into is grouped as any signed base is
             [yielding(['**', ['block', { statements: [['define', t, A]], exit: ['yield', [['-', TB]]] }], 2]), '($0,$1,$2)=>(-($0||$1))**2', [[[0, 3, 3], 'ok', 9]]],
             [yielding(['===', or(t, A, B), and(u, A, C)]), '($0,$1,$2)=>($0||$1)===($0&&$2)', []],

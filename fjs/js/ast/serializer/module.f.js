@@ -582,9 +582,9 @@ const stepsText = (expression, context, text, step) => {
     return result
 }
 
-/** Parentheses close a native optional-chain region. @type {(value: Value) => boolean} */
-const optionalRegion = input => {
-    const value = syntaxValue(input)
+/** Parentheses close a native optional-chain region, of the value as it is written. @type {(context: Context, value: Value) => boolean} */
+const optionalRegion = (context, input) => {
+    const value = writtenValue(context, input)
     if (!(value instanceof Array)) { return false }
     if (value[0] === '?.' || value[0] === '?.()') { return true }
     return value[0] === '.' && value.length === 4 && value[3][0] === '|?.()'
@@ -608,17 +608,17 @@ const operatorText = (expression, context, operator) => {
             return `${helper}(${expression(context, operator[1])},${converted})`
         }
         case '.': case '?.': {
-            const base = operator[1]
-            const text = expression(context, base, 15)
-            const grouped = typeof base === 'number' || typeof base === 'bigint' || (operator[0] === '.' && optionalRegion(base))
+            const text = expression(context, operator[1], 15)
+            const base = writtenValue(context, operator[1])
+            const grouped = typeof base === 'number' || typeof base === 'bigint' || (operator[0] === '.' && optionalRegion(context, base))
             return stepsText(expression, context, `${grouped ? `(${text})` : text}${keyText(expression, context, operator[2], operator[0] === '?.')}`, /** @type {Step<Value> | undefined} */ (operator[3]))
         }
         case '()': {
             const callee = expression(context, operator[1], 15)
-            const value = calleeValue(operator[1])
+            const value = calleeValue(writtenValue(context, operator[1]))
             const detached = value instanceof Array && ['.', '?.'].includes(value[0])
             // a call after an optional call would continue its chain: `a?.(1)(2)`
-            const grouped = detached ? `(${primitive(0)},${callee})` : optionalRegion(operator[1]) ? `(${callee})` : callee
+            const grouped = detached ? `(${primitive(0)},${callee})` : optionalRegion(context, operator[1]) ? `(${callee})` : callee
             return `${grouped}(${itemText(expression, context, operator[2])})`
         }
         case '?.()': {
