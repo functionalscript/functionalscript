@@ -17,6 +17,7 @@ export const proof = {
         // A `for…of` loop's guard reads its source three times and the
         // loop's function captures the guard: the source is one call
         // in the first output and in the one that reads back as itself.
+        /** @type {string} */
         const overCall = 'export default f => { let s = 0; for (const x of f()) { s += x; } return s; };'
         assertEq(
             graphSource(overCall)('output.f.js'),
