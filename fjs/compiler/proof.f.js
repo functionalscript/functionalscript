@@ -919,11 +919,11 @@ export const proof = {
         // is established once, right-side work stays in the selected arm,
         // and branch-local or captured arrays retain their shared identity.
         logical: () => {
-            assertEq(fjsRoundTrip('export default (...a) => (a[0] && a[1] || a[2]) ?? a[3];'), 'export default (...$0)=>{const $1=$0[0];const $2=$1?$0[1]:$1;const $3=$2?$2:$0[2];return ($3===null?true:$3===undefined)?$0[3]:$3;};')
+            assertEq(fjsRoundTrip('export default (...a) => (a[0] && a[1] || a[2]) ?? a[3];'), 'export default (...$0)=>($0[0]&&$0[1]||$0[2])??$0[3];')
             assertEq(fjsRoundTrip('export default (...a) => a[0] && (() => { const x = null.x; return 1; })();'), 'export default (...$0)=>{const $1=$0[0];if($1){const $2=null.x;return 1;}return $1;};')
-            assertEq(fjsRoundTrip('export default (...a) => a[0] ? (() => { const x = [1]; return [a[1] && x, a[2] && x]; })() : 4;'), 'export default (...$0)=>{if($0[0]){const $1=[1];const $2=$0[1];const $3=$2?$1:$2;const $4=$0[2];return [$3,$4?$1:$4];}return 4;};')
-            assertEq(fjsRoundTrip('const c = []; export default (...a) => [a[0] && c, a[1] && c];'), 'const $0=[];export default (...$1)=>[(()=>{const $2=$1[0];return $2?$0:$2;})(),(()=>{const $3=$1[1];return $3?$0:$3;})()];')
-            assertEq(fjsRoundTrip('export default (...a) => (a[0] + 1) && a[1] + (a[2] ? 1 : 2);'), 'export default (...$0)=>{const $1=$0[0]+1;return $1?$0[1]+($0[2]?1:2):$1;};')
+            assertEq(fjsRoundTrip('export default (...a) => a[0] ? (() => { const x = [1]; return [a[1] && x, a[2] && x]; })() : 4;'), 'export default (...$0)=>{if($0[0]){const $1=[1];const $2=$0[1]&&$1;return [$2,$0[2]&&$1];}return 4;};')
+            assertEq(fjsRoundTrip('const c = []; export default (...a) => [a[0] && c, a[1] && c];'), 'const $0=[];export default (...$1)=>[$1[0]&&$0,$1[1]&&$0];')
+            assertEq(fjsRoundTrip('export default (...a) => (a[0] + 1) && a[1] + (a[2] ? 1 : 2);'), 'export default (...$0)=>$0[0]+1&&$0[1]+($0[2]?1:2);')
         },
         // The lazy operators and the conditional, and the block a lazy
         // operand opens where it needs one: a call of a parameterless

@@ -9,10 +9,10 @@
  * @import { BindingId, Item, Key, LoopTarget, Operator, Step } from '../types.ts'
  * @import { Block, Function as PreparedFunction, Statement, Value } from '../prepare/types.ts'
  * @import { List, NonEmpty } from '../../../types/list/types.ts'
- * @import { _Context as Context, _Syntax as Syntax, _ScanTask as ScanTask, _Scan as Scan, _ExpressionTask as ExpressionTask, _Expression as Expression, _BlockText as BlockText } from './private.ts'
+ * @import { _Context as Context, _Syntax as Syntax, _ScanTask as ScanTask, _Scan as Scan, _ExpressionTask as ExpressionTask, _Expression as Expression, _BlockText as BlockText, _Lazy as Lazy } from './private.ts'
  */
 
-import { operatorOperands } from '../module.f.js'
+import { isSpread, mapOperator, operatorOperands } from '../module.f.js'
 import { isIdentifier } from '../../../js/identifier/module.f.js'
 import { leafSerialize } from '../../../media/datajs/serializer/module.f.js'
 import { next, reverse } from '../../../types/list/module.f.js'
@@ -28,6 +28,7 @@ import { maxLength } from '../../../types/function/length/module.f.js'
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { fromValues as setFromValues, size as setSize, values as setValues } from '../../../types/set/module.f.js'
+import { empty as noCounts, mapGet, mapSet } from '../../../types/map/module.f.js'
 
 const keyword = tagged('keyword')
 
@@ -138,7 +139,7 @@ const sourceGroupLinks = (functions, next) => {
     }).map(([fn, to], index) => [fn, to, next + index])
 }
 
-/** Allocate presentation-only capture aliases before rendering any scope, numbered after every binding given. @type {(ids: readonly BindingId[], syntax: Syntax, runtime: boolean, external: boolean) => Context} */
+/** Allocate presentation-only capture aliases before rendering any scope, numbered after every binding given: each as often as it is named. @type {(ids: readonly BindingId[], syntax: Syntax, runtime: boolean, external: boolean) => Context} */
 const contextFor = (ids, syntax, runtime, external) => {
     const functions = setValues(setFromValues(assertNotNullish(entry(syntax, 'values')).flatMap(value => value instanceof Array && value[0] === 'function' ? [value[1]] : [])))
     // where each function's aliases start, and after the last where the links do
@@ -148,6 +149,7 @@ const contextFor = (ids, syntax, runtime, external) => {
     const sourceLinks = runtime ? [] : sourceGroupLinks(functions, starts[Number(functions.length)])
     return {
         ids: setValues(setFromValues([...ids, ...captureAliases.flatMap(([, bindings]) => bindings), ...sourceLinks.map(([, , binding]) => binding)])),
+        named: ids.reduce((/** @type {Context['named']} */ named, id) => mapSet(named, id, (mapGet(named, id) ?? 0) + 1), noCounts),
         ...syntax, captureAliases, sourceLinks, runtime, aliases: [], binding: null, external,
     }
 }
@@ -245,116 +247,235 @@ const calledOnce = ({ statements, exit }) => {
     return scan([['value', value], ['value', ['array', items]]]).bindings.includes(binding) ? null : ['()', value, items]
 }
 
-/** Whether a value is a read of a binding. @type {(value: Value, binding: BindingId) => boolean} */
-const reads = (input, binding) => {
+/** The binding a value is a read of. A demand is a call, and no read. @type {(value: Value) => readonly [BindingId] | null} */
+const read = input => {
     const value = syntaxValue(input)
-    return value instanceof Array && value[0] === 'ref' && value[1] === binding
+    return value instanceof Array && value[0] === 'ref' ? [value[1]] : null
+}
+
+/** The one value a block does nothing but yield. @type {(block: Block) => readonly [Value] | null} */
+const only = input => {
+    const { statements, exit } = flatten(input)
+    return statements.length === 0 && exit[0] === 'yield' && exit[1].length === 1 ? [exit[1][0]] : null
 }
 
 /** Whether a block does nothing but answer a binding. @type {(block: Block, binding: BindingId) => boolean} */
-const answers = (input, binding) => {
-    const { statements, exit } = flatten(input)
-    return statements.length === 0 && exit[0] === 'yield' && exit[1].length === 1 && reads(exit[1][0], binding)
+const answers = (block, binding) => {
+    const value = only(block)
+    return value !== null && read(value[0])?.[0] === binding
 }
 
 /**
- * The lazy operator a choice on a binding is, and its right operand:
- * `t ? t : b` is `t || b`, and `t ? b : t` is `t && b`.
+ * The binding a test asks of whether it is `null` or `undefined`, in the
+ * one shape `??` is lowered to: `t === null ? true : t === undefined`.
  *
- * @type {(binding: BindingId, value: Value) => readonly ['||' | '&&', Block] | null}
+ * @type {(test: Value) => readonly [BindingId] | null}
  */
-const lazyOf = (binding, input) => {
-    const value = syntaxValue(input)
-    if (!(value instanceof Array) || value[0] !== 'if' || !reads(value[1], binding)) { return null }
-    const [, , then, otherwise] = value
-    return answers(then, binding) ? ['||', otherwise] : answers(otherwise, binding) ? ['&&', then] : null
+const nullish = input => {
+    const test = syntaxValue(input)
+    if (!(test instanceof Array) || test[0] !== 'if') { return null }
+    const [, first, then, otherwise] = test
+    const second = only(otherwise)
+    const [a, b] = [syntaxValue(first), second === null ? null : syntaxValue(second[0])]
+    if (!(a instanceof Array) || a[0] !== '===' || a[2] !== null || !(b instanceof Array) || b[0] !== '===' || b[2] !== undefined) { return null }
+    const binding = read(a[1])
+    return binding !== null && only(then)?.[0] === true && read(b[1])?.[0] === binding[0] ? binding : null
 }
 
 /**
- * The choice on a carried definition with the definition as its left
- * operand: a value of the writer's own, `['||', left, right]`.
+ * The lazy operator a choice on a name is: `t ? t : b` is `t || b`,
+ * `t ? b : t` is `t && b`, and `(t === null ? true : t === undefined) ? b : t`
+ * is `t ?? b`. Each reads the one binding, so the operator, which reads it
+ * once, means the same. Two expressions that are alike are no name:
+ * `f() ? f() : b` calls twice.
  *
- * @type {(carried: readonly [BindingId, Value], value: Value) => Value}
+ * @type {(value: Extract<Value, readonly ['if', unknown, unknown, unknown]>) => readonly [BindingId, Lazy] | null}
  */
-const joined = ([binding, left], value) => {
-    const [tag, right] = /** @type {readonly ['||' | '&&', Block]} */ (lazyOf(binding, value))
-    return /** @type {Value} */ (/** @type {unknown} */ ([tag, left, ['block', right]]))
-}
-
-/** The value a block's exit answers, where it answers one. @type {(exit: Block['exit']) => Value | undefined} */
-const answer = exit => exit[0] === 'yield' && exit[1].length === 1 ? exit[1][0] : exit[0] === 'return' ? exit[2] : undefined
-
-/**
- * A flat block with each lazy operator written as one: a definition read
- * only by the choice on it that the next statement defines, or the block
- * answers, is that choice's left operand, `const t = a; return t ? t : b`
- * being `return a || b`. The definition is evaluated where the choice
- * tests it either way.
- *
- * `kept` for a block whose answer is a `return` statement: a choice there
- * whose other block it refuses is written as an `if` statement, which
- * needs the definition.
- *
- * @type {(block: Block, kept: ((block: Block) => boolean) | null) => Block}
- */
-const lazily = (block, kept) => {
-    const { statements, exit } = block
-    const last = answer(exit)
-    /** @type {(index: number) => Value | undefined} */
-    const consumer = index => {
-        if (index + 1 === statements.length) { return last }
-        const following = statements[Number(index + 1)]
-        return following[0] === 'define' ? following[2] : undefined
+const lazyIf = ([, test, then, otherwise]) => {
+    const name = read(test)
+    if (name !== null) {
+        const [binding] = name
+        return answers(then, binding) ? [binding, ['||', test, ['block', otherwise]]]
+            : answers(otherwise, binding) ? [binding, ['&&', test, ['block', then]]] : null
     }
-    // no definition the next value chooses on: the block as it is
-    if (!statements.some((statement, index) => {
-        const value = consumer(index)
-        return statement[0] === 'define' && value !== undefined && lazyOf(statement[1], value) !== null
-    })) { return block }
-    const { bindings } = scan([['block', block]])
-    /** @type {readonly Statement[]} */
-    let result = []
-    /** @type {readonly [BindingId, Value] | null} */
+    const binding = nullish(test)
+    return binding !== null && answers(otherwise, binding[0]) ? [binding[0], ['??', ['ref', binding[0]], ['block', then]]] : null
+}
+
+/**
+ * A lazy operator as a value. Prepared FAST has none: the writer makes one
+ * for the text alone, and only its own functions meet it.
+ *
+ * @type {(lazy: Lazy) => Value}
+ */
+const lazyValue = lazy => /** @type {Value} */ (/** @type {unknown} */ (lazy))
+
+/** The lazy operator a value is, where the writer made it one. @type {(value: Extract<Value, readonly unknown[]>) => Lazy | null} */
+const lazyOperator = value => {
+    /** @type {string} */
+    const tag = value[0]
+    return tag === '||' || tag === '&&' || tag === '??' ? /** @type {Lazy} */ (/** @type {unknown} */ (value)) : null
+}
+
+/** Whether evaluating a value does nothing: a leaf, a built-in, or a read of a name. @type {(value: Value) => boolean} */
+const inert = input => {
+    const value = syntaxValue(input)
+    return !(value instanceof Array) || value[0] === 'ref' || value.length === 1
+}
+
+/**
+ * Which operand an operator evaluates first, past the leaves and names
+ * that nothing happens at: the first item of an array or of a call of a
+ * name that is no spread, the first value of an object under a literal
+ * key, the right operand of a binary operator whose left is one, and the
+ * first operand of every other operator. `-1` where there is none. A
+ * member is read, and a spread iterated, before what follows it, so
+ * nothing is first past either.
+ *
+ * @type {(operator: Operator<Value>) => number}
+ */
+const first = operator => {
+    const operands = operatorOperands(operator)
+    const items = operator[0] === 'array' ? operator[1] : operator[0] === '()' && inert(operator[1]) ? operator[2] : null
+    if (items !== null) {
+        const index = items.findIndex(item => isSpread(item) || !inert(item))
+        return index < 0 || isSpread(items[Number(index)]) ? -1 : operands.length - items.length + index
+    }
+    if (operator[0] === 'object') {
+        const index = operator[1].findIndex(entry => entry[0] === '...' || typeof entry[1] !== 'string' || !inert(entry[2]))
+        const entry = operator[1][Number(index)]
+        return index < 0 || entry[0] === '...' || typeof entry[1] !== 'string' ? -1 : 2 * index + 1
+    }
+    return operands.length === 2 && binaryLevels.some(([tag]) => tag === operator[0]) && inert(operands[0]) ? 1 : operands.length === 0 ? -1 : 0
+}
+
+/**
+ * The choice on a binding that a value evaluates before anything else,
+ * as a lazy operator, and the way to it: each operator on it with the
+ * index of the operand it is in. A definition of the binding right before
+ * the value is then evaluated where the choice tests it.
+ *
+ * @type {(binding: BindingId, value: Value) => readonly [Lazy, List<readonly [Extract<Value, readonly unknown[]>, number]>] | null}
+ */
+const lazyIn = (binding, input) => {
+    /** @type {List<readonly [Extract<Value, readonly unknown[]>, number]>} */
+    let path = null
+    let value = syntaxValue(input)
+    while (true) {
+        if (!(value instanceof Array) || ['ref', 'demand', 'function', 'block', 'memberPresent'].includes(value[0])) { return null }
+        if (value[0] === 'if') {
+            const lazy = lazyIf(value)
+            if (lazy !== null) { return lazy[0] === binding ? [lazy[1], path] : null }
+            path = { first: [value, 0], tail: path }
+            value = syntaxValue(value[1])
+            continue
+        }
+        const operator = /** @type {Operator<Value>} */ (value)
+        const index = first(operator)
+        if (index < 0) { return null }
+        path = { first: [value, index], tail: path }
+        value = syntaxValue(operatorOperands(operator)[Number(index)])
+    }
+}
+
+/** A value with the operand at the end of a way into it replaced. @type {(path: List<readonly [Extract<Value, readonly unknown[]>, number]>, value: Value) => Value} */
+const replaced = (path, value) => {
+    let result = value
+    let rest = next(path)
+    while (rest !== null) {
+        const [parent, index] = rest.first
+        const operand = result
+        result = parent[0] === 'if' ? ['if', operand, parent[2], parent[3]]
+            : mapOperator((/** @type {Value} */ child, at) => at === index ? operand : child)(/** @type {Operator<Value>} */ (parent))
+        rest = next(rest.tail)
+    }
+    return result
+}
+
+/** The value a block's exit answers, where it answers one. @type {(exit: Block['exit']) => Value} */
+const answer = exit => exit[0] === 'yield' && exit[1].length === 1 ? exit[1][0] : exit[0] === 'return' ? exit[2] : exit[0] === 'throw' ? exit[1] : undefined
+
+/**
+ * A flat block with each lazy operator on a definition written as one. A
+ * definition named only by itself and by the choice on it, which the next
+ * definition or the block's answer evaluates before anything else, is that
+ * choice's left operand: `const t = a; return t ? t : b` is `return a || b`,
+ * and `const t = a; return [t ? t : b]` is `return [a || b]`. The definition
+ * is evaluated where the choice tests it either way, and nothing else reads
+ * it: `||` and `&&` name it three times, `??` four. A function keeps its
+ * definition, whose name it is written under. How often a binding is named
+ * is the context's count over everything written, which is the block's
+ * own: no other block can name it.
+ *
+ * `kept` for a block whose answer is a `return` statement: a choice that is
+ * the whole answer there, whose other block it refuses, is written as an
+ * `if` statement, which needs the definition.
+ *
+ * @type {(context: Context, block: Block, kept: ((context: Context, block: Block) => boolean) | null) => Block}
+ */
+const lazily = (context, { statements, exit }, kept) => {
+    const last = answer(exit)
+    /** @type {List<Statement>} */
+    let result = null
+    // the value the next definition has, or the block answers, with the
+    // definition before it as the left operand of its choice
+    /** @type {readonly [Value] | null} */
     let carried = null
-    let index = -1
-    for (const input of statements) {
+    let index = 0
+    for (const statement of statements) {
         index = index + 1
-        /** @type {Statement} */
-        const statement = carried === null ? input : ['define', /** @type {Extract<Statement, readonly ['define', unknown, unknown]>} */ (input)[1], joined(carried, /** @type {Extract<Statement, readonly ['define', unknown, unknown]>} */ (input)[2])]
-        carried = null
-        const value = consumer(index)
-        if (statement[0] === 'define' && value !== undefined) {
-            /** @type {BindingId} */
-            const binding = statement[1]
-            const lazy = lazyOf(binding, value)
-            const held = syntaxValue(statement[2])
-            if (lazy !== null && !(held instanceof Array && held[0] === 'function')
-                && (index + 1 !== statements.length || kept === null || kept(lazy[1]))
-                && bindings.filter(id => id === binding).length === 3) {
-                carried = [binding, statement[2]]
+        if (statement[0] !== 'define') {
+            result = { first: statement, tail: result }
+            continue
+        }
+        const [, binding, own] = statement
+        /** @type {Value} */
+        const value = carried === null ? own : carried[0]
+        const following = statements[Number(index)]
+        const found = lazyIn(binding, index === statements.length ? last : following[0] === 'define' ? following[2] : undefined)
+        const held = calleeValue(value)
+        if (found !== null && !(held instanceof Array && held[0] === 'function')) {
+            const [[tag, , right], path] = found
+            if (mapGet(context.named, binding) === (tag === '??' ? 4 : 3)
+                && (index !== statements.length || path !== null || kept === null || kept(context, right[1]))) {
+                carried = [replaced(path, lazyValue([tag, value, right]))]
                 continue
             }
         }
-        result = [...result, statement]
+        result = { first: carried === null ? statement : ['define', binding, value], tail: result }
+        carried = null
     }
-    if (carried === null) { return { statements: result, exit } }
-    const value = joined(carried, /** @type {Value} */ (last))
-    return { statements: result, exit: exit[0] === 'return' ? ['return', exit[1], value] : ['yield', [value]] }
+    const before = toArray(reverse(result))
+    if (carried === null) { return { statements: before, exit } }
+    return { statements: before, exit: exit[0] === 'return' ? ['return', exit[1], carried[0]] : exit[0] === 'throw' ? ['throw', carried[0]] : ['yield', carried] }
 }
 
-/** @type {(value: Value) => number} */
-const precedence = input => {
+/**
+ * The values a flat block yields where it is written as them: no statement
+ * of its own, or none that {@link lazily} leaves it.
+ *
+ * @type {(context: Context, block: Block) => readonly Value[] | null}
+ */
+const valued = (context, block) => {
+    const { statements, exit } = lazily(context, block, null)
+    return statements.length === 0 && exit[0] === 'yield' ? exit[1] : null
+}
+
+/** @type {(context: Context, value: Value) => number} */
+const precedence = (context, input) => {
     const value = syntaxValue(input)
     if (!(value instanceof Array)) { return typeof value === 'number' && (value < 0 || Object.is(value, -0)) || typeof value === 'bigint' && value < 0n ? 14 : 16 }
     const op = value[0]
     if (op === 'function' || isHelper(value)) { return 1 }
+    // `??` takes neither `||` nor `&&` bare, nor they it: it is below both,
+    // and only a conditional's test admits it as it stands
+    const lazy = value[0] === 'if' ? lazyIf(value)?.[1] ?? null : lazyOperator(value)
+    if (lazy !== null) { return lazy[0] === '??' ? 2.5 : lazy[0] === '||' ? 3 : 4 }
     if (op === 'if' || op === '?:') { return 2 }
-    if (/** @type {string} */ (op) === '||') { return 3 }
-    if (/** @type {string} */ (op) === '&&') { return 4 }
     if (op === 'block') {
-        const { statements, exit } = lazily(flatten(value[1]), null)
-        if (statements.length === 0 && exit[0] === 'yield' && exit[1].length === 1) { return precedence(exit[1][0]) }
-        return 16
+        // a block left with statements is a call, of itself or as its callee
+        const values = valued(context, flatten(value[1]))
+        return values === null ? 16 : precedence(context, values[0])
     }
     const binary = value.length === 3 ? binaryLevels.find(([tag]) => tag === op) : undefined
     if (binary !== undefined) { return binary[1] }
@@ -366,7 +487,8 @@ const precedence = input => {
 /**
  * Render ordinary expression trees postorder. The shallow syntax functions
  * read only already rendered immediate operands; depth does not use the host
- * stack. Pure result blocks forward their result without adding syntax.
+ * stack. A block that is one value forwards it without adding syntax, a
+ * lazy operator's left operand and the block of its right among them.
  * @type {(renderValue: Expression, context: Context, value: Value) => string}
  */
 const expressionText = (renderValue, context, value) => {
@@ -380,12 +502,28 @@ const expressionText = (renderValue, context, value) => {
         if (task === null) { return /** @type {NonNullable<ReturnType<typeof next<string>>>} */ (next(results)).first }
         pending = task.tail
         if (task.first[0] === 'value') {
+            /** @type {Value} */
             const value = task.first[1]
-            if (!(value instanceof Array) || ['ref', 'demand', 'function', 'if', '||', '&&'].includes(value[0]) || value[0] === 'block' && (value[1].statements.length !== 0 || value[1].exit[0] !== 'yield')) {
+            /** @type {readonly Value[] | null} */
+            const values = value instanceof Array && value[0] === 'block' ? valued(context, flatten(value[1])) : null
+            if (values !== null) {
+                // the block is the value it yields
+                pending = { first: ['value', values[0]], tail: pending }
+                continue
+            }
+            /** @type {ReturnType<typeof lazyIf>} */
+            const choice = value instanceof Array && value[0] === 'if' ? lazyIf(value) : null
+            if (choice !== null) {
+                // the choice on a name is its operator
+                pending = { first: ['value', lazyValue(choice[1])], tail: pending }
+                continue
+            }
+            if (!(value instanceof Array) || ['ref', 'demand', 'function', 'if', 'block'].includes(value[0])) {
                 results = { first: renderValue(context, value), tail: results }
                 continue
             }
-            const children = value[0] === 'block' ? [/** @type {Extract<Block['exit'], readonly ['yield', unknown]>} */ (value[1].exit)[1][0]] : operatorOperands(/** @type {Operator<Value>} */ (value))
+            const lazy = lazyOperator(value)
+            const children = lazy === null ? operatorOperands(/** @type {Operator<Value>} */ (value)) : [lazy[1], lazy[2]]
             pending = { head: children.map(child => /** @type {ExpressionTask} */ (['value', child])), tail: { first: ['finish', value, children], tail: pending } }
         } else {
             const [, value, children] = task.first
@@ -471,7 +609,7 @@ const operatorText = (expression, context, operator) => {
             return stepsText(expression, context, `${callee}?.(${itemText(expression, context, operator[2])})`, /** @type {Step<Value> | undefined} */ (operator[3]))
         }
         case ',': { return `(${operator[1].map(value => expression(context, value)).join(',') || primitive(undefined)})` }
-        case '?:': { return `${expression(context, operator[1], 3)}?${expression(context, operator[2])}:${expression(context, operator[3])}` }
+        case '?:': { return `${expression(context, operator[1], 2.5)}?${expression(context, operator[2])}:${expression(context, operator[3])}` }
         case 'Boolean': case 'BigInt': case 'Number': case 'String': { return `${operator[0]}(${expression(context, operator[1])})` }
         case 'typeof': { return `${keyword('typeof')} ${expression(context, operator[1], 14)}` }
         case '~': case '!': { return `${operator[0]}${expression(context, operator[1], 14)}` }
@@ -489,7 +627,7 @@ const operatorText = (expression, context, operator) => {
         // admits; the right operand groups as `<`'s right operand would
         case 'in': { return `${primitive(operator[1])} ${keyword('in')} ${expression(context, operator[2], 10)}` }
         default: {
-            const level = precedence(operator)
+            const level = precedence(context, operator)
             const [tag, left, right] = operator
             const leftText = expression(context, left, level + (tag === '**' ? 1 : 0))
             const leftValue = syntaxValue(left)
@@ -504,10 +642,9 @@ const operatorText = (expression, context, operator) => {
 
 /** @type {(expression: Expression, renderBlock: BlockText, context: Context, block: Block) => string} */
 const blockExpression = (expression, renderBlock, context, input) => {
-    const whole = flatten(input)
-    const lazy = lazily(whole, null)
-    const block = lazy.statements.length === 0 && lazy.exit[0] === 'yield' ? lazy : whole
-    if (block.statements.length === 0 && block.exit[0] === 'yield') { return expression(context, block.exit[1][0]) }
+    const block = flatten(input)
+    const values = valued(context, block)
+    if (values !== null) { return expression(context, values[0]) }
     const call = calledOnce(block)
     // the call is no definition's own value: no function in it is named by one
     return call !== null ? expression({ ...context, binding: null }, call) : `(()=>{${renderBlock(context, block, 'return')}})()`
@@ -516,26 +653,29 @@ const blockExpression = (expression, renderBlock, context, input) => {
 /**
  * Whether a block is written as one value, with no function made to hold
  * it: no statement and a yield of a value that is no choice, or of a choice
- * between two such blocks, as `a ? 1 : b ? 2 : 3` is all the way down; or
- * the one definition and call that {@link calledOnce} writes as the call.
+ * between two such blocks, as `a ? 1 : b ? 2 : 3` is all the way down; the
+ * one definition and call that {@link calledOnce} writes as the call; or
+ * the lazy operators that {@link lazily} leaves no statement of.
  *
- * @type {(block: Block) => boolean}
+ * @type {(context: Context, block: Block) => boolean}
  */
-const plain = input => {
+const plain = (context, input) => {
     let block = input
     while (true) {
         const flat = flatten(block)
         const { statements, exit } = flat
-        if (statements.length !== 0 || exit[0] !== 'yield') {
-            if (calledOnce(flat) !== null) { return true }
-            const lazy = lazily(flat, null)
-            return lazy.statements.length === 0 && lazy.exit[0] === 'yield'
-        }
+        if (statements.length !== 0 || exit[0] !== 'yield') { return calledOnce(flat) !== null || valued(context, flat) !== null }
         const [value] = exit[1]
         if (!(value instanceof Array) || value[0] !== 'if') { return true }
+        // a choice on a name is as plain as its other operand, whichever arm that is
+        const lazy = lazyIf(value)
+        if (lazy !== null) {
+            block = lazy[1][2][1]
+            continue
+        }
         // the chain runs down the arm not taken; the one taken is short
         const [, , then, otherwise] = value
-        if (!plain(then)) { return false }
+        if (!plain(context, then)) { return false }
         block = otherwise
     }
 }
@@ -547,13 +687,13 @@ const plain = input => {
  * where it stands, at every call of the function that answers it; as a
  * statement each block returns for itself.
  *
- * @type {(value: Value) => readonly [Value, Block, Block] | null}
+ * @type {(context: Context, value: Value) => readonly [Value, Block, Block] | null}
  */
-const chosen = input => {
+const chosen = (context, input) => {
     const value = syntaxValue(input)
     if (!(value instanceof Array) || value[0] !== 'if') { return null }
     const [, test, then, otherwise] = value
-    return plain(then) && plain(otherwise) ? null : [test, then, otherwise]
+    return plain(context, then) && plain(context, otherwise) ? null : [test, then, otherwise]
 }
 
 /**
@@ -569,7 +709,7 @@ const chosen = input => {
  * @type {(expression: Expression, renderBlock: BlockText, context: Context, value: Value) => string}
  */
 const returnText = (expression, renderBlock, context, value) => {
-    const choice = chosen(value)
+    const choice = chosen(context, value)
     if (choice === null) { return `${keyword('return')} ${expression(context, value)};` }
     const [test, then, otherwise] = choice
     const rest = renderBlock(context, otherwise, 'return')
@@ -595,8 +735,9 @@ const functionText = (expression, renderBlock, context, fn) => {
     // that order and not always the order they had: which slot holds a
     // capture is no part of what a function is.
     const inner = initial
-    const answered = lazily(flatten(fn.body), plain)
-    const returns = answered.statements.length === 0 && answered.exit[0] === 'return' && fn.body.exit[0] === 'return' && chosen(answered.exit[2]) === null
+    // statements that lazy operators leave none of are the value returned
+    const answered = fn.body.statements.length === 0 ? fn.body : lazily(context, flatten(fn.body), plain)
+    const returns = answered.statements.length === 0 && answered.exit[0] === 'return' && chosen(context, answered.exit[2]) === null
     const drafted = returns ? expression(inner, /** @type {Extract<Block['exit'], readonly ['return', unknown, Value]>} */ (answered.exit)[2]) : renderBlock(inner, fn.body, 'return')
     const link = context.sourceLinks.find(([owner]) => owner === fn)
     const read = link === undefined ? '' : `${keyword('const')} ${declared(inner, link[2])}=${name(initial, link[1])};`
@@ -625,17 +766,21 @@ const functionText = (expression, renderBlock, context, fn) => {
 /** @type {(expression: Expression, renderBlock: BlockText, context: Context, value: Value) => string} */
 const valueText = (expression, renderBlock, context, value) => {
     if (!(value instanceof Array)) { return primitive(value) }
-    const [tag, left, right] = /** @type {readonly [string, Value, Value]} */ (/** @type {unknown} */ (value))
-    if (tag === '||' || tag === '&&') {
-        const level = tag === '||' ? 3 : 4
-        return `${expression(context, left, level)}${tag}${expression(context, right, level + 1)}`
+    const lazy = lazyOperator(value)
+    if (lazy !== null) {
+        // a lazy operator of its own level to the right is its own operand;
+        // an operand of `??` is another `??` to the left, or binds as `|` does
+        const [tag, left, right] = lazy
+        const level = precedence(context, value)
+        return tag === '??' ? `${expression(context, left, precedence(context, left) === level ? 0 : 5)}??${expression(context, right, 5)}`
+            : `${expression(context, left, level)}${tag}${expression(context, right, level + 1)}`
     }
     switch (value[0]) {
         case 'ref': { return name(context, value[1]) }
         case 'demand': { return `${name(context, value[1])}()` }
         case 'function': { return functionText(expression, renderBlock, context, value[1]) }
         case 'block': { return blockExpression(expression, renderBlock, context, value[1]) }
-        case 'if': { return `${expression(context, value[1], 3)}?${blockExpression(expression, renderBlock, context, value[2])}:${blockExpression(expression, renderBlock, context, value[3])}` }
+        case 'if': { return `${expression(context, value[1], 2.5)}?${blockExpression(expression, renderBlock, context, value[2])}:${blockExpression(expression, renderBlock, context, value[3])}` }
         default: { return operatorText(expression, context, value) }
     }
 }
@@ -650,7 +795,7 @@ const expressionWith = renderBlock => {
     const expression = (context, value, minimum = 0) => {
         const text = context.rendered?.find(([child]) => Object.is(child, value))?.[1]
             ?? expressionText((context, value) => valueText(expression, renderBlock, context, value), context, value)
-        return minimum !== 0 && precedence(value) < minimum ? `(${text})` : text
+        return minimum !== 0 && precedence(context, value) < minimum ? `(${text})` : text
     }
     return expression
 }
@@ -687,7 +832,10 @@ const statementText = (expression, renderBlock, context, statement) => {
 /** @type {BlockText} */
 const blockText = (outer, input, normal) => {
     const expression = expressionWith(blockText)
-    const block = lazily(flatten(input), normal === 'return' || input.exit[0] === 'return' ? plain : null)
+    const flat = flatten(input)
+    // an answer nothing writes takes no definition with it
+    const block = lazily(outer, normal === 'none' && flat.exit[0] === 'yield' ? { ...flat, exit: ['yield', []] } : flat,
+        flat.exit[0] !== 'throw' && (normal === 'return' || input.exit[0] === 'return') ? plain : null)
     const context = { ...outer, aliases: [...outer.aliases, ...block.statements.flatMap(statement => statement[0] === 'while' ? [/** @type {const} */ ([statement[1].result, statement[1].slot])] : [])] }
     const before = block.statements.map(statement => statementText(expression, blockText, context, statement)).join('')
     const exit = block.exit

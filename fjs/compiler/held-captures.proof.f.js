@@ -10,10 +10,10 @@ export const proof = {
         // is named with it: one call in the source is one in the text.
         assertEq(
             fjsRoundTrip('export default f => { const a = f(); const b = a ? a : [a]; const g = n => n < b.length ? n : b; return g(0); };'),
-            'export default ($0)=>{const $1=$0();const $2=$1?$1:[$1];const $3=($4)=>$4<$2.length?$4:$2;return $3(0);};')
+            'export default ($0)=>{const $1=$0();const $2=$1||[$1];const $3=($4)=>$4<$2.length?$4:$2;return $3(0);};')
         assertEq(
             fjsRoundTrip('export default f => { const a = f[0]; const b = a ? a : [a]; const g = n => n < b.length ? n : b; return g(0); };'),
-            'export default ($0)=>{const $1=$0[0];const $2=$1?$1:[$1];const $3=($4)=>$4<$2.length?$4:$2;return $3(0);};')
+            'export default ($0)=>{const $1=$0[0];const $2=$1||[$1];const $3=($4)=>$4<$2.length?$4:$2;return $3(0);};')
         // A `for…of` loop's guard reads its source three times and the
         // loop's function captures the guard: the source is one call
         // in the first output and in the one that reads back as itself.
