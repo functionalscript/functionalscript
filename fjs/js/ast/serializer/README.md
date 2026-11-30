@@ -25,6 +25,34 @@ still appears once, and nonempty alternatives retain their braced scope. A
 prepared terminating branch therefore uses the existing FJS guard spelling;
 the renderer adds no join or completion analysis.
 
+A value block that defines one value and yields the call of it, with nothing
+else naming the value, is written as that call: `g(a)(b)` for
+`const f = g(a); return f(b)`. The callee is evaluated before the arguments
+either way. A callee that is a member is called detached, `(0,a.b)(c)`, and
+one that is an optional call is grouped, `(a?.(b))(c)`. Two definitions keep
+their block: a function retaining self, which is written under its
+definition's name, and a function of no parameters called with no arguments,
+since `(()=>x)()` is the spelling of a block and reads back as one. Every
+other block in a value position is a function made and called in place.
+
+A choice a function answers, between two blocks of which one would be such a
+function, is written as the statement instead:
+`if(a){const x=f(a);return [x,x];}return b;` for what as an expression is
+`a?(()=>{const x=f(a);return [x,x];})():b`. Each block returns for itself, so
+no function is made for it at every call. The block not taken follows the
+`if`, behind `else` and in braces of its own where it has statements, and
+directly where it has none, so a chain of early returns is a row of `if`s.
+Every block of a choice yields its one value, returns or throws, so the block
+taken never runs on into what follows it. The rule holds wherever `return`
+leaves the function the choice is the answer of: a function's body, a factory's,
+a return from inside a loop or a statement's block, and a block that is itself
+a function called in place. Three choices keep the conditional. One between
+values, `a?1:b?2:3`, a chain of them down either arm included, and with it a
+block written as the call it is. One that is an operand, an argument or a
+definition's value rather than the answer. And a module's export or an
+expression's value, which no `return` may leave. A block that throws or
+returns is no value, so a guard that throws is `if(a){throw b;}return c;`.
+
 Binding and loop identities determine names; diagnostic indices are not keys.
 The reader gives a function's capture slots the order its text first refers to
 them in. A source function with several captures therefore reads them in place

@@ -80,7 +80,7 @@ export const proof = {
             "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"()\",[\"=>\",1,[],[\"?:\",[\"<\",[\"arg\",0],1],[\"()\",[\"self\"],[[\"?:\",[\"()\",[\"Object.is\"],[[\"arg\",0],0]],1,2]]],[\"arg\",0]]],[0]]]]]]")
         // an array pattern under a key reads the function as any value
         expectModule('const { is: [a] } = Object; export default a;',
-            "[\"{}\",[[\":\",\"default\",[\".\",[\"[]\",[[\"...\",[\"Object.is\"]]]],0]]]]")
+            "[\"{}\",[[\":\",\"default\",[\".\",[\"?:\",[\"instanceof\",[\"Object.is\"],\"Array\"],[\"Object.is\"],[\"[]\",[[\"...\",[\"Object.is\"]]]]],0]]]]")
         // the empty pattern reads nothing: the namespace is never nullish
         expectModule('const {} = Object; export default 1;', "[\"{}\",[[\":\",\"default\",1]]]")
         // the pattern's own rules hold over the namespace too

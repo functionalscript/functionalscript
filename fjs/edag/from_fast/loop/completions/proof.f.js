@@ -1,15 +1,17 @@
 /**
- * @import { BindingId, Block, Exit, Function as FastFunction, Loop, Statement, Value } from '../../../../js/ast/types.ts'
+ * @import { BindingId, Block, Exit, Function as FastFunction, Loop, LoopTarget, Statement, Value } from '../../../../js/ast/types.ts'
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../../../asserts/module.f.js'
-import { completeBlockTransfers, completeTransfers } from './module.f.js'
+import { completeBlockTransfers, completeBlockTransfersTask, completeTransfers, completeTransfersTask } from './module.f.js'
+import { after, collisions } from '../../../../js/ast/unique/module.f.js'
+import { bind, done, runFrom } from '../../../../js/ast/task/module.f.js'
 import { proof as terminalLoops } from '../../terminal_loops.proof.f.js'
 import { generate } from '../../../../types/array/module.f.js'
 
 const target = /** @type {const} */ ({ kind: 'function', index: 0 })
 const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
-const output = /** @type {const} */ ({ index: 0 })
+const output = 0
 
 /** @type {(exit: Exit, statements?: readonly Statement[]) => Block} */
 const body = (exit, statements = []) => ({ statements, exit })
@@ -56,8 +58,8 @@ export const proof = {
             target: nestedTarget, parameters: [], rest: null, self: null, captures: [],
             body: body(['return', nestedTarget, 3], [['loop', loopOf(body(['return', nestedTarget, 4]))]]),
         }])
-        const definition = /** @type {Statement} */ (['define', { index: 0 }, nested, 'required'])
-        const operand = /** @type {Statement} */ (['define', { index: 0 }, ['block', body(['return', target, 5])], 'required'])
+        const definition = /** @type {Statement} */ (['define', 1, nested, 'required'])
+        const operand = /** @type {Statement} */ (['define', 2, ['block', body(['return', target, 5])], 'required'])
         const loop = loopOf(body(['break', loopTarget, [1]]))
         const source = fn(body(['return', target, 8], [
             definition, operand, ['block', [], body(['yield', []])],
@@ -69,8 +71,36 @@ export const proof = {
         const foreignSource = containing(loopOf(body(['return', foreign, 6])))
         assertEq(completeTransfers(foreignSource, null), foreignSource)
     },
+    // Each completed loop's packet is a binding of its own: two loops of
+    // one block, two blocks completed in one run, and nothing shared with
+    // the bindings there were. Numbered from one the block has, as a packet
+    // once copied its loop's index, they collide.
+    everyPacketIsItsOwn: () => {
+        const first = /** @type {const} */ ({ kind: 'loop', index: 0 })
+        const second = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const a = 0
+        const b = 1
+        /** @type {(loop: LoopTarget, result: BindingId) => Statement} */
+        const returning = (loop, result) => ['loop', { target: loop, parameters: [], initial: [], results: [result],
+            body: body(['break', loop, [1]], [['if', [], true, body(['return', target, 7]), body(['yield', []])]]) }]
+        const source = fn(body(['return', target, ['array', [['ref', a], ['ref', b]]]], [returning(first, a), returning(second, b)]))
+        assertStructurallySame(collisions(['function', source]), [])
+        const normalized = completeTransfers(source, null)
+        assert(normalized !== source)
+        assertStructurallySame(collisions(['function', normalized]), [])
+        assertStructurallySame(collisions(['function', completeTransfers(source, null, 0)]), [0, 1])
+        // one run, one count: the second block's packets follow the first's
+        const [functions, next] = runFrom(bind(completeTransfersTask(source, null), one =>
+            bind(completeTransfersTask(source, null), two => done([one, two]))), 2)
+        assertEq(next, 6)
+        assertStructurallySame(functions.map(completed => firstLoop(completed).results[0]), [2, 4])
+        // a block with no owner keeps its returns, and still takes its numbers
+        const [block, following] = runFrom(completeBlockTransfersTask(source.body), 2)
+        assertEq(block, source.body)
+        assertEq(following, 4)
+    },
     completionLayout: () => {
-        const state = /** @type {const} */ ({ index: 0 })
+        const state = 1
         const initial = /** @type {Value} */ (['array', [4]])
         const loop = /** @type {Loop} */ ({
             target: loopTarget, parameters: [state], initial: [initial], results: [output],
@@ -93,7 +123,10 @@ export const proof = {
         assertEq(wrapped.initial, loop.initial)
         assertEq(wrapped.results.length, 1)
         const completion = wrapped.results[0]
-        assertEq(completion.index, loop.target.index)
+        // the packet is a binding of its own: numbered after the function's
+        // bindings, or from where the caller says
+        assertEq(completion, after(['function', source]))
+        assertEq(firstLoop(completeTransfers(source, null, 0x100)).results[0], 0x100)
         assert(completion !== output)
         assert(completion !== state)
         assertEq(wrapped.body.exit, loop.body.exit)
@@ -107,11 +140,12 @@ export const proof = {
         assertStructurallySame(dispatch[2], ['===', ['.', ['ref', completion], 0], 'return'])
         assertStructurallySame(dispatch[3], body(['return', target, ['.', ['ref', completion], 1]]))
         assertStructurallySame(dispatch[4], body(['yield', [['.', ['.', ['ref', completion], 1], 0]]]))
-        assert(firstLoop(completeTransfers(source, null)).results[0] !== completion)
+        // a run again numbers the packet alike
+        assertEq(firstLoop(completeTransfers(source, null)).results[0], completion)
     },
     resultSignatures: () => {
         for (const length of [0, 1, 3]) {
-            const results = generate(length, () => /** @type {const} */ ({ index: 0 }))
+            const results = generate(length, index => (100_000 + index))
             const values = results.map((_, index) => index)
             const loop = loopOf(body(['break', loopTarget, values], [
                 ['block', [], body(['return', target, 8])],
@@ -129,7 +163,7 @@ export const proof = {
     exitBoundaries: () => {
         const foreignFunction = /** @type {const} */ ({ kind: 'function', index: target.index })
         const foreignLoop = /** @type {const} */ ({ kind: 'loop', index: loopTarget.index })
-        const definition = /** @type {Statement} */ (['define', { index: 0 }, ['block', body(['return', target, 4])], 'required'])
+        const definition = /** @type {Statement} */ (['define', 1, ['block', body(['return', target, 4])], 'required'])
         const innerTarget = /** @type {const} */ ({ kind: 'loop', index: loopTarget.index })
         const inner = /** @type {Loop} */ ({ ...loopOf(body(['break', innerTarget, [5]])), target: innerTarget })
         const innerStatement = /** @type {Statement} */ (['loop', inner])
@@ -159,7 +193,7 @@ export const proof = {
     },
     functionRegions: () => {
         const returnedLoop = loopOf(body(['return', target, 7]))
-        const stable = /** @type {Statement} */ (['define', { index: 0 }, 8, 'required'])
+        const stable = /** @type {Statement} */ (['define', 1, 8, 'required'])
         for (const otherwise of [false, true]) {
             const branch = body(['yield', []], [['block', [], body(['yield', []], [['loop', returnedLoop]])]])
             const empty = body(['yield', []])
@@ -178,13 +212,13 @@ export const proof = {
         }
     },
     rootExemption: () => {
-        const self = /** @type {const} */ ({ index: 0 })
+        const self = 1
         const root = loopOf(body(['return', target, ['()', ['ref', self], []]]))
         const source = /** @type {FastFunction} */ ({ ...fn(body(['return', target, ['ref', output]], [['loop', root]])), self })
         assertEq(completeTransfers(source, root), source)
         assert(completeTransfers(source, { ...root }) !== source)
         const innerTarget = /** @type {const} */ ({ kind: 'loop', index: root.target.index })
-        const innerResult = /** @type {const} */ ({ index: 0 })
+        const innerResult = 2
         const inner = /** @type {Loop} */ ({ ...loopOf(body(['return', target, 6]), [innerResult]), target: innerTarget })
         const nestedRoot = /** @type {Loop} */ ({ ...root, body: body(root.body.exit, [['loop', inner]]) })
         const nestedSource = /** @type {FastFunction} */ ({ ...source, body: body(source.body.exit, [['loop', nestedRoot]]) })
@@ -203,7 +237,7 @@ export const proof = {
     },
     nestedPropagation: () => {
         const innerTarget = /** @type {const} */ ({ kind: 'loop', index: loopTarget.index })
-        const innerResult = /** @type {const} */ ({ index: 0 })
+        const innerResult = 1
         const inner = /** @type {Loop} */ ({ ...loopOf(body(['return', target, 6]), [innerResult]), target: innerTarget })
         const outer = loopOf(body(['break', loopTarget, [7]], [['loop', inner]]))
         const normalized = completeTransfers(containing(outer), null)
@@ -219,11 +253,11 @@ export const proof = {
     lexicalTransferCases: () => {
         const outerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const innerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const left = /** @type {const} */ ({ index: 0 })
-        const right = /** @type {const} */ ({ index: 0 })
-        const leftResult = /** @type {const} */ ({ index: 0 })
-        const rightResult = /** @type {const} */ ({ index: 0 })
-        const thirdResult = /** @type {const} */ ({ index: 0 })
+        const left = 1
+        const right = 2
+        const leftResult = 3
+        const rightResult = 4
+        const thirdResult = 5
         const ownContinue = /** @type {Exit} */ (['continue', innerTarget, []])
         const inner = /** @type {Loop} */ ({ ...loopOf(body(['break', innerTarget, [['array', ['continue', 0, ['array', [9]]]]]], [
             ['if', [], true, body(['continue', outerTarget, [3, 4]]), body(['break', outerTarget, [5, 6, 7]])],
@@ -273,8 +307,8 @@ export const proof = {
             const outerTarget = /** @type {const} */ ({ kind: 'loop', index })
             const middleTarget = /** @type {const} */ ({ kind: 'loop', index })
             const innerTarget = /** @type {const} */ ({ kind: 'loop', index })
-            const state = /** @type {const} */ ({ index: 0 })
-            const middleResult = /** @type {const} */ ({ index: 0 })
+            const state = 1
+            const middleResult = 2
             const inner = /** @type {Loop} */ ({ ...loopOf(body(['continue', outerTarget, [8]], [
                 ['if', [], true, body(['break', middleTarget, [7]]), body(['yield', []])],
             ])), target: innerTarget })
@@ -369,8 +403,8 @@ export const proof = {
         const hiddenTarget = /** @type {const} */ ({ kind: 'function', index: 0 })
         const hidden = /** @type {Value} */ (['function', { target: hiddenTarget, parameters: [], rest: null, self: null, captures: [],
             body: body(['return', hiddenTarget, 1], [['loop', loopOf(body(['break', loopTarget, [2]]))]]) }])
-        const definition = /** @type {Statement} */ (['define', { index: 0 }, hidden, 'required'])
-        const operand = /** @type {Statement} */ (['define', { index: 0 }, ['block', body(['yield', [1]], [['loop', loopOf(body(['break', loopTarget, [2]]))]])], 'required'])
+        const definition = /** @type {Statement} */ (['define', 1, hidden, 'required'])
+        const operand = /** @type {Statement} */ (['define', 2, ['block', body(['yield', [1]], [['loop', loopOf(body(['break', loopTarget, [2]]))]])], 'required'])
         const before = /** @type {Loop} */ ({ ...loopOf(body(['break', beforeTarget, [3]])), target: beforeTarget })
         const inner = /** @type {Loop} */ ({ ...loopOf(body(['continue', outerTarget, []])), target: innerTarget })
         const outer = /** @type {Loop} */ ({ ...loopOf(body(['break', outerTarget, [4]], [['loop', inner]])), target: outerTarget })

@@ -167,8 +167,8 @@ import { ARRAY, BIGINT, BOOLEAN, FUNCTION, NULL, NUMBER, OBJECT, STRING, UNDEFIN
 import { typeOf } from '../check/module.f.js'
 import { any, array, builder, func, kinds, l0, lengths, object, string } from '../l0/module.f.js'
 import {
-    add, bool, call, cast, codeOf, constant, div, eq, equal, exact, f64, f64c, field, float, fn, get, if_, le, let_, lit, loop, lt,
-    make, match, mul, n, ne, neg, next, not, only, product, return_, signature, sub, terms, throw_, trap, u,
+    add, bool, call, cast, codeOf, constant, div, eq, equal, exact, f64, f64c, false_, field, float, fn, get, if_, le, let_, lit, loop, lt,
+    make, match, mul, n, ne, neg, next, not, only, product, return_, signature, sub, terms, throw_, trap, true_, u,
 } from '../module.f.js'
 import { native } from '../native/module.f.js'
 import { asAny, boolean, floats, inOrder, isAny, isFloat, nativeRow, numbered, numberPath, numberRow, numeric, primitive } from './numbers/module.f.js'
@@ -178,7 +178,7 @@ import { literals } from './literals/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
 import { arrayBuilt, objectBuilt } from './spread/module.f.js'
-import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standsFor, values } from './scope/module.f.js'
+import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standIn, standsFor, values } from './scope/module.f.js'
 import { link, linkAny, linkCrossing, linkHeap, linkString, linkedName, uses } from './link/module.f.js'
 import { show } from '../print/module.f.js'
 import { checkedWithHeap, withHeap as anyWithHeap } from '../runtime/any/module.f.js'
@@ -1390,8 +1390,7 @@ const methodCall = (lowerValue, scope, receiver, name, items) => {
         if (t[0] === 'error') { return t }
         const o = asAny(t[1], x)
         // A binding of no FAST binding stands for the receiver, read once.
-        /** @type {BindingId} */
-        const id = { index: -1 }
+        const id = standIn(s)
         if (o === null) { return valueCall(lowerValue, standsFor(s, id, ['term', x]), ['.', ['ref', id], name], items) }
         const [v] = items
         if (items.length !== 1 || isSpread(v)) { return refuse(s)(`a call of the method ${name} with other than one argument is not in this slice`) }
@@ -1635,8 +1634,7 @@ const guarded = (lowerValue, scope, receiver, key, step) => {
         const undefined_ = constant('Any', 'undefined')
         if (others.length === 0) { return ok(undefined_) }
         // A binding of no FAST binding stands for the receiver where it is no `undefined` or `null`.
-        /** @type {BindingId} */
-        const id = { index: -1 }
+        const id = standIn(s)
         /** @type {Value} */
         const first = ['.', ['ref', id], key]
         const read = step === null ? first : unstep(first, step)
@@ -1688,6 +1686,21 @@ const value = (scope, v) => {
             /** @type {(t: Type, x: Term) => Term | null} */
             const negation = (t, x) => equal(t, bool) ? not(x) : null
             return viaL1(value, scope, 'toBoolean', boolean, [v[1]], (xs, ts) => pickedOf(scope, '!', ts[0], xs[0], negation), not) ?? unary(value, scope, '!', v[1], negation)
+        }
+        // `x instanceof Array`, which an array pattern reads its source
+        // by: the kinds `x` holds decide it here where they are an array
+        // alone or none, and a value that may be an array or another kind
+        // is matched by its kind. `x` is done first, whatever it answers.
+        case 'instanceof': {
+            return settled(value, scope, [v[1]], (s, [x]) => {
+                const t = typeOf(s.ir)(x)
+                if (t[0] === 'error') { return t }
+                const [, type] = t
+                const held = type[0] === 'sealed' ? type[3] ?? kinds : []
+                return ok(!held.includes('array') ? false_
+                    : held.length === 1 ? true_
+                    : match(x, [[['array'], null, true_], [null, null, false_]]))
+            })
         }
         case 'typeof': {
             const f = l1Of(scope, 'typeOf')

@@ -14,7 +14,7 @@ import { generate } from '../../../types/array/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 
 /** @type {(index: number) => BindingId} */
-const id = index => ({ index })
+const id = index => index
 
 /** @type {(value: NormalValue) => NormalBlock} */
 const yielding = value => ({ statements: [], exit: ['yield', [value]] })
@@ -809,7 +809,7 @@ export const proof = {
             ['array', [['...', ['array', [1]]], choice]],
             ['()', ['ref', id(101)], [['...', ['array', [1]]], choice]],
         ])) {
-            const prepared = prepareFunction({ target, parameters: [id(100), id(101)], rest: null,
+            const prepared = prepareFunction({ target, parameters: [id(0), id(1)], rest: null,
                 self: null, captures: [], body: { statements: [], exit: ['return', target, value] } })
             assertEq(prepared.body.exit[0], 'return')
             assert(keepsReturn(prepared.body), { value, prepared })
@@ -967,9 +967,9 @@ export const proof = {
         assertEq(functionValue[1].rest, rest)
         assert(functionValue[1].self !== null && functionValue[1].self !== self)
         // the self's own binding has a number of its own
-        assert(functionValue[1].self.index !== self.index)
-        assertEq(memo[1].valueSlot.index, 7)
-        assertEq(memo[1].doneSlot.index, 8)
+        assert(functionValue[1].self !== self)
+        assertEq(memo[1].valueSlot, 7)
+        assertEq(memo[1].doneSlot, 8)
         const direct = prepareFunction({ target, parameters: [], rest: null, self: null, captures: [], body: yielding(undefined) })
         assertStructurallySame(direct.body, yielding(undefined))
     },

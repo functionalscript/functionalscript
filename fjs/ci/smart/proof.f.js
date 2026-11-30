@@ -7,7 +7,7 @@ import { parse } from '../../rtti/parse/module.f.js'
 import { checks, checksSchema, platform, platformSchema, smartJobs } from './module.f.js'
 import { uses } from '../common/module.f.js'
 import { installNode } from '../node/module.f.js'
-import { jobTimeout } from '../config/module.f.js'
+import { jobTimeout, rust } from '../config/module.f.js'
 import { nanvmWasmCommands } from '../rust/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { compare as selfCompare, prepare as selfPrepare, writes as selfWrites } from '../self_compile/module.f.js'
@@ -43,7 +43,7 @@ const deps = /** @type {const} */ ({ run: 'mise exec -- npm start deps', shell: 
 const tsc = /** @type {const} */ ({ run: 'mise exec -- tsc' })
 const fjsSuite = /** @type {const} */ ({ run: 'mise exec -- npm start t' })
 const pack = /** @type {const} */ ({ run: 'mise exec -- npm pack --pack-destination "$RUNNER_TEMP/consumer"' })
-const rustVersion = /** @type {const} */ ({ run: `test "$(mise exec -- rustc --version | cut -d' ' -f1,2)" = "rustc 1.100.0"`, shell: 'bash' })
+const rustVersion = /** @type {const} */ ({ run: `test "$(mise exec -- rustc --version | cut -d' ' -f1,2)" = "rustc ${rust}"`, shell: 'bash' })
 const multilib = /** @type {const} */ ({ run: 'sudo apt-get update && sudo apt-get install -y gcc-multilib libc6-dev-i386', shell: 'bash' })
 const spidermonkeyLock = /** @type {const} */ ({ run: 'mise -E spidermonkey lock http:spidermonkey --platform linux-arm64', shell: 'bash' })
 const spidermonkeyInstall = /** @type {const} */ ({ run: 'mise -E spidermonkey install --locked http:spidermonkey', shell: 'bash' })
@@ -228,6 +228,15 @@ export const proof = /** @type {const} */ ({
         assertEq(stepWith(source, install.run).if, "steps.init.outputs.hit-compile != 'true' || steps.init.outputs.hit-self-compile != 'true'")
         assertEq(source.steps.filter(step => step.run === 'mise exec -- npm start ci report self-compile').length, 1)
         assertStructurallySame(checks('node', job([mise, ...steps.map(run => ({ run }))])).map(({ id, rung }) => [id, rung]), [['self-compile', 'fjs']])
+        // In a job of its own it is the only check: the environment, the
+        // Node pin and the dependencies run for it alone, as its steps do.
+        const alone = cached([mise, nodeVersion, install, ...steps.map(run => ({ run }))], 'self-compile')
+        for (const run of [nodeVersion.run, install.run, ...steps]) {
+            assertEq(stepWith(alone, run).if, "steps.init.outputs.hit-self-compile != 'true'")
+        }
+        assertEq(alone.steps.filter(step => step.run === 'mise exec -- npm start ci report self-compile').length, 1)
+        assertStructurallySame(checks('self-compile', job([mise, nodeVersion, install, ...steps.map(run => ({ run }))])).map(({ id, rung, steps: needed }) => [id, rung, needed.length]),
+            [['self-compile', 'fjs', 7]])
     },
     /** Each alternative engine groups its install, pin verification and tests. */
     engines: () => {

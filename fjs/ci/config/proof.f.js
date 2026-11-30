@@ -1,5 +1,5 @@
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { actions, bun, deno, images, jobTimeout, node, rust, spidermonkey, typescript, wasmer, wasmtime } from './module.f.js'
+import { actions, bun, deno, images, jobTimeout, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmtime } from './module.f.js'
 import { dedup } from '../../types/array/module.f.js'
 
 export const proof = /** @type {const} */ ({
@@ -24,5 +24,7 @@ export const proof = /** @type {const} */ ({
             assert(pin.length !== 0)
         }
         assert(Number.isSafeInteger(jobTimeout) && jobTimeout > 0)
+        // the one longer job, under GitHub's own limit of six hours
+        assert(Number.isSafeInteger(selfCompileTimeout) && selfCompileTimeout > jobTimeout && selfCompileTimeout < 360)
     },
 })

@@ -22,6 +22,8 @@ export type Context = {
 export type Established = {
     readonly environment: Environment
     readonly statements: readonly Statement[]
+    /** The first number no binding made so far has: what is made next is numbered from it. */
+    readonly next: number
 }
 export type Normalized = {
     readonly block: Block
@@ -29,6 +31,8 @@ export type Normalized = {
     readonly normal: boolean
     readonly hasLoopExit: boolean
     readonly hasFunctionExit: boolean
+    /** The first number no binding made so far has. */
+    readonly next: number
 }
 /** An expression may establish new immutable versions before yielding its value. */
 export type _Evaluated = Established & {
@@ -36,8 +40,8 @@ export type _Evaluated = Established & {
     readonly normal: boolean
 }
 /** Explicit recursion through source blocks and the stateful expression worklist. */
-export type _NormalizeBlock = (source: SourceBlock, environment: Environment, context: Context, retained?: readonly BindingId[]) => Normalized
-export type _StateTask = (source: SourceValue, environment: Environment, context: Context) => Task<_Evaluated>
+export type _NormalizeBlock = (source: SourceBlock, environment: Environment, context: Context, next: number, retained?: readonly BindingId[]) => Normalized
+export type _StateTask = (source: SourceValue, environment: Environment, context: Context, next: number) => Task<_Evaluated>
 /** A shared operand skeleton contains recipes for resolved source operands. */
 export type _Recipes = PersistentMap<BindingId, SourceValue>
 export type _EvaluatedValues = Established & {

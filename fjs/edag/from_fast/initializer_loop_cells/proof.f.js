@@ -14,7 +14,7 @@ import { _deferred as deferred } from '../lazy_returns/proof.f.js'
 
 export const proof = /** @type {const} */ ({
     normalIterationCellsAreFreshAndShared: () => {
-        const count = id(0), history = id(0), local = id(0), alias = id(0), output = id(0)
+        const count = id(33), history = id(34), local = id(35), alias = id(36), output = id(37)
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [count, history], initial: [0, null], results: [output],
             body: body(['continue', loopTarget, [['+', ref(count), 1], ['array', [ref(history), ref(local), ref(alias)]]]], [
@@ -22,7 +22,7 @@ export const proof = /** @type {const} */ ({
                 ['define', local, mixed(false, ['array', [ref(count)]]), 'lazy'], ['define', alias, ref(local), 'lazy'],
             ]) })
         const fn = deferred(['block', afterLoop(loop, ref(output))], lazy => body(['return', target, ref(lazy)]))
-        const factory = id(0), left = id(0), right = id(0)
+        const factory = id(38), left = id(39), right = id(40)
         const value = evaluate(fromFast(result(['array', [ref(left), ref(right)]], [
             ['define', factory, ['function', fn], 'required'],
             ['define', left, ['()', ref(factory), []], 'required'], ['define', right, ['()', ref(factory), []], 'required'],
@@ -35,7 +35,7 @@ export const proof = /** @type {const} */ ({
         assert(value[0][1] !== value[1][1])
     },
     firstDemandReturnSkipsConsumerAndInitializerSuffix: () => {
-        const stop = id(0), count = id(0), held = id(0), local = id(0), observed = id(0), output = id(0), dead = id(0)
+        const stop = id(41), count = id(42), held = id(43), local = id(44), observed = id(45), output = id(46), dead = id(47)
         const condition = /** @type {Value} */ (['?:', ['===', ref(count), 1], ref(stop), false])
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [count, held], initial: [0, null], results: [output],
@@ -52,7 +52,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(evaluate(calledFunction(fn, [true])), ['returned', 1])
     },
     zeroIterationsAndUnselectedDemandsStayDeferred: () => {
-        const limit = id(0), reached = id(0), count = id(0), local = id(0), observed = id(0), output = id(0)
+        const limit = id(48), reached = id(49), count = id(50), local = id(51), observed = id(52), output = id(53)
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [count], initial: [0], results: [output],
             body: body(['continue', loopTarget, [['+', ref(count), 1]]], [
@@ -66,7 +66,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(fn, [2, true])), 7)
     },
     reachedPrefixFailurePrecedesLocalDemandReturn: () => {
-        const local = id(0), before = id(0), output = id(0)
+        const local = id(54), before = id(55), output = id(56)
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [], initial: [], results: [output],
             body: body(['break', loopTarget, [ref(local)]], [
@@ -76,7 +76,7 @@ export const proof = /** @type {const} */ ({
         assertEq(failure(calledFunction(fn)), 'before loop-local demand')
     },
     callerPrerequisitesAndRecipeLocalsCrossIterations: () => {
-        const caller = id(0), recipeLocal = id(0), outer = id(0), count = id(0), history = id(0), local = id(0), alias = id(0), output = id(0)
+        const caller = id(57), recipeLocal = id(58), outer = id(59), count = id(60), history = id(61), local = id(62), alias = id(63), output = id(64)
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [count, history], initial: [0, null], results: [output],
             body: body(['continue', loopTarget, [['+', ref(count), 1], ['array', [ref(history), ref(local), ref(alias)]]]], [
@@ -106,7 +106,7 @@ export const proof = /** @type {const} */ ({
         assertEq(prior[3], 0)
     },
     nestedLoopsCarryNormalStateAndOwningReturn: () => {
-        const stop = id(0), outerCount = id(0), total = id(0), outerLocal = id(0), innerCount = id(0), sum = id(0), innerLocal = id(0), observed = id(0), innerOut = id(0), output = id(0)
+        const stop = id(65), outerCount = id(66), total = id(67), outerLocal = id(68), innerCount = id(69), sum = id(70), innerLocal = id(71), observed = id(72), innerOut = id(73), output = id(74)
         const condition = /** @type {Value} */ (['?:', ['===', ref(outerCount), 1], ['?:', ['===', ref(innerCount), 1], ref(stop), false], false])
         const innerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const inner = /** @type {Loop} */ ({ target: innerTarget, parameters: [innerCount, sum], initial: [0, 0], results: [innerOut],
@@ -126,7 +126,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(fn, [true])), 7)
     },
     statementTransfersKeepTheInitializerLoopScope: () => {
-        const count = id(0), held = id(0), local = id(0), output = id(0)
+        const count = id(75), held = id(76), local = id(77), output = id(78)
         for (const kind of /** @type {const} */ (['break', 'continue'])) {
             const outerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
             const innerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
@@ -143,7 +143,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     escapedClosuresFreezeIterationCellsAndFreshCalls: () => {
-        const count = id(0), prior = id(0), local = id(0), getter = id(0), captured = id(0), output = id(0)
+        const count = id(79), prior = id(80), local = id(81), getter = id(82), captured = id(83), output = id(84)
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const closure = /** @type {Value} */ (['function', { target: owner, parameters: [], rest: null, self: null,
             captures: [{ binding: captured, value: ref(local) }], body: body(['return', owner, ['array', [ref(captured), ref(captured)]]]),
@@ -155,7 +155,7 @@ export const proof = /** @type {const} */ ({
                 ['if', [], ['===', ref(count), 1], body(['break', loopTarget, [['array', [ref(prior), ref(getter), ref(local)]]]]), body(['yield', []])],
             ]) })
         const fn = deferred(['block', afterLoop(loop, ref(output))], lazy => body(['return', target, ref(lazy)]))
-        const factory = id(0), first = id(0), second = id(0)
+        const factory = id(85), first = id(86), second = id(87)
         const value = evaluate(fromFast(result(['array', [
             ['()', ['.', ref(first), 0], []], ['()', ['.', ref(first), 1], []], ['.', ref(first), 2], ['()', ['.', ref(second), 1], []],
         ]], [
@@ -171,7 +171,7 @@ export const proof = /** @type {const} */ ({
         assert(value[1][0] !== value[3][0])
     },
     loopParameterShadowsAnActiveRecipeAlias: () => {
-        const caller = id(0), alias = id(0), local = id(0), output = id(0), outer = id(0), before = id(0)
+        const caller = id(88), alias = id(89), local = id(90), output = id(91), outer = id(92), before = id(93)
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [alias], initial: [9], results: [output],
             body: body(['break', loopTarget, [ref(local)]], [['define', local, mixed(false, ['array', [ref(alias)]]), 'lazy']]) })
@@ -183,7 +183,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(evaluate(calledFunction(fn)), [[9], [4]])
     },
     completionShapedLocalPayloadIsOrdinaryData: () => {
-        const local = id(0), output = id(0)
+        const local = id(94), output = id(95)
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [], initial: [], results: [output],
             body: body(['break', loopTarget, [['array', [ref(local), ref(local)]]]], [
@@ -196,7 +196,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(value, [['return', ['normal', 7]], ['return', ['normal', 7]]])
     },
     metadataAndStableRoundTrips: () => {
-        const stop = id(0), argument = id(0), rest = id(0), self = id(0), captured = id(0), outer = id(0), count = id(0), held = id(0), local = id(0), output = id(0)
+        const stop = id(96), argument = id(97), rest = id(98), self = id(99), captured = id(100), outer = id(101), count = id(102), held = id(103), local = id(104), output = id(105)
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const condition = /** @type {Value} */ (['?:', ['===', ref(count), 1], ref(stop), false])
         const returned = /** @type {Value} */ (['array', [ref(captured), ref(captured), ref(rest)]])
@@ -232,14 +232,14 @@ export const proof = /** @type {const} */ ({
     throw: {
         demandedForeignReturnOwner: () => {
             const foreign = /** @type {const} */ ({ kind: 'function', index: 0 })
-            const local = id(0), output = id(0)
+            const local = id(106), output = id(107)
             const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
             const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [], initial: [], results: [output],
                 body: body(['break', loopTarget, [ref(local)]], [['define', local, ['block', body(['return', foreign, 7])], 'lazy']]) })
             calledFunction(deferred(['block', afterLoop(loop, ref(output))], lazy => body(['return', target, ref(lazy)])))
         },
         localInitializerCannotEscapeToItsDeclaringLoop: () => {
-            const local = id(0), output = id(0)
+            const local = id(108), output = id(109)
             const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
             const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [], initial: [], results: [output],
                 body: body(['break', loopTarget, [ref(local)]], [['define', local, ['block', body(['break', loopTarget, [7]])], 'lazy']]) })
@@ -247,7 +247,7 @@ export const proof = /** @type {const} */ ({
         },
         transferCannotNameAnEqualIndexForeignTarget: () => {
             const foreign = /** @type {const} */ ({ kind: 'loop', index: 0 })
-            const local = id(0), output = id(0)
+            const local = id(110), output = id(111)
             const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
             const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [], initial: [], results: [output],
                 body: body(['break', foreign, [ref(local)]], [['define', local, mixed(false, 7), 'lazy']]) })

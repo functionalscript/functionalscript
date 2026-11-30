@@ -35,7 +35,7 @@ export const proof = {
             // a pattern with a default reads the conditional as its source,
             // and a pattern before the first default its argument, as before
             expectModule('export default ({ a }, [b] = [], { c } = {}) => [a, b, c];',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"[]\",[[\".\",[\"arg\",0],\"a\"],[\".\",[\"[]\",[[\"...\",[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],[\"[]\",[]],[\".\",[\"rest\"],0]]]]],0],[\".\",[\"?:\",[\"===\",[\".\",[\"rest\"],1],[\"undefined\"]],[\"{}\",[]],[\".\",[\"rest\"],1]],\"c\"]]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"[]\",[[\".\",[\"arg\",0],\"a\"],[\".\",[\"?:\",[\"instanceof\",[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],[\"[]\",[]],[\".\",[\"rest\"],0]],\"Array\"],[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],[\"[]\",[]],[\".\",[\"rest\"],0]],[\"[]\",[[\"...\",[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],[\"[]\",[]],[\".\",[\"rest\"],0]]]]]],0],[\".\",[\"?:\",[\"===\",[\".\",[\"rest\"],1],[\"undefined\"]],[\"{}\",[]],[\".\",[\"rest\"],1]],\"c\"]]]]]]]")
             // a trailing comma after a default is the list without it
             expectModule('export default (a = 1,) => a;',
                 "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],1,[\".\",[\"rest\"],0]]]]]]")

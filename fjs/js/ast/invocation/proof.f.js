@@ -9,11 +9,11 @@ import { _invocationTransition, _isSelf, _restArguments, _restTransition } from 
 import { collisions } from '../unique/module.f.js'
 
 const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-const first = /** @type {const} */ ({ index: 0 })
-const second = /** @type {const} */ ({ index: 1 })
-const result = /** @type {const} */ ({ index: 2 })
+const first = 0
+const second = 1
+const result = 2
 /** The argument vector's binding, as a caller gives one no other binding of the tree has. */
-const vector = /** @type {const} */ ({ index: 3 })
+const vector = 3
 
 /** A loop of two parameters that takes `transition` while the first is positive. @type {(transition: Block) => Block} */
 const loopOver = transition => ({ statements: [['loop', { target, parameters: [first, second], initial: [1, 9], results: [result],
@@ -26,10 +26,11 @@ const runTransition = transition => memo(assertOk(identityAnalysis(fromFast(loop
 
 export const proof = /** @type {const} */ ({
     selfAliasesUseResolvedBindingIdentity: () => {
-        const sameIndex = /** @type {const} */ ({ ...first })
+        // a binding that is neither: another number
+        const other = first + second + 1
         assert(_isSelf(['ref', first], [first, second]))
         assert(_isSelf(['ref', second], [first, second]))
-        assert(!_isSelf(['ref', sameIndex], [first, second]))
+        assert(!_isSelf(['ref', other], [first, second]))
         assert(!_isSelf(['ref', first], []))
         /** @type {readonly Value[]} */
         const others = [0, null, ['array', [['ref', first]]]]
@@ -58,7 +59,7 @@ export const proof = /** @type {const} */ ({
     theVectorIsTheCallersBinding: () => {
         const args = /** @type {const} */ ([0, 3, 99])
         assertStructurallySame(collisions(loopOver(_invocationTransition(2, args, target, vector))), [])
-        assertStructurallySame(collisions(loopOver(_invocationTransition(2, args, target, { index: target.index }))), [0])
+        assertStructurallySame(collisions(loopOver(_invocationTransition(2, args, target, target.index))), [0])
         assertStructurallySame(collisions(loopOver(_restTransition(2, args, target, vector))), [])
     },
     inverse: () => {
@@ -76,7 +77,7 @@ export const proof = /** @type {const} */ ({
         const statement = block.statements[0]
         assert(statement[0] === 'define' && block.exit[0] === 'continue')
         const binding = statement[1]
-        const different = /** @type {const} */ ({ ...binding })
+        const different = binding + 1
         const rest = block.exit[2][1]
         const fixed = block.exit[2][0]
         for (const changed of /** @type {readonly Block[]} */ ([

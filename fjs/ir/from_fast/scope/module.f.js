@@ -71,6 +71,18 @@ export const getOf = scope => l1Of(scope, 'get') ?? (scope.ir.functions.some(([k
  */
 export const standsFor = (scope, b, m) => ({ ...scope, bindings: [...scope.bindings, [b, m]] })
 
+/**
+ * A binding of no FAST binding, to stand for a term in `scope`: a half
+ * below zero, less how many bindings the scope has. A FAST binding is a
+ * whole number, whatever its producer and whether above zero or below, so
+ * a stand-in is the number of none of them, in the scope or declared later
+ * in its reach; and it is the number of no other stand-in the scope holds,
+ * one made inside another's reach included.
+ *
+ * @type {(scope: { readonly bindings: readonly unknown[] }) => BindingId}
+ */
+export const standIn = scope => -0.5 - scope.bindings.length
+
 /** A term that does nothing but give its value: a local, a literal, a constant, `false` or `true`, a product of such terms, or a field of one. @type {(t: Term) => boolean} */
 export const isPure = t => t[0] === 'get' || t[0] === 'lit' || t[0] === 'constant' || equal(t, false_) || equal(t, true_)
     || (t[0] === 'make' && t[1].every(([, x]) => isPure(x)))

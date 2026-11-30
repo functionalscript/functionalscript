@@ -10,14 +10,14 @@ import { assertEq } from '../../../asserts/module.f.js'
 import { children, exitValues, foldNodes, freeBindings, freeLoopBindings, hasLoopTransfer, someBlock } from './module.f.js'
 import { generate } from '../../../types/array/module.f.js'
 
-const a = /** @type {const} */ ({ index: 0 })
-const b = /** @type {const} */ ({ index: 1 })
-const c = /** @type {const} */ ({ index: 2 })
-const local = /** @type {const} */ ({ index: 3 })
-const result = /** @type {const} */ ({ index: 4 })
-const state = /** @type {const} */ ({ index: 5 })
-const innerState = /** @type {const} */ ({ index: 6 })
-const innerResult = /** @type {const} */ ({ index: 7 })
+const a = 0
+const b = 1
+const c = 2
+const local = 3
+const result = 4
+const state = 5
+const innerState = 6
+const innerResult = 7
 const target = /** @type {const} */ ({ kind: 'function', index: 0 })
 const nestedTarget = /** @type {const} */ ({ kind: 'function', index: 0 })
 const outer = /** @type {const} */ ({ kind: 'loop', index: 0 })
@@ -124,8 +124,8 @@ export const proof = {
         identities(freeBindings(yielding(value)), [b, a, c])
         identities(freeBindings(yielding(value), [a, b, c]), [])
         identities(freeBindings(yielding(undefined)), [])
-        const sameIndex = { index: a.index }
-        identities(freeBindings(yielding(['array', [['ref', a], ['ref', sameIndex]]])), [a, sameIndex])
+        // a binding read twice is free once
+        identities(freeBindings(yielding(['array', [['ref', a], ['ref', a]]])), [a])
     },
     deepOperators: () => {
         const value = generate(20_000, () => undefined).reduce((/** @type {Value} */ value) => /** @type {Value} */ (['!', value]), /** @type {Value} */ (['ref', a]))
@@ -159,7 +159,8 @@ export const proof = {
         identities(freeLoopBindings(nested), [c, state])
     },
     groupCapturesAreLocalToTheirDeclarations: () => {
-        const external = { index: b.index }
+        // a binding outside the group
+        const external = 20
         const group = [a, b]
         /** @type {(peer: BindingId) => Value} */
         const member = peer => ['function', {

@@ -16,7 +16,7 @@ import { _ownedLoopValue as ownedLoopValue } from '../operand_owned_demands/proo
 
 export const proof = /** @type {const} */ ({
     deferredOnlyLoopSharesTheCallerReadyCell: () => {
-        const shared = id(0), owner = id(0), output = id(0)
+        const shared = id(33), owner = id(34), output = id(35)
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [], initial: [], results: [output], body: body(['break', loopTarget, [ref(shared)]]) })
         const value = evaluate(fromFast(result(['array', [ref(owner), ref(shared)]], [
@@ -27,7 +27,7 @@ export const proof = /** @type {const} */ ({
         assertEq(value[0], value[1])
     },
     aliasesAndTransitivePrerequisitesShareTheirCallerRoots: () => {
-        const shared = id(0), alias = id(0), dependent = id(0), owner = id(0)
+        const shared = id(36), alias = id(37), dependent = id(38), owner = id(39)
         const value = evaluate(fromFast(result(['array', [ref(owner), ref(dependent), ref(shared), ref(alias)]], [
             ['define', shared, ['array', [4]], 'lazy'], ['define', alias, ref(shared), 'lazy'],
             ['define', dependent, ['array', [ref(alias)]], 'lazy'], ['define', owner, ownedLoopValue(ref(dependent)), 'lazy'],
@@ -39,7 +39,7 @@ export const proof = /** @type {const} */ ({
         assertEq(value[2], value[3])
     },
     nestedDeferredRecipesRetainTheBorrowedPrefix: () => {
-        const shared = id(0), owner = id(0), nested = id(0), computed = id(0)
+        const shared = id(40), owner = id(41), nested = id(42), computed = id(43)
         const initializer = /** @type {Value} */ (['block', result(['array', [ref(nested), ref(computed)]], [
             ['define', nested, ownedLoopValue(ref(shared)), 'lazy'], ['define', computed, ['array', [ref(nested), ref(shared)]], 'lazy'],
         ])])
@@ -51,9 +51,9 @@ export const proof = /** @type {const} */ ({
         assertEq(value[0][1][1], value[1])
     },
     zeroIterationsAndSkippedDemandsDoNotEstablishPrerequisites: () => {
-        const shared = id(0), owner = id(0)
+        const shared = id(44), owner = id(45)
         const zero = collectingMemo(ref(shared), 0)
-        const skipped = collectingMemo(ref(shared), 2, false)
+        const skipped = collectingMemo(ref(shared), 2, false, 2_000)
         for (const loop of [zero, skipped]) {
             assertEq(evaluate(fromFast(result(ref(owner), [
                 ['define', shared, failed('skipped prerequisite'), 'lazy'], ['define', owner, ['block', afterLoop(loop, 9)], 'lazy'],
@@ -61,7 +61,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     unreadOwnerDoesNotEvaluateItsPrefixOrBorrowedCell: () => {
-        const shared = id(0), owner = id(0), prefix = id(0)
+        const shared = id(46), owner = id(47), prefix = id(48)
         const loop = collectingMemo(ref(shared), 2)
         const initializer = /** @type {Value} */ (['block', result(collectedMemo(ref(loop.results[0])), [
             ['define', prefix, failed('unread owner prefix'), 'required'], ['loop', loop],
@@ -69,17 +69,17 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(fromFast(result(9, [['define', shared, failed('unread prerequisite'), 'lazy'], ['define', owner, initializer, 'lazy']]))), 9)
     },
     unselectedOwnerAndRecipeBranchesRetainDemandBoundaries: () => {
-        const shared = id(0), owner = id(0)
+        const shared = id(49), owner = id(50)
         assertEq(evaluate(fromFast(result(['?:', false, ref(owner), 9], [
             ['define', shared, failed('unselected owner'), 'lazy'], ['define', owner, ownedLoopValue(ref(shared)), 'lazy'],
         ]))), 9)
         assertEq(evaluate(fromFast(result(ref(owner), [
             ['define', shared, failed('unselected recipe branch'), 'lazy'],
-            ['define', owner, ['?:', true, 9, ownedLoopValue(ref(shared))], 'lazy'],
+            ['define', owner, ['?:', true, 9, ownedLoopValue(ref(shared), 5_000)], 'lazy'],
         ]))), 9)
     },
     callerReadsBeforeAndAfterOwnerKeepOneEstablishedValue: () => {
-        const shared = id(0), owner = id(0), before = id(0)
+        const shared = id(51), owner = id(52), before = id(53)
         const value = evaluate(fromFast(result(['array', [ref(before), ref(owner), ref(shared)]], [
             ['define', shared, ['array', [4]], 'lazy'], ['define', owner, ownedLoopValue(ref(shared)), 'lazy'], ['define', before, ref(shared), 'required'],
         ])))
@@ -89,7 +89,7 @@ export const proof = /** @type {const} */ ({
         assertEq(value[0], value[2])
     },
     recipeLocalAliasesDoNotEvaluateOrDuplicateBorrowedCells: () => {
-        const shared = id(0), owner = id(0), alias = id(0)
+        const shared = id(54), owner = id(55), alias = id(56)
         const loop = collectingMemo(ref(alias), 2)
         const initializer = /** @type {Value} */ (['block', result(['array', [collectedMemo(ref(loop.results[0])), ref(alias)]], [
             ['define', alias, ref(shared), 'lazy'], ['loop', loop],
@@ -101,11 +101,11 @@ export const proof = /** @type {const} */ ({
         assertEq(value[0][0], value[1])
     },
     deferredOwnersAndCapturesStayFreshAcrossInvocations: () => {
-        const argument = id(0), shared = id(0), owner = id(0), captured = id(0)
+        const argument = id(57), shared = id(58), owner = id(59), captured = id(60)
         const getter = /** @type {Value} */ (['function', { ...requiredFunction(ref(captured)), captures: [{ binding: captured, value: ref(owner) }] }])
         const fn = /** @type {FastFunction} */ ({ target, parameters: [argument], rest: null, self: null, captures: [],
             body: body(['return', target, getter], [['define', shared, ['array', [ref(argument)]], 'lazy'], ['define', owner, ownedLoopValue(ref(shared)), 'lazy']]) })
-        const factory = id(0), original = id(0), first = id(0), second = id(0)
+        const factory = id(61), original = id(62), first = id(63), second = id(64)
         const value = evaluate(fromFast(result(['array', [['()', ref(first), []], ['()', ref(first), []], ['()', ref(second), []], ref(original)]], [
             ['define', factory, ['function', fn], 'required'], ['define', original, ['array', [4]], 'required'],
             ['define', first, ['()', ref(factory), [ref(original)]], 'required'], ['define', second, ['()', ref(factory), [ref(original)]], 'required'],
@@ -118,7 +118,7 @@ export const proof = /** @type {const} */ ({
         assertEq(value[2][0], value[3])
     },
     iterationOwnedPrerequisitesAndOwnersResetAtReachedDeclarations: () => {
-        const count = id(0), saved = id(0), prerequisite = id(0), owner = id(0), output = id(0), captured = id(0)
+        const count = id(65), saved = id(66), prerequisite = id(67), owner = id(68), output = id(69), captured = id(70)
         const outer = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const getter = /** @type {Value} */ (['function', { ...requiredFunction(ref(captured)), captures: [{ binding: captured, value: ref(owner) }] }])
         const loop = /** @type {Loop} */ ({ target: outer, parameters: [count, saved], initial: [0, null], results: [output],
@@ -137,7 +137,7 @@ export const proof = /** @type {const} */ ({
         assert(value[0] !== value[2])
     },
     establishedExternalValuesNeedNoUnavailableRecipe: () => {
-        const external = id(0), owner = id(0)
+        const external = id(71), owner = id(72)
         const supplied = /** @type {Exp} */ (['[]', [4]])
         const value = evaluate(fromFast(result(['array', [ref(owner), ref(external)]], [['define', owner, ownedLoopValue(ref(external)), 'lazy']]), [[external, supplied]]))
         assert(value instanceof Array)
@@ -145,7 +145,7 @@ export const proof = /** @type {const} */ ({
         assertEq(value[0], value[1])
     },
     ordinaryBodiesAndUnrelatedPureLoopsKeepNoPlanIdentity: () => {
-        const shared = id(0), owner = id(0), local = id(0), nested = id(0), callee = id(0)
+        const shared = id(73), owner = id(74), local = id(75), nested = id(76), callee = id(77)
         const pure = collectingMemo(7, 2)
         const fn = /** @type {FastFunction} */ ({ target, parameters: [], rest: null, self: null, captures: [],
             body: body(['return', target, ref(nested)], [['define', local, failed('uninvoked body'), 'lazy'], ['define', nested, ownedLoopValue(ref(local)), 'lazy']]) })
@@ -164,7 +164,7 @@ export const proof = /** @type {const} */ ({
         assertEq(value[0], value[1])
     },
     owningReturnPrerequisitesKeepTheirSourceFunction: () => {
-        const stop = id(0), shared = id(0), owner = id(0)
+        const stop = id(78), shared = id(79), owner = id(80)
         const fn = /** @type {FastFunction} */ ({ target, parameters: [stop], rest: null, self: null, captures: [],
             body: body(['return', target, ['array', [ref(owner), ref(shared)]]], [
                 ['define', shared, mixed(ref(stop), ['array', [4]], 7), 'lazy'], ['define', owner, ownedLoopValue(ref(shared)), 'lazy'],
@@ -176,7 +176,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(fn, [true])), 7)
     },
     rawAndGraphMetadataAndSharingSurviveSevenGraphs: () => {
-        const argument = id(0), rest = id(0), self = id(0), captured = id(0), shared = id(0), owner = id(0)
+        const argument = id(81), rest = id(82), self = id(83), captured = id(84), shared = id(85), owner = id(86)
         const fn = /** @type {FastFunction} */ ({ target, parameters: [argument], rest, self,
             captures: [{ binding: captured, value: ['array', [4]] }],
             body: body(['return', target, ['array', [ref(owner), ref(shared), ref(rest), ['===', ref(self), ref(self)]]]], [
@@ -188,7 +188,7 @@ export const proof = /** @type {const} */ ({
         assertEq(raw.rest, rest)
         assert(raw.self !== null && raw.self !== self)
         // the self's own binding has a number of its own
-        assert(raw.self.index !== self.index)
+        assert(raw.self !== self)
         assertEq(raw.captures.length, 1)
         assertEq(raw.captures[0].binding, captured)
         let graph = fromFast(result(['function', fn]))
@@ -220,13 +220,13 @@ export const proof = /** @type {const} */ ({
     },
     throw: {
         trueExternalDeferredPrerequisiteStillHasNoOwnedRecipe: () => {
-            const external = id(0), owner = id(0)
+            const external = id(87), owner = id(88)
             fromFast(result(ref(owner), [['define', owner, ownedLoopValue(ref(external)), 'lazy']]), [[external, ['[]', [4]], 'lazy']])
         },
         transitiveExternalPrerequisiteCannotAcquireCallerOwnership: () => {
-            const external = id(0), dependent = id(0), owner = id(0)
+            const external = id(89), dependent = id(90), owner = id(91)
             fromFast(result(ref(owner), [
-                ['define', dependent, ['array', [ref(external)]], 'lazy'], ['define', owner, ownedLoopValue(ref(dependent)), 'lazy'],
+                ['define', dependent, ['array', [ref(external)]], 'lazy'], ['define', owner, ownedLoopValue(ref(dependent), 5_010), 'lazy'],
             ]), [[external, ['[]', [4]], 'lazy']])
         },
     },

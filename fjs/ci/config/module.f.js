@@ -30,9 +30,16 @@ export const typescript = /** @type {const} */({
     version: '7.0.2',
 })
 
-export const rust = '1.100.0'
+export const rust = '1.100.1'
 
 export const jobTimeout = /** @type {const} */ (30)
+
+/**
+ * The limit of the job that compiles the compiler with itself. It is the
+ * one job longer than {@link jobTimeout}: writing a module evaluates it, so
+ * each of the two writes of the whole compiler takes tens of minutes.
+ */
+export const selfCompileTimeout = /** @type {const} */ (90)
 
 export const wasmtime = '51.0.0'
 

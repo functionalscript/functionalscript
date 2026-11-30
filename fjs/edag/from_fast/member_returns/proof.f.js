@@ -15,9 +15,9 @@ import { toFast } from '../../to_fast/module.f.js'
 import { toData } from '../../value/to_unknown/module.f.js'
 import { _id as id, _ref as ref, _result as result, _target as target, _body as body, _calledFunction as calledFunction, _collectingMemo as collectingMemo, _collectedMemo as collectedMemo } from '../proof.f.js'
 
-/** @type {(value: Value, parameters?: readonly BindingId[]) => FastFunction} */
-export const requiredFunction = (value, parameters = []) => {
-    const output = id(0)
+/** Its result is the binding `first`. @type {(value: Value, parameters?: readonly BindingId[], first?: number) => FastFunction} */
+export const requiredFunction = (value, parameters = [], first = 8_000_033) => {
+    const output = id(first)
     return { target, parameters, rest: null, self: null, captures: [],
         body: body(['return', target, ref(output)], [['define', output, value, 'required']]) }
 }
@@ -64,9 +64,9 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(requiredFunction(['.', null, ['Number', escape('key')], ['|()', [failed('skipped argument')]]]))), 'key')
         assertEq(evaluate(calledFunction(requiredFunction(['?.', null, ['Number', escape('skipped key')], ['|()', [escape('skipped argument')]]]))), undefined)
         assertEq(evaluate(calledFunction(requiredFunction(['?.', undefined, ['Number', escape('skipped key')], ['|()', [escape('skipped argument')]]]))), undefined)
-        const argument = id(0)
+        const argument = id(34)
         const indexed = /** @type {Value} */ (['array', [simpleFunction([argument], ref(argument))]])
-        const stop = id(0)
+        const stop = id(35)
         const key = /** @type {const} */ (['Number', mixed(ref(stop), '0', 'key return')])
         for (const tag of /** @type {const} */ (['.', '?.'])) {
             const fn = requiredFunction([tag, indexed, key, ['|()', [9]]], [stop])
@@ -78,7 +78,7 @@ export const proof = /** @type {const} */ ({
         for (const receiver of /** @type {readonly Value[]} */ ([null, undefined])) {
             failure(calledFunction(requiredFunction(['.', receiver, 'x', ['|()', [escape()]]])))
         }
-        const prefix = id(0)
+        const prefix = id(36)
         const receiver = /** @type {Value} */ (['block', result(['object', []], [['define', prefix, failed('receiver prefix'), 'required']])])
         assertEq(failure(calledFunction(requiredFunction(['.', receiver, 'x', ['|()', [escape()]]]))), 'receiver prefix')
         const conversion = /** @type {Value} */ (['object', [[':', 'valueOf', simpleFunction([], failed('numeric key conversion'))]]])
@@ -97,9 +97,9 @@ export const proof = /** @type {const} */ ({
             assertEq(evaluate(calledFunction(requiredFunction(['.', receiver, 'x', ['|()', [escape()]]]))), 7)
         }
         assertEq(evaluate(calledFunction(requiredFunction(['.', ['array', []], 'length', ['|()', [escape()]]]))), 7)
-        const argument = id(0)
+        const argument = id(37)
         const callable = simpleFunction([argument], ref(argument))
-        const stop = id(0)
+        const stop = id(38)
         for (const tag of /** @type {const} */ (['.', '?.'])) {
             const fn = requiredFunction([tag, ['object', [[':', 'x', callable]]], 'x', ['|()', [mixed(ref(stop), 9)]]], [stop])
             assertEq(evaluate(calledFunction(fn, [false])), 9)
@@ -128,7 +128,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(requiredFunction(['.', ['array', []], 'length', ['|?.()', [escape()]]]))), 7)
         assertEq(evaluate(calledFunction(requiredFunction(['.', 'abc', 'slice', ['|?.()', [mixed(false, 1)]]]))), 'bc')
         assertEq(evaluate(calledFunction(requiredFunction(['.', 'abc', 'slice', ['|?.()', [mixed(true, 1)]]]))), 7)
-        const argument = id(0)
+        const argument = id(39)
         const callable = simpleFunction([argument], ref(argument))
         assertEq(evaluate(calledFunction(requiredFunction(['?.()', callable, [mixed(false, 9)]]))), 9)
         assertEq(evaluate(calledFunction(requiredFunction(['?.()', callable, [mixed(true, 9)]]))), 7)
@@ -171,8 +171,8 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(requiredFunction(laterKey))), 'continuation key')
     },
     memoCallerAndInitializerIdentity: () => {
-        const stop = id(0), caller = id(0), selected = id(0), recipeLocal = id(0), initialized = id(0)
-        const argument = id(0)
+        const stop = id(40), caller = id(41), selected = id(42), recipeLocal = id(43), initialized = id(44)
+        const argument = id(45)
         const identity = simpleFunction([argument], ref(argument))
         for (const reached of /** @type {const} */ ([0, 1])) {
             const witness = collectingMemo(ref(selected), reached)
@@ -204,7 +204,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     optionalSkippedMemoDemand: () => {
-        const caller = id(0), observed = id(0), selected = id(0), output = id(0)
+        const caller = id(46), observed = id(47), selected = id(48), output = id(49)
         const payload = /** @type {Value} */ (['array', [ref(caller), ref(caller)]])
         const receiver = /** @type {Value} */ (['if', ref(selected), result(['object', [[':', 'x', 0]]]), result(null)])
         const fn = /** @type {FastFunction} */ ({
@@ -222,10 +222,10 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(returned, [[4], [4]])
     },
     iterationClosuresAndFreshInvocations: () => {
-        const local = id(0), count = id(0), output = id(0), captured = id(0), made = id(0)
-        const argument = id(0)
+        const local = id(50), count = id(51), output = id(52), captured = id(53), made = id(54)
+        const argument = id(55)
         const identity = simpleFunction([argument], ref(argument))
-        const factoryBinding = id(0), firstFn = id(0), secondFn = id(0), left = id(0), right = id(0)
+        const factoryBinding = id(56), firstFn = id(57), secondFn = id(58), left = id(59), right = id(60)
         const getterTarget = /** @type {const} */ ({ kind: 'function', index: 0 })
         const getter = /** @type {Value} */ (['function', {
             target: getterTarget, parameters: [], rest: null, self: null, captures: [{ binding: captured, value: ref(local) }],
@@ -268,7 +268,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(requiredFunction(['.', ['object', [[':', 'x', nested]]], 'x', ['|()', [mixed(false, 1)]]]))), 11)
     },
     metadataAndStableRoundTrips: () => {
-        const stop = id(0), argument = id(0), rest = id(0), captured = id(0), self = id(0), output = id(0)
+        const stop = id(61), argument = id(62), rest = id(63), captured = id(64), self = id(65), output = id(66)
         const fn = /** @type {FastFunction} */ ({
             target, parameters: [stop, argument], rest, self, captures: [{ binding: captured, value: ['array', [4]] }],
             body: body(['return', target, ['array', [ref(output), ref(captured), ref(rest), ref(self)]]], [
@@ -309,7 +309,7 @@ export const proof = /** @type {const} */ ({
         foreignOptionalArgument: () => {
             const foreign = /** @type {const} */ ({ kind: 'function', index: 0 })
             const wrong = /** @type {Value} */ (['block', body(['return', foreign, 7])])
-            const argument = id(0)
+            const argument = id(67)
             fromFast(result(['function', requiredFunction(['?.()', ref(argument), [wrong]], [argument])]))
         },
     },

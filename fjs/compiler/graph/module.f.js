@@ -80,7 +80,7 @@
  * @import { SourceCase, SourceSwitch } from '../../js/ast/sugar/source.ts'
  * @import { ResolvedModule } from '../parser/types.ts'
  * @import { Tags } from './types.ts'
- * @import { _Chain, _Child, _Definition, _DefinitionTask } from './private.ts'
+ * @import { _Binding, _Chain, _Child, _Definition, _DefinitionTask } from './private.ts'
  */
 
 import { helperIds, staticIds } from '../../edag/module.f.js'
@@ -90,6 +90,7 @@ import { chunksText } from '../../text/marked/module.f.js'
 import { graphOf } from '../../website/demo/graph/module.f.js'
 import { entry, hasEntry } from '../../types/object/entry/module.f.js'
 import { assertNotNullish } from '../../asserts/module.f.js'
+import { fromEntries, mapGet } from '../../types/map/module.f.js'
 import { operatorOperands } from '../../js/ast/module.f.js'
 
 // The operator tag groups `fjs/js/ast/types.ts` names, read here rather
@@ -298,9 +299,8 @@ export const operatorShape = ({ array, object }) => other => {
  * function. Parameters, `rest`, `self`, loop parameters and results are
  * defined by their position and draw no edge.
  *
- * FAST carries no source names: a `BindingId`'s index is diagnostic, and
- * two bindings may share one. So a binding is named by its place in this
- * list.
+ * FAST carries no source names: a `BindingId` is a number of the passes'
+ * making. So a binding is named by its place in this list.
  *
  * @type {(module: Module) => readonly _Definition[]}
  */
@@ -372,8 +372,29 @@ const definitions = ({ parameters, body }) => {
     return found
 }
 
-/** An operand as its edge reaches it: a reference is an edge to the binding it names. @type {(v: unknown) => unknown} */
-const deref = v => v instanceof Array && v[0] === 'ref' ? v[1] : v
+/**
+ * A binding as a child of a node: a reference to it. A binding is a
+ * number, which as a child would be the number written, so wherever a
+ * shape lists a binding it lists the reference, and {@link deref} gives
+ * the binding's node for it.
+ *
+ * @type {(id: BindingId) => readonly ['ref', BindingId]}
+ */
+const reference = id => ['ref', id]
+
+/**
+ * The node of each binding given, one object for a binding however many
+ * references reach it.
+ *
+ * @type {(ids: readonly BindingId[]) => (id: BindingId) => _Binding}
+ */
+const bindingNodes = ids => {
+    const nodes = fromEntries(ids.map(id => [id, { binding: id }]))
+    return id => mapGet(nodes, id) ?? { binding: id }
+}
+
+/** An operand as its edge reaches it: a reference is an edge to the node of the binding it names. @type {(node: (id: BindingId) => _Binding) => (v: unknown) => unknown} */
+const deref = node => v => v instanceof Array && v[0] === 'ref' ? node(v[1]) : v
 
 /**
  * The edges of an exit that leaves to a target: an arrow back to the
@@ -400,7 +421,7 @@ const blockShape = ({ statements, exit }) => {
         : tag === 'throw' ? [/** @type {_Child} */ (['throw', exit[1]])] : [/** @type {_Child} */ ([tag, exit])]
     return {
         kind: 'block', label: 'block',
-        children: [...statements.map(s => /** @type {_Child} */ ([s[0], s[0] === 'define' ? s[1] : s])), ...exits],
+        children: [...statements.map(s => /** @type {_Child} */ ([s[0], s[0] === 'define' ? reference(s[1]) : s])), ...exits],
     }
 }
 
@@ -416,13 +437,16 @@ const targetShape = target => ({
     owner: o => o instanceof Array && o.length === 2 && (o[0] === 'function' || o[0] === 'loop' || o[0] === 'while' || o[0] === 'switch') && o[1].target === target,
 })
 
-/** Each child of a node shape as its edge reaches it, {@link deref}. @type {(s: Shape<unknown>) => Shape<unknown>} */
-const derefChildren = s => hasEntry(s, 'children')
-    ? { ...s, children: s.children.map(([label, child, kind]) => kind === undefined ? [label, deref(child)] : [label, deref(child), kind]) }
+/** Each child of a node shape as its edge reaches it, {@link deref}. @type {(node: (id: BindingId) => _Binding) => (s: Shape<unknown>) => Shape<unknown>} */
+const derefChildren = node => s => hasEntry(s, 'children')
+    ? { ...s, children: s.children.map(([label, child, kind]) => kind === undefined ? [label, deref(node)(child)] : [label, deref(node)(child), kind]) }
     : s
 
-/** A list of bindings as rows, `label i`. @type {(label: string, ids: readonly unknown[]) => readonly _Child[]} */
-const rows = (label, ids) => ids.map((id, i) => [`${label} ${i}`, id])
+/** A list of values as rows, `label i`. @type {(label: string, values: readonly unknown[]) => readonly _Child[]} */
+const rows = (label, values) => values.map((value, i) => [`${label} ${i}`, value])
+
+/** A list of bindings as rows, `label i`. @type {(label: string, ids: readonly BindingId[]) => readonly _Child[]} */
+const bindingRows = (label, ids) => rows(label, ids.map(reference))
 
 /**
  * `module` as the graph it is: its blocks, statements and operators, and
@@ -455,16 +479,17 @@ const rows = (label, ids) => ids.map((id, i) => [`${label} ${i}`, id])
  */
 export const fastGraph = module => {
     const defined = definitions(module)
+    const node = bindingNodes(defined.map(([id]) => id))
     /** @type {(v: unknown) => Shape<unknown>} */
     const record = v => {
         const r = /** @type {{ readonly [k in string]: unknown }} */ (v)
         if (hasEntry(r, 'statements')) { return blockShape(/** @type {Block} */ (v)) }
         if (hasEntry(r, 'body')) {
             const { parameters, body } = /** @type {Module} */ (v)
-            return { kind: 'block', label: 'module', children: [...rows('import', parameters), ['body', body]] }
+            return { kind: 'block', label: 'module', children: [...bindingRows('import', parameters), ['body', body]] }
         }
         if (hasEntry(r, 'kind')) { return targetShape(v) }
-        const position = defined.findIndex(([id]) => id === v)
+        const position = defined.findIndex(([id]) => id === r.binding)
         const [, children, recursive] = assertNotNullish(defined[Number(position)])
         return { kind: 'binding', label: `$${position}`, children, recursive }
     }
@@ -475,10 +500,10 @@ export const fastGraph = module => {
                 return {
                     kind: 'op', label: '=>',
                     children: [
-                        ...rows('param', parameters),
-                        ...(rest === null ? [] : [/** @type {_Child} */ (['rest', rest])]),
-                        ...(self === null ? [] : [/** @type {_Child} */ (['self', self])]),
-                        ...rows('capture', captures.map(c => c.binding)),
+                        ...bindingRows('param', parameters),
+                        ...(rest === null ? [] : [/** @type {_Child} */ (['rest', reference(rest)])]),
+                        ...(self === null ? [] : [/** @type {_Child} */ (['self', reference(self)])]),
+                        ...bindingRows('capture', captures.map(c => c.binding)),
                         ['body', body, 'lazy'],
                     ],
                 }
@@ -486,21 +511,21 @@ export const fastGraph = module => {
             // a block statement binds its results; a block value is its rows
             case 'block': {
                 return exp.length === 3
-                    ? { kind: 'op', label: 'block', children: [...rows('result', /** @type {readonly unknown[]} */ (exp[1])), ['body', exp[2]]] }
+                    ? { kind: 'op', label: 'block', children: [...bindingRows('result', /** @type {readonly BindingId[]} */ (exp[1])), ['body', exp[2]]] }
                     : blockShape(/** @type {Block} */ (exp[1]))
             }
             case 'if': {
                 const [, ids, cond, then, otherwise] = exp.length === 5 ? exp : ['if', [], ...exp.slice(1)]
                 return {
                     kind: 'op', label: 'if',
-                    children: [...rows('result', /** @type {readonly unknown[]} */ (ids)), ['cond', cond], ['then', then, 'lazy'], ['else', otherwise, 'lazy']],
+                    children: [...bindingRows('result', /** @type {readonly BindingId[]} */ (ids)), ['cond', cond], ['then', then, 'lazy'], ['else', otherwise, 'lazy']],
                 }
             }
             case 'loop': {
                 const { parameters, initial, results, body } = /** @type {Loop} */ (exp[1])
                 return {
                     kind: 'op', label: 'loop',
-                    children: [...rows('param', parameters), ...rows('initial', initial), ...rows('result', results), ['body', body]],
+                    children: [...bindingRows('param', parameters), ...rows('initial', initial), ...bindingRows('result', results), ['body', body]],
                 }
             }
             case 'return': { return transfer('return', exp[1], [exp[2]]) }
@@ -509,7 +534,7 @@ export const fastGraph = module => {
             default: { return unsupported(exp) }
         }
     })
-    return graphOf(v => derefChildren(v !== null && typeof v === 'object' && !(v instanceof Array) ? record(v) : operators(v)))(module)
+    return graphOf(v => derefChildren(node)(v !== null && typeof v === 'object' && !(v instanceof Array) ? record(v) : operators(v)))(module)
 }
 
 /**
@@ -528,15 +553,15 @@ const readLabel = ({ source, spread }) => {
 }
 
 /** A pattern's reads as rows, each an edge to the binding it reads into. @type {(plan: ExpansionPlan) => readonly _Child[]} */
-const planRows = ({ reads, ids }) => reads.map((read, i) => [readLabel(read), ids[Number(i)]])
+const planRows = ({ reads, ids }) => reads.map((read, i) => [readLabel(read), reference(ids[Number(i)])])
 
 /**
  * A pattern that binds one name to the whole value, with no default: the
  * one binding it is, rather than a node of one row.
  *
- * @type {(plan: ExpansionPlan) => BindingId | null}
+ * @type {(plan: ExpansionPlan) => readonly ['ref', BindingId] | null}
  */
-const simple = ({ reads, ids }) => reads.length === 1 && reads[0].source === null && !reads[0].spread ? ids[0] : null
+const simple = ({ reads, ids }) => reads.length === 1 && reads[0].source === null && !reads[0].spread ? reference(ids[0]) : null
 
 /**
  * A source block's rows: each statement as a node, and then its exit — a
@@ -578,6 +603,7 @@ const sourceBlockShape = ({ statements, exit }) => ({
  */
 export const sourceGraph = module => {
     const { imports, body, origins } = module
+    const node = bindingNodes(origins.map(({ id }) => id))
     /** @type {(v: unknown) => Shape<unknown>} */
     const record = v => {
         const r = /** @type {{ readonly [k in string]: unknown }} */ (v)
@@ -585,7 +611,7 @@ export const sourceGraph = module => {
         if (hasEntry(r, 'imports')) {
             return {
                 kind: 'block', label: 'module',
-                children: [...imports.map(i => /** @type {_Child} */ ([i.specifier, i.binding ?? i])), ['body', body]],
+                children: [...imports.map(i => /** @type {_Child} */ ([i.specifier, i.binding === null ? i : reference(i.binding)])), ['body', body]],
             }
         }
         // an import that binds no name: the module it loads, and nothing else
@@ -602,7 +628,7 @@ export const sourceGraph = module => {
             return { kind: 'op', label: 'case', children: [...labels.map((label, i) => edge(`label ${i}`, label, i !== 0)), ['body', body, 'lazy']] }
         }
         if (hasEntry(r, 'kind')) { return targetShape(v) }
-        const position = origins.findIndex(o => o.id === v)
+        const position = origins.findIndex(o => o.id === r.binding)
         const name = entry(assertNotNullish(origins[Number(position)]), 'name')
         return { kind: 'binding', label: name ?? `$${position}`, children: [] }
     }
@@ -619,16 +645,16 @@ export const sourceGraph = module => {
                         ['length', length],
                         ...parameters.map((p, i) => /** @type {_Child} */ ([`param ${i}`, p.default === null ? simple(p.plan) ?? p : p])),
                         ...(rest === null ? [] : [/** @type {_Child} */ (['rest', simple(rest) ?? rest])]),
-                        ...(self === null ? [] : [/** @type {_Child} */ (['self', self])]),
+                        ...(self === null ? [] : [/** @type {_Child} */ (['self', reference(self)])]),
                         ['body', body, 'lazy'],
                     ],
                 }
             }
             case 'block': { return sourceBlockShape(/** @type {SourceBlock} */ (exp[1])) }
             case 'initialize': { return { kind: 'op', label: 'initialize', children: [...planRows(/** @type {ExpansionPlan} */ (exp[1])), ['value', exp[2]]] } }
-            case 'write': { return { kind: 'op', label: 'write', children: [['to', exp[1]], ['value', exp[2]]] } }
+            case 'write': { return { kind: 'op', label: 'write', children: [['to', reference(/** @type {BindingId} */ (exp[1]))], ['value', exp[2]]] } }
             case 'compound-write': {
-                return { kind: 'op', label: `${exp[2]}=`, children: [['to', exp[1]], ['left', exp[1]],
+                return { kind: 'op', label: `${exp[2]}=`, children: [['to', reference(/** @type {BindingId} */ (exp[1]))], ['left', reference(/** @type {BindingId} */ (exp[1]))],
                     edge('right', exp[3], exp[2] === '&&' || exp[2] === '||' || exp[2] === '??')] }
             }
             case 'if': { return { kind: 'op', label: 'if', children: [['cond', exp[1]], ['then', exp[2], 'lazy'], ['else', exp[3], 'lazy']] } }
@@ -659,6 +685,6 @@ export const sourceGraph = module => {
             default: { return unsupported(exp) }
         }
     })
-    return graphOf(v => derefChildren(v !== null && typeof v === 'object' && !(v instanceof Array) ? record(v) : operators(v)))(module)
+    return graphOf(v => derefChildren(node)(v !== null && typeof v === 'object' && !(v instanceof Array) ? record(v) : operators(v)))(module)
 }
 

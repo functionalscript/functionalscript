@@ -5,7 +5,7 @@
  *
  * @module
  *
- * @import { Block, Value } from '../../types.ts'
+ * @import { BindingId, Block, Value } from '../../types.ts'
  * @import { LogicalTag } from '../source.ts'
  */
 
@@ -23,14 +23,15 @@ const choice = (tag, read, right) => {
 }
 
 /**
- * An established left reference can be reused. Every other left operand gets
- * a fresh immutable identity, required within this expression's own region.
- * Conditional selection returns the operand itself, including its identity.
+ * An established left reference can be reused. Every other left operand is
+ * named `id`, required within this expression's own region. The caller
+ * gives the binding: it has the tree, and so a number no other binding of
+ * it has. Conditional selection returns the operand itself, including
+ * its identity.
  *
- * @type {(tag: LogicalTag, left: Value, right: Value) => Value}
+ * @type {(tag: LogicalTag, left: Value, right: Value, id: BindingId) => Value}
  */
-export const logicalValue = (tag, left, right) => {
+export const logicalValue = (tag, left, right, id) => {
     if (left instanceof Array && left[0] === 'ref') { return choice(tag, left, right) }
-    const id = { index: 0 }
     return ['block', { statements: [['define', id, left, 'required']], exit: ['yield', [choice(tag, ['ref', id], right)]] }]
 }

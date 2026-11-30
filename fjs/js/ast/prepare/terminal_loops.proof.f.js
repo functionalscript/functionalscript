@@ -6,7 +6,7 @@ import { assert, assertEq, assertStructurallySame } from '../../../asserts/modul
 import { prepare, prepareFunction } from './module.f.js'
 
 /** @type {(index: number) => BindingId} */
-const id = index => ({ index })
+const id = index => index
 
 export const proof = /** @type {const} */ ({
     emptyTerminalLoopsRemainStructuralExits: () => {
@@ -45,7 +45,7 @@ export const proof = /** @type {const} */ ({
     terminalLoopReturnKeepsItsOrdinaryFunctionOwner: () => {
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const input = id(0), state = id(1), required = id(2)
+        const input = id(3), state = id(1), required = id(2)
         /** @type {NormalFunction} */
         const fn = { target: owner, parameters: [input], rest: null, self: null, captures: [], body: {
             statements: [['define', required, ['.', null, 'prefix'], 'required']],

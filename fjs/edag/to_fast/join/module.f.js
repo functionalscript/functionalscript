@@ -169,16 +169,21 @@ const instead = (ways, to) => ways.flatMap(way => way !== 'normal' ? [way] : to.
  * be skipped, and the block from a statement on are one function over a
  * tagged region: they call each other, and a module's `const`s cannot.
  *
- * @type {(target: BindingId) => (region: _Region) => Task<readonly _Way[]>}
+ * With no binding, `null`, nothing is a read: the ways the region ends at
+ * all.
+ *
+ * @type {(target: BindingId | null) => (region: _Region) => Task<readonly _Way[]>}
  */
 const unread = target => {
+    /** Whether the binding is among those declared. @type {(ids: readonly BindingId[]) => boolean} */
+    const declares = ids => target !== null && ids.includes(target)
     /** @type {(region: _Region) => Task<readonly _Way[]>} */
     const of = region => call(() => {
         /** @type {(test: Value, then: Block, otherwise: Block) => Task<readonly _Way[]>} */
         const selection = (test, then, otherwise) => bind(of(['value', test]), ways => andThen(ways, () =>
             bind(of(['block', then, 0]), left => bind(of(['block', otherwise, 0]), right => done([...left, ...right.filter(way => !left.includes(way))])))))
         /** @type {(loop: Loop) => Task<readonly _Way[]>} */
-        const ofLoop = loop => loop.parameters.includes(target) ? done(['normal', 'away'])
+        const ofLoop = loop => declares(loop.parameters) ? done(['normal', 'away'])
             : bind(of(['values', loop.initial, 0]), ways => bind(andThen(ways, () => of(['block', loop.body, 0])),
                 all => done(all.flatMap(way => way !== loop.target ? [way] : all.includes('normal') ? [] : ['normal']))))
         if (region[0] === 'values' || region[0] === 'skipped') {
@@ -201,7 +206,7 @@ const unread = target => {
                 : statement[0] === 'block' ? of(['block', statement[2], 0])
                 : statement[0] === 'if' ? selection(statement[2], statement[3], statement[4])
                 : statement[3] === 'lazy' ? done(none) : of(['value', statement[2]]),
-            ways => andThen(ways, () => !bound(statement).includes(target) ? of(['block', block, index + 1])
+            ways => andThen(ways, () => !declares(bound(statement)) ? of(['block', block, index + 1])
                 : done(leaves({ ...block, statements: block.statements.slice(index + 1) }) ? [...none, 'away'] : none)))
         }
         const value = region[1]
@@ -318,8 +323,8 @@ const exitArm = (exit, target, deferred) => {
     })))
 }
 
-/** The ways a region ends at all: what ends unread of a binding nothing reads. */
-const ends = unread(/** @type {BindingId} */ ({ index: -1 }))
+/** The ways a region ends at all: what ends unread of no binding. */
+const ends = unread(null)
 
 /** Whether the block can complete, and what follows it run. @type {(block: Block) => boolean} */
 const completes = block => run(ends(['block', block, 0])).includes('normal')
@@ -466,7 +471,7 @@ const requiredJoin = (block, deferred, inherited, result) => {
 const sameBlock = (a, b) => a.exit === b.exit && a.statements.length === b.statements.length && a.statements.every((statement, index) => statement === b.statements[Number(index)])
 
 /** The bindings a conversion makes where its caller gives no supply: below every index a producer gives, and below the tail conversion's own. @type {(k: number) => BindingId} */
-const ownFresh = k => ({ index: -0x1_0000_0000 - k })
+const ownFresh = k => -0x1_0000_0000 - k
 
 /**
  * Recover selected normal results after common tail-control placement.

@@ -10,12 +10,15 @@
  * @import { List } from '../../../../types/list/types.ts'
  * @import { Link } from '../../private.ts'
  * @import { _BlockResult, _Flow, _InventoryTask, _LoopInfo, _TransferCase, _Visit } from './private.ts'
+ * @import { Task } from '../../../../js/ast/task/types.ts'
  */
 
 import { assertNotNullish } from '../../../../asserts/module.f.js'
 import { toArray } from '../../../../types/list/alt/module.f.js'
 import { empty as noLoopTargets } from '../../../../types/ref_map/module.f.js'
 import { fromValues, values } from '../../../../types/set/module.f.js'
+import { bind, done, fresh, runFrom } from '../../../../js/ast/task/module.f.js'
+import { after } from '../../../../js/ast/unique/module.f.js'
 
 /** @type {_Flow} */
 const noFlow = { returns: false, breaks: [], continues: [] }
@@ -189,10 +192,10 @@ const transferBlock = (completion, candidate) => ({
  * The outer dispatch alone declares the original result bindings. Additional
  * cases are zero-result statements which either transfer or fall through to
  * the normal yield. Return-only dispatch retains its established exact shape.
- * @type {(loop: Loop, target: FunctionTarget | null, returns: boolean, cases: readonly _TransferCase[]) => readonly Statement[]}
+ * `completion` is the loop's packet, a binding of its own.
+ * @type {(loop: Loop, target: FunctionTarget | null, returns: boolean, cases: readonly _TransferCase[], completion: BindingId) => readonly Statement[]}
  */
-const completedLoop = (loop, target, returns, cases) => {
-    const completion = /** @type {const} */ ({ index: loop.target.index })
+const completedLoop = (loop, target, returns, cases, completion) => {
     const wrapped = /** @type {Loop} */ ({ ...loop, results: [completion], body: encodedBody(loop, target, cases) })
     const normal = /** @type {Block} */ ({
         statements: cases.slice(returns ? 0 : 1).map(candidate => ['if', [], transferGuard(completion, candidate), transferBlock(completion, candidate),
@@ -212,10 +215,10 @@ const completedLoop = (loop, target, returns, cases) => {
  * A terminal loop has no normal completion to dispatch. Return-only helpers
  * carry the value directly; several outward exits use an exhaustive dispatch.
  * The final known exit is the block's actual exit, without a normal fallback.
- * @type {(loop: Loop, target: FunctionTarget | null, returns: boolean, cases: readonly _TransferCase[]) => Block}
+ * `completion` is as {@link completedLoop}'s.
+ * @type {(loop: Loop, target: FunctionTarget | null, returns: boolean, cases: readonly _TransferCase[], completion: BindingId) => Block}
  */
-const completedTerminalLoop = (loop, target, returns, cases) => {
-    const completion = /** @type {const} */ ({ index: loop.target.index })
+const completedTerminalLoop = (loop, target, returns, cases, completion) => {
     const direct = returns && cases.length === 0
     /** @type {Loop} */
     const wrapped = { ...loop, results: [completion], body: encodedBody(loop, target, cases, direct) }
@@ -237,10 +240,12 @@ const completedTerminalLoop = (loop, target, returns, cases) => {
 }
 
 /**
- * @type {(block: Block, target: FunctionTarget | null, root: Loop | null) => Block}
+ * The block with its loops' escaping transfers carried as packets. A loop's
+ * packet is numbered `first` and its place in `inventory`, the block's
+ * loops, so each completed loop has a binding of its own.
+ * @type {(block: Block, target: FunctionTarget | null, root: Loop | null, inventory: readonly _LoopInfo[], first: number) => Block}
  */
-const completeBlock = (block, target, root) => {
-    const inventory = loopInventory(block)
+const completeBlock = (block, target, root, inventory, first) => {
     const byTarget = inventory.reduce((map, info, i) => map(info.loop.target, i)[1], noLoopTargets)
     const result = walk(block, true, (block, parts) => {
         let index = 0
@@ -284,7 +289,7 @@ const completeBlock = (block, target, root) => {
                 const cases = transferCases(info, outgoing, inventory)
                 if ((outgoing.returns || cases.length !== 0) && statement[1] !== root) {
                     changed = true
-                    added = completedLoop(loop, target, outgoing.returns, cases)
+                    added = completedLoop(loop, target, outgoing.returns, cases, first + Number(byTarget(loop.target)[0]))
                 } else if (loop !== statement[1]) { changed = true; added = [['loop', loop]] }
             }
             for (const first of added) { statements = { first, tail: statements } }
@@ -299,9 +304,10 @@ const completeBlock = (block, target, root) => {
             const outgoing = { returns: part.flow.returns,
                 breaks: part.flow.breaks.filter(target => target !== loop.target), continues: part.flow.continues.filter(target => target !== loop.target) }
             ending = { ...ending, flow: mergeFlow(ending.flow, outgoing) }
-            const cases = transferCases(assertNotNullish(inventory[Number(byTarget(loop.target)[0])]), outgoing, inventory)
+            const place = Number(byTarget(loop.target)[0])
+            const cases = transferCases(assertNotNullish(inventory[Number(place)]), outgoing, inventory)
             if (outgoing.returns || cases.length !== 0) {
-                const completed = completedTerminalLoop(loop, target, outgoing.returns, cases)
+                const completed = completedTerminalLoop(loop, target, outgoing.returns, cases, first + place)
                 for (const first of completed.statements) { ending = { ...ending, statements: { first, tail: ending.statements } } }
                 ending = { ...ending, exit: completed.exit, changed: true }
             } else if (loop !== exit[1]) { ending = { ...ending, exit: ['loop', loop], changed: true } }
@@ -312,20 +318,44 @@ const completeBlock = (block, target, root) => {
 }
 
 /**
+ * {@link completeBlock} as a task of the caller's run: a number of the run's
+ * supply for each loop of the block.
+ * @type {(block: Block, target: FunctionTarget | null, root: Loop | null) => Task<Block>}
+ */
+const completeBlockTask = (block, target, root) => {
+    const inventory = loopInventory(block)
+    return bind(fresh(inventory.length), first => done(completeBlock(block, target, root, inventory, first)))
+}
+
+/**
+ * {@link completeTransfers} as a task of the caller's run, so a pass that
+ * completes several functions shares one count of bindings between them.
+ * @type {(fn: FastFunction, root: Loop | null) => Task<FastFunction>}
+ */
+export const completeTransfersTask = (fn, root) => bind(completeBlockTask(fn.body, fn.target, root), body => done(body === fn.body ? fn : { ...fn, body }))
+
+/**
  * Normalize function-local statement completions. A canonical invocation root
  * remains unwrapped while its nested loops are visited. Normal-only functions
  * retain their original identity, preserving the scalar and direct-root domains.
- * @type {(fn: FastFunction, root: Loop | null) => FastFunction}
+ * The packets made are numbered from `next`, by default after every binding
+ * the function has.
+ * @type {(fn: FastFunction, root: Loop | null, next?: number) => FastFunction}
  */
-export const completeTransfers = (fn, root) => {
-    const body = completeBlock(fn.body, fn.target, root)
-    return body === fn.body ? fn : { ...fn, body }
-}
+export const completeTransfers = (fn, root, next = after(['function', fn])) => runFrom(completeTransfersTask(fn, root), next)[0]
+
+/**
+ * {@link completeBlockTransfers} as a task of the caller's run.
+ * @type {(block: Block) => Task<Block>}
+ */
+export const completeBlockTransfersTask = block => completeBlockTask(block, null, null)
 
 /**
  * Normalize local loop transfers before helper state packing. Without a source
  * function owner, returns stay raw; an enclosing target outside this block's
  * inventory also stays raw, preserving the operand-region boundary.
- * @type {(block: Block) => Block}
+ * The packets made are numbered from `next`, by default after every binding
+ * the block declares or reads.
+ * @type {(block: Block, next?: number) => Block}
  */
-export const completeBlockTransfers = block => completeBlock(block, null, null)
+export const completeBlockTransfers = (block, next = after(block)) => runFrom(completeBlockTransfersTask(block), next)[0]

@@ -115,9 +115,10 @@ const blockBindings = block => scan([['block', block]]).bindings
  * Source resolution uses lexical references to recognize a group. A reference
  * in dead code can disappear from the EDAG. Restore only missing links of a
  * cycle, each as an unused const read that disappears when read back.
- * @type {(functions: readonly PreparedFunction[]) => Context['sourceLinks']}
+ * The read of each link is a binding of its own, numbered from `next`.
+ * @type {(functions: readonly PreparedFunction[], next: number) => Context['sourceLinks']}
  */
-const sourceGroupLinks = functions => {
+const sourceGroupLinks = (functions, next) => {
     const groups = setValues(setFromValues(functions.flatMap(fn => fn.group === undefined ? [] : [fn.group])))
     return groups.flatMap(group => {
         // Each occurrence of the group declares all members in order.
@@ -132,16 +133,19 @@ const sourceGroupLinks = functions => {
         return members.flatMap(({ fn, from }) => {
             const to = (from + 1) % group.length
             return edges.some(edge => edge.from === from && edge.to === to) ? []
-                : [/** @type {const} */ ([fn, group[Number(to)], { index: from }])]
+                : [/** @type {const} */ ([fn, group[Number(to)]])]
         })
-    })
+    }).map(([fn, to], index) => [fn, to, next + index])
 }
 
-/** Allocate presentation-only capture aliases before rendering any scope. @type {(ids: readonly BindingId[], syntax: Syntax, runtime: boolean, external: boolean) => Context} */
+/** Allocate presentation-only capture aliases before rendering any scope, numbered after every binding given. @type {(ids: readonly BindingId[], syntax: Syntax, runtime: boolean, external: boolean) => Context} */
 const contextFor = (ids, syntax, runtime, external) => {
     const functions = setValues(setFromValues(assertNotNullish(entry(syntax, 'values')).flatMap(value => value instanceof Array && value[0] === 'function' ? [value[1]] : [])))
-    const captureAliases = functions.map(fn => /** @type {const} */ ([fn, fn.captures.map((_, index) => ({ index }))]))
-    const sourceLinks = runtime ? [] : sourceGroupLinks(functions)
+    // where each function's aliases start, and after the last where the links do
+    const starts = functions.reduce((/** @type {readonly number[]} */ starts, fn) => [...starts, starts[Number(starts.length - 1)] + fn.captures.length],
+        [ids.reduce((next, id) => Math.max(next, id + 1), 0)])
+    const captureAliases = functions.map((fn, i) => /** @type {const} */ ([fn, fn.captures.map((_, index) => starts[Number(i)] + index)]))
+    const sourceLinks = runtime ? [] : sourceGroupLinks(functions, starts[Number(functions.length)])
     return {
         ids: setValues(setFromValues([...ids, ...captureAliases.flatMap(([, bindings]) => bindings), ...sourceLinks.map(([, , binding]) => binding)])),
         ...syntax, captureAliases, sourceLinks, runtime, aliases: [], binding: null, external,
@@ -185,6 +189,13 @@ const syntaxValue = value => {
     let current = value
     while (current instanceof Array && current[0] === 'block' && current[1].statements.length === 0 && current[1].exit[0] === 'yield') { current = current[1].exit[1][0] }
     return current
+}
+
+/** The value a callee's syntax is: its own behind result blocks and the parentheses of a comma of one. @type {(value: Value) => Value} */
+const calleeValue = input => {
+    let value = syntaxValue(input)
+    while (value instanceof Array && value[0] === ',' && value[1].length === 1) { value = syntaxValue(value[1][0]) }
+    return value
 }
 
 /** @type {(value: Value) => number} */
@@ -298,10 +309,11 @@ const operatorText = (expression, context, operator) => {
         }
         case '()': {
             const callee = expression(context, operator[1], 15)
-            let value = syntaxValue(operator[1])
-            while (value instanceof Array && value[0] === ',' && value[1].length === 1) { value = syntaxValue(value[1][0]) }
+            const value = calleeValue(operator[1])
             const detached = value instanceof Array && ['.', '?.'].includes(value[0])
-            return `${detached ? `(0,${callee})` : callee}(${itemText(expression, context, operator[2])})`
+            // a call after an optional call would continue its chain: `a?.(1)(2)`
+            const grouped = detached ? `(${primitive(0)},${callee})` : optionalRegion(operator[1]) ? `(${callee})` : callee
+            return `${grouped}(${itemText(expression, context, operator[2])})`
         }
         case '?.()': {
             const callee = expression(context, operator[1], 15)
@@ -356,12 +368,43 @@ const flatten = input => {
     }
 }
 
+/**
+ * The call a block is where it defines one value and answers the call of
+ * it, `const f = g(a); return f(b)`, and nothing else names the value:
+ * `g(a)(b)`. The callee is evaluated before the arguments either way, so
+ * the order is the block's, and the block needs no function made to hold
+ * its one statement. `null` for every other block, and for two functions:
+ * one retaining self, which is written under the name its definition
+ * declares, and one of no parameters called with no arguments, `(()=>x)()`,
+ * which is how a block is written and what the text would read back as.
+ *
+ * @type {(block: Block) => Value | null}
+ */
+const calledOnce = ({ statements, exit }) => {
+    if (statements.length !== 1 || exit[0] !== 'yield' || exit[1].length !== 1) { return null }
+    const [statement] = statements
+    const [result] = exit[1]
+    if (statement[0] !== 'define' || !(result instanceof Array) || result[0] !== '()') { return null }
+    const [, binding, value] = statement
+    const [, callee, items] = result
+    if (!(callee instanceof Array) || callee[0] !== 'ref' || callee[1] !== binding) { return null }
+    const defined = calleeValue(value)
+    if (defined instanceof Array && defined[0] === 'function') {
+        const { self, parameters, rest } = defined[1]
+        if (self !== null || parameters.length === 0 && rest === null && items.length === 0) { return null }
+    }
+    // every binding the value and the arguments name, a capture of a nested
+    // function and a demand included; more than a read only keeps the block
+    return scan([['value', value], ['value', ['array', items]]]).bindings.includes(binding) ? null : ['()', value, items]
+}
+
 /** @type {(expression: Expression, renderBlock: BlockText, context: Context, block: Block) => string} */
 const blockExpression = (expression, renderBlock, context, input) => {
     const block = flatten(input)
-    return block.statements.length === 0 && block.exit[0] === 'yield'
-        ? expression(context, block.exit[1][0])
-        : `(()=>{${renderBlock(context, block, 'return')}})()`
+    if (block.statements.length === 0 && block.exit[0] === 'yield') { return expression(context, block.exit[1][0]) }
+    const call = calledOnce(block)
+    // the call is no definition's own value: no function in it is named by one
+    return call !== null ? expression({ ...context, binding: null }, call) : `(()=>{${renderBlock(context, block, 'return')}})()`
 }
 
 /** The key of a reference: the text between its two `\\u0000`. @type {(reference: string) => string} */
@@ -393,6 +436,65 @@ const inPlace = (text, from, to) => {
     }).join('\u0000')
 }
 
+/**
+ * Whether a block is written as one value, with no function made to hold
+ * it: no statement and a yield of a value that is no choice, or of a choice
+ * between two such blocks, as `a ? 1 : b ? 2 : 3` is all the way down; or
+ * the one definition and call that {@link calledOnce} writes as the call.
+ *
+ * @type {(block: Block) => boolean}
+ */
+const plain = input => {
+    let block = input
+    while (true) {
+        const flat = flatten(block)
+        const { statements, exit } = flat
+        if (statements.length !== 0 || exit[0] !== 'yield') { return calledOnce(flat) !== null }
+        const [value] = exit[1]
+        if (!(value instanceof Array) || value[0] !== 'if') { return true }
+        // the chain runs down the arm not taken; the one taken is short
+        const [, , then, otherwise] = value
+        if (!plain(then)) { return false }
+        block = otherwise
+    }
+}
+
+/**
+ * Whether a value a function answers is written as statements: a choice
+ * between two blocks of which one is not {@link plain}. Such a choice
+ * written as an expression puts that block in a function made and called
+ * where it stands, at every call of the function that answers it; as a
+ * statement each block returns for itself.
+ *
+ * @type {(value: Value) => readonly [Value, Block, Block] | null}
+ */
+const chosen = input => {
+    const value = syntaxValue(input)
+    if (!(value instanceof Array) || value[0] !== 'if') { return null }
+    const [, test, then, otherwise] = value
+    return plain(then) && plain(otherwise) ? null : [test, then, otherwise]
+}
+
+/**
+ * `return value;`, or the statement a choice between blocks is:
+ * `if(test){…}` with the block taken returning for itself, then the other
+ * block, in braces of its own where it declares anything. Each block of a
+ * choice yields its one value, returns or throws, so the block taken never
+ * runs on into the other.
+ *
+ * For a block whose `return` leaves the function the value is the answer
+ * of: a function's body, or a block written as a function called in place.
+ *
+ * @type {(expression: Expression, renderBlock: BlockText, context: Context, value: Value) => string}
+ */
+const returnText = (expression, renderBlock, context, value) => {
+    const choice = chosen(value)
+    if (choice === null) { return `${keyword('return')} ${expression(context, value)};` }
+    const [test, then, otherwise] = choice
+    const rest = renderBlock(context, otherwise, 'return')
+    return `${keyword('if')}(${expression(context, test)}){${renderBlock(context, then, 'return')}}${flatten(otherwise).statements.length === 0 ? rest : `${keyword('else')}{${rest}}`}`
+}
+
 /** @type {(expression: Expression, renderBlock: BlockText, context: Context, fn: PreparedFunction) => string} */
 const functionText = (expression, renderBlock, context, fn) => {
     const references = fn.captures.flatMap(capture => capture.value instanceof Array && capture.value[0] === 'ref' ? [capture.value[1]] : [])
@@ -416,7 +518,7 @@ const functionText = (expression, renderBlock, context, fn) => {
     const inner = several
         ? { ...initial, aliases: [...initial.aliases.filter(([from]) => !fn.captures.some(capture => capture.binding === from)), ...fn.captures.map((capture, index) => /** @type {const} */ ([capture.binding, locals[Number(index)]]))] }
         : initial
-    const returns = fn.body.statements.length === 0 && fn.body.exit[0] === 'return'
+    const returns = fn.body.statements.length === 0 && fn.body.exit[0] === 'return' && chosen(fn.body.exit[2]) === null
     const drafted = returns ? expression(inner, /** @type {Extract<Block['exit'], readonly ['return', unknown, Value]>} */ (fn.body.exit)[2]) : renderBlock(inner, fn.body, 'return')
     const placed = several ? inPlace(drafted, locals.map(local => name(inner, local)), fn.captures.map(capture => name(initial, capture.binding))) : drafted
     const link = context.sourceLinks.find(([owner]) => owner === fn)
@@ -508,8 +610,12 @@ const blockText = (outer, input, normal) => {
     const before = block.statements.map(statement => statementText(expression, blockText, context, statement)).join('')
     const exit = block.exit
     switch (exit[0]) {
-        case 'yield': { return `${before}${normal === 'none' || exit[1].length === 0 ? '' : `${normal === 'return' ? keyword('return') : `${keyword('export')} ${keyword('default')}`} ${expression(context, exit[1][0])};`}` }
-        case 'return': { return `${before}${keyword('return')} ${expression(context, exit[2])};` }
+        case 'yield': {
+            return normal === 'none' || exit[1].length === 0 ? before
+                : normal === 'return' ? `${before}${returnText(expression, blockText, context, exit[1][0])}`
+                : `${before}${keyword('export')} ${keyword('default')} ${expression(context, exit[1][0])};`
+        }
+        case 'return': { return `${before}${returnText(expression, blockText, context, exit[2])}` }
         case 'throw': { return `${before}${keyword('throw')} ${expression(context, exit[1])};` }
         case 'loop': { return `${before}${statementText(expression, blockText, context, exit)}` }
         case 'break': case 'continue': { return `${before}${keyword(exit[0])}${context.runtime ? ` L${context.loops.indexOf(exit[1])}` : ''};` }

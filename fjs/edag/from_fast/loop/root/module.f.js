@@ -7,7 +7,7 @@
  * Nonroot helpers and nonlocal value operands have separate construction owners.
  *
  * @module
- * @import { Block, Exit, Function as FastFunction, Loop, LoopTarget, Statement } from '../../../../js/ast/types.ts'
+ * @import { BindingId, Block, Exit, Function as FastFunction, Loop, LoopTarget, Statement } from '../../../../js/ast/types.ts'
  * @import { Link } from '../../private.ts'
  * @import { _Owner, _RestResult, _Result } from './private.ts'
  * @import { Task } from '../../../../js/ast/task/types.ts'
@@ -20,6 +20,7 @@ import { bind, call, done, run } from '../../../../js/ast/task/module.f.js'
 import { _restArguments } from '../../../../js/ast/invocation/module.f.js'
 import { exitValues, hasLoopTransfer } from '../../../../js/ast/control/module.f.js'
 import { assertNotNullish } from '../../../../asserts/module.f.js'
+import { after } from '../../../../js/ast/unique/module.f.js'
 
 /** Validate reached statement transfers without crossing hidden transfer owners. @type {(block: Block, length: number, target: LoopTarget) => Task<_RestResult>} */
 const restBlockTask = (block, length, target) => {
@@ -141,10 +142,12 @@ const blockTask = (block, owner, expected) => {
  * Resolve a matched root to the ordinary function constructor's own value body.
  * A synthesized self binding is lexical only; existing self/captures are kept.
  * A reached normal yield violates the normalized loop-body transfer contract.
- * @type {(fn: FastFunction, loop: Loop, transported: boolean, terminal: boolean) => FastFunction}
+ * A function with no self is given `given`, the caller's binding for it, or
+ * by default one numbered after every binding the function has.
+ * @type {(fn: FastFunction, loop: Loop, transported: boolean, terminal: boolean, given: BindingId | null) => FastFunction}
  */
-const resolveInvocationRoot = (fn, loop, transported, terminal) => {
-    const self = fn.self ?? { index: fn.target.index }
+const resolveInvocationRoot = (fn, loop, transported, terminal, given) => {
+    const self = fn.self ?? given ?? after(['function', fn])
     const owner = /** @type {_Owner} */ ({ fn, loop, self: ['ref', self], transported })
     const aliases = loop.parameters.map((binding, i) => /** @type {Statement} */ (['define', binding, loop.initial[Number(i)], 'lazy']))
     const prefix = (terminal ? fn.body.statements : fn.body.statements.slice(0, -1)).map(statement => {
@@ -155,8 +158,12 @@ const resolveInvocationRoot = (fn, loop, transported, terminal) => {
     return { ...fn, self, body: { statements: [...prefix, ...aliases, ...result.statements], exit: result.exit } }
 }
 
-/** @type {(fn: FastFunction, loop: Loop) => FastFunction} */
-export const directInvocationRoot = (fn, loop) => resolveInvocationRoot(fn, loop, false, fn.body.exit[0] === 'loop')
+/**
+ * The matched root resolved; `self` is the binding a function with no self
+ * is given, by default one numbered after every binding it has.
+ * @type {(fn: FastFunction, loop: Loop, self?: BindingId | null) => FastFunction}
+ */
+export const directInvocationRoot = (fn, loop, self = null) => resolveInvocationRoot(fn, loop, false, fn.body.exit[0] === 'loop', self)
 
 /**
  * Resolve the outer invocation loop introduced by owning-tail normalization.
@@ -164,12 +171,13 @@ export const directInvocationRoot = (fn, loop) => resolveInvocationRoot(fn, loop
  * completion packets transport them through nested helpers. This entry does
  * not widen structural admission for arbitrary FAST loops. A terminal root
  * needs neither a public result binding nor a normal-completion successor.
- * @type {(fn: FastFunction, target: LoopTarget) => FastFunction}
+ * `self` is as {@link directInvocationRoot}'s.
+ * @type {(fn: FastFunction, target: LoopTarget, self?: BindingId | null) => FastFunction}
  */
-export const _directOwningInvocationRoot = (fn, target) => {
+export const _directOwningInvocationRoot = (fn, target, self = null) => {
     const exit = fn.body.exit
     const last = fn.body.statements.at(-1)
     const loop = exit[0] === 'loop' ? exit[1] : last !== undefined && last[0] === 'loop' ? last[1] : null
     if (loop === null || loop.target !== target) { throw 'an owning invocation root must retain its target' }
-    return resolveInvocationRoot(fn, loop, true, exit[0] === 'loop')
+    return resolveInvocationRoot(fn, loop, true, exit[0] === 'loop', self)
 }

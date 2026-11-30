@@ -4,10 +4,10 @@ import { assert, assertEq } from '../../../../asserts/module.f.js'
 import { run } from '../../task/module.f.js'
 import { isTerminalLoop, terminalTree } from './module.f.js'
 
-const state = /** @type {const} */ ({ index: 0 })
-const other = /** @type {const} */ ({ index: 1 })
-const result = /** @type {const} */ ({ index: 2 })
-const shared = /** @type {const} */ ({ index: 3 })
+const state = 0
+const other = 1
+const result = 2
+const shared = 3
 const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
 /** @type {Block} */
 const normal = { statements: [], exit: ['break', target, [['ref', state]]] }

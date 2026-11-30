@@ -12,10 +12,11 @@ import { fromFast } from '../../module.f.js'
 import { rootLoopOf } from '../module.f.js'
 import { directInvocationRoot, invocationRootOf } from './module.f.js'
 import { _restTransition } from '../../../../js/ast/invocation/module.f.js'
+import { after, collisions } from '../../../../js/ast/unique/module.f.js'
 import { generate } from '../../../../types/array/module.f.js'
 
 /** @type {(index: number) => BindingId} */
-const id = index => ({ index })
+const id = index => index
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
 /** @type {(exit: Block['exit'], statements?: readonly Statement[]) => Block} */
@@ -29,8 +30,8 @@ const loopOf = (region, parameters = [x, y]) => ({ target: loopTarget, parameter
 const root = loop => ({ target, parameters: [a, b], rest: null, self: null, captures: [], body: body(['return', target, ref(output)], [['loop', loop]]) })
 /** @type {(length: number) => FastFunction} */
 const fixedRoot = length => {
-    const parameters = generate(length, () => id(0))
-    const states = generate(length, () => id(0))
+    const parameters = generate(length, index => id(100_000 + index))
+    const states = generate(length, index => id(200_000 + index))
     const loop = { ...loopOf(body(['break', loopTarget, [0]])), parameters: states, initial: parameters.map(ref) }
     return { ...root(loop), parameters }
 }
@@ -51,7 +52,7 @@ const retainedEntryRoot = (value, prefix = []) => {
 }
 /** @type {(value: Value) => Value} */
 const capturedValue = value => {
-    const captured = id(0)
+    const captured = id(10)
     const nested = /** @type {const} */ ({ kind: 'function', index: 0 })
     return ['function', { target: nested, parameters: [], rest: null, self: null,
         captures: [{ binding: captured, value }], body: body(['return', nested, ref(captured)]) }]
@@ -65,6 +66,24 @@ const evaluate = (fn, args) => {
 }
 
 export const proof = {
+    // A function with no self is given one for its root to read: the
+    // caller's binding, or by default one after every binding it has, so it
+    // is apart from them. A function with a self keeps it.
+    theSelfIsItsOwnBinding: () => {
+        const loop = loopOf(body(['continue', loopTarget, [ref(x), ref(y)]], [
+            ['if', [], ['<', ref(x), 2], body(['continue', loopTarget, [['+', ref(x), 1], ref(y)]]), body(['break', loopTarget, [ref(x)]])],
+        ]))
+        const fn = root(loop)
+        assertStructurallySame(collisions(['function', fn]), [])
+        const resolved = directInvocationRoot(fn, loop)
+        assertEq(resolved.self, after(['function', fn]))
+        assertStructurallySame(collisions(['function', resolved]), [])
+        const given = id(0x100)
+        assertEq(directInvocationRoot(fn, loop, given).self, given)
+        // a copy of an index the function has, as the self once was, collides
+        assertStructurallySame(collisions(['function', directInvocationRoot(fn, loop, id(0))]), [0])
+        assertEq(directInvocationRoot({ ...fn, self }, loop, given).self, self)
+    },
     terminalInvocationRootReusesItsOwner: () => {
         /** @type {Loop} */
         const loop = { ...loopOf(body(['continue', loopTarget, [ref(x), ref(y)]])), results: [] }
@@ -93,7 +112,7 @@ export const proof = {
     },
     restInvocationsKeepFreshStateAndStableOrdinaryGraphs: () => {
         const args = /** @type {const} */ ([['-', ref(x), 1], ref(y), ['...', ref(currentRest)]])
-        const loop = restLoopOf(body(['yield', []], [['if', [], ['>', ref(x), 0], _restTransition(2, args, loopTarget, { index: loopTarget.index }),
+        const loop = restLoopOf(body(['yield', []], [['if', [], ['>', ref(x), 0], _restTransition(2, args, loopTarget, 1_000),
             body(['break', loopTarget, [['array', [ref(currentRest), ref(currentRest), ref(y)]]]])]]))
         const fn = restRoot(loop)
         assertEq(invocationRootOf(fn), loop)
@@ -117,7 +136,7 @@ export const proof = {
         assertEq(/** @type {Extract<Value, readonly ['()', ...unknown[]]>} */ (conditional[3].exit[2])[2], args)
     },
     restEntryAliasesAndPublicArity: () => {
-        const restAlias = id(0)
+        const restAlias = id(11)
         const loop = restLoopOf(body(['break', loopTarget, [ref(currentRest)]]))
         const entered = /** @type {Loop} */ ({ ...loop, initial: [ref(a), ref(b), ref(restAlias)] })
         const fn = /** @type {FastFunction} */ ({ ...restRoot(entered), body: body(['return', target, ref(output)], [['define', restAlias, ref(entryRest), 'required'], ['loop', entered]]) })
@@ -139,7 +158,7 @@ export const proof = {
         assertEq(invocationRootOf({ ...restRoot(loop), body: body(['return', target, ref(output)], [['loop', { ...loop, body: body(['break', loopTarget, [ref(entryRest)]]) }]]) }), null)
     },
     restRootsRequireTheExactFreshTransitionRecipe: () => {
-        const recipe = _restTransition(2, [ref(x), ref(y), ['...', ref(currentRest)]], loopTarget, { index: loopTarget.index })
+        const recipe = _restTransition(2, [ref(x), ref(y), ['...', ref(currentRest)]], loopTarget, 1_000)
         const loop = restLoopOf(recipe)
         assertEq(invocationRootOf(restRoot(loop)), loop)
         for (const region of /** @type {readonly Block[]} */ ([
@@ -171,7 +190,7 @@ export const proof = {
     },
     hiddenRestTransitionsUseTheHelperFallback: () => {
         const transfer = /** @type {Value} */ (['block', body(['continue', loopTarget, [ref(x), ref(y), ref(currentRest)]])])
-        const local = id(0)
+        const local = id(11)
         const inner = /** @type {Loop} */ ({ ...loopOf(body(['continue', loopTarget, [ref(x), ref(y), ref(currentRest)]])), target: { ...loopTarget }, initial: [ref(x), ref(y)] })
         for (const statement of /** @type {readonly Statement[]} */ ([
             ['define', local, transfer, 'required'],
@@ -217,7 +236,7 @@ export const proof = {
         for (const changed of [
             { ...loop, parameters: [x] }, { ...loop, initial: [ref(a)] },
             { ...loop, results: [] }, { ...loop, results: [output, alias] },
-            { ...loop, initial: [ref(b), ref(a)] }, { ...loop, initial: [ref({ ...a }), ref(b)] },
+            { ...loop, initial: [ref(b), ref(a)] }, { ...loop, initial: [ref(a + 1_000), ref(b)] },
         ]) { assertEq(invocationRootOf(root(changed)), null) }
         for (const statement of /** @type {readonly Statement[]} */ ([
             ['block', [], body(['yield', []])], ['define', alias, ['array', []], 'required'], ['define', alias, ref(x), 'lazy'],
@@ -246,7 +265,7 @@ export const proof = {
         assertStructurallySame(assertOk(identityAnalysis(graph(retained))), assertOk(identityAnalysis(expected)))
     },
     statementResultsAndRequiredValues: () => {
-        const local = id(10), first = id(11), second = id(12), marker = id(13)
+        const local = id(14), first = id(11), second = id(12), marker = id(13)
         const loop = loopOf(body(['break', loopTarget, [['array', [ref(first), ref(second), ref(local)]]]], [
             ['define', local, ['array', []], 'required'],
             ['block', [first, second], body(['yield', [ref(local), 8]])],
@@ -285,8 +304,8 @@ export const proof = {
         const canonical = /** @type {Exp} */ (['=>', 2, [['[]', [11]]], ['[]', [frame, frame, ['===', selfRead, selfRead]]]])
         assertStructurallySame(graph(fn), expected)
         assertStructurallySame(assertOk(identityAnalysis(graph(fn))), assertOk(identityAnalysis(canonical)))
-        const parameters = generate(16, () => id(0))
-        const states = generate(16, () => id(0))
+        const parameters = generate(16, index => id(300_000 + index))
+        const states = generate(16, index => id(400_000 + index))
         const wide = { ...loop, parameters: states, initial: parameters.map(ref), body: body(['break', loopTarget, [['array', states.map(ref)]]]) }
         const wideFn = { ...root(wide), parameters }
         assertEq(invocationRootOf(wideFn), wide)
@@ -296,7 +315,7 @@ export const proof = {
     establishedPrefixAliases: () => {
         // Debug indices deliberately collide; source identity and parameter
         // position alone determine which aliases can initialize loop inputs.
-        const capture = id(0), captured = id(0), again = id(0), retainedSelf = id(0), second = id(0), hidden = id(0), external = id(0)
+        const capture = id(11), captured = id(12), again = id(13), retainedSelf = id(14), second = id(15), hidden = id(16), external = id(17)
         const loop = loopOf(body(['break', loopTarget, [['array', [ref(captured), ref(again), ['===', ref(retainedSelf), ref(self)], ref(x), ref(y)]]]]))
         /** @type {readonly Statement[]} */
         const prefix = [
@@ -319,7 +338,7 @@ export const proof = {
         const next = fromFast(assertOk(toFast(first)))
         const last = fromFast(assertOk(toFast(next)))
         for (const graph of [first, next, last]) { assertStructurallySame(assertOk(identityAnalysis(graph)), assertOk(identityAnalysis(expected))) }
-        for (const initial of [[ref(captured), ref(second)], [ref(retainedSelf), ref(second)], [ref(second), ref(alias)], [ref(id(0)), ref(second)]]) {
+        for (const initial of [[ref(captured), ref(second)], [ref(retainedSelf), ref(second)], [ref(second), ref(alias)], [ref(id(18)), ref(second)]]) {
             const changed = { ...entered, initial }
             assertEq(invocationRootOf({ ...fn, body: body(['return', target, ref(output)], [...prefix, ['loop', changed]]) }), null)
         }
@@ -337,7 +356,7 @@ export const proof = {
                 assertEq(invocationRootOf(retainedEntryRoot(use, prefix)), null)
             }
         }
-        const local = id(0)
+        const local = id(11)
         const withLocal = retainedEntryRoot(ref(local))
         const loop = /** @type {Extract<Statement, readonly ['loop', ...unknown[]]>} */ (withLocal.body.statements[0])[1]
         assertEq(invocationRootOf({ ...withLocal, body: body(['return', target, ref(output)], [['loop', { ...loop, body: { ...loop.body, statements: [['define', local, ref(a), 'lazy'], ...loop.body.statements] } }]]) }), null)
@@ -378,7 +397,7 @@ export const proof = {
         }
     },
     nestedIterationBindings: () => {
-        const local = id(0), parameter = id(0), ownLocal = id(0)
+        const local = id(11), parameter = id(12), ownLocal = id(13)
         const nested = /** @type {const} */ ({ kind: 'function', index: 0 })
         const own = /** @type {Value} */ (['function', { target: nested, parameters: [parameter], rest: null, self: null, captures: [],
             body: body(['return', nested, ref(ownLocal)], [['define', ownLocal, ref(parameter), 'required']]) }])
@@ -391,7 +410,7 @@ export const proof = {
         assertStructurallySame(assertOk(evaluate(root(loop), [0, null])), [2, 1, 9])
     },
     nestedNormalLoops: () => {
-        const state = id(0), result = id(0), selected = id(0)
+        const state = id(11), result = id(12), selected = id(13)
         const innerTarget = /** @type {const} */ ({ kind: 'loop', index: loopTarget.index })
         const inner = /** @type {Loop} */ ({
             target: innerTarget, parameters: [state], initial: [ref(x)], results: [result],
@@ -446,7 +465,7 @@ export const proof = {
         ]))
         assertEq(assertError(evaluate(root(selected), [true, 0])), 'then')
         assertEq(assertError(evaluate(root(selected), [false, 0])), 'otherwise')
-        const required = id(0)
+        const required = id(11)
         const prefix = loopOf(body(['break', loopTarget, [ref(required)]], [
             ['define', required, ['block', body(['throw', 'prefix'])], 'required'],
             ['block', [], body(['throw', 'block'])],

@@ -9,7 +9,7 @@
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../../asserts/module.f.js'
 import { error, ok } from '../../../../types/result/module.f.js'
 import { generate } from '../../../../types/array/generate/module.f.js'
-import { planPattern } from './module.f.js'
+import { planPattern, sourceBinding } from './module.f.js'
 
 /** @type {(value: string, column?: number) => ModuleTokenWithMetadata} */
 const token = (value, column = 1) => ({ token: { kind: 'id', value }, metadata: { path: 'pattern', line: 1, column }, newline: false })
@@ -35,27 +35,31 @@ export const proof = {
         assertStructurallySame(first.reads, [{ source: null, spread: false }])
         assertStructurallySame(first.names, [[name, 0]])
         assertEq(first.metadata, name.metadata)
-        assertEq(first.ids[0].index, second.ids[0].index)
-        assert(first.ids[0] !== second.ids[0])
+        // planned twice, the name is one binding: its number is its place
+        assertEq(first.ids[0], second.ids[0])
         const discard = assertOk(plan(['discard', name], null))
         assertStructurallySame(discard.reads, [{ source: null, spread: false }])
         assertEq(discard.names.length, 0)
         assertEq(discard.ids.length, 1)
+        assertStructurallySame(discard.ids, [sourceBinding(name)])
     },
     orderedPatternReads: () => {
         const opening = token('opening')
-        const a = token('a')
-        const b = token('b')
-        const c = token('c')
+        const inner = token('opening', 8)
+        const a = token('a', 2)
+        const b = token('b', 4)
+        const c = token('c', 9)
         const array = assertOk(plan(['array', opening, [
-            ['name', a], ['elision', token('comma')], ['name', b], ['array', opening, [['name', c]]],
+            ['name', a], ['elision', token('comma', 3)], ['name', b], ['array', inner, [['name', c]]],
         ]], null))
         assertStructurallySame(array.reads, [
             { source: null, spread: true }, { source: [0, 0], spread: false },
             { source: [0, 2], spread: false }, { source: [0, 3], spread: true }, { source: [3, 0], spread: false },
         ])
         assertStructurallySame(array.names, [[a, 1], [b, 2], [c, 4]])
-        assertStructurallySame(array.ids.map(id => id.index), [0, 1, 2, 3, 4])
+        // each read's binding is numbered by where the read's token stands
+        assertStructurallySame(array.ids.map(id => id), [1, 2, 4, 8, 9].map(column => -(0x1_0000_0000 + column)))
+        assertStructurallySame(array.ids, [opening, a, b, inner, c].map(at => sourceBinding(at)))
         const object = assertOk(plan(['object', opening, [
             { key: token('7'), target: ['name', a] },
             { key: token('nested'), target: ['object', opening, [{ key: token('key'), target: ['name', b] }]] },
@@ -123,6 +127,8 @@ export const proof = {
         assertStructurallySame(object.reads, [{ source: null, spread: false }, { source: [0, 'length'], spread: false }])
         assertEq(object.names.length, 0)
         assertEq(object.ids.length, 2)
+        // the emptiness check stands in the place after the brace
+        assertStructurallySame(object.ids, [sourceBinding(opening), sourceBinding(opening, 1)])
         const namespace = token('Object')
         const member = assertOk(plan(['object', opening, [{ key: token('is'), target: ['name', token('same')] }]], namespace))
         assertStructurallySame(member.reads, [{ source: ['Object.is'], spread: false }])

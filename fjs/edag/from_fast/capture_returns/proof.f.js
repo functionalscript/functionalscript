@@ -16,7 +16,7 @@ import { generate } from '../../../types/array/module.f.js'
 /** Each capture is observed in declaration order through its distinct inner binding. @type {(values: readonly Value[]) => Value} */
 const capturing = values => {
     const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
-    const bindings = values.map(() => id(0))
+    const bindings = values.map((_, index) => id(100_000 + index))
     return ['function', {
         target: owner, parameters: [], rest: null, self: null,
         captures: values.map((value, index) => ({ binding: bindings[Number(index)], value })),
@@ -26,7 +26,7 @@ const capturing = values => {
 
 export const proof = /** @type {const} */ ({
     lazyInitializerReturnsAtDemand: () => {
-        const output = id(0)
+        const output = id(34)
         assertEq(evaluate(calledFunction({ target, parameters: [], rest: null, self: null, captures: [],
             body: body(['return', target, ref(output)], [['define', output, capturing([escape()]), 'lazy']]) })), 7)
     },
@@ -35,7 +35,7 @@ export const proof = /** @type {const} */ ({
             const values = generate(3, position => position < index ? position
                 : position === index ? escape(11) : failed('skipped later capture'))
             const source = requiredFunction(capturing(values))
-            const dead = id(0)
+            const dead = id(35)
             const fn = /** @type {FastFunction} */ ({ ...source, body: { ...source.body, statements: [
                 ...source.body.statements, ['define', dead, failed('skipped constructor suffix'), 'required'],
             ] } })
@@ -50,7 +50,7 @@ export const proof = /** @type {const} */ ({
         assertEq(failure(calledFunction(requiredFunction(closure))), 'nested capture')
     },
     normalCaptureBindingsAndAliases: () => {
-        const stop = id(0), allocation = id(0), made = id(0), output = id(0)
+        const stop = id(36), allocation = id(37), made = id(38), output = id(39)
         const fn = /** @type {FastFunction} */ ({
             target, parameters: [stop], rest: null, self: null, captures: [],
             body: body(['return', target, ['array', [ref(output), ref(allocation)]]], [
@@ -67,7 +67,7 @@ export const proof = /** @type {const} */ ({
         assertEq(value[0][1], value[1])
     },
     returnedPayloadKeepsIdentity: () => {
-        const payload = id(0), original = id(0), returned = id(0)
+        const payload = id(40), original = id(41), returned = id(42)
         const fn = requiredFunction(capturing([0, escape(ref(payload)), failed('unreached capture')]), [payload])
         const value = evaluate(fromFast(result(['array', [['===', ref(original), ref(returned)], ['.', ref(returned), 'marker']]], [
             ['define', original, ['object', [[':', 'marker', 42]]], 'required'],
@@ -76,7 +76,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(value, [true, 42])
     },
     constructionDoesNotRunNestedBody: () => {
-        const stop = id(0), captured = id(0), output = id(0)
+        const stop = id(43), captured = id(44), output = id(45)
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const closure = /** @type {Value} */ (['function', {
             target: owner, parameters: [], rest: null, self: null,
@@ -90,7 +90,7 @@ export const proof = /** @type {const} */ ({
         assertEq(failure(calledFunction(requiredFunction(['()', closure, []], [stop]), [false])), 'nested body is deferred')
     },
     nestedFunctionRetainsItsReturnOwner: () => {
-        const stop = id(0), captured = id(0), output = id(0), innerOutput = id(0)
+        const stop = id(46), captured = id(47), output = id(48), innerOutput = id(49)
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const closure = /** @type {Value} */ (['function', {
             target: owner, parameters: [], rest: null, self: null,
@@ -112,7 +112,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(requiredFunction(['array', [1, capturing([escape(16)]), failed('array suffix')]]))), 16)
     },
     memoCallerAndInitializerSharing: () => {
-        const stop = id(0), caller = id(0), selected = id(0), recipeLocal = id(0), made = id(0), output = id(0)
+        const stop = id(50), caller = id(51), selected = id(52), recipeLocal = id(53), made = id(54), output = id(55)
         const payload = /** @type {Value} */ (['array', [ref(selected), ref(selected), ref(caller)]])
         const fn = /** @type {FastFunction} */ ({ target, parameters: [stop], rest: null, self: null, captures: [],
             body: body(['return', target, ['array', [ref(output), ref(selected), ref(caller)]]], [
@@ -137,7 +137,7 @@ export const proof = /** @type {const} */ ({
         assertEq(returned[0][0][0], returned[2])
     },
     iterationClosureAndFreshInvocation: () => {
-        const local = id(0), count = id(0), output = id(0), captured = id(0), made = id(0)
+        const local = id(56), count = id(57), output = id(58), captured = id(59), made = id(60)
         const getterTarget = /** @type {const} */ ({ kind: 'function', index: 0 })
         const getter = /** @type {Value} */ (['function', {
             target: getterTarget, parameters: [], rest: null, self: null, captures: [{ binding: captured, value: ref(local) }],
@@ -155,7 +155,7 @@ export const proof = /** @type {const} */ ({
             ]),
         })
         const factory = /** @type {FastFunction} */ ({ target, parameters: [], rest: null, self: null, captures: [], body: body(['return', target, null], [['loop', loop]]) })
-        const factoryBinding = id(0), firstFn = id(0), secondFn = id(0), left = id(0), right = id(0)
+        const factoryBinding = id(61), firstFn = id(62), secondFn = id(63), left = id(64), right = id(65)
         const value = evaluate(fromFast(result(['array', [ref(left), ref(right)]], [
             ['define', factoryBinding, ['function', factory], 'required'],
             ['define', firstFn, ['()', ref(factoryBinding), []], 'required'], ['define', secondFn, ['()', ref(factoryBinding), []], 'required'],
@@ -168,8 +168,8 @@ export const proof = /** @type {const} */ ({
         assert(value[0][0] !== value[1][0])
     },
     metadataAndStableRoundTrips: () => {
-        const stop = id(0), argument = id(0), rest = id(0), captured = id(0), self = id(0), made = id(0)
-        const innerArg = id(0), innerRest = id(0), innerSelf = id(0), first = id(0), second = id(0)
+        const stop = id(66), argument = id(67), rest = id(68), captured = id(69), self = id(70), made = id(71)
+        const innerArg = id(72), innerRest = id(73), innerSelf = id(74), first = id(75), second = id(76)
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const fn = /** @type {FastFunction} */ ({
             target, parameters: [stop, argument], rest, self, captures: [{ binding: captured, value: ['array', [4]] }],
@@ -203,7 +203,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     directBreakCaptureReturn: () => {
-        const stop = id(0), local = id(0), output = id(0)
+        const stop = id(77), local = id(78), output = id(79)
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [], initial: [], results: [output],
             body: body(['break', loopTarget, [capturing([ref(local), mixed(ref(stop), 1)])]], [
@@ -231,7 +231,7 @@ export const proof = /** @type {const} */ ({
         },
         nestedBodyCannotReturnToConstructor: () => {
             const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
-            const captured = id(0), output = id(0)
+            const captured = id(80), output = id(81)
             calledFunction(requiredFunction(['function', { target: owner, parameters: [], rest: null, self: null,
                 captures: [{ binding: captured, value: mixed(false, 1) }],
                 body: body(['return', owner, ref(captured)], [['define', output, escape(), 'required']]),

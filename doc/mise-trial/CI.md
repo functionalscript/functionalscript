@@ -1,7 +1,7 @@
 # mise CI
 
-Eleven of the twelve jobs use mise across the six native OS/architecture
-combinations. The `package` consumer job uses pinned `setup-node` and
+Twelve of the thirteen jobs use mise across the six native OS/architecture
+combinations and the canonical jobs, the self-compile job among them. The `package` consumer job uses pinned `setup-node` and
 npm-installed TypeScript, without a checkout or mise.
 The default `fjs ci` generator now requires the caller's committed mise manifest
 and lock. `Setup.environment` and generated shell outputs have been removed.

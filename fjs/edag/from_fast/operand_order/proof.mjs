@@ -23,7 +23,7 @@ const text = graph => stringify(prepare(assertOk(toFast(graph))), 'expression', 
 
 /** A source-shaped loop, rather than native recursion with a finite stack. @type {() => Value} */
 const forever = () => {
-    const state = id(0), output = id(0)
+    const state = id(14_000_033), output = id(14_000_034)
     const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
     const loop = /** @type {Loop} */ ({ target, parameters: [state], initial: [0], results: [output], body: body(['continue', target, [ref(state)]]) })
     return ['block', result(ref(output), [['loop', loop]])]

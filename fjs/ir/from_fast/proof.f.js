@@ -72,7 +72,7 @@ const noArray = /** @type {const} */ ('an array is a value that Containers build
 // FAST written by hand, for the forms that no text makes today
 
 /** @type {(index: number) => BindingId} */
-const id = index => ({ index })
+const id = index => index
 
 const a = id(1)
 const x = id(2)
@@ -94,6 +94,9 @@ const module = (statements, v) => blk([], ['yield', [['object', [[':', 'f', ['fu
 
 /** A module that yields `exports`, after `statements`. @type {(statements: readonly Statement[], exit: Exit) => Block} */
 const exporting = (statements, exit) => blk(statements, exit)
+
+/** The text of `f`, a function of one `v` of `type` that answers a boolean by `body`. @type {(body: readonly string[]) => (type: string) => string} */
+const answers = body => type => [`fn f(v: ${type}) -> bool =`, ...body, '', 'export f', ''].join('\n')
 
 export const proof = {
     values: () => {
@@ -264,7 +267,7 @@ export const proof = {
         assertEq(why(fa, module([], ['ref', id(99)])), 'f: a binding from outside the function is not in this slice')
         const capturing = /** @type {(v: Value) => Block} */ (v => exporting([], ['yield', [['object', [[':', 'f', ['function', fun(yields(1), [{ binding: x, value: v }])]]]]]]))
         // A binding that the module does not define holds its imports.
-        assertEq(why(fa, capturing(['ref', id(99)])), "f: a capture of the module's imports is not in this slice")
+        assertEq(why(fa, capturing(['ref', id(0)])), "f: a capture of the module's imports is not in this slice")
         assertEq(why(fa, capturing(['+', 1, 2])), 'f: a capture that is neither a binding of the module nor a primitive is not in this slice')
         // A capture of a primitive is its term: the normalization captures one where a binding of the module holds it.
         assertEq(ir(fa, exporting([], ['yield', [['object', [[':', 'f', ['function', fun(yields(['ref', x]), [{ binding: x, value: 1.5 }])]]]]]])), [
@@ -333,9 +336,9 @@ export const proof = {
         ].join('\n'))
         assertEq(why(fa, calling({ ...g, rest: id(4) })), 'f: a rest parameter is an array that Containers builds, which a module lowered without the runtime does not import')
         assertEq(why(fa, module([['define', x, ['()', ['function', g], [['ref', a]]], 'required']], ['ref', x])), 'f: a call of a value uses Functions.call, which a module lowered without the runtime does not import')
-        assertEq(why(fa, calling({ ...g, self: id(4) })), 'f: a function that calls itself is not in this slice')
-        assertEq(why(fa, calling({ ...g, captures: [{ binding: id(4), value: 1 }] })), 'f: a capture that is no binding of the function is not in this slice')
-        assertEq(why(fa, calling({ ...g, captures: [{ binding: id(4), value: ['ref', id(99)] }] })), 'f: a capture that is no binding of the function is not in this slice')
+        assertEq(why(fa, calling({ ...g, self: id(0) })), 'f: a function that calls itself is not in this slice')
+        assertEq(why(fa, calling({ ...g, captures: [{ binding: id(5), value: 1 }] })), 'f: a capture that is no binding of the function is not in this slice')
+        assertEq(why(fa, calling({ ...g, captures: [{ binding: id(6), value: ['ref', id(99)] }] })), 'f: a capture that is no binding of the function is not in this slice')
         // Its `return` must end its body: one in an arm would leave the function that calls it.
         const early = blk([], ['return', target, ['if', ['<', ['ref', b], 0], blk([], ['return', target, 1]), yields(['ref', b])]])
         assertEq(why(fa, calling({ ...g, body: early })), 'f: a return before the end of a function that is inlined is not in this slice')
@@ -1365,6 +1368,34 @@ export const proof = {
             '',
         ].join('\n'))
         assertEq(assertError(over(withGet, `${getStub}export const f = v => v.x(1)`)), 'f: a member read with a further step, such as a call of the member, is not in this slice')
+    },
+    // `x instanceof Array` by the kinds that `x` holds: `true` of an array alone, `false` of a value that holds none,
+    // a float, a boolean or a record among them, and a match of the kind of a value that may be an array or another kind.
+    instanceOf: () => {
+        /** @type {string} */
+        const text = 'export const f = v => v instanceof Array'
+        const mixed = answers(['    match v', '      array =>', '        true', '      else =>', '        false'])
+        assertEq(checked(only([['v', array]], bool), text), answers(['    true'])('any.only(array)'))
+        assertEq(checked(only([['v', object]], bool), text), answers(['    false'])('any.only(object)'))
+        assertEq(checked(only([['v', f64]], bool), text), answers(['    false'])('f64'))
+        assertEq(checked(only([['v', bool]], bool), text), answers(['    false'])('bool'))
+        assertEq(checked(only([['v', subset(any, 'array', 'string')]], bool), text), mixed('any.only(array, string)'))
+        assertEq(checked(only([['v', any]], bool), text), mixed('any'))
+        assertEq(checked(only([['v', f64]], bool), 'export const f = v => ({ a: v }) instanceof Array'), answers(['    false'])('f64'))
+        // A value that the operand makes is made, whatever the answer is.
+        assertEq(checked(only([['v', any]], bool), 'export const f = v => [v] instanceof Array'), [
+            'fn f(v: any) -> bool =',
+            '    let #0 =',
+            '        match Containers.seal(Containers.push(Containers.begin_array(1), v))',
+            '          array as array =>',
+            '            array',
+            '          else =>',
+            "            trap('not array')",
+            '    true',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
     },
     /** The originals of `reads.f.js` themselves, which the host proof runs as WASM against. */
     readsOf: () => {

@@ -15,8 +15,8 @@ import { memo } from '../../../../edag/memo/module.f.js'
 import { toData } from '../../../../edag/value/to_unknown/module.f.js'
 import { _recoverOnePassJoin } from './module.f.js'
 
-/** Equal debug indices preserve independent lexical identities. @type {() => BindingId} */
-const id = () => ({ index: 0 })
+/** Equal debug indices preserve independent lexical identities. @type {(index: number) => BindingId} */
+const id = index => index
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
 /** @type {(exit: Block['exit'], statements?: readonly Statement[]) => Block} */
@@ -27,8 +27,8 @@ const yielded = value => block(['yield', [value]])
 /** One selected join precedes a shared required call and result. */
 const fixture = (rest = false) => {
     const target = /** @type {const} */ ({ kind: 'function', index: 0 })
-    const selected = id(), stop = id(), operation = id(), tail = id()
-    const captured = id(), prefix = id(), joined = id(), result = id()
+    const selected = id(0), stop = id(1), operation = id(2), tail = id(3)
+    const captured = id(4), prefix = id(5), joined = id(6), result = id(7)
     /** @type {FastFunction} */
     const fn = { target, parameters: [selected, stop, operation], rest: rest ? tail : null, self: null,
         captures: [{ binding: captured, value: 19 }],
@@ -51,10 +51,10 @@ const returnsAsBreaks = (source, target) => ({
 
 /** Fresh entry IDs remain distinct from the invocation's current inputs. */
 const wrapped = (source = fixture().fn, aliases = false) => {
-    const entry = source.parameters.map(id), rest = source.rest === null ? null : id()
+    const entry = source.parameters.map((_, index) => id(100_000 + index)), rest = source.rest === null ? null : id(8)
     /** @type {readonly BindingId[]} */
     const inputs = [...entry, ...(rest === null ? [] : [rest])]
-    const first = inputs.map(id), second = inputs.map(id), output = id()
+    const first = inputs.map((_, index) => id(200_000 + index)), second = inputs.map((_, index) => id(300_000 + index)), output = id(9)
     /** @type {readonly Statement[]} */
     const prefix = aliases ? inputs.flatMap((binding, index) => [
         ['define', first[Number(index)], ref(binding), 'lazy'], ['define', second[Number(index)], ref(first[Number(index)]), 'required'],
@@ -92,7 +92,7 @@ const joinArms = (fn, then, otherwise) => {
 /** Valid ordinary joins whose inner decisions exceed the guard-only profile. */
 const guardProfiles = () => {
     const { fn, stop } = fixture()
-    const work = id(), local = id()
+    const work = id(10), local = id(11)
     /** @type {FastFunction} */
     const source = { ...fn, parameters: [...fn.parameters, work] }
     const otherwise = joinOf(source)[4]
@@ -132,10 +132,10 @@ const accepted = (fn, guardsOnly = false) => {
 /** @type {(fn: FastFunction) => void} */
 const rejected = fn => { assertEq(_recoverOnePassJoin(fn), fn) }
 
-/** @type {(throws?: boolean) => Value} */
-const operation = (throws = false) => {
+/** Its two parameters are numbered from `from`. @type {(throws?: boolean, from?: number) => Value} */
+const operation = (throws = false, from = 12) => {
     const target = /** @type {const} */ ({ kind: 'function', index: 0 })
-    const first = id(), second = id()
+    const first = id(from), second = id(from + 1)
     return ['function', { target, parameters: [first, second], rest: null, self: null, captures: [],
         body: block(throws ? ['throw', 'selected suffix'] : ['return', target,
             ['array', [ref(first), ref(first), ref(second), ref(second)]],
@@ -182,25 +182,25 @@ export const proof = /** @type {const} */ ({
             assertEq(_recoverOnePassJoin(fn, true), fn)
             for (const selected of /** @type {const} */ ([false, true])) {
                 for (const stop of /** @type {const} */ ([false, true])) {
-                    const args = /** @type {const} */ ([selected, stop, operation(), operation()])
+                    const args = /** @type {const} */ ([selected, stop, operation(), operation(false, 1_000)])
                     assertStructurallySame(evaluated(result, args), evaluated(fn, args))
                 }
             }
         }
         const required = wrapped(normal).fn
-        const failure = /** @type {const} */ ([true, true, operation(), operation(true)])
+        const failure = /** @type {const} */ ([true, true, operation(), operation(true, 1_000)])
         assertError(called(required, failure))
         assertError(called(accepted(required), failure))
-        const skipped = /** @type {const} */ ([true, false, operation(), operation(true)])
+        const skipped = /** @type {const} */ ([true, false, operation(), operation(true, 1_000)])
         assertStructurallySame(evaluated(accepted(required), skipped), evaluated(required, skipped))
         const early = wrapped(inverted).fn
-        const suffixFailure = /** @type {const} */ ([true, false, operation(true), operation()])
+        const suffixFailure = /** @type {const} */ ([true, false, operation(true), operation(false, 1_000)])
         assertEq(evaluated(early, suffixFailure), 42)
         assertEq(evaluated(accepted(early), suffixFailure), 42)
-        assertError(called(accepted(early), [true, true, operation(true), operation()]))
+        assertError(called(accepted(early), [true, true, operation(true), operation(false, 1_000)]))
         const both = wrapped(terminal).fn
-        assertEq(evaluated(accepted(both), [true, false, operation(true), operation()]), 13)
-        assertError(called(accepted(both), [true, false, operation(), operation(true)]))
+        assertEq(evaluated(accepted(both), [true, false, operation(true), operation(false, 1_000)]), 13)
+        assertError(called(accepted(both), [true, false, operation(), operation(true, 1_000)]))
     },
     guardOnlyRecoveryPreservesOwningThrows: () => {
         const source = fixture().fn
@@ -211,7 +211,7 @@ export const proof = /** @type {const} */ ({
         assertError(called(fn, [false, false, operation()]))
         assertError(called(result, [false, false, operation()]))
         assertEq(evaluated(result, [true, true, operation(true)]), 42)
-        assertStructurallySame(evaluated(result, [true, false, operation()]), evaluated(fn, [true, false, operation()]))
+        assertStructurallySame(evaluated(result, [true, false, operation()]), evaluated(fn, [true, false, operation(false, 1_000)]))
     },
     entryAliasesAndCurrentInputSnapshotsStayRequiredAndOrdered: () => {
         const source = fixture(true).fn
@@ -317,7 +317,7 @@ export const proof = /** @type {const} */ ({
     },
     allocationsStayFreshAcrossCallsToOneRecoveredClosure: () => {
         const fn = accepted(wrapped().fn)
-        const callee = id(), first = id(), second = id()
+        const callee = id(14), first = id(15), second = id(16)
         const args = /** @type {const} */ ([false, false, operation()])
         const graph = fromFast(block(['yield', [['array', [ref(first), ref(second)]]]], [
             ['define', callee, ['function', fn], 'required'],
@@ -340,14 +340,14 @@ export const proof = /** @type {const} */ ({
         ] } })
         assert(invocationRootOf(repeated) !== null)
         rejected(repeated)
-        assertStructurallySame(evaluated(repeated, [true, false, operation()]), evaluated(fn, [false, false, operation()]))
-        rejected({ ...fn, self: id() })
+        assertStructurallySame(evaluated(repeated, [true, false, operation()]), evaluated(fn, [false, false, operation(false, 1_000)]))
+        rejected({ ...fn, self: id(17) })
     },
     ordinaryFunctionsAndNoncanonicalWrappersRetainInputIdentity: () => {
         const source = fixture().fn
         rejected(source)
         const { fn, loop } = wrapped(source)
-        const output = loop.results[0], other = id(), local = id()
+        const output = loop.results[0], other = id(18), local = id(19)
         rejected(returned(fn, ['array', [ref(output)]]))
         const pair = withLoop(fn, { ...loop, results: [output, other], body: block(['break', loop.target, [1, 2]]) })
         rejected(returned(pair, ['array', [ref(output), ref(other)]]))
@@ -357,7 +357,7 @@ export const proof = /** @type {const} */ ({
     },
     unsupportedRecoveredBodiesKeepTheirWrapperIdentity: () => {
         const source = fixture().fn
-        const join = joinOf(source), local = id(), second = id()
+        const join = joinOf(source), local = id(20), second = id(21)
         /** @type {readonly FastFunction[]} */
         const unsupported = [
             statements(returned(source, 7), []),
@@ -380,7 +380,7 @@ export const proof = /** @type {const} */ ({
     },
     hiddenLoopTransfersAndCaptureControlsRetainTheirOwner: () => {
         const { fn, loop } = wrapped()
-        const local = id(), captured = id()
+        const local = id(22), captured = id(23)
         const target = /** @type {const} */ ({ kind: 'function', index: 0 })
         /** @type {readonly Value[]} */
         const values = [
@@ -401,7 +401,7 @@ export const proof = /** @type {const} */ ({
     ordinaryNestedFunctionBodiesKeepTheirIndependentOwners: () => {
         const source = fixture().fn
         const target = /** @type {const} */ ({ kind: 'function', index: 0 })
-        const self = id(), local = id()
+        const self = id(24), local = id(25)
         /** @type {Value} */
         const value = ['function', { target, parameters: [], rest: null, self, captures: [],
             body: block(['return', target, ref(self)], [

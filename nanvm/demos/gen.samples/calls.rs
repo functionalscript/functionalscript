@@ -26,6 +26,6 @@ pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
                 let _b16: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::dot(_b1352.clone(), f64_any(0x0)).end())?].to_array().to_any()))?;
                 (Any::call(_b16.clone(), [f64_any(0x4024000000000000)].to_array().to_any()))?
             }, (Any::dot(A::frame(_self)[1].clone(), string_any("m")).end_call(&A::frame(_self)[2], || spread_array([spread_item([(Any::dot(_b1352.clone(), f64_any(0x0)).end())?, f64_any(0x4010000000000000)].to_array().to_any())?, value_item(f64_any(0x4014000000000000))])))?].to_array().to_any())
-        }, 0, [_b7.clone(), _b12.clone(), runtime.clone()].to_array(), Some("(...$2)=>[(()=>{const $3=$0($2[0]);return $3(10);})(),$1.m(...[$2[0],4],5)]")).to_any()
+        }, 0, [_b7.clone(), _b12.clone(), runtime.clone()].to_array(), Some("(...$2)=>[$0($2[0])(10),$1.m(...[$2[0],4],5)]")).to_any()
     })].to_object().to_any())
 }

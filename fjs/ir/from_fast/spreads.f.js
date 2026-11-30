@@ -3,11 +3,12 @@
  * spread arrays, strings and objects into array literals, object literals
  * and the arguments of calls, and functions with rest parameters, which a
  * program inlines where it calls one and lifts where it makes one as a
- * value. Each export takes and answers values of every kind, so its type
- * here is `any`, as the lowering types it. The [host proof](./proof.mjs)
- * lowers this text as [closures.f.js](./closures.f.js) is lowered, and
- * runs it as WASM against the functions themselves on values of every
- * kind.
+ * value, and array patterns, which read an array as it is and copy the
+ * items of anything else. Each export takes and answers values of every
+ * kind, so its type here is `any`, as the lowering types it. The
+ * [host proof](./proof.mjs) lowers this text as
+ * [closures.f.js](./closures.f.js) is lowered, and runs it as WASM against
+ * the functions themselves on values of every kind.
  *
  * @module
  */
@@ -67,4 +68,13 @@ export const restCaptured = a => {
     /** @type {(...r: readonly any[]) => () => any} */
     const g = (...r) => () => [a, ...r]
     return g(a, 2)()
+}
+
+/** @type {(p: any) => any} */
+export const swapped = ([a, b]) => [b, a]
+
+/** @type {(x: any) => any} */
+export const second = x => {
+    const [, b] = x
+    return b
 }

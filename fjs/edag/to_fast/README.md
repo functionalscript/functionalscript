@@ -107,7 +107,7 @@ observable identity and evaluation behavior but can add required graph anchors;
 it does not extend the raw graph/hash round-trip domain.
 
 The exact graph round-trip domain uses canonical capture layouts and canonical
-binding reads. FAST references use binding object identity, and `fromFast`
+binding reads. FAST references name bindings by number, and `fromFast`
 constructs one `arg`, `rest`, `frame` or `self` read node per binding identity.
 Graphs with separate equal read nodes therefore acquire canonical sharing and
 can change graph bytes and hashes. A tagged undefined primitive becomes a fresh

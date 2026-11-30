@@ -1,9 +1,9 @@
 /** @import { Block, Function as FastFunction, Value } from '../../types.ts' */
 
 import { assert, assertEq, assertStructurallySame } from '../../../../asserts/module.f.js'
-import { _tailRegion } from './module.f.js'
+import { _tailPrefix, _tailRegion } from './module.f.js'
 
-const binding = /** @type {const} */ ({ index: 0 })
+const binding = 0
 
 export const proof = {
     returnedBlocksKeepTheirExistingRegion: () => {
@@ -61,8 +61,10 @@ export const proof = {
         assertEq(after[3], 'required')
         assertEq(before[2], first)
         assertEq(after[2], second)
-        assertEq(before[1].index, 7)
-        assertEq(after[1].index, 7)
+        assertEq(before[1], 7)
+        assertEq(after[1], 8)
+        assertEq(_tailPrefix(source), 2)
+        for (const value of /** @type {readonly Value[]} */ ([7, last, first, [',', []], [',', [last]]])) { assertEq(_tailPrefix(value), 0) }
         assert(before[1] !== after[1])
         assert(region.block.exit[0] === 'yield')
         assertEq(region.block.exit[1].length, 1)
@@ -71,7 +73,7 @@ export const proof = {
         assert(next.kind === 'block')
         const definition = next.block.statements[0]
         assert(definition[0] === 'define')
-        assertEq(definition[1].index, 0)
+        assertEq(definition[1], 0)
         assert(definition[1] !== before[1])
         const singleton = _tailRegion([',', [last]])
         assert(singleton.kind === 'block')

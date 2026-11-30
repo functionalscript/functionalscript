@@ -13,19 +13,19 @@ import { normalizeLazyReturns, normalizeMemo } from './module.f.js'
 const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
 const nestedOwner = /** @type {const} */ ({ kind: 'function', index: 1 })
 const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-const self = /** @type {const} */ ({ index: 0 })
-const n = /** @type {const} */ ({ index: 1 })
-const accumulator = /** @type {const} */ ({ index: 2 })
-const rest = /** @type {const} */ ({ index: 3 })
-const lazy = /** @type {const} */ ({ index: 4 })
-const output = /** @type {const} */ ({ index: 5 })
-const alias = /** @type {const} */ ({ index: 6 })
-const nextAlias = /** @type {const} */ ({ index: 7 })
-const prerequisite = /** @type {const} */ ({ index: 8 })
-const local = /** @type {const} */ ({ index: 9 })
-const capture = /** @type {const} */ ({ index: 10 })
-const closure = /** @type {const} */ ({ index: 11 })
-const unused = /** @type {const} */ ({ index: 12 })
+const self = 0
+const n = 1
+const accumulator = 2
+const rest = 3
+const lazy = 4
+const output = 5
+const alias = 6
+const nextAlias = 7
+const prerequisite = 8
+const local = 9
+const capture = 10
+const closure = 11
+const unused = 12
 
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]

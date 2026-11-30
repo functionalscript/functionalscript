@@ -45,10 +45,10 @@ export const proof = {
     bindings: {
         empty: () => {
             assertStructurallySame(analyzeBindings({ target: { kind: 'function', index: 0 }, bindings: [], events: [] }), [])
-            assertStructurallySame(analyzeBindings({ target: { kind: 'function', index: 0 }, bindings: [], events: [['read', { index: 0 }]] }), [])
+            assertStructurallySame(analyzeBindings({ target: { kind: 'function', index: 0 }, bindings: [], events: [['read', 0]] }), [])
         },
         wideCaptures: () => {
-            const ids = generate(20_000, index => ({ index }))
+            const ids = generate(20_000, index => index)
             const outer = /** @type {const} */ ({ kind: 'function', index: 0 })
             const first = /** @type {const} */ ({ kind: 'function', index: 1 })
             const second = /** @type {const} */ ({ kind: 'function', index: 1 })
@@ -67,13 +67,13 @@ export const proof = {
         },
         /** Locals, parameters and expanded patterns share exactly one write rule. */
         wholeScope: () => {
-            const a = { index: 0 }
-            const b = { index: 1 }
-            const parameter = { index: 2 }
-            const pattern = { index: 3 }
-            const snapshot = { index: 4 }
+            const a = 5
+            const b = 1
+            const parameter = 2
+            const pattern = 3
+            const snapshot = 4
             // Equal diagnostic indices do not merge two binding identities.
-            const innerLocal = { index: 0 }
+            const innerLocal = 6
             const outer = /** @type {const} */ ({ kind: 'function', index: 0 })
             const inner = /** @type {const} */ ({ kind: 'function', index: 1 })
             const deepest = /** @type {const} */ ({ kind: 'function', index: 2 })
@@ -175,7 +175,7 @@ export const proof = {
     },
     wideObject: () => {
         const width = 20_000
-        const shared = { index: 0 }
+        const shared = 0
         /** @type {readonly Entry<typeof shared>[]} */
         const entries = generate(width, index => index % 2 === 0 ? [':', shared, shared] : ['...', shared])
         const mapped = mapOperator((value, index) => /** @type {const} */ ([value, index]))(['object', entries])

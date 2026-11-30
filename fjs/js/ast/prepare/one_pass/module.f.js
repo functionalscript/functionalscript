@@ -39,9 +39,11 @@ const terminatingGuards = body => {
  * The invocation resolver restores visible backedges as reads of its fresh
  * self binding; such a read prevents recovery. Hidden transfer regions are
  * outside the immutable profile, so they retain their original loop owner.
- * @type {(fn: FastFunction, guardsOnly?: boolean) => FastFunction}
+ * The one binding a recovered join makes is numbered from `next`
+ * ({@link _immutableJoin}).
+ * @type {(fn: FastFunction, guardsOnly?: boolean, next?: number) => FastFunction}
  */
-export const _recoverOnePassJoin = (fn, guardsOnly = false) => {
+export const _recoverOnePassJoin = (fn, guardsOnly = false, next = 0) => {
     if (fn.self !== null) { return fn }
     const loop = invocationRootOf(fn)
     if (loop === null) { return fn }
@@ -61,7 +63,7 @@ export const _recoverOnePassJoin = (fn, guardsOnly = false) => {
         statements: [...prefix, ...snapshots, ...restored.body.statements.slice(prefix.length + snapshots.length)],
         exit: restored.body.exit,
     } }
-    const joined = _immutableJoin(candidate)
+    const joined = _immutableJoin(candidate, next)
     if (joined === candidate) { return fn }
     if (guardsOnly && !terminatingGuards(joined.body)) { return fn }
     const lifted = joined.body.statements.slice(prefix.length).flatMap(statement => statement[0] === 'define' ? [statement[1]] : [])

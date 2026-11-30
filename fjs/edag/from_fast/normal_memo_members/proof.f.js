@@ -13,7 +13,7 @@ import { requiredFunction, failed, evaluate, failure, flat, throwingRuntime } fr
 
 /** Demand one normal recipe through repeated loop operands. @type {(initializer: Value, use: (lazy: BindingId) => Value, observe?: (lazy: BindingId, loop: Loop) => Value, limit?: Value, selected?: Value) => Exp} */
 export const _acrossLoop = (initializer, use, observe = (_, loop) => collectedMemo(ref(loop.results[0])), limit = 2, selected = true) => {
-    const lazy = id(0), loop = collectingMemo(use(lazy), limit, selected)
+    const lazy = id(10_000_033), loop = collectingMemo(use(lazy), limit, selected)
     return fromFast(result(observe(lazy, loop), [['define', lazy, initializer, 'lazy'], ['loop', loop]]))
 }
 
@@ -41,7 +41,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     optionalCallableAndArgumentsShareTheirNormalCells: () => {
-        const argument = id(0)
+        const argument = id(34)
         const callable = /** @type {Value} */ (['function', requiredFunction(ref(argument), [argument])])
         assertStructurallySame(evaluate(_acrossLoop(callable, lazy => ['?.()', ref(lazy), [9]], (lazy, loop) => ['array', [
             collectedMemo(ref(loop.results[0]), 1), collectedMemo(ref(loop.results[0])), ['===', ref(lazy), ref(lazy)],
@@ -62,7 +62,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(_acrossLoop(['+', 0, 1], lazy => ['?.', 'abcd', 'slice', ['|()', [ref(lazy)]]])), 'bcd')
     },
     ownMemberAndWrappedNormalCalleeKeepArgumentSharing: () => {
-        const argument = id(0)
+        const argument = id(35)
         const object = /** @type {Value} */ (['object', [[':', 'method', ['function', requiredFunction(ref(argument), [argument])]]]])
         const values = /** @type {readonly ((lazy: BindingId) => Value)[]} */ ([
             lazy => ['.', object, 'method', ['|()', [ref(lazy)]]],
@@ -80,7 +80,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     lookupAndKeyConversionFailuresRemainReached: () => {
-        const argument = id(0)
+        const argument = id(36)
         const callable = /** @type {Value} */ (['function', requiredFunction(ref(argument), [argument])])
         const badKey = /** @type {Value} */ (['object', [[':', 'valueOf', ['function', {
             ...requiredFunction(0), body: body(['throw', 'key conversion']),
@@ -90,7 +90,7 @@ export const proof = /** @type {const} */ ({
         assertEq(failure(_acrossLoop(['array', [4]], lazy => ['.', 'abcd', 'slice', ['|()', [ref(lazy)]]]), throwingRuntime), 'lookup')
     },
     onlyNullishCallablesSkipNormalDemandArguments: () => {
-        const argument = id(0), callable = /** @type {Value} */ (['function', requiredFunction(ref(argument), [argument])])
+        const argument = id(37), callable = /** @type {Value} */ (['function', requiredFunction(ref(argument), [argument])])
         assertEq(failure(_acrossLoop(failed('reached argument'), lazy => ['?.()', callable, [ref(lazy)]])), 'reached argument')
         for (const value of /** @type {readonly Value[]} */ ([0, false, ''])) {
             failure(_acrossLoop(['array', [4]], lazy => ['?.()', value, [ref(lazy)]]))
@@ -98,7 +98,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     optionalMemberSpreadsSkipOrExpandAtTheirReachedPosition: () => {
-        const rest = id(0)
+        const rest = id(38)
         const callable = /** @type {Value} */ (['function', { ...requiredFunction(ref(rest)), rest }])
         const receiver = /** @type {Value} */ (['object', [[':', 'method', callable]]])
         const value = evaluate(_acrossLoop(['array', [['array', [4]]]], lazy => ['.', receiver, 'method', ['|?.()', [0, ['...', ref(lazy)], 9]]], (lazy, loop) => ['array', [
@@ -116,9 +116,9 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(evaluate(_acrossLoop(failed('unselected demand'), lazy => ['?.', ref(lazy), 'length'], (_, loop) => ref(loop.results[0]), 2, false)), [[null, null], null])
     },
     sequentialHelpersAndCallerShareTheMemberValue: () => {
-        const lazy = id(0)
+        const lazy = id(39)
         const first = collectingMemo(['?.', ref(lazy), 0], 2)
-        const second = collectingMemo(['.', ref(lazy), 'at', ['|()', [0]]], 2)
+        const second = collectingMemo(['.', ref(lazy), 'at', ['|()', [0]]], 2, true, 2_000)
         const value = evaluate(fromFast(result(['array', [
             collectedMemo(ref(first.results[0])), collectedMemo(ref(second.results[0])), ['.', ref(lazy), 0],
         ]], [['define', lazy, ['array', [['array', [4]]]], 'lazy'], ['loop', first], ['loop', second]])))
@@ -128,7 +128,7 @@ export const proof = /** @type {const} */ ({
         assertEq(value[0], value[2])
     },
     nestedIterationCellsKeepCapturedValuesAndResetFresh: () => {
-        const count = id(0), saved = id(0), local = id(0), output = id(0), captured = id(0)
+        const count = id(40), saved = id(41), local = id(42), output = id(43), captured = id(44)
         const outer = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const inner = collectingMemo(['?.', ref(local), 0], 2)
         const getter = /** @type {Value} */ (['function', { ...requiredFunction(ref(captured)),
@@ -151,9 +151,9 @@ export const proof = /** @type {const} */ ({
         assert(value[0] !== value[1])
     },
     recipeLocalMembersKeepBorrowedPrerequisites: () => {
-        const caller = id(0), selected = id(0), local = id(0)
+        const caller = id(45), selected = id(46), local = id(47)
         const inner = collectingMemo(['?.', ref(local), 0], 2)
-        const outer = collectingMemo(['?.', ref(selected), 0], 2)
+        const outer = collectingMemo(['?.', ref(selected), 0], 2, true, 2_010)
         const initializer = /** @type {Value} */ (['block', result(ref(local), [['define', local, ['array', [ref(caller)]], 'lazy'], ['loop', inner]])])
         const value = evaluate(fromFast(result(['array', [
             ref(selected), ref(selected), ref(caller), collectedMemo(ref(outer.results[0])),
@@ -165,7 +165,7 @@ export const proof = /** @type {const} */ ({
         assertEq(value[2], value[3])
     },
     functionMetadataAndNormalSharingSurviveSevenGraphs: () => {
-        const argument = id(0), rest = id(0), self = id(0), captured = id(0), lazy = id(0)
+        const argument = id(48), rest = id(49), self = id(50), captured = id(51), lazy = id(52)
         const loop = collectingMemo(['?.', ref(lazy), 0], 2)
         const fn = /** @type {FastFunction} */ ({ target, parameters: [argument], rest, self,
             captures: [{ binding: captured, value: ['array', [4]] }],

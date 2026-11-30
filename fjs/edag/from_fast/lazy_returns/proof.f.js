@@ -15,7 +15,7 @@ import { staticRuntime } from '../native_returns/proof.f.js'
 
 /** @type {(initializer: Value, consume: (binding: BindingId) => Block, parameters?: readonly BindingId[]) => FastFunction} */
 export const _deferred = (initializer, consume, parameters = []) => {
-    const lazy = id(0)
+    const lazy = id(6_000_033)
     const consumed = consume(lazy)
     return { target, parameters, rest: null, self: null, captures: [],
         body: { ...consumed, statements: [['define', lazy, initializer, 'lazy'], ...consumed.statements] } }
@@ -23,13 +23,13 @@ export const _deferred = (initializer, consume, parameters = []) => {
 
 export const proof = /** @type {const} */ ({
     computedObjectKeyConversionPrecedesLazyValueDemand: () => {
-        const stop = id(0)
+        const stop = id(34)
         const keyOwner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const key = /** @type {Value} */ (['object', [[':', 'toString', ['function', {
             target: keyOwner, parameters: [], rest: null, self: null, captures: [], body: body(['throw', 'key conversion']),
         }]]]])
         for (const prerequisite of /** @type {const} */ ([false, true])) {
-            const dependent = id(0)
+            const dependent = id(35)
             for (const spread of /** @type {const} */ ([false, true])) {
                 const fn = _deferred(mixed(ref(stop), 9), lazy => body(['return', target, ['object', [
                     ...spread ? [/** @type {const} */ (['...', ['object', []]])] : [], [':', key, ref(prerequisite ? dependent : lazy)],
@@ -41,7 +41,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     returningObjectKeyDemandSkipsItsValueAndLaterEntries: () => {
-        const stop = id(0)
+        const stop = id(36)
         const suffix = failed('after key demand')
         for (const atValue of /** @type {const} */ ([false, true])) {
             const fn = _deferred(mixed(ref(stop), 'normal'), lazy => body(['return', target, ['object', [
@@ -52,7 +52,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     convertedObjectKeyRetainsSharedNormalPayload: () => {
-        const stop = id(0), output = id(0)
+        const stop = id(37), output = id(38)
         const keyOwner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const key = /** @type {Value} */ (['object', [[':', 'toString', ['function', {
             target: keyOwner, parameters: [], rest: null, self: null, captures: [], body: body(['return', keyOwner, 'converted']),
@@ -67,7 +67,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(fn, [true])), 7)
     },
     initializerOwnedLoopLocalCell: () => {
-        const inner = id(0), output = id(0)
+        const inner = id(39), output = id(40)
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [], initial: [], results: [output],
             body: body(['break', loopTarget, [ref(inner)]], [['define', inner, escape(), 'lazy']]),
@@ -81,7 +81,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     selectedFirstDemandReturnsBeforeConsumerAndSuffix: () => {
-        const reached = id(0), output = id(0), tail = id(0)
+        const reached = id(41), output = id(42), tail = id(43)
         const fn = _deferred(escape(), lazy => body(['return', target, 9], [
             ['if', [], ref(reached), body(['yield', []], [
                 ['define', output, ['array', [ref(lazy), failed('skipped consumer')]], 'required'],
@@ -92,14 +92,14 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(fn, [true])), 7)
     },
     declarationDoesNotMoveReturnBeforeReachedPrefix: () => {
-        const prefix = id(0)
+        const prefix = id(44)
         const fn = _deferred(escape(), lazy => body(['return', target, ref(lazy)], [
             ['define', prefix, failed('before demand'), 'required'],
         ]))
         assertEq(failure(calledFunction(fn)), 'before demand')
     },
     initializerPrefixRunsBeforeItsReturn: () => {
-        const prefix = id(0), unused = id(0)
+        const prefix = id(45), unused = id(46)
         const failing = /** @type {Value} */ (['block', body(['return', target, 7], [
             ['define', prefix, failed('initializer prefix'), 'required'],
         ])])
@@ -110,12 +110,12 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(_deferred(normal, lazy => body(['return', target, ref(lazy)])))), 7)
     },
     successfulDemandCachesAcrossConditionalUses: () => {
-        const stop = id(0), first = id(0), second = id(0)
+        const stop = id(47), first = id(48), second = id(49)
         const fn = _deferred(mixed(ref(stop), ['array', [4]]), lazy => body(['return', target, ['array', [ref(first), ref(second), ref(lazy)]]], [
             ['if', [first], true, result(ref(lazy)), result(null)],
             ['if', [second], false, result(null), result(ref(lazy))],
         ]), [stop])
-        const factory = id(0), left = id(0), right = id(0)
+        const factory = id(50), left = id(51), right = id(52)
         const value = evaluate(fromFast(result(['array', [ref(left), ref(right)]], [
             ['define', factory, ['function', fn], 'required'],
             ['define', left, ['()', ref(factory), [false]], 'required'], ['define', right, ['()', ref(factory), [false]], 'required'],
@@ -143,7 +143,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     prerequisiteAndAliasShareFirstDemand: () => {
-        const stop = id(0), prerequisite = id(0), alias = id(0), dependent = id(0), output = id(0)
+        const stop = id(53), prerequisite = id(54), alias = id(55), dependent = id(56), output = id(57)
         const fn = /** @type {FastFunction} */ ({ target, parameters: [stop], rest: null, self: null, captures: [],
             body: body(['return', target, ['array', [ref(output), ref(alias), ref(prerequisite), ref(dependent)]]], [
                 ['define', prerequisite, mixed(ref(stop), ['array', [4]]), 'lazy'],
@@ -160,7 +160,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(fn, [true])), 7)
     },
     unselectedPrerequisiteIsNotCapturedEagerly: () => {
-        const selected = id(0), bad = id(0), lazy = id(0)
+        const selected = id(58), bad = id(59), lazy = id(60)
         const initializer = /** @type {Value} */ (['if', ref(selected), result(ref(bad)), body(['return', target, 7])])
         const fn = /** @type {FastFunction} */ ({ target, parameters: [selected], rest: null, self: null, captures: [],
             body: body(['return', target, ref(lazy)], [
@@ -170,7 +170,7 @@ export const proof = /** @type {const} */ ({
         assertEq(failure(calledFunction(fn, [true])), 'selected prerequisite')
     },
     recipeLocalLifetimesRemainSharedWithinOneDemand: () => {
-        const stop = id(0), caller = id(0), local = id(0), selected = id(0)
+        const stop = id(61), caller = id(62), local = id(63), selected = id(64)
         const returned = /** @type {Value} */ (['array', [ref(local), ref(local), ref(caller)]])
         const initializer = /** @type {Value} */ (['block', result(['array', [ref(local), ref(local), ref(caller)]], [
             ['define', local, ['array', [ref(caller)]], 'lazy'],
@@ -191,7 +191,7 @@ export const proof = /** @type {const} */ ({
         assertEq(stopped[0][0], stopped[2])
     },
     callerDemandThroughLoopEntryAndTransfer: () => {
-        const stop = id(0), lazy = id(0), count = id(0), held = id(0), output = id(0)
+        const stop = id(65), lazy = id(66), count = id(67), held = id(68), output = id(69)
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [count, held], initial: [0, ref(lazy)], results: [output],
             body: body(['continue', loopTarget, [['+', ref(count), 1], ref(lazy)]], [
@@ -208,7 +208,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(fn, [true])), 7)
     },
     firstDemandInBreakAndContinuePayloads: () => {
-        const stop = id(0), lazy = id(0), count = id(0), held = id(0), output = id(0)
+        const stop = id(70), lazy = id(71), count = id(72), held = id(73), output = id(74)
         for (const kind of /** @type {const} */ (['break', 'continue'])) {
             const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
             const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [count, held], initial: [0, null], results: [output],
@@ -226,7 +226,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     loopDemandIsSkippedUntilItsSelectedIteration: () => {
-        const reached = id(0), lazy = id(0), count = id(0), observed = id(0), output = id(0)
+        const reached = id(75), lazy = id(76), count = id(77), observed = id(78), output = id(79)
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [count], initial: [0], results: [output],
             body: body(['continue', loopTarget, [['+', ref(count), 1]]], [
@@ -241,7 +241,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(fn, [true])), 7)
     },
     iterationDeclarationsHaveFreshMemoAndEscapingCaptures: () => {
-        const count = id(0), lazy = id(0), local = id(0), captured = id(0), dead = id(0), output = id(0)
+        const count = id(80), lazy = id(81), local = id(82), captured = id(83), dead = id(84), output = id(85)
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const getter = /** @type {Value} */ (['function', { target: owner, parameters: [], rest: null, self: null,
             captures: [{ binding: captured, value: ref(local) }], body: body(['return', owner, ['array', [ref(captured), ref(captured)]]]),
@@ -258,7 +258,7 @@ export const proof = /** @type {const} */ ({
             ]) })
         const fn = /** @type {FastFunction} */ ({ target, parameters: [], rest: null, self: null, captures: [],
             body: body(['return', target, ref(output)], [['loop', loop]]) })
-        const factory = id(0), first = id(0), second = id(0)
+        const factory = id(86), first = id(87), second = id(88)
         const value = evaluate(fromFast(result(['array', [['()', ref(first), []], ['()', ref(second), []]]], [
             ['define', factory, ['function', fn], 'required'],
             ['define', first, ['()', ref(factory), []], 'required'], ['define', second, ['()', ref(factory), []], 'required'],
@@ -270,7 +270,7 @@ export const proof = /** @type {const} */ ({
         assert(value[0][0] !== value[1][0])
     },
     selectedOperandDemandRetainsSkipAndPrefixOrder: () => {
-        const selected = id(0)
+        const selected = id(89)
         const fn = _deferred(escape(), lazy => body(['return', target, ['if', ref(selected), result(ref(lazy)), result(9)]]), [selected])
         assertEq(evaluate(calledFunction(fn, [false])), 9)
         assertEq(evaluate(calledFunction(fn, [true])), 7)
@@ -278,7 +278,7 @@ export const proof = /** @type {const} */ ({
         assertEq(failure(calledFunction(_deferred(escape(), lazy => body(['return', target, ['array', [failed('operand prefix'), ref(lazy)]]])))), 'operand prefix')
     },
     nativeReadRemainsAtTheSelectedDemand: () => {
-        const reached = id(0), stop = id(0)
+        const reached = id(90), stop = id(91)
         const initializer = /** @type {Value} */ (['()', ['Number.isInteger'], [mixed(ref(stop), 9)]])
         const fn = _deferred(initializer, lazy => body(['return', target, ['if', ref(reached), result(ref(lazy)), result(3)]]), [reached, stop])
         const throwingRead = staticRuntime(['throw', 'demand static read'])
@@ -290,7 +290,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(fn, [true, false]), staticRuntime(['=>', 1, [], ['arg', 0]])), 9)
     },
     nestedFunctionKeepsItsOwnReturnBoundary: () => {
-        const outerLazy = id(0), nestedLazy = id(0), nested = id(0)
+        const outerLazy = id(92), nestedLazy = id(93), nested = id(94)
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const inner = /** @type {FastFunction} */ ({ target: owner, parameters: [], rest: null, self: null, captures: [],
             body: body(['return', owner, ['array', [ref(nestedLazy), failed('skipped nested consumer')]]], [
@@ -303,7 +303,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(evaluate(calledFunction(fn)), [3, 9])
     },
     firstCaptureDemandKeepsTheConstructingOwner: () => {
-        const stop = id(0), captured = id(0)
+        const stop = id(95), captured = id(96)
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const fn = _deferred(mixed(ref(stop), 3), lazy => body(['return', target, ['()', ['function', {
             target: owner, parameters: [], rest: null, self: null,
@@ -313,7 +313,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(fn, [true])), 7)
     },
     metadataAndStableRoundTrips: () => {
-        const stop = id(0), argument = id(0), rest = id(0), self = id(0), captured = id(0), lazy = id(0)
+        const stop = id(97), argument = id(98), rest = id(99), self = id(100), captured = id(101), lazy = id(102)
         const returned = /** @type {Value} */ (['array', [ref(captured), ref(captured), ref(rest)]])
         const fn = /** @type {FastFunction} */ ({ target, parameters: [stop, argument], rest, self,
             captures: [{ binding: captured, value: ['array', [4]] }],
@@ -340,7 +340,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     noReturnInitializerKeepsSyntaxIdentity: () => {
-        const lazy = id(0)
+        const lazy = id(103)
         const source = body(['return', target, ref(lazy)], [['define', lazy, ['array', [4]], 'lazy']])
         assertEq(liftReturns(source, target), source)
     },
@@ -350,7 +350,7 @@ export const proof = /** @type {const} */ ({
             calledFunction(_deferred(['block', body(['return', foreign, 7])], lazy => body(['return', target, ref(lazy)])))
         },
         demandCannotEscapeToEnclosingLoop: () => {
-            const lazy = id(0), output = id(0), observed = id(0)
+            const lazy = id(104), output = id(105), observed = id(106)
             const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
             const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [], initial: [], results: [output],
                 body: body(['break', loopTarget, [9]], [

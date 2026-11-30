@@ -18,6 +18,7 @@ import { assertNotNullish } from '../../../asserts/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { fromValues, has } from '../../../types/set/module.f.js'
 import { freeLoopBindings } from '../../../js/ast/control/module.f.js'
+import { after } from '../../../js/ast/unique/module.f.js'
 
 /**
  * Pack owning statement transfers without crossing value operands or ordinary
@@ -151,21 +152,27 @@ export const scalarHelper = loop => {
     }
 }
 
+/** How many bindings {@link aggregateHelper} makes: its argument, its state and its result. @type {number} */
+export const aggregateWidth = 3
+
 /**
  * A normal-exit helper with one state array, regardless of the declared state
  * arity. Its canonical invocation loop uses the ordinary root resolver. Each
  * continue packages simultaneous next values; each break packages the declared
- * results, including zero or one. Source bindings and helper identities remain
- * separate even when their presentation indices coincide. State-slot reads are
+ * results, including zero or one. State-slot reads are
  * established at iteration entry, so nested helpers capture the current values
  * without turning a source lazy initializer into an eager capture.
- * @type {(loop: Loop) => FastFunction}
+ *
+ * The helper's argument, state and result are bindings of its own, numbered
+ * `next` and the two after it ({@link aggregateWidth}): by default after
+ * every binding the loop declares or reads.
+ * @type {(loop: Loop, next?: number) => FastFunction}
  */
-export const aggregateHelper = loop => {
+export const aggregateHelper = (loop, next = after({ statements: [['loop', loop]], exit: ['yield', []] })) => {
     const target = /** @type {const} */ ({ kind: 'function', index: loop.target.index })
-    const argument = /** @type {const} */ ({ index: loop.target.index })
-    const state = /** @type {const} */ ({ index: loop.target.index })
-    const result = /** @type {const} */ ({ index: loop.target.index })
+    const argument = next
+    const state = next + 1
+    const result = next + 2
     const body = aggregateBody(loop)
     return {
         target,

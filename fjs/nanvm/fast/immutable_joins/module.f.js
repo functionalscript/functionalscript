@@ -26,9 +26,9 @@ export const path = /** @type {const} */ ('nanvm/harness/gen.fast/immutable_join
 const operation = () => {
     const target = /** @type {const} */ ({ kind: 'function', index: 0 })
     const nested = /** @type {const} */ ({ kind: 'function', index: 0 })
-    const input = /** @type {const} */ ({ index: 0 })
-    const allocation = /** @type {const} */ ({ index: 0 })
-    const held = /** @type {const} */ ({ index: 0 })
+    const input = 0
+    const allocation = 1
+    const held = 2
     return { target, parameters: [input], rest: null, self: null, captures: [], body: {
         statements: [['define', allocation, ['array', [['ref', input]]], 'required']],
         exit: ['return', target, ['array', [
@@ -67,9 +67,9 @@ const graphFunction = fn => ['block', fromAnalysis(unwrap(identityAnalysis(fromF
  */
 const tailSum = () => {
     const target = /** @type {const} */ ({ kind: 'function', index: 0 })
-    const self = /** @type {const} */ ({ index: 0 })
-    const n = /** @type {const} */ ({ index: 0 })
-    const total = /** @type {const} */ ({ index: 0 })
+    const self = 0
+    const n = 1
+    const total = 2
     return { target, parameters: [n, total], rest: null, self, captures: [], body: {
         statements: [], exit: ['return', target, ['if', ['>', ['ref', n], 0],
             { statements: [], exit: ['yield', [['()', ['ref', self], [['-', ['ref', n], 1], ['+', ['ref', total], 1]]]]] },

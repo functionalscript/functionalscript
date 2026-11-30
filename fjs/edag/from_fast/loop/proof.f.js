@@ -6,14 +6,15 @@
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
-import { aggregateHelper, invocationAliases, namesBinding, readsEntryParameters, rootLoopOf, scalarHelper } from './module.f.js'
+import { aggregateHelper, aggregateWidth, invocationAliases, namesBinding, readsEntryParameters, rootLoopOf, scalarHelper } from './module.f.js'
+import { after, collisions } from '../../../js/ast/unique/module.f.js'
 import { dedup } from '../../../types/array/module.f.js'
 
-const parameter = { index: 0 }
-const state = { index: 1 }
-const result = { index: 2 }
-const alias = { index: 3 }
-const other = { index: 4 }
+const parameter = 0
+const state = 1
+const result = 2
+const alias = 3
+const other = 4
 const target = /** @type {const} */ ({ kind: 'function', index: 0 })
 const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
 
@@ -44,8 +45,8 @@ export const proof = {
         const value = { ...fn({ statements: [], exit: ['yield', []] }), parameters: [parameter, state], self: other, captures: [{ binding: result, value: 1 }] }
         assertStructurallySame(invocationAliases(value, [
             ['define', alias, ['ref', state], 'lazy'],
-            ['define', { index: 5 }, ['ref', result], 'lazy'],
-            ['define', { index: 6 }, ['ref', other], 'lazy'],
+            ['define', 5, ['ref', result], 'lazy'],
+            ['define', 6, ['ref', other], 'lazy'],
         ]), [[parameter], [state, alias]])
         assertStructurallySame(invocationAliases({ ...value, parameters: [] }, []), [])
     },
@@ -65,15 +66,16 @@ export const proof = {
         assert(rootLoopOf(helper) !== null)
     },
     aggregateHelper: () => {
-        // Presentation indices deliberately coincide; the state, invocation
-        // input, result and captures keep separate resolved identities.
-        const first = /** @type {const} */ ({ index: 0 })
-        const second = /** @type {const} */ ({ index: 0 })
-        const local = /** @type {const} */ ({ index: 0 })
+        // The source's indices coincide, as a proof's fixture may; the
+        // helper's invocation input, state and result are bindings of its
+        // own, numbered from where the caller says.
+        const first = 5
+        const second = 6
+        const local = 7
         const definition = /** @type {const} */ (['define', local, ['array', [['ref', second], ['ref', state], ['ref', first], ['ref', second]]], 'required'])
         const source = /** @type {Loop} */ ({ ...loop, parameters: [state, alias], initial: [1, 2], results: [result, other],
             body: { statements: [definition], exit: ['break', loopTarget, [['ref', local], ['ref', alias]]] } })
-        const helper = aggregateHelper(source)
+        const helper = aggregateHelper(source, 0x100)
         const packed = rootLoopOf(helper)
         assert(packed !== null)
         assertEq(helper.parameters.length, 1)
@@ -85,8 +87,9 @@ export const proof = {
         assertEq(packed.results.length, 1)
         const identities = /** @type {const} */ ([helper.parameters[0], packed.parameters[0], packed.results[0]])
         assertEq(dedup(identities).length, 3)
+        assertStructurallySame(identities.map(identity => identity), [0x100, 0x101, 0x102])
+        assertEq(aggregateWidth, 3)
         for (const identity of identities) {
-            assertEq(identity.index, loopTarget.index)
             assert(!source.parameters.includes(identity))
             assert(!source.results.includes(identity))
         }
@@ -101,15 +104,33 @@ export const proof = {
         ])
         assertEq(packed.body.statements[2], definition)
         assertStructurallySame(packed.body.exit, ['break', loopTarget, [['array', [['ref', local], ['ref', alias]]]]])
+        // by default after every binding the loop declares or reads
         const another = aggregateHelper(source)
         assert(another.target !== helper.target)
         assert(another.parameters[0] !== helper.parameters[0])
+        assertEq(another.parameters[0], after({ statements: [['loop', source]], exit: ['yield', []] }))
+    },
+    // A loop whose bindings are apart gets a helper whose own three are
+    // apart from them and from each other; numbered from a number the loop
+    // already has, as the helper once copied one, they collide.
+    helperBindingsAreItsOwn: () => {
+        const outer = 0
+        const count = 1
+        const total = 2
+        const sum = 3
+        const local = 4
+        const source = /** @type {Loop} */ ({ target: loopTarget, parameters: [count, total], initial: [0, 0], results: [sum],
+            body: { statements: [['define', local, ['+', ['ref', count], ['ref', outer]], 'required']], exit: ['break', loopTarget, [['ref', local]]] } })
+        const helper = aggregateHelper(source)
+        assertStructurallySame(collisions(['function', helper]), [])
+        assertStructurallySame([helper.parameters[0], ...(rootLoopOf(helper)?.parameters ?? []).map(binding => binding)], [5, 6])
+        assertStructurallySame(collisions(['function', aggregateHelper(source, 1)]), [1, 2])
     },
     aggregateResultSignatures: () => {
         // Every normal result is an aggregate, including zero and one result;
         // the state and result signatures are independent.
         for (const values of /** @type {readonly (readonly Value[])[]} */ ([[], [7], [1, ['array', [2]], 3]])) {
-            const source = /** @type {Loop} */ ({ ...loop, parameters: [], initial: [], results: values.map((_, index) => ({ index })),
+            const source = /** @type {Loop} */ ({ ...loop, parameters: [], initial: [], results: values.map((_, index) => index),
                 body: { statements: [], exit: ['break', loopTarget, values] } })
             const helper = aggregateHelper(source)
             const packed = rootLoopOf(helper)
@@ -137,7 +158,7 @@ export const proof = {
         assertStructurallySame(nested.exit, ['break', loopTarget, [['array', []]]])
     },
     aggregateStatementRegions: () => {
-        const local = /** @type {const} */ ({ index: 5 })
+        const local = 5
         const nestedTarget = /** @type {const} */ ({ kind: 'function', index: 0 })
         const nested = /** @type {Value} */ (['function', { target: nestedTarget, parameters: [], rest: null, self: null, captures: [],
             body: { statements: [], exit: ['return', nestedTarget, 9] } }])
@@ -215,15 +236,15 @@ export const proof = {
         assertEq(rootLoopOf(root(pair)), null)
         assertEq(rootLoopOf(root({ ...loop, parameters: [], initial: [] })), null)
         assertEq(rootLoopOf(root({ ...loop, results: [result, other] })), null)
-        for (const value of /** @type {readonly Value[]} */ ([0, ['array', []], ['ref', other], ['ref', { index: parameter.index }]])) {
+        for (const value of /** @type {readonly Value[]} */ ([0, ['array', []], ['ref', other], ['ref', parameter + 1_000]])) {
             assertEq(rootLoopOf(root({ ...loop, initial: [value] })), null)
         }
     },
     establishedAliases: () => {
-        const self = { index: 5 }
-        const selfAlias = { index: 6 }
-        const captureAlias = { index: 7 }
-        const captureAliasAgain = { index: 8 }
+        const self = 5
+        const selfAlias = 6
+        const captureAlias = 7
+        const captureAliasAgain = 8
         const value = {
             ...fn({
                 statements: [

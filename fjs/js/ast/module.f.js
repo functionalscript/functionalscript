@@ -7,16 +7,16 @@
  *
  * @import { Binding, BindingId, BindingEvent, BindingScope, Entry, FunctionTarget, Item, Key, Operator, Step } from './types.ts'
  * @import { List, Result as ListResult } from '../../types/list/types.ts'
- * @import { RefMap } from '../../types/ref_map/types.ts'
+ * @import { PersistentMap } from '../../types/map/types.ts'
  */
 
 import { concat, next, reverse } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
-import { empty as noPositions } from '../../types/ref_map/module.f.js'
+import { empty as noPositions, mapGet, mapSet } from '../../types/map/module.f.js'
 import { fromValues, values as setValues } from '../../types/set/module.f.js'
 
-/** Store a declaration's position under its reference identity. @type {(positions: RefMap, declaration: { readonly id: BindingId }, position: number) => RefMap} */
-const indexDeclaration = (positions, { id }, position) => positions(id, position)[1]
+/** Store a declaration's position under its binding. @type {(positions: PersistentMap<BindingId, number>, declaration: { readonly id: BindingId }, position: number) => PersistentMap<BindingId, number>} */
+const indexDeclaration = (positions, { id }, position) => mapSet(positions, id, position)
 
 /**
  * Reassignment and nested references over the complete expanded source scope.
@@ -61,7 +61,7 @@ export const analyzeBindings = root => {
     // Stable grouping keeps each binding's source reference order. References
     // to declarations outside this scope sort after every declaration here.
     const grouped = toArray(reverse(references)).map(reference => ({
-        ...reference, position: /** @type {number | undefined} */ (positions(reference.id)[0]) ?? ordered.length,
+        ...reference, position: mapGet(positions, reference.id) ?? ordered.length,
     })).toSorted((a, b) => a.position - b.position)
     let cursor = 0
     /** @type {List<Binding>} */

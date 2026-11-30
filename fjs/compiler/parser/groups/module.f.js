@@ -9,25 +9,29 @@
  * @import { Result } from '../../../types/result/types.ts'
  * @import { ParseError } from '../types.ts'
  * @import { Const, Let } from '../syntax/types.ts'
+ * @import { ModuleTokenWithMetadata } from '../../tokenizer/types.ts'
  * @import { _FunctionRun, _Plan, _Ref, _Scope } from '../scope/types.ts'
  */
 import { empty, setReplace } from '../../../types/ordered_map/module.f.js'
 import { ok, error } from '../../../types/result/module.f.js'
 import { nameOf } from '../syntax/module.f.js'
 import { isFunctionGroup } from '../../../edag/group/module.f.js'
-import { _sourceBinding } from '../scope/module.f.js'
+import { sourceBinding } from '../../../js/ast/sugar/pattern/module.f.js'
 
-/** @type {(declaration: Const | Let) => string | null} */
+/** The name token of a named function declaration. @type {(declaration: Const | Let) => ModuleTokenWithMetadata | null} */
 export const functionName = declaration => declaration.target[0] === 'name' && declaration.value?.[0] === '=>'
-    ? nameOf(declaration.target[1]) : null
+    ? declaration.target[1] : null
 
 /** Save a member's resolved dependencies on other declarations in its run. @type {(outer: _Scope, fn: _Scope) => _Scope} */
 export const memberClosed = (outer, fn) => {
     const run = outer.run
     if (run === undefined || fn.selfBinding === null) { return outer }
-    const from = fn.selfBinding.index
-    const edges = fn.captures.flatMap(({ id, refusal }) => run.ids[Number(id.index)] === id
-        ? [{ from, to: id.index, metadata: refusal.metadata }] : [])
+    // a member is known by its place in the run, not by its number
+    const from = run.ids.indexOf(fn.selfBinding)
+    const edges = fn.captures.flatMap(({ id, refusal }) => {
+        const to = run.ids.indexOf(id)
+        return to === -1 ? [] : [{ from, to, metadata: refusal.metadata }]
+    })
     return { ...outer, run: { ...run, edges: [...run.edges, ...edges] } }
 }
 
@@ -58,7 +62,7 @@ const partition = run => {
 /** At a statement boundary, finish the preceding run and reserve identities
  * only for consecutively declared functions. Reservations remain separate
  * from initialized names and ordinary duplicate-name checks.
- * @type {(scope: _Scope, index: number, nameAt: (index: number) => string | null) => Result<_Scope, ParseError>}
+ * @type {(scope: _Scope, index: number, nameAt: (index: number) => ModuleTokenWithMetadata | null) => Result<_Scope, ParseError>}
  */
 export const scopeAt = (scope, index, nameAt) => {
     const previous = scope.run
@@ -76,8 +80,8 @@ export const scopeAt = (scope, index, nameAt) => {
     let ids = []
     let end = index
     while (word !== null) {
-        const id = _sourceBinding(end - index)
-        names = setReplace(word)(/** @type {_Ref} */ ({ id, kind: 'own', assignable: false }))(names)
+        const id = sourceBinding(word)
+        names = setReplace(nameOf(word))(/** @type {_Ref} */ ({ id, kind: 'own', assignable: false }))(names)
         ids = [...ids, id]
         end += 1
         word = nameAt(end)

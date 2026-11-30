@@ -14,8 +14,21 @@ import { memo } from '../../../edag/memo/module.f.js'
 import { toData } from '../../../edag/value/to_unknown/module.f.js'
 import { read } from '../../../edag/value/property/module.f.js'
 import runtimeEdag from '../../runtime/gen.edag.js'
-import { normalize } from './module.f.js'
+import { normalize as normalizeModule } from './module.f.js'
+import { collisions, declared } from '../unique/module.f.js'
 import { generate } from '../../../types/array/module.f.js'
+
+/**
+ * Every module a proof here normalizes is checked as it is made: no two of
+ * its bindings have one index, its parameters included.
+ *
+ * @type {typeof normalizeModule}
+ */
+const normalize = (resolved, imports) => {
+    const made = normalizeModule(resolved, imports)
+    assertStructurallySame(collisions(['function', { target: { kind: 'function', index: 0 }, parameters: made.parameters, rest: null, self: null, captures: [], body: made.body }]), [])
+    return made
+}
 
 /** @type {(source: string) => Exp} */
 const graph = source => fromFast(normalize(assertOk(parse('')(source)), []).body)
@@ -44,6 +57,30 @@ const fn = source => {
 }
 
 export const proof = {
+    // One count runs through a normalization: two patterns in one function,
+    // a logical operator, functions inside functions with parameters, and
+    // the versions an assignment in a branch or a loop makes each have an index no
+    // other binding of the module has. `normalize` here checks that; these
+    // are trees with many bindings to tell apart.
+    everyBindingIsItsOwn: () => {
+        /** @type {readonly string[]} */
+        const sources = [
+            'export default ([a, b = 1], { c, ...d }) => [a, b, c, d]',
+            'export default (a, b, c) => [a() || b(), a() && c(), a() ?? b()]',
+            'export default (a, b) => (c, d) => (e, ...f) => [a, b, c, d, e, f]',
+            'export default a => { let x = 0; if (a) { x = 1 } else { x = 3 } for (const i of a) { x = x + i } while (x < 9) { x = x + 1 } return x }',
+        ]
+        for (const source of sources) {
+            const made = normalize(assertOk(parse('')(source)), [])
+            const indices = declared(made.body)
+            assert(indices.length >= 6, source)
+            assertEq(indices.filter((index, i) => indices.indexOf(index) !== i).length, 0, source)
+        }
+        // the count starts after the source's own bindings and the imports
+        const imported = normalize(assertOk(parse('')('import a from "./a.f.js"; import b from "./b.f.js"; export default [a, b]')), [1, 2])
+        assertEq(imported.parameters.length, 2)
+        assert(imported.parameters[0] !== imported.parameters[1])
+    },
     groupMembersShareTheirFASTBindings: () => {
         const source = 'const p=()=>0; const a=()=>b,b=()=>c,c=()=>a; const x=()=>y; const y=()=>[x,p]; export default x'
         const statements = normalize(assertOk(parse('')(source)), []).body.statements
@@ -262,7 +299,7 @@ export const proof = {
         const [initialize, write] = resolved.body.statements
         assert(initialize[0] === 'initialize' && write[0] === 'write')
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const item = /** @type {const} */ ({ index: 0 })
+        const item = 0
         const fast = normalize({ ...resolved, body: { statements: [initialize, ['for-of', {
             target, item, events: [],
             source: ['block', { statements: [write], exit: ['throw', 7] }],
@@ -274,7 +311,7 @@ export const proof = {
     forOfWithoutUserStateStillAdvancesAndValidatesItsInput: () => {
         const resolved = assertOk(parse('')('export default 0;'))
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const item = /** @type {const} */ ({ index: 0 })
+        const item = 0
         for (const continued of [false, true]) {
             const fast = normalize({ ...resolved, body: { statements: [['for-of', {
                 target, item, events: [], source: ['array', [1, 2]],

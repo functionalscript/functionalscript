@@ -25,7 +25,7 @@ import { read } from '../value/property/module.f.js'
 import { strictEqual } from '../value/semantics/module.f.js'
 import { ok } from '../../types/result/module.f.js'
 import { prepare } from '../../js/ast/prepare/module.f.js'
-import { collisions } from '../../js/ast/unique/module.f.js'
+import { collisions, declared } from '../../js/ast/unique/module.f.js'
 import { _independentTailRecipes } from './tail/fixtures.f.js'
 import { stringify } from '../../js/ast/serializer/module.f.js'
 import { tryFunctionText, tryStringify } from '../../compiler/serializer/module.f.js'
@@ -126,7 +126,7 @@ export const proof = {
         roundTrip(selected)
         const a = assertOk(identityAnalysis(selected))
         const owner = a.nodes.findIndex(node => node[0] === 'group')
-        const binding = { index: 10 }
+        const binding = 10
         assertStructurallySame(fromAnalysis(a, [[owner, binding]]).exit, ['yield', [['.', ['ref', binding], 0]]])
         assertEq(functionFromAnalysis(a, /** @type {readonly ['#', number]} */ (a.root)[1]).target.member, 0)
         const shared = /** @type {const} */ (['[]', []])
@@ -379,17 +379,17 @@ export const proof = {
         roundTrip(['=>', 1, [], ['?:', true, call(['throw', 1]), ['arg', 0]]])
     },
     externalFragments: () => {
-        const binding = { index: 0 }
+        const binding = 0
         const a = assertOk(identityAnalysis(['[]', []]))
         const index = /** @type {readonly ['#', number]} */ (a.root)[1]
         const fast = fromAnalysis(a, [[index, binding]])
         assertEq(/** @type {Extract<Block['exit'], readonly ['yield', readonly Value[]]>} */ (fast.exit)[1][0] instanceof Array, true)
         assertStructurallySame(fromFast(fast, [[binding, 7]]), 7)
-        const parameters = [{ index: 1 }]
-        const rest = { index: 2 }
-        const self = { index: 3 }
-        const captures = [{ index: 4 }]
-        const args = { index: 5 }
+        const parameters = [1]
+        const rest = 2
+        const self = 3
+        const captures = [4]
+        const args = 5
         for (const [graph, expected] of /** @type {readonly (readonly [Exp, BindingId])[]} */ ([
             [['arg', 0], parameters[0]], [['rest'], rest], [['self'], self], [['frame', 0], captures[0]], [['args'], args],
         ])) {
@@ -565,6 +565,11 @@ export const proof = {
                 [1, ['()', ['self', 1], [['arg', 0], ['frame', 0]]]],
                 [2, ['()', ['self', 0], [['arg', 1]]]],
             ]], 0],
+            // more captures than nodes, all literals, beside a root before
+            // the last: the sixth capture is no binding the comma makes
+            ['=>', 0, ['a', 'b', 'c', 'd', 'e', 'f'], [',', [0, ['frame', 5]]]],
+            // a group with more captures than nodes
+            ['fn', ['group', [1, 2, 3, 4, 5, 6, 7, 8], [[1, ['()', ['self', 1], [['frame', 7]]]], [1, [',', [0, ['arg', 0]]]]]], 0],
             // two groups
             ['[]', [
                 ['fn', ['group', [], [[1, ['()', ['self', 1], [['arg', 0]]]], [1, ['()', ['self', 0], [['arg', 0]]]]]], 0],
@@ -580,6 +585,29 @@ export const proof = {
         const { scalar, vectors, selectedFailure, snapshots } = _independentTailRecipes()
         for (const e of [scalar, vectors, selectedFailure, snapshots]) {
             assertStructurallySame(collisions(assertOk(toFast(e))), [])
+        }
+    },
+    // What a caller supplies has whatever numbers the caller gave: no
+    // binding made here has one of them, above zero or below.
+    suppliedBindings: () => {
+        /** @type {Exp} */
+        const a = ['[]', [1]]
+        /** @type {Exp} */
+        const b = ['[]', [2]]
+        const table = assertOk(identityAnalysis(['=>', 1, [], ['[]', [a, a, b, ['arg', 0], ['rest']]]]))
+        const at = table.nodes.findIndex(node => node[0] === '[]' && node[1][0] === 2)
+        assert(at !== -1)
+        for (const supplied of [0, 1, 2, 7, -1, -3, -33, -64]) {
+            const block = fromAnalysis(table, [[at, supplied]])
+            assert(!declared(block).includes(supplied), supplied)
+            assertStructurallySame(collisions(block), [])
+        }
+        // and the root's own are apart from an invocation's
+        const root = assertOk(identityAnalysis(['[]', [a, a, ['arg', 0], ['frame', 0]]]))
+        for (const supplied of [0, 3, -1, -2, -32, -64]) {
+            const block = fromAnalysis(root, [], { rest: supplied })
+            assert(!declared(block).includes(supplied), supplied)
+            assertStructurallySame(collisions(block), [])
         }
     },
     admission: () => {

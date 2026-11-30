@@ -7,9 +7,9 @@ package consumer uses direct Node and TypeScript installation. This replaces the
 previous generated environment API. `Setup.environment` is removed because
 this branch has one environment manager.
 
-The twelve test jobs cover Linux, macOS and Windows on x64 and ARM64, canonical
-Node, Deno, Bun and SpiderMonkey checks, dedicated Node coverage and the npm
-package consumer. Native Rust debug/release
+The thirteen test jobs cover Linux, macOS and Windows on x64 and ARM64, canonical
+Node, Deno, Bun and SpiderMonkey checks, the compiler compiled with itself,
+dedicated Node coverage and the npm package consumer. Native Rust debug/release
 tests and Clippy, i686 Linux/Windows checks, Linux ARM formatting and four WASM
 targets, SpiderMonkey compilation/tests, TypeScript, compilation, coverage and
 packed-package checks remain separate steps. Host compiler/SDK prerequisites
@@ -68,9 +68,15 @@ these whole-check gates. Unsupported dependency analysis remains uncached.
 - `rust`, `node`, `bun`, `deno`, `spidermonkey`: check builders.
 - `package`: isolated declaration and runtime consumer steps.
 - `smart`: successful-check caching; `cache`: input classification and keys.
-- `self`: this repository's consumer and additional steps.
+- `self`: this repository's consumer and additional job; `self_compile`: that job.
 
-The test workflow runs twelve jobs on pull requests and merge-group entries.
+The test workflow runs thirteen jobs on pull requests and merge-group entries.
+The built-in `fjs ci` writes twelve: the thirteenth, `self-compile`, is this
+repository's own (`Setup.sourceJobs`). It writes the whole compiler, runs what
+it wrote to write it again and compares the two, as one cached check. It is a
+job of its own because the two writes take longer than every other check of
+`node` together; its limit is `selfCompileTimeout`, where every other job has
+`jobTimeout`.
 Source checks retain their successful-check caching.
 The `cov` command always starts, then checks its own per-target manifests.
 The new job supplies cache-publication identity and contents-write permission;
@@ -78,8 +84,8 @@ its `--sync` flag is restricted to permitted runs. Existing job permissions
 remain unchanged.
 There are no website jobs, push triggers, or deployment gates in `gen.ci.yml`.
 
-Add `cov` and `package` to GitHub's required status checks when they are ready
-to gate merging.
+Add `cov`, `package` and `self-compile` to GitHub's required status checks when
+they are ready to gate merging.
 The workflow does not update the repository's branch rules.
 
 The separate generated `gen.website.yml` workflow contains the `website` job.

@@ -11,17 +11,29 @@
  * @import { ParseError } from '../../../../compiler/parser/types.ts'
  * @import { BindingElement, BindingProperty, BindingTarget, Discard } from '../../../../compiler/parser/syntax/types.ts'
  * @import { ModuleTokenWithMetadata } from '../../../../compiler/tokenizer/types.ts'
+ * @import { BindingId } from '../../types.ts'
  * @import { PatternPlan, Policy } from './types.ts'
  * @import { Pending, Read, Stack } from './private.ts'
  */
 
 import { error, ok } from '../../../../types/result/module.f.js'
-import { generate } from '../../../../types/array/generate/module.f.js'
 import { reverse } from '../../../../types/list/module.f.js'
 import { toArray } from '../../../../types/list/alt/module.f.js'
 import { at, empty, setReplace } from '../../../../types/ordered_map/module.f.js'
 import { hasEntry } from '../../../../types/object/entry/module.f.js'
 import { pushAll } from '../../../../types/stack_walk/module.f.js'
+
+/**
+ * A source binding is numbered by where its token stands in the module:
+ * the line above the column, a line holding fewer than `2 ** 32` columns.
+ * No two tokens stand in one place, so no two bindings of a module have
+ * one number, and a pattern planned twice is numbered alike. The number is
+ * negative: the bindings made from the source are counted from zero, and
+ * are apart from every source binding whatever the layout of the text.
+ *
+ * @type {(token: ModuleTokenWithMetadata, offset?: number) => BindingId}
+ */
+export const sourceBinding = (token, offset = 0) => -(token.metadata.line * 0x1_0000_0000 + token.metadata.column + offset)
 
 /** @type {(rest: Stack, top: Pending) => Stack} */
 const pushed = (rest, top) => ({ top, rest })
@@ -37,13 +49,16 @@ const properties = (pending, list, parent) => pushed(pending, { properties: list
  * @type {(policy: Policy) => (target: BindingTarget | Discard, namespace: ModuleTokenWithMetadata | null) => Result<PatternPlan, ParseError>}
  */
 export const planPattern = policy => (target, namespace) => {
-    if (target[0] === 'discard') { return ok({ reads: [{ source: null, spread: false }], names: [], ids: [{ index: 0 }], metadata: target[1].metadata }) }
+    if (target[0] === 'discard') { return ok({ reads: [{ source: null, spread: false }], names: [], ids: [sourceBinding(target[1])], metadata: target[1].metadata }) }
     /** @type {Stack} */
     let pending = namespace === null || target[0] !== 'object' ? pushed(null, { target, source: null }) : properties(null, target[2], namespace)
     /** @type {List<Read>} */
     let reads = null
     /** @type {List<readonly [ModuleTokenWithMetadata, number]>} */
     let names = null
+    // one binding for each read, numbered by the read's own token
+    /** @type {List<BindingId>} */
+    let ids = null
     /** @type {OrderedMap<boolean>} */
     let seen = empty
     let count = 0
@@ -100,12 +115,14 @@ export const planPattern = policy => (target, namespace) => {
                 seen = setReplace(word)(true)(seen)
                 reads = { first: { source, spread: false, ...fallback }, tail: reads }
                 names = { first: [current[1], count], tail: names }
+                ids = { first: sourceBinding(current[1]), tail: ids }
                 count += 1
                 break
             }
             case 'array': {
                 const parent = count
                 reads = { first: { source, spread: true, ...fallback }, tail: reads }
+                ids = { first: sourceBinding(current[1]), tail: ids }
                 count += 1
                 pending = pushAll(current[2].map((element, index) => /** @type {Pending} */ ({ element, source: [parent, index] })), pending)
                 break
@@ -113,12 +130,19 @@ export const planPattern = policy => (target, namespace) => {
             case 'object': {
                 const parent = count
                 reads = { first: { source, spread: false, ...fallback }, tail: reads }
+                ids = { first: sourceBinding(current[1]), tail: ids }
                 count += 1
-                if (current[2].length === 0) { reads = { first: { source: [parent, 'length'], spread: false }, tail: reads }; count += 1 }
+                // the check of an empty pattern has no token of its own: it
+                // takes the place after the brace, where no token stands
+                if (current[2].length === 0) {
+                    reads = { first: { source: [parent, 'length'], spread: false }, tail: reads }
+                    ids = { first: sourceBinding(current[1], 1), tail: ids }
+                    count += 1
+                }
                 pending = properties(pending, current[2], parent)
                 break
             }
         }
     }
-    return ok({ reads: toArray(reverse(reads)), names: toArray(reverse(names)), ids: generate(count, index => ({ index })), metadata: target[0] === '=' ? target[2].metadata : target[1].metadata })
+    return ok({ reads: toArray(reverse(reads)), names: toArray(reverse(names)), ids: toArray(reverse(ids)), metadata: target[0] === '=' ? target[2].metadata : target[1].metadata })
 }

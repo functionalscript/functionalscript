@@ -29,7 +29,7 @@ const yielded = value => ({ statements: [], exit: ['yield', [value]] })
 
 const counter = /** @type {Exp} */ (['=>', 2, [], ['?:', ['>', ['arg', 0], 0], ['()', ['self'], [['-', ['arg', 0], 1], ['+', ['arg', 1], 1]]], ['arg', 1]]])
 
-const lazyBinding = /** @type {const} */ ({ index: 1_000 })
+const lazyBinding = 1_000
 
 /** A lazy allocation demanded by both the terminal test and repeated result. @returns {FastFunction} */
 const lazyPrefixFunction = () => {
@@ -288,13 +288,13 @@ export const proof = /** @type {const} */ ({
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const nested = /** @type {const} */ ({ kind: 'loop', index: 1 })
-        const input = /** @type {const} */ ({ index: 0 })
-        const state = /** @type {const} */ ({ index: 1 })
-        const result = /** @type {const} */ ({ index: 2 })
-        const first = /** @type {const} */ ({ index: 3 })
-        const second = /** @type {const} */ ({ index: 4 })
-        const inner = /** @type {const} */ ({ index: 5 })
-        const captured = /** @type {const} */ ({ index: 6 })
+        const input = 0
+        const state = 1
+        const result = 2
+        const first = 3
+        const second = 4
+        const inner = 5
+        const captured = 6
         const nestedOwner = /** @type {const} */ ({ kind: 'function', index: 1 })
         /** @type {(body: Block) => Block} */
         const module = body => yielded(['function', {
@@ -1577,7 +1577,7 @@ export const proof = /** @type {const} */ ({
         const placed = fromAnalysis(assertOk(identityAnalysis(scalar)))
         assertEq(assertOk(_sourceLoops(placed)), placed)
         assert(assertOk(tryStringify(['()', scalar, [0]])).includes('while('))
-        const binding = /** @type {const} */ ({ index: 0 })
+        const binding = 7
         const plain = /** @type {Block} */ ({ statements: [['block', [], yielded(1)], ['define', binding, 1, 'required']],
             exit: ['yield', [['if', true, yielded(1), yielded(2)]]] })
         assertEq(assertOk(_sourceLoops(plain)), plain)
@@ -1587,7 +1587,7 @@ export const proof = /** @type {const} */ ({
         const divergent = yielded(['function', empty])
         assertEq(assertOk(_sourceLoops(divergent)), divergent)
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const output = /** @type {const} */ ({ index: 0 })
+        const output = 8
         /** @type {Block} */
         const terminal = { statements: [], exit: ['loop', { target, parameters: [], initial: [], results: [],
             body: { statements: [], exit: ['continue', target, []] } }] }
@@ -1747,9 +1747,9 @@ export const proof = /** @type {const} */ ({
             assertEq(evaluate(['()', fromFast(candidate), [3]]), 3)
             failure(['()', fromFast(candidate), [-1]])
         }
-        const binding = /** @type {const} */ ({ index: 0 })
-        const parameter = /** @type {const} */ ({ index: 0 })
-        const output = /** @type {const} */ ({ index: 0 })
+        const binding = 9
+        const parameter = 10
+        const output = 11
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const own = /** @type {FastFunction} */ ({ ...fn, target: owner, parameters: [], self: null,
@@ -1796,7 +1796,7 @@ export const proof = /** @type {const} */ ({
         const statement = fn.body.statements.at(-1)
         assert(statement !== undefined && statement[0] === 'loop')
         const loop = statement[1]
-        const unused = /** @type {const} */ ({ index: 0 })
+        const unused = 12
         /** @type {Statement} */
         const normal = ['if', [], true, { statements: [], exit: ['yield', []] }, { statements: [], exit: ['yield', []] }]
         /** @type {readonly Block[]} */
