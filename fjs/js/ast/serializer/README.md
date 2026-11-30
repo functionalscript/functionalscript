@@ -110,6 +110,11 @@ Scalar loops retain the source grammar's paired `let` and `while`, including a
 loop whose transition keeps its parameter unchanged. Ordinary prepared memo
 instructions render one lexical memo cell and demand function.
 
+A `for…of` statement is spelled `for(const item of source){…}`: the item
+is a round's own `const`, so a function of the round holds its round's
+item, and the variables are the `let`s declared before the statement. `of`
+is a name to the tokenizer and is marked as one.
+
 A prepared terminal-loop exit uses the same loop syntax and target identities
 as a loop statement. It ends its containing region with the loop itself;
 the renderer adds no normal result, fallback return or synthetic throw.

@@ -779,6 +779,9 @@ export const proof = {
         // `undefined`.
         unknownPrimitive: () => valueTagged(/** @type {never} */ ({}), options),
         unknownStatement: () => scope({ statements: [/** @type {never} */ (['bogus'])], exit: ['yield', []] }, options),
+        // Source preparation alone makes a `for…of` statement; one that
+        // strays here has no Rust spelling.
+        forOfStatement: () => scope({ statements: [['for-of', { target: { kind: 'loop', index: 0 }, item: x, source: ['array', []], body: yielding([]) }]], exit: ['yield', []] }, options),
         unsupportedStaticWithoutRuntime: () => unwrap(valueTagged(['Object.is'], { ...options, runtime: null })),
         memberWithoutRuntime: () => unwrap(valueTagged(['.', ['array', []], 'slice', ['|()', []]], { ...options, runtime: null })),
     },
