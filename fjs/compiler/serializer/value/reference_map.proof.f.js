@@ -86,9 +86,9 @@ export const proof = {
         assert(one.startsWith('const $0=(()=>{const $1=($2,$3)=>{const $4=new WeakMap();'), one)
         assert(one.endsWith('return $1;})();const $24=[0];export default [$0($24,0)[1],[$24]];'), one)
         const two = stringify(grow(grow(none, 0), 1))
-        // a map read from a call's answer is named before it is called, so
-        // that the call is a bare one
-        assert(two.endsWith('return $1;})();const $24=[0];const $25=[1];export default [(()=>{const $26=$0($24,0)[1];return $26($25,1);})()[1],[$24,$25]];'), two)
+        // a map read from a call's answer is called as a value, not as a
+        // member of that answer, so that the call is a bare one
+        assert(two.endsWith('return $1;})();const $24=[0];const $25=[1];export default [(0,$0($24,0)[1])($25,1)[1],[$24,$25]];'), two)
     },
     // Written, read, given one more key and written again, eight times
     // over: the text read is always the built-in, once, with its calls;

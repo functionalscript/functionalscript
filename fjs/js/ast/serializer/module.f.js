@@ -191,6 +191,13 @@ const syntaxValue = value => {
     return current
 }
 
+/** The value a callee's syntax is: its own behind result blocks and the parentheses of a comma of one. @type {(value: Value) => Value} */
+const calleeValue = input => {
+    let value = syntaxValue(input)
+    while (value instanceof Array && value[0] === ',' && value[1].length === 1) { value = syntaxValue(value[1][0]) }
+    return value
+}
+
 /** @type {(value: Value) => number} */
 const precedence = input => {
     const value = syntaxValue(input)
@@ -302,11 +309,10 @@ const operatorText = (expression, context, operator) => {
         }
         case '()': {
             const callee = expression(context, operator[1], 15)
-            let value = syntaxValue(operator[1])
-            while (value instanceof Array && value[0] === ',' && value[1].length === 1) { value = syntaxValue(value[1][0]) }
+            const value = calleeValue(operator[1])
             const detached = value instanceof Array && ['.', '?.'].includes(value[0])
             // a call after an optional call would continue its chain: `a?.(1)(2)`
-            const grouped = detached ? `(0,${callee})` : optionalRegion(operator[1]) ? `(${callee})` : callee
+            const grouped = detached ? `(${primitive(0)},${callee})` : optionalRegion(operator[1]) ? `(${callee})` : callee
             return `${grouped}(${itemText(expression, context, operator[2])})`
         }
         case '?.()': {
@@ -367,8 +373,10 @@ const flatten = input => {
  * it, `const f = g(a); return f(b)`, and nothing else names the value:
  * `g(a)(b)`. The callee is evaluated before the arguments either way, so
  * the order is the block's, and the block needs no function made to hold
- * its one statement. `null` for every other block, and for a function
- * retaining self, which is written under the name its definition declares.
+ * its one statement. `null` for every other block, and for two functions:
+ * one retaining self, which is written under the name its definition
+ * declares, and one of no parameters called with no arguments, `(()=>x)()`,
+ * which is how a block is written and what the text would read back as.
  *
  * @type {(block: Block) => Value | null}
  */
@@ -380,8 +388,11 @@ const calledOnce = ({ statements, exit }) => {
     const [, binding, value] = statement
     const [, callee, items] = result
     if (!(callee instanceof Array) || callee[0] !== 'ref' || callee[1] !== binding) { return null }
-    const defined = syntaxValue(value)
-    if (defined instanceof Array && defined[0] === 'function' && defined[1].self !== null) { return null }
+    const defined = calleeValue(value)
+    if (defined instanceof Array && defined[0] === 'function') {
+        const { self, parameters, rest } = defined[1]
+        if (self !== null || parameters.length === 0 && rest === null && items.length === 0) { return null }
+    }
     // every binding the value and the arguments name, a capture of a nested
     // function and a demand included; more than a read only keeps the block
     return scan([['value', value], ['value', ['array', items]]]).bindings.includes(binding) ? null : ['()', value, items]

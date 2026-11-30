@@ -17,7 +17,7 @@ import { call } from '../../../edag/value/call/module.f.js'
 import { ok } from '../../../types/result/module.f.js'
 import { _defaultExport, unresolved } from '../../../compiler/edag/module.f.js'
 import { parse } from '../../../compiler/source/module.f.js'
-import { untagged } from '../../../text/marked/module.f.js'
+import { tagged, untagged } from '../../../text/marked/module.f.js'
 import { functionStringify, render, renderModule, stringify } from './module.f.js'
 import { generate } from '../../../types/array/module.f.js'
 
@@ -186,6 +186,9 @@ export const proof = {
         assertEq(expression(['()', ['slice'], ['abc', 1, 2]]), '(($0,$1,$2)=>$0.slice($1,$2))("abc",1,2)')
         assertEq(expression(['.', ['?.', null, 'x'], 'y']), '(null?.x).y')
         assertEq(expression(['.', ['.', 'a', 'b', ['|?.()', []]], 'c']), '("a".b?.()).c')
+        // a call of an optional call's result is outside its chain
+        assertEq(expression(['()', ['?.()', null, [1]], [2]]), '(null?.(1))(2)')
+        assertEq(expression(['()', ['block', yielding(['?.()', null, [1]])], [2]]), '(null?.(1))(2)')
         assertEq(expression(['+', 1, ['+', 2]]), '1+ +2')
         assertEq(expression(['+', ['+', 2]]), '+ +2')
         assertEq(expression(['-', ['-', 1]]), '- -1')
@@ -208,10 +211,93 @@ export const proof = {
             assertEq(expression(['()', [',', [0, value]], [1]]), `(0,${syntax})(1)`)
             assertEq(expression(['()', choice(true, value, value), [1]]), `(true?${syntax}:${syntax})(1)`)
         }
+        // the `0` that detaches a callee is a number, marked as every other
+        assert(render(yielding(['()', member, [1]]), 'expression').startsWith(`(${tagged('number')('0')},`))
         assertEq(expression(['()', [',', [3]], [1]]), '(3)(1)')
         assertEq(expression(['()', [',', []], [1]]), '(undefined)(1)')
         assertEq(expression(['.', 'abc', 'slice', ['|()', [1]]]), '"abc".slice(1)')
         assertEq(expression(['?.', null, 'slice', ['|()', [1]]]), 'null?.slice(1)')
+    },
+    blockOfOneCalledDefinitionIsTheCall: () => {
+        const target = /** @type {const} */ ({ kind: 'function', index: 0 })
+        const f = id(0), a = id(1), other = id(2), self = id(3)
+        /** @type {(value: Value, items: Extract<Value, readonly ['()', unknown, unknown]>[2]) => Block} */
+        const calling = (value, items) => ({ statements: [['define', f, value]], exit: ['yield', [['()', ['ref', f], items]]] })
+        /** @type {(block: Block) => string} */
+        const written = block => stringify(block, 'expression')
+        /** @type {PreparedFunction} */
+        const identity = { target, parameters: [a], rest: null, self: null, captures: [], body: { statements: [], exit: ['return', target, ['ref', a]] } }
+        // the callee in place, grouped where a callee needs it
+        assertEq(written(calling(['()', ['Object.is'], [1]], [2])), 'Object.is(1)(2)')
+        assertEq(written(calling(['()', ['Object.is'], [1]], [['...', ['array', [2]]], 3])), 'Object.is(1)(...[2],3)')
+        assertEq(written(calling(['function', identity], [2])), '(($0)=>$0)(2)')
+        assertEq(written(calling(['?:', true, 1, 2], [3])), '(true?1:2)(3)')
+        assertEq(written(calling(choice(true, 1, 2), [3])), '(true?1:2)(3)')
+        assertEq(written(calling([',', [1, 2]], [3])), '(1,2)(3)')
+        assertEq(written(calling(['+', 1, 2], [3])), '(1+2)(3)')
+        assertEq(written(calling(['typeof', 1], [3])), '(typeof 1)(3)')
+        assertEq(written(calling(-1, [3])), '(-1)(3)')
+        assertEq(written(calling(['array', []], [3])), '[](3)')
+        // a member read as a value is called without its object, an optional
+        // call from outside its chain
+        assertEq(written(calling(['.', 'abc', 'slice'], [1])), '(0,"abc".slice)(1)')
+        assertEq(written(calling(['?.', null, 'slice'], [1])), '(0,null?.slice)(1)')
+        assertEq(written(calling(['.', 'abc', 'slice', ['|()', [1]]], [2])), '(0,"abc".slice(1))(2)')
+        assertEq(written(calling(['?.()', null, [1]], [2])), '(null?.(1))(2)')
+        // a result region of the block, and a value position inside a value
+        assertEq(written({ statements: [], exit: ['yield', [['block', calling(['Object.is'], [1])]]] }), 'Object.is(1)')
+        assertEq(expression(['array', [['block', calling(['Object.is'], [1])]]]), '[Object.is(1)]')
+        assertEq(expression(choice(true, ['block', calling(['Object.is'], [1])], 2)), 'true?Object.is(1):2')
+        // the call's own value is no definition's: a function in it is not named by the one around it
+        assertEq(stringify({ statements: [['define', other, ['block', calling(['function', identity], [2])]]], exit: ['yield', [['ref', other]]] }),
+            'const $0=(($1)=>$1)(2);export default $0;')
+        const source = stringify(yielding(['function', { ...identity, parameters: [other], body: { statements: [], exit: ['return', target, ['block', calling(['function', identity], [['ref', other]])]] } }]))
+        assertEq(source, 'export default ($0)=>(($1)=>$1)($0);')
+        assertEq(assertOk(invokeSource(source, [7])), 7)
+        // every other block keeps its own region: the value named again,
+        // as an argument, a spread, a capture, an entry or a step,
+        const wrapped = '(()=>{const $0=Object.is;return $0('
+        /** @type {PreparedFunction} */
+        const capturing = { ...identity, parameters: [], captures: [{ binding: a, value: ['ref', f] }] }
+        for (const [items, text] of /** @type {readonly (readonly [Extract<Value, readonly ['()', unknown, unknown]>[2], string])[]} */ ([
+            [[['ref', f]], '$0'],
+            [[['...', ['ref', f]]], '...$0'],
+            [[['function', capturing]], '()=>$0'],
+            [[['object', [[':', 'a', ['ref', f]]]]], '{"a":$0}'],
+            [[['.', 1, 'a', ['|()', [['ref', f]]]]], '(1).a($0)'],
+            [[['block', { statements: [['define', a, ['ref', f]]], exit: ['yield', [['ref', a]]] }]], '(()=>{const $1=$0;return $1;})()'],
+        ])) {
+            assertEq(written(calling(['Object.is'], items)), `${wrapped}${text});})()`)
+        }
+        // a function retaining self, in either mode,
+        /** @type {Value} */
+        const recursive = ['function', { ...identity, self, body: { statements: [], exit: ['return', target, ['ref', self]] } }]
+        assertEq(written(calling(recursive, [2])), '(()=>{const $0=($1)=>$0;return $0(2);})()')
+        assertEq(written(calling(['block', yielding(recursive)], [2])), '(()=>{const $0=($1)=>$0;return $0(2);})()')
+        assertEq(stringify(calling(recursive, [2]), 'expression', true), '(()=>{const $0=(function $1($2){return $1;});return $0(2);})()')
+        // a function of no parameters called with no arguments, which is a
+        // block's own spelling, where one of either is not,
+        /** @type {PreparedFunction} */
+        const constant = { ...identity, parameters: [], body: { statements: [], exit: ['return', target, 1] } }
+        assertEq(written(calling(['function', constant], [])), '(()=>{const $0=()=>1;return $0();})()')
+        assertEq(written(calling([',', [['function', constant]]], [])), '(()=>{const $0=(()=>1);return $0();})()')
+        assertEq(written(calling(['function', constant], [2])), '(()=>1)(2)')
+        assertEq(written(calling(['function', constant], [['...', ['array', []]]])), '(()=>1)(...[])')
+        assertEq(written(calling(['function', identity], [])), '(($0)=>$0)()')
+        assertEq(written(calling(['function', { ...constant, rest: a, body: identity.body }], [])), '((...$0)=>$0)()')
+        // more than one statement, a statement that defines nothing,
+        assertEq(written({ statements: [['define', f, ['Object.is']], ['define', a, 1]], exit: ['yield', [['()', ['ref', f], [['ref', a]]]]] }),
+            '(()=>{const $0=Object.is;const $1=1;return $0($1);})()')
+        assertEq(written({ statements: [['slot', f, ['Object.is'], false]], exit: ['yield', [['()', ['ref', f], [1]]]] }), '(()=>{let $0=Object.is;return $0(1);})()')
+        // and an exit that is no value, no call, a call of another value, or no yield
+        assertEq(written({ statements: [['define', f, ['Object.is']]], exit: ['yield', []] }), '(()=>{const $0=Object.is;})()')
+        assertEq(written({ statements: [['define', f, ['Object.is']]], exit: ['yield', [3]] }), '(()=>{const $0=Object.is;return 3;})()')
+        assertEq(written({ statements: [['define', f, ['Object.is']]], exit: ['yield', [['ref', f]]] }), '(()=>{const $0=Object.is;return $0;})()')
+        assertEq(written({ statements: [['define', f, ['Object.is']]], exit: ['yield', [['array', [['ref', f]]]]] }), '(()=>{const $0=Object.is;return [$0];})()')
+        assertEq(written({ statements: [['define', f, 1]], exit: ['yield', [['()', ['Object.is'], [2]]]] }), '(()=>{const $0=1;return Object.is(2);})()')
+        assertEq(written({ statements: [['define', f, 1], ['define', a, ['Object.is']]], exit: ['yield', [['()', ['ref', a], [2]]]] }), '(()=>{const $0=1;const $1=Object.is;return $1(2);})()')
+        assertEq(written({ statements: [['define', f, 1]], exit: ['yield', [['()', 2, [3]]]] }), '(()=>{const $0=1;return 2(3);})()')
+        assertEq(written({ statements: [['define', f, ['Object.is']]], exit: ['throw', ['()', ['ref', f], [1]]] }), '(()=>{const $0=Object.is;throw $0(1);})()')
     },
     identityCapture: () => {
         const outer = id(0)
