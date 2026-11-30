@@ -23,6 +23,7 @@
  */
 
 import { test, ubuntuArm } from '../common/module.f.js'
+import { selfCompileTimeout } from '../config/module.f.js'
 import { environmentSteps } from '../environment/module.f.js'
 import { nodeVersionStep } from '../node/module.f.js'
 
@@ -56,13 +57,17 @@ export const selfCompileSteps = [
 export const selfCompileJobId = /** @type {const} */ ('self-compile')
 
 /**
- * The check as a job of its own: with it the `node` job ran to its limit,
- * and a job that runs out of time loses all of its checks.
+ * The check as a job of its own, with its own limit: the two writes take
+ * longer than every other check of the `node` job together, and a job that
+ * runs out of time loses all of its checks.
  *
  * @type {Job}
  */
-export const selfCompileJob = ubuntuArm([
-    nodeVersionStep(),
-    ...environmentSteps(['npm ci']),
-    ...selfCompileSteps,
-])
+export const selfCompileJob = {
+    ...ubuntuArm([
+        nodeVersionStep(),
+        ...environmentSteps(['npm ci']),
+        ...selfCompileSteps,
+    ]),
+    'timeout-minutes': selfCompileTimeout,
+}

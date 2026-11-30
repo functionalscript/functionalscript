@@ -6,7 +6,7 @@
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
 import { compare, prepare, selfCompileJob, selfCompileJobId, selfCompileSteps, writes } from './module.f.js'
-import { images, jobTimeout } from '../config/module.f.js'
+import { images, jobTimeout, selfCompileTimeout } from '../config/module.f.js'
 
 export const proof = /** @type {const} */ ({
     steps: () => {
@@ -18,11 +18,12 @@ export const proof = /** @type {const} */ ({
         ])
     },
     // the job: the pinned Node, the dependencies, then the check's steps
-    // and nothing else, on the canonical runner
+    // and nothing else, on the canonical runner, for longer than other jobs
     job: () => {
         assertEq(selfCompileJobId, 'self-compile')
         assertEq(selfCompileJob['runs-on'], images.ubuntu.arm)
-        assertEq(selfCompileJob['timeout-minutes'], jobTimeout)
+        assertEq(selfCompileJob['timeout-minutes'], selfCompileTimeout)
+        assert(selfCompileTimeout > jobTimeout)
         const runs = selfCompileJob.steps.map(step => step.run ?? step.uses ?? '')
         assertStructurallySame(runs.slice(-5), ['env npm ci', prepare, `env ${writes[0]}`, `env ${writes[1]}`, compare])
         assert(runs.slice(0, -5).some(run => run.includes('node --version')))

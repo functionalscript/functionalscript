@@ -1157,7 +1157,7 @@
     },
     "self-compile": {
       "runs-on": "ubuntu-26.04-arm",
-      "timeout-minutes": 30,
+      "timeout-minutes": 90,
       "steps": [
         {
           "uses": "actions/checkout@v7.0.1",

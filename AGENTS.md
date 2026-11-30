@@ -329,7 +329,8 @@ by dependency manifest and synchronizes successful manifests in one batch at
 the end of a run when permitted; `node` runs the full source test suite with
 its own successful-check cache. `node` always builds and uploads the npm tarball.
 The `self-compile` job compiles the compiler with itself and compares the two
-writes; it is a job of its own, and one cached check.
+writes; it is a job of its own, with a longer limit than the others, and one
+cached check.
 The separate `package` job downloads that artifact and tests it in a clean
 temporary directory, using `setup-node` and npm-installed TypeScript without a
 checkout or mise. Packing and consumer validation run without whole-check caching.

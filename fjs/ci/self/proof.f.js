@@ -7,7 +7,7 @@
 import { main, packageConsumer, websiteJob, repositoryWorkflow, websiteWorkflow, websitePath, personalNotesPath, personalNotesWorkflow, personalNotesJob } from './module.f.js'
 import { ciWorkflow, main as builtIn } from '../module.f.js'
 import { compare, prepare, selfCompileJob, selfCompileJobId, writes } from '../self_compile/module.f.js'
-import { jobTimeout } from '../config/module.f.js'
+import { jobTimeout, selfCompileTimeout } from '../config/module.f.js'
 import { exitCode } from '../../effects/node/module.f.js'
 import { virtualAt } from '../../effects/node/virtual/module.f.js'
 import { utf8ToString } from '../../text/utf8/module.f.js'
@@ -57,8 +57,8 @@ export const proof = {
         const checks = ciWorkflow({ nodeExtra: () => [], sourceJobs: { [selfCompileJobId]: selfCompileJob }, packageConsumer, smart: true })(true)
         assertStructurallySame(generated, checks)
         // A job of its own writes the compiler twice and compares the
-        // writes, as one cached check; the canonical source job has
-        // none of it.
+        // writes, as one cached check, with a limit of its own; the
+        // canonical source job has none of it and keeps the general limit.
         const self = assertNotNullish(generated.jobs['self-compile'])
         const steps = self.steps
         const runs = steps.map(step => step.run ?? '')
@@ -69,7 +69,7 @@ export const proof = {
         assert(steps.slice(at - 1, at + 4).every(step => step.if === gate))
         // nothing of the job runs for another check, a platform's Rust pin included
         assert(steps.every(step => step.if === undefined || step.if === gate || step.if.startsWith('always() ')))
-        assertEq(self['timeout-minutes'], jobTimeout)
+        assertEq(self['timeout-minutes'], selfCompileTimeout)
         assertEq(self['runs-on'], generated.jobs.node?.['runs-on'])
         const node = assertNotNullish(generated.jobs.node)
         assert(!node.steps.some(step => step.run?.includes('first.f.js') === true || step.run?.includes('self-compile') === true))

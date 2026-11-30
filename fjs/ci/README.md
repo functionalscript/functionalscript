@@ -74,8 +74,9 @@ The test workflow runs thirteen jobs on pull requests and merge-group entries.
 The built-in `fjs ci` writes twelve: the thirteenth, `self-compile`, is this
 repository's own (`Setup.sourceJobs`). It writes the whole compiler, runs what
 it wrote to write it again and compares the two, as one cached check. It is a
-job of its own because with it `node` ran to the limit every job has, and a
-job that runs out of time loses all of its checks.
+job of its own because the two writes take longer than every other check of
+`node` together; its limit is `selfCompileTimeout`, where every other job has
+`jobTimeout`.
 Source checks retain their successful-check caching.
 The `cov` command always starts, then checks its own per-target manifests.
 The new job supplies cache-publication identity and contents-write permission;
