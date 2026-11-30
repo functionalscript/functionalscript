@@ -26,10 +26,10 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         let _group_b3888 = A::function_group([], [GroupEntry { code: |_self, _args| {
             let _b28: Any<A> = (strict_eq(_args.argument(0), f64_any(0x0)))?;
             if Any::<A>::to_boolean(&_b28) { Ok(_b28.clone()) } else { Any::call(A::group_member(_self, 1).to_any(), [(_args.argument(0) - f64_any(0x3ff0000000000000))?].to_array().to_any()) }
-        }, length: 1, text: Some("($1)=>{const $2=$1===0;return $2?$2:$0($1-1);}") }, GroupEntry { code: |_self, _args| {
+        }, length: 1, text: Some("($1)=>$1===0||$0($1-1)") }, GroupEntry { code: |_self, _args| {
             let _b34: Any<A> = (Any::gt(_args.argument(0), f64_any(0x0)))?;
             if Any::<A>::to_boolean(&_b34) { Any::call(A::group_member(_self, 0).to_any(), [(_args.argument(0) - f64_any(0x3ff0000000000000))?].to_array().to_any()) } else { Ok(_b34.clone()) }
-        }, length: 1, text: Some("($1)=>{const $2=$1>0;return $2?$0($1-1):$2;}") }]);
+        }, length: 1, text: Some("($1)=>$1>0&&$0($1-1)") }]);
         let _b3888: Any<A> = _group_b3888.group_member(0).to_any();
         let _b3889: Any<A> = _group_b3888.group_member(1).to_any();
         [(Any::call(_b7.clone(), [f64_any(0x4014000000000000)].to_array().to_any()))?, (Any::call(_b11.clone(), Array::default().to_any()))?, {
