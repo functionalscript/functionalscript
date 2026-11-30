@@ -54,13 +54,19 @@ expression's value, which no `return` may leave. A block that throws or
 returns is no value, so a guard that throws is `if(a){throw b;}return c;`.
 
 Binding and loop identities determine names; diagnostic indices are not keys.
-The reader gives a function's capture slots the order its text first refers to
-them in. A source function with several captures therefore reads them in place
-where its body's order of first reference is the slot order, and otherwise
-names them in slot order before the body, so parsing the output preserves that
-order where body reads differ. The order is read off the body as it was
-written, once: the text is the writer's own symbols, the same parts `names`
-resolves.
+A function reads a capture by the name it is captured under, where its body
+reads it; no name of the function's own stands between them. The reader gives
+a function's capture slots the order its text first refers to them in, so a
+text read back has its slots in that order, which need not be the order they
+had: which slot holds a capture is no part of what a function is.
+The writer never adds text only so that a graph reads back as it was, so a
+text need not read back to the graph it was written from. The reader numbers
+capture slots by first reference in the text, and the writer places
+definitions where the text needs them, which can put a later capture's first
+reference ahead of an earlier one's: the graph read back then has those slots,
+and the names and order of the captured definitions, the other way round. What
+holds is that the texts settle: the text written from the graph a written text
+reads back to is written the same again.
 Literal captures use factory parameters in capture order. A wide source factory
 receives one private array and establishes its slots in that same order, keeping
 its parameter count within the source limit. A source function retaining self
