@@ -20,7 +20,7 @@ import { size } from '../../../types/object/size/module.f.js'
 import { generate } from '../../../types/array/module.f.js'
 
 /** @type {(index: number) => BindingId} */
-const id = index => ({ index })
+const id = index => index
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
 /** @type {(exit: Exit, statements?: readonly Statement[]) => Block} */
@@ -28,10 +28,10 @@ const body = (exit, statements = []) => ({ statements, exit })
 /** @type {(value: Value, statements?: readonly Statement[]) => Block} */
 const yielded = (value, statements = []) => body(['yield', [value]], statements)
 
-const lazy = /** @type {const} */ ({ index: 0 })
-const alias = /** @type {const} */ ({ index: 0 })
-const state = /** @type {const} */ ({ index: 0 })
-const output = /** @type {const} */ ({ index: 0 })
+const lazy = 0
+const alias = 4
+const state = 5
+const output = 6
 const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
 const functionTarget = /** @type {const} */ ({ kind: 'function', index: 0 })
 const spreadCallee = /** @type {Value} */ (['function', {
@@ -71,7 +71,7 @@ const ownedMemoOperand = (consume, initializer = ['array', [4, 5]]) => crossing(
 
 /** A value-owned helper can transfer only within that operand. @type {(escape: boolean) => Block} */
 const initializerOperandTransfer = escape => {
-    const selected = id(0), local = id(0), innerResult = id(0), operand = id(0), outerResult = id(0)
+    const selected = id(7), local = id(8), innerResult = id(9), operand = id(10), outerResult = id(11)
     const outer = /** @type {const} */ ({ kind: 'loop', index: 0 })
     const inner = /** @type {const} */ ({ kind: 'loop', index: 0 })
     /** @type {Value} */
@@ -153,12 +153,12 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(collisions(body(['yield', []], pair.flatMap(block => block.statements))).filter(index => index >= 0x100), [])
         assert(next > 0x100)
         assertEq(runFrom(normalizeMemoTask(body(['yield', []])), 7)[1], 7)
-        // where the input's bindings share an index, the pass's are still
-        // apart from one another: only the input's index repeats
-        assertStructurallySame(collisions(normalizeMemo(crossing(['?.', ref(lazy), 'length']))), [0])
+        // the other fixture's bindings are numbered apart too, and the
+        // pass's from them
+        assertStructurallySame(collisions(normalizeMemo(crossing(['?.', ref(lazy), 'length']))), [])
     },
     skippedTerminalOperandsKeepTheirOwnedMemoRegions: () => {
-        const local = id(0)
+        const local = id(12)
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
         /** @type {readonly Block[]} */
         const bodies = [
@@ -182,7 +182,7 @@ export const proof = /** @type {const} */ ({
             ]),
         }], [['define', lazy, ['array', [7]], 'lazy']])
         const terminalTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const terminalState = id(0)
+        const terminalState = id(13)
         /** @type {readonly Block[]} */
         const cases = [source, .../** @type {const} */ ([false, true]).map(/** @returns {Block} */ initialized => body(['loop', {
             target: terminalTarget, parameters: initialized ? [terminalState] : [], initial: initialized ? [ref(lazy)] : [], results: [],
@@ -227,7 +227,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(evaluate(crossing(['()', ['.', ['array', [4]], 'at'], [ref(lazy)]], ['+', 0, 0])), [4, 0])
     },
     operandOwnedLoop: () => {
-        const innerOutput = id(0)
+        const innerOutput = id(14)
         const innerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const inner = /** @type {Loop} */ ({
             target: innerTarget, parameters: [], initial: [], results: [innerOutput], body: body(['break', innerTarget, [ref(lazy)]]),
@@ -249,7 +249,7 @@ export const proof = /** @type {const} */ ({
         assertEq(value[0][0], value[1])
     },
     borrowedOnlyRecipeAliasesKeepTheirCallerCell: () => {
-        const owner = id(0)
+        const owner = id(15)
         const value = evaluate(yielded(['array', [ref(output), ref(owner), ref(lazy)]], [
             ['define', lazy, ['array', [4]], 'lazy'],
             ['define', owner, ['block', yielded(ref(alias), [['define', alias, ref(lazy), 'lazy']])], 'lazy'],
@@ -323,7 +323,7 @@ export const proof = /** @type {const} */ ({
             captures: [], body: crossed }], []])), 8)
     },
     initializerOwnedLoopReturnsToDemandingOwner: () => {
-        const result = id(0)
+        const result = id(16)
         const local = /** @type {const} */ ({ kind: 'loop', index: 0 })
         /** @type {Value} */
         const initializer = ['block', yielded(ref(result), [['loop', {
@@ -361,7 +361,7 @@ export const proof = /** @type {const} */ ({
         assertEq(normalizeMemo(later), later)
         const primitive = crossing(ref(lazy), 4)
         assertEq(normalizeMemo(primitive), primitive)
-        const established = id(0)
+        const established = id(17)
         const read = yielded(ref(output), [
             ['define', established, ['array', []], 'required'],
             ['define', lazy, ref(established), 'lazy'], ['loop', counting(ref(lazy))],
@@ -379,7 +379,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(result[0], [])
     },
     dependentReadyVector: () => {
-        const dependent = id(0)
+        const dependent = id(18)
         const source = yielded(['array', [ref(output), ref(lazy), ref(dependent)]], [
             ['define', lazy, ['array', [1]], 'lazy'],
             ['define', dependent, ['array', [ref(lazy)]], 'lazy'], ['loop', counting(ref(dependent))],
@@ -431,7 +431,7 @@ export const proof = /** @type {const} */ ({
         assertEq(result[0][0], result[1])
     },
     transitiveRecipeAliases: () => {
-        const firstAlias = id(0), second = id(0), secondAlias = id(0), third = id(0)
+        const firstAlias = id(19), second = id(20), secondAlias = id(21), third = id(22)
         const source = yielded(['array', [ref(output), ref(third), ref(second), ref(lazy), ref(firstAlias)]], [
             ['define', lazy, ['array', [1]], 'lazy'], ['define', firstAlias, ref(lazy), 'lazy'],
             ['define', second, ['array', [ref(firstAlias)]], 'lazy'], ['define', secondAlias, ref(second), 'lazy'],
@@ -454,7 +454,7 @@ export const proof = /** @type {const} */ ({
     },
     conditionalDiamondGrowth: () => {
         const sizes = [4, 8, 12].map(length => {
-            const cells = generate(length, () => id(0))
+            const cells = generate(length, index => id(100_000 + index))
             const definitions = cells.map((binding, index) => /** @type {Statement} */ (['define', binding,
                 index === 0 ? ['array', [0]] : ['?:', true, ['array', [ref(cells[Number(index - 1)])]], ['array', [ref(cells[Number(index - 1)])]]], 'lazy']))
             const source = yielded(ref(output), [...definitions, ['loop', counting(ref(cells[Number(length - 1)]))]])
@@ -471,7 +471,7 @@ export const proof = /** @type {const} */ ({
         assert(sizes[2] - sizes[1] <= 2 * (sizes[1] - sizes[0]))
     },
     conditionalRecipeDemand: () => {
-        const skipped = id(0), dependent = id(0)
+        const skipped = id(24), dependent = id(25)
         for (const selected of [false, true]) {
             const successful = yielded(['array', [ref(lazy)]])
             const failed = yielded(ref(skipped))
@@ -491,7 +491,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     callerOwnedDependent: () => {
-        const dependent = id(0), before = id(0)
+        const dependent = id(26), before = id(27)
         for (const early of [false, true]) {
             const source = yielded(['array', [ref(output), ref(dependent), ref(dependent), early ? ref(before) : ref(lazy)]], [
                 ['define', lazy, ['array', [6]], 'lazy'], ['define', dependent, ['array', [ref(lazy)]], 'lazy'],
@@ -507,7 +507,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     recipeBlockLocalLazy: () => {
-        const dependent = id(0), local = id(0)
+        const dependent = id(28), local = id(29)
         const initializer = /** @type {Value} */ (['block', yielded(['array', [ref(lazy), ref(local)]], [
             ['define', local, ['array', [7]], 'lazy'],
         ])])
@@ -521,7 +521,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(result[0][1], [7])
     },
     recipeLocalLayout: () => {
-        const owner = id(0), local = id(0), localAlias = id(0)
+        const owner = id(30), local = id(31), localAlias = id(32)
         const initializer = /** @type {Value} */ (['block', yielded(['array', [ref(localAlias), ref(local)]], [
             ['define', local, ['array', [ref(lazy)]], 'lazy'], ['define', localAlias, ref(local), 'lazy'],
         ])])
@@ -588,7 +588,7 @@ export const proof = /** @type {const} */ ({
         assertEq(latest[1], region[1][1])
     },
     recipeLocalOuterMissRetainsTail: () => {
-        const outer = id(0), owner = id(0), outerLocal = id(0), sibling = id(0), saved = id(0), observed = id(0)
+        const outer = id(33), owner = id(34), outerLocal = id(35), sibling = id(36), saved = id(37), observed = id(38)
         const outerInitializer = /** @type {Value} */ (['block', yielded(ref(outerLocal), [
             ['define', outerLocal, ['array', [ref(lazy)]], 'lazy'],
         ])])
@@ -674,7 +674,7 @@ export const proof = /** @type {const} */ ({
         assertEq(memo[1], outerDemand[1][1])
     },
     nestedRecipeLocalWidths: () => {
-        const owner = id(0), local = id(0), nested = id(0)
+        const owner = id(39), local = id(40), nested = id(41)
         const nestedInitializer = /** @type {Value} */ (['block', yielded(ref(nested), [
             ['define', nested, ['array', [ref(lazy)]], 'lazy'],
         ])])
@@ -715,7 +715,7 @@ export const proof = /** @type {const} */ ({
         assertEq(nestedRecipes[0][1].body.statements[0][0], 'if')
     },
     deepOwnedRecipeLocal: () => {
-        const owner = id(0), local = id(0)
+        const owner = id(42), local = id(43)
         /** @type {Value} */
         let initializer = ['block', yielded(ref(local), [['define', local, ['array', [ref(lazy)]], 'lazy']])]
         for (let depth = 0; depth < 20_000; depth += 1) { initializer = ['block', yielded(initializer)] }
@@ -749,7 +749,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(demand[2], ['.', ['.', ref(extension[1]), 2], 0])
     },
     deepRecipeDependency: () => {
-        const dependent = id(0)
+        const dependent = id(44)
         /** @type {Value} */
         let initializer = ref(lazy)
         // Two cells keep vector size fixed while twenty thousand recipe
@@ -774,7 +774,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(dependency[2], ['.', ['.', ref(recipe.parameters[0]), 0], 0])
     },
     sharedDefinitionOccurrences: () => {
-        const prerequisite = id(0), saved = id(0)
+        const prerequisite = id(45), saved = id(46)
         const definition = /** @type {Definition} */ (['define', lazy, ['array', [ref(prerequisite)]], 'lazy'])
         const loop = counting(ref(lazy))
         const statement = /** @type {Statement} */ (['loop', loop])
@@ -814,7 +814,7 @@ export const proof = /** @type {const} */ ({
         assertEq(loop.parameters[0], state)
     },
     sharedBlockOccurrences: () => {
-        const prerequisite = id(0), regionResult = id(0), saved = id(0)
+        const prerequisite = id(47), regionResult = id(48), saved = id(49)
         const definition = /** @type {Definition} */ (['define', lazy, ['array', [ref(prerequisite)]], 'lazy'])
         const loop = counting(ref(lazy))
         const region = yielded(ref(output), [definition, ['loop', loop]])
@@ -841,7 +841,7 @@ export const proof = /** @type {const} */ ({
         assertEq(statement[2], region)
     },
     opaqueDefinitionOccurrence: () => {
-        const second = id(0)
+        const second = id(50)
         const definition = /** @type {Definition} */ (['define', lazy, ['array', [1]], 'lazy'])
         const initializer = /** @type {Value} */ (['block', yielded(ref(lazy), [definition])])
         const source = yielded(ref(output), [
@@ -873,7 +873,7 @@ export const proof = /** @type {const} */ ({
         assertEq(region.statements[0], definition)
     },
     prerequisiteSnapshot: () => {
-        const prerequisite = id(0), before = id(0)
+        const prerequisite = id(51), before = id(52)
         const source = yielded(['array', [ref(output), ref(before), ref(prerequisite)]], [
             ['define', prerequisite, ['array', [1]], 'required'], ['define', before, ref(prerequisite), 'required'],
             ['define', lazy, ['array', [ref(prerequisite)]], 'lazy'],
@@ -887,7 +887,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(result[2], [2])
     },
     selectedDeclarationActivation: () => {
-        const before = id(0)
+        const before = id(53)
         const source = yielded(['array', [ref(before), ref(output), ref(lazy)]], [
             ['define', lazy, 10, 'required'], ['define', before, ref(lazy), 'required'],
             ['define', lazy, ['array', [20]], 'lazy'], ['loop', counting(ref(lazy))],
@@ -903,7 +903,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(evaluate(initializerShadow), [9])
     },
     aliasDeclarationActivation: () => {
-        const before = id(0), saved = id(0)
+        const before = id(54), saved = id(55)
         const source = yielded(['array', [ref(before), ref(output), ref(saved), ref(alias), ref(lazy)]], [
             ['define', lazy, ['array', [5]], 'lazy'], ['define', alias, 10, 'required'], ['define', before, ref(alias), 'required'],
             ['define', alias, ref(lazy), 'lazy'], ['loop', counting(ref(alias))],
@@ -957,7 +957,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     branchShadowRestoration: () => {
-        const branchResult = id(0)
+        const branchResult = id(56)
         for (const selected of [false, true]) {
             const source = yielded(['array', [ref(output), ref(branchResult), ref(lazy)]], [
                 ['define', lazy, ['array', [5]], 'lazy'], ['loop', counting(ref(lazy))],
@@ -979,7 +979,7 @@ export const proof = /** @type {const} */ ({
         assertEq(result[1], 9)
     },
     loopBindingShadows: () => {
-        const second = id(0), secondOutput = id(0)
+        const second = id(57), secondOutput = id(58)
         const secondTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const selected = /** @type {Loop} */ ({
             target: secondTarget, parameters: [lazy], initial: [9], results: [secondOutput],
@@ -1016,7 +1016,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(result[0], [3])
     },
     privateLoopLayout: () => {
-        const second = id(0)
+        const second = id(59)
         const original = counting(['array', [ref(second), ref(lazy)]])
         const source = yielded(ref(output), [
             ['define', lazy, ['array', [11]], 'lazy'],
@@ -1077,7 +1077,7 @@ export const proof = /** @type {const} */ ({
         assertEq(original.initial[0], 0)
     },
     nestedPacketLayout: () => {
-        const innerState = id(0), innerOutput = id(0)
+        const innerState = id(60), innerOutput = id(61)
         const innerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const inner = /** @type {Loop} */ ({
             target: innerTarget, parameters: [innerState], initial: [0], results: [innerOutput],
@@ -1161,7 +1161,7 @@ export const proof = /** @type {const} */ ({
         assertEq(inner.target, innerTarget)
     },
     nestedInitialDemandDependencies: () => {
-        const initialCell = id(0), bodyCell = id(0), innerState = id(0), innerOutput = id(0)
+        const initialCell = id(62), bodyCell = id(63), innerState = id(64), innerOutput = id(65)
         const innerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const inner = /** @type {Loop} */ ({
             target: innerTarget, parameters: [innerState], initial: [ref(initialCell)], results: [innerOutput],
@@ -1253,8 +1253,8 @@ export const proof = /** @type {const} */ ({
         assertEq(outputMemo[1], carriedInner.results[1])
     },
     ancestorTransferPackets: () => {
-        const second = id(0), secondOutput = id(0), middleFirst = id(0), middleSecond = id(0)
-        const middleOutput = id(0), middleOtherOutput = id(0), innerOutput = id(0), demanded = id(0)
+        const second = id(66), secondOutput = id(67), middleFirst = id(68), middleSecond = id(69)
+        const middleOutput = id(70), middleOtherOutput = id(71), innerOutput = id(72), demanded = id(73)
         const middleTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const innerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const inner = /** @type {Loop} */ ({
@@ -1314,9 +1314,9 @@ export const proof = /** @type {const} */ ({
     },
     ancestorTransferSignatures: () => {
         for (const arity of /** @type {const} */ ([0, 2])) {
-            const parameters = generate(arity, () => id(0))
-            const results = generate(arity, () => id(0))
-            const demanded = id(0)
+            const parameters = generate(arity, index => id(200_000 + index))
+            const results = generate(arity, index => id(300_000 + index))
+            const demanded = id(76)
             const innerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
             const inner = /** @type {Loop} */ ({
                 target: innerTarget, parameters: [], initial: [], results: [],
@@ -1354,7 +1354,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     neutralAncestorTransferClosure: () => {
-        const observed = id(0)
+        const observed = id(77)
         const middleTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const firstTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const secondTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
@@ -1409,7 +1409,7 @@ export const proof = /** @type {const} */ ({
         assertEq(middle.target, middleTarget)
     },
     localDeclarationResetLayout: () => {
-        const local = id(0), localAlias = id(0), prerequisite = id(0), innerOutput = id(0), regionOutput = id(0)
+        const local = id(78), localAlias = id(79), prerequisite = id(80), innerOutput = id(81), regionOutput = id(82)
         const innerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const inner = /** @type {Loop} */ ({
             target: innerTarget, parameters: [], initial: [], results: [innerOutput],
@@ -1491,7 +1491,7 @@ export const proof = /** @type {const} */ ({
         assertEq(inner.target, innerTarget)
     },
     localDependencyResetRetention: () => {
-        const local = id(0), dependent = id(0), observedCaller = id(0), observedLocal = id(0), innerOutput = id(0)
+        const local = id(83), dependent = id(84), observedCaller = id(85), observedLocal = id(86), innerOutput = id(87)
         const innerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const inner = /** @type {Loop} */ ({
             target: innerTarget, parameters: [], initial: [], results: [innerOutput],
@@ -1592,7 +1592,7 @@ export const proof = /** @type {const} */ ({
         assertEq(innerMemo[1], dependentReset[1])
     },
     iterationIdentity: () => {
-        const read = id(0)
+        const read = id(88)
         const original = counting(ref(read))
         const loop = /** @type {Loop} */ ({ ...original,
             body: { ...original.body, statements: [['define', read, ref(lazy), 'required'], ...original.body.statements] } })
@@ -1619,7 +1619,7 @@ export const proof = /** @type {const} */ ({
             const source = yielded(ref(output), [['define', lazy, failed, 'lazy'], ['loop', counting(value)]])
             assertEq(evaluate(source), 7)
         }
-        const skipped = /** @type {Loop} */ ({ ...counting(ref(lazy)), results: [id(0)] })
+        const skipped = /** @type {Loop} */ ({ ...counting(ref(lazy)), results: [id(89)] })
         const block = yielded(ref(output), [
             ['define', lazy, failed, 'lazy'], ['if', [], false, body(['yield', []], [['loop', skipped]]), body(['yield', []])],
             ['define', output, 8, 'required'],
@@ -1627,7 +1627,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(block), 8)
     },
     eagerValuesAndCaptures: () => {
-        const captured = id(0)
+        const captured = id(90)
         const fn = /** @type {Value} */ (['function', {
             target: functionTarget, parameters: [], rest: null, self: null,
             captures: [{ binding: captured, value: ref(lazy) }], body: body(['return', functionTarget, ref(captured)]),
@@ -1662,7 +1662,7 @@ export const proof = /** @type {const} */ ({
         assertEq(same[0], true)
     },
     operandResultSignatures: () => {
-        const demanded = id(0)
+        const demanded = id(91)
         const prefix = /** @type {readonly Statement[]} */ ([['define', demanded, ref(lazy), 'required']])
         for (const length of [0, 1, 2, 3]) {
             const values = generate(length, () => ref(demanded))
@@ -1675,7 +1675,7 @@ export const proof = /** @type {const} */ ({
                 for (const value of result[0]) { assertEq(value, result[1]) }
             }
         }
-        const otherDemanded = id(0)
+        const otherDemanded = id(92)
         for (const selected of [false, true]) {
             const value = /** @type {Value} */ (['if', selected,
                 body(['yield', [ref(demanded), 7]], prefix), body(['yield', []], [['define', otherDemanded, ref(lazy), 'required']]),
@@ -1697,7 +1697,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(result[0], ['local alias'])
     },
     conditionalGuardOnly: () => {
-        const demanded = id(0)
+        const demanded = id(93)
         const guard = /** @type {Value} */ (['>', ['.', ref(lazy), 0], 0])
         const values = /** @type {readonly (readonly [Value, number])[]} */ ([
             [['if', guard, yielded(7), yielded(8)], 7],
@@ -1717,7 +1717,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     unselectedLoopInitial: () => {
-        const neutralState = id(0), neutralOutput = id(0)
+        const neutralState = id(94), neutralOutput = id(95)
         const neutralTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         for (const stateful of [false, true]) {
             const initial = /** @type {Value} */ (stateful ? ['.', ref(lazy), 0] : 0)
@@ -1736,7 +1736,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     plainCallArgument: () => {
-        const parameter = id(0)
+        const parameter = id(96)
         const identity = /** @type {Value} */ (['function', {
             target: functionTarget, parameters: [parameter], rest: null, self: null, captures: [],
             body: body(['return', functionTarget, ref(parameter)]),
@@ -1746,7 +1746,7 @@ export const proof = /** @type {const} */ ({
         assertEq(result[0], result[1])
     },
     mixedTerminalRegions: () => {
-        const demanded = id(0)
+        const demanded = id(97)
         for (const selected of [false, true]) {
             const statement = yielded(['array', [ref(output), ref(lazy)]], [
                 ['define', lazy, ['array', [6]], 'lazy'],
@@ -1772,7 +1772,7 @@ export const proof = /** @type {const} */ ({
         assert(result instanceof Array && result[0] instanceof Array)
         assertEq(result[0][0], result[1])
         assertEq(result[0][1], 7)
-        const demanded = id(0)
+        const demanded = id(98)
         const source = crossing(['block', body(['throw', 'terminal operand'], [['define', demanded, ref(lazy), 'required']])])
         assertEq(assertError(memo(assertOk(identityAnalysis(fromFast(normalizeMemo(source)))))({ args: [] })), 'terminal operand')
     },
@@ -1814,7 +1814,7 @@ export const proof = /** @type {const} */ ({
         assertEq(result[0], result[1])
     },
     statementElseDemand: () => {
-        const demanded = id(0)
+        const demanded = id(99)
         for (const selected of [false, true]) {
             const source = yielded(['array', [ref(output), ref(lazy)]], [
                 ['define', lazy, ['array', [4]], 'lazy'],
@@ -1911,7 +1911,7 @@ export const proof = /** @type {const} */ ({
         assertEq(loop.results[0], output)
     },
     ownedReturnExitIdentity: () => {
-        const observed = id(0)
+        const observed = id(100)
         const exit = /** @type {Exit} */ (['return', functionTarget, ref(state)])
         const loop = /** @type {Loop} */ ({
             target: loopTarget, parameters: [state], initial: [3], results: [output],
@@ -1936,7 +1936,7 @@ export const proof = /** @type {const} */ ({
         assertEq(loop.body.exit, exit)
     },
     functionBodyBoundary: () => {
-        const captured = id(0), callee = id(0)
+        const captured = id(101), callee = id(102)
         const nestedBody = body(['return', functionTarget, ref(captured)])
         const nested = /** @type {Value} */ (['function', {
             target: functionTarget, parameters: [], rest: null, self: null,
@@ -1959,7 +1959,7 @@ export const proof = /** @type {const} */ ({
         assertEq(result[0], result[1])
     },
     unrelatedLazyDefinition: () => {
-        const unused = id(0)
+        const unused = id(103)
         const definition = /** @type {Statement} */ (['define', unused, ['block', body(['throw', 'undemanded'])], 'lazy'])
         const original = crossing()
         const source = /** @type {Block} */ ({ ...original, statements: [definition, ...original.statements] })
@@ -1976,7 +1976,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(result[0], [])
     },
     unchangedFunctionValues: () => {
-        const established = id(0), captured = id(0), callee = id(0)
+        const established = id(104), captured = id(105), callee = id(106)
         for (const capture of [false, true]) {
             const nestedBody = body(['return', functionTarget, capture ? ref(captured) : 7])
             const nested = /** @type {Value} */ (['function', {
@@ -2043,13 +2043,13 @@ export const proof = /** @type {const} */ ({
         },
         foreignLoopBreak: () => {
             const foreign = /** @type {const} */ ({ kind: 'loop', index: 0 })
-            const observed = id(0)
+            const observed = id(107)
             const loop = /** @type {Loop} */ ({ ...counting(0), body: body(['break', foreign, []], [['define', observed, ref(lazy), 'required']]) })
             normalizeMemo(yielded(0, [['define', lazy, ['array', []], 'lazy'], ['loop', loop]]))
         },
         siblingLoopContinue: () => {
             const siblingTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
-            const observed = id(0)
+            const observed = id(108)
             const sibling = /** @type {Loop} */ ({
                 target: siblingTarget, parameters: [], initial: [], results: [], body: body(['break', siblingTarget, []]),
             })

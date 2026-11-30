@@ -12,8 +12,8 @@ import { after, collisions, declared } from '../unique/module.f.js'
 
 const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
 const other = /** @type {const} */ ({ kind: 'function', index: 0 })
-/** @type {() => BindingId} */
-const id = () => ({ index: 0 })
+/** @type {(index: number) => BindingId} */
+const id = index => index
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
 /** @type {(exit: Exit, statements?: readonly Statement[]) => Block} */
@@ -44,7 +44,7 @@ const regions = root => {
 }
 
 /** The indices a tree declares, in order. @type {(root: Value | Block) => readonly number[]} */
-const indices = root => declared(root).map(({ index }) => index)
+const indices = declared
 
 export const proof = /** @type {const} */ ({
     // Every binding the pass makes has an index no other of the tree has:
@@ -53,7 +53,7 @@ export const proof = /** @type {const} */ ({
     // apart only by which object each is.
     everyBindingIsItsOwn: () => {
         /** @type {readonly BindingId[]} */
-        const [a, b, c, d] = generate(4, index => ({ index: index + 1 }))
+        const [a, b, c, d] = generate(4, index => (index + 1))
         /** A value that may return from its owner before it is read. @type {(value: Value) => Value} */
         const maybe = value => ['block', yielded([value], [['if', [], ref(c), returned(value), yielded([])]])]
         /** @type {Value} */
@@ -65,7 +65,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(collisions(lifted), [])
         assertStructurallySame(indices(liftReturns(tree, owner, 0x100)), [4, 0x100, 0x101, 0x105, 0x106])
         // one index for all, as before, collides
-        assertStructurallySame(collisions(body(['yield', []], generate(2, () => ['define', id(), 0, 'required']))), [0])
+        assertStructurallySame(collisions(body(['yield', []], generate(2, () => ['define', id(0), 0, 'required']))), [0])
         // a value's are numbered after its destination too
         const value = liftValueReturns(items, d, owner)
         assert(value.statement !== null)
@@ -79,10 +79,10 @@ export const proof = /** @type {const} */ ({
         assert(indices(body(['yield', []], [from.statement])).every(index => index === 4 || index >= 0x100))
     },
     terminalLoopBodyLiftingDoesNotDuplicateOrdinaryInitializers: () => {
-        const parameter = id(), callee = id(), value = id()
+        const parameter = id(1), callee = id(2), value = id(3)
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
         /** @type {Statement} */
-        const prefix = ['define', id(), ['array', []], 'required']
+        const prefix = ['define', id(4), ['array', []], 'required']
         /** @type {Loop} */
         const loop = { target, parameters: [parameter], initial: [['()', ref(callee), []]], results: [], body: {
             statements: [['define', value, ['block', returned(7)], 'required']],
@@ -99,7 +99,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(reached[2].exit, ['return', owner, 7])
     },
     terminalLoopVisitsEntryAndBodyWithoutAddingAContinuation: () => {
-        const parameter = id(), value = id()
+        const parameter = id(5), value = id(6)
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
         /** @type {Loop} */
         const loop = { target, parameters: [parameter], initial: [1], results: [], body: {
@@ -125,7 +125,7 @@ export const proof = /** @type {const} */ ({
         /** @type {Block} */
         const unchanged = { statements: [], exit: ['loop', { ...loop, body: body(['continue', target, [ref(parameter)]]) }] }
         assertEq(liftReturns(unchanged, owner), unchanged)
-        const diverging = liftValueReturns(['block', unchanged], id(), owner)
+        const diverging = liftValueReturns(['block', unchanged], id(7), owner)
         assertEq(diverging.normal, false)
         assert(diverging.statement !== null && diverging.statement[0] === 'block')
         assertEq(diverging.statement[2].exit[0], 'loop')
@@ -141,9 +141,9 @@ export const proof = /** @type {const} */ ({
         assertEq(selected.exit[1].body, unchanged.exit[1].body)
     },
     forwardingConsumesOnlyTheOwningTailResult: () => {
-        const value = id(), different = id()
+        const value = id(8), different = id(9)
         const prefix = /** @type {Statement} */ (['define', different, ['array', []], 'required'])
-        const before = /** @type {Statement} */ (['define', id(), ['array', []], 'required'])
+        const before = /** @type {Statement} */ (['define', id(10), ['array', []], 'required'])
         const conditional = /** @type {Statement} */ (['if', [value], true, yielded([7], [prefix]), returned(8)])
         const source = returned(ref(value))
         /** @type {Block} */
@@ -170,7 +170,7 @@ export const proof = /** @type {const} */ ({
         for (const block of unchanged) { assertEq(_forwardReturns(block, owner), block) }
     },
     forwardingKeepsBlocksPrefixesAndAbruptLeaves: () => {
-        const output = id(), inside = id()
+        const output = id(11), inside = id(12)
         const prefix = /** @type {Statement} */ (['define', inside, ['array', [1]], 'required'])
         const value = /** @type {Value} */ (['function', { target: other, parameters: [], rest: null, self: null,
             captures: [], body: body(['return', other, 9]) }])
@@ -193,10 +193,10 @@ export const proof = /** @type {const} */ ({
         /** @type {Block} */
         let block = yielded([7])
         for (let depth = 0; depth < 20_000; depth += 1) {
-            const output = id()
+            const output = id(1_000_000 + depth)
             block = yielded([ref(output)], [['block', [output], block]])
         }
-        const output = id()
+        const output = id(14)
         let current = _forwardReturns(body(['return', owner, ref(output)], [['block', [output], block]]), owner)
         for (let depth = 0; depth < 20_001; depth += 1) {
             assertStructurallySame(current.exit, ['yield', []])
@@ -208,12 +208,12 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(current.exit, ['return', owner, 7])
     },
     expansion: () => {
-        const value = id()
+        const value = id(15)
         assertStructurallySame(_expandSpread(ref(value)), ['array', [['...', ref(value)]]])
         assertStructurallySame(_expandObjectSpread(ref(value)), ['object', [['...', ref(value)]]])
     },
     deferredDemandOperandRegions: () => {
-        const receiver = id(), destination = id()
+        const receiver = id(16), destination = id(17)
         /** @type {readonly Operator<Value>[]} */
         const values = [
             ['array', [['...', ref(receiver)]]], ['object', [['...', ref(receiver)]]],
@@ -234,7 +234,7 @@ export const proof = /** @type {const} */ ({
         assertEq(boundary.callee, false)
     },
     unchanged: () => {
-        const value = id()
+        const value = id(18)
         const ordinary = /** @type {readonly Value[]} */ ([
             1, ref(value), ['array', []], ['array', [1, ref(value)]], [',', []], [',', [1, ref(value)]],
             ['block', yielded([])], ['block', yielded([3])], ['block', yielded([3, 4])],
@@ -270,8 +270,8 @@ export const proof = /** @type {const} */ ({
         assertEq(liftReturns(statementYield, owner), statementYield)
     },
     captureSnapshotsAndBodyOwnership: () => {
-        const destination = id(), parameter = id(), rest = id(), self = id(), first = id(), second = id(), third = id()
-        const before = id(), after = id(), condition = id()
+        const destination = id(19), parameter = id(20), rest = id(21), self = id(22), first = id(23), second = id(24), third = id(25)
+        const before = id(26), after = id(27), condition = id(28)
         const fn = /** @type {FastFunction} */ ({
             target: other, parameters: [parameter], rest, self,
             captures: [
@@ -317,7 +317,7 @@ export const proof = /** @type {const} */ ({
         assertEq(unchanged.callee, true)
     },
     terminalCaptureSkipsRemainingConstruction: () => {
-        const destination = id(), first = id(), second = id(), third = id(), before = id()
+        const destination = id(29), first = id(30), second = id(31), third = id(32), before = id(33)
         const source = /** @type {readonly ['function', FastFunction]} */ (['function', {
             target: other, parameters: [], rest: null, self: null, captures: [
                 { binding: first, value: ref(before) },
@@ -342,10 +342,10 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(blockOf(blockOf(physical.statement).statements[0]).exit, ['continue', active, []])
     },
     transferPayloadSnapshots: () => {
-        const condition = id(), before = id(), after = id()
+        const condition = id(34), before = id(35), after = id(36)
         for (const kind of /** @type {const} */ (['break', 'continue'])) {
             const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-            const slots = /** @type {const} */ ([id(), id(), id()])
+            const slots = /** @type {const} */ ([id(37), id(38), id(39)])
             const input = /** @type {readonly Value[]} */ ([ref(before), ['if', ref(condition), returned(7), yielded([3])], ref(after)])
             const loop = /** @type {Loop} */ ({ target, parameters: kind === 'continue' ? slots : [], initial: kind === 'continue' ? [0, 0, 0] : [],
                 results: kind === 'break' ? slots : [], body: body([kind, target, input]) })
@@ -366,10 +366,10 @@ export const proof = /** @type {const} */ ({
         }
     },
     terminalTransferPayloadSkipsRemainingValues: () => {
-        const before = id()
+        const before = id(40)
         for (const kind of /** @type {const} */ (['break', 'continue'])) {
             const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-            const slots = /** @type {const} */ ([id(), id(), id()])
+            const slots = /** @type {const} */ ([id(41), id(42), id(43)])
             const input = /** @type {readonly Value[]} */ ([ref(before), ['block', returned(7)], ['block', body(['return', other, 8])]])
             const source = body(['return', owner, 9], [['loop', {
                 target, parameters: kind === 'continue' ? slots : [], initial: kind === 'continue' ? [0, 0, 0] : [],
@@ -387,7 +387,7 @@ export const proof = /** @type {const} */ ({
         for (const kind of /** @type {const} */ (['break', 'continue'])) {
             for (const values of /** @type {readonly (readonly Value[])[]} */ ([[], [1], [2, 3, ['block', yielded([4])]]])) {
                 const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-                const slots = values.map(id)
+                const slots = values.map((_, index) => id(200_000 + index))
                 const source = body(['return', owner, 9], [['loop', {
                     target, parameters: kind === 'continue' ? slots : [], initial: kind === 'continue' ? values.map(() => 0) : [],
                     results: kind === 'break' ? slots : [], body: body([kind, target, values]),
@@ -396,15 +396,15 @@ export const proof = /** @type {const} */ ({
             }
         }
         const active = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const result = liftValueReturns(['block', body(['break', active, [['block', body(['continue', active, []])]]])], id(), null, [active])
+        const result = liftValueReturns(['block', body(['break', active, [['block', body(['continue', active, []])]]])], id(44), null, [active])
         assert(result.statement !== null)
         assertEq(result.normal, false)
         assertStructurallySame(blockOf(blockOf(result.statement).statements[0]).exit, ['continue', active, []])
     },
     loopEntrySnapshotsInEnclosingScope: () => {
-        const condition = id(), before = id(), after = id(), parameter = id(), resultBinding = id(), suffix = id()
+        const condition = id(45), before = id(46), after = id(47), parameter = id(48), resultBinding = id(49), suffix = id(50)
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const parameters = /** @type {const} */ ([id(), parameter, id()])
+        const parameters = /** @type {const} */ ([id(51), parameter, id(52)])
         const results = /** @type {const} */ ([resultBinding])
         const loop = /** @type {Loop} */ ({
             target, parameters, results,
@@ -435,11 +435,11 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(blockOf(bodyLoop[1].body.statements[0]).exit, ['return', owner, 8])
     },
     terminalLoopEntrySkipsLoopAndSuffix: () => {
-        const before = id(), after = id()
+        const before = id(53), after = id(54)
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const prefix = /** @type {Statement} */ (['define', before, 1, 'required'])
         const source = body(['return', owner, ref(after)], [prefix, ['loop', {
-            target, parameters: [id(), id(), id()], results: [],
+            target, parameters: [id(55), id(56), id(57)], results: [],
             initial: [ref(before), ['block', returned(7)], ['block', body(['return', other, 8])]],
             body: body(['return', other, 9]),
         }], ['define', after, ['block', body(['return', other, 10])], 'required']])
@@ -457,23 +457,23 @@ export const proof = /** @type {const} */ ({
         for (const initial of /** @type {readonly (readonly Value[])[]} */ ([[], [1], [2, 3, ['block', yielded([4])]]])) {
             const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
             const source = body(['return', owner, 9], [['loop', {
-                target, parameters: initial.map(id), initial, results: [], body: body(['break', target, []]),
+                target, parameters: initial.map((_, index) => id(300_000 + index)), initial, results: [], body: body(['break', target, []]),
             }]])
             assertEq(liftReturns(source, owner), source)
         }
         const active = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const source = /** @type {Value} */ (['block', yielded([9], [['loop', {
-            target, parameters: [id()], initial: [['block', body(['continue', active, []])]],
+            target, parameters: [id(58)], initial: [['block', body(['continue', active, []])]],
             results: [], body: body(['break', target, []]),
         }]])])
-        const physical = liftValueReturns(source, id(), null, [active])
+        const physical = liftValueReturns(source, id(59), null, [active])
         assert(physical.statement !== null)
         assertEq(physical.normal, false)
         assertStructurallySame(blockOf(blockOf(physical.statement).statements[0]).exit, ['continue', active, []])
     },
     requiredBlock: () => {
-        const value = id(), selected = id(), before = id(), after = id()
+        const value = id(60), selected = id(61), before = id(62), after = id(63)
         const initializer = yielded([7], [
             ['define', before, 4, 'required'],
             ['if', [], ref(selected), returned(9), yielded([])],
@@ -494,7 +494,7 @@ export const proof = /** @type {const} */ ({
         assertEq(source.statements[0][0], 'define')
     },
     conditionalResults: () => {
-        const value = id(), condition = id()
+        const value = id(64), condition = id(65)
         for (const values of /** @type {readonly (readonly Value[])[]} */ ([[], [3], [3, 4, 5]])) {
             const source = returned(ref(value))
             const block = /** @type {Block} */ ({ ...source, statements: [
@@ -518,7 +518,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(conditional[4].exit, ['yield', [7]])
     },
     returnAndYieldChains: () => {
-        const condition = id()
+        const condition = id(66)
         const source = returned(['block', yielded([['?:', ref(condition), ['block', returned(8)], 7]])])
         const result = liftReturns(source, owner)
         const region = result.statements[0]
@@ -535,7 +535,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(terminal.exit, ['yield', []])
     },
     multipleYieldOperands: () => {
-        const value = id(), earlier = id(), condition = id()
+        const value = id(67), earlier = id(68), condition = id(69)
         const selected = /** @type {Value} */ (['block', yielded([3], [['if', [], ref(condition), returned(8), yielded([])]])])
         for (const source of /** @type {readonly Value[]} */ ([
             ['block', yielded([ref(earlier), selected, 7])],
@@ -553,7 +553,7 @@ export const proof = /** @type {const} */ ({
             assertStructurallySame(sequence.exit, ['yield', [['array', [ref(first[1]), ref(second[1][0]), ref(third[1])]]]])
             assertEq(liftReturns(result, owner), result)
         }
-        const first = id(), second = id()
+        const first = id(70), second = id(71)
         const guard = /** @type {Value} */ (['block', returned(3)])
         const multi = yielded([guard, 7])
         const statement = /** @type {Statement} */ (['block', [first, second], multi])
@@ -572,12 +572,12 @@ export const proof = /** @type {const} */ ({
         assertEq(liftReturns(ordinary, owner), ordinary)
     },
     statementYieldLists: () => {
-        const value = id(), condition = id(), before = id(), after = id()
+        const value = id(72), condition = id(73), before = id(74), after = id(75)
         const selected = /** @type {Value} */ (['block', yielded([ref(value)], [['if', [], ref(condition), returned(7), yielded([])]])])
         const prefix = /** @type {Statement} */ (['define', before, 4, 'required'])
         const suffix = /** @type {Statement} */ (['define', after, 9, 'required'])
         for (const length of /** @type {const} */ ([1, 3])) {
-            const bindings = generate(length, () => id())
+            const bindings = generate(length, index => id(100_000 + index))
             const values = length === 1 ? [selected] : [ref(value), selected, ref(value)]
             const normal = yielded(values, [prefix])
             for (const kind of /** @type {const} */ (['block', 'if'])) {
@@ -615,8 +615,8 @@ export const proof = /** @type {const} */ ({
         assertEq(liftReturns(unchanged, owner), unchanged)
     },
     statementYieldTerminalAndArity: () => {
-        const value = id(), condition = id(), before = id()
-        const bindings = /** @type {readonly BindingId[]} */ ([id(), id(), id()])
+        const value = id(77), condition = id(78), before = id(79)
+        const bindings = /** @type {readonly BindingId[]} */ ([id(80), id(81), id(82)])
         const prefix = /** @type {Statement} */ (['define', before, 4, 'required'])
         const foreign = /** @type {Value} */ (['block', body(['return', other, 8])])
         const terminal = yielded([ref(value), ['block', returned(7)], foreign], [prefix])
@@ -655,7 +655,7 @@ export const proof = /** @type {const} */ ({
         assertEq(liftReturns(loopYield, owner), loopYield)
     },
     arraysAndComma: () => {
-        const earlier = id(), condition = id()
+        const earlier = id(83), condition = id(84)
         const selected = /** @type {Value} */ (['block', yielded([3], [
             ['define', earlier, 4, 'required'], ['if', [], ref(condition), returned(9), yielded([])],
         ])])
@@ -685,7 +685,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     objectEntries: () => {
-        const key = id(), value = id(), condition = id()
+        const key = id(85), value = id(86), condition = id(87)
         const selected = /** @type {Value} */ (['block', yielded([3], [
             ['define', key, 'shadow', 'required'], ['if', [], ref(condition), returned(9), yielded([])],
         ])])
@@ -708,7 +708,7 @@ export const proof = /** @type {const} */ ({
         assertEq(source.statements.length, 0)
     },
     objectKeyRegions: () => {
-        const key = id(), value = id(), condition = id()
+        const key = id(88), value = id(89), condition = id(90)
         const selected = /** @type {Value} */ (['block', yielded([ref(key)], [['if', [], ref(condition), returned(9), yielded([])]])])
         const source = returned(['object', [[':', selected, ref(value)]]])
         const result = liftReturns(source, owner)
@@ -736,7 +736,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(terminal.exit, ['yield', []])
     },
     objectSpreadSnapshots: () => {
-        const source = id(), key = id(), value = id(), condition = id(), destination = id()
+        const source = id(91), key = id(92), value = id(93), condition = id(94), destination = id(95)
         const selected = /** @type {Value} */ (['if', ref(condition), returned(7), yielded([3])])
         const input = returned(['object', [
             ['...', ref(source)], [':', ref(key), selected], ['...', 'a😀b'],
@@ -776,7 +776,7 @@ export const proof = /** @type {const} */ ({
         assertEq(blockOf(keyReturn.statements[0]).statements.length, 3)
     },
     objectIdentityAndCallee: () => {
-        const key = id(), condition = id()
+        const key = id(96), condition = id(97)
         for (const value of /** @type {readonly Value[]} */ ([undefined, null, true, 0, -0, 4n, 'key', ['array', []], ['object', []], ref(key)])) {
             const source = returned(['object', [[':', value, 3], [':', 'key', ref(key)]]])
             assertEq(liftReturns(source, owner), source)
@@ -790,7 +790,7 @@ export const proof = /** @type {const} */ ({
         assertEq(liftReturns(result, owner), result)
     },
     commaCalleeFacts: () => {
-        const fn = id(), receiver = id(), condition = id()
+        const fn = id(98), receiver = id(99), condition = id(100)
         const selected = /** @type {Value} */ (['block', yielded([3], [['if', [], ref(condition), returned(9), yielded([])]])])
         for (const last of /** @type {readonly Value[]} */ ([
             ref(fn), ['array', []], ['object', []], ['instanceof', 1, 'Array'], ['Object.is'], ['slice'],
@@ -818,7 +818,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(liftReturns(source, owner).exit, ['yield', []])
     },
     eagerOperators: () => {
-        const earlier = id(), condition = id()
+        const earlier = id(101), condition = id(102)
         const selected = /** @type {Value} */ (['block', yielded([3], [
             ['define', earlier, 4, 'required'], ['if', [], ref(condition), returned(9), yielded([])],
         ])])
@@ -846,7 +846,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     instanceofOperands: () => {
-        const value = id(), condition = id(), output = id(), after = id(), before = id()
+        const value = id(103), condition = id(104), output = id(105), after = id(106), before = id(107)
         const prefix = /** @type {Statement} */ (['define', before, 4, 'required'])
         const operands = /** @type {readonly Value[]} */ ([
             ['block', yielded([ref(value)], [prefix, ['if', [], ref(condition), returned(7), yielded([])]])],
@@ -890,7 +890,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(terminal.exit, ['yield', []])
     },
     instanceofCallee: () => {
-        const value = id(), condition = id()
+        const value = id(108), condition = id(109)
         const operand = /** @type {Value} */ (['if', ref(condition), returned(7), yielded([ref(value)])])
         const source = returned(['()', ['instanceof', operand, 'Array'], [['block', returned(8)]]])
         const result = liftReturns(source, owner)
@@ -905,7 +905,7 @@ export const proof = /** @type {const} */ ({
         assertEq(liftReturns(result, owner), result)
     },
     rawLogicalOperators: () => {
-        const output = id()
+        const output = id(110)
         const cases = /** @type {const} */ ([
             ['&&', false], ['&&', true], ['||', true], ['||', false], ['??', 3], ['??', null], ['??', undefined],
         ])
@@ -922,7 +922,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     conditionalTests: () => {
-        const condition = id(), value = id(), before = id(), after = id()
+        const condition = id(111), value = id(112), before = id(113), after = id(114)
         const test = /** @type {Value} */ (['block', yielded([true], [
             ['if', [], ref(condition), returned(9), yielded([])],
         ])])
@@ -956,7 +956,7 @@ export const proof = /** @type {const} */ ({
         assertEq(liftReturns(pure, owner), pure)
     },
     terminalOperandsAndTests: () => {
-        const value = id()
+        const value = id(115)
         const terminal = /** @type {Value} */ (['block', returned(7)])
         const foreign = /** @type {Value} */ (['block', body(['return', other, 8])])
         for (const source of /** @type {readonly Value[]} */ ([
@@ -981,7 +981,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(result.exit, ['yield', []])
     },
     plainCalls: () => {
-        const callee = id(), argument = id(), condition = id()
+        const callee = id(116), argument = id(117), condition = id(118)
         const selected = /** @type {Value} */ (['block', yielded([3], [['if', [], ref(condition), returned(9), yielded([])]])])
         const source = returned(['()', ref(callee), [ref(argument), selected]])
         const result = liftReturns(source, owner)
@@ -1008,7 +1008,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     nativeCalleeSnapshotsAndWrappers: () => {
-        const condition = id(), argument = id(), fn = id(), destination = id()
+        const condition = id(119), argument = id(120), fn = id(121), destination = id(122)
         const helpers = /** @type {const} */ (['entry', 'hasEntry'])
         /** @type {readonly Value[]} */
         const natives = [...staticIds, ...intrinsicIds, ...helpers].map(tag => [tag])
@@ -1057,7 +1057,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     memberCalleeValuesAndDirectCalls: () => {
-        const receiver = id(), fn = id()
+        const receiver = id(123), fn = id(124)
         const member = /** @type {Value} */ (['.', ref(receiver), 'at'])
         const callees = /** @type {readonly Value[]} */ ([
             ['?.', ref(receiver), 'at'],
@@ -1103,7 +1103,7 @@ export const proof = /** @type {const} */ ({
         assertEq(liftReturns(unchanged, owner), unchanged)
     },
     wrappedMemberCalleeKeepsBareCall: () => {
-        const receiver = id(), condition = id(), destination = id()
+        const receiver = id(125), condition = id(126), destination = id(127)
         /** @type {Value} */
         const member = ['.', ref(receiver), ['Number', 0]]
         const selected = /** @type {Value} */ (['if', ref(condition), returned(7), yielded([3])])
@@ -1144,7 +1144,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(regions(result).filter(block => block.exit[0] === 'return').map(block => block.exit), [['return', owner, 7]])
     },
     memberOperands: () => {
-        const receiver = id(), condition = id(), destination = id()
+        const receiver = id(128), condition = id(129), destination = id(130)
         const terminal = /** @type {Value} */ (['block', returned(7)])
         const selected = /** @type {Value} */ (['if', ref(condition), returned(7), yielded([0])])
         const cases = /** @type {readonly Value[]} */ ([
@@ -1183,7 +1183,7 @@ export const proof = /** @type {const} */ ({
         assert(regions(optional).some(block => block.statements.some(statement => statement[0] === 'if')))
     },
     spreadSnapshots: () => {
-        const source = id(), condition = id(), destination = id()
+        const source = id(131), condition = id(132), destination = id(133)
         const selected = /** @type {Value} */ (['if', ref(condition), returned(7), yielded([0])])
         const cases = /** @type {readonly Value[]} */ ([
             ['array', [['...', ref(source)], selected, ['...', 'a😀b']]],
@@ -1221,7 +1221,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(value[1][0], ['...', ref(expanded[1])])
     },
     forcedSuffixSharing: () => {
-        const receiver = id(), condition = id(), unique = id()
+        const receiver = id(134), condition = id(135), unique = id(136)
         const selected = /** @type {Value} */ (['if', ref(condition), returned(7), yielded([0])])
         const argument = /** @type {Value} */ (['block', yielded([selected], [['define', unique, 4, 'required']])])
         const source = returned(['?.', ref(receiver), 'x', ['|?.()', [], ['|.', 'y', ['|?.()', [], ['|.', ['Number', 0], ['|!()', [argument]]]]]]])
@@ -1235,7 +1235,7 @@ export const proof = /** @type {const} */ ({
         assertEq(liftReturns(unchanged, owner), unchanged)
     },
     deepMemberChain: () => {
-        const receiver = id()
+        const receiver = id(137)
         /** @type {import('../types.ts').Step<Value>} */
         let step = ['|.', ['Number', ['block', returned(7)]]]
         for (let depth = 0; depth < 20_000; depth += 1) { step = ['|.', 'x', step] }
@@ -1245,7 +1245,7 @@ export const proof = /** @type {const} */ ({
         assertEq(liftReturns(mapped, owner), mapped)
     },
     deepWrappedMemberCallee: () => {
-        const receiver = id()
+        const receiver = id(138)
         /** @type {Value} */
         let callee = ['.', ref(receiver), 'at']
         for (let depth = 0; depth < 20_000; depth += 1) { callee = ['block', yielded([callee])] }
@@ -1260,7 +1260,7 @@ export const proof = /** @type {const} */ ({
     },
     permittedPhysicalLoops: () => {
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const receiver = id(), condition = id(), destination = id()
+        const receiver = id(139), condition = id(140), destination = id(141)
         for (const kind of /** @type {const} */ (['break', 'continue'])) {
             const transfer = /** @type {Value} */ (['block', body([kind, target, []])])
             for (const functionOwner of [owner, null]) {
@@ -1286,7 +1286,7 @@ export const proof = /** @type {const} */ ({
         assertEq(liftValueReturns(local, destination, owner).statement, null)
     },
     terminalPrefix: () => {
-        const value = id(), dead = id()
+        const value = id(142), dead = id(143)
         const source = body(['return', owner, ref(value)], [
             ['define', value, ['block', yielded([ref(dead)], [
                 ['block', [], returned(8)], ['define', dead, ['block', body(['return', other, 3])], 'required'],
@@ -1306,7 +1306,7 @@ export const proof = /** @type {const} */ ({
         assertEq(liftReturns(thrown, owner), thrown)
     },
     statementRegionsAndLocalLoops: () => {
-        const value = id()
+        const value = id(144)
         const outerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const innerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const inner = /** @type {Loop} */ ({
@@ -1397,7 +1397,7 @@ export const proof = /** @type {const} */ ({
         /** @type {Value} */
         let value = ['block', returned(7)]
         for (let depth = 0; depth < 20_000; depth += 1) {
-            const captured = id()
+            const captured = id(1_000_000 + depth)
             const target = /** @type {const} */ ({ kind: 'function', index: 0 })
             value = ['function', { target, parameters: [], rest: null, self: null,
                 captures: [{ binding: captured, value }], body: body(['return', target, ref(captured)]) }]
@@ -1412,7 +1412,7 @@ export const proof = /** @type {const} */ ({
         for (let depth = 0; depth < 20_000; depth += 1) { value = ['block', yielded([value])] }
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const source = body(['return', owner, 9], [['loop', {
-            target, parameters: [], initial: [], results: [id()], body: body(['break', target, [value]]),
+            target, parameters: [], initial: [], results: [id(146)], body: body(['break', target, [value]]),
         }]])
         const result = liftReturns(source, owner)
         const statement = result.statements[0]
@@ -1426,7 +1426,7 @@ export const proof = /** @type {const} */ ({
         let value = ['block', returned(7)]
         for (let depth = 0; depth < 20_000; depth += 1) {
             const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-            const parameter = id(), result = id()
+            const parameter = id(1_000_000 + 2 * depth), result = id(1_000_001 + 2 * depth)
             value = ['block', yielded([ref(result)], [['loop', {
                 target, parameters: [parameter], initial: [value], results: [result],
                 body: body(['break', target, [ref(parameter)]]),
@@ -1440,14 +1440,14 @@ export const proof = /** @type {const} */ ({
         loopEntryForeignReturn: () => {
             const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
             return liftReturns(body(['return', owner, 9], [['loop', {
-                target, parameters: [id()], initial: [['block', body(['return', other, 7])]],
+                target, parameters: [id(149)], initial: [['block', body(['return', other, 7])]],
                 results: [], body: body(['break', target, []]),
             }]]), owner)
         },
         loopEntryOwnTargetNotActive: () => {
             const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
             return liftReturns(body(['return', owner, 9], [['loop', {
-                target, parameters: [id()], initial: [['block', body(['continue', target, [3]])]],
+                target, parameters: [id(150)], initial: [['block', body(['continue', target, [3]])]],
                 results: [], body: body(['break', target, []]),
             }]]), owner)
         },
@@ -1456,7 +1456,7 @@ export const proof = /** @type {const} */ ({
             const inner = /** @type {const} */ ({ kind: 'loop', index: 0 })
             return liftReturns(body(['return', owner, 9], [['loop', {
                 target: outer, parameters: [], initial: [], results: [], body: body(['break', outer, []], [['loop', {
-                    target: inner, parameters: [id()], initial: [['block', body(['continue', outer, []])]],
+                    target: inner, parameters: [id(151)], initial: [['block', body(['continue', outer, []])]],
                     results: [], body: body(['break', inner, []]),
                 }]]),
             }]]), owner)
@@ -1464,54 +1464,54 @@ export const proof = /** @type {const} */ ({
         loopEntryWithoutFunctionOwner: () => {
             const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
             return liftValueReturns(['block', yielded([9], [['loop', {
-                target, parameters: [id()], initial: [['block', returned(7)]],
+                target, parameters: [id(152)], initial: [['block', returned(7)]],
                 results: [], body: body(['break', target, []]),
-            }]])], id(), null)
+            }]])], id(153), null)
         },
         transferPayloadForeignReturn: () => {
             const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
             return liftReturns(body(['return', owner, 9], [['loop', {
-                target, parameters: [], initial: [], results: [id()], body: body(['break', target, [['block', body(['return', other, 7])]]]),
+                target, parameters: [], initial: [], results: [id(154)], body: body(['break', target, [['block', body(['return', other, 7])]]]),
             }]]), owner)
         },
         transferPayloadCannotEscapeToContainingLoop: () => {
             const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
             return liftReturns(body(['return', owner, 9], [['loop', {
-                target, parameters: [id()], initial: [0], results: [], body: body(['continue', target, [['block', body(['continue', target, [3]])]]]),
+                target, parameters: [id(155)], initial: [0], results: [], body: body(['continue', target, [['block', body(['continue', target, [3]])]]]),
             }]]), owner)
         },
         captureForeignReturn: () => liftValueReturns(['function', {
             target: other, parameters: [], rest: null, self: null,
-            captures: [{ binding: id(), value: ['block', body(['return', other, 3])] }], body: body(['return', other, 9]),
-        }], id(), owner),
+            captures: [{ binding: id(156), value: ['block', body(['return', other, 3])] }], body: body(['return', other, 9]),
+        }], id(157), owner),
         captureWithoutOwner: () => liftValueReturns(['function', {
             target: other, parameters: [], rest: null, self: null,
-            captures: [{ binding: id(), value: ['block', returned(3)] }], body: body(['return', other, 9]),
-        }], id(), null),
+            captures: [{ binding: id(158), value: ['block', returned(3)] }], body: body(['return', other, 9]),
+        }], id(159), null),
         permittedLoopRequiresExactTarget: () => {
             const active = /** @type {const} */ ({ kind: 'loop', index: 0 })
             const foreign = /** @type {const} */ ({ kind: 'loop', index: 0 })
-            return liftValueReturns(['block', body(['continue', foreign, []])], id(), null, [active])
+            return liftValueReturns(['block', body(['continue', foreign, []])], id(160), null, [active])
         },
         permittedLoopCannotInventFunctionOwner: () => {
             const active = /** @type {const} */ ({ kind: 'loop', index: 0 })
-            return liftValueReturns(['block', returned(7)], id(), null, [active])
+            return liftValueReturns(['block', returned(7)], id(161), null, [active])
         },
         statementResultForeignReturn: () => liftReturns(body(['return', owner, 9], [
-            ['block', [id()], yielded([['block', body(['return', other, 7])]])],
+            ['block', [id(162)], yielded([['block', body(['return', other, 7])]])],
         ]), owner),
         statementResultEnclosingLoopEscape: () => {
             const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
             return liftReturns(body(['return', owner, 9], [['loop', {
                 target, parameters: [], initial: [], results: [], body: body(['break', target, []], [
-                    ['block', [id()], yielded([['block', body(['continue', target, []])]])],
+                    ['block', [id(163)], yielded([['block', body(['continue', target, []])]])],
                 ]),
             }]]), owner)
         },
         instanceofForeignReturn: () => liftReturns(returned(['instanceof', ['block', body(['return', other, 7])], 'Array']), owner),
         instanceofEnclosingLoopEscape: () => {
             const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-            const value = id()
+            const value = id(164)
             return liftReturns(body(['return', owner, 7], [
                 ['loop', { target, parameters: [], initial: [], results: [], body: body(['break', target, []], [
                     ['define', value, ['instanceof', ['block', body(['continue', target, []])], 'Array'], 'required'],
@@ -1522,7 +1522,7 @@ export const proof = /** @type {const} */ ({
         foreignConditionalReturn: () => liftReturns(returned(['if', true, body(['return', other, 3]), yielded([7])]), owner),
         enclosingLoopEscape: () => {
             const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-            const value = id()
+            const value = id(165)
             return liftReturns(body(['return', owner, 7], [
                 ['loop', { target, parameters: [], initial: [], results: [], body: body(['break', target, []], [
                     ['define', value, ['block', body(['continue', target, []])], 'required'],
@@ -1531,7 +1531,7 @@ export const proof = /** @type {const} */ ({
         },
         nestedValueLoopEscape: () => {
             const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-            const value = id()
+            const value = id(166)
             return liftReturns(returned(['block', yielded([7], [
                 ['loop', { target, parameters: [], initial: [], results: [], body: body(['break', target, []], [
                     ['define', value, ['block', body(['break', target, []])], 'required'],

@@ -170,9 +170,9 @@ export const aggregateWidth = 3
  */
 export const aggregateHelper = (loop, next = after({ statements: [['loop', loop]], exit: ['yield', []] })) => {
     const target = /** @type {const} */ ({ kind: 'function', index: loop.target.index })
-    const argument = /** @type {const} */ ({ index: next })
-    const state = /** @type {const} */ ({ index: next + 1 })
-    const result = /** @type {const} */ ({ index: next + 2 })
+    const argument = next
+    const state = next + 1
+    const result = next + 2
     const body = aggregateBody(loop)
     return {
         target,

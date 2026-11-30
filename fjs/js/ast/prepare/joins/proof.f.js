@@ -15,8 +15,8 @@ import { toData } from '../../../../edag/value/to_unknown/module.f.js'
 import { _freshAtRoot, _immutableJoin } from './module.f.js'
 import { collisions } from '../../unique/module.f.js'
 
-/** Equal presentation indices retain independent binding identities. @type {() => BindingId} */
-const id = () => ({ index: 0 })
+/** Equal presentation indices retain independent binding identities. @type {(index: number) => BindingId} */
+const id = index => index
 
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
@@ -44,8 +44,8 @@ const constant = (value, captures = []) => {
 /** Required prefix and suffix allocations expose accidental duplication. */
 const fixture = () => {
     const target = /** @type {const} */ ({ kind: 'function', index: 0 })
-    const selected = id(), stop = id(), operation = id(), rest = id()
-    const prefix = id(), local = id(), joined = id(), result = id(), captured = id()
+    const selected = id(4), stop = id(5), operation = id(6), rest = id(7)
+    const prefix = id(8), local = id(9), joined = id(10), result = id(11), captured = id(12)
     /** @type {FastFunction} */
     const fn = { target, parameters: [selected, stop, operation], rest, self: null,
         captures: [{ binding: captured, value: 19 }], body: block(['return', target, ['array', [ref(result), ref(result)]]], [
@@ -86,16 +86,16 @@ const joinCondition = (fn, value) => {
     return statements(fn, [fn.body.statements[0], ['if', join[1], value, join[3], join[4]], ...fn.body.statements.slice(2)])
 }
 
-/** @type {(fn: FastFunction, then: Block, otherwise: Block) => FastFunction} */
+/** @type {(fn: FastFunction, then: Block, otherwise: Block, from?: number) => FastFunction} */
 const joinArms = (fn, then, otherwise) => {
     const join = joinOf(fn)
     return statements(fn, [fn.body.statements[0], ['if', join[1], join[2], then, otherwise], ...fn.body.statements.slice(2)])
 }
 
 /** One callback invocation creates one represented allocation. */
-const duplicate = () => {
+const duplicate = (from = 13) => {
     const target = /** @type {const} */ ({ kind: 'function', index: 0 })
-    const first = id(), second = id()
+    const first = id(from), second = id(from + 1)
     /** @type {Value} */
     const value = ['function', { target, parameters: [first, second], rest: null, self: null, captures: [],
         body: block(['return', target, ['array', [ref(first), ref(first), ref(second), ref(second)]]]) }]
@@ -138,7 +138,7 @@ export const proof = /** @type {const} */ ({
     theContinuationIsItsOwnBinding: () => {
         const target = /** @type {const} */ ({ kind: 'function', index: 0 })
         /** @type {readonly BindingId[]} */
-        const [selected, prefix, joined, result] = [{ index: 0 }, { index: 1 }, { index: 2 }, { index: 3 }]
+        const [selected, prefix, joined, result] = [0, 1, 2, 3]
         /** @type {FastFunction} */
         const fn = { target, parameters: [selected], rest: null, self: null, captures: [],
             body: block(['return', target, ref(result)], [
@@ -153,7 +153,7 @@ export const proof = /** @type {const} */ ({
             assertStructurallySame(collisions(['function', transformed]), [])
             const continuation = transformed.body.statements[1]
             assert(continuation[0] === 'define')
-            assertEq(continuation[1].index, expected)
+            assertEq(continuation[1], expected)
             assertStructurallySame(evaluated(transformed, [true]), [1])
             assertStructurallySame(evaluated(transformed, [false]), [[5]])
         }
@@ -167,7 +167,7 @@ export const proof = /** @type {const} */ ({
         assertEq(transformed.rest, fn.rest)
         assertEq(transformed.captures, fn.captures)
         assertEq(transformed.body.statements[0], fn.body.statements[0])
-        const operation = duplicate()
+        const operation = duplicate(1_000)
         for (const selected of /** @type {const} */ ([false, true])) {
             const args = /** @type {const} */ ([selected, false, operation, 5, 6])
             const original = evaluated(fn, args)
@@ -198,8 +198,8 @@ export const proof = /** @type {const} */ ({
         const throws = joinArms(fn, terminal, yielded(3))
         const transformed = _immutableJoin(throws)
         assert(transformed !== throws)
-        assertError(called(transformed, [true, false, duplicate()]))
-        assertStructurallySame(evaluated(transformed, [false, false, duplicate()]), evaluated(throws, [false, false, duplicate()]))
+        assertError(called(transformed, [true, false, duplicate(1_000)]))
+        assertStructurallySame(evaluated(transformed, [false, false, duplicate(1_000)]), evaluated(throws, [false, false, duplicate(1_000)]))
     },
     requiredPrefixFailuresPrecedeOwningEarlyReturns: () => {
         const { fn, prefix } = fixture()
@@ -208,8 +208,8 @@ export const proof = /** @type {const} */ ({
         ])
         const transformed = accepted(source)
         assertEq(transformed.body.statements[0], source.body.statements[0])
-        assertError(called(source, [true, true, duplicate()]))
-        assertError(called(transformed, [true, true, duplicate()]))
+        assertError(called(source, [true, true, duplicate(1_000)]))
+        assertError(called(transformed, [true, true, duplicate(1_000)]))
     },
     helperOwnsOnlyTheSuffixReturnAndCapturesEstablishedValues: () => {
         const { fn, joined, operation, prefix } = fixture()
@@ -241,7 +241,7 @@ export const proof = /** @type {const} */ ({
     },
     onlyLexicallyFreeSuffixReadsBecomeHelperCaptures: () => {
         const { fn, joined, selected, rest, captured, prefix } = fixture()
-        const free = id(), local = id(), innerBinding = id()
+        const free = id(15), local = id(16), innerBinding = id(17)
         const nested = constant(ref(innerBinding), [{ binding: innerBinding, value: ref(captured) }])
         /** @type {Value} */
         const result = ['array', [ref(joined), ref(selected), ref(rest), ref(captured), ref(prefix), ref(free), ref(selected), ref(local), nested]]
@@ -278,7 +278,7 @@ export const proof = /** @type {const} */ ({
                 const decision = decisionOf(transformed)
                 assertStructurallySame(decision[3].statements[0], nested.statements[0])
                 for (const stopped of /** @type {const} */ ([false, true])) {
-                    const args = /** @type {const} */ ([true, stopped, duplicate()])
+                    const args = /** @type {const} */ ([true, stopped, duplicate(1_000)])
                     if (stopped === earlyFirst && then === thrown) { assertError(called(transformed, args)) }
                     else { assertStructurallySame(evaluated(transformed, args), evaluated(source, args)) }
                 }
@@ -291,27 +291,27 @@ export const proof = /** @type {const} */ ({
     },
     falseArmDefinitionsFollowTheReturningGuard: () => {
         const { fn } = fixture()
-        const local = id()
+        const local = id(18)
         const otherwise = block(['yield', [ref(local)]], [['define', local, ['array', [31]], 'required']])
         const source = joinArms(fn, yielded(3), otherwise)
         const transformed = accepted(source)
         assertEq(transformed.body.statements[3], otherwise.statements[0])
         assertStructurallySame(decisionOf(transformed)[4], block(['yield', []]))
         for (const selected of /** @type {const} */ ([false, true])) {
-            const args = /** @type {const} */ ([selected, false, duplicate()])
+            const args = /** @type {const} */ ([selected, false, duplicate(1_000)])
             assertStructurallySame(evaluated(transformed, args), evaluated(source, args))
         }
         const failure = block(['yield', [0]], [['define', local, ['.', null, 'failure'], 'required']])
         const failing = joinArms(fn, yielded(7), failure)
         const guarded = accepted(failing)
-        assertError(called(guarded, [false, false, duplicate()]))
-        assertStructurallySame(evaluated(guarded, [true, false, duplicate()]), evaluated(failing, [true, false, duplicate()]))
+        assertError(called(guarded, [false, false, duplicate(1_000)]))
+        assertStructurallySame(evaluated(guarded, [true, false, duplicate(1_000)]), evaluated(failing, [true, false, duplicate(1_000)]))
     },
     falseArmShadowsKeepTheirExistingLexicalScope: () => {
         const { fn, selected, prefix } = fixture()
         const join = joinOf(fn)
         for (const binding of [selected, prefix]) {
-            const local = id()
+            const local = id(19)
             const shadowed = joinArms(fn, join[3], block(['yield', [ref(binding)]], [
                 ['define', binding, 0, 'required'],
             ]))
@@ -321,7 +321,7 @@ export const proof = /** @type {const} */ ({
             rejected(shadowed)
             accepted(fresh)
             for (const condition of /** @type {const} */ ([false, true])) {
-                const args = /** @type {const} */ ([condition, false, duplicate()])
+                const args = /** @type {const} */ ([condition, false, duplicate(1_000)])
                 assertStructurallySame(evaluated(shadowed, args), evaluated(fresh, args))
             }
         }
@@ -329,7 +329,7 @@ export const proof = /** @type {const} */ ({
             ['if', [], true, block(['yield', []], [['define', selected, 7, 'required']]), block(['yield', []])],
         ]))
         const transformed = accepted(nested)
-        const args = /** @type {const} */ ([false, false, duplicate()])
+        const args = /** @type {const} */ ([false, false, duplicate(1_000)])
         assertStructurallySame(evaluated(transformed, args), evaluated(nested, args))
     },
     rootFreshnessUsesBindingIdentityAndPriorScopes: () => {
@@ -340,7 +340,7 @@ export const proof = /** @type {const} */ ({
         assertEq(_freshAtRoot(fn, [prefix], [prefix]), false)
         const empty = statements(returned({ ...fn, rest: null }, 0), [])
         assertEq(_freshAtRoot(empty, [], []), true)
-        const local = id(), distinct = id()
+        const local = id(20), distinct = id(21)
         const loop = loopFixture(false)
         // The same ID denotes locals in two original lexical regions. Moving
         // both to one root would create two declarations of that identity.
@@ -353,13 +353,13 @@ export const proof = /** @type {const} */ ({
     },
     unsupportedFunctionProfilesRetainInputIdentity: () => {
         const { fn, joined } = fixture()
-        const local = id()
-        rejected({ ...fn, self: id() })
+        const local = id(22)
+        rejected({ ...fn, self: id(23) })
         rejected({ ...fn, body: block(['throw', 'terminal function'], fn.body.statements) })
         rejected(statements(returned(fn, 0), []))
         rejected(statements(returned(fn, 0), [fn.body.statements[0]]))
         /** @type {readonly (readonly BindingId[])[]} */
-        const widths = [[], [joined, id()]]
+        const widths = [[], [joined, id(24)]]
         for (const results of widths) {
             const arm = block(['yield', results.map(() => 1)])
             rejected(statements(returned(fn, 0), [['if', results, true, arm, arm]]))
@@ -379,7 +379,7 @@ export const proof = /** @type {const} */ ({
     },
     unsupportedBranchStatementsAndTransfersRetainInputIdentity: () => {
         const { fn } = fixture()
-        const local = id(), nested = id()
+        const local = id(25), nested = id(26)
         const lazy = block(['yield', []], [['define', local, 0, 'lazy']])
         /** @type {readonly Block[]} */
         const unsupported = [
@@ -398,7 +398,7 @@ export const proof = /** @type {const} */ ({
     },
     valueRegionsAreRejectedWhereverEvaluationWouldMove: () => {
         const { fn, prefix } = fixture()
-        const local = id()
+        const local = id(27)
         /** @type {readonly Value[]} */
         const forbidden = [['block', yielded(1)], ['if', true, yielded(1), yielded(2)]]
         for (const value of forbidden) {
@@ -411,9 +411,9 @@ export const proof = /** @type {const} */ ({
             rejected(joinArms(fn, block(['throw', value]), yielded(2)))
             rejected(joinArms(fn, block(['yield', [1]], [['define', local, value, 'required']]), yielded(2)))
             rejected(joinArms(fn, block(['yield', [1]], [['if', [], value, block(['yield', []]), block(['yield', []])]]), yielded(2)))
-            const binding = id()
+            const binding = id(28)
             rejected(returned(fn, constant(0, [{ binding, value }])))
-            rejected(returned(fn, constant(0, [{ binding, value: constant(0, [{ binding: id(), value }]) }])))
+            rejected(returned(fn, constant(0, [{ binding, value: constant(0, [{ binding: id(29), value }]) }])))
         }
     },
     ordinaryOperatorsRemainInTheirOriginalSuffix: () => {
@@ -454,7 +454,7 @@ export const proof = /** @type {const} */ ({
     },
     readonlyFunctionCapturesAreScannedAndBodiesStayOpaque: () => {
         const { fn, captured } = fixture()
-        const first = id(), second = id()
+        const first = id(30), second = id(31)
         /** @type {Value} */
         const body = ['block', yielded(['if', true, yielded(1), yielded(2)])]
         const nested = constant(body, [{ binding: first, value: constant(0, [{ binding: second, value: ref(captured) }]) }])

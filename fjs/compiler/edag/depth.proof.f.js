@@ -95,7 +95,7 @@ export const proof = {
         // here rather than parsed, `lowered`'s own comment has why
         /** @type {FastValue} */
         let and = 1
-        for (let i = 0; i < 20_000; i += 1) { and = logicalValue('&&', and, 1) }
+        for (let i = 0; i < 20_000; i += 1) { and = logicalValue('&&', and, 1, i) }
         expectAndChain(20_000)(lowered(and))
         /** @type {FastValue} */
         let otherwise = 3

@@ -33,14 +33,11 @@ import { entry } from '../../../types/object/entry/module.f.js'
  * runs through the whole normalization: each function here is given `next`,
  * the first number no binding made so far has, numbers what it makes from
  * it, and answers the count after them, in `next` of its result or beside
- * it.
+ * it. This is `count` bindings numbered from `next`.
  *
- * @type {(index: number) => BindingId}
+ * @type {(next: number, count: number) => readonly BindingId[]}
  */
-const binding = index => ({ index })
-
-/** `count` bindings numbered from `next`. @type {(next: number, count: number) => readonly BindingId[]} */
-const bindings = (next, count) => generate(count, index => binding(next + index))
+const bindings = (next, count) => generate(count, index => next + index)
 
 /** @type {(id: BindingId) => Value} */
 const reference = id => ['ref', id]
@@ -160,7 +157,7 @@ const pruneAliases = (block, results) => {
  */
 const establish = (environment, id, value, alias, next) => {
     if (alias) { return { environment: [...environment, [id, value]], statements: [], next } }
-    const version = binding(next)
+    const version = next
     return { environment: [...environment, [id, reference(version)]], statements: [['define', version, value, value instanceof Array && value[0] === 'ref' ? 'lazy' : 'required']], next: next + 1 }
 }
 
@@ -223,7 +220,7 @@ const conditionalValue = (test, then, otherwise, context, next) => {
     if (sources.length === 0 && then.statements.length === 0 && otherwise.statements.length === 0 && then.normal && otherwise.normal) {
         return { ...test, value: ['?:', test.value, then.value, otherwise.value], next }
     }
-    const result = binding(next)
+    const result = next
     const results = bindings(next + 1, sources.length)
     return { statements: [...test.statements, ['if', [result, ...results], test.value, valueResults(then, sources), valueResults(otherwise, sources)]],
         value: reference(result), environment: [...test.environment, ...sources.map((source, index) => /** @type {const} */ ([source, reference(results[Number(index)])]))],
@@ -244,14 +241,14 @@ const expandedWith = stateTask => (plan, value, environment, alias, context, nex
         const read = source === null ? value
             : typeof source === 'number' || source.length === 1 ? source
             : source[0] === 'slice' ? /** @type {Value} */ (['()', ['.', lookup(inner, plan.ids[Number(source[1])]), 'slice'], [source[2]]])
-            : source[0] === 'object-rest' ? objectRest(lookup(inner, plan.ids[Number(source[1])]), source[2], binding(count))
+            : source[0] === 'object-rest' ? objectRest(lookup(inner, plan.ids[Number(source[1])]), source[2], count)
             : /** @type {Value} */ (['.', lookup(inner, plan.ids[Number(source[0])]), source[1]])
         // one for an object rest's callback, taken or not, and one for a
         // default's raw read
         count = count + 1
         let selected = read
         if (fallback !== undefined) {
-            const raw = binding(count)
+            const raw = count
             const retained = reference(raw)
             statements = [...statements, ['define', raw, read, 'required']]
             const supplied = normalizedStateWith(stateTask)(inner, context, count + 1)(fallback.value)
@@ -301,7 +298,7 @@ const enclosedValueWith = normalizedBlock => (source, outer, inner, context, nex
     const sources = made.normal ? changedSources(outer, made.environment, context) : []
     if (!made.normal) { return { value: undefined, environment: outer, statements: [['block', [], made.block]], normal: false, next: made.next } }
     if (sources.length === 0) { return unchangedValue(['block', made.block], outer, made.next) }
-    const result = binding(made.next)
+    const result = made.next
     const results = bindings(made.next + 1, sources.length)
     assert(made.block.exit[0] === 'yield', 'a normal value region does not yield')
     return { statements: [['block', [result, ...results], { ...made.block,
@@ -315,9 +312,9 @@ const functionValueWith = (normalizedBlock, stateTask) => (source, environment, 
     context = { ...context, loop: null, breakRegion: null }
     const sources = captureSources(context, source)
     const parameters = bindings(next, source.length)
-    const rest = binding(next + source.length)
-    const self = binding(next + source.length + 1)
-    const captures = sources.map((id, i) => ({ binding: binding(next + source.length + 2 + i), value: lookup(environment, id) }))
+    const rest = next + source.length
+    const self = next + source.length + 1
+    const captures = sources.map((id, i) => ({ binding: next + source.length + 2 + i, value: lookup(environment, id) }))
     /** @type {Environment} */
     const captured = sources.map((id, i) => [id, reference(captures[Number(i)].binding)])
     /** @type {Established} */
@@ -325,7 +322,7 @@ const functionValueWith = (normalizedBlock, stateTask) => (source, environment, 
     for (let index = 0; index < source.parameters.length; index += 1) {
         const parameter = source.parameters[Number(index)]
         const read = index < source.length ? reference(parameters[Number(index)]) : /** @type {Value} */ (['.', reference(rest), index - source.length])
-        const rawBinding = binding(current.next)
+        const rawBinding = current.next
         const raw = index < source.length ? read : reference(rawBinding)
         /** @type {readonly Statement[]} */
         const prefix = index >= source.length ? [...current.statements, ['define', rawBinding, read, 'required']] : current.statements
@@ -428,7 +425,7 @@ const normalizedValueWith = (normalizedBlock, stateTask) => (environment, contex
         }
         const completed = values
         // one for a logical operator's left operand, named or not
-        results = { value: work.kind === 'logical' ? logicalValue(work.tag, completed[0], completed[1], binding(count)) : mapOperator((_, index) => completed[Number(index)])(work.value), rest: remaining }
+        results = { value: work.kind === 'logical' ? logicalValue(work.tag, completed[0], completed[1], count) : mapOperator((_, index) => completed[Number(index)])(work.value), rest: remaining }
         count = count + 1
         work = work.rest
     }
@@ -452,7 +449,7 @@ const evaluatedValues = (inputs, environment, next, evaluate) => {
             statements = [...statements, ...part.statements]
             if (!part.normal) { break }
             if (lifted) {
-                const id = binding(count)
+                const id = count
                 count = count + 1
                 statements = [...statements, ['define', id, part.value, 'required']]
                 values = [...values, reference(id)]
@@ -547,7 +544,7 @@ const sequencedOperatorWith = stateTask => (source, environment, context, next) 
     const inputs = operatorOperands(operator)
     const placeholders = bindings(next, inputs.length)
     const recipes = fromEntries(placeholders.map((id, index) => /** @type {const} */ ([id, inputs[Number(index)]])))
-    const exposed = _exposeOperands(mapOperator((_, index) => reference(placeholders[Number(index)]))(operator), binding(next + inputs.length), null, next + inputs.length + 1)
+    const exposed = _exposeOperands(mapOperator((_, index) => reference(placeholders[Number(index)]))(operator), next + inputs.length, null, next + inputs.length + 1)
     assert(exposed.statement !== null && exposed.statement[0] === 'block', 'a stateful expression has no operand region')
     // the exposure numbers what it makes from the count it is given and
     // answers no count: the region it made says how far it went
@@ -573,7 +570,7 @@ const stateTaskWith = normalizedBlock => (source, environment, context, next) =>
         && source[2].some(argument => writesOuter(argument instanceof Array && argument[0] === '...' ? argument[1] : argument, environment, context))) {
         return bind(sequencedOperatorWith(stateTask)(['array', source[2]], environment, context, next), argumentsValue => {
             if (!argumentsValue.normal) { return done(argumentsValue) }
-            const id = binding(argumentsValue.next)
+            const id = argumentsValue.next
             const inner = [...argumentsValue.environment, /** @type {const} */ ([id, reference(id)])]
             const invocation = /** @type {Operator<SourceValue>} */ ([source[0], source[1], [['...', ['ref', id]]], ...source.length === 4 ? [source[3]] : []])
             return bind(sequencedOperatorWith(stateTask)(invocation, inner, context, argumentsValue.next + 1), result => done({ ...result,
@@ -594,7 +591,7 @@ const stateTaskWith = normalizedBlock => (source, environment, context, next) =>
                 return bind(stateTask(source[2], left.environment, context, left.next), a =>
                     bind(stateTask(source[3], left.environment, context, a.next), b => done(conditionalValue(left, a, b, context, b.next))))
             }
-            const id = binding(left.next)
+            const id = left.next
             const value = reference(id)
             const prefix = { ...left, statements: [...left.statements, /** @type {Statement} */ (['define', id, left.value, 'required'])], value }
             return bind(stateTask(source[2], left.environment, context, left.next + 1), right => {
@@ -619,7 +616,7 @@ const caseCondition = (discriminant, labels, value, next) => {
         /** @type {Value} */
         const test = ['===', reference(discriminant), label]
         // one for the left operand of each `||`, named or not
-        condition = index === 0 ? test : logicalValue('||', condition, test, binding(made))
+        condition = index === 0 ? test : logicalValue('||', condition, test, made)
         count = made + 1
     }
     return [condition, count]
@@ -670,7 +667,7 @@ const normalizedExitWith = (normalizedBlock, stateTask) => (exit, environment, c
         const otherwise = normalizedBlock(exit[3], test.environment, context, branch.next, keep)
         return terminalConditional(test, branch, otherwise, context, keep, otherwise.next)
     }
-    const discriminant = binding(test.next)
+    const discriminant = test.next
     /** @type {(index: number, inner: Environment, count: number) => Task<Normalized>} */
     const each = (index, inner, count) => call(() => {
         if (index === exit[2].length) { return done(normalizedBlock(exit[3], inner, context, count, keep)) }
@@ -689,7 +686,7 @@ const statefulSwitchWith = (normalizedBlock, stateTask) => (source, environment,
     const selected = normalizedStateWith(stateTask)(environment, context, next)(source.discriminant)
     if (!selected.normal) { return { block: evaluatedBlock(selected), environment: selected.environment, normal: false, hasLoopExit: false, hasFunctionExit: false, next: selected.next } }
     const sources = loopSources(eventFacts(source.events).writes, selected.environment, context)
-    const discriminant = binding(selected.next)
+    const discriminant = selected.next
     const local = { ...context, breakRegion: { target: source.target, sources } }
     /** @type {(made: Normalized) => Block} */
     const completed = made => made.normal ? { ...made.block, exit: ['break', source.target, sources.map(source => lookup(made.environment, source))] } : made.block
@@ -742,7 +739,7 @@ const normalizedSwitchWith = (normalizedBlock, stateTask) => (source, environmen
     const sources = loopSources(eventFacts(source.events).writes, environment, context)
     /** @type {Context} */
     const inner = { ...context, breakRegion: { target: source.target, sources } }
-    const discriminant = binding(next)
+    const discriminant = next
     let count = next + 1
     /** @type {readonly Normalized[]} */
     let alternatives = []
@@ -871,8 +868,8 @@ const normalizedForOfWith = (normalizedBlock, stateTask) => (loop, environment, 
     if (!entry.normal) {
         return { block: evaluatedBlock(entry), environment: entry.environment, normal: false, hasLoopExit: true, hasFunctionExit: true, next: entry.next }
     }
-    const items = binding(entry.next)
-    const cursor = binding(entry.next + 1)
+    const items = entry.next
+    const cursor = entry.next + 1
     const events = eventFacts(loop.events)
     const sources = loopSources(events.references, entry.environment, context)
     const parameters = bindings(entry.next + 2, sources.length)
@@ -1075,8 +1072,8 @@ export const tryNormalize = (resolved, imports) => {
     // number is one binding's across the source and what is made from it.
     // The parser numbers its bindings below zero, so the start is zero for
     // what it parsed.
-    const start = resolved.origins.reduce((next, origin) => Math.max(next, origin.id.index + 1),
-        resolved.bindings.reduce((next, fact) => Math.max(next, fact.id.index + 1), 0))
+    const start = resolved.origins.reduce((next, origin) => Math.max(next, origin.id + 1),
+        resolved.bindings.reduce((next, fact) => Math.max(next, fact.id + 1), 0))
     const parameters = bindings(start, resolved.imports.length)
     const established = bindings(start + resolved.imports.length, resolved.imports.length)
     const representatives = resolved.imports.map((_, i) => imports.findIndex(value => Object.is(value, imports[Number(i)])))

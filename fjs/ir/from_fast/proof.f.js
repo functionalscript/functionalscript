@@ -72,7 +72,7 @@ const noArray = /** @type {const} */ ('an array is a value that Containers build
 // FAST written by hand, for the forms that no text makes today
 
 /** @type {(index: number) => BindingId} */
-const id = index => ({ index })
+const id = index => index
 
 const a = id(1)
 const x = id(2)
@@ -264,7 +264,7 @@ export const proof = {
         assertEq(why(fa, module([], ['ref', id(99)])), 'f: a binding from outside the function is not in this slice')
         const capturing = /** @type {(v: Value) => Block} */ (v => exporting([], ['yield', [['object', [[':', 'f', ['function', fun(yields(1), [{ binding: x, value: v }])]]]]]]))
         // A binding that the module does not define holds its imports.
-        assertEq(why(fa, capturing(['ref', id(99)])), "f: a capture of the module's imports is not in this slice")
+        assertEq(why(fa, capturing(['ref', id(0)])), "f: a capture of the module's imports is not in this slice")
         assertEq(why(fa, capturing(['+', 1, 2])), 'f: a capture that is neither a binding of the module nor a primitive is not in this slice')
         // A capture of a primitive is its term: the normalization captures one where a binding of the module holds it.
         assertEq(ir(fa, exporting([], ['yield', [['object', [[':', 'f', ['function', fun(yields(['ref', x]), [{ binding: x, value: 1.5 }])]]]]]])), [
@@ -333,9 +333,9 @@ export const proof = {
         ].join('\n'))
         assertEq(why(fa, calling({ ...g, rest: id(4) })), 'f: a rest parameter is an array that Containers builds, which a module lowered without the runtime does not import')
         assertEq(why(fa, module([['define', x, ['()', ['function', g], [['ref', a]]], 'required']], ['ref', x])), 'f: a call of a value uses Functions.call, which a module lowered without the runtime does not import')
-        assertEq(why(fa, calling({ ...g, self: id(4) })), 'f: a function that calls itself is not in this slice')
-        assertEq(why(fa, calling({ ...g, captures: [{ binding: id(4), value: 1 }] })), 'f: a capture that is no binding of the function is not in this slice')
-        assertEq(why(fa, calling({ ...g, captures: [{ binding: id(4), value: ['ref', id(99)] }] })), 'f: a capture that is no binding of the function is not in this slice')
+        assertEq(why(fa, calling({ ...g, self: id(0) })), 'f: a function that calls itself is not in this slice')
+        assertEq(why(fa, calling({ ...g, captures: [{ binding: id(5), value: 1 }] })), 'f: a capture that is no binding of the function is not in this slice')
+        assertEq(why(fa, calling({ ...g, captures: [{ binding: id(6), value: ['ref', id(99)] }] })), 'f: a capture that is no binding of the function is not in this slice')
         // Its `return` must end its body: one in an arm would leave the function that calls it.
         const early = blk([], ['return', target, ['if', ['<', ['ref', b], 0], blk([], ['return', target, 1]), yields(['ref', b])]])
         assertEq(why(fa, calling({ ...g, body: early })), 'f: a return before the end of a function that is inlined is not in this slice')

@@ -49,7 +49,7 @@ const loops = fn => fn.body.statements.some(statement => statement[0] === 'loop'
 const preparedSelfCall = (fn, previous) => {
     assert(fn.self !== null && fn.self !== previous)
     // the fresh self has a number of its own
-    assert(fn.self.index !== previous.index)
+    assert(fn.self !== previous)
     const exit = fn.body.exit
     assert(exit[0] === 'return')
     assertEq(exit[1], fn.target)
@@ -520,7 +520,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(['()', ['()', stable(skippedOuter), [8]], [2]]), 8)
     },
     rawAndGraphPreparationRetainArityCapturesAndSelfOwnership: () => {
-        const count = id(0), a = id(0), b = id(0), self = id(0), captured = id(0)
+        const count = id(33), a = id(34), b = id(35), self = id(36), captured = id(37)
         const source = /** @type {FastFunction} */ ({ target, parameters: [count, a, b], rest: null, self,
             captures: [{ binding: captured, value: ['array', [4]] }], body: body(['return', target, ['?:', ['>', ref(count), 0],
                 ['()', ref(self), [['-', ref(count), 1], ref(b), ['+', ref(a), ref(b)]]], ['array', [ref(a), ref(b), ref(captured)]]]]) })
@@ -543,7 +543,7 @@ export const proof = /** @type {const} */ ({
         const restored = stable(graph)
         assertEq(evaluate(['.', restored, 'length']), 3)
         assertStructurallySame(evaluate(['()', restored, [3, 1, 2]]), [5, 8, [4]])
-        const rest = id(0)
+        const rest = id(38)
         const restSource = /** @type {FastFunction} */ ({ ...source, rest, body: body(['return', target, ['?:', ['>', ref(count), 0],
             ['()', ref(self), [['-', ref(count), 1], ref(b), ['+', ref(a), ref(b)]]], ['array', [ref(rest), ref(captured)]]]]) })
         const rawRest = prepareFunction(restSource)

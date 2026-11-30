@@ -12,7 +12,7 @@ import { prepare, prepareFunction } from './module.f.js'
 import { functionStringify } from '../serializer/module.f.js'
 
 /** @type {(index: number) => BindingId} */
-const id = index => ({ index })
+const id = index => index
 
 /** @type {(fn: FastFunction) => (...args: readonly unknown[]) => any} */
 const compile = fn => Function(`"use strict";return (${functionStringify(prepareFunction(fn))});`)()
@@ -60,7 +60,9 @@ export const proof = {
     objectSpreadReturnOperands: () => {
         const target = /** @type {const} */ ({ kind: 'function', index: 0 })
         const child = /** @type {const} */ ({ kind: 'function', index: 0 })
-        const selected = id(100), result = id(101), payload = id(102), capture = id(103)
+        // `standalone` prepares the body apart from its function, which
+        // numbers after the body's bindings: the parameters are below them
+        const selected = id(100), payload = id(101), result = id(102), capture = id(103)
         /** @type {(value?: FastValue) => FastValue} */
         const escape = (value = 7) => ['block', { statements: [], exit: ['return', target, value] }]
         /** @type {(normal: FastValue) => FastValue} */

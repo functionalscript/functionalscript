@@ -10,8 +10,8 @@ import { toFast } from '../module.f.js'
 import { fromFast } from '../../from_fast/module.f.js'
 import { evaluate, failure } from '../../from_fast/member_returns/proof.f.js'
 
-/** @type {(index?: number) => BindingId} */
-const id = (index = 0) => ({ index })
+/** @type {(index: number) => BindingId} */
+const id = index => index
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
 
@@ -48,7 +48,7 @@ const lowering = (source, parameters, self) => {
     /** @type {FastFunction} */
     const original = { target: owner, parameters, rest: null, self, captures: [],
         body: { statements: source.statements, exit: ['return', owner, source.exit[1][0]] } }
-    const entry = parameters.map(() => id()), result = id()
+    const entry = parameters.map((_, index) => id(100_000 + index)), result = id(7)
     /** @type {Loop} */
     const loop = { target, parameters, initial: entry.map(ref), results: [result], body }
     /** @type {FastFunction} */
@@ -59,9 +59,9 @@ const lowering = (source, parameters, self) => {
 
 /** Three independent roots share required and deferred values in their arguments. */
 const independent = () => {
-    const self = id(), count = id(), choice = id(), previous = id()
-    const required = id(), shared = id(), first = id(), second = id(), third = id()
-    const firstLocal = id(), secondLocal = id()
+    const self = id(8), count = id(9), choice = id(10), previous = id(11)
+    const required = id(12), shared = id(13), first = id(14), second = id(15), third = id(16)
+    const firstLocal = id(17), secondLocal = id(18)
     /** @type {Statement} */
     const prefix = ['define', required, ['array', [ref(count)]], 'required']
     /** @type {Statement} */
@@ -94,7 +94,7 @@ const independent = () => {
 
 export const proof = /** @type {const} */ ({
     invocationPrefixSnapshotsUseOnlyEstablishedInputsAndDependencies: () => {
-        const self = id(), parameter = id(), rest = id(), literal = id(), alias = id(), array = id(), object = id(), reader = id(), capture = id()
+        const self = id(19), parameter = id(20), rest = id(21), literal = id(22), alias = id(23), array = id(24), object = id(25), reader = id(26), capture = id(27)
         const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         const owner = /** @type {const} */ ({ kind: 'function', index: 1 })
         /** @type {readonly Statement[]} */
@@ -118,10 +118,10 @@ export const proof = /** @type {const} */ ({
         }
     },
     invocationPrefixSnapshotsDoNotDemandUnknownOwnersOrWork: () => {
-        const self = id(), parameter = id(), unknown = id(), required = id()
+        const self = id(28), parameter = id(29), unknown = id(30), required = id(31)
         const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         const owner = /** @type {const} */ ({ kind: 'function', index: 1 })
-        const capture = id()
+        const capture = id(32)
         /** @type {readonly Value[]} */
         const deferred = [
             ref(unknown), ['array', [ref(unknown)]], ['array', [['...', ref(parameter)]]],
@@ -133,9 +133,9 @@ export const proof = /** @type {const} */ ({
         ]
         /** @type {readonly Statement[]} */
         const definitions = [
-            ...deferred.map(/** @returns {Statement} */ value => ['define', id(), value, 'lazy']),
+            ...deferred.map(/** @returns {Statement} */ (value, index) => ['define', id(200_000 + index), value, 'lazy']),
             ['define', required, ['()', ref(parameter), []], 'required'],
-            ['define', id(), ['array', [ref(required)]], 'lazy'],
+            ['define', id(34), ['array', [ref(required)]], 'lazy'],
         ]
         const result = _tailCalls(yielded(['()', ref(self), [ref(parameter)]], definitions), [parameter], self, target)
         assert(result !== null)
@@ -145,7 +145,7 @@ export const proof = /** @type {const} */ ({
         assertEq(promoted[3], 'required')
     },
     invocationPrefixSnapshotsStopAtControlStatements: () => {
-        const self = id(), parameter = id(), value = id()
+        const self = id(35), parameter = id(36), value = id(37)
         const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         /** @type {Statement} */
         const decision = ['if', [], true, { statements: [], exit: ['yield', []] }, { statements: [], exit: ['yield', []] }]
@@ -157,9 +157,9 @@ export const proof = /** @type {const} */ ({
         assertEq(result.statements[1], deferred)
     },
     terminalLoopsKeepRecipeUsesInsideTheirOwningLoop: () => {
-        const self = /** @type {const} */ ({ index: 0 })
-        const parameter = /** @type {const} */ ({ index: 1 })
-        const recipe = /** @type {const} */ ({ index: 2 })
+        const self = 0
+        const parameter = 1
+        const recipe = 2
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
         /** @type {Block} */
         const terminal = { statements: [], exit: ['loop', { target, parameters: [], initial: [], results: [],
@@ -178,9 +178,9 @@ export const proof = /** @type {const} */ ({
         assertEq(branch[4].exit, terminal.exit)
     },
     terminalBaseRecipesNeedNoRecursiveBackedge: () => {
-        const self = /** @type {BindingId} */ ({ index: 0 })
-        const parameter = /** @type {BindingId} */ ({ index: 1 })
-        const recipe = /** @type {BindingId} */ ({ index: 2 })
+        const self = 38
+        const parameter = 39
+        const recipe = 40
         const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         const value = /** @type {Value} */ (['array', [['ref', parameter]]])
         const source = yielded(['if', true, yielded(['ref', recipe]), yielded(['ref', recipe])], [['define', recipe, value, 'lazy']])
@@ -191,10 +191,10 @@ export const proof = /** @type {const} */ ({
         assertEq(normalized.exit[2][0], value)
     },
     sharedTerminalRecipesKeepOneRequiredPrefixAndTransition: () => {
-        const self = /** @type {BindingId} */ ({ index: 0 })
-        const parameter = /** @type {BindingId} */ ({ index: 1 })
-        const recipe = /** @type {BindingId} */ ({ index: 2 })
-        const local = /** @type {BindingId} */ ({ index: 3 })
+        const self = 41
+        const parameter = 42
+        const recipe = 43
+        const local = 3
         const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         const prefix = /** @type {Statement} */ (['define', local, ['array', [['ref', parameter]]], 'required'])
         const next = /** @type {Value} */ (['-', ['ref', parameter], 1])
@@ -219,12 +219,12 @@ export const proof = /** @type {const} */ ({
         assertEq(condition[4], failed)
     },
     exclusiveLazyDependenciesKeepTheirDemandOrder: () => {
-        const self = /** @type {BindingId} */ ({ index: 0 })
-        const parameter = /** @type {BindingId} */ ({ index: 1 })
-        const first = /** @type {BindingId} */ ({ index: 2 })
-        const second = /** @type {BindingId} */ ({ index: 3 })
-        const before = /** @type {Statement} */ (['define', { index: 4 }, ['array', [1]], 'required'])
-        const after = /** @type {Statement} */ (['define', { index: 5 }, ['array', [2]], 'required'])
+        const self = 44
+        const parameter = 45
+        const first = 46
+        const second = 47
+        const before = /** @type {Statement} */ (['define', 4, ['array', [1]], 'required'])
+        const after = /** @type {Statement} */ (['define', 5, ['array', [2]], 'required'])
         const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         const call = /** @type {Value} */ (['block', yielded(['()', ['ref', self], [['-', ['ref', parameter], 1]]], [after])])
         for (const recipe of /** @type {readonly (readonly ['ref', BindingId] | readonly ['block', Block])[]} */ ([['ref', first], ['block', yielded(['if', true, yielded(['ref', first]), yielded(['ref', first])], [before])]])) {
@@ -241,11 +241,11 @@ export const proof = /** @type {const} */ ({
         }
     },
     recipeDemandsInOtherOwnersRemainOrdinaryCalls: () => {
-        const self = /** @type {BindingId} */ ({ index: 0 })
-        const parameter = /** @type {BindingId} */ ({ index: 1 })
-        const recipe = /** @type {BindingId} */ ({ index: 2 })
-        const alias = /** @type {BindingId} */ ({ index: 3 })
-        const captured = /** @type {BindingId} */ ({ index: 4 })
+        const self = 48
+        const parameter = 49
+        const recipe = 50
+        const alias = 51
+        const captured = 52
         const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         const nested = /** @type {LoopTarget} */ ({ kind: 'loop', index: 1 })
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
@@ -274,10 +274,10 @@ export const proof = /** @type {const} */ ({
         assertEq(_tailCalls({ statements: [], exit: ['throw', 7] }, [parameter], self, target), null)
     },
     independentInterleavedRecipesHaveOneContinuationEach: () => {
-        const self = /** @type {BindingId} */ ({ index: 0 })
-        const parameter = /** @type {BindingId} */ ({ index: 1 })
-        const first = /** @type {BindingId} */ ({ index: 2 })
-        const second = /** @type {BindingId} */ ({ index: 3 })
+        const self = 53
+        const parameter = 54
+        const first = 55
+        const second = 56
         const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         const arm = /** @type {Value} */ (['if', true, yielded(['ref', first]), yielded(['ref', second])])
         const source = yielded(['if', true, yielded(arm), yielded(arm)], [
@@ -327,7 +327,7 @@ export const proof = /** @type {const} */ ({
         /** @type {Block} */
         const failed = { statements: [], exit: ['throw', 'third recipe'] }
         /** @type {Statement} */
-        const before = ['define', id(), ['block', { statements: [], exit: ['throw', 'before arguments'] }], 'required']
+        const before = ['define', id(57), ['block', { statements: [], exit: ['throw', 'before arguments'] }], 'required']
         /** @type {Value} */
         const argument = ['block', { statements: [], exit: ['throw', 'argument'] }]
         /** @type {Block} */
@@ -348,9 +348,9 @@ export const proof = /** @type {const} */ ({
         const fixture = independent()
         const first = fixture.source.statements[2], second = fixture.source.statements[3]
         assert(first[0] === 'define' && second[0] === 'define')
-        const firstChild = id(), secondChild = id()
+        const firstChild = id(58), secondChild = id(59)
         /** @type {Statement} */
-        const before = ['define', id(), ['array', [2]], 'required']
+        const before = ['define', id(60), ['array', [2]], 'required']
         /** @type {Block} */
         const source = { ...fixture.source, statements: [fixture.prefix, fixture.deferred,
             ['define', firstChild, first[2], 'lazy'], ['define', fixture.first, ref(firstChild), 'lazy'],
@@ -390,9 +390,9 @@ export const proof = /** @type {const} */ ({
     },
     semantic,
     extraArgumentsMaterializeBeforeSimultaneousParameterUpdates: () => {
-        const self = /** @type {BindingId} */ ({ index: 1 })
-        const first = /** @type {BindingId} */ ({ index: 2 })
-        const second = /** @type {BindingId} */ ({ index: 3 })
+        const self = 61
+        const first = 62
+        const second = 63
         const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         const args = /** @type {const} */ ([['ref', second], ['ref', first], ['+', ['ref', first], ['ref', second]]])
         const normalized = _tailCalls({ statements: [], exit: ['yield', [['()', ['ref', self], args]]] }, [first, second], self, target)
@@ -408,9 +408,9 @@ export const proof = /** @type {const} */ ({
         assert(definition[1] !== first && definition[1] !== second && definition[1] !== self)
     },
     spreadArgumentsMaterializeBeforeReadingTheirExpandedPrefix: () => {
-        const self = /** @type {BindingId} */ ({ index: 0 })
-        const first = /** @type {BindingId} */ ({ index: 1 })
-        const second = /** @type {BindingId} */ ({ index: 2 })
+        const self = 64
+        const first = 65
+        const second = 66
         const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         const args = /** @type {const} */ ([['...', ['array', [['ref', second], ['ref', first]]]]])
         const normalized = _tailCalls({ statements: [], exit: ['yield', [['()', ['ref', self], args]]] }, [first, second], self, target)
@@ -429,8 +429,8 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(['()', fromFast(assertOk(toFast(graph))), [3]]), 'done')
     },
     deepTerminalRegions: () => {
-        const self = /** @type {BindingId} */ ({ index: 0 })
-        const parameter = /** @type {BindingId} */ ({ index: 1 })
+        const self = 67
+        const parameter = 68
         const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         /** @type {Block} */
         let source = { statements: [], exit: ['yield', [['()', ['ref', self], [['ref', parameter]]]]] }

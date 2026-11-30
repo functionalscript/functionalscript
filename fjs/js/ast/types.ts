@@ -15,8 +15,8 @@ import type { Equal } from '../../types/ts/types.ts'
 export type CoreBinaryTag = Exclude<BinaryTag, '&&' | '||' | '??'>
 type _CoreExcludesLogical = Assert<Equal<Extract<CoreBinaryTag, '&&' | '||' | '??'>, never>>
 
-/** Identity is object identity; the index only supplies deterministic presentation. */
-export type BindingId = { readonly index: number }
+/** Unique among the bindings of one FAST tree, nested functions included. */
+export type BindingId = number
 export type FunctionTarget = {
     readonly kind: 'function'
     readonly index: number

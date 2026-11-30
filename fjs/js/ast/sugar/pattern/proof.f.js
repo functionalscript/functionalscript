@@ -35,8 +35,8 @@ export const proof = {
         assertStructurallySame(first.reads, [{ source: null, spread: false }])
         assertStructurallySame(first.names, [[name, 0]])
         assertEq(first.metadata, name.metadata)
-        assertEq(first.ids[0].index, second.ids[0].index)
-        assert(first.ids[0] !== second.ids[0])
+        // planned twice, the name is one binding: its number is its place
+        assertEq(first.ids[0], second.ids[0])
         const discard = assertOk(plan(['discard', name], null))
         assertStructurallySame(discard.reads, [{ source: null, spread: false }])
         assertEq(discard.names.length, 0)
@@ -58,7 +58,7 @@ export const proof = {
         ])
         assertStructurallySame(array.names, [[a, 1], [b, 2], [c, 4]])
         // each read's binding is numbered by where the read's token stands
-        assertStructurallySame(array.ids.map(id => id.index), [1, 2, 4, 8, 9].map(column => -(0x1_0000_0000 + column)))
+        assertStructurallySame(array.ids.map(id => id), [1, 2, 4, 8, 9].map(column => -(0x1_0000_0000 + column)))
         assertStructurallySame(array.ids, [opening, a, b, inner, c].map(at => sourceBinding(at)))
         const object = assertOk(plan(['object', opening, [
             { key: token('7'), target: ['name', a] },

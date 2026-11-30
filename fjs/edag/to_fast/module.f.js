@@ -139,8 +139,8 @@ const gather = (items, visit, done, index = 0, values = []) => () => index === i
     : visit(items[Number(index)], index, value => gather(items, visit, done, index + 1, [...values, value]))
 
 /**
- * Convert a trusted identity table. Binding indices are presentation only;
- * every reference reuses its binding object. Required definitions remain in
+ * Convert a trusted identity table. A binding is its number, and every
+ * binding made here has one no other has. Required definitions remain in
  * their execution region. A value shared between lazy regions has one lazy
  * definition in their common region, including its shared dependencies.
  *
@@ -150,16 +150,32 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
     const count = a.nodes.length
     const holdsRest = scopeHolds(a, 'rest')
     const holdsSelf = scopeHolds(a, 'self')
-    const ids = a.nodes.map((_, index) => external.find(([node]) => node === index)?.[1] ?? ({ index }))
+    // What the caller supplies it has numbered, with any numbers: every
+    // binding made here is above all of them, from `origin`, but for the
+    // root's own, which are below all of them, from `floor`.
+    const supplied = [
+        ...external.map(([, id]) => id), ...(invocation.parameters ?? []), ...(invocation.captures ?? []),
+        ...[invocation.rest, invocation.self, invocation.args].flatMap(id => id === undefined ? [] : [id]),
+    ]
+    const origin = supplied.reduce((origin, id) => id >= origin ? Math.floor(id) + 1 : origin, 0)
+    const floor = supplied.reduce((floor, id) => id < floor ? Math.floor(id) : floor, 0)
+    const ids = a.nodes.map((_, index) => external.find(([node]) => node === index)?.[1] ?? origin + index)
     const loops = a.nodes.map((node, i) => node[0] === '=>' ? loopOf(a, i) : null)
     // Every binding made here has an index no other has. The nodes take the
     // first `count`. Each node then has a range `width` wide for a
     // function's parameters, at most `maxLength`, its rest, self, loop and
-    // result, and its captures. What does not fit that range follows all of
+    // result, and its captures, or a group's peers and captures, however
+    // many: more than there are nodes where the captures are literals.
+    // What does not fit that range follows all of
     // them, a part for each node as wide as the widest needs: a loop's
     // entry parameters and rest, the roots before the last of a comma or a
     // loop, and the members of a group, each a function's range of its own.
-    const width = count + 32
+    const width = 32 + a.nodes.reduce((most, node) => {
+        const held = node[0] === '=>' ? node[2].length : node[0] === 'group' ? node[2].length + node[1].length : 0
+        return held > most ? held : most
+    }, count)
+    /** Where a node's range starts. @type {(index: number) => number} */
+    const range = index => origin + count + index * width
     /** What a function takes after its range: entry parameters, entry rest, anchors. @type {(length: number, anchors: number) => number} */
     const entryNeed = (length, anchors) => length + 1 + anchors
     /** A member's range and what follows it. @type {(length: number, slots: number) => number} */
@@ -169,7 +185,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
         : node[0] === ',' ? node[1].length : 0)
     const widest = needs.reduce((widest, need) => need > widest ? need : widest, 0)
     /** Where a node's part after the ranges starts; `count` is the root's. @type {(index: number) => number} */
-    const extra = index => count + count * width + index * widest
+    const extra = index => range(count) + index * widest
     // After every part, each function has what a later conversion of its
     // body makes: the bindings of one function a stride apart, so that
     // they never run out and never meet another function's. A function is
@@ -180,33 +196,33 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
     const functions = count + count * mostMembers
     /** The `k`th binding `part` of the conversion of a function's body makes: `0` the tail's, `1` the joins'. @type {(index: number, part: 0 | 1, member?: number) => (k: number) => BindingId} */
     const freshOf = (index, part, member) => k =>
-        ({ index: extra(count + 1) + (2 * k + part) * functions + (member === undefined ? index : count + index * mostMembers + member) })
+        extra(count + 1) + (2 * k + part) * functions + (member === undefined ? index : count + index * mostMembers + member)
     /** @type {(base: number, extra: number, index: number, length: number, slots: number, peers: readonly BindingId[], member?: number) => Omit<Context, 'functions' | 'regions' | 'deferred'>} */
     const contextOf = (base, extra, index, length, slots, peers, member) => ({
         target: member === undefined ? { kind: 'function', index } : { kind: 'function', index, member },
-        parameters: generate(length, k => ({ index: base + k })),
-        rest: { index: base + 16 },
-        self: { index: base + 17 },
-        captures: generate(slots, k => ({ index: base + 32 + k })),
+        parameters: generate(length, k => base + k),
+        rest: base + 16,
+        self: base + 17,
+        captures: generate(slots, k => base + 32 + k),
         peers,
-        loop: { index: base + 18 },
-        result: { index: base + 19 },
-        entry: generate(length, k => ({ index: extra + k })),
-        entryRest: { index: extra + length },
+        loop: base + 18,
+        result: base + 19,
+        entry: generate(length, k => extra + k),
+        entryRest: extra + length,
         anchors: extra + length + 1,
     })
-    const contexts = a.nodes.map((node, i) => contextOf(count + i * width, extra(i), i, node[0] === '=>' ? node[1] : 0, node[0] === '=>' ? node[2].length : 0, []))
-    // All projections in this region refer to the same declaration objects.
+    const contexts = a.nodes.map((node, i) => contextOf(range(i), extra(i), i, node[0] === '=>' ? node[1] : 0, node[0] === '=>' ? node[2].length : 0, []))
+    // All projections in this region refer to the same declarations.
     const groups = a.nodes.map((node, i) => {
         if (node[0] !== 'group') { return null }
-        const peers = node[2].map((_, k) => ({ index: count + i * width + k }))
-        const slots = node[1].map((_, k) => ({ index: count + i * width + peers.length + k }))
+        const peers = node[2].map((_, k) => range(i) + k)
+        const slots = node[1].map((_, k) => range(i) + peers.length + k)
         // each member's range follows the one before it
         const starts = node[2].reduce((/** @type {readonly number[]} */ starts, [length]) =>
             [...starts, starts[Number(starts.length - 1)] + memberNeed(length, slots.length)], [extra(i)])
         return { peers, slots, members: node[2].map(([length], k) => contextOf(starts[Number(k)], starts[Number(k)] + 32 + slots.length, i, length, slots.length, peers, k)) }
     })
-    const rootContext = { peers: [], target: /** @type {FunctionTarget} */ ({ kind: 'function', index: -1 }), parameters: invocation.parameters ?? generate(a.nodes.reduce((count, node) => node[0] === 'arg' && node[1] >= count ? node[1] + 1 : count, 0), index => ({ index: -32 - index })), rest: invocation.rest ?? { index: -1 }, self: invocation.self ?? { index: -2 }, captures: invocation.captures ?? generate(a.nodes.reduce((count, node) => node[0] === 'frame' && node[1] >= count ? node[1] + 1 : count, 0), index => ({ index: -64 - index })), loop: { index: -3 }, result: { index: -4 }, entry: [], entryRest: { index: -5 }, anchors: extra(count) }
+    const rootContext = { peers: [], target: /** @type {FunctionTarget} */ ({ kind: 'function', index: -1 }), parameters: invocation.parameters ?? generate(a.nodes.reduce((count, node) => node[0] === 'arg' && node[1] >= count ? node[1] + 1 : count, 0), index => floor - 32 - index), rest: invocation.rest ?? floor - 1, self: invocation.self ?? floor - 2, captures: invocation.captures ?? generate(a.nodes.reduce((count, node) => node[0] === 'frame' && node[1] >= count ? node[1] + 1 : count, 0), index => floor - 64 - index), loop: floor - 3, result: floor - 4, entry: [], entryRest: floor - 5, anchors: extra(count) }
     /** `anchors` is where the indices of the roots before the last start. @type {(context: Context, bound: PersistentSet<number>, roots: readonly Operand[], done: Done<Block>, anchors?: number) => Work} */
     const region = (context, bound, given, done, anchors = context.anchors) => () => {
         // A root before the last is evaluated for what it does, and a read
@@ -418,7 +434,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                 ordered = [...ordered, { binding: ids[Number(i)], value: ['#', i], own: i }]
             }
             if (position < roots.length - 1 && !(root instanceof Array && required.includes(root[1]))) {
-                ordered = [...ordered, { binding: { index: anchors + position }, value: root, own: null }]
+                ordered = [...ordered, { binding: anchors + position, value: root, own: null }]
             }
             reached = [...reached, ...allHere]
         }

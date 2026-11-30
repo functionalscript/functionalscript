@@ -32,12 +32,12 @@ import { generate } from '../../../types/array/module.f.js'
 
 /** The bindings a generated block shares, new for each block. */
 const bindings = () => ({
-    condition: /** @type {BindingId} */ ({ index: 0 }),
-    cell: /** @type {BindingId} */ ({ index: 1 }),
-    empty: /** @type {BindingId} */ ({ index: 2 }),
-    identity: /** @type {BindingId} */ ({ index: 3 }),
-    nothing: /** @type {BindingId} */ ({ index: 4 }),
-    other: /** @type {BindingId} */ ({ index: 5 }),
+    condition: 0,
+    cell: 1,
+    empty: 2,
+    identity: 3,
+    nothing: 4,
+    other: 5,
     owner: /** @type {FunctionTarget} */ ({ kind: 'function', index: 0 }),
 })
 
@@ -57,7 +57,7 @@ const result = (value, statements = []) => ({ statements, exit: ['yield', [value
 const ending = (exit, statements = []) => ({ statements, exit })
 
 /** @type {(seed: number) => BindingId} */
-const fresh = seed => ({ index: 100 + seed })
+const fresh = seed => (100 + seed)
 
 /** A read of the recipe the parameter skips where it holds. @type {(names: ReturnType<typeof bindings>) => Value} */
 const guarded = ({ condition, cell }) => ['if', ref(condition), result(0), result(ref(cell))]
@@ -162,7 +162,7 @@ const statement = (names, seed) => {
 const block = seed => {
     const shared = bindings()
     const { cell, empty, identity, nothing } = shared
-    const parameter = /** @type {BindingId} */ ({ index: 6 })
+    const parameter = 6
     const target = /** @type {FunctionTarget} */ ({ kind: 'function', index: 1 })
     /** @type {readonly Statement[]} */
     const prefix = [

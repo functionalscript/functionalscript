@@ -45,7 +45,7 @@ const sourceResult = (source, expected, refusal, refusalRound = 0) => {
 
 export const proof = {
     generatedBlockAssignmentsAreFunctionalScript: () => {
-        const outer = { index: 0 }
+        const outer = 0
         /** @type {PreparedBlock} */
         const prepared = {
             statements: [['slot', outer, 0, true]],

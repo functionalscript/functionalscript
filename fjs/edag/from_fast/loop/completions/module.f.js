@@ -289,7 +289,7 @@ const completeBlock = (block, target, root, inventory, first) => {
                 const cases = transferCases(info, outgoing, inventory)
                 if ((outgoing.returns || cases.length !== 0) && statement[1] !== root) {
                     changed = true
-                    added = completedLoop(loop, target, outgoing.returns, cases, { index: first + Number(byTarget(loop.target)[0]) })
+                    added = completedLoop(loop, target, outgoing.returns, cases, first + Number(byTarget(loop.target)[0]))
                 } else if (loop !== statement[1]) { changed = true; added = [['loop', loop]] }
             }
             for (const first of added) { statements = { first, tail: statements } }
@@ -307,7 +307,7 @@ const completeBlock = (block, target, root, inventory, first) => {
             const place = Number(byTarget(loop.target)[0])
             const cases = transferCases(assertNotNullish(inventory[Number(place)]), outgoing, inventory)
             if (outgoing.returns || cases.length !== 0) {
-                const completed = completedTerminalLoop(loop, target, outgoing.returns, cases, { index: first + place })
+                const completed = completedTerminalLoop(loop, target, outgoing.returns, cases, first + place)
                 for (const first of completed.statements) { ending = { ...ending, statements: { first, tail: ending.statements } } }
                 ending = { ...ending, exit: completed.exit, changed: true }
             } else if (loop !== exit[1]) { ending = { ...ending, exit: ['loop', loop], changed: true } }

@@ -21,12 +21,12 @@ import { functionStringify, stringify } from './module.f.js'
 import { generate } from '../../../types/array/module.f.js'
 
 const target = /** @type {const} */ ({ kind: 'function', index: 0 })
-const first = /** @type {const} */ ({ index: 0 })
-const second = /** @type {const} */ ({ index: 0 })
-const third = /** @type {const} */ ({ index: 0 })
-const fourth = /** @type {const} */ ({ index: 0 })
-const parameter = /** @type {const} */ ({ index: 0 })
-const outer = /** @type {const} */ ({ index: 0 })
+const first = 0
+const second = 1
+const third = 2
+const fourth = 3
+const parameter = 4
+const outer = 5
 
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
@@ -77,9 +77,9 @@ export const proof = /** @type {const} */ ({
         assertError(evaluate(moduleOf(captured)))
     },
     sourceSelfAndRestRemainBoundInsideTheCaptureWrapper: () => {
-        const self = /** @type {const} */ ({ index: 0 })
-        const rest = /** @type {const} */ ({ index: 0 })
-        const binding = /** @type {const} */ ({ index: 0 })
+        const self = 6
+        const rest = 7
+        const binding = 8
         /** @type {PreparedFunction} */
         const captured = { ...fn([{ binding: first, value: 3 }], ['array', [ref(self), ref(first), ref(parameter), ref(rest)]]),
             parameters: [parameter], rest, self }
@@ -94,10 +94,10 @@ export const proof = /** @type {const} */ ({
     },
     wideCaptureFactoriesKeepValuesSelfAndPublicArity: () => {
         for (const width of [17, 32]) {
-            const bindings = generate(width, index => ({ index }))
+            const bindings = generate(width, index => 100 + index)
             const values = generate(width, index => index)
             for (const keepSelf of [false, true]) {
-                const self = /** @type {const} */ ({ index: 0 })
+                const self = 9
                 /** @type {PreparedFunction} */
                 const captured = { ...fn(bindings.map((binding, index) => ({ binding, value: values[Number(index)] })),
                     ['array', [...bindings.map(ref), ...keepSelf ? [ref(self)] : []]]), parameters: [parameter], self: keepSelf ? self : null }

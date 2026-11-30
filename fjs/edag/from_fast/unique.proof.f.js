@@ -33,13 +33,13 @@ export const proof = {
                 ['if', [], ['===', _ref(i), 9], _body(['return', owner, _ref(cell)]), _body(['yield', []])],
             ]) }],
         ]) }
-        const own = declared(['function', fn]).map(binding => binding.index)
+        const own = declared(['function', fn]).map(binding => binding)
         assertStructurallySame(collisions(['function', fn]), [])
         const start = after(['function', fn])
         const [prepared, next] = runFrom(_prepareFunction(fn), start)
         assert(prepared !== fn)
         assertStructurallySame(collisions(['function', prepared]), [])
-        const made = declared(['function', prepared]).map(binding => binding.index).filter(index => !own.includes(index))
+        const made = declared(['function', prepared]).map(binding => binding).filter(index => !own.includes(index))
         assert(made.length > 8, made)
         assert(made.every(index => index >= start && index < next), made)
         // the function evaluates as it reads: the loop's break, the lifted

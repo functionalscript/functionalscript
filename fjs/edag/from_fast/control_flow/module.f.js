@@ -12,12 +12,12 @@
  */
 
 /**
- * A binding of a fixture. The functions of this table number theirs, each
- * once in its function; a proof that builds a tree of its own may leave the
- * number out where it tells its bindings apart some other way.
- * @type {(index?: number) => BindingId}
+ * A binding of a fixture: its number. The functions of this table number
+ * theirs, each once in its function, and a proof that builds a tree of its
+ * own numbers its bindings the same way.
+ * @type {(index: number) => BindingId}
  */
-export const id = (index = 0) => ({ index })
+export const id = index => index
 /** @type {() => FunctionTarget} */
 export const functionTarget = () => ({ kind: 'function', index: 0 })
 /** @type {(binding: BindingId) => Value} */
@@ -51,13 +51,13 @@ const nestedMutable = () => {
 /** K(z) is reached with different immutable values; a helper is another valid encoding. @type {(helper: boolean) => FastFunction} */
 const parameterized = helper => {
     const target = functionTarget()
-    const selected = id(0)
-    const stop = id(1)
-    const operation = id(2)
-    const joined = id(3)
-    const continuation = id(4)
-    const input = id(5)
-    const capture = id(6)
+    const selected = id(7)
+    const stop = id(8)
+    const operation = id(9)
+    const joined = id(10)
+    const continuation = id(11)
+    const input = id(12)
+    const capture = id(13)
     const continuationTarget = functionTarget()
     const continuationValue = func(continuationTarget, [input], block(['return', continuationTarget, ['()', ref(capture), [['+', ref(input), 5]]]]), [
         { binding: capture, value: ref(operation) },

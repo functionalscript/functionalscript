@@ -12,8 +12,8 @@ import { _joinResults } from '../../../edag/to_fast/join/module.f.js'
 import { _sourceLoops } from '../../../edag/to_fast/source/loops/module.f.js'
 import { _forwardResult } from './module.f.js'
 
-/** Equal presentation indices keep distinct nominal identities. @type {() => BindingId} */
-const id = () => ({ index: 0 })
+/** Equal presentation indices keep distinct nominal identities. @type {(index: number) => BindingId} */
+const id = index => index
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
 /** @type {(exit: Block['exit'], statements?: readonly Statement[]) => Block} */
@@ -30,7 +30,7 @@ const called = (fn, args = []) => evaluate(['()', fromFast(yielded(['function', 
 
 export const proof = /** @type {const} */ ({
     forwardingPreservesTheOuterSignatureAndBothBranches: () => {
-        const out = id(), inner = id()
+        const out = id(0), inner = id(1)
         /** @type {readonly BindingId[]} */
         const results = [out]
         /** @type {Value} */
@@ -51,7 +51,7 @@ export const proof = /** @type {const} */ ({
     lexicalShadowsAndCaptureReadsKeepTheirExistingBindings: () => {
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const nested = /** @type {const} */ ({ kind: 'function', index: 0 })
-        const out = id(), inner = id(), final = id(), saved = id(), first = id(), second = id()
+        const out = id(2), inner = id(3), final = id(4), saved = id(5), first = id(6), second = id(7)
         /** @type {Value} */
         const captured = ['function', { target: nested, parameters: [], rest: null, self: null,
             captures: [{ binding: first, value: ref(out) }, { binding: second, value: ref(inner) }],
@@ -82,7 +82,7 @@ export const proof = /** @type {const} */ ({
     abruptArmsRetainTheirEnclosingFunctionAndLoopOwners: () => {
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const out = id(), inner = id(), state = id(), completed = id()
+        const out = id(8), inner = id(9), state = id(10), completed = id(11)
         /** @type {readonly Block['exit'][]} */
         const exits = [['return', owner, 13], ['break', target, [13]], ['continue', target, [['+', ref(state), 1]]]]
         for (const exit of exits) {
@@ -105,7 +105,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     validOutsideProfilesKeepTheOriginalStatementIdentity: () => {
-        const out = id(), inner = id(), other = id(), second = id(), local = id()
+        const out = id(12), inner = id(13), other = id(14), second = id(15), local = id(16)
         const normal = yielded(1), empty = block(['yield', []])
         /** @type {Statement} */
         const branch = ['if', [inner], true, normal, normal]
@@ -132,7 +132,7 @@ export const proof = /** @type {const} */ ({
     },
     unreachableNormalExitDoesNotInventAResult: () => {
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
-        const out = id(), inner = id()
+        const out = id(17), inner = id(18)
         const source = forwarding([out], [inner], true, block(['return', owner, 7]), block(['throw', 'other arm']), ['yield', []])
         unchanged(source)
         /** @type {FastFunction} */
@@ -140,7 +140,7 @@ export const proof = /** @type {const} */ ({
         assertEq(called(fn), 7)
     },
     joinRecoveryForwardsNestedResultsDuringItsPostorderWalk: () => {
-        const out = id(), inner = id(), final = id()
+        const out = id(19), inner = id(20), final = id(21)
         const then = yielded(1), otherwise = yielded(2)
         const source = forwarding([out], [inner], true, then, otherwise, ['yield', [ref(inner)]])
         const nested = block(['yield', [ref(final)]], [['block', [final], block(['yield', [ref(out)]], [source])]])
@@ -155,7 +155,7 @@ export const proof = /** @type {const} */ ({
     sourceLoopPreparationForwardsResultsBeforeChoosingItsLoopPlan: () => {
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const entry = id(), state = id(), out = id(), inner = id(), completed = id()
+        const entry = id(22), state = id(23), out = id(24), inner = id(25), completed = id(26)
         const then = yielded(1), otherwise = yielded(2)
         const source = forwarding([out], [inner], ['>', ref(state), 0], then, otherwise, ['yield', [ref(inner)]])
         /** @type {FastFunction} */

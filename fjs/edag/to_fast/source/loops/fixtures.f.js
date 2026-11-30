@@ -6,10 +6,10 @@
 export const _valueReturnFunction = () => {
     const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
     const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-    const input = /** @type {const} */ ({ index: 0 })
-    const state = /** @type {const} */ ({ index: 0 })
-    const result = /** @type {const} */ ({ index: 0 })
-    const unused = /** @type {const} */ ({ index: 0 })
+    const input = 0
+    const state = 1
+    const result = 2
+    const unused = 3
     return { target: owner, parameters: [input], rest: null, self: null, captures: [], body: {
         statements: [['loop', { target, parameters: [state], initial: [['ref', input]], results: [result], body: {
             statements: [
@@ -28,11 +28,11 @@ export const _valueReturnFunction = () => {
 export const _fallbackFunction = () => {
     const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
     const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-    const input = /** @type {const} */ ({ index: 0 })
-    const state = /** @type {const} */ ({ index: 0 })
-    const output = /** @type {const} */ ({ index: 0 })
-    const unused = /** @type {const} */ ({ index: 0 })
-    const joined = /** @type {const} */ ({ index: 0 })
+    const input = 4
+    const state = 5
+    const output = 6
+    const unused = 7
+    const joined = 8
     return { target: owner, parameters: [input], rest: null, self: null, captures: [], body: {
         statements: [['loop', { target, parameters: [state], initial: [['ref', input]], results: [output], body: {
             statements: [

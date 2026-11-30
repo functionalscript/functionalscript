@@ -17,7 +17,7 @@ import { generate } from '../../../types/array/module.f.js'
 /** @type {(initial: readonly Value[]) => FastFunction} */
 const terminalEntry = initial => {
     const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
-    const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: initial.map(() => id(0)), initial, results: [],
+    const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: initial.map((_, index) => id(100_000 + index)), initial, results: [],
         body: body(['throw', 'skipped loop body']) })
     return { target, parameters: [], rest: null, self: null, captures: [],
         body: body(['return', target, failed('skipped loop suffix')], [['loop', loop]]) }
@@ -37,10 +37,10 @@ export const proof = /** @type {const} */ ({
         failure(calledFunction(terminalEntry([['array', [['...', 0]]], escape()])))
     },
     normalEntrySignaturesAndStateOrder: () => {
-        const stop = id(0)
+        const stop = id(34)
         for (const width of /** @type {const} */ ([0, 1, 3])) {
-            const parameters = generate(width, () => id(0))
-            const outputs = parameters.map(() => id(0))
+            const parameters = generate(width, index => id(300_000 + index))
+            const outputs = parameters.map((_, index) => id(200_000 + index))
             const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
             const loop = /** @type {Loop} */ ({ target: loopTarget, parameters,
                 initial: parameters.map((_, index) => index === 0 ? mixed(ref(stop), index + 1) : index + 1), results: outputs,
@@ -52,7 +52,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     normalEntryThenSimultaneousContinue: () => {
-        const stop = id(0), count = id(0), left = id(0), right = id(0), first = id(0), second = id(0)
+        const stop = id(37), count = id(38), left = id(39), right = id(40), first = id(41), second = id(42)
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [count, left, right],
             initial: [0, mixed(ref(stop), 1), 2], results: [first, second],
@@ -65,7 +65,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(fn, [true])), 7)
     },
     returnedEntryKeepsEstablishedIdentity: () => {
-        const payload = id(0), original = id(0), returned = id(0)
+        const payload = id(43), original = id(44), returned = id(45)
         const source = terminalEntry([0, escape(ref(payload)), failed('skipped identity tail')])
         const fn = /** @type {FastFunction} */ ({ ...source, parameters: [payload] })
         assertStructurallySame(evaluate(fromFast(result(['array', [
@@ -76,7 +76,7 @@ export const proof = /** @type {const} */ ({
         ]))), [true, 42])
     },
     skippedBranchDoesNotEnterLoop: () => {
-        const reached = id(0)
+        const reached = id(46)
         const source = terminalEntry([escape('reached'), failed('skipped later entry')])
         const fn = /** @type {FastFunction} */ ({ ...source, parameters: [reached],
             body: body(['return', target, 'not reached'], [
@@ -86,15 +86,15 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(fn, [true])), 'reached')
     },
     returnedEntryLeavesLaterCallerMemoUndemanded: () => {
-        const lazy = id(0)
+        const lazy = id(47)
         const source = terminalEntry([escape(), ref(lazy)])
         const fn = /** @type {FastFunction} */ ({ ...source,
             body: { ...source.body, statements: [['define', lazy, failed('undemanded caller memo'), 'lazy'], ...source.body.statements] } })
         assertEq(evaluate(calledFunction(fn)), 7)
     },
     callerAndInitializerMemoAcrossEntry: () => {
-        const stop = id(0), caller = id(0), selected = id(0), local = id(0)
-        const first = id(0), second = id(0), third = id(0), output = id(0)
+        const stop = id(48), caller = id(49), selected = id(50), local = id(51)
+        const first = id(52), second = id(53), third = id(54), output = id(55)
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const returned = /** @type {Value} */ (['array', [ref(selected), ref(selected), ref(caller)]])
         const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [first, second, third],
@@ -121,7 +121,7 @@ export const proof = /** @type {const} */ ({
         assertEq(stopped[0][0][0], stopped[2])
     },
     freshInnerEntriesCaptureOuterIterationValues: () => {
-        const count = id(0), prior = id(0), local = id(0), input = id(0), output = id(0), saved = id(0), captured = id(0)
+        const count = id(56), prior = id(57), local = id(58), input = id(59), output = id(60), saved = id(61), captured = id(62)
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         const getter = /** @type {Value} */ (['function', { target: owner, parameters: [], rest: null, self: null,
             captures: [{ binding: captured, value: ref(input) }], body: body(['return', owner, ref(captured)]),
@@ -137,7 +137,7 @@ export const proof = /** @type {const} */ ({
             ]) })
         const fn = /** @type {FastFunction} */ ({ target, parameters: [], rest: null, self: null, captures: [],
             body: body(['return', target, ref(output)], [['loop', outer]]) })
-        const factory = id(0), first = id(0), second = id(0)
+        const factory = id(63), first = id(64), second = id(65)
         const value = evaluate(fromFast(result(['array', [
             ['()', ['.', ref(first), 1], []], ['.', ref(first), 2], ['.', ref(first), 3],
             ['()', ['.', ['.', ref(first), 0], 1], []], ['.', ['.', ref(first), 0], 2],
@@ -155,7 +155,7 @@ export const proof = /** @type {const} */ ({
         assert(value[0] !== value[5])
     },
     nestedEntryReturnsToEnclosingFunction: () => {
-        const stop = id(0), innerState = id(0), output = id(0), dead = id(0)
+        const stop = id(66), innerState = id(67), output = id(68), dead = id(69)
         const innerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const inner = /** @type {Loop} */ ({ target: innerTarget, parameters: [innerState], initial: [mixed(ref(stop), 3)], results: [],
             body: body(['break', innerTarget, []]) })
@@ -170,7 +170,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(fn, [true])), 7)
     },
     entryOperandOwnsItsLocalLoop: () => {
-        const stop = id(0), local = id(0), state = id(0), output = id(0)
+        const stop = id(70), local = id(71), state = id(72), output = id(73)
         const localTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const localLoop = /** @type {Loop} */ ({ target: localTarget, parameters: [], initial: [], results: [local],
             body: body(['break', localTarget, [mixed(ref(stop), 3)]]) })
@@ -183,7 +183,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(fn, [true])), 7)
     },
     metadataAndStableRoundTrips: () => {
-        const stop = id(0), argument = id(0), rest = id(0), self = id(0), captured = id(0), count = id(0), value = id(0), output = id(0)
+        const stop = id(74), argument = id(75), rest = id(76), self = id(77), captured = id(78), count = id(79), value = id(80), output = id(81)
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const returned = /** @type {Value} */ (['array', [ref(captured), ref(captured), ref(rest)]])
         const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [count, value],
@@ -210,7 +210,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     computedEntryRetainsHelperFallback: () => {
-        const start = id(0), stop = id(0), rest = id(0), count = id(0), steps = id(0), output = id(0)
+        const start = id(82), stop = id(83), rest = id(84), count = id(85), steps = id(86), output = id(87)
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [count, steps],
             initial: [mixed(ref(stop), ['+', ref(start), 1]), 0], results: [output],
@@ -231,7 +231,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     noReturnIdentityAndIdempotence: () => {
-        const state = id(0), output = id(0)
+        const state = id(88), output = id(89)
         const loopTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const loop = /** @type {Loop} */ ({ target: loopTarget, parameters: [state], initial: [['block', result(3)]], results: [output],
             body: body(['break', loopTarget, [ref(state)]]) })
@@ -257,7 +257,7 @@ export const proof = /** @type {const} */ ({
         entryOperandCannotEscapeToEnclosingLoop: () => {
             const outerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
             const innerTarget = /** @type {const} */ ({ kind: 'loop', index: 0 })
-            const state = id(0), output = id(0)
+            const state = id(90), output = id(91)
             const operand = /** @type {Value} */ (['block', body(['break', outerTarget, [7]], [
                 ['if', [], false, body(['return', target, 5]), body(['yield', []])],
             ])])

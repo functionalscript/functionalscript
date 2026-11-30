@@ -1093,15 +1093,22 @@ const instructionLoops = task => {
     return exit[0] === 'continue' || exit[0] === 'break' || exit[0] === 'loop' ? [exit[1]] : []
 }
 
-/** Debug indices keep familiar spellings; equal indices never alias identities. @type {<T extends { readonly index: number }>(ids: readonly T[], prefix: string) => PersistentMap<T, string>} */
-const identityNames = (ids, prefix) => {
-    const first = fromEntries(ids.toReversed().map(id => [id.index, id]))
+/** Debug indices keep familiar spellings; targets of equal index never alias. A binding is its own index. @type {<T>(ids: readonly T[], prefix: string, indexOf: (id: T) => number) => PersistentMap<T, string>} */
+const identityNames = (ids, prefix, indexOf) => {
+    const first = fromEntries(ids.toReversed().map(id => [indexOf(id), id]))
     return fromEntries(ids.map((id, ordinal) => {
-        const safe = Number.isSafeInteger(id.index) && id.index >= 0
-        const base = safe ? `${prefix}${id.index}` : `${prefix}v${ordinal}`
-        return [id, safe && mapGet(first, id.index) !== id ? `${base}_${ordinal}` : base]
+        const index = indexOf(id)
+        const safe = Number.isSafeInteger(index) && index >= 0
+        const base = safe ? `${prefix}${index}` : `${prefix}v${ordinal}`
+        return [id, safe && mapGet(first, index) !== id ? `${base}_${ordinal}` : base]
     }))
 }
+
+/** @type {(id: BindingId) => number} */
+const bindingIndex = id => id
+
+/** @type {(target: LoopTarget) => number} */
+const targetIndex = ({ index }) => index
 
 /** VM literals read by one instruction, including names introduced by the Rust backend.
  * @type {(task: _Task) => readonly (string | bigint)[]} */
@@ -1226,8 +1233,8 @@ const namesOf = root => {
     }
     return {
         literals, staticFunctions, staticBindings, containers,
-        bindings: identityNames(setValues(fromValues(listToArray(bindings).toReversed().flat())), '_b'),
-        loops: identityNames(setValues(fromValues(listToArray(loops).toReversed().flat())), '_loop'),
+        bindings: identityNames(setValues(fromValues(listToArray(bindings).toReversed().flat())), '_b', bindingIndex),
+        loops: identityNames(setValues(fromValues(listToArray(loops).toReversed().flat())), '_loop', targetIndex),
     }
 }
 

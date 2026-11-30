@@ -1,9 +1,8 @@
 /**
- * Whether the bindings of a FAST tree are told apart by their content: the
- * check behind [a binding is its number](../todo/binding-identity.md). A
- * tree whose bindings each have an index no other has reads the same on
- * every executor; one where two share an index is told apart only by which
- * object each is.
+ * Whether each binding of a FAST tree is declared once: the check behind
+ * [a binding is its number](../todo/binding-identity.md). A binding is its
+ * number, so a tree where two declarations have one number has one
+ * binding declared twice.
  *
  * @module
  *
@@ -35,8 +34,8 @@ const blockBindings = ({ statements, exit }) => [
 /**
  * What a function declares outside its body. A capture that hands a
  * binding on as itself, `{ binding: b, value: ['ref', b] }` as a group's
- * member takes a peer, declares nothing: it is that binding. Another
- * binding of the same index does declare, and collides.
+ * member takes a peer, declares nothing: it is that binding. A capture of
+ * that number over any other value does declare, and collides.
  *
  * @type {(fn: Fn) => readonly BindingId[]}
  */
@@ -85,19 +84,19 @@ export const declared = root => {
 
 /**
  * The indices more than one declaration of a tree has, each once, in the
- * order they first repeat. None means the tree's bindings are told apart
- * by their indices alone.
+ * order they first repeat. None means each binding of the tree is declared
+ * once.
  *
  * @type {(root: Value | Block) => readonly number[]}
  */
 export const collisions = root => {
-    const indices = declared(root).map(({ index }) => index)
+    const indices = declared(root)
     const repeated = indices.filter((index, i) => indices.indexOf(index) !== i)
     return repeated.filter((index, i) => repeated.indexOf(index) === i)
 }
 
 /** The first number after `next` and every index of `ids`. @type {(next: number, ids: readonly BindingId[]) => number} */
-const past = (next, ids) => ids.reduce((most, { index }) => Math.max(most, index + 1), next)
+const past = (next, ids) => ids.reduce((most, id) => Math.max(most, id + 1), next)
 
 /** {@link past} the binding a node reads, if it is a read. @type {(next: number, node: Value | Block) => number} */
 const pastRead = (next, node) => node instanceof Array && node[0] === 'ref' ? past(next, [node[1]]) : next

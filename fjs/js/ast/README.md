@@ -7,11 +7,14 @@ does not admit its JavaScript spelling as FunctionalScript.
 [`fjs/compiler/sugar`](../../compiler/sugar/demo.f.js) draws FAST as a graph,
 beside the source AST it is normalized from.
 
-`types.ts` defines normalized FAST. A `BindingId` is an object identity. Its
-`index` is a deterministic presentation aid; equal indices do not alias
-bindings. Function and loop targets are likewise identities, independent of
-printed names. Producers allocate these identities and preserve them through
-references, captures and transfers.
+`types.ts` defines normalized FAST. A `BindingId` is a number, unique among
+the bindings of one tree, nested functions included: two references name one
+binding exactly where their numbers are equal. A producer or pass numbers
+what it makes after every binding of the tree it is given
+([`unique`](./unique/module.f.js)'s `after`). Function and loop targets are
+still object identities, independent of printed names
+([binding identity](./todo/binding-identity.md)). Producers allocate these
+identities and preserve them through references, captures and transfers.
 
 A `Block` contains ordered statements followed by an explicit exit:
 

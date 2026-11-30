@@ -11,8 +11,8 @@ import { proof as operandOrder } from './operand_order/proof.f.js'
 import { proof as objectSpread } from './object_spread_returns/proof.f.js'
 import { proof as invocationRoots } from './loop/root/proof.f.js'
 
-/** @type {() => BindingId} */
-const id = () => ({ index: 0 })
+/** @type {(index: number) => BindingId} */
+const id = index => index
 /** @type {() => FunctionTarget} */
 const owner = () => ({ kind: 'function', index: 0 })
 /** @type {() => LoopTarget} */
@@ -26,7 +26,7 @@ const called = (fn, args = []) => evaluate(fromFast(block(['yield', [['()', ['fu
 
 /** @type {(returns: boolean) => FastFunction} */
 const mixed = returns => {
-    const fn = owner(), outer = target(), inner = target(), stop = id(), breakAt = id(), count = id(), result = id()
+    const fn = owner(), outer = target(), inner = target(), stop = id(0), breakAt = id(1), count = id(2), result = id(3)
     /** @type {readonly Statement[]} */
     const early = returns ? [['if', [], ['===', ref(count), ref(stop)], block(['return', fn, ['array', ['early', ref(count)]]]), block(['yield', []])]] : []
     /** @type {Loop} */
@@ -49,7 +49,7 @@ export const proof = /** @type {const} */ ({
     coercionsBeforeReturningAnchors: operandOrder.earlierOperatorCoercionPrecedesLaterAnchors,
     objectSpreadsBeforeReturningValues: objectSpread.earlierEntriesBeforeLaterReturn,
     returnsCarryTheValueWithoutACompletionDiscriminator: () => {
-        const fn = owner(), loop = target(), limit = id(), state = id(), allocation = id()
+        const fn = owner(), loop = target(), limit = id(4), state = id(5), allocation = id(6)
         /** @type {FastFunction} */
         const original = { target: fn, parameters: [limit], rest: null, self: null, captures: [],
             body: block(['loop', { target: loop, parameters: [state], initial: [0], results: [],
@@ -92,7 +92,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     aSingleOuterBreakNeedsNoDispatch: () => {
-        const fn = owner(), outer = target(), inner = target(), result = id()
+        const fn = owner(), outer = target(), inner = target(), result = id(7)
         /** @type {FastFunction} */
         const original = { target: fn, parameters: [], rest: null, self: null, captures: [],
             body: block(['return', fn, ref(result)], [['loop', { target: outer, parameters: [], initial: [], results: [result], body: block(['loop', {
@@ -102,7 +102,7 @@ export const proof = /** @type {const} */ ({
         assertEq(called(original), 7)
     },
     divergentAndThrowingLoopsAreTheirOwnGoals: () => {
-        const loop = target(), state = id()
+        const loop = target(), state = id(8)
         const divergent = fromFast(block(['loop', { target: loop, parameters: [state], initial: [0], results: [],
             body: block(['continue', loop, [['+', ref(state), 1]]]),
         }]))
@@ -119,7 +119,7 @@ export const proof = /** @type {const} */ ({
         failure(fromFast(block(['yield', [['if', true, block(['loop', terminal]), block(['yield', [7]])]]])))
     },
     nestedTerminalContinuesKeepTheirOuterTarget: () => {
-        const outer = target(), inner = target(), state = id()
+        const outer = target(), inner = target(), state = id(9)
         /** @type {Block} */
         const original = block(['loop', { target: outer, parameters: [state], initial: [0], results: [], body: block(['loop', {
             target: inner, parameters: [], initial: [], results: [], body: block(['continue', outer, [['+', ref(state), 1]]]),

@@ -147,7 +147,7 @@ const blockTask = (block, owner, expected) => {
  * @type {(fn: FastFunction, loop: Loop, transported: boolean, terminal: boolean, given: BindingId | null) => FastFunction}
  */
 const resolveInvocationRoot = (fn, loop, transported, terminal, given) => {
-    const self = fn.self ?? given ?? { index: after(['function', fn]) }
+    const self = fn.self ?? given ?? after(['function', fn])
     const owner = /** @type {_Owner} */ ({ fn, loop, self: ['ref', self], transported })
     const aliases = loop.parameters.map((binding, i) => /** @type {Statement} */ (['define', binding, loop.initial[Number(i)], 'lazy']))
     const prefix = (terminal ? fn.body.statements : fn.body.statements.slice(0, -1)).map(statement => {

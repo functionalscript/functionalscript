@@ -44,7 +44,7 @@ export const proof = /** @type {const} */ ({
         const decision = root[1].body.statements[1]
         assert(prefix[0] === 'define' && decision[0] === 'if')
         const state = root[1].parameters[0]
-        const self = /** @type {const} */ ({ index: 0 })
+        const self = 1_000
         /** @type {FastFunction} */
         const ordinary = { ...fn, self, body: { ...fn.body, statements: [['loop', { ...root[1], body: {
             ...root[1].body, statements: [prefix, ['if', decision[1], decision[2],

@@ -10,12 +10,12 @@ import { after, collisions, declared } from '../../../../js/ast/unique/module.f.
 const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
 const foreign = /** @type {const} */ ({ kind: 'function', index: 0 })
 const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-const n = /** @type {const} */ ({ index: 0 })
-const a = /** @type {const} */ ({ index: 0 })
-const self = /** @type {const} */ ({ index: 0 })
-const alias = /** @type {const} */ ({ index: 0 })
-const local = /** @type {const} */ ({ index: 0 })
-const rest = /** @type {const} */ ({ index: 0 })
+const n = 0
+const a = 4
+const self = 5
+const alias = 6
+const local = 7
+const rest = 8
 
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
@@ -56,10 +56,10 @@ export const proof = /** @type {const} */ ({
     // Numbered from one the function has, as they once copied its indices,
     // they collide.
     everyBindingIsItsOwn: () => {
-        const own = /** @type {const} */ ({ index: 0 })
-        const count = /** @type {const} */ ({ index: 1 })
-        const total = /** @type {const} */ ({ index: 2 })
-        const more = /** @type {const} */ ({ index: 3 })
+        const own = 0
+        const count = 1
+        const total = 2
+        const more = 3
         /** @type {(first: Value) => Value} */
         const again = first => ['()', ref(own), [first, ref(total), ['...', ref(more)]]]
         /** @type {FastFunction} */
@@ -73,7 +73,7 @@ export const proof = /** @type {const} */ ({
         const [result, next] = runFrom(_owningTailCallsTask(source), start)
         assert(result.root !== null)
         assertStructurallySame(collisions(['function', result.fn]), [])
-        const made = declared(['function', result.fn]).map(binding => binding.index).filter(index => index >= start)
+        const made = declared(['function', result.fn]).map(binding => binding).filter(index => index >= start)
         // the alias, the result, three entries, two comma operands, two vectors
         assertEq(made.length, 9)
         assert(made.every(index => index < next), made)
@@ -119,7 +119,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(inside[1].body.exit, ['continue', result.root.target, [['-', ref(n), 1], ['+', ref(a), 1]]])
     },
     invocationSetupAndBaseResultsRemainInsideEachIteration: () => {
-        const capture = /** @type {const} */ ({ index: 0 })
+        const capture = 10
         /** @type {Value} */
         const initializer = ['+', ref(n), 1]
         /** @type {FastFunction} */
@@ -164,7 +164,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(result.root.body.exit, ['break', result.root.target, [ref(a)]])
     },
     selfAliasesDisappearWithTheirReferencesCanonicalized: () => {
-        const nextAlias = /** @type {const} */ ({ index: 0 })
+        const nextAlias = 11
         const source = fn(body(['loop', loopOf(body(['return', owner, recursive(undefined, nextAlias)]))], [
             ['define', alias, ref(self), 'lazy'],
             ['define', nextAlias, ref(alias), 'required'],
@@ -271,7 +271,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(inside[1].body.exit, ['throw', 7])
     },
     nestedFunctionBodiesStayOpaqueWhileCapturesAreEvaluated: () => {
-        const nestedSelf = /** @type {const} */ ({ index: 0 })
+        const nestedSelf = 12
         const nestedBody = body(['return', foreign, ['()', ref(nestedSelf), []]])
         /** @type {FastFunction} */
         const nested = { target: foreign, parameters: [], rest: null, self: nestedSelf,

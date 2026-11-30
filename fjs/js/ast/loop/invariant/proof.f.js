@@ -8,12 +8,12 @@
 import { assert, assertEq, assertStructurallySame } from '../../../../asserts/module.f.js'
 import { invariantState } from './module.f.js'
 
-const stable = /** @type {const} */ ({ index: 0 })
-const changing = /** @type {const} */ ({ index: 0 })
-const first = /** @type {const} */ ({ index: 0 })
-const second = /** @type {const} */ ({ index: 0 })
-const entry = /** @type {const} */ ({ index: 0 })
-const local = /** @type {const} */ ({ index: 0 })
+const stable = 0
+const changing = 1
+const first = 2
+const second = 3
+const entry = 4
+const local = 5
 const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
 const other = /** @type {const} */ ({ kind: 'loop', index: 0 })
 const step = /** @type {Block} */ ({ statements: [], exit: ['continue', target, [['ref', stable], ['+', ['ref', changing], 1]]] })

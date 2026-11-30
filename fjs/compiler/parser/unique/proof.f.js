@@ -3,26 +3,39 @@
  * the module declares: imports, parameters and a rest, patterns with
  * defaults, rests, discards and empty patterns, loops, function groups and
  * nested functions.
+ *
+ * @import { BindingId } from '../../../js/ast/types.ts'
+ * @import { SourceBlock, SourceStatement } from '../../../js/ast/sugar/source.ts'
+ * @import { ResolvedModule } from '../types.ts'
  */
 
-import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
+import { assert, assertStructurallySame } from '../../../asserts/module.f.js'
 import { examples } from '../../examples/module.f.js'
 import { parseFromTokens } from '../module.f.js'
 import { tokenizeString } from '../proof.f.js'
 import { sourceBindings, sourceCollisions } from './module.f.js'
 
-/** The parsed module of a source text. @type {(source: string) => unknown} */
+/** The parsed module of a source text. @type {(source: string) => ResolvedModule} */
 const parsed = source => {
     const [tag, value] = parseFromTokens(tokenizeString(source))
-    assert(tag === 'ok', value)
+    if (tag === 'error') { throw value }
     return value
 }
 
-/** The sorted numbers of a source text's bindings. @type {(text: string) => readonly number[]} */
-const numbers = text => sourceBindings(parsed(text)).map(item => item.index).toSorted((a, b) => a - b)
+/** Numbers in ascending order. @type {(numbers: readonly number[]) => readonly number[]} */
+const sorted = numbers => numbers.toSorted((a, b) => a - b)
 
-/** A binding of a number, as a value of no known type. @type {(index: number) => unknown} */
-const binding = index => ({ index })
+/** The sorted numbers of a source text's bindings. @type {(text: string) => readonly number[]} */
+const numbers = text => sorted(sourceBindings(parsed(text)))
+
+/** @type {(statements?: SourceBlock['statements'], exit?: SourceBlock['exit']) => SourceBlock} */
+const block = (statements = [], exit = ['yield', 0]) => ({ statements, exit })
+
+/** A `for…of` of an item and a body. @type {(item: BindingId, body: SourceBlock) => SourceStatement} */
+const forOf = (item, body) => ['for-of', { target: { kind: 'loop', index: 0 }, events: [], source: 0, item, body }]
+
+/** A module that states the declarations given, over a body. @type {(ids: readonly BindingId[], body?: SourceBlock) => Pick<ResolvedModule, 'bindings' | 'body'>} */
+const moduleOf = (ids, body = block()) => ({ bindings: ids.map(id => ({ id, isMutable: false, capturedBy: [] })), body })
 
 /** Each program with how many source bindings it has at least. @type {readonly (readonly [string, number])[]} */
 const programs = [
@@ -45,25 +58,24 @@ const programs = [
 ]
 
 export const proof = {
-    // The walk finds a binding wherever it is held, once for each object,
-    // and takes nothing else for one.
+    // The declarations a module states, then the item of each `for…of` a
+    // block of its body holds, however deep and each block once. A number
+    // that stands anywhere else is no binding: a literal, a loop's source,
+    // a write's target, a target's index.
     sourceBindings: () => {
-        const a = /** @type {const} */ ({ index: 1 })
-        const b = /** @type {const} */ ({ index: 1 })
-        const tree = /** @type {const} */ ([a, { held: [a, b], target: { kind: 'loop', index: 1 }, text: 'index', none: null, empty: {} }])
-        const found = sourceBindings(tree)
-        assertEq(found.length, 2)
-        assert(found.includes(a) && found.includes(b))
-        assertStructurallySame(sourceBindings(7), [])
-        assertStructurallySame(sourceBindings(a), [a])
+        const inner = block([forOf(7, block())])
+        const body = block([['if', 5, inner, inner], forOf(8, block([['write', 6, 9]]))], ['yield', ['array', [3, ['block', block([forOf(10, block())])]]]])
+        assertStructurallySame(sourceBindings(moduleOf([4, 2])), [4, 2])
+        assertStructurallySame(sorted(sourceBindings(moduleOf([4, 2], body))), [2, 4, 7, 8, 10])
+        assertStructurallySame(sourceBindings(moduleOf([4, 2], body)).slice(0, 2), [4, 2])
     },
-    // A number two bindings have is named once, however many have it.
+    // A number two bindings have is named once, however many have it, and
+    // an item's number is a declaration's as much as another declaration's.
     sourceCollisions: () => {
-        assertStructurallySame(sourceCollisions([binding(3), binding(1), binding(2)]), [])
-        assertStructurallySame(sourceCollisions([binding(3), binding(1), binding(3), binding(1), binding(3), binding(2)]), [1, 3])
-        // one object held twice is one binding
-        const shared = binding(5)
-        assertStructurallySame(sourceCollisions([shared, shared]), [])
+        assertStructurallySame(sourceCollisions(moduleOf([3, 1, 2])), [])
+        assertStructurallySame(sourceCollisions(moduleOf([3, 1, 3, 1, 3, 2])), [1, 3])
+        assertStructurallySame(sourceCollisions(moduleOf([3, 1], block([forOf(2, block())]))), [])
+        assertStructurallySame(sourceCollisions(moduleOf([3, 1], block([forOf(3, block([forOf(1, block())]))]))), [1, 3])
     },
     parsed: () => {
         for (const [source, least] of programs) {

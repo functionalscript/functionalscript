@@ -11,8 +11,8 @@ import { memo } from '../memo/module.f.js'
 import { toData } from '../value/to_unknown/module.f.js'
 
 const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
-/** @type {() => BindingId} */
-const id = () => ({ index: 0 })
+/** @type {(index: number) => BindingId} */
+const id = index => index
 /** @type {(id: BindingId) => Value} */
 const ref = id => ['ref', id]
 /** @type {(exit: Block['exit'], statements?: readonly Statement[]) => Block} */
@@ -30,7 +30,7 @@ const evaluated = (fn, args) => assertOk(toData(assertOk(called(fn, args))))
  * @type {(call: boolean) => FastFunction}
  */
 const joined = call => {
-    const count = id(), sum = id(), operation = id(), next = id(), a = id(), b = id(), inner = id(), outer = id()
+    const count = id(0), sum = id(1), operation = id(2), next = id(3), a = id(4), b = id(5), inner = id(6), outer = id(7)
     return {
         target: owner, parameters: [count, sum, ...call ? [operation] : []], rest: null, self: null, captures: [],
         body: block(['return', owner, call ? ['()', ref(operation), [['array', [ref(next), ref(outer)]]]] : ['array', [ref(next), ref(outer)]]], [
@@ -47,7 +47,7 @@ const joined = call => {
 
 export const proof = /** @type {const} */ ({
     aReturningSubjoinSuppliesNoOuterResult: () => {
-        const first = id(), second = id(), inner = id(), outer = id()
+        const first = id(8), second = id(9), inner = id(10), outer = id(11)
         /** @type {FastFunction} */
         const fn = { target: owner, parameters: [first, second], rest: null, self: null, captures: [],
             body: block(['return', owner, ['+', ref(outer), 10]], [
@@ -86,7 +86,7 @@ export const proof = /** @type {const} */ ({
     },
     normalPathsShareOneFollowingCall: () => {
         const fn = joined(true)
-        const value = id()
+        const value = id(12)
         const operation = /** @type {Value} */ (['function', {
             target: owner, parameters: [value], rest: null, self: null, captures: [],
             body: block(['return', owner, ['array', [ref(value), ref(value)]]]),
@@ -102,7 +102,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluated(fn, [2, 2, operation]), 42)
     },
     terminalSubtreesSupplyNoNormalPredecessor: () => {
-        const first = id(), second = id(), result = id()
+        const first = id(13), second = id(14), result = id(15)
         const fn = /** @type {FastFunction} */ ({
             target: owner, parameters: [first, second], rest: null, self: null, captures: [],
             body: block(['return', owner, ['array', [ref(result)]]], [
@@ -115,7 +115,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluated(fn, [false, false]), 9)
     },
     prefixesRemainOnBothNormalAndTerminalPaths: () => {
-        const first = id(), second = id(), before = id(), terminal = id(), after = id(), joined = id(), discarded = id()
+        const first = id(16), second = id(17), before = id(18), terminal = id(19), after = id(20), joined = id(21), discarded = id(22)
         const failed = /** @type {(value: string) => Value} */ (value => ['function', {
             target: owner, parameters: [], rest: null, self: null, captures: [], body: block(['throw', value]),
         }])
@@ -140,7 +140,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluated(fn, [false, true, succeeded, succeeded, failed('following')]), 42)
     },
     aBranchOnlyTestIsNotCompletedAtTheJoin: () => {
-        const first = id(), operation = id(), deferred = id(), result = id(), required = id()
+        const first = id(23), operation = id(24), deferred = id(25), result = id(26), required = id(27)
         const failed = /** @type {Value} */ (['function', {
             target: owner, parameters: [], rest: null, self: null, captures: [], body: block(['throw', 'required lazy read']),
         }])

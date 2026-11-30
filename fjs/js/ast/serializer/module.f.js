@@ -115,9 +115,10 @@ const blockBindings = block => scan([['block', block]]).bindings
  * Source resolution uses lexical references to recognize a group. A reference
  * in dead code can disappear from the EDAG. Restore only missing links of a
  * cycle, each as an unused const read that disappears when read back.
- * @type {(functions: readonly PreparedFunction[]) => Context['sourceLinks']}
+ * The read of each link is a binding of its own, numbered from `next`.
+ * @type {(functions: readonly PreparedFunction[], next: number) => Context['sourceLinks']}
  */
-const sourceGroupLinks = functions => {
+const sourceGroupLinks = (functions, next) => {
     const groups = setValues(setFromValues(functions.flatMap(fn => fn.group === undefined ? [] : [fn.group])))
     return groups.flatMap(group => {
         // Each occurrence of the group declares all members in order.
@@ -132,16 +133,19 @@ const sourceGroupLinks = functions => {
         return members.flatMap(({ fn, from }) => {
             const to = (from + 1) % group.length
             return edges.some(edge => edge.from === from && edge.to === to) ? []
-                : [/** @type {const} */ ([fn, group[Number(to)], { index: from }])]
+                : [/** @type {const} */ ([fn, group[Number(to)]])]
         })
-    })
+    }).map(([fn, to], index) => [fn, to, next + index])
 }
 
-/** Allocate presentation-only capture aliases before rendering any scope. @type {(ids: readonly BindingId[], syntax: Syntax, runtime: boolean, external: boolean) => Context} */
+/** Allocate presentation-only capture aliases before rendering any scope, numbered after every binding given. @type {(ids: readonly BindingId[], syntax: Syntax, runtime: boolean, external: boolean) => Context} */
 const contextFor = (ids, syntax, runtime, external) => {
     const functions = setValues(setFromValues(assertNotNullish(entry(syntax, 'values')).flatMap(value => value instanceof Array && value[0] === 'function' ? [value[1]] : [])))
-    const captureAliases = functions.map(fn => /** @type {const} */ ([fn, fn.captures.map((_, index) => ({ index }))]))
-    const sourceLinks = runtime ? [] : sourceGroupLinks(functions)
+    // where each function's aliases start, and after the last where the links do
+    const starts = functions.reduce((/** @type {readonly number[]} */ starts, fn) => [...starts, starts[Number(starts.length - 1)] + fn.captures.length],
+        [ids.reduce((next, id) => Math.max(next, id + 1), 0)])
+    const captureAliases = functions.map((fn, i) => /** @type {const} */ ([fn, fn.captures.map((_, index) => starts[Number(i)] + index)]))
+    const sourceLinks = runtime ? [] : sourceGroupLinks(functions, starts[Number(functions.length)])
     return {
         ids: setValues(setFromValues([...ids, ...captureAliases.flatMap(([, bindings]) => bindings), ...sourceLinks.map(([, , binding]) => binding)])),
         ...syntax, captureAliases, sourceLinks, runtime, aliases: [], binding: null, external,

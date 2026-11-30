@@ -37,7 +37,7 @@ import { _tailPrefix, _tailRegion } from '../invocation/tail/module.f.js'
  * pass was given.
  * @type {<T>(count: number, next: (ids: readonly BindingId[]) => Task<T>) => Task<T>}
  */
-const bindings = (count, next) => bind(fresh(count), first => next(generate(count, index => ({ index: first + index }))))
+const bindings = (count, next) => bind(fresh(count), first => next(generate(count, index => first + index)))
 /** @type {(id: BindingId) => Value} */
 const ref = id => ['ref', id]
 /** A source binder shadows only this region's active aliases. @type {(aliases: PersistentMap<BindingId, number>, bindings: readonly BindingId[]) => PersistentMap<BindingId, number>} */
@@ -99,7 +99,7 @@ const recipeBody = (blockTask, valueTask, index, context, initializer, initializ
     const source = context.plan.cells[Number(index)]
     const owned = recipeCells(initializer, context.plan, context.aliases, context.completions ? context.sourceOwner : null)
     const localMemo = owned.localCount === 0 ? memo : ownMemo
-    const target = /** @type {const} */ ({ kind: 'function', index: source.binding.index })
+    const target = /** @type {const} */ ({ kind: 'function', index: source.binding })
     const width = context.plan.cells.length
     const locals = owned.layout.cells.slice(width)
     return bindings(locals.length, localIds => {
@@ -554,7 +554,7 @@ const normalizeTask = (root, externalLazyIds, functionTarget, returnsOnly, sourc
 const normalize = (root, externalLazyIds, functionTarget, returnsOnly, sourceSelf) => {
     const given = [...externalLazyIds, ...(sourceSelf === null ? [] : [sourceSelf])]
     return runFrom(normalizeTask(root, externalLazyIds, functionTarget, returnsOnly, sourceSelf),
-        given.reduce((next, id) => Math.max(next, id.index + 1), after(['block', root])))[0]
+        given.reduce((next, id) => Math.max(next, id + 1), after(['block', root])))[0]
 }
 
 /**
@@ -578,7 +578,7 @@ export const normalizeMemo = (root, externalLazyIds = [], functionTarget = null,
 export const normalizeLazyReturnsFrom = (root, functionTarget, sourceSelf, next) => memoCells(root, [], functionTarget, true) === null
     ? [root, next]
     : runFrom(bind(liftReturnsTask(root, functionTarget), lifted => normalizeTask(lifted, [], functionTarget, true, sourceSelf)),
-        Math.max(next, after(['block', root]), sourceSelf === null ? 0 : sourceSelf.index + 1))
+        Math.max(next, after(['block', root]), sourceSelf === null ? 0 : sourceSelf + 1))
 
 /** {@link normalizeLazyReturnsFrom} in a run of its own. @type {(root: Block, functionTarget: FunctionTarget, sourceSelf?: BindingId | null) => Block} */
 export const normalizeLazyReturns = (root, functionTarget, sourceSelf = null) => normalizeLazyReturnsFrom(root, functionTarget, sourceSelf, 0)[0]

@@ -144,7 +144,7 @@ const lazyRefusal = (a, fast) => {
             const { block } = task
             const lazy = block.statements.find(statement => statement[0] === 'define' && statement[3] === 'lazy')
             if (lazy !== undefined) {
-                const { index } = /** @type {Definition} */ (lazy)[1]
+                const index = /** @type {Definition} */ (lazy)[1]
                 return ['a shared node reached from outside the lazy operand that establishes it', a.exps[Number(index)] ?? null]
             }
             const blocks = block.statements.flatMap(statement => statement[0] === 'block' ? [statement[2]] : statement[0] === 'if' ? [statement[3], statement[4]] : statement[0] === 'loop' ? [statement[1].body] : [])

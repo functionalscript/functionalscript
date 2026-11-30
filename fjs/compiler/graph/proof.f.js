@@ -489,8 +489,8 @@ export const proof = {
          */
         handBuilt: () => {
             /** @type {(index: number) => BindingId} */
-            const id = index => ({ index })
-            const [x, r, y, z] = [id(0), id(0), id(0), id(0)]
+            const id = index => index
+            const [x, r, y, z] = [id(0), id(1), id(2), id(3)]
             /** @type {Module} */
             const module = {
                 parameters: [x],
@@ -516,7 +516,7 @@ export const proof = {
         // not drawn as an empty box.
         throw: {
             unbound: () => {
-                fastGraph({ parameters: [], body: { statements: [], exit: ['yield', [['ref', { index: 0 }]]] } })
+                fastGraph({ parameters: [], body: { statements: [], exit: ['yield', [['ref', 4]]] } })
             },
         },
     },
@@ -647,7 +647,7 @@ export const proof = {
          * itself.
          */
         handBuilt: () => {
-            const [a, b] = [{ index: 0 }, { index: 1 }]
+            const [a, b] = [0, 1]
             const target = /** @type {const} */ ({ kind: 'function', index: 1 })
             /** @type {ResolvedModule} */
             const module = {
@@ -678,7 +678,7 @@ export const proof = {
         // A binding the parser has no origin for is refused.
         throw: {
             unknownBinding: () => {
-                sourceGraph({ imports: [], body: { statements: [], exit: ['yield', ['ref', { index: 0 }]] }, scope: { target: { kind: 'function', index: 0 }, bindings: [], events: [] }, bindings: [], origins: [] })
+                sourceGraph({ imports: [], body: { statements: [], exit: ['yield', ['ref', 2]] }, scope: { target: { kind: 'function', index: 0 }, bindings: [], events: [] }, bindings: [], origins: [] })
             },
         },
     },

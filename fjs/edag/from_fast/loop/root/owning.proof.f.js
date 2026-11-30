@@ -16,14 +16,14 @@ import { _directOwningInvocationRoot, invocationRootOf } from './module.f.js'
 const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
 const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
 const inner = /** @type {const} */ ({ kind: 'loop', index: 1 })
-const entryN = /** @type {const} */ ({ index: 0 })
-const entrySaved = /** @type {const} */ ({ index: 1 })
-const entryRest = /** @type {const} */ ({ index: 2 })
-const n = /** @type {const} */ ({ index: 3 })
-const saved = /** @type {const} */ ({ index: 4 })
-const rest = /** @type {const} */ ({ index: 5 })
-const result = /** @type {const} */ ({ index: 6 })
-const self = /** @type {const} */ ({ index: 7 })
+const entryN = 0
+const entrySaved = 1
+const entryRest = 2
+const n = 3
+const saved = 4
+const rest = 5
+const result = 6
+const self = 7
 
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
@@ -40,7 +40,7 @@ const evaluate = (source, args) => memo(assertOk(identityAnalysis(fromFast({ sta
 /** @type {(hasRest: boolean) => Loop} */
 const nestedRoot = hasRest => {
     const transition = _invocationTransition(hasRest ? 2 : 1,
-        hasRest ? [['-', ref(n), 1], ref(rest), ['...', ref(rest)]] : [['-', ref(n), 1]], target, { index: target.index }, hasRest)
+        hasRest ? [['-', ref(n), 1], ref(rest), ['...', ref(rest)]] : [['-', ref(n), 1]], target, 1_000, hasRest)
     /** @type {Block} */
     const exit = { statements: [], exit: ['break', target, [hasRest
         ? ['array', [['===', ref(rest), ref(saved)], ref(rest), ref(saved)]] : 7]] }
@@ -77,7 +77,7 @@ export const proof = /** @type {const} */ ({
     },
     exactRestRecipesStillUseTheirEstablishedInverse: () => {
         const args = /** @type {const} */ ([['-', ['ref', n], 1], ['ref', rest], ['...', ['ref', rest]]])
-        const transition = _invocationTransition(2, args, target, { index: target.index }, true)
+        const transition = _invocationTransition(2, args, target, 1_000, true)
         /** @type {Loop} */
         const loop = { target, parameters: [n, saved, rest], initial: [ref(entryN), ref(entrySaved), ref(entryRest)],
             results: [result], body: { statements: [['if', [], ['>', ref(n), 0], transition,

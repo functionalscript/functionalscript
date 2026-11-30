@@ -31,7 +31,7 @@ export const _tailRegion = (value, first = 0) => {
     }
     if (value[0] === ',' && value[1].length !== 0) {
         return { kind: 'block', block: {
-            statements: value[1].slice(0, -1).map(/** @returns {Statement} */ (initializer, i) => ['define', { index: first + i }, initializer, 'required']),
+            statements: value[1].slice(0, -1).map(/** @returns {Statement} */ (initializer, i) => ['define', first + i, initializer, 'required']),
             exit: ['yield', [value[1].at(-1)]],
         } }
     }

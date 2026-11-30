@@ -25,13 +25,13 @@ const keyMethods = (toString, valueOf = 0) => ['object', [[':', 'toString', toSt
 
 export const proof = /** @type {const} */ ({
     lazyInitializerReturnsAtDemand: () => {
-        const output = id(0)
+        const output = id(33)
         assertEq(evaluate(calledFunction({ target, parameters: [], rest: null, self: null, captures: [],
             body: body(['return', target, ref(output)], [['define', output, ['object', [['...', escape()]]], 'lazy']]),
         })), 7)
     },
     returningSpreadOperandSkipsCopyAndTail: () => {
-        const payload = id(0)
+        const payload = id(34)
         const fn = requiredFunction(['object', [
             [':', 'before', 1], ['...', escape(ref(payload))],
             [':', failed('skipped key'), failed('skipped value')], ['...', failed('skipped spread')],
@@ -39,7 +39,7 @@ export const proof = /** @type {const} */ ({
         for (const value of /** @type {readonly Value[]} */ ([7, null, ['array', [1]], ['object', [[':', 'x', 4]]]])) {
             assertStructurallySame(evaluate(calledFunction(fn, [value])), evaluate(calledFunction(requiredFunction(value))))
         }
-        const original = id(0), returned = id(0)
+        const original = id(35), returned = id(36)
         assertStructurallySame(evaluate(fromFast(result(['array', [
             ['===', ref(returned), ref(original)], ['.', ref(returned), 'x'],
         ]], [
@@ -71,7 +71,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(requiredFunction(['object', [['...', ['object', []]], [':', 'x', escape()], ['...', failed('tail')]]]))), 7)
     },
     returningKeySkipsConversionAndValue: () => {
-        const payload = id(0)
+        const payload = id(37)
         const original = /** @type {Value} */ (['object', [
             [':', 'marker', 43], [':', 'toString', simpleFunction(failed('unreached conversion'))],
         ]])
@@ -79,7 +79,7 @@ export const proof = /** @type {const} */ ({
             ['...', ['object', [[':', 'before', 1]]]],
             [':', escape(ref(payload)), failed('unreached value')], ['...', failed('unreached later spread')],
         ]], [payload])
-        const binding = id(0), observed = id(0)
+        const binding = id(38), observed = id(39)
         assertStructurallySame(evaluate(fromFast(result(['array', [
             ['===', ref(observed), ref(binding)], ['.', ref(observed), 'marker'],
         ]], [
@@ -87,7 +87,7 @@ export const proof = /** @type {const} */ ({
         ]))), [true, 43])
     },
     mixedEntryKeyConversion: () => {
-        const stop = id(0)
+        const stop = id(40)
         const keys = /** @type {readonly (readonly [Value, string])[]} */ ([
             [undefined, 'undefined'], [null, 'null'], [-0, '0'], [7n, '7'],
             [['array', [1, null, 3]], '1,,3'], [keyMethods(simpleFunction('chosen')), 'chosen'],
@@ -110,7 +110,7 @@ export const proof = /** @type {const} */ ({
         }
     },
     duplicateEnumerationAndAliases: () => {
-        const stop = id(0), first = id(0), second = id(0), output = id(0)
+        const stop = id(41), first = id(42), second = id(43), output = id(44)
         const value = /** @type {Value} */ (['object', [
             [':', 'a', ref(first)], ['...', ['object', [[':', 'b', ref(first)], [':', 'a', ref(second)], [':', 2, 'two']]]],
             [':', '__proto__', ref(first)], ['...', ['object', [[':', 1, 'one'], [':', '__proto__', ref(second)], [':', 'b', ref(second)]]]],
@@ -175,7 +175,7 @@ export const proof = /** @type {const} */ ({
         assertEq(evaluate(calledFunction(requiredFunction(['array', [1, ['object', [['...', ['object', []]], [':', 'x', escape(12)]]], failed('tail')]]))), 12)
     },
     memoCallerAndInitializerSharing: () => {
-        const stop = id(0), caller = id(0), selected = id(0), recipeLocal = id(0), output = id(0)
+        const stop = id(45), caller = id(46), selected = id(47), recipeLocal = id(48), output = id(49)
         const payload = /** @type {Value} */ (['array', [ref(selected), ref(selected), ref(caller)]])
         const fn = /** @type {FastFunction} */ ({
             target, parameters: [stop], rest: null, self: null, captures: [],
@@ -206,7 +206,7 @@ export const proof = /** @type {const} */ ({
         assertEq(returnedSource.shared[0], returned[2])
     },
     iterationClosureAndFreshInvocation: () => {
-        const local = id(0), count = id(0), output = id(0), captured = id(0), made = id(0)
+        const local = id(50), count = id(51), output = id(52), captured = id(53), made = id(54)
         const getterTarget = /** @type {const} */ ({ kind: 'function', index: 0 })
         const getter = /** @type {Value} */ (['function', {
             target: getterTarget, parameters: [], rest: null, self: null, captures: [{ binding: captured, value: ref(local) }],
@@ -227,7 +227,7 @@ export const proof = /** @type {const} */ ({
             ]),
         })
         const factory = /** @type {FastFunction} */ ({ target, parameters: [], rest: null, self: null, captures: [], body: body(['return', target, null], [['loop', loop]]) })
-        const factoryBinding = id(0), firstFn = id(0), secondFn = id(0), left = id(0), right = id(0)
+        const factoryBinding = id(55), firstFn = id(56), secondFn = id(57), left = id(58), right = id(59)
         const value = evaluate(fromFast(result(['array', [ref(left), ref(right)]], [
             ['define', factoryBinding, ['function', factory], 'required'],
             ['define', firstFn, ['()', ref(factoryBinding), []], 'required'], ['define', secondFn, ['()', ref(factoryBinding), []], 'required'],
@@ -240,7 +240,7 @@ export const proof = /** @type {const} */ ({
         assert(value[0][0] !== value[1][0])
     },
     metadataAndStableRoundTrips: () => {
-        const stop = id(0), argument = id(0), rest = id(0), captured = id(0), self = id(0), output = id(0)
+        const stop = id(60), argument = id(61), rest = id(62), captured = id(63), self = id(64), output = id(65)
         const fn = /** @type {FastFunction} */ ({
             target, parameters: [stop, argument], rest, self, captures: [{ binding: captured, value: ['array', [4]] }],
             body: body(['return', target, ['array', [ref(output), ref(captured), ref(rest), ['===', ref(self), ref(self)]]]], [
@@ -289,7 +289,7 @@ export const proof = /** @type {const} */ ({
         assertEq(liftReturns(lifted, target), lifted)
     },
     captureObjectSpreadReturn: () => {
-        const captured = id(0)
+        const captured = id(66)
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         assertEq(evaluate(calledFunction(requiredFunction(['function', {
             target: owner, parameters: [], rest: null, self: null,

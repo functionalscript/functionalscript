@@ -11,12 +11,12 @@ import { evaluate, failure } from './member_returns/proof.f.js'
 import { parse } from '../../compiler/transpiler/module.f.js'
 import { _defaultExport, unresolved } from '../../compiler/edag/module.f.js'
 
-/** @type {() => BindingId} */
-const id = () => ({ index: 0 })
+/** @type {(index: number) => BindingId} */
+const id = index => index
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
 
-const entry = id(), stable = id(), count = id(), saved = id(), output = id(), failed = id()
+const entry = id(0), stable = id(1), count = id(2), saved = id(3), output = id(4), failed = id(5)
 const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
 
 /** @type {(condition?: Value, statements?: Block['statements']) => Loop} */

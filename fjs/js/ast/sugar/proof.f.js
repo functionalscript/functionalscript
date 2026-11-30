@@ -72,14 +72,14 @@ export const proof = {
         ]
         for (const source of sources) {
             const made = normalize(assertOk(parse('')(source)), [])
-            const indices = declared(made.body).map(({ index }) => index)
+            const indices = declared(made.body)
             assert(indices.length >= 6, source)
             assertEq(indices.filter((index, i) => indices.indexOf(index) !== i).length, 0, source)
         }
         // the count starts after the source's own bindings and the imports
         const imported = normalize(assertOk(parse('')('import a from "./a.f.js"; import b from "./b.f.js"; export default [a, b]')), [1, 2])
         assertEq(imported.parameters.length, 2)
-        assert(imported.parameters[0].index !== imported.parameters[1].index)
+        assert(imported.parameters[0] !== imported.parameters[1])
     },
     groupMembersShareTheirFASTBindings: () => {
         const source = 'const p=()=>0; const a=()=>b,b=()=>c,c=()=>a; const x=()=>y; const y=()=>[x,p]; export default x'
@@ -299,7 +299,7 @@ export const proof = {
         const [initialize, write] = resolved.body.statements
         assert(initialize[0] === 'initialize' && write[0] === 'write')
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const item = /** @type {const} */ ({ index: 0 })
+        const item = 0
         const fast = normalize({ ...resolved, body: { statements: [initialize, ['for-of', {
             target, item, events: [],
             source: ['block', { statements: [write], exit: ['throw', 7] }],
@@ -311,7 +311,7 @@ export const proof = {
     forOfWithoutUserStateStillAdvancesAndValidatesItsInput: () => {
         const resolved = assertOk(parse('')('export default 0;'))
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const item = /** @type {const} */ ({ index: 0 })
+        const item = 0
         for (const continued of [false, true]) {
             const fast = normalize({ ...resolved, body: { statements: [['for-of', {
                 target, item, events: [], source: ['array', [1, 2]],
