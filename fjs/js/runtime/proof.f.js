@@ -4,21 +4,18 @@ import { assert, assertEq, assertStructurallySame, assertNotNullish } from '../.
 import { _moduleExports } from '../../compiler/edag/module.f.js'
 import { allowedCalls } from '../prototype/module.f.js'
 import { isNative, statics as staticPaths } from '../static/module.f.js'
-import { isStatic as isStaticNode } from '../../edag/module.f.js'
+import { isIntrinsic, isStatic as isStaticNode } from '../../edag/module.f.js'
+import { visit } from '../../edag/sharing/module.f.js'
 import { member, runtime, statics } from './module.f.js'
 import { encodeUriComponent } from '../../text/percent/encode_uri_component/module.f.js'
 import edag from './gen.edag.js'
-import { dedup } from '../../types/array/module.f.js'
+import { identity } from '../../types/function/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
-import { toJson } from '../../media/json/module.f.js'
 
 const { entries, values } = Object
 
 /** @type {readonly string[]} */
 const allowed = allowedCalls
-
-/** The JSON text of compiled EDAG data, which is JSON by construction. @type {(data: unknown) => string} */
-const jsonOf = data => toJson(/** @type {import('../../media/json/types.ts').Unknown} */ (data))
 
 /** The two member bodies whose names the compiler admits on no receiver, read by key. */
 const startsWith = assertNotNullish(entry(member, 'startsWith'))
@@ -111,15 +108,29 @@ const array = /** @type {readonly unknown[]} */ ([])
 const object = {}
 const f = () => 1
 
-/** The chain steps a node holds, anywhere in it: a member call, a guarded step, an optional call. @type {(node: unknown) => readonly unknown[]} */
-const steps = node => node instanceof Array
-    ? [...(['|()', '|?.()', '|!()', '|.', '?.', '?.()'].includes(/** @type {string} */ (node[0])) ? [node[0]] : []), ...node.flatMap(steps)]
-    : []
+/**
+ * Every distinct node a node holds, anywhere in it and itself included, each
+ * once, however many places reach it: sharing is node identity, and a walk
+ * with no memo of the nodes it has met pays for every path to a node, as
+ * the text of a graph written out as a tree does. Every item of a node is
+ * descended into, so a list of nodes is walked as a node is.
+ */
+const reached = visit(identity)
 
-/** The static-function nodes a node holds, anywhere in it, a shared node as often as it is reached: the table, which the `static` function captures and the `statics` export is, twice. @type {(node: unknown) => readonly (readonly [string])[]} */
-const staticNodes = node => node instanceof Array
-    ? [...(isStaticNode(node) ? [node] : []), ...node.flatMap(staticNodes)]
-    : []
+/** The tag of each node a node holds. @type {(node: unknown) => readonly unknown[]} */
+const tags = node => reached(node).flatMap(([n]) => n instanceof Array ? [n[0]] : [])
+
+/** The tags of the chain steps: a member call, a guarded step, an optional call. @type {readonly unknown[]} */
+const stepTags = ['|()', '|?.()', '|!()', '|.', '?.', '?.()']
+
+/** The chain steps a node holds, anywhere in it. @type {(node: unknown) => readonly unknown[]} */
+const steps = node => tags(node).filter(tag => stepTags.includes(tag))
+
+/** The static-function nodes a node holds, anywhere in it, a shared node once: two nodes of one static are two bindings of it. @type {(node: unknown) => readonly (readonly [string])[]} */
+const staticNodes = node => reached(node).flatMap(([n]) => isStaticNode(n) ? [n] : [])
+
+/** The intrinsics a node holds as nodes, anywhere in it. @type {(node: unknown) => readonly string[]} */
+const intrinsicsOf = node => reached(node).flatMap(([n]) => isIntrinsic(n) ? [n[0]] : [])
 
 /** Inspect an export after its required initialization prefix. @type {(node: unknown, key: string) => unknown} */
 const at = (node, key) => _moduleExports(/** @type {Exp} */ (node)).find(([, name]) => name === key)?.[2]
@@ -845,7 +856,7 @@ export const proof = /** @type {const} */ ({
         const [tag, length, , body] = compiled
         assertEq(`${tag}/${length}`, '=>/2')
         assertEq(steps(body).join(), '')
-        assertEq(jsonOf(body).includes('["()"'), true)
+        assertEq(tags(body).includes('()'), true)
     },
     // The operator's body, on the host: `"k" in o` for a key no prototype
     // supplies is the host's own `in` — an enumerable own entry of an
@@ -917,12 +928,12 @@ export const proof = /** @type {const} */ ({
         const natives = staticPaths.filter(isNative)
         // Only native static nodes are present, one binding per native even
         // when a body captures the same binding as its static-table entry.
-        assertEq(dedup(staticNodes(edag)).map(node => node[0]).join(), natives.map(path => path.join('.')).join())
+        assertEq(staticNodes(edag).map(node => node[0]).join(), natives.map(path => path.join('.')).join())
         for (const path of natives) {
             assertStructurallySame(at(at(edag, 'statics'), path.join('.')), [path.join('.')])
         }
-        assertEq(jsonOf(edag).includes('["slice"]'), true)
-        assertEq(jsonOf(edag).includes('["charCodeAt"]'), true)
+        assertEq(intrinsicsOf(edag).includes('slice'), true)
+        assertEq(intrinsicsOf(edag).includes('charCodeAt'), true)
     },
     throw: {
         minBigint: () => { table['Math.min'](1n, 0) },

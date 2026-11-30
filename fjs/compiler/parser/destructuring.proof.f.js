@@ -22,6 +22,14 @@ const deep = `${'['.repeat(20000)}a${']'.repeat(20000)}`
 /** An object pattern as wide as the parser's bar, binding `a0` to `a19999`. */
 const wide = `{ ${generate(20000, i => `a${i}`).join(', ')} }`
 
+/**
+ * What an array pattern reads: its source as it is if that is an array, a
+ * spread of it otherwise.
+ *
+ * @type {(given: string) => string}
+ */
+const read = given => `["?:",["instanceof",${given},"Array"],${given},["[]",[["...",${given}]]]]`
+
 export const proof = {
     // A `const` of a binding pattern, `const { a, b: [c] } = v;`: the fold
     // writes the reads the pattern is sugar for — a hidden entry per source,
@@ -30,7 +38,7 @@ export const proof = {
     // (spec/bindings/destructuring/README.md).
     destructuring: {
         arrayRest: () => {
-            const source = /** @type {const} */ ('["[]",[["...",["[]",[1,2,3]]]]]')
+            const source = read('["[]",[1,2,3]]')
             const tail = /** @type {const} */ (`[".",${source},"slice",["|()",[1]]]`)
             expectModule('const [head, ...tail] = [1, 2, 3]; export default [head, tail];',
                 `["{}",[[":","default",["[]",[[".",${source},0],${tail}]]]]]`)
@@ -40,7 +48,7 @@ export const proof = {
                 `["{}",[[":","tail",[".",${source},"slice",["|()",[0]]]]]]`)
         },
         arrayRestInBodiesAndParameters: () => {
-            const source = /** @type {const} */ ('["[]",[["...",["arg",0]]]]')
+            const source = read('["arg",0]')
             const value = /** @type {const} */ (`["[]",[[".",${source},0],[".",${source},"slice",["|()",[1]]]]]`)
             const expected = /** @type {const} */ (`["{}",[[":","default",["=>",1,[],${value}]]]]`)
             expectModule('export default ([head, ...tail]) => [head, tail];', expected)
@@ -48,8 +56,8 @@ export const proof = {
             expectModule('export default source => { let [head, ...tail] = source; return [head, tail]; };', expected)
         },
         arrayRestNestedTargets: () => {
-            const source = /** @type {const} */ ('["[]",[["...",["[]",[1,2,3]]]]]')
-            const remaining = /** @type {const} */ (`["[]",[["...",[".",${source},"slice",["|()",[1]]]]]]`)
+            const source = read('["[]",[1,2,3]]')
+            const remaining = read(`[".",${source},"slice",["|()",[1]]]`)
             expectModule('const [head, ...[second, ...tail]] = [1, 2, 3]; export default [head, second, tail];',
                 `["{}",[[":","default",["[]",[[".",${source},0],[".",${remaining},0],[".",${remaining},"slice",["|()",[1]]]]]]]]`)
             expectModule('const [...{ length: size }] = [1, 2, 3]; export default size;',
@@ -87,20 +95,22 @@ export const proof = {
         module: () => {
             // an object pattern's property is an access of the hidden entry,
             // the shorthand and the string key alike; an array pattern is a
-            // hidden spread of its source and an access per element
+            // hidden entry — its source if that is an array, a spread of it
+            // otherwise — and an access per element
             expectModule('const { a, "%": [c, d] } = { a: null, "%": [true, false] }; export default [a, c, d];',
-                "[\"{}\",[[\":\",\"default\",[\"[]\",[[\".\",[\"{}\",[[\":\",\"a\",null],[\":\",\"%\",[\"[]\",[true,false]]]]],\"a\"],[\".\",[\"[]\",[[\"...\",[\".\",[\"{}\",[[\":\",\"a\",null],[\":\",\"%\",[\"[]\",[true,false]]]]],\"%\"]]]],0],[\".\",[\"[]\",[[\"...\",[\".\",[\"{}\",[[\":\",\"a\",null],[\":\",\"%\",[\"[]\",[true,false]]]]],\"%\"]]]],1]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"[]\",[[\".\",[\"{}\",[[\":\",\"a\",null],[\":\",\"%\",[\"[]\",[true,false]]]]],\"a\"],[\".\",[\"?:\",[\"instanceof\",[\".\",[\"{}\",[[\":\",\"a\",null],[\":\",\"%\",[\"[]\",[true,false]]]]],\"%\"],\"Array\"],[\".\",[\"{}\",[[\":\",\"a\",null],[\":\",\"%\",[\"[]\",[true,false]]]]],\"%\"],[\"[]\",[[\"...\",[\".\",[\"{}\",[[\":\",\"a\",null],[\":\",\"%\",[\"[]\",[true,false]]]]],\"%\"]]]]],0],[\".\",[\"?:\",[\"instanceof\",[\".\",[\"{}\",[[\":\",\"a\",null],[\":\",\"%\",[\"[]\",[true,false]]]]],\"%\"],\"Array\"],[\".\",[\"{}\",[[\":\",\"a\",null],[\":\",\"%\",[\"[]\",[true,false]]]]],\"%\"],[\"[]\",[[\"...\",[\".\",[\"{}\",[[\":\",\"a\",null],[\":\",\"%\",[\"[]\",[true,false]]]]],\"%\"]]]]],1]]]]]]")
             // a nested pattern reads through a hidden entry of its own
             expectModule('const o = { a: { b: 1 } }; const { a: { b } } = o; export default b;',
                 "[\"{}\",[[\":\",\"default\",[\".\",[\".\",[\"{}\",[[\":\",\"a\",[\"{}\",[[\":\",\"b\",1]]]]]],\"a\"],\"b\"]]]]")
             expectModule('const x = [1]; const [a] = x; export default a;',
-                "[\"{}\",[[\":\",\"default\",[\".\",[\"[]\",[[\"...\",[\"[]\",[1]]]]],0]]]]")
+                "[\"{}\",[[\":\",\"default\",[\".\",[\"?:\",[\"instanceof\",[\"[]\",[1]],\"Array\"],[\"[]\",[1]],[\"[]\",[[\"...\",[\"[]\",[1]]]]]],0]]]]")
             // `length` is the one prototype name an access reads, so a pattern reads it
             expectModule('const { length } = "abc"; export default length;', "[\"{}\",[[\":\",\"default\",[\".\",\"abc\",\"length\"]]]]")
             // an empty pattern binds nothing and keeps its failure: the spread
-            // of the source alone, and one read of the source's `length`
+            // of a source that is no array, alone, and one read of the
+            // source's `length`
             expectModule('const x = {}; const {} = x; const [] = x; export default 1;',
-                "[\",\",[[\".\",[\"{}\",[]],\"length\"],[\"[]\",[[\"...\",[\"{}\",[]]]]],[\"{}\",[[\":\",\"default\",1]]]]]")
+                "[\",\",[[\".\",[\"{}\",[]],\"length\"],[\"?:\",[\"instanceof\",[\"{}\",[]],\"Array\"],[\"{}\",[]],[\"[]\",[[\"...\",[\"{}\",[]]]]]],[\"{}\",[[\":\",\"default\",1]]]]]")
             // a literal alone in the brackets is the constant key an access
             // admits in brackets, by its spelling: `[1.0]` names `1`
             expectModule('const o = { "3": 1, a: 2 }; const { [3]: x, ["a"]: y, [1.0]: z } = o; export default [x, y, z];',
@@ -110,22 +120,22 @@ export const proof = {
             expectModule('export const { a, b, } = { a: 1, b: 2 };',
                 "[\"{}\",[[\":\",\"a\",[\".\",[\"{}\",[[\":\",\"a\",1],[\":\",\"b\",2]]],\"a\"]],[\":\",\"b\",[\".\",[\"{}\",[[\":\",\"a\",1],[\":\",\"b\",2]]],\"b\"]]]]")
             expectModule('const x = {}; const [a] = x; const { b } = x\nexport default [a, b];',
-                "[\"{}\",[[\":\",\"default\",[\"[]\",[[\".\",[\"[]\",[[\"...\",[\"{}\",[]]]]],0],[\".\",[\"{}\",[]],\"b\"]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"[]\",[[\".\",[\"?:\",[\"instanceof\",[\"{}\",[]],\"Array\"],[\"{}\",[]],[\"[]\",[[\"...\",[\"{}\",[]]]]]],0],[\".\",[\"{}\",[]],\"b\"]]]]]]")
         },
         body: () => {
             // a body's entries are numbered by the entries before them, not
             // by the statements: one pattern makes several
             expectModule('const f = (...r) => { const [x, y] = r; const z = 1; return [y, x, z]; }; export default f;',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"[]\",[[\".\",[\"[]\",[[\"...\",[\"rest\"]]]],1],[\".\",[\"[]\",[[\"...\",[\"rest\"]]]],0],1]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"[]\",[[\".\",[\"?:\",[\"instanceof\",[\"rest\"],\"Array\"],[\"rest\"],[\"[]\",[[\"...\",[\"rest\"]]]]],1],[\".\",[\"?:\",[\"instanceof\",[\"rest\"],\"Array\"],[\"rest\"],[\"[]\",[[\"...\",[\"rest\"]]]]],0],1]]]]]]")
             expectModule('const f = () => { const [a] = [1]; return a; }; export default f;',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\".\",[\"[]\",[[\"...\",[\"[]\",[1]]]]],0]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\".\",[\"?:\",[\"instanceof\",[\"[]\",[1]],\"Array\"],[\"[]\",[1]],[\"[]\",[[\"...\",[\"[]\",[1]]]]]],0]]]]]")
             // A loop's pattern reads finish before its later assignment.
             // The array read establishing f is anchored before r + d runs.
             expectModule('export default n => { let r = 0; while (r < n) { const { d, e: [f] } = { d: 1, e: [2] }; r = r + d + f; } return r; };',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"()\",[\"=>\",1,[[\"arg\",0]],[\"?:\",[\"<\",[\"arg\",0],[\"frame\",0]],[\",\",[[\".\",[\"[]\",[[\"...\",[\".\",[\"{}\",[[\":\",\"d\",1],[\":\",\"e\",[\"[]\",[2]]]]],\"e\"]]]],0],[\"()\",[\"self\"],[[\"+\",[\"+\",[\"arg\",0],[\".\",[\"{}\",[[\":\",\"d\",1],[\":\",\"e\",[\"[]\",[2]]]]],\"d\"]],[\".\",[\"[]\",[[\"...\",[\".\",[\"{}\",[[\":\",\"d\",1],[\":\",\"e\",[\"[]\",[2]]]]],\"e\"]]]],0]]]]]],[\"arg\",0]]],[0]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"()\",[\"=>\",1,[[\"arg\",0]],[\"?:\",[\"<\",[\"arg\",0],[\"frame\",0]],[\",\",[[\".\",[\"?:\",[\"instanceof\",[\".\",[\"{}\",[[\":\",\"d\",1],[\":\",\"e\",[\"[]\",[2]]]]],\"e\"],\"Array\"],[\".\",[\"{}\",[[\":\",\"d\",1],[\":\",\"e\",[\"[]\",[2]]]]],\"e\"],[\"[]\",[[\"...\",[\".\",[\"{}\",[[\":\",\"d\",1],[\":\",\"e\",[\"[]\",[2]]]]],\"e\"]]]]],0],[\"()\",[\"self\"],[[\"+\",[\"+\",[\"arg\",0],[\".\",[\"{}\",[[\":\",\"d\",1],[\":\",\"e\",[\"[]\",[2]]]]],\"d\"]],[\".\",[\"?:\",[\"instanceof\",[\".\",[\"{}\",[[\":\",\"d\",1],[\":\",\"e\",[\"[]\",[2]]]]],\"e\"],\"Array\"],[\".\",[\"{}\",[[\":\",\"d\",1],[\":\",\"e\",[\"[]\",[2]]]]],\"e\"],[\"[]\",[[\"...\",[\".\",[\"{}\",[[\":\",\"d\",1],[\":\",\"e\",[\"[]\",[2]]]]],\"e\"]]]]],0]]]]]],[\"arg\",0]]],[0]]]]]]")
             // in a guard's arms, each its own body
             expectModule('const f = (...r) => { if (r[0]) { const [a] = r; return a; } const [b] = r; return b; }; export default f;',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\".\",[\"rest\"],0],[\".\",[\"[]\",[[\"...\",[\"rest\"]]]],0],[\".\",[\"[]\",[[\"...\",[\"rest\"]]]],0]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\".\",[\"rest\"],0],[\".\",[\"?:\",[\"instanceof\",[\"rest\"],\"Array\"],[\"rest\"],[\"[]\",[[\"...\",[\"rest\"]]]]],0],[\".\",[\"?:\",[\"instanceof\",[\"rest\"],\"Array\"],[\"rest\"],[\"[]\",[[\"...\",[\"rest\"]]]]],0]]]]]]")
         },
         // A fixed parameter binds a pattern as a `const` does, the argument
         // its source: the pattern's reads are the first entries of the
@@ -137,14 +147,14 @@ export const proof = {
         parameters: () => {
             expectModule('export default ({ a }) => a;', "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\".\",[\"arg\",0],\"a\"]]]]]")
             expectModule('export default ({ a }, [b, c], ...r) => [a, b, c, r];',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",2,[],[\"[]\",[[\".\",[\"arg\",0],\"a\"],[\".\",[\"[]\",[[\"...\",[\"arg\",1]]]],0],[\".\",[\"[]\",[[\"...\",[\"arg\",1]]]],1],[\"rest\"]]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",2,[],[\"[]\",[[\".\",[\"arg\",0],\"a\"],[\".\",[\"?:\",[\"instanceof\",[\"arg\",1],\"Array\"],[\"arg\",1],[\"[]\",[[\"...\",[\"arg\",1]]]]],0],[\".\",[\"?:\",[\"instanceof\",[\"arg\",1],\"Array\"],[\"arg\",1],[\"[]\",[[\"...\",[\"arg\",1]]]]],1],[\"rest\"]]]]]]]")
             expectModule('export default (x, { a: [b] }) => { const c = b; return [x, c]; };',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",2,[],[\"[]\",[[\"arg\",0],[\".\",[\"[]\",[[\"...\",[\".\",[\"arg\",1],\"a\"]]]],0]]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",2,[],[\"[]\",[[\"arg\",0],[\".\",[\"?:\",[\"instanceof\",[\".\",[\"arg\",1],\"a\"],\"Array\"],[\".\",[\"arg\",1],\"a\"],[\"[]\",[[\"...\",[\".\",[\"arg\",1],\"a\"]]]]],0]]]]]]]")
             // a trailing comma, as the list allows one
             expectModule('export default ({ a },) => a;', "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\".\",[\"arg\",0],\"a\"]]]]]")
-            // an empty pattern keeps its failure: the spread of the argument
-            // alone, and one read of the argument's `length`
-            expectModule('export default ([]) => 0;', "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\",\",[[\"[]\",[[\"...\",[\"arg\",0]]]],0]]]]]]")
+            // an empty pattern keeps its failure: the spread of an argument
+            // that is no array, alone, and one read of the argument's `length`
+            expectModule('export default ([]) => 0;', "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\",\",[[\"?:\",[\"instanceof\",[\"arg\",0],\"Array\"],[\"arg\",0],[\"[]\",[[\"...\",[\"arg\",0]]]]],0]]]]]]")
             expectModule('export default ({}) => 0;', "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\",\",[[\".\",[\"arg\",0],\"length\"],0]]]]]]")
             // the function's own name and a capture are read from the body
             // as under a name, and a nested function captures a pattern's
@@ -272,30 +282,30 @@ export const proof = {
         },
         // An elision skips a position of an array pattern: it binds and
         // reads nothing, and the element after it reads the next index of
-        // the spread — leading, medial, trailing, alone, nested, in a body,
+        // the array read — leading, medial, trailing, alone, nested, in a body,
         // and in a parameter, the head of a list and after it
         // (spec/bindings/destructuring/README.md).
         elision: () => {
             expectModule('const x = [1, 2]; const [, b] = x; export default b;',
-                "[\"{}\",[[\":\",\"default\",[\".\",[\"[]\",[[\"...\",[\"[]\",[1,2]]]]],1]]]]")
+                "[\"{}\",[[\":\",\"default\",[\".\",[\"?:\",[\"instanceof\",[\"[]\",[1,2]],\"Array\"],[\"[]\",[1,2]],[\"[]\",[[\"...\",[\"[]\",[1,2]]]]]],1]]]]")
             expectModule('const x = [1, 2, 3]; const [a, , c] = x; export default [a, c];',
-                "[\"{}\",[[\":\",\"default\",[\"[]\",[[\".\",[\"[]\",[[\"...\",[\"[]\",[1,2,3]]]]],0],[\".\",[\"[]\",[[\"...\",[\"[]\",[1,2,3]]]]],2]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"[]\",[[\".\",[\"?:\",[\"instanceof\",[\"[]\",[1,2,3]],\"Array\"],[\"[]\",[1,2,3]],[\"[]\",[[\"...\",[\"[]\",[1,2,3]]]]]],0],[\".\",[\"?:\",[\"instanceof\",[\"[]\",[1,2,3]],\"Array\"],[\"[]\",[1,2,3]],[\"[]\",[[\"...\",[\"[]\",[1,2,3]]]]]],2]]]]]]")
             // after a trailing elision's comma nothing follows, as after a
             // trailing comma
             expectModule('const x = [1, 2]; const [a, ,] = x; export default a;',
-                "[\"{}\",[[\":\",\"default\",[\".\",[\"[]\",[[\"...\",[\"[]\",[1,2]]]]],0]]]]")
+                "[\"{}\",[[\":\",\"default\",[\".\",[\"?:\",[\"instanceof\",[\"[]\",[1,2]],\"Array\"],[\"[]\",[1,2]],[\"[]\",[[\"...\",[\"[]\",[1,2]]]]]],0]]]]")
             // elisions alone bind nothing and keep the spread's failure, as
             // the empty pattern does
             expectModule('const x = [1]; const [, ,] = x; export default 1;',
-                "[\",\",[[\"[]\",[[\"...\",[\"[]\",[1]]]]],[\"{}\",[[\":\",\"default\",1]]]]]")
+                "[\",\",[[\"?:\",[\"instanceof\",[\"[]\",[1]],\"Array\"],[\"[]\",[1]],[\"[]\",[[\"...\",[\"[]\",[1]]]]]],[\"{}\",[[\":\",\"default\",1]]]]]")
             expectModule('const x = [[1, 2]]; const [[, b], , { c }] = x; export default [b, c];',
-                "[\"{}\",[[\":\",\"default\",[\"[]\",[[\".\",[\"[]\",[[\"...\",[\".\",[\"[]\",[[\"...\",[\"[]\",[[\"[]\",[1,2]]]]]]],0]]]],1],[\".\",[\".\",[\"[]\",[[\"...\",[\"[]\",[[\"[]\",[1,2]]]]]]],2],\"c\"]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"[]\",[[\".\",[\"?:\",[\"instanceof\",[\".\",[\"?:\",[\"instanceof\",[\"[]\",[[\"[]\",[1,2]]]],\"Array\"],[\"[]\",[[\"[]\",[1,2]]]],[\"[]\",[[\"...\",[\"[]\",[[\"[]\",[1,2]]]]]]]],0],\"Array\"],[\".\",[\"?:\",[\"instanceof\",[\"[]\",[[\"[]\",[1,2]]]],\"Array\"],[\"[]\",[[\"[]\",[1,2]]]],[\"[]\",[[\"...\",[\"[]\",[[\"[]\",[1,2]]]]]]]],0],[\"[]\",[[\"...\",[\".\",[\"?:\",[\"instanceof\",[\"[]\",[[\"[]\",[1,2]]]],\"Array\"],[\"[]\",[[\"[]\",[1,2]]]],[\"[]\",[[\"...\",[\"[]\",[[\"[]\",[1,2]]]]]]]],0]]]]],1],[\".\",[\".\",[\"?:\",[\"instanceof\",[\"[]\",[[\"[]\",[1,2]]]],\"Array\"],[\"[]\",[[\"[]\",[1,2]]]],[\"[]\",[[\"...\",[\"[]\",[[\"[]\",[1,2]]]]]]]],2],\"c\"]]]]]]")
             expectModule('export default () => { const [, b] = [1, 2]; return b; };',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\".\",[\"[]\",[[\"...\",[\"[]\",[1,2]]]]],1]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\".\",[\"?:\",[\"instanceof\",[\"[]\",[1,2]],\"Array\"],[\"[]\",[1,2]],[\"[]\",[[\"...\",[\"[]\",[1,2]]]]]],1]]]]]")
             expectModule('export default ([, v]) => v;',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\".\",[\"[]\",[[\"...\",[\"arg\",0]]]],1]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\".\",[\"?:\",[\"instanceof\",[\"arg\",0],\"Array\"],[\"arg\",0],[\"[]\",[[\"...\",[\"arg\",0]]]]],1]]]]]")
             expectModule('export default (a, [, , v]) => [a, v];',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",2,[],[\"[]\",[[\"arg\",0],[\".\",[\"[]\",[[\"...\",[\"arg\",1]]]],2]]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",2,[],[\"[]\",[[\"arg\",0],[\".\",[\"?:\",[\"instanceof\",[\"arg\",1],\"Array\"],[\"arg\",1],[\"[]\",[[\"...\",[\"arg\",1]]]]],2]]]]]]]")
             // the names around an elision are bound by every rule of a name
             expectRefused('const x = []; const [a, a, , ] = x; export default 1;', 'duplicate id', 25)
             expectRefused('export default ([, a], [, a]) => 1;', 'duplicate id', 27)
@@ -351,7 +361,7 @@ export const proof = {
             expectRefused('export const {} = {};', 'module exports nothing', 1)
             expectRefused('const x = []; export const [] = x; export const {} = x;', 'module exports nothing', 36)
             expectModule('export const {} = {}; export default 1;', "[\",\",[[\".\",[\"{}\",[]],\"length\"],[\"{}\",[[\":\",\"default\",1]]]]]")
-            expectModule('export const [] = []; export const a = 1;', "[\",\",[[\"[]\",[[\"...\",[\"[]\",[]]]]],[\"{}\",[[\":\",\"a\",1]]]]]")
+            expectModule('export const [] = []; export const a = 1;', "[\",\",[[\"?:\",[\"instanceof\",[\"[]\",[]],\"Array\"],[\"[]\",[]],[\"[]\",[[\"...\",[\"[]\",[]]]]]],[\"{}\",[[\":\",\"a\",1]]]]]")
             expectRefused('const x = {}; const { toString } = x; export default 1;', 'prohibited property name', 23)
             expectRefused('const x = {}; const { __proto__: p } = x; export default 1;', 'prohibited property name', 23)
             // the initializer read the name from outside, and the pattern

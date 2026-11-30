@@ -95,6 +95,9 @@ const module = (statements, v) => blk([], ['yield', [['object', [[':', 'f', ['fu
 /** A module that yields `exports`, after `statements`. @type {(statements: readonly Statement[], exit: Exit) => Block} */
 const exporting = (statements, exit) => blk(statements, exit)
 
+/** The text of `f`, a function of one `v` of `type` that answers a boolean by `body`. @type {(body: readonly string[]) => (type: string) => string} */
+const answers = body => type => [`fn f(v: ${type}) -> bool =`, ...body, '', 'export f', ''].join('\n')
+
 export const proof = {
     values: () => {
         assertEq(ir(fab, fast('export const f = (a, b) => a < b ? b : a')), [
@@ -1365,6 +1368,34 @@ export const proof = {
             '',
         ].join('\n'))
         assertEq(assertError(over(withGet, `${getStub}export const f = v => v.x(1)`)), 'f: a member read with a further step, such as a call of the member, is not in this slice')
+    },
+    // `x instanceof Array` by the kinds that `x` holds: `true` of an array alone, `false` of a value that holds none,
+    // a float, a boolean or a record among them, and a match of the kind of a value that may be an array or another kind.
+    instanceOf: () => {
+        /** @type {string} */
+        const text = 'export const f = v => v instanceof Array'
+        const mixed = answers(['    match v', '      array =>', '        true', '      else =>', '        false'])
+        assertEq(checked(only([['v', array]], bool), text), answers(['    true'])('any.only(array)'))
+        assertEq(checked(only([['v', object]], bool), text), answers(['    false'])('any.only(object)'))
+        assertEq(checked(only([['v', f64]], bool), text), answers(['    false'])('f64'))
+        assertEq(checked(only([['v', bool]], bool), text), answers(['    false'])('bool'))
+        assertEq(checked(only([['v', subset(any, 'array', 'string')]], bool), text), mixed('any.only(array, string)'))
+        assertEq(checked(only([['v', any]], bool), text), mixed('any'))
+        assertEq(checked(only([['v', f64]], bool), 'export const f = v => ({ a: v }) instanceof Array'), answers(['    false'])('f64'))
+        // A value that the operand makes is made, whatever the answer is.
+        assertEq(checked(only([['v', any]], bool), 'export const f = v => [v] instanceof Array'), [
+            'fn f(v: any) -> bool =',
+            '    let #0 =',
+            '        match Containers.seal(Containers.push(Containers.begin_array(1), v))',
+            '          array as array =>',
+            '            array',
+            '          else =>',
+            "            trap('not array')",
+            '    true',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
     },
     /** The originals of `reads.f.js` themselves, which the host proof runs as WASM against. */
     readsOf: () => {

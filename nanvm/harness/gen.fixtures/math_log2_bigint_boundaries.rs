@@ -13,86 +13,86 @@ use nanvm_lib::vm::{
 pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     let _b71: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::lt(A::frame(_self)[0].clone(), _args.argument(0)))?) { Ok(f64_any(0xbff0000000000000)) } else { if Any::<A>::to_boolean(&(Any::gt(A::frame(_self)[0].clone(), _args.argument(0)))?) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x0)) } } }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>$0<$1?-1:$0>$1?1:0")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>$0<$1?-1:$0>$1?1:0")).to_any();
     let _b83: Any<A> = A::static_function(|_self, _args| {
-        let _b155216: Any<A> = _args.rest(1).to_any();
-        let _b73: Any<A> = (Any::dot(_b155216.clone(), f64_any(0x0)).end())?;
+        let _b157232: Any<A> = _args.rest(1).to_any();
+        let _b73: Any<A> = (Any::dot(_b157232.clone(), f64_any(0x0)).end())?;
         let _b76: Any<A> = if Any::<A>::to_boolean(&(strict_eq(_b73.clone(), Nullish::Undefined.to_any()))?) { string_any("assertion failed") } else { _b73.clone() };
         if Any::<A>::to_boolean(&(<&Any<A> as core::ops::Not>::not(&_args.argument(0)))?) { Err(_b76.clone()) } else { Ok(Nullish::Undefined.to_any()) }
     }, 1, [runtime.clone()].to_array(), Some("($0,...$1)=>{const $2=$1[0];const $3=$2===undefined?\"assertion failed\":$2;return !$0?(()=>{throw $3;})():undefined;}")).to_any();
-    let _b91: Any<A> = A::static_function(|_self, _args| {
-        let _b170000: Any<A> = _args.rest(0).to_any();
+    let _b93: Any<A> = A::static_function(|_self, _args| {
+        let _b175952: Any<A> = _args.rest(0).to_any();
         Any::call(A::frame(_self)[0].clone(), [{
-            let _b86: Any<A> = (spread_array([spread_item(_b170000.clone())?]))?;
-            (strict_eq((Any::dot(_b86.clone(), f64_any(0x0)).end())?, (Any::dot(_b86.clone(), f64_any(0x3ff0000000000000)).end())?))?
-        }, _b170000.clone()].to_array().to_any())
-    }, 0, [_b83.clone(), runtime.clone()].to_array(), Some("(...$1)=>$0((()=>{const $2=[...$1];return $2[0]===$2[1];})(),$1)")).to_any();
-    let _b100: Any<A> = A::static_function(|_self, _args| {
-        let _b93: Any<A> = (spread_array([spread_item(_args.argument(0))?]))?;
-        let _b94: Any<A> = (Any::dot(_b93.clone(), f64_any(0x3ff0000000000000)).end())?;
-        let _b3364715: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(strict_eq((Any::dot(_b93.clone(), f64_any(0x0)).end())?, string_any("error")))?, _args.argument(0)].to_array().to_any()))?;
-        Ok(_b94.clone())
-    }, 1, [_b83.clone(), runtime.clone()].to_array(), Some("($1)=>{const $2=[...$1];const $3=$2[1];const $4=$0($2[0]===\"error\",$1);return $3;}")).to_any();
-    let _b101: Any<A> = (static_read(&runtime, "Object.entries"))?;
-    let _b102: Any<A> = A::static_function(|_self, _args| Any::entry(_args.argument(0), _args.argument(1)), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}")).to_any();
-    let _b103: Any<A> = A::static_function(|_self, _args| Any::has_entry(_args.argument(0), _args.argument(1)).map(|v| v.to_any()), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}")).to_any();
-    let _b104: Any<A> = _b103.clone();
-    let _b105: Any<A> = _b102.clone();
-    let _b165: Any<A> = A::static_function(|_self, _args| {
-        let _b106: Any<A> = (static_read(&A::frame(_self)[3], "Object.is"))?;
-        if Any::<A>::to_boolean(&(Any::call(_b106.clone(), [_args.argument(0), _args.argument(1)].to_array().to_any()))?) { Ok(true.to_any()) } else { if Any::<A>::to_boolean(&{
-            let _b111: Any<A> = (strict_ne((Any::typeof_(&_args.argument(0)))?, string_any("object")))?;
-            let _b113: Any<A> = if Any::<A>::to_boolean(&_b111) { _b111.clone() } else { (strict_eq(_args.argument(0), Nullish::Null.to_any()))? };
-            let _b116: Any<A> = if Any::<A>::to_boolean(&_b113) { _b113.clone() } else { (strict_ne((Any::typeof_(&_args.argument(1)))?, string_any("object")))? };
-            if Any::<A>::to_boolean(&_b116) { _b116.clone() } else { (strict_eq(_args.argument(1), Nullish::Null.to_any()))? }
+            let _b88: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_b175952, Constructor::Array))?) { _b175952.clone() } else { (spread_array([spread_item(_b175952.clone())?]))? };
+            (strict_eq((Any::dot(_b88.clone(), f64_any(0x0)).end())?, (Any::dot(_b88.clone(), f64_any(0x3ff0000000000000)).end())?))?
+        }, _b175952.clone()].to_array().to_any())
+    }, 0, [_b83.clone(), runtime.clone()].to_array(), Some("(...$1)=>$0((()=>{const $2=$1 instanceof Array?$1:[...$1];return $2[0]===$2[1];})(),$1)")).to_any();
+    let _b104: Any<A> = A::static_function(|_self, _args| {
+        let _b97: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_args.argument(0), Constructor::Array))?) { _args.argument(0) } else { (spread_array([spread_item(_args.argument(0))?]))? };
+        let _b98: Any<A> = (Any::dot(_b97.clone(), f64_any(0x3ff0000000000000)).end())?;
+        let _b3453531: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(strict_eq((Any::dot(_b97.clone(), f64_any(0x0)).end())?, string_any("error")))?, _args.argument(0)].to_array().to_any()))?;
+        Ok(_b98.clone())
+    }, 1, [_b83.clone(), runtime.clone()].to_array(), Some("($1)=>{const $2=$1 instanceof Array?$1:[...$1];const $3=$2[1];const $4=$0($2[0]===\"error\",$1);return $3;}")).to_any();
+    let _b105: Any<A> = (static_read(&runtime, "Object.entries"))?;
+    let _b106: Any<A> = A::static_function(|_self, _args| Any::entry(_args.argument(0), _args.argument(1)), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}")).to_any();
+    let _b107: Any<A> = A::static_function(|_self, _args| Any::has_entry(_args.argument(0), _args.argument(1)).map(|v| v.to_any()), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}")).to_any();
+    let _b108: Any<A> = _b107.clone();
+    let _b109: Any<A> = _b106.clone();
+    let _b171: Any<A> = A::static_function(|_self, _args| {
+        let _b110: Any<A> = (static_read(&A::frame(_self)[3], "Object.is"))?;
+        if Any::<A>::to_boolean(&(Any::call(_b110.clone(), [_args.argument(0), _args.argument(1)].to_array().to_any()))?) { Ok(true.to_any()) } else { if Any::<A>::to_boolean(&{
+            let _b115: Any<A> = (strict_ne((Any::typeof_(&_args.argument(0)))?, string_any("object")))?;
+            let _b117: Any<A> = if Any::<A>::to_boolean(&_b115) { _b115.clone() } else { (strict_eq(_args.argument(0), Nullish::Null.to_any()))? };
+            let _b120: Any<A> = if Any::<A>::to_boolean(&_b117) { _b117.clone() } else { (strict_ne((Any::typeof_(&_args.argument(1)))?, string_any("object")))? };
+            if Any::<A>::to_boolean(&_b120) { _b120.clone() } else { (strict_eq(_args.argument(1), Nullish::Null.to_any()))? }
         }) { Ok(false.to_any()) } else { if Any::<A>::to_boolean(&(Any::instanceof_(&_args.argument(0), Constructor::Array))?) {
-            let _b120: Any<A> = (Any::instanceof_(&_args.argument(1), Constructor::Array))?;
-            let _b124: Any<A> = if Any::<A>::to_boolean(&_b120) { (strict_eq((Any::dot(_args.argument(0), string_any("length")).end())?, (Any::dot(_args.argument(1), string_any("length")).end())?))? } else { _b120.clone() };
-            if Any::<A>::to_boolean(&_b124) { Any::dot(_args.argument(0), string_any("every")).end_call(&A::frame(_self)[3], || Ok([A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [_args.argument(0), (Any::dot(A::frame(_self)[1].clone(), (Any::number(_args.argument(1)))?).end())?].to_array().to_any()) }, 2, [Function::new(_self.clone()).to_any(), _args.argument(1), A::frame(_self)[3].clone()].to_array(), Some("($2,$3)=>$0($2,$1[Number($3)])")).to_any()].to_array().to_any())) } else { Ok(_b124.clone()) }
+            let _b124: Any<A> = (Any::instanceof_(&_args.argument(1), Constructor::Array))?;
+            let _b128: Any<A> = if Any::<A>::to_boolean(&_b124) { (strict_eq((Any::dot(_args.argument(0), string_any("length")).end())?, (Any::dot(_args.argument(1), string_any("length")).end())?))? } else { _b124.clone() };
+            if Any::<A>::to_boolean(&_b128) { Any::dot(_args.argument(0), string_any("every")).end_call(&A::frame(_self)[3], || Ok([A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [_args.argument(0), (Any::dot(A::frame(_self)[1].clone(), (Any::number(_args.argument(1)))?).end())?].to_array().to_any()) }, 2, [Function::new(_self.clone()).to_any(), _args.argument(1), A::frame(_self)[3].clone()].to_array(), Some("($2,$3)=>$0($2,$1[Number($3)])")).to_any()].to_array().to_any())) } else { Ok(_b128.clone()) }
         } else { if Any::<A>::to_boolean(&(Any::instanceof_(&_args.argument(1), Constructor::Array))?) { Ok(false.to_any()) } else {
-            let _b138: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
-            let _b142: Any<A> = (strict_eq((Any::dot(_b138.clone(), string_any("length")).end())?, (Any::dot((Any::call(A::frame(_self)[0].clone(), [_args.argument(1)].to_array().to_any()))?, string_any("length")).end())?))?;
-            if Any::<A>::to_boolean(&_b142) { Any::dot(_b138.clone(), string_any("every")).end_call(&A::frame(_self)[3], || Ok([A::static_function(|_self, _args| {
-                let _b146: Any<A> = (spread_array([spread_item(_args.argument(0))?]))?;
-                let _b147: Any<A> = (Any::dot(_b146.clone(), f64_any(0x3ff0000000000000)).end())?;
-                let _b150: Any<A> = (Any::dot(_b146.clone(), f64_any(0x0)).end())?;
-                let _b151: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone(), _b150.clone()].to_array().to_any()))?;
-                if Any::<A>::to_boolean(&_b151) { Any::call(A::frame(_self)[2].clone(), [_b147.clone(), (Any::call(A::frame(_self)[3].clone(), [A::frame(_self)[1].clone(), _b150.clone()].to_array().to_any()))?].to_array().to_any()) } else { Ok(_b151.clone()) }
-            }, 1, [A::frame(_self)[1].clone(), _args.argument(1), Function::new(_self.clone()).to_any(), A::frame(_self)[2].clone(), A::frame(_self)[3].clone()].to_array(), Some("($4)=>{const $5=[...$4];const $6=$5[1];const $7=$5[0];const $8=$0($1,$7);return $8?$2($6,$3($1,$7)):$8;}")).to_any()].to_array().to_any())) } else { Ok(_b142.clone()) }
+            let _b142: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
+            let _b146: Any<A> = (strict_eq((Any::dot(_b142.clone(), string_any("length")).end())?, (Any::dot((Any::call(A::frame(_self)[0].clone(), [_args.argument(1)].to_array().to_any()))?, string_any("length")).end())?))?;
+            if Any::<A>::to_boolean(&_b146) { Any::dot(_b142.clone(), string_any("every")).end_call(&A::frame(_self)[3], || Ok([A::static_function(|_self, _args| {
+                let _b152: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_args.argument(0), Constructor::Array))?) { _args.argument(0) } else { (spread_array([spread_item(_args.argument(0))?]))? };
+                let _b153: Any<A> = (Any::dot(_b152.clone(), f64_any(0x3ff0000000000000)).end())?;
+                let _b156: Any<A> = (Any::dot(_b152.clone(), f64_any(0x0)).end())?;
+                let _b157: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone(), _b156.clone()].to_array().to_any()))?;
+                if Any::<A>::to_boolean(&_b157) { Any::call(A::frame(_self)[2].clone(), [_b153.clone(), (Any::call(A::frame(_self)[3].clone(), [A::frame(_self)[1].clone(), _b156.clone()].to_array().to_any()))?].to_array().to_any()) } else { Ok(_b157.clone()) }
+            }, 1, [A::frame(_self)[1].clone(), _args.argument(1), Function::new(_self.clone()).to_any(), A::frame(_self)[2].clone(), A::frame(_self)[3].clone()].to_array(), Some("($4)=>{const $5=$4 instanceof Array?$4:[...$4];const $6=$5[1];const $7=$5[0];const $8=$0($1,$7);return $8?$2($6,$3($1,$7)):$8;}")).to_any()].to_array().to_any())) } else { Ok(_b146.clone()) }
         } } } }
-    }, 2, [_b101.clone(), _b104.clone(), _b105.clone(), runtime.clone()].to_array(), Some("(function $3($4,$5){const $6=Object.is;return $6($4,$5)?true:(()=>{const $7=typeof $4!==\"object\";const $8=$7?$7:$4===null;const $9=$8?$8:typeof $5!==\"object\";return $9?$9:$5===null;})()?false:$4 instanceof Array?(()=>{const $10=$5 instanceof Array;const $11=$10?$4.length===$5.length:$10;return $11?$4.every(($12,$13)=>$3($12,$5[Number($13)])):$11;})():$5 instanceof Array?false:(()=>{const $14=$0($4);const $15=$14.length===$0($5).length;return $15?$14.every(($16)=>{const $17=[...$16];const $18=$17[1];const $19=$17[0];const $20=$1($5,$19);return $20?$3($18,$2($5,$19)):$20;}):$15;})();})")).to_any();
-    let _b174: Any<A> = A::static_function(|_self, _args| {
-        let _b323384: Any<A> = _args.rest(0).to_any();
+    }, 2, [_b105.clone(), _b108.clone(), _b109.clone(), runtime.clone()].to_array(), Some("(function $3($4,$5){const $6=Object.is;return $6($4,$5)?true:(()=>{const $7=typeof $4!==\"object\";const $8=$7?$7:$4===null;const $9=$8?$8:typeof $5!==\"object\";return $9?$9:$5===null;})()?false:$4 instanceof Array?(()=>{const $10=$5 instanceof Array;const $11=$10?$4.length===$5.length:$10;return $11?$4.every(($12,$13)=>$3($12,$5[Number($13)])):$11;})():$5 instanceof Array?false:(()=>{const $14=$0($4);const $15=$14.length===$0($5).length;return $15?$14.every(($16)=>{const $17=$16 instanceof Array?$16:[...$16];const $18=$17[1];const $19=$17[0];const $20=$1($5,$19);return $20?$3($18,$2($5,$19)):$20;}):$15;})();})")).to_any();
+    let _b182: Any<A> = A::static_function(|_self, _args| {
+        let _b342560: Any<A> = _args.rest(0).to_any();
         Any::call(A::frame(_self)[0].clone(), [{
-            let _b169: Any<A> = (spread_array([spread_item(_b323384.clone())?]))?;
-            (Any::call(A::frame(_self)[1].clone(), [(Any::dot(_b169.clone(), f64_any(0x0)).end())?, (Any::dot(_b169.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any()))?
-        }, _b323384.clone()].to_array().to_any())
-    }, 0, [_b83.clone(), _b165.clone(), runtime.clone()].to_array(), Some("(...$2)=>$0((()=>{const $3=[...$2];return $1($3[0],$3[1]);})(),$2)")).to_any();
-    let _b186: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::dot((Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?, string_any("path")).end())?, A::frame(_self)[2].clone(), string_any("unexpected error path")].to_array().to_any()) }, 1, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone()].to_array(), Some("($3)=>$0($1($3).path,$2,\"unexpected error path\")")).to_any()) }, 1, [_b174.clone(), _b100.clone(), runtime.clone()].to_array(), Some("($2)=>($3)=>$0($1($3).path,$2,\"unexpected error path\")")).to_any();
-    let _b196: Any<A> = A::static_function(|_self, _args| {
-        let _b189: Any<A> = (strict_ne(_args.argument(0), Nullish::Null.to_any()))?;
-        let _b3371434: Any<A> = (Any::call(A::frame(_self)[0].clone(), [if Any::<A>::to_boolean(&_b189) { (strict_ne(_args.argument(0), Nullish::Undefined.to_any()))? } else { _b189.clone() }, _args.argument(1)].to_array().to_any()))?;
+            let _b177: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_b342560, Constructor::Array))?) { _b342560.clone() } else { (spread_array([spread_item(_b342560.clone())?]))? };
+            (Any::call(A::frame(_self)[1].clone(), [(Any::dot(_b177.clone(), f64_any(0x0)).end())?, (Any::dot(_b177.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any()))?
+        }, _b342560.clone()].to_array().to_any())
+    }, 0, [_b83.clone(), _b171.clone(), runtime.clone()].to_array(), Some("(...$2)=>$0((()=>{const $3=$2 instanceof Array?$2:[...$2];return $1($3[0],$3[1]);})(),$2)")).to_any();
+    let _b194: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::dot((Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?, string_any("path")).end())?, A::frame(_self)[2].clone(), string_any("unexpected error path")].to_array().to_any()) }, 1, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone()].to_array(), Some("($3)=>$0($1($3).path,$2,\"unexpected error path\")")).to_any()) }, 1, [_b182.clone(), _b104.clone(), runtime.clone()].to_array(), Some("($2)=>($3)=>$0($1($3).path,$2,\"unexpected error path\")")).to_any();
+    let _b204: Any<A> = A::static_function(|_self, _args| {
+        let _b197: Any<A> = (strict_ne(_args.argument(0), Nullish::Null.to_any()))?;
+        let _b3460530: Any<A> = (Any::call(A::frame(_self)[0].clone(), [if Any::<A>::to_boolean(&_b197) { (strict_ne(_args.argument(0), Nullish::Undefined.to_any()))? } else { _b197.clone() }, _args.argument(1)].to_array().to_any()))?;
         Ok(_args.argument(0))
     }, 2, [_b83.clone(), runtime.clone()].to_array(), Some("($1,$2)=>{const $3=$1!==null;const $4=$0($3?$1!==undefined:$3,$2);return $1;}")).to_any();
-    let _b205: Any<A> = A::static_function(|_self, _args| {
-        let _b198: Any<A> = (spread_array([spread_item(_args.argument(0))?]))?;
-        let _b199: Any<A> = (Any::dot(_b198.clone(), f64_any(0x3ff0000000000000)).end())?;
-        let _b3372065: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(strict_eq((Any::dot(_b198.clone(), f64_any(0x0)).end())?, string_any("ok")))?, _args.argument(0)].to_array().to_any()))?;
-        Ok(_b199.clone())
-    }, 1, [_b83.clone(), runtime.clone()].to_array(), Some("($1)=>{const $2=[...$1];const $3=$2[1];const $4=$0($2[0]===\"ok\",$1);return $3;}")).to_any();
-    let _b207: Any<A> = A::static_function(|_self, _args| { Err(string_any("not implemented")) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"not implemented\";}")).to_any();
-    let _b208: Any<A> = _b83.clone();
-    let _b274: Any<A> = {
-        let _b3376964: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+    let _b215: Any<A> = A::static_function(|_self, _args| {
+        let _b208: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_args.argument(0), Constructor::Array))?) { _args.argument(0) } else { (spread_array([spread_item(_args.argument(0))?]))? };
+        let _b209: Any<A> = (Any::dot(_b208.clone(), f64_any(0x3ff0000000000000)).end())?;
+        let _b3461301: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(strict_eq((Any::dot(_b208.clone(), f64_any(0x0)).end())?, string_any("ok")))?, _args.argument(0)].to_array().to_any()))?;
+        Ok(_b209.clone())
+    }, 1, [_b83.clone(), runtime.clone()].to_array(), Some("($1)=>{const $2=$1 instanceof Array?$1:[...$1];const $3=$2[1];const $4=$0($2[0]===\"ok\",$1);return $3;}")).to_any();
+    let _b217: Any<A> = A::static_function(|_self, _args| { Err(string_any("not implemented")) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"not implemented\";}")).to_any();
+    let _b218: Any<A> = _b83.clone();
+    let _b286: Any<A> = {
+        let _b3466340: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
             let _b55: Any<A> = A::static_function(|_self, _args| {
-                let _b3483265: Any<A> = _args.argument(0);
-                let mut _b3483266: Any<A> = _b3483265.clone();
-                let mut _b3483267: Any<A> = Nullish::Undefined.to_any();
+                let _b3573481: Any<A> = _args.argument(0);
+                let mut _b3573482: Any<A> = _b3573481.clone();
+                let mut _b3573483: Any<A> = Nullish::Undefined.to_any();
                 '_loop55: loop {
-                    let _b103456: Any<A> = _b3483266.clone();
-                    let _b3: Any<A> = (Any::dot(_b103456.clone(), f64_any(0x3ff0000000000000)).end())?;
-                    let _b4: Any<A> = (Any::dot(_b103456.clone(), f64_any(0x0)).end())?;
+                    let _b104800: Any<A> = _b3573482.clone();
+                    let _b3: Any<A> = (Any::dot(_b104800.clone(), f64_any(0x3ff0000000000000)).end())?;
+                    let _b4: Any<A> = (Any::dot(_b104800.clone(), f64_any(0x0)).end())?;
                     if Any::<A>::to_boolean(&(Any::lt(_b3.clone(), _b4.clone()))?) {
-                        let _b3483268: Any<A> = [_b4.clone()].to_array().to_any();
-                        _b3483267 = _b3483268.clone();
+                        let _b3573484: Any<A> = [_b4.clone()].to_array().to_any();
+                        _b3573483 = _b3573484.clone();
                         break '_loop55;
                     } else {
                         let _b10: Any<A> = (_b4.clone() + ((_b3.clone() - _b4.clone())? >> f64_any(0x3ff0000000000000))?)?;
@@ -104,848 +104,853 @@ pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
                             (Any::call(_b35.clone(), [Array::default().to_any()].to_array().to_any()))?
                         }, f64_any(0x0)).end())?;
                         if Any::<A>::to_boolean(&(strict_eq((Any::dot(_b38.clone(), f64_any(0x0)).end())?, string_any("return")))?) {
-                            let _b3483271: Any<A> = [(Any::dot(_b38.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any();
-                            _b3483267 = _b3483271.clone();
+                            let _b3573487: Any<A> = [(Any::dot(_b38.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any();
+                            _b3573483 = _b3573487.clone();
                             break '_loop55;
                         } else {
-                            let _b3483272: Any<A> = {
+                            let _b3573488: Any<A> = {
                                 let _b48: Any<A> = [(Any::dot((Any::dot(_b38.clone(), f64_any(0x3ff0000000000000)).end())?, f64_any(0x0)).end())?, (Any::dot((Any::dot(_b38.clone(), f64_any(0x3ff0000000000000)).end())?, f64_any(0x3ff0000000000000)).end())?].to_array().to_any();
                                 [(Any::dot(_b48.clone(), f64_any(0x0)).end())?, (Any::dot(_b48.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any()
                             };
-                            _b3483266 = _b3483272.clone();
+                            _b3573482 = _b3573488.clone();
                             continue '_loop55;
                         }
                     }
                 }
-                let _b103475: Any<A> = _b3483267.clone();
-                Ok(_b103475.clone())
+                let _b104819: Any<A> = _b3573483.clone();
+                Ok(_b104819.clone())
             }, 1, [_args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($1)=>{const $2=$1;let $3=$2;let $4=undefined;L0:while(true){const $5=$3;const $6=$5[1];const $7=$5[0];if($6<$7){const $8=[$7];$4=$8;break L0;}else{const $9=$7+($6-$7>>1);const $10=(()=>{const $11=(()=>{const $12=$0($9);return ($13)=>$12===-1?[[\"normal\",[$7,$9-1]]]:$12===0?[[\"return\",$9]]:$12===1?[[\"normal\",[$9+1,$6]]]:[[\"normal\",[$7,$6]]];})();return $11([]);})()[0];if($10[0]===\"return\"){const $14=[$10[1]];$4=$14;break L0;}else{const $15=(()=>{const $16=[$10[1][0],$10[1][1]];return [$16[0],$16[1]];})();$3=$15;continue L0;}}}const $17=$4;return $17;}")).to_any();
             Any::dot((Any::call(_b55.clone(), [[f64_any(0x0), (A::frame(_self)[0].clone() - f64_any(0x3ff0000000000000))?].to_array().to_any()].to_array().to_any()))?, f64_any(0x0)).end()
         }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>{const $2=($3)=>{const $4=$3;let $5=$4;let $6=undefined;L0:while(true){const $7=$5;const $8=$7[1];const $9=$7[0];if($8<$9){const $10=[$9];$6=$10;break L0;}else{const $11=$9+($8-$9>>1);const $12=(()=>{const $13=(()=>{const $14=$1($11);return ($15)=>$14===-1?[[\"normal\",[$9,$11-1]]]:$14===0?[[\"return\",$11]]:$14===1?[[\"normal\",[$11+1,$8]]]:[[\"normal\",[$9,$8]]];})();return $13([]);})()[0];if($12[0]===\"return\"){const $16=[$12[1]];$6=$16;break L0;}else{const $17=(()=>{const $18=[$12[1][0],$12[1][1]];return [$18[0],$18[1]];})();$5=$17;continue L0;}}}const $19=$6;return $19;};return $2([0,$0-1])[0];}")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>{const $2=($3)=>{const $4=$3;let $5=$4;let $6=undefined;L0:while(true){const $7=$5;const $8=$7[1];const $9=$7[0];if($8<$9){const $10=[$9];$6=$10;break L0;}else{const $11=$9+($8-$9>>1);const $12=(()=>{const $13=(()=>{const $14=$1($11);return ($15)=>$14===-1?[[\"normal\",[$9,$11-1]]]:$14===0?[[\"return\",$11]]:$14===1?[[\"normal\",[$11+1,$8]]]:[[\"normal\",[$9,$8]]];})();return $13([]);})()[0];if($12[0]===\"return\"){const $16=[$12[1]];$6=$16;break L0;}else{const $17=(()=>{const $18=[$12[1][0],$12[1][1]];return [$18[0],$18[1]];})();$5=$17;continue L0;}}}const $19=$6;return $19;};return $2([0,$0-1])[0];}")).to_any();
-        let _b3376965: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-            let _b215: Any<A> = ((Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))? + f64_any(0x3ff0000000000000))?;
-            let _b216: Any<A> = (strict_eq(_b215.clone(), f64_any(0x0)))?;
-            let _b218: Any<A> = if Any::<A>::to_boolean(&_b216) { _b216.clone() } else { (strict_eq(_b215.clone(), f64_any(0x3ff0000000000000)))? };
-            let _b3373324: Any<A> = (Any::call(A::frame(_self)[1].clone(), [if Any::<A>::to_boolean(&_b218) { _b218.clone() } else { (strict_eq(_b215.clone(), f64_any(0x4000000000000000)))? }, _b215.clone()].to_array().to_any()))?;
-            Ok(_b215.clone())
-        }, 1, [_args.argument(0), A::frame(_self)[0].clone(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=$0($2)+1;const $4=$3===0;const $5=$4?$4:$3===1;const $6=$1($5?$5:$3===2,$3);return $3;}")).to_any()) }, 1, [_b208.clone(), runtime.clone()].to_array(), Some("($1)=>($2)=>{const $3=$1($2)+1;const $4=$3===0;const $5=$4?$4:$3===1;const $6=$0($5?$5:$3===2,$3);return $3;}")).to_any();
-        let _b3376966: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-            let _b228: Any<A> = (spread_array([spread_item(_args.argument(0))?]))?;
-            let _b229: Any<A> = (Any::dot(_b228.clone(), f64_any(0x3ff0000000000000)).end())?;
-            let _b233: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::dot(_b228.clone(), f64_any(0x0)).end())?].to_array().to_any()))?;
-            let _b238: Any<A> = if Any::<A>::to_boolean(&(Any::le(_b233.clone(), f64_any(0x0)))?) { (_b233.clone() + f64_any(0x3ff0000000000000))? } else { ((Any::call(A::frame(_self)[0].clone(), [_b229.clone()].to_array().to_any()))? + f64_any(0x4008000000000000))? };
-            let _b239: Any<A> = (strict_eq(_b238.clone(), f64_any(0x0)))?;
-            let _b241: Any<A> = if Any::<A>::to_boolean(&_b239) { _b239.clone() } else { (strict_eq(_b238.clone(), f64_any(0x3ff0000000000000)))? };
-            let _b243: Any<A> = if Any::<A>::to_boolean(&_b241) { _b241.clone() } else { (strict_eq(_b238.clone(), f64_any(0x4000000000000000)))? };
-            let _b245: Any<A> = if Any::<A>::to_boolean(&_b243) { _b243.clone() } else { (strict_eq(_b238.clone(), f64_any(0x4008000000000000)))? };
-            let _b3375215: Any<A> = (Any::call(A::frame(_self)[1].clone(), [if Any::<A>::to_boolean(&_b245) { _b245.clone() } else { (strict_eq(_b238.clone(), f64_any(0x4010000000000000)))? }, _b238.clone()].to_array().to_any()))?;
-            Ok(_b238.clone())
-        }, 1, [_args.argument(0), A::frame(_self)[0].clone(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=[...$2];const $4=$3[1];const $5=$0($3[0]);const $6=$5<=0?$5+1:$0($4)+3;const $7=$6===0;const $8=$7?$7:$6===1;const $9=$8?$8:$6===2;const $10=$9?$9:$6===3;const $11=$1($10?$10:$6===4,$6);return $6;}")).to_any()) }, 1, [_b208.clone(), runtime.clone()].to_array(), Some("($1)=>($2)=>{const $3=[...$2];const $4=$3[1];const $5=$1($3[0]);const $6=$5<=0?$5+1:$1($4)+3;const $7=$6===0;const $8=$7?$7:$6===1;const $9=$8?$8:$6===2;const $10=$9?$9:$6===3;const $11=$0($10?$10:$6===4,$6);return $6;}")).to_any();
-        let _b3376967: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::gt({
-            let _b256: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
-            (Any::call(_b256.clone(), [_args.argument(0)].to_array().to_any()))?
+        let _b3466341: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+            let _b225: Any<A> = ((Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))? + f64_any(0x3ff0000000000000))?;
+            let _b226: Any<A> = (strict_eq(_b225.clone(), f64_any(0x0)))?;
+            let _b228: Any<A> = if Any::<A>::to_boolean(&_b226) { _b226.clone() } else { (strict_eq(_b225.clone(), f64_any(0x3ff0000000000000)))? };
+            let _b3462560: Any<A> = (Any::call(A::frame(_self)[1].clone(), [if Any::<A>::to_boolean(&_b228) { _b228.clone() } else { (strict_eq(_b225.clone(), f64_any(0x4000000000000000)))? }, _b225.clone()].to_array().to_any()))?;
+            Ok(_b225.clone())
+        }, 1, [_args.argument(0), A::frame(_self)[0].clone(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=$0($2)+1;const $4=$3===0;const $5=$4?$4:$3===1;const $6=$1($5?$5:$3===2,$3);return $3;}")).to_any()) }, 1, [_b218.clone(), runtime.clone()].to_array(), Some("($1)=>($2)=>{const $3=$1($2)+1;const $4=$3===0;const $5=$4?$4:$3===1;const $6=$0($5?$5:$3===2,$3);return $3;}")).to_any();
+        let _b3466342: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+            let _b240: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_args.argument(0), Constructor::Array))?) { _args.argument(0) } else { (spread_array([spread_item(_args.argument(0))?]))? };
+            let _b241: Any<A> = (Any::dot(_b240.clone(), f64_any(0x3ff0000000000000)).end())?;
+            let _b245: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::dot(_b240.clone(), f64_any(0x0)).end())?].to_array().to_any()))?;
+            let _b250: Any<A> = if Any::<A>::to_boolean(&(Any::le(_b245.clone(), f64_any(0x0)))?) { (_b245.clone() + f64_any(0x3ff0000000000000))? } else { ((Any::call(A::frame(_self)[0].clone(), [_b241.clone()].to_array().to_any()))? + f64_any(0x4008000000000000))? };
+            let _b251: Any<A> = (strict_eq(_b250.clone(), f64_any(0x0)))?;
+            let _b253: Any<A> = if Any::<A>::to_boolean(&_b251) { _b251.clone() } else { (strict_eq(_b250.clone(), f64_any(0x3ff0000000000000)))? };
+            let _b255: Any<A> = if Any::<A>::to_boolean(&_b253) { _b253.clone() } else { (strict_eq(_b250.clone(), f64_any(0x4000000000000000)))? };
+            let _b257: Any<A> = if Any::<A>::to_boolean(&_b255) { _b255.clone() } else { (strict_eq(_b250.clone(), f64_any(0x4008000000000000)))? };
+            let _b3464591: Any<A> = (Any::call(A::frame(_self)[1].clone(), [if Any::<A>::to_boolean(&_b257) { _b257.clone() } else { (strict_eq(_b250.clone(), f64_any(0x4010000000000000)))? }, _b250.clone()].to_array().to_any()))?;
+            Ok(_b250.clone())
+        }, 1, [_args.argument(0), A::frame(_self)[0].clone(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=$2 instanceof Array?$2:[...$2];const $4=$3[1];const $5=$0($3[0]);const $6=$5<=0?$5+1:$0($4)+3;const $7=$6===0;const $8=$7?$7:$6===1;const $9=$8?$8:$6===2;const $10=$9?$9:$6===3;const $11=$1($10?$10:$6===4,$6);return $6;}")).to_any()) }, 1, [_b218.clone(), runtime.clone()].to_array(), Some("($1)=>($2)=>{const $3=$2 instanceof Array?$2:[...$2];const $4=$3[1];const $5=$1($3[0]);const $6=$5<=0?$5+1:$1($4)+3;const $7=$6===0;const $8=$7?$7:$6===1;const $9=$8?$8:$6===2;const $10=$9?$9:$6===3;const $11=$0($10?$10:$6===4,$6);return $6;}")).to_any();
+        let _b3466343: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::gt({
+            let _b268: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
+            (Any::call(_b268.clone(), [_args.argument(0)].to_array().to_any()))?
         }, f64_any(0x0)))?) { Ok(A::frame(_self)[1].clone()) } else { Ok(_args.argument(0)) } }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>(()=>{const $3=$0($1);return $3($2);})()>0?$1:$2")).to_any()) }, 1, [_b71.clone(), runtime.clone()].to_array(), Some("($1)=>($2)=>(()=>{const $3=$0($1);return $3($2);})()>0?$1:$2")).to_any();
-        let _b3376968: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::lt({
-            let _b267: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
-            (Any::call(_b267.clone(), [_args.argument(0)].to_array().to_any()))?
+        let _b3466344: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::lt({
+            let _b279: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
+            (Any::call(_b279.clone(), [_args.argument(0)].to_array().to_any()))?
         }, f64_any(0x0)))?) { Ok(A::frame(_self)[1].clone()) } else { Ok(_args.argument(0)) } }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>(()=>{const $3=$0($1);return $3($2);})()<0?$1:$2")).to_any()) }, 1, [_b71.clone(), runtime.clone()].to_array(), Some("($1)=>($2)=>(()=>{const $3=$0($1);return $3($2);})()<0?$1:$2")).to_any();
         _b71.clone()
     };
-    let _b285: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [_args.argument(0), A::frame(_self)[0].clone(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>$0($1($2))")).to_any()) }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>($2)=>$1($0($2))")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>($2)=>$1($0($2))")).to_any();
-    let _b311: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-        let _b304: Any<A> = A::static_function(|_self, _args| {
-            let mut _b3483301: Any<A> = _args.argument(0);
-            '_loop304: while Any::<A>::to_boolean(&{
-                let _b3483302: Any<A> = _b3483301.clone();
-                (<&Any<A> as core::ops::Not>::not(&(Any::call(A::frame(_self)[0].clone(), [(Any::dot(_b3483302.clone(), string_any("next")).end())?, (Any::dot(_b3483302.clone(), string_any("current")).end())?].to_array().to_any()))?))?
+    let _b297: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [_args.argument(0), A::frame(_self)[0].clone(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>$0($1($2))")).to_any()) }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>($2)=>$1($0($2))")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>($2)=>$1($0($2))")).to_any();
+    let _b323: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+        let _b316: Any<A> = A::static_function(|_self, _args| {
+            let mut _b3573517: Any<A> = _args.argument(0);
+            '_loop316: while Any::<A>::to_boolean(&{
+                let _b3573518: Any<A> = _b3573517.clone();
+                (<&Any<A> as core::ops::Not>::not(&(Any::call(A::frame(_self)[0].clone(), [(Any::dot(_b3573518.clone(), string_any("next")).end())?, (Any::dot(_b3573518.clone(), string_any("current")).end())?].to_array().to_any()))?))?
             }) {
-                let _b563626: Any<A> = _b3483301.clone();
-                let _b3483303: Any<A> = [(string_key("current"), (Any::dot(_b563626.clone(), string_any("next")).end())?), (string_key("next"), (Any::call(A::frame(_self)[1].clone(), [(Any::dot(_b563626.clone(), string_any("next")).end())?].to_array().to_any()))?)].to_object().to_any();
-                _b3483301 = _b3483303.clone();
+                let _b593410: Any<A> = _b3573517.clone();
+                let _b3573519: Any<A> = [(string_key("current"), (Any::dot(_b593410.clone(), string_any("next")).end())?), (string_key("next"), (Any::call(A::frame(_self)[1].clone(), [(Any::dot(_b593410.clone(), string_any("next")).end())?].to_array().to_any()))?)].to_object().to_any();
+                _b3573517 = _b3573519.clone();
             }
-            let _b563627: Any<A> = _b3483301;
-            Ok(_b563627.clone())
+            let _b593411: Any<A> = _b3573517;
+            Ok(_b593411.clone())
         }, 1, [A::frame(_self)[1].clone(), A::frame(_self)[0].clone(), A::frame(_self)[2].clone()].to_array(), Some("($2)=>{let $3=$2;while((()=>{const $4=$3;return !$0($4.next,$4.current);})()){const $5=$3;const $6={\"current\":$5.next,\"next\":$1($5.next)};$3=$6;}return $3;}")).to_any();
-        Any::dot((Any::call(_b304.clone(), [[(string_key("current"), _args.argument(0)), (string_key("next"), (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?)].to_object().to_any()].to_array().to_any()))?, string_any("next")).end()
+        Any::dot((Any::call(_b316.clone(), [[(string_key("current"), _args.argument(0)), (string_key("next"), (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?)].to_object().to_any()].to_array().to_any()))?, string_any("next")).end()
     }, 1, [_args.argument(0), _args.argument(1), A::frame(_self)[0].clone()].to_array(), Some("($2)=>{const $3=($4)=>{let $5=$4;while((()=>{const $6=$5;return !$1($6.next,$6.current);})()){const $7=$5;const $8={\"current\":$7.next,\"next\":$0($7.next)};$5=$8;}return $5;};return $3({\"current\":$2,\"next\":$0($2)}).next;}")).to_any()) }, 2, [runtime.clone()].to_array(), Some("($0,$1)=>($2)=>{const $3=($4)=>{let $5=$4;while((()=>{const $6=$5;return !$1($6.next,$6.current);})()){const $7=$5;const $8={\"current\":$7.next,\"next\":$0($7.next)};$5=$8;}return $5;};return $3({\"current\":$2,\"next\":$0($2)}).next;}")).to_any();
-    let _b322: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-        let _b317: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
-        Any::call(_b317.clone(), [A::frame(_self)[1].clone()].to_array().to_any())
+    let _b334: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+        let _b329: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
+        Any::call(_b329.clone(), [A::frame(_self)[1].clone()].to_array().to_any())
     }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=$0($2);return $3($1);}")).to_any()) }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>($2)=>{const $3=$0($2);return $3($1);}")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>($2)=>{const $3=$0($2);return $3($1);}")).to_any();
-    let _b335: Any<A> = A::static_function(|_self, _args| { Ok([(string_key("result"), _args.argument(0)), (string_key("map"), A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [{
-        let _b329: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[2].clone()].to_array().to_any()))?;
-        (Any::call(_b329.clone(), [_args.argument(0)].to_array().to_any()))?
-    }].to_array().to_any()) }, 1, [Function::new(_self.clone()).to_any(), A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($3)=>$0((()=>{const $4=$1($2);return $4($3);})())")).to_any())].to_object().to_any()) }, 1, [_b285.clone(), runtime.clone()].to_array(), Some("(function $1($2){return {\"result\":$2,\"map\":($3)=>$1((()=>{const $4=$0($2);return $4($3);})())};})")).to_any();
-    let _b337: Any<A> = A::static_function(|_self, _args| { Ok(_args.argument(0)) }, 1, [runtime.clone()].to_array(), Some("($0)=>$0")).to_any();
-    let _b365: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::le(A::frame(_self)[0].clone(), bigint_any(0)))?) { Ok(A::frame(_self)[1].clone()) } else { if Any::<A>::to_boolean(&(strict_eq(A::frame(_self)[0].clone(), bigint_any(1)))?) { Any::call(_args.argument(0), [A::frame(_self)[1].clone()].to_array().to_any()) } else {
-        let _b351: Any<A> = (Any::call(A::frame(_self)[2].clone(), [(A::frame(_self)[0].clone() / bigint_any(2))?].to_array().to_any()))?;
-        let _b354: Any<A> = (Any::call(_b351.clone(), [{
-            let _b352: Any<A> = (Any::call(_b351.clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
-            (Any::call(_b352.clone(), [_args.argument(0)].to_array().to_any()))?
+    let _b347: Any<A> = A::static_function(|_self, _args| { Ok([(string_key("result"), _args.argument(0)), (string_key("map"), A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [{
+        let _b341: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[2].clone()].to_array().to_any()))?;
+        (Any::call(_b341.clone(), [_args.argument(0)].to_array().to_any()))?
+    }].to_array().to_any()) }, 1, [Function::new(_self.clone()).to_any(), A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($3)=>$0((()=>{const $4=$1($2);return $4($3);})())")).to_any())].to_object().to_any()) }, 1, [_b297.clone(), runtime.clone()].to_array(), Some("(function $1($2){return {\"result\":$2,\"map\":($3)=>$1((()=>{const $4=$0($2);return $4($3);})())};})")).to_any();
+    let _b349: Any<A> = A::static_function(|_self, _args| { Ok(_args.argument(0)) }, 1, [runtime.clone()].to_array(), Some("($0)=>$0")).to_any();
+    let _b377: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::le(A::frame(_self)[0].clone(), bigint_any(0)))?) { Ok(A::frame(_self)[1].clone()) } else { if Any::<A>::to_boolean(&(strict_eq(A::frame(_self)[0].clone(), bigint_any(1)))?) { Any::call(_args.argument(0), [A::frame(_self)[1].clone()].to_array().to_any()) } else {
+        let _b363: Any<A> = (Any::call(A::frame(_self)[2].clone(), [(A::frame(_self)[0].clone() / bigint_any(2))?].to_array().to_any()))?;
+        let _b366: Any<A> = (Any::call(_b363.clone(), [{
+            let _b364: Any<A> = (Any::call(_b363.clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
+            (Any::call(_b364.clone(), [_args.argument(0)].to_array().to_any()))?
         }].to_array().to_any()))?;
-        let _b355: Any<A> = (Any::call(_b354.clone(), [_args.argument(0)].to_array().to_any()))?;
-        if Any::<A>::to_boolean(&(strict_eq((A::frame(_self)[0].clone() % bigint_any(2))?, bigint_any(0)))?) { Ok(_b355.clone()) } else { Any::call(_args.argument(0), [_b355.clone()].to_array().to_any()) }
+        let _b367: Any<A> = (Any::call(_b366.clone(), [_args.argument(0)].to_array().to_any()))?;
+        if Any::<A>::to_boolean(&(strict_eq((A::frame(_self)[0].clone() % bigint_any(2))?, bigint_any(0)))?) { Ok(_b367.clone()) } else { Any::call(_args.argument(0), [_b367.clone()].to_array().to_any()) }
     } } }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone(), A::frame(_self)[2].clone()].to_array(), Some("($3)=>$0<=0n?$1:$0===1n?$3($1):(()=>{const $4=$2($0/2n);const $5=$4((()=>{const $6=$4($1);return $6($3);})());const $7=$5($3);return $0%2n===0n?$7:$3($7);})()")).to_any()) }, 1, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[0].clone()].to_array(), Some("($2)=>($3)=>$0<=0n?$2:$0===1n?$3($2):(()=>{const $4=$1($0/2n);const $5=$4((()=>{const $6=$4($2);return $6($3);})());const $7=$5($3);return $0%2n===0n?$7:$3($7);})()")).to_any()) }, 1, [runtime.clone()].to_array(), Some("(function $0($1){return ($2)=>($3)=>$1<=0n?$2:$1===1n?$3($2):(()=>{const $4=$0($1/2n);const $5=$4((()=>{const $6=$4($2);return $6($3);})());const $7=$5($3);return $1%2n===0n?$7:$3($7);})();})")).to_any();
-    let _b366: Any<A> = _b337.clone();
-    let _b367: Any<A> = _b285.clone();
-    let _b373: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { A::frame(_self)[0].clone() + _args.argument(0) }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>$0+$1")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>$0+$1")).to_any();
-    let _b413: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-        let _b406: Any<A> = A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(strict_eq(_args.argument(0), (Any::dot(A::frame(_self)[0].clone(), string_any("length")).end())?))?) { Ok([_args.argument(1), Array::default().to_any()].to_array().to_any()) } else {
-            let _b388: Any<A> = (Any::dot(A::frame(_self)[0].clone(), (Any::number(_args.argument(0)))?).end_call(&A::frame(_self)[2], || Ok([_args.argument(1), (Any::dot(A::frame(_self)[1].clone(), (Any::number(_args.argument(0)))?).end())?].to_array().to_any())))?;
-            let _b389: Any<A> = (Any::dot(_b388.clone(), f64_any(0x0)).end())?;
-            let _b399: Any<A> = if Any::<A>::to_boolean(&(strict_eq(_b389.clone(), Nullish::Undefined.to_any()))?) { [Nullish::Undefined.to_any(), (Any::dot(A::frame(_self)[1].clone(), string_any("slice")).end_call(&A::frame(_self)[2], || Ok([(_args.argument(0) + f64_any(0x3ff0000000000000))?].to_array().to_any())))?].to_array().to_any() } else { (Any::call(Function::new(_self.clone()).to_any(), [(_args.argument(0) + f64_any(0x3ff0000000000000))?, _b389.clone()].to_array().to_any()))? };
-            Ok([(Any::dot(_b399.clone(), f64_any(0x0)).end())?, (spread_array([value_item((Any::dot(_b388.clone(), f64_any(0x3ff0000000000000)).end())?), spread_item((Any::dot(_b399.clone(), f64_any(0x3ff0000000000000)).end())?)?]))?].to_array().to_any())
+    let _b378: Any<A> = _b349.clone();
+    let _b379: Any<A> = _b297.clone();
+    let _b385: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { A::frame(_self)[0].clone() + _args.argument(0) }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>$0+$1")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>$0+$1")).to_any();
+    let _b425: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+        let _b418: Any<A> = A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(strict_eq(_args.argument(0), (Any::dot(A::frame(_self)[0].clone(), string_any("length")).end())?))?) { Ok([_args.argument(1), Array::default().to_any()].to_array().to_any()) } else {
+            let _b400: Any<A> = (Any::dot(A::frame(_self)[0].clone(), (Any::number(_args.argument(0)))?).end_call(&A::frame(_self)[2], || Ok([_args.argument(1), (Any::dot(A::frame(_self)[1].clone(), (Any::number(_args.argument(0)))?).end())?].to_array().to_any())))?;
+            let _b401: Any<A> = (Any::dot(_b400.clone(), f64_any(0x0)).end())?;
+            let _b411: Any<A> = if Any::<A>::to_boolean(&(strict_eq(_b401.clone(), Nullish::Undefined.to_any()))?) { [Nullish::Undefined.to_any(), (Any::dot(A::frame(_self)[1].clone(), string_any("slice")).end_call(&A::frame(_self)[2], || Ok([(_args.argument(0) + f64_any(0x3ff0000000000000))?].to_array().to_any())))?].to_array().to_any() } else { (Any::call(Function::new(_self.clone()).to_any(), [(_args.argument(0) + f64_any(0x3ff0000000000000))?, _b401.clone()].to_array().to_any()))? };
+            Ok([(Any::dot(_b411.clone(), f64_any(0x0)).end())?, (spread_array([value_item((Any::dot(_b400.clone(), f64_any(0x3ff0000000000000)).end())?), spread_item((Any::dot(_b411.clone(), f64_any(0x3ff0000000000000)).end())?)?]))?].to_array().to_any())
         } }, 2, [A::frame(_self)[0].clone(), _args.argument(1), A::frame(_self)[1].clone()].to_array(), Some("(function $2($3,$4){return $3===$0.length?[$4,[]]:(()=>{const $5=$0[Number($3)]($4,$1[Number($3)]);const $6=$5[0];const $7=$6===undefined?[undefined,$1.slice($3+1)]:$2($3+1,$6);return [$7[0],[$5[1],...$7[1]]];})();})")).to_any();
-        let _b408: Any<A> = (Any::call(_b406.clone(), [f64_any(0x0), _args.argument(0)].to_array().to_any()))?;
-        Ok([(Any::dot(_b408.clone(), f64_any(0x0)).end())?, (Any::dot(_b408.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any())
+        let _b420: Any<A> = (Any::call(_b418.clone(), [f64_any(0x0), _args.argument(0)].to_array().to_any()))?;
+        Ok([(Any::dot(_b420.clone(), f64_any(0x0)).end())?, (Any::dot(_b420.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any())
     }, 2, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1,$2)=>{const $3=(function $4($5,$6){return $5===$0.length?[$6,[]]:(()=>{const $7=$0[Number($5)]($6,$2[Number($5)]);const $8=$7[0];const $9=$8===undefined?[undefined,$2.slice($5+1)]:$4($5+1,$8);return [$9[0],[$7[1],...$9[1]]];})();});const $10=$3(0,$1);return [$10[0],$10[1]];}")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1,$2)=>{const $3=(function $4($5,$6){return $5===$0.length?[$6,[]]:(()=>{const $7=$0[Number($5)]($6,$2[Number($5)]);const $8=$7[0];const $9=$8===undefined?[undefined,$2.slice($5+1)]:$4($5+1,$8);return [$9[0],[$7[1],...$9[1]]];})();});const $10=$3(0,$1);return [$10[0],$10[1]];}")).to_any();
-    let _b424: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { (_args.argument(0) + A::frame(_self)[0].clone())? + A::frame(_self)[1].clone() }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>$2+$0+$1")).to_any()) }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>($2)=>$2+$0+$1")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>($2)=>$2+$0+$1")).to_any();
-    let _b425: Any<A> = (Any::call(_b424.clone(), [string_any("")].to_array().to_any()))?;
-    let _b426: Any<A> = (Any::call(_b373.clone(), [f64_any(0x3ff0000000000000)].to_array().to_any()))?;
-    let _b428: Any<A> = A::static_function(|_self, _args| { Ok(A::frame(_self)[0].clone()) }, 0, [_b426.clone(), runtime.clone()].to_array(), Some("()=>$0")).to_any();
-    let _b437: Any<A> = A::static_function(|_self, _args| {
-        let _b809408: Any<A> = _args.rest(1).to_any();
+    let _b436: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { (_args.argument(0) + A::frame(_self)[0].clone())? + A::frame(_self)[1].clone() }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>$2+$0+$1")).to_any()) }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>($2)=>$2+$0+$1")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>($2)=>$2+$0+$1")).to_any();
+    let _b437: Any<A> = (Any::call(_b436.clone(), [string_any("")].to_array().to_any()))?;
+    let _b438: Any<A> = (Any::call(_b385.clone(), [f64_any(0x3ff0000000000000)].to_array().to_any()))?;
+    let _b440: Any<A> = A::static_function(|_self, _args| { Ok(A::frame(_self)[0].clone()) }, 0, [_b438.clone(), runtime.clone()].to_array(), Some("()=>$0")).to_any();
+    let _b449: Any<A> = A::static_function(|_self, _args| {
+        let _b842384: Any<A> = _args.rest(1).to_any();
         Ok([string_any("done"), {
-            let _b430: Any<A> = (Any::dot(_b809408.clone(), f64_any(0x0)).end())?;
-            if Any::<A>::to_boolean(&(strict_eq(_b430.clone(), Nullish::Undefined.to_any()))?) { Array::default().to_any() } else { _b430.clone() }
+            let _b442: Any<A> = (Any::dot(_b842384.clone(), f64_any(0x0)).end())?;
+            if Any::<A>::to_boolean(&(strict_eq(_b442.clone(), Nullish::Undefined.to_any()))?) { Array::default().to_any() } else { _b442.clone() }
         }, _args.argument(0)].to_array().to_any())
     }, 1, [runtime.clone()].to_array(), Some("($0,...$1)=>[\"done\",(()=>{const $2=$1[0];return $2===undefined?[]:$2;})(),$0]")).to_any();
-    let _b454: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-        let _b445: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
-        let _b447: Any<A> = (Any::call(_b445.clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
-        Ok([_b447.clone(), {
-            let _b449: Any<A> = (Any::call(A::frame(_self)[2].clone(), [A::frame(_self)[0].clone()].to_array().to_any()))?;
-            (Any::call(_b449.clone(), [_b447.clone()].to_array().to_any()))?
+    let _b466: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+        let _b457: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
+        let _b459: Any<A> = (Any::call(_b457.clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
+        Ok([_b459.clone(), {
+            let _b461: Any<A> = (Any::call(A::frame(_self)[2].clone(), [A::frame(_self)[0].clone()].to_array().to_any()))?;
+            (Any::call(_b461.clone(), [_b459.clone()].to_array().to_any()))?
         }].to_array().to_any())
     }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone(), A::frame(_self)[2].clone()].to_array(), Some("($3)=>{const $4=$0($3);const $5=$4($1);return [$5,(()=>{const $6=$2($0);return $6($5);})()];}")).to_any()) }, 1, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[0].clone()].to_array(), Some("($2)=>($3)=>{const $4=$0($3);const $5=$4($2);return [$5,(()=>{const $6=$1($0);return $6($5);})()];}")).to_any()) }, 1, [runtime.clone()].to_array(), Some("(function $0($1){return ($2)=>($3)=>{const $4=$1($3);const $5=$4($2);return [$5,(()=>{const $6=$0($1);return $6($5);})()];};})")).to_any();
-    let _b463: Any<A> = A::static_function(|_self, _args| {
-        let _b857456: Any<A> = _args.rest(1).to_any();
+    let _b475: Any<A> = A::static_function(|_self, _args| {
+        let _b891056: Any<A> = _args.rest(1).to_any();
         Ok([string_any("next"), {
-            let _b456: Any<A> = (Any::dot(_b857456.clone(), f64_any(0x0)).end())?;
-            if Any::<A>::to_boolean(&(strict_eq(_b456.clone(), Nullish::Undefined.to_any()))?) { Array::default().to_any() } else { _b456.clone() }
+            let _b468: Any<A> = (Any::dot(_b891056.clone(), f64_any(0x0)).end())?;
+            if Any::<A>::to_boolean(&(strict_eq(_b468.clone(), Nullish::Undefined.to_any()))?) { Array::default().to_any() } else { _b468.clone() }
         }, _args.argument(0)].to_array().to_any())
     }, 1, [runtime.clone()].to_array(), Some("($0,...$1)=>[\"next\",(()=>{const $2=$1[0];return $2===undefined?[]:$2;})(),$0]")).to_any();
-    let _b483: Any<A> = A::static_function(|_self, _args| { Ok([(string_key("init"), (Any::call(A::frame(_self)[0].clone(), [(Any::dot(_args.argument(0), string_any("init")).end())?].to_array().to_any()))?), (string_key("update"), A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::dot(A::frame(_self)[1].clone(), string_any("update")).end_call(&A::frame(_self)[2], || Ok([_args.argument(0), _args.argument(1)].to_array().to_any())))?].to_array().to_any()) }, 2, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[2].clone()].to_array(), Some("($2,$3)=>$0($1.update($2,$3))")).to_any()), (string_key("end"), A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::dot(A::frame(_self)[1].clone(), string_any("end")).end_call(&A::frame(_self)[2], || Ok([_args.argument(0)].to_array().to_any())))?].to_array().to_any()) }, 1, [A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone()].to_array(), Some("($2)=>$0($1.end($2))")).to_any())].to_object().to_any()) }, 1, [_b463.clone(), _b437.clone(), runtime.clone()].to_array(), Some("($2)=>{return {\"init\":$0($2.init),\"update\":($3,$4)=>$0($2.update($3,$4)),\"end\":($5)=>$1($2.end($5))};}")).to_any();
-    let _b508: Any<A> = A::static_function(|_self, _args| { Ok([(string_key("init"), (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?), (string_key("update"), A::static_function(|_self, _args| {
-        let _b492: Any<A> = (spread_array([spread_item((Any::call(A::frame(_self)[0].clone(), [_args.argument(1), _args.argument(0)].to_array().to_any()))?)?]))?;
-        let _b493: Any<A> = (Any::dot(_b492.clone(), f64_any(0x0)).end())?;
-        Any::call(A::frame(_self)[1].clone(), [(Any::dot(_b492.clone(), f64_any(0x3ff0000000000000)).end())?, _b493.clone()].to_array().to_any())
-    }, 2, [_args.argument(1), A::frame(_self)[0].clone(), A::frame(_self)[2].clone()].to_array(), Some("($2,$3)=>{const $4=[...$0($3,$2)];const $5=$4[0];return $1($4[1],$5);}")).to_any()), (string_key("end"), A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [Nullish::Null.to_any(), (Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [A::frame(_self)[1].clone(), _args.argument(2), A::frame(_self)[2].clone()].to_array(), Some("($2)=>$0(null,$1($2))")).to_any())].to_object().to_any()) }, 3, [_b463.clone(), _b437.clone(), runtime.clone()].to_array(), Some("($2,$3,$4)=>{return {\"init\":$0($2),\"update\":($5,$6)=>{const $7=[...$3($6,$5)];const $8=$7[0];return $0($7[1],$8);},\"end\":($9)=>$1(null,$4($9))};}")).to_any();
-    let _b511: Any<A> = A::static_function(|_self, _args| { <&Any<A> as core::ops::Not>::not(&_args.argument(0)) }, 1, [runtime.clone()].to_array(), Some("($0)=>!$0")).to_any();
-    let _b521: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok([_args.argument(0), {
-        let _b517: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
-        (Any::call(_b517.clone(), [_args.argument(0)].to_array().to_any()))?
-    }].to_array().to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>[$2,(()=>{const $3=$0($1);return $3($2);})()]")).to_any()) }, 1, [_b454.clone(), runtime.clone()].to_array(), Some("($1)=>($2)=>[$2,(()=>{const $3=$0($1);return $3($2);})()]")).to_any();
-    let _b539: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-        let _b530: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0), A::frame(_self)[1].clone()].to_array().to_any()))?;
-        Ok([(Any::dot(_b530.clone(), f64_any(0x0)).end())?, {
-            let _b533: Any<A> = (Any::call(A::frame(_self)[2].clone(), [A::frame(_self)[0].clone()].to_array().to_any()))?;
-            (Any::call(_b533.clone(), [(Any::dot(_b530.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any()))?
+    let _b495: Any<A> = A::static_function(|_self, _args| { Ok([(string_key("init"), (Any::call(A::frame(_self)[0].clone(), [(Any::dot(_args.argument(0), string_any("init")).end())?].to_array().to_any()))?), (string_key("update"), A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::dot(A::frame(_self)[1].clone(), string_any("update")).end_call(&A::frame(_self)[2], || Ok([_args.argument(0), _args.argument(1)].to_array().to_any())))?].to_array().to_any()) }, 2, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[2].clone()].to_array(), Some("($2,$3)=>$0($1.update($2,$3))")).to_any()), (string_key("end"), A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::dot(A::frame(_self)[1].clone(), string_any("end")).end_call(&A::frame(_self)[2], || Ok([_args.argument(0)].to_array().to_any())))?].to_array().to_any()) }, 1, [A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone()].to_array(), Some("($2)=>$0($1.end($2))")).to_any())].to_object().to_any()) }, 1, [_b475.clone(), _b449.clone(), runtime.clone()].to_array(), Some("($2)=>{return {\"init\":$0($2.init),\"update\":($3,$4)=>$0($2.update($3,$4)),\"end\":($5)=>$1($2.end($5))};}")).to_any();
+    let _b522: Any<A> = A::static_function(|_self, _args| { Ok([(string_key("init"), (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?), (string_key("update"), A::static_function(|_self, _args| {
+        let _b503: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(1), _args.argument(0)].to_array().to_any()))?;
+        let _b506: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_b503, Constructor::Array))?) { _b503.clone() } else { (spread_array([spread_item(_b503.clone())?]))? };
+        let _b507: Any<A> = (Any::dot(_b506.clone(), f64_any(0x0)).end())?;
+        Any::call(A::frame(_self)[1].clone(), [(Any::dot(_b506.clone(), f64_any(0x3ff0000000000000)).end())?, _b507.clone()].to_array().to_any())
+    }, 2, [_args.argument(1), A::frame(_self)[0].clone(), A::frame(_self)[2].clone()].to_array(), Some("($2,$3)=>{const $4=$0($3,$2);const $5=$4 instanceof Array?$4:[...$4];const $6=$5[0];return $1($5[1],$6);}")).to_any()), (string_key("end"), A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [Nullish::Null.to_any(), (Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [A::frame(_self)[1].clone(), _args.argument(2), A::frame(_self)[2].clone()].to_array(), Some("($2)=>$0(null,$1($2))")).to_any())].to_object().to_any()) }, 3, [_b475.clone(), _b449.clone(), runtime.clone()].to_array(), Some("($2,$3,$4)=>{return {\"init\":$0($2),\"update\":($5,$6)=>{const $7=$3($6,$5);const $8=$7 instanceof Array?$7:[...$7];const $9=$8[0];return $0($8[1],$9);},\"end\":($10)=>$1(null,$4($10))};}")).to_any();
+    let _b525: Any<A> = A::static_function(|_self, _args| { <&Any<A> as core::ops::Not>::not(&_args.argument(0)) }, 1, [runtime.clone()].to_array(), Some("($0)=>!$0")).to_any();
+    let _b535: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok([_args.argument(0), {
+        let _b531: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
+        (Any::call(_b531.clone(), [_args.argument(0)].to_array().to_any()))?
+    }].to_array().to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>[$2,(()=>{const $3=$0($1);return $3($2);})()]")).to_any()) }, 1, [_b466.clone(), runtime.clone()].to_array(), Some("($1)=>($2)=>[$2,(()=>{const $3=$0($1);return $3($2);})()]")).to_any();
+    let _b553: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+        let _b544: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0), A::frame(_self)[1].clone()].to_array().to_any()))?;
+        Ok([(Any::dot(_b544.clone(), f64_any(0x0)).end())?, {
+            let _b547: Any<A> = (Any::call(A::frame(_self)[2].clone(), [A::frame(_self)[0].clone()].to_array().to_any()))?;
+            (Any::call(_b547.clone(), [(Any::dot(_b544.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any()))?
         }].to_array().to_any())
     }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone(), A::frame(_self)[2].clone()].to_array(), Some("($3)=>{const $4=$0($3,$1);return [$4[0],(()=>{const $5=$2($0);return $5($4[1]);})()];}")).to_any()) }, 1, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[0].clone()].to_array(), Some("($2)=>($3)=>{const $4=$0($3,$2);return [$4[0],(()=>{const $5=$1($0);return $5($4[1]);})()];}")).to_any()) }, 1, [runtime.clone()].to_array(), Some("(function $0($1){return ($2)=>($3)=>{const $4=$1($3,$2);return [$4[0],(()=>{const $5=$0($1);return $5($4[1]);})()];};})")).to_any();
-    let _b545: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { strict_eq(A::frame(_self)[0].clone(), _args.argument(0)) }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>$0===$1")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>$0===$1")).to_any();
-    let _b546: Any<A> = _b373.clone();
-    let _b547: Any<A> = _b511.clone();
-    let _b548: Any<A> = _b545.clone();
-    let _b549: Any<A> = _b539.clone();
-    let _b550: Any<A> = _b454.clone();
-    let _b551: Any<A> = _b521.clone();
-    let _b552: Any<A> = _b463.clone();
-    let _b553: Any<A> = _b437.clone();
-    let _b554: Any<A> = _b196.clone();
-    let _b562: Any<A> = A::static_function(|_self, _args| {
-        let mut _b3483390: Any<A> = _args.argument(0);
-        '_loop562: while Any::<A>::to_boolean(&{
-            let _b3483391: Any<A> = _b3483390.clone();
-            (strict_eq((Any::typeof_(&_b3483391))?, string_any("function")))?
+    let _b559: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { strict_eq(A::frame(_self)[0].clone(), _args.argument(0)) }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>$0===$1")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>$0===$1")).to_any();
+    let _b560: Any<A> = _b385.clone();
+    let _b561: Any<A> = _b525.clone();
+    let _b562: Any<A> = _b559.clone();
+    let _b563: Any<A> = _b553.clone();
+    let _b564: Any<A> = _b466.clone();
+    let _b565: Any<A> = _b535.clone();
+    let _b566: Any<A> = _b475.clone();
+    let _b567: Any<A> = _b449.clone();
+    let _b568: Any<A> = _b204.clone();
+    let _b576: Any<A> = A::static_function(|_self, _args| {
+        let mut _b3573606: Any<A> = _args.argument(0);
+        '_loop576: while Any::<A>::to_boolean(&{
+            let _b3573607: Any<A> = _b3573606.clone();
+            (strict_eq((Any::typeof_(&_b3573607))?, string_any("function")))?
         }) {
-            let _b1040410: Any<A> = _b3483390.clone();
-            let _b3483392: Any<A> = (Any::call(_b1040410.clone(), Array::default().to_any()))?;
-            _b3483390 = _b3483392.clone();
+            let _b1080130: Any<A> = _b3573606.clone();
+            let _b3573608: Any<A> = (Any::call(_b1080130.clone(), Array::default().to_any()))?;
+            _b3573606 = _b3573608.clone();
         }
-        let _b1040411: Any<A> = _b3483390;
-        Ok(_b1040411.clone())
+        let _b1080131: Any<A> = _b3573606;
+        Ok(_b1080131.clone())
     }, 1, [runtime.clone()].to_array(), Some("($0)=>{let $1=$0;while((()=>{const $2=$1;return typeof $2===\"function\";})()){const $3=$1;const $4=$3();$1=$4;}return $1;}")).to_any();
-    let _b580: Any<A> = A::static_function(|_self, _args| {
-        let _b578: Any<A> = A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::lt(_args.argument(0), (Any::dot(A::frame(_self)[0].clone(), string_any("length")).end())?))?) { Ok([(string_key("first"), (Any::dot(A::frame(_self)[0].clone(), (Any::number(_args.argument(0)))?).end())?), (string_key("tail"), A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(A::frame(_self)[1].clone() + f64_any(0x3ff0000000000000))?].to_array().to_any()) }, 0, [Function::new(_self.clone()).to_any(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("()=>$0($1+1)")).to_any())].to_object().to_any()) } else { Ok(Nullish::Null.to_any()) } }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("(function $1($2){return $2<$0.length?{\"first\":$0[Number($2)],\"tail\":()=>$1($2+1)}:null;})")).to_any();
-        Any::call(_b578.clone(), [f64_any(0x0)].to_array().to_any())
+    let _b594: Any<A> = A::static_function(|_self, _args| {
+        let _b592: Any<A> = A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::lt(_args.argument(0), (Any::dot(A::frame(_self)[0].clone(), string_any("length")).end())?))?) { Ok([(string_key("first"), (Any::dot(A::frame(_self)[0].clone(), (Any::number(_args.argument(0)))?).end())?), (string_key("tail"), A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(A::frame(_self)[1].clone() + f64_any(0x3ff0000000000000))?].to_array().to_any()) }, 0, [Function::new(_self.clone()).to_any(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("()=>$0($1+1)")).to_any())].to_object().to_any()) } else { Ok(Nullish::Null.to_any()) } }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("(function $1($2){return $2<$0.length?{\"first\":$0[Number($2)],\"tail\":()=>$1($2+1)}:null;})")).to_any();
+        Any::call(_b592.clone(), [f64_any(0x0)].to_array().to_any())
     }, 1, [runtime.clone()].to_array(), Some("($0)=>{const $1=(function $2($3){return $3<$0.length?{\"first\":$0[Number($3)],\"tail\":()=>$2($3+1)}:null;});return $1(0);}")).to_any();
-    let _b588: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(strict_eq(_args.argument(0), Nullish::Null.to_any()))?) { Ok(A::frame(_self)[0].clone()) } else { Ok([(string_key("head"), A::frame(_self)[0].clone()), (string_key("tail"), _args.argument(0))].to_object().to_any()) } }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>$1===null?$0:{\"head\":$0,\"tail\":$1}")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>$1===null?$0:{\"head\":$0,\"tail\":$1}")).to_any();
-    let _b635: Any<A> = A::static_function(|_self, _args| {
-        let _b630: Any<A> = A::static_function(|_self, _args| {
-            let _b3483409: Any<A> = _args.argument(0);
-            let mut _b3483410: Any<A> = _b3483409.clone();
-            let mut _b3483411: Any<A> = Nullish::Undefined.to_any();
-            '_loop630: loop {
-                let _b1166056: Any<A> = _b3483410.clone();
-                let _b593: Any<A> = (Any::dot(_b1166056.clone(), f64_any(0x3ff0000000000000)).end())?;
-                let _b596: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::dot(_b1166056.clone(), f64_any(0x0)).end())?].to_array().to_any()))?;
-                let _b597: Any<A> = (Any::instanceof_(&_b596, Constructor::Array))?;
-                let mut _b3483412: Any<A> = Nullish::Undefined.to_any();
-                if Any::<A>::to_boolean(&_b597) {
-                    let _b3483413: Any<A> = (Any::call(A::frame(_self)[1].clone(), [_b596.clone()].to_array().to_any()))?;
-                    _b3483412 = _b3483413.clone();
+    let _b602: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(strict_eq(_args.argument(0), Nullish::Null.to_any()))?) { Ok(A::frame(_self)[0].clone()) } else { Ok([(string_key("head"), A::frame(_self)[0].clone()), (string_key("tail"), _args.argument(0))].to_object().to_any()) } }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>$1===null?$0:{\"head\":$0,\"tail\":$1}")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>$1===null?$0:{\"head\":$0,\"tail\":$1}")).to_any();
+    let _b649: Any<A> = A::static_function(|_self, _args| {
+        let _b644: Any<A> = A::static_function(|_self, _args| {
+            let _b3573625: Any<A> = _args.argument(0);
+            let mut _b3573626: Any<A> = _b3573625.clone();
+            let mut _b3573627: Any<A> = Nullish::Undefined.to_any();
+            '_loop644: loop {
+                let _b1207408: Any<A> = _b3573626.clone();
+                let _b607: Any<A> = (Any::dot(_b1207408.clone(), f64_any(0x3ff0000000000000)).end())?;
+                let _b610: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::dot(_b1207408.clone(), f64_any(0x0)).end())?].to_array().to_any()))?;
+                let _b611: Any<A> = (Any::instanceof_(&_b610, Constructor::Array))?;
+                let mut _b3573628: Any<A> = Nullish::Undefined.to_any();
+                if Any::<A>::to_boolean(&_b611) {
+                    let _b3573629: Any<A> = (Any::call(A::frame(_self)[1].clone(), [_b610.clone()].to_array().to_any()))?;
+                    _b3573628 = _b3573629.clone();
                 } else {
                     if Any::<A>::to_boolean(&{
-                        let _b617: Any<A> = (strict_ne(_b596.clone(), Nullish::Null.to_any()))?;
-                        if Any::<A>::to_boolean(&_b617) { (Any::call((Any::dot(A::frame(_self)[3].clone(), string_any("in")).end())?, [string_any("head"), _b596.clone()].to_array().to_any()))? } else { _b617.clone() }
+                        let _b631: Any<A> = (strict_ne(_b610.clone(), Nullish::Null.to_any()))?;
+                        if Any::<A>::to_boolean(&_b631) { (Any::call((Any::dot(A::frame(_self)[3].clone(), string_any("in")).end())?, [string_any("head"), _b610.clone()].to_array().to_any()))? } else { _b631.clone() }
                     }) {
-                        let _b621: Any<A> = (Any::call(A::frame(_self)[2].clone(), [(Any::dot(_b596.clone(), string_any("tail")).end())?].to_array().to_any()))?;
-                        let _b622: Any<A> = (Any::call(_b621.clone(), [_b593.clone()].to_array().to_any()))?;
-                        let _b3483414: Any<A> = [(Any::dot(_b596.clone(), string_any("head")).end())?, _b622.clone()].to_array().to_any();
-                        _b3483410 = _b3483414.clone();
-                        continue '_loop630;
+                        let _b635: Any<A> = (Any::call(A::frame(_self)[2].clone(), [(Any::dot(_b610.clone(), string_any("tail")).end())?].to_array().to_any()))?;
+                        let _b636: Any<A> = (Any::call(_b635.clone(), [_b607.clone()].to_array().to_any()))?;
+                        let _b3573630: Any<A> = [(Any::dot(_b610.clone(), string_any("head")).end())?, _b636.clone()].to_array().to_any();
+                        _b3573626 = _b3573630.clone();
+                        continue '_loop644;
                     }
-                    let _b3483415: Any<A> = _b596.clone();
-                    _b3483412 = _b3483415.clone();
+                    let _b3573631: Any<A> = _b610.clone();
+                    _b3573628 = _b3573631.clone();
                 }
-                let _b600: Any<A> = _b3483412.clone();
-                if Any::<A>::to_boolean(&(strict_ne(_b600.clone(), Nullish::Null.to_any()))?) {
-                    let _b3483416: Any<A> = [[(string_key("first"), (Any::dot(_b600.clone(), string_any("first")).end())?), (string_key("tail"), {
-                        let _b605: Any<A> = (Any::call(A::frame(_self)[2].clone(), [(Any::dot(_b600.clone(), string_any("tail")).end())?].to_array().to_any()))?;
-                        (Any::call(_b605.clone(), [_b593.clone()].to_array().to_any()))?
+                let _b614: Any<A> = _b3573628.clone();
+                if Any::<A>::to_boolean(&(strict_ne(_b614.clone(), Nullish::Null.to_any()))?) {
+                    let _b3573632: Any<A> = [[(string_key("first"), (Any::dot(_b614.clone(), string_any("first")).end())?), (string_key("tail"), {
+                        let _b619: Any<A> = (Any::call(A::frame(_self)[2].clone(), [(Any::dot(_b614.clone(), string_any("tail")).end())?].to_array().to_any()))?;
+                        (Any::call(_b619.clone(), [_b607.clone()].to_array().to_any()))?
                     })].to_object().to_any()].to_array().to_any();
-                    _b3483411 = _b3483416.clone();
-                    break '_loop630;
-                } else { if Any::<A>::to_boolean(&(strict_eq(_b593.clone(), Nullish::Null.to_any()))?) {
-                    let _b3483417: Any<A> = [Nullish::Null.to_any()].to_array().to_any();
-                    _b3483411 = _b3483417.clone();
-                    break '_loop630;
+                    _b3573627 = _b3573632.clone();
+                    break '_loop644;
+                } else { if Any::<A>::to_boolean(&(strict_eq(_b607.clone(), Nullish::Null.to_any()))?) {
+                    let _b3573633: Any<A> = [Nullish::Null.to_any()].to_array().to_any();
+                    _b3573627 = _b3573633.clone();
+                    break '_loop644;
                 } else {
-                    let _b3400764: Any<A> = Nullish::Null.to_any();
-                    let _b3483418: Any<A> = [_b593.clone(), Nullish::Null.to_any()].to_array().to_any();
-                    _b3483410 = _b3483418.clone();
-                    continue '_loop630;
+                    let _b3490280: Any<A> = Nullish::Null.to_any();
+                    let _b3573634: Any<A> = [_b607.clone(), Nullish::Null.to_any()].to_array().to_any();
+                    _b3573626 = _b3573634.clone();
+                    continue '_loop644;
                 } }
             }
-            let _b1166075: Any<A> = _b3483411.clone();
-            Ok(_b1166075.clone())
+            let _b1207427: Any<A> = _b3573627.clone();
+            Ok(_b1207427.clone())
         }, 1, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), A::frame(_self)[2].clone(), A::frame(_self)[3].clone()].to_array(), Some("($3)=>{const $4=$3;let $5=$4;let $6=undefined;L0:while(true){const $7=$5;const $8=$7[1];const $9=$0($7[0]);const $10=$9 instanceof Array;let $11=undefined;if($10){const $12=$1($9);$11=$12;}else{if((()=>{const $13=$9!==null;return $13?\"head\" in $9:$13;})()){const $14=$2($9.tail);const $15=$14($8);const $16=[$9.head,$15];$5=$16;continue L0;}const $17=$9;$11=$17;}const $18=$11;if($18!==null){const $19=[{\"first\":$18.first,\"tail\":(()=>{const $20=$2($18.tail);return $20($8);})()}];$6=$19;break L0;}else{if($8===null){const $21=[null];$6=$21;break L0;}else{const $22=null;const $23=[$8,null];$5=$23;continue L0;}}}const $24=$6;return $24;}")).to_any();
-        Any::dot((Any::call(_b630.clone(), [[_args.argument(0), Nullish::Null.to_any()].to_array().to_any()].to_array().to_any()))?, f64_any(0x0)).end()
-    }, 1, [_b562.clone(), _b580.clone(), _b588.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=($5)=>{const $6=$5;let $7=$6;let $8=undefined;L0:while(true){const $9=$7;const $10=$9[1];const $11=$0($9[0]);const $12=$11 instanceof Array;let $13=undefined;if($12){const $14=$1($11);$13=$14;}else{if((()=>{const $15=$11!==null;return $15?\"head\" in $11:$15;})()){const $16=$2($11.tail);const $17=$16($10);const $18=[$11.head,$17];$7=$18;continue L0;}const $19=$11;$13=$19;}const $20=$13;if($20!==null){const $21=[{\"first\":$20.first,\"tail\":(()=>{const $22=$2($20.tail);return $22($10);})()}];$8=$21;break L0;}else{if($10===null){const $23=[null];$8=$23;break L0;}else{const $24=null;const $25=[$10,null];$7=$25;continue L0;}}}const $26=$8;return $26;};return $4([$3,null])[0];}")).to_any();
-    let _b650: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-        let _b643: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
-        if Any::<A>::to_boolean(&(strict_eq(_b643.clone(), Nullish::Null.to_any()))?) { Ok(Nullish::Null.to_any()) } else { Any::call(A::frame(_self)[2].clone(), [_b643.clone()].to_array().to_any()) }
-    }, 0, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone(), A::frame(_self)[2].clone()].to_array(), Some("()=>{const $3=$0($1);return $3===null?null:$2($3);}")).to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>()=>{const $3=$0($2);return $3===null?null:$1($3);}")).to_any()) }, 1, [_b635.clone(), runtime.clone()].to_array(), Some("($1)=>($2)=>()=>{const $3=$0($2);return $3===null?null:$1($3);}")).to_any();
-    let _b666: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| {
-        let _b655: Any<A> = (Any::dot(_args.argument(0), string_any("tail")).end())?;
+        Any::dot((Any::call(_b644.clone(), [[_args.argument(0), Nullish::Null.to_any()].to_array().to_any()].to_array().to_any()))?, f64_any(0x0)).end()
+    }, 1, [_b576.clone(), _b594.clone(), _b602.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=($5)=>{const $6=$5;let $7=$6;let $8=undefined;L0:while(true){const $9=$7;const $10=$9[1];const $11=$0($9[0]);const $12=$11 instanceof Array;let $13=undefined;if($12){const $14=$1($11);$13=$14;}else{if((()=>{const $15=$11!==null;return $15?\"head\" in $11:$15;})()){const $16=$2($11.tail);const $17=$16($10);const $18=[$11.head,$17];$7=$18;continue L0;}const $19=$11;$13=$19;}const $20=$13;if($20!==null){const $21=[{\"first\":$20.first,\"tail\":(()=>{const $22=$2($20.tail);return $22($10);})()}];$8=$21;break L0;}else{if($10===null){const $23=[null];$8=$23;break L0;}else{const $24=null;const $25=[$10,null];$7=$25;continue L0;}}}const $26=$8;return $26;};return $4([$3,null])[0];}")).to_any();
+    let _b664: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+        let _b657: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
+        if Any::<A>::to_boolean(&(strict_eq(_b657.clone(), Nullish::Null.to_any()))?) { Ok(Nullish::Null.to_any()) } else { Any::call(A::frame(_self)[2].clone(), [_b657.clone()].to_array().to_any()) }
+    }, 0, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone(), A::frame(_self)[2].clone()].to_array(), Some("()=>{const $3=$0($1);return $3===null?null:$2($3);}")).to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>()=>{const $3=$0($2);return $3===null?null:$1($3);}")).to_any()) }, 1, [_b649.clone(), runtime.clone()].to_array(), Some("($1)=>($2)=>()=>{const $3=$0($2);return $3===null?null:$1($3);}")).to_any();
+    let _b680: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| {
+        let _b669: Any<A> = (Any::dot(_args.argument(0), string_any("tail")).end())?;
         Ok([(string_key("first"), (Any::call(A::frame(_self)[0].clone(), [(Any::dot(_args.argument(0), string_any("first")).end())?].to_array().to_any()))?), (string_key("tail"), {
-            let _b660: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[0].clone()].to_array().to_any()))?;
-            (Any::call(_b660.clone(), [_b655.clone()].to_array().to_any()))?
+            let _b674: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[0].clone()].to_array().to_any()))?;
+            (Any::call(_b674.clone(), [_b669.clone()].to_array().to_any()))?
         })].to_object().to_any())
-    }, 1, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=$2.tail;return {\"first\":$0($2.first),\"tail\":(()=>{const $4=$1($0);return $4($3);})()};}")).to_any()].to_array().to_any()) }, 1, [_b650.clone(), runtime.clone()].to_array(), Some("(function $1($2){return $0(($3)=>{const $4=$3.tail;return {\"first\":$2($3.first),\"tail\":(()=>{const $5=$1($2);return $5($4);})()};});})")).to_any();
-    let _b683: Any<A> = A::static_function(|_self, _args| {
-        let _b680: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::static_function(|_self, _args| {
-            let _b671: Any<A> = (Any::dot(_args.argument(0), string_any("tail")).end())?;
-            let _b674: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::dot(_args.argument(0), string_any("first")).end())?].to_array().to_any()))?;
-            Any::call(_b674.clone(), [(Any::call(A::frame(_self)[1].clone(), [_b671.clone()].to_array().to_any()))?].to_array().to_any())
+    }, 1, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=$2.tail;return {\"first\":$0($2.first),\"tail\":(()=>{const $4=$1($0);return $4($3);})()};}")).to_any()].to_array().to_any()) }, 1, [_b664.clone(), runtime.clone()].to_array(), Some("(function $1($2){return $0(($3)=>{const $4=$3.tail;return {\"first\":$2($3.first),\"tail\":(()=>{const $5=$1($2);return $5($4);})()};});})")).to_any();
+    let _b697: Any<A> = A::static_function(|_self, _args| {
+        let _b694: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::static_function(|_self, _args| {
+            let _b685: Any<A> = (Any::dot(_args.argument(0), string_any("tail")).end())?;
+            let _b688: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::dot(_args.argument(0), string_any("first")).end())?].to_array().to_any()))?;
+            Any::call(_b688.clone(), [(Any::call(A::frame(_self)[1].clone(), [_b685.clone()].to_array().to_any()))?].to_array().to_any())
         }, 1, [A::frame(_self)[0].clone(), Function::new(_self.clone()).to_any(), A::frame(_self)[2].clone()].to_array(), Some("($2)=>{const $3=$2.tail;const $4=$0($2.first);return $4($1($3));}")).to_any()].to_array().to_any()))?;
-        Any::call(_b680.clone(), [_args.argument(0)].to_array().to_any())
-    }, 1, [_b588.clone(), _b650.clone(), runtime.clone()].to_array(), Some("(function $2($3){const $4=$1(($5)=>{const $6=$5.tail;const $7=$0($5.first);return $7($2($6));});return $4($3);})")).to_any();
-    let _b691: Any<A> = A::static_function(|_self, _args| {
-        let _b688: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))?;
-        Any::call(_b688.clone(), [A::frame(_self)[2].clone()].to_array().to_any())
-    }, 1, [_b367.clone(), _b666.clone(), _b683.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=$0($1($3));return $4($2);}")).to_any();
-    let _b710: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| {
-        let _b696: Any<A> = (Any::dot(_args.argument(0), string_any("tail")).end())?;
+        Any::call(_b694.clone(), [_args.argument(0)].to_array().to_any())
+    }, 1, [_b602.clone(), _b664.clone(), runtime.clone()].to_array(), Some("(function $2($3){const $4=$1(($5)=>{const $6=$5.tail;const $7=$0($5.first);return $7($2($6));});return $4($3);})")).to_any();
+    let _b705: Any<A> = A::static_function(|_self, _args| {
+        let _b702: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))?;
+        Any::call(_b702.clone(), [A::frame(_self)[2].clone()].to_array().to_any())
+    }, 1, [_b379.clone(), _b680.clone(), _b697.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=$0($1($3));return $4($2);}")).to_any();
+    let _b724: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| {
+        let _b710: Any<A> = (Any::dot(_args.argument(0), string_any("tail")).end())?;
         Ok([(string_key("first"), (Any::dot(_args.argument(0), string_any("first")).end())?), (string_key("tail"), {
-            let _b704: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| { Ok([A::frame(_self)[0].clone(), _args.argument(0)].to_array().to_any()) }, 1, [A::frame(_self)[1].clone(), A::frame(_self)[2].clone()].to_array(), Some("($1)=>[$0,$1]")).to_any()].to_array().to_any()))?;
-            (Any::call(_b704.clone(), [_b696.clone()].to_array().to_any()))?
+            let _b718: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| { Ok([A::frame(_self)[0].clone(), _args.argument(0)].to_array().to_any()) }, 1, [A::frame(_self)[1].clone(), A::frame(_self)[2].clone()].to_array(), Some("($1)=>[$0,$1]")).to_any()].to_array().to_any()))?;
+            (Any::call(_b718.clone(), [_b710.clone()].to_array().to_any()))?
         })].to_object().to_any())
-    }, 1, [A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone()].to_array(), Some("($2)=>{const $3=$2.tail;return {\"first\":$2.first,\"tail\":(()=>{const $4=$0(($5)=>[$1,$5]);return $4($3);})()};}")).to_any()].to_array().to_any()) }, 1, [_b650.clone(), _b691.clone(), runtime.clone()].to_array(), Some("($2)=>$0(($3)=>{const $4=$3.tail;return {\"first\":$3.first,\"tail\":(()=>{const $5=$1(($6)=>[$2,$6]);return $5($4);})()};})")).to_any();
-    let _b727: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| {
-        let _b715: Any<A> = (Any::dot(_args.argument(0), string_any("first")).end())?;
-        let _b716: Any<A> = (Any::dot(_args.argument(0), string_any("tail")).end())?;
-        let _b719: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
-        let _b720: Any<A> = (Any::call(_b719.clone(), [_b716.clone()].to_array().to_any()))?;
-        if Any::<A>::to_boolean(&(Any::call(A::frame(_self)[1].clone(), [_b715.clone()].to_array().to_any()))?) { Ok([(string_key("first"), _b715.clone()), (string_key("tail"), _b720.clone())].to_object().to_any()) } else { Ok(_b720.clone()) }
-    }, 1, [Function::new(_self.clone()).to_any(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=$2.first;const $4=$2.tail;const $5=$0($1);const $6=$5($4);return $1($3)?{\"first\":$3,\"tail\":$6}:$6;}")).to_any()].to_array().to_any()) }, 1, [_b650.clone(), runtime.clone()].to_array(), Some("(function $1($2){return $0(($3)=>{const $4=$3.first;const $5=$3.tail;const $6=$1($2);const $7=$6($5);return $2($4)?{\"first\":$4,\"tail\":$7}:$7;});})")).to_any();
-    let _b738: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-        let _b732: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
-        if Any::<A>::to_boolean(&(strict_eq(_b732.clone(), Nullish::Null.to_any()))?) { Ok(A::frame(_self)[1].clone()) } else { Any::dot(_b732.clone(), string_any("first")).end() }
-    }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=$0($2);return $3===null?$1:$3.first;}")).to_any()) }, 1, [_b635.clone(), runtime.clone()].to_array(), Some("($1)=>($2)=>{const $3=$0($2);return $3===null?$1:$3.first;}")).to_any();
-    let _b753: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-        let _b747: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))?;
-        Any::call(_b747.clone(), [(Any::call(A::frame(_self)[2].clone(), [A::frame(_self)[3].clone()].to_array().to_any()))?].to_array().to_any())
-    }, 1, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), A::frame(_self)[2].clone(), _args.argument(0), A::frame(_self)[3].clone()].to_array(), Some("($4)=>{const $5=$0($1($4));return $5($2($3));}")).to_any()) }, 1, [_b367.clone(), _b727.clone(), _b738.clone(), runtime.clone()].to_array(), Some("($3)=>($4)=>{const $5=$0($1($4));return $5($2($3));}")).to_any();
-    let _b775: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| {
-        let _b766: Any<A> = (spread_array([spread_item([(Any::call(A::frame(_self)[0].clone(), [(Any::dot(_args.argument(0), string_any("first")).end())?].to_array().to_any()))?, {
-            let _b762: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[0].clone()].to_array().to_any()))?;
-            (Any::call(_b762.clone(), [(Any::dot(_args.argument(0), string_any("tail")).end())?].to_array().to_any()))?
-        }].to_array().to_any())?]))?;
-        let _b767: Any<A> = (Any::dot(_b766.clone(), f64_any(0x0)).end())?;
-        let _b768: Any<A> = (Any::dot(_b766.clone(), f64_any(0x3ff0000000000000)).end())?;
-        if Any::<A>::to_boolean(&(strict_eq(_b767.clone(), Nullish::Null.to_any()))?) { Ok(_b768.clone()) } else { Ok([(string_key("first"), _b767.clone()), (string_key("tail"), _b768.clone())].to_object().to_any()) }
-    }, 1, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=[...[$0($2.first),(()=>{const $4=$1($0);return $4($2.tail);})()]];const $5=$3[0];const $6=$3[1];return $5===null?$6:{\"first\":$5,\"tail\":$6};}")).to_any()].to_array().to_any()) }, 1, [_b650.clone(), runtime.clone()].to_array(), Some("(function $1($2){return $0(($3)=>{const $4=[...[$2($3.first),(()=>{const $5=$1($2);return $5($3.tail);})()]];const $6=$4[0];const $7=$4[1];return $6===null?$7:{\"first\":$6,\"tail\":$7};});})")).to_any();
-    let _b784: Any<A> = A::static_function(|_self, _args| {
-        let _b780: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))?;
-        Any::call(_b780.clone(), [(Any::call(A::frame(_self)[2].clone(), [Nullish::Null.to_any()].to_array().to_any()))?].to_array().to_any())
-    }, 1, [_b367.clone(), _b775.clone(), _b738.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=$0($1($3));return $4($2(null));}")).to_any();
-    let _b785: Any<A> = (Any::call(_b753.clone(), [false.to_any()].to_array().to_any()))?;
-    let _b786: Any<A> = (Any::call(_b785.clone(), [_b366.clone()].to_array().to_any()))?;
-    let _b794: Any<A> = A::static_function(|_self, _args| {
-        let _b791: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))?;
-        Any::call(_b791.clone(), [A::frame(_self)[2].clone()].to_array().to_any())
-    }, 1, [_b367.clone(), _b666.clone(), _b786.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=$0($1($3));return $4($2);}")).to_any();
-    let _b802: Any<A> = A::static_function(|_self, _args| {
-        let _b799: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))?;
-        Any::call(_b799.clone(), [A::frame(_self)[2].clone()].to_array().to_any())
-    }, 1, [_b367.clone(), _b794.clone(), _b547.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=$0($1($3));return $4($2);}")).to_any();
-    let _b804: Any<A> = (Any::call(_b802.clone(), [A::static_function(|_self, _args| { Ok(true.to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>true")).to_any()].to_array().to_any()))?;
-    let _b805: Any<A> = (Any::call(_b802.clone(), [_b547.clone()].to_array().to_any()))?;
-    let _b811: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [_b794.clone(), _b548.clone(), runtime.clone()].to_array(), Some("($2)=>$0($1($2))")).to_any();
-    let _b822: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::le(A::frame(_self)[0].clone(), f64_any(0x0)))?) { Ok(Nullish::Null.to_any()) } else {
-        let _b816: Any<A> = (A::frame(_self)[0].clone() - f64_any(0x3ff0000000000000))?;
-        Ok([(string_key("first"), _b816.clone()), (string_key("tail"), (Any::call(A::frame(_self)[1].clone(), [_b816.clone()].to_array().to_any()))?)].to_object().to_any())
+    }, 1, [A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone()].to_array(), Some("($2)=>{const $3=$2.tail;return {\"first\":$2.first,\"tail\":(()=>{const $4=$0(($5)=>[$1,$5]);return $4($3);})()};}")).to_any()].to_array().to_any()) }, 1, [_b664.clone(), _b705.clone(), runtime.clone()].to_array(), Some("($2)=>$0(($3)=>{const $4=$3.tail;return {\"first\":$3.first,\"tail\":(()=>{const $5=$1(($6)=>[$2,$6]);return $5($4);})()};})")).to_any();
+    let _b741: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| {
+        let _b729: Any<A> = (Any::dot(_args.argument(0), string_any("first")).end())?;
+        let _b730: Any<A> = (Any::dot(_args.argument(0), string_any("tail")).end())?;
+        let _b733: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
+        let _b734: Any<A> = (Any::call(_b733.clone(), [_b730.clone()].to_array().to_any()))?;
+        if Any::<A>::to_boolean(&(Any::call(A::frame(_self)[1].clone(), [_b729.clone()].to_array().to_any()))?) { Ok([(string_key("first"), _b729.clone()), (string_key("tail"), _b734.clone())].to_object().to_any()) } else { Ok(_b734.clone()) }
+    }, 1, [Function::new(_self.clone()).to_any(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=$2.first;const $4=$2.tail;const $5=$0($1);const $6=$5($4);return $1($3)?{\"first\":$3,\"tail\":$6}:$6;}")).to_any()].to_array().to_any()) }, 1, [_b664.clone(), runtime.clone()].to_array(), Some("(function $1($2){return $0(($3)=>{const $4=$3.first;const $5=$3.tail;const $6=$1($2);const $7=$6($5);return $2($4)?{\"first\":$4,\"tail\":$7}:$7;});})")).to_any();
+    let _b752: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+        let _b746: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
+        if Any::<A>::to_boolean(&(strict_eq(_b746.clone(), Nullish::Null.to_any()))?) { Ok(A::frame(_self)[1].clone()) } else { Any::dot(_b746.clone(), string_any("first")).end() }
+    }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=$0($2);return $3===null?$1:$3.first;}")).to_any()) }, 1, [_b649.clone(), runtime.clone()].to_array(), Some("($1)=>($2)=>{const $3=$0($2);return $3===null?$1:$3.first;}")).to_any();
+    let _b767: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+        let _b761: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))?;
+        Any::call(_b761.clone(), [(Any::call(A::frame(_self)[2].clone(), [A::frame(_self)[3].clone()].to_array().to_any()))?].to_array().to_any())
+    }, 1, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), A::frame(_self)[2].clone(), _args.argument(0), A::frame(_self)[3].clone()].to_array(), Some("($4)=>{const $5=$0($1($4));return $5($2($3));}")).to_any()) }, 1, [_b379.clone(), _b741.clone(), _b752.clone(), runtime.clone()].to_array(), Some("($3)=>($4)=>{const $5=$0($1($4));return $5($2($3));}")).to_any();
+    let _b791: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| {
+        let _b779: Any<A> = [(Any::call(A::frame(_self)[0].clone(), [(Any::dot(_args.argument(0), string_any("first")).end())?].to_array().to_any()))?, {
+            let _b776: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[0].clone()].to_array().to_any()))?;
+            (Any::call(_b776.clone(), [(Any::dot(_args.argument(0), string_any("tail")).end())?].to_array().to_any()))?
+        }].to_array().to_any();
+        let _b782: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_b779, Constructor::Array))?) { _b779.clone() } else { (spread_array([spread_item(_b779.clone())?]))? };
+        let _b783: Any<A> = (Any::dot(_b782.clone(), f64_any(0x0)).end())?;
+        let _b784: Any<A> = (Any::dot(_b782.clone(), f64_any(0x3ff0000000000000)).end())?;
+        if Any::<A>::to_boolean(&(strict_eq(_b783.clone(), Nullish::Null.to_any()))?) { Ok(_b784.clone()) } else { Ok([(string_key("first"), _b783.clone()), (string_key("tail"), _b784.clone())].to_object().to_any()) }
+    }, 1, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=[$0($2.first),(()=>{const $4=$1($0);return $4($2.tail);})()];const $5=$3 instanceof Array?$3:[...$3];const $6=$5[0];const $7=$5[1];return $6===null?$7:{\"first\":$6,\"tail\":$7};}")).to_any()].to_array().to_any()) }, 1, [_b664.clone(), runtime.clone()].to_array(), Some("(function $1($2){return $0(($3)=>{const $4=[$2($3.first),(()=>{const $5=$1($2);return $5($3.tail);})()];const $6=$4 instanceof Array?$4:[...$4];const $7=$6[0];const $8=$6[1];return $7===null?$8:{\"first\":$7,\"tail\":$8};});})")).to_any();
+    let _b800: Any<A> = A::static_function(|_self, _args| {
+        let _b796: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))?;
+        Any::call(_b796.clone(), [(Any::call(A::frame(_self)[2].clone(), [Nullish::Null.to_any()].to_array().to_any()))?].to_array().to_any())
+    }, 1, [_b379.clone(), _b791.clone(), _b752.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=$0($1($3));return $4($2(null));}")).to_any();
+    let _b801: Any<A> = (Any::call(_b767.clone(), [false.to_any()].to_array().to_any()))?;
+    let _b802: Any<A> = (Any::call(_b801.clone(), [_b378.clone()].to_array().to_any()))?;
+    let _b810: Any<A> = A::static_function(|_self, _args| {
+        let _b807: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))?;
+        Any::call(_b807.clone(), [A::frame(_self)[2].clone()].to_array().to_any())
+    }, 1, [_b379.clone(), _b680.clone(), _b802.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=$0($1($3));return $4($2);}")).to_any();
+    let _b818: Any<A> = A::static_function(|_self, _args| {
+        let _b815: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))?;
+        Any::call(_b815.clone(), [A::frame(_self)[2].clone()].to_array().to_any())
+    }, 1, [_b379.clone(), _b810.clone(), _b561.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=$0($1($3));return $4($2);}")).to_any();
+    let _b820: Any<A> = (Any::call(_b818.clone(), [A::static_function(|_self, _args| { Ok(true.to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>true")).to_any()].to_array().to_any()))?;
+    let _b821: Any<A> = (Any::call(_b818.clone(), [_b561.clone()].to_array().to_any()))?;
+    let _b827: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [_b810.clone(), _b562.clone(), runtime.clone()].to_array(), Some("($2)=>$0($1($2))")).to_any();
+    let _b838: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::le(A::frame(_self)[0].clone(), f64_any(0x0)))?) { Ok(Nullish::Null.to_any()) } else {
+        let _b832: Any<A> = (A::frame(_self)[0].clone() - f64_any(0x3ff0000000000000))?;
+        Ok([(string_key("first"), _b832.clone()), (string_key("tail"), (Any::call(A::frame(_self)[1].clone(), [_b832.clone()].to_array().to_any()))?)].to_object().to_any())
     } }, 0, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[0].clone()].to_array(), Some("()=>$0<=0?null:(()=>{const $2=$0-1;return {\"first\":$2,\"tail\":$1($2)};})()")).to_any()) }, 1, [runtime.clone()].to_array(), Some("(function $0($1){return ()=>$1<=0?null:(()=>{const $2=$1-1;return {\"first\":$2,\"tail\":$0($2)};})();})")).to_any();
-    let _b832: Any<A> = A::static_function(|_self, _args| {
-        let _b825: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
-        Any::call(_b825.clone(), [(Any::call(A::frame(_self)[2].clone(), [A::static_function(|_self, _args| { Ok(A::frame(_self)[0].clone()) }, 0, [_args.argument(0), A::frame(_self)[3].clone()].to_array(), Some("()=>$0")).to_any()].to_array().to_any()))?].to_array().to_any())
-    }, 1, [_b367.clone(), _b822.clone(), _b666.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=$0($1);return $4($2(()=>$3));}")).to_any();
-    let _b850: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| {
-        let _b840: Any<A> = (spread_array([spread_item((Any::call(A::frame(_self)[0].clone(), [(Any::dot(_args.argument(0), string_any("first")).end())?].to_array().to_any()))?)?]))?;
-        Ok([(string_key("first"), (Any::dot(_b840.clone(), f64_any(0x0)).end())?), (string_key("tail"), {
-            let _b844: Any<A> = (Any::call(A::frame(_self)[1].clone(), [(Any::dot(_b840.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any()))?;
-            (Any::call(_b844.clone(), [(Any::dot(_args.argument(0), string_any("tail")).end())?].to_array().to_any()))?
+    let _b848: Any<A> = A::static_function(|_self, _args| {
+        let _b841: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
+        Any::call(_b841.clone(), [(Any::call(A::frame(_self)[2].clone(), [A::static_function(|_self, _args| { Ok(A::frame(_self)[0].clone()) }, 0, [_args.argument(0), A::frame(_self)[3].clone()].to_array(), Some("()=>$0")).to_any()].to_array().to_any()))?].to_array().to_any())
+    }, 1, [_b379.clone(), _b838.clone(), _b680.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=$0($1);return $4($2(()=>$3));}")).to_any();
+    let _b868: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| {
+        let _b855: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::dot(_args.argument(0), string_any("first")).end())?].to_array().to_any()))?;
+        let _b858: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_b855, Constructor::Array))?) { _b855.clone() } else { (spread_array([spread_item(_b855.clone())?]))? };
+        Ok([(string_key("first"), (Any::dot(_b858.clone(), f64_any(0x0)).end())?), (string_key("tail"), {
+            let _b862: Any<A> = (Any::call(A::frame(_self)[1].clone(), [(Any::dot(_b858.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any()))?;
+            (Any::call(_b862.clone(), [(Any::dot(_args.argument(0), string_any("tail")).end())?].to_array().to_any()))?
         })].to_object().to_any())
-    }, 1, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=[...$0($2.first)];return {\"first\":$3[0],\"tail\":(()=>{const $4=$1($3[1]);return $4($2.tail);})()};}")).to_any()].to_array().to_any()) }, 1, [_b650.clone(), runtime.clone()].to_array(), Some("(function $1($2){return $0(($3)=>{const $4=[...$2($3.first)];return {\"first\":$4[0],\"tail\":(()=>{const $5=$1($4[1]);return $5($3.tail);})()};});})")).to_any();
-    let _b858: Any<A> = A::static_function(|_self, _args| {
-        let _b855: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))?;
-        Any::call(_b855.clone(), [A::frame(_self)[2].clone()].to_array().to_any())
-    }, 1, [_b367.clone(), _b549.clone(), _b850.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=$0($1($3));return $4($2);}")).to_any();
-    let _b866: Any<A> = A::static_function(|_self, _args| {
-        let _b863: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))?;
-        Any::call(_b863.clone(), [A::frame(_self)[2].clone()].to_array().to_any())
-    }, 1, [_b367.clone(), _b550.clone(), _b850.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=$0($1($3));return $4($2);}")).to_any();
-    let _b890: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-        let _b882: Any<A> = A::static_function(|_self, _args| {
-            let _b3483501: Any<A> = _args.argument(0);
-            let mut _b3483502: Any<A> = _b3483501.clone();
-            let mut _b3483503: Any<A> = Nullish::Undefined.to_any();
-            '_loop882: loop {
-                let _b1631752: Any<A> = _b3483502.clone();
-                let _b872: Any<A> = (Any::dot(_b1631752.clone(), f64_any(0x0)).end())?;
-                let _b874: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::dot(_b872.clone(), string_any("tail")).end())?].to_array().to_any()))?;
-                if Any::<A>::to_boolean(&(strict_eq(_b874.clone(), Nullish::Null.to_any()))?) {
-                    let _b3483504: Any<A> = [(Any::dot(_b872.clone(), string_any("first")).end())?].to_array().to_any();
-                    _b3483503 = _b3483504.clone();
-                    break '_loop882;
+    }, 1, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=$0($2.first);const $4=$3 instanceof Array?$3:[...$3];return {\"first\":$4[0],\"tail\":(()=>{const $5=$1($4[1]);return $5($2.tail);})()};}")).to_any()].to_array().to_any()) }, 1, [_b664.clone(), runtime.clone()].to_array(), Some("(function $1($2){return $0(($3)=>{const $4=$2($3.first);const $5=$4 instanceof Array?$4:[...$4];return {\"first\":$5[0],\"tail\":(()=>{const $6=$1($5[1]);return $6($3.tail);})()};});})")).to_any();
+    let _b876: Any<A> = A::static_function(|_self, _args| {
+        let _b873: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))?;
+        Any::call(_b873.clone(), [A::frame(_self)[2].clone()].to_array().to_any())
+    }, 1, [_b379.clone(), _b563.clone(), _b868.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=$0($1($3));return $4($2);}")).to_any();
+    let _b884: Any<A> = A::static_function(|_self, _args| {
+        let _b881: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))?;
+        Any::call(_b881.clone(), [A::frame(_self)[2].clone()].to_array().to_any())
+    }, 1, [_b379.clone(), _b564.clone(), _b868.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=$0($1($3));return $4($2);}")).to_any();
+    let _b908: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+        let _b900: Any<A> = A::static_function(|_self, _args| {
+            let _b3573717: Any<A> = _args.argument(0);
+            let mut _b3573718: Any<A> = _b3573717.clone();
+            let mut _b3573719: Any<A> = Nullish::Undefined.to_any();
+            '_loop900: loop {
+                let _b1686640: Any<A> = _b3573718.clone();
+                let _b890: Any<A> = (Any::dot(_b1686640.clone(), f64_any(0x0)).end())?;
+                let _b892: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::dot(_b890.clone(), string_any("tail")).end())?].to_array().to_any()))?;
+                if Any::<A>::to_boolean(&(strict_eq(_b892.clone(), Nullish::Null.to_any()))?) {
+                    let _b3573720: Any<A> = [(Any::dot(_b890.clone(), string_any("first")).end())?].to_array().to_any();
+                    _b3573719 = _b3573720.clone();
+                    break '_loop900;
                 } else {
-                    let _b3483505: Any<A> = [_b874.clone()].to_array().to_any();
-                    _b3483502 = _b3483505.clone();
-                    continue '_loop882;
+                    let _b3573721: Any<A> = [_b892.clone()].to_array().to_any();
+                    _b3573718 = _b3573721.clone();
+                    continue '_loop900;
                 }
             }
-            let _b1631771: Any<A> = _b3483503.clone();
-            Ok(_b1631771.clone())
+            let _b1686659: Any<A> = _b3573719.clone();
+            Ok(_b1686659.clone())
         }, 1, [A::frame(_self)[1].clone(), A::frame(_self)[2].clone()].to_array(), Some("($1)=>{const $2=$1;let $3=$2;let $4=undefined;L0:while(true){const $5=$3;const $6=$5[0];const $7=$0($6.tail);if($7===null){const $8=[$6.first];$4=$8;break L0;}else{const $9=[$7];$3=$9;continue L0;}}const $10=$4;return $10;}")).to_any();
-        Any::dot((Any::call(_b882.clone(), [[[(string_key("first"), A::frame(_self)[0].clone()), (string_key("tail"), _args.argument(0))].to_object().to_any()].to_array().to_any()].to_array().to_any()))?, f64_any(0x0)).end()
-    }, 1, [_args.argument(0), A::frame(_self)[0].clone(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=($4)=>{const $5=$4;let $6=$5;let $7=undefined;L0:while(true){const $8=$6;const $9=$8[0];const $10=$1($9.tail);if($10===null){const $11=[$9.first];$7=$11;break L0;}else{const $12=[$10];$6=$12;continue L0;}}const $13=$7;return $13;};return $3([{\"first\":$0,\"tail\":$2}])[0];}")).to_any()) }, 1, [_b635.clone(), runtime.clone()].to_array(), Some("($1)=>($2)=>{const $3=($4)=>{const $5=$4;let $6=$5;let $7=undefined;L0:while(true){const $8=$6;const $9=$8[0];const $10=$0($9.tail);if($10===null){const $11=[$9.first];$7=$11;break L0;}else{const $12=[$10];$6=$12;continue L0;}}const $13=$7;return $13;};return $3([{\"first\":$1,\"tail\":$2}])[0];}")).to_any();
-    let _b906: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-        let _b901: Any<A> = (Any::call(A::frame(_self)[0].clone(), [{
-            let _b898: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[2].clone()].to_array().to_any()))?;
-            (Any::call(_b898.clone(), [_args.argument(0)].to_array().to_any()))?
-        }].to_array().to_any()))?;
-        Any::call(_b901.clone(), [(Any::call(A::frame(_self)[3].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any())
-    }, 1, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone(), A::frame(_self)[3].clone()].to_array(), Some("($4)=>{const $5=$0((()=>{const $6=$1($2);return $6($4);})());return $5($3($4));}")).to_any()) }, 1, [_b367.clone(), _b866.clone(), _b890.clone(), runtime.clone()].to_array(), Some("($3)=>($4)=>{const $5=$0((()=>{const $6=$1($3);return $6($4);})());return $5($2($4));}")).to_any();
+        Any::dot((Any::call(_b900.clone(), [[[(string_key("first"), A::frame(_self)[0].clone()), (string_key("tail"), _args.argument(0))].to_object().to_any()].to_array().to_any()].to_array().to_any()))?, f64_any(0x0)).end()
+    }, 1, [_args.argument(0), A::frame(_self)[0].clone(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=($4)=>{const $5=$4;let $6=$5;let $7=undefined;L0:while(true){const $8=$6;const $9=$8[0];const $10=$1($9.tail);if($10===null){const $11=[$9.first];$7=$11;break L0;}else{const $12=[$10];$6=$12;continue L0;}}const $13=$7;return $13;};return $3([{\"first\":$0,\"tail\":$2}])[0];}")).to_any()) }, 1, [_b649.clone(), runtime.clone()].to_array(), Some("($1)=>($2)=>{const $3=($4)=>{const $5=$4;let $6=$5;let $7=undefined;L0:while(true){const $8=$6;const $9=$8[0];const $10=$0($9.tail);if($10===null){const $11=[$9.first];$7=$11;break L0;}else{const $12=[$10];$6=$12;continue L0;}}const $13=$7;return $13;};return $3([{\"first\":$1,\"tail\":$2}])[0];}")).to_any();
     let _b924: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-        let _b918: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [(Any::call(A::frame(_self)[2].clone(), [A::frame(_self)[3].clone()].to_array().to_any()))?].to_array().to_any()))?].to_array().to_any()))?;
-        Any::call(_b918.clone(), [(Any::call(A::frame(_self)[4].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any())
-    }, 1, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), A::frame(_self)[2].clone(), _args.argument(0), A::frame(_self)[3].clone(), A::frame(_self)[4].clone()].to_array(), Some("($5)=>{const $6=$0($1($2($3)));return $6($4($5));}")).to_any()) }, 1, [_b367.clone(), _b850.clone(), _b551.clone(), _b890.clone(), runtime.clone()].to_array(), Some("($4)=>($5)=>{const $6=$0($1($2($4)));return $6($3($5));}")).to_any();
-    let _b979: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-        let _b972: Any<A> = A::static_function(|_self, _args| {
-            let _b3483522: Any<A> = _args.argument(0);
-            let mut _b3483523: Any<A> = _b3483522.clone();
-            let mut _b3483524: Any<A> = Nullish::Undefined.to_any();
-            '_loop972: loop {
-                let _b1798072: Any<A> = _b3483523.clone();
-                let _b936: Any<A> = (Any::dot(_b1798072.clone(), f64_any(0x0)).end())?;
-                let _b937: Any<A> = (Any::dot(_b1798072.clone(), f64_any(0x3ff0000000000000)).end())?;
-                let _b938: Any<A> = (spread_array([spread_item(_b937.clone())?]))?;
-                let _b939: Any<A> = (Any::dot(_b938.clone(), f64_any(0x3ff0000000000000)).end())?;
-                let _b940: Any<A> = (Any::dot(_b938.clone(), f64_any(0x4000000000000000)).end())?;
-                if Any::<A>::to_boolean(&(strict_eq((Any::dot(_b938.clone(), f64_any(0x0)).end())?, string_any("done")))?) {
-                    let _b3483525: Any<A> = [[_b937.clone()].to_array().to_any()].to_array().to_any();
-                    _b3483524 = _b3483525.clone();
-                    break '_loop972;
-                } else { if Any::<A>::to_boolean(&(strict_ne((Any::dot(_b939.clone(), string_any("length")).end())?, f64_any(0x0)))?) {
-                    let _b3483526: Any<A> = [[(string_key("first"), [string_any("next"), _b939.clone()].to_array().to_any()), (string_key("tail"), (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone(), _b936.clone(), (Any::call(A::frame(_self)[2].clone(), [_b940.clone()].to_array().to_any()))?].to_array().to_any()))?)].to_object().to_any()].to_array().to_any();
-                    _b3483524 = _b3483526.clone();
-                    break '_loop972;
+        let _b919: Any<A> = (Any::call(A::frame(_self)[0].clone(), [{
+            let _b916: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[2].clone()].to_array().to_any()))?;
+            (Any::call(_b916.clone(), [_args.argument(0)].to_array().to_any()))?
+        }].to_array().to_any()))?;
+        Any::call(_b919.clone(), [(Any::call(A::frame(_self)[3].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any())
+    }, 1, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone(), A::frame(_self)[3].clone()].to_array(), Some("($4)=>{const $5=$0((()=>{const $6=$1($2);return $6($4);})());return $5($3($4));}")).to_any()) }, 1, [_b379.clone(), _b884.clone(), _b908.clone(), runtime.clone()].to_array(), Some("($3)=>($4)=>{const $5=$0((()=>{const $6=$1($3);return $6($4);})());return $5($2($4));}")).to_any();
+    let _b942: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+        let _b936: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [(Any::call(A::frame(_self)[2].clone(), [A::frame(_self)[3].clone()].to_array().to_any()))?].to_array().to_any()))?].to_array().to_any()))?;
+        Any::call(_b936.clone(), [(Any::call(A::frame(_self)[4].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any())
+    }, 1, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), A::frame(_self)[2].clone(), _args.argument(0), A::frame(_self)[3].clone(), A::frame(_self)[4].clone()].to_array(), Some("($5)=>{const $6=$0($1($2($3)));return $6($4($5));}")).to_any()) }, 1, [_b379.clone(), _b868.clone(), _b565.clone(), _b908.clone(), runtime.clone()].to_array(), Some("($4)=>($5)=>{const $6=$0($1($2($4)));return $6($3($5));}")).to_any();
+    let _b999: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+        let _b992: Any<A> = A::static_function(|_self, _args| {
+            let _b3573738: Any<A> = _args.argument(0);
+            let mut _b3573739: Any<A> = _b3573738.clone();
+            let mut _b3573740: Any<A> = Nullish::Undefined.to_any();
+            '_loop992: loop {
+                let _b1858864: Any<A> = _b3573739.clone();
+                let _b954: Any<A> = (Any::dot(_b1858864.clone(), f64_any(0x0)).end())?;
+                let _b955: Any<A> = (Any::dot(_b1858864.clone(), f64_any(0x3ff0000000000000)).end())?;
+                let _b958: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_b955, Constructor::Array))?) { _b955.clone() } else { (spread_array([spread_item(_b955.clone())?]))? };
+                let _b959: Any<A> = (Any::dot(_b958.clone(), f64_any(0x3ff0000000000000)).end())?;
+                let _b960: Any<A> = (Any::dot(_b958.clone(), f64_any(0x4000000000000000)).end())?;
+                if Any::<A>::to_boolean(&(strict_eq((Any::dot(_b958.clone(), f64_any(0x0)).end())?, string_any("done")))?) {
+                    let _b3573741: Any<A> = [[_b955.clone()].to_array().to_any()].to_array().to_any();
+                    _b3573740 = _b3573741.clone();
+                    break '_loop992;
+                } else { if Any::<A>::to_boolean(&(strict_ne((Any::dot(_b959.clone(), string_any("length")).end())?, f64_any(0x0)))?) {
+                    let _b3573742: Any<A> = [[(string_key("first"), [string_any("next"), _b959.clone()].to_array().to_any()), (string_key("tail"), (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone(), _b954.clone(), (Any::call(A::frame(_self)[2].clone(), [_b960.clone()].to_array().to_any()))?].to_array().to_any()))?)].to_object().to_any()].to_array().to_any();
+                    _b3573740 = _b3573742.clone();
+                    break '_loop992;
                 } else {
-                    let _b956: Any<A> = (Any::call(A::frame(_self)[3].clone(), [_b936.clone()].to_array().to_any()))?;
-                    if Any::<A>::to_boolean(&(strict_eq(_b956.clone(), Nullish::Null.to_any()))?) {
-                        let _b3483527: Any<A> = [[(Any::dot(A::frame(_self)[1].clone(), string_any("end")).end_call(&A::frame(_self)[4], || Ok([_b940.clone()].to_array().to_any())))?].to_array().to_any()].to_array().to_any();
-                        _b3483524 = _b3483527.clone();
-                        break '_loop972;
+                    let _b976: Any<A> = (Any::call(A::frame(_self)[3].clone(), [_b954.clone()].to_array().to_any()))?;
+                    if Any::<A>::to_boolean(&(strict_eq(_b976.clone(), Nullish::Null.to_any()))?) {
+                        let _b3573743: Any<A> = [[(Any::dot(A::frame(_self)[1].clone(), string_any("end")).end_call(&A::frame(_self)[4], || Ok([_b960.clone()].to_array().to_any())))?].to_array().to_any()].to_array().to_any();
+                        _b3573740 = _b3573743.clone();
+                        break '_loop992;
                     } else {
-                        let _b962: Any<A> = (Any::dot(A::frame(_self)[1].clone(), string_any("update")).end_call(&A::frame(_self)[4], || Ok([_b940.clone(), (Any::dot(_b956.clone(), string_any("first")).end())?].to_array().to_any())))?;
-                        let _b3483528: Any<A> = [(Any::dot(_b956.clone(), string_any("tail")).end())?, _b962.clone()].to_array().to_any();
-                        _b3483523 = _b3483528.clone();
-                        continue '_loop972;
+                        let _b982: Any<A> = (Any::dot(A::frame(_self)[1].clone(), string_any("update")).end_call(&A::frame(_self)[4], || Ok([_b960.clone(), (Any::dot(_b976.clone(), string_any("first")).end())?].to_array().to_any())))?;
+                        let _b3573744: Any<A> = [(Any::dot(_b976.clone(), string_any("tail")).end())?, _b982.clone()].to_array().to_any();
+                        _b3573739 = _b3573744.clone();
+                        continue '_loop992;
                     }
                 } }
             }
-            let _b1798091: Any<A> = _b3483524.clone();
-            Ok(_b1798091.clone())
-        }, 1, [A::frame(_self)[2].clone(), A::frame(_self)[3].clone(), A::frame(_self)[4].clone(), A::frame(_self)[5].clone(), A::frame(_self)[6].clone()].to_array(), Some("($4)=>{const $5=$4;let $6=$5;let $7=undefined;L0:while(true){const $8=$6;const $9=$8[0];const $10=$8[1];const $11=[...$10];const $12=$11[1];const $13=$11[2];if($11[0]===\"done\"){const $14=[[$10]];$7=$14;break L0;}else{if($12.length!==0){const $15=[{\"first\":[\"next\",$12],\"tail\":$0($1,$9,$2($13))}];$7=$15;break L0;}else{const $16=$3($9);if($16===null){const $17=[[$1.end($13)]];$7=$17;break L0;}else{const $18=$1.update($13,$16.first);const $19=[$16.tail,$18];$6=$19;continue L0;}}}}const $20=$7;return $20;}")).to_any();
-        Any::dot((Any::call(_b972.clone(), [[A::frame(_self)[0].clone(), A::frame(_self)[1].clone()].to_array().to_any()].to_array().to_any()))?, f64_any(0x0)).end()
-    }, 0, [_args.argument(1), _args.argument(2), Function::new(_self.clone()).to_any(), _args.argument(0), A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), A::frame(_self)[2].clone()].to_array(), Some("()=>{const $6=($7)=>{const $8=$7;let $9=$8;let $10=undefined;L0:while(true){const $11=$9;const $12=$11[0];const $13=$11[1];const $14=[...$13];const $15=$14[1];const $16=$14[2];if($14[0]===\"done\"){const $17=[[$13]];$10=$17;break L0;}else{if($15.length!==0){const $18=[{\"first\":[\"next\",$15],\"tail\":$2($3,$12,$4($16))}];$10=$18;break L0;}else{const $19=$5($12);if($19===null){const $20=[[$3.end($16)]];$10=$20;break L0;}else{const $21=$3.update($16,$19.first);const $22=[$19.tail,$21];$9=$22;continue L0;}}}}const $23=$10;return $23;};return $6([$0,$1])[0];}")).to_any()) }, 3, [_b552.clone(), _b635.clone(), runtime.clone()].to_array(), Some("(function $2($3,$4,$5){return ()=>{const $6=($7)=>{const $8=$7;let $9=$8;let $10=undefined;L0:while(true){const $11=$9;const $12=$11[0];const $13=$11[1];const $14=[...$13];const $15=$14[1];const $16=$14[2];if($14[0]===\"done\"){const $17=[[$13]];$10=$17;break L0;}else{if($15.length!==0){const $18=[{\"first\":[\"next\",$15],\"tail\":$2($3,$12,$0($16))}];$10=$18;break L0;}else{const $19=$1($12);if($19===null){const $20=[[$3.end($16)]];$10=$20;break L0;}else{const $21=$3.update($16,$19.first);const $22=[$19.tail,$21];$9=$22;continue L0;}}}}const $23=$10;return $23;};return $6([$4,$5])[0];};})")).to_any();
-    let _b988: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone(), _args.argument(0), (Any::dot(A::frame(_self)[1].clone(), string_any("init")).end())?].to_array().to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>$0($1,$2,$1.init)")).to_any()) }, 1, [_b979.clone(), runtime.clone()].to_array(), Some("($1)=>($2)=>$0($1,$2,$1.init)")).to_any();
-    let _b989: Any<A> = (Any::call(_b890.clone(), [Nullish::Null.to_any()].to_array().to_any()))?;
-    let _b1011: Any<A> = A::static_function(|_self, _args| {
-        let _b994: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
+            let _b1858883: Any<A> = _b3573740.clone();
+            Ok(_b1858883.clone())
+        }, 1, [A::frame(_self)[2].clone(), A::frame(_self)[3].clone(), A::frame(_self)[4].clone(), A::frame(_self)[5].clone(), A::frame(_self)[6].clone()].to_array(), Some("($4)=>{const $5=$4;let $6=$5;let $7=undefined;L0:while(true){const $8=$6;const $9=$8[0];const $10=$8[1];const $11=$10 instanceof Array?$10:[...$10];const $12=$11[1];const $13=$11[2];if($11[0]===\"done\"){const $14=[[$10]];$7=$14;break L0;}else{if($12.length!==0){const $15=[{\"first\":[\"next\",$12],\"tail\":$0($1,$9,$2($13))}];$7=$15;break L0;}else{const $16=$3($9);if($16===null){const $17=[[$1.end($13)]];$7=$17;break L0;}else{const $18=$1.update($13,$16.first);const $19=[$16.tail,$18];$6=$19;continue L0;}}}}const $20=$7;return $20;}")).to_any();
+        Any::dot((Any::call(_b992.clone(), [[A::frame(_self)[0].clone(), A::frame(_self)[1].clone()].to_array().to_any()].to_array().to_any()))?, f64_any(0x0)).end()
+    }, 0, [_args.argument(1), _args.argument(2), Function::new(_self.clone()).to_any(), _args.argument(0), A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), A::frame(_self)[2].clone()].to_array(), Some("()=>{const $6=($7)=>{const $8=$7;let $9=$8;let $10=undefined;L0:while(true){const $11=$9;const $12=$11[0];const $13=$11[1];const $14=$13 instanceof Array?$13:[...$13];const $15=$14[1];const $16=$14[2];if($14[0]===\"done\"){const $17=[[$13]];$10=$17;break L0;}else{if($15.length!==0){const $18=[{\"first\":[\"next\",$15],\"tail\":$2($3,$12,$4($16))}];$10=$18;break L0;}else{const $19=$5($12);if($19===null){const $20=[[$3.end($16)]];$10=$20;break L0;}else{const $21=$3.update($16,$19.first);const $22=[$19.tail,$21];$9=$22;continue L0;}}}}const $23=$10;return $23;};return $6([$0,$1])[0];}")).to_any()) }, 3, [_b566.clone(), _b649.clone(), runtime.clone()].to_array(), Some("(function $2($3,$4,$5){return ()=>{const $6=($7)=>{const $8=$7;let $9=$8;let $10=undefined;L0:while(true){const $11=$9;const $12=$11[0];const $13=$11[1];const $14=$13 instanceof Array?$13:[...$13];const $15=$14[1];const $16=$14[2];if($14[0]===\"done\"){const $17=[[$13]];$10=$17;break L0;}else{if($15.length!==0){const $18=[{\"first\":[\"next\",$15],\"tail\":$2($3,$12,$0($16))}];$10=$18;break L0;}else{const $19=$1($12);if($19===null){const $20=[[$3.end($16)]];$10=$20;break L0;}else{const $21=$3.update($16,$19.first);const $22=[$19.tail,$21];$9=$22;continue L0;}}}}const $23=$10;return $23;};return $6([$4,$5])[0];};})")).to_any();
+    let _b1008: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone(), _args.argument(0), (Any::dot(A::frame(_self)[1].clone(), string_any("init")).end())?].to_array().to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>$0($1,$2,$1.init)")).to_any()) }, 1, [_b999.clone(), runtime.clone()].to_array(), Some("($1)=>($2)=>$0($1,$2,$1.init)")).to_any();
+    let _b1009: Any<A> = (Any::call(_b908.clone(), [Nullish::Null.to_any()].to_array().to_any()))?;
+    let _b1033: Any<A> = A::static_function(|_self, _args| {
+        let _b1014: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
         Ok(A::static_function(|_self, _args| {
-            let _b1003: Any<A> = (spread_array([spread_item((Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [(Any::call(A::frame(_self)[2].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))?].to_array().to_any()))?)?]))?;
-            let _b1004: Any<A> = (Any::dot(_b1003.clone(), f64_any(0x0)).end())?;
-            let _b1005: Any<A> = (Any::dot(_b1003.clone(), f64_any(0x4000000000000000)).end())?;
-            let _b3428416: Any<A> = (Any::call(A::frame(_self)[3].clone(), [(strict_eq(_b1004.clone(), string_any("done")))?].to_array().to_any()))?;
-            Ok(_b1005.clone())
-        }, 1, [A::frame(_self)[1].clone(), A::frame(_self)[2].clone(), _b994.clone(), A::frame(_self)[3].clone(), A::frame(_self)[4].clone()].to_array(), Some("($4)=>{const $5=[...$0($1($2($4)))];const $6=$5[0];const $7=$5[2];const $8=$3($6===\"done\");return $7;}")).to_any())
-    }, 1, [_b988.clone(), _b554.clone(), _b989.clone(), _b208.clone(), runtime.clone()].to_array(), Some("($4)=>{const $5=$0($4);return ($6)=>{const $7=[...$1($2($5($6)))];const $8=$7[0];const $9=$7[2];const $10=$3($8===\"done\");return $9;};}")).to_any();
-    let _b1012: Any<A> = (Any::call(_b553.clone(), [Nullish::Null.to_any()].to_array().to_any()))?;
-    let _b1039: Any<A> = A::static_function(|_self, _args| {
-        let _b1014: Any<A> = (Any::dot(_args.argument(0), string_any("update")).end())?;
-        let _b1015: Any<A> = (Any::dot(_args.argument(0), string_any("end")).end())?;
+            let _b1022: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [(Any::call(A::frame(_self)[2].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))?].to_array().to_any()))?;
+            let _b1025: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_b1022, Constructor::Array))?) { _b1022.clone() } else { (spread_array([spread_item(_b1022.clone())?]))? };
+            let _b1026: Any<A> = (Any::dot(_b1025.clone(), f64_any(0x0)).end())?;
+            let _b1027: Any<A> = (Any::dot(_b1025.clone(), f64_any(0x4000000000000000)).end())?;
+            let _b3518492: Any<A> = (Any::call(A::frame(_self)[3].clone(), [(strict_eq(_b1026.clone(), string_any("done")))?].to_array().to_any()))?;
+            Ok(_b1027.clone())
+        }, 1, [A::frame(_self)[1].clone(), A::frame(_self)[2].clone(), _b1014.clone(), A::frame(_self)[3].clone(), A::frame(_self)[4].clone()].to_array(), Some("($4)=>{const $5=$0($1($2($4)));const $6=$5 instanceof Array?$5:[...$5];const $7=$6[0];const $8=$6[2];const $9=$3($7===\"done\");return $8;}")).to_any())
+    }, 1, [_b1008.clone(), _b568.clone(), _b1009.clone(), _b218.clone(), runtime.clone()].to_array(), Some("($4)=>{const $5=$0($4);return ($6)=>{const $7=$1($2($5($6)));const $8=$7 instanceof Array?$7:[...$7];const $9=$8[0];const $10=$8[2];const $11=$3($9===\"done\");return $10;};}")).to_any();
+    let _b1034: Any<A> = (Any::call(_b567.clone(), [Nullish::Null.to_any()].to_array().to_any()))?;
+    let _b1061: Any<A> = A::static_function(|_self, _args| {
+        let _b1036: Any<A> = (Any::dot(_args.argument(0), string_any("update")).end())?;
+        let _b1037: Any<A> = (Any::dot(_args.argument(0), string_any("end")).end())?;
         Ok([(string_key("init"), (Any::call(A::frame(_self)[0].clone(), [(Any::dot(_args.argument(0), string_any("init")).end())?].to_array().to_any()))?), (string_key("update"), A::static_function(|_self, _args| {
-            let _b1023: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(1), _args.argument(0)].to_array().to_any()))?;
-            if Any::<A>::to_boolean(&(strict_eq(_b1023.clone(), Nullish::Null.to_any()))?) { Ok(A::frame(_self)[1].clone()) } else { Any::call(A::frame(_self)[2].clone(), [_b1023.clone()].to_array().to_any()) }
-        }, 2, [_b1014.clone(), A::frame(_self)[1].clone(), A::frame(_self)[0].clone(), A::frame(_self)[3].clone()].to_array(), Some("($3,$4)=>{const $5=$0($4,$3);return $5===null?$1:$2($5);}")).to_any()), (string_key("end"), A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [A::frame(_self)[2].clone(), _b1015.clone(), A::frame(_self)[3].clone()].to_array(), Some("($2)=>$0($1($2))")).to_any())].to_object().to_any())
-    }, 1, [_b552.clone(), _b1012.clone(), _b553.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=$3.update;const $5=$3.end;return {\"init\":$0($3.init),\"update\":($6,$7)=>{const $8=$4($7,$6);return $8===null?$1:$0($8);},\"end\":($9)=>$2($5($9))};}")).to_any();
-    let _b1045: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [_b1011.clone(), _b1039.clone(), runtime.clone()].to_array(), Some("($2)=>$0($1($2))")).to_any();
-    let _b1071: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-        let _b1052: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
-        if Any::<A>::to_boolean(&(strict_eq(_b1052.clone(), Nullish::Null.to_any()))?) { Ok(Nullish::Null.to_any()) } else { if Any::<A>::to_boolean(&(Any::instanceof_(&_b1052, Constructor::Array))?) { Ok([(Any::dot(_b1052.clone(), string_any("length")).end())?].to_array().to_any()) } else {
-            let _b1059: Any<A> = (Any::call(A::frame(_self)[2].clone(), [(Any::dot(_b1052.clone(), string_any("tail")).end())?].to_array().to_any()))?;
-            if Any::<A>::to_boolean(&(Any::call(A::frame(_self)[3].clone(), [_b1052.clone(), string_any("first")].to_array().to_any()))?) { Ok([(string_key("first"), f64_any(0x3ff0000000000000)), (string_key("tail"), _b1059.clone())].to_object().to_any()) } else { Ok([(string_key("head"), (Any::call(A::frame(_self)[2].clone(), [(Any::dot(_b1052.clone(), string_any("head")).end())?].to_array().to_any()))?), (string_key("tail"), _b1059.clone())].to_object().to_any()) }
+            let _b1045: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(1), _args.argument(0)].to_array().to_any()))?;
+            if Any::<A>::to_boolean(&(strict_eq(_b1045.clone(), Nullish::Null.to_any()))?) { Ok(A::frame(_self)[1].clone()) } else { Any::call(A::frame(_self)[2].clone(), [_b1045.clone()].to_array().to_any()) }
+        }, 2, [_b1036.clone(), A::frame(_self)[1].clone(), A::frame(_self)[0].clone(), A::frame(_self)[3].clone()].to_array(), Some("($3,$4)=>{const $5=$0($4,$3);return $5===null?$1:$2($5);}")).to_any()), (string_key("end"), A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [A::frame(_self)[2].clone(), _b1037.clone(), A::frame(_self)[3].clone()].to_array(), Some("($2)=>$0($1($2))")).to_any())].to_object().to_any())
+    }, 1, [_b566.clone(), _b1034.clone(), _b567.clone(), runtime.clone()].to_array(), Some("($3)=>{const $4=$3.update;const $5=$3.end;return {\"init\":$0($3.init),\"update\":($6,$7)=>{const $8=$4($7,$6);return $8===null?$1:$0($8);},\"end\":($9)=>$2($5($9))};}")).to_any();
+    let _b1067: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [_b1033.clone(), _b1061.clone(), runtime.clone()].to_array(), Some("($2)=>$0($1($2))")).to_any();
+    let _b1093: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+        let _b1074: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
+        if Any::<A>::to_boolean(&(strict_eq(_b1074.clone(), Nullish::Null.to_any()))?) { Ok(Nullish::Null.to_any()) } else { if Any::<A>::to_boolean(&(Any::instanceof_(&_b1074, Constructor::Array))?) { Ok([(Any::dot(_b1074.clone(), string_any("length")).end())?].to_array().to_any()) } else {
+            let _b1081: Any<A> = (Any::call(A::frame(_self)[2].clone(), [(Any::dot(_b1074.clone(), string_any("tail")).end())?].to_array().to_any()))?;
+            if Any::<A>::to_boolean(&(Any::call(A::frame(_self)[3].clone(), [_b1074.clone(), string_any("first")].to_array().to_any()))?) { Ok([(string_key("first"), f64_any(0x3ff0000000000000)), (string_key("tail"), _b1081.clone())].to_object().to_any()) } else { Ok([(string_key("head"), (Any::call(A::frame(_self)[2].clone(), [(Any::dot(_b1074.clone(), string_any("head")).end())?].to_array().to_any()))?), (string_key("tail"), _b1081.clone())].to_object().to_any()) }
         } }
-    }, 0, [A::frame(_self)[0].clone(), _args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone(), A::frame(_self)[2].clone()].to_array(), Some("()=>{const $4=$0($1);return $4===null?null:$4 instanceof Array?[$4.length]:(()=>{const $5=$2($4.tail);return $3($4,\"first\")?{\"first\":1,\"tail\":$5}:{\"head\":$2($4.head),\"tail\":$5};})();}")).to_any()) }, 1, [_b562.clone(), _b104.clone(), runtime.clone()].to_array(), Some("(function $2($3){return ()=>{const $4=$0($3);return $4===null?null:$4 instanceof Array?[$4.length]:(()=>{const $5=$2($4.tail);return $1($4,\"first\")?{\"first\":1,\"tail\":$5}:{\"head\":$2($4.head),\"tail\":$5};})();};})")).to_any();
-    let _b1072: Any<A> = (Any::call(_b924.clone(), [_b546.clone()].to_array().to_any()))?;
-    let _b1073: Any<A> = (Any::call(_b1072.clone(), [f64_any(0x0)].to_array().to_any()))?;
-    let _b1079: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [_b1073.clone(), _b1071.clone(), runtime.clone()].to_array(), Some("($2)=>$0($1($2))")).to_any();
-    let _b1098: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-        let _b1086: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
-        if Any::<A>::to_boolean(&(strict_eq(_b1086.clone(), Nullish::Null.to_any()))?) { Ok(Nullish::Null.to_any()) } else { Ok([(string_key("first"), (Any::dot(_b1086.clone(), string_any("first")).end())?), (string_key("tail"), {
-            let _b1091: Any<A> = (Any::call(A::frame(_self)[2].clone(), [(Any::dot(_b1086.clone(), string_any("tail")).end())?].to_array().to_any()))?;
-            (Any::call(_b1091.clone(), [(Any::call(A::frame(_self)[3].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?].to_array().to_any()))?
+    }, 0, [A::frame(_self)[0].clone(), _args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone(), A::frame(_self)[2].clone()].to_array(), Some("()=>{const $4=$0($1);return $4===null?null:$4 instanceof Array?[$4.length]:(()=>{const $5=$2($4.tail);return $3($4,\"first\")?{\"first\":1,\"tail\":$5}:{\"head\":$2($4.head),\"tail\":$5};})();}")).to_any()) }, 1, [_b576.clone(), _b108.clone(), runtime.clone()].to_array(), Some("(function $2($3){return ()=>{const $4=$0($3);return $4===null?null:$4 instanceof Array?[$4.length]:(()=>{const $5=$2($4.tail);return $1($4,\"first\")?{\"first\":1,\"tail\":$5}:{\"head\":$2($4.head),\"tail\":$5};})();};})")).to_any();
+    let _b1094: Any<A> = (Any::call(_b942.clone(), [_b560.clone()].to_array().to_any()))?;
+    let _b1095: Any<A> = (Any::call(_b1094.clone(), [f64_any(0x0)].to_array().to_any()))?;
+    let _b1101: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [_b1095.clone(), _b1093.clone(), runtime.clone()].to_array(), Some("($2)=>$0($1($2))")).to_any();
+    let _b1120: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+        let _b1108: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
+        if Any::<A>::to_boolean(&(strict_eq(_b1108.clone(), Nullish::Null.to_any()))?) { Ok(Nullish::Null.to_any()) } else { Ok([(string_key("first"), (Any::dot(_b1108.clone(), string_any("first")).end())?), (string_key("tail"), {
+            let _b1113: Any<A> = (Any::call(A::frame(_self)[2].clone(), [(Any::dot(_b1108.clone(), string_any("tail")).end())?].to_array().to_any()))?;
+            (Any::call(_b1113.clone(), [(Any::call(A::frame(_self)[3].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?].to_array().to_any()))?
         })].to_object().to_any()) }
-    }, 0, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone(), Function::new(_self.clone()).to_any(), A::frame(_self)[2].clone()].to_array(), Some("()=>{const $4=$0($1);return $4===null?null:{\"first\":$4.first,\"tail\":(()=>{const $5=$2($4.tail);return $5($3($1));})()};}")).to_any()) }, 1, [_b635.clone(), _b588.clone(), runtime.clone()].to_array(), Some("(function $2($3){return ()=>{const $4=$0($3);return $4===null?null:{\"first\":$4.first,\"tail\":(()=>{const $5=$1($4.tail);return $5($2($3));})()};};})")).to_any();
-    let _b1113: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::lt(f64_any(0x0), A::frame(_self)[0].clone()))?) {
-        let _b1106: Any<A> = (Any::call(A::frame(_self)[1].clone(), [(A::frame(_self)[0].clone() - f64_any(0x3ff0000000000000))?].to_array().to_any()))?;
-        Any::call(_b1106.clone(), [(Any::dot(_args.argument(0), string_any("tail")).end())?].to_array().to_any())
-    } else { Ok(_args.argument(0)) } }, 1, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>0<$0?(()=>{const $3=$1($0-1);return $3($2.tail);})():$2")).to_any()].to_array().to_any()) }, 1, [_b650.clone(), runtime.clone()].to_array(), Some("(function $1($2){return $0(($3)=>0<$2?(()=>{const $4=$1($2-1);return $4($3.tail);})():$3);})")).to_any();
-    let _b1128: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::call(A::frame(_self)[0].clone(), [(Any::dot(_args.argument(0), string_any("first")).end())?].to_array().to_any()))?) {
-        let _b1122: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[0].clone()].to_array().to_any()))?;
-        Any::call(_b1122.clone(), [(Any::dot(_args.argument(0), string_any("tail")).end())?].to_array().to_any())
-    } else { Ok(_args.argument(0)) } }, 1, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>$0($2.first)?(()=>{const $3=$1($0);return $3($2.tail);})():$2")).to_any()].to_array().to_any()) }, 1, [_b650.clone(), runtime.clone()].to_array(), Some("(function $1($2){return $0(($3)=>$2($3.first)?(()=>{const $4=$1($2);return $4($3.tail);})():$3);})")).to_any();
-    let _b1134: Any<A> = A::static_function(|_self, _args| { Ok([[_args.argument(1), _args.argument(0)].to_array().to_any(), (_args.argument(1) + f64_any(0x3ff0000000000000))?].to_array().to_any()) }, 2, [runtime.clone()].to_array(), Some("($0,$1)=>[[$1,$0],$1+1]")).to_any();
-    let _b1196: Any<A> = A::static_function(|_self, _args| {
-        let _b1183: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-            let _b1160: Any<A> = (spread_array([spread_item([(Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?, (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[2].clone()].to_array().to_any()))?].to_array().to_any())?]))?;
-            let _b1161: Any<A> = (Any::dot(_b1160.clone(), f64_any(0x0)).end())?;
-            let _b1162: Any<A> = (Any::dot(_b1160.clone(), f64_any(0x3ff0000000000000)).end())?;
-            let _b1163: Any<A> = (strict_eq(_b1161.clone(), Nullish::Null.to_any()))?;
-            if Any::<A>::to_boolean(&if Any::<A>::to_boolean(&_b1163) { _b1163.clone() } else { (strict_eq(_b1162.clone(), Nullish::Null.to_any()))? }) { Ok([(string_key("first"), (strict_eq(_b1161.clone(), _b1162.clone()))?), (string_key("tail"), Nullish::Null.to_any())].to_object().to_any()) } else { Ok([(string_key("first"), {
-                let _b1170: Any<A> = (Any::call(A::frame(_self)[3].clone(), [(Any::dot(_b1161.clone(), string_any("first")).end())?].to_array().to_any()))?;
-                (Any::call(_b1170.clone(), [(Any::dot(_b1162.clone(), string_any("first")).end())?].to_array().to_any()))?
+    }, 0, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone(), Function::new(_self.clone()).to_any(), A::frame(_self)[2].clone()].to_array(), Some("()=>{const $4=$0($1);return $4===null?null:{\"first\":$4.first,\"tail\":(()=>{const $5=$2($4.tail);return $5($3($1));})()};}")).to_any()) }, 1, [_b649.clone(), _b602.clone(), runtime.clone()].to_array(), Some("(function $2($3){return ()=>{const $4=$0($3);return $4===null?null:{\"first\":$4.first,\"tail\":(()=>{const $5=$1($4.tail);return $5($2($3));})()};};})")).to_any();
+    let _b1135: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::lt(f64_any(0x0), A::frame(_self)[0].clone()))?) {
+        let _b1128: Any<A> = (Any::call(A::frame(_self)[1].clone(), [(A::frame(_self)[0].clone() - f64_any(0x3ff0000000000000))?].to_array().to_any()))?;
+        Any::call(_b1128.clone(), [(Any::dot(_args.argument(0), string_any("tail")).end())?].to_array().to_any())
+    } else { Ok(_args.argument(0)) } }, 1, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>0<$0?(()=>{const $3=$1($0-1);return $3($2.tail);})():$2")).to_any()].to_array().to_any()) }, 1, [_b664.clone(), runtime.clone()].to_array(), Some("(function $1($2){return $0(($3)=>0<$2?(()=>{const $4=$1($2-1);return $4($3.tail);})():$3);})")).to_any();
+    let _b1150: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::call(A::frame(_self)[0].clone(), [(Any::dot(_args.argument(0), string_any("first")).end())?].to_array().to_any()))?) {
+        let _b1144: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[0].clone()].to_array().to_any()))?;
+        Any::call(_b1144.clone(), [(Any::dot(_args.argument(0), string_any("tail")).end())?].to_array().to_any())
+    } else { Ok(_args.argument(0)) } }, 1, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>$0($2.first)?(()=>{const $3=$1($0);return $3($2.tail);})():$2")).to_any()].to_array().to_any()) }, 1, [_b664.clone(), runtime.clone()].to_array(), Some("(function $1($2){return $0(($3)=>$2($3.first)?(()=>{const $4=$1($2);return $4($3.tail);})():$3);})")).to_any();
+    let _b1156: Any<A> = A::static_function(|_self, _args| { Ok([[_args.argument(1), _args.argument(0)].to_array().to_any(), (_args.argument(1) + f64_any(0x3ff0000000000000))?].to_array().to_any()) }, 2, [runtime.clone()].to_array(), Some("($0,$1)=>[[$1,$0],$1+1]")).to_any();
+    let _b1220: Any<A> = A::static_function(|_self, _args| {
+        let _b1207: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+            let _b1181: Any<A> = [(Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?, (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[2].clone()].to_array().to_any()))?].to_array().to_any();
+            let _b1184: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_b1181, Constructor::Array))?) { _b1181.clone() } else { (spread_array([spread_item(_b1181.clone())?]))? };
+            let _b1185: Any<A> = (Any::dot(_b1184.clone(), f64_any(0x0)).end())?;
+            let _b1186: Any<A> = (Any::dot(_b1184.clone(), f64_any(0x3ff0000000000000)).end())?;
+            let _b1187: Any<A> = (strict_eq(_b1185.clone(), Nullish::Null.to_any()))?;
+            if Any::<A>::to_boolean(&if Any::<A>::to_boolean(&_b1187) { _b1187.clone() } else { (strict_eq(_b1186.clone(), Nullish::Null.to_any()))? }) { Ok([(string_key("first"), (strict_eq(_b1185.clone(), _b1186.clone()))?), (string_key("tail"), Nullish::Null.to_any())].to_object().to_any()) } else { Ok([(string_key("first"), {
+                let _b1194: Any<A> = (Any::call(A::frame(_self)[3].clone(), [(Any::dot(_b1185.clone(), string_any("first")).end())?].to_array().to_any()))?;
+                (Any::call(_b1194.clone(), [(Any::dot(_b1186.clone(), string_any("first")).end())?].to_array().to_any()))?
             }), (string_key("tail"), {
-                let _b1175: Any<A> = (Any::call(A::frame(_self)[4].clone(), [(Any::dot(_b1161.clone(), string_any("tail")).end())?].to_array().to_any()))?;
-                (Any::call(_b1175.clone(), [(Any::dot(_b1162.clone(), string_any("tail")).end())?].to_array().to_any()))?
+                let _b1199: Any<A> = (Any::call(A::frame(_self)[4].clone(), [(Any::dot(_b1185.clone(), string_any("tail")).end())?].to_array().to_any()))?;
+                (Any::call(_b1199.clone(), [(Any::dot(_b1186.clone(), string_any("tail")).end())?].to_array().to_any()))?
             })].to_object().to_any()) }
-        }, 0, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone(), A::frame(_self)[3].clone(), A::frame(_self)[4].clone()].to_array(), Some("()=>{const $5=[...[$0($1),$0($2)]];const $6=$5[0];const $7=$5[1];const $8=$6===null;return ($8?$8:$7===null)?{\"first\":$6===$7,\"tail\":null}:{\"first\":(()=>{const $9=$3($6.first);return $9($7.first);})(),\"tail\":(()=>{const $10=$4($6.tail);return $10($7.tail);})()};}")).to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone(), Function::new(_self.clone()).to_any(), A::frame(_self)[2].clone()].to_array(), Some("($4)=>()=>{const $5=[...[$0($1),$0($4)]];const $6=$5[0];const $7=$5[1];const $8=$6===null;return ($8?$8:$7===null)?{\"first\":$6===$7,\"tail\":null}:{\"first\":(()=>{const $9=$2($6.first);return $9($7.first);})(),\"tail\":(()=>{const $10=$3($6.tail);return $10($7.tail);})()};}")).to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[2].clone()].to_array(), Some("(function $2($3){return ($4)=>()=>{const $5=[...[$0($3),$0($4)]];const $6=$5[0];const $7=$5[1];const $8=$6===null;return ($8?$8:$7===null)?{\"first\":$6===$7,\"tail\":null}:{\"first\":(()=>{const $9=$1($6.first);return $9($7.first);})(),\"tail\":(()=>{const $10=$2($6.tail);return $10($7.tail);})()};};})")).to_any();
+        }, 0, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone(), A::frame(_self)[3].clone(), A::frame(_self)[4].clone()].to_array(), Some("()=>{const $5=[$0($1),$0($2)];const $6=$5 instanceof Array?$5:[...$5];const $7=$6[0];const $8=$6[1];const $9=$7===null;return ($9?$9:$8===null)?{\"first\":$7===$8,\"tail\":null}:{\"first\":(()=>{const $10=$3($7.first);return $10($8.first);})(),\"tail\":(()=>{const $11=$4($7.tail);return $11($8.tail);})()};}")).to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone(), Function::new(_self.clone()).to_any(), A::frame(_self)[2].clone()].to_array(), Some("($4)=>()=>{const $5=[$0($1),$0($4)];const $6=$5 instanceof Array?$5:[...$5];const $7=$6[0];const $8=$6[1];const $9=$7===null;return ($9?$9:$8===null)?{\"first\":$7===$8,\"tail\":null}:{\"first\":(()=>{const $10=$2($7.first);return $10($8.first);})(),\"tail\":(()=>{const $11=$3($7.tail);return $11($8.tail);})()};}")).to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[2].clone()].to_array(), Some("(function $2($3){return ($4)=>()=>{const $5=[$0($3),$0($4)];const $6=$5 instanceof Array?$5:[...$5];const $7=$6[0];const $8=$6[1];const $9=$7===null;return ($9?$9:$8===null)?{\"first\":$7===$8,\"tail\":null}:{\"first\":(()=>{const $10=$1($7.first);return $10($8.first);})(),\"tail\":(()=>{const $11=$2($7.tail);return $11($8.tail);})()};};})")).to_any();
         Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [{
-            let _b1190: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[2].clone()].to_array().to_any()))?;
-            (Any::call(_b1190.clone(), [_args.argument(0)].to_array().to_any()))?
-        }].to_array().to_any()) }, 1, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone()].to_array(), Some("($3)=>$0((()=>{const $4=$1($2);return $4($3);})())")).to_any()) }, 1, [A::frame(_self)[1].clone(), _b1183.clone(), A::frame(_self)[2].clone()].to_array(), Some("($2)=>($3)=>$0((()=>{const $4=$1($2);return $4($3);})())")).to_any())
-    }, 1, [_b635.clone(), _b805.clone(), runtime.clone()].to_array(), Some("($2)=>{const $3=(function $4($5){return ($6)=>()=>{const $7=[...[$0($5),$0($6)]];const $8=$7[0];const $9=$7[1];const $10=$8===null;return ($10?$10:$9===null)?{\"first\":$8===$9,\"tail\":null}:{\"first\":(()=>{const $11=$2($8.first);return $11($9.first);})(),\"tail\":(()=>{const $12=$4($8.tail);return $12($9.tail);})()};};});return ($13)=>($14)=>$1((()=>{const $15=$3($13);return $15($14);})());}")).to_any();
-    let _b1236: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-        let _b1211: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
-        if Any::<A>::to_boolean(&(strict_eq(_b1211.clone(), Nullish::Null.to_any()))?) { Ok([A::frame(_self)[2].clone()].to_array().to_any()) } else {
-            let _b1216: Any<A> = (Any::call(A::frame(_self)[3].clone(), [A::frame(_self)[2].clone()].to_array().to_any()))?;
-            let _b1218: Any<A> = (Any::call(_b1216.clone(), [(Any::dot(_b1211.clone(), string_any("first")).end())?].to_array().to_any()))?;
-            if Any::<A>::to_boolean(&(strict_eq(_b1218.clone(), Nullish::Null.to_any()))?) { Ok([(string_key("first"), A::frame(_self)[2].clone()), (string_key("tail"), {
-                let _b1223: Any<A> = {
-                    let _b1221: Any<A> = (Any::call(A::frame(_self)[4].clone(), [A::frame(_self)[3].clone()].to_array().to_any()))?;
-                    (Any::call(_b1221.clone(), [(Any::dot(_b1211.clone(), string_any("first")).end())?].to_array().to_any()))?
+            let _b1214: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[2].clone()].to_array().to_any()))?;
+            (Any::call(_b1214.clone(), [_args.argument(0)].to_array().to_any()))?
+        }].to_array().to_any()) }, 1, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone()].to_array(), Some("($3)=>$0((()=>{const $4=$1($2);return $4($3);})())")).to_any()) }, 1, [A::frame(_self)[1].clone(), _b1207.clone(), A::frame(_self)[2].clone()].to_array(), Some("($2)=>($3)=>$0((()=>{const $4=$1($2);return $4($3);})())")).to_any())
+    }, 1, [_b649.clone(), _b821.clone(), runtime.clone()].to_array(), Some("($2)=>{const $3=(function $4($5){return ($6)=>()=>{const $7=[$0($5),$0($6)];const $8=$7 instanceof Array?$7:[...$7];const $9=$8[0];const $10=$8[1];const $11=$9===null;return ($11?$11:$10===null)?{\"first\":$9===$10,\"tail\":null}:{\"first\":(()=>{const $12=$2($9.first);return $12($10.first);})(),\"tail\":(()=>{const $13=$4($9.tail);return $13($10.tail);})()};};});return ($14)=>($15)=>$1((()=>{const $16=$3($14);return $16($15);})());}")).to_any();
+    let _b1260: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+        let _b1235: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
+        if Any::<A>::to_boolean(&(strict_eq(_b1235.clone(), Nullish::Null.to_any()))?) { Ok([A::frame(_self)[2].clone()].to_array().to_any()) } else {
+            let _b1240: Any<A> = (Any::call(A::frame(_self)[3].clone(), [A::frame(_self)[2].clone()].to_array().to_any()))?;
+            let _b1242: Any<A> = (Any::call(_b1240.clone(), [(Any::dot(_b1235.clone(), string_any("first")).end())?].to_array().to_any()))?;
+            if Any::<A>::to_boolean(&(strict_eq(_b1242.clone(), Nullish::Null.to_any()))?) { Ok([(string_key("first"), A::frame(_self)[2].clone()), (string_key("tail"), {
+                let _b1247: Any<A> = {
+                    let _b1245: Any<A> = (Any::call(A::frame(_self)[4].clone(), [A::frame(_self)[3].clone()].to_array().to_any()))?;
+                    (Any::call(_b1245.clone(), [(Any::dot(_b1235.clone(), string_any("first")).end())?].to_array().to_any()))?
                 };
-                (Any::call(_b1223.clone(), [(Any::dot(_b1211.clone(), string_any("tail")).end())?].to_array().to_any()))?
+                (Any::call(_b1247.clone(), [(Any::dot(_b1235.clone(), string_any("tail")).end())?].to_array().to_any()))?
             })].to_object().to_any()) } else {
-                let _b1227: Any<A> = (Any::call(A::frame(_self)[4].clone(), [A::frame(_self)[3].clone()].to_array().to_any()))?;
-                let _b1228: Any<A> = (Any::call(_b1227.clone(), [_b1218.clone()].to_array().to_any()))?;
-                Any::call(_b1228.clone(), [(Any::dot(_b1211.clone(), string_any("tail")).end())?].to_array().to_any())
+                let _b1251: Any<A> = (Any::call(A::frame(_self)[4].clone(), [A::frame(_self)[3].clone()].to_array().to_any()))?;
+                let _b1252: Any<A> = (Any::call(_b1251.clone(), [_b1242.clone()].to_array().to_any()))?;
+                Any::call(_b1252.clone(), [(Any::dot(_b1235.clone(), string_any("tail")).end())?].to_array().to_any())
             }
         }
-    }, 0, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone(), A::frame(_self)[2].clone(), A::frame(_self)[3].clone(), A::frame(_self)[4].clone()].to_array(), Some("()=>{const $5=$0($1);return $5===null?[$2]:(()=>{const $6=$3($2);const $7=$6($5.first);return $7===null?{\"first\":$2,\"tail\":(()=>{const $8=(()=>{const $9=$4($3);return $9($5.first);})();return $8($5.tail);})()}:(()=>{const $10=$4($3);const $11=$10($7);return $11($5.tail);})();})();}")).to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone(), A::frame(_self)[2].clone(), A::frame(_self)[3].clone()].to_array(), Some("($4)=>()=>{const $5=$0($4);return $5===null?[$1]:(()=>{const $6=$2($1);const $7=$6($5.first);return $7===null?{\"first\":$1,\"tail\":(()=>{const $8=(()=>{const $9=$3($2);return $9($5.first);})();return $8($5.tail);})()}:(()=>{const $10=$3($2);const $11=$10($7);return $11($5.tail);})();})();}")).to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($3)=>($4)=>()=>{const $5=$0($4);return $5===null?[$3]:(()=>{const $6=$1($3);const $7=$6($5.first);return $7===null?{\"first\":$3,\"tail\":(()=>{const $8=(()=>{const $9=$2($1);return $9($5.first);})();return $8($5.tail);})()}:(()=>{const $10=$2($1);const $11=$10($7);return $11($5.tail);})();})();}")).to_any()) }, 1, [_b635.clone(), runtime.clone()].to_array(), Some("(function $1($2){return ($3)=>($4)=>()=>{const $5=$0($4);return $5===null?[$3]:(()=>{const $6=$2($3);const $7=$6($5.first);return $7===null?{\"first\":$3,\"tail\":(()=>{const $8=(()=>{const $9=$1($2);return $9($5.first);})();return $8($5.tail);})()}:(()=>{const $10=$1($2);const $11=$10($7);return $11($5.tail);})();})();};})")).to_any();
-    let _b1278: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| {
-        let _b1265: Any<A> = (Any::dot(_args.argument(0), string_any("first")).end())?;
-        let _b1266: Any<A> = (Any::dot(_args.argument(0), string_any("tail")).end())?;
-        if Any::<A>::to_boolean(&(Any::lt(f64_any(0x0), A::frame(_self)[0].clone()))?) { Ok([(string_key("first"), _b1265.clone()), (string_key("tail"), {
-            let _b1271: Any<A> = (Any::call(A::frame(_self)[1].clone(), [(A::frame(_self)[0].clone() - f64_any(0x3ff0000000000000))?].to_array().to_any()))?;
-            (Any::call(_b1271.clone(), [_b1266.clone()].to_array().to_any()))?
+    }, 0, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone(), A::frame(_self)[2].clone(), A::frame(_self)[3].clone(), A::frame(_self)[4].clone()].to_array(), Some("()=>{const $5=$0($1);return $5===null?[$2]:(()=>{const $6=$3($2);const $7=$6($5.first);return $7===null?{\"first\":$2,\"tail\":(()=>{const $8=(()=>{const $9=$4($3);return $9($5.first);})();return $8($5.tail);})()}:(()=>{const $10=$4($3);const $11=$10($7);return $11($5.tail);})();})();}")).to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone(), A::frame(_self)[2].clone(), A::frame(_self)[3].clone()].to_array(), Some("($4)=>()=>{const $5=$0($4);return $5===null?[$1]:(()=>{const $6=$2($1);const $7=$6($5.first);return $7===null?{\"first\":$1,\"tail\":(()=>{const $8=(()=>{const $9=$3($2);return $9($5.first);})();return $8($5.tail);})()}:(()=>{const $10=$3($2);const $11=$10($7);return $11($5.tail);})();})();}")).to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($3)=>($4)=>()=>{const $5=$0($4);return $5===null?[$3]:(()=>{const $6=$1($3);const $7=$6($5.first);return $7===null?{\"first\":$3,\"tail\":(()=>{const $8=(()=>{const $9=$2($1);return $9($5.first);})();return $8($5.tail);})()}:(()=>{const $10=$2($1);const $11=$10($7);return $11($5.tail);})();})();}")).to_any()) }, 1, [_b649.clone(), runtime.clone()].to_array(), Some("(function $1($2){return ($3)=>($4)=>()=>{const $5=$0($4);return $5===null?[$3]:(()=>{const $6=$2($3);const $7=$6($5.first);return $7===null?{\"first\":$3,\"tail\":(()=>{const $8=(()=>{const $9=$1($2);return $9($5.first);})();return $8($5.tail);})()}:(()=>{const $10=$1($2);const $11=$10($7);return $11($5.tail);})();})();};})")).to_any();
+    let _b1302: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| {
+        let _b1289: Any<A> = (Any::dot(_args.argument(0), string_any("first")).end())?;
+        let _b1290: Any<A> = (Any::dot(_args.argument(0), string_any("tail")).end())?;
+        if Any::<A>::to_boolean(&(Any::lt(f64_any(0x0), A::frame(_self)[0].clone()))?) { Ok([(string_key("first"), _b1289.clone()), (string_key("tail"), {
+            let _b1295: Any<A> = (Any::call(A::frame(_self)[1].clone(), [(A::frame(_self)[0].clone() - f64_any(0x3ff0000000000000))?].to_array().to_any()))?;
+            (Any::call(_b1295.clone(), [_b1290.clone()].to_array().to_any()))?
         })].to_object().to_any()) } else { Ok(Nullish::Null.to_any()) }
-    }, 1, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=$2.first;const $4=$2.tail;return 0<$0?{\"first\":$3,\"tail\":(()=>{const $5=$1($0-1);return $5($4);})()}:null;}")).to_any()].to_array().to_any()) }, 1, [_b650.clone(), runtime.clone()].to_array(), Some("(function $1($2){return $0(($3)=>{const $4=$3.first;const $5=$3.tail;return 0<$2?{\"first\":$4,\"tail\":(()=>{const $6=$1($2-1);return $6($5);})()}:null;});})")).to_any();
-    let _b1295: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| {
-        let _b1283: Any<A> = (Any::dot(_args.argument(0), string_any("tail")).end())?;
-        let _b1285: Any<A> = (Any::dot(_args.argument(0), string_any("first")).end())?;
-        if Any::<A>::to_boolean(&(Any::call(A::frame(_self)[0].clone(), [_b1285.clone()].to_array().to_any()))?) { Ok([(string_key("first"), _b1285.clone()), (string_key("tail"), {
-            let _b1288: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[0].clone()].to_array().to_any()))?;
-            (Any::call(_b1288.clone(), [_b1283.clone()].to_array().to_any()))?
+    }, 1, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=$2.first;const $4=$2.tail;return 0<$0?{\"first\":$3,\"tail\":(()=>{const $5=$1($0-1);return $5($4);})()}:null;}")).to_any()].to_array().to_any()) }, 1, [_b664.clone(), runtime.clone()].to_array(), Some("(function $1($2){return $0(($3)=>{const $4=$3.first;const $5=$3.tail;return 0<$2?{\"first\":$4,\"tail\":(()=>{const $6=$1($2-1);return $6($5);})()}:null;});})")).to_any();
+    let _b1319: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| {
+        let _b1307: Any<A> = (Any::dot(_args.argument(0), string_any("tail")).end())?;
+        let _b1309: Any<A> = (Any::dot(_args.argument(0), string_any("first")).end())?;
+        if Any::<A>::to_boolean(&(Any::call(A::frame(_self)[0].clone(), [_b1309.clone()].to_array().to_any()))?) { Ok([(string_key("first"), _b1309.clone()), (string_key("tail"), {
+            let _b1312: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[0].clone()].to_array().to_any()))?;
+            (Any::call(_b1312.clone(), [_b1307.clone()].to_array().to_any()))?
         })].to_object().to_any()) } else { Ok(Nullish::Null.to_any()) }
-    }, 1, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=$2.tail;const $4=$2.first;return $0($4)?{\"first\":$4,\"tail\":(()=>{const $5=$1($0);return $5($3);})()}:null;}")).to_any()].to_array().to_any()) }, 1, [_b650.clone(), runtime.clone()].to_array(), Some("(function $1($2){return $0(($3)=>{const $4=$3.tail;const $5=$3.first;return $2($5)?{\"first\":$5,\"tail\":(()=>{const $6=$1($2);return $6($4);})()}:null;});})")).to_any();
-    let _b1323: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-        let _b1305: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
-        if Any::<A>::to_boolean(&(strict_eq(_b1305.clone(), Nullish::Null.to_any()))?) { Ok(Nullish::Null.to_any()) } else {
-            let _b1308: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[2].clone()].to_array().to_any()))?;
-            if Any::<A>::to_boolean(&(strict_eq(_b1308.clone(), Nullish::Null.to_any()))?) { Ok(Nullish::Null.to_any()) } else { Ok([(string_key("first"), [(Any::dot(_b1305.clone(), string_any("first")).end())?, (Any::dot(_b1308.clone(), string_any("first")).end())?].to_array().to_any()), (string_key("tail"), {
-                let _b1315: Any<A> = (Any::call(A::frame(_self)[3].clone(), [(Any::dot(_b1305.clone(), string_any("tail")).end())?].to_array().to_any()))?;
-                (Any::call(_b1315.clone(), [(Any::dot(_b1308.clone(), string_any("tail")).end())?].to_array().to_any()))?
+    }, 1, [_args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($2)=>{const $3=$2.tail;const $4=$2.first;return $0($4)?{\"first\":$4,\"tail\":(()=>{const $5=$1($0);return $5($3);})()}:null;}")).to_any()].to_array().to_any()) }, 1, [_b664.clone(), runtime.clone()].to_array(), Some("(function $1($2){return $0(($3)=>{const $4=$3.tail;const $5=$3.first;return $2($5)?{\"first\":$5,\"tail\":(()=>{const $6=$1($2);return $6($4);})()}:null;});})")).to_any();
+    let _b1347: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+        let _b1329: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
+        if Any::<A>::to_boolean(&(strict_eq(_b1329.clone(), Nullish::Null.to_any()))?) { Ok(Nullish::Null.to_any()) } else {
+            let _b1332: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[2].clone()].to_array().to_any()))?;
+            if Any::<A>::to_boolean(&(strict_eq(_b1332.clone(), Nullish::Null.to_any()))?) { Ok(Nullish::Null.to_any()) } else { Ok([(string_key("first"), [(Any::dot(_b1329.clone(), string_any("first")).end())?, (Any::dot(_b1332.clone(), string_any("first")).end())?].to_array().to_any()), (string_key("tail"), {
+                let _b1339: Any<A> = (Any::call(A::frame(_self)[3].clone(), [(Any::dot(_b1329.clone(), string_any("tail")).end())?].to_array().to_any()))?;
+                (Any::call(_b1339.clone(), [(Any::dot(_b1332.clone(), string_any("tail")).end())?].to_array().to_any()))?
             })].to_object().to_any()) }
         }
-    }, 0, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone(), A::frame(_self)[3].clone()].to_array(), Some("()=>{const $4=$0($1);return $4===null?null:(()=>{const $5=$0($2);return $5===null?null:{\"first\":[$4.first,$5.first],\"tail\":(()=>{const $6=$3($4.tail);return $6($5.tail);})()};})();}")).to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($3)=>()=>{const $4=$0($1);return $4===null?null:(()=>{const $5=$0($3);return $5===null?null:{\"first\":[$4.first,$5.first],\"tail\":(()=>{const $6=$2($4.tail);return $6($5.tail);})()};})();}")).to_any()) }, 1, [_b635.clone(), runtime.clone()].to_array(), Some("(function $1($2){return ($3)=>()=>{const $4=$0($2);return $4===null?null:(()=>{const $5=$0($3);return $5===null?null:{\"first\":[$4.first,$5.first],\"tail\":(()=>{const $6=$1($4.tail);return $6($5.tail);})()};})();};})")).to_any();
-    let _b1324: Any<A> = {
-        let _b3450464: Any<A> = A::static_function(|_self, _args| {
-            let _b1137: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[0].clone()].to_array().to_any()))?;
-            let _b1138: Any<A> = (Any::call(_b1137.clone(), [f64_any(0x0)].to_array().to_any()))?;
-            Any::call(_b1138.clone(), [_args.argument(0)].to_array().to_any())
-        }, 1, [_b1134.clone(), _b858.clone(), runtime.clone()].to_array(), Some("($2)=>{const $3=$1($0);const $4=$3(0);return $4($2);}")).to_any();
-        let _b3450465: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| {
-            let _b1241: Any<A> = (Any::dot(_args.argument(0), string_any("first")).end())?;
-            let _b1242: Any<A> = (Any::dot(_args.argument(0), string_any("tail")).end())?;
-            let _b1245: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
-            let _b1246: Any<A> = (Any::call(_b1245.clone(), [_b1241.clone()].to_array().to_any()))?;
-            Any::call(_b1246.clone(), [_b1242.clone()].to_array().to_any())
-        }, 1, [A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone()].to_array(), Some("($2)=>{const $3=$2.first;const $4=$2.tail;const $5=$0($1);const $6=$5($3);return $6($4);}")).to_any()].to_array().to_any()) }, 1, [_b650.clone(), _b1236.clone(), runtime.clone()].to_array(), Some("($2)=>$0(($3)=>{const $4=$3.first;const $5=$3.tail;const $6=$1($2);const $7=$6($4);return $7($5);})")).to_any();
-        let _b1258: Any<A> = (Any::call(_b906.clone(), [A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok([(string_key("first"), A::frame(_self)[0].clone()), (string_key("tail"), _args.argument(0))].to_object().to_any()) }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>{return {\"first\":$0,\"tail\":$1};}")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>{return {\"first\":$0,\"tail\":$1};}")).to_any()].to_array().to_any()))?;
-        let _b3450466: Any<A> = (Any::call(_b1258.clone(), [Nullish::Null.to_any()].to_array().to_any()))?;
-        let _b3450467: Any<A> = (Any::call(_b1196.clone(), [_b548.clone()].to_array().to_any()))?;
-        _b1011.clone()
+    }, 0, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone(), A::frame(_self)[3].clone()].to_array(), Some("()=>{const $4=$0($1);return $4===null?null:(()=>{const $5=$0($2);return $5===null?null:{\"first\":[$4.first,$5.first],\"tail\":(()=>{const $6=$3($4.tail);return $6($5.tail);})()};})();}")).to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), Function::new(_self.clone()).to_any(), A::frame(_self)[1].clone()].to_array(), Some("($3)=>()=>{const $4=$0($1);return $4===null?null:(()=>{const $5=$0($3);return $5===null?null:{\"first\":[$4.first,$5.first],\"tail\":(()=>{const $6=$2($4.tail);return $6($5.tail);})()};})();}")).to_any()) }, 1, [_b649.clone(), runtime.clone()].to_array(), Some("(function $1($2){return ($3)=>()=>{const $4=$0($2);return $4===null?null:(()=>{const $5=$0($3);return $5===null?null:{\"first\":[$4.first,$5.first],\"tail\":(()=>{const $6=$1($4.tail);return $6($5.tail);})()};})();};})")).to_any();
+    let _b1348: Any<A> = {
+        let _b3540680: Any<A> = A::static_function(|_self, _args| {
+            let _b1159: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[0].clone()].to_array().to_any()))?;
+            let _b1160: Any<A> = (Any::call(_b1159.clone(), [f64_any(0x0)].to_array().to_any()))?;
+            Any::call(_b1160.clone(), [_args.argument(0)].to_array().to_any())
+        }, 1, [_b1156.clone(), _b876.clone(), runtime.clone()].to_array(), Some("($2)=>{const $3=$1($0);const $4=$3(0);return $4($2);}")).to_any();
+        let _b3540681: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::static_function(|_self, _args| {
+            let _b1265: Any<A> = (Any::dot(_args.argument(0), string_any("first")).end())?;
+            let _b1266: Any<A> = (Any::dot(_args.argument(0), string_any("tail")).end())?;
+            let _b1269: Any<A> = (Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone()].to_array().to_any()))?;
+            let _b1270: Any<A> = (Any::call(_b1269.clone(), [_b1265.clone()].to_array().to_any()))?;
+            Any::call(_b1270.clone(), [_b1266.clone()].to_array().to_any())
+        }, 1, [A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone()].to_array(), Some("($2)=>{const $3=$2.first;const $4=$2.tail;const $5=$0($1);const $6=$5($3);return $6($4);}")).to_any()].to_array().to_any()) }, 1, [_b664.clone(), _b1260.clone(), runtime.clone()].to_array(), Some("($2)=>$0(($3)=>{const $4=$3.first;const $5=$3.tail;const $6=$1($2);const $7=$6($4);return $7($5);})")).to_any();
+        let _b1282: Any<A> = (Any::call(_b924.clone(), [A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok([(string_key("first"), A::frame(_self)[0].clone()), (string_key("tail"), _args.argument(0))].to_object().to_any()) }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>{return {\"first\":$0,\"tail\":$1};}")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>{return {\"first\":$0,\"tail\":$1};}")).to_any()].to_array().to_any()))?;
+        let _b3540682: Any<A> = (Any::call(_b1282.clone(), [Nullish::Null.to_any()].to_array().to_any()))?;
+        let _b3540683: Any<A> = (Any::call(_b1220.clone(), [_b562.clone()].to_array().to_any()))?;
+        _b1033.clone()
     };
-    let _b1361: Any<A> = A::static_function(|_self, _args| {
-        let _b1326: Any<A> = (Any::dot(_args.argument(0), string_any("identity")).end())?;
-        let _b1327: Any<A> = (Any::dot(_args.argument(0), string_any("operation")).end())?;
+    let _b1385: Any<A> = A::static_function(|_self, _args| {
+        let _b1350: Any<A> = (Any::dot(_args.argument(0), string_any("identity")).end())?;
+        let _b1351: Any<A> = (Any::dot(_args.argument(0), string_any("operation")).end())?;
         Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-            let _b1352: Any<A> = A::static_function(|_self, _args| {
-                let _b3483635: Any<A> = _args.argument(0);
-                let mut _b3483636: Any<A> = _b3483635.clone();
-                let mut _b3483637: Any<A> = Nullish::Undefined.to_any();
-                '_loop1352: loop {
-                    let _b2500312: Any<A> = _b3483636.clone();
-                    let _b1333: Any<A> = (Any::dot(_b2500312.clone(), f64_any(0x0)).end())?;
-                    let _b1334: Any<A> = (Any::dot(_b2500312.clone(), f64_any(0x4000000000000000)).end())?;
-                    let _b1335: Any<A> = (Any::dot(_b2500312.clone(), f64_any(0x3ff0000000000000)).end())?;
-                    let _b1341: Any<A> = if Any::<A>::to_boolean(&(strict_ne((_b1335.clone() & bigint_any(1))?, bigint_any(0)))?) {
-                        let _b1339: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_b1334.clone()].to_array().to_any()))?;
-                        (Any::call(_b1339.clone(), [_b1333.clone()].to_array().to_any()))?
-                    } else { _b1334.clone() };
-                    let _b1342: Any<A> = (_b1335.clone() >> bigint_any(1))?;
-                    if Any::<A>::to_boolean(&(strict_eq(_b1342.clone(), bigint_any(0)))?) {
-                        let _b3483638: Any<A> = [_b1341.clone()].to_array().to_any();
-                        _b3483637 = _b3483638.clone();
-                        break '_loop1352;
+            let _b1376: Any<A> = A::static_function(|_self, _args| {
+                let _b3573851: Any<A> = _args.argument(0);
+                let mut _b3573852: Any<A> = _b3573851.clone();
+                let mut _b3573853: Any<A> = Nullish::Undefined.to_any();
+                '_loop1376: loop {
+                    let _b2577712: Any<A> = _b3573852.clone();
+                    let _b1357: Any<A> = (Any::dot(_b2577712.clone(), f64_any(0x0)).end())?;
+                    let _b1358: Any<A> = (Any::dot(_b2577712.clone(), f64_any(0x4000000000000000)).end())?;
+                    let _b1359: Any<A> = (Any::dot(_b2577712.clone(), f64_any(0x3ff0000000000000)).end())?;
+                    let _b1365: Any<A> = if Any::<A>::to_boolean(&(strict_ne((_b1359.clone() & bigint_any(1))?, bigint_any(0)))?) {
+                        let _b1363: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_b1358.clone()].to_array().to_any()))?;
+                        (Any::call(_b1363.clone(), [_b1357.clone()].to_array().to_any()))?
+                    } else { _b1358.clone() };
+                    let _b1366: Any<A> = (_b1359.clone() >> bigint_any(1))?;
+                    if Any::<A>::to_boolean(&(strict_eq(_b1366.clone(), bigint_any(0)))?) {
+                        let _b3573854: Any<A> = [_b1365.clone()].to_array().to_any();
+                        _b3573853 = _b3573854.clone();
+                        break '_loop1376;
                     } else {
-                        let _b3483639: Any<A> = [{
-                            let _b1346: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_b1333.clone()].to_array().to_any()))?;
-                            (Any::call(_b1346.clone(), [_b1333.clone()].to_array().to_any()))?
-                        }, _b1342.clone(), _b1341.clone()].to_array().to_any();
-                        _b3483636 = _b3483639.clone();
-                        continue '_loop1352;
+                        let _b3573855: Any<A> = [{
+                            let _b1370: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_b1357.clone()].to_array().to_any()))?;
+                            (Any::call(_b1370.clone(), [_b1357.clone()].to_array().to_any()))?
+                        }, _b1366.clone(), _b1365.clone()].to_array().to_any();
+                        _b3573852 = _b3573855.clone();
+                        continue '_loop1376;
                     }
                 }
-                let _b2500331: Any<A> = _b3483637.clone();
-                Ok(_b2500331.clone())
+                let _b2577731: Any<A> = _b3573853.clone();
+                Ok(_b2577731.clone())
             }, 1, [A::frame(_self)[2].clone(), A::frame(_self)[3].clone()].to_array(), Some("($1)=>{const $2=$1;let $3=$2;let $4=undefined;L0:while(true){const $5=$3;const $6=$5[0];const $7=$5[2];const $8=$5[1];const $9=($8&1n)!==0n?(()=>{const $10=$0($7);return $10($6);})():$7;const $11=$8>>1n;if($11===0n){const $12=[$9];$4=$12;break L0;}else{const $13=[(()=>{const $14=$0($6);return $14($6);})(),$11,$9];$3=$13;continue L0;}}const $15=$4;return $15;}")).to_any();
-            Any::dot((Any::call(_b1352.clone(), [[_args.argument(0), A::frame(_self)[0].clone(), A::frame(_self)[1].clone()].to_array().to_any()].to_array().to_any()))?, f64_any(0x0)).end()
-        }, 1, [_args.argument(0), A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), A::frame(_self)[2].clone()].to_array(), Some("($3)=>{const $4=($5)=>{const $6=$5;let $7=$6;let $8=undefined;L0:while(true){const $9=$7;const $10=$9[0];const $11=$9[2];const $12=$9[1];const $13=($12&1n)!==0n?(()=>{const $14=$2($11);return $14($10);})():$11;const $15=$12>>1n;if($15===0n){const $16=[$13];$8=$16;break L0;}else{const $17=[(()=>{const $18=$2($10);return $18($10);})(),$15,$13];$7=$17;continue L0;}}const $19=$8;return $19;};return $4([$3,$0,$1])[0];}")).to_any()) }, 1, [_b1326.clone(), _b1327.clone(), A::frame(_self)[0].clone()].to_array(), Some("($2)=>($3)=>{const $4=($5)=>{const $6=$5;let $7=$6;let $8=undefined;L0:while(true){const $9=$7;const $10=$9[0];const $11=$9[2];const $12=$9[1];const $13=($12&1n)!==0n?(()=>{const $14=$1($11);return $14($10);})():$11;const $15=$12>>1n;if($15===0n){const $16=[$13];$8=$16;break L0;}else{const $17=[(()=>{const $18=$1($10);return $18($10);})(),$15,$13];$7=$17;continue L0;}}const $19=$8;return $19;};return $4([$3,$2,$0])[0];}")).to_any())
+            Any::dot((Any::call(_b1376.clone(), [[_args.argument(0), A::frame(_self)[0].clone(), A::frame(_self)[1].clone()].to_array().to_any()].to_array().to_any()))?, f64_any(0x0)).end()
+        }, 1, [_args.argument(0), A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), A::frame(_self)[2].clone()].to_array(), Some("($3)=>{const $4=($5)=>{const $6=$5;let $7=$6;let $8=undefined;L0:while(true){const $9=$7;const $10=$9[0];const $11=$9[2];const $12=$9[1];const $13=($12&1n)!==0n?(()=>{const $14=$2($11);return $14($10);})():$11;const $15=$12>>1n;if($15===0n){const $16=[$13];$8=$16;break L0;}else{const $17=[(()=>{const $18=$2($10);return $18($10);})(),$15,$13];$7=$17;continue L0;}}const $19=$8;return $19;};return $4([$3,$0,$1])[0];}")).to_any()) }, 1, [_b1350.clone(), _b1351.clone(), A::frame(_self)[0].clone()].to_array(), Some("($2)=>($3)=>{const $4=($5)=>{const $6=$5;let $7=$6;let $8=undefined;L0:while(true){const $9=$7;const $10=$9[0];const $11=$9[2];const $12=$9[1];const $13=($12&1n)!==0n?(()=>{const $14=$1($11);return $14($10);})():$11;const $15=$12>>1n;if($15===0n){const $16=[$13];$8=$16;break L0;}else{const $17=[(()=>{const $18=$1($10);return $18($10);})(),$15,$13];$7=$17;continue L0;}}const $19=$8;return $19;};return $4([$3,$2,$0])[0];}")).to_any())
     }, 1, [runtime.clone()].to_array(), Some("($0)=>{const $1=$0.identity;const $2=$0.operation;return ($3)=>($4)=>{const $5=($6)=>{const $7=$6;let $8=$7;let $9=undefined;L0:while(true){const $10=$8;const $11=$10[0];const $12=$10[2];const $13=$10[1];const $14=($13&1n)!==0n?(()=>{const $15=$2($12);return $15($11);})():$12;const $16=$13>>1n;if($16===0n){const $17=[$14];$9=$17;break L0;}else{const $18=[(()=>{const $19=$2($11);return $19($11);})(),$16,$14];$8=$18;continue L0;}}const $20=$9;return $20;};return $5([$4,$3,$1])[0];};}")).to_any();
-    let _b1412: Any<A> = A::static_function(|_self, _args| {
-        let _b1363: Any<A> = (Any::dot(_args.argument(0), string_any("weight")).end())?;
-        let _b1364: Any<A> = (Any::dot(_args.argument(0), string_any("operation")).end())?;
+    let _b1436: Any<A> = A::static_function(|_self, _args| {
+        let _b1387: Any<A> = (Any::dot(_args.argument(0), string_any("weight")).end())?;
+        let _b1388: Any<A> = (Any::dot(_args.argument(0), string_any("operation")).end())?;
         Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-            let _b1369: Any<A> = (Any::dot(_args.argument(0), string_any("value")).end())?;
-            let _b1370: Any<A> = (Any::dot(_args.argument(0), string_any("pending")).end())?;
-            let _b1371: Any<A> = (Any::dot(_args.argument(0), string_any("stack")).end())?;
-            let _b1372: Any<A> = (strict_ne(_b1371.clone(), Nullish::Null.to_any()))?;
-            let _b1375: Any<A> = if Any::<A>::to_boolean(&_b1372) { (strict_ne((Any::dot(_b1371.clone(), string_any("rest")).end())?, Nullish::Null.to_any()))? } else { _b1372.clone() };
-            if Any::<A>::to_boolean(&if Any::<A>::to_boolean(&_b1375) { (Any::le((Any::call(A::frame(_self)[0].clone(), [(Any::dot((Any::dot(_b1371.clone(), string_any("rest")).end())?, string_any("value")).end())?].to_array().to_any()))?, (Any::call(A::frame(_self)[0].clone(), [_b1369.clone()].to_array().to_any()))?))? } else { _b1375.clone() }) { Ok([(string_key("stack"), (Any::dot((Any::dot(_b1371.clone(), string_any("rest")).end())?, string_any("rest")).end())?), (string_key("value"), {
-                let _b1388: Any<A> = (Any::call(A::frame(_self)[1].clone(), [(Any::dot((Any::dot(_b1371.clone(), string_any("rest")).end())?, string_any("value")).end())?].to_array().to_any()))?;
-                (Any::call(_b1388.clone(), [(Any::dot(_b1371.clone(), string_any("value")).end())?].to_array().to_any()))?
-            }), (string_key("pending"), [(string_key("value"), _b1369.clone()), (string_key("rest"), _b1370.clone())].to_object().to_any())].to_object().to_any()) } else { if Any::<A>::to_boolean(&(strict_ne(_b1370.clone(), Nullish::Null.to_any()))?) { Ok([(string_key("stack"), [(string_key("value"), _b1369.clone()), (string_key("rest"), _b1371.clone())].to_object().to_any()), (string_key("value"), (Any::dot(_b1370.clone(), string_any("value")).end())?), (string_key("pending"), (Any::dot(_b1370.clone(), string_any("rest")).end())?)].to_object().to_any()) } else { if Any::<A>::to_boolean(&if Any::<A>::to_boolean(&A::frame(_self)[2].clone()) { (strict_ne(_b1371.clone(), Nullish::Null.to_any()))? } else { A::frame(_self)[2].clone() }) { Ok([(string_key("stack"), (Any::dot(_b1371.clone(), string_any("rest")).end())?), (string_key("value"), {
-                let _b1403: Any<A> = (Any::call(A::frame(_self)[1].clone(), [(Any::dot(_b1371.clone(), string_any("value")).end())?].to_array().to_any()))?;
-                (Any::call(_b1403.clone(), [_b1369.clone()].to_array().to_any()))?
+            let _b1393: Any<A> = (Any::dot(_args.argument(0), string_any("value")).end())?;
+            let _b1394: Any<A> = (Any::dot(_args.argument(0), string_any("pending")).end())?;
+            let _b1395: Any<A> = (Any::dot(_args.argument(0), string_any("stack")).end())?;
+            let _b1396: Any<A> = (strict_ne(_b1395.clone(), Nullish::Null.to_any()))?;
+            let _b1399: Any<A> = if Any::<A>::to_boolean(&_b1396) { (strict_ne((Any::dot(_b1395.clone(), string_any("rest")).end())?, Nullish::Null.to_any()))? } else { _b1396.clone() };
+            if Any::<A>::to_boolean(&if Any::<A>::to_boolean(&_b1399) { (Any::le((Any::call(A::frame(_self)[0].clone(), [(Any::dot((Any::dot(_b1395.clone(), string_any("rest")).end())?, string_any("value")).end())?].to_array().to_any()))?, (Any::call(A::frame(_self)[0].clone(), [_b1393.clone()].to_array().to_any()))?))? } else { _b1399.clone() }) { Ok([(string_key("stack"), (Any::dot((Any::dot(_b1395.clone(), string_any("rest")).end())?, string_any("rest")).end())?), (string_key("value"), {
+                let _b1412: Any<A> = (Any::call(A::frame(_self)[1].clone(), [(Any::dot((Any::dot(_b1395.clone(), string_any("rest")).end())?, string_any("value")).end())?].to_array().to_any()))?;
+                (Any::call(_b1412.clone(), [(Any::dot(_b1395.clone(), string_any("value")).end())?].to_array().to_any()))?
+            }), (string_key("pending"), [(string_key("value"), _b1393.clone()), (string_key("rest"), _b1394.clone())].to_object().to_any())].to_object().to_any()) } else { if Any::<A>::to_boolean(&(strict_ne(_b1394.clone(), Nullish::Null.to_any()))?) { Ok([(string_key("stack"), [(string_key("value"), _b1393.clone()), (string_key("rest"), _b1395.clone())].to_object().to_any()), (string_key("value"), (Any::dot(_b1394.clone(), string_any("value")).end())?), (string_key("pending"), (Any::dot(_b1394.clone(), string_any("rest")).end())?)].to_object().to_any()) } else { if Any::<A>::to_boolean(&if Any::<A>::to_boolean(&A::frame(_self)[2].clone()) { (strict_ne(_b1395.clone(), Nullish::Null.to_any()))? } else { A::frame(_self)[2].clone() }) { Ok([(string_key("stack"), (Any::dot(_b1395.clone(), string_any("rest")).end())?), (string_key("value"), {
+                let _b1427: Any<A> = (Any::call(A::frame(_self)[1].clone(), [(Any::dot(_b1395.clone(), string_any("value")).end())?].to_array().to_any()))?;
+                (Any::call(_b1427.clone(), [_b1393.clone()].to_array().to_any()))?
             }), (string_key("pending"), Nullish::Null.to_any())].to_object().to_any()) } else { Ok(_args.argument(0)) } } }
-        }, 1, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone()].to_array(), Some("($3)=>{const $4=$3.value;const $5=$3.pending;const $6=$3.stack;const $7=$6!==null;const $8=$7?$6.rest!==null:$7;return ($8?$0($6.rest.value)<=$0($4):$8)?{\"stack\":$6.rest.rest,\"value\":(()=>{const $9=$1($6.rest.value);return $9($6.value);})(),\"pending\":{\"value\":$4,\"rest\":$5}}:$5!==null?{\"stack\":{\"value\":$4,\"rest\":$6},\"value\":$5.value,\"pending\":$5.rest}:($2?$6!==null:$2)?{\"stack\":$6.rest,\"value\":(()=>{const $10=$1($6.value);return $10($4);})(),\"pending\":null}:$3;}")).to_any()) }, 1, [_b1363.clone(), _b1364.clone(), A::frame(_self)[0].clone()].to_array(), Some("($2)=>($3)=>{const $4=$3.value;const $5=$3.pending;const $6=$3.stack;const $7=$6!==null;const $8=$7?$6.rest!==null:$7;return ($8?$0($6.rest.value)<=$0($4):$8)?{\"stack\":$6.rest.rest,\"value\":(()=>{const $9=$1($6.rest.value);return $9($6.value);})(),\"pending\":{\"value\":$4,\"rest\":$5}}:$5!==null?{\"stack\":{\"value\":$4,\"rest\":$6},\"value\":$5.value,\"pending\":$5.rest}:($2?$6!==null:$2)?{\"stack\":$6.rest,\"value\":(()=>{const $10=$1($6.value);return $10($4);})(),\"pending\":null}:$3;}")).to_any())
+        }, 1, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), _args.argument(0), A::frame(_self)[2].clone()].to_array(), Some("($3)=>{const $4=$3.value;const $5=$3.pending;const $6=$3.stack;const $7=$6!==null;const $8=$7?$6.rest!==null:$7;return ($8?$0($6.rest.value)<=$0($4):$8)?{\"stack\":$6.rest.rest,\"value\":(()=>{const $9=$1($6.rest.value);return $9($6.value);})(),\"pending\":{\"value\":$4,\"rest\":$5}}:$5!==null?{\"stack\":{\"value\":$4,\"rest\":$6},\"value\":$5.value,\"pending\":$5.rest}:($2?$6!==null:$2)?{\"stack\":$6.rest,\"value\":(()=>{const $10=$1($6.value);return $10($4);})(),\"pending\":null}:$3;}")).to_any()) }, 1, [_b1387.clone(), _b1388.clone(), A::frame(_self)[0].clone()].to_array(), Some("($2)=>($3)=>{const $4=$3.value;const $5=$3.pending;const $6=$3.stack;const $7=$6!==null;const $8=$7?$6.rest!==null:$7;return ($8?$0($6.rest.value)<=$0($4):$8)?{\"stack\":$6.rest.rest,\"value\":(()=>{const $9=$1($6.rest.value);return $9($6.value);})(),\"pending\":{\"value\":$4,\"rest\":$5}}:$5!==null?{\"stack\":{\"value\":$4,\"rest\":$6},\"value\":$5.value,\"pending\":$5.rest}:($2?$6!==null:$2)?{\"stack\":$6.rest,\"value\":(()=>{const $10=$1($6.value);return $10($4);})(),\"pending\":null}:$3;}")).to_any())
     }, 1, [runtime.clone()].to_array(), Some("($0)=>{const $1=$0.weight;const $2=$0.operation;return ($3)=>($4)=>{const $5=$4.value;const $6=$4.pending;const $7=$4.stack;const $8=$7!==null;const $9=$8?$7.rest!==null:$8;return ($9?$1($7.rest.value)<=$1($5):$9)?{\"stack\":$7.rest.rest,\"value\":(()=>{const $10=$2($7.rest.value);return $10($7.value);})(),\"pending\":{\"value\":$5,\"rest\":$6}}:$6!==null?{\"stack\":{\"value\":$5,\"rest\":$7},\"value\":$6.value,\"pending\":$6.rest}:($3?$7!==null:$3)?{\"stack\":$7.rest,\"value\":(()=>{const $11=$2($7.value);return $11($5);})(),\"pending\":null}:$4;};}")).to_any();
-    let _b1452: Any<A> = A::static_function(|_self, _args| {
-        let _b1415: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
-        let _b1416: Any<A> = (Any::call(_b1415.clone(), [false.to_any()].to_array().to_any()))?;
+    let _b1476: Any<A> = A::static_function(|_self, _args| {
+        let _b1439: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
+        let _b1440: Any<A> = (Any::call(_b1439.clone(), [false.to_any()].to_array().to_any()))?;
         Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-            let _b1442: Any<A> = A::static_function(|_self, _args| {
-                let _b3483656: Any<A> = _args.argument(0);
-                let mut _b3483657: Any<A> = _b3483656.clone();
-                let mut _b3483658: Any<A> = Nullish::Undefined.to_any();
-                '_loop1442: loop {
-                    let _b2666632: Any<A> = _b3483657.clone();
-                    let _b1426: Any<A> = (Any::dot(_b2666632.clone(), f64_any(0x0)).end())?;
-                    let _b1427: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_b1426.clone()].to_array().to_any()))?;
-                    if Any::<A>::to_boolean(&(strict_eq(_b1427.clone(), _b1426.clone()))?) {
-                        let _b3483659: Any<A> = [[(string_key("value"), (Any::dot(_b1426.clone(), string_any("value")).end())?), (string_key("rest"), (Any::dot(_b1426.clone(), string_any("stack")).end())?)].to_object().to_any()].to_array().to_any();
-                        _b3483658 = _b3483659.clone();
-                        break '_loop1442;
-                    } else { if Any::<A>::to_boolean(&(Any::call(A::frame(_self)[1].clone(), [(Any::dot(_b1427.clone(), string_any("value")).end())?].to_array().to_any()))?) {
-                        let _b3483660: Any<A> = [Nullish::Null.to_any()].to_array().to_any();
-                        _b3483658 = _b3483660.clone();
-                        break '_loop1442;
+            let _b1466: Any<A> = A::static_function(|_self, _args| {
+                let _b3573872: Any<A> = _args.argument(0);
+                let mut _b3573873: Any<A> = _b3573872.clone();
+                let mut _b3573874: Any<A> = Nullish::Undefined.to_any();
+                '_loop1466: loop {
+                    let _b2746192: Any<A> = _b3573873.clone();
+                    let _b1450: Any<A> = (Any::dot(_b2746192.clone(), f64_any(0x0)).end())?;
+                    let _b1451: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_b1450.clone()].to_array().to_any()))?;
+                    if Any::<A>::to_boolean(&(strict_eq(_b1451.clone(), _b1450.clone()))?) {
+                        let _b3573875: Any<A> = [[(string_key("value"), (Any::dot(_b1450.clone(), string_any("value")).end())?), (string_key("rest"), (Any::dot(_b1450.clone(), string_any("stack")).end())?)].to_object().to_any()].to_array().to_any();
+                        _b3573874 = _b3573875.clone();
+                        break '_loop1466;
+                    } else { if Any::<A>::to_boolean(&(Any::call(A::frame(_self)[1].clone(), [(Any::dot(_b1451.clone(), string_any("value")).end())?].to_array().to_any()))?) {
+                        let _b3573876: Any<A> = [Nullish::Null.to_any()].to_array().to_any();
+                        _b3573874 = _b3573876.clone();
+                        break '_loop1466;
                     } else {
-                        let _b3483661: Any<A> = [_b1427.clone()].to_array().to_any();
-                        _b3483657 = _b3483661.clone();
-                        continue '_loop1442;
+                        let _b3573877: Any<A> = [_b1451.clone()].to_array().to_any();
+                        _b3573873 = _b3573877.clone();
+                        continue '_loop1466;
                     } }
                 }
-                let _b2666651: Any<A> = _b3483658.clone();
-                Ok(_b2666651.clone())
+                let _b2746211: Any<A> = _b3573874.clone();
+                Ok(_b2746211.clone())
             }, 1, [A::frame(_self)[1].clone(), A::frame(_self)[2].clone(), A::frame(_self)[3].clone()].to_array(), Some("($2)=>{const $3=$2;let $4=$3;let $5=undefined;L0:while(true){const $6=$4;const $7=$6[0];const $8=$0($7);if($8===$7){const $9=[{\"value\":$7.value,\"rest\":$7.stack}];$5=$9;break L0;}else{if($1($8.value)){const $10=[null];$5=$10;break L0;}else{const $11=[$8];$4=$11;continue L0;}}}const $12=$5;return $12;}")).to_any();
-            Any::dot((Any::call(_b1442.clone(), [[[(string_key("stack"), _args.argument(0)), (string_key("value"), A::frame(_self)[0].clone()), (string_key("pending"), Nullish::Null.to_any())].to_object().to_any()].to_array().to_any()].to_array().to_any()))?, f64_any(0x0)).end()
-        }, 1, [_args.argument(0), A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), A::frame(_self)[2].clone()].to_array(), Some("($3)=>{const $4=($5)=>{const $6=$5;let $7=$6;let $8=undefined;L0:while(true){const $9=$7;const $10=$9[0];const $11=$1($10);if($11===$10){const $12=[{\"value\":$10.value,\"rest\":$10.stack}];$8=$12;break L0;}else{if($2($11.value)){const $13=[null];$8=$13;break L0;}else{const $14=[$11];$7=$14;continue L0;}}}const $15=$8;return $15;};return $4([{\"stack\":$3,\"value\":$0,\"pending\":null}])[0];}")).to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>($3)=>{const $4=($5)=>{const $6=$5;let $7=$6;let $8=undefined;L0:while(true){const $9=$7;const $10=$9[0];const $11=$0($10);if($11===$10){const $12=[{\"value\":$10.value,\"rest\":$10.stack}];$8=$12;break L0;}else{if($1($11.value)){const $13=[null];$8=$13;break L0;}else{const $14=[$11];$7=$14;continue L0;}}}const $15=$8;return $15;};return $4([{\"stack\":$3,\"value\":$2,\"pending\":null}])[0];}")).to_any()) }, 1, [_b1416.clone(), A::frame(_self)[1].clone()].to_array(), Some("($1)=>($2)=>($3)=>{const $4=($5)=>{const $6=$5;let $7=$6;let $8=undefined;L0:while(true){const $9=$7;const $10=$9[0];const $11=$0($10);if($11===$10){const $12=[{\"value\":$10.value,\"rest\":$10.stack}];$8=$12;break L0;}else{if($1($11.value)){const $13=[null];$8=$13;break L0;}else{const $14=[$11];$7=$14;continue L0;}}}const $15=$8;return $15;};return $4([{\"stack\":$3,\"value\":$2,\"pending\":null}])[0];}")).to_any())
-    }, 1, [_b1412.clone(), runtime.clone()].to_array(), Some("($1)=>{const $2=$0($1);const $3=$2(false);return ($4)=>($5)=>($6)=>{const $7=($8)=>{const $9=$8;let $10=$9;let $11=undefined;L0:while(true){const $12=$10;const $13=$12[0];const $14=$3($13);if($14===$13){const $15=[{\"value\":$13.value,\"rest\":$13.stack}];$11=$15;break L0;}else{if($4($14.value)){const $16=[null];$11=$16;break L0;}else{const $17=[$14];$10=$17;continue L0;}}}const $18=$11;return $18;};return $7([{\"stack\":$6,\"value\":$5,\"pending\":null}])[0];};}")).to_any();
-    let _b1453: Any<A> = A::static_function(|_self, _args| { Ok(false.to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>false")).to_any();
-    let _b1459: Any<A> = A::static_function(|_self, _args| {
-        let _b1456: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
-        Any::call(_b1456.clone(), [A::frame(_self)[1].clone()].to_array().to_any())
-    }, 1, [_b1452.clone(), _b1453.clone(), runtime.clone()].to_array(), Some("($2)=>{const $3=$0($2);return $3($1);}")).to_any();
-    let _b1497: Any<A> = A::static_function(|_self, _args| {
-        let _b1461: Any<A> = (Any::dot(_args.argument(0), string_any("identity")).end())?;
-        let _b1462: Any<A> = (Any::dot(_args.argument(0), string_any("operation")).end())?;
-        let _b1464: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
-        let _b1465: Any<A> = (Any::call(_b1464.clone(), [true.to_any()].to_array().to_any()))?;
+            Any::dot((Any::call(_b1466.clone(), [[[(string_key("stack"), _args.argument(0)), (string_key("value"), A::frame(_self)[0].clone()), (string_key("pending"), Nullish::Null.to_any())].to_object().to_any()].to_array().to_any()].to_array().to_any()))?, f64_any(0x0)).end()
+        }, 1, [_args.argument(0), A::frame(_self)[0].clone(), A::frame(_self)[1].clone(), A::frame(_self)[2].clone()].to_array(), Some("($3)=>{const $4=($5)=>{const $6=$5;let $7=$6;let $8=undefined;L0:while(true){const $9=$7;const $10=$9[0];const $11=$1($10);if($11===$10){const $12=[{\"value\":$10.value,\"rest\":$10.stack}];$8=$12;break L0;}else{if($2($11.value)){const $13=[null];$8=$13;break L0;}else{const $14=[$11];$7=$14;continue L0;}}}const $15=$8;return $15;};return $4([{\"stack\":$3,\"value\":$0,\"pending\":null}])[0];}")).to_any()) }, 1, [A::frame(_self)[0].clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>($3)=>{const $4=($5)=>{const $6=$5;let $7=$6;let $8=undefined;L0:while(true){const $9=$7;const $10=$9[0];const $11=$0($10);if($11===$10){const $12=[{\"value\":$10.value,\"rest\":$10.stack}];$8=$12;break L0;}else{if($1($11.value)){const $13=[null];$8=$13;break L0;}else{const $14=[$11];$7=$14;continue L0;}}}const $15=$8;return $15;};return $4([{\"stack\":$3,\"value\":$2,\"pending\":null}])[0];}")).to_any()) }, 1, [_b1440.clone(), A::frame(_self)[1].clone()].to_array(), Some("($1)=>($2)=>($3)=>{const $4=($5)=>{const $6=$5;let $7=$6;let $8=undefined;L0:while(true){const $9=$7;const $10=$9[0];const $11=$0($10);if($11===$10){const $12=[{\"value\":$10.value,\"rest\":$10.stack}];$8=$12;break L0;}else{if($1($11.value)){const $13=[null];$8=$13;break L0;}else{const $14=[$11];$7=$14;continue L0;}}}const $15=$8;return $15;};return $4([{\"stack\":$3,\"value\":$2,\"pending\":null}])[0];}")).to_any())
+    }, 1, [_b1436.clone(), runtime.clone()].to_array(), Some("($1)=>{const $2=$0($1);const $3=$2(false);return ($4)=>($5)=>($6)=>{const $7=($8)=>{const $9=$8;let $10=$9;let $11=undefined;L0:while(true){const $12=$10;const $13=$12[0];const $14=$3($13);if($14===$13){const $15=[{\"value\":$13.value,\"rest\":$13.stack}];$11=$15;break L0;}else{if($4($14.value)){const $16=[null];$11=$16;break L0;}else{const $17=[$14];$10=$17;continue L0;}}}const $18=$11;return $18;};return $7([{\"stack\":$6,\"value\":$5,\"pending\":null}])[0];};}")).to_any();
+    let _b1477: Any<A> = A::static_function(|_self, _args| { Ok(false.to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>false")).to_any();
+    let _b1483: Any<A> = A::static_function(|_self, _args| {
+        let _b1480: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
+        Any::call(_b1480.clone(), [A::frame(_self)[1].clone()].to_array().to_any())
+    }, 1, [_b1476.clone(), _b1477.clone(), runtime.clone()].to_array(), Some("($2)=>{const $3=$0($2);return $3($1);}")).to_any();
+    let _b1521: Any<A> = A::static_function(|_self, _args| {
+        let _b1485: Any<A> = (Any::dot(_args.argument(0), string_any("identity")).end())?;
+        let _b1486: Any<A> = (Any::dot(_args.argument(0), string_any("operation")).end())?;
+        let _b1488: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
+        let _b1489: Any<A> = (Any::call(_b1488.clone(), [true.to_any()].to_array().to_any()))?;
         Ok(A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(strict_eq(_args.argument(0), Nullish::Null.to_any()))?) { Ok(A::frame(_self)[0].clone()) } else { if Any::<A>::to_boolean(&(strict_eq((Any::dot(_args.argument(0), string_any("rest")).end())?, Nullish::Null.to_any()))?) {
-            let _b1472: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[0].clone()].to_array().to_any()))?;
-            Any::call(_b1472.clone(), [(Any::dot(_args.argument(0), string_any("value")).end())?].to_array().to_any())
+            let _b1496: Any<A> = (Any::call(A::frame(_self)[1].clone(), [A::frame(_self)[0].clone()].to_array().to_any()))?;
+            Any::call(_b1496.clone(), [(Any::dot(_args.argument(0), string_any("value")).end())?].to_array().to_any())
         } else {
-            let _b1487: Any<A> = A::static_function(|_self, _args| {
-                let _b3483672: Any<A> = _args.argument(0);
-                let mut _b3483673: Any<A> = _b3483672.clone();
-                let mut _b3483674: Any<A> = Nullish::Undefined.to_any();
-                '_loop1487: loop {
-                    let _b2749792: Any<A> = _b3483673.clone();
-                    let _b1478: Any<A> = (Any::dot(_b2749792.clone(), f64_any(0x0)).end())?;
-                    let _b1479: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_b1478.clone()].to_array().to_any()))?;
-                    if Any::<A>::to_boolean(&(strict_eq(_b1479.clone(), _b1478.clone()))?) {
-                        let _b3483675: Any<A> = [(Any::dot(_b1478.clone(), string_any("value")).end())?].to_array().to_any();
-                        _b3483674 = _b3483675.clone();
-                        break '_loop1487;
+            let _b1511: Any<A> = A::static_function(|_self, _args| {
+                let _b3573888: Any<A> = _args.argument(0);
+                let mut _b3573889: Any<A> = _b3573888.clone();
+                let mut _b3573890: Any<A> = Nullish::Undefined.to_any();
+                '_loop1511: loop {
+                    let _b2830432: Any<A> = _b3573889.clone();
+                    let _b1502: Any<A> = (Any::dot(_b2830432.clone(), f64_any(0x0)).end())?;
+                    let _b1503: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_b1502.clone()].to_array().to_any()))?;
+                    if Any::<A>::to_boolean(&(strict_eq(_b1503.clone(), _b1502.clone()))?) {
+                        let _b3573891: Any<A> = [(Any::dot(_b1502.clone(), string_any("value")).end())?].to_array().to_any();
+                        _b3573890 = _b3573891.clone();
+                        break '_loop1511;
                     } else {
-                        let _b3483676: Any<A> = [_b1479.clone()].to_array().to_any();
-                        _b3483673 = _b3483676.clone();
-                        continue '_loop1487;
+                        let _b3573892: Any<A> = [_b1503.clone()].to_array().to_any();
+                        _b3573889 = _b3573892.clone();
+                        continue '_loop1511;
                     }
                 }
-                let _b2749811: Any<A> = _b3483674.clone();
-                Ok(_b2749811.clone())
+                let _b2830451: Any<A> = _b3573890.clone();
+                Ok(_b2830451.clone())
             }, 1, [A::frame(_self)[2].clone(), A::frame(_self)[3].clone()].to_array(), Some("($1)=>{const $2=$1;let $3=$2;let $4=undefined;L0:while(true){const $5=$3;const $6=$5[0];const $7=$0($6);if($7===$6){const $8=[$6.value];$4=$8;break L0;}else{const $9=[$7];$3=$9;continue L0;}}const $10=$4;return $10;}")).to_any();
-            Any::dot((Any::call(_b1487.clone(), [[[(string_key("stack"), (Any::dot(_args.argument(0), string_any("rest")).end())?), (string_key("value"), (Any::dot(_args.argument(0), string_any("value")).end())?), (string_key("pending"), Nullish::Null.to_any())].to_object().to_any()].to_array().to_any()].to_array().to_any()))?, f64_any(0x0)).end()
-        } } }, 1, [_b1461.clone(), _b1462.clone(), _b1465.clone(), A::frame(_self)[1].clone()].to_array(), Some("($3)=>$3===null?$0:$3.rest===null?(()=>{const $4=$1($0);return $4($3.value);})():(()=>{const $5=($6)=>{const $7=$6;let $8=$7;let $9=undefined;L0:while(true){const $10=$8;const $11=$10[0];const $12=$2($11);if($12===$11){const $13=[$11.value];$9=$13;break L0;}else{const $14=[$12];$8=$14;continue L0;}}const $15=$9;return $15;};return $5([{\"stack\":$3.rest,\"value\":$3.value,\"pending\":null}])[0];})()")).to_any())
-    }, 1, [_b1412.clone(), runtime.clone()].to_array(), Some("($1)=>{const $2=$1.identity;const $3=$1.operation;const $4=$0($1);const $5=$4(true);return ($6)=>$6===null?$2:$6.rest===null?(()=>{const $7=$3($2);return $7($6.value);})():(()=>{const $8=($9)=>{const $10=$9;let $11=$10;let $12=undefined;L0:while(true){const $13=$11;const $14=$13[0];const $15=$5($14);if($15===$14){const $16=[$14.value];$12=$16;break L0;}else{const $17=[$15];$11=$17;continue L0;}}const $18=$12;return $18;};return $8([{\"stack\":$6.rest,\"value\":$6.value,\"pending\":null}])[0];})();}")).to_any();
-    let _b1498: Any<A> = (Any::call(_b552.clone(), [Nullish::Null.to_any()].to_array().to_any()))?;
-    let _b1522: Any<A> = A::static_function(|_self, _args| { Ok([(string_key("init"), A::frame(_self)[2].clone()), (string_key("update"), {
-        let _b1503: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
+            Any::dot((Any::call(_b1511.clone(), [[[(string_key("stack"), (Any::dot(_args.argument(0), string_any("rest")).end())?), (string_key("value"), (Any::dot(_args.argument(0), string_any("value")).end())?), (string_key("pending"), Nullish::Null.to_any())].to_object().to_any()].to_array().to_any()].to_array().to_any()))?, f64_any(0x0)).end()
+        } } }, 1, [_b1485.clone(), _b1486.clone(), _b1489.clone(), A::frame(_self)[1].clone()].to_array(), Some("($3)=>$3===null?$0:$3.rest===null?(()=>{const $4=$1($0);return $4($3.value);})():(()=>{const $5=($6)=>{const $7=$6;let $8=$7;let $9=undefined;L0:while(true){const $10=$8;const $11=$10[0];const $12=$2($11);if($12===$11){const $13=[$11.value];$9=$13;break L0;}else{const $14=[$12];$8=$14;continue L0;}}const $15=$9;return $15;};return $5([{\"stack\":$3.rest,\"value\":$3.value,\"pending\":null}])[0];})()")).to_any())
+    }, 1, [_b1436.clone(), runtime.clone()].to_array(), Some("($1)=>{const $2=$1.identity;const $3=$1.operation;const $4=$0($1);const $5=$4(true);return ($6)=>$6===null?$2:$6.rest===null?(()=>{const $7=$3($2);return $7($6.value);})():(()=>{const $8=($9)=>{const $10=$9;let $11=$10;let $12=undefined;L0:while(true){const $13=$11;const $14=$13[0];const $15=$5($14);if($15===$14){const $16=[$14.value];$12=$16;break L0;}else{const $17=[$15];$11=$17;continue L0;}}const $18=$12;return $18;};return $8([{\"stack\":$6.rest,\"value\":$6.value,\"pending\":null}])[0];})();}")).to_any();
+    let _b1522: Any<A> = (Any::call(_b566.clone(), [Nullish::Null.to_any()].to_array().to_any()))?;
+    let _b1546: Any<A> = A::static_function(|_self, _args| { Ok([(string_key("init"), A::frame(_self)[2].clone()), (string_key("update"), {
+        let _b1527: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
         A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [{
-            let _b1507: Any<A> = (Any::call(A::frame(_self)[1].clone(), [_args.argument(1)].to_array().to_any()))?;
-            (Any::call(_b1507.clone(), [_args.argument(0)].to_array().to_any()))?
-        }].to_array().to_any()) }, 2, [A::frame(_self)[3].clone(), _b1503.clone(), A::frame(_self)[5].clone()].to_array(), Some("($2,$3)=>$0((()=>{const $4=$1($3);return $4($2);})())")).to_any()
+            let _b1531: Any<A> = (Any::call(A::frame(_self)[1].clone(), [_args.argument(1)].to_array().to_any()))?;
+            (Any::call(_b1531.clone(), [_args.argument(0)].to_array().to_any()))?
+        }].to_array().to_any()) }, 2, [A::frame(_self)[3].clone(), _b1527.clone(), A::frame(_self)[5].clone()].to_array(), Some("($2,$3)=>$0((()=>{const $4=$1($3);return $4($2);})())")).to_any()
     }), (string_key("end"), {
-        let _b1514: Any<A> = (Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?;
-        A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [A::frame(_self)[4].clone(), _b1514.clone(), A::frame(_self)[5].clone()].to_array(), Some("($2)=>$0($1($2))")).to_any()
-    })].to_object().to_any()) }, 1, [_b1459.clone(), _b1497.clone(), _b1498.clone(), _b552.clone(), _b553.clone(), runtime.clone()].to_array(), Some("($5)=>{return {\"init\":$2,\"update\":(()=>{const $6=$0($5);return ($7,$8)=>$3((()=>{const $9=$6($8);return $9($7);})());})(),\"end\":(()=>{const $10=$1($5);return ($11)=>$4($10($11));})()};}")).to_any();
-    let _b1528: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [_b1324.clone(), _b1522.clone(), runtime.clone()].to_array(), Some("($2)=>$0($1($2))")).to_any();
-    let _b1567: Any<A> = A::static_function(|_self, _args| {
-        let _b1530: Any<A> = (Any::dot(_args.argument(0), string_any("absorbing")).end())?;
-        let _b1534: Any<A> = A::static_function(|_self, _args| { strict_eq(_args.argument(0), A::frame(_self)[0].clone()) }, 1, [_b1530.clone(), A::frame(_self)[5].clone()].to_array(), Some("($1)=>$1===$0")).to_any();
-        let _b1536: Any<A> = (Any::dot(_args.argument(0), string_any("monoid")).end())?;
-        let _b1537: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_b1536.clone()].to_array().to_any()))?;
-        let _b1538: Any<A> = (Any::call(_b1537.clone(), [_b1534.clone()].to_array().to_any()))?;
-        let _b1540: Any<A> = (Any::call(A::frame(_self)[1].clone(), [_b1536.clone()].to_array().to_any()))?;
-        Ok([(string_key("init"), A::frame(_self)[3].clone()), (string_key("update"), {
-            let _b1543: Any<A> = (Any::call(A::frame(_self)[2].clone(), [_b1530.clone()].to_array().to_any()))?;
-            A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::call(A::frame(_self)[0].clone(), [_args.argument(1)].to_array().to_any()))?) { Ok(A::frame(_self)[1].clone()) } else {
-                let _b1550: Any<A> = (Any::call(A::frame(_self)[2].clone(), [_args.argument(1)].to_array().to_any()))?;
-                let _b1552: Any<A> = (Any::call(_b1550.clone(), [_args.argument(0)].to_array().to_any()))?;
-                if Any::<A>::to_boolean(&(strict_eq(_b1552.clone(), Nullish::Null.to_any()))?) { Ok(A::frame(_self)[1].clone()) } else { Any::call(A::frame(_self)[3].clone(), [_b1552.clone()].to_array().to_any()) }
-            } }, 2, [_b1534.clone(), _b1543.clone(), _b1538.clone(), A::frame(_self)[4].clone(), A::frame(_self)[5].clone()].to_array(), Some("($4,$5)=>$0($5)?$1:(()=>{const $6=$2($5);const $7=$6($4);return $7===null?$1:$3($7);})()")).to_any()
-        }), (string_key("end"), A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [A::frame(_self)[2].clone(), _b1540.clone(), A::frame(_self)[5].clone()].to_array(), Some("($2)=>$0($1($2))")).to_any())].to_object().to_any())
-    }, 1, [_b1452.clone(), _b1497.clone(), _b553.clone(), _b1498.clone(), _b552.clone(), runtime.clone()].to_array(), Some("($5)=>{const $6=$5.absorbing;const $7=($8)=>$8===$6;const $9=$5.monoid;const $10=$0($9);const $11=$10($7);const $12=$1($9);return {\"init\":$3,\"update\":(()=>{const $13=$2($6);return ($14,$15)=>$7($15)?$13:(()=>{const $16=$11($15);const $17=$16($14);return $17===null?$13:$4($17);})();})(),\"end\":($18)=>$2($12($18))};}")).to_any();
-    let _b1585: Any<A> = A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(strict_eq(_args.argument(0), Nullish::Null.to_any()))?) { Ok(Nullish::Null.to_any()) } else { Ok([(string_key("first"), (Any::dot(_args.argument(0), string_any("value")).end())?), (string_key("tail"), A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::dot(A::frame(_self)[1].clone(), string_any("rest")).end())?].to_array().to_any()) }, 0, [Function::new(_self.clone()).to_any(), _args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("()=>$0($1.rest)")).to_any())].to_object().to_any()) } }, 1, [runtime.clone()].to_array(), Some("(function $0($1){return $1===null?null:{\"first\":$1.value,\"tail\":()=>$0($1.rest)};})")).to_any();
-    let _b1586: Any<A> = {
-        let _b3468804: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [_b1324.clone(), _b1567.clone(), runtime.clone()].to_array(), Some("($2)=>$0($1($2))")).to_any();
-        _b1528.clone()
-    };
+        let _b1538: Any<A> = (Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?;
+        A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [A::frame(_self)[4].clone(), _b1538.clone(), A::frame(_self)[5].clone()].to_array(), Some("($2)=>$0($1($2))")).to_any()
+    })].to_object().to_any()) }, 1, [_b1483.clone(), _b1521.clone(), _b1522.clone(), _b566.clone(), _b567.clone(), runtime.clone()].to_array(), Some("($5)=>{return {\"init\":$2,\"update\":(()=>{const $6=$0($5);return ($7,$8)=>$3((()=>{const $9=$6($8);return $9($7);})());})(),\"end\":(()=>{const $10=$1($5);return ($11)=>$4($10($11));})()};}")).to_any();
+    let _b1552: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [_b1348.clone(), _b1546.clone(), runtime.clone()].to_array(), Some("($2)=>$0($1($2))")).to_any();
     let _b1591: Any<A> = A::static_function(|_self, _args| {
-        let _b1589: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
-        Any::call(_b1589.clone(), [bigint_any(0)].to_array().to_any())
-    }, 1, [_b274.clone(), runtime.clone()].to_array(), Some("($1)=>{const $2=$0($1);return $2(0n);}")).to_any();
-    let _b1592: Any<A> = (static_read(&runtime, "Math.log2"))?;
-    let _b1654: Any<A> = A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::le(_args.argument(0), bigint_any(0)))?) { Ok(bigint_any(-1)) } else {
-        let _b1595: Any<A> = (static_read(&A::frame(_self)[1], "Number.isFinite"))?;
-        let _b1617: Any<A> = A::static_function(|_self, _args| {
-            let mut _b3483707: Any<A> = _args.argument(0);
-            '_loop1617: while Any::<A>::to_boolean(&{
-                let _b3483708: Any<A> = _b3483707.clone();
-                let _b1598: Any<A> = (Any::dot(_b3483708.clone(), f64_any(0x0)).end())?;
-                let _b1599: Any<A> = (Any::dot(_b3483708.clone(), f64_any(0x3ff0000000000000)).end())?;
-                let _b1600: Any<A> = (Any::dot(_b3483708.clone(), f64_any(0x4000000000000000)).end())?;
-                (strict_ne(_b1600.clone(), bigint_any(1024)))?
-            }) {
-                let _b2990032: Any<A> = _b3483707.clone();
-                let _b1598: Any<A> = (Any::dot(_b2990032.clone(), f64_any(0x0)).end())?;
-                let _b1599: Any<A> = (Any::dot(_b2990032.clone(), f64_any(0x3ff0000000000000)).end())?;
-                let _b1600: Any<A> = (Any::dot(_b2990032.clone(), f64_any(0x4000000000000000)).end())?;
-                let _b3483711: Any<A> = {
-                    let _b1603: Any<A> = (_b1600.clone() >> bigint_any(1))?;
-                    let _b1604: Any<A> = (_b1598.clone() >> _b1603.clone())?;
-                    let _b1609: Any<A> = if Any::<A>::to_boolean(&(strict_ne(_b1604.clone(), bigint_any(0)))?) { [_b1604.clone(), (_b1599.clone() + _b1603.clone())?].to_array().to_any() } else { [_b1598.clone(), _b1599.clone()].to_array().to_any() };
-                    [(Any::dot(_b1609.clone(), f64_any(0x0)).end())?, (Any::dot(_b1609.clone(), f64_any(0x3ff0000000000000)).end())?, _b1603.clone()].to_array().to_any()
-                };
-                _b3483707 = _b3483711.clone();
-            }
-            let _b3483709: Any<A> = _b3483707;
-            let _b2990051: Any<A> = {
-                let _b3483710: Any<A> = _b3483709.clone();
-                let _b1598: Any<A> = (Any::dot(_b3483710.clone(), f64_any(0x0)).end())?;
-                let _b1599: Any<A> = (Any::dot(_b3483710.clone(), f64_any(0x3ff0000000000000)).end())?;
-                let _b1600: Any<A> = (Any::dot(_b3483710.clone(), f64_any(0x4000000000000000)).end())?;
-                [_b1598.clone(), _b1599.clone(), _b1600.clone()].to_array().to_any()
-            };
-            Ok(_b2990051.clone())
-        }, 1, [A::frame(_self)[1].clone()].to_array(), Some("($0)=>{let $1=$0;while((()=>{const $2=$1;const $3=$2[0];const $4=$2[1];const $5=$2[2];return $5!==1024n;})()){const $6=$1;const $3=$6[0];const $4=$6[1];const $5=$6[2];const $7=(()=>{const $8=$5>>1n;const $9=$3>>$8;const $10=$9!==0n?[$9,$4+$8]:[$3,$4];return [$10[0],$10[1],$8];})();$1=$7;}const $11=(()=>{const $12=$1;const $3=$12[0];const $4=$12[1];const $5=$12[2];return [$3,$4,$5];})();return $11;}")).to_any();
-        let _b1633: Any<A> = A::static_function(|_self, _args| {
-            let _b3483714: Any<A> = _args.argument(0);
-            let mut _b3483715: Any<A> = _b3483714.clone();
-            let mut _b3483716: Any<A> = Nullish::Undefined.to_any();
-            '_loop1633: loop {
-                let _b3019600: Any<A> = _b3483715.clone();
-                let _b1619: Any<A> = (Any::dot(_b3019600.clone(), f64_any(0x3ff0000000000000)).end())?;
-                let _b1620: Any<A> = (Any::dot(_b3019600.clone(), f64_any(0x0)).end())?;
-                let _b1621: Any<A> = (Any::dot(_b3019600.clone(), f64_any(0x4000000000000000)).end())?;
-                let _b1622: Any<A> = (_b1620.clone() >> _b1621.clone())?;
-                if Any::<A>::to_boolean(&(strict_eq(_b1622.clone(), bigint_any(0)))?) {
-                    let _b3483717: Any<A> = [_b1620.clone(), _b1619.clone(), _b1621.clone()].to_array().to_any();
-                    _b3483716 = _b3483717.clone();
-                    break '_loop1633;
-                } else {
-                    let _b1625: Any<A> = (_b1619.clone() + _b1621.clone())?;
-                    let _b1626: Any<A> = (_b1621.clone() << bigint_any(1))?;
-                    let _b3483718: Any<A> = [_b1622.clone(), _b1625.clone(), _b1626.clone()].to_array().to_any();
-                    _b3483715 = _b3483718.clone();
-                    continue '_loop1633;
-                }
-            }
-            let _b3019619: Any<A> = _b3483716.clone();
-            Ok(_b3019619.clone())
-        }, 1, [A::frame(_self)[1].clone()].to_array(), Some("($0)=>{const $1=$0;let $2=$1;let $3=undefined;L0:while(true){const $4=$2;const $5=$4[1];const $6=$4[0];const $7=$4[2];const $8=$6>>$7;if($8===0n){const $9=[$6,$5,$7];$3=$9;break L0;}else{const $10=$5+$7;const $11=$7<<1n;const $12=[$8,$10,$11];$2=$12;continue L0;}}const $13=$3;return $13;}")).to_any();
-        let _b1635: Any<A> = (Any::call(_b1633.clone(), [[_args.argument(0), bigint_any(-1), bigint_any(1024)].to_array().to_any()].to_array().to_any()))?;
-        let _b1640: Any<A> = (Any::call(_b1617.clone(), [[(Any::dot(_b1635.clone(), f64_any(0x0)).end())?, (Any::dot(_b1635.clone(), f64_any(0x3ff0000000000000)).end())?, (Any::dot(_b1635.clone(), f64_any(0x4000000000000000)).end())?].to_array().to_any()].to_array().to_any()))?;
-        let _b1641: Any<A> = (Any::dot(_b1640.clone(), f64_any(0x0)).end())?;
-        let _b1643: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::number(_b1641.clone()))?].to_array().to_any()))?;
-        if Any::<A>::to_boolean(&(Any::call(_b1595.clone(), [_b1643.clone()].to_array().to_any()))?) {
-            let _b1645: Any<A> = (Any::dot(_b1640.clone(), f64_any(0x3ff0000000000000)).end())?;
-            let _b1647: Any<A> = (Any::bigint((_b1643.clone() | f64_any(0x0))?))?;
-            (_b1645.clone() + _b1647.clone())? + (_b1641.clone() >> _b1647.clone())?
-        } else { (Any::dot(_b1640.clone(), f64_any(0x3ff0000000000000)).end())? + bigint_any(1024) }
-    } }, 1, [_b1592.clone(), runtime.clone()].to_array(), Some("($1)=>$1<=0n?-1n:(()=>{const $2=Number.isFinite;const $3=($4)=>{let $5=$4;while((()=>{const $6=$5;const $7=$6[0];const $8=$6[1];const $9=$6[2];return $9!==1024n;})()){const $10=$5;const $7=$10[0];const $8=$10[1];const $9=$10[2];const $11=(()=>{const $12=$9>>1n;const $13=$7>>$12;const $14=$13!==0n?[$13,$8+$12]:[$7,$8];return [$14[0],$14[1],$12];})();$5=$11;}const $15=(()=>{const $16=$5;const $7=$16[0];const $8=$16[1];const $9=$16[2];return [$7,$8,$9];})();return $15;};const $17=($18)=>{const $19=$18;let $20=$19;let $21=undefined;L1:while(true){const $22=$20;const $23=$22[1];const $24=$22[0];const $25=$22[2];const $26=$24>>$25;if($26===0n){const $27=[$24,$23,$25];$21=$27;break L1;}else{const $28=$23+$25;const $29=$25<<1n;const $30=[$26,$28,$29];$20=$30;continue L1;}}const $31=$21;return $31;};const $32=$17([$1,-1n,1024n]);const $33=$3([$32[0],$32[1],$32[2]]);const $34=$33[0];const $35=$0(Number($34));return $2($35)?(()=>{const $36=$33[1];const $37=BigInt($35|0);return $36+$37+($34>>$37);})():$33[1]+1024n;})()")).to_any();
-    let _b1659: Any<A> = A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::ge(_args.argument(0), f64_any(0x0)))?) { Ok(_args.argument(0)) } else { <Any<A> as core::ops::Neg>::neg(_args.argument(0)) } }, 1, [runtime.clone()].to_array(), Some("($0)=>$0>=0?$0:-$0")).to_any();
-    let _b1666: Any<A> = A::static_function(|_self, _args| { (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))? + bigint_any(1) }, 1, [_b1654.clone(), _b1659.clone(), runtime.clone()].to_array(), Some("($2)=>$0($1($2))+1n")).to_any();
-    let _b1671: Any<A> = A::static_function(|_self, _args| { Any::number((Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?) }, 1, [_b1666.clone(), runtime.clone()].to_array(), Some("($1)=>Number($0($1))")).to_any();
-    let _b1673: Any<A> = (Any::call(_b1586.clone(), [[(string_key("identity"), bigint_any(0)), (string_key("operation"), _b546.clone()), (string_key("weight"), _b1671.clone())].to_object().to_any()].to_array().to_any()))?;
-    let _b1679: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { A::frame(_self)[0].clone() * _args.argument(0) }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>$0*$1")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>$0*$1")).to_any();
-    let _b1681: Any<A> = (Any::call(_b1586.clone(), [[(string_key("identity"), bigint_any(1)), (string_key("operation"), _b1679.clone()), (string_key("weight"), _b1671.clone())].to_object().to_any()].to_array().to_any()))?;
-    let _b1692: Any<A> = A::static_function(|_self, _args| {
-        let _b1683: Any<A> = (_args.argument(0) & bigint_any(1))?;
-        let _b1684: Any<A> = (_args.argument(0) >> bigint_any(1))?;
-        let _b1688: Any<A> = ((((bigint_any(1) << _b1684.clone())? - bigint_any(1))? << _b1683.clone())? | _b1683.clone())?;
-        (_b1688.clone() << _b1684.clone())? | _b1688.clone()
-    }, 1, [runtime.clone()].to_array(), Some("($0)=>{const $1=$0&1n;const $2=$0>>1n;const $3=(1n<<$2)-1n<<$1|$1;return $3<<$2|$3;}")).to_any();
-    let _b1693: Any<A> = (Any::call(_b1692.clone(), [bigint_any(1048576)].to_array().to_any()))?;
-    let _b1716: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
-        let _b1710: Any<A> = A::static_function(|_self, _args| {
-            let _b3483737: Any<A> = _args.argument(0);
-            let mut _b3483738: Any<A> = _b3483737.clone();
-            let mut _b3483739: Any<A> = Nullish::Undefined.to_any();
-            '_loop1710: loop {
-                let _b3161896: Any<A> = _b3483738.clone();
-                let _b1697: Any<A> = (Any::dot(_b3161896.clone(), f64_any(0x3ff0000000000000)).end())?;
-                let _b1699: Any<A> = ((Any::dot(_b3161896.clone(), f64_any(0x0)).end())? - bigint_any(1))?;
-                if Any::<A>::to_boolean(&(Any::le(_b1699.clone(), A::frame(_self)[0].clone()))?) {
-                    let _b3483740: Any<A> = [_b1697.clone()].to_array().to_any();
-                    _b3483739 = _b3483740.clone();
-                    break '_loop1710;
-                } else {
-                    let _b1703: Any<A> = (_b1697.clone() * _b1699.clone())?;
-                    let _b3483741: Any<A> = [_b1699.clone(), _b1703.clone()].to_array().to_any();
-                    _b3483738 = _b3483741.clone();
-                    continue '_loop1710;
-                }
-            }
-            let _b3161915: Any<A> = _b3483739.clone();
-            Ok(_b3161915.clone())
-        }, 1, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone()].to_array(), Some("($1)=>{const $2=$1;let $3=$2;let $4=undefined;L0:while(true){const $5=$3;const $6=$5[1];const $7=$5[0]-1n;if($7<=$0){const $8=[$6];$4=$8;break L0;}else{const $9=$6*$7;const $10=[$7,$9];$3=$10;continue L0;}}const $11=$4;return $11;}")).to_any();
-        Any::dot((Any::call(_b1710.clone(), [[_args.argument(0), _args.argument(0)].to_array().to_any()].to_array().to_any()))?, f64_any(0x0)).end()
-    }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>{const $2=($3)=>{const $4=$3;let $5=$4;let $6=undefined;L0:while(true){const $7=$5;const $8=$7[1];const $9=$7[0]-1n;if($9<=$0){const $10=[$8];$6=$10;break L0;}else{const $11=$8*$9;const $12=[$9,$11];$5=$12;continue L0;}}const $13=$6;return $13;};return $2([$1,$1])[0];}")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>{const $2=($3)=>{const $4=$3;let $5=$4;let $6=undefined;L0:while(true){const $7=$5;const $8=$7[1];const $9=$7[0]-1n;if($9<=$0){const $10=[$8];$6=$10;break L0;}else{const $11=$8*$9;const $12=[$9,$11];$5=$12;continue L0;}}const $13=$6;return $13;};return $2([$1,$1])[0];}")).to_any();
-    let _b1717: Any<A> = (Any::call(_b1716.clone(), [bigint_any(1)].to_array().to_any()))?;
-    let _b1768: Any<A> = A::static_function(|_self, _args| {
-        let _b1761: Any<A> = (_args.argument(0) - bigint_any(1))?;
-        Ok(A::static_function(|_self, _args| { (_args.argument(0) + A::frame(_self)[0].clone())? / A::frame(_self)[1].clone() }, 1, [_b1761.clone(), _args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($2)=>($2+$0)/$1")).to_any())
-    }, 1, [runtime.clone()].to_array(), Some("($0)=>{const $1=$0-1n;return ($2)=>($2+$1)/$0;}")).to_any();
-    let _b1779: Any<A> = A::static_function(|_self, _args| {
-        let _b1772: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
-        Ok(A::static_function(|_self, _args| { (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))? * A::frame(_self)[1].clone() }, 1, [_b1772.clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>$0($2)*$1")).to_any())
-    }, 1, [_b1768.clone(), runtime.clone()].to_array(), Some("($1)=>{const $2=$0($1);return ($3)=>$2($3)*$1;}")).to_any();
-    let _b1792: Any<A> = {
-        let _b3483224: Any<A> = A::static_function(|_self, _args| {
-            let _b3252464: Any<A> = _args.rest(0).to_any();
-            let _b1720: Any<A> = (spread_array([spread_item(_b3252464.clone())?]))?;
-            let _b1750: Any<A> = A::static_function(|_self, _args| {
-                let mut _b3483754: Any<A> = _args.argument(0);
-                '_loop1750: while Any::<A>::to_boolean(&{
-                    let _b3483755: Any<A> = _b3483754.clone();
-                    let _b1723: Any<A> = (Any::dot(_b3483755.clone(), f64_any(0x3ff0000000000000)).end())?;
-                    let _b1724: Any<A> = (Any::dot(_b3483755.clone(), f64_any(0x4000000000000000)).end())?;
-                    let _b1725: Any<A> = (Any::dot(_b3483755.clone(), f64_any(0x4008000000000000)).end())?;
-                    let _b1726: Any<A> = (Any::dot(_b3483755.clone(), f64_any(0x0)).end())?;
-                    (Any::lt(_b1726.clone(), (Any::dot(A::frame(_self)[0].clone(), string_any("length")).end())?))?
-                }) {
-                    let _b3235816: Any<A> = _b3483754.clone();
-                    let _b1726: Any<A> = (Any::dot(_b3235816.clone(), f64_any(0x0)).end())?;
-                    let _b1731: Any<A> = (Any::dot(A::frame(_self)[0].clone(), (Any::number(_b1726.clone()))?).end())?;
-                    let _b1723: Any<A> = (Any::dot(_b3235816.clone(), f64_any(0x3ff0000000000000)).end())?;
-                    let _b1732: Any<A> = (_b1723.clone() + _b1731.clone())?;
-                    let _b1724: Any<A> = (Any::dot(_b3235816.clone(), f64_any(0x4000000000000000)).end())?;
-                    let _b1736: Any<A> = if Any::<A>::to_boolean(&(Any::ge(_b1731.clone(), _b1724.clone()))?) { [_b1731.clone(), _b1724.clone()].to_array().to_any() } else { [_b1724.clone(), _b1731.clone()].to_array().to_any() };
-                    let _b1725: Any<A> = (Any::dot(_b3235816.clone(), f64_any(0x4008000000000000)).end())?;
-                    let _b1740: Any<A> = (_b1725.clone() * (Any::call(A::frame(_self)[1].clone(), [(Any::dot(_b1736.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any()))?)?;
-                    let _b3483758: Any<A> = [(_b1726.clone() + f64_any(0x3ff0000000000000))?, _b1732.clone(), (Any::dot(_b1736.clone(), f64_any(0x0)).end())?, _b1740.clone()].to_array().to_any();
-                    _b3483754 = _b3483758.clone();
-                }
-                let _b3483756: Any<A> = _b3483754;
-                let _b3235835: Any<A> = {
-                    let _b3483757: Any<A> = _b3483756.clone();
-                    let _b1723: Any<A> = (Any::dot(_b3483757.clone(), f64_any(0x3ff0000000000000)).end())?;
-                    let _b1724: Any<A> = (Any::dot(_b3483757.clone(), f64_any(0x4000000000000000)).end())?;
-                    let _b1725: Any<A> = (Any::dot(_b3483757.clone(), f64_any(0x4008000000000000)).end())?;
-                    [_b1723.clone(), _b1724.clone(), _b1725.clone()].to_array().to_any()
-                };
-                Ok(_b3235835.clone())
-            }, 1, [_b1720.clone(), A::frame(_self)[0].clone(), A::frame(_self)[2].clone()].to_array(), Some("($2)=>{let $3=$2;while((()=>{const $4=$3;const $5=$4[1];const $6=$4[2];const $7=$4[3];const $8=$4[0];return $8<$0.length;})()){const $9=$3;const $8=$9[0];const $10=$0[Number($8)];const $5=$9[1];const $11=$5+$10;const $6=$9[2];const $12=$10>=$6?[$10,$6]:[$6,$10];const $7=$9[3];const $13=$7*$1($12[1]);const $14=[$8+1,$11,$12[0],$13];$3=$14;}const $15=(()=>{const $16=$3;const $5=$16[1];const $6=$16[2];const $7=$16[3];return [$5,$6,$7];})();return $15;}")).to_any();
-            let _b1752: Any<A> = (Any::call(_b1750.clone(), [[f64_any(0x0), bigint_any(0), bigint_any(1), bigint_any(1)].to_array().to_any()].to_array().to_any()))?;
-            ({
-                let _b1754: Any<A> = (Any::call(A::frame(_self)[1].clone(), [(Any::dot(_b1752.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any()))?;
-                (Any::call(_b1754.clone(), [(Any::dot(_b1752.clone(), f64_any(0x0)).end())?].to_array().to_any()))?
-            }) / (Any::dot(_b1752.clone(), f64_any(0x4000000000000000)).end())?
-        }, 0, [_b1717.clone(), _b1716.clone(), runtime.clone()].to_array(), Some("(...$2)=>{const $3=[...$2];const $4=($5)=>{let $6=$5;while((()=>{const $7=$6;const $8=$7[1];const $9=$7[2];const $10=$7[3];const $11=$7[0];return $11<$3.length;})()){const $12=$6;const $11=$12[0];const $13=$3[Number($11)];const $8=$12[1];const $14=$8+$13;const $9=$12[2];const $15=$13>=$9?[$13,$9]:[$9,$13];const $10=$12[3];const $16=$10*$0($15[1]);const $17=[$11+1,$14,$15[0],$16];$6=$17;}const $18=(()=>{const $19=$6;const $8=$19[1];const $9=$19[2];const $10=$19[3];return [$8,$9,$10];})();return $18;};const $20=$4([0,0n,1n,1n]);return (()=>{const $21=$1($20[1]);return $21($20[0]);})()/$20[2];}")).to_any();
-        let _b3483225: Any<A> = (Any::call(_b1768.clone(), [bigint_any(8)].to_array().to_any()))?;
-        let _b3483226: Any<A> = (Any::call(_b1779.clone(), [bigint_any(8)].to_array().to_any()))?;
-        let _b3483227: Any<A> = A::static_function(|_self, _args| { (string_any("") + (_args.argument(0).to_string().map(|v| v.to_any()))?)? + string_any("n") }, 1, [runtime.clone()].to_array(), Some("($0)=>\"\"+String($0)+\"n\"")).to_any();
-        let _b3483228: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { A::frame(_self)[0].clone() ^ _args.argument(0) }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>$0^$1")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>$0^$1")).to_any();
-        _b1654.clone()
+        let _b1554: Any<A> = (Any::dot(_args.argument(0), string_any("absorbing")).end())?;
+        let _b1558: Any<A> = A::static_function(|_self, _args| { strict_eq(_args.argument(0), A::frame(_self)[0].clone()) }, 1, [_b1554.clone(), A::frame(_self)[5].clone()].to_array(), Some("($1)=>$1===$0")).to_any();
+        let _b1560: Any<A> = (Any::dot(_args.argument(0), string_any("monoid")).end())?;
+        let _b1561: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_b1560.clone()].to_array().to_any()))?;
+        let _b1562: Any<A> = (Any::call(_b1561.clone(), [_b1558.clone()].to_array().to_any()))?;
+        let _b1564: Any<A> = (Any::call(A::frame(_self)[1].clone(), [_b1560.clone()].to_array().to_any()))?;
+        Ok([(string_key("init"), A::frame(_self)[3].clone()), (string_key("update"), {
+            let _b1567: Any<A> = (Any::call(A::frame(_self)[2].clone(), [_b1554.clone()].to_array().to_any()))?;
+            A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::call(A::frame(_self)[0].clone(), [_args.argument(1)].to_array().to_any()))?) { Ok(A::frame(_self)[1].clone()) } else {
+                let _b1574: Any<A> = (Any::call(A::frame(_self)[2].clone(), [_args.argument(1)].to_array().to_any()))?;
+                let _b1576: Any<A> = (Any::call(_b1574.clone(), [_args.argument(0)].to_array().to_any()))?;
+                if Any::<A>::to_boolean(&(strict_eq(_b1576.clone(), Nullish::Null.to_any()))?) { Ok(A::frame(_self)[1].clone()) } else { Any::call(A::frame(_self)[3].clone(), [_b1576.clone()].to_array().to_any()) }
+            } }, 2, [_b1558.clone(), _b1567.clone(), _b1562.clone(), A::frame(_self)[4].clone(), A::frame(_self)[5].clone()].to_array(), Some("($4,$5)=>$0($5)?$1:(()=>{const $6=$2($5);const $7=$6($4);return $7===null?$1:$3($7);})()")).to_any()
+        }), (string_key("end"), A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [A::frame(_self)[2].clone(), _b1564.clone(), A::frame(_self)[5].clone()].to_array(), Some("($2)=>$0($1($2))")).to_any())].to_object().to_any())
+    }, 1, [_b1476.clone(), _b1521.clone(), _b567.clone(), _b1522.clone(), _b566.clone(), runtime.clone()].to_array(), Some("($5)=>{const $6=$5.absorbing;const $7=($8)=>$8===$6;const $9=$5.monoid;const $10=$0($9);const $11=$10($7);const $12=$1($9);return {\"init\":$3,\"update\":(()=>{const $13=$2($6);return ($14,$15)=>$7($15)?$13:(()=>{const $16=$11($15);const $17=$16($14);return $17===null?$13:$4($17);})();})(),\"end\":($18)=>$2($12($18))};}")).to_any();
+    let _b1609: Any<A> = A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(strict_eq(_args.argument(0), Nullish::Null.to_any()))?) { Ok(Nullish::Null.to_any()) } else { Ok([(string_key("first"), (Any::dot(_args.argument(0), string_any("value")).end())?), (string_key("tail"), A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::dot(A::frame(_self)[1].clone(), string_any("rest")).end())?].to_array().to_any()) }, 0, [Function::new(_self.clone()).to_any(), _args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("()=>$0($1.rest)")).to_any())].to_object().to_any()) } }, 1, [runtime.clone()].to_array(), Some("(function $0($1){return $1===null?null:{\"first\":$1.value,\"tail\":()=>$0($1.rest)};})")).to_any();
+    let _b1610: Any<A> = {
+        let _b3559020: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()) }, 1, [_b1348.clone(), _b1591.clone(), runtime.clone()].to_array(), Some("($2)=>$0($1($2))")).to_any();
+        _b1552.clone()
     };
-    let _b1796: Any<A> = [bigint_any(1), bigint_any(2), (bigint_any(1) << bigint_any(53))?, (bigint_any(1) << bigint_any(1023))?, (bigint_any(1) << bigint_any(1024))?].to_array().to_any();
-    Ok([(string_key("default"), [(Any::call(_b1792.clone(), [bigint_any(-1)].to_array().to_any()))?, (Any::call(_b1792.clone(), [bigint_any(0)].to_array().to_any()))?, (Any::dot(_b1796.clone(), string_any("map")).end_call(&runtime, || Ok([A::static_function(|_self, _args| { Ok([(Any::call(A::frame(_self)[0].clone(), [(_args.argument(0) - bigint_any(1))?].to_array().to_any()))?, (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?, (Any::call(A::frame(_self)[0].clone(), [(_args.argument(0) + bigint_any(1))?].to_array().to_any()))?].to_array().to_any()) }, 1, [_b1792.clone(), runtime.clone()].to_array(), Some("($1)=>[$0($1-1n),$0($1),$0($1+1n)]")).to_any()].to_array().to_any())))?, (Any::call(_b1792.clone(), [((bigint_any(1) << bigint_any(1024))? - (bigint_any(1) << bigint_any(970))?)?].to_array().to_any()))?].to_array().to_any())].to_object().to_any())
+    let _b1615: Any<A> = A::static_function(|_self, _args| {
+        let _b1613: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
+        Any::call(_b1613.clone(), [bigint_any(0)].to_array().to_any())
+    }, 1, [_b286.clone(), runtime.clone()].to_array(), Some("($1)=>{const $2=$0($1);return $2(0n);}")).to_any();
+    let _b1616: Any<A> = (static_read(&runtime, "Math.log2"))?;
+    let _b1678: Any<A> = A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::le(_args.argument(0), bigint_any(0)))?) { Ok(bigint_any(-1)) } else {
+        let _b1619: Any<A> = (static_read(&A::frame(_self)[1], "Number.isFinite"))?;
+        let _b1641: Any<A> = A::static_function(|_self, _args| {
+            let mut _b3573923: Any<A> = _args.argument(0);
+            '_loop1641: while Any::<A>::to_boolean(&{
+                let _b3573924: Any<A> = _b3573923.clone();
+                let _b1622: Any<A> = (Any::dot(_b3573924.clone(), f64_any(0x0)).end())?;
+                let _b1623: Any<A> = (Any::dot(_b3573924.clone(), f64_any(0x3ff0000000000000)).end())?;
+                let _b1624: Any<A> = (Any::dot(_b3573924.clone(), f64_any(0x4000000000000000)).end())?;
+                (strict_ne(_b1624.clone(), bigint_any(1024)))?
+            }) {
+                let _b3073792: Any<A> = _b3573923.clone();
+                let _b1622: Any<A> = (Any::dot(_b3073792.clone(), f64_any(0x0)).end())?;
+                let _b1623: Any<A> = (Any::dot(_b3073792.clone(), f64_any(0x3ff0000000000000)).end())?;
+                let _b1624: Any<A> = (Any::dot(_b3073792.clone(), f64_any(0x4000000000000000)).end())?;
+                let _b3573927: Any<A> = {
+                    let _b1627: Any<A> = (_b1624.clone() >> bigint_any(1))?;
+                    let _b1628: Any<A> = (_b1622.clone() >> _b1627.clone())?;
+                    let _b1633: Any<A> = if Any::<A>::to_boolean(&(strict_ne(_b1628.clone(), bigint_any(0)))?) { [_b1628.clone(), (_b1623.clone() + _b1627.clone())?].to_array().to_any() } else { [_b1622.clone(), _b1623.clone()].to_array().to_any() };
+                    [(Any::dot(_b1633.clone(), f64_any(0x0)).end())?, (Any::dot(_b1633.clone(), f64_any(0x3ff0000000000000)).end())?, _b1627.clone()].to_array().to_any()
+                };
+                _b3573923 = _b3573927.clone();
+            }
+            let _b3573925: Any<A> = _b3573923;
+            let _b3073811: Any<A> = {
+                let _b3573926: Any<A> = _b3573925.clone();
+                let _b1622: Any<A> = (Any::dot(_b3573926.clone(), f64_any(0x0)).end())?;
+                let _b1623: Any<A> = (Any::dot(_b3573926.clone(), f64_any(0x3ff0000000000000)).end())?;
+                let _b1624: Any<A> = (Any::dot(_b3573926.clone(), f64_any(0x4000000000000000)).end())?;
+                [_b1622.clone(), _b1623.clone(), _b1624.clone()].to_array().to_any()
+            };
+            Ok(_b3073811.clone())
+        }, 1, [A::frame(_self)[1].clone()].to_array(), Some("($0)=>{let $1=$0;while((()=>{const $2=$1;const $3=$2[0];const $4=$2[1];const $5=$2[2];return $5!==1024n;})()){const $6=$1;const $3=$6[0];const $4=$6[1];const $5=$6[2];const $7=(()=>{const $8=$5>>1n;const $9=$3>>$8;const $10=$9!==0n?[$9,$4+$8]:[$3,$4];return [$10[0],$10[1],$8];})();$1=$7;}const $11=(()=>{const $12=$1;const $3=$12[0];const $4=$12[1];const $5=$12[2];return [$3,$4,$5];})();return $11;}")).to_any();
+        let _b1657: Any<A> = A::static_function(|_self, _args| {
+            let _b3573930: Any<A> = _args.argument(0);
+            let mut _b3573931: Any<A> = _b3573930.clone();
+            let mut _b3573932: Any<A> = Nullish::Undefined.to_any();
+            '_loop1657: loop {
+                let _b3103744: Any<A> = _b3573931.clone();
+                let _b1643: Any<A> = (Any::dot(_b3103744.clone(), f64_any(0x3ff0000000000000)).end())?;
+                let _b1644: Any<A> = (Any::dot(_b3103744.clone(), f64_any(0x0)).end())?;
+                let _b1645: Any<A> = (Any::dot(_b3103744.clone(), f64_any(0x4000000000000000)).end())?;
+                let _b1646: Any<A> = (_b1644.clone() >> _b1645.clone())?;
+                if Any::<A>::to_boolean(&(strict_eq(_b1646.clone(), bigint_any(0)))?) {
+                    let _b3573933: Any<A> = [_b1644.clone(), _b1643.clone(), _b1645.clone()].to_array().to_any();
+                    _b3573932 = _b3573933.clone();
+                    break '_loop1657;
+                } else {
+                    let _b1649: Any<A> = (_b1643.clone() + _b1645.clone())?;
+                    let _b1650: Any<A> = (_b1645.clone() << bigint_any(1))?;
+                    let _b3573934: Any<A> = [_b1646.clone(), _b1649.clone(), _b1650.clone()].to_array().to_any();
+                    _b3573931 = _b3573934.clone();
+                    continue '_loop1657;
+                }
+            }
+            let _b3103763: Any<A> = _b3573932.clone();
+            Ok(_b3103763.clone())
+        }, 1, [A::frame(_self)[1].clone()].to_array(), Some("($0)=>{const $1=$0;let $2=$1;let $3=undefined;L0:while(true){const $4=$2;const $5=$4[1];const $6=$4[0];const $7=$4[2];const $8=$6>>$7;if($8===0n){const $9=[$6,$5,$7];$3=$9;break L0;}else{const $10=$5+$7;const $11=$7<<1n;const $12=[$8,$10,$11];$2=$12;continue L0;}}const $13=$3;return $13;}")).to_any();
+        let _b1659: Any<A> = (Any::call(_b1657.clone(), [[_args.argument(0), bigint_any(-1), bigint_any(1024)].to_array().to_any()].to_array().to_any()))?;
+        let _b1664: Any<A> = (Any::call(_b1641.clone(), [[(Any::dot(_b1659.clone(), f64_any(0x0)).end())?, (Any::dot(_b1659.clone(), f64_any(0x3ff0000000000000)).end())?, (Any::dot(_b1659.clone(), f64_any(0x4000000000000000)).end())?].to_array().to_any()].to_array().to_any()))?;
+        let _b1665: Any<A> = (Any::dot(_b1664.clone(), f64_any(0x0)).end())?;
+        let _b1667: Any<A> = (Any::call(A::frame(_self)[0].clone(), [(Any::number(_b1665.clone()))?].to_array().to_any()))?;
+        if Any::<A>::to_boolean(&(Any::call(_b1619.clone(), [_b1667.clone()].to_array().to_any()))?) {
+            let _b1669: Any<A> = (Any::dot(_b1664.clone(), f64_any(0x3ff0000000000000)).end())?;
+            let _b1671: Any<A> = (Any::bigint((_b1667.clone() | f64_any(0x0))?))?;
+            (_b1669.clone() + _b1671.clone())? + (_b1665.clone() >> _b1671.clone())?
+        } else { (Any::dot(_b1664.clone(), f64_any(0x3ff0000000000000)).end())? + bigint_any(1024) }
+    } }, 1, [_b1616.clone(), runtime.clone()].to_array(), Some("($1)=>$1<=0n?-1n:(()=>{const $2=Number.isFinite;const $3=($4)=>{let $5=$4;while((()=>{const $6=$5;const $7=$6[0];const $8=$6[1];const $9=$6[2];return $9!==1024n;})()){const $10=$5;const $7=$10[0];const $8=$10[1];const $9=$10[2];const $11=(()=>{const $12=$9>>1n;const $13=$7>>$12;const $14=$13!==0n?[$13,$8+$12]:[$7,$8];return [$14[0],$14[1],$12];})();$5=$11;}const $15=(()=>{const $16=$5;const $7=$16[0];const $8=$16[1];const $9=$16[2];return [$7,$8,$9];})();return $15;};const $17=($18)=>{const $19=$18;let $20=$19;let $21=undefined;L1:while(true){const $22=$20;const $23=$22[1];const $24=$22[0];const $25=$22[2];const $26=$24>>$25;if($26===0n){const $27=[$24,$23,$25];$21=$27;break L1;}else{const $28=$23+$25;const $29=$25<<1n;const $30=[$26,$28,$29];$20=$30;continue L1;}}const $31=$21;return $31;};const $32=$17([$1,-1n,1024n]);const $33=$3([$32[0],$32[1],$32[2]]);const $34=$33[0];const $35=$0(Number($34));return $2($35)?(()=>{const $36=$33[1];const $37=BigInt($35|0);return $36+$37+($34>>$37);})():$33[1]+1024n;})()")).to_any();
+    let _b1683: Any<A> = A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::ge(_args.argument(0), f64_any(0x0)))?) { Ok(_args.argument(0)) } else { <Any<A> as core::ops::Neg>::neg(_args.argument(0)) } }, 1, [runtime.clone()].to_array(), Some("($0)=>$0>=0?$0:-$0")).to_any();
+    let _b1690: Any<A> = A::static_function(|_self, _args| { (Any::call(A::frame(_self)[0].clone(), [(Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?].to_array().to_any()))? + bigint_any(1) }, 1, [_b1678.clone(), _b1683.clone(), runtime.clone()].to_array(), Some("($2)=>$0($1($2))+1n")).to_any();
+    let _b1695: Any<A> = A::static_function(|_self, _args| { Any::number((Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?) }, 1, [_b1690.clone(), runtime.clone()].to_array(), Some("($1)=>Number($0($1))")).to_any();
+    let _b1697: Any<A> = (Any::call(_b1610.clone(), [[(string_key("identity"), bigint_any(0)), (string_key("operation"), _b560.clone()), (string_key("weight"), _b1695.clone())].to_object().to_any()].to_array().to_any()))?;
+    let _b1703: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { A::frame(_self)[0].clone() * _args.argument(0) }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>$0*$1")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>$0*$1")).to_any();
+    let _b1705: Any<A> = (Any::call(_b1610.clone(), [[(string_key("identity"), bigint_any(1)), (string_key("operation"), _b1703.clone()), (string_key("weight"), _b1695.clone())].to_object().to_any()].to_array().to_any()))?;
+    let _b1716: Any<A> = A::static_function(|_self, _args| {
+        let _b1707: Any<A> = (_args.argument(0) & bigint_any(1))?;
+        let _b1708: Any<A> = (_args.argument(0) >> bigint_any(1))?;
+        let _b1712: Any<A> = ((((bigint_any(1) << _b1708.clone())? - bigint_any(1))? << _b1707.clone())? | _b1707.clone())?;
+        (_b1712.clone() << _b1708.clone())? | _b1712.clone()
+    }, 1, [runtime.clone()].to_array(), Some("($0)=>{const $1=$0&1n;const $2=$0>>1n;const $3=(1n<<$2)-1n<<$1|$1;return $3<<$2|$3;}")).to_any();
+    let _b1717: Any<A> = (Any::call(_b1716.clone(), [bigint_any(1048576)].to_array().to_any()))?;
+    let _b1740: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
+        let _b1734: Any<A> = A::static_function(|_self, _args| {
+            let _b3573953: Any<A> = _args.argument(0);
+            let mut _b3573954: Any<A> = _b3573953.clone();
+            let mut _b3573955: Any<A> = Nullish::Undefined.to_any();
+            '_loop1734: loop {
+                let _b3247888: Any<A> = _b3573954.clone();
+                let _b1721: Any<A> = (Any::dot(_b3247888.clone(), f64_any(0x3ff0000000000000)).end())?;
+                let _b1723: Any<A> = ((Any::dot(_b3247888.clone(), f64_any(0x0)).end())? - bigint_any(1))?;
+                if Any::<A>::to_boolean(&(Any::le(_b1723.clone(), A::frame(_self)[0].clone()))?) {
+                    let _b3573956: Any<A> = [_b1721.clone()].to_array().to_any();
+                    _b3573955 = _b3573956.clone();
+                    break '_loop1734;
+                } else {
+                    let _b1727: Any<A> = (_b1721.clone() * _b1723.clone())?;
+                    let _b3573957: Any<A> = [_b1723.clone(), _b1727.clone()].to_array().to_any();
+                    _b3573954 = _b3573957.clone();
+                    continue '_loop1734;
+                }
+            }
+            let _b3247907: Any<A> = _b3573955.clone();
+            Ok(_b3247907.clone())
+        }, 1, [A::frame(_self)[0].clone(), A::frame(_self)[1].clone()].to_array(), Some("($1)=>{const $2=$1;let $3=$2;let $4=undefined;L0:while(true){const $5=$3;const $6=$5[1];const $7=$5[0]-1n;if($7<=$0){const $8=[$6];$4=$8;break L0;}else{const $9=$6*$7;const $10=[$7,$9];$3=$10;continue L0;}}const $11=$4;return $11;}")).to_any();
+        Any::dot((Any::call(_b1734.clone(), [[_args.argument(0), _args.argument(0)].to_array().to_any()].to_array().to_any()))?, f64_any(0x0)).end()
+    }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>{const $2=($3)=>{const $4=$3;let $5=$4;let $6=undefined;L0:while(true){const $7=$5;const $8=$7[1];const $9=$7[0]-1n;if($9<=$0){const $10=[$8];$6=$10;break L0;}else{const $11=$8*$9;const $12=[$9,$11];$5=$12;continue L0;}}const $13=$6;return $13;};return $2([$1,$1])[0];}")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>{const $2=($3)=>{const $4=$3;let $5=$4;let $6=undefined;L0:while(true){const $7=$5;const $8=$7[1];const $9=$7[0]-1n;if($9<=$0){const $10=[$8];$6=$10;break L0;}else{const $11=$8*$9;const $12=[$9,$11];$5=$12;continue L0;}}const $13=$6;return $13;};return $2([$1,$1])[0];}")).to_any();
+    let _b1741: Any<A> = (Any::call(_b1740.clone(), [bigint_any(1)].to_array().to_any()))?;
+    let _b1792: Any<A> = A::static_function(|_self, _args| {
+        let _b1785: Any<A> = (_args.argument(0) - bigint_any(1))?;
+        Ok(A::static_function(|_self, _args| { (_args.argument(0) + A::frame(_self)[0].clone())? / A::frame(_self)[1].clone() }, 1, [_b1785.clone(), _args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($2)=>($2+$0)/$1")).to_any())
+    }, 1, [runtime.clone()].to_array(), Some("($0)=>{const $1=$0-1n;return ($2)=>($2+$1)/$0;}")).to_any();
+    let _b1803: Any<A> = A::static_function(|_self, _args| {
+        let _b1796: Any<A> = (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?;
+        Ok(A::static_function(|_self, _args| { (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))? * A::frame(_self)[1].clone() }, 1, [_b1796.clone(), _args.argument(0), A::frame(_self)[1].clone()].to_array(), Some("($2)=>$0($2)*$1")).to_any())
+    }, 1, [_b1792.clone(), runtime.clone()].to_array(), Some("($1)=>{const $2=$0($1);return ($3)=>$2($3)*$1;}")).to_any();
+    let _b1816: Any<A> = {
+        let _b3573440: Any<A> = A::static_function(|_self, _args| {
+            let _b3339632: Any<A> = _args.rest(0).to_any();
+            let _b1744: Any<A> = (spread_array([spread_item(_b3339632.clone())?]))?;
+            let _b1774: Any<A> = A::static_function(|_self, _args| {
+                let mut _b3573970: Any<A> = _args.argument(0);
+                '_loop1774: while Any::<A>::to_boolean(&{
+                    let _b3573971: Any<A> = _b3573970.clone();
+                    let _b1747: Any<A> = (Any::dot(_b3573971.clone(), f64_any(0x3ff0000000000000)).end())?;
+                    let _b1748: Any<A> = (Any::dot(_b3573971.clone(), f64_any(0x4000000000000000)).end())?;
+                    let _b1749: Any<A> = (Any::dot(_b3573971.clone(), f64_any(0x4008000000000000)).end())?;
+                    let _b1750: Any<A> = (Any::dot(_b3573971.clone(), f64_any(0x0)).end())?;
+                    (Any::lt(_b1750.clone(), (Any::dot(A::frame(_self)[0].clone(), string_any("length")).end())?))?
+                }) {
+                    let _b3322768: Any<A> = _b3573970.clone();
+                    let _b1750: Any<A> = (Any::dot(_b3322768.clone(), f64_any(0x0)).end())?;
+                    let _b1755: Any<A> = (Any::dot(A::frame(_self)[0].clone(), (Any::number(_b1750.clone()))?).end())?;
+                    let _b1747: Any<A> = (Any::dot(_b3322768.clone(), f64_any(0x3ff0000000000000)).end())?;
+                    let _b1756: Any<A> = (_b1747.clone() + _b1755.clone())?;
+                    let _b1748: Any<A> = (Any::dot(_b3322768.clone(), f64_any(0x4000000000000000)).end())?;
+                    let _b1760: Any<A> = if Any::<A>::to_boolean(&(Any::ge(_b1755.clone(), _b1748.clone()))?) { [_b1755.clone(), _b1748.clone()].to_array().to_any() } else { [_b1748.clone(), _b1755.clone()].to_array().to_any() };
+                    let _b1749: Any<A> = (Any::dot(_b3322768.clone(), f64_any(0x4008000000000000)).end())?;
+                    let _b1764: Any<A> = (_b1749.clone() * (Any::call(A::frame(_self)[1].clone(), [(Any::dot(_b1760.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any()))?)?;
+                    let _b3573974: Any<A> = [(_b1750.clone() + f64_any(0x3ff0000000000000))?, _b1756.clone(), (Any::dot(_b1760.clone(), f64_any(0x0)).end())?, _b1764.clone()].to_array().to_any();
+                    _b3573970 = _b3573974.clone();
+                }
+                let _b3573972: Any<A> = _b3573970;
+                let _b3322787: Any<A> = {
+                    let _b3573973: Any<A> = _b3573972.clone();
+                    let _b1747: Any<A> = (Any::dot(_b3573973.clone(), f64_any(0x3ff0000000000000)).end())?;
+                    let _b1748: Any<A> = (Any::dot(_b3573973.clone(), f64_any(0x4000000000000000)).end())?;
+                    let _b1749: Any<A> = (Any::dot(_b3573973.clone(), f64_any(0x4008000000000000)).end())?;
+                    [_b1747.clone(), _b1748.clone(), _b1749.clone()].to_array().to_any()
+                };
+                Ok(_b3322787.clone())
+            }, 1, [_b1744.clone(), A::frame(_self)[0].clone(), A::frame(_self)[2].clone()].to_array(), Some("($2)=>{let $3=$2;while((()=>{const $4=$3;const $5=$4[1];const $6=$4[2];const $7=$4[3];const $8=$4[0];return $8<$0.length;})()){const $9=$3;const $8=$9[0];const $10=$0[Number($8)];const $5=$9[1];const $11=$5+$10;const $6=$9[2];const $12=$10>=$6?[$10,$6]:[$6,$10];const $7=$9[3];const $13=$7*$1($12[1]);const $14=[$8+1,$11,$12[0],$13];$3=$14;}const $15=(()=>{const $16=$3;const $5=$16[1];const $6=$16[2];const $7=$16[3];return [$5,$6,$7];})();return $15;}")).to_any();
+            let _b1776: Any<A> = (Any::call(_b1774.clone(), [[f64_any(0x0), bigint_any(0), bigint_any(1), bigint_any(1)].to_array().to_any()].to_array().to_any()))?;
+            ({
+                let _b1778: Any<A> = (Any::call(A::frame(_self)[1].clone(), [(Any::dot(_b1776.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any()))?;
+                (Any::call(_b1778.clone(), [(Any::dot(_b1776.clone(), f64_any(0x0)).end())?].to_array().to_any()))?
+            }) / (Any::dot(_b1776.clone(), f64_any(0x4000000000000000)).end())?
+        }, 0, [_b1741.clone(), _b1740.clone(), runtime.clone()].to_array(), Some("(...$2)=>{const $3=[...$2];const $4=($5)=>{let $6=$5;while((()=>{const $7=$6;const $8=$7[1];const $9=$7[2];const $10=$7[3];const $11=$7[0];return $11<$3.length;})()){const $12=$6;const $11=$12[0];const $13=$3[Number($11)];const $8=$12[1];const $14=$8+$13;const $9=$12[2];const $15=$13>=$9?[$13,$9]:[$9,$13];const $10=$12[3];const $16=$10*$0($15[1]);const $17=[$11+1,$14,$15[0],$16];$6=$17;}const $18=(()=>{const $19=$6;const $8=$19[1];const $9=$19[2];const $10=$19[3];return [$8,$9,$10];})();return $18;};const $20=$4([0,0n,1n,1n]);return (()=>{const $21=$1($20[1]);return $21($20[0]);})()/$20[2];}")).to_any();
+        let _b3573441: Any<A> = (Any::call(_b1792.clone(), [bigint_any(8)].to_array().to_any()))?;
+        let _b3573442: Any<A> = (Any::call(_b1803.clone(), [bigint_any(8)].to_array().to_any()))?;
+        let _b3573443: Any<A> = A::static_function(|_self, _args| { (string_any("") + (_args.argument(0).to_string().map(|v| v.to_any()))?)? + string_any("n") }, 1, [runtime.clone()].to_array(), Some("($0)=>\"\"+String($0)+\"n\"")).to_any();
+        let _b3573444: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { A::frame(_self)[0].clone() ^ _args.argument(0) }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>$0^$1")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>($1)=>$0^$1")).to_any();
+        _b1678.clone()
+    };
+    let _b1820: Any<A> = [bigint_any(1), bigint_any(2), (bigint_any(1) << bigint_any(53))?, (bigint_any(1) << bigint_any(1023))?, (bigint_any(1) << bigint_any(1024))?].to_array().to_any();
+    Ok([(string_key("default"), [(Any::call(_b1816.clone(), [bigint_any(-1)].to_array().to_any()))?, (Any::call(_b1816.clone(), [bigint_any(0)].to_array().to_any()))?, (Any::dot(_b1820.clone(), string_any("map")).end_call(&runtime, || Ok([A::static_function(|_self, _args| { Ok([(Any::call(A::frame(_self)[0].clone(), [(_args.argument(0) - bigint_any(1))?].to_array().to_any()))?, (Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?, (Any::call(A::frame(_self)[0].clone(), [(_args.argument(0) + bigint_any(1))?].to_array().to_any()))?].to_array().to_any()) }, 1, [_b1816.clone(), runtime.clone()].to_array(), Some("($1)=>[$0($1-1n),$0($1),$0($1+1n)]")).to_any()].to_array().to_any())))?, (Any::call(_b1816.clone(), [((bigint_any(1) << bigint_any(1024))? - (bigint_any(1) << bigint_any(970))?)?].to_array().to_any()))?].to_array().to_any())].to_object().to_any())
 }
