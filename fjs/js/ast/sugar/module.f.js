@@ -880,12 +880,13 @@ const normalizedForOfWith = (normalizedBlock, stateTask) => (loop, environment, 
     if (!entry.normal) {
         return { block: evaluatedBlock(entry), environment: entry.environment, normal: false, hasLoopExit: true, hasFunctionExit: true, next: entry.next }
     }
-    const items = entry.next
-    const cursor = entry.next + 1
+    const given = entry.next
+    const items = entry.next + 1
+    const cursor = entry.next + 2
     const events = eventFacts(loop.events)
     const sources = loopSources(events.references, entry.environment, context)
-    const parameters = bindings(entry.next + 2, sources.length)
-    const results = bindings(entry.next + 2 + sources.length, sources.length)
+    const parameters = bindings(entry.next + 3, sources.length)
+    const results = bindings(entry.next + 3 + sources.length, sources.length)
     /** @type {Value} */
     const advance = ['+', reference(cursor), 1]
     /** @type {Environment} */
@@ -894,7 +895,7 @@ const normalizedForOfWith = (normalizedBlock, stateTask) => (loop, environment, 
         [loop.item, ['.', reference(items), ['Number', reference(cursor)]]],
     ]
     const transfer = { target: loop.target, sources, continuePrefix: [advance] }
-    const step = normalizedBlock(loop.body, scope, { ...context, loop: transfer, breakRegion: transfer }, entry.next + 2 + 2 * sources.length, sources)
+    const step = normalizedBlock(loop.body, scope, { ...context, loop: transfer, breakRegion: transfer }, entry.next + 3 + 2 * sources.length, sources)
     /** @type {Block} */
     const continuing = step.block.exit[0] === 'yield'
         ? { ...step.block, exit: ['continue', loop.target, [advance, ...sources.map(source => lookup(step.environment, source))]] }
@@ -908,7 +909,12 @@ const normalizedForOfWith = (normalizedBlock, stateTask) => (loop, environment, 
     }
     return {
         block: {
-            statements: [...entry.statements, ['define', items, ['array', [['...', entry.value]]], 'required'],
+            // The loop reads what it is given as an iterable: a copy of it,
+            // which fails for what cannot be iterated and takes a string by
+            // its characters. An array is read as it is, as an array
+            // pattern reads one: the copy would be the same array again.
+            statements: [...entry.statements, ['define', given, entry.value, 'required'],
+                ['define', items, ['?:', ['instanceof', reference(given), 'Array'], reference(given), ['array', [['...', reference(given)]]]], 'required'],
                 ['loop', { target: loop.target, parameters: [cursor, ...parameters], initial: [0, ...sources.map(source => lookup(entry.environment, source))], results, body }],
             ],
             exit: ['yield', []],
