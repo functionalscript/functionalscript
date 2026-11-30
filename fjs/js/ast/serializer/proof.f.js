@@ -210,6 +210,9 @@ export const proof = {
         assertEq(expression(['.', ['.', 'a', 'b', ['|?.()', []]], 'c']), '("a".b?.()).c')
         // a call of an optional call's result is outside its chain
         assertEq(expression(['()', ['?.()', null, [1]], [2]]), '(null?.(1))(2)')
+        // a guarded call of a member that is a value, not a method step, is detached as a plain call is
+        assertEq(expression(['?.()', ['.', ['array', []], 'includes'], [1]]), '(0,[].includes)?.(1)')
+        assertEq(expression(['?.()', ['block', yielding(['.', ['array', []], 'includes'])], [1]]), '(0,[].includes)?.(1)')
         assertEq(expression(['()', ['block', yielding(['?.()', null, [1]])], [2]]), '(null?.(1))(2)')
         assertEq(expression(['+', 1, ['+', 2]]), '1+ +2')
         assertEq(expression(['+', ['+', 2]]), '+ +2')
@@ -516,6 +519,7 @@ export const proof = {
             // and a member it folds into is called detached, as the block's answer is
             [yielding(['()', ['block', { statements: [['define', t, A]], exit: ['yield', [['.', TB, 'x']]] }], []]), '($0,$1,$2)=>(0,($0||$1).x)()', [[[null, 3, 3], 'error']]],
             [yielding(['()', [',', [['block', { statements: [['define', t, A]], exit: ['yield', [['.', TB, 'x']]] }]]], []]), '($0,$1,$2)=>(0,(($0||$1).x))()', [[[null, 3, 3], 'error']]],
+            [yielding(['?.()', ['block', { statements: [['define', t, A]], exit: ['yield', [['.', TB, 'x']]] }], []]), '($0,$1,$2)=>(0,($0||$1).x)?.()', [[[null, 3, 3], 'ok']]],
             // a sign over an operator a block's definition folds into is grouped as any signed base is
             [yielding(['**', ['block', { statements: [['define', t, A]], exit: ['yield', [['-', TB]]] }], 2]), '($0,$1,$2)=>(-($0||$1))**2', [[[0, 3, 3], 'ok', 9]]],
             [yielding(['===', or(t, A, B), and(u, A, C)]), '($0,$1,$2)=>($0||$1)===($0&&$2)', []],
