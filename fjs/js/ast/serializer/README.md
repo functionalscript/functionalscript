@@ -59,9 +59,13 @@ reads it; no name of the function's own stands between them. The reader gives
 a function's capture slots the order its text first refers to them in, so a
 text read back has its slots in that order, which need not be the order they
 had: which slot holds a capture is no part of what a function is.
-The writer never adds text only so that a graph reads back as it was: the
-first text written establishes the graph the round trip holds for, and writing
-that graph gives the same text again.
+The writer never adds text only so that a graph reads back as it was. The
+round trip holds for a graph the reader made: writing it gives a text that
+reads back to that graph and is written the same again. A graph made any other
+way, with its capture slots in another order, is first read back as the graph
+the reader makes of its text; with the slots, the order and names of the
+captured definitions may change, so that graph's text, the second written, is
+the one that repeats.
 Literal captures use factory parameters in capture order. A wide source factory
 receives one private array and establishes its slots in that same order, keeping
 its parameter count within the source limit. A source function retaining self
