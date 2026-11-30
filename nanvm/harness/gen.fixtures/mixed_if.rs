@@ -9,7 +9,7 @@ pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     let _b7: Any<A> = A::static_function(|_self, _args| { if Any::<A>::to_boolean(&_args.argument(0)) {
         let _b2: Any<A> = [_args.argument(1), f64_any(0x401c000000000000)].to_array().to_any();
         if Any::<A>::to_boolean(&(Any::dot(_b2.clone(), f64_any(0x0)).end())?) { Any::dot(_b2.clone(), f64_any(0x3ff0000000000000)).end() } else { Ok(f64_any(0x4022000000000000)) }
-    } else { Ok(f64_any(0x4022000000000000)) } }, 2, [runtime.clone()].to_array(), Some("($0,$1)=>$0?(()=>{const $2=[$1,7];return $2[0]?$2[1]:9;})():9")).to_any();
+    } else { Ok(f64_any(0x4022000000000000)) } }, 2, [runtime.clone()].to_array(), Some("($0,$1)=>{if($0){const $2=[$1,7];return $2[0]?$2[1]:9;}return 9;}")).to_any();
     let _b27: Any<A> = A::static_function(|_self, _args| {
         let _b3944: Any<A> = _args.argument(0);
         let _b3945: Any<A> = _args.argument(1);
@@ -54,7 +54,7 @@ pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
             let _b80: Any<A> = (Any::dot(if Any::<A>::to_boolean(&_args.argument(1)) { [(string_key("a"), f64_any(0x401c000000000000))].to_object().to_any() } else { Nullish::Null.to_any() }, string_any("a")).end())?;
             if Any::<A>::to_boolean(&_args.argument(2)) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(_b80.clone()) }
         } else { Ok(f64_any(0x0)) }
-    }, 3, [runtime.clone()].to_array(), Some("($0,$1,$2)=>{const $3=0;return $0?(()=>{const $4=($1?{\"a\":7}:null).a;return $2?1:$4;})():0;}")).to_any();
+    }, 3, [runtime.clone()].to_array(), Some("($0,$1,$2)=>{const $3=0;if($0){const $4=($1?{\"a\":7}:null).a;return $2?1:$4;}return 0;}")).to_any();
     let _b106: Any<A> = A::static_function(|_self, _args| {
         let _b16338: Any<A> = _args.argument(0);
         let _b16339: Any<A> = _args.argument(1);

@@ -33,30 +33,32 @@ const withRuntime = root => ({
 })
 
 export const proof = {
-    // A guard is written back as what it lowers to: the conditional, an arm
-    // that holds a `const` or a `throw` in a block opened at the operand, an
-    // arm with nothing to hold bare — `if` itself is never written — and the
-    // Rust output binds an arm's `const` in the arm's own block. The value
-    // outputs refuse a function as ever.
+    // A guard is written back as what it lowers to: the conditional where
+    // each arm is a value with nothing to hold, and `if` where an arm holds
+    // a `const` or a `throw`, that arm in the block and what follows after
+    // it. An arm whose `const` no function reads stays a block opened at the
+    // module's own `const`, and the Rust output binds an arm's `const` in
+    // the arm's own block. The value outputs refuse a function as ever.
     guards: () => {
         assertEq(compileSource('export default (a) => { if (a) { return 1; } return 2; };')('output.js'), 'export default ($0)=>$0?1:2;')
         assertEq(compileSource('export default (a) => { if (a) { const x = [1]; return [x, x]; } return 0; };')('output.js'), 'const $0=(()=>{const $1=[1];return [$1,$1];})();export default ($2)=>$2?$0:0;')
         assertEq(compileSource('export default (m) => { const a = [1]; if (m) { return a; } return 0; };')('output.js'), 'const $0=[1];export default ($1)=>$1?$0:0;')
-        assertEq(compileSource('export default (a) => { if (a) { throw 1; } const y = [2]; return y; };')('output.js'), 'const $0=[2];export default ($1)=>$1?(()=>{throw 1;})():$0;')
-        assertEq(compileSource('export default (a) => { if (a) { throw 1; } const z = [2]; return 1; };')('output.js'), 'export default ($0)=>$0?(()=>{throw 1;})():1;')
-        assertEq(compileSource('export default (v, msg) => { if (v) { return undefined; } throw msg ?? "assertion failed"; };')('output.js'), "export default ($0,$1)=>$0?undefined:(()=>{throw ($1===null?true:$1===undefined)?\"assertion failed\":$1;})();")
+        assertEq(compileSource('export default (a) => { if (a) { throw 1; } const y = [2]; return y; };')('output.js'), 'const $0=[2];export default ($1)=>{if($1){throw 1;}return $0;};')
+        assertEq(compileSource('export default (a) => { if (a) { throw 1; } const z = [2]; return 1; };')('output.js'), 'export default ($0)=>{if($0){throw 1;}return 1;};')
+        assertEq(compileSource('export default (v, msg) => { if (v) { return undefined; } throw msg ?? "assertion failed"; };')('output.js'), "export default ($0,$1)=>{if($0){return undefined;}throw ($1===null?true:$1===undefined)?\"assertion failed\":$1;};")
         assertEq(compileSource('export default (a) => { if (a) { throw 1; } const z = [2]; return 1; };')('output.edag.data.js'), 'export default ["{}",[[":","default",["=>",1,[],["?:",["arg",0],["throw",1],[",",[["[]",[2]],1]]]]]]];')
         assert(graphSource('export default (a) => { if (a) { const x = [1]; return [x, x]; } return 0; };')('output.rs').includes("if Any::<A>::to_boolean(&_args.argument(0)) {\n        let _b1: Any<A> = [f64_any(0x3ff0000000000000)].to_array().to_any();\n        Ok([_b1.clone(), _b1.clone()].to_array().to_any())\n    } else { Ok(f64_any(0x0)) }"))
         assertEq(jsonRefused('export default (a) => { if (a) { return 1; } return 2; };'), 'output.json - error: callable materialization requires a target compile/load boundary')
     },
     // A switch is written back as what it lowers to, as a guard is: the
-    // chain of conditionals over the discriminant, a `const` of the body
-    // where more than one test reads it — `switch` itself is never written
-    // — and the Rust output tests the discriminant with `strict_eq`, the
+    // chain of conditionals over the discriminant, of `if`s where a case
+    // throws or holds a `const`, a `const` of the body where more than one
+    // test reads it — `switch` itself is never written — and the Rust
+    // output tests the discriminant with `strict_eq`, the
     // labels of one case joined by conditional regions after the first.
     switches: () => {
         assertEq(compileSource('export default (n) => { switch (n) { case 1: { return 1; } } return 2; };')('output.js'), 'export default ($0)=>$0===1?1:2;')
-        assertEq(compileSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.js'), "export default ($0)=>{const $1=$0[0];return (()=>{const $2=$1===1;return $2?$2:$1===2;})()?1:$1===3?(()=>{throw 3;})():0;};")
+        assertEq(compileSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.js'), "export default ($0)=>{const $1=$0[0];if((()=>{const $2=$1===1;return $2?$2:$1===2;})()){return 1;}if($1===3){throw 3;}return 0;};")
         assertEq(compileSource('export default (n) => { switch (n[0]) { case 1: { const x = [1]; return [x, x]; } } const y = [2]; return y; };')('output.js'), 'const $0=(()=>{const $1=[1];return [$1,$1];})();const $2=[2];export default ($3)=>$3[0]===1?$0:$2;')
         assertEq(compileSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.edag.data.js'), "const $0=[\".\",[\"arg\",0],0];const $1=[\"===\",$0,1];export default [\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"?:\",[\"?:\",$1,$1,[\"===\",$0,2]],1,[\"?:\",[\"===\",$0,3],[\"throw\",3],0]]]]]];")
         assert(graphSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.rs').includes("        let _b1: Any<A> = (Any::dot(_args.argument(0), f64_any(0x0)).end())?;\n        if Any::<A>::to_boolean(&{\n            let _b2: Any<A> = (strict_eq(_b1.clone(), f64_any(0x3ff0000000000000)))?;\n            if Any::<A>::to_boolean(&_b2) { _b2.clone() } else { (strict_eq(_b1.clone(), f64_any(0x4000000000000000)))? }\n        }) { Ok(f64_any(0x3ff0000000000000)) } else { if Any::<A>::to_boolean(&(strict_eq(_b1.clone(), f64_any(0x4008000000000000)))?) { Err(f64_any(0x4008000000000000)) } else { Ok(f64_any(0x0)) } }"))

@@ -14,5 +14,5 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
             let _b6: Any<A> = (strict_eq(_b5.clone(), string_any("array")))?;
             if Any::<A>::to_boolean(&_b6) { _b6.clone() } else { (strict_eq(_b5.clone(), string_any("object")))? }
         }) { Ok(string_any("container")) } else { if Any::<A>::to_boolean(&(strict_eq(_b5.clone(), string_any("string")))?) { Ok(string_any("text")) } else { Err([string_any("unknown"), (Any::dot(_b768.clone(), f64_any(0x0)).end())?].to_array().to_any()) } }
-    }, 0, [_b0.clone()].to_array(), Some("(...$1)=>{const $2=$0[Number($1[0])];return (()=>{const $3=$2===\"array\";return $3?$3:$2===\"object\";})()?\"container\":$2===\"string\"?\"text\":(()=>{throw [\"unknown\",$1[0]];})();}")).to_any())].to_object().to_any())
+    }, 0, [_b0.clone()].to_array(), Some("(...$1)=>{const $2=$0[Number($1[0])];if((()=>{const $3=$2===\"array\";return $3?$3:$2===\"object\";})()){return \"container\";}if($2===\"string\"){return \"text\";}throw [\"unknown\",$1[0]];}")).to_any())].to_object().to_any())
 }
