@@ -61,6 +61,16 @@ export const proof = {
         assertEq(unwrap(itemTagged('module', undefined, 'runtime')(1)).lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    Ok(f64_any(0x3ff0000000000000))\n}")
         assertEq(unwrap(itemTagged('module', undefined, 'runtime')(['Object.is'])).lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IVm>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    static_read(&runtime, \"Object.is\")\n}")
     },
+    suppliedValueIdentity: () => {
+        const first = /** @type {Exp} */ (['=>', 0, [], 7])
+        const other = /** @type {Exp} */ (['=>', 0, [], 7])
+        const value = /** @type {Exp} */ (['[]', [first, first, other]])
+        const result = assertOk(itemTagged('module', undefined, null, false, [[first, 'provided', 'make_value()']])(value))
+        const rust = result.lines.map(untagged).join('\n')
+        assert(rust.includes('let provided: Any<A> = make_value();'))
+        assert(rust.includes('[provided.clone(), provided.clone(), A::static_function('))
+        assert(rust.includes('Some("()=>7")'))
+    },
     structuralRefusals: () => {
         for (const length of [-0, -1, 0.5, NaN, Infinity]) {
             assertEq(assertError(toRust(['=>', length, [], 1])),
