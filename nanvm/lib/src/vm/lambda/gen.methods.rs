@@ -5,6 +5,8 @@
 pub const RUNTIME_ONLY: &[(&str, &str)] = &[
     ("Array", "concat"),
     ("Array", "map"),
+    ("Array", "reduce"),
+    ("Array", "reduceRight"),
     ("String", "codePointAt"),
     ("String", "concat"),
     ("String", "startsWith"),

@@ -6,7 +6,7 @@
  * ([DESIGN.md §13](../../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution)).
  *
  * `member` holds, by name, the member functions whose body is written,
- * `startsWith`, `codePointAt`, `map` and `concat`: each a FunctionalScript function of the
+ * `startsWith`, `codePointAt`, `map`, `concat`, `reduce` and `reduceRight`: each a FunctionalScript function of the
  * receiver alone, answering `undefined` for a receiver the name is no
  * member of, or the function of the arguments as the call passed them,
  * `undefined` past the end — so the body dispatches on its receiver's type
@@ -54,6 +54,7 @@ import { entry, hasEntry } from '../../types/object/entry/module.f.js'
 import { charCodeAt, slice } from '../intrinsic/module.f.js'
 import { makeStructEq } from './gen.struct_eq.f.js'
 import { map as arrayMap } from '../members/array/map/module.f.js'
+import { reduce, reduceRight } from '../members/array/reduce/module.f.js'
 import { concat as arrayConcat } from '../members/array/concat/module.f.js'
 import { concat as stringConcat } from '../members/string/concat/module.f.js'
 import { encodeUriComponent } from '../../text/percent/encode_uri_component/module.f.js'
@@ -380,6 +381,10 @@ export const member = {
      * @type {(self: unknown) => undefined | ((callback: unknown) => readonly unknown[])}
      */
     map: self => !(self instanceof Array) ? undefined : callback => arrayMap(self, callback),
+    /** @type {(self: unknown) => undefined | ((callback: unknown, ...initial: readonly unknown[]) => unknown)} */
+    reduce: self => !(self instanceof Array) ? undefined : (callback, ...initial) => reduce(self, callback, ...initial),
+    /** @type {(self: unknown) => undefined | ((callback: unknown, ...initial: readonly unknown[]) => unknown)} */
+    reduceRight: self => !(self instanceof Array) ? undefined : (callback, ...initial) => reduceRight(self, callback, ...initial),
     /**
      * [`String.prototype.startsWith`](https://tc39.es/ecma262/#sec-string.prototype.startswith),
      * a string's and no other type's: whether `ToString(search)` occurs

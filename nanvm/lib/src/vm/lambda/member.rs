@@ -1,4 +1,4 @@
-use super::method::method;
+use super::method::{Method, method, native_method};
 use crate::vm::{
     Any, Array, Function, IVm, ToArray, Unpacked,
     member_access::{non_nullish_receiver, undefined_if_absent},
@@ -143,16 +143,14 @@ impl<A: IVm> Member<A> {
     /// every path, through `Array::try_from` as `Any::call` throws,
     /// before a built-in sees them.
     pub(crate) fn call(self, runtime: &Any<A>, args: Any<A>) -> Result<Any<A>, Any<A>> {
-        self.call_with(|m| m.body(runtime), args)
+        self.call_with(|m| m.body(runtime), method, args)
     }
 
-    /// The call that asks no runtime: the own property or element, else the
-    /// native built-in, else the `TypeError` — what an intrinsic's helper
-    /// answers, `slice(s, a, b)`, a member function no body defines, so
-    /// the runtime has nothing to add and need not be in scope
-    /// (`fjs/js/intrinsic`).
+    /// An explicit native call checks the own property or element first,
+    /// then the native implementations, including the array reductions.
+    /// Intrinsic helpers such as `slice(s, a, b)` use this entry point.
     pub(crate) fn call_native(self, args: Any<A>) -> Result<Any<A>, Any<A>> {
-        self.call_with(|_| Ok(None), args)
+        self.call_with(|_| Ok(None), native_method, args)
     }
 
     /// The ladder [`Member::call`] documents, the body lookup deferred:
@@ -162,13 +160,14 @@ impl<A: IVm> Member<A> {
     fn call_with(
         self,
         body: impl FnOnce(&Self) -> Result<Option<Any<A>>, Any<A>>,
+        fallback: impl FnOnce(&Any<A>, &Any<A>) -> Option<Method<A>>,
         args: Any<A>,
     ) -> Result<Any<A>, Any<A>> {
         match self.own() {
             Some(callee) => callee.call(args),
             None => match body(&self)? {
                 Some(f) => f.call(args),
-                None => match method(&self.receiver, &self.key) {
+                None => match fallback(&self.receiver, &self.key) {
                     Some(f) => f(self.receiver, Array::try_from(args)?),
                     None => Any::undefined().call(args),
                 },

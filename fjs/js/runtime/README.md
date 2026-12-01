@@ -4,9 +4,9 @@ The built-in functions, defined once. [`module.f.js`](./module.f.js)
 holds two tables and exports `runtime`, six functions an executor can call. Two look up table entries, two implement
 the `in` and `Boolean` operators, one makes a reference map, and one compares
 values in structural order.
-The `member` table holds, by name, the member
-functions whose **body** is written, `startsWith`, `codePointAt`, `map` and `concat`: each a
-FunctionalScript function of the receiver alone, answering `undefined`
+The `member` table holds the shared bodies for `startsWith`, `codePointAt`,
+`map`, `concat`, `reduce` and `reduceRight`.
+Each is a FunctionalScript function of the receiver alone, answering `undefined`
 for a receiver the name is no member of, or the function of the arguments
 as the call passed them, `undefined` past the end — the body dispatches on
 its receiver's type itself, and an executor asks it in two steps, the
@@ -53,8 +53,8 @@ typed array `map` body that implements the member function. The runtime captures
 the entries function once and calls both functions directly, without a member
 lookup or a new native operation. Enumeration order and undefined-valued
 entries come from the existing primitive. Values retain their reference
-identity, and each call creates a fresh result array. The array mapper copies
-its immutable accumulator, so these reference bodies cost O(n²).
+identity, and each call creates a fresh result array. The array mapper merges
+equal-sized chunks, so these reference bodies copy O(n log n) elements.
 
 `concat` dispatches to the typed array and string bodies in
 [`../members`](../members/module.f.js). An array call copies its receiver,
@@ -66,6 +66,17 @@ explicit `undefined`. The bodies use primitive operations and plain helper
 calls, so they can run while the runtime is being initialized. Both
 executors require these shared bodies; their former native implementations
 are removed. Own properties still shadow the built-in through `runtime.dot`.
+
+Array `reduce` visits elements from the start, and `reduceRight` visits them
+from the end. Each passes the accumulator, element, index and original array
+to the callback. An explicit initial value, including `undefined`, starts the
+accumulator. When omitted, the first element in the traversal supplies it and
+the callback starts with the next element. Both methods validate the callback
+even on an empty array. An empty array returns a supplied initial value and
+throws if it has none. A callback that throws ends the reduction immediately.
+Ordinary method calls in the interpreter and NaNVM use the same
+[typed bodies](../members/array/reduce/module.f.js). NaNVM also exposes
+the Rust reductions through its explicit native call path, `end_call_native`.
 
 ## Inside the admitted set
 
@@ -506,5 +517,5 @@ the second. Array `map` uses the typed body in
 [`../members/array/map`](../members/array/map/module.f.js), shared with the
 member inventory. It checks the callback before iterating, passes the element,
 index and original array, and propagates the first throw. The interpreter and
-NaNVM have no native `map` fallback. The simple immutable accumulation copies
-the result on each iteration, so it costs O(n²).
+NaNVM have no native `map` fallback. The body stacks array chunks and merges
+equal-sized neighbors, preserving input order with O(n log n) element copies.

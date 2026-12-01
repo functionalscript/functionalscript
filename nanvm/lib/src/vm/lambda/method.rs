@@ -35,6 +35,23 @@ pub(crate) fn method<A: IVm>(receiver: &Any<A>, key: &Any<A>) -> Option<Method<A
     }
 }
 
+/// Explicit native calls can also run the array folds. Ordinary calls obtain
+/// those members from the supplied runtime, including its overrides.
+pub(super) fn native_method<A: IVm>(receiver: &Any<A>, key: &Any<A>) -> Option<Method<A>> {
+    method(receiver, key).or_else(|| {
+        receiver.with_unpacked(|value| match value {
+            Unpacked::Array(_) => lookup(
+                [
+                    ("reduce", array_reduce),
+                    ("reduceRight", array_reduce_right),
+                ],
+                key,
+            ),
+            _ => None,
+        })
+    })
+}
+
 /// The entry of `table` whose name is `key`.
 fn lookup<A: IVm, const N: usize>(
     table: [(&str, Method<A>); N],
@@ -47,7 +64,7 @@ fn lookup<A: IVm, const N: usize>(
 }
 
 /// `Array.prototype`'s.
-fn array<A: IVm>() -> [(&'static str, Method<A>); 21] {
+fn array<A: IVm>() -> [(&'static str, Method<A>); 19] {
     [
         ("at", array_at),
         ("every", array_every),
@@ -62,8 +79,6 @@ fn array<A: IVm>() -> [(&'static str, Method<A>); 21] {
         ("indexOf", array_index_of),
         ("join", array_join),
         ("lastIndexOf", array_last_index_of),
-        ("reduce", array_reduce),
-        ("reduceRight", array_reduce_right),
         ("slice", array_slice),
         ("some", array_some),
         ("toReversed", array_to_reversed),
@@ -312,7 +327,7 @@ mod tests {
     use crate::{
         common::sized_index::SizedIndex,
         naive::Naive,
-        vm::{Any, Array, BigInt, Function, Nullish, ToAny, ToArray, ToObject, error},
+        vm::{Any, Array, BigInt, Function, IVm, Nullish, ToAny, ToArray, ToObject, error},
     };
 
     type A = Naive;
@@ -497,6 +512,66 @@ mod tests {
             arr.dot("at".into()).end_call(&rt(), no_args),
             Ok(1.0.to_any())
         );
+    }
+
+    #[test]
+    fn array_reductions_match_explicit_native_calls() {
+        let runtime = rt();
+        let empty = Array::<A>::default().to_any();
+        let three = [1.0.to_any(), 2.0.to_any(), 3.0.to_any()]
+            .to_array()
+            .to_any();
+        let subtract = A::static_function(
+            |_, args| args.argument(0) - args.argument(1),
+            2,
+            [].to_array(),
+            None,
+        )
+        .to_any();
+        for (name, unseeded) in [("reduce", -4.0), ("reduceRight", 0.0)] {
+            let check = |receiver: &Any<A>, args: Array<A>, expected: Result<Any<A>, Any<A>>| {
+                assert_eq!(
+                    receiver
+                        .clone()
+                        .dot(name.into())
+                        .end_call(&runtime, || Ok(args.clone().to_any())),
+                    expected
+                );
+                assert_eq!(
+                    receiver
+                        .clone()
+                        .dot(name.into())
+                        .end_call_native(|| Ok(args.to_any())),
+                    expected
+                );
+            };
+            check(&three, [subtract.clone()].to_array(), Ok(unseeded.to_any()));
+            check(
+                &three,
+                [subtract.clone(), 10.0.to_any()].to_array(),
+                Ok(4.0.to_any()),
+            );
+            check(
+                &empty,
+                [subtract.clone(), Any::undefined()].to_array(),
+                Ok(Any::undefined()),
+            );
+            check(
+                &empty,
+                [subtract.clone()].to_array(),
+                Err(error::reduce_of_empty_array()),
+            );
+            check(
+                &empty,
+                [Any::undefined()].to_array(),
+                Err(error::unexpected_type()),
+            );
+            check(
+                &three,
+                [throws("callback".into())].to_array(),
+                Err("callback".into()),
+            );
+        }
     }
 
     /// `map` has no native fallback: the common runtime supplies its body,
