@@ -35,8 +35,15 @@ export const rust = '1.100.1'
 export const jobTimeout = /** @type {const} */ (30)
 
 /**
+ * The limit of the platform job that also runs the WebAssembly checks,
+ * `ubuntu-arm`. With the native ones it takes about twenty-five minutes on a
+ * good runner, which leaves a slower one no room under {@link jobTimeout}.
+ */
+export const wasmPlatformTimeout = /** @type {const} */ (45)
+
+/**
  * The limit of the job that compiles the compiler with itself. It is the
- * one job longer than {@link jobTimeout}: writing a module evaluates it, so
+ * longest job: writing a module evaluates it, so
  * each of the two writes of the whole compiler takes tens of minutes.
  */
 export const selfCompileTimeout = /** @type {const} */ (90)
