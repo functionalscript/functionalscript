@@ -3,7 +3,7 @@
  * folds keep their standalone native-loop spelling.
  *
  * @module
- * @import { BindingId, Block, LoopTarget, Statement, Value, _TryFold } from '../../../../js/ast/types.ts'
+ * @import { BindingId, Block, Function as FastFunction, LoopTarget, Statement, Value, _Call, _TryFold } from '../../../../js/ast/types.ts'
  * @import { Task } from '../../../../js/ast/task/types.ts'
  * @import { _Facts, _Helper } from './types.ts'
  */
@@ -49,7 +49,9 @@ const callback = (values, value, active) => {
     const capture = fn.captures[0]
     if (capture === undefined) { return null }
     const [first, second] = fn.parameters
+    /** @type {_Call<Value>} */
     const call = ['()', ref(capture.binding), active ? [true, ref(first), ref(second)] : [false, undefined, ref(first)]]
+    /** @type {FastFunction} */
     const expected = { ...fn, parameters: active ? [first, second] : [first], captures: [capture], rest: null, self: null,
         body: { statements: [], exit: ['return', fn.target, active ? call : ['.', call, 1]] } }
     return structurallySame(fn, expected) ? held(values, capture.value) : null
