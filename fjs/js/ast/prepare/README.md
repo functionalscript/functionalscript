@@ -329,3 +329,30 @@ shapes; target parser and runtime limits belong to their respective boundaries.
 Logical source spellings reach this pass as required definitions and explicit
 conditionals. Preparation has no separate short-circuit lowering policy: it
 preserves the established left operand and the selected conditional region.
+
+## `for…of` statements
+
+Under `sourceLoops`, a block's guard followed by its loop
+([`forOfLoopOf`](../loop/for_of/module.f.js)) is prepared as one
+`['for-of', { target, item, source, body }]` statement after a mutable slot
+for each variable. The statement has no state of its own: a round writes
+the slots, and what follows the loop reads them. `source` is the guard's
+operand, since source reads the statement back as the guard and its loop.
+No other target is handed the statement, and without `sourceLoops` the
+pair is the loop it always was.
+
+- **Writes.** A definition a round reads once, as a variable's next value,
+  becomes that variable's write where it stood. An inner `for…of` that
+  takes a variable at entry and answers its next value, and reads it
+  nowhere else, counts in the variable's own slot. Every other write
+  closes the round, in variable order.
+- **Reads.** A variable reads as its slot. Where that would read a write
+  of the same round — anything reads it after its write, or a lazy
+  definition reads it — or a function of the round captures it, the round
+  names it first, `const v = s`: source refuses a captured variable that
+  is reassigned.
+- **Results.** A result is its slot; one a later function captures is
+  named after the loop for the same reason.
+
+The [proofs](./for_of.proof.f.js) pin each rule's text. Bodies with exits
+of their own are [open](./todo/for-of-exits.md).
