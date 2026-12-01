@@ -1,5 +1,6 @@
 ## Emit plain Rust directly for compiler files
 
+**Priority:** P3
 **Status:** wip
 
 The CLI currently asks for syntax highlighting and immediately flattens it into
