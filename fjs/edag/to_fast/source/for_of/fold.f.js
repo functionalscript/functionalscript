@@ -5,7 +5,7 @@
  * @module
  * @import { BindingId, Block, LoopTarget, Statement, Value, _TryFold } from '../../../../js/ast/types.ts'
  * @import { Task } from '../../../../js/ast/task/types.ts'
- * @import { _Facts, _Helper } from './private.ts'
+ * @import { _Facts, _Helper } from './types.ts'
  */
 
 import { isSpread, operatorOperands, unskipped } from '../../../../js/ast/module.f.js'

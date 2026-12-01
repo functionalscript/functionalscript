@@ -14,7 +14,7 @@
  * @import { BindingId, Block, Function as FastFunction, Statement, Value, _Call as Call, _TryFold } from '../../../../js/ast/types.ts'
  * @import { Task } from '../../../../js/ast/task/types.ts'
  * @import { Result } from '../../../../types/result/types.ts'
- * @import { _Facts, _Helper } from './private.ts'
+ * @import { _Facts, _Helper } from './types.ts'
  */
 
 import { firstFold, foldHelper, held } from './fold.f.js'
