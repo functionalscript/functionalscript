@@ -136,12 +136,10 @@ Two rules keep a piece's text honest:
 
 ## 4. Tagged text, for producers built from templates
 
-Some producers compose their text by string templates all through: an
-operator table maps `(a, b)` to `` `${a} + ${b}` ``, and every statement is a
-template over its operands. The Rust printer, `fjs/edag/rust`, is 1563 lines
-of this and is shared with the VM conformance corpus. Rewriting every template
-to carry runs would rewrite the printer, so such a producer **tags** what it
-spells and the tags are resolved into runs once, at its boundary.
+The Rust and JavaScript printers compose expressions and statements with
+string templates. Each printer selects a token formatter once. The plain
+formatter supplies the source spelling directly. The highlighting formatter
+tags tokens as they are emitted, and the caller decodes the tags into runs.
 
 A tag is `U+0001`, one letter for the kind, the text, and `U+0002`:
 
@@ -169,6 +167,9 @@ markup in the public text:
 - The Rust file printer renders each token as plain text. `toRustMarked` selects
   the tagged printer, resolves the tags with `fromTagged`, and marks identifiers
   with `withNames`. Both printers share the Rust syntax and escaping rules.
+- JavaScript file output and the function source embedded in Rust use the plain
+  formatter. Highlighted JavaScript uses the same identifier allocation and
+  escaping, with the tagged formatter.
 - **A tag cannot be forged by data.** The language a producer prints escapes
   both control characters in every literal (a Rust string escapes every C0
   control as `\u{…}`), so printed user data holds neither marker. `tagged`
@@ -212,8 +213,8 @@ its token in the source text. The `source` field is `null` when the refusal
 has no source error, such as an unsupported output extension. This is the
 compiler's `OutputRefusal` tuple.
 `_compileMarked` selects the diagnostic on refusal. `compileFile` writes the
-plain output. For Rust, the file writer selects the plain printer before
-rendering. The compiler proofs compare the file with `toText` of the marked runs.
+plain output. For Rust and JavaScript, the file writer selects the plain printer
+before rendering. The compiler proofs compare the file with `toText` of the marked runs.
 
 ## 6. Rendering
 

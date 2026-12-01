@@ -7,15 +7,36 @@
 
 import { _compileMarked, compileFile, noRuntime } from './module.f.js'
 import { compileSource, graphSource, readOutput } from './proof.f.js'
+import { errorMessage } from '../effects/module.f.js'
 import { virtualAt } from '../effects/node/virtual/module.f.js'
 import { utf8 } from '../text/module.f.js'
 import { source as refMapSource } from './parser/ref_map/module.f.js'
-import { errorMessage } from '../effects/module.f.js'
 import { toText } from '../text/marked/module.f.js'
 import { entry } from '../types/object/entry/module.f.js'
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../asserts/module.f.js'
 
 export const proof = {
+    jsFileAndMarked: () => {
+        const run = virtualAt({
+            'input.f.js': [utf8('const folded = 1 + 2; export default left => right => [left + +right, left - -right, folded];')],
+            'input.json': [utf8('{"a":[1,"雪"]}')],
+        })
+        for (const graph of [false, true]) {
+            const closure = graph ? 'const $0=1+2;export default ($1)=>($2)=>[$1+ +$2,$1- -$2,$0];'
+                : 'export default (($0)=>(($1)=>($2)=>[$1+ +$2,$1- -$2,$0]))(3);'
+            for (const [input, expected] of [['input.f.js', closure], ['input.json', 'export default {"a":[1,"雪"]};']]) {
+                for (const path of ['output.js', 'output.mjs']) {
+                    const runs = assertOk(assertOk(run(_compileMarked(noRuntime, graph)(input, path))[1]))
+                    const text = toText(runs)
+                    assert(runs.some(([, kind]) => kind === 'keyword'))
+                    assertEq(text, expected)
+                    const [written, result] = run(compileFile(noRuntime, graph)(input, path))
+                    assertOk(result)
+                    assertStructurallySame(entry(written.root, path), [utf8(text)])
+                }
+            }
+        }
+    },
     rustFileAndMarked: () => {
         const run = virtualAt({ 'input.f.js': [utf8('export default [1 + 2, "雪"];')] })
         const refused = virtualAt({ 'input.f.js': [utf8('export default 1 == 1;')] })

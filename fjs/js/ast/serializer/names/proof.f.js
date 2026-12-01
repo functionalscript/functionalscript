@@ -1,5 +1,5 @@
 import { assertEq, assertStructurallySame } from '../../../../asserts/module.f.js'
-import { _name as name, _binding as binding, _resolve as resolve, _arg as arg } from './module.f.js'
+import { _name as name, _binding as binding, _resolve as resolve, _resolveText as resolveText, _arg as arg } from './module.f.js'
 import { generate } from '../../../../types/array/module.f.js'
 
 export const proof = {
@@ -35,6 +35,14 @@ export const proof = {
         assertEq(resolve(['"\\u0000!binding\\u0000"']).join(''), '"\\u0000!binding\\u0000"')
         assertEq(resolve(['"$0",{"$a":1}']).join(''), '"$0",{"$a":1}')
         assertEq(resolve([]).join(''), '')
+    },
+    wholeText: () => {
+        const a = name('a')
+        const b = name('external')
+        const source = `${a}+${b};const ${binding(a)}="\\u0000";`
+        assertEq(resolveText(source, ['$0'], [b]), '$2+$1;const $2="\\u0000";')
+        assertEq(resolveText(source, ['$0'], [b]), resolve([source], ['$0'], [b])[0])
+        assertEq(resolveText('x'), 'x')
     },
     marked: () => {
         const a = name('a')
