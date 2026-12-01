@@ -177,6 +177,7 @@ const fromEntries = entries => {
     let stack = null
     /** @type {Properties} */
     let chunk = {}
+    /** @type {8} */
     const blockSize = 8
     let nextBlock = blockSize
     let i = 0

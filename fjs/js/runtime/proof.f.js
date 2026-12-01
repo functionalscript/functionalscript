@@ -720,6 +720,7 @@ export const proof = /** @type {const} */ ({
         assert(body([]) !== body([]))
     },
     fromEntriesMergeOrder: () => {
+        /** @type {readonly string[]} */
         const keys = ['b', '10', '__proto__', 'a', '2', 'b', 'c', 'a', '__proto__', '1', 'd', 'a', '2', 'c', '01', 'b', 'd']
         const pairs = [...keys, ...keys].map((key, index) => /** @type {const} */ ([key, { index }]))
         for (const length of [7, 8, 9, 15, 16, 17, 31, 32, 33]) {
