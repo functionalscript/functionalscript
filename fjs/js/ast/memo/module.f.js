@@ -356,7 +356,7 @@ const loopTask = (blockTask, valueTask, loop, context, terminal = false) => call
         const items = assertNotNullish(entry(initial, 'values'))
         return bind(blockTask(loop.body, { ...context, aliases: withoutAliases(context.aliases, loop.parameters), selfAliases: withoutSelfAliases(context.selfAliases, loop.parameters), memo, owners: { first: { source: loop.target, target }, tail: context.owners }, operand: false }), body => {
             const internal = /** @type {Loop} */ ({
-                target, parameters: [state, memo], initial: [['array', items], ref(initial.memo)], results: terminal ? [] : [result, outputMemo],
+                ...loop, target, parameters: [state, memo], initial: [['array', items], ref(initial.memo)], results: terminal ? [] : [result, outputMemo],
                 body: { statements: [
                     ...loop.parameters.map((id, i) => /** @type {Statement} */ (['define', id, ['.', ref(state), i], 'required'])),
                     ...body.block.statements,

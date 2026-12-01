@@ -78,6 +78,12 @@ The EDAG interpreter and other language targets use the
 [FunctionalScript reductions](../members/array/reduce/module.f.js).
 Generated Rust calls NaNVM's left-to-right or right-to-left fold.
 
+## `tryFold`
+
+`runtime.tryFold(step, complete, source, initial)` traverses an array or expands
+a string into code points. A step returns `[false, nextState]` to advance or
+`[true, result]` to finish immediately. Exhaustion calls `complete(state)` once.
+
 ## Inside the admitted set
 
 Which names a module may call stays

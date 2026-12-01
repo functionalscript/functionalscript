@@ -2,8 +2,8 @@
  * A source `for…of` loop whose body ends at its end, or at a `continue`
  * that closes an arm of it, is written as a `for…of` loop. The text reads
  * back to the table it was written from and is written again as itself,
- * and what it computes is what its source computes. A loop the writer
- * does not recover keeps the helper it had.
+ * and what it computes is what its source computes. Early exits render as
+ * native loops too.
  *
  * @import { Exp } from '../../edag/types.ts'
  * @import { ValueResult } from '../../edag/value/control/types.ts'
@@ -17,6 +17,7 @@ import { _defaultExport, unresolved } from '../edag/module.f.js'
 import { parse } from '../source/module.f.js'
 import { tryMarked, tryStringify } from './module.f.js'
 import { disagreement } from '../../js/marked/module.f.js'
+import { _representedRuntime as runtime } from '../../js/runtime/proof.f.js'
 
 /** @type {(source: string) => Exp} */
 const moduleOf = source => unresolved(assertOk(parse('/for-of.f.js')(source))).edag
@@ -41,18 +42,6 @@ const writes = (source, expected) => {
     assertEq(disagreement(assertOk(tryMarked(graph(source)))), null, text)
 }
 
-/**
- * The text of a source whose first output establishes the graph: `first`
- * reads back as another table than the source's, and {@link writes} holds
- * of it.
- *
- * @type {(source: string, first: string, expected: string) => void}
- */
-const settles = (source, first, expected) => {
-    assertEq(written(source), first)
-    writes(first, expected)
-}
-
 /** A module that applies the function a text exports. @type {(text: string, application: string) => Exp} */
 const applied = (text, application) => {
     const head = 'export default '
@@ -61,7 +50,7 @@ const applied = (text, application) => {
 }
 
 /** @type {(module: Exp) => ValueResult} */
-const evaluate = module => memo(assertOk(identityAnalysis(module)))({ args: [] })
+const evaluate = module => memo(assertOk(identityAnalysis(module)))({ args: [], runtime })
 
 /**
  * What a source's function and its written text both answer, once the
@@ -80,11 +69,13 @@ const fails = (source, application) => {
     for (const text of [`export default ${source};`, written(`export default ${source};`)]) { assertError(evaluate(applied(text, application))) }
 }
 
-/** A loop whose text keeps its helper. @type {(source: string) => void} */
-const keeps = source => {
-    const text = written(source)
-    assert(!text.includes('for('), text)
-    assert(text.includes('while('), text)
+/** An early exit traverses a native loop and preserves its result. @type {(source: string, application: string, expected: unknown) => void} */
+const exitsWith = (source, application, expected) => {
+    const text = written(`export default ${source};`)
+    assert(text.includes('for(const '), text)
+    const normalized = written(text)
+    assertEq(written(normalized), normalized)
+    answers(source, application, expected)
 }
 
 const sum = 'xs=>{let total=0;for(const x of xs){total=total+x;}return total;}'
@@ -119,12 +110,10 @@ export const proof = /** @type {const} */ ({
         writes('export default xs=>{let a=0;for(const x of xs){a=a+x;}const b=a;return ()=>b;};',
             'export default ($0)=>{let $1=0;for(const $2 of $0){$1=$1+$2;}const $3=$1;return ()=>$3;};')
     },
-    // A pattern reads the item the loop names; its first output
-    // establishes the graph, as a pattern's does outside a loop.
+    // The destructuring guard for the item runs once per iteration.
     destructured: () => {
-        settles('export default xs=>{let t=0;for(const [a,b] of xs){t=t+a*b;}return t;};',
-            'export default ($0)=>{let $1=0;for(const $2 of $0){const $3=$2 instanceof Array?$2:[...$2];const $4=$3[0];$1=$1+$4*$3[1];}return $1;};',
-            'export default ($0)=>{let $1=0;for(const $2 of $0){const $3=$2 instanceof Array?$2:[...$2];$1=$1+$3[0]*$3[1];}return $1;};')
+        writes('export default xs=>{let t=0;for(const [a,b] of xs){t=t+a*b;}return t;};',
+            'export default ($0)=>{let $1=0;for(const $2 of $0){$1=$1+(()=>{const $3=$2 instanceof Array?$2:[...$2];return $3[0]*$3[1];})();}return $1;};')
         answers('xs=>{let t=0;for(const [a,b] of xs){t=t+a*b;}return t;}', 'f([[1,2],[3,4]])', 14)
     },
     // An inner loop that takes a variable at entry and answers its next
@@ -168,6 +157,22 @@ export const proof = /** @type {const} */ ({
         for (const application of ['f(null)', 'f(5)', 'f({0:1,length:1})', 'f(undefined)']) {
             fails(collect, application)
             fails('xs=>{for(const x of xs){}return 1;}', application)
+        }
+    },
+    // The source guard is evaluated before the initial state. Either can
+    // fail in a supplied EDAG, including when the callbacks are canonical.
+    guardedSourceBeforeInitial: () => {
+        const fn = graph(`export default ${sum};`)
+        assert(fn instanceof Array && fn[0] === '=>')
+        const result = fn[3]
+        assert(result instanceof Array && result[0] === '.')
+        const fold = result[1]
+        assert(fold instanceof Array && fold[0] === 'tryFold')
+        /** @type {Exp} */
+        const supplied = ['=>', 1, [], ['.', ['tryFold', fold[1], fold[2], fold[3], ['[]', [['throw', 'initial']]]], 0]]
+        for (const read of [supplied, graph(assertOk(tryStringify(supplied)))]) {
+            assertStructurallySame(assertError(evaluate(['()', read, [null]])), ['undefined'])
+            assertEq(assertError(evaluate(['()', read, [['[]', []]]])), 'initial')
         }
     },
     // A body with a `continue` ends each of its arms with one: the arm
@@ -233,15 +238,14 @@ export const proof = /** @type {const} */ ({
         assert(under.includes('let $9=$7;for(const $10 of $0){if($10<0){continue;}$9=$9+$10;continue;}') && under.includes('while('), under)
         assertEq(written(under), under)
     },
-    // A `continue` that closes no arm, with more of the round after its
-    // decision, one handed what a decision chose and no assignment
-    // named, and a body with a `break` or a `return` keep the helper.
+    // A skipped round can leave more work after its decision. A break
+    // returns the accumulated state and a return the function's answer.
     exits: () => {
-        keeps('export default xs=>{let t=0;let u=1;for(const x of xs){if(x<0){if(x<-5){continue;}t=t+1;}else{u=u+x;}}return [t,u];};')
-        keeps('export default xs=>{let t=0;let u=1;for(const x of xs){if(x<0){if(x<-5){t=1;}else{u=2;}continue;}t=t+x;}return [t,u];};')
-        for (const exit of ['break', 'return 7']) {
-            keeps(`export default xs=>{let t=0;for(const x of xs){if(x<0){${exit};}t=t+x;}return t;};`)
-            keeps(`export default xs=>{let t=0;for(const x of xs){if(x===0){${exit};}if(x<0){continue;}t=t+x;}return t;};`)
+        exitsWith('xs=>{let t=0;let u=1;for(const x of xs){if(x<0){if(x<-5){continue;}t=t+1;}else{u=u+x;}}return [t,u];}', 'f([-9,-1,5])', [1, 6])
+        exitsWith('xs=>{let t=0;let u=1;for(const x of xs){if(x<0){if(x<-5){t=1;}else{u=2;}continue;}t=t+x;}return [t,u];}', 'f([-9,-1,5])', [6, 2])
+        for (const [exit, expected] of /** @type {const} */ ([['break', 2], ['return 7', 7]])) {
+            exitsWith(`xs=>{let t=0;for(const x of xs){if(x<0){${exit};}t=t+x;}return t;}`, 'f([2,-1,8])', expected)
+            exitsWith(`xs=>{let t=0;for(const x of xs){if(x===0){${exit};}if(x<0){continue;}t=t+x;}return t;}`, 'f([-1,2,0,8])', expected)
         }
     },
 })

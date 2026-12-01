@@ -195,12 +195,16 @@ fixed point. Module-root lazy placement retains its existing contract.
 
 ## `for…of` loops
 
-Source normalization makes of `for (const item of source)` a guard,
-`source instanceof Array ? source : [...source]`, and a loop over the
-guard's array with a count beside the loop's variables. Graph conversion
-answers that loop as every other: a helper of one state array,
-`[count, ...variables]`, called once with the state at entry and answering
-the variables in an array.
+Source loops lower to an EDAG `tryFold` with an item step, completion
+function, source and initial state. JavaScript can write a reconstructed
+body directly in a native `for…of`. A fold with arbitrary callbacks
+uses the same native traversal and invokes the supplied functions.
+
+### Reading older loop graphs
+
+Earlier graphs used a guard, `source instanceof Array ? source : [...source]`,
+and a recursive helper with one state array, `[count, ...variables]`.
+The helper traverses the guarded array and returns the final variables.
 
 [`for_of`](../for_of/module.f.js) runs after this coordinator and dissolves
 such a helper back into the guard and an inline loop of one parameter for

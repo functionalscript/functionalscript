@@ -6,8 +6,8 @@
  * The module's `runtime` export is printed by the ordinary backend as any
  * module is ([`../module.f.js`](../module.f.js)'s `itemWith`), a scope
  * that evaluates, into `pub fn runtime<A: IStaticFunction>() ->
- * Result<Any<A>, Any<A>>`: the object of `static`, `dot`, `in`, `Boolean`
- * and `structEq`, which whoever runs compiled modules builds once and hands
+ * Result<Any<A>, Any<A>>`: the object of `static`, `dot`, `in`, `Boolean`,
+ * `structEq` and `tryFold`, which whoever runs compiled modules builds once and hands
  * each as its parameter. Every static body —
  * the function the module's `statics` export holds at an id, `Object.is`
  * — carries the NativeFunction text of its id in place of its body's,

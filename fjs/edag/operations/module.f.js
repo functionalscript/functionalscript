@@ -48,6 +48,9 @@ import { assertNotNullish } from '../../asserts/module.f.js'
 /** @type {string} */
 export const noIn = 'no binding for the in operator'
 
+/** @type {string} */
+export const noTryFold = 'no binding for the tryFold operator'
+
 /** The named failure for a missing Boolean conversion body. @type {string} */
 export const noBoolean = 'no binding for the Boolean operator'
 
@@ -503,6 +506,21 @@ export const operation = evaluator => {
                 const body = functionAt(runtime, ['in'])
                 return then(operand(node[2], state), (value, next) =>
                     [next, body === undefined ? error(noIn) : call(ok(body), [() => ok(node[1]), () => ok(value)], invoke)])
+            }
+            case 'tryFold': {
+                const [, step, complete, source, initial] = node
+                const body = functionAt(runtime, ['tryFold'])
+                /** @type {Values} */
+                let values = []
+                /** @type {readonly E[]} */
+                const inputs = [step, complete, source, initial]
+                for (let index = 0; index < inputs.length; index += 1) {
+                    const [next, result] = operand(inputs[Number(index)], state)
+                    state = next
+                    if (result[0] === 'error') { return [state, result] }
+                    values = [...values, result[1]]
+                }
+                return [state, body === undefined ? error(noTryFold) : call(ok(body), values.map(value => () => ok(value)), invoke)]
             }
             // Conversion is the common runtime's !! body, invoked on the
             // evaluated operand; it has no independent native implementation.

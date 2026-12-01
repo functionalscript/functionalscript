@@ -210,6 +210,16 @@ export const proof = {
         identities(freeLoopBindings(loop), [b, c])
         identities(freeLoopBindings(nested), [c, state])
     },
+    foldBindings: () => {
+        /** @type {Loop} */
+        const loop = {
+            target: outer, fold: { source: a, active: local, item: innerState },
+            parameters: [state], initial: [['ref', b]], results: [result],
+            body: ending(['break', outer, [['array', [['ref', local], ['ref', innerState], ['ref', state], ['ref', c]]]]]),
+        }
+        identities(freeBindings({ statements: [['loop', loop]], exit: ['yield', [['ref', result]]] }), [a, b, c])
+        identities(freeLoopBindings(loop), [c])
+    },
     groupCapturesAreLocalToTheirDeclarations: () => {
         // a binding outside the group
         const external = 20
