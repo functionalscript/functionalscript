@@ -9,28 +9,16 @@
  */
 
 import { exitCode } from '../effects/node/module.f.js'
-import { compile } from './module.f.js'
 import { noRuntime, transpile } from './transpiler/module.f.js'
 import { virtualAt, emptyState, nodeProgramOptions } from '../effects/node/virtual/module.f.js'
-/** @import { Dir } from '../effects/node/virtual/types.ts' */
 
 import { utf8 } from '../text/module.f.js'
 import { isObject } from '../types/object/module.f.js'
 import { tryParse as parseDataJs } from '../media/datajs/module.f.js'
 import { assert, assertEq, assertStructurallySame } from '../asserts/module.f.js'
-import { compileSource, graphSource, defaultValue, fjsRoundTrip, importing, jsonOf, jsonRefused, moduleRefused, protoValue, readOutput, runtime, stderrOf, withCfg, withSelected } from './proof.f.js'
+import { compile, compileSource, graphSource, defaultValue, fjsRoundTrip, importing, jsonOf, jsonRefused, moduleRefused, protoValue, readOutput, runtime, stderrOf, withCfg, withSelected } from './proof.f.js'
 import { toJson } from '../media/json/module.f.js'
 import { generate } from '../types/array/module.f.js'
-
-/**
- * The package's runtime at its path beside a root's files: `fjs compile` interprets a data output under it, and the virtual root is the package.
- *
- * @type {(root: Dir) => Dir}
- */
-const withRuntime = root => ({
-    ...root,
-    'fjs': { 'js': { 'runtime': { 'module.f.js': [utf8("export const runtime = { member: { String: { startsWith: (self, s) => self.slice(0, s.length) === s } } };")] } } },
-})
 
 export const proof = {
     // A guard is written back as what it lowers to: the conditional where
@@ -180,7 +168,7 @@ export const proof = {
         // imported with it, is refused under both readers
         jsonImport: () => {
             const root = { 'input.f.js': [utf8('import d from "./d.json" with { type: "json" }; export default [d, 1];')], 'd.json': [utf8('{"a": [null]}')] }
-            const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.json'])))
+            const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.json'])))
             assertEq(exitCode(code), 0)
             assertEq(readOutput(state.root, 'output.json'), '[{"a":[null]},1]')
             const [edagState, edagCode] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.edag.data.js'])))
@@ -682,7 +670,7 @@ export const proof = {
                 'main.f.js': [utf8('import a from "./a.json" with { type: "json" };\nexport default [a];')],
                 'a.json': [utf8('{"__proto__":{"a":42}}')],
             }
-            const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['main.f.js', 'out.json'])))
+            const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['main.f.js', 'out.json'])))
             assertEq(exitCode(code), 0, state.stderr)
             assertEq(readOutput(state.root, 'out.json'), '[{"__proto__":{"a":42}}]')
         },
@@ -722,14 +710,14 @@ export const proof = {
         // compilation errors, not silently accepted properties.
         idKeyRejected: () => {
             const root = { 'input.f.js': [utf8('export default {__proto__:{"a":42}};')] }
-            const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
+            const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
             assertEq(exitCode(code), 1)
             assert(state.stderr.includes('__proto__ requires the computed key form'), state.stderr)
             assertEq(state.root['output.data.js'], undefined)
         },
         stringKeyRejected: () => {
             const root = { 'input.f.js': [utf8('export default {"__proto__":{"a":42}};')] }
-            const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
+            const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
             assertEq(exitCode(code), 1)
             assert(state.stderr.includes('__proto__ requires the computed key form'), state.stderr)
             assertEq(state.root['output.data.js'], undefined)
@@ -751,7 +739,7 @@ export const proof = {
             /** @type {(source: string) => string} */
             const compiled = source => {
                 const root = { 'input.f.js': [utf8(source)], 'm.f.js': [utf8('export default [1];')] }
-                const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
+                const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
                 assertEq(exitCode(code), 0, state.stderr)
                 return readOutput(state.root, 'output.data.js')
             }
