@@ -15,9 +15,14 @@ import type { Equal } from '../../types/ts/types.ts'
 export type CoreBinaryTag = Exclude<BinaryTag, '&&' | '||' | '??'>
 type _CoreExcludesLogical = Assert<Equal<Extract<CoreBinaryTag, '&&' | '||' | '??'>, never>>
 
-/** Identity is object identity; the index only supplies deterministic presentation. */
-export type BindingId = { readonly index: number }
-export type FunctionTarget = { readonly kind: 'function'; readonly index: number }
+/** Unique among the bindings of one FAST tree, nested functions included. */
+export type BindingId = number
+export type FunctionTarget = {
+    readonly kind: 'function'
+    readonly index: number
+    /** When index names an EDAG group, the member whose body this target owns. */
+    readonly member?: number
+}
 export type LoopTarget = { readonly kind: 'loop'; readonly index: number }
 
 /** A spread has no independent value or evaluation region. */
@@ -60,7 +65,7 @@ export interface _ContinuedGuardedCall<V> extends Readonly<['?.()', V, readonly 
 export interface _Call<V> extends Readonly<['()', V, readonly Item<V>[]]> {}
 export interface _Conditional<V> extends Readonly<['?:', V, V, V]> {}
 export interface _Comma<V> extends Readonly<[',', readonly V[]]> {}
-export interface _Leaf extends Readonly<['entry' | 'hasEntry' | IntrinsicId | StaticId]> {}
+export interface _Leaf extends Readonly<['entry' | 'hasEntry' | 'structEq' | 'refMap' | IntrinsicId | StaticId]> {}
 
 /** All references name established immutable values, never source variables. */
 export type Value =
@@ -113,6 +118,9 @@ export type Capture = { readonly binding: BindingId; readonly value: Value }
 
 /** Parameters, rest, self and captures are immutable bindings like local values. */
 export type Function = {
+    /** Consecutive declarations in member order. Group captures refer to
+     * sibling declarations or to frame bindings established before the group. */
+    readonly group?: readonly BindingId[]
     readonly target: FunctionTarget
     readonly parameters: readonly BindingId[]
     readonly rest: BindingId | null

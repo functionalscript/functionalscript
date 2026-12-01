@@ -33,7 +33,7 @@ states for object keys, as the `absentBit` of a member's unit bitset.
 The data form says the same thing in its own vocabulary — a bare container's
 `rest` is `never` on both kinds — so `validate(toData(s))` accepts exactly what
 `parse(s)` and `validate(s)` do.
-[`validate/proof.f.mjs`](../../../validate/proof.f.mjs) runs one acceptance
+[`validate/proof.f.js`](../../../validate/proof.f.js) runs one acceptance
 table through all three readers.
 
 **A schema that admits more says so** — see
@@ -57,10 +57,11 @@ Reading index `0` of `new Array(1)` yields `undefined`, and `undefined` is a
 `readonly Type[]`. The other reading would make `new Array(1)` and `[]` the
 same schema while `[undefined]` stayed different from both.
 
-A tuple schema's **non-index** properties are no positions either:
-`Object.assign([number], { foo: string })` declares one position and nothing
-named `foo`. On the *value* side such a key is an undeclared member like any
-other, so a bare schema rejects it. How the readers walk a tuple schema is in
+Array schemas and DataJS values follow FunctionalScript's container rules:
+arrays carry positions, without named own properties. A foreign value is
+converted before reaching a reader
+([what the readers assume](../../readers/assumptions/README.md)).
+How the readers walk a tuple schema is in
 [`common`'s README](../../../common/README.md#reading-a-tuple-schema).
 
 ## `Ts<>` renders the closed form exactly
@@ -77,8 +78,8 @@ type (the cast stays sound), and the rendered type additionally admits values
 the schema rejects. A static type cannot certify acceptance; that direction is
 the harmless one.
 
-[`parse/proof.f.mjs`](../../../parse/proof.f.mjs) and
-[`validate/proof.f.mjs`](../../../validate/proof.f.mjs) pin closedness on both
+[`parse/proof.f.js`](../../../parse/proof.f.js) and
+[`validate/proof.f.js`](../../../validate/proof.f.js) pin closedness on both
 kinds.
 
 ## Inherited members
@@ -102,7 +103,7 @@ The demo on this page runs the *Closed vs open* lesson: the value
 `{ name: string, age: number }` and accepted by its `open` form. Pick either
 schema to see its graph, its TypeScript type, its JSON Schema and the two
 readers' answers, and the comparison under them reports that the closed
-schema is a subset of the open one. The lesson is defined in [`sample.f.mjs`](./sample.f.mjs), and the
+schema is a subset of the open one. The lesson is defined in [`sample.f.js`](./sample.f.js), and the
 [module page's demo](../../../README.md) lists it among all the others.
 
 ## Reference
@@ -116,7 +117,7 @@ schema is a subset of the open one. The lesson is defined in [`sample.f.mjs`](./
 
 ## Where it is implemented
 
-The container skeletons in [`common`](../../../common/module.f.mjs), read
-by [`parse`](../../../parse/module.f.mjs) and
-[`validate`](../../../validate/module.f.mjs); the data form's `rest` in
-[`data`](../../../data/module.f.mjs).
+The container skeletons in [`common`](../../../common/module.f.js), read
+by [`parse`](../../../parse/module.f.js) and
+[`validate`](../../../validate/module.f.js); the data form's `rest` in
+[`data`](../../../data/module.f.js).

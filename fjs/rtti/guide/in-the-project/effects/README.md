@@ -2,7 +2,7 @@
 
 **Status:** implemented
 
-[`effects/schema`](../../../../effects/schema/module.f.mjs) describes
+[`effects/schema`](../../../../effects/schema/module.f.js) describes
 data-shaped effect requests and results, such as the entries `readdir`
 answers, for validation. Its [`types.ts`](../../../../effects/schema/types.ts)
 checks the corresponding handwritten TypeScript declarations against the types
@@ -15,9 +15,9 @@ that set follows [`effects/node/`](../../../../effects/node/) within the
 ## Examples
 
 The demo on this page offers one schema, a directory entry, with a value it
-accepts. It is defined in [`sample.f.mjs`](./sample.f.mjs), and the
+accepts. It is defined in [`sample.f.js`](./sample.f.js), and the
 [module page's demo](../../../README.md) lists it among all the others.
 
 ## Where it is implemented
 
-[`effects/schema`](../../../../effects/schema/module.f.mjs).
+[`effects/schema`](../../../../effects/schema/module.f.js).

@@ -43,6 +43,12 @@ coordinator. It performs no second graph-placement or tail-eligibility analysis.
 The detailed [source loop contract](../../edag/to_fast/source/loops/README.md)
 owns their exact admission, evaluation regions, fallback and graph normalization.
 
+A `for…of` loop's helper is the one loop the source writer takes apart:
+after the coordinator, [`_sourceForOf`](../../edag/to_fast/source/for_of/module.f.js)
+dissolves it into the loop's own statements, and source preparation writes
+them as `for(const x of xs){…}`. Function text, runtime JavaScript and Rust
+never run either step.
+
 Canonical one-pass invocation joins also use common preparation's
 [immutable continuation](../../js/ast/prepare/one_pass/README.md). Empty
 alternatives render as guards accepted by the existing FJS parser. The supplied

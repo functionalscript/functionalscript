@@ -369,12 +369,9 @@ precisely.
    case: the generator prints a function as a closure, which cannot name
    itself, so a call to `self` is `Any::call` on the value `self_` is.
 
-Mutual recursion between two independently-hashed functions (`a` calls `b`
-calls `a`) stays out of scope, exactly as the language spec currently scopes
-it out ([3140-forward-references](../../../spec/todo/3140-forward-references.md),
-edag-stage1-discussion subjects 9–10): neither `["self"]` nor this design
-reaches it, and it needs the group/hashing mechanism those documents already
-flag as open.
+Mutually recursive functions share a group. A body reads a peer by its
+index, and each function's identity includes that index and the group.
+[Function groups](../../../spec/design/function-groups.md).
 
 #### Staged plan
 
@@ -465,7 +462,7 @@ operation. The [`parameters` harness fixture](../../harness/fixtures/parameters.
 and its [generated Rust](../../harness/gen.fixtures/parameters.rs) cover
 omitted, explicit `undefined` and extra arguments, captured fixed/rest values,
 and repeated versus distinct-call rest identity. The
-[Rust module proofs](../../../fjs/compiler/rust/proof.f.mjs) cover binding refusals,
+[Rust module proofs](../../../fjs/compiler/rust/proof.f.js) cover binding refusals,
 the largest valid length, 16, and the refusal of 17.
 The [`closure-identity` fixture](../../harness/fixtures/closure-identity.mjs)
 pins distinct closures from one function, repeated reads of one binding and
@@ -484,7 +481,7 @@ positive-arity/full-arguments sketches rather than silently normalize them.
 **Default function text — implemented.** The Rust printer's `textExpr` uses
 the shared `tryFunctionText` renderer and passes the result as the fourth
 argument of `A::static_function`, `text: Option<&'static str>`
-([printer](../../../fjs/edag/rust/module.f.mjs),
+([printer](../../../fjs/edag/rust/module.f.js),
 [`IStaticFunction`](../src/vm/internal/istatic_function.rs)). Every instance
 of one function template shares that text. Captures appear as slot names,
 without rendering their values; a body reading `self` has a named function
@@ -552,7 +549,7 @@ so `f === f` would disagree by design.
 
 **Measured.** Step 1 below compares every fixture the corpus covers, and each
 agrees: the same value, or both throw. The corpus is whatever
-[`corpus(names)`](../../../fjs/nanvm/corpus/module.f.mjs) selects from the fixture
+[`corpus(names)`](../../../fjs/nanvm/corpus/module.f.js) selects from the fixture
 directory, so no count is kept here. A few fixtures are excepted, none for a
 disagreement of semantics:
 
@@ -572,7 +569,7 @@ structural, on the values themselves. `named-imports` and
 system holding the fixture directory. A fixture whose default is `undefined`
 would compare nothing, so the host proof fails on any such fixture the
 `undefinedDefault` table in
-[`corpus/module.f.mjs`](../../../fjs/nanvm/corpus/module.f.mjs) does not name,
+[`corpus/module.f.js`](../../../fjs/nanvm/corpus/module.f.js) does not name,
 and on any entry that no longer is `undefined`, so the gap is a list and not a
 silence. The table holds `missing` alone, whose `undefined` is the observation.
 The fixtures that once sat in it for testing named exports or imports are
@@ -604,7 +601,7 @@ call contract, and keep their hand-written Rust tests.
 
 **Steps, each one pull request.**
 
-1. **Interpreter against reference. Landed.** [`fjs/nanvm/corpus`](../../../fjs/nanvm/corpus/module.f.mjs)
+1. **Interpreter against reference. Landed.** [`fjs/nanvm/corpus`](../../../fjs/nanvm/corpus/module.f.js)
    names the exceptions and the rule that everything else is compared;
    `proof.mjs`, a host proof, runs each fixture in Node and through
    `_transpileDefault`, the route `fjs compile` takes for a data output, and
@@ -627,7 +624,7 @@ interpreter's answer equals Node's, aliasing included. So the interpreter's
 value *is* Node's value as long as that proof passes, and it is the
 cheaper thing to print: it is already a represented graph
 ([`EdagValue`](../../../fjs/edag/values.md)) that keeps sharing by node identity,
-and [`fjs/nanvm/values`](../../../fjs/nanvm/values/module.f.mjs) already prints
+and [`fjs/nanvm/values`](../../../fjs/nanvm/values/module.f.js) already prints
 such a graph as a Rust module through the compiler's backend
 (`generateRust`), the way `gen.values/captures.rs` is made. Printing Node's
 own value instead would need a converter from a host value graph (aliasing
@@ -696,7 +693,7 @@ The program under test reaches Rust by compiling its source
 (`gen.fixtures/<name>.rs`); neither layer runs the program's logic in Rust.
 
 *2a, the generated expectation.* The generator in
-[`fjs/nanvm/harness`](../../../fjs/nanvm/harness/module.f.mjs), which already
+[`fjs/nanvm/harness`](../../../fjs/nanvm/harness/module.f.js), which already
 walks the corpus fixtures, also loads each through the interpreter's loader
 (`interpret`, as `_transpileDefault` does), takes the `default` of the
 represented export object, and writes `nanvm/harness/gen.expected/<name>.rs`:
@@ -824,7 +821,7 @@ level.
    can be deferred — [optimal-nanvm](./optimal-nanvm.md)'s NaN-boxing layer
    is where a genuinely allocation-free static function eventually belongs.
 3. **Generated-module linking (resolved).** The
-   [compiler](../../../fjs/compiler/module.f.mjs) resolves the complete source graph
+   [compiler](../../../fjs/compiler/module.f.js) resolves the complete source graph
    before `toRust` emits one Rust file. Stage 1 therefore needs no per-dependency
    Rust `use` paths or file layout; source imports are already linked within
    that output. The embedding crate chooses where to include the generated
@@ -885,8 +882,8 @@ level.
       validation and not a call: `checked` (`fjs/edag/analysis`) refuses
       a function-owned `['args']` at every arity, and the memo executor,
       the Rust printer and the source writer refuse it through it, at
-      arity 0 and above (`fjs/compiler/parameters/proof.f.mjs`,
-      `fjs/compiler/rust/proof.f.mjs`). A zero-arity graph's complete
+      arity 0 and above (`fjs/compiler/parameters/proof.f.js`,
+      `fjs/compiler/rust/proof.f.js`). A zero-arity graph's complete
       list is `['rest']`, which a module scope refuses. The amnesia
       executor trusts the graph it is given, as its dispatcher does.
       **What stays open** is the migration of old zero-arity graphs and
@@ -909,7 +906,7 @@ level.
 - [ ] Stage 7: semantic EDAG association for natively compiled functions,
       after resolving embedded data versus lookup; no Rust executor dependency.
 - [x] Stage 8 step 1: the FJS interpreter against the Node reference over the
-      harness fixtures ([`fjs/nanvm/corpus`](../../../fjs/nanvm/corpus/module.f.mjs)).
+      harness fixtures ([`fjs/nanvm/corpus`](../../../fjs/nanvm/corpus/module.f.js)).
 - [x] Stage 8 step 2a: for each corpus fixture, a committed `gen.expected` Rust module holding the interpreter's value as a graph and, when the default has a JSON form, the compiler's JSON text, and a list of them.
 - [x] Stage 8 step 2b: one Rust test checks each compiled fixture against both layers of its expectation (JSON text, then an order- and sharing-aware graph comparison) and replaces the hand-written assertions the JSON layer covers.
 - [ ] Stage 8 step 3: the interpreter compiled to Rust runs the corpus (blocked).

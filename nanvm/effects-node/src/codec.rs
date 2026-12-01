@@ -33,15 +33,10 @@ fn malformed<T>(what: impl Into<String>) -> Result<T, Malformed> {
 
 /// Argument `index` of the payload, which must be there.
 pub fn argument<A: IVm>(payload: &Array<A>, index: u32, name: &str) -> Result<Any<A>, Malformed> {
-    match optional_argument(payload, index) {
+    match payload.present(index) {
         Some(any) => Ok(any),
         None => malformed(format!("missing argument {index}, `{name}`")),
     }
-}
-
-/// Argument `index` of the payload, if it is there.
-pub fn optional_argument<A: IVm>(payload: &Array<A>, index: u32) -> Option<Any<A>> {
-    (index < payload.length()).then(|| payload[index].clone())
 }
 
 /// The payload may hold no more than the operation's parameters: its
@@ -75,7 +70,7 @@ pub fn decode_bytes<A: IVm>(any: Any<A>) -> Result<Vec<u8>, Malformed> {
         return Ok(Vec::new());
     }
     let negative = vec < BigInt::default();
-    let top = vec[words - 1];
+    let top = vec.item(words - 1);
     let bits = 64 * (words - 1) + (64 - top.leading_zeros());
     let count = bits.div_ceil(8);
     let padding = 8 * count - bits;
@@ -84,12 +79,12 @@ pub fn decode_bytes<A: IVm>(any: Any<A>) -> Result<Vec<u8>, Malformed> {
     let byte = |i: u32| {
         let at = 8 * i;
         if at < padding {
-            (vec[0] << (padding - at)) as u8
+            (vec.item(0) << (padding - at)) as u8
         } else {
             let (word, offset) = ((at - padding) / 64, (at - padding) % 64);
-            let low = vec[word] >> offset;
+            let low = vec.item(word) >> offset;
             let high = if offset > 56 && word + 1 < words {
-                vec[word + 1] << (64 - offset)
+                vec.item(word + 1) << (64 - offset)
             } else {
                 0
             };
@@ -282,8 +277,9 @@ pub fn encode_error<A: IVm>(error: Any<A>) -> Any<A> {
 
 /// The inverse of [`encode_result`]: an `['ok', value]` or `['error', error]`
 /// tuple as the `Result` it spells. The runners never read one back, so it
-/// is the tests' own: they unwrap a program's answer with it.
-#[cfg(test)]
+/// is the tests' own: they unwrap a program's answer with it, and the
+/// harness's through the `test-support` feature.
+#[cfg(any(test, feature = "test-support"))]
 pub fn decode_result<A: IVm>(any: Any<A>) -> Result<Result<Any<A>, Any<A>>, Malformed> {
     let Ok(tuple) = Array::try_from(any) else {
         return malformed("not a result tuple");

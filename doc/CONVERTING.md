@@ -1,8 +1,8 @@
 # Converting JavaScript to FunctionalScript
 
-How to take a module written in JavaScript — an authored `.f.mjs`, or any
-`.mjs` whose logic belongs in the language — and bring it to what the compiler
-accepts, so it can be renamed `.f.js`
+How to take a module written in JavaScript — any `.mjs` whose logic belongs
+in the language — and bring it to what the compiler accepts, so it can be
+`.f.js`
 ([`fjs/compiler/README.md`](../fjs/compiler/README.md#stage-2-mark-compiler-compatible-functionalscript)).
 The [specification](../spec/README.md) says what the compiler accepts; this
 document says what to write instead of what it refuses, one rule per
@@ -47,13 +47,15 @@ Three things hold for every rule:
   only once it accepts the whole module, and `fjs compile` with no arguments
   (`npm start compile`) then holds every authored `.f.js` to the compiler of
   its revision. A rename also renames every runtime import, type reference
-  and proof import of the module; the proof stays `proof.f.mjs`
+  and proof import of the module. Its proof is renamed by the same rule, on
+  its own: `proof.f.js` once the compiler accepts the proof whole
   ([`fjs/AGENTS.md`](../fjs/AGENTS.md#12-proof-coverage-is-mandatory)).
 
-A construct with no rule here has no admitted rewrite yet: the module keeps
-`.f.mjs` until the [roadmap](../spec/todo/README.md) lands the feature, and
-the standing measurement of what holds each remaining module is in
-[`todo/fjs-nanvm-integration.md`](../todo/fjs-nanvm-integration.md#current-leaf-migration-fixed-point).
+A construct with no rule here has no admitted rewrite yet. The code does not
+wait under another name: `.f.mjs` is banned
+([`AGENTS.md` §3](../AGENTS.md#3-functionalscript-and-typescript-fjs)). Write
+it another way, or propose the feature on the
+[roadmap](../spec/todo/README.md).
 
 Compound assignments to mutable identifiers need no rewrite: `n >>= 1n`,
 `count += 1`, `value &&= next`, `value ||= fallback` and `value ??= fallback`
@@ -78,13 +80,12 @@ JavaScript converts it
 change. A constant string in brackets is the constant key, `{ ["a"]: 1 }` is
 `{ a: 1 }`, and `{ [0]: 1 }` is `{ "0": 1 }`.
 
-The one spelling to change is a **numeric key literal**, `{ 0: 1 }` or
-`{ 3e7: true }`, which the language does not read yet
-([roadmap](../spec/todo/README.md#22-priority-2)). Write it in brackets or as
-the string it names:
+Numeric key literals are accepted too
+([property keys](../spec/values/objects/README.md#property-keys)); they need no
+rewrite. These forms define the same keys:
 
 ```js
-{ 0: 'a', 3e7: 'b' }          // refused
+{ 0: 'a', 3e7: 'b' }          // accepted
 { [0]: 'a', [3e7]: 'b' }      // the same object
 { "0": 'a', "30000000": 'b' } // the same object
 ```
@@ -263,9 +264,9 @@ stays refused.
 
 ## 5. `Math.min` and `Math.max`
 
-The `Math` global is not admitted: `Number` is a reserved word admitting
-the conversion and the four predicates above, `Math` is no name at all, and `Math.min` is refused as
-`const not found`. On two numbers the replacements are `min` from
+`Math` is a reserved namespace admitting only `Math.log2`. `Math.min` and
+`Math.max` remain refused as unadmitted namespace members. On two numbers
+the replacements are `min` from
 [`fjs/types/number/min`](../fjs/types/number/min/module.f.js) and `max`
 from [`fjs/types/number/max`](../fjs/types/number/max/module.f.js):
 
@@ -292,6 +293,19 @@ identity being what `Math.max()` with no arguments is, and `Infinity` for
 `min`. And the built-ins convert their arguments, `Math.min("1", 2)` being
 `1`, where `min` and `max` take numbers: a call on anything else is
 checked, not rewritten.
+
+### `Math.log2`
+
+Keep `Math.log2` as written, including detached calls and
+`const { log2 } = Math`. Its shared-runtime body performs JavaScript's
+argument conversion and numerical operation; no import or rewrite is
+needed. Other `Math` functions remain separate admissions. In particular,
+`Math.log` is not admitted as a substitute.
+
+This removes the remaining compilation obstacle in `fjs/types/bigint`,
+whose implementation is now `module.f.js`. Its existing corrections near
+powers of two and at conversion overflow remain necessary for the bigint
+logarithm's exact integer result.
 
 ### `Math.abs`
 
@@ -348,14 +362,11 @@ import { isNegativeZero } from '../types/number/is_negative_zero/module.f.js'
 const sign = v => v < 0 || isNegativeZero(v) ? 1n : 0n       // accepted
 ```
 
-`Object.entries` is admitted as well, and kept as written the same way,
-`const { entries } = Object` included: what a module wrote on the host,
-enumerating an object, compiles. Every other member of the namespace is
-refused at the word (`reserved word`) — `Object.keys`, `Object.values`,
-`Object.fromEntries` — and is a change the conversion makes by hand until
-it is admitted on its own; `Object.keys(o)` is
-`Object.entries(o).map(([k]) => k)`, and `Object.values(o)` the second of
-each pair.
+`Object.entries`, `Object.keys`, `Object.values`, and `Object.fromEntries`
+are admitted as well and kept as written, including namespace destructuring
+such as `const { values } = Object`. Keys and values project native entries
+through the common runtime. Other members, such as `Object.assign`, remain
+refused at the word (`reserved word`) until admitted on their own.
 
 ## 7. A body that ends without `return`
 
@@ -391,20 +402,13 @@ The existing numeric-only helper
 remains available for callers that deliberately reject non-number inputs.
 It is no longer needed to make a `BigInt(exp)` conversion compile.
 
-Source admission alone does not make an importing module compilable. The
-bodies of `fjs/types/bit_set/module.f.mjs` and
-`fjs/media/json/extended/module.f.mjs` now parse, but both remain `.f.mjs`
-because the compiler also links their imports. `bit_set` imports
-`types/bigint`, whose `bits` function still references the later `bitLength`
-binding, outside the module forward-reference contract. Its `for…of` syntax
-is now admitted.
-The extended JSON codec imports the JSON parser, whose `tagged` helper still
-reads the dynamic string key `member[key]`, outside the numeric computed-key
-contract. Compile either module explicitly to observe its dependency's refusal:
+Source admission alone does not make an importing module compilable: the
+compiler also links its imports. `types/bit_set` previously waited on
+`types/bigint`; with the shared `Math.log2` body admitted, both compile and
+use `.f.js`. Check a module together with its imports:
 
 ```sh
-npm start compile fjs/types/bit_set/module.f.mjs /tmp/bit-set.js
-npm start compile fjs/media/json/extended/module.f.mjs /tmp/extended-json.js
+npm start compile fjs/types/bit_set/module.f.js /tmp/bit-set.js
 ```
 
 Rename each module and update its importers when it compiles with its imports,
@@ -413,15 +417,15 @@ requires; a `.f.js` module's runtime imports must themselves target `.f.js`.
 
 ## 9. A `Map` or a `Set` of strings
 
-`Map` is not a language type, and `new Map(...)` is refused
-(`unexpected token`). A `Map` earns its place only where the keys are not
-strings — a function, an object, a value compared by identity — and stays
-the module's until the language has a type for that; the
-[`edag/analysis`](../fjs/edag/analysis/module.f.mjs) walk's `visited`,
-keyed by EDAG nodes through
-[`types/map`](../fjs/types/map/module.f.mjs), is one. A `Map` whose keys
-are strings is an object the module already has, read through `entry` and
-`hasEntry` (rule 1):
+Native `Map` and `Set` construction is not admitted. Persistent collections
+use [`types/map`](../fjs/types/map/module.f.js) and
+[`types/set`](../fjs/types/set/module.f.js): reference keys are found through
+RefMap, primitive keys through the existing ordered map. Both preserve
+SameValueZero and first-insertion order. The
+[`edag/analysis`](../fjs/edag/analysis/module.f.js) walk's `visited` uses the
+shared map for EDAG nodes compared by identity. When a map merely repeats
+the entries of an object already available, read that object through `entry`
+and `hasEntry` (rule 1):
 
 ```js
 const { entries } = Object
@@ -452,10 +456,8 @@ is an optimization, and the module drops it with the `Map`
 is the worked case.
 
 A `Set` follows the same line: `new Set(...)` is refused as `new Map(...)`
-is, and a `Set` of strings needs no collection at all. Built to ask whether
-a list repeats, it is the question asked of the list itself — each item
-first appears at its own index — and built to ask whether a string is in
-it, `includes`:
+is. Stable deduplication and repeated membership use the shared persistent
+set; a single membership question over an existing array can use `includes`:
 
 ```js
 const unique = names => new Set(names).size === names.length    // refused
@@ -463,14 +465,18 @@ const has = (names, x) => new Set(names).has(x)                 // refused
 ```
 
 ```js
-const unique = names => names.every((n, i) => names.indexOf(n) === i)   // accepted
-const has = (names, x) => names.includes(x)                             // accepted
+import { fromValues, size, values } from '../types/set/module.f.js'
+
+const unique = names => size(fromValues(names)) === names.length // accepted
+const deduplicate = names => values(fromValues(names))           // first encounter order
+const has = (names, x) => names.includes(x)                       // accepted
 ```
 
-The value is preserved for strings, which `===`, `indexOf` and `includes`
-tell apart exactly as a `Set` does: `'1'` and `'01'` are two, `'__proto__'`
-is a string like any other, and `''` is one. `unique` is quadratic where
-the `Set` was linear, the optimization the module drops with it.
+The shared set preserves SameValueZero for primitives and reference identity
+for objects and functions, without repeatedly copying or scanning the whole
+collection. For strings, `'1'` and `'01'` are two, `'__proto__'` is a string
+like any other, and `''` is one. An incremental string-only set may instead
+use [`types/string_set`](../fjs/types/string_set/module.f.js).
 [`fjs/ebnf/token_symbol`](../fjs/ebnf/token_symbol/module.f.js), whose
 `encoding` refuses a repeated name, is the worked case.
 

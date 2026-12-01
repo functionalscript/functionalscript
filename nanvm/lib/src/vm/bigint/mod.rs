@@ -32,7 +32,7 @@ use crate::{
 
 /// The largest word count a `<<` or a `*` may grow a `BigInt` to — `2^14`
 /// words (`2^20` bits, 128 KiB) — matching
-/// [`fjs/types/bigint/module.f.mjs`](../../../../../fjs/types/bigint/module.f.mjs)'s
+/// [`fjs/types/bigint/module.f.js`](../../../../../fjs/types/bigint/module.f.js)'s
 /// own `maxLength` (`0x10_0000n` bits) exactly, divided down from bits to
 /// 64-bit words. `maxLength` is itself the *smallest* `BigInt` size limit
 /// across the engines FunctionalScript targets — V8's own limit is `2^30`
@@ -87,7 +87,10 @@ fn trim(words: &mut Vec<u64>) {
 fn cmp_words<T: SizedIndex<usize, Output = u64> + ?Sized>(a: &T, b: &T) -> Ordering {
     a.length().cmp(&b.length()).then_with(|| {
         let words = (0..a.length()).rev();
-        words.clone().map(|i| a[i]).cmp(words.map(|i| b[i]))
+        words
+            .clone()
+            .map(|i| a.item(i))
+            .cmp(words.map(|i| b.item(i)))
     })
 }
 
@@ -172,6 +175,16 @@ fn magnitude_from_twos_complement(mut words: Vec<u64>) -> Vec<u64> {
 #[derive(Clone)]
 pub struct BigInt<A: IVm>(A::InternalBigInt);
 
+impl<A: crate::vm::IStaticVm> BigInt<A> {
+    pub fn from_static(value: &'static crate::vm::StaticBigInt) -> Self {
+        Self(A::load_bigint(value))
+    }
+
+    pub fn from_pooled_static(value: &'static crate::vm::PooledBigInt) -> Self {
+        Self(A::load_pooled_bigint(value))
+    }
+}
+
 impl<A: IVm> BigInt<A> {
     /// `self`, or the `RangeError` of a `BigInt` longer than `MAX_WORDS`
     /// words: the check `+`, `-` and `*` make of their results (`<<` checks
@@ -197,7 +210,7 @@ impl<A: IVm> BigInt<A> {
         (self + rhs).expect("a binary64's exact arithmetic is far under BigInt's size limit")
     }
 
-    /// `pub(crate)`, not private: `BooleanCoercion` (`vm/boolean_coercion.rs`)
+    /// `pub(crate)`, not private: `Unpacked::to_boolean` (`vm/boolean_coercion.rs`)
     /// uses this to test `0n` without constructing and comparing against a
     /// throwaway `BigInt::default()`.
     pub(crate) fn is_zero(&self) -> bool {
@@ -234,7 +247,7 @@ impl<A: IVm> BigInt<A> {
         match rhs.length() {
             0 => ShiftAmount::Noop,
             1 => {
-                let (word_shift, bit_shift) = rhs[0].div_mod(64);
+                let (word_shift, bit_shift) = rhs.item(0).div_mod(64);
                 ShiftAmount::Words(word_shift, bit_shift)
             }
             _ => ShiftAmount::TooWide,
@@ -455,7 +468,7 @@ impl<A: IVm> BigInt<A> {
 /// Panics if the slice is not normalized, i.e. if it has leading
 /// (most-significant) zero words.
 fn assert_slice_normalized<I: Uint, T: SizedIndex<I, Output = u64> + ?Sized>(v: &T) {
-    if let Some(&last) = v.last()
+    if let Some(last) = v.last()
         && last == 0
     {
         panic!("BigInt is not normalized (has leading zero words)");

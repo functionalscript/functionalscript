@@ -24,22 +24,50 @@ export const call = run => ({ kind: 'call', run })
 export const bind = (first, next) => ({ kind: 'bind', first, next: value => next(/** @type {T} */ (value)) })
 
 /**
- * Evaluate suspended calls and continuations in order.
+ * Take the next `count` numbers of the run's supply: the result is the
+ * first of them, and no other task of the run is given any of them. A pass
+ * that makes bindings numbers them from it, so each is its own without the
+ * pass counting through its results.
+ *
+ * @type {(count?: number) => Task<number>}
+ */
+export const fresh = (count = 1) => ({ kind: 'fresh', count })
+
+/**
+ * Evaluate suspended calls and continuations in order, the supply
+ * {@link fresh} takes from starting at `start`: the result, and the first
+ * number not taken.
  * @template T
  * @param {Task<T>} input
- * @returns {T}
+ * @param {number} start
+ * @returns {readonly [T, number]}
  */
-export const run = input => {
+export const runFrom = (input, start) => {
     /** @type {Task<unknown>} */
     let task = input
     /** @type {_Frame | null} */
     let frames = null
+    let next = start
     while (true) {
         if (task.kind === 'call') { task = task.run(); continue }
         if (task.kind === 'bind') { frames = { next: task.next, tail: frames }; task = task.first; continue }
-        if (frames === null) { return /** @type {T} */ (task.value) }
+        if (task.kind === 'fresh') {
+            const first = next
+            next = next + task.count
+            task = done(first)
+            continue
+        }
+        if (frames === null) { return [/** @type {T} */ (task.value), next] }
         const frame = /** @type {_Frame} */ (frames)
         frames = frame.tail
         task = frame.next(task.value)
     }
 }
+
+/**
+ * Evaluate suspended calls and continuations in order.
+ * @template T
+ * @param {Task<T>} input
+ * @returns {T}
+ */
+export const run = input => runFrom(input, 0)[0]

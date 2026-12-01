@@ -1,7 +1,6 @@
 mod argument;
 mod at;
 pub(crate) mod callback;
-mod concat;
 pub(crate) mod create;
 mod every;
 mod filter;
@@ -14,7 +13,6 @@ mod index;
 mod index_of;
 mod join;
 mod last_index_of;
-mod map;
 mod member_access;
 mod partial_eq;
 mod reduce;
@@ -56,3 +54,9 @@ use crate::vm::IVm;
 /// ```
 #[derive(Clone)]
 pub struct Array<A: IVm>(A::InternalArray);
+
+impl<A: crate::vm::IStaticVm> Array<A> {
+    pub fn from_static(value: &'static crate::vm::StaticArray<A>) -> Self {
+        Self(A::load_array(value))
+    }
+}

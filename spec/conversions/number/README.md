@@ -21,8 +21,8 @@ JavaScript calls them, and `"[object Object]"` otherwise, so `Number({})` is
 `valueOf` or a `toString` throws, so does the conversion
 ([failure is one outcome](../../principles/README.md#failure-is-one-outcome)).
 
-It is the language's conversion to a number: unary `+` is not FunctionalScript
-syntax, and where the EDAG has it the two differ, `+` throwing on a `bigint`
+It is the language's conversion to a number that accepts a `bigint`: unary
+`+` converts as it does and throws on one
 ([operators](../../operators/README.md)). It is the EDAG's own
 `['Number', exp]`, which graph outputs preserve and every executor answers; the
 front end folds nothing, `Number("1")` reaching the graph as a node, as `~1`
@@ -42,13 +42,14 @@ import's local name ([shared values](../../bindings/constants/README.md)), and i
 no value: it stands as the callee of a call and as the namespace of the
 four predicates the language admits, `Number.isInteger`,
 `Number.isSafeInteger`, `Number.isNaN` and `Number.isFinite`, and the
-numeric constant `Number.MAX_SAFE_INTEGER`, read
+numeric constants `Number.MAX_SAFE_INTEGER`, `Number.MIN_SAFE_INTEGER`,
+`Number.MAX_VALUE` and `Number.MIN_VALUE`, read
 unguarded ([built-in static functions](../../built-ins/static-functions/README.md)), and is a
 compilation error (`reserved word`) anywhere else — bare,
 `const f = Number;`, or as the namespace of any other member,
 `Number.parseFloat(x)`, each an admission of
 its own ([built-ins](../../todo/2360-built-in.md)).
-The constant is desugared to its value
+Each constant is desugared to its value
 ([static members](../../built-ins/static-functions/README.md#numeric-constants)).
 A key or a property name is not a reference, so `{ Number: 1 }` and
 `o.Number` mean what they mean in JavaScript. `Number()` is `0`, as in

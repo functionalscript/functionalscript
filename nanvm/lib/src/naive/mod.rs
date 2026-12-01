@@ -1,10 +1,15 @@
 mod container;
 mod function;
+mod object;
+mod string;
 
 use crate::{
-    naive::{container::Container, function::Function},
+    naive::{
+        container::Container,
+        function::{Function, Text},
+    },
     sign::Sign,
-    vm::{Any, Array, IVm, Property, StaticCode, Unpacked},
+    vm::{Any, Array, GroupEntry, IVm, StaticCode, Unpacked},
 };
 
 /// Note: we can't use `type InternalAny = Unpacked<InternalAny>;` because Rust doesn't support
@@ -19,9 +24,9 @@ impl<T: Into<Unpacked<Naive>>> From<T> for Naive {
 }
 
 impl IVm for Naive {
-    type InternalString = Container<(), u16>;
+    type InternalString = string::String;
     type InternalBigInt = Container<Sign, u64>;
-    type InternalObject = Container<(), Property<Naive>>;
+    type InternalObject = object::Object;
     type InternalArray = Container<(), Any<Naive>>;
     type InternalFunction = Function;
 
@@ -29,17 +34,63 @@ impl IVm for Naive {
         self.0
     }
 
-    /// `naive` holds a static function, and makes a function no other way.
+    fn with_unpacked<R>(&self, f: impl FnOnce(&Unpacked<Self>) -> R) -> R {
+        f(&self.0)
+    }
+
+    /// Construct a runtime closure from static Rust code and its capture frame.
     fn static_function(
         code: StaticCode<Naive>,
         length: u32,
         frame: Array<Naive>,
         text: Option<&'static str>,
     ) -> crate::vm::Function<Naive> {
-        crate::vm::Function::new(Function::new(code, length, frame, text))
+        crate::vm::Function::new(Function::new(code, length, frame, text.map(Text::Utf8)))
     }
 
-    fn frame(self_: &Function) -> &Array<Naive> {
+    fn function_with_text(
+        code: StaticCode<Self>,
+        length: u32,
+        frame: Array<Self>,
+        text: Option<crate::vm::String<Self>>,
+    ) -> crate::vm::Function<Self> {
+        crate::vm::Function::new(Function::new(code, length, frame, text.map(Text::Vm)))
+    }
+    fn function_group<const S: usize, const N: usize>(
+        frame: [Any<Self>; S],
+        entries: [GroupEntry<Self>; N],
+    ) -> crate::vm::Function<Self> {
+        crate::vm::Function::new(Function::group(frame, entries))
+    }
+    fn group_member(self_: &Function, index: usize) -> crate::vm::Function<Self> {
+        crate::vm::Function::new(self_.member(index))
+    }
+    fn frame(self_: &Function) -> &[Any<Naive>] {
         self_.frame()
+    }
+}
+
+use crate::vm::{
+    IStaticVm, PooledBigInt, StaticArray, StaticBigInt, StaticFunction, StaticObject, StaticString,
+};
+
+impl IStaticVm for Naive {
+    fn load_string(value: &'static StaticString) -> Self::InternalString {
+        string::String::Static(value)
+    }
+    fn load_bigint(value: &'static StaticBigInt) -> Self::InternalBigInt {
+        Container::borrowed(value.sign, value, value.words)
+    }
+    fn load_pooled_bigint(value: &'static PooledBigInt) -> Self::InternalBigInt {
+        Container::pooled_bigint(value)
+    }
+    fn load_array(value: &'static StaticArray<Self>) -> Self::InternalArray {
+        Container::array(value)
+    }
+    fn load_object(value: &'static StaticObject<Self>) -> Self::InternalObject {
+        object::Object::Static(value)
+    }
+    fn load_function(value: &'static StaticFunction<Self>) -> Self::InternalFunction {
+        Function::from_static(value)
     }
 }

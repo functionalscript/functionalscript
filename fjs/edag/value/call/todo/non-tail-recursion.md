@@ -7,7 +7,7 @@
 
 The EDAG interpreters still consume the JavaScript call stack when a
 represented function calls another function whose result it must use before
-returning. In [`settle`](../module.f.mjs), invoking that call enters another
+returning. In [`settle`](../module.f.js), invoking that call enters another
 body evaluator while the caller's evaluation remains on the host stack.
 The `invoker` loop handles tail calls, but does not remove these pending
 non-tail evaluations.
@@ -31,8 +31,8 @@ graphs stack safe does not address this invocation depth.
 contains the demo failure inside its output pane. It does not remove the
 interpreter's dependence on the host call stack. This issue owns that
 remaining defect, including calls through both
-[`memo`](../../../memo/module.f.mjs) and
-[`amnesia`](../../../amnesia/module.f.mjs).
+[`memo`](../../../memo/module.f.js) and
+[`amnesia`](../../../amnesia/module.f.js).
 
 ### Proposal
 

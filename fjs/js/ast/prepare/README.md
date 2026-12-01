@@ -125,7 +125,7 @@ the transition. A transition that returns its unchanged parameter needs no
 write and has `mutable: false`. This preserves the existing source loop
 spelling while keeping slot selection common to both targets.
 
-The shared [`plain-loop plan`](../loop/plain/module.f.mjs) also recognizes a
+The shared [`plain-loop plan`](../loop/plain/module.f.js) also recognizes a
 one-state helper with required entry definitions, a terminal condition, a
 define-only continuing arm and one computed normal result. This is the shape
 of aggregate helpers for plain source loops. Entry computations run in the
@@ -305,7 +305,7 @@ fixed point. Shared sequences established as ordinary bindings by common
 placement can reach source output, while remaining genuine lazy definitions
 retain the source admission pass's existing refusal.
 
-The shared FAST [`returns`](../returns/module.f.mjs) pass exposes owning returns
+The shared FAST [`returns`](../returns/module.f.js) pass exposes owning returns
 at member and optional-call boundaries before physical lowering. Preparation
 invokes it with the current function owner and refreshes the summary for the
 new regions and bindings. Lookup remains before arguments, member calls retain
@@ -329,3 +329,52 @@ shapes; target parser and runtime limits belong to their respective boundaries.
 Logical source spellings reach this pass as required definitions and explicit
 conditionals. Preparation has no separate short-circuit lowering policy: it
 preserves the established left operand and the selected conditional region.
+
+## `for…of` statements
+
+Under `sourceLoops`, a block's guard followed by its loop
+([`forOfLoopOf`](../loop/for_of/module.f.js)) is prepared as one
+`['for-of', { target, item, source, body }]` statement after a mutable slot
+for each variable. The statement has no state of its own: a round writes
+the slots, and what follows the loop reads them. A round ends at its end,
+or, where it is a decision of its ends, at a `continue` that closes each
+arm. `source` is the guard's
+operand, since source reads the statement back as the guard and its loop.
+No other target is handed the statement, and without `sourceLoops` the
+pair is the loop it always was.
+
+- **Writes.** A block that ends a round writes the variables it changes.
+  A definition of that block the round reads once, as a variable's next
+  value, becomes that variable's write where it stood. An inner `for…of`
+  of that block that takes the variable itself at entry and answers its
+  next value, and reads it nowhere else, counts in the variable's own
+  slot. Every other write closes the block, in variable order.
+- **Reads.** A variable reads as its slot. Where that would read a write
+  of the same round — anything reads it after its write, or a lazy
+  definition reads it — or a function of the round captures it, the round
+  names it first, `const v = s`: source refuses a captured variable that
+  is reassigned.
+- **Results.** A result is its slot; one a later function captures is
+  named after the loop for the same reason.
+- **`continue`.** A round with ends of its own is a decision, an `if`
+  without results that closes it, each arm an end or a decision in turn.
+  An end hands on references and primitives alone, so each write is an
+  assignment the source made. Each end is written in the exact form: the
+  writes of what that end changes, then `continue;`, the last arm's
+  included. An `if` neither arm
+  of which completes is followed by its second arm, `if(c){…continue;}…`,
+  as source follows an arm that ends in `continue`.
+
+```js
+// source
+for (const x of xs) { if (x < 0) { continue } t = t + x }
+// written
+for(const $2 of $0){if($2<0){continue;}$1=$1+$2;continue;}
+```
+
+That text reads back to the graph it was written from: one tail call of
+the loop for each arm. The arms falling through to the end of the body
+would read back as another graph, and are not written.
+
+The [proofs](./for_of.proof.f.js) pin each rule's text. Bodies with a
+`break` or a `return` are [open](./todo/for-of-exits.md).

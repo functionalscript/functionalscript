@@ -35,17 +35,31 @@ conditional receivers; static string keys retain their typed literal spelling.
 `bindingTagged` spells a declaration under a caller-supplied name through the
 same declaration path as ordinary prepared bindings. The corpus supplies its
 named values through [common graph conversion](../../edag/to_fast/README.md),
-including values reached once. The [EDAG adapter](../../edag/rust/module.f.mjs)
+including values reached once. The [EDAG adapter](../../edag/rust/module.f.js)
 preserves their identities and dependencies. `External` entries associate
 already established binding identities with Rust expressions and optional
 import uses; the target does not rediscover those bindings.
 
-Binding and loop target object identities determine names. Diagnostic indices
-provide readable stems, with distinct suffixes when different identities have
-equal indices. Invocation parameters and captures use their explicit argument
-and frame positions. `Options.runtime` supplies the runtime expression for
-operations that need it, and `Options.text` supplies each prepared function's
-represented source text.
+A binding's number and a loop target's object identity determine names.
+Indices provide readable stems, with distinct suffixes when different targets
+have equal indices. Parameters use their argument positions. In native output a
+module-level function whose captures are all static and whose body needs no
+runtime can have a `StaticFunction` descriptor. Its body reads captured
+constants directly and loads its own descriptor for a self-reference.
+Functions created at run time read their captures by frame position.
+`Options.runtime` supplies the runtime expression for operations that need
+it, and `Options.text` supplies each prepared function's represented source
+text.
+
+A group created at run time shares one capture frame across its members.
+The serializer emits one `A::function_group` call. Each body uses `A::group_member`
+to reach a sibling, including siblings returned as values. When the native
+backend can resolve the captures and every member at compile time, it emits a
+`StaticFunction` descriptor per member. Those bodies name the descriptors
+and their captured constants directly. Portable `.rs` modules use the group
+constructor for both cases. Their `IStaticFunction` bound includes VMs whose
+function values can only be constructed at run time. Loading a named Rust
+descriptor requires the concrete backend's `IStaticVm` capability.
 
 A terminal loop exit uses the same labelled `loop { ... }` spelling as a loop
 statement. It is the block's final expression, with no normal result or
@@ -66,8 +80,8 @@ binary, property-continuation and final-region trees, including regions with
 required definitions. This depth guarantee covers admitted prepared IR;
 separate raw graph admission retains its own domain.
 
-Function item wrappers belong to the [compiler](../../compiler/rust/module.f.mjs)
-and [corpus generator](../../nanvm/rust/module.f.mjs). Their precise
+Function item wrappers belong to the [compiler](../../compiler/rust/module.f.js)
+and [corpus generator](../../nanvm/rust/module.f.js). Their precise
 `clippy::if_same_then_else` allowance preserves condition evaluation when
 source arms happen to agree. Item formatting attributes also belong there;
 the serializer performs no branch simplification or temporary placement.

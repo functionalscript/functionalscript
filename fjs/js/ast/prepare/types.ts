@@ -22,6 +22,9 @@ export type Value =
 export type Capture = { readonly binding: BindingId; readonly value: Value }
 
 export type Function = {
+    /** Consecutive declarations in member order. Group captures refer to
+     * sibling declarations or to frame bindings established before the group. */
+    readonly group?: readonly BindingId[]
     readonly target: FunctionTarget
     readonly parameters: readonly BindingId[]
     readonly rest: BindingId | null
@@ -57,6 +60,21 @@ export type While = {
     readonly mutable: boolean
 }
 
+/**
+ * The source spelling of a loop over the items of what `source` is: an
+ * array as it is, anything else by what iterating it gives, which fails at
+ * entry for what cannot be iterated. `item` is one round's own immutable
+ * binding. The loop has no state of its own: a round writes the slots
+ * declared before the statement, and what follows reads them. A round
+ * ends at its end, or at a `continue` of `target`.
+ */
+export type ForOf = {
+    readonly target: LoopTarget
+    readonly item: BindingId
+    readonly source: Value
+    readonly body: Block
+}
+
 export type Statement =
     | readonly ['define', BindingId, Value]
     /** A mutable local slot, initialized before any read. */
@@ -67,6 +85,8 @@ export type Statement =
     | readonly ['if', Value, Block, Block]
     | readonly ['loop', LoopTarget, Block]
     | readonly ['while', While]
+    /** Made for source output alone; no other target is handed one. */
+    | readonly ['for-of', ForOf]
 
 /** A prepared block normally finishes with no further values to distribute. */
 export type Exit =

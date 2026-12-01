@@ -5,12 +5,15 @@
 ```rust
 /// A heap value: cloned by reference, compared by identity.
 trait IComplex;
-/// A sequence with a header: a string, a bigint, an array, an object.
+/// A sequence with a header: a string, a bigint, or an array.
 trait IContainer: IComplex;
+/// Object storage with owned property reads and lookup by key.
+trait IObject: IComplex;
 /// A function: `call`, `length`, and nothing a program cannot observe.
 trait IFunction: IComplex;
 trait IVm {
     type InternalString: IContainer;
+    type InternalObject: IObject;
     type InternalFunction: IFunction;
     // ...
 }
@@ -37,6 +40,24 @@ struct Any<T: IVm>;
 struct String<T: IVm>;
 // ...
 ```
+
+### Borrowing values
+
+Inspection borrows an `Any<A>`: `is_nullish`, `is_nan`, `to_boolean`,
+`typeof_`, `instanceof_`, equality, and formatting leave the operand available
+for reuse. Logical negation also accepts `&Any<A>`, so `!&value` needs no
+operand clone. `defined` takes ownership because it returns the selected
+value, but borrows while checking whether it is undefined.
+
+`IVm::with_unpacked` provides the representation to a callback without
+cloning it. `Naive` borrows its stored enum; a packed VM can decode a temporary
+view. References to the view cannot escape the callback. The consuming
+`IVm::to_unpacked` remains for operations that transfer owned payloads.
+
+Coercions and arithmetic still take ownership. The Rust serializer borrows
+arguments to inspection methods, but its ordinary local reads still clone;
+printing borrowed reads directly is a separate step in
+[`087-reduce-rc-clone`](../../todo/087-reduce-rc-clone.md).
 
 `Number` is the VM's number: an `f64` that holds one `NaN`. Its only
 constructor canonicalizes, whatever sign or payload a host operation left on

@@ -17,11 +17,12 @@ logical not and the type tag, the prefixes neither stage had — and
 the comma operator, written in parentheses ([below](comma/README.md)).
 `==` and `!=` are admitted into syntax and resolved source AST, with explicit refusal at
 AST-to-FAST conversion pending [loose-equality lowering](../todo/loose-equality.md).
-Unary `+` is admitted into the syntax and resolved source AST, including
-numeric-index syntax such as `a[+x]`. Its AST-to-FAST conversion is explicitly
-refused pending [unary-plus lowering](../todo/unary-plus.md). It must not be
-silently replaced with `Number(x)`: unary `+` rejects BigInts, whereas `Number`
-accepts them. The existing `Number(x)` conversion remains available.
+Unary `+` is JavaScript's: the conversion of its operand to a number, a
+string read as one, an object through its `valueOf` and `toString`, with a
+throw on a BigInt, also one an object converts to. It is not `Number(x)`,
+which accepts a BigInt, and is never replaced with it. Since `+x` is a number
+or a throw, it is a numeric index as `Number(x)` is: `a[+x]` and `a?.[+x]`
+([property access](../property-access/README.md)).
 
 Precedence and associativity follow JavaScript's own. From the tightest, the
 levels are the prefixes `+`, `-`, `~`, `!` and `typeof`; `**`; `* / %`; `+ -`;
@@ -76,8 +77,8 @@ reserved word, so it names no `const` and no parameter, while `{ typeof: 1 }`
 and `a.typeof` are a key and a property name as in JavaScript; the
 FunctionalScript writer spells it with a space after the word, `typeof 1`
 and `typeof (1+2)`.
-[`fjs/edag/operations`](../../fjs/edag/operations/module.f.mjs) owns each
-node's meaning, and the [`fjs/nanvm`](../../fjs/nanvm/module.f.mjs) corpus
+[`fjs/edag/operations`](../../fjs/edag/operations/module.f.js) owns each
+node's meaning, and the [`fjs/nanvm`](../../fjs/nanvm/module.f.js) corpus
 checks its cases against a JavaScript engine.
 
 A `bigint` stays exact. Over two of them the arithmetic and bitwise
@@ -125,7 +126,7 @@ operand reaches only lazily is not deleted for it —
 `const d = null.x; const c = a && d; export default b && c;` keeps both `d`
 and `c`, since evaluating `a && d` as a root establishes `d` no more than
 `b && c` established `c`. Required FAST definitions are preserved by
-[`fjs/edag/from_fast`](../../fjs/edag/from_fast/module.f.mjs) under this rule.
+[`fjs/edag/from_fast`](../../fjs/edag/from_fast/module.f.js) under this rule.
 
 Unparenthesized, a function is no operand of these operators, the
 conditional's condition included: `(...a) => body` reads everything to its

@@ -6,7 +6,7 @@ grammar reads. It is the byte half of
 [unicode-rules](../unicode/todo/unicode-rules.md), landed for its first
 consumer, [`fjs/git`](../../git/README.md).
 
-- `module.f.mjs` — `byte`, `not`, `bytes`, `symbols`, `meta`, `byteParser`,
+- `module.f.js` — `byte`, `not`, `bytes`, `symbols`, `meta`, `byteParser`,
   and, for a consumer that reads or writes bytes: `symbolsOf`, the bytes
   under a tree's leaves; `ascii`, ASCII text as bytes; `byteArray`, a list
   as a dense array of bytes with anything else refused, a hole included; and
@@ -34,7 +34,7 @@ So this module gives a byte grammar terminals of its own — `byte`, the
 universe; `not`, its complement; `bytes(...)`, one of the bytes given, the
 spelling for a byte above `0x7F` — and one reading of the input, `symbols`,
 one `Meta<Byte>` per byte with one shared metadata record, in the shape of
-[`../utf16`](../utf16/module.f.mjs).
+[`../utf16`](../utf16/module.f.js).
 
 ## What `byteParser` refuses, and what it cannot
 
@@ -42,8 +42,7 @@ one `Meta<Byte>` per byte with one shared metadata record, in the shape of
 a check of the grammar against the alphabet, run before any input over the
 identity map `toData` returns — the map is keyed by every rule the lowering
 met, a string literal included, so the literal is checked as the text it is;
-the one rule it does not key, a `const` thunk's payload, the check reaches
-through the thunk:
+a `const` thunk's payload is checked by calling the thunk:
 
 - a **string** that is not ASCII;
 - a **symbol** that is not a byte — negative, fractional, `-0`, or `256`

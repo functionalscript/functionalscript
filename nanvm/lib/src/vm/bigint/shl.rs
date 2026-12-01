@@ -32,7 +32,7 @@ impl<A: IVm> Shl for BigInt<A> {
         // and must succeed. That boundary is `nanvm-lib`'s own `MAX_WORDS`
         // policy limit (see its doc comment), not V8's own — V8 alone would
         // still accept a shift far past it.
-        let top_word = self[n_len - 1];
+        let top_word = self.item(n_len - 1);
         let carries_new_word = bit_shift > 0 && top_word >> (64 - bit_shift) != 0;
         let result_len = word_shift + n_len as u64 + if carries_new_word { 1 } else { 0 };
         if result_len > MAX_WORDS {
@@ -50,7 +50,7 @@ impl<A: IVm> Shl for BigInt<A> {
             return Err(error::bigint_too_large());
         }
         value.extend(core::iter::repeat_n(0u64, word_shift));
-        value.extend((0..n_len).map(|i| self[i]));
+        value.extend((0..n_len).map(|i| self.item(i)));
 
         if bit_shift > 0 {
             let mut carry = 0u64;
@@ -348,7 +348,7 @@ mod tests {
     #[test]
     fn shl_just_over_max_words_returns_err_without_allocating() {
         // Shifting by exactly `MAX_WORDS * 64` bits (2^20, matching
-        // `fjs/types/bigint/module.f.mjs`'s `maxLength`) needs MAX_WORDS + 1
+        // `fjs/types/bigint/module.f.js`'s `maxLength`) needs MAX_WORDS + 1
         // words (word_shift = MAX_WORDS, plus the existing word of `1`, no
         // carry since bit_shift is 0) — one word past `nanvm-lib`'s own
         // policy limit. That is not a boundary V8 itself enforces (V8 alone

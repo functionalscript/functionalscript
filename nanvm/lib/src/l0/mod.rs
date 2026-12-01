@@ -16,7 +16,9 @@
 //! An object answers its properties as [`Object::own_entries`] lists them:
 //! each key once, array-index keys first, as a JavaScript host and the
 //! FunctionalScript view do. NaNVM keeps an object's properties as they
-//! were written, so a read computes that view each time.
+//! were written, so a read reads them in place where they already are that
+//! view ([`Object::lists_own_entries`]), as an object that `seal` built
+//! always is, and computes the view otherwise.
 
 pub mod abi;
 
@@ -163,7 +165,7 @@ pub fn read_units<A: IVm>(s: &Any<A>, start: u32, out: &mut [u16]) {
     let s = as_string("read_units", s);
     let range = range("read_units", start, out.len(), s.length());
     for (o, i) in out.iter_mut().zip(range) {
-        *o = s[i];
+        *o = s.item(i);
     }
 }
 
@@ -200,7 +202,7 @@ pub fn read_words<A: IVm>(b: &Any<A>, start: u32, out: &mut [u64]) {
     let b = as_bigint("read_words", b);
     let range = range("read_words", start, out.len(), b.length());
     for (o, i) in out.iter_mut().zip(range) {
-        *o = b[i];
+        *o = b.item(i);
     }
 }
 
@@ -228,7 +230,7 @@ fn fits(name: &str, len: u64) {
 /// L0 `unit`: the UTF-16 unit `i` of a string.
 pub fn unit<A: IVm>(s: &Any<A>, i: u32) -> u16 {
     let s = as_string("unit", s);
-    s[index("unit", i, s.length())]
+    s.item(index("unit", i, s.length()))
 }
 
 /// L0 `from_unit`: the string of one UTF-16 unit.
@@ -241,7 +243,7 @@ pub fn concat<A: IVm>(a: &Any<A>, b: &Any<A>) -> Any<A> {
     let a = as_string("concat", a);
     let b = as_string("concat", b);
     fits("concat", u64::from(a.length()) + u64::from(b.length()));
-    a.index_iter().chain(b.index_iter()).to_string().to_any()
+    a.concat(&b).to_any()
 }
 
 /// L0 `substring`: the units of `s` from `start` up to `end`, where
@@ -250,7 +252,7 @@ pub fn substring<A: IVm>(s: &Any<A>, start: u32, end: u32) -> Any<A> {
     let s = as_string("substring", s);
     let end = index("substring", end, s.length() + 1);
     let start = index("substring", start, end + 1);
-    (start..end).map(|i| s[i]).to_string().to_any()
+    (start..end).map(|i| s.item(i)).to_string().to_any()
 }
 
 /// L0 `join`: the strings of an array joined, with `separator` between two
@@ -276,7 +278,7 @@ pub fn join<A: IVm>(parts: &Any<A>, separator: &Any<A>) -> Any<A> {
 // Containers.
 
 /// An open container: what L0's `begin_array` and `begin_object` answer,
-/// filled by `push` or `push_property` with exactly the number of items it
+/// filled by `push`, `push_all` or `push_property` with exactly the number of items it
 /// was begun with, then sealed.
 pub struct Builder<A: IVm> {
     len: u32,
@@ -308,6 +310,18 @@ impl<A: IVm> Builder<A> {
         match &mut self.items {
             Items::Array(items) => items.push(v),
             Items::Object(_) => trap("push", "not an array builder"),
+        }
+    }
+
+    /// L0 `push_all`: each item of the array `a`, in its order, as the next
+    /// items of an array. It borrows `a`.
+    pub fn push_all(&mut self, a: &Any<A>) {
+        let a = as_array("push_all", a);
+        let room = self.len as usize - self.count();
+        match &mut self.items {
+            Items::Array(items) if a.length() as usize <= room => items.extend(a.index_iter()),
+            Items::Array(_) => trap("push_all", "full"),
+            Items::Object(_) => trap("push_all", "not an array builder"),
         }
     }
 
@@ -365,6 +379,7 @@ pub fn length<A: IVm>(v: &Any<A>) -> u32 {
         Unpacked::String(s) => s.length(),
         Unpacked::BigInt(b) => b.length(),
         Unpacked::Array(a) => a.length(),
+        Unpacked::Object(o) if o.lists_own_entries() => o.length(),
         Unpacked::Object(o) => o.own_entries().len() as u32,
         Unpacked::Function(f) => f.length(),
         _ => trap(
@@ -390,6 +405,9 @@ pub fn key<A: IVm>(o: &Any<A>, i: u32) -> Any<A> {
 }
 
 fn property<A: IVm>(name: &str, o: &Object<A>, i: u32) -> Property<A> {
+    if o.lists_own_entries() {
+        return o.property_at(index(name, i, o.length()));
+    }
     let mut entries = o.own_entries();
     let i = index(name, i, entries.len() as u32);
     entries.swap_remove(i as usize)
@@ -400,6 +418,11 @@ fn property<A: IVm>(name: &str, o: &Object<A>, i: u32) -> Property<A> {
 pub fn find<A: IVm>(o: &Any<A>, key: &Any<A>) -> i32 {
     let o = as_object("find", o);
     let key = as_string("find", key);
+    if o.lists_own_entries() {
+        return (0..o.length())
+            .position(|i| o.key_at(i) == key)
+            .map_or(-1, |i| i as i32);
+    }
     o.own_entries()
         .iter()
         .position(|(k, _)| *k == key)
@@ -432,7 +455,7 @@ pub fn call<A: IVm>(f: &Any<A>, args: &Any<A>) -> Result<Any<A>, Any<A>> {
 /// running, read through the code's `self_`.
 pub fn frame<A: IVm>(self_: &A::InternalFunction, i: u32) -> Any<A> {
     let frame = A::frame(self_);
-    frame[index("frame", i, frame.length())].clone()
+    frame[index("frame", i, frame.len() as u32) as usize].clone()
 }
 
 /// L0 `text`: a function's text, or `undefined` for a function that has
@@ -441,7 +464,7 @@ pub fn text<A: IVm>(f: &Any<A>) -> Any<A> {
     as_function("text", f)
         .internal()
         .text()
-        .map_or_else(Any::undefined, Any::from)
+        .map_or_else(Any::undefined, |s| s.to_any())
 }
 
 // Identity.

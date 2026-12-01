@@ -2,9 +2,12 @@
 
 Amnesia walks an EDAG directly and returns `Result<EdagValue, EdagValue>`.
 It is an execution model for proofs: every incoming edge evaluates its node
-again unless the caller supplies an established value. Use
-[Memo](../memo/module.f.mjs) when shared code must evaluate once per invocation.
-Both executors use the same represented [operations](../operations/module.f.mjs).
+again unless the caller supplies an established value or the node establishes
+a function group. A group and a call result exposing one of its members are
+retained for the invocation, so that following two paths to one member
+preserves its identity. Use
+[Memo](../memo/module.f.js) when shared code must evaluate once per invocation.
+Both executors use the same represented [operations](../operations/module.f.js).
 
 `vm(context)(expression)` receives evaluated `frame` and module `args` values,
 optional fixed arguments and a represented rest array. Functions retain their
@@ -61,5 +64,5 @@ values is a separate [runtime compilation boundary](../values.md#runtime-compila
 
 This evaluator consumes valid, immutable FJS EDAG and trusts its binding and
 scope invariants. Admission of separately supplied EDAG belongs at its entry
-boundary, not at each recursive step. The [proofs](proof.f.mjs) cover execution
+boundary, not at each recursive step. The [proofs](proof.f.js) cover execution
 and recomputation; schema validation lives elsewhere.

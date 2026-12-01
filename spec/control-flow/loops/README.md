@@ -114,15 +114,11 @@ shadowing and write-based capture checks apply. A `let` header can be assigned
 within its iteration. A retained function may capture an unreassigned header
 binding or a const snapshot, preserving that iteration's value.
 
-The source expression runs once. The compiler then materializes `[...source]`
-using the existing [spread contract](../../values/arrays/README.md#spread):
-arrays preserve element order and identities; strings yield one string per
-code point, including unchanged lone surrogates. For example, `"a😀"` yields
-`"a"` and `"😀"`. Other FunctionalScript values fail during expansion before
-any iteration binding, pattern default or body computation is evaluated.
-This deliberately uses O(n) work and storage up front, even if the first
-iteration exits. The source's writes take effect before initial loop state
-is selected, including when its result is empty.
+The source expression runs once. Arrays are traversed directly. Other
+values go through the [spread contract](../../values/arrays/README.md#spread)
+before the first iteration. Strings produce an array of code points, preserving
+lone surrogates, and non-iterable values throw. Writes in the source expression
+take effect before initial loop state is selected, including for empty input.
 
 Normal body completion and an owning `continue` advance to the next item.
 An owning `break` resumes the following statements with the current outer
@@ -385,26 +381,26 @@ records the eligible helper shape and recursive fallback for other graphs.
 ## Implementation evidence
 
 The parser's `loops.generalStateAdmission` proof in
-[`parser/proof.f.mjs`](../../../fjs/compiler/parser/proof.f.mjs) covers zero and
+[`parser/proof.f.js`](../../../fjs/compiler/parser/proof.f.js) covers zero and
 multiple state bindings, sequential and selected loops, snapshots and 18 state
 bindings. Shared sugar proofs in
-[`sugar/proof.f.mjs`](../../../fjs/js/ast/sugar/proof.f.mjs) cover binding order,
+[`sugar/proof.f.js`](../../../fjs/js/ast/sugar/proof.f.js) cover binding order,
 fresh locals, nested return ownership, explicit transfer targets, required
 failures and state beyond the function-arity limit.
 
 The source-output proofs in
-[`source/loops/proof.f.mjs`](../../../fjs/edag/to_fast/source/loops/proof.f.mjs)
+[`source/loops/proof.f.js`](../../../fjs/edag/to_fast/source/loops/proof.f.js)
 cover conditional and nested bodies, switch exits, initially skipped and
 failing conditions, continue re-tests, multiple exits and following code.
 They compare execution and the graph/text fixed point from the first source
 parse, including the 18-state transfer and owning-return cases.
 
-The [classic-for proofs](../../../fjs/compiler/parser/for.proof.f.mjs) cover
+The [classic-for proofs](../../../fjs/compiler/parser/for.proof.f.js) cover
 header scope and shadowing, optional clauses, update timing, nested transfers,
 switch continues, owning function exits, required failures and unreachable
 source checks through parsing, normalization and EDAG execution.
 
-The [for-of proofs](../../../fjs/compiler/parser/for_of.proof.f.mjs) cover
+The [for-of proofs](../../../fjs/compiler/parser/for_of.proof.f.js) cover
 array/string input, Unicode and lone surrogates, patterns and defaults, fresh
 captures, source writes, zero and many state values, nested transfers and
 required failures. Sugar proofs cover the callback bindings, required spread

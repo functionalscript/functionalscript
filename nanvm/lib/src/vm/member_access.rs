@@ -72,7 +72,9 @@ pub(crate) fn indexed_entry<A: IVm, T: SizedIndex<u32>>(
 /// `container.length()`. The bound is checked before `read` runs, so a
 /// receiver's own `Index<u32>`, which panics out of bounds by ordinary Rust
 /// convention (`vm/array/index.rs`, `vm/string/index.rs`), is never
-/// reached with a bad index.
+/// reached with a bad index. It compares with the length itself rather
+/// than through [`SizedIndex::get`], since `read` is given the index, not
+/// the element.
 fn in_bounds<A: IVm, T: SizedIndex<u32>>(
     container: &T,
     index: Option<u32>,
@@ -120,7 +122,7 @@ pub(crate) fn string_to_index<A: IVm>(s: &String<A>) -> Option<u32> {
             .contains(&unit)
             .then(|| (unit - b'0' as u16) as u32)
     };
-    let first = digit(s[0])?;
+    let first = digit(s.item(0))?;
     if len == 1 {
         return Some(first);
     }
@@ -130,7 +132,7 @@ pub(crate) fn string_to_index<A: IVm>(s: &String<A>) -> Option<u32> {
     }
     let mut value = first;
     for i in 1..len {
-        value = value.checked_mul(10)?.checked_add(digit(s[i])?)?;
+        value = value.checked_mul(10)?.checked_add(digit(s.item(i))?)?;
     }
     Some(value)
 }
