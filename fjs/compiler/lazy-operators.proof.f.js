@@ -8,7 +8,7 @@ const roundTrips = cases => {
     for (const [source, text] of cases) { assertEq(fjsRoundTrip(source), `export default ${text};`, source) }
 }
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     // A left value only its own choice reads is written as the
     // operator's operand, in the grouping the source had, and a left
     // value that is a name is one as it stands.
@@ -66,4 +66,4 @@ export const proof = {
         ['export default (...a) => { throw a[0]() || a[1](); };', '(...$0)=>{throw $0[0]()||$0[1]();}'],
         ['export default (...a) => ({ k: a[0]() || a[1]() }).k;', '(...$0)=>{return {"k":$0[0]()||$0[1]()}.k;}'],
     ]),
-}
+})
