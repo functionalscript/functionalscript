@@ -5,6 +5,7 @@ import type { Block, Function as PreparedFunction, Statement, Value } from '../p
 import type { Primitive } from '../../../media/datajs/types.ts'
 import type { HelperId } from '../../../edag/types.ts'
 import type { PersistentMap } from '../../../types/map/types.ts'
+import type { RequiredMap } from '../../../types/object/types.ts'
 
 export type _Syntax = {
     readonly values: readonly Value[]
@@ -12,7 +13,7 @@ export type _Syntax = {
 }
 
 /** Word constructors for snippets shared by the plain and marked JavaScript writers. */
-export type _Words<T> = { readonly keyword: (word: string) => T; readonly literal: (word: string) => T }
+export type _Words<T> = RequiredMap<'keyword' | 'literal', (word: string) => T>
 
 export type _Spelling = {
     readonly tryFold: () => string
