@@ -1,7 +1,7 @@
 ## `continue`, `break` and `return` in a written `for…of`
 
 **Priority:** P3
-**Status:** open (`continue` done; `break` and `return` open)
+**Status:** open
 
 ### Problem
 
