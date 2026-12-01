@@ -35,13 +35,14 @@ pub(crate) fn method<A: IVm>(receiver: &Any<A>, key: &Any<A>) -> Option<Method<A
     }
 }
 
-/// Explicit native calls can also run the array folds. Ordinary calls obtain
-/// those members from the supplied runtime, including its overrides.
+/// Explicit native calls also admit the three array operations supplied by
+/// the default runtime. Ordinary calls obtain them from the supplied runtime.
 pub(super) fn native_method<A: IVm>(receiver: &Any<A>, key: &Any<A>) -> Option<Method<A>> {
     method(receiver, key).or_else(|| {
         receiver.with_unpacked(|value| match value {
             Unpacked::Array(_) => lookup(
                 [
+                    ("map", array_map),
                     ("reduce", array_reduce),
                     ("reduceRight", array_reduce_right),
                 ],
@@ -243,6 +244,14 @@ fn array_find_last_index<A: IVm>(receiver: Any<A>, args: Array<A>) -> Result<Any
 fn array_filter<A: IVm>(receiver: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
     let (a, f) = with_callback(receiver, &args)?;
     a.filter(&f).to_any_result()
+}
+
+/// The callback check uses the diagnostic of the shared `map` body,
+/// including when the receiver is empty.
+fn array_map<A: IVm>(receiver: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
+    Array::try_from(receiver)?
+        .map(args.argument(0))
+        .to_any_result()
 }
 
 /// `Array.prototype.reduce`, `vm/array/reduce.rs`: the initial value read
@@ -515,7 +524,7 @@ mod tests {
     }
 
     #[test]
-    fn array_reductions_match_explicit_native_calls() {
+    fn array_reductions_through_stock_and_explicit_native_calls() {
         let runtime = rt();
         let empty = Array::<A>::default().to_any();
         let three = [1.0.to_any(), 2.0.to_any(), 3.0.to_any()]
@@ -528,7 +537,7 @@ mod tests {
             None,
         )
         .to_any();
-        for (name, unseeded) in [("reduce", -4.0), ("reduceRight", 0.0)] {
+        for (name, unseeded, first_index) in [("reduce", -4.0, 0), ("reduceRight", 0.0, 2)] {
             let check = |receiver: &Any<A>, args: Array<A>, expected: Result<Any<A>, Any<A>>| {
                 assert_eq!(
                     receiver
@@ -566,21 +575,38 @@ mod tests {
                 [Any::undefined()].to_array(),
                 Err(error::unexpected_type()),
             );
-            check(
-                &three,
-                [throws("callback".into())].to_array(),
-                Err("callback".into()),
+            let seed = [].to_object().to_any::<A>();
+            let first_arguments = [
+                seed.clone(),
+                f64::from(first_index + 1).to_any(),
+                f64::from(first_index).to_any(),
+                three.clone(),
+            ]
+            .to_array();
+            let fail = A::static_function(
+                |this, args| {
+                    assert_eq!(args.length(), 4);
+                    for (actual, expected) in args.clone().into_iter().zip(A::frame(this).iter()) {
+                        assert_eq!(&actual, expected);
+                    }
+                    Err(args.argument(0))
+                },
+                4,
+                first_arguments,
+                None,
             );
+            check(&three, [fail.to_any(), seed.clone()].to_array(), Err(seed));
         }
     }
 
-    /// `map` has no native fallback: the common runtime supplies its body,
-    /// which passes each value, its index and the original receiver to the
-    /// callback, retaining the receiver's identity.
+    /// The explicit native map and the stock runtime give the callback the
+    /// same arguments, preserve its first throw, and allocate a fresh array.
     #[test]
-    fn array_map_uses_the_common_runtime() {
-        let values: Array<A> = [10.0.to_any(), 20.0.to_any()].to_array();
+    fn array_map_through_stock_and_explicit_native_calls() {
+        let runtime = rt();
+        let values: Array<A> = [[].to_object().to_any(), [].to_object().to_any()].to_array();
         let receiver = values.clone().to_any();
+        let empty = [].to_array().to_any();
         let key: Any<A> = "map".into();
         assert!(super::method::<A>(&receiver, &key).is_none());
         assert!(
@@ -590,19 +616,64 @@ mod tests {
                 .end_call(&Any::undefined(), || Ok([identity()].to_array().to_any()))
                 .is_err()
         );
-        let mapped = receiver
-            .clone()
-            .dot(key)
-            .end_call(&rt(), || Ok([identity()].to_array().to_any()))
-            .unwrap();
-        let mapped = Array::try_from(mapped).unwrap();
-        assert_eq!(mapped.length(), 2);
-        for index in 0..2 {
-            let args = Array::try_from(mapped[index].clone()).unwrap();
-            assert_eq!(args.length(), 3);
-            assert_eq!(args[0], values[index]);
-            assert_eq!(args[1], f64::from(index).to_any());
-            assert_eq!(args[2], receiver);
+        for native in [false, true] {
+            let map = |array: &Any<A>, args: Array<A>| {
+                let member = array.clone().dot(key.clone());
+                let args = || Ok(args.to_any());
+                if native {
+                    member.end_call_native(args)
+                } else {
+                    member.end_call(&runtime, args)
+                }
+            };
+            let mapped = map(&receiver, [identity(), "thisArg".into()].to_array()).unwrap();
+            assert_ne!(mapped, receiver);
+            let mapped = Array::try_from(mapped).unwrap();
+            assert_eq!(mapped.length(), 2);
+            for index in 0..2 {
+                let args = Array::try_from(mapped[index].clone()).unwrap();
+                assert_eq!(args.length(), 3);
+                assert_eq!(args[0], values[index]);
+                assert_eq!(args[1], f64::from(index).to_any());
+                assert_eq!(args[2], receiver);
+            }
+            let mapped_empty = map(&empty, [identity()].to_array()).unwrap();
+            assert_ne!(mapped_empty, empty);
+            assert_eq!(Array::try_from(mapped_empty).unwrap().length(), 0);
+            assert_eq!(
+                map(&empty, [].to_array()),
+                Err("Array.prototype.map: not a function".into())
+            );
+            let throw_element =
+                A::static_function(|_, args| Err(args.argument(0)), 1, [].to_array(), None);
+            assert_eq!(
+                map(&receiver, [throw_element.to_any()].to_array()),
+                Err(values[0].clone())
+            );
+        }
+    }
+
+    #[test]
+    fn own_array_method_names_shadow_ordinary_and_explicit_native_calls() {
+        let marker = [].to_object().to_any::<A>();
+        let throwing_runtime = [("dot".into(), throws("lookup".into()))]
+            .to_object()
+            .to_any();
+        for name in ["map", "reduce", "reduceRight"] {
+            let object = [(name.into(), returns(marker.clone()))]
+                .to_object()
+                .to_any();
+            assert_eq!(
+                object
+                    .clone()
+                    .dot(name.into())
+                    .end_call(&throwing_runtime, no_args),
+                Ok(marker.clone())
+            );
+            assert_eq!(
+                object.dot(name.into()).end_call_native(no_args),
+                Ok(marker.clone())
+            );
         }
     }
 

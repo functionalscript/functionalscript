@@ -74,7 +74,7 @@ export const generate = () => resultStep(resolve(source), result => {
     /** @type {(readonly [string, string])[]} */
     let files = []
     for (const path of [rustPath, nativeRustPath]) {
-        const [tag, rust] = generateRuntime(value, path === nativeRustPath)
+        const [tag, rust] = generateRuntime(value, path === nativeRustPath, true)
         if (tag === 'error') { return pureError(ioError({ message: `${path}: ${rust}` })) }
         files = [...files, [path, `${rust}\n${numericalNotice}`]]
     }

@@ -59,6 +59,9 @@ import { concat as arrayConcat } from '../members/array/concat/module.f.js'
 import { concat as stringConcat } from '../members/string/concat/module.f.js'
 import { encodeUriComponent } from '../../text/percent/encode_uri_component/module.f.js'
 
+/** Typed array bodies the stock Rust runtime can substitute by identity. */
+export const arrayBodies = /** @type {const} */ ({ map: arrayMap, reduce, reduceRight })
+
 /** The native enumerator, shared by its own static entry and the keys and values bodies. */
 const ownEntries = Object.entries
 
