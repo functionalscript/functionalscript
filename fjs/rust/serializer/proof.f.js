@@ -114,7 +114,7 @@ export const proof = {
         const arrow = v => ['function', { ...fn, body: yielding([v]) }]
         /** @type {readonly Value[]} */
         const reads = [
-            ['Object.is'], ['structEq'], ['Boolean', 1], ['in', 'x', 1], ['memberPresent', 1, 'x'],
+            ['Object.is'], ['structEq'], ['Boolean', 1], ['in', 'x', 1], ['memberPresent', 1, 'x'], ['tryFold', 0, 1, 2, 3],
             ['.', 1, 'a', ['|.', 'b', ['|()', []]]],
         ]
         for (const value of reads) {
@@ -194,7 +194,7 @@ export const proof = {
         const values = [
             ['.', ['object', []], 'a', ['|.', 'b']],
             ['?.', ['object', []], '\ud800'], ['memberPresent', ['object', []], 'a'],
-            ['Boolean', 1], ['in', 'b', ['object', []]], ['slice'], ['refMap'], ['structEq'], ['Object.is'],
+            ['Boolean', 1], ['tryFold', 0, 1, 2, 3], ['in', 'b', ['object', []]], ['slice'], ['refMap'], ['structEq'], ['Object.is'],
         ]
         const printed = unwrap(scopeTagged(yielding([['array', values]]), options, [], true))
         assert(printed.uses.unstable.includes('static_read_keys'))
