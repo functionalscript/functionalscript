@@ -871,7 +871,7 @@ const normalizedLoopWith = (normalizedBlock, stateTask) => (loop, environment, c
 
 /**
  * Spread supplies the existing iterable admission and Unicode behavior once at
- * entry. The generated cursor and source state use the ordinary structured-loop
+ * entry. The callback bindings and source state use the ordinary structured-loop
  * helper; its scoped completion transport keeps break and function exits owned.
  * @type {(normalizedBlock: _NormalizeBlock, stateTask: _StateTask) => (loop: SourceForOf, environment: Environment, context: Context, next: number) => Normalized}
  */
@@ -882,27 +882,27 @@ const normalizedForOfWith = (normalizedBlock, stateTask) => (loop, environment, 
     }
     const given = entry.next
     const items = entry.next + 1
-    const cursor = entry.next + 2
+    const active = entry.next + 2
+    const item = entry.next + 3
     const events = eventFacts(loop.events)
     const sources = loopSources(events.references, entry.environment, context)
-    const parameters = bindings(entry.next + 3, sources.length)
-    const results = bindings(entry.next + 3 + sources.length, sources.length)
-    /** @type {Value} */
-    const advance = ['+', reference(cursor), 1]
+    const parameters = bindings(entry.next + 4, sources.length)
+    const results = bindings(entry.next + 4 + sources.length, sources.length)
     /** @type {Environment} */
     const scope = [...entry.environment,
         ...sources.map((source, index) => /** @type {const} */ ([source, reference(parameters[Number(index)])])),
-        [loop.item, ['.', reference(items), ['Number', reference(cursor)]]],
+        [loop.item, reference(item)],
     ]
-    const transfer = { target: loop.target, sources, continuePrefix: [advance] }
-    const step = normalizedBlock(loop.body, scope, { ...context, loop: transfer, breakRegion: transfer }, entry.next + 3 + 2 * sources.length, sources)
+    /** @type {NonNullable<Context['loop']>} */
+    const transfer = { target: loop.target, sources }
+    const step = normalizedBlock(loop.body, scope, { ...context, loop: transfer, breakRegion: transfer }, entry.next + 4 + 2 * sources.length, sources)
     /** @type {Block} */
     const continuing = step.block.exit[0] === 'yield'
-        ? { ...step.block, exit: ['continue', loop.target, [advance, ...sources.map(source => lookup(step.environment, source))]] }
+        ? { ...step.block, exit: ['continue', loop.target, sources.map(source => lookup(step.environment, source))] }
         : step.block
     /** @type {Block} */
     const body = {
-        statements: [['if', [], ['<', reference(cursor), ['.', reference(items), 'length']], continuing,
+        statements: [['if', [], reference(active), continuing,
             { statements: [], exit: ['break', loop.target, parameters.map(reference)] },
         ]],
         exit: ['yield', []],
@@ -915,7 +915,7 @@ const normalizedForOfWith = (normalizedBlock, stateTask) => (loop, environment, 
             // pattern reads one: the copy would be the same array again.
             statements: [...entry.statements, ['define', given, entry.value, 'required'],
                 ['define', items, ['?:', ['instanceof', reference(given), 'Array'], reference(given), ['array', [['...', reference(given)]]]], 'required'],
-                ['loop', { target: loop.target, parameters: [cursor, ...parameters], initial: [0, ...sources.map(source => lookup(entry.environment, source))], results, body }],
+                ['loop', { target: loop.target, fold: { source: items, active, item }, parameters, initial: sources.map(source => lookup(entry.environment, source)), results, body }],
             ],
             exit: ['yield', []],
         },
@@ -952,7 +952,7 @@ const normalizedBlock = (source, environment, context, next, retained = []) => {
             const loop = assertNotNullish(statement[0] === 'break' && context.breakRegion?.target === statement[1] ? context.breakRegion : context.loop, 'a source transfer has no target')
             assert(loop.target === statement[1], 'a source loop exit targets another loop')
             const current = inner
-            const values = [...statement[0] === 'continue' ? loop.continuePrefix ?? [] : [], ...loop.sources.map(source => lookup(current, source))]
+            const values = loop.sources.map(source => lookup(current, source))
             return { block: pruneAliases({ statements, exit: [statement[0], loop.target, values] }, []), environment: inner, normal: false,
                 hasLoopExit: hasLoopExit || loop === context.loop, hasFunctionExit, next: count }
         }

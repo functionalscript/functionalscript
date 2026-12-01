@@ -131,7 +131,7 @@ export const proof = {
         const arrow = v => ['function', { ...fn, body: yielding([v]) }]
         /** @type {readonly Value[]} */
         const reads = [
-            ['Object.is'], ['structEq'], ['Boolean', 1], ['in', 'x', 1], ['memberPresent', 1, 'x'],
+            ['Object.is'], ['structEq'], ['Boolean', 1], ['in', 'x', 1], ['memberPresent', 1, 'x'], ['tryFold', 0, 1, 2, 3],
             ['.', 1, 'a', ['|.', 'b', ['|()', []]]],
         ]
         for (const value of reads) {
@@ -211,7 +211,7 @@ export const proof = {
         const values = [
             ['.', ['object', []], 'a', ['|.', 'b']],
             ['?.', ['object', []], '\ud800'], ['memberPresent', ['object', []], 'a'],
-            ['Boolean', 1], ['in', 'b', ['object', []]], ['slice'], ['refMap'], ['structEq'], ['Object.is'],
+            ['Boolean', 1], ['tryFold', 0, 1, 2, 3], ['in', 'b', ['object', []]], ['slice'], ['refMap'], ['structEq'], ['Object.is'],
         ]
         const printed = unwrap(scopeTagged(yielding([['array', values]]), options, [], true))
         assert(printed.uses.unstable.includes('static_read_keys'))
@@ -347,6 +347,18 @@ export const proof = {
         assertEq(valueTagged(['in', 'x', 1], { ...options, runtime: null }, [], false)[0], 'error')
         assertEq(op1Rust['+']?.('v'), 'Any::unary_plus(v)')
         assertEq(op1Rust.throw?.('v'), 'Err(v)')
+    },
+    tryFoldRuntime: () => {
+        /** @type {Value} */
+        const fold = ['tryFold', ['ref', x], ['ref', y], ['ref', rest], 0]
+        const [tagged, uses] = unwrap(valueTagged(fold, options, [], true))
+        const marked = unwrap(fromTagged(tagged))
+        assert(marked.some(([word, kind]) => word === 'let' && kind === 'keyword'))
+        assertEq(toText(marked),
+            '{ let (fold_args, fold_body) = ([_b0.clone(), _b1.clone(), _b2.clone(), f64_any(0x0)].to_array().to_any(), (Any::dot(runtime.clone(), string_any("tryFold")).end())?); Any::call(fold_body, fold_args) }')
+        assertStructurallySame(unwrap(plainPrinter.value(fold, options, [], true)), [toText(marked), uses])
+        assertStructurallySame(valueTagged(fold, { ...options, runtime: null }),
+            ['error', ['a tryFold operator with no runtime in scope', fold]])
     },
     /** Boolean dispatches through the shared body and retains its operand once. */
     booleanRuntime: () => {

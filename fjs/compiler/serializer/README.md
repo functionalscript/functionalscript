@@ -47,11 +47,12 @@ coordinator. It performs no second graph-placement or tail-eligibility analysis.
 The detailed [source loop contract](../../edag/to_fast/source/loops/README.md)
 owns their exact admission, evaluation regions, fallback and graph normalization.
 
-A `for…of` loop's helper is the one loop the source writer takes apart:
-after the coordinator, [`_sourceForOf`](../../edag/to_fast/source/for_of/module.f.js)
-dissolves it into the loop's own statements, and source preparation writes
-them as `for(const x of xs){…}`. Function text, runtime JavaScript and Rust
-never run either step.
+The JavaScript spelling of EDAG `tryFold` uses a native `for…of`.
+Source output can recover the loop body and state updates as statements.
+The general spelling calls the step for each item and the completion
+function on exhaustion. Earlier graphs represented `for…of` with a
+recursive cursor helper. The source writer can still recover those loops.
+See the [source loop contract](../../edag/to_fast/source/loops/README.md#forof-loops).
 
 Canonical one-pass invocation joins also use common preparation's
 [immutable continuation](../../js/ast/prepare/one_pass/README.md). Empty

@@ -673,8 +673,16 @@ const operation = (s, n, result) => {
             return map1(fallible(result))(map2((start, rest) => `${start}${rest}`)(open, steps(s, /** @type {Step<Value> | undefined} */ (n[3]), tag === '.', tag !== '?.()')))
         }
         case 'instanceof': { return map1(fallible(result))(flat(map1(v => cat([`Any::instanceof_(&${v}, `, vm('Constructor'), `::${n[2]})`]))(inspectionOperand(s, n[1])))) }
-        // the naive spelling: the runtime's `in` body called with the key
-        // and the value, which a VM may substitute natively (DESIGN.md §13)
+        case 'tryFold': {
+            if (s.runtime === null) { return error(['a tryFold operator with no runtime in scope', n]) }
+            const [, step, complete, source, initial] = n
+            return map1(fallible(result))(flat(map1(args => cat([
+                '{ ', s.tokens.keyword('let'), ' (fold_args, fold_body) = (', args,
+                `, (Any::dot(${s.runtime}.clone(), `, stringAny(s, 'tryFold'), ').end())?); ',
+                'Any::call(fold_body, fold_args) }',
+            ]))(array(s, [step, complete, source, initial]))))
+        }
+        // The runtime's `in` body receives the key and the value.
         case 'in': {
             if (s.runtime === null) { return error(['an in operator with no runtime in scope; the core may not use what it defines', n]) }
             return map1(fallible(result))(flat(map1(v => cat([`Any::call((Any::dot(${s.runtime}.clone(), `, stringAny(s, 'in'), ').end())?, [', stringAny(s, n[1]), `, ${v}]`, toArray, toAny, ')']))(expression(s, n[2], false))))
@@ -911,6 +919,7 @@ const operationTasks = (context, n, result) => {
         case '?.()': { return [valueTask(context, n[1]), ...itemTasks(context, n[2]), stepTask(context, /** @type {Step<Value> | undefined} */ (n[3]), false, false)] }
         case 'instanceof': { return [valueTask(context, n[1])] }
         case 'in': { return [valueTask(context, n[2])] }
+        case 'tryFold': { return [valueTask(context, n[1]), valueTask(context, n[2]), valueTask(context, n[3]), valueTask(context, n[4])] }
         case ',': { return n[1].map((v, i) => valueTask(context, v, i === n[1].length - 1 && result)) }
         case '?:': { return [valueTask(context, n[1]), ...thunkTasks(context, n[2]), ...thunkTasks(context, n[3])] }
         default: { return n.length === 2 ? [valueTask(context, n[1])] : [valueTask(context, n[1]), valueTask(context, n[2])] }
@@ -1114,7 +1123,7 @@ const instructionLiterals = task => {
         const text = helperText(_helperText(v[0])('helper'))
         return tag === 'structEq' || isIntrinsic([tag]) ? [tag, text] : [text]
     }
-    if (tag === 'Boolean') { return [tag] }
+    if (tag === 'Boolean' || tag === 'tryFold') { return [tag] }
     return tag === 'in' ? [tag, v[1]] : []
 }
 
@@ -1130,7 +1139,7 @@ const bodyNeedsRuntime = (s, fn) => {
         if (top.kind === 'steps' && top.member && top.step !== undefined && top.step[0] !== '|.') { return true }
         if (top.kind === 'value' && top.value instanceof Array) {
             const v = top.value
-            if (isStatic(v) || v[0] === 'structEq' || v[0] === 'in' || v[0] === 'Boolean' || v[0] === 'memberPresent') { return true }
+            if (isStatic(v) || v[0] === 'structEq' || v[0] === 'in' || v[0] === 'Boolean' || v[0] === 'memberPresent' || v[0] === 'tryFold') { return true }
         }
         pending = pushAll(children(top), rest)
     }

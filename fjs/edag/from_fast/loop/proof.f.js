@@ -6,7 +6,7 @@
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
-import { aggregateHelper, aggregateWidth, invocationAliases, namesBinding, readsEntryParameters, rootLoopOf, scalarHelper } from './module.f.js'
+import { aggregateHelper, aggregateWidth, foldStep, invocationAliases, namesBinding, readsEntryParameters, rootLoopOf, scalarHelper } from './module.f.js'
 import { after, collisions } from '../../../js/ast/unique/module.f.js'
 import { dedup } from '../../../types/array/module.f.js'
 
@@ -64,6 +64,20 @@ export const proof = {
         assertEq(helper.rest, null)
         assertEq(helper.self, null)
         assert(rootLoopOf(helper) !== null)
+    },
+    foldStep: () => {
+        /** @type {NonNullable<Loop['fold']>} */
+        const fold = { source: parameter, active: 5, item: 6 }
+        const packed = /** @type {const} */ (7)
+        const source = /** @type {Loop} */ ({ ...loop, fold, body: {
+            statements: [], exit: ['break', loopTarget, [['+', ['ref', state], ['ref', other]]]],
+        } })
+        assertEq(rootLoopOf(root(source)), null)
+        const step = foldStep(source, packed)
+        assertStructurallySame(step.parameters, [fold.active, fold.item, packed])
+        assertStructurallySame(step.captures, [{ binding: other, value: ['ref', other] }])
+        assertStructurallySame(step.body.statements, [['define', state, ['.', ['ref', packed], 0], 'required']])
+        assertStructurallySame(step.body.exit, ['return', step.target, ['array', [true, ['array', [['+', ['ref', state], ['ref', other]]]]]]])
     },
     aggregateHelper: () => {
         // The source's indices coincide, as a proof's fixture may; the

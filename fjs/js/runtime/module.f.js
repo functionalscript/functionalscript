@@ -47,6 +47,8 @@
  * executor binds the runtime and how a name gets its body.
  *
  * @module
+ * @import { StringMap } from '../../types/object/types.ts'
+ * @import { _FromEntriesRun } from './private.ts'
  */
 
 import { isNegativeZero } from '../../types/number/is_negative_zero/module.f.js'
@@ -148,6 +150,9 @@ const is = (a, b) => a === b
     ? isNegativeZero(a) === isNegativeZero(b)
     : isNaN_(a) && isNaN_(b)
 
+/** Entries per sequential block before adjacent blocks merge. @type {8} */
+const fromEntriesBlockSize = 8
+
 /**
  * [`Object.fromEntries`](https://tc39.es/ecma262/#sec-object.fromentries)
  * over the one iterable the language builds, an array: a fresh plain
@@ -171,15 +176,11 @@ const is = (a, b) => a === b
  */
 const fromEntries = entries => {
     if (!(entries instanceof Array)) { throw 'Object.fromEntries: not an array' }
-    /** @typedef {{ readonly [key: string]: unknown }} Properties */
-    /** @typedef {{ readonly value: Properties, readonly size: number, readonly rest: Run | null }} Run */
-    /** @type {Run | null} */
+    /** @type {_FromEntriesRun | null} */
     let stack = null
-    /** @type {Properties} */
+    /** @type {StringMap<unknown>} */
     let chunk = {}
-    /** @type {8} */
-    const blockSize = 8
-    let nextBlock = blockSize
+    let nextBlock = fromEntriesBlockSize
     let i = 0
     while (i < entries.length) {
         if (i === nextBlock) {
@@ -191,7 +192,7 @@ const fromEntries = entries => {
             }
             stack = { value: chunk, size, rest: stack }
             chunk = {}
-            nextBlock += blockSize
+            nextBlock += fromEntriesBlockSize
         }
         const e = entries[Number(i)]
         if (e === null || typeof e !== 'object' && typeof e !== 'function') { throw 'Object.fromEntries: an entry is not an object' }
@@ -294,7 +295,9 @@ const numberLog2 = n => {
             state = { x: state.x * 0x10_0000_0000_0000, k: state.k - 52 } // 2^52
         }
     }
-    for (const [scale, exponent] of log2Scales) {
+    // Use an indexed loop so this runtime body can bootstrap without tryFold.
+    for (let index = 0; index < log2Scales.length; index += 1) {
+        const [scale, exponent] = log2Scales[Number(index)]
         if (state.x >= scale) {
             state = { x: state.x / scale, k: state.k + exponent }
         }
@@ -480,7 +483,31 @@ export const statics = {
     'Math.round': round,
 }
 
-/** The runtime: table lookup, the `in` and `Boolean` operator bodies, and the reference map. */
+/**
+ * Thread state through an array or string until the step requests an early
+ * result. The completion callback runs once, on exhaustion only.
+ *
+ * @template State, Result
+ * @param {(item: unknown, state: State) => readonly [false, State] | readonly [true, Result]} step
+ * @param {(state: State) => Result} complete
+ * @param {unknown} source
+ * @param {State} initial
+ * @returns {Result}
+ */
+const tryFold = (step, complete, source, initial) => {
+    const items = source instanceof Array ? source : [.../** @type {string} */ (source)]
+    let state = initial
+    let index = 0
+    while (index < items.length) {
+        const iteration = step(items[Number(index)], state)
+        if (iteration[0]) { return iteration[1] }
+        state = iteration[1]
+        index += 1
+    }
+    return complete(state)
+}
+
+/** Shared dispatchers and operator bodies. */
 export const runtime = {
     /**
      * `Boolean(value)`, defined by logical negation twice. It reads no
@@ -555,4 +582,5 @@ export const runtime = {
         return hasEntry(self, key) || key === 'length' && (self instanceof Array || typeof self === 'function')
     },
     structEq: makeStructEq(is, ownEntries),
+    tryFold,
 }

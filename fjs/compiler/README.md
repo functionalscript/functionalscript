@@ -109,9 +109,9 @@ analysis ([variables](../../spec/bindings/variables/README.md#declarations-witho
 Classic `for (init; condition; step)` statements retain a loop-local header
 scope and lower to `while`, running the step on normal body completion and
 owning continues. Empty clauses are allowed, with an omitted condition meaning
-`true`. Braced `for…of` declarations over arrays and strings materialize the
-source through spread and use the same aggregate loop state and completion
-machinery. `for…in`, assignment-target iteration and update operators remain
+`true`. Braced `for…of` declarations lower to the EDAG `tryFold` operation.
+They traverse arrays directly and spread strings into Unicode code points.
+The step carries aggregate loop state and communicates early exits. `for…in`, assignment-target iteration and update operators remain
 separate features.
 
 [`js/ast/sugar`](../js/ast/sugar/module.f.js) owns pattern/default expansion and

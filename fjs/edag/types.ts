@@ -32,6 +32,7 @@ import type {
     frame,
     instanceOf,
     inOp,
+    tryFoldOp,
     memberPresent,
     items,
     numberCast,
@@ -77,6 +78,7 @@ export type Exp =
     | Op0
     | InstanceOf
     | In
+    | TryFold
     | MemberPresent
     | Function
     | Group
@@ -330,6 +332,8 @@ export type InstanceOf = readonly['instanceof', Exp, ConstructorId]
 
 export type In = readonly['in', string, Exp]
 
+export type TryFold = readonly['tryFold', Exp, Exp, Exp, Exp]
+
 /** Internal member-call presence query; the key uses existing index conversion. */
 export type MemberPresent = readonly ['memberPresent', Exp, Index]
 
@@ -466,6 +470,7 @@ type _InstanceOf = Assert<Check<InstanceOf, typeof instanceOf>>
 // The key survives translation as the spelling it is, not an operand.
 type _OverIn = Assert<Equal<Over<In, 0>, readonly ['in', string, 0]>>
 type _In = Assert<Check<In, typeof inOp>>
+type _TryFold = Assert<Check<TryFold, typeof tryFoldOp>>
 type _MemberPresent = Assert<Check<MemberPresent, typeof memberPresent>>
 type _OverMemberPresent = Assert<Equal<Over<MemberPresent, 0, 1>, readonly ['memberPresent', 0, 1]>>
 type _Primitive = Assert<Check<Primitive, typeof primitive>>

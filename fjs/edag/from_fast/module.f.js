@@ -25,7 +25,7 @@ import { isSpread, mapOperator, operatorOperands } from '../../js/ast/module.f.j
 import { scalarLoopOf } from '../../js/ast/loop/module.f.js'
 import { invariantState } from '../../js/ast/loop/invariant/module.f.js'
 import { exitValues, freeLoopBindings } from '../../js/ast/control/module.f.js'
-import { aggregateHelper, aggregateWidth, rootLoopOf, scalarHelper } from './loop/module.f.js'
+import { aggregateHelper, aggregateWidth, foldStep, rootLoopOf, scalarHelper } from './loop/module.f.js'
 import { _directOwningInvocationRoot, directInvocationRoot, invocationRootOf } from './loop/root/module.f.js'
 import { _owningTailCallsTask } from './loop/owning/module.f.js'
 import { completeBlockTransfersTask, completeTransfersTask } from './loop/completions/module.f.js'
@@ -579,6 +579,19 @@ const groupTask = (blockTask, valueTask, statements, start, ids, context) => {
 
 /** Memo admission leaves only established values to capture. @type {(blockTask: _BlockTask, valueTask: _ValueTask, loop: Loop, context: Context) => Task<{ readonly value: Lowered; readonly bindings: Environment; readonly results: readonly BindingId[] }>} */
 const loopTask = (blockTask, valueTask, loop, context) => call(() => {
+    const fold = loop.fold
+    if (fold !== undefined) {
+        return bind(fresh(), state => bind(functionValue(blockTask, valueTask, foldStep(loop, state), context), step =>
+            bind(valueTask(['array', loop.initial], context), initial => {
+                const iteration = /** @type {Exp} */ (['=>', 2, [step.exp], ['()', ['frame', 0], [true, ['arg', 0], ['arg', 1]]]])
+                const completion = /** @type {Exp} */ (['=>', 1, [step.exp], ['.', ['()', ['frame', 0], [false, ['undefined'], ['arg', 0]]], 1]])
+                const value = /** @type {Lowered} */ ({
+                    exp: ['tryFold', iteration, completion, lookup(context.scope, fold.source), anchored(initial)],
+                    anchors: step.anchors,
+                })
+                return done({ value, results: loop.results, bindings: loop.results.map((binding, i) => [binding, ['.', value.exp, i]]) })
+            })))
+    }
     const state = invariantState(loop, [...lazyBindings(context.scope), ...context.external])
     return bind(lowerValues(valueTask, state.aliases.map(alias => alias.value), context), aliases => {
         const local = /** @type {Context} */ ({ ...context, scope: scopeOf(state.aliases.map((alias, index) => [alias.parameter, aliases[Number(index)].exp]), context.scope) })

@@ -15,6 +15,7 @@ export type _Syntax = {
 export type _Words<T> = { readonly keyword: (word: string) => T; readonly literal: (word: string) => T }
 
 export type _Spelling = {
+    readonly tryFold: () => string
     readonly keyword: (word: string) => string
     readonly primitive: (value: Primitive) => string
     readonly helper: (id: HelperId) => (path: string) => string

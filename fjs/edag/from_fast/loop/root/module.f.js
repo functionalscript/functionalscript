@@ -65,6 +65,7 @@ export const invocationRootOf = fn => {
     const terminal = exit[0] === 'loop'
     if (!terminal && (exit[0] !== 'return' || exit[1] !== fn.target || last === undefined || last[0] !== 'loop')) { return null }
     const loop = exit[0] === 'loop' ? exit[1] : /** @type {Extract<Statement, readonly ['loop', Loop]>} */ (last)[1]
+    if (loop.fold !== undefined) { return null }
     const length = fn.parameters.length + (fn.rest === null ? 0 : 1)
     if (loop.parameters.length !== length || loop.initial.length !== length
         || (exit[0] === 'return' ? loop.results.length !== 1 || !namesBinding(exit[2], loop.results[0]) : loop.results.length !== 0)) { return null }
