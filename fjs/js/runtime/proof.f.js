@@ -709,6 +709,7 @@ export const proof = /** @type {const} */ ({
             [], [['a', 1]], [['b', 1], ['10', 2], ['2', 3], ['b', 4]],
             [[1, 'n'], [true, 'b'], [undefined, 'u'], [null, 'z'], [2n, 'g']],
             [['a']], [['__proto__', 1]], [{ 0: 'a', 1: 1 }], [array, object, f],
+            [[{ toString: () => 'a' }, 1], ['b', 2], ['a', 3]],
             entries({ x: 1, y: [2] }),
         ]
         for (const c of cases) {
@@ -717,6 +718,17 @@ export const proof = /** @type {const} */ ({
             assertStructurallySame(expected, entries(fromEntries(c)), c)
         }
         assert(body([]) !== body([]))
+    },
+    fromEntriesMergeOrder: () => {
+        const keys = ['b', '10', '__proto__', 'a', '2', 'b', 'c', 'a', '__proto__', '1', 'd', 'a', '2', 'c', '01', 'b', 'd']
+        const pairs = [...keys, ...keys].map((key, index) => /** @type {const} */ ([key, { index }]))
+        for (const length of [7, 8, 9, 15, 16, 17, 31, 32, 33]) {
+            const prefix = pairs.slice(0, length)
+            const actual = statics['Object.fromEntries'](prefix)
+            const expected = Object.fromEntries(prefix)
+            assertStructurallySame(Object.keys(actual), Object.keys(expected), length)
+            for (const [key, value] of entries(expected)) { assertEq(entry(actual, key), value, [length, key]) }
+        }
     },
     // `Object.keys` projects native entries through the shared mapper. Its
     // fresh arrays compare structurally with the host, detached or called on

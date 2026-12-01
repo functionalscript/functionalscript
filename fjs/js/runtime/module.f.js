@@ -161,24 +161,47 @@ const is = (a, b) => a === b
  * does a value that is not an array: JavaScript iterates a string, which
  * the language does not admit as entries, and refuses the rest
  * ([`2360-built-in.md`](../../../spec/todo/2360-built-in.md#objectfromentries-proposal-and-approval)).
- * Each element copies the object built so far, so `n` entries cost O(n²);
- * an executor may answer the node natively only as a substitution of this
+ * Fold up to eight entries into a small object, then merge equal numbers
+ * of completed blocks, older on the left. This bounds property copies at
+ * O(n log n) while keeping the small-object loop simple. An executor
+ * may answer the node natively only as a substitution of this
  * body ([DESIGN.md §13](../../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution)).
  *
  * @type {(entries: unknown) => { readonly [k in string]: unknown }}
  */
 const fromEntries = entries => {
     if (!(entries instanceof Array)) { throw 'Object.fromEntries: not an array' }
-    /** @type {{ readonly [k in string]: unknown }} */
-    let result = {}
+    /** @typedef {{ readonly [key: string]: unknown }} Properties */
+    /** @typedef {{ readonly value: Properties, readonly size: number, readonly rest: Run | null }} Run */
+    /** @type {Run | null} */
+    let stack = null
+    /** @type {Properties} */
+    let chunk = {}
+    const blockSize = 8
+    let nextBlock = blockSize
     let i = 0
     while (i < entries.length) {
+        if (i === nextBlock) {
+            let size = 1
+            while (stack !== null && stack.size === size) {
+                chunk = { ...stack.value, ...chunk }
+                stack = stack.rest
+                size *= 2
+            }
+            stack = { value: chunk, size, rest: stack }
+            chunk = {}
+            nextBlock += blockSize
+        }
         const e = entries[Number(i)]
         if (e === null || typeof e !== 'object' && typeof e !== 'function') { throw 'Object.fromEntries: an entry is not an object' }
-        result = { ...result, [e[0]]: e[1] }
-        i = i + 1
+        chunk = { ...chunk, [e[0]]: e[1] }
+        i += 1
     }
-    return result
+    while (stack !== null) {
+        chunk = { ...stack.value, ...chunk }
+        stack = stack.rest
+    }
+    return chunk
 }
 
 /**

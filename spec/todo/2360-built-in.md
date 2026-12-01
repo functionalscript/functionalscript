@@ -300,7 +300,7 @@ than destructuring it, since an array pattern iterates and JavaScript's
 answer for `{ 0: 'a', 1: 1 }` is `{ a: 1 }` — so by [DESIGN.md §13](../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution)
 the runtime's `static` section holds it, as it holds `Object.is`'s: the one
 source of what the built-in answers. A backend may answer the node natively
-to avoid the quadratic copy only as a substitution rule keyed on the node,
+as a substitution rule keyed on the node,
 with the naive emission kept and the harness running its fixtures both ways
 — never as a second implementation in the body's place. Its text is the
 NativeFunction text every static in the runtime's `statics` table carries,
@@ -325,13 +325,11 @@ proposed in
 which added it, before implementation began
 ([DESIGN.md §12](../../doc/DESIGN.md#12-preserve-harmless-javascript-conventions)).
 
-**Implemented** as proposed: `fjs/js/static`'s `statics` lists the path,
-and the runtime's `statics` table holds the body, a `while` loop over the
-array that spreads the object built so far with each entry's computed key,
-refusing a value that is not an array and an element that is not an object;
-every executor answers the node from it, NaNVM through the compiled runtime.
-No executor substitutes a native for it yet, so `n` entries cost O(n²)
-there. `nanvm/harness/fixtures/object-from-entries.mjs`,
+**Implemented.** The runtime reads entries in input order. It combines adjacent
+objects by spreading the earlier one first and the later one second. This
+merge is associative and the empty object is its identity. Balancing the merges
+bounds total property copies by O(n log n) for n entries. Rust and the EDAG
+evaluator both use this common body. `nanvm/harness/fixtures/object-from-entries.mjs`,
 `object-from-entries-throws.mjs` and
 `object-from-entries-not-array-throws.mjs` hold the executors to Node.
 
