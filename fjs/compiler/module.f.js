@@ -223,7 +223,8 @@ const output = (rust, js, fromMarked) => (load, graph = false) => outputFileName
 const outputMarked = output(toRustMarked, fjsWriter(fjsMarked, tryModuleMarked, tryModuleLocated), identity)
 const textResult = mapOk(toText)
 
-/** Plain output for files, including the caller's choice of Rust target. */
+/** Plain output for files, including the caller's choice of Rust target.
+ * @type {(load: RuntimeLoad, graph?: boolean) => (outputFileName: string) => _OutputWriter<string> | null} */
 export const outputText = output(toRust, fjsWriter(fjsStringify, tryModuleStringify, tryModuleStringifyLocated),
     write => path => mapStep(write(path), textResult))
 

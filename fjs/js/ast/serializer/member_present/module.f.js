@@ -4,6 +4,7 @@
  * implementations of the shared member inventory.
  *
  * @module
+ * @import { Chunk } from '../../../../text/marked/types.ts'
  * @import { _Words } from '../private.ts'
  */
 
@@ -43,7 +44,7 @@ const parts = ({ keyword, literal }) => path => {
     ]
 }
 
-/** The member-presence helper with marked words. */
+/** The member-presence helper with marked words. @type {(path: string) => readonly Chunk[]} */
 export const _memberPresentChunks = parts({ keyword, literal })
 
 const plainParts = parts({ keyword: identity, literal: identity })
