@@ -1,6 +1,6 @@
 /** What the recovery of a `for…of` loop reads of a tree. @module */
 
-import type { BindingId, Block, LoopTarget, Value } from '../../../../js/ast/types.ts'
+import type { BindingId, Block, LoopTarget, Value, _TryFold } from '../../../../js/ast/types.ts'
 import type { PersistentMap } from '../../../../types/map/types.ts'
 
 /**
@@ -21,5 +21,6 @@ export type _Helper = {
 /** Each definition and capture of a tree by its binding, and the bindings a call or a break was handed or that hold one. */
 export type _Facts = {
     readonly holds: PersistentMap<BindingId, Value>
+    readonly privateFolds: PersistentMap<_TryFold<Value>, boolean>
     readonly passed: PersistentMap<BindingId, boolean>
 }

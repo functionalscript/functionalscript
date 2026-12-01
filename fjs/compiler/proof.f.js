@@ -146,8 +146,8 @@ export const readOutput = (root, path) => {
 /** @type {(source: string) => (outputFileName: string) => string} */
 export const compileSource = source => outputFileName => {
     const root = { 'input.f.js': [utf8(source)] }
-    const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', outputFileName])))
-    assertEq(exitCode(code), 0, state.stderr)
+    const [state, result] = virtualAt(root)(compileFile(compiledRuntime)('input.f.js', outputFileName))
+    assertOk(result)
     return readOutput(state.root, outputFileName)
 }
 
