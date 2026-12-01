@@ -1133,7 +1133,7 @@ const instructionLiterals = task => {
         const text = helperText(_helperText(v[0])('helper'))
         return tag === 'structEq' || isIntrinsic([tag]) ? [tag, text] : [text]
     }
-    if (tag === 'Boolean') { return [tag] }
+    if (tag === 'Boolean' || tag === 'tryFold') { return [tag] }
     return tag === 'in' ? [tag, v[1]] : []
 }
 
@@ -1149,7 +1149,7 @@ const bodyNeedsRuntime = (s, fn) => {
         if (top.kind === 'steps' && top.member && top.step !== undefined && top.step[0] !== '|.') { return true }
         if (top.kind === 'value' && top.value instanceof Array) {
             const v = top.value
-            if (isStatic(v) || v[0] === 'structEq' || v[0] === 'in' || v[0] === 'Boolean' || v[0] === 'memberPresent') { return true }
+            if (isStatic(v) || v[0] === 'structEq' || v[0] === 'in' || v[0] === 'Boolean' || v[0] === 'memberPresent' || v[0] === 'tryFold') { return true }
         }
         pending = pushAll(children(top), rest)
     }
