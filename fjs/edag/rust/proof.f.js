@@ -13,8 +13,9 @@
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { mapOk, ok, unwrap } from '../../types/result/module.f.js'
-import { bindingLine, expExpr, expExprTagged, holdsFunction, needsRuntime, readsArgs, scopeTagged, statementsOf } from './module.f.js'
+import { ok, unwrap } from '../../types/result/module.f.js'
+import { bindingLine, expExpr, expExprTagged, holdsFunction, needsRuntime, readsArgs, scopeTagged, scopeWith, statementsOf } from './module.f.js'
+import { plainPrinter } from '../../rust/serializer/module.f.js'
 import { fromTagged, untagged } from '../../text/marked/module.f.js'
 import { unmarkedWords } from './unmarked/module.f.js'
 import { conditional } from '../testlib.f.js'
@@ -23,8 +24,10 @@ import { toJson } from '../../media/json/module.f.js'
 /** A fragment with no externally supplied bindings and no runtime. */
 const nodeExpr = expExpr([])
 
-/** Plain Rust for a graph scope: `scopeTagged`'s lines without their tags. @type {(root: Exp, runtime?: string | null) => Result<Scope, readonly unknown[]>} */
-const scope = (root, runtime = null) => mapOk(({ lines, uses }) => ({ lines: lines.map(untagged), uses }))(scopeTagged(root, undefined, runtime))
+const plainScope = scopeWith(plainPrinter)
+
+/** Plain Rust for a graph scope. @type {(root: Exp, runtime?: string | null) => Result<Scope, readonly unknown[]>} */
+const scope = (root, runtime = null) => plainScope(root, undefined, runtime)
 
 /**
  * That the printer marked every word it marks: the tagged text has no plain

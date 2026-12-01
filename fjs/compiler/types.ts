@@ -36,6 +36,9 @@ export type DemoState = {
  */
 export type RuntimeLoad = Effect<ReadWhole | ResolveFileModule, Runtime | undefined, SourceError>
 
+/** Render an input module, retaining separate source and output diagnostics. */
+export type _OutputWriter<T> = (path: string) => Effect<ReadWhole | ResolveFileModule, Result<T, string>, SourceError>
+
 /**
  * The effect operations `compile` performs: file I/O and error output, and
  * the directory walk of the check it runs with no arguments.

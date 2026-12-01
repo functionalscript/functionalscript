@@ -90,10 +90,9 @@ choose their VM at the call site.
 Every output `fjs compile` writes — `.json`, `.data.js`, `.js`,
 `.edag.data.js` and `.rs` — is also available as **marked text**: the same
 text with the kind of each keyword, literal, string and number its writer
-spelled, which the demo pages colour from. `_compileMarked` is `compile`
-without creating the directory and writing the file, and `compileFile` writes
-`toText` of its result, so the file never holds markup. There is no command
-line option for it. See [`../text/marked/README.md`](../text/marked/README.md).
+spelled. The demo uses `_outputMarked` for those token kinds. For Rust files,
+the CLI selects the plain token formatter when constructing the same printer.
+Flattening the highlighted output produces identical Rust source. See [`../text/marked/README.md`](../text/marked/README.md).
 
 ## AST
 

@@ -6,6 +6,7 @@ import type { Block, Function, Statement, Value } from '../../js/ast/prepare/typ
 import type { Options, Printed } from './types.ts'
 import type { List } from '../../types/list/types.ts'
 import type { PersistentMap } from '../../types/map/types.ts'
+import type { RequiredMap } from '../../types/object/types.ts'
 
 export type _StaticValue = Primitive | _Descriptor
 export type _ContainerLiteral = Extract<Value, readonly ['array' | 'object', unknown]>
@@ -18,7 +19,10 @@ export type _Definition = _Container | { readonly kind: 'Function'; readonly fn:
 export type _Descriptor = { readonly id: BindingId; readonly definition: _Definition }
 export type _StaticBindings = PersistentMap<BindingId, _StaticValue>
 
+export type _Tokens = RequiredMap<'keyword' | 'literal' | 'string' | 'number', (text: string) => string>
+
 export type _Context = Options & {
+    readonly tokens: _Tokens
     readonly captures?: _StaticBindings | undefined
     readonly moduleInit?: boolean
     readonly native?: boolean

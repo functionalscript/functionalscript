@@ -26,7 +26,9 @@ const refusedByRust = ['An import', 'A named import and a call', 'A module impor
 export const proof = {
     nativeStrings: () => {
         const value = /** @type {const} */ ('x\ud800')
-        const rust = toText(unwrap(toRustMarked(['[]', [value, ['=>', 0, [], value], '']], true)))
+        const graph = /** @type {Exp} */ (['[]', [value, ['=>', 0, [], value], '']])
+        const rust = assertOk(toRust(graph, true))
+        assertEq(rust, toText(assertOk(toRustMarked(graph, true))))
         assertEq(rust.split('utf16(&[120, 55296])').length, 2)
         assert(rust.includes('StaticAny::String(&LITERAL_0)'))
         assert(rust.includes('String::from_static(&LITERAL_0)'))
@@ -51,30 +53,32 @@ export const proof = {
      */
     itemTagged: () => {
         const given = /** @type {Exp} */ (['=>', 1, [], ['arg', 0]])
-        const { lines, uses, bound } = unwrap(itemTagged('runtime', e => e === given ? 'function id() { [native code] }' : undefined, null)(['{}', [[':', 'id', given]]]))
+        const { scope, bound } = unwrap(itemTagged('runtime', e => e === given ? 'function id() { [native code] }' : undefined, null)(['{}', [[':', 'id', given]]]))
         assertEq(bound, 'IStaticFunction')
-        assertEq(lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn runtime<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {\n    Ok([(string_key(\"id\"), A::static_function(|_self, _args| { Ok(_args.argument(0)) }, 1, Array::default(), Some(\"function id() { [native code] }\")).to_any())].to_object().to_any())\n}")
-        assertEq(uses.unstable.join(), 'string_key')
+        assertEq(scope.lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn runtime<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {\n    Ok([(string_key(\"id\"), A::static_function(|_self, _args| { Ok(_args.argument(0)) }, 1, Array::default(), Some(\"function id() { [native code] }\")).to_any())].to_object().to_any())\n}")
+        assertEq(scope.uses.unstable.join(), 'string_key')
         assertEq(unwrap(itemTagged('module', undefined, 'runtime')(1)).bound, 'IVm')
         // a module names its parameter where it reaches a built-in — a
         // static read, a member call — and takes it unnamed otherwise
-        assertEq(unwrap(itemTagged('module', undefined, 'runtime')(1)).lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    Ok(f64_any(0x3ff0000000000000))\n}")
-        assertEq(unwrap(itemTagged('module', undefined, 'runtime')(['Object.is'])).lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IVm>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    static_read(&runtime, \"Object.is\")\n}")
+        assertEq(unwrap(itemTagged('module', undefined, 'runtime')(1)).scope.lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    Ok(f64_any(0x3ff0000000000000))\n}")
+        assertEq(unwrap(itemTagged('module', undefined, 'runtime')(['Object.is'])).scope.lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IVm>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    static_read(&runtime, \"Object.is\")\n}")
     },
     suppliedValueIdentity: () => {
         const first = /** @type {Exp} */ (['=>', 0, [], 7])
         const other = /** @type {Exp} */ (['=>', 0, [], 7])
         const value = /** @type {Exp} */ (['[]', [first, first, other]])
         const result = assertOk(itemTagged('module', undefined, null, false, [[first, 'provided', 'make_value()']])(value))
-        const rust = result.lines.map(untagged).join('\n')
+        const rust = result.scope.lines.map(untagged).join('\n')
         assert(rust.includes('let provided: Any<A> = make_value();'))
         assert(rust.includes('[provided.clone(), provided.clone(), A::static_function('))
         assert(rust.includes('Some("()=>7")'))
     },
     structuralRefusals: () => {
         for (const length of [-0, -1, 0.5, NaN, Infinity]) {
-            assertEq(assertError(toRust(['=>', length, [], 1])),
-                `no Rust spelling for this module: invalid function length: =>,${length},,1`)
+            const graph = /** @type {Exp} */ (['=>', length, [], 1])
+            const error = `no Rust spelling for this module: invalid function length: =>,${length},,1`
+            assertEq(assertError(toRust(graph)), error)
+            assertEq(assertError(toRustMarked(graph, true)), error)
         }
         /** @type {Exp} */
         const shared = ['[]', []]

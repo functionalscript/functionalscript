@@ -7,9 +7,8 @@ web page colouring a code block today, a terminal tomorrow — need not read the
 text again to find out.
 
 ```text
-producer ──writes──▶ Marked ──toText──▶ the file `fjs compile` writes
-                        │
-                        └──render──▶ coloured HTML on a demo page
+Rust printer ──plain tokens──▶ source file
+             └─tagged tokens─▶ Marked ──render──▶ coloured HTML
 ```
 
 The type API is [`types.ts`](./types.ts); the code is
@@ -167,12 +166,9 @@ This is the idiom `fjs/js/ast/serializer/names` already uses for symbolic
 names (`\0name\0`, resolved into `$0`, `$1`, … at the output). It is **not**
 markup in the public text:
 
-- **A producer never answers tagged text.** Its public functions answer the
-  plain text, `untagged`, and a marked entry point answers the runs
-  `fromTagged` resolves. The Rust printer's `scope`, `expExpr`,
-  `statementsOf`, `useLines`, `toRust` and `generate` are unchanged; the
-  tagged forms are `scopeTagged` and `useLinesTagged`, used only by
-  `toRustMarked`.
+- The Rust file printer renders each token as plain text. `toRustMarked` selects
+  the tagged printer, resolves the tags with `fromTagged`, and marks identifiers
+  with `withNames`. Both printers share the Rust syntax and escaping rules.
 - **A tag cannot be forged by data.** The language a producer prints escapes
   both control characters in every literal (a Rust string escapes every C0
   control as `\u{…}`), so printed user data holds neither marker. `tagged`
@@ -199,7 +195,7 @@ text is an addition beside it. The `_`-prefixed functions are linkage, not API.
 | JSON codec (`fjs/media/json`) | `serialize`, `stringify` | `marked` | the leaves are marked; `serialize` still answers strings; the JSON demo draws `marked` |
 | extended JSON codec (`fjs/media/json/extended`) | `serialize`, `stringify` | — | its leaves are marked, and its `Codec` has `marked`, which the module does not export yet |
 | `.js` writer (`fjs/compiler/serializer`) | `tryStringify`, `tryModuleStringify`, `trySerialize`, `tryModuleSerialize` | `tryMarked`, `tryModuleMarked` | `_trySerialize`, `_tryModuleSerialize` |
-| Rust (`fjs/compiler/rust`) | `toRust`, `generate` | `toRustMarked` | `scopeTagged`, `useLinesTagged` in `fjs/edag/rust` |
+| Rust (`fjs/compiler/rust`) | `toRust`, `generate` | `toRustMarked` | `scopeTagged` in `fjs/edag/rust`, `useLinesTagged` in `fjs/rust/serializer` |
 | TypeScript types (`fjs/rtti/ts`) | `dataToTs`, `printer` | `dataToTsMarked` | `_taggedPrinter`, `_taggedPrimitive`, `_taggedUnion` in `fjs/types/ts` |
 | WAT (`fjs/media/wasm/wat`) | `wat`, `functions` | `functionsMarked` | its own templates tag each word |
 | The compiler (`fjs/compiler`) | the file `compileFile(load)` writes | `_outputMarked(load)(input, output)`, `_compileMarked(load)(input, output)` | — |
@@ -215,9 +211,9 @@ print, and the `SourceError` for a refusal of the module, so a demo can mark
 its token in the source text. The `source` field is `null` when the refusal
 has no source error, such as an unsupported output extension. This is the
 compiler's `OutputRefusal` tuple.
-`_compileMarked` selects the diagnostic on refusal. `compileFile` is it followed
-by the directory and write, writing `toText` of the result; so the file is the
-text of the marked output, by construction.
+`_compileMarked` selects the diagnostic on refusal. `compileFile` writes the
+plain output. For Rust, the file writer selects the plain printer before
+rendering. The compiler proofs compare the file with `toText` of the marked runs.
 
 ## 6. Rendering
 
@@ -354,14 +350,9 @@ pins:
 
 ## 10. The command line
 
-**There is no option, and none is needed.** `fjs compile <input> <output>` takes
-those two arguments and nothing else. It writes `toText` of the marked output,
-and every public function strips the tags, so **a file `fjs compile` writes
-never contains a marker or any markup**: byte for byte it is what it was
-before this module existed.
-
-The runs are reachable only through the library — the marked entry points of
-[§5](#5-producers-and-their-entry-points) — which is what the demo pages use.
+`fjs compile <input> <output>` writes plain text. For `.rs` and `.native.rs`
+it generates that text directly. The demo requests token kinds through the
+[marked library entry points](#5-producers-and-their-entry-points).
 
 A future consumer that wants them on the command line, such as an
 ANSI-coloured output to a terminal behind a flag, would render the same runs
