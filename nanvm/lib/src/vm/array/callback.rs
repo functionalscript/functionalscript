@@ -2,7 +2,7 @@ use super::Array;
 use crate::vm::{Any, Function, IVm, Number, ToAny, ToArray, error};
 
 /// The callback of an iteration or a fold: the argument converted to a
-/// function before any element is visited, so `[].map(1)` throws as
+/// function before any element is visited, so `[].reduce(1)` throws as
 /// JavaScript's `IsCallable` check does, even on an empty array. The throw
 /// is the one `Any::call` throws for calling what is not a function.
 pub(crate) fn callback<A: IVm>(f: Any<A>) -> Result<Function<A>, Any<A>> {

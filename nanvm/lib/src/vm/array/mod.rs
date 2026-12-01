@@ -13,6 +13,7 @@ mod index;
 mod index_of;
 mod join;
 mod last_index_of;
+mod map;
 mod member_access;
 mod partial_eq;
 mod reduce;

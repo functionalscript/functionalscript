@@ -33,6 +33,7 @@
  *
  * @import { Exp, ExpOp } from '../../edag/types.ts'
  * @import { Scope } from '../../edag/rust/types.ts'
+ * @import { SuppliedValue } from './types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { Marked } from '../../text/marked/types.ts'
  */
@@ -73,14 +74,14 @@ const vmBound = root => holdsFunction(root) ? 'IStaticFunction' : 'IVm'
  * module's parameter, or is `null` for the runtime module itself, which
  * has none and may use nothing it defines.
  *
- * @type {(root: Exp, text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, native?: boolean) => Result<Scope, readonly unknown[]>}
+ * @type {(root: Exp, text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, native: boolean, supplied: readonly SuppliedValue[]) => Result<Scope, readonly unknown[]>}
  */
-const body = (root, text, runtime, native) => {
+const body = (root, text, runtime, native, supplied) => {
     const [kind, a] = okThen(checked)(analysis(root))
     if (kind === 'error') { return error([a, root]) }
     return readsArgs(root)
     ? error(['no Rust for `args` in a module\'s own scope; a module has no arguments', root])
-    : mapOk((/** @type {Scope} */ { lines, uses }) => ({ lines: lines.map(l => `${indent}${l}`), uses }))(scopeTagged(root, text, runtime, native))
+    : mapOk((/** @type {Scope} */ { lines, uses }) => ({ lines: lines.map(l => `${indent}${l}`), uses }))(scopeTagged(root, text, runtime, native, supplied.map(([node, name]) => [node, `${name}.clone()`])))
 }
 
 /**
@@ -94,11 +95,11 @@ const body = (root, text, runtime, native) => {
  * ([`./runtime`](./runtime/module.f.js)), `pub fn runtime<A: bound>()`,
  * with no parameter, since it is the value, and with the texts `text`
  * gives its built-ins. `runtime` is the parameter's name, or `null` for
- * none.
+ * none. A supplied node reads its local value, initialized once before the scope.
  *
- * @type {(name: string, text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, native?: boolean) => (root: Exp) => Result<{ readonly lines: readonly string[], readonly uses: Scope['uses'], readonly bound: string }, readonly unknown[]>}
+ * @type {(name: string, text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, native?: boolean, supplied?: readonly SuppliedValue[]) => (root: Exp) => Result<{ readonly lines: readonly string[], readonly uses: Scope['uses'], readonly bound: string }, readonly unknown[]>}
  */
-export const itemTagged = (name, text, runtime, native = false) => root => mapOk((/** @type {Scope} */ { lines, uses }) => {
+export const itemTagged = (name, text, runtime, native = false, supplied = []) => root => mapOk((/** @type {Scope} */ { lines, uses }) => {
     const bound = vmBound(root)
     const parameter = runtime === null ? '' : `${needsRuntime(root) ? runtime : `_${runtime}`}: Any<A>`
     return {
@@ -108,13 +109,14 @@ export const itemTagged = (name, text, runtime, native = false) => root => mapOk
             // Folding those arms here would introduce a target-specific pass.
             '#[allow(clippy::if_same_then_else)]',
             `${tagged('keyword')('pub')} ${tagged('keyword')('fn')} ${name}${native ? '' : `<A: ${bound}>`}(${parameter}) -> Result<Any<A>, Any<A>> {`,
+            ...supplied.map(([, local, initializer]) => `${indent}${tagged('keyword')('let')} ${local}: Any<A> = ${initializer};`),
             ...lines,
             '}',
         ],
         uses,
         bound,
     }
-})(body(root, text, runtime, native))
+})(body(root, text, runtime, native, supplied))
 
 /**
  * The EDAG as a generated Rust module, or the refusal: a node shape this

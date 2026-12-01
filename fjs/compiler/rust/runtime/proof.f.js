@@ -125,6 +125,32 @@ export const proof = {
         assert(rust.includes('StaticFunction<A> = StaticFunction'))
         assert(rust.includes('StaticAny::Function(&ITEM_0)'))
     },
+    // Each typed helper is bound once, and all consumers capture the same
+    // callable. Printing this same source without substitutions is the reference.
+    stockArrayBodies: () => {
+        const graph = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
+        for (const native of [false, true]) {
+            const stock = assertOk(generateRuntime(graph, native, true))
+            const common = assertOk(generateRuntime(graph, native))
+            for (const [name, uses] of /** @type {const} */ ([['array_map_body', 3], ['array_reduce_body', 1], ['array_reduce_right_body', 1]])) {
+                assertEq(occurrences(`nanvm_lib::vm::unstable::${name}::<A>()`)(stock), 1)
+                assertEq(occurrences(`${name}.clone()`)(stock), uses)
+                assert(!common.includes(name))
+            }
+            for (const text of ['($2)=>$0($1,$2)', '($2,...$3)=>$0($1,$2,...$3)', 'function keys() { [native code] }', 'function values() { [native code] }']) {
+                assert(occurrences(text)(stock) > 0)
+                assertEq(occurrences(text)(stock), occurrences(text)(common))
+            }
+        }
+        const missing = module(object([]), object([]))
+        assertEq(assertError(generateRuntime(missing, false, true)), 'missing typed array body: map')
+        const incomplete = object([['runtime', object([])], ['statics', object([])], ['arrayBodies', object([['map', fn(2, [], 1)]])]])
+        assertEq(assertError(generateRuntime(incomplete, false, true)), 'missing typed array body: reduce')
+        for (const invalid of /** @type {readonly Exp[]} */ ([7, ['[]', []]])) {
+            const malformed = object([['runtime', object([])], ['statics', object([])], ['arrayBodies', object([['map', invalid]])]])
+            assertEq(assertError(generateRuntime(malformed, false, true)), 'expected a typed array function or factory call: map')
+        }
+    },
     /**
      * The repository's runtime, from its compiled EDAG: one item, the
      * value, under the generated header and the `use` lines it spells.
