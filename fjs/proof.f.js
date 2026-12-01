@@ -4,10 +4,11 @@
  * @import { Dir } from './effects/node/virtual/types.ts'
  */
 
-import { exitCode } from './effects/node/module.f.js'
-import { assert, assertEq } from './asserts/module.f.js'
+import { exitCode, nodeCommands, readUtf8File } from './effects/node/module.f.js'
+import { assert, assertEq, assertStructurallySame } from './asserts/module.f.js'
 import { pureError, pureOk } from './effects/module.f.js'
-import { nodeProgramOptions, virtualAt } from './effects/node/virtual/module.f.js'
+import { partialRun } from './effects/mock/module.f.js'
+import { emptyState, nodeProgramOptions, virtualAt, virtualOperationMap } from './effects/node/virtual/module.f.js'
 import { main } from './module.f.js'
 import { vec8 } from './types/bit_vec/module.f.js'
 import { utf8 } from './text/module.f.js'
@@ -52,6 +53,23 @@ export const proof = {
         const [state, code] = run({})(['compile', 'input.f.js'])
         assertEq(exitCode(code), 1)
         assert(state.stderr.includes('Requires 2 arguments'), state.stderr)
+    },
+    compileReadsOnlyProgramSources: () => {
+        const root = {
+            'input.f.js': [utf8("import { values } from './numbers.f.js'; export default values.reduce((a, b) => a + b, 0);")],
+            'numbers.f.js': [utf8('export const values = [19, 23];')],
+        }
+        const runProgram = partialRun(nodeCommands)({
+            ...virtualOperationMap,
+            readWhole: path => {
+                assert(path === 'input.f.js' || path === 'numbers.f.js', path)
+                return virtualOperationMap.readWhole(path)
+            },
+        })
+        const [state, code] = runProgram({ ...emptyState, root })(main(nodeProgramOptions(['compile', 'input.f.js', 'output.f.js'])))
+        assertEq(exitCode(code), 0, state.stderr)
+        const [, output] = virtualAt(state.root)(readUtf8File('output.f.js'))
+        assertStructurallySame(output, ['ok', 'export default 42;'])
     },
     deps: () => {
         const [state, code] = run({ 'module.f.mjs': [utf8('export default missing;')] })(['deps'])

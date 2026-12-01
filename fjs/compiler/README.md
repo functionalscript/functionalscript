@@ -146,6 +146,12 @@ represented `thrown` payload and source path. The CLI reports `module
 initialization failed` at that path; parse and resolution errors keep their
 existing diagnostics.
 
+The CLI and the in-memory compiler use the `runtime` export from the
+embedded [common runtime EDAG](../js/runtime/gen.edag.js). A native
+compiler needs only the input module and its imports at run time.
+The generator links the common runtime from its authored source, so a
+clean build can recreate the embedded graph.
+
 `transpile(load)(path)` composes `interpret` with `toUnknown` and returns the
 complete ordinary runtime value, including callable exports, with EDAG
 reflection erased:

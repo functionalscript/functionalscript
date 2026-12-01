@@ -1,0 +1,13 @@
+import { runtime } from './module.f.js'
+import { assert, assertEq, assertNotNullish, assertOk } from '../../asserts/module.f.js'
+import { runPure } from '../../effects/module.f.js'
+import { read } from '../../edag/value/property/module.f.js'
+
+export const proof = {
+    sharedRuntime: () => {
+        const result = assertNotNullish(runPure(runtime)[0])
+        assertEq(assertOk(result), assertOk(assertNotNullish(runPure(runtime)[0])))
+        const dot = assertOk(read(result, 'dot'))
+        assert(dot instanceof Array && dot[0] === '=>')
+    },
+}
