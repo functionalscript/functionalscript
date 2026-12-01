@@ -796,6 +796,26 @@ export const proof = {
         })
         assertStructurallySame(evaluate(fromFast(afterLoop(many, ref(output)))), parameters.map((_, index) => index))
     },
+    foldCallbacksCarryStateAndProjectTheLoopResult: () => {
+        const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
+        const total = id(0), item = id(1), active = id(2), source = id(3), output = id(4)
+        const loop = /** @type {Loop} */ ({
+            target, parameters: [total], initial: [1], results: [output], fold: { source, active, item },
+            body: body(['yield', []], [['if', [], ref(active),
+                body(['continue', target, [['+', ref(total), ref(item)]]]),
+                body(['break', target, [ref(total)]]),
+            ]]),
+        })
+        const input = /** @type {Exp} */ (['[]', [3, 4]])
+        const graph = fromFast(afterLoop(loop, ref(output)), [[source, input]])
+        assert(graph instanceof Array && graph[0] === '.' && graph[2] === 0)
+        const fold = graph[1]
+        assert(fold instanceof Array && fold[0] === 'tryFold')
+        assertEq(fold[3], input)
+        assertStructurallySame(evaluate(fold[4]), [1])
+        assertStructurallySame(evaluate(['()', fold[1], [3, fold[4]]]), [false, [4]])
+        assertStructurallySame(evaluate(['()', fold[2], [['[]', [8]]]]), [8])
+    },
     generalLoopPlacement: () => {
         const first = summing()
         const second = summing(ref(first.results[1]), 5, 2_060)

@@ -10,8 +10,9 @@ import { checked, identityAnalysis } from '../../../analysis/module.f.js'
 import { fromAnalysis } from '../../module.f.js'
 import { _sourceLoops } from '../loops/module.f.js'
 import { _sourceGraph } from '../loops/proof.f.js'
+import { mapValues } from '../../../../js/ast/control/module.f.js'
 import { ends, forOfLoopOf } from '../../../../js/ast/loop/for_of/module.f.js'
-import { collisions } from '../../../../js/ast/unique/module.f.js'
+import { after, collisions } from '../../../../js/ast/unique/module.f.js'
 import { _sourceForOf } from './module.f.js'
 
 const given = 0
@@ -108,11 +109,11 @@ const loopOf = (block, index = 0) => assertNotNullish(forOfLoopOf(block, index))
 const stays = block => assertEq(_sourceForOf(block), block)
 
 /** The tree the writer hands on for a source. @type {(source: string) => Block} */
-const sourceBlock = source => _sourceForOf(assertOk(_sourceLoops(fromAnalysis(assertOk(checked(assertOk(identityAnalysis(_sourceGraph(source)))))))))
+const sourceBlock = source => assertOk(_sourceLoops(fromAnalysis(assertOk(checked(assertOk(identityAnalysis(_sourceGraph(source))))))))
 
 /** The body of the function a module's source exports. @type {(source: string) => Block} */
 const exported = source => {
-    const { exit } = sourceBlock(source)
+    const { exit } = _sourceForOf(sourceBlock(source))
     assert(exit[0] === 'yield')
     const value = exit[1][0]
     assert(value instanceof Array && value[0] === 'function')
@@ -291,28 +292,100 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(reached.exit, ['yield', [['+', ref(other), ref(loopOf(reached, 1).results[0])]]])
         stays(blockOf({ round: [...whole.round, ['if', [], true, { statements: [], exit: ['return', owner, 1] }, { statements: [], exit: ['yield', []] }]] }))
     },
-    // What graph conversion makes of source loops: one, several, nested,
-    // and under a `while`, whose own helper is not a `for…of`.
-    source: () => {
-        const one = exported('export default xs => { let total = 0; for (const x of xs) { total = total + x } return total }')
+    fold: () => {
+        const tree = sourceBlock('export default xs => { let total = 0; for (const x of xs) { total = total + x } return total }')
+        assert(tree.exit[0] === 'yield')
+        const fn = tree.exit[1][0]
+        assert(fn instanceof Array && fn[0] === 'function')
+        const block = fn[1].body
+        assert(block.exit[0] === 'return')
+        const projection = block.exit[2]
+        assert(projection instanceof Array && projection[0] === '.')
+        const fold = projection[1]
+        assert(fold instanceof Array && fold[0] === 'tryFold')
+        const source = ref(fn[1].parameters[0])
+        const local = after(tree)
+        /** Apply the same callbacks to the given source and state. @type {(source: Value, state: Value, prefix?: readonly Statement[]) => Block} */
+        const using = (source, state, prefix = []) => {
+            const mapped = mapValues(value => value === fold ? ['tryFold', fold[1], fold[2], source, state] : value)(block)
+            return { ...mapped, statements: [...mapped.statements, ...prefix] }
+        }
+        const simple = loopOf(_sourceForOf(block))
+        assertStructurallySame(simple.source, source)
+        assertStructurallySame(simple.initial, [0])
+        // Inputs can be held under a name or bound as the source is evaluated.
+        const named = _sourceForOf(using(ref(local), fold[4], [define(local, fold[3])]))
+        assertStructurallySame(loopOf(named).source, source)
+        const evaluated = _sourceForOf(using(['block', { statements: [define(local, ['()', ref(given), []])], exit: ['yield', [ref(local)]] }], fold[4]))
+        assertStructurallySame(evaluated.statements[0], define(local, ['()', ref(given), []]))
+        assertStructurallySame(loopOf(evaluated, 1).source, ref(local))
+        // Keep the identity of an allocated initial state when the tuple has a name.
+        const initial = _sourceForOf(using(source, ref(local), [define(local, array([array([])]))]))
+        assertStructurallySame(loopOf(initial, 1).initial, [['.', ref(local), 0]])
+        const primitive = _sourceForOf(using(source, ref(local), [define(local, array([4]))]))
+        assertStructurallySame(loopOf(primitive).initial, [4])
+        // The source guard can also name an ordinary value.
+        for (const value of /** @type {readonly Value[]} */ ([0, ['array', []]])) {
+            const raw = _sourceForOf(using(ref(local), fold[4], [define(local, value)]))
+            assertStructurallySame(loopOf(raw, 1).source, ref(local))
+        }
+        // An arbitrary fold may have an unrelated callback or a non-tuple initial state.
+        for (const state of /** @type {readonly Value[]} */ ([1, ['ref', given], ['array', [['...', ['array', []]]]]])) {
+            stays(using(source, state))
+        }
+        stays(yielding(['tryFold', ref(given), ref(helper), ref(items), ref(state)]))
+        const alternate = /** @type {Value} */ (['function', { target: owner, parameters: [], rest: null, self: null,
+            captures: [{ binding: held, value: 1 }], body: { statements: [], exit: ['return', owner, ref(held)] } }])
+        stays(yielding(['tryFold', alternate, ref(helper), ref(items), array([])]))
+        stays({ statements: [define(local, alternate)], exit: ['yield', [['tryFold', ref(local), ref(helper), ref(items), array([])]]] })
+        // Admission can fail, so only initial values that cannot fail may move before it.
+        for (const inert of [source, array([1]), alternate]) {
+            assertStructurallySame(loopOf(_sourceForOf(using(source, array([inert])))).initial, [inert])
+        }
+        const call = /** @type {Value} */ (['()', source, []])
+        assert(alternate instanceof Array && alternate[0] === 'function')
+        const capturingCall = /** @type {Value} */ (['function', { ...alternate[1], captures: [{ binding: held, value: call }] }])
+        for (const failing of [call, array([call]), array([['...', source]]), capturingCall]) {
+            stays(using(source, array([failing])))
+        }
+        // The source must be evaluated once, before any following required work.
+        stays(using(['()', source, []], fold[4]))
+        const work = define(local + 1, ['()', source, []])
+        const prior = define(local, fold[3])
+        const ordered = _sourceForOf(using(ref(local), fold[4], [prior, work]))
+        assertStructurallySame(ordered.statements.slice(0, 2), [prior, work])
+        assertStructurallySame(loopOf(ordered, 2).source, ref(local))
+        const closure = define(local + 1, alternate)
+        const moved = _sourceForOf(using(ref(local), fold[4], [prior, closure]))
+        assertStructurallySame(moved.statements[0], closure)
+        assertStructurallySame(loopOf(moved, 1).source, source)
+    },
+    // Graphs produced before tryFold used a recursive helper over
+    // [cursor, ...variables]. Spell that helper directly so this proof
+    // exercises legacy graphs even as source lowering changes.
+    legacySource: () => {
+        /** @type {(branch: string) => Block} */
+        const oldLoop = branch => exported(`export default xs => {
+            const items = xs instanceof Array ? xs : [...xs];
+            const step = state => {
+                const total = state[1];
+                const i = state[0];
+                if (i < items.length) {
+                    const x = items[Number(i)];
+                    ${branch}
+                    const next = total + x;
+                    return step([i + 1, next]);
+                }
+                return [total];
+            };
+            return step([0, 0])[0];
+        };`)
+        const one = oldLoop('')
         assertEq(one.statements.length, 2)
         assertEq(loopOf(one).variables.length, 1)
-        const none = exported('export default xs => { for (const x of xs) { } return 1 }')
-        assertEq(loopOf(none).variables.length, 0)
-        const two = exported('export default xs => { let a = 0; let b = 0; for (const x of xs) { a = a + x } for (const y of xs) { b = b + y } return [a, b] }')
-        assertEq(two.statements.length, 4)
-        assert(forOfLoopOf(two, 0) !== null && forOfLoopOf(two, 2) !== null)
-        const nested = loopOf(exported('export default xs => { let total = 0; for (const ys of xs) { for (const y of ys) { total = total + y } } return total }'))
-        assertEq(loopOf(nested.body, 1).variables.length, 1)
-        const top = sourceBlock('let s = 0; for (const x of [1, 2, 3]) { s = s + x } export default s')
-        assertEq(loopOf(top, 1).variables.length, 1)
-        const under = exported('export default (xs, n) => { let t = 0; let i = 0; while (i < n) { for (const x of xs) { t = t + x } i = i + 1 } return t }')
-        assertEq(under.statements.length, 1)
-        const skipping = loopOf(exported('export default xs => { let t = 0; for (const x of xs) { if (x < 0) { continue } t = t + x } return t }'))
+        const skipping = loopOf(oldLoop('if (x < 0) { return step([i + 1, total]); }'))
         assertEq(ends(skipping.target)(skipping.body).length, 2)
-        for (const exit of ['break', 'return 7']) {
-            const left = exported(`export default xs => { let t = 0; for (const x of xs) { if (x < 0) { ${exit} } t = t + x } return t }`)
-            assertEq(left.statements.some(statement => statement[0] === 'loop'), false)
-        }
+        const breaking = oldLoop('if (x < 0) { return [total]; }')
+        assertEq(forOfLoopOf(breaking, 0), null)
     },
 })

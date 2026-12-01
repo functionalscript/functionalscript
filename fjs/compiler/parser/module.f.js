@@ -51,8 +51,8 @@ const matchesTryFold = (template, value) => {
     }
     if (template === null || typeof template !== 'object') { return template === value }
     if (value === null || typeof value !== 'object') { return false }
-    const fields = Object.entries(template).filter(([key]) => key !== 'metadata' && key !== 'newline')
-    const actual = Object.entries(value).filter(([key]) => key !== 'metadata' && key !== 'newline')
+    const fields = Object.entries(template).filter(([key]) => key !== 'metadata')
+    const actual = Object.entries(value).filter(([key]) => key !== 'metadata')
     return fields.length === actual.length
         && fields.every(([key, part], index) => key === actual[Number(index)][0] && matchesTryFold(part, actual[Number(index)][1]))
 }

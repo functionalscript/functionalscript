@@ -18,9 +18,6 @@ const compiled = source => {
     return output
 }
 
-/** Whether a text keeps a loop's helper. @type {(output: string) => boolean} */
-const helper = output => !output.includes('for(') && output.includes('while(')
-
 export const proof = /** @type {const} */ ({
     // Each loop by both routes: the state at entry, hoisted or not, goes
     // with the helper.
@@ -56,7 +53,7 @@ export const proof = /** @type {const} */ ({
     heldState: () => {
         const source = 'export default xs => { let fs = []; for (const x of xs) { fs = [...fs, () => x] } return fs }'
         assertEq(fjsRoundTrip(source), 'export default ($0)=>{let $1=[];for(const $2 of $0){$1=[...$1,()=>$2];}return $1;};')
-        assertEq(compiled(source), 'const $0=[0,[]];export default ($1)=>{let $2=$0[1];for(const $3 of $1){$2=[...$2,()=>$3];}return $2;};')
+        assertEq(compiled(source), 'const $0=[[]];export default ($1)=>{let $2=$0[0];for(const $3 of $1){$2=[...$2,()=>$3];}return $2;};')
     },
     // What the written module computes is what its source computes.
     results: () => {
@@ -76,19 +73,19 @@ export const proof = /** @type {const} */ ({
         const source = 'export default (xs, n) => { let t = 0; let i = 0; while (i < n) { for (const x of xs) { t = t + x } i = i + 1 } return t }'
         for (const output of [fjsSettles(source), compiled(source)]) { assert(output.includes('for(const ') && output.includes('while('), output) }
     },
-    // A constant array's length is precomputed out of the loop's test, and
-    // a body with a `break` or a `return` leaves its loop: both keep the
-    // helper.
-    unrecovered: () => {
+    // A precomputed source and the two early exits still iterate natively.
+    constantsAndExits: () => {
         const constant = 'export default k => { let t = 0; for (const x of [1, 2, 3]) { t = t + x * k } return t }'
         assertEq(fjsRoundTrip(constant), 'export default ($0)=>{const $1=[1,2,3];let $2=0;for(const $3 of $1){$2=$2+$3*$0;}return $2;};')
-        const folded = compileSource(constant)('output.f.js')
-        assert(helper(folded) && folded.includes('<3;'), folded)
-        assert(helper(compiled(folded)))
+        const folded = compiled(constant)
+        assert(folded.includes('for(const ') && folded.includes('[1,2,3]'), folded)
         for (const exit of ['break', 'return 7']) {
             const source = `export default xs => { let t = 0; for (const x of xs) { if (x < 0) { ${exit} } t = t + x } return t }`
-            assert(helper(fjsRoundTrip(source)))
-            assert(helper(compiled(source)))
+            const graph = fjsRoundTrip(source)
+            const value = compileSource(source)('output.f.js')
+            assert(graph.includes('for(const '), graph)
+            assert(value.includes('for(const '), value)
+            assert(compiled(value).includes('for(const '))
         }
     },
 })

@@ -202,7 +202,7 @@ const then = (task, next) => taskBind(task, result => result[0] === 'error' ? ta
 const each = (items, visit) => {
     /** @type {(index: number, values: readonly T[]) => Rebuilt<readonly T[]>} */
     const next = (index, values) => call(() => index === items.length
-        ? rebuilt(values.every((value, index) => value === items[Number(index)]) ? items : values)
+        ? rebuilt(values.every((value, index) => Object.is(value, items[Number(index)])) ? items : values)
         : then(visit(items[Number(index)]), value => next(index + 1, [...values, value])))
     return next(0, [])
 }
@@ -224,11 +224,11 @@ export const rebuild = hooks => {
         if (source[0] === 'block') { return then(blockTask(source[1]), block => hooks.value(block === source[1] ? source : ['block', block])) }
         if (source[0] === 'if') {
             return then(valueTask(source[1]), test => then(blockTask(source[2]), yes => then(blockTask(source[3]), no =>
-                hooks.value(test === source[1] && yes === source[2] && no === source[3] ? source : ['if', test, yes, no]))))
+                hooks.value(Object.is(test, source[1]) && yes === source[2] && no === source[3] ? source : ['if', test, yes, no]))))
         }
         if (source[0] === 'function') {
             const fn = source[1]
-            return then(each(fn.captures, capture => then(valueTask(capture.value), value => rebuilt(value === capture.value ? capture : { ...capture, value }))), captures =>
+            return then(each(fn.captures, capture => then(valueTask(capture.value), value => rebuilt(Object.is(value, capture.value) ? capture : { ...capture, value }))), captures =>
                 then(blockTask(fn.body), body => hooks.value(captures === fn.captures && body === fn.body ? source : ['function', { ...fn, captures, body }])))
         }
         const values = operatorOperands(source)
@@ -239,11 +239,11 @@ export const rebuild = hooks => {
         rebuilt(initial === loop.initial && body === loop.body ? loop : { ...loop, initial, body })))
     /** @type {(source: Statement) => Rebuilt<Statement>} */
     const statementTask = source => call(/** @type {() => Rebuilt<Statement>} */ (() => {
-        if (source[0] === 'define') { return then(valueTask(source[2]), value => hooks.statement(value === source[2] ? source : ['define', source[1], value, source[3]])) }
+        if (source[0] === 'define') { return then(valueTask(source[2]), value => hooks.statement(Object.is(value, source[2]) ? source : ['define', source[1], value, source[3]])) }
         if (source[0] === 'block') { return then(blockTask(source[2]), block => hooks.statement(block === source[2] ? source : ['block', source[1], block])) }
         if (source[0] === 'if') {
             return then(valueTask(source[2]), test => then(blockTask(source[3]), yes => then(blockTask(source[4]), no =>
-                hooks.statement(test === source[2] && yes === source[3] && no === source[4] ? source : ['if', source[1], test, yes, no]))))
+                hooks.statement(Object.is(test, source[2]) && yes === source[3] && no === source[4] ? source : ['if', source[1], test, yes, no]))))
         }
         return then(loopTask(source[1]), loop => hooks.statement(loop === source[1] ? source : ['loop', loop]))
     }))

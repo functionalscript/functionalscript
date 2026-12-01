@@ -155,16 +155,14 @@ continuation or an owning continue. The
 [parser proofs](parser/for.proof.f.js) cover scope, transfers and reached
 evaluation. No new EDAG operation is introduced.
 
-A `for…of` loop lowers to the same loop operations, over a guard that
-answers an array, and reaches the writers as a helper like any other loop.
-Source output alone reads the helper back: where a round ends at its end,
-or at a `continue` that closes each arm of it, [the helper dissolves](../edag/to_fast/source/for_of/module.f.js)
-into the guard and its loop, which [preparation](../js/ast/prepare/README.md#forof-statements)
-turns into slots and one `for…of` statement. Core FAST, the graph and
-every other target are unchanged. The [writer's proofs](serializer/for_of.proof.f.js)
-pin each text with the table it reads back to; the
-[command's](for-of-output.proof.f.js) pin both of its routes to the writer.
-A body with a `break` or a `return` [keeps its helper](../js/ast/prepare/todo/for-of-exits.md).
+A `for…of` loop lowers to `tryFold(step, complete, source, initial)`.
+The EDAG interpreter and Rust call the common runtime. The JavaScript
+writer emits a native `for…of`. For a loop it can reconstruct, the body
+uses local variables and ordinary statements. For a general fold, the
+loop calls the step function and returns its result on early exit.
+Exhausting the input calls the completion function with the last state.
+The [writer proofs](serializer/for_of.proof.f.js) and
+[compiler proofs](for-of-output.proof.f.js) cover evaluation and readback.
 
 Labels, the remaining iteration syntax of [`for`](../../spec/todo/3270-for.md),
 mutual-recursion elimination, general trampolining, a general CFG, global liveness
