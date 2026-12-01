@@ -338,10 +338,9 @@ Under `sourceLoops`, a block's guard followed by its loop
 for each variable. The statement has no state of its own: a round writes
 the slots, and what follows the loop reads them. A round ends at its end,
 or, where it is a decision of its ends, at a `continue` that closes each
-arm. `source` is the guard's
-operand, since source reads the statement back as the guard and its loop.
-No other target is handed the statement, and without `sourceLoops` the
-pair is the loop it always was.
+arm. The guard's operand supplies the iterable expression in the header.
+Source readback lowers this statement to EDAG `tryFold`. Other targets
+consume their usual loop or fold representation.
 
 - **Writes.** A block that ends a round writes the variables it changes.
   A definition of that block the round reads once, as a variable's next
@@ -372,9 +371,8 @@ for (const x of xs) { if (x < 0) { continue } t = t + x }
 for(const $2 of $0){if($2<0){continue;}$1=$1+$2;continue;}
 ```
 
-That text reads back to the graph it was written from: one tail call of
-the loop for each arm. The arms falling through to the end of the body
-would read back as another graph, and are not written.
+On readback, each arm ends the round with its next state. Writing both
+arms to fall through would change the graph.
 
 The [proofs](./for_of.proof.f.js) pin each rule's text. Bodies with a
 `break` or a `return` are [open](./todo/for-of-exits.md).

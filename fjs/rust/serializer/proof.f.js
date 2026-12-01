@@ -331,6 +331,14 @@ export const proof = {
         assertEq(op1Rust['+']?.('v'), 'Any::unary_plus(v)')
         assertEq(op1Rust.throw?.('v'), 'Err(v)')
     },
+    tryFoldRuntime: () => {
+        /** @type {Value} */
+        const fold = ['tryFold', ['ref', x], ['ref', y], ['ref', rest], 0]
+        assertEq(text(fold, true),
+            '{ let (fold_args, fold_body) = ([_b0.clone(), _b1.clone(), _b2.clone(), f64_any(0x0)].to_array().to_any(), (Any::dot(runtime.clone(), string_any("tryFold")).end())?); Any::call(fold_body, fold_args) }')
+        assertStructurallySame(valueTagged(fold, { ...options, runtime: null }),
+            ['error', ['a tryFold operator with no runtime in scope', fold]])
+    },
     /** Boolean dispatches through the shared body and retains its operand once. */
     booleanRuntime: () => {
         assertEq(text(['Boolean', 0], true),

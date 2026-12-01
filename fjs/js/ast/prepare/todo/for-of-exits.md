@@ -13,10 +13,14 @@ keeps the helper spelling, and so does one whose `continue` closes no arm.
 export default xs => { let t = 0; for (const x of xs) { if (x < 0) { break } t = t + x } return t }
 ```
 
-In the graph such a round is a decision whose arms each end the round on
-their own: two tail calls of the helper for `continue`, a tail call and an
-answer for `break`, and for `return` an answer tagged `"return"` or
-`"normal"` that the caller unpacks.
+A current `tryFold` graph represents `continue` with `[false, nextState]`
+and early exit with `[true, result]`. The general JavaScript output
+iterates natively and calls the step. The open work is to emit the body
+directly for the remaining exits.
+
+In an older cursor-helper graph the arms each end the round on their own.
+A `continue` calls the helper again, a `break` returns an answer, and a
+`return` supplies a tagged completion for the caller to unpack.
 [`forOfLoopOf`](../../loop/for_of/module.f.js) reads the first and refuses
 the other two, since nothing but a `continue` ends its round.
 
@@ -29,8 +33,8 @@ the exact form, each arm ending its round with an explicit `continue;`:
 for(const $2 of $0){if($2<0){continue;}$1=$1+$2;continue;}
 ```
 
-That text reads back to the graph it was written from, two tail calls, one
-for each arm, and is a fixed point at once.
+That text reads back to a fold with a continuing result in each arm and is
+a fixed point at once.
 
 The normalized form, where the arms fall through to the end of the body
 (`if(c){}else{…}`), reads back as a different graph and is **not** to be

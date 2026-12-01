@@ -234,6 +234,7 @@ export const proof = {
         assertEq(invocationRootOf({ ...fn, body: body(['return', target, ref(output)]) }), null)
         assertEq(invocationRootOf({ ...fn, body: body(['return', target, ref(output)], [['define', output, 1, 'required']]) }), null)
         for (const changed of [
+            { ...loop, fold: { source: a, active: 8, item: 9 } },
             { ...loop, parameters: [x] }, { ...loop, initial: [ref(a)] },
             { ...loop, results: [] }, { ...loop, results: [output, alias] },
             { ...loop, initial: [ref(b), ref(a)] }, { ...loop, initial: [ref(a + 1_000), ref(b)] },

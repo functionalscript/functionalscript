@@ -248,11 +248,11 @@ binding patterns. Its distinct `for-of` node retains the declaration,
 iterable expression and body. FunctionalScript admission resolves `const`/`let`
 headers with the existing name, pattern and capture rules, and records the
 iterable separately from each iteration's initialization and body events.
-Sugar materializes the source through spread, then lowers traversal through
-the existing structured loop state and scoped exits. Arrays and strings follow
-the [loop contract](../../../spec/control-flow/loops/README.md#forof);
-other values fail at runtime through spread. Classic `for` retains its existing
-representation. `of` remains an ordinary name outside the header separator.
+Sugar evaluates the source once, uses arrays directly and spreads other
+inputs. It tracks loop state and scoped exits for the EDAG `tryFold`
+operation. Strings yield their Unicode code points. Other FunctionalScript
+inputs fail at loop entry. See the [loop contract](../../../spec/control-flow/loops/README.md#forof).
+Classic `for` retains its existing representation. `of` remains an ordinary name outside the header separator.
 
 Constructor expressions with an argument list, `new Callee(arguments)`, also
 form a generic AST before admission. The `new` node retains the constructor

@@ -12,7 +12,7 @@
 
 import { conditional } from '../testlib.f.js'
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
-import { invokerWith, moduleArgs, noBoolean, noIn, operation, staticCall } from './module.f.js'
+import { invokerWith, moduleArgs, noBoolean, noIn, noTryFold, operation, staticCall } from './module.f.js'
 import { read } from '../value/property/module.f.js'
 import runtimeEdag from '../../js/runtime/gen.edag.js'
 import { noStatic, staticIds, staticPath } from '../module.f.js'
@@ -69,6 +69,15 @@ export const proof = /** @type {const} */ ({
         eq(['()', ['structEq'], []], true)
         eq(['.', ['structEq'], 'length'], 2)
         failure(['()', ['structEq'], [0, 0, ['throw', 'extra']]], 'extra')
+    },
+    tryFoldDispatch: () => {
+        const echo = /** @type {Runtime} */ (['{}', [[':', 'tryFold', ['=>', 4, [], ['[]', [['arg', 0], ['arg', 1], ['arg', 2], ['arg', 3]]]]]]])
+        const fold = /** @type {const} */ (['tryFold', 'step', 'complete', ['[]', [1]], ['+', 2, 3]])
+        assertStructurallySame(under(echo, fold), ['ok', ['[]', ['step', 'complete', ['[]', [1]], 5]]])
+        assertStructurallySame(run(fold, []), [fold.slice(1), ['error', noTryFold]])
+        const source = /** @type {const} */ (['throw', 'source'])
+        assertStructurallySame(run(['tryFold', 'step', 'complete', source, ['throw', 'seed']], []),
+            [['step', 'complete', source], ['error', 'source']])
     },
     booleanConversion: () => {
         const echo = booleanRuntime(['arg', 0])
