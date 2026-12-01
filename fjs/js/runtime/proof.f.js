@@ -595,11 +595,11 @@ export const proof = /** @type {const} */ ({
         assertEq(runtime.dot(input, 'map') === undefined, false)
     },
     reductions: () => {
-        const input = ['a', 'b', 'c']
+        const input = /** @type {const} */ (['a', 'b', 'c'])
         /** @type {(accumulator: unknown, value: unknown) => string} */
         const append = (accumulator, value) => `${accumulator}${value}`
-        const own = { reduce: f, reduceRight: f }
-        const shadow = { reduce: undefined, reduceRight: undefined }
+        const own = /** @type {const} */ ({ reduce: f, reduceRight: f })
+        const shadow = /** @type {const} */ ({ reduce: undefined, reduceRight: undefined })
         for (const [name, order] of /** @type {const} */ ([['reduce', 'abc'], ['reduceRight', 'cba']])) {
             const bind = assertNotNullish(entry(member, name))
             for (const self of samples.filter(value => !(value instanceof Array))) {

@@ -6,7 +6,7 @@ const args = (value, index, array) => [value, index, array]
 
 export const proof = /** @type {const} */ ({
     host: () => {
-        for (const input of [[], [1], [1, undefined, null, 4], [0, 1, 2, 3, 4, 5, 6]]) {
+        for (const input of /** @type {const} */ ([[], [1], [1, undefined, null, 4], [0, 1, 2, 3, 4, 5, 6]])) {
             assertStructurallySame(map(input, args), input.map(args))
         }
     },

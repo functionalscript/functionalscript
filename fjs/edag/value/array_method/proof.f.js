@@ -121,7 +121,7 @@ export const proof = {
         for (const key of ['findIndex', 'findLastIndex']) { assertEq(run([0], key, [positive]), -1) }
     },
     callbackFailures: () => {
-        for (const key of ['every','filter','find','findIndex','findLast','findLastIndex','flatMap','some']) {
+        for (const key of /** @type {const} */ (['every','filter','find','findIndex','findLast','findLastIndex','flatMap','some'])) {
             assertStructurallySame(assertError(arrayMethod(['[]', []], key, [null], invoke)), undefinedValue)
             assertStructurallySame(assertError(arrayMethod(['[]', []], key, [['{}', []]], invoke)), undefinedValue)
             assertEq(assertError(arrayMethod(['[]', [1,2]], key, [fail], invoke)), 'callback failed')
@@ -130,7 +130,7 @@ export const proof = {
         assertEq(arrayMethod(['[]', [1]], 'flatMap', [identity], () => failure), failure)
         assertEq(arrayMethod(['[]', [2,1]], 'toSorted', [difference], () => failure), failure)
         assertStructurallySame(assertError(arrayMethod(['[]', []], 'missing', [], invoke)), undefinedValue)
-        for (const key of ['map', 'concat', 'reduce', 'reduceRight']) {
+        for (const key of /** @type {const} */ (['map', 'concat', 'reduce', 'reduceRight'])) {
             assertStructurallySame(assertError(arrayMethod(['[]', [1]], key, [identity], invoke)), undefinedValue)
         }
     },

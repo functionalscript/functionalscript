@@ -9,17 +9,17 @@ const fail = (_accumulator, value) => { throw value }
 
 export const proof = /** @type {const} */ ({
     order: () => {
-        const input = ['a', 'b', 'c']
+        const input = /** @type {const} */ (['a', 'b', 'c'])
         assertStructurallySame(reduce(input, step), [['a', 'b', 1], 'c', 2])
         assertStructurallySame(reduceRight(input, step), [['c', 'b', 1], 'a', 0])
         assertStructurallySame(reduce(input, step, '>'), [[['>', 'a', 0], 'b', 1], 'c', 2])
         assertStructurallySame(reduceRight(input, step, '>'), [[['>', 'c', 2], 'b', 1], 'a', 0])
     },
     identity: () => {
-        const seed = {}
-        const first = {}
-        const last = {}
-        const input = [first, last]
+        const seed = /** @type {const} */ ({})
+        const first = /** @type {const} */ ({})
+        const last = /** @type {const} */ ({})
+        const input = /** @type {const} */ ([first, last])
         /** @type {(firstIndex: number) => (...args: readonly [unknown, unknown, number, readonly unknown[]]) => unknown} */
         const visit = firstIndex => (...args) => {
             const [prior, value, index, receiver] = args
@@ -31,7 +31,7 @@ export const proof = /** @type {const} */ ({
         }
         assertEq(reduce(input, visit(0), seed), last)
         assertEq(reduceRight(input, visit(1), seed), first)
-        for (const fold of [reduce, reduceRight]) {
+        for (const fold of /** @type {const} */ ([reduce, reduceRight])) {
             assertEq(fold([], fail, seed), seed)
             assertEq(fold([first], fail), first)
             assertEq(fold([], fail, undefined), undefined)

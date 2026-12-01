@@ -257,11 +257,11 @@ export const proof = {
     reductionDispatch: () => {
         const receiver = /** @type {const} */ (['[]', [1]])
         const override = table([['dot', ['=>', 2, [], ['=>', 1, [], ['arg', 0]]]]])
-        for (const key of ['reduce', 'reduceRight']) {
+        for (const key of /** @type {const} */ (['reduce', 'reduceRight'])) {
             assertEq(assertOk(method(receiver, key, ['override'], invoke, override)), 'override')
             const own = /** @type {const} */ (['{}', [[':', key, ['=>', 0, [], 'own']]]])
             assertEq(assertOk(vm({ frame: [], args: [], runtime: override })(['.', own, key, ['|()', []]])), 'own')
-            for (const missing of [undefined, table([]), table([['dot', 'x']]), dispatching(body)]) {
+            for (const missing of /** @type {const} */ ([undefined, table([]), table([['dot', 'x']]), dispatching(body)])) {
                 assertEq(assertOk(hasMethod(receiver, key, missing, invoke)), false)
                 assertStructurallySame(assertError(method(receiver, key, [fn], invoke, missing)), undefinedValue)
                 const run = vm({ frame: [], args: [], runtime: missing })
