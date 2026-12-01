@@ -114,15 +114,11 @@ shadowing and write-based capture checks apply. A `let` header can be assigned
 within its iteration. A retained function may capture an unreassigned header
 binding or a const snapshot, preserving that iteration's value.
 
-The source expression runs once. The compiler then materializes `[...source]`
-using the existing [spread contract](../../values/arrays/README.md#spread):
-arrays preserve element order and identities; strings yield one string per
-code point, including unchanged lone surrogates. For example, `"a😀"` yields
-`"a"` and `"😀"`. Other FunctionalScript values fail during expansion before
-any iteration binding, pattern default or body computation is evaluated.
-This deliberately uses O(n) work and storage up front, even if the first
-iteration exits. The source's writes take effect before initial loop state
-is selected, including when its result is empty.
+The source expression runs once. Arrays are traversed directly. Other
+values go through the [spread contract](../../values/arrays/README.md#spread)
+before the first iteration. Strings produce an array of code points, preserving
+lone surrogates, and non-iterable values throw. Writes in the source expression
+take effect before initial loop state is selected, including for empty input.
 
 Normal body completion and an owning `continue` advance to the next item.
 An owning `break` resumes the following statements with the current outer
@@ -136,12 +132,12 @@ Assignment-target headers, `for…in`, `for await…of` and unbraced bodies rema
 outside the admitted forms. The contextual separator `of` is an ordinary
 identifier elsewhere.
 
-Normalization implements the [fold proposal](../../../doc/sergey-shandar/for-of.md)
-through the existing structured loop inputs, results and scoped completion
-transport. An internal cursor advances on both fallthrough and owning
-continue and is omitted from the normal result signature. The source binding
-analysis supplies aggregate user state. Spread supplies validation and Unicode
-handling; this adds no EDAG operation or public `tryFold` API.
+Normalization uses the existing structured loop inputs, results and scoped
+completion transport, then emits an internal EDAG `tryFold` operation. The
+iteration callback receives the item and the current aggregate state. The
+exhaustion callback supplies the final state. EDAG interpretation and the
+Rust backend call the common runtime implementation. JavaScript emits a native
+`for…of`. See the [fold proposal](../../../doc/sergey-shandar/for-of.md).
 
 ## Loop bodies and exits
 
@@ -335,7 +331,7 @@ invocation boundary cannot. A never-reassigned `let` or parameter is capturable.
 
 ## Normalization and output
 
-Loops add no graph operation. Shared source binding facts select the outer
+Ordinary condition-controlled loops use the recursive EDAG helper. Shared source binding facts select the outer
 mutable bindings read or written by the loop, in declaration-introduction
 order. These become explicit FAST input and normal-result signatures, with no
 fixed-parameter limit on loop state. Immutable outer values remain references;
@@ -407,7 +403,7 @@ source checks through parsing, normalization and EDAG execution.
 The [for-of proofs](../../../fjs/compiler/parser/for_of.proof.f.js) cover
 array/string input, Unicode and lone surrogates, patterns and defaults, fresh
 captures, source writes, zero and many state values, nested transfers and
-required failures. Sugar proofs cover the internal cursor, required spread
+required failures. Sugar proofs cover the callback bindings, required spread
 entry and aggregate-state normalization; the
 [function-text proofs](../../../fjs/compiler/serializer/function_text/proof.mjs)
 compare generated source execution and stable graph/text round trips.

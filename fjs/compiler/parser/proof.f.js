@@ -89,8 +89,8 @@ export const expectRefused = (source, message, column) => {
     assertEq(value.metadata?.column, column, source)
 }
 
-/** Parser fixtures execute through the shared represented interpreter. @type {(ast: ResolvedModule, args?: Values) => EdagValue} */
-export const _evaluate = (ast, args = []) => assertOk(memo(assertOk(analysis(unresolved(ast).edag)))({ args }))
+/** Parser fixtures execute through the shared represented interpreter. @type {(ast: ResolvedModule, args?: Values, runtime?: import('../../edag/value/types.ts').Runtime) => EdagValue} */
+export const _evaluate = (ast, args = [], runtime) => assertOk(memo(assertOk(analysis(unresolved(ast).edag)))({ args, runtime }))
 
 export const proof = {
     bigintConversion: () => {

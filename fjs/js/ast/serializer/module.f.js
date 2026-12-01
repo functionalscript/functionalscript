@@ -12,7 +12,7 @@
  * @import { _Context as Context, _Spelling as Spelling, _ScanTask as ScanTask, _Scan as Scan, _ExpressionTask as ExpressionTask, _Expression as Expression, _BlockText as BlockText, _Lazy as Lazy } from './private.ts'
  */
 
-import { isSpread, mapOperator, operatorOperands } from '../module.f.js'
+import { isSpread, mapOperator, operatorOperands, tryFoldSource, tryFoldSourceWith } from '../module.f.js'
 import { isIdentifier } from '../../../js/identifier/module.f.js'
 import { leafSerialize, leafText } from '../../../media/datajs/serializer/module.f.js'
 import { next, reverse } from '../../../types/list/module.f.js'
@@ -38,6 +38,7 @@ const taggedChunks = chunks => chunks.map(chunk => typeof chunk === 'string'
 /** @type {Spelling} */
 const markedSpelling = {
     keyword: tagged('keyword'),
+    tryFold: () => tryFoldSourceWith(tagged('keyword'), tagged('number')),
     primitive: value => taggedChunks(toArray(leafSerialize(value))),
     helper: id => path => taggedChunks(_helperChunks(id)(path)),
     memberPresent: path => taggedChunks(_memberPresentChunks(path)),
@@ -45,7 +46,10 @@ const markedSpelling = {
 }
 
 /** @type {Spelling} */
-const plainSpelling = { keyword: identity, primitive: leafText, helper: _helperText, memberPresent: _memberPresentText, visible: identity }
+const plainSpelling = {
+    keyword: identity, primitive: leafText, tryFold: () => tryFoldSource,
+    helper: _helperText, memberPresent: _memberPresentText, visible: identity,
+}
 
 /** Syntax identities collected with an explicit immutable work stack. @type {(input: readonly ScanTask[]) => Scan} */
 const scan = input => {
@@ -608,6 +612,11 @@ const operatorText = (expression, context, operator) => {
         case 'object': { return `{${operator[1].map(entry => entry[0] === '...'
             ? `...${expression(context, entry[1])}`
             : `${typeof entry[1] === 'string' && entry[1] !== '__proto__' ? context.spelling.primitive(entry[1]) : `[${expression(context, entry[1])}]`}:${expression(context, entry[2])}`).join(',')}}` }
+        case 'tryFold': {
+            const [, step, complete, source, initial] = operator
+            const args = [step, complete, source, initial].map(value => expression(context, value)).join(',')
+            return `(${context.spelling.tryFold()})(${args})`
+        }
         case 'memberPresent': {
             const helper = context.spelling.memberPresent(`helper${assertNotNullish(entry(context, 'values')).indexOf(operator)}`)
             const key = operator[2]

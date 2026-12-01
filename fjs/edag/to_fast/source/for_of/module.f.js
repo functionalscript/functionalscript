@@ -1,5 +1,5 @@
 /**
- * Recover the `for…of` loop from its helper. Graph conversion answers a
+ * Recover a `for…of` loop from its cursor helper. Older graphs represent
  * source `for…of` as a function of one state array, `[count, ...variables]`,
  * called once and answering the variables in an array. Where every reading
  * of that shape holds, the helper dissolves into the statements source
@@ -11,19 +11,20 @@
  *
  * @module
  *
- * @import { BindingId, Block, Function as FastFunction, Statement, Value, _Call as Call } from '../../../../js/ast/types.ts'
+ * @import { BindingId, Block, Function as FastFunction, Statement, Value, _Call as Call, _TryFold } from '../../../../js/ast/types.ts'
  * @import { Task } from '../../../../js/ast/task/types.ts'
  * @import { Result } from '../../../../types/result/types.ts'
- * @import { _Facts, _Helper } from './private.ts'
+ * @import { _Facts, _Helper } from './types.ts'
  */
 
+import { firstFold, foldHelper, held } from './fold.f.js'
 import { isSpread, operatorOperands, unskipped } from '../../../../js/ast/module.f.js'
 import { countNodes, exitValues, foldNodes, mapValues, reads, rebuild } from '../../../../js/ast/control/module.f.js'
 import { ends, forOfLoopOf, mapEnds } from '../../../../js/ast/loop/for_of/module.f.js'
 import { bind, call, done, fresh, runFrom } from '../../../../js/ast/task/module.f.js'
 import { after } from '../../../../js/ast/unique/module.f.js'
 import { generate } from '../../../../types/array/generate/module.f.js'
-import { empty, mapGet, mapHas, mapSet } from '../../../../types/map/module.f.js'
+import { empty, mapEntries, mapGet, mapHas, mapSet } from '../../../../types/map/module.f.js'
 import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
 import { ok, unwrap } from '../../../../types/result/module.f.js'
 
@@ -33,6 +34,11 @@ const ref = id => ['ref', id]
 /** Whether a value is read without evaluating anything. @type {(value: Value) => boolean} */
 const established = value => !(value instanceof Array) || value[0] === 'ref'
 
+/** A binding that can disappear when its last reader is removed. @type {(value: Value) => boolean} */
+const inert = value => !(value instanceof Array) || value[0] === 'ref'
+    || value[0] === 'array' && value[1].every(item => !isSpread(item) && established(item))
+    || value[0] === 'function' && value[1].captures.every(capture => established(capture.value))
+
 /** @type {(block: Block, index: number) => Block} */
 const without = ({ statements, exit }, index) => ({ statements: statements.filter((_, at) => at !== index), exit })
 
@@ -41,13 +47,6 @@ const substituted = (from, to) => mapValues(value => {
     const at = value instanceof Array && value[0] === 'ref' ? from.indexOf(value[1]) : -1
     return at === -1 ? value : to[Number(at)]
 })
-
-/** What a reference holds, through the definitions and captures that only name it. @type {(values: _Facts['holds'], value: Value) => Value} */
-const held = (values, value) => {
-    let current = value
-    while (current instanceof Array && current[0] === 'ref' && mapHas(values, current[1])) { current = mapGet(values, current[1]) }
-    return current
-}
 
 /** The state an end continues with, out of the array it is written in. @type {(values: readonly Value[]) => readonly Value[]} */
 const unpacked = values => {
@@ -184,26 +183,77 @@ const dissolved = values => (block, index, { id, target, test, cursor, variables
     return forOfLoopOf(candidate, place - 1 + constants.length) === null ? null : candidate
 }
 
-/** @type {readonly [readonly (readonly [BindingId, Value])[], readonly FastFunction[], readonly BindingId[]]} */
-const nothing = [[], [], []]
+/** @type {(values: _Facts['holds'], block: Block, place: number, fold: _TryFold<Value>, first: number) => Block | null} */
+const folded = (values, block, place, fold, first) => {
+    const items = first + 1
+    const helper = foldHelper(values, fold, first, items, first + 2, first + 3)
+    const tuple = held(values, fold[4])
+    if (helper === null || !(tuple instanceof Array) || tuple[0] !== 'array' || tuple[1].some(isSpread)) { return null }
+    // A native loop initializes its variables before entering the iterable.
+    // Only inert initial values may cross that admission.
+    if (tuple === fold[4] && /** @type {readonly Value[]} */ (tuple[1]).some(value => !inert(value))) { return null }
+    const initial = /** @type {readonly Value[]} */ (tuple[1]).map((value, k) => tuple === fold[4] || !(value instanceof Array) ? value : /** @type {Value} */ (['.', fold[4], k]))
+    const invoke = /** @type {Value} */ (['()', ref(first), [['array', [0, ...initial]]]])
+    const mapped = mapValues(value => value === fold ? invoke : value)(block)
+    const source = fold[3]
+    const sourceBlock = source instanceof Array && source[0] === 'block' && source[1].exit[0] === 'yield' ? source[1] : null
+    const unpacked = sourceBlock === null ? source : exitValues(sourceBlock.exit)[0]
+    const old = block.statements.findIndex((s, k) => s[0] === 'define' && structurallySame(source, ref(s[1])) && reads(s[1])(block) === 1 && s[2] instanceof Array && s[2][0] === 'if'
+        && block.statements.slice(k + 1, place).every(s => s[0] === 'define' && s[2] instanceof Array && s[2][0] === 'function' && s[2][1].captures.every(c => established(c.value))))
+    const prior = block.statements[Number(old)]
+    const input = old === -1 ? unpacked : /** @type {import('../../../../js/ast/types.ts').Definition} */ (prior)[2]
+    if (!established(input) && !(input instanceof Array && input[0] === 'if')) { return null }
+    const guard = input instanceof Array && input[0] === 'if' ? input :
+        /** @type {Value} */ (['if', ['instanceof', input, 'Array'], { statements: [], exit: ['yield', [input]] }, { statements: [], exit: ['yield', [['array', [['...', input]]]]] }])
+    const before = /** @type {readonly Statement[]} */ ([...sourceBlock?.statements ?? [], ['define', items, guard, 'required'], ['define', first, undefined, 'required']])
+    /** @type {Block} */
+    const staged = { statements: [...mapped.statements.slice(0, place).filter((_, k) => k !== old), ...before, ...mapped.statements.slice(place)], exit: mapped.exit }
+    return dissolved(values)(staged, place - (old === -1 ? 0 : 1) + before.length - 1, helper, Math.max(first + 3, after(helper.round)))
+}
 
-/** One body's definitions, the functions it makes and the references its calls and breaks are handed. */
+/** The definitions, functions, handed bindings, folds and reference counts of one invocation. */
+const nothing = /** @type {readonly [readonly (readonly [BindingId, Value])[], readonly FastFunction[], readonly BindingId[], readonly _TryFold<Value>[], import('../../../../types/map/types.ts').PersistentMap<BindingId, number>]} */ ([[], [], [], [], empty])
+
 const found = foldNodes(
     /** @type {(found: typeof nothing, node: Value | Block) => typeof nothing} */
-    (([values, functions, passed], node) => {
-        if (node === null || typeof node !== 'object') { return [values, functions, passed] }
+    ((acc, node) => {
+        if (node === null || typeof node !== 'object') { return acc }
+        const [values, functions, passed, folds, uses] = acc
         if (!(node instanceof Array)) {
             const { statements, exit } = node
             return [[...values, ...statements.flatMap(statement => statement[0] === 'define' ? [/** @type {const} */ ([statement[1], statement[2]])] : [])], functions,
-                exit[0] === 'break' ? [...passed, ...exit[2].flatMap(value => value instanceof Array && value[0] === 'ref' ? [value[1]] : [])] : passed]
+                exit[0] === 'break' ? [...passed, ...exit[2].flatMap(value => value instanceof Array && value[0] === 'ref' ? [value[1]] : [])] : passed, folds, uses]
         }
         if (node[0] === 'function') {
-            // a group's member takes a peer as the peer's own binding: that capture holds nothing new
+            // A group's member takes a peer as the peer's own binding.
             return [[...values, ...node[1].captures.flatMap(capture => structurallySame(capture.value, ref(capture.binding)) ? []
-                : [/** @type {const} */ ([capture.binding, capture.value])])], [...functions, node[1]], passed]
+                : [/** @type {const} */ ([capture.binding, capture.value])])], [...functions, node[1]], passed, folds, uses]
         }
-        return [values, functions, node[0] === '()' ? [...passed, ...node[2].flatMap(item => item instanceof Array && item[0] === 'ref' ? [item[1]] : [])] : passed]
+        if (node[0] === 'ref') { return [values, functions, passed, folds, mapSet(uses, node[1], (mapGet(uses, node[1]) ?? 0) + 1)] }
+        if (node[0] === 'tryFold') { return [values, functions, passed, [...folds, node], uses] }
+        return [values, functions, node[0] === '()' ? [...passed, ...node[2].flatMap(item => item instanceof Array && item[0] === 'ref' ? [item[1]] : [])] : passed, folds, uses]
     }), nothing)
+
+/** Which references a fold consumes when its adapters are inlined. Shared
+ * aliases contribute their outgoing reference once. Other readers keep the
+ * original callback and its local binding identities in their own function.
+ * @type {(holds: _Facts['holds'], fold: _TryFold<Value>) => readonly (readonly ['ref', BindingId])[]}
+ */
+const callbackRefs = (holds, fold) => {
+    /** @type {readonly (readonly ['ref', BindingId])[]} */
+    let references = []
+    for (const operand of [fold[1], fold[2]]) {
+        const wrapper = held(holds, operand)
+        for (const root of [operand, ...wrapper instanceof Array && wrapper[0] === 'function' ? wrapper[1].captures.map(c => c.value) : []]) {
+            let value = root
+            while (value instanceof Array && value[0] === 'ref' && mapHas(holds, value[1]) && !references.includes(value)) {
+                references = [...references, value]
+                value = mapGet(holds, value[1])
+            }
+        }
+    }
+    return references
+}
 
 /**
  * What a tree's bindings hold, the functions it makes included, and the
@@ -219,14 +269,29 @@ const factsOf = root => {
     let values = /** @type {_Facts['holds']} */ (empty)
     /** @type {readonly BindingId[]} */
     let handed = []
+    /** @type {readonly _TryFold<Value>[]} */
+    let folds = []
+    let uses = /** @type {(typeof nothing)[4]} */ (empty)
     while (pending.length !== 0) {
         const [block, ...rest] = pending
-        const [own, functions, passed] = found(block)
+        const [own, functions, passed, bodyFolds, bodyUses] = found(block)
         values = own.reduce((values, [id, value]) => mapSet(values, id, value), values)
         handed = [...handed, ...passed]
+        folds = [...folds, ...bodyFolds]
+        uses = mapEntries(bodyUses).reduce((counts, [id, count]) => mapSet(counts, id, (mapGet(counts, id) ?? 0) + count), uses)
         pending = [...functions.map(fn => fn.body), ...rest]
     }
     let passed = /** @type {_Facts['passed']} */ (empty)
+    let privateFolds = /** @type {_Facts['privateFolds']} */ (empty)
+    const counts = uses
+    for (const fold of folds) {
+        const refs = callbackRefs(values, fold)
+        if (refs.every(([, id]) => mapGet(counts, id) === refs.filter(([, other]) => id === other).length)) {
+            privateFolds = mapSet(privateFolds, fold, true)
+            const seed = fold[4]
+            handed = [...handed, ...refs.map(([, id]) => id), ...seed instanceof Array && seed[0] === 'ref' ? [seed[1]] : []]
+        }
+    }
     for (const id of handed) {
         /** @type {Value} */
         let current = ref(id)
@@ -235,7 +300,7 @@ const factsOf = root => {
             current = mapGet(values, current[1])
         }
     }
-    return { holds: values, passed }
+    return { holds: values, passed, privateFolds }
 }
 
 /**
@@ -244,17 +309,16 @@ const factsOf = root => {
  * helper's state at entry. Bindings the pass makes are numbered after the
  * tree's own.
  *
- * @type {(block: Block) => Block}
+ * @type {(block: Block, facts: _Facts, inherited: _Facts['passed']) => Block}
  */
-export const _sourceForOf = block => {
-    const { holds, passed } = factsOf(block)
+const pass = (block, { holds, passed, privateFolds }, inherited) => {
     const dissolve = dissolved(holds)
     /** Whether a binding held a call's argument that nothing reads now. @type {(id: BindingId, scope: Block) => boolean} */
-    const spent = (id, scope) => mapHas(passed, id) && reads(id)(scope) === 0
+    const spent = (id, scope) => (mapHas(passed, id) || mapHas(inherited, id)) && reads(id)(scope) === 0
     /** @type {(block: Block, index: number) => Task<Result<Block, string>>} */
     const each = (block, index) => call(() => {
         if (index === block.statements.length) {
-            const read = block.statements.filter(statement => statement[0] !== 'define' || !spent(statement[1], block))
+            const read = block.statements.filter(statement => statement[0] !== 'define' || !inert(statement[2]) || !spent(statement[1], block))
             return done(ok(read.length === block.statements.length ? block : { statements: read, exit: block.exit }))
         }
         const helper = helperOf(holds)(block.statements[Number(index)])
@@ -264,7 +328,37 @@ export const _sourceForOf = block => {
         })
     })
     /** @type {(value: Value) => Task<Result<Value, string>>} */
-    const released = value => done(ok(value instanceof Array && value[0] === 'function' && value[1].captures.some(capture => spent(capture.binding, value[1].body))
-        ? ['function', { ...value[1], captures: value[1].captures.filter(capture => !spent(capture.binding, value[1].body)) }] : value))
-    return unwrap(runFrom(rebuild({ value: released, statement: statement => done(ok(statement)), block: block => each(block, 0) })(block), after(block))[0])
+    const released = value => done(ok(value instanceof Array && value[0] === 'function' && value[1].captures.some(capture => inert(capture.value) && spent(capture.binding, value[1].body))
+        ? ['function', { ...value[1], captures: value[1].captures.filter(capture => !(inert(capture.value) && spent(capture.binding, value[1].body))) }] : value))
+    /** @type {(block: Block) => Task<Result<Block, string>>} */
+    const atSites = block => {
+        /** @type {readonly Value[]} */
+        const operands = [...block.statements.map(s => s[0] === 'define' && s[3] === 'required' ? s[2] : undefined), exitValues(block.exit)[0]]
+        const sites = operands.flatMap((value, place) => {
+            const fold = firstFold(value)
+            return fold === null || !mapHas(privateFolds, fold) ? [] : [/** @type {const} */ ([fold, place])]
+        })
+        /** @type {(k: number) => Task<Result<Block, string>>} */
+        const attempt = k => k === sites.length ? each(block, 0) : bind(fresh(0), first => {
+            const [fold, place] = sites[Number(k)]
+            const made = folded(holds, block, place, fold, first)
+            return made === null ? call(() => attempt(k + 1)) : bind(fresh(after(made) - first), () => each(made, 0))
+        })
+        return attempt(0)
+    }
+    return unwrap(runFrom(rebuild({ value: released, statement: statement => done(ok(statement)), block: atSites })(block), after(block))[0])
+
+}
+
+/** The recovered loops of a source block, including loops exposed by inlining a callback. @type {(block: Block) => Block} */
+export const _sourceForOf = block => {
+    let facts = factsOf(block)
+    const { passed } = facts
+    let current = block
+    while (true) {
+        const result = pass(current, facts, passed)
+        if (result === current) { return result }
+        current = result
+        facts = factsOf(result)
+    }
 }

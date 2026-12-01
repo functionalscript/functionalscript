@@ -215,6 +215,16 @@ export const proof = {
         assertEq(expression(['in', 'a-b', ['<', 1, 2]]), '"a-b" in (1<2)')
         assertEq(expression(['in', 'x', ['+', 1, 2]]), '"x" in 1+2')
     },
+    tryFoldExpression: () => {
+        const block = yielding(['tryFold', ['Object.is'], ['Math.abs'], ['array', []], -2])
+        const value = stringify(block, 'expression')
+        const marked = render(block, 'expression')
+        assertEq(untagged(marked), value)
+        assertEq(disagreement(withNames(assertOk(fromTagged(marked)))), null)
+        assert(value.includes('for(const item of '))
+        const graph = _defaultExport(unresolved(assertOk(parse('/fold.f.js')(`export default ${value};`))).edag)
+        assertStructurallySame(graph, ['tryFold', ['Object.is'], ['Math.abs'], ['[]', []], -2])
+    },
     expressionBoundaryGrouping: () => {
         assertEq(expression(['()', ['Object.is'], [1, 1]]), 'Object.is(1,1)')
         assertEq(expression(['()', ['slice'], ['abc', 1, 2]]), '(($0,$1,$2)=>$0.slice($1,$2))("abc",1,2)')

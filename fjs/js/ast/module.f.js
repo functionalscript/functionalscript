@@ -11,6 +11,7 @@
  */
 
 import { concat, next, reverse } from '../../types/list/module.f.js'
+import { identity } from '../../types/function/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { empty as noPositions, mapGet, mapSet } from '../../types/map/module.f.js'
 import { fromValues, values as setValues } from '../../types/set/module.f.js'
@@ -173,6 +174,7 @@ export const mapOperator = map => operator => {
         }
         case 'instanceof': { return ['instanceof', map(operator[1], 0), operator[2]] }
         case 'in': { return ['in', operator[1], map(operator[2], 0)] }
+        case 'tryFold': { return ['tryFold', map(operator[1], 0), map(operator[2], 1), map(operator[3], 2), map(operator[4], 3)] }
         case '?:': { return ['?:', map(operator[1], 0), map(operator[2], 1), map(operator[3], 2)] }
         case '+':
         case '-': { return operator.length === 2 ? [operator[0], map(operator[1], 0)] : [operator[0], map(operator[1], 0), map(operator[2], 1)] }
@@ -234,6 +236,7 @@ export const operatorOperands = operator => {
         case '?.()': { return [operator[1], ...operator[2].map(operand), ...(operator.length === 4 ? continuation(operator[3]) : [])] }
         case 'instanceof': { return [operator[1]] }
         case 'in': { return [operator[2]] }
+        case 'tryFold': { return [operator[1], operator[2], operator[3], operator[4]] }
         case '?:': { return [operator[1], operator[2], operator[3]] }
         case '+':
         case '-': { return operator.length === 2 ? [operator[1]] : [operator[1], operator[2]] }
@@ -270,3 +273,21 @@ export const unskipped = operator => {
     }
     return count
 }
+
+/**
+ * Shared spelling of the internal fold. The parser recognizes this exact
+ * function and the marked printer tags its keywords and array indices.
+ * @type {(keyword: (word: string) => string, number: (index: string) => string) => string}
+ */
+export const tryFoldSourceWith = (keyword, number) => [
+    '(step,complete,source,initial)=>{',
+    `${keyword('let')} state=initial;`,
+    `${keyword('for')}(${keyword('const')} item of (source ${keyword('instanceof')} Array?source:[...source])){`,
+    `${keyword('const')} iteration=step(item,state);`,
+    `${keyword('if')}(iteration[${number('0')}]){${keyword('return')} iteration[${number('1')}];}`,
+    `state=iteration[${number('1')}];`,
+    `}${keyword('return')} complete(state);}`,
+].join('')
+
+/** JavaScript template recognized by the parser. */
+export const tryFoldSource = tryFoldSourceWith(identity, identity)
