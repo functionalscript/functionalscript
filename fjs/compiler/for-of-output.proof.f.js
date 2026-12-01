@@ -37,6 +37,13 @@ export const proof = /** @type {const} */ ({
                 'export default ($0)=>{let $1=0;for(const $2 of $0){for(const $3 of $2){$1=$1+$3;}}return $1;};'],
             ['export default f => { let t = 0; for (const x of f()) { t = t + x } return t }',
                 'export default ($0)=>{const $1=$0();let $2=0;for(const $3 of $1){$2=$2+$3;}return $2;};'],
+            // a `continue` closes each arm of its round
+            ['export default xs => { let t = 0; for (const x of xs) { if (x < 0) { continue } t = t + x } return t }',
+                'export default ($0)=>{let $1=0;for(const $2 of $0){if($2<0){continue;}$1=$1+$2;continue;}return $1;};'],
+            ['export default xs => { let t = 0; let u = 0; for (const x of xs) { if (x < 0) { u = u + 1; continue } if (x > 9) { continue } t = t + x } return [t, u] }',
+                'export default ($0)=>{let $1=0;let $2=0;for(const $3 of $0){if($3<0){$2=$2+1;continue;}if($3>9){continue;}$1=$1+$3;continue;}return [$1,$2];};'],
+            ['export default xs => { let t = 0; for (const ys of xs) { if (ys.length === 0) { continue } for (const y of ys) { if (y < 0) { continue } t = t + y } } return t }',
+                'export default ($0)=>{let $1=0;for(const $2 of $0){if($2.length===0){continue;}for(const $3 of $2){if($3<0){continue;}$1=$1+$3;continue;}continue;}return $1;};'],
         ])) {
             assertEq(fjsRoundTrip(source), expected)
             assertEq(compiled(source), expected)
@@ -58,6 +65,7 @@ export const proof = /** @type {const} */ ({
             ['const f = xs => { let fs = []; for (const x of xs) { fs = [...fs, () => x] } return fs }; export default [f([4, 5])[0](), f([4, 5])[1]()]', '[4,5]'],
             ['const f = xs => { let t = 0; for (const [a, b] of xs) { t = t + a * b } return t }; export default f([[1, 2], [3, 4]])', '14'],
             ['let s = 0; for (const x of [1, 2, 3]) { s = s + x } export default s', '6'],
+            ['const f = xs => { let t = 0; let u = 0; for (const x of xs) { if (x < 0) { u = u + 1; continue } if (x > 9) { continue } t = t + x } return [t, u] }; export default f([1, -2, 30, 4, -5])', '[5,2]'],
         ])) {
             assertEq(compileSource(source)('output.json'), expected)
             assertEq(compileSource(graphSource(source)('output.f.js'))('output.json'), expected)
@@ -69,15 +77,15 @@ export const proof = /** @type {const} */ ({
         for (const output of [fjsSettles(source), compiled(source)]) { assert(output.includes('for(const ') && output.includes('while('), output) }
     },
     // A constant array's length is precomputed out of the loop's test, and
-    // a body with an exit of its own has more than one end: both keep
-    // the helper.
+    // a body with a `break` or a `return` leaves its loop: both keep the
+    // helper.
     unrecovered: () => {
         const constant = 'export default k => { let t = 0; for (const x of [1, 2, 3]) { t = t + x * k } return t }'
         assertEq(fjsRoundTrip(constant), 'export default ($0)=>{const $1=[1,2,3];let $2=0;for(const $3 of $1){$2=$2+$3*$0;}return $2;};')
         const folded = compileSource(constant)('output.f.js')
         assert(helper(folded) && folded.includes('<3;'), folded)
         assert(helper(compiled(folded)))
-        for (const exit of ['continue', 'break', 'return 7']) {
+        for (const exit of ['break', 'return 7']) {
             const source = `export default xs => { let t = 0; for (const x of xs) { if (x < 0) { ${exit} } t = t + x } return t }`
             assert(helper(fjsRoundTrip(source)))
             assert(helper(compiled(source)))

@@ -6,7 +6,7 @@
  */
 
 import { assert, assertEq, assertNotNullish, assertStructurallySame } from '../../../../asserts/module.f.js'
-import { forOfLoopOf, round } from './module.f.js'
+import { ends, forOfLoopOf, mapEnds, round } from './module.f.js'
 
 const given = 0
 const items = 1
@@ -65,6 +65,15 @@ const bodied = body => blockOf({ ...loop, body })
 
 /** The loop with another round. @type {(statements: readonly Statement[], next?: readonly Value[]) => Block} */
 const rounded = (statements, next) => blockOf(loopOf(statements, next))
+
+/** A decision between two arms. @type {(then: Block, otherwise: Block) => Statement} */
+const whether = (then, otherwise) => ['if', [], ['<', access, 0], then, otherwise]
+
+/** A block that is a decision alone. @type {(then: Block, otherwise: Block) => Block} */
+const decided = (then, otherwise) => ({ statements: [whether(then, otherwise)], exit: ['yield', []] })
+
+/** The loop with a round that ends at each arm of a decision. @type {(statements: readonly Statement[], then: Block, otherwise: Block) => Block} */
+const deciding = (statements, then, otherwise) => bodied({ statements: [['if', [], test, { statements: [...statements, whether(then, otherwise)], exit: ['yield', []] }, stop]], exit: ['yield', []] })
 
 export const proof = /** @type {const} */ ({
     // The item is read in place, or named by a definition of the round.
@@ -132,13 +141,62 @@ export const proof = /** @type {const} */ ({
             assertEq(forOfLoopOf(refused, 0), null)
         }
     },
-    // A round ends at its end alone, and reads the array and the count
-    // by its item alone.
+    // A round that is a decision of its ends: each arm continues with the
+    // next count and every variable's next value, and is answered
+    // continuing with the values alone.
+    decision: () => {
+        /** @type {Block} */
+        const skipped = { statements: [], exit: ['continue', target, [advance, ref(total)]] }
+        /** @type {Block} */
+        const added = { statements: adding, exit: ['continue', target, [advance, ref(sum)]] }
+        const made = assertNotNullish(forOfLoopOf(deciding([], skipped, added), 0))
+        assertStructurallySame(made.variables, [total])
+        assertStructurallySame(round(made, item), { statements: [['if', [], ['<', ref(item), 0],
+            { statements: [], exit: ['continue', target, [ref(total)]] },
+            { statements: [['define', sum, ['+', ref(total), ref(item)], 'required']], exit: ['continue', target, [ref(sum)]] }]], exit: ['yield', []] })
+        // an arm may be a decision in turn, and may end by no `continue`
+        /** @type {Block} */
+        const failing = { statements: [], exit: ['throw', 1] }
+        const deep = assertNotNullish(forOfLoopOf(deciding([], decided(skipped, added), failing), 0))
+        assertEq(ends(target)(deep.body).length, 2)
+        assertEq(ends(target)(assertNotNullish(forOfLoopOf(deciding([], failing, added), 0)).body).length, 1)
+        for (const refused of [
+            // no end, or an end that is not one
+            deciding([], failing, failing),
+            deciding([], { statements: [], exit: ['break', target, [ref(total)]] }, added),
+            deciding([], { statements: [], exit: ['return', owner, 1] }, added),
+            deciding([], { statements: [], exit: ['continue', target, [0, ref(total)]] }, added),
+            deciding([], { statements: [], exit: ['continue', target, [advance]] }, added),
+            // a variable no end changes, and a value an end makes where it hands it on
+            deciding([], skipped, skipped),
+            deciding([], skipped, { statements: [], exit: ['continue', target, [advance, ['+', ref(total), access]]] }),
+            // a `continue` that closes no arm: before a statement, under results, in a value, in a loop
+            rounded([...adding, whether(skipped, { statements: [], exit: ['yield', []] })]),
+            deciding([['if', [other], true, skipped, { statements: [], exit: ['yield', [1]] }]], skipped, added),
+            deciding([['define', other, ['if', true, skipped, { statements: [], exit: ['yield', [1]] }], 'required']], skipped, added),
+            deciding([['loop', { target: outer, parameters: [], initial: [], results: [], body: skipped }]], skipped, added),
+        ]) {
+            assertEq(forOfLoopOf(refused, 0), null)
+        }
+    },
+    // The ends of a round are found arm by arm, and each is handed what
+    // it continues with.
+    ends: () => {
+        /** @type {(value: Value) => Block} */
+        const again = value => ({ statements: [], exit: ['continue', target, [value]] })
+        const nested = decided(again(1), decided(again(2), { statements: [], exit: ['continue', outer, [3]] }))
+        assertStructurallySame(ends(target)(nested), [again(1), again(2)])
+        assertStructurallySame(ends(target)(again(1)), [again(1)])
+        assertStructurallySame(ends(target)({ statements: [], exit: ['yield', []] }), [])
+        assertStructurallySame(ends(target)({ ...nested, exit: ['yield', [1]] }), [])
+        assertStructurallySame(ends(target)(mapEnds(target, ([value]) => [value, 0])(nested)).map(end => end.exit[2]), [[1, 0], [2, 0]])
+    },
+    // A round with one end reads the array and the count by its item
+    // alone, and nothing else leaves it.
     round: () => {
         for (const refused of [
             rounded([...adding, ['if', [], true, { statements: [], exit: ['return', owner, 1] }, { statements: [], exit: ['yield', []] }]]),
             rounded([...adding, ['if', [], true, { statements: [], exit: ['break', outer, []] }, { statements: [], exit: ['yield', []] }]]),
-            rounded([...adding, ['if', [], true, { statements: [], exit: ['continue', target, [advance, 1]] }, { statements: [], exit: ['yield', []] }]]),
             rounded([['define', sum, ['+', ref(cursor), access], 'required']]),
             rounded([['define', sum, ['+', ref(items), access], 'required']]),
             rounded(adding, [ref(total)]),

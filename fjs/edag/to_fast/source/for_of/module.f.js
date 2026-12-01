@@ -19,7 +19,7 @@
 
 import { isSpread, operatorOperands, unskipped } from '../../../../js/ast/module.f.js'
 import { countNodes, exitValues, foldNodes, mapValues, reads, rebuild } from '../../../../js/ast/control/module.f.js'
-import { forOfLoopOf } from '../../../../js/ast/loop/for_of/module.f.js'
+import { ends, forOfLoopOf, mapEnds } from '../../../../js/ast/loop/for_of/module.f.js'
 import { bind, call, done, fresh, runFrom } from '../../../../js/ast/task/module.f.js'
 import { after } from '../../../../js/ast/unique/module.f.js'
 import { generate } from '../../../../types/array/generate/module.f.js'
@@ -49,14 +49,20 @@ const held = (values, value) => {
     return current
 }
 
+/** The state an end continues with, out of the array it is written in. @type {(values: readonly Value[]) => readonly Value[]} */
+const unpacked = values => {
+    const [state] = values
+    return values.length === 1 && state instanceof Array && state[0] === 'array' && !state[1].some(isSpread) ? /** @type {readonly Value[]} */ (state[1]) : values
+}
+
 /**
  * The loop a defined helper is, or null: a function of one state array
  * whose body is one loop over that array and the return of its result. A
  * round reads the state by position alone, each position once, and ends by
- * continuing with an array of the next state or by breaking with an array
- * of the variables, written there or, having no variable to hold, held
- * by what the round names. Captures hold established values, which the
- * loop's statements read in their place.
+ * continuing with an array of the next state, at each of its ends, or by
+ * breaking with an array of the variables, written there or, having no
+ * variable to hold, held by what the round names. Captures hold
+ * established values, which the loop's statements read in their place.
  *
  * @type {(holds: _Facts['holds']) => (statement: Statement) => _Helper | null}
  */
@@ -73,9 +79,6 @@ const helperOf = holds => statement => {
     const result = loop.results[0]
     const branch = body.statements.at(-1)
     if (state === undefined || result === undefined || branch === undefined || branch[0] !== 'if') { return null }
-    const { statements, exit } = branch[3]
-    const next = exit[0] === 'continue' && exit[1] === target ? exit[2][0] : null
-    if (!(next instanceof Array) || next[0] !== 'array' || next[1].some(isSpread)) { return null }
     const projections = body.statements.slice(0, -1)
     const names = generate(projections.length, k => projections.flatMap(projection =>
         projection[0] === 'define' && structurallySame(projection, ['define', projection[1], ['.', ref(state), k], 'required']) ? [projection[1]] : []))
@@ -94,10 +97,9 @@ const helperOf = holds => statement => {
     if (!structurallySame(fn, expected) || branch[4].exit[1] !== target || names.some(found => found.length !== 1)
         || !structurallySame(exitValues(answer).map(value => held(holds, value)), [['array', variables.map(ref)]])
         || reads(state)(body) !== projections.length || !fn.captures.every(capture => established(capture.value))) { return null }
-    const round = inline({ statements, exit: ['yield', /** @type {readonly Value[]} */ (next[1])] })
     return {
         id: statement[1], target, test: exitValues(inline({ statements: [], exit: ['yield', [branch[2]]] }).exit)[0],
-        cursor, variables, statements: round.statements, next: exitValues(round.exit),
+        cursor, variables, round: mapEnds(target, unpacked)(inline(branch[3])),
     }
 }
 
@@ -134,7 +136,7 @@ const callOf = (id, value) => {
  *
  * @type {(values: _Facts['holds']) => (block: Block, index: number, helper: _Helper, first: BindingId) => Block | null}
  */
-const dissolved = values => (block, index, { id, target, test, cursor, variables, statements, next }, first) => {
+const dissolved = values => (block, index, { id, target, test, cursor, variables, round }, first) => {
     const rest = without(block, index)
     const calls = [...rest.statements.map(statement => statement[0] === 'define' && statement[3] === 'required' ? callOf(id, statement[2]) : null),
         exitValues(rest.exit).reduce(/** @type {(found: ReturnType<typeof callOf>, value: Value) => ReturnType<typeof callOf>} */ ((found, value) => found ?? callOf(id, value)), null)]
@@ -158,16 +160,16 @@ const dissolved = values => (block, index, { id, target, test, cursor, variables
     // a definition that only names a result is that result
     const aliases = rest.statements.flatMap(statement => statement[0] === 'define' && statement[3] === 'required' && answered(statement[2]) !== -1
         ? [/** @type {const} */ ([answered(statement[2]), statement[1]])] : [])
-    const changed = variables.map((variable, k) => !structurallySame(next[Number(k + 1)], ref(variable)))
+    const changed = variables.map((variable, k) => ends(target)(round).some(end => !structurallySame(exitValues(end.exit)[Number(k + 1)], ref(variable))))
     /** @type {<T>(items: readonly T[]) => readonly T[]} */
     const kept = items => items.filter((_, k) => changed[Number(k)])
     const results = generate(variables.length, k => changed[Number(k)] ? aliases.find(([variable]) => variable === k)?.[1] ?? first + k : first + k)
     const outcome = variables.map((variable, k) => changed[Number(k)] ? ref(results[Number(k)]) : established(initial[Number(k)]) ? initial[Number(k)] : ref(variable))
-    const round = substituted(variables, variables.map((variable, k) => changed[Number(k)] ? ref(variable) : outcome[Number(k)]))(
-        { statements, exit: ['continue', target, [next[0], ...kept(next.slice(1))]] })
+    const counted = mapEnds(target, next => [...next.slice(0, 1), ...kept(next.slice(1))])(
+        substituted(variables, variables.map((variable, k) => changed[Number(k)] ? ref(variable) : outcome[Number(k)]))(round))
     /** @type {Statement} */
     const loop = ['loop', { target, parameters: [cursor, ...kept(variables)], initial: [zero, ...kept(initial)], results: kept(results), body: {
-        statements: [['if', [], test, round, { statements: [], exit: ['break', target, kept(variables).map(ref)] }]],
+        statements: [['if', [], test, counted, { statements: [], exit: ['break', target, kept(variables).map(ref)] }]],
         exit: ['yield', []],
     } }]
     const constants = variables.flatMap((variable, k) => changed[Number(k)] || established(initial[Number(k)]) ? []

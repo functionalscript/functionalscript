@@ -36,6 +36,12 @@ export type _Loop = {
     readonly results: readonly BindingId[]
     /** A source-only packed continuation establishes one complete input vector. */
     readonly packed: boolean
+    /**
+     * The variables of a `for…of` round, whose slots the parameters are: a
+     * `continue` writes each one it changes, and an `if` no arm of which
+     * completes is followed by its second arm.
+     */
+    readonly round?: readonly BindingId[]
 }
 
 export type _Context = {

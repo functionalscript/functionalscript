@@ -157,14 +157,14 @@ evaluation. No new EDAG operation is introduced.
 
 A `for…of` loop lowers to the same loop operations, over a guard that
 answers an array, and reaches the writers as a helper like any other loop.
-Source output alone reads the helper back: where a round ends at its end
-and nowhere else, [the helper dissolves](../edag/to_fast/source/for_of/module.f.js)
+Source output alone reads the helper back: where a round ends at its end,
+or at a `continue` that closes each arm of it, [the helper dissolves](../edag/to_fast/source/for_of/module.f.js)
 into the guard and its loop, which [preparation](../js/ast/prepare/README.md#forof-statements)
 turns into slots and one `for…of` statement. Core FAST, the graph and
 every other target are unchanged. The [writer's proofs](serializer/for_of.proof.f.js)
 pin each text with the table it reads back to; the
 [command's](for-of-output.proof.f.js) pin both of its routes to the writer.
-A body with an exit of its own [keeps its helper](../js/ast/prepare/todo/for-of-exits.md).
+A body with a `break` or a `return` [keeps its helper](../js/ast/prepare/todo/for-of-exits.md).
 
 Labels, the remaining iteration syntax of [`for`](../../spec/todo/3270-for.md),
 mutual-recursion elimination, general trampolining, a general CFG, global liveness

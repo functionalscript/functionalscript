@@ -10,7 +10,7 @@ import { checked, identityAnalysis } from '../../../analysis/module.f.js'
 import { fromAnalysis } from '../../module.f.js'
 import { _sourceLoops } from '../loops/module.f.js'
 import { _sourceGraph } from '../loops/proof.f.js'
-import { forOfLoopOf } from '../../../../js/ast/loop/for_of/module.f.js'
+import { ends, forOfLoopOf } from '../../../../js/ast/loop/for_of/module.f.js'
 import { collisions } from '../../../../js/ast/unique/module.f.js'
 import { _sourceForOf } from './module.f.js'
 
@@ -26,6 +26,8 @@ const total = 8
 const sum = 9
 const other = 10
 const kept = 11
+/** @type {number} */
+const more = 12
 const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
 const owner = /** @type {const} */ ({ kind: 'function', index: 1 })
 const outer = /** @type {const} */ ({ kind: 'function', index: 2 })
@@ -203,6 +205,33 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(defined.statements[0], define(other, array([])))
         assertStructurallySame(defined.exit, ['yield', [array([ref(loopOf(defined, 1).results[0]), ref(other)])]])
     },
+    // A round that is a decision of its ends dissolves with each of them:
+    // a variable one end changes is one, and a variable no end changes is
+    // read as its value at entry.
+    decision: () => {
+        /** @type {(next: readonly Value[], statements?: readonly Statement[]) => Block} */
+        const arm = (next, statements = []) => ({ statements, exit: ['continue', target, [array(next)]] })
+        /** @type {(then: Block, otherwise: Block) => Partial<typeof whole>} */
+        const deciding = (then, otherwise) => ({ round: [['if', [], ['<', access, 0], then, otherwise]], next: ['yield', []] })
+        const made = _sourceForOf(blockOf(deciding(arm([advance, ref(total)]), arm([advance, ref(sum)], whole.round))))
+        assertEq(made.statements.length, 2)
+        const loop = loopOf(made)
+        assertStructurallySame(loop.variables, [total])
+        assertStructurallySame(ends(target)(loop.body).map(end => end.exit), [['continue', target, [ref(total)]], ['continue', target, [ref(sum)]]])
+        assertStructurallySame(made.exit, ['yield', [ref(loop.results[0])]])
+        const read = _sourceForOf(blockOf({
+            ...deciding(arm([advance, ref(total), ref(other)]), arm([advance, ref(more), ref(other)], [...whole.round, define(more, ['+', ref(sum), ref(other)])])),
+            projections: [...whole.projections, define(other, ['.', ref(state), 2])], stop: ['break', target, [array([ref(total), ref(other)])]],
+            argument: array([0, 0, ref(given)]), use: call => ({ statements: [define(kept, call)], exit: ['yield', [array([['.', ref(kept), 0], ['.', ref(kept), 1]])]] }),
+        }))
+        const left = loopOf(read)
+        assertStructurallySame(left.variables, [total])
+        assertStructurallySame(ends(target)(left.body).map(end => [end.statements.at(-1), end.exit]),
+            [[undefined, ['continue', target, [ref(total)]]], [define(more, ['+', ref(sum), ref(given)]), ['continue', target, [ref(more)]]]])
+        assertStructurallySame(read.exit, ['yield', [array([ref(left.results[0]), ref(given)])]])
+        // an arm that leaves the loop keeps the helper
+        stays(blockOf(deciding({ statements: [], exit: ['break', target, [array([ref(total)])]] }, arm([advance, ref(sum)], whole.round))))
+    },
     // A helper is one loop over one state array, each position read once.
     helper: () => {
         const [first, second] = whole.projections
@@ -217,6 +246,7 @@ export const proof = /** @type {const} */ ({
             { next: ['continue', { kind: 'loop', index: 0 }, [array([advance, ref(sum)])]] },
             { next: ['continue', target, [ref(sum)]] },
             { next: ['continue', target, [array([advance, ['...', ref(sum)]])]] },
+            { next: ['continue', target, [array([advance]), ref(sum)]] },
             { stop: ['break', { kind: 'loop', index: 0 }, [array([ref(total)])]] },
             { stop: ['break', target, [ref(total)]] },
             { projections: [] },
@@ -278,7 +308,9 @@ export const proof = /** @type {const} */ ({
         assertEq(loopOf(top, 1).variables.length, 1)
         const under = exported('export default (xs, n) => { let t = 0; let i = 0; while (i < n) { for (const x of xs) { t = t + x } i = i + 1 } return t }')
         assertEq(under.statements.length, 1)
-        for (const exit of ['continue', 'break', 'return 7']) {
+        const skipping = loopOf(exported('export default xs => { let t = 0; for (const x of xs) { if (x < 0) { continue } t = t + x } return t }'))
+        assertEq(ends(skipping.target)(skipping.body).length, 2)
+        for (const exit of ['break', 'return 7']) {
             const left = exported(`export default xs => { let t = 0; for (const x of xs) { if (x < 0) { ${exit} } t = t + x } return t }`)
             assertEq(left.statements.some(statement => statement[0] === 'loop'), false)
         }

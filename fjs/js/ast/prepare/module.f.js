@@ -28,8 +28,8 @@
 import { isSpread, mapOperator, operatorOperands } from '../module.f.js'
 import { scalarLoopOf } from '../loop/module.f.js'
 import { branchingPlainLoopOf, plainLoopOf } from '../loop/plain/module.f.js'
-import { forOfLoopOf, round } from '../loop/for_of/module.f.js'
-import { countNodes, exitValues, reads } from '../control/module.f.js'
+import { ends, forOfLoopOf, round } from '../loop/for_of/module.f.js'
+import { countNodes, exitValues, reads, someBlock } from '../control/module.f.js'
 import { _expandObjectSpread, _expandSpread, liftValueReturns } from '../returns/module.f.js'
 import { bind, call, done, run } from '../task/module.f.js'
 import { assert, assertNotNullish } from '../../../asserts/module.f.js'
@@ -388,7 +388,11 @@ const statementTask = (prepareBlock, prepareValue, statement, context) => call((
     if (statement[0] === 'define') {
         if (statement[3] === 'lazy' && nonlocalValue(statement[2], context)) { throw ['unsupported FAST preparation', 'a nonlocal transfer in a lazy definition'] }
         return bind(prepareValue(statement[2], context), result => {
-            if (statement[3] === 'required') { return done({ value: [...result.statements, ['define', statement[1], result.value]], next: result.next }) }
+            if (statement[3] === 'required') {
+                // a variable's next value is written where it is made
+                const slot = context.slots.find(([id]) => id === statement[1])?.[1]
+                return done({ value: [...result.statements, slot === undefined ? ['define', statement[1], result.value] : ['write', slot, result.value]], next: result.next })
+            }
             const [valueSlot, doneSlot] = fresh(result.next, 2)
             return done({
                 value: [['memo', { binding: statement[1], valueSlot, doneSlot, initializer: withSlots({ statements: result.statements, exit: ['yield', [result.value]] }) }]],
@@ -565,21 +569,52 @@ const isRef = (value, id) => value instanceof Array && value[0] === 'ref' && val
 const captured = (id, root) => countNodes(node => node instanceof Array && node[0] === 'function'
     && node[1].captures.some(capture => reads(id)(capture.value) !== 0))(root) !== 0
 
+/** Whether a block defines lazily what reads a binding. @type {(id: BindingId) => (block: NormalBlock) => boolean} */
+const readLazily = id => ({ statements }) => statements.some(statement => statement[0] === 'define' && statement[3] === 'lazy' && reads(id)(statement[2]) !== 0)
+
+/**
+ * Where a block that ends a round writes each variable, and the binding
+ * that is the variable's next value there: a definition the round reads
+ * once, as that value, or the result of a `for…of` loop that takes the
+ * variable itself at entry and reads it nowhere else. A variable with no
+ * such statement is written after the block's statements, in order.
+ *
+ * @type {(block: NormalBlock, variables: readonly BindingId[], body: NormalBlock) => readonly { readonly index: number, readonly result: BindingId | null }[]}
+ */
+const placesOf = (block, variables, body) => exitValues(block.exit).map((value, k) => {
+    const { statements } = block
+    const once = value instanceof Array && value[0] === 'ref' && reads(value[1])(body) === 1 ? value[1] : null
+    const index = statements.findIndex((statement, index) => {
+        const counted = statement[0] === 'loop' ? forOfLoopOf(block, index - 1) : null
+        return statement[0] === 'define' ? statement[3] === 'required' && statement[1] === once
+            : counted !== null && once !== null && counted.results.some((result, j) => result === once
+                && isRef(counted.initial[Number(j)], variables[Number(k)])
+                && reads(variables[Number(k)])({ statements: [statement], exit: ['yield', [/** @type {NormalValue} */ (counted.initial[Number(j)])]] }) === 2)
+    })
+    return index === -1 ? { index: statements.length + k, result: null } : { index, result: once }
+})
+
+/** Whether a block reads a binding after `place`, its exit's values counted after its statements. @type {(id: BindingId, place: number, block: NormalBlock) => boolean} */
+const readAfter = (id, place, { statements, exit }) => statements.some((statement, index) => index > place && reads(id)({ statements: [statement], exit: ['yield', []] }) !== 0)
+    || exitValues(exit).some((value, other) => statements.length + other > place && reads(id)(value) !== 0)
+
 /**
  * A `for…of` loop as source spells it: a slot for each variable, then the
  * statement, whose rounds write the slots. `after` is what follows the
  * loop in its block.
  *
- * A round writes a variable where its next value is made, when the round
- * reads that value nowhere else: at a definition, which becomes the write,
- * or at a loop of the round that takes the variable at entry and answers
- * its next value, which then counts in the variable's own slot. The other
- * writes close the round, in order. A variable reads as its slot, unless
- * that would read a round's own write or let a function capture a
- * reassigned binding: where a function of the round captures it, a lazy
- * definition reads it or anything reads it after its write, the round
- * names it first. A result is its slot under the same condition: one a
- * later function captures is named after the loop.
+ * A round ends at its end, or at each `continue` of its own, and writes
+ * there the variables that end changes. It writes a variable where its
+ * next value is made, when the round reads that value nowhere else: at a
+ * definition of the ending block, which becomes the write, or at a loop
+ * of that block that takes the variable itself at entry and answers its
+ * next value, which then counts in the variable's own slot. The other
+ * writes close the block, in order, before its `continue`. A variable
+ * reads as its slot, unless that would read a round's own write or let a
+ * function capture a reassigned binding: where a function of the round
+ * captures it, a lazy definition reads it or anything reads it after its
+ * write, the round names it first. A result is its slot under the same
+ * condition: one a later function captures is named after the loop.
  *
  * @type {(prepareBlock: _BlockTask, prepareValue: _ValueTask, loop: ForOfLoop, after: NormalBlock, context: _Context) => _Task<_Statements>}
  */
@@ -587,41 +622,28 @@ const forOfTask = (prepareBlock, prepareValue, loop, after, context) => call(() 
     const { variables, results } = loop
     const item = loop.item ?? context.next
     const body = round(loop, item)
-    const { statements } = body
-    const next = exitValues(body.exit)
+    const ended = ends(loop.target)(body)
     const given = results.map(result => context.slots.find(([id]) => id === result)?.[1])
     const escaping = results.map(result => captured(result, after))
     const made = fresh(context.next + 1, escaping.filter(escapes => escapes).length)
     const slots = results.map((result, k) => given[Number(k)] ?? (escaping[Number(k)] ? made[Number(escaping.slice(0, k).filter(escapes => escapes).length)] : result))
-    const inner = statements.map((_, index) => forOfLoopOf(body, index - 1))
-    // where each variable is written, and the result of the loop that writes it
-    const places = next.map((value, k) => {
-        const once = value instanceof Array && value[0] === 'ref' && reads(value[1])(body) === 1 ? value[1] : null
-        const index = statements.findIndex((statement, index) => {
-            const counted = inner[Number(index)]
-            return statement[0] === 'define' ? statement[3] === 'required' && statement[1] === once
-                : counted !== null && counted !== undefined && once !== null && counted.results.some((result, j) => result === once
-                    && isRef(counted.initial[Number(j)], variables[Number(k)])
-                    && reads(variables[Number(k)])({ statements: [statement], exit: ['yield', [/** @type {NormalValue} */ (counted.initial[Number(j)])]] }) === 2)
-        })
-        return index === -1 ? { index: statements.length + k, result: null } : { index, result: once }
-    })
-    /** Whether a tree read at `position` reads a variable after its write. @type {(k: number) => (root: NormalValue | NormalBlock, position: number) => boolean} */
-    const late = k => (root, position) => position > places[Number(k)].index && reads(variables[Number(k)])(root) !== 0
+    // the blocks a round ends at, and where each writes each variable
+    const closing = ended.length === 0 ? [body] : ended
+    const places = closing.map(block => placesOf(block, variables, body))
     const direct = variables.map((variable, k) => !captured(variable, body)
-        && !statements.some((statement, index) => statement[0] === 'define' && statement[3] === 'lazy' && reads(variable)(statement[2]) !== 0
-            || late(k)({ statements: [statement], exit: ['yield', []] }, index))
-        && !next.some((value, other) => late(k)(value, statements.length + other)))
+        && !(ended.length === 0 ? readLazily(variable)(body) : someBlock(readLazily(variable))(body))
+        && !closing.some((block, at) => !isRef(exitValues(block.exit)[Number(k)], variable) && readAfter(variable, places[Number(at)][Number(k)].index, block)))
     return bind(values(prepareValue, [loop.source, ...loop.initial], { ...context, next: context.next + 1 + made.length }), entry => {
         const summary = flows(['block', body], context.flows)
         return bind(prepareBlock(body, {
             ...context, flows: summary, next: entry.next, yields: null,
+            loops: ended.length === 0 ? context.loops : [...context.loops, { target: loop.target, parameters: slots, results: [], packed: false, round: variables }],
             reads: [...context.reads, ...variables.flatMap((variable, k) => direct[Number(k)] ? [/** @type {const} */ ([variable, slots[Number(k)]])] : [])],
-            slots: places.flatMap(({ index, result }, k) => result !== null && statements[Number(index)][0] === 'loop' ? [/** @type {const} */ ([result, slots[Number(k)]])] : []),
+            slots: places.flatMap(written => written.flatMap(({ result }, k) => result === null ? [] : [/** @type {const} */ ([result, slots[Number(k)]])])),
         }), prepared => {
             const exit = prepared.value.exit
-            assert(exit[0] === 'yield' && exit[1].length === variables.length, 'a round yields every variable')
-            const last = exit[1]
+            assert(exit[0] !== 'yield' || ended.length !== 0 || exit[1].length === variables.length, 'a round yields every variable')
+            const last = exit[0] === 'yield' ? exit[1] : []
             return done({
                 value: [
                     ...entry.statements,
@@ -629,14 +651,10 @@ const forOfTask = (prepareBlock, prepareValue, loop, after, context) => call(() 
                     ['for-of', { target: loop.target, item, source: entry.value[0], body: {
                         statements: [
                             ...variables.flatMap((variable, k) => direct[Number(k)] ? [] : [/** @type {Statement} */ (['define', variable, ['ref', slots[Number(k)]]])]),
-                            ...prepared.value.statements.map(/** @returns {Statement} */ statement => {
-                                if (statement[0] !== 'define') { return statement }
-                                const k = places.findIndex(({ result }) => result === statement[1])
-                                return k === -1 ? statement : ['write', slots[Number(k)], statement[2]]
-                            }),
-                            ...last.flatMap((value, k) => places[Number(k)].result === null ? [/** @type {Statement} */ (['write', slots[Number(k)], value])] : []),
+                            ...prepared.value.statements,
+                            ...last.flatMap((value, k) => places[0][Number(k)].result === null ? [/** @type {Statement} */ (['write', slots[Number(k)], value])] : []),
                         ],
-                        exit: ['yield', []],
+                        exit: exit[0] === 'yield' ? ['yield', []] : exit,
                     } }],
                     ...results.flatMap((result, k) => given[Number(k)] === undefined && escaping[Number(k)] ? [/** @type {Statement} */ (['define', result, ['ref', slots[Number(k)]]])] : []),
                 ],
@@ -734,12 +752,45 @@ const exitValue = (prepareBlock, prepareValue, exit, context) => call(/** @retur
     }
     if (exit[0] === 'continue' || exit[0] === 'break') {
         const loop = assertNotNullish(context.loops.find(loop => loop.target === exit[1]), ['FAST transfer outside its loop', exit[1]])
+        const { round } = loop
+        if (round !== undefined) {
+            // a `for…of` round writes the variables an end changes where source does
+            return bind(values(prepareValue, exit[2], context), result => done({
+                value: {
+                    statements: [...result.statements, ...result.value.flatMap((value, k) => {
+                        const next = exit[2][Number(k)]
+                        const slot = loop.parameters[Number(k)]
+                        return isRef(next, round[Number(k)]) || context.slots.some(([id, written]) => written === slot && isRef(next, id)) ? []
+                            : [/** @type {Statement} */ (['write', slot, value])]
+                    })],
+                    exit: ['continue', exit[1]],
+                },
+                next: result.next,
+            }))
+        }
         const input = exit[0] === 'continue' && loop.packed ? /** @type {readonly NormalValue[]} */ ([['array', exit[2]]]) : exit[2]
         return bind(transfer(prepareValue, input, exit[0] === 'continue' ? loop.parameters : loop.results, context), result => done({ value: { statements: result.value, exit: [exit[0], exit[1]] }, next: result.next }))
     }
     return bind(prepareValue(exit[0] === 'return' ? exit[2] : exit[1], context), result =>
         done({ value: { statements: result.statements, exit: exit[0] === 'return' ? ['return', exit[1], result.value] : ['throw', result.value] }, next: result.next }))
 })
+
+/** @type {Block} */
+const nothing = { statements: [], exit: ['yield', []] }
+
+/**
+ * The block of statements whose last never completes. In a `for…of`
+ * round, an `if` neither arm of which completes is followed by what its
+ * second arm holds, as source follows an arm that ends in `continue`.
+ *
+ * @type {(statements: readonly Statement[], context: _Context) => Block}
+ */
+const closed = (statements, context) => {
+    const last = statements[Number(statements.length - 1)]
+    return context.loops.at(-1)?.round !== undefined && last[0] === 'if'
+        ? { statements: [...statements.slice(0, -1), ['if', last[1], last[2], nothing], ...last[3].statements], exit: last[3].exit }
+        : { statements, exit: ['yield', []] }
+}
 
 /** @type {(block: NormalBlock, context: _Context) => _Task<_Block>} */
 const prepareBlock = (block, context) => {
@@ -763,7 +814,7 @@ const prepareBlock = (block, context) => {
             next: result.next,
             memos: statement[0] === 'define' && statement[3] === 'lazy' ? [...current.memos, statement[1]] : current.memos,
         }, { head: previous, tail: result.value }) : done({
-            value: withSlots({ statements: [...toArray(previous), ...result.value], exit: ['yield', []] }), next: result.next,
+            value: withSlots(closed([...toArray(previous), ...result.value], current)), next: result.next,
         }))
     })
     return each(0, context, null)

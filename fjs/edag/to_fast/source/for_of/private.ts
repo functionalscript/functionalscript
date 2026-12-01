@@ -1,6 +1,6 @@
 /** What the recovery of a `for…of` loop reads of a tree. @module */
 
-import type { BindingId, LoopTarget, Statement, Value } from '../../../../js/ast/types.ts'
+import type { BindingId, Block, LoopTarget, Value } from '../../../../js/ast/types.ts'
 import type { PersistentMap } from '../../../../types/map/types.ts'
 
 /**
@@ -14,9 +14,8 @@ export type _Helper = {
     readonly test: Value
     readonly cursor: BindingId
     readonly variables: readonly BindingId[]
-    /** One round, and the state it continues with: the next count, then each variable's next value. */
-    readonly statements: readonly Statement[]
-    readonly next: readonly Value[]
+    /** One round, each end continuing with the next state: the next count, then each variable's next value. */
+    readonly round: Block
 }
 
 /** Each definition and capture of a tree by its binding, and the bindings a call or a break was handed or that hold one. */

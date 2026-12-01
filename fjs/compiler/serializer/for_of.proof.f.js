@@ -1,8 +1,9 @@
 /**
- * A source `for…of` loop whose body ends at its end alone is written as a
- * `for…of` loop. The text reads back to the table it was written from and
- * is written again as itself, and what it computes is what its source
- * computes. A loop the writer does not recover keeps the helper it had.
+ * A source `for…of` loop whose body ends at its end, or at a `continue`
+ * that closes an arm of it, is written as a `for…of` loop. The text reads
+ * back to the table it was written from and is written again as itself,
+ * and what it computes is what its source computes. A loop the writer
+ * does not recover keeps the helper it had.
  *
  * @import { Exp } from '../../edag/types.ts'
  * @import { ValueResult } from '../../edag/value/control/types.ts'
@@ -169,11 +170,78 @@ export const proof = /** @type {const} */ ({
             fails('xs=>{for(const x of xs){}return 1;}', application)
         }
     },
-    // A body with a `continue`, a `break` or a `return` keeps its helper.
-    exits: () => {
-        for (const exit of ['continue', 'break', 'return 7']) {
-            keeps(`export default xs=>{let t=0;for(const x of xs){if(x<0){${exit};}t=t+x;}return t;};`)
+    // A body with a `continue` ends each of its arms with one: the arm
+    // that skips, and what follows it.
+    continues: () => {
+        /** @type {string} */
+        const skip = 'xs=>{let t=0;for(const x of xs){if(x<0){continue;}t=t+x;}return t;}'
+        writes(`export default ${skip};`, 'export default ($0)=>{let $1=0;for(const $2 of $0){if($2<0){continue;}$1=$1+$2;continue;}return $1;};')
+        answers(skip, 'f([1,-2,3])', 4)
+        // the text is its own source, with or without the last `continue`, or with an `else`
+        for (const round of ['if(x<0){continue;}t=t+x;continue;', 'if(x<0){continue;}else{t=t+x;}', 'if(x<0){continue;}else{t=t+x;continue;}']) {
+            assertEq(written(`export default xs=>{let t=0;for(const x of xs){${round}}return t;};`), written(`export default ${skip};`))
         }
-        answers('xs=>{let t=0;for(const x of xs){if(x<0){continue;}t=t+x;}return t;}', 'f([1,-2,3])', 4)
+        writes('export default xs=>{let t=0;for(const x of xs){if(x<0){t=t-x;}else{continue;}}return t;};',
+            'export default ($0)=>{let $1=0;for(const $2 of $0){if($2<0){$1=$1-$2;continue;}continue;}return $1;};')
+        // no variable, and one a `continue` leaves as it is
+        writes('export default xs=>{for(const x of xs){if(x<0){continue;}}return 1;};', 'export default ($0)=>{for(const $1 of $0){if($1<0){continue;}continue;}return 1;};')
+        writes('export default xs=>{let t=0;let k=5;for(const x of xs){if(x<k){continue;}t=t+x;}return [t,k];};',
+            'export default ($0)=>{let $1=0;for(const $2 of $0){if($2<5){continue;}$1=$1+$2;continue;}return [$1,5];};')
+        // several, and each after the writes of its arm
+        writes('export default xs=>{let t=0;for(const x of xs){if(x<0){continue;}if(x>9){continue;}t=t+x;}return t;};',
+            'export default ($0)=>{let $1=0;for(const $2 of $0){if($2<0){continue;}if($2>9){continue;}$1=$1+$2;continue;}return $1;};')
+        /** @type {string} */
+        const counted = 'xs=>{let t=0;let u=0;for(const x of xs){if(x<0){u=u+1;t=t-x;continue;}t=t+x;}return [t,u];}'
+        writes(`export default ${counted};`, 'export default ($0)=>{let $1=0;let $2=0;for(const $3 of $0){if($3<0){$2=$2+1;$1=$1-$3;continue;}$1=$1+$3;continue;}return [$1,$2];};')
+        answers(counted, 'f([1,-2,3,-4])', [10, 2])
+        writes('export default xs=>{let t=0;for(const x of xs){t=t+x;if(t>9){continue;}t=t*2;}return t;};',
+            'export default ($0)=>{let $1=0;for(const $2 of $0){const $3=$1+$2;if($3>9){$1=$3;continue;}$1=$3*2;continue;}return $1;};')
+        // in the arms of a decision under a decision
+        /** @type {string} */
+        const deep = 'xs=>{let t=0;for(const x of xs){if(x<0){if(x<-5){continue;}else{t=t-1;continue;}}else{if(x>5){t=t+1;continue;}}t=t+x;}return t;}'
+        writes(`export default ${deep};`, 'export default ($0)=>{let $1=0;for(const $2 of $0){if($2<0){if($2<-5){continue;}$1=$1-1;continue;}if($2>5){$1=$1+1;continue;}$1=$1+$2;continue;}return $1;};')
+        answers(deep, 'f([-9,-1,9,2])', 2)
+        // a variable an end reads after writing it is named first
+        /** @type {string} */
+        const swapped = 'xs=>{let a=0;let b=1;for(const x of xs){if(x<0){const c=a;a=b;b=c;continue;}a=a+x;}return [a,b];}'
+        writes(`export default ${swapped};`, 'export default ($0)=>{let $1=0;let $2=1;for(const $3 of $0){const $4=$1;if($3<0){$1=$2;$2=$4;continue;}$1=$4+$3;continue;}return [$1,$2];};')
+        answers(swapped, 'f([5,-1,2])', [3, 5])
+        writes('export default xs=>{let fs=[];for(const x of xs){if(x<0){continue;}const n=fs.length;fs=[...fs,()=>n+x];}return fs;};',
+            'export default ($0)=>{let $1=[];for(const $2 of $0){if($2<0){continue;}const $3=$1.length;$1=[...$1,()=>$3+$2];continue;}return $1;};')
+        // an arm that fails, and what is iterated written once
+        writes('export default xs=>{let t=0;for(const x of xs){if(x<0){throw x;}if(x>5){continue;}t=t+x;}return t;};',
+            'export default ($0)=>{let $1=0;for(const $2 of $0){const $3=$2<0?(()=>{throw $2;})():[];if($2>5){continue;}$1=$1+$2;continue;}return $1;};')
+        writes('export default f=>{let s=0;for(const x of f()){if(x<0){continue;}s=s+x;}return s;};',
+            'export default ($0)=>{const $1=$0();let $2=0;for(const $3 of $1){if($3<0){continue;}$2=$2+$3;continue;}return $2;};')
+    },
+    // A `continue` is its own loop's: an inner loop's in the inner round,
+    // an outer loop's around an inner loop.
+    continuesNested: () => {
+        writes('export default xs=>{let t=0;for(const ys of xs){for(const y of ys){if(y<0){continue;}t=t+y;}}return t;};',
+            'export default ($0)=>{let $1=0;for(const $2 of $0){for(const $3 of $2){if($3<0){continue;}$1=$1+$3;continue;}}return $1;};')
+        writes('export default xs=>{let t=0;for(const ys of xs){if(ys.length===0){continue;}for(const y of ys){t=t+y;}}return t;};',
+            'export default ($0)=>{let $1=0;for(const $2 of $0){if($2.length===0){continue;}for(const $3 of $2){$1=$1+$3;}continue;}return $1;};')
+        /** @type {string} */
+        const both = 'xs=>{let t=0;for(const ys of xs){if(ys.length===0){continue;}for(const y of ys){if(y<0){continue;}t=t+y;}}return t;}'
+        writes(`export default ${both};`, 'export default ($0)=>{let $1=0;for(const $2 of $0){if($2.length===0){continue;}for(const $3 of $2){if($3<0){continue;}$1=$1+$3;continue;}continue;}return $1;};')
+        answers(both, 'f([[1,-2],[],[3]])', 4)
+        writes('export default xs=>{let t=0;let u=0;for(const x of xs){if(x<0){for(const y of x){u=u+y;}continue;}t=t+x;}return [t,u];};',
+            'export default ($0)=>{let $1=0;let $2=0;for(const $3 of $0){if($3<0){for(const $4 of $3){$2=$2+$4;}continue;}$1=$1+$3;continue;}return [$1,$2];};')
+        writes('export default xs=>{let t=0;for(const x of xs){for(const y of x){if(y<0){continue;}if(y>9){continue;}t=t+y;}if(t>99){continue;}t=t+1;}return t;};',
+            'export default ($0)=>{let $1=0;for(const $2 of $0){let $3=$1;for(const $4 of $2){if($4<0){continue;}if($4>9){continue;}$3=$3+$4;continue;}if($3>99){$1=$3;continue;}$1=$3+1;continue;}return $1;};')
+        const under = written('export default (xs,n)=>{let t=0;let i=0;while(i<n){for(const x of xs){if(x<0){continue;}t=t+x;}i=i+1;}return t;};')
+        assert(under.includes('let $9=$7;for(const $10 of $0){if($10<0){continue;}$9=$9+$10;continue;}') && under.includes('while('), under)
+        assertEq(written(under), under)
+    },
+    // A `continue` that closes no arm, with more of the round after its
+    // decision, one handed what a decision chose and no assignment
+    // named, and a body with a `break` or a `return` keep the helper.
+    exits: () => {
+        keeps('export default xs=>{let t=0;let u=1;for(const x of xs){if(x<0){if(x<-5){continue;}t=t+1;}else{u=u+x;}}return [t,u];};')
+        keeps('export default xs=>{let t=0;let u=1;for(const x of xs){if(x<0){if(x<-5){t=1;}else{u=2;}continue;}t=t+x;}return [t,u];};')
+        for (const exit of ['break', 'return 7']) {
+            keeps(`export default xs=>{let t=0;for(const x of xs){if(x<0){${exit};}t=t+x;}return t;};`)
+            keeps(`export default xs=>{let t=0;for(const x of xs){if(x===0){${exit};}if(x<0){continue;}t=t+x;}return t;};`)
+        }
     },
 })
