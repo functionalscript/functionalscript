@@ -49,7 +49,7 @@ const blockTasks = (block, context) => {
         }
         if (statement[0] === 'loop') {
             const loop = statement[1]
-            tasks = [...tasks, ...valueTasks(loop.initial, inner), blockTask(loop.body, { bound: [...scope, ...loop.parameters] })]
+            tasks = [...tasks, ...valueTasks(loop.fold === undefined ? loop.initial : [['ref', loop.fold.source], ...loop.initial], inner), blockTask(loop.body, { bound: [...scope, ...bodyBindings(loop)] })]
             scope = [...scope, ...loop.results]
             continue
         }
@@ -95,8 +95,11 @@ export const freeBindings = (block, bound = []) => {
     return bindings
 }
 
+/** @type {(loop: Loop) => readonly BindingId[]} */
+const bodyBindings = loop => loop.fold === undefined ? loop.parameters : [...loop.parameters, loop.fold.active, loop.fold.item]
+
 /** A loop helper's body dependencies; entry expressions belong to its caller. @type {(loop: Loop) => readonly BindingId[]} */
-export const freeLoopBindings = loop => freeBindings(loop.body, loop.parameters)
+export const freeLoopBindings = loop => freeBindings(loop.body, bodyBindings(loop))
 
 /**
  * Find a transfer to one exact loop target through values and statement

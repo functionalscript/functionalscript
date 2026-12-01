@@ -781,27 +781,26 @@ const normalizedForOf = (loop, environment, context) => {
         return { block: evaluatedBlock(entry), environment: entry.environment, normal: false, hasLoopExit: true, hasFunctionExit: true }
     }
     const items = binding(loop.item.index)
-    const cursor = binding(loop.item.index)
+    const active = binding(loop.item.index)
+    const item = binding(loop.item.index)
     const events = eventFacts(loop.events)
     const sources = loopSources(events.references, entry.environment, context)
     const parameters = sources.map(source => binding(source.index))
     const results = sources.map(source => binding(source.index))
-    /** @type {Value} */
-    const advance = ['+', reference(cursor), 1]
     /** @type {Environment} */
     const scope = [...entry.environment,
         ...sources.map((source, index) => /** @type {const} */ ([source, reference(parameters[index])])),
-        [loop.item, ['.', reference(items), ['Number', reference(cursor)]]],
+        [loop.item, reference(item)],
     ]
-    const transfer = { target: loop.target, sources, continuePrefix: [advance] }
+    const transfer = { target: loop.target, sources }
     const step = normalizedBlock(loop.body, scope, { ...context, loop: transfer, breakRegion: transfer }, sources)
     /** @type {Block} */
     const continuing = step.block.exit[0] === 'yield'
-        ? { ...step.block, exit: ['continue', loop.target, [advance, ...sources.map(source => lookup(step.environment, source))]] }
+        ? { ...step.block, exit: ['continue', loop.target, sources.map(source => lookup(step.environment, source))] }
         : step.block
     /** @type {Block} */
     const body = {
-        statements: [['if', [], ['<', reference(cursor), ['.', reference(items), 'length']], continuing,
+        statements: [['if', [], reference(active), continuing,
             { statements: [], exit: ['break', loop.target, parameters.map(reference)] },
         ]],
         exit: ['yield', []],
@@ -809,7 +808,7 @@ const normalizedForOf = (loop, environment, context) => {
     return {
         block: {
             statements: [...entry.statements, ['define', items, ['array', [['...', entry.value]]], 'required'],
-                ['loop', { target: loop.target, parameters: [cursor, ...parameters], initial: [0, ...sources.map(source => lookup(entry.environment, source))], results, body }],
+                ['loop', { target: loop.target, fold: { source: items, active, item }, parameters, initial: sources.map(source => lookup(entry.environment, source)), results, body }],
             ],
             exit: ['yield', []],
         },
@@ -841,7 +840,7 @@ const normalizedBlock = (source, environment, context, retained = []) => {
         if (statement[0] === 'break' || statement[0] === 'continue') {
             const loop = assertNotNullish(statement[0] === 'break' && context.breakRegion?.target === statement[1] ? context.breakRegion : context.loop, 'a source transfer has no target')
             assert(loop.target === statement[1], 'a source loop exit targets another loop')
-            const values = [...statement[0] === 'continue' ? loop.continuePrefix ?? [] : [], ...loop.sources.map(source => lookup(inner, source))]
+            const values = loop.sources.map(source => lookup(inner, source))
             return { block: pruneAliases({ statements, exit: [statement[0], loop.target, values] }, []), environment: inner, normal: false,
                 hasLoopExit: hasLoopExit || loop === context.loop, hasFunctionExit }
         }

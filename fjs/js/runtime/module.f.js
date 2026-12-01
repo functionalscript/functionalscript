@@ -1,6 +1,6 @@
 /**
  * The built-in functions, defined once: two tables, and the `runtime`
- * export, three functions an executor asks — two over the tables, and the
+ * export, functions an executor asks — two over the tables, and the
  * body of the `in` operator — the one place each resolution is written
  * ([DESIGN.md §13](../../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution)).
  *
@@ -241,7 +241,31 @@ export const statics = {
     'Number.isFinite': isFinite_,
 }
 
-/** The runtime: the three functions an executor asks, `static`, `dot` and `in`. */
+/**
+ * Thread state through an array or string until the step requests an early
+ * result. The completion callback runs once, on exhaustion only.
+ *
+ * @template State, Result
+ * @param {(item: unknown, state: State) => readonly [false, State] | readonly [true, Result]} step
+ * @param {(state: State) => Result} complete
+ * @param {unknown} source
+ * @param {State} initial
+ * @returns {Result}
+ */
+const tryFold = (step, complete, source, initial) => {
+    const items = source instanceof Array ? source : [.../** @type {string} */ (source)]
+    let state = initial
+    let index = 0
+    while (index < items.length) {
+        const iteration = step(items[Number(index)], state)
+        if (iteration[0]) { return iteration[1] }
+        state = iteration[1]
+        index += 1
+    }
+    return complete(state)
+}
+
+/** The runtime's dispatchers and operator implementations. */
 export const runtime = {
     /**
      * The static function `id` names, `Object.is`: the entry of
@@ -307,4 +331,5 @@ export const runtime = {
         if (self === null || typeof self !== 'object' && typeof self !== 'function') { throw 'in: not an object' }
         return hasEntry(self, key) || key === 'length' && (self instanceof Array || typeof self === 'function')
     },
+    tryFold,
 }

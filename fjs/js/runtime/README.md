@@ -1,8 +1,7 @@
 # The runtime
 
 The built-in functions, defined once. [`module.f.js`](./module.f.js)
-holds two tables and exports `runtime`, three functions an executor asks:
-two over the tables, and the body of the `in` operator. The `member` table holds, by name, the member
+holds two tables and exports `runtime`, which provides table dispatch and operator implementations. The `member` table holds, by name, the member
 functions whose **body** is written, `startsWith`: each a
 FunctionalScript function of the receiver alone, answering `undefined`
 for a receiver the name is no member of, or the function of the arguments
@@ -30,6 +29,15 @@ of the statics is [`../todo/runtime-static.md`](../todo/runtime-static.md).
 A name without a body is absent, and each VM answers it from its own
 native table. The proposal and the steps still to take are
 [`../todo/runtime.md`](../todo/runtime.md).
+
+## `tryFold`
+
+`runtime.tryFold(step, complete, source, initial)` uses an array directly or
+expands a string into Unicode code points, then calls `step(item, state)` for each item in order.
+A `[false, state]` result advances to the next item. A `[true, result]`
+result returns immediately. Exhaustion calls `complete(state)` once,
+including for empty input. Expansion and callback failures propagate to
+the caller. The step result can carry an opaque completion value.
 
 ## Inside the admitted set
 

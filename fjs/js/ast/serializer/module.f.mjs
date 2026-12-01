@@ -12,7 +12,7 @@
  * @import { _Context as Context, _Syntax as Syntax, _ScanTask as ScanTask, _Scan as Scan, _ExpressionTask as ExpressionTask } from './private.ts'
  */
 
-import { operatorOperands } from '../module.f.mjs'
+import { operatorOperands, tryFoldSource } from '../module.f.mjs'
 import { isIdentifier } from '../../../js/identifier/module.f.js'
 import { leafSerialize } from '../../../media/datajs/serializer/module.f.mjs'
 import { next, reverse } from '../../../types/list/module.f.js'
@@ -249,6 +249,11 @@ const operatorText = (context, operator) => {
         case 'object': { return `{${operator[1].map(entry => entry[0] === '...'
             ? `...${expression(context, entry[1])}`
             : `${typeof entry[1] === 'string' && entry[1] !== '__proto__' ? primitive(entry[1]) : `[${expression(context, entry[1])}]`}:${expression(context, entry[2])}`).join(',')}}` }
+        case 'tryFold': {
+            const [, step, complete, source, initial] = operator
+            const args = [step, complete, source, initial].map(value => expression(context, value)).join(',')
+            return `(${tryFoldSource})(${args})`
+        }
         case 'memberPresent': {
             const helper = taggedChunks(_memberPresentChunks(`helper${context.values.indexOf(operator)}`))
             const key = operator[2]

@@ -12,12 +12,13 @@ import { analysis } from '../../../edag/analysis/module.f.mjs'
 import { memo } from '../../../edag/memo/module.f.mjs'
 import { toData } from '../../../edag/value/to_unknown/module.f.mjs'
 import { normalize } from './module.f.mjs'
+import { _representedRuntime as runtime } from '../../../js/runtime/proof.f.mjs'
 
 /** @type {(source: string) => Exp} */
 const graph = source => fromFast(normalize(assertOk(parse('')(source)), []).body)
 
 /** Evaluate represented data through the EDAG interpreter. @param {string} source */
-const result = source => assertOk(toData(assertOk(memo(assertOk(analysis(graph(source))))({ args: [] }))))
+const result = source => assertOk(toData(assertOk(memo(assertOk(analysis(graph(source))))({ args: [], runtime }))))
 
 /** The function directly exported by the source fixture. @type {(source: string) => FastFunction} */
 const fn = source => {
@@ -52,7 +53,7 @@ export const proof = {
         assertEq(normalized.body.statements.filter(statement => statement[0] === 'define' && statement[2] instanceof Array && statement[2][0] === '.' && statement[2][2] === 'a').length, 1)
         assertError(memo(assertOk(analysis(graph('const {a=null.x}={};export default 0;'))))({ args: [] }))
     },
-    forOfSpreadAndCursorUseTheExistingLoopRepresentation: () => {
+    forOfSpreadAndCallbackBindingsAreExplicit: () => {
         const normalized = fn('export default source=>{let sum=0;for(const item of source){if(item<0){break;}sum+=item;if(item===1){continue;}}return sum;};')
         const loop = normalized.body.statements.find(statement => statement[0] === 'loop')
         assert(loop !== undefined && loop[0] === 'loop')
@@ -61,12 +62,12 @@ export const proof = {
         assert(entry[2] instanceof Array && entry[2][0] === 'array')
         const spread = entry[2][1][0]
         assert(spread instanceof Array && spread[0] === '...')
-        assertEq(loop[1].parameters.length, 2)
-        assertEq(loop[1].initial[0], 0)
+        assertEq(loop[1].parameters.length, 1)
+        assertEq(loop[1].fold?.source, entry[1])
         assertEq(loop[1].results.length, 1)
         const guard = loop[1].body.statements[0]
         assert(guard[0] === 'if')
-        assert(guard[2] instanceof Array && guard[2][0] === '<')
+        assertStructurallySame(guard[2], ['ref', loop[1].fold?.active])
         assert(guard[4].exit[0] === 'break')
         assertEq(guard[4].exit[2].length, 1)
         const resumed = guard[3].statements.find(statement => statement[0] === 'if' && statement[4].exit[0] === 'yield')
@@ -91,7 +92,7 @@ export const proof = {
             'for(const item of null){}export default 0;',
             'for(const item of [1]){const failure=null.x;}export default 0;',
             'for(const item of [1]){throw item;}export default 0;',
-        ]) { assertError(memo(assertOk(analysis(graph(source))))({ args: [] })) }
+        ]) { assertError(memo(assertOk(analysis(graph(source))))({ args: [], runtime })) }
     },
     forOfSourceTransfersSkipTheLoopAndFollowingStatements: () => {
         const resolved = assertOk(parse('')('let outer=0;outer=1;export default 0;'))
@@ -104,10 +105,10 @@ export const proof = {
             source: ['block', { statements: [write], exit: ['throw', 7] }],
             body: { statements: [], exit: ['yield', undefined] },
         }]], exit: ['yield', ['.', null, 'unreached']] } }, [])
-        assertError(memo(assertOk(analysis(fromFast(fast.body))))({ args: [] }))
+        assertError(memo(assertOk(analysis(fromFast(fast.body))))({ args: [], runtime }))
         assert(!fast.body.statements.some(statement => statement[0] === 'loop'))
     },
-    forOfWithoutUserStateStillAdvancesAndValidatesItsInput: () => {
+    forOfWithoutUserStateStillRunsAndValidatesItsInput: () => {
         const resolved = assertOk(parse('')('export default 0;'))
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const item = /** @type {const} */ ({ index: 0 })
@@ -118,15 +119,15 @@ export const proof = {
             }]], exit: ['yield', 7] } }, [])
             const loop = fast.body.statements.find(statement => statement[0] === 'loop')
             assert(loop !== undefined && loop[0] === 'loop')
-            assertEq(loop[1].parameters.length, 1)
+            assertEq(loop[1].parameters.length, 0)
             assertEq(loop[1].results.length, 0)
-            assertEq(assertOk(toData(assertOk(memo(assertOk(analysis(fromFast(fast.body))))({ args: [] })))), 7)
+            assertEq(assertOk(toData(assertOk(memo(assertOk(analysis(fromFast(fast.body))))({ args: [], runtime })))), 7)
         }
         const invalid = normalize({ ...resolved, body: { statements: [['for-of', {
             target, item, events: [], source: null,
             body: { statements: [], exit: ['yield', undefined] },
         }]], exit: ['yield', 7] } }, [])
-        assertError(memo(assertOk(analysis(fromFast(invalid.body))))({ args: [] }))
+        assertError(memo(assertOk(analysis(fromFast(invalid.body))))({ args: [], runtime }))
     },
     forUpdatesRunAtNormalCompletionAndOwningContinues: () => {
         const cases = /** @type {const} */ ([

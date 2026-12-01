@@ -46,6 +46,9 @@ import { isIntrinsic, isStatic, noStatic } from '../module.f.mjs'
 /** @type {string} */
 export const noIn = 'no binding for the in operator'
 
+/** @type {string} */
+export const noTryFold = 'no binding for the tryFold operator'
+
 /** Propagate failures without running the continuation.
  * @template S
  * @template {Tail<S>} R
@@ -372,6 +375,19 @@ export const operation = evaluator => {
                 const body = functionAt(runtime, ['in'])
                 return then(operand(node[2], state), (value, next) =>
                     [next, body === undefined ? error(noIn) : call(ok(body), [() => ok(node[1]), () => ok(value)], invoke)])
+            }
+            case 'tryFold': {
+                const [, step, complete, source, initial] = node
+                const body = functionAt(runtime, ['tryFold'])
+                /** @type {Values} */
+                let values = []
+                for (const input of [step, complete, source, initial]) {
+                    const [next, result] = operand(input, state)
+                    state = next
+                    if (result[0] === 'error') { return [state, result] }
+                    values = [...values, result[1]]
+                }
+                return [state, body === undefined ? error(noTryFold) : prepare(ok(body), values.map(value => () => ok(value)))]
             }
             case 'String': { return then(operand(node[1], state), (value, next) => [next, toString(value, invoke)]) }
             case '~': case 'Number': case 'BigInt': {

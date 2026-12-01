@@ -1,12 +1,17 @@
 /** @import { Exp } from '../../edag/types.ts' */
 
-import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
+import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { _moduleExports } from '../../compiler/edag/module.f.mjs'
 import { allowedCalls } from '../prototype/module.f.js'
 import { isNative, statics as staticPaths } from '../static/module.f.js'
 import { isStatic as isStaticNode } from '../../edag/module.f.mjs'
+import { vm } from '../../edag/amnesia/module.f.mjs'
 import { member, runtime, statics } from './module.f.js'
 import edag from './gen.edag.data.js'
+
+export const _representedRuntime = /** @type {import('../../edag/value/types.ts').Runtime} */ (assertOk(
+    vm({ frame: [], args: [] })(['.', /** @type {Exp} */ (/** @type {unknown} */ (edag)), 'runtime']),
+))
 
 const { entries, values } = Object
 
@@ -67,6 +72,34 @@ const samples = [
 ]
 
 export const proof = {
+    tryFoldThreadsStateAndCompletesOnExhaustion: () => {
+        const append = (/** @type {unknown} */ item, /** @type {string} */ state) =>
+            /** @type {const} */ ([false, state + '[' + String(item) + ']'])
+        const complete = (/** @type {string} */ state) => state + '!'
+        assertEq(runtime.tryFold(append, complete, ['a', 'b'], ''), '[a][b]!')
+        assertEq(runtime.tryFold(append, complete, 'a😀\ud800', ''), '[a][😀][\ud800]!')
+        assertEq(runtime.tryFold(append, complete, [], 'seed'), 'seed!')
+    },
+    tryFoldRunsFromTheCompiledRuntime: () => {
+        const context = { frame: [], args: [] }
+        const evaluate = vm({ ...context, runtime: _representedRuntime })
+        const complete = /** @type {Exp} */ (['=>', 1, [], ['arg', 0]])
+        const sum = /** @type {Exp} */ (['=>', 2, [], ['[]', [false, ['+', ['arg', 0], ['arg', 1]]]]])
+        assertEq(assertOk(evaluate(['tryFold', sum, complete, ['[]', [1, 2, 3]], 4])), 10)
+        const fail = /** @type {Exp} */ (['=>', 2, [], ['throw', 'step failed']])
+        assertEq(assertError(evaluate(['tryFold', fail, complete, 'a', 0])), 'step failed')
+        assertEq(assertOk(evaluate(['tryFold', fail, complete, '', 42])), 42)
+        assertStructurallySame(assertError(evaluate(['tryFold', fail, complete, null, 0])), ['undefined'])
+        assertEq(assertError(evaluate(['tryFold', fail, complete, ['throw', 'source failed'], ['throw', 'state failed']])), 'source failed')
+        assertEq(assertError(vm(context)(['tryFold', sum, complete, '', 0])), 'no binding for the tryFold operator')
+    },
+    tryFoldStopsWithoutCallingCompletion: () => {
+        const result = {}
+        assertEq(runtime.tryFold(item => {
+            assertEq(item, 1)
+            return [true, result]
+        }, () => { throw 'unexpected completion' }, [1, 2], undefined), result)
+    },
     fromCharCode: () => {
         const { fromCharCode } = String
         assertEq(statics['String.fromCharCode'], fromCharCode)
@@ -75,12 +108,12 @@ export const proof = {
         assertEq(fromCharCode(), '')
         assertEq(fromCharCode(0xd800, 0xffff, 0x1_0041, -1), '\ud800\uffffA\uffff')
     },
-    // `static`, `dot` and `in` are the runtime's three functions; every key `member` holds
+    // Every key `member` holds
     // is a name `allowedCalls` admits — the same claim `./types.ts` makes at
     // the type level — and every entry is a body of the receiver alone,
     // answering `undefined` or a function.
     keys: () => {
-        assertEq(Object.keys(runtime).toSorted().join(), 'dot,in,static')
+        assertEq(Object.keys(runtime).toSorted().join(), 'dot,in,static,tryFold')
         for (const [name, entry] of entries(members)) {
             assert(allowed.includes(name), name)
             assertEq(entry.length, 1)
@@ -345,6 +378,7 @@ export const proof = {
         assertEq(JSON.stringify(edag).includes('["charCodeAt"]'), true)
     },
     throw: {
+        tryFoldNonIterable: () => { runtime.tryFold(() => [false, undefined], value => value, null, undefined) },
         // The detached call `host` makes is a real one: a built-in that
         // builds with `this` as its constructor, which no static may be,
         // throws called so.

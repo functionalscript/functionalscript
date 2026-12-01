@@ -9,6 +9,7 @@ import { unresolved } from '../edag/module.f.mjs'
 import { parse } from '../source/module.f.mjs'
 import { tokenize } from '../tokenizer/module.f.mjs'
 import { parseSyntax } from './syntax/module.f.mjs'
+import { _representedRuntime as runtime } from '../../js/runtime/proof.f.mjs'
 
 const path = /** @type {const} */ ('/for-of.f.js')
 
@@ -18,7 +19,7 @@ const syntax = source => parseSyntax(tokenize(stringToList(source))(path))
 /** @type {(source: string) => ReturnType<ReturnType<typeof memo>>} */
 const outcome = source => {
     const graph = unresolved(assertOk(parse(path)(source))).edag
-    return memo(assertOk(identityAnalysis(graph)))({ args: [] })
+    return memo(assertOk(identityAnalysis(graph)))({ args: [], runtime })
 }
 
 /** @type {(source: string) => unknown} */

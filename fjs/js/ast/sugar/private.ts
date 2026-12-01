@@ -11,7 +11,6 @@ export type Context = {
         readonly target: LoopTarget
         readonly sources: readonly BindingId[]
         /** Generated iteration inputs precede source state on an owning continue. */
-        readonly continuePrefix?: readonly Value[]
     } | null
     readonly breakRegion: Context['loop']
     readonly writes: ReadonlyMap<SourceValue | SourceBlock, readonly BindingId[]>

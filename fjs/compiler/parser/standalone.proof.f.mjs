@@ -10,6 +10,7 @@ import { toData } from '../../edag/value/to_unknown/module.f.mjs'
 import { normalize } from '../../js/ast/sugar/module.f.mjs'
 import { prepare } from '../../js/ast/prepare/module.f.mjs'
 import { stringify } from '../../js/ast/serializer/module.f.mjs'
+import { _representedRuntime } from '../../js/runtime/proof.f.mjs'
 
 /** @type {(source: string) => SourceFunction} */
 export const _function = source => {
@@ -25,7 +26,7 @@ export const _function = source => {
 }
 
 /** @type {(source: string, expected: unknown) => void} */
-const evaluates = (source, expected) => assertStructurallySame(assertOk(toData(_evaluate(assertOk(parse('')(source))))), { default: expected })
+const evaluates = (source, expected) => assertStructurallySame(assertOk(toData(_evaluate(assertOk(parse('')(source)), [], _representedRuntime))), { default: expected })
 
 export const proof = {
     syntax: () => {

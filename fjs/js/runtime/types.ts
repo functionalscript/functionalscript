@@ -1,6 +1,6 @@
 /**
  * Type-level API for `fjs/js/runtime/module.f.js`: the pins that keep the
- * tables inside the admitted set and the `runtime` export the three
+ * tables inside the admitted set and the `runtime` export the
  * functions an executor asks — every key `member` holds is a name `allowedCalls`
  * admits, and every entry a member body; the keys of `statics` are
  * exactly the ids `fjs/js/static` admits, and every entry a body — or, at
@@ -17,10 +17,10 @@ import type { StaticId } from '../../edag/types.ts'
 import type { AllowedCall } from '../prototype/types.ts'
 import type { member, runtime, statics } from './module.f.js'
 
-/** The runtime: `static`, a static function by its id, `dot`, the callee of a member call, and `in`, the operator's body. */
+/** The runtime dispatchers and operator implementations. */
 export type Runtime = typeof runtime
 
-type _Sections = Assert<Equal<keyof Runtime, 'dot' | 'in' | 'static'>>
+type _Sections = Assert<Equal<keyof Runtime, 'dot' | 'in' | 'static' | 'tryFold'>>
 
 /** The static read: the function at an id, or `undefined`. */
 export type Static = Runtime['static']

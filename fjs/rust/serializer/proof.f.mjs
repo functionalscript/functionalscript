@@ -43,6 +43,7 @@ export const proof = {
             ['?:', true, 1, 2],
             ['instanceof', ['array', []], 'Array'],
             ['in', 'x', ['object', []]],
+            ['tryFold', undefined, undefined, ['array', []], 0],
         ]
         for (const value of values) {
             assert(text(value).endsWith('?'))
@@ -53,6 +54,8 @@ export const proof = {
         // runtime in scope it is refused, as a member call is
         assert(text(['in', 'x', 1], true).startsWith('Any::call((Any::dot(runtime.clone(), string_any("in")).end())?, [string_any("x"), '))
         assertEq(valueTagged(['in', 'x', 1], { ...options, runtime: null }, [], false)[0], 'error')
+        assert(text(['tryFold', undefined, undefined, ['array', []], 0], true).startsWith('Any::call((Any::dot(runtime.clone(), string_any("tryFold")).end())?, '))
+        assertEq(valueTagged(['tryFold', undefined, undefined, '', 0], { ...options, runtime: null }, [], false)[0], 'error')
         assertEq(op1Rust['+']?.('v'), 'Any::unary_plus(v)')
         assertEq(op1Rust.throw?.('v'), 'Err(v)')
     },

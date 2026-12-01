@@ -24,16 +24,35 @@ import { toArray } from '../../types/list/alt/module.f.js'
 import { sort } from '../../types/object/module.f.mjs'
 import { at, empty, setReplace } from '../../types/ordered_map/module.f.js'
 import { assert, assertNotNullish, assertOk } from '../../asserts/module.f.js'
-import { analyzeBindings } from '../../js/ast/module.f.mjs'
+import { analyzeBindings, tryFoldSource } from '../../js/ast/module.f.mjs'
 import { planPattern } from '../../js/ast/sugar/pattern/module.f.js'
 import { maxLength } from '../../types/function/length/module.f.js'
 import { isKeyword, isReservedGlobal } from '../../js/keywords/module.f.js'
 import { prohibitedCalls, prototypeNames } from '../../js/prototype/module.f.js'
+import { tokenize } from '../tokenizer/module.f.mjs'
+import { stringToList } from '../../text/utf16/module.f.js'
 import { nameOf, parseSyntax, textOf } from './syntax/module.f.mjs'
 import { isBinary, isUnary } from '../ast/module.f.js'
 import { intrinsicLength, intrinsics, staticIds, staticPath } from '../../edag/module.f.mjs'
 import { hasEntry } from '../../types/object/entry/module.f.js'
 import { _sourceBinding as sourceBinding, _traced as traced, _completedTrace as completedTrace, _planOrigins as planOrigins, _declared as declared, _isVariable as isVariable, _initialized as initialized, _moduleScope as moduleScope, _regionScope as regionScope, _restoredScope as restoredScope } from './scope/module.f.mjs'
+
+// Match the exact emitted helper while ignoring token source positions.
+const tryFoldTemplate = assertNotNullish(assertOk(parseSyntax(tokenize(stringToList(`export default ${tryFoldSource};`))('<tryFold>'))).exported).value
+
+/** @type {(template: unknown, value: unknown) => boolean} */
+const matchesTryFold = (template, value) => {
+    if (template instanceof Array) {
+        return value instanceof Array && template.length === value.length
+            && template.every((part, index) => matchesTryFold(part, value[index]))
+    }
+    if (template === null || typeof template !== 'object') { return template === value }
+    if (value === null || typeof value !== 'object') { return false }
+    const fields = Object.entries(template).filter(([key]) => key !== 'metadata' && key !== 'newline')
+    const actual = Object.entries(value).filter(([key]) => key !== 'metadata' && key !== 'newline')
+    return fields.length === actual.length
+        && fields.every(([key, part], index) => key === actual[index][0] && matchesTryFold(part, actual[index][1]))
+}
 
 // -- resolving the names ------------------------------------------------------
 
@@ -940,6 +959,10 @@ const callRound = (stack, scope, frame) => {
     const { call, index } = frame
     if (index < callOperandCount(call)) { return [{ top: frame, rest: stack }, scope, ['enter', callOperandAt(call, index)]] }
     const [callee, ...args] = toArray(frame.done)
+    if (frame.tryFold) {
+        const [step, complete, source, initial] = /** @type {readonly SourceValue[]} */ (args)
+        return [stack, scope, ok(['tryFold', step, complete, source, initial])]
+    }
     /** @type {ValueCall} */
     const closed = ['()', /** @type {SourceValue} */ (callee), args]
     return [stack, scope, ok(closed)]
@@ -1225,7 +1248,12 @@ const enter = (stack, scope, node) => {
         // a guarded read of a namespace enters the word, which is refused:
         // a guard asks whether a value is nullish, and a namespace is none
         case '?.': case '?.()': { return chainRound(stack, scope, { chain: node, parts: chainParts(node), index: 0, done: null }) }
-        case '()': { return conversion(stack, scope, node) ?? callRound(stack, scope, { call: node, index: 0, done: null }) }
+        case '()': {
+            const tryFold = node[2].length === 4 && node[2].every(item => item[0] !== '...') && node[1][0] === '=>' && matchesTryFold(tryFoldTemplate, node[1])
+            return conversion(stack, scope, node) ?? callRound(stack, scope, {
+                call: node, tryFold, index: tryFold ? 1 : 0, done: tryFold ? { first: undefined, tail: null } : null,
+            })
+        }
         // the left operand first, as every binary operator's: the right
         // side is checked when the left returns, so a fault in the left is
         // the one reported, the first in document order

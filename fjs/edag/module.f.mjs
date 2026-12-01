@@ -57,6 +57,7 @@ import {
  *  typeof op0,
  *  typeof instanceOf,
  *  typeof inOp,
+ *  typeof tryFoldOp,
  *  typeof memberPresent,
  *  typeof func,
  *  typeof arg,
@@ -79,6 +80,7 @@ export const _exp = () => (['or',
     op0,
     instanceOf,
     inOp,
+    tryFoldOp,
     memberPresent,
     func,
     arg,
@@ -854,6 +856,9 @@ export const instanceOf = /** @type {const} */ (['instanceof', exp, constructorI
  * (`../../spec/todo/2346-in-operator.md`).
  */
 export const inOp = /** @type {const} */ (['in', string, exp])
+
+/** A shared runtime fold over a step, completion callback, source and initial state. */
+export const tryFoldOp = /** @type {const} */ (['tryFold', exp, exp, exp, exp])
 
 // Traversal
 

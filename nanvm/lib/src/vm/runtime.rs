@@ -2,8 +2,8 @@
 //! module into `gen.runtime.rs` beside this file, through the runtime
 //! printer (`fjs/compiler/rust/runtime`) and the ordinary backend, as any
 //! module is compiled. [`runtime`] answers the `runtime` export object —
-//! three functions, `static` and `dot` over the module's tables, and `in`,
-//! the body of the `in` operator — built
+//! `static` and `dot` dispatch through the module's tables. The `in` and
+//! `tryFold` entries implement their EDAG operators. The runtime is built
 //! once by whoever runs compiled modules and handed to each as its
 //! parameter: a compiled module reads a static function from it,
 //! `static_read(&runtime, "Object.is")?`, which calls `static` with the id
@@ -13,7 +13,8 @@
 //! table ([`Member::call`](crate::vm::lambda::Member)), and an `in` node
 //! calls its `in` with the key and the value, the naive spelling a
 //! native answer may one day substitute
-//! (`todo/in-native-substitution.md`). Every static body
+//! (`todo/in-native-substitution.md`). A compiled `tryFold` calls the runtime
+//! with the iteration callback, completion callback, source and seed. Every static body
 //! is a closure carrying the NativeFunction text of its id, and
 //! `Object.entries` is the built-in itself, so the table is complete; the
 //! identity is the value's, two reads of a static one closure. No VM holds a runtime, and

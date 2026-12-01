@@ -65,9 +65,11 @@ const forOfOutputs = async source => {
     const reread = graphOfSource(canonical)
     assertEq(assertOk(tryStringify(reread)), canonical)
     assertStructurallySame(assertOk(identityAnalysis(reread)), assertOk(identityAnalysis(restored)))
+    const functionTexts = [graph, restored].map(fn => assertOk(tryFunctionText(fn)))
+    assert(functionTexts.every(value => value.includes('for(const item of ')), functionTexts)
     const originalModule = await import(`data:text/javascript,${encodeURIComponent(text)}`)
     const canonicalModule = await import(`data:text/javascript,${encodeURIComponent(canonical)}`)
-    return [compileWhile(graph), originalModule.default, compileWhile(restored), canonicalModule.default]
+    return [compile(graph), originalModule.default, compile(restored), canonicalModule.default]
 }
 
 export const proof = {
@@ -80,7 +82,7 @@ export const proof = {
             assertStructurallySame(fn(items), [2_500_100_001, 100_001])
         }
     },
-    forOfCursorIsIndependentOfZeroAndManyNormalResults: async () => {
+    forOfSupportsZeroAndManyNormalResults: async () => {
         const zeroState = 'export default items=>{for(const item of items){if(item===0){continue;}if(item===2){break;}if(item<0){throw 7;}}return 9;};'
         const items = [...Array.from({ length: 100_001 }, () => 0), 2, -1]
         for (const fn of await forOfOutputs(zeroState)) {

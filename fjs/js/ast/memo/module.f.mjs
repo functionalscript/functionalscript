@@ -359,7 +359,7 @@ const loopTask = (loop, context, terminal = false) => call(() => {
     return bind(valuesTask(loop.initial, context), initial =>
         bind(blockTask(loop.body, { ...context, aliases: withoutAliases(context.aliases, loop.parameters), selfAliases: withoutSelfAliases(context.selfAliases, loop.parameters), memo, owners: { first: { source: loop.target, target }, tail: context.owners }, operand: false }), body => {
             const internal = /** @type {Loop} */ ({
-                target, parameters: [state, memo], initial: [['array', initial.values], ref(initial.memo)], results: terminal ? [] : [result, outputMemo],
+                ...loop, target, parameters: [state, memo], initial: [['array', initial.values], ref(initial.memo)], results: terminal ? [] : [result, outputMemo],
                 body: { statements: [
                     ...loop.parameters.map((id, i) => /** @type {Statement} */ (['define', id, ['.', ref(state), i], 'required'])),
                     ...body.block.statements,

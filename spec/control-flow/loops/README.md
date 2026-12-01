@@ -136,12 +136,12 @@ Assignment-target headers, `for…in`, `for await…of` and unbraced bodies rema
 outside the admitted forms. The contextual separator `of` is an ordinary
 identifier elsewhere.
 
-Normalization implements the [fold proposal](../../../doc/sergey-shandar/for-of.md)
-through the existing structured loop inputs, results and scoped completion
-transport. An internal cursor advances on both fallthrough and owning
-continue and is omitted from the normal result signature. The source binding
-analysis supplies aggregate user state. Spread supplies validation and Unicode
-handling; this adds no EDAG operation or public `tryFold` API.
+Normalization uses the existing structured loop inputs, results and scoped
+completion transport, then emits an internal EDAG `tryFold` operation. The
+iteration callback receives the item and the current aggregate state. The
+exhaustion callback supplies the final state. EDAG interpretation and the
+Rust backend call the common runtime implementation. JavaScript emits a native
+`for…of`. See the [fold proposal](../../../doc/sergey-shandar/for-of.md).
 
 ## Loop bodies and exits
 
@@ -335,7 +335,7 @@ invocation boundary cannot. A never-reassigned `let` or parameter is capturable.
 
 ## Normalization and output
 
-Loops add no graph operation. Shared source binding facts select the outer
+Ordinary condition-controlled loops use the recursive EDAG helper. Shared source binding facts select the outer
 mutable bindings read or written by the loop, in declaration-introduction
 order. These become explicit FAST input and normal-result signatures, with no
 fixed-parameter limit on loop state. Immutable outer values remain references;
@@ -407,7 +407,7 @@ source checks through parsing, normalization and EDAG execution.
 The [for-of proofs](../../../fjs/compiler/parser/for_of.proof.f.mjs) cover
 array/string input, Unicode and lone surrogates, patterns and defaults, fresh
 captures, source writes, zero and many state values, nested transfers and
-required failures. Sugar proofs cover the internal cursor, required spread
+required failures. Sugar proofs cover the callback bindings, required spread
 entry and aggregate-state normalization; the
 [function-text proofs](../../../fjs/compiler/serializer/function_text/proof.mjs)
 compare generated source execution and stable graph/text round trips.

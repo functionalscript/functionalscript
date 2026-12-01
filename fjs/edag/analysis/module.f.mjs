@@ -105,7 +105,7 @@ const same = (a, b) => a instanceof Array
 export const mergeable = node => {
     if (isIntrinsic(node)) { return false }
     switch (node[0]) {
-        case '[]': case '{}': case '=>': case 'entry': case 'hasEntry': case '()': case '?.()': { return false }
+        case '[]': case '{}': case '=>': case 'entry': case 'hasEntry': case '()': case '?.()': case 'tryFold': { return false }
         case '.': case '?.': { return node.length === 3 }
         default: { return true }
     }
@@ -311,6 +311,14 @@ const handlers = {
     '>>': o2,
     '>>>': o2,
     '?:': o3,
+    tryFold: scope => (state, [tag, step, complete, source, initial]) => {
+        const edge = walk(scope)
+        const [afterStep, f] = edge(state, step)
+        const [afterComplete, c] = edge(afterStep, complete)
+        const [afterSource, items] = edge(afterComplete, source)
+        const [afterInitial, seed] = edge(afterSource, initial)
+        return [afterInitial, [tag, f, c, items, seed]]
+    },
     // One operand and a constructor name: the name is metadata, carried
     // across as `arg`'s index is, never walked.
     instanceof: scope => (state, [tag, a, c]) => {

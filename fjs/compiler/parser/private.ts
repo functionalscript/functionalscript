@@ -40,7 +40,7 @@ export type ValueObject = _Object<SourceValue>
 
 export type _Counted<T> = { readonly index: number; readonly done: List<T> }
 export type _ContainerFrame = _Counted<ValueItem | ValueMember> & { readonly container: Container; readonly key: readonly [SourceValue] | null }
-export type _CallFrame = _Counted<ValueItem> & { readonly call: readonly ['()', Node, readonly SyntaxItem[]] }
+export type _CallFrame = _Counted<ValueItem> & { readonly tryFold?: boolean; readonly call: readonly ['()', Node, readonly SyntaxItem[]] }
 export type _AccessFrame = { readonly key: SyntaxKey; readonly method: boolean }
 export type _IndexFrame = { readonly indexed: SourceValue }
 export type _ChainPart = { readonly value: Node } | { readonly key: SyntaxKey, readonly method: boolean }
