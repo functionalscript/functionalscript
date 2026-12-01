@@ -14,22 +14,10 @@ import { virtualAt } from '../../effects/node/virtual/module.f.js'
 import { error, unwrap } from '../../types/result/module.f.js'
 import { dirOf, main } from '../demo_files/module.f.js'
 import { _outputMarked } from '../module.f.js'
-import { vm } from '../../edag/amnesia/module.f.js'
-import { read } from '../../edag/value/property/module.f.js'
-import { pureOk } from '../../effects/module.f.js'
-import runtimeEdag from '../../js/runtime/gen.edag.js'
+import { runtime as embeddedRuntime } from '../embedded_runtime/module.f.js'
 
-/**
- * The runtime a data output interprets the example under: `fjs/js/runtime`'s
- * EDAG, which `npm run gen` writes beside its source, evaluated to its export
- * object and read for `runtime`, as the corpus proofs do — the demo has no
- * file system to load the source from.
- *
- * @type {import('../types.ts').RuntimeLoad}
- */
-export const runtime = pureOk(/** @type {import('../../edag/value/types.ts').Runtime} */ (unwrap(read(
-    vm({ frame: [], args: [] })(/** @type {import('../../edag/types.ts').Exp} */ (/** @type {unknown} */ (runtimeEdag))),
-    'runtime'))))
+/** The same common runtime used by the command-line compiler. */
+export const runtime = embeddedRuntime
 
 /**
  * `files`, a program with its main module first, compiled to the language

@@ -438,27 +438,26 @@ export const _compileMarked = (load, graph) => (inputFileName, outputFileName) =
     _outputMarked(load, graph)(inputFileName, outputFileName), compileResult)
 
 /**
- * The runtime of the package at `packageRoot`, `fjs/js/runtime/module.f.js`
- * there: what `fjs compile` interprets a data output under.
+ * The path to the authored common runtime in the package at `packageRoot`.
  *
  * @type {(packageRoot: string) => string}
  */
 export const runtimeSource = packageRoot => `${packageRoot}/fjs/js/runtime/module.f.js`
 
-/** The runtime of the package at `packageRoot`, loaded when a data output interprets its module. @type {(packageRoot: string) => RuntimeLoad} */
+/** Load the runtime from a caller's package tree. @type {(packageRoot: string) => RuntimeLoad} */
 export const packageRuntime = packageRoot => runtimeAt(runtimeSource(packageRoot))
 
 export const noRuntime = transpilerNoRuntime
 
 /**
  * Compiles the FunctionalScript module `inputFileName` into `outputFileName`,
- * in the language the output's extension declares — what {@link compile} does
+ * in the language the output's extension declares — what {@link compileWithRuntime} does
  * with two arguments, as one effect a program can sequence: `fjs/nanvm/harness`
  * compiles every harness fixture through it, from the graph and under
  * {@link noRuntime}, since that route interprets nothing. The output's directory is created
  * first. A failure is the diagnostic the command prints, carried as the
  * message of an `IoError`: an output extension naming no language, a parse
- * error, or a refused output, each as {@link compile} describes.
+ * error, or a refused output, each as {@link compileWithRuntime} describes.
  *
  * `graph` asks for a code output of the program as written, not of its
  * value ({@link _outputMarked}).
@@ -480,8 +479,7 @@ export const compileFile = (load, graph = false) => (inputFileName, outputFileNa
  * `.edag.data.js` and `.edag.data.mjs`, a DataJS document for `.data.js`
  * and `.data.mjs`, and a FunctionalScript module for every other `.js` and
  * `.mjs`. A data output and a code output interpret the module under the
- * runtime of the package the command runs from, {@link packageRuntime},
- * loaded then and only then; the EDAG output interprets nothing. A code
+ * runtime supplied by `load`. The EDAG output writes the linked graph. A code
  * output is the module's value, initialized and precomputed
  * ({@link valueText}), or the program as written where it has none.
  * Each of the three module outputs is in normalized form — one line, shared
@@ -515,9 +513,9 @@ export const compileFile = (load, graph = false) => (inputFileName, outputFileNa
  * since the module itself is sound; a refused program is reported against
  * the input, as a parse error is.
  *
- * @type {Program<_CompileOp>}
+ * @type {(load: RuntimeLoad) => Program<_CompileOp>}
  */
-export const compile = ({ args, env, packageRoot }) => {
+export const compileWithRuntime = load => ({ args, env }) => {
     if (args.length === 0) {
         return check(env)
     }
@@ -527,5 +525,5 @@ export const compile = ({ args, env, packageRoot }) => {
     if (args.length > 2) {
         return errorExit(`Error: unexpected argument ${args[2]}: fjs compile <input> <output>`)
     }
-    return exitStep(compileFile(packageRuntime(packageRoot))(args[0], args[1]))
+    return exitStep(compileFile(load)(args[0], args[1]))
 }

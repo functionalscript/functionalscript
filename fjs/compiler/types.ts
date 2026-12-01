@@ -29,10 +29,10 @@ export type DemoState = {
 }
 
 /**
- * How a data output gets the runtime it interprets the module under: an
- * effect run only when a module is interpreted, never for a code output or
- * a JSON input, answering the runtime or none — `noRuntime`, for a caller
- * that compiles code outputs alone — or failing as a source does.
+ * Supplies the represented runtime for module interpretation. The shipped
+ * compiler holds its runtime in memory. A caller can also load runtime
+ * source, pass a custom runtime or supply `undefined`. Graph outputs and
+ * direct JSON inputs bypass the loader.
  */
 export type RuntimeLoad = Effect<ReadWhole | ResolveFileModule, Runtime | undefined, SourceError>
 

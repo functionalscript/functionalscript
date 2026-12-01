@@ -40,11 +40,9 @@ export const rustPath = 'nanvm/lib/src/vm/gen.runtime.rs'
 export const nativeRustPath = /** @type {const} */ ('nanvm/fjsrs/src/gen.runtime.native.rs')
 
 /**
- * Where its EDAG goes as ordinary JavaScript, beside its source, for the corpus proof
- * [`../proof.f.js`](../proof.f.js) and the compiler's demo: the consumers
- * that need the runtime as data without a file system. Nothing the compiler
- * imports reads it — `npm run gen` deletes every `gen.*` first, and a
- * generator whose own imports needed one could not start.
+ * Where the CLI, demos and corpus proofs import the common runtime as data.
+ * The generator links the authored source so it can recreate this file
+ * after a clean.
  */
 export const edagPath = 'fjs/js/runtime/gen.edag.js'
 

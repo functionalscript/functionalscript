@@ -302,11 +302,10 @@ body, and no other pair is.
   ([`edag/operations/types.ts`](../../edag/operations/types.ts)), which
   reaches every function the invocation calls. The transpiler takes it as
   `interpret(load)`, a `RuntimeLoad` run once the root is known to be a
-  module; `fjs compile` loads it from the package it runs
-  from, `fjs/js/runtime/module.f.js` there, when a data output interprets a
-  module and not before; `fjs/nanvm/harness` loads it the same way, from
-  the repository root, for the fixture expectations it writes; and the
-  compiler's demo, which has no file system, takes the generated EDAG. An
+  module. The CLI and compiler demo use the `runtime` export of the
+  embedded EDAG. The native compiler can therefore compile a module with
+  only its source and imports present. The NaNVM harness loads the runtime
+  from the repository source for the fixture expectations it writes. An
   executor given no runtime answers a body's name with the `TypeError` of a
   VM that binds nothing, never with a host built-in.
 - **NaNVM** — `npm run gen` compiles this module to
@@ -323,13 +322,9 @@ The generator also writes the module's EDAG as
 `gen.edag.js` beside it, an ordinary JavaScript module exporting the graph
 as `unknown`. This explicit data boundary prevents TypeScript from
 expanding the shared graph into an oversized inferred API.
-The EDAG is for the one consumer that needs the runtime
-as data without the compiler: the corpus proof
-[`../../nanvm/proof.f.js`](../../nanvm/proof.f.js), which runs every
-member-function case through `amnesia` with this runtime and against the
-host. Nothing the compiler imports reads a generated file: `npm run gen`
-deletes every `gen.*` before it regenerates, and a generator whose own
-imports needed one could not start.
+The CLI, demos and corpus proofs evaluate this graph to obtain the runtime.
+The [generation entry point](../../dev/gen/main.mjs) runs independently of
+the CLI so it can recreate the graph after `npm run gen:clean`.
 
 ## How it is compiled and used
 
@@ -338,12 +333,12 @@ One source, three forms, and each executor runs the one it can:
 ```mermaid
 flowchart LR
     src["fjs/js/runtime/module.f.js<br/>the source"]
-    compiler["fjs compile<br/>on the host engine, no runtime needed"]
+    compiler["runtime generator<br/>link the authored source"]
     host["host function<br/>import"]
     edag["gen.edag.js<br/>EDAG"]
     rust["nanvm/lib/src/vm/gen.runtime.rs<br/>Rust"]
     proof["runtime proof<br/>the body on host values"]
-    corpus["corpus proofs<br/>evaluate once, pass as the context's runtime"]
+    corpus["CLI, demos and proofs<br/>evaluate once, pass as the context's runtime"]
     harness["harness<br/>interpret(pureOk(runtime)), compiled live"]
     interpreter["EDAG interpreter<br/>amnesia and memo"]
     naive["nanvm-lib<br/>runtime::#lt;A#gt;(), the value a compiled module takes"]
