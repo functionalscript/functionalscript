@@ -3,7 +3,7 @@
 import { assertEq } from '../asserts/module.f.js'
 import { fjsRoundTrip } from './proof.f.js'
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     oneValueIsNamedOnce: () => {
         // A value a called function captures is named before the
         // function, and a call or a member read it holds at every use
@@ -29,4 +29,4 @@ export const proof = {
             fjsRoundTrip('export default f => { let s = 0; for (const x of f()) { if (x < 0) { break; } s += x; } return s; };'),
             'export default ($0)=>{const $1=$0();const $2=$1 instanceof Array?$1:[...$1];const $3=($4)=>{const $5=$4;let $6=$5;while(true){const $7=$6;const $8=$7[1];const $9=$7[0];if($9<$2.length){const $10=$2[Number($9)];if($10<0){const $11=[$8];$6=$11;break;}else{const $12=$8+$10;const $13=[$9+1,$12];$6=$13;continue;}}else{const $14=[$8];$6=$14;break;}}return $6;};return $3([0,0])[0];};')
     },
-}
+})

@@ -31,7 +31,7 @@ const called = (captures, body) => ['=>', 0, [], ['()', ['=>', 1, captures, body
 /** @type {Exp} */
 const a = ['rest']
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     aCallHeldByACapturedChoice: () => {
         /** @type {Exp} */
         const c = ['()', a, []]
@@ -50,4 +50,4 @@ export const proof = {
         writes(called([['?:', r, r, ['[]', [r]]]], ['?:', ['arg', 0], ['arg', 0], ['frame', 0]]),
             'export default (...$0)=>{const $1=$0[0];const $2=$1||[$1];const $3=($4)=>$4||$2;return $3(0);};')
     },
-}
+})

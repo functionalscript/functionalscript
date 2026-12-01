@@ -13,7 +13,7 @@
 
 import { step } from '../effects/module.f.js'
 import { exists, exitStep, writeFiles } from '../effects/node/module.f.js'
-import { images, node } from './config/module.f.js'
+import { images, node, wasmPlatformTimeout } from './config/module.f.js'
 import {
     _workflowsDirectory,
     architecture,
@@ -164,7 +164,9 @@ const platformJob = (rust, nodeExtra, mergeQueueOnly) => o => a => {
         : o === 'macos' && a === 'intel'
             ? [...intelMacSteps(rust), ...nodeExtra.map(inShell)]
             : [...shellPlatformSteps(rust, o, a), ...nodeExtra.map(inShell)]
-    return [id, job(image, mergeQueueOnly ? mergeQueue : undefined)(result)]
+    const built = job(image, mergeQueueOnly ? mergeQueue : undefined)(result)
+    // the job that also runs the WebAssembly checks has a limit of its own
+    return [id, rust && o === 'ubuntu' && a === 'arm' ? { ...built, 'timeout-minutes': wasmPlatformTimeout } : built]
 }
 
 /**

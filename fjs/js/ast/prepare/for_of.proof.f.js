@@ -91,7 +91,7 @@ const tail = '}export default [$1,$2];'
 /** @type {Value} */
 const sum = ['+', ref(a), access(items, cursor)]
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     // A definition read once, as a next value, is the write; a next value
     // written in place closes the round.
     writes: () => {
@@ -216,4 +216,4 @@ export const proof = {
         assertEq(decided(skipped, again([ref(answer), ref(item)], [guard(list, ref(item)), ['loop', counting(added, ['+', ref(a), 1])]]), [define(item, access(items, cursor))]),
             `if($3<0){continue;}let $4=$1+1;for(const $5 of $3){$4=$4+$5;}$1=$4;$2=$3;continue;${tail}`)
     },
-}
+})

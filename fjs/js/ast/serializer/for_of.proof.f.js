@@ -50,7 +50,7 @@ const skipping = {
     exit: ['yield', [['ref', total]]],
 }
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     // Each loop names its item, and the marks are what the tokenizer finds.
     statement: () => {
         assertEq(stringify(block), 'const $0=[[1,2],"ab"];let $1=0;for(const $2 of $0){for(const $3 of $2){$1=$1+$3;}}export default $1;')
@@ -61,4 +61,4 @@ export const proof = {
         assertEq(stringify(skipping), 'const $0=[1,-2];let $1=0;for(const $2 of $0){if($2<0){continue;}$1=$1+$2;continue;}export default $1;')
         assertEq(disagreement(withNames(assertOk(fromTagged(render(skipping))))), null)
     },
-}
+})

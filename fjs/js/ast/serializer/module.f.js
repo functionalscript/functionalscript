@@ -630,7 +630,10 @@ const operatorText = (expression, context, operator) => {
         }
         case '?.()': {
             const callee = expression(context, operator[1], 15)
-            return stepsText(expression, context, `${callee}?.(${itemText(expression, context, operator[2])})`, /** @type {Step<Value> | undefined} */ (operator[3]))
+            const value = writtenCallee(context, operator[1])
+            // a member that is the callee's value is no method step: it is called without a receiver
+            const detached = value instanceof Array && ['.', '?.'].includes(value[0]) ? `(${primitive(0)},${callee})` : callee
+            return stepsText(expression, context, `${detached}?.(${itemText(expression, context, operator[2])})`, /** @type {Step<Value> | undefined} */ (operator[3]))
         }
         case ',': { return `(${operator[1].map(value => expression(context, value)).join(',') || primitive(undefined)})` }
         case '?:': { return `${expression(context, operator[1], 2.5)}?${expression(context, operator[2])}:${expression(context, operator[3])}` }

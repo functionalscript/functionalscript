@@ -75,7 +75,7 @@ const decided = (then, otherwise) => ({ statements: [whether(then, otherwise)], 
 /** The loop with a round that ends at each arm of a decision. @type {(statements: readonly Statement[], then: Block, otherwise: Block) => Block} */
 const deciding = (statements, then, otherwise) => bodied({ statements: [['if', [], test, { statements: [...statements, whether(then, otherwise)], exit: ['yield', []] }, stop]], exit: ['yield', []] })
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     // The item is read in place, or named by a definition of the round.
     read: () => {
         const inPlace = assertNotNullish(forOfLoopOf(block, 0))
@@ -206,4 +206,4 @@ export const proof = {
             assertEq(forOfLoopOf(refused, 0), null)
         }
     },
-}
+})

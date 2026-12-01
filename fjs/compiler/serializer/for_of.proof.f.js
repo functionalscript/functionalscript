@@ -89,7 +89,7 @@ const keeps = source => {
 
 const sum = 'xs=>{let total=0;for(const x of xs){total=total+x;}return total;}'
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     // No variable and an item nothing reads, one variable, several.
     variables: () => {
         writes('export default xs=>{for(const x of xs){}return 1;};', 'export default ($0)=>{for(const $1 of $0){}return 1;};')
@@ -244,4 +244,4 @@ export const proof = {
             keeps(`export default xs=>{let t=0;for(const x of xs){if(x===0){${exit};}if(x<0){continue;}t=t+x;}return t;};`)
         }
     },
-}
+})

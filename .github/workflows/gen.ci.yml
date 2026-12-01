@@ -44,7 +44,7 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- rustc --version | cut -d' ' -f1,2)\" = \"rustc 1.100.0\"",
+          "run": "test \"$(mise exec -- rustc --version | cut -d' ' -f1,2)\" = \"rustc 1.100.1\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
@@ -130,7 +130,7 @@
     },
     "ubuntu-arm": {
       "runs-on": "ubuntu-26.04-arm",
-      "timeout-minutes": 30,
+      "timeout-minutes": 45,
       "steps": [
         {
           "uses": "actions/checkout@v7.0.1",
@@ -160,7 +160,7 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- rustc --version | cut -d' ' -f1,2)\" = \"rustc 1.100.0\"",
+          "run": "test \"$(mise exec -- rustc --version | cut -d' ' -f1,2)\" = \"rustc 1.100.1\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
@@ -404,7 +404,7 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- rustc --version | cut -d' ' -f1,2)\" = \"rustc 1.100.0\"",
+          "run": "test \"$(mise exec -- rustc --version | cut -d' ' -f1,2)\" = \"rustc 1.100.1\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
@@ -495,7 +495,7 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- rustc --version | cut -d' ' -f1,2)\" = \"rustc 1.100.0\"",
+          "run": "test \"$(mise exec -- rustc --version | cut -d' ' -f1,2)\" = \"rustc 1.100.1\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
@@ -608,7 +608,7 @@
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
         {
-          "run": "test \"$(mise exec -- rustc --version | cut -d' ' -f1,2)\" = \"rustc 1.100.0\"",
+          "run": "test \"$(mise exec -- rustc --version | cut -d' ' -f1,2)\" = \"rustc 1.100.1\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
@@ -716,7 +716,7 @@
           "if": "steps.init.outputs.hit-rust != 'true' || steps.init.outputs.hit-suite != 'true'"
         },
         {
-          "run": "test \"$(mise exec -- rustc --version | cut -d' ' -f1,2)\" = \"rustc 1.100.0\"",
+          "run": "test \"$(mise exec -- rustc --version | cut -d' ' -f1,2)\" = \"rustc 1.100.1\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
