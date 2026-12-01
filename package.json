@@ -22,7 +22,7 @@
     "rustdoc-bars": "node ./fjs/module.mjs r ./fjs/website/rustdoc-bars/module.f.js"
   },
   "engines": {
-    "node": "26.13.1"
+    "node": "26.14.0"
   },
   "bin": {
     "fjs": "fjs/module.mjs"

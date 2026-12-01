@@ -55,6 +55,7 @@ export const proof = {
         assert(state.stderr.includes('Requires 2 arguments'), state.stderr)
     },
     compileReadsOnlyProgramSources: () => {
+        /** @type {Dir} */
         const root = {
             'input.f.js': [utf8("import { values } from './numbers.f.js'; export default values.reduce((a, b) => a + b, 0);")],
             'numbers.f.js': [utf8('export const values = [19, 23];')],
