@@ -3,6 +3,7 @@
  *
  * @module
  *
+ * @import { Stack } from '../../common/monoid/types.ts'
  * @import { List, Thunk } from '../../types/list/types.ts'
  * @import { StateScan, Transducer } from '../../types/function/operator/types.ts'
  * @import { Vec } from '../../types/bit_vec/types.ts'
@@ -10,8 +11,9 @@
  * @import { CodePoint } from '../code_point/types.ts'
  */
 
-import { flatMap } from '../../types/list/module.f.js'
-import { toArray } from '../../types/list/alt/module.f.js'
+import { collect, step } from '../../common/monoid/module.f.js'
+import { flatMap, next } from '../../types/list/module.f.js'
+import { concatMonoid } from '../../types/string/module.f.js'
 import { fromStateScan } from '../../types/function/operator/module.f.js'
 import {
     bmpMax,
@@ -25,7 +27,7 @@ import {
 import { u8ListMsb, isWholeBytes } from '../../types/bit_vec/module.f.js'
 import { contains } from '../../types/range/module.f.js'
 import { isByte } from '../../types/number/module.f.js'
-import { codePointListToString, stringToCodePointList } from '../utf16/module.f.js'
+import { codePointListToString, codePointToString, stringToCodePointList } from '../utf16/module.f.js'
 
 /**
  * UTF-8 byte-format constants. Each byte kind is defined by a tag — the fixed
@@ -340,6 +342,8 @@ export const stringToU8List = s => fromCodePointList(stringToCodePointList(s))
 export const u8ListToString = bytes =>
     codePointListToString(toCodePointList(bytes))
 
+const pushString = step(concatMonoid)
+const finishString = collect(concatMonoid)
 
 /**
  * Returns the decoded string if `input` is valid UTF-8, or `null` otherwise.
@@ -350,11 +354,18 @@ export const u8ListToString = bytes =>
  * @type {(input: List<U8>) => string | null}
  */
 export const fromU8List = input => {
-    const arr = toArray(toCodePointList(input))
-    for (const cp of arr) {
-        if (!isValidCodePoint(cp)) { return null }
+    let points = toCodePointList(input)
+    // An invalid scalar discards the string. Keep reading so lazy tail errors propagate.
+    /** @type {Stack<string> | undefined} */
+    let stack = null
+    while (true) {
+        const item = next(points)
+        if (item === null) { return stack === undefined ? null : finishString(stack) }
+        if (stack !== undefined) {
+            stack = isValidCodePoint(item.first) ? pushString(codePointToString(item.first))(stack) : undefined
+        }
+        points = item.tail
     }
-    return codePointListToString(arr)
 }
 
 /**

@@ -246,6 +246,12 @@ export const proof = {
         () => assertEq(utf8ToString(u8ListToVecMsb([0xed, 0xa0, 0x80])), '\ud800'),
     ],
     fromU8List: [
+        () => assertEq(fromU8List(null), ''),
+        // A four-byte scalar split across lazy chunks stays between its neighbours.
+        () => assertEq(fromU8List({ head: [0x61, 0xf0, 0x9f], tail: () => [0x98, 0x80, 0x62] }), 'a😀b'),
+        () => assertEq(fromU8List([0x61, 0xe2, 0x82]), null),
+        () => assertEq(fromU8List([0x61, 0xff, 0x62]), null),
+        { throw: () => fromU8List({ first: 0xff, tail: () => { throw 'lazy tail' } }) },
         // Valid bytes → decoded string
         () => assertEq(fromU8List([0x68, 0xc2, 0xa9]), 'h©'),
         // Malformed sequence → null
