@@ -292,6 +292,10 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(reached.exit, ['yield', [['+', ref(other), ref(loopOf(reached, 1).results[0])]]])
         stays(blockOf({ round: [...whole.round, ['if', [], true, { statements: [], exit: ['return', owner, 1] }, { statements: [], exit: ['yield', []] }]] }))
     },
+    nanReachesAStableTree: () => {
+        const tree = yielding(array([NaN]))
+        assertStructurallySame(_sourceForOf(tree), tree)
+    },
     fold: () => {
         const tree = sourceBlock('export default xs => { let total = 0; for (const x of xs) { total = total + x } return total }')
         assert(tree.exit[0] === 'yield')
@@ -310,6 +314,12 @@ export const proof = /** @type {const} */ ({
             const mapped = mapValues(value => value === fold ? ['tryFold', fold[1], fold[2], source, state] : value)(block)
             return { ...mapped, statements: [...mapped.statements, ...prefix] }
         }
+        // Another reader of the shared step keeps its own closure and bindings.
+        const iteration = fold[1]
+        assert(iteration instanceof Array && iteration[0] === 'function')
+        const shared = iteration[1].captures[0].value
+        const retained = { ...block, exit: /** @type {Block['exit']} */ (['return', fn[1].target, array([projection, shared])]) }
+        stays(retained)
         const simple = loopOf(_sourceForOf(block))
         assertStructurallySame(simple.source, source)
         assertStructurallySame(simple.initial, [0])
