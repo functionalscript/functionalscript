@@ -17,7 +17,7 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
             let _b68: Any<A> = if Any::<A>::to_boolean(&_b66) { _b8264.clone() } else { _b66.clone() };
             if Any::<A>::to_boolean(&_b68) { _b68.clone() } else { _b8264.clone() }
         }, string_any("length")).end()
-    }, 0, Array::default(), Some("(...$0)=>(()=>{const $1=[].length;const $2=$1?$0:$1;return $2?$2:$0;})().length")).to_any();
+    }, 0, Array::default(), Some("(...$0)=>([].length&&$0||$0).length")).to_any();
     Ok([(string_key("default"), {
         let _b1: Any<A> = (Any::dot(Array::default().to_any(), string_any("length")).end())?;
         let _b3: Any<A> = if Any::<A>::to_boolean(&_b1) { (bigint_any(1) / bigint_any(0))? } else { _b1.clone() };

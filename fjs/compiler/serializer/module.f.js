@@ -21,6 +21,7 @@ import { isFunctionNode, isHelper } from '../../edag/module.f.js'
 import { fromAnalysis, functionFromAnalysis } from '../../edag/to_fast/module.f.js'
 import { sourceRefusal } from '../../edag/to_fast/source/module.f.js'
 import { _sourceLoops } from '../../edag/to_fast/source/loops/module.f.js'
+import { _sourceForOf } from '../../edag/to_fast/source/for_of/module.f.js'
 import { prepare, prepareFunction } from '../../js/ast/prepare/module.f.js'
 import { functionStringify, render, renderModule } from '../../js/ast/serializer/module.f.js'
 import { isIdentifier } from '../../js/identifier/module.f.js'
@@ -51,7 +52,7 @@ const located = (e, module = false) => okThen((/** @type {Analysis} */ a) => {
     return okThen((/** @type {Block} */ fast) => {
         const why = sourceRefusal(a, fast, module)
         return why === null ? unlocated(chunks(module ? renderModule(prepare(fast, { sourceLoops: true })) : render(prepare(fast, { sourceLoops: true })))) : error(why)
-    })(unlocated(_sourceLoops(fromAnalysis(a))))
+    })(unlocated(mapOk(_sourceForOf)(_sourceLoops(fromAnalysis(a)))))
 })(unlocated(okThen(checked)(identityAnalysis(e))))
 
 /** @type {(e: Exp, module?: boolean) => Document} */

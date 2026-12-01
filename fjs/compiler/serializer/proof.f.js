@@ -883,7 +883,7 @@ export const proof = {
         writes(['?:', true, ['[]', [m, m]], 2], 'export default true?(()=>{const $0=(1).m();return [$0,$0];})():2;')
         /** @type {Exp} */
         const n = ['()', 1, []]
-        writes(conditional('&&', ['[]', []], ['[]', [n, n]]), 'const $0=[];export default $0?(()=>{const $1=1();return [$1,$1];})():$0;')
+        writes(conditional('&&', ['[]', []], ['[]', [n, n]]), 'export default []&&(()=>{const $0=1();return [$0,$0];})();')
         // a spread argument, `...` before its operand
         writes(f(['()', a, [['...', a]]]), 'export default (...$0)=>$0(...$0);')
         writes(f(['.', a, 'm', ['|()', [1, ['...', a]]]]), 'export default (...$0)=>$0.m(1,...$0);')
@@ -1422,7 +1422,7 @@ export const proof = {
         writes(['=>', 1, [], ['()', loop([], ['<', ['arg', 0], 3], call(conditional('&&', true, ['.', over, 0]))), [0]]],
             'export default ($0)=>{const $1=($2)=>{let $3=$2;while((()=>{const $4=$3;return $4<3;})()){const $5=$3;const $6=true?[$5][0]:true;$3=$6;}return $3;};return $1(0);};')
         writes(['=>', 1, [], ['()', loop([], conditional('&&', one, ['===', one, one]), call(['+', ['arg', 0], 1])), [0]]],
-            'export default ($0)=>{const $1=($2)=>{let $3=$2;while((()=>{const $4=$3;const $5=[1];return $5?$5===$5:$5;})()){const $6=$3;const $7=$6+1;$3=$7;}return $3;};return $1(0);};')
+            'export default ($0)=>{const $1=($2)=>{let $3=$2;while((()=>{const $4=$3;const $5=[1];return $5&&$5===$5;})()){const $6=$3;const $7=$6+1;$3=$7;}return $3;};return $1(0);};')
         // A named helper keeps each loop in its own function body when called
         // from another loop's block or a lazy operand's function body.
         /** @type {(limit: number) => Exp} */
@@ -1514,11 +1514,11 @@ export const proof = {
         writes(['^', 1, ['|', 2, 3]], 'export default 1^(2|3);')
         // under the lazy operators and the conditional, which bind looser
         // than them all
-        writes(fn(conditional('&&', ['+', r0, 1], r1)), 'export default (...$0)=>{const $1=$0[0]+1;return $1?$0[1]:$1;};')
-        writes(fn(['+', conditional('&&', r0, r1), 1]), 'export default (...$0)=>(()=>{const $1=$0[0];return $1?$0[1]:$1;})()+1;')
+        writes(fn(conditional('&&', ['+', r0, 1], r1)), 'export default (...$0)=>$0[0]+1&&$0[1];')
+        writes(fn(['+', conditional('&&', r0, r1), 1]), 'export default (...$0)=>($0[0]&&$0[1])+1;')
         writes(fn(['+', r0, ['?:', r1, 1, 2]]), 'export default (...$0)=>$0[0]+($0[1]?1:2);')
         writes(fn(['?:', ['+', r0, 1], 1, 2]), 'export default (...$0)=>$0[0]+1?1:2;')
-        writes(fn(['|', r0, conditional('??', r1, 1)]), 'export default (...$0)=>$0[0]|(()=>{const $1=$0[1];return ($1===null?true:$1===undefined)?1:$1;})();')
+        writes(fn(['|', r0, conditional('??', r1, 1)]), 'export default (...$0)=>$0[0]|($0[1]??1);')
         // the prefixes bind tighter than every binary operator, so an
         // operator's text is grouped under one and a prefix stands bare
         // under anything, another prefix included
@@ -1653,7 +1653,9 @@ export const proof = {
         // in a body, the same
         writes(fn(['[]', [sum, sum]]), 'export default ()=>{const $0=[]+1;return [$0,$0];};')
     },
-    // Canonical conditional forms of source &&, || and ??. Each selected
+    // Canonical forms of source &&, || and ??: the operator itself, on
+    // the left value where nothing but the choice reads it and on its
+    // `const` otherwise. Each selected
     // arm is a block root: a
     // value shared under it alone is hoisted in a block of its own, an
     // IIFE, which is the call the front end inlines, and so is a comma
@@ -1671,35 +1673,36 @@ export const proof = {
             const r1 = ['.', ['rest'], 1]
             /** @type {Exp} */
             const r2 = ['.', ['rest'], 2]
-            writes(fn(conditional('&&', r0, r1)), 'export default (...$0)=>{const $1=$0[0];return $1?$0[1]:$1;};')
-            writes(fn(conditional('||', r0, r1)), 'export default (...$0)=>{const $1=$0[0];return $1?$1:$0[1];};')
-            writes(fn(conditional('??', r0, r1)), 'export default (...$0)=>{const $1=$0[0];return ($1===null?true:$1===undefined)?$0[1]:$1;};')
+            writes(fn(conditional('&&', r0, r1)), 'export default (...$0)=>$0[0]&&$0[1];')
+            writes(fn(conditional('||', r0, r1)), 'export default (...$0)=>$0[0]||$0[1];')
+            writes(fn(conditional('??', r0, r1)), 'export default (...$0)=>$0[0]??$0[1];')
             writes(fn(['?:', r0, r1, r2]), 'export default (...$0)=>$0[0]?$0[1]:$0[2];')
             // Nesting retains the source operators' operand-selection order.
-            // Canonical output uses conditional precedence; source mixing
-            // restrictions remain parser tests. Conditional arms accept both
+            // Canonical output writes `&&`, `||` and `??` as themselves, at
+            // their own precedence, `??` grouped beside the other two as the
+            // language requires; what the parser refuses remains its tests. Conditional arms accept both
             // nested choices and function values.
-            writes(fn(conditional('&&', conditional('&&', r0, r1), r2)), 'export default (...$0)=>{const $1=$0[0];const $2=$1?$0[1]:$1;return $2?$0[2]:$2;};')
-            writes(fn(conditional('&&', r0, conditional('&&', r1, r2))), 'export default (...$0)=>{const $1=$0[0];if($1){const $2=$0[1];return $2?$0[2]:$2;}return $1;};')
-            writes(fn(conditional('||', conditional('&&', r0, r1), r2)), 'export default (...$0)=>{const $1=$0[0];const $2=$1?$0[1]:$1;return $2?$2:$0[2];};')
-            writes(fn(conditional('&&', conditional('||', r0, r1), r2)), 'export default (...$0)=>{const $1=$0[0];const $2=$1?$1:$0[1];return $2?$0[2]:$2;};')
-            writes(fn(conditional('??', r0, conditional('||', r1, r2))), 'export default (...$0)=>{const $1=$0[0];if($1===null?true:$1===undefined){const $2=$0[1];return $2?$2:$0[2];}return $1;};')
-            writes(fn(conditional('||', conditional('??', r0, r1), r2)), 'export default (...$0)=>{const $1=$0[0];const $2=($1===null?true:$1===undefined)?$0[1]:$1;return $2?$2:$0[2];};')
+            writes(fn(conditional('&&', conditional('&&', r0, r1), r2)), 'export default (...$0)=>$0[0]&&$0[1]&&$0[2];')
+            writes(fn(conditional('&&', r0, conditional('&&', r1, r2))), 'export default (...$0)=>$0[0]&&($0[1]&&$0[2]);')
+            writes(fn(conditional('||', conditional('&&', r0, r1), r2)), 'export default (...$0)=>$0[0]&&$0[1]||$0[2];')
+            writes(fn(conditional('&&', conditional('||', r0, r1), r2)), 'export default (...$0)=>($0[0]||$0[1])&&$0[2];')
+            writes(fn(conditional('??', r0, conditional('||', r1, r2))), 'export default (...$0)=>$0[0]??($0[1]||$0[2]);')
+            writes(fn(conditional('||', conditional('??', r0, r1), r2)), 'export default (...$0)=>($0[0]??$0[1])||$0[2];')
             writes(fn(['?:', ['?:', r0, 1, 2], 3, 4]), 'export default (...$0)=>($0[0]?1:2)?3:4;')
             writes(fn(['?:', r0, ['?:', r1, 1, 2], 3]), 'export default (...$0)=>$0[0]?$0[1]?1:2:3;')
             writes(fn(['?:', r0, 1, ['?:', r1, 2, 3]]), 'export default (...$0)=>$0[0]?1:$0[1]?2:3;')
-            writes(fn(conditional('&&', ['?:', r0, 1, 2], r1)), 'export default (...$0)=>{const $1=$0[0]?1:2;return $1?$0[1]:$1;};')
-            writes(fn(['?:', r0, 1, conditional('&&', r1, r2)]), 'export default (...$0)=>{if($0[0]){return 1;}else{const $1=$0[1];return $1?$0[2]:$1;}};')
+            writes(fn(conditional('&&', ['?:', r0, 1, 2], r1)), 'export default (...$0)=>($0[0]?1:2)&&$0[1];')
+            writes(fn(['?:', r0, 1, conditional('&&', r1, r2)]), 'export default (...$0)=>$0[0]?1:$0[1]&&$0[2];')
             // a function is no operand bare, an arm excepted
-            writes(fn(conditional('&&', r0, ['=>', 0, [], 1])), 'export default (...$0)=>{const $1=$0[0];return $1?()=>1:$1;};')
-            writes(fn(conditional('&&', ['=>', 0, [], 1], r0)), 'export default (...$0)=>{const $1=()=>1;return $1?$0[0]:$1;};')
+            writes(fn(conditional('&&', r0, ['=>', 0, [], 1])), 'export default (...$0)=>$0[0]&&(()=>1);')
+            writes(fn(conditional('&&', ['=>', 0, [], 1], r0)), 'export default (...$0)=>{const $1=()=>1;return $1&&$0[0];};')
             writes(fn(['?:', ['=>', 0, [], 1], 1, 2]), 'export default ()=>(()=>1)?1:2;')
             writes(fn(['?:', r0, ['=>', 0, [], 1], 2]), 'export default (...$0)=>$0[0]?()=>1:2;')
             writes(fn(['?:', r0, 1, ['=>', 0, [], 1]]), 'export default (...$0)=>$0[0]?1:()=>1;')
             // an operator binds looser than a step and than the prefix
-            writes(fn(['.', conditional('&&', r0, r1), 'x']), 'export default (...$0)=>(()=>{const $1=$0[0];return $1?$0[1]:$1;})().x;')
-            writes(fn(['-', conditional('&&', r0, r1)]), 'export default (...$0)=>-(()=>{const $1=$0[0];return $1?$0[1]:$1;})();')
-            writes(fn(conditional('&&', ['-', r0], r1)), 'export default (...$0)=>{const $1=-$0[0];return $1?$0[1]:$1;};')
+            writes(fn(['.', conditional('&&', r0, r1), 'x']), 'export default (...$0)=>($0[0]&&$0[1]).x;')
+            writes(fn(['-', conditional('&&', r0, r1)]), 'export default (...$0)=>-($0[0]&&$0[1]);')
+            writes(fn(conditional('&&', ['-', r0], r1)), 'export default (...$0)=>-$0[0]&&$0[1];')
             // a body whose text opens with `{` is a block, whatever follows
             writes(fn(['?:', ['.', ['{}', []], 'x'], 1, 2]), 'export default ()=>{return {}.x?1:2;};')
             writes(fn(['?:', r0, ['.', ['{}', []], 'x'], 2]), 'export default (...$0)=>$0[0]?{}.x:2;')
@@ -1733,7 +1736,7 @@ export const proof = {
             // Sharing stays in its operand, inside the selected outer block.
             /** @type {Exp} */
             const d = ['[]', [2]]
-            writes(fn(['?:', r0, ['[]', [c, c, conditional('&&', r1, ['[]', [d, d]])]], 4]), 'export default (...$0)=>{if($0[0]){const $1=[1];return [$1,$1,(()=>{const $2=$0[1];if($2){const $3=[2];return [$3,$3];}return $2;})()];}return 4;};')
+            writes(fn(['?:', r0, ['[]', [c, c, conditional('&&', r1, ['[]', [d, d]])]], 4]), 'export default (...$0)=>{if($0[0]){const $1=[1];return [$1,$1,$0[1]&&(()=>{const $2=[2];return [$2,$2];})()];}return 4;};')
             // a value the scope reaches eagerly as well — in the same
             // statement, or a later one — is the scope's `const`
             writes(fn(['[]', [c, ['?:', r0, ['[]', [c, c]], 1]]]), 'export default (...$0)=>{const $1=[1];return [$1,$0[0]?[$1,$1]:1];};')
@@ -1758,11 +1761,11 @@ export const proof = {
             writes(fn(['[]', [n, n]]), 'export default (...$0)=>{const $1=-($0[0]?[]:1);return [$1,$1];};')
             /** @type {Exp} */
             const z = conditional('??', r0, r1)
-            writes(fn(['[]', [z, z]]), 'export default (...$0)=>{const $1=$0[0];const $2=($1===null?true:$1===undefined)?$0[1]:$1;return [$2,$2];};')
+            writes(fn(['[]', [z, z]]), 'export default (...$0)=>{const $1=$0[0]??$0[1];return [$1,$1];};')
             // and two equal nodes are two, each written where it stands
             /** @type {() => Exp} */
             const twin = () => conditional('??', ['.', ['rest'], 0], ['.', ['rest'], 1])
-            writes(fn(['[]', [twin(), twin()]]), 'export default (...$0)=>[(()=>{const $1=$0[0];return ($1===null?true:$1===undefined)?$0[1]:$1;})(),(()=>{const $2=$0[0];return ($2===null?true:$2===undefined)?$0[1]:$2;})()];')
+            writes(fn(['[]', [twin(), twin()]]), 'export default (...$0)=>[$0[0]??$0[1],$0[0]??$0[1]];')
             /** @type {Exp} */
             const m = ['?:', r0, c, 1]
             writes(fn([',', [c, ['[]', [m, m]]]]), 'export default (...$0)=>{const $1=[1];const $2=$0[0]?$1:1;return [$2,$2];};')
@@ -1805,7 +1808,7 @@ export const proof = {
             const call = ['()', ['rest'], []]
             /** @type {() => Exp} */
             const field = () => ['.', call, 'a']
-            writes(fn(conditional('||', ['===', field(), 1], ['===', field(), 2])), 'export default (...$0)=>{const $1=$0();const $2=$1.a===1;return $2?$2:$1.a===2;};')
+            writes(fn(conditional('||', ['===', field(), 1], ['===', field(), 2])), 'export default (...$0)=>{const $1=$0();return $1.a===1||$1.a===2;};')
             writes(fn(['[]', [field(), ['?:', r0, field(), 0]]]), 'export default (...$0)=>{const $1=$0();return [$1.a,$0[0]?$1.a:0];};')
             writes(fn([',', [call, ['?:', r0, field(), field()]]]), 'export default (...$0)=>{const $1=$0();return $0[0]?$1.a:$1.a;};')
             // and so is what the value holds under a lazy operand of its
@@ -1821,7 +1824,7 @@ export const proof = {
             const defaulted = ['()', ['rest'], [conditional('??', r0, ['{}', []])]]
             /** @type {Exp} */
             const defaultedField = ['.', defaulted, 'a']
-            writes(fn([',', [defaulted, ['?:', r1, defaultedField, defaultedField]]]), 'export default (...$0)=>{const $1=$0[0];const $2=$0(($1===null?true:$1===undefined)?{}:$1);return $0[1]?$2.a:$2.a;};')
+            writes(fn([',', [defaulted, ['?:', r1, defaultedField, defaultedField]]]), 'export default (...$0)=>{const $1=$0($0[0]??{});return $0[1]?$1.a:$1.a;};')
         },
     },
     // The writer's canonical law, over graphs nobody chose: a graph is refused,
