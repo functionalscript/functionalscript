@@ -117,7 +117,7 @@ const exported = source => {
     return value[1].body
 }
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     // The guard, the loop of the count and the total, and the result where
     // the answer was read.
     dissolves: () => {
@@ -283,4 +283,4 @@ export const proof = {
             assertEq(left.statements.some(statement => statement[0] === 'loop'), false)
         }
     },
-}
+})

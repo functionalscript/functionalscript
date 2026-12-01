@@ -68,7 +68,7 @@ const text = (statements, next, end = both) => round(stringify(prepare({ stateme
 /** @type {Value} */
 const sum = ['+', ref(a), access(items, cursor)]
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     // A definition read once, as a next value, is the write; a next value
     // written in place closes the round.
     writes: () => {
@@ -129,4 +129,4 @@ export const proof = {
         // what it starts from, in a slot of its own.
         assertEq(nested(['+', ref(taken), access(list, count)], ['+', ref(a), 1]), 'let $4=$1+1;for(const $5 of $3){$4=$4+$5;}$1=$4;$2=$3;}export default [$1,$2];')
     },
-}
+})

@@ -66,7 +66,7 @@ const bodied = body => blockOf({ ...loop, body })
 /** The loop with another round. @type {(statements: readonly Statement[], next?: readonly Value[]) => Block} */
 const rounded = (statements, next) => blockOf(loopOf(statements, next))
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     // The item is read in place, or named by a definition of the round.
     read: () => {
         const inPlace = assertNotNullish(forOfLoopOf(block, 0))
@@ -148,4 +148,4 @@ export const proof = {
             assertEq(forOfLoopOf(refused, 0), null)
         }
     },
-}
+})

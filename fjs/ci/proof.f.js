@@ -11,7 +11,7 @@ import { utf8ToString } from '../text/utf8/module.f.js'
 import { error, unwrap } from '../types/result/module.f.js'
 import { parse as jsonParse, toJson } from '../media/json/module.f.js'
 import { install, test, parseGitHubAction, ubuntuArm, uses } from './common/module.f.js'
-import { images, jobTimeout, node, typescript } from './config/module.f.js'
+import { images, jobTimeout, node, typescript, wasmPlatformTimeout } from './config/module.f.js'
 import { rustPlatformCommands, wasmTargets } from './rust/module.f.js'
 import { empty } from '../types/bit_vec/module.f.js'
 import { definedEntries } from '../types/object/module.f.js'
@@ -50,7 +50,7 @@ export const proof = {
                 const job = entry(gha.jobs, id)
                 assert(job !== undefined)
                 assertEq(job['runs-on'], entry(entry(images, o), a))
-                assertEq(job['timeout-minutes'], jobTimeout)
+                assertEq(job['timeout-minutes'], id === 'ubuntu-arm' ? wasmPlatformTimeout : jobTimeout)
                 assert(job.steps.some(step => step.uses?.startsWith('jdx/mise-action@')))
                 assert(!job.steps.some(step => step.uses?.startsWith('cachix/')))
                 for (const command of rustPlatformCommands) { assert(has(gha, id, command), `${id}: ${command}`) }
