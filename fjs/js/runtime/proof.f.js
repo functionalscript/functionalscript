@@ -1,6 +1,7 @@
 /** @import { Exp } from '../../edag/types.ts' */
 
-import { assert, assertEq, assertStructurallySame, assertNotNullish } from '../../asserts/module.f.js'
+import { vm } from '../../edag/amnesia/module.f.js'
+import { assertError, assertOk, assert, assertEq, assertStructurallySame, assertNotNullish } from '../../asserts/module.f.js'
 import { _moduleExports } from '../../compiler/edag/module.f.js'
 import { allowedCalls } from '../prototype/module.f.js'
 import { isNative, statics as staticPaths } from '../static/module.f.js'
@@ -11,6 +12,8 @@ import { encodeUriComponent } from '../../text/percent/encode_uri_component/modu
 import edag from './gen.edag.js'
 import { identity } from '../../types/function/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
+
+export const _representedRuntime = /** @type {import('../../edag/value/types.ts').Runtime} */ (assertOk(vm({ frame: [], args: [] })(['.', /** @type {Exp} */ (/** @type {unknown} */ (edag)), 'runtime'])))
 
 const { entries, values } = Object
 
@@ -157,6 +160,34 @@ const samples = [
 ]
 
 export const proof = /** @type {const} */ ({
+    tryFoldThreadsStateAndCompletesOnExhaustion: () => {
+        const append = (/** @type {unknown} */ item, /** @type {string} */ state) =>
+            /** @type {const} */ ([false, state + '[' + String(item) + ']'])
+        const complete = (/** @type {string} */ state) => state + '!'
+        assertEq(runtime.tryFold(append, complete, ['a', 'b'], ''), '[a][b]!')
+        assertEq(runtime.tryFold(append, complete, 'a😀\ud800', ''), '[a][😀][\ud800]!')
+        assertEq(runtime.tryFold(append, complete, [], 'seed'), 'seed!')
+    },
+    tryFoldRunsFromTheCompiledRuntime: () => {
+        const context = /** @type {const} */ ({ frame: [], args: [] })
+        const evaluate = vm({ ...context, runtime: _representedRuntime })
+        const complete = /** @type {Exp} */ (['=>', 1, [], ['arg', 0]])
+        const sum = /** @type {Exp} */ (['=>', 2, [], ['[]', [false, ['+', ['arg', 0], ['arg', 1]]]]])
+        assertEq(assertOk(evaluate(['tryFold', sum, complete, ['[]', [1, 2, 3]], 4])), 10)
+        const fail = /** @type {Exp} */ (['=>', 2, [], ['throw', 'step failed']])
+        assertEq(assertError(evaluate(['tryFold', fail, complete, 'a', 0])), 'step failed')
+        assertEq(assertOk(evaluate(['tryFold', fail, complete, '', 42])), 42)
+        assertStructurallySame(assertError(evaluate(['tryFold', fail, complete, null, 0])), ['undefined'])
+        assertEq(assertError(evaluate(['tryFold', fail, complete, ['throw', 'source failed'], ['throw', 'state failed']])), 'source failed')
+        assertEq(assertError(vm(context)(['tryFold', sum, complete, '', 0])), 'no binding for the tryFold operator')
+    },
+    tryFoldStopsWithoutCallingCompletion: () => {
+        const result = /** @type {const} */ ({})
+        assertEq(runtime.tryFold(item => {
+            assertEq(item, 1)
+            return [true, result]
+        }, () => { throw 'unexpected completion' }, [1, 2], undefined), result)
+    },
     min: {
         numbers: () => {
             const min = /** @type {(...values: readonly unknown[]) => number} */ (statics['Math.min'])
@@ -631,7 +662,7 @@ export const proof = /** @type {const} */ ({
         assert(!runtime.structEq({ x: 0 }, { x: -0 }))
     },
     keys: () => {
-        assertEq(Object.keys(runtime).toSorted().join(), 'Boolean,dot,in,static,structEq')
+        assertEq(Object.keys(runtime).toSorted().join(), 'Boolean,dot,in,static,structEq,tryFold')
         for (const [name, entry] of entries(members)) {
             assert(allowed.includes(name), name)
             assertEq(entry.length, 1)

@@ -185,11 +185,12 @@ const schemasFor = expression => {
     const instanceOf = /** @type {const} */ (['instanceof', exp, constructorId])
 
     const inOp = /** @type {const} */ (['in', string, exp])
+    const tryFoldOp = /** @type {const} */ (['tryFold', exp, exp, exp, exp])
 
     return {
         exps, func, groupMember, group, fn, indexedSelf, spread, items, array, args, property, properties, object, numberCast, index, memberPresent,
         propertyLambda, callNode: call, dot, optionDot, optionCall, comma, op0, op1, op2, op12, op3,
-        instanceOf, inOp, _optionLambda: optionLambdaSchema, optionLambda,
+        instanceOf, inOp, tryFoldOp, _optionLambda: optionLambdaSchema, optionLambda,
         _optionPropertyLambda: optionPropertyLambdaSchema, optionPropertyLambda,
     }
 }
@@ -218,6 +219,7 @@ const schemasFor = expression => {
  *  typeof op0,
  *  typeof instanceOf,
  *  typeof inOp,
+ *  typeof tryFoldOp,
  *  typeof memberPresent,
  *  typeof func,
  *  typeof group,
@@ -245,6 +247,7 @@ export const _exp = () => {
         schemas.op0,
         schemas.instanceOf,
         schemas.inOp,
+        schemas.tryFoldOp,
         schemas.memberPresent,
         schemas.func,
         schemas.group,
@@ -1080,6 +1083,9 @@ export const instanceOf = schemas.instanceOf
  */
 /** @type {readonly ['in', typeof string, typeof exp]} */
 export const inOp = schemas.inOp
+
+/** @type {readonly ['tryFold', typeof exp, typeof exp, typeof exp, typeof exp]} */
+export const tryFoldOp = schemas.tryFoldOp
 
 // Traversal
 

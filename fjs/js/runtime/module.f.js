@@ -270,7 +270,9 @@ const numberLog2 = n => {
             state = { x: state.x * 0x10_0000_0000_0000, k: state.k - 52 } // 2^52
         }
     }
-    for (const [scale, exponent] of log2Scales) {
+    // Use an indexed loop so this runtime body can bootstrap without tryFold.
+    for (let index = 0; index < log2Scales.length; index += 1) {
+        const [scale, exponent] = log2Scales[Number(index)]
         if (state.x >= scale) {
             state = { x: state.x / scale, k: state.k + exponent }
         }
@@ -456,7 +458,31 @@ export const statics = {
     'Math.round': round,
 }
 
-/** The runtime: table lookup, the `in` and `Boolean` operator bodies, and the reference map. */
+/**
+ * Thread state through an array or string until the step requests an early
+ * result. The completion callback runs once, on exhaustion only.
+ *
+ * @template State, Result
+ * @param {(item: unknown, state: State) => readonly [false, State] | readonly [true, Result]} step
+ * @param {(state: State) => Result} complete
+ * @param {unknown} source
+ * @param {State} initial
+ * @returns {Result}
+ */
+const tryFold = (step, complete, source, initial) => {
+    const items = source instanceof Array ? source : [.../** @type {string} */ (source)]
+    let state = initial
+    let index = 0
+    while (index < items.length) {
+        const iteration = step(items[Number(index)], state)
+        if (iteration[0]) { return iteration[1] }
+        state = iteration[1]
+        index += 1
+    }
+    return complete(state)
+}
+
+/** Shared dispatchers and operator bodies. */
 export const runtime = {
     /**
      * `Boolean(value)`, defined by logical negation twice. It reads no
@@ -531,4 +557,5 @@ export const runtime = {
         return hasEntry(self, key) || key === 'length' && (self instanceof Array || typeof self === 'function')
     },
     structEq: makeStructEq(is, ownEntries),
+    tryFold,
 }
