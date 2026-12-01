@@ -56,7 +56,7 @@ export const proof = {
     plainFragments: () => {
         /** @type {Value} */
         const v = ['array', ['\u0001\u0002', '\ud800', 2n ** 64n, true, 1, ['ref', x]]]
-        const external = [{ binding: x, text: 'supplied()' }]
+        const external = /** @type {const} */ ([{ binding: x, text: 'supplied()' }])
         const [text, uses] = unwrap(valueTagged(v, options, external, true))
         assertStructurallySame(unwrap(plainPrinter.value(v, options, external, true)), [untagged(text), uses])
         const [decl, imports] = unwrap(bindingTagged('value', v, options, external))
