@@ -18,7 +18,10 @@ export type _Definition = _Container | { readonly kind: 'Function'; readonly fn:
 export type _Descriptor = { readonly id: BindingId; readonly definition: _Definition }
 export type _StaticBindings = PersistentMap<BindingId, _StaticValue>
 
+export type _Tokens = { readonly [kind in 'keyword' | 'literal' | 'string' | 'number']: (text: string) => string }
+
 export type _Context = Options & {
+    readonly tokens: _Tokens
     readonly captures?: _StaticBindings | undefined
     readonly moduleInit?: boolean
     readonly native?: boolean

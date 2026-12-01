@@ -10,7 +10,7 @@ import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f
 import { unwrap } from '../../types/result/module.f.js'
 import { fromTagged, toText, untagged } from '../../text/marked/module.f.js'
 import { unmarkedWords } from '../../edag/rust/unmarked/module.f.js'
-import { bindingTagged, braced, op1Rust, scope, scopeTagged, useLines, useLinesTagged, valueTagged } from './module.f.js'
+import { bindingTagged, braced, op1Rust, plainPrinter, scope, scopeTagged, useLines, useLinesTagged, valueTagged } from './module.f.js'
 import { generate } from '../../types/array/module.f.js'
 import { toJson } from '../../media/json/module.f.js'
 
@@ -39,12 +39,29 @@ const captureReader = (values, first = 0x100) => {
 }
 
 /** @type {(statements: Block['statements'], end: Value) => string} */
-const print = (statements, end) => unwrap(scopeTagged({ statements, exit: ['yield', [end]] }, options, [], true)).lines.map(untagged).join('\n')
+const print = (statements, end) => {
+    /** @type {Block} */
+    const body = { statements, exit: ['yield', [end]] }
+    const plain = unwrap(scope(body, options, [], true))
+    const tagged = unwrap(scopeTagged(body, options, [], true))
+    assertStructurallySame(plain.lines, tagged.lines.map(untagged))
+    assertStructurallySame(plain.uses, tagged.uses)
+    return plain.lines.join('\n')
+}
 
 /** Whether code outside the literal descriptors spells a string literal. @type {(lines: readonly string[]) => boolean} */
 const quoted = lines => lines.filter(line => !line.startsWith('static LITERAL_')).join('').includes('\"')
 
 export const proof = {
+    plainFragments: () => {
+        /** @type {Value} */
+        const v = ['array', ['\u0001\u0002', '\ud800', 2n ** 64n, true, 1, ['ref', x]]]
+        const external = [{ binding: x, text: 'supplied()' }]
+        const [text, uses] = unwrap(valueTagged(v, options, external, true))
+        assertStructurallySame(unwrap(plainPrinter.value(v, options, external, true)), [untagged(text), uses])
+        const [decl, imports] = unwrap(bindingTagged('value', v, options, external))
+        assertStructurallySame(unwrap(plainPrinter.binding('value', v, options, external)), [untagged(decl), imports])
+    },
     groupedClosures: () => {
         const group = [x, y]
         /** @type {(peer: BindingId) => Value} */

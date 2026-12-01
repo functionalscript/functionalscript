@@ -26,7 +26,9 @@ const refusedByRust = ['An import', 'A named import and a call', 'A module impor
 export const proof = {
     nativeStrings: () => {
         const value = /** @type {const} */ ('x\ud800')
-        const rust = toText(unwrap(toRustMarked(['[]', [value, ['=>', 0, [], value], '']], true)))
+        const graph = /** @type {Exp} */ (['[]', [value, ['=>', 0, [], value], '']])
+        const rust = assertOk(toRust(graph, true))
+        assertEq(rust, toText(assertOk(toRustMarked(graph, true))))
         assertEq(rust.split('utf16(&[120, 55296])').length, 2)
         assert(rust.includes('StaticAny::String(&LITERAL_0)'))
         assert(rust.includes('String::from_static(&LITERAL_0)'))
@@ -73,8 +75,10 @@ export const proof = {
     },
     structuralRefusals: () => {
         for (const length of [-0, -1, 0.5, NaN, Infinity]) {
-            assertEq(assertError(toRust(['=>', length, [], 1])),
-                `no Rust spelling for this module: invalid function length: =>,${length},,1`)
+            const graph = /** @type {Exp} */ (['=>', length, [], 1])
+            const error = `no Rust spelling for this module: invalid function length: =>,${length},,1`
+            assertEq(assertError(toRust(graph)), error)
+            assertEq(assertError(toRustMarked(graph, true)), error)
         }
         /** @type {Exp} */
         const shared = ['[]', []]

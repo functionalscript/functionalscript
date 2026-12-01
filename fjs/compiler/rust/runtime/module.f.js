@@ -4,7 +4,7 @@
  * finds it").
  *
  * The module's `runtime` export is printed by the ordinary backend as any
- * module is ([`../module.f.js`](../module.f.js)'s `itemTagged`), a scope
+ * module is ([`../module.f.js`](../module.f.js)'s `itemWith`), a scope
  * that evaluates, into `pub fn runtime<A: IStaticFunction>() ->
  * Result<Any<A>, Any<A>>`: the object of `static`, `dot`, `in`, `Boolean`
  * and `structEq`, which whoever runs compiled modules builds once and hands
@@ -46,19 +46,18 @@
  * @module
  *
  * @import { Exp, ExpOp } from '../../../edag/types.ts'
- * @import { Uses } from '../../../edag/rust/types.ts'
+ * @import { Printer } from '../../../rust/serializer/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
- * @import { SuppliedValue } from '../types.ts'
+ * @import { FunctionItem, SuppliedValue } from '../types.ts'
  * @import { _BuiltIn, _Resolved, _Sequenced, _Table } from './private.ts'
  */
 
 import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
-import { useLinesTagged } from '../../../rust/serializer/module.f.js'
+import { plainPrinter, taggedPrinter } from '../../../rust/serializer/module.f.js'
 import { generatedHeader } from '../../../media/rust/item/module.f.js'
-import { tagged, untagged } from '../../../text/marked/module.f.js'
 import { isNative } from '../../../js/static/module.f.js'
 import { isStatic, nativeFunctionText, staticPath } from '../../../edag/module.f.js'
-import { itemTagged } from '../module.f.js'
+import { itemWith, moduleText } from '../module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { assertNotNullish } from '../../../asserts/module.f.js'
 
@@ -201,57 +200,59 @@ const table = (root, stockArrays) => {
 }
 
 /**
- * The runtime as a value, tagged, with the names it spells: the `runtime`
+ * The runtime as a value, with the names it spells: the `runtime`
  * export object printed by the ordinary backend with no runtime in its
  * scope, every static body carrying the NativeFunction text of its id.
  *
- * @type {(sections: _Table, native: boolean) => Result<{ readonly lines: readonly string[], readonly uses: Uses, readonly bound: string }, readonly unknown[]>}
+ * @type {(printer: Printer, sections: _Table, native: boolean) => Result<FunctionItem, readonly unknown[]>}
  */
-const valueLines = ({ builtIns, value, supplied }, native) => {
+const valueLines = (printer, { builtIns, value, supplied }, native) => {
+    const comment = printer.mark('comment')
     /** @type {(node: ExpOp) => string | undefined} */
     const text = node => {
         const named = builtIns.find(b => sameFunction(b.node, node))
         return named === undefined ? undefined : nativeFunctionText(`${assertNotNullish(entry(named, 'name')).split('.').at(-1)}`)
     }
-    return mapOk((/** @type {{ readonly lines: readonly string[], readonly uses: Uses, readonly bound: string }} */ { lines, uses, bound }) => ({
+    return mapOk((/** @type {FunctionItem} */ { lines, uses, bound }) => ({
         lines: [
-            tagged('comment')('/// The runtime as a value: the `runtime` export of `fjs/js/runtime`, its `static`, `dot`, `in` and `Boolean`'),
-            tagged('comment')('/// functions, the first two over the tables they close over, as the ordinary backend prints any module — every'),
-            tagged('comment')('/// static body a closure carrying the NativeFunction text of its id, `Object.entries` the built-in'),
-            tagged('comment')('/// itself. Built once by whoever runs compiled modules and handed to each as its parameter'),
-            tagged('comment')('/// (`fjs/js/runtime/README.md`).'),
-            ...(supplied.length === 0 ? [] : [tagged('comment')('/// The common map, reduce and reduceRight wrappers capture native Rust array helpers.')]),
+            comment('/// The runtime as a value: the `runtime` export of `fjs/js/runtime`, its `static`, `dot`, `in` and `Boolean`'),
+            comment('/// functions, the first two over the tables they close over, as the ordinary backend prints any module — every'),
+            comment('/// static body a closure carrying the NativeFunction text of its id, `Object.entries` the built-in'),
+            comment('/// itself. Built once by whoever runs compiled modules and handed to each as its parameter'),
+            comment('/// (`fjs/js/runtime/README.md`).'),
+            ...(supplied.length === 0 ? [] : [comment('/// The common map, reduce and reduceRight wrappers capture native Rust array helpers.')]),
             ...lines,
         ],
         uses,
         bound,
-    }))(itemTagged('runtime', text, null, native, supplied)(value))
+    }))(itemWith(printer)('runtime', text, null, native, supplied)(value))
 }
 
 /**
- * The runtime of the module `root` as Rust, tagged, or the refusal: the
+ * The runtime of the module `root` as Rust, or the refusal: the
  * generated header, the `use` lines for every name the value spells, and
  * the value, {@link valueLines}.
  *
- * @type {(root: Exp, native?: boolean, stockArrays?: boolean) => Result<string, readonly unknown[]>}
+ * @type {(printer: Printer) => (root: Exp, native?: boolean, stockArrays?: boolean) => Result<string, readonly unknown[]>}
  */
-export const generateRuntimeTagged = (root, native = false, stockArrays = false) => okThen((/** @type {_Table} */ sections) =>
-    mapOk((/** @type {{ readonly lines: readonly string[], readonly uses: Uses, readonly bound: string }} */ { lines, uses, bound }) => [
-        tagged('comment')(generatedHeader('`npm run gen` from `fjs/js/runtime/module.f.js`', 'change the runtime and regenerate')),
-        '',
-        ...useLinesTagged(uses, native ? null : bound),
-        '',
-        ...lines,
-        '',
-    ].join('\n'))(valueLines(sections, native)))(table(root, stockArrays))
+const generateWith = printer => {
+    const header = generatedHeader('`npm run gen` from `fjs/js/runtime/module.f.js`', 'change the runtime and regenerate')
+    return (root, native = false, stockArrays = false) => okThen((/** @type {_Table} */ sections) =>
+        mapOk(moduleText(printer, header, native))(valueLines(printer, sections, native)))(table(root, stockArrays))
+}
+
+/** The runtime module with its token kinds. @type {ReturnType<typeof generateWith>} */
+export const generateRuntimeTagged = generateWith(taggedPrinter)
+
+const plainRuntime = generateWith(plainPrinter)
 
 /**
- * {@link generateRuntimeTagged} as plain text, with a refusal as text:
- * `[reason, detail]` pairs joined as `../module.f.js` joins its own.
+ * The runtime as plain Rust, with a refusal as text: `[reason, detail]`
+ * pairs joined as `../module.f.js` joins its own.
  *
  * @type {(root: Exp, native?: boolean, stockArrays?: boolean) => Result<string, string>}
  */
 export const generateRuntime = (root, native = false, stockArrays = false) => {
-    const result = generateRuntimeTagged(root, native, stockArrays)
-    return result[0] === 'ok' ? ok(untagged(result[1])) : error(result[1].map(value => String(value)).join(': '))
+    const result = plainRuntime(root, native, stockArrays)
+    return result[0] === 'ok' ? result : error(result[1].map(value => String(value)).join(': '))
 }

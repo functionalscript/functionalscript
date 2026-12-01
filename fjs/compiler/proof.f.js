@@ -11,7 +11,7 @@
  */
 
 import { exitCode, readUtf8File, nodeCommands } from '../effects/node/module.f.js'
-import { compile, compileFile, outputText, noRuntime, runtimeSource, _stringifyTree } from './module.f.js'
+import { compile, compileFile, outputText, noRuntime, runtimeSource, _compileMarked, _stringifyTree } from './module.f.js'
 import { transpile } from './transpiler/module.f.js'
 import { parse } from './source/module.f.js'
 import runtimeEdag from '../js/runtime/gen.edag.js'
@@ -34,7 +34,7 @@ import { assert, assertEq, assertError, assertOk, assertNotNullish, assertStruct
 import { _writtenProgram, demo, outputs } from './demo.f.js'
 import { compiled, compiledProgram, runtime as compiledRuntime } from './compiled/module.f.js'
 import { disagreement } from '../js/marked/module.f.js'
-import { textOfResult } from '../text/marked/module.f.js'
+import { textOfResult, toText } from '../text/marked/module.f.js'
 import { examples } from './examples/module.f.js'
 import { htmlToString } from '../media/html/module.f.js'
 import { encodeQuery } from '../website/demo/sharing/module.f.js'
@@ -1234,6 +1234,30 @@ export const proof = {
     // against the `nanvm-lib` API, by `fjs/compiler/rust/module.f.js`'s shared
     // printer — see `fjs/edag/rust/module.f.js`.
     rustOutput: {
+        fileAndMarked: () => {
+            const run = virtualAt({ 'input.f.js': [utf8('export default [1 + 2, "雪"];')] })
+            const refused = virtualAt({ 'input.f.js': [utf8('export default 1 == 1;')] })
+            for (const graph of [false, true]) {
+                for (const path of ['output.rs', 'output.native.rs']) {
+                    const marked = _compileMarked(noRuntime, graph)('input.f.js', path)
+                    const file = compileFile(noRuntime, graph)('input.f.js', path)
+                    const runs = assertOk(assertOk(run(marked)[1]))
+                    const text = toText(runs)
+                    assert(runs.some(([, kind]) => kind === 'keyword'))
+                    assertEq(text.includes(' + '), graph)
+                    assertEq(text.includes('pub fn module<A: IVm>'), path === 'output.rs')
+                    const [written, result] = run(file)
+                    assertOk(result)
+                    assertStructurallySame(entry(written.root, path), [utf8(text)])
+
+                    const diagnostic = assertError(assertOk(refused(marked)[1]))
+                    const [state, failure] = refused(file)
+                    assertEq(diagnostic, 'input.f.js - error: == AST-to-FAST conversion is not implemented')
+                    assertEq(errorMessage(assertError(failure)), diagnostic)
+                    assertEq(entry(state.root, path), undefined)
+                }
+            }
+        },
         // Property access on an object literal, the same source the EDAG
         // and value outputs above compile, to a `pub fn module<A: IVm>(_runtime: Any<A>)`.
         graph: () => {
