@@ -1,7 +1,7 @@
 /** What a called function's captures hold is written once: one call in the source is one in the text. */
 
 import { assertEq } from '../asserts/module.f.js'
-import { fjsRoundTrip, fjsSettles, graphSource } from './proof.f.js'
+import { fjsRoundTrip } from './proof.f.js'
 
 export const proof = /** @type {const} */ ({
     oneValueIsNamedOnce: () => {
@@ -14,16 +14,16 @@ export const proof = /** @type {const} */ ({
         assertEq(
             fjsRoundTrip('export default f => { const a = f[0]; const b = a ? a : [a]; const g = n => n < b.length ? n : b; return g(0); };'),
             'export default ($0)=>{const $1=$0[0];const $2=$1?$1:[$1];const $3=($4)=>$4<$2.length?$4:$2;return $3(0);};')
-        // A `for…of` loop's guard reads its source three times and the
-        // loop's function captures the guard: the source is one call
-        // in the first output and in the one that reads back as itself.
-        /** @type {string} */
-        const overCall = 'export default f => { let s = 0; for (const x of f()) { s += x; } return s; };'
+        // A `for…of` loop is written over the name of the one call its
+        // source is.
         assertEq(
-            graphSource(overCall)('output.f.js'),
-            'export default ($0)=>{const $1=$0();const $2=$1 instanceof Array?$1:[...$1];const $3=($4)=>{let $5=$4;while((()=>{const $6=$5;const $7=$6[1];const $8=$6[0];return $8<$2.length;})()){const $9=$5;const $7=$9[1];const $8=$9[0];const $10=$7+$2[Number($8)];const $11=[$8+1,$10];$5=$11;}const $12=(()=>{const $13=$5;const $7=$13[1];return [$7];})();return $12;};return $3([0,0])[0];};')
+            fjsRoundTrip('export default f => { let s = 0; for (const x of f()) { s += x; } return s; };'),
+            'export default ($0)=>{const $1=$0();let $2=0;for(const $3 of $1){$2=$2+$3;}return $2;};')
+        // Where the loop keeps its helper, the guard reads the source
+        // three times and the helper captures the guard: the source is
+        // one call in the output, which reads back as itself.
         assertEq(
-            fjsSettles(overCall),
-            'export default ($0)=>(()=>{const $1=$0();const $2=$1 instanceof Array?$1:[...$1];const $3=($4)=>{const $5=($6)=>{let $7=$6;while((()=>{const $8=$7;const $9=$8[1];return $8[0]<$2.length;})()){const $10=$7;const $11=$10[1];const $12=$10[0];const $13=$11+$2[Number($12)];const $14=[$12+1,$13];$7=$14;}return $7;};return [$5($4)[1]];};return $3([0,0]);})()[0];')
+            fjsRoundTrip('export default f => { let s = 0; for (const x of f()) { if (x < 0) { continue; } s += x; } return s; };'),
+            'export default ($0)=>{const $1=$0();const $2=$1 instanceof Array?$1:[...$1];const $3=($4)=>{const $5=$4;let $6=$5;while(true){const $7=$6;const $8=$7[1];const $9=$7[0];if($9<$2.length){const $10=$2[Number($9)];if($10<0){const $11=[$9+1,$8];$6=$11;continue;}else{const $12=$8+$10;const $13=[$9+1,$12];$6=$13;continue;}}else{const $14=[$8];$6=$14;break;}}return $6;};return $3([0,0])[0];};')
     },
 })
