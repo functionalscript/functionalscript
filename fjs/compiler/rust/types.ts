@@ -7,4 +7,4 @@ import type { Scope } from '../../edag/rust/types.ts'
 export type SuppliedValue = readonly [node: Exp, name: string, initializer: string]
 
 /** A generated Rust function and the VM bound required by its body. */
-export type FunctionItem = Scope & { readonly bound: string }
+export type FunctionItem = { readonly scope: Scope, readonly bound: string }

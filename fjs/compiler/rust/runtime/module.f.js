@@ -213,17 +213,19 @@ const valueLines = (printer, { builtIns, value, supplied }, native) => {
         const named = builtIns.find(b => sameFunction(b.node, node))
         return named === undefined ? undefined : nativeFunctionText(`${assertNotNullish(entry(named, 'name')).split('.').at(-1)}`)
     }
-    return mapOk((/** @type {FunctionItem} */ { lines, uses, bound }) => ({
-        lines: [
-            comment('/// The runtime as a value: the `runtime` export of `fjs/js/runtime`, its `static`, `dot`, `in` and `Boolean`'),
-            comment('/// functions, the first two over the tables they close over, as the ordinary backend prints any module — every'),
-            comment('/// static body a closure carrying the NativeFunction text of its id, `Object.entries` the built-in'),
-            comment('/// itself. Built once by whoever runs compiled modules and handed to each as its parameter'),
-            comment('/// (`fjs/js/runtime/README.md`).'),
-            ...(supplied.length === 0 ? [] : [comment('/// The common map, reduce and reduceRight wrappers capture native Rust array helpers.')]),
-            ...lines,
-        ],
-        uses,
+    return mapOk((/** @type {FunctionItem} */ { scope, bound }) => ({
+        scope: {
+            lines: [
+                comment('/// The runtime as a value: the `runtime` export of `fjs/js/runtime`, its `static`, `dot`, `in` and `Boolean`'),
+                comment('/// functions, the first two over the tables they close over, as the ordinary backend prints any module — every'),
+                comment('/// static body a closure carrying the NativeFunction text of its id, `Object.entries` the built-in'),
+                comment('/// itself. Built once by whoever runs compiled modules and handed to each as its parameter'),
+                comment('/// (`fjs/js/runtime/README.md`).'),
+                ...(supplied.length === 0 ? [] : [comment('/// The common map, reduce and reduceRight wrappers capture native Rust array helpers.')]),
+                ...scope.lines,
+            ],
+            uses: scope.uses,
+        },
         bound,
     }))(itemWith(printer)('runtime', text, null, native, supplied)(value))
 }
