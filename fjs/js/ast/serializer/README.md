@@ -3,8 +3,8 @@
 This serializer consumes the prepared model in [`prepare`](../prepare/README.md).
 It chooses JavaScript grouping, lexical names, helper syntax and token marks.
 Source logical operators have already become single-evaluation conditional
-regions. The prepared serializer emits their conditional spelling; it contains
-no logical/nullish tag handling or source-operator recovery.
+regions, and the prepared model has no logical or nullish tag. The serializer
+writes such a region as `||`, `&&` or `??` again, by the rule below.
 EDAG reachability, shared-value ownership, lazy memo lifetimes, loop slots and
 simultaneous transfers have already been decided by the common passes.
 
@@ -53,6 +53,44 @@ definition's value rather than the answer. And a module's export or an
 expression's value, which no `return` may leave. A block that throws or
 returns is no value, so a guard that throws is `if(a){throw b;}return c;`.
 
+A choice on a name is its lazy operator: `a||b` for `a?a:b`, `a&&b` for
+`a?b:a`, and `a??b` for `(a===null?true:a===undefined)?b:a`, the one test `??`
+is lowered to. The test and the arm read the same binding, so the operator,
+which reads it once, means the same, and an operator in the source comes back
+as that operator. The same value is the same name and nothing less: two calls
+that are alike are two calls, `f()?f():b`, and a demand of a memo is a call.
+
+A definition that only the choice on it reads is that operator's left operand:
+`a()||b` for `const t=a();return t?t:b;`. The choice is what the next
+definition or the block's answer, returned, yielded or thrown, evaluates
+before anything else, so the definition is evaluated where it stood, once, and
+the other operand only where the choice takes it. The choice may be inside
+that value, `[a()||b]`, `f(a()||b)`, `x+(a()||b)`: past a name, a leaf or a
+built-in nothing happens, so the definition moves no call. Anything that does
+happen first keeps the definition where it is: a call, `[g(),t||b]`, a member
+read, `x.y+(t||b)`, a spread, a conditional's arm, a computed key. A chain is
+written from the left, `a||b||c`.
+
+`&&` binds tighter than `||`, both bind looser than every other operator and
+tighter than the conditional, and an operator of its own level to the right
+keeps its parentheses, `a||(b||c)`, which is another graph than `a||b||c`.
+`??` stands bare beside neither of the two, as the language requires: an
+operand of `??` is another `??` to its left or binds as `|` does, so
+`(a??b)||c`, `a??(b||c)`, `(a||b)??c`, `a&&(b??c)` keep their parentheses,
+`a??b??c` needs none and `a??(b??c)` keeps its own. A conditional's test and
+its arms take all three as they stand, `a??b?1:2`. A block the operators leave
+no statement of is a value wherever it stands, an operand, an argument or the
+test of a conditional, with no function made to hold it.
+
+Four definitions keep their name. One read anywhere else: in the other
+operand, by a later statement, by a function that captures it. A function,
+which is written under the name its definition declares. One whose choice is
+the whole of what a function answers, with a block that is no value for the
+other operand: that choice is the `if` statement above, which reads the
+definition by name. And the last definition of a statement's block, whose
+answer nothing writes. The operators are the writer's own: prepared FAST has
+none, and the text reads back as the regions it was written from.
+
 Binding and loop identities determine names; diagnostic indices are not keys.
 A function reads a capture by the name it is captured under, where its body
 reads it; no name of the function's own stands between them. The reader gives
@@ -88,7 +126,11 @@ the renderer adds no normal result, fallback return or synthetic throw.
 
 Syntax scans, ordinary expression rendering and chain continuation rendering
 use explicit immutable work stacks. Final result blocks are flattened into the
-same lexical region, retaining their required definitions and final exit. The
+same lexical region, retaining their required definitions and final exit. A
+lazy operator's operands, and a block that is one value, are rendered on the
+same stack. How often each binding is named is counted once, where the names
+are allocated, so no block is scanned again to decide an operator. The
 proofs exercise 20,000-node unary, binary, property and result-block trees,
-including result blocks with required definitions. This is a prepared-model
+including result blocks with required definitions, chains of 20,000 lazy
+operators and nests of them 20,000 deep, on definitions and on names. This is a prepared-model
 depth guarantee; it does not expand the separate raw graph admission domain.

@@ -36,7 +36,7 @@ export const proof = /** @type {const} */ ({
         /** @type {Exp} */
         const c = ['()', a, []]
         writes(called([['?:', c, c, ['[]', [c]]]], ['?:', ['arg', 0], ['arg', 0], ['frame', 0]]),
-            'export default (...$0)=>{const $1=$0();const $2=$1?$1:[$1];const $3=($4)=>$4?$4:$2;return $3(0);};')
+            'export default (...$0)=>{const $1=$0();const $2=$1||[$1];const $3=($4)=>$4||$2;return $3(0);};')
     },
     aCallHeldByTwoCaptures: () => {
         /** @type {Exp} */
@@ -48,6 +48,6 @@ export const proof = /** @type {const} */ ({
         /** @type {Exp} */
         const r = ['.', a, 0]
         writes(called([['?:', r, r, ['[]', [r]]]], ['?:', ['arg', 0], ['arg', 0], ['frame', 0]]),
-            'export default (...$0)=>{const $1=$0[0];const $2=$1?$1:[$1];const $3=($4)=>$4?$4:$2;return $3(0);};')
+            'export default (...$0)=>{const $1=$0[0];const $2=$1||[$1];const $3=($4)=>$4||$2;return $3(0);};')
     },
 })
