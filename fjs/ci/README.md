@@ -75,8 +75,9 @@ The built-in `fjs ci` writes twelve: the thirteenth, `self-compile`, is this
 repository's own (`Setup.sourceJobs`). It writes the whole compiler, runs what
 it wrote to write it again and compares the two, as one cached check. It is a
 job of its own because the two writes take longer than every other check of
-`node` together; its limit is `selfCompileTimeout`, where every other job has
-`jobTimeout`.
+`node` together; its limit is `selfCompileTimeout`. `ubuntu-arm`, the platform
+job that also runs the WebAssembly checks, has `wasmPlatformTimeout`; every
+other job has `jobTimeout`.
 Source checks retain their successful-check caching.
 The `cov` command always starts, then checks its own per-target manifests.
 The new job supplies cache-publication identity and contents-write permission;
