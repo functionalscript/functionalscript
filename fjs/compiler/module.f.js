@@ -451,13 +451,13 @@ export const noRuntime = transpilerNoRuntime
 
 /**
  * Compiles the FunctionalScript module `inputFileName` into `outputFileName`,
- * in the language the output's extension declares — what {@link compile} does
+ * in the language the output's extension declares — what {@link compileWithRuntime} does
  * with two arguments, as one effect a program can sequence: `fjs/nanvm/harness`
  * compiles every harness fixture through it, from the graph and under
  * {@link noRuntime}, since that route interprets nothing. The output's directory is created
  * first. A failure is the diagnostic the command prints, carried as the
  * message of an `IoError`: an output extension naming no language, a parse
- * error, or a refused output, each as {@link compile} describes.
+ * error, or a refused output, each as {@link compileWithRuntime} describes.
  *
  * `graph` asks for a code output of the program as written, not of its
  * value ({@link _outputMarked}).
@@ -527,9 +527,3 @@ export const compileWithRuntime = load => ({ args, env }) => {
     }
     return exitStep(compileFile(load)(args[0], args[1]))
 }
-
-/**
- * Compile with the runtime source in the caller's package tree.
- * @type {Program<_CompileOp>}
- */
-export const compile = options => compileWithRuntime(packageRuntime(options.packageRoot))(options)
