@@ -594,6 +594,26 @@ export const proof = /** @type {const} */ ({
         assertEq(member.map({}), undefined)
         assertEq(runtime.dot(input, 'map') === undefined, false)
     },
+    reductions: () => {
+        const input = /** @type {const} */ (['a', 'b', 'c'])
+        /** @type {(accumulator: unknown, value: unknown) => string} */
+        const append = (accumulator, value) => `${accumulator}${value}`
+        const own = /** @type {const} */ ({ reduce: f, reduceRight: f })
+        const shadow = /** @type {const} */ ({ reduce: undefined, reduceRight: undefined })
+        for (const [name, order] of /** @type {const} */ ([['reduce', 'abc'], ['reduceRight', 'cba']])) {
+            const bind = assertNotNullish(entry(member, name))
+            for (const self of samples.filter(value => !(value instanceof Array))) {
+                assertEq(bind(self), undefined, self)
+            }
+            assertEq(runtime.dot(own, name), f)
+            assertEq(runtime.dot(shadow, name), undefined)
+            const body = assertNotNullish(bind(input))
+            assertEq(body.length, 1)
+            const method = /** @type {typeof body} */ (runtime.dot(input, name))
+            assertEq(method(append), order)
+            assertEq(method(append, undefined, 'ignored'), `undefined${order}`)
+        }
+    },
     fromCharCode: () => {
         const { fromCharCode } = String
         assertEq(statics['String.fromCharCode'], fromCharCode)
@@ -936,6 +956,8 @@ export const proof = /** @type {const} */ ({
         assertEq(intrinsicsOf(edag).includes('charCodeAt'), true)
     },
     throw: {
+        reduceEmpty: () => assertNotNullish(member.reduce([]))(identity),
+        reduceRightEmpty: () => assertNotNullish(member.reduceRight([]))(identity),
         minBigint: () => { table['Math.min'](1n, 0) },
         minBigintAfterNaN: () => { table['Math.min'](NaN, 1n) },
         minBigintAfterInfinity: () => { table['Math.min'](-Infinity, 1n) },

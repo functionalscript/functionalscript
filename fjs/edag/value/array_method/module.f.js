@@ -67,22 +67,6 @@ const visit = (receiver, key, fn, invoke) => {
     }
 }
 
-/** Fold in the chosen direction, distinguishing omitted initial values. @type {(receiver: ValueArray, key: string, args: Values, fn: ValueFunction, invoke: Invoke) => ValueResult} */
-const reduce = (receiver, key, args, fn, invoke) => {
-    const [, values] = receiver
-    if (args.length < 2 && values.length === 0) { return error(['undefined']) }
-    const reverse = key === 'reduceRight'
-    let accumulated = args.length < 2 ? values[Number(reverse ? values.length - 1 : 0)] : args[1]
-    for (let offset = args.length < 2 ? 1 : 0; offset < values.length; offset += 1) {
-        const index = reverse ? values.length - 1 - offset : offset
-        const result = apply(fn, [accumulated, values[Number(index)], index, receiver], invoke)
-        const [kind, value] = result
-        if (kind === 'error') { return result }
-        accumulated = value
-    }
-    return ok(accumulated)
-}
-
 /** Search uses SameValueZero for includes and strict equality otherwise. @type {(receiver: ValueArray, key: string, args: Values, invoke: Invoke) => ValueResult} */
 const search = (receiver, key, args, invoke) => {
     const [, values] = receiver
@@ -180,9 +164,9 @@ export const arrayMethod = (receiver, key, args, invoke) => {
             return ok(['[]', [...values.slice(0, start), ...args.slice(2), ...values.slice(end)]])
         }
         case 'every': case 'filter': case 'find': case 'findIndex': case 'findLast':
-        case 'findLastIndex': case 'flatMap': case 'some': case 'reduce': case 'reduceRight': {
+        case 'findLastIndex': case 'flatMap': case 'some': {
             if (!callable(first)) { return error(['undefined']) }
-            return key === 'reduce' || key === 'reduceRight' ? reduce(receiver, key, args, first, invoke) : visit(receiver, key, first, invoke)
+            return visit(receiver, key, first, invoke)
         }
         default: { return error(['undefined']) }
     }

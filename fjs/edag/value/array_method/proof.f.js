@@ -14,7 +14,6 @@ const fn = (length, body) => ['=>', length, [], body]
 
 const identity = fn(1, ['arg', 0])
 const positive = fn(1, ['>', ['arg', 0], 0])
-const sum = fn(2, ['+', ['arg', 0], ['arg', 1]])
 const difference = fn(2, ['-', ['arg', 0], ['arg', 1]])
 const fail = fn(0, ['throw', 'callback failed'])
 const undefinedValue = /** @type {const} */ (['undefined'])
@@ -121,31 +120,19 @@ export const proof = {
         for (const key of ['find', 'findLast']) { assertStructurallySame(run([0], key, [positive]), undefinedValue) }
         for (const key of ['findIndex', 'findLastIndex']) { assertEq(run([0], key, [positive]), -1) }
     },
-    reductions: () => {
-        assertEq(run([1,2,3], 'reduce', [sum]), 6)
-        assertEq(run([1,2,3], 'reduce', [sum, 4]), 10)
-        assertEq(run([1,2,3], 'reduceRight', [difference]), 0)
-        assertEq(run([1,2,3], 'reduceRight', [difference, 10]), 4)
-        assertEq(run([], 'reduce', [sum, 4]), 4)
-        assertStructurallySame(run([], 'reduceRight', [sum, undefinedValue]), undefinedValue)
-        assertEq(run([7], 'reduce', [sum]), 7)
-        assertStructurallySame(assertError(arrayMethod(['[]', []], 'reduce', [sum], invoke)), undefinedValue)
-        const callback = fn(4, ['[]', [['arg', 0], ['arg', 1], ['arg', 2], ['arg', 3]]])
-        data([8], 'reduce', [callback, 2], [2,8,0,[8]])
-    },
     callbackFailures: () => {
-        for (const key of ['every','filter','find','findIndex','findLast','findLastIndex','flatMap','some','reduce','reduceRight']) {
+        for (const key of /** @type {const} */ (['every','filter','find','findIndex','findLast','findLastIndex','flatMap','some'])) {
             assertStructurallySame(assertError(arrayMethod(['[]', []], key, [null], invoke)), undefinedValue)
             assertStructurallySame(assertError(arrayMethod(['[]', []], key, [['{}', []]], invoke)), undefinedValue)
             assertEq(assertError(arrayMethod(['[]', [1,2]], key, [fail], invoke)), 'callback failed')
         }
         const failure = error(/** @type {const} */ (['{}', []]))
         assertEq(arrayMethod(['[]', [1]], 'flatMap', [identity], () => failure), failure)
-        assertEq(arrayMethod(['[]', [1]], 'reduce', [sum, 0], () => failure), failure)
         assertEq(arrayMethod(['[]', [2,1]], 'toSorted', [difference], () => failure), failure)
         assertStructurallySame(assertError(arrayMethod(['[]', []], 'missing', [], invoke)), undefinedValue)
-        assertStructurallySame(assertError(arrayMethod(['[]', []], 'map', [identity], invoke)), undefinedValue)
-        assertStructurallySame(assertError(arrayMethod(['[]', []], 'concat', [], invoke)), undefinedValue)
+        for (const key of /** @type {const} */ (['map', 'concat', 'reduce', 'reduceRight'])) {
+            assertStructurallySame(assertError(arrayMethod(['[]', [1]], key, [identity], invoke)), undefinedValue)
+        }
     },
     sorted: () => {
         data([2,10,1], 'toSorted', [], [1,10,2])

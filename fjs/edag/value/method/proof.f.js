@@ -225,6 +225,50 @@ export const proof = {
             assertStructurallySame(assertError(method(receiver, 'map', [callback], invoke, missing)), undefinedValue)
         }
     },
+    runtimeReductions: () => {
+        const loaded = assertOk(read(vm({ frame: [], args: [] })(/** @type {Exp} */ (/** @type {unknown} */ (runtimeEdag))), 'runtime'))
+        assert(loaded instanceof Array && loaded[0] === '{}')
+        const invoke = invokeWith(loaded)
+        const receiver = /** @type {const} */ (['[]', [1, 2, 3]])
+        const empty = /** @type {const} */ (['[]', []])
+        const digit = /** @type {const} */ (['=>', 2, [], ['+', ['*', ['arg', 0], 10], ['arg', 1]]])
+        const payload = /** @type {const} */ (['{}', []])
+        const throws = /** @type {const} */ (['=>', 0, [payload], ['throw', ['frame', 0]]])
+        for (const [key, expected] of /** @type {const} */ ([['reduce', 123], ['reduceRight', 321]])) {
+            assertEq(assertOk(hasMethod(receiver, key, loaded, invoke)), true)
+            assertEq(assertOk(method(receiver, key, [digit], invoke, loaded)), expected)
+            assertEq(assertOk(method(receiver, key, [digit, 4], invoke, loaded)), 4000 + expected)
+            assertEq(assertOk(method(empty, key, [throws, payload], invoke, loaded)), payload)
+            assertStructurallySame(assertOk(method(empty, key, [throws, undefinedValue], invoke, loaded)), undefinedValue)
+            assertEq(assertOk(method(['[]', [payload]], key, [throws], invoke, loaded)), payload)
+            assertEq(assertError(method(empty, key, [digit], invoke, loaded)), 'TypeError: Reduce of empty array with no initial value')
+            for (const args of /** @type {const} */ ([[], [null, 0], [['{}', []]]])) {
+                assertEq(assertError(method(empty, key, args, invoke, loaded)), 'TypeError: unexpected type')
+            }
+            assertEq(assertError(method(receiver, key, [throws], invoke, loaded)), payload)
+            const argumentsOfLast = /** @type {const} */ (['=>', 4, [], ['[]', [['arg', 0], ['arg', 1], ['arg', 2], ['arg', 3]]]])
+            const single = /** @type {const} */ (['[]', [8]])
+            const result = assertOk(method(single, key, [argumentsOfLast, 2], invoke, loaded))
+            assert(result instanceof Array && result[0] === '[]')
+            assertStructurallySame(result[1], [2, 8, 0, single])
+            assertEq(result[1][3], single)
+        }
+    },
+    reductionDispatch: () => {
+        const receiver = /** @type {const} */ (['[]', [1]])
+        const override = table([['dot', ['=>', 2, [], ['=>', 1, [], ['arg', 0]]]]])
+        for (const key of /** @type {const} */ (['reduce', 'reduceRight'])) {
+            assertEq(assertOk(method(receiver, key, ['override'], invoke, override)), 'override')
+            const own = /** @type {const} */ (['{}', [[':', key, ['=>', 0, [], 'own']]]])
+            assertEq(assertOk(vm({ frame: [], args: [], runtime: override })(['.', own, key, ['|()', []]])), 'own')
+            for (const missing of /** @type {const} */ ([undefined, table([]), table([['dot', 'x']]), dispatching(body)])) {
+                assertEq(assertOk(hasMethod(receiver, key, missing, invoke)), false)
+                assertStructurallySame(assertError(method(receiver, key, [fn], invoke, missing)), undefinedValue)
+                const run = vm({ frame: [], args: [], runtime: missing })
+                assertStructurallySame(assertOk(run(['.', receiver, key, ['|?.()', [['throw', 'evaluated']]]])), undefinedValue)
+            }
+        }
+    },
     // Both concat variants run the generated common body. Arrays spread
     // one level while preserving element identities; strings convert each
     // argument through the interpreter's normal String operation.
