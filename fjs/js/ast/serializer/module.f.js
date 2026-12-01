@@ -894,10 +894,12 @@ const write = spelling => (block, kind = 'module', runtime = false) => {
     return resolve(text)
 }
 
-/** Render a prepared region with token kinds for a marked display. */
+/** Render a prepared region with token kinds for a marked display.
+ * @type {(block: Block, kind?: 'module' | 'factory' | 'expression', runtime?: boolean) => string} */
 export const render = write(markedSpelling)
 
-/** Emit one prepared region as plain JavaScript source. */
+/** Emit one prepared region as plain JavaScript source.
+ * @type {(block: Block, kind?: 'module' | 'factory' | 'expression', runtime?: boolean) => string} */
 export const stringify = write(plainSpelling)
 
 /** A prepared module namespace becomes its original named exports.
@@ -914,10 +916,12 @@ const writeModule = spelling => block => {
     return resolve(before + exports, members.map(([, key]) => key))
 }
 
-/** Render a module with token kinds for a marked display. */
+/** Render a module with token kinds for a marked display.
+ * @type {(block: Block) => string} */
 export const renderModule = writeModule(markedSpelling)
 
-/** Emit a module's declarations and named exports as plain JavaScript source. */
+/** Emit a module's declarations and named exports as plain JavaScript source.
+ * @type {(block: Block) => string} */
 export const stringifyModule = writeModule(plainSpelling)
 
 /** Code-only text. Captures are external names in declared capture order. @type {(fn: PreparedFunction) => string} */
