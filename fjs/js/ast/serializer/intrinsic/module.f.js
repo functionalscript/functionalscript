@@ -1,5 +1,6 @@
 /** JavaScript syntax for EDAG intrinsic function values. @module
  * @import { HelperId, IntrinsicId } from '../../../../edag/types.ts'
+ * @import { Chunk } from '../../../../text/marked/types.ts'
  * @import { _Words } from '../private.ts'
  */
 
@@ -9,6 +10,7 @@ import { keyword, literal } from '../../../../text/marked/module.f.js'
 import { helperLength } from '../../../../edag/module.f.js'
 import { _name as name, _binding as binding, _arg as argName } from '../names/module.f.js'
 
+/** @type {_Words<Chunk>} */
 const taggedWords = { keyword, literal }
 /** @type {_Words<string>} */
 const plainWords = { keyword: identity, literal: identity }
@@ -37,7 +39,7 @@ const entryParts = ({ keyword, literal }) => path => {
     ]
 }
 
-/** The entry helper with marked words. */
+/** The entry helper with marked words. @type {(path: string) => readonly Chunk[]} */
 export const _entryChunks = entryParts(taggedWords)
 
 /**
@@ -71,7 +73,7 @@ const hasEntryParts = ({ keyword, literal }) => path => {
     ]
 }
 
-/** The hasEntry helper with marked words. */
+/** The hasEntry helper with marked words. @type {(path: string) => readonly Chunk[]} */
 export const _hasEntryChunks = hasEntryParts(taggedWords)
 
 /**
@@ -146,7 +148,7 @@ const refMapParts = ({ keyword, literal }) => path => {
     ]
 }
 
-/** The refMap helper with marked words. */
+/** The refMap helper with marked words. @type {(path: string) => readonly Chunk[]} */
 export const _refMapChunks = refMapParts(taggedWords)
 
 /**
@@ -203,8 +205,8 @@ const structEqText = `(()=>{${structEqSource};return structEq;})()`
 const select = (entry, hasEntry, refMap, structEq, intrinsic) => id =>
     id === 'entry' ? entry : id === 'hasEntry' ? hasEntry : id === 'structEq' ? structEq : id === 'refMap' ? refMap : intrinsic(id)
 
-/** A helper's marked chunks by its tag. */
+/** A helper's marked chunks by its tag. @type {(id: HelperId) => (path: string) => readonly Chunk[]} */
 export const _helperChunks = select(_entryChunks, _hasEntryChunks, _refMapChunks, () => [structEqText], _intrinsicChunks)
 
-/** A helper's plain source by its tag. */
+/** A helper's plain source by its tag. @type {(id: HelperId) => (path: string) => string} */
 export const _helperText = select(_entryText, _hasEntryText, _refMapText, () => structEqText, _intrinsicText)

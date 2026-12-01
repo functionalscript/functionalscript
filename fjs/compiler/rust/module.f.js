@@ -104,17 +104,19 @@ export const itemWith = printer => {
         const bound = vmBound(root)
         const parameter = runtime === null ? '' : `${needsRuntime(root) ? runtime : `_${runtime}`}: Any<A>`
         return {
-            lines: [
-                '#[rustfmt::skip]',
-                // Preparation preserves the condition even when both results agree.
-                // Folding those arms here would introduce a target-specific pass.
-                '#[allow(clippy::if_same_then_else)]',
-                `${keyword('pub')} ${keyword('fn')} ${name}${native ? '' : `<A: ${bound}>`}(${parameter}) -> Result<Any<A>, Any<A>> {`,
-                ...supplied.map(([, local, initializer]) => `${indent}${keyword('let')} ${local}: Any<A> = ${initializer};`),
-                ...lines,
-                '}',
-            ],
-            uses,
+            scope: {
+                lines: [
+                    '#[rustfmt::skip]',
+                    // Preparation preserves the condition even when both results agree.
+                    // Folding those arms here would introduce a target-specific pass.
+                    '#[allow(clippy::if_same_then_else)]',
+                    `${keyword('pub')} ${keyword('fn')} ${name}${native ? '' : `<A: ${bound}>`}(${parameter}) -> Result<Any<A>, Any<A>> {`,
+                    ...supplied.map(([, local, initializer]) => `${indent}${keyword('let')} ${local}: Any<A> = ${initializer};`),
+                    ...lines,
+                    '}',
+                ],
+                uses,
+            },
             bound,
         }
     })(body(scope, root, text, runtime, native, supplied))
@@ -126,12 +128,12 @@ export const itemTagged = itemWith(taggedPrinter)
 /** A Rust file containing one function item, with the imports required by its body.
  * @type {(printer: Printer, header: string, native: boolean) => (item: FunctionItem) => string}
  */
-export const moduleText = ({ mark, useLines }, header, native) => ({ lines, uses, bound }) => [
+export const moduleText = ({ mark, useLines }, header, native) => ({ scope, bound }) => [
     mark('comment')(header),
     '',
-    ...useLines(uses, native ? null : bound),
+    ...useLines(scope.uses, native ? null : bound),
     '',
-    ...lines,
+    ...scope.lines,
     '',
 ].join('\n')
 

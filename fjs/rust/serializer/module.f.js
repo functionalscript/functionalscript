@@ -1360,6 +1360,7 @@ const useLine = (tokens, path, names) => {
 /** The prepared Rust body, literals, imports and declarations use the same token spelling.
  * @type {(mark: Printer['mark']) => Printer} */
 const printer = mark => {
+    /** @type {_Tokens} */
     const tokens = { keyword: mark('keyword'), literal: mark('literal'), string: mark('string'), number: mark('number') }
     const value = renderValue(tokens)
     return {
