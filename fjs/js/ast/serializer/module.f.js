@@ -9,18 +9,19 @@
  * @import { BindingId, Item, Key, LoopTarget, Operator, Step } from '../types.ts'
  * @import { Block, Function as PreparedFunction, Statement, Value } from '../prepare/types.ts'
  * @import { List, NonEmpty } from '../../../types/list/types.ts'
- * @import { _Context as Context, _Syntax as Syntax, _ScanTask as ScanTask, _Scan as Scan, _ExpressionTask as ExpressionTask, _Expression as Expression, _BlockText as BlockText, _Lazy as Lazy } from './private.ts'
+ * @import { _Context as Context, _Spelling as Spelling, _ScanTask as ScanTask, _Scan as Scan, _ExpressionTask as ExpressionTask, _Expression as Expression, _BlockText as BlockText, _Lazy as Lazy } from './private.ts'
  */
 
 import { isSpread, mapOperator, operatorOperands } from '../module.f.js'
 import { isIdentifier } from '../../../js/identifier/module.f.js'
-import { leafSerialize } from '../../../media/datajs/serializer/module.f.js'
+import { leafSerialize, leafText } from '../../../media/datajs/serializer/module.f.js'
 import { next, reverse } from '../../../types/list/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
-import { chunkText, tagged, untagged } from '../../../text/marked/module.f.js'
-import { _name as symbol, _binding as declaration, _resolve as resolve } from './names/module.f.js'
-import { _helperChunks } from './intrinsic/module.f.js'
-import { _memberPresentChunks } from './member_present/module.f.js'
+import { identity } from '../../../types/function/module.f.js'
+import { tagged, untagged } from '../../../text/marked/module.f.js'
+import { _name as symbol, _binding as declaration, _resolveText as resolve } from './names/module.f.js'
+import { _helperChunks, _helperText } from './intrinsic/module.f.js'
+import { _memberPresentChunks, _memberPresentText } from './member_present/module.f.js'
 import { isFunctionGroup } from '../../../edag/group/module.f.js'
 import { isHelper } from '../../../edag/module.f.js'
 import { eagerLayers, prefixLayer } from '../../../compiler/ast/module.f.js'
@@ -30,14 +31,21 @@ import { entry } from '../../../types/object/entry/module.f.js'
 import { fromValues as setFromValues, size as setSize, values as setValues } from '../../../types/set/module.f.js'
 import { empty as noCounts, mapGet, mapSet } from '../../../types/map/module.f.js'
 
-const keyword = tagged('keyword')
-
 /** @type {(chunks: readonly import('../../../text/marked/types.ts').Chunk[]) => string} */
 const taggedChunks = chunks => chunks.map(chunk => typeof chunk === 'string'
     ? chunk : tagged(/** @type {import('../../../text/marked/types.ts').TokenKind} */ (chunk[1]))(chunk[0])).join('')
 
-/** @type {(value: import('../../../media/datajs/types.ts').Primitive) => string} */
-const primitive = value => taggedChunks(toArray(leafSerialize(value)))
+/** @type {Spelling} */
+const markedSpelling = {
+    keyword: tagged('keyword'),
+    primitive: value => taggedChunks(toArray(leafSerialize(value))),
+    helper: id => path => taggedChunks(_helperChunks(id)(path)),
+    memberPresent: path => taggedChunks(_memberPresentChunks(path)),
+    visible: untagged,
+}
+
+/** @type {Spelling} */
+const plainSpelling = { keyword: identity, primitive: leafText, helper: _helperText, memberPresent: _memberPresentText, visible: identity }
 
 /** Syntax identities collected with an explicit immutable work stack. @type {(input: readonly ScanTask[]) => Scan} */
 const scan = input => {
@@ -109,15 +117,6 @@ const scan = input => {
     return { values: toArray(reverse(values)), loops: toArray(reverse(loops)), bindings: toArray(reverse(bindings)) }
 }
 
-/** @type {(value: Value) => Syntax} */
-const valueSyntax = value => scan([['value', value]])
-/** @type {(block: Block) => Syntax} */
-const blockSyntax = block => scan([['block', block]])
-/** @type {(fn: PreparedFunction) => readonly BindingId[]} */
-const functionBindings = fn => scan([['function', fn]]).bindings
-/** @type {(block: Block) => readonly BindingId[]} */
-const blockBindings = block => scan([['block', block]]).bindings
-
 /**
  * Source resolution uses lexical references to recognize a group. A reference
  * in dead code can disappear from the EDAG. Restore only missing links of a
@@ -145,8 +144,9 @@ const sourceGroupLinks = (functions, next) => {
     }).map(([fn, to], index) => [fn, to, next + index])
 }
 
-/** Allocate presentation-only capture aliases before rendering any scope, numbered after every binding given: each as often as it is named. @type {(ids: readonly BindingId[], syntax: Syntax, runtime: boolean, external: boolean) => Context} */
-const contextFor = (ids, syntax, runtime, external) => {
+/** Allocate presentation-only capture aliases before rendering any scope, numbered after every binding given: each as often as it is named. @type {(spelling: Spelling, syntax: Scan, runtime: boolean, external: boolean) => Context} */
+const contextFor = (spelling, syntax, runtime, external) => {
+    const ids = syntax.bindings
     const functions = setValues(setFromValues(assertNotNullish(entry(syntax, 'values')).flatMap(value => value instanceof Array && value[0] === 'function' ? [value[1]] : [])))
     // where each function's aliases start, and after the last where the links do
     const starts = functions.reduce((/** @type {readonly number[]} */ starts, fn) => [...starts, starts[Number(starts.length - 1)] + fn.captures.length],
@@ -156,7 +156,7 @@ const contextFor = (ids, syntax, runtime, external) => {
     return {
         ids: setValues(setFromValues([...ids, ...captureAliases.flatMap(([, bindings]) => bindings), ...sourceLinks.map(([, , binding]) => binding)])),
         named: ids.reduce((/** @type {Context['named']} */ named, id) => mapSet(named, id, (mapGet(named, id) ?? 0) + 1), noCounts),
-        ...syntax, captureAliases, sourceLinks, runtime, aliases: [], binding: null, external,
+        ...syntax, spelling, captureAliases, sourceLinks, runtime, aliases: [], binding: null, external,
     }
 }
 
@@ -570,7 +570,7 @@ const keyText = (expression, context, key, optional = false) => key instanceof A
     ? `${optional ? '?.' : ''}[Number(${expression(context, key[1])})]`
     : typeof key === 'string' && isIdentifier(key)
         ? `${optional ? '?.' : '.'}${key}`
-        : `${optional ? '?.' : ''}[${primitive(key)}]`
+        : `${optional ? '?.' : ''}[${context.spelling.primitive(key)}]`
 
 /** @type {(expression: Expression, context: Context, values: readonly Item<Value>[]) => string} */
 const itemText = (expression, context, values) => values.map(value => value instanceof Array && value[0] === '...'
@@ -601,17 +601,17 @@ const optionalRegion = (context, input) => {
 const operatorText = (expression, context, operator) => {
     if (operator.length === 1) {
         const path = `helper${assertNotNullish(entry(context, 'values')).indexOf(operator)}`
-        return isHelper(operator) ? taggedChunks(_helperChunks(operator[0])(path)) : operator[0]
+        return isHelper(operator) ? context.spelling.helper(operator[0])(path) : operator[0]
     }
     switch (operator[0]) {
         case 'array': { return `[${itemText(expression, context, operator[1])}]` }
         case 'object': { return `{${operator[1].map(entry => entry[0] === '...'
             ? `...${expression(context, entry[1])}`
-            : `${typeof entry[1] === 'string' && entry[1] !== '__proto__' ? primitive(entry[1]) : `[${expression(context, entry[1])}]`}:${expression(context, entry[2])}`).join(',')}}` }
+            : `${typeof entry[1] === 'string' && entry[1] !== '__proto__' ? context.spelling.primitive(entry[1]) : `[${expression(context, entry[1])}]`}:${expression(context, entry[2])}`).join(',')}}` }
         case 'memberPresent': {
-            const helper = taggedChunks(_memberPresentChunks(`helper${assertNotNullish(entry(context, 'values')).indexOf(operator)}`))
+            const helper = context.spelling.memberPresent(`helper${assertNotNullish(entry(context, 'values')).indexOf(operator)}`)
             const key = operator[2]
-            const converted = key instanceof Array ? `Number(${expression(context, key[1])})` : primitive(key)
+            const converted = key instanceof Array ? `Number(${expression(context, key[1])})` : context.spelling.primitive(key)
             return `${helper}(${expression(context, operator[1])},${converted})`
         }
         case '.': case '?.': {
@@ -625,34 +625,34 @@ const operatorText = (expression, context, operator) => {
             const value = writtenCallee(context, operator[1])
             const detached = value instanceof Array && ['.', '?.'].includes(value[0])
             // a call after an optional call would continue its chain: `a?.(1)(2)`
-            const grouped = detached ? `(${primitive(0)},${callee})` : optionalRegion(context, operator[1]) ? `(${callee})` : callee
+            const grouped = detached ? `(${context.spelling.primitive(0)},${callee})` : optionalRegion(context, operator[1]) ? `(${callee})` : callee
             return `${grouped}(${itemText(expression, context, operator[2])})`
         }
         case '?.()': {
             const callee = expression(context, operator[1], 15)
             const value = writtenCallee(context, operator[1])
             // a member that is the callee's value is no method step: it is called without a receiver
-            const detached = value instanceof Array && ['.', '?.'].includes(value[0]) ? `(${primitive(0)},${callee})` : callee
+            const detached = value instanceof Array && ['.', '?.'].includes(value[0]) ? `(${context.spelling.primitive(0)},${callee})` : callee
             return stepsText(expression, context, `${detached}?.(${itemText(expression, context, operator[2])})`, /** @type {Step<Value> | undefined} */ (operator[3]))
         }
-        case ',': { return `(${operator[1].map(value => expression(context, value)).join(',') || primitive(undefined)})` }
+        case ',': { return `(${operator[1].map(value => expression(context, value)).join(',') || context.spelling.primitive(undefined)})` }
         case '?:': { return `${expression(context, operator[1], 2.5)}?${expression(context, operator[2])}:${expression(context, operator[3])}` }
         case 'Boolean': case 'BigInt': case 'Number': case 'String': { return `${operator[0]}(${expression(context, operator[1])})` }
-        case 'typeof': { return `${keyword('typeof')} ${expression(context, operator[1], 14)}` }
+        case 'typeof': { return `${context.spelling.keyword('typeof')} ${expression(context, operator[1], 14)}` }
         case '~': case '!': { return `${operator[0]}${expression(context, operator[1], 14)}` }
         case '+': case '-': {
-            if (operator[0] === '+' && operator.length === 3) { const right = expression(context, operator[2], 12); return `${expression(context, operator[1], 11)}+${untagged(right).startsWith('+') ? ' ' : ''}${right}` }
+            if (operator[0] === '+' && operator.length === 3) { const right = expression(context, operator[2], 12); return `${expression(context, operator[1], 11)}+${context.spelling.visible(right).startsWith('+') ? ' ' : ''}${right}` }
             if (operator.length === 2) {
                 const text = expression(context, operator[1], 14)
-                return `${operator[0]}${untagged(text).startsWith(operator[0]) ? ' ' : ''}${text}`
+                return `${operator[0]}${context.spelling.visible(text).startsWith(operator[0]) ? ' ' : ''}${text}`
             }
             const right = expression(context, operator[2], 12)
-            return `${expression(context, operator[1], 11)}-${untagged(right).startsWith('-') ? ' ' : ''}${right}`
+            return `${expression(context, operator[1], 11)}-${context.spelling.visible(right).startsWith('-') ? ' ' : ''}${right}`
         }
-        case 'instanceof': { return `${expression(context, operator[1], 9)} ${keyword('instanceof')} ${operator[2]}` }
+        case 'instanceof': { return `${expression(context, operator[1], 9)} ${context.spelling.keyword('instanceof')} ${operator[2]}` }
         // the key is a string literal, the one left operand the language
         // admits; the right operand groups as `<`'s right operand would
-        case 'in': { return `${primitive(operator[1])} ${keyword('in')} ${expression(context, operator[2], 10)}` }
+        case 'in': { return `${context.spelling.primitive(operator[1])} ${context.spelling.keyword('in')} ${expression(context, operator[2], 10)}` }
         default: {
             const level = precedence(context, operator)
             const [tag, left, right] = operator
@@ -737,10 +737,10 @@ const chosen = (context, input) => {
  */
 const returnText = (expression, renderBlock, context, value) => {
     const choice = chosen(context, value)
-    if (choice === null) { return `${keyword('return')} ${expression(context, value)};` }
+    if (choice === null) { return `${context.spelling.keyword('return')} ${expression(context, value)};` }
     const [test, then, otherwise] = choice
     const rest = renderBlock(context, otherwise, 'return')
-    return `${keyword('if')}(${expression(context, test)}){${renderBlock(context, then, 'return')}}${flatten(otherwise).statements.length === 0 ? rest : `${keyword('else')}{${rest}}`}`
+    return `${context.spelling.keyword('if')}(${expression(context, test)}){${renderBlock(context, then, 'return')}}${flatten(otherwise).statements.length === 0 ? rest : `${context.spelling.keyword('else')}{${rest}}`}`
 }
 
 /** @type {(expression: Expression, renderBlock: BlockText, context: Context, fn: PreparedFunction) => string} */
@@ -766,22 +766,22 @@ const functionText = (expression, renderBlock, context, fn) => {
     const returns = answered.statements.length === 0 && answered.exit[0] === 'return' && chosen(context, answered.exit[2]) === null
     const drafted = returns ? expression(initial, /** @type {Extract<Block['exit'], readonly ['return', unknown, Value]>} */ (answered.exit)[2]) : renderBlock(initial, fn.body, 'return')
     const link = context.sourceLinks.find(([owner]) => owner === fn)
-    const read = link === undefined ? '' : `${keyword('const')} ${declared(initial, link[2])}=${name(initial, link[1])};`
+    const read = link === undefined ? '' : `${context.spelling.keyword('const')} ${declared(initial, link[2])}=${name(initial, link[1])};`
     // a block's text for a body that only returns is its `return` statement
-    const statements = returns ? `${keyword('return')} ${drafted};` : drafted
+    const statements = returns ? `${context.spelling.keyword('return')} ${drafted};` : drafted
     const body = returns && read === '' && !drafted.startsWith('{') ? drafted : `{${read}${statements}}`
     const lambda = fn.self !== null && context.runtime
-        ? `(${keyword('function')} ${declared(initial, fn.self)}(${params}){${read}${statements}})`
+        ? `(${context.spelling.keyword('function')} ${declared(initial, fn.self)}(${params}){${read}${statements}})`
         : `(${params})=>${body}`
     if (!captured || fn.captures.length === 0) { return lambda }
     const input = !context.runtime && fn.captures.length > maxLength ? captureLocals(context, fn)[0] : null
     const capturedContext = initial
     const parameters = input === null ? fn.captures.map(capture => declared(capturedContext, capture.binding)).join(',') : declared(capturedContext, input)
-    const initialize = input === null ? '' : fn.captures.map((capture, index) => `${keyword('const')} ${declared(capturedContext, capture.binding)}=${name(capturedContext, input)}[${primitive(index)}];`).join('')
+    const initialize = input === null ? '' : fn.captures.map((capture, index) => `${context.spelling.keyword('const')} ${declared(capturedContext, capture.binding)}=${name(capturedContext, input)}[${context.spelling.primitive(index)}];`).join('')
     // Source recursion keeps the parser's direct const-arrow initializer.
     const returned = !context.runtime && fn.self !== null
-        ? `${keyword('const')} ${declared(initial, fn.self)}=${lambda};${keyword('return')} ${name(initial, fn.self)};`
-        : `${keyword('return')} (${lambda});`
+        ? `${context.spelling.keyword('const')} ${declared(initial, fn.self)}=${lambda};${context.spelling.keyword('return')} ${name(initial, fn.self)};`
+        : `${context.spelling.keyword('return')} (${lambda});`
     const wrapped = input !== null || !context.runtime && fn.self !== null ? `{${initialize}${returned}}` : `(${lambda})`
     const argumentsText = fn.captures.map(capture => expression(context, capture.value, 2)).join(',')
     return `((${parameters})=>${wrapped})(${input === null ? argumentsText : `[${argumentsText}]`})`
@@ -789,7 +789,7 @@ const functionText = (expression, renderBlock, context, fn) => {
 
 /** @type {(expression: Expression, renderBlock: BlockText, context: Context, value: Value) => string} */
 const valueText = (expression, renderBlock, context, value) => {
-    if (!(value instanceof Array)) { return primitive(value) }
+    if (!(value instanceof Array)) { return context.spelling.primitive(value) }
     const lazy = lazyOperator(value)
     if (lazy !== null) {
         // a lazy operator of its own level to the right is its own operand;
@@ -827,19 +827,19 @@ const expressionWith = renderBlock => {
 /** @type {(expression: Expression, renderBlock: BlockText, context: Context, statement: Statement) => string} */
 const statementText = (expression, renderBlock, context, statement) => {
     switch (statement[0]) {
-        case 'define': { return `${keyword('const')} ${declared(context, statement[1])}=${expression({ ...context, binding: statement[1] }, statement[2])};` }
-        case 'slot': { return `${keyword('let')} ${declared(context, statement[1])}=${expression(context, statement[2])};` }
+        case 'define': { return `${context.spelling.keyword('const')} ${declared(context, statement[1])}=${expression({ ...context, binding: statement[1] }, statement[2])};` }
+        case 'slot': { return `${context.spelling.keyword('let')} ${declared(context, statement[1])}=${expression(context, statement[2])};` }
         case 'write': { return `${name(context, statement[1])}=${expression(context, statement[2])};` }
         case 'memo': {
             const memo = statement[1]
-            return `${keyword('const')} ${declared(context, memo.binding)}=(()=>{${keyword('let')} ${declared(context, memo.valueSlot)},${declared(context, memo.doneSlot)}=${primitive(false)};${keyword('return')}()=>{${keyword('if')}(!${name(context, memo.doneSlot)}){${name(context, memo.valueSlot)}=${blockExpression(expression, renderBlock, context, memo.initializer)};${name(context, memo.doneSlot)}=${primitive(true)};}${keyword('return')} ${name(context, memo.valueSlot)};};})();`
+            return `${context.spelling.keyword('const')} ${declared(context, memo.binding)}=(()=>{${context.spelling.keyword('let')} ${declared(context, memo.valueSlot)},${declared(context, memo.doneSlot)}=${context.spelling.primitive(false)};${context.spelling.keyword('return')}()=>{${context.spelling.keyword('if')}(!${name(context, memo.doneSlot)}){${name(context, memo.valueSlot)}=${blockExpression(expression, renderBlock, context, memo.initializer)};${name(context, memo.doneSlot)}=${context.spelling.primitive(true)};}${context.spelling.keyword('return')} ${name(context, memo.valueSlot)};};})();`
         }
         case 'block': { return `{${renderBlock(context, statement[1], 'none')}}` }
         case 'if': {
             const otherwise = renderBlock(context, statement[3], 'none')
-            return `${keyword('if')}(${expression(context, statement[1])}){${renderBlock(context, statement[2], 'none')}}${otherwise === '' ? '' : `${keyword('else')}{${otherwise}}`}`
+            return `${context.spelling.keyword('if')}(${expression(context, statement[1])}){${renderBlock(context, statement[2], 'none')}}${otherwise === '' ? '' : `${context.spelling.keyword('else')}{${otherwise}}`}`
         }
-        case 'loop': { return `${context.runtime ? `L${context.loops.indexOf(statement[1])}:` : ''}${keyword('while')}(${primitive(true)}){${renderBlock(context, statement[2], 'none')}}` }
+        case 'loop': { return `${context.runtime ? `L${context.loops.indexOf(statement[1])}:` : ''}${context.spelling.keyword('while')}(${context.spelling.primitive(true)}){${renderBlock(context, statement[2], 'none')}}` }
         case 'while': {
             const loop = statement[1]
             // a loop whose block writes its variable nowhere writes it back
@@ -847,12 +847,12 @@ const statementText = (expression, renderBlock, context, statement) => {
             // assigns, and refuses a block assigning none
             // ([spec: loops](../../../spec/control-flow/loops/README.md))
             const unchanged = loop.mutable ? '' : `${name(context, loop.slot)}=${name(context, loop.slot)};`
-            return `${keyword('let')} ${declared(context, loop.slot)}=${expression(context, loop.initial)};${keyword('while')}(${expression(context, loop.condition)}){${renderBlock(context, loop.body, 'none')}${unchanged}}`
+            return `${context.spelling.keyword('let')} ${declared(context, loop.slot)}=${expression(context, loop.initial)};${context.spelling.keyword('while')}(${expression(context, loop.condition)}){${renderBlock(context, loop.body, 'none')}${unchanged}}`
         }
         case 'for-of': {
             const { item, source, body } = statement[1]
             // `of` is a name to the tokenizer, and is marked as names are
-            return `${keyword('for')}(${keyword('const')} ${declared(context, item)} of ${expression(context, source)}){${renderBlock(context, body, 'none')}}`
+            return `${context.spelling.keyword('for')}(${context.spelling.keyword('const')} ${declared(context, item)} of ${expression(context, source)}){${renderBlock(context, body, 'none')}}`
         }
         default: { throw ['not a statement', statement] }
     }
@@ -872,52 +872,58 @@ const blockText = (outer, input, normal) => {
         case 'yield': {
             return normal === 'none' || exit[1].length === 0 ? before
                 : normal === 'return' ? `${before}${returnText(expression, blockText, context, exit[1][0])}`
-                : `${before}${keyword('export')} ${keyword('default')} ${expression(context, exit[1][0])};`
+                : `${before}${context.spelling.keyword('export')} ${context.spelling.keyword('default')} ${expression(context, exit[1][0])};`
         }
         case 'return': { return `${before}${returnText(expression, blockText, context, exit[2])}` }
-        case 'throw': { return `${before}${keyword('throw')} ${expression(context, exit[1])};` }
+        case 'throw': { return `${before}${context.spelling.keyword('throw')} ${expression(context, exit[1])};` }
         case 'loop': { return `${before}${statementText(expression, blockText, context, exit)}` }
-        case 'break': case 'continue': { return `${before}${keyword(exit[0])}${context.runtime ? ` L${context.loops.indexOf(exit[1])}` : ''};` }
+        case 'break': case 'continue': { return `${before}${context.spelling.keyword(exit[0])}${context.runtime ? ` L${context.loops.indexOf(exit[1])}` : ''};` }
         default: { throw ['not an exit', exit] }
     }
 }
 
 const expression = expressionWith(blockText)
 
-/**
- * Render one prepared region. The tagged result retains every token category;
- * untagging it is the exact plain-output spelling.
- *
- * @type {(block: Block, kind?: 'module' | 'factory' | 'expression', runtime?: boolean) => string}
- */
-export const render = (block, kind = 'module', runtime = false) => {
-    const context = contextFor(blockBindings(block), blockSyntax(block), runtime, false)
+/** Render a prepared region with the requested JavaScript token spelling.
+ * @type {(spelling: Spelling) => (block: Block, kind?: 'module' | 'factory' | 'expression', runtime?: boolean) => string} */
+const write = spelling => (block, kind = 'module', runtime = false) => {
+    const context = contextFor(spelling, scan([['block', block]]), runtime, false)
     const text = kind === 'expression' ? blockExpression(expression, blockText, context, block)
-        : kind === 'factory' ? `${keyword('export')} ${keyword('default')}()=>{${blockText(context, block, 'return')}};`
+        : kind === 'factory' ? `${spelling.keyword('export')} ${spelling.keyword('default')}()=>{${blockText(context, block, 'return')}};`
             : blockText(context, block, 'export')
-    return resolve([text]).map(chunkText).join('')
+    return resolve(text)
 }
 
-/** The plain JavaScript spelling of {@link render}. @type {(block: Block, kind?: 'module' | 'factory' | 'expression', runtime?: boolean) => string} */
-export const stringify = (block, kind = 'module', runtime = false) => untagged(render(block, kind, runtime))
+/** Render a prepared region with token kinds for a marked display. */
+export const render = write(markedSpelling)
 
-/** A prepared module namespace becomes its original named exports. @type {(block: Block) => string} */
-export const renderModule = block => {
-    if (block.exit[0] === 'loop') { return render(block) }
-    const context = contextFor(blockBindings(block), blockSyntax(block), false, false)
+/** Emit one prepared region as plain JavaScript source. */
+export const stringify = write(plainSpelling)
+
+/** A prepared module namespace becomes its original named exports.
+ * @type {(spelling: Spelling) => (block: Block) => string} */
+const writeModule = spelling => block => {
+    if (block.exit[0] === 'loop') { return write(spelling)(block) }
+    const context = contextFor(spelling, scan([['block', block]]), false, false)
     const value = /** @type {Extract<Block['exit'], readonly ['yield', readonly Value[]]>} */ (block.exit)[1][0]
     const entries = /** @type {Extract<Operator<Value>, readonly ['object', unknown]>} */ (value)[1]
     const members = /** @type {readonly (readonly [':', string, Value])[]} */ (entries)
     const before = blockText(context, block, 'none')
     const exports = [...members.filter(([, key]) => key !== 'default'), ...members.filter(([, key]) => key === 'default')]
-        .map(([, key, value]) => `${keyword('export')} ${key === 'default' ? keyword('default') : `${keyword('const')} ${key}=`}${key === 'default' ? ' ' : ''}${expression(context, value)};`).join('')
-    return resolve([before, exports], members.map(([, key]) => key)).map(chunkText).join('')
+        .map(([, key, value]) => `${spelling.keyword('export')} ${key === 'default' ? spelling.keyword('default') : `${spelling.keyword('const')} ${key}=`}${key === 'default' ? ' ' : ''}${expression(context, value)};`).join('')
+    return resolve(before + exports, members.map(([, key]) => key))
 }
 
-/** Code-only text; captures are external names, in declared capture order. @type {(fn: PreparedFunction) => string} */
+/** Render a module with token kinds for a marked display. */
+export const renderModule = writeModule(markedSpelling)
+
+/** Emit a module's declarations and named exports as plain JavaScript source. */
+export const stringifyModule = writeModule(plainSpelling)
+
+/** Code-only text. Captures are external names in declared capture order. @type {(fn: PreparedFunction) => string} */
 export const functionStringify = fn => {
-    const context = contextFor(functionBindings(fn), valueSyntax(['function', fn]), true, true)
+    const context = contextFor(plainSpelling, scan([['value', ['function', fn]]]), true, true)
     const text = functionText(expression, blockText, context, fn)
     const external = fn.captures.map(capture => name(context, capture.binding))
-    return untagged(resolve([text], [], external).map(chunkText).join(''))
+    return resolve(text, [], external)
 }

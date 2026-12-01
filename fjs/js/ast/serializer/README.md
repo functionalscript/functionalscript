@@ -8,9 +8,9 @@ writes such a region as `||`, `&&` or `??` again, by the rule below.
 EDAG reachability, shared-value ownership, lazy memo lifetimes, loop slots and
 simultaneous transfers have already been decided by the common passes.
 
-`render` emits marked text and `stringify` removes those same marks. Their
-module, expression and factory forms share one spelling. `renderModule`
-preserves named exports. Both modes can establish literal captures through a
+`stringify` emits plain JavaScript and `render` attaches token kinds for display.
+Their module, expression and factory forms share one emitter and resolve the same
+symbolic names. `stringifyModule` and `renderModule` preserve named exports. Both modes can establish literal captures through a
 capture factory; runtime mode also supports repeated capture values and labels
 general loops and transfers with their exact
 targets. Source mode (`runtime = false`) emits bare `break` and `continue`;

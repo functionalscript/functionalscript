@@ -3,6 +3,7 @@
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
+import { chunksText } from '../../../text/marked/module.f.js'
 import { errorMask } from '../../../text/code_point/module.f.js'
 import { stringToCodePointList, stringToList } from '../../../text/utf16/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
@@ -13,7 +14,7 @@ import { tryParse } from '../parser/module.f.js'
 import { parseFromTokens } from '../../../compiler/parser/module.f.js'
 import { tokenize } from '../../../compiler/tokenizer/module.f.js'
 import { difference } from '../vectors/module.f.js'
-import { _tryJsonSerialize, _trySerialize, _tryUnknownStringify, tryMarked, trySerialize, tryJsonSerialize, tryJsonMarked, tryJsonStringify, tryStringify } from './module.f.js'
+import { _tryJsonSerialize, _trySerialize, _tryUnknownStringify, leafSerialize, leafText, tryMarked, trySerialize, tryJsonSerialize, tryJsonMarked, tryJsonStringify, tryStringify } from './module.f.js'
 import { generate } from '../../../types/array/module.f.js'
 
 /** The document a value is written as. @type {(value: unknown) => string} */
@@ -72,6 +73,11 @@ const doubled = (leaf, levels) => {
 const nested = (depth, bottom) => generate(depth, () => undefined).reduce(v => [v], bottom)
 
 export const proof = {
+    plainLeafSpelling: () => {
+        for (const value of [null, true, false, undefined, '', 'a\n\ud800', 0, -0, 1.25, NaN, Infinity, -Infinity, -3n]) {
+            assertEq(leafText(value), chunksText(leafSerialize(value)))
+        }
+    },
     // Every leaf of the model, and `undefined` as a leaf rather than as an
     // absent member.
     leaves: () => {

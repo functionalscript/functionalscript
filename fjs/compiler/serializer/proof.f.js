@@ -31,7 +31,7 @@ import { toArray } from '../../types/list/alt/module.f.js'
 import { invert, ok, unwrap } from '../../types/result/module.f.js'
 import { _defaultExport, unresolved } from '../edag/module.f.js'
 import { parse } from '../transpiler/module.f.js'
-import { _tryModuleSerialize, _trySerialize, functionText, tryFunctionText, trySerialize, tryStringify, tryModuleSerialize, tryModuleStringify, tryMarked, tryModuleLocated, tryModuleMarked, unlocated } from './module.f.js'
+import { _tryModuleSerialize, _trySerialize, functionText, tryFunctionText, trySerialize, tryStringify, tryModuleSerialize, tryModuleStringify, tryMarked, tryModuleLocated, tryModuleStringifyLocated, tryModuleMarked, unlocated } from './module.f.js'
 import { keywords } from '../../js/keywords/module.f.js'
 import { staticIds } from '../../edag/module.f.js'
 import { operandsOf, visit } from '../../edag/sharing/module.f.js'
@@ -279,13 +279,18 @@ export const proof = {
     refusedNode: () => {
         /** @type {Exp} */
         const args = ['args']
-        const refused = assertError(tryModuleLocated(['{}', [[':', 'a', ['[]', [args]]]]]))
-        assertEq(refused[0], 'a args node')
-        assertEq(refused[1], args)
-        assertStructurallySame(assertError(tryModuleLocated(['{}', []])), ['a module without exports', null])
+        const graph = /** @type {Exp} */ (['{}', [[':', 'a', ['[]', [args]]]]])
+        for (const refused of [assertError(tryModuleLocated(graph)), assertError(tryModuleStringifyLocated(graph))]) {
+            assertEq(refused[0], 'a args node')
+            assertEq(refused[1], args)
+        }
+        const empty = /** @type {Exp} */ (['{}', []])
+        assertStructurallySame(assertError(tryModuleLocated(empty)), ['a module without exports', null])
+        assertStructurallySame(assertError(tryModuleStringifyLocated(empty)), ['a module without exports', null])
         /** @type {Exp} */
         const written = ['{}', [[':', 'a', 1]]]
         assertStructurallySame(tryModuleLocated(written), tryModuleMarked(written))
+        assertEq(assertOk(tryModuleStringifyLocated(written)), toText(assertOk(tryModuleLocated(written))))
         assertStructurallySame(unlocated(ok(1)), ['ok', 1])
         assertStructurallySame(unlocated(invert(ok('why'))), ['error', ['why', null]])
     },

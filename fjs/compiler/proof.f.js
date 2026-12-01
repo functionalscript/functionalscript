@@ -11,7 +11,7 @@
  */
 
 import { exitCode, readUtf8File, nodeCommands } from '../effects/node/module.f.js'
-import { compile, compileFile, outputText, noRuntime, runtimeSource, _stringifyTree } from './module.f.js'
+import { compile, compileFile, outputText, noRuntime, runtimeSource, _compileMarked, _stringifyTree } from './module.f.js'
 import { transpile } from './transpiler/module.f.js'
 import { parse } from './source/module.f.js'
 import runtimeEdag from '../js/runtime/gen.edag.js'
@@ -214,9 +214,11 @@ export const jsonRefused = source => {
  * @type {(root: typeof emptyState.root) => string}
  */
 const fjsRefused = root => {
-    const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.f.js'])))
+    const run = virtualAt(withRuntime(root))
+    const [state, code] = run(compile(nodeProgramOptions(['input.f.js', 'output.f.js'])))
     assertEq(exitCode(code), 1, state.stderr)
     assertEq(state.root['output.f.js'], undefined)
+    assertEq(assertError(assertOk(run(_compileMarked(noRuntime, false)('input.f.js', 'output.f.js'))[1])), state.stderr.trim())
     return state.stderr.trim()
 }
 
@@ -1066,7 +1068,14 @@ export const proof = {
             assertEq(compileSource(`export default ${unspelled};`)('output.f.js'), 'export default [1,1];')
             // asked for its graph, the line says the refusal is the output's
             /** @type {(root: typeof emptyState.root) => string} */
-            const graphRefused = root => errorMessage(assertError(virtualAt(root)(compileFile(noRuntime, true)('input.f.js', 'output.f.js'))[1]))
+            const graphRefused = root => {
+                const run = virtualAt(root)
+                const [state, result] = run(compileFile(noRuntime, true)('input.f.js', 'output.f.js'))
+                const diagnostic = errorMessage(assertError(result))
+                assertEq(assertError(assertOk(run(_compileMarked(noRuntime, true)('input.f.js', 'output.f.js'))[1])), diagnostic)
+                assertEq(state.root['output.f.js'], undefined)
+                return diagnostic
+            }
             assertEq(
                 graphRefused({ 'input.f.js': [utf8(`export default ${unspelled};`)] }),
                 'output.f.js - error: cannot write as FunctionalScript: an internal member-presence query, in input.f.js')

@@ -19,7 +19,7 @@ import { _defaultExport, unresolved } from '../../../compiler/edag/module.f.js'
 import { parse } from '../../../compiler/source/module.f.js'
 import { fromTagged, tagged, untagged, withNames } from '../../../text/marked/module.f.js'
 import { disagreement } from '../../marked/module.f.js'
-import { functionStringify, render, renderModule, stringify } from './module.f.js'
+import { functionStringify, render, renderModule, stringify, stringifyModule } from './module.f.js'
 import { generate } from '../../../types/array/module.f.js'
 
 /** @type {(index: number) => BindingId} */
@@ -64,6 +64,18 @@ const invokeSource = (source, args = []) => {
 }
 
 export const proof = {
+    directText: () => {
+        /** @type {readonly Value[]} */
+        const values = [['+', ['+', 1]], ['+', 1, ['+', 2]], ['-', -0], ['-', 1, -2n], ['-', -Infinity],
+            '\u0000!fast0\u0000\u0001\u0002\ud800', ['entry'], ['memberPresent', null, 'key']]
+        const block = yielding(['array', values])
+        for (const kind of /** @type {const} */ (['expression', 'factory', 'module'])) {
+            assertEq(stringify(block, kind), untagged(render(block, kind)))
+        }
+        const named = yielding(['object', [[':', '$0', ['refMap']], [':', 'default', ['+', ['+', 1]]]]])
+        assertEq(stringifyModule(named), untagged(renderModule(named)))
+        assert(stringifyModule(named).endsWith('export default + +1;'))
+    },
     sourceKeepsPrunedGroupReferences: () => {
         /** @type {(source: string) => import('../../../edag/types.ts').Exp} */
         const graph = source => _defaultExport(unresolved(assertOk(parse('/group.f.js')(source))).edag)

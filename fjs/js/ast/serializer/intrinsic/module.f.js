@@ -1,20 +1,28 @@
 /** JavaScript syntax for EDAG intrinsic function values. @module
  * @import { HelperId, IntrinsicId } from '../../../../edag/types.ts'
- * @import { Chunk } from '../../../../text/marked/types.ts'
+ * @import { _Words } from '../private.ts'
  */
 
 import { structEqSource } from '../../../../types/object/struct_eq/source.f.js'
-import { chunksText, keyword, literal } from '../../../../text/marked/module.f.js'
+import { identity } from '../../../../types/function/module.f.js'
+import { keyword, literal } from '../../../../text/marked/module.f.js'
 import { helperLength } from '../../../../edag/module.f.js'
 import { _name as name, _binding as binding, _arg as argName } from '../names/module.f.js'
+
+const taggedWords = { keyword, literal }
+/** @type {_Words<string>} */
+const plainWords = { keyword: identity, literal: identity }
+
+/** @type {(parts: (path: string) => readonly string[]) => (path: string) => string} */
+const join = parts => path => parts(path).join('')
 
 /**
  * {@link _entryText} as chunks: its keywords carry their kind, so the one
  * text has one spelling for the plain and the marked writer.
  *
- * @type {(path: string) => readonly Chunk[]}
+ * @type {<T>(words: _Words<T>) => (path: string) => readonly (string | T)[]}
  */
-export const _entryChunks = path => {
+const entryParts = ({ keyword, literal }) => path => {
     const a = argName(path, 0)
     const b = argName(path, 1)
     const x = name(`${path}/descriptor`)
@@ -29,6 +37,9 @@ export const _entryChunks = path => {
     ]
 }
 
+/** The entry helper with marked words. */
+export const _entryChunks = entryParts(taggedWords)
+
 /**
  * The `entry` helper's text, the one spelling of `['entry']` — the
  * FunctionalScript writer's and this renderer's alike, so that `String(f)`
@@ -42,10 +53,10 @@ export const _entryChunks = path => {
  *
  * @type {(path: string) => string}
  */
-export const _entryText = path => chunksText(_entryChunks(path))
+export const _entryText = join(entryParts(plainWords))
 
-/** {@link _hasEntryText} as chunks, as {@link _entryChunks}. @type {(path: string) => readonly Chunk[]} */
-export const _hasEntryChunks = path => {
+/** {@link _hasEntryText} as chunks, as {@link _entryChunks}. @type {<T>(words: _Words<T>) => (path: string) => readonly (string | T)[]} */
+const hasEntryParts = ({ keyword, literal }) => path => {
     const a = argName(path, 0)
     const b = argName(path, 1)
     const x = name(`${path}/descriptor`)
@@ -60,6 +71,9 @@ export const _hasEntryChunks = path => {
     ]
 }
 
+/** The hasEntry helper with marked words. */
+export const _hasEntryChunks = hasEntryParts(taggedWords)
+
 /**
  * The `hasEntry` helper's text, the one spelling of `['hasEntry']`, as
  * {@link _entryText} is of `['entry']`: the same descriptor, the presence
@@ -71,10 +85,10 @@ export const _hasEntryChunks = path => {
  *
  * @type {(path: string) => string}
  */
-export const _hasEntryText = path => chunksText(_hasEntryChunks(path))
+export const _hasEntryText = join(hasEntryParts(plainWords))
 
-/** {@link _refMapText} as chunks, as {@link _entryChunks}. @type {(path: string) => readonly Chunk[]} */
-export const _refMapChunks = path => {
+/** {@link _refMapText} as chunks, as {@link _entryChunks}. @type {<T>(words: _Words<T>) => (path: string) => readonly (string | T)[]} */
+const refMapParts = ({ keyword, literal }) => path => {
     /** @type {(key: string) => string} */
     const local = key => name(`${path}/${key}`)
     const self = local('self')
@@ -132,6 +146,9 @@ export const _refMapChunks = path => {
     ]
 }
 
+/** The refMap helper with marked words. */
+export const _refMapChunks = refMapParts(taggedWords)
+
 /**
  * The empty reference map's text, the one spelling of `['refMap']`
  * ([reference map](../../../../../spec/built-ins/reference-map/README.md)), as
@@ -147,12 +164,12 @@ export const _refMapChunks = path => {
  *
  * @type {(path: string) => string}
  */
-export const _refMapText = path => chunksText(_refMapChunks(path))
+export const _refMapText = join(refMapParts(plainWords))
 
 /** `0` to `n - 1`, in order. @type {(n: number) => readonly number[]} */
 const indices = n => n <= 0 ? [] : [...indices(n - 1), n - 1]
 
-/** {@link _intrinsicText} as chunks, as {@link _entryChunks}: one, since the text holds no keyword and no literal. @type {(id: IntrinsicId) => (path: string) => readonly Chunk[]} */
+/** {@link _intrinsicText} as chunks, as {@link _entryChunks}: one, since the text holds no keyword and no literal. @type {(id: IntrinsicId) => (path: string) => readonly string[]} */
 export const _intrinsicChunks = id => path => {
     const names = indices(helperLength(id)).map(k => argName(path, k))
     const [receiver, ...rest] = names
@@ -171,19 +188,23 @@ export const _intrinsicChunks = id => path => {
  *
  * @type {(id: IntrinsicId) => (path: string) => string}
  */
-export const _intrinsicText = id => path => chunksText(_intrinsicChunks(id)(path))
+export const _intrinsicText = id => join(_intrinsicChunks(id))
 
-/** The portable structEq definition binds its own name. @type {() => readonly Chunk[]} */
-const structEqChunks = () => [`(()=>{${structEqSource};return structEq;})()`]
+/** The portable structEq definition binds its own name. */
+const structEqText = `(()=>{${structEqSource};return structEq;})()`
 
 /**
  * A helper's text by its tag, {@link _entryChunks}, {@link _hasEntryChunks},
  * {@link _refMapChunks} or {@link _intrinsicChunks}: the one dispatch from a helper node to its
  * spelling, which every writer asks.
  *
- * @type {(id: HelperId) => (path: string) => readonly Chunk[]}
+ * @type {<T>(entry: (path: string) => T, hasEntry: (path: string) => T, refMap: (path: string) => T, structEq: (path: string) => T, intrinsic: (id: IntrinsicId) => (path: string) => T) => (id: HelperId) => (path: string) => T}
  */
-export const _helperChunks = id => id === 'entry' ? _entryChunks : id === 'hasEntry' ? _hasEntryChunks : id === 'structEq' ? structEqChunks : id === 'refMap' ? _refMapChunks : _intrinsicChunks(id)
+const select = (entry, hasEntry, refMap, structEq, intrinsic) => id =>
+    id === 'entry' ? entry : id === 'hasEntry' ? hasEntry : id === 'structEq' ? structEq : id === 'refMap' ? refMap : intrinsic(id)
 
-/** {@link _helperChunks} as text. @type {(id: HelperId) => (path: string) => string} */
-export const _helperText = id => path => chunksText(_helperChunks(id)(path))
+/** A helper's marked chunks by its tag. */
+export const _helperChunks = select(_entryChunks, _hasEntryChunks, _refMapChunks, () => [structEqText], _intrinsicChunks)
+
+/** A helper's plain source by its tag. */
+export const _helperText = select(_entryText, _hasEntryText, _refMapText, () => structEqText, _intrinsicText)

@@ -2,6 +2,8 @@
 
 import type { BindingId, LoopTarget } from '../types.ts'
 import type { Block, Function as PreparedFunction, Statement, Value } from '../prepare/types.ts'
+import type { Primitive } from '../../../media/datajs/types.ts'
+import type { HelperId } from '../../../edag/types.ts'
 import type { PersistentMap } from '../../../types/map/types.ts'
 
 export type _Syntax = {
@@ -9,7 +11,19 @@ export type _Syntax = {
     readonly loops: readonly LoopTarget[]
 }
 
+/** Word constructors for snippets shared by the plain and marked JavaScript writers. */
+export type _Words<T> = { readonly keyword: (word: string) => T; readonly literal: (word: string) => T }
+
+export type _Spelling = {
+    readonly keyword: (word: string) => string
+    readonly primitive: (value: Primitive) => string
+    readonly helper: (id: HelperId) => (path: string) => string
+    readonly memberPresent: (path: string) => string
+    readonly visible: (text: string) => string
+}
+
 export type _Context = _Syntax & {
+    readonly spelling: _Spelling
     readonly ids: readonly BindingId[]
     /** How many times the region names each binding: its declaration and every read of it. */
     readonly named: PersistentMap<BindingId, number>

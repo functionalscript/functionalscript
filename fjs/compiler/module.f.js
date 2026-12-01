@@ -13,7 +13,7 @@
  * Every output is also available as **marked text** — the same text with the
  * kind of each keyword, literal, string and number its writer spelled — which
  * the demo pages colour from. {@link _compileMarked} renders those runs.
- * {@link compileFile} selects the plain Rust printer for a Rust output.
+ * {@link compileFile} selects the plain printers for Rust and JavaScript files.
  *
  * @module
  *
@@ -25,6 +25,7 @@
  * @import { ParseError } from './parser/types.ts'
  * @import { SourceError } from './transpiler/types.ts'
  * @import { Exp } from '../edag/types.ts'
+ * @import { Refusal } from '../edag/to_fast/source/types.ts'
  * @import { EdagValue } from '../edag/value/types.ts'
  * @import { Effect, IoChannel, IoError } from '../effects/types.ts'
  * @import { Env, Program, ReadWhole, ResolveFileModule, Write } from '../effects/node/types.ts'
@@ -36,7 +37,7 @@ import { errorLocation } from './parser/module.f.js'
 import { _origin, resolve, resolveOver } from './edag/module.f.js'
 import { toRust, toRustMarked } from './rust/module.f.js'
 import { _numberSerialize, tryJsonMarked, tryMarked } from '../media/datajs/serializer/module.f.js'
-import { tryMarked as fjsMarked, tryModuleLocated, tryModuleMarked, unlocated } from './serializer/module.f.js'
+import { tryMarked as fjsMarked, tryModuleLocated, tryModuleMarked, tryModuleStringify, tryModuleStringifyLocated, tryStringify as fjsStringify, unlocated } from './serializer/module.f.js'
 import { arrayWrap, boolSerialize, colon, nullSerialize, objectWrap, stringSerialize } from '../media/json/serializer/module.f.js'
 import { identity } from '../types/function/module.f.js'
 import { flat, map } from '../types/list/module.f.js'
@@ -152,24 +153,22 @@ const valueText = (load, write) => path => resultStep(
  * runs. A refusal says it is the output's, since the module itself was
  * accepted, and then what the writer has no spelling for.
  *
- * @type {(path: string) => Effect<ReadWhole | ResolveFileModule, Result<Marked, string>, ParseError>}
+ * @template T
+ * @param {(graph: Exp) => Result<T, string>} value
+ * @param {(graph: Exp) => Result<T, string>} module
+ * @param {(graph: Exp) => Result<T, Refusal>} located
+ * @returns {(load: RuntimeLoad, graph: boolean) => _OutputWriter<T>}
  */
-const fjsGraph = path => mapStep(resolveOver(path, null), ([linked, graph]) => {
-    const written = path.endsWith('.json') ? unlocated(fjsMarked(graph)) : tryModuleLocated(graph)
-    if (written[0] === 'ok') { return written }
-    const [reason, node] = written[1]
-    return error(`cannot write as FunctionalScript: ${reason}${_origin(linked, node)}`)
-})
-
-/**
- * The FunctionalScript output of the module at `path`: what it initializes
- * to written as source ({@link valueText}).
- *
- * @type {(load: RuntimeLoad) => (path: string) => Effect<ReadWhole | ResolveFileModule, Result<Marked, string>, SourceError>}
- */
-const fjsText = load => path => valueText(
-    load,
-    value => path.endsWith('.json') ? fjsMarked(value) : tryModuleMarked(value))(path)
+const fjsWriter = (value, module, located) => (load, graph) => path => {
+    const json = path.endsWith('.json')
+    if (!graph) { return valueText(load, json ? value : module)(path) }
+    return mapStep(resolveOver(path, null), ([linked, root]) => {
+        const written = json ? unlocated(value(root)) : located(root)
+        if (written[0] === 'ok') { return written }
+        const [reason, node] = written[1]
+        return error(`cannot write as FunctionalScript: ${reason}${_origin(linked, node)}`)
+    })
+}
 
 /**
  * Write the default export of a module, or the whole document for a direct
@@ -203,14 +202,15 @@ const dataText = write => load => path => mapStep(_transpileDefault(load)(path),
  *
  * @template T
  * @param {(root: Exp, native: boolean) => Result<T, string>} rust
+ * @param {(load: RuntimeLoad, graph: boolean) => _OutputWriter<T>} js
  * @param {(write: _OutputWriter<Marked>) => _OutputWriter<T>} fromMarked
  * @returns {(load: RuntimeLoad, graph?: boolean) => (outputFileName: string) => _OutputWriter<T> | null}
  */
-const output = (rust, fromMarked) => (load, graph = false) => outputFileName => {
+const output = (rust, js, fromMarked) => (load, graph = false) => outputFileName => {
     if (outputFileName.endsWith('.json')) { return fromMarked(dataText(tryJsonMarked)(load)) }
     if (isEdag(outputFileName)) { return fromMarked(edagText) }
     if (isDataJs(outputFileName)) { return fromMarked(dataText(tryMarked)(load)) }
-    if (isFjs(outputFileName)) { return fromMarked(graph ? fjsGraph : fjsText(load)) }
+    if (isFjs(outputFileName)) { return js(load, graph) }
     if (outputFileName.endsWith('.rs')) {
         const native = outputFileName.endsWith('.native.rs')
         /** @type {(root: Exp) => Result<T, string>} */
@@ -220,11 +220,12 @@ const output = (rust, fromMarked) => (load, graph = false) => outputFileName => 
     return null
 }
 
-const outputMarked = output(toRustMarked, identity)
+const outputMarked = output(toRustMarked, fjsWriter(fjsMarked, tryModuleMarked, tryModuleLocated), identity)
 const textResult = mapOk(toText)
 
 /** Plain output for files, including the caller's choice of Rust target. */
-export const outputText = output(toRust, write => path => mapStep(write(path), textResult))
+export const outputText = output(toRust, fjsWriter(fjsStringify, tryModuleStringify, tryModuleStringifyLocated),
+    write => path => mapStep(write(path), textResult))
 
 /**
  * Why an output name is refused: it names no language, so there is no

@@ -1,7 +1,7 @@
 import { assertEq } from '../../../../asserts/module.f.js'
 import { chunksText } from '../../../../text/marked/module.f.js'
 import { _resolve } from '../names/module.f.js'
-import { _entryChunks, _entryText, _hasEntryChunks, _hasEntryText, _helperText, _intrinsicChunks, _intrinsicText, _refMapChunks, _refMapText } from './module.f.js'
+import { _entryChunks, _entryText, _hasEntryChunks, _hasEntryText, _helperChunks, _helperText, _intrinsicChunks, _intrinsicText, _refMapChunks, _refMapText } from './module.f.js'
 
 export const proof = {
     entry: () => {
@@ -24,6 +24,9 @@ export const proof = {
     },
     // Each helper's text by its tag is the text its own writer gives.
     helper: () => {
+        for (const id of /** @type {const} */ (['structEq', 'entry', 'hasEntry', 'refMap', 'slice', 'charCodeAt'])) {
+            assertEq(_helperText(id)('h'), chunksText(_helperChunks(id)('h')))
+        }
         assertEq(_helperText('structEq')('h').endsWith(';return structEq;})()'), true)
         assertEq(_helperText('entry')('h'), _entryText('h'))
         assertEq(_helperText('hasEntry')('h'), _hasEntryText('h'))

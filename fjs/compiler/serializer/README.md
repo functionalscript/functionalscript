@@ -4,8 +4,12 @@ Source modules, evaluated runtime values and code-only function text now use
 one output pipeline: admitted EDAG → normalized FAST → common preparation →
 JavaScript syntax. Rust uses the same conversion and preparation with its own
 prepared serializer. The public source wrappers retain their existing result,
-chunk and marked-text APIs. They run source-spelling admission once after common
-placement; runtime value output accepts its wider evaluated-value domain.
+chunk and marked-text APIs. `tryStringify` and `tryModuleStringify` request
+plain source directly from the prepared serializer. `tryModuleStringifyLocated`
+retains a refused graph node so the CLI can report its original file. Marked
+and chunk APIs use the same spelling with token kinds. Source-spelling
+admission follows common placement; runtime value output accepts its wider
+evaluated-value domain.
 
 Source logical operators are normalized to single-evaluation conditionals by
 AST-to-FAST sugar. Normalized/prepared FAST and canonical EDAG contain no
