@@ -206,6 +206,7 @@ const folded = (values, block, place, fold, first) => {
     const guard = input instanceof Array && input[0] === 'if' ? input :
         /** @type {Value} */ (['if', ['instanceof', input, 'Array'], { statements: [], exit: ['yield', [input]] }, { statements: [], exit: ['yield', [['array', [['...', input]]]]] }])
     const before = /** @type {readonly Statement[]} */ ([...sourceBlock?.statements ?? [], ['define', items, guard, 'required'], ['define', first, undefined, 'required']])
+    /** @type {Block} */
     const staged = { statements: [...mapped.statements.slice(0, place).filter((_, k) => k !== old), ...before, ...mapped.statements.slice(place)], exit: mapped.exit }
     return dissolved(values)(staged, place - (old === -1 ? 0 : 1) + before.length - 1, helper, Math.max(first + 3, after(helper.round)))
 }
@@ -331,6 +332,7 @@ const pass = (block, { holds, passed, privateFolds }, inherited) => {
         ? ['function', { ...value[1], captures: value[1].captures.filter(capture => !(inert(capture.value) && spent(capture.binding, value[1].body))) }] : value))
     /** @type {(block: Block) => Task<Result<Block, string>>} */
     const atSites = block => {
+        /** @type {readonly Value[]} */
         const operands = [...block.statements.map(s => s[0] === 'define' && s[3] === 'required' ? s[2] : undefined), exitValues(block.exit)[0]]
         const sites = operands.flatMap((value, place) => {
             const fold = firstFold(value)

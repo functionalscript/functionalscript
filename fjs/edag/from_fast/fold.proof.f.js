@@ -8,10 +8,14 @@ import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f
 import { fromFast } from './module.f.js'
 import { evaluate } from './member_returns/proof.f.js'
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     foldCallbacksCarryStateAndProjectTheLoopResult: () => {
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const total = 0, item = 1, active = 2, source = 3, output = 4
+        const total = /** @type {const} */ (0)
+        const item = /** @type {const} */ (1)
+        const active = /** @type {const} */ (2)
+        const source = /** @type {const} */ (3)
+        const output = /** @type {const} */ (4)
         /** @type {Loop} */
         const loop = {
             target, parameters: [total], initial: [1], results: [output], fold: { source, active, item },
@@ -33,4 +37,4 @@ export const proof = {
         assertStructurallySame(evaluate(['()', fold[1], [3, fold[4]]]), [false, [4]])
         assertStructurallySame(evaluate(['()', fold[2], [['[]', [8]]]]), [8])
     },
-}
+})

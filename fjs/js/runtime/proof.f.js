@@ -169,7 +169,7 @@ export const proof = /** @type {const} */ ({
         assertEq(runtime.tryFold(append, complete, [], 'seed'), 'seed!')
     },
     tryFoldRunsFromTheCompiledRuntime: () => {
-        const context = { frame: [], args: [] }
+        const context = /** @type {const} */ ({ frame: [], args: [] })
         const evaluate = vm({ ...context, runtime: _representedRuntime })
         const complete = /** @type {Exp} */ (['=>', 1, [], ['arg', 0]])
         const sum = /** @type {Exp} */ (['=>', 2, [], ['[]', [false, ['+', ['arg', 0], ['arg', 1]]]]])
@@ -182,7 +182,7 @@ export const proof = /** @type {const} */ ({
         assertEq(assertError(vm(context)(['tryFold', sum, complete, '', 0])), 'no binding for the tryFold operator')
     },
     tryFoldStopsWithoutCallingCompletion: () => {
-        const result = {}
+        const result = /** @type {const} */ ({})
         assertEq(runtime.tryFold(item => {
             assertEq(item, 1)
             return [true, result]

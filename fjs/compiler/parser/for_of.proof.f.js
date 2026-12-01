@@ -29,6 +29,7 @@ const evaluated = source => assertOk(toData(assertOk(outcome(source))))
 
 export const proof = /** @type {const} */ ({
     emittedFoldIsReadBackAsAnOperator: () => {
+        /** @type {string} */
         const args = '(0,1,"ab",3)'
         const call = `(${tryFoldSource})`
         assertStructurallySame(_defaultExport(unresolved(assertOk(parse(path)(`export default ${call}${args};`))).edag),

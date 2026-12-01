@@ -66,8 +66,9 @@ export const proof = {
         assert(rootLoopOf(helper) !== null)
     },
     foldStep: () => {
+        /** @type {NonNullable<Loop['fold']>} */
         const fold = { source: parameter, active: 5, item: 6 }
-        const packed = 7
+        const packed = /** @type {const} */ (7)
         const source = /** @type {Loop} */ ({ ...loop, fold, body: {
             statements: [], exit: ['break', loopTarget, [['+', ['ref', state], ['ref', other]]]],
         } })

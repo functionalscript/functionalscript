@@ -318,7 +318,8 @@ export const proof = /** @type {const} */ ({
         const iteration = fold[1]
         assert(iteration instanceof Array && iteration[0] === 'function')
         const shared = iteration[1].captures[0].value
-        const retained = { ...block, exit: /** @type {Block['exit']} */ (['return', fn[1].target, array([projection, shared])]) }
+        /** @type {Block} */
+        const retained = { ...block, exit: ['return', fn[1].target, array([projection, shared])] }
         stays(retained)
         const simple = loopOf(_sourceForOf(block))
         assertStructurallySame(simple.source, source)

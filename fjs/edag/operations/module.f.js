@@ -512,6 +512,7 @@ export const operation = evaluator => {
                 const body = functionAt(runtime, ['tryFold'])
                 /** @type {Values} */
                 let values = []
+                /** @type {readonly E[]} */
                 const inputs = [step, complete, source, initial]
                 for (let index = 0; index < inputs.length; index += 1) {
                     const [next, result] = operand(inputs[Number(index)], state)

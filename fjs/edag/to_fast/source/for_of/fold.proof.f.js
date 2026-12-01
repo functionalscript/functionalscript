@@ -11,8 +11,15 @@ import { firstFold, foldHelper, held } from './fold.f.js'
 
 const target = /** @type {const} */ ({ kind: 'function', index: 0 })
 const loop = /** @type {const} */ ({ kind: 'loop', index: 20 })
-const active = 0, item = 1, state = 2, variable = 3, capture = 4, shared = 5
-const items = 21, cursor = 22, next = 23
+const active = /** @type {const} */ (0)
+const item = /** @type {const} */ (1)
+const state = /** @type {const} */ (2)
+const variable = /** @type {const} */ (3)
+const capture = /** @type {const} */ (4)
+const shared = /** @type {const} */ (5)
+const items = /** @type {const} */ (21)
+const cursor = /** @type {const} */ (22)
+const next = /** @type {const} */ (23)
 
 /** @type {(binding: number) => Value} */
 const ref = binding => ['ref', binding]
@@ -39,7 +46,9 @@ const step = (iteration = round, complete = done, statements = [project]) => ({
 /** @type {(active: boolean) => FastFunction} */
 const adapter = running => {
     const owner = /** @type {const} */ ({ kind: 'function', index: running ? 1 : 2 })
-    const arg = running ? 6 : 9, accumulator = 7, callee = running ? 8 : 10
+    const arg = running ? 6 : 9
+    const accumulator = /** @type {const} */ (7)
+    const callee = running ? 8 : 10
     /** @type {Value} */
     const call = ['()', ref(callee), running ? [true, ref(arg), ref(accumulator)] : [false, undefined, ref(arg)]]
     return { target: owner, parameters: running ? [arg, accumulator] : [arg], captures: [{ binding: callee, value: ref(shared) }],
@@ -52,7 +61,7 @@ const fold = (iteration = ['function', adapter(true)], complete = ['function', a
 /** @type {(fn: FastFunction, value?: ReturnType<typeof fold>) => ReturnType<typeof foldHelper>} */
 const recover = (fn, value = fold()) => foldHelper(mapSet(empty, shared, /** @type {Value} */ (['function', fn])), value, loop.index, items, cursor, next)
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     firstEagerOperand: () => {
         const candidate = fold()
         const hidden = /** @type {const} */ (['if', false, yielding(candidate), yielding(0)])
@@ -103,7 +112,7 @@ export const proof = {
         ])) { assertEq(recover(fn), null) }
     },
     packedState: () => {
-        const local = 16
+        const local = /** @type {const} */ (16)
         const packed = yielding(array([false, ['block', { statements: [define(local, ['+', ref(item), 1])], exit: ['yield', [array([ref(local)])]] }]]))
         const result = assertNotNullish(recover(step(packed)))
         assertStructurallySame(result.round.statements.at(-1), define(local, ['+', ref(item), 1]))
@@ -122,4 +131,4 @@ export const proof = {
             ['if', true, yielding(0), round], ['if', true, round, yielding(0)],
         ])) { assertEq(recover(step(yielding(value))), null) }
     },
-}
+})

@@ -893,6 +893,7 @@ const normalizedForOfWith = (normalizedBlock, stateTask) => (loop, environment, 
         ...sources.map((source, index) => /** @type {const} */ ([source, reference(parameters[Number(index)])])),
         [loop.item, reference(item)],
     ]
+    /** @type {NonNullable<Context['loop']>} */
     const transfer = { target: loop.target, sources }
     const step = normalizedBlock(loop.body, scope, { ...context, loop: transfer, breakRegion: transfer }, entry.next + 4 + 2 * sources.length, sources)
     /** @type {Block} */
