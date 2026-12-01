@@ -143,7 +143,13 @@ export const proof = {
             }
         }
         const missing = module(object([]), object([]))
-        assertEq(assertError(generateRuntime(missing, false, true)), 'missing typed array body: map')
+        for (const native of [false, true]) {
+            assertEq(assertOk(generateRuntime(missing, native, true)), assertOk(generateRuntime(missing, native)))
+        }
+        for (const registration of [null, object([])]) {
+            const empty = object([['runtime', object([])], ['statics', object([])], ['arrayBodies', registration]])
+            assertEq(assertError(generateRuntime(empty, false, true)), 'missing typed array body: map')
+        }
         const incomplete = object([['runtime', object([])], ['statics', object([])], ['arrayBodies', object([['map', fn(2, [], 1)]])]])
         assertEq(assertError(generateRuntime(incomplete, false, true)), 'missing typed array body: reduce')
         for (const invalid of /** @type {readonly Exp[]} */ ([7, ['[]', []]])) {

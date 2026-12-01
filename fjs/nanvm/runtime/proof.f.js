@@ -27,7 +27,7 @@ export const proof = {
     // linker refuses, and a module the runtime printer refuses, a static
     // that is no function.
     generate: () => {
-        const text = 'export const arrayBodies = { map: () => 0, reduce: () => 1, reduceRight: () => 2 }; const entry = (o, p) => { const d = Object.getOwnPropertyDescriptor(o, p); return d?.enumerable ? d.value : undefined }; export const statics = { "Object.x": () => 1 }; export const runtime = { static: id => entry(statics, id) };'
+        const text = 'const entry = (o, p) => { const d = Object.getOwnPropertyDescriptor(o, p); return d?.enumerable ? d.value : undefined }; export const statics = { "Object.x": () => 1 }; export const runtime = { static: id => entry(statics, id) };'
         const [state, result] = virtualAt(withRuntime(text))(generate())
         assertOk(result)
         const [, rust] = virtual(state)(readUtf8File(rustPath))

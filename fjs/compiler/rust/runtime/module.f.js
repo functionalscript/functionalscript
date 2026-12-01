@@ -196,7 +196,7 @@ const table = (root, stockArrays) => {
         if (twice !== undefined) { return error(['a function two built-ins name; JavaScript keeps them apart', entry(twice, 'name')]) }
         const bodies = exports.findLast(p => p[1] === 'arrayBodies')
         return mapOk((/** @type {readonly SuppliedValue[]} */ supplied) => ({ builtIns: all, value, supplied }))(
-            stockArrays ? arrayBindings(bodies?.[2] ?? null) : ok([]))
+            stockArrays && bodies !== undefined ? arrayBindings(bodies[2]) : ok([]))
     })(builtIns(statics[2]))
 }
 
