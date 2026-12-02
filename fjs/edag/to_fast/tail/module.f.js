@@ -10,7 +10,7 @@
  */
 
 import { bind, call, done, run } from '../../../js/ast/task/module.f.js'
-import { isSpread, operatorOperands } from '../../../js/ast/module.f.js'
+import { isSpread, logicalChoice, operatorOperands } from '../../../js/ast/module.f.js'
 import { exitValues } from '../../../js/ast/control/module.f.js'
 import { _invocationTransition } from '../../../js/ast/invocation/module.f.js'
 import { fromEntries, mapGet } from '../../../types/map/module.f.js'
@@ -86,6 +86,10 @@ const recipeUses = source => {
             pending = [valueTask(value[1], owner, false), blockTask(value[2], owner, task.tail), blockTask(value[3], owner, task.tail), ...pending]
             continue
         }
+        if (value[0] === '&&' || value[0] === '||' || value[0] === '??') {
+            pending = [valueTask(value[1], owner, false), valueTask(value[2], owner, task.tail), ...pending]
+            continue
+        }
         pending = value[0] === 'function'
             ? [...value[1].captures.map(capture => valueTask(capture.value, owner, false)), blockTask(value[1].body, owner, false), ...pending]
             : [...operatorOperands(value).map(value => valueTask(value, owner, false)), ...pending]
@@ -155,6 +159,8 @@ const ownFresh = k => -0x1_0000 - k
  * @type {(source: Block, parameters: readonly BindingId[], self: BindingId, target: LoopTarget, rest?: BindingId | null, fresh?: (k: number) => BindingId) => Block | null}
  */
 export const _tailCalls = (source, parameters, self, target, rest = null, fresh = ownFresh) => {
+    /** A value that finishes the invocation. @type {(value: Value, next: number) => _Result} */
+    const finished = (value, next) => ({ block: { statements: [], exit: ['break', target, [value]] }, changed: false, next })
     /** @type {(value: Value, visitBlock: _BlockTask, next: number) => Task<_Result>} */
     const valueTask = (value, visitBlock, next) => call(() => {
         if (value instanceof Array) {
@@ -174,8 +180,14 @@ export const _tailCalls = (source, parameters, self, target, rest = null, fresh 
             if (value[0] === '()' && value[1] instanceof Array && value[1][0] === 'ref' && value[1][1] === self) {
                 return done({ block: _invocationTransition(parameters.length, value[2], target, fresh(next), rest !== null), changed: true, next: next + 1 })
             }
+            // the right operand of a logical operator is a terminal region:
+            // the operator is the conditional it selects with, where that
+            // makes a transition
+            if (value[0] === '&&' || value[0] === '||' || value[0] === '??') {
+                return bind(visitBlock(logicalChoice(value[0], value[1], value[2], fresh(next)), next + 1), choice => done(choice.changed ? choice : finished(value, next)))
+            }
         }
-        return done({ block: { statements: [], exit: ['break', target, [value]] }, changed: false, next })
+        return done(finished(value, next))
     })
     /** The block, and the next binding not taken. @type {(block: Block, selected: readonly BindingId[], visitBlock: _BlockTask, next: number) => Task<readonly [Block, number]>} */
     const selectedBlockTask = (block, selected, visitBlock, next) => {
@@ -185,6 +197,9 @@ export const _tailCalls = (source, parameters, self, target, rest = null, fresh 
                 const index = value[0] === 'ref' ? selected.indexOf(value[1]) : -1
                 if (index !== -1) { return done([{ statements: [], exit: ['yield', selected.length === 1 ? [] : [index]] }, next]) }
                 if (value[0] === 'block') { return selectedBlockTask(value[1], selected, visitBlock, next) }
+                if (value[0] === '&&' || value[0] === '||' || value[0] === '??') {
+                    return selectedBlockTask(logicalChoice(value[0], value[1], value[2], fresh(next)), selected, visitBlock, next + 1)
+                }
                 if (value[0] === 'if') {
                     /** @type {readonly BindingId[]} */
                     const results = selected.length === 1 ? [] : [fresh(next)]

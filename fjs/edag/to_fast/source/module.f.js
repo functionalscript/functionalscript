@@ -115,7 +115,7 @@ const graphRefusal = (a, module) => {
             pending = [...children, ...rest]
             continue
         }
-        const lazy = node[0] === '?:'
+        const lazy = ['?:', '&&', '||', '??'].includes(node[0])
         pending = [...operandsOf(node).map((value, index) => ({ value, module: current.module && !(lazy && index !== 0) })), ...rest]
     }
     return null

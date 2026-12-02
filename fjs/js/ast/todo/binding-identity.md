@@ -175,7 +175,7 @@ done.
   - [x] `fjs/js/ast/sugar`: one count runs through a normalization, given
         to each function as `next` and answered with its result. It starts
         after the source's own bindings, and `sugar` passes it to
-        `_exposeOperands`. `sugar/logical` takes its binding from the
+        `_exposeOperands`. `logicalChoice` takes its binding from the
         caller.
   - [x] `fjs/js/ast/prepare/joins`: `_immutableJoin` numbers its
         continuation from a start its caller gives, or after the

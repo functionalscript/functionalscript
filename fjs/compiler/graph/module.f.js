@@ -272,6 +272,11 @@ export const operatorShape = ({ array, object }) => other => {
             // arms are lazy and neither is the operand that always runs.
             return { kind: 'op', label: '?:', children: [['cond', exp[1]], ['then', exp[2], 'lazy'], ['else', exp[3], 'lazy']] }
         }
+        if (tag === '&&' || tag === '||' || tag === '??') {
+            // The left operand is established, and the right only where the
+            // left does not decide the result.
+            return { kind: 'op', label: tag, children: [['left', exp[1]], ['right', exp[2], 'lazy']] }
+        }
         if (typeof tag === 'string' && leaves.includes(tag)) { return { inline: tag, kind: 'terminal' } }
         if (typeof tag === 'string' && op1.includes(tag)) { return { kind: 'op', label: tag, children: [['operand', exp[1]]] } }
         if (typeof tag === 'string' && op2.includes(tag)) {
@@ -634,9 +639,6 @@ export const sourceGraph = module => {
     }
     const operators = operatorShape({ array: 'array', object: 'object' })(exp => {
         switch (exp[0]) {
-            case '&&':
-            case '||':
-            case '??': { return { kind: 'op', label: exp[0], children: [['left', exp[1]], ['right', exp[2], 'lazy']] } }
             case 'function': {
                 const { length, parameters, rest, self, body } = /** @type {SourceFunction} */ (exp[1])
                 return {

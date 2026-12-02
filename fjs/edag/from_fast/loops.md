@@ -357,8 +357,8 @@ names the exact EDAG → FAST → EDAG domain: canonical binding reads, captures
 required anchors and supported invocation roots. Other supported inputs retain
 semantics and explicit sharing under their documented normalization, then
 stabilize on repeated conversion. Removing a helper wrapper does not itself
-promise the old graph identity. The short-circuit schema migration has its own
-[graph compatibility policy](../README.md#source-logical-operators).
+promise the old graph identity. The logical operators have their own
+[graph compatibility note](../README.md#logical-operators).
 
 The construction proofs retain the delivered integration cases:
 
