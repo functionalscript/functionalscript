@@ -14,6 +14,9 @@ measured.
 |[`semantics`](./semantics/module.f.js)     |`isNullish`, and the `!`, `typeof`, `===`, `!==` and `instanceof` tables  |
 |[`spread`](./spread/module.f.js)           |what a spread contributes to an array and to an object                    |
 |[`primitive`](./primitive/module.f.js)     |numeric, bitwise and relational operators on primitives                   |
+|[`call`](./call/module.f.js)               |fixed and rest bindings of a bare call, and making it through an invoker  |
+|[`property`](./property/module.f.js)       |property lookup: own data, an indexed `length`, a function's `length`     |
+|[`convert`](./convert/module.f.js)         |values to primitives, strings and numbers, and a function's text          |
 
 Much of [`../value`](../value/README.md) has no counterpart, because the
 host already does it: truthiness and `typeof`, equality, building an array
