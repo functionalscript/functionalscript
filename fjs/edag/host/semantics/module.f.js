@@ -12,6 +12,7 @@
  * @import { Value } from '../types.ts'
  * @import { ConstructorId } from '../../types.ts'
  * @import { Result } from '../../../types/result/types.ts'
+ * @import { RequiredMap } from '../../../types/object/types.ts'
  */
 
 import { isArray } from '../../../types/array/module.f.js'
@@ -20,18 +21,18 @@ import { ok } from '../../../types/result/module.f.js'
 /** Whether a value is `null` or `undefined`: what `??` and `?.` step past. @type {(value: Value) => value is null | undefined} */
 export const isNullish = value => value === null || value === undefined
 
-/** @type {Readonly<Record<'!' | 'typeof', (value: Value) => Result<boolean | string, Value>>>} */
+/** @type {RequiredMap<'!' | 'typeof', (value: Value) => Result<boolean | string, Value>>} */
 export const unary = {
     '!': value => ok(!value),
     typeof: value => ok(typeof value),
 }
 
-/** `x instanceof c` for each constructor the EDAG names. Never throws. @type {Readonly<Record<ConstructorId, (value: Value) => boolean>>} */
+/** `x instanceof c` for each constructor the EDAG names. Never throws. @type {RequiredMap<ConstructorId, (value: Value) => boolean>} */
 export const instanceOf = {
     Array: isArray,
 }
 
-/** @type {Readonly<Record<'===' | '!==', (a: Value, b: Value) => Result<boolean, Value>>>} */
+/** @type {RequiredMap<'===' | '!==', (a: Value, b: Value) => Result<boolean, Value>>} */
 export const binary = {
     '===': (a, b) => ok(a === b),
     '!==': (a, b) => ok(a !== b),
