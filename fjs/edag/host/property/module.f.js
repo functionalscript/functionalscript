@@ -102,4 +102,6 @@ export const read = (receiver, key, runtime, invoke) => {
  * @type {(receiver: Value) => ValueResult}
  */
 export const ownEntries = receiver => receiver === null || receiver === undefined ? error(undefined)
-    : ok(typeof receiver === 'string' || typeof receiver === 'object' ? Object.entries(receiver) : [])
+    // the host's own for every value, one that owns none included: an
+    // empty array written here would be one array for all of them
+    : ok(Object.entries(receiver))
