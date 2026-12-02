@@ -21,7 +21,7 @@ export const proof = {
     },
     /** The lazy operations, the binary three and the conditional, and the three chain tags. */
     tags: () => {
-        assertStructurallySame(lazy, ['?:'])
+        assertStructurallySame(lazy, ['&&', '||', '??', '?:'])
         assertEq(['.', '?.', '?.()'].every(isChain), true)
         assertEq(isChain('()'), false)
     },

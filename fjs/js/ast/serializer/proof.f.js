@@ -28,7 +28,7 @@ const id = index => index
 /** @type {(value: Value) => Block} */
 const yielding = value => ({ statements: [], exit: ['yield', [value]] })
 
-/** Prepared choice fixtures; source logical lowering is tested in sugar. @type {(condition: Value, then: Value, otherwise: Value) => Value} */
+/** Prepared choice fixtures. @type {(condition: Value, then: Value, otherwise: Value) => Value} */
 const choice = (condition, then, otherwise) => ['if', condition, yielding(then), yielding(otherwise)]
 
 /** @type {(value: Value) => string} */
@@ -36,23 +36,6 @@ const expression = value => stringify(yielding(value), 'expression')
 
 /** A block with a statement of its own: `const x = value + 1`, yielding `x * x`. @type {(binding: BindingId, value: Value) => Block} */
 const squaring = (binding, value) => ({ statements: [['define', binding, ['+', value, 1]]], exit: ['yield', [['*', ['ref', binding], ['ref', binding]]]] })
-
-/** @type {(binding: BindingId, left: Value, right: Value) => Block} */
-const either = (binding, left, right) => ({ statements: [['define', binding, left]], exit: ['yield', [choice(['ref', binding], ['ref', binding], right)]] })
-/** @type {(binding: BindingId, left: Value, right: Value) => Block} */
-const both = (binding, left, right) => ({ statements: [['define', binding, left]], exit: ['yield', [choice(['ref', binding], right, ['ref', binding])]] })
-/** @type {(binding: BindingId, left: Value, right: Value) => Value} */
-const or = (binding, left, right) => ['block', either(binding, left, right)]
-/** @type {(binding: BindingId, left: Value, right: Value) => Value} */
-const and = (binding, left, right) => ['block', both(binding, left, right)]
-/** `value === null ? true : value === undefined`, the test `??` is lowered to. @type {(value: Value) => Value} */
-const absent = value => choice(['===', value, null], true, ['===', value, undefined])
-/** @type {(binding: BindingId, left: Value, right: Value) => Block} */
-const coalesce = (binding, left, right) => ({ statements: [['define', binding, left]], exit: ['yield', [choice(absent(['ref', binding]), right, ['ref', binding])]] })
-/** @type {(binding: BindingId, left: Value, right: Value) => Value} */
-const nc = (binding, left, right) => ['block', coalesce(binding, left, right)]
-/** @type {(index: number) => Value} */
-const named = index => ['ref', id(index)]
 
 /** Read actual FJS source before calling its represented export.
  * @type {(source: string, args?: Values) => ValueResult}
@@ -471,30 +454,27 @@ export const proof = {
         assertEq(assertOk(invokeSource(recursion, [0, 7])), 7)
         assertEq(assertOk(invokeSource(recursion, [3, 7])), 10)
     },
-    // A definition that only the choice on it reads is the left operand of
-    // a lazy operator, `a || b` for `const t = a; t ? t : b` and `a && b`
-    // for `t ? b : t`: no name, and no function made to hold the definition.
+    // A logical operator is written as itself, at its own level, and its
+    // right operand is evaluated only where it is selected.
     lazyOperatorsAreOperators: () => {
         const target = /** @type {const} */ ({ kind: 'function', index: 0 })
-        const a = id(0), b = id(1), c = id(2), t = id(3), u = id(4), x = id(5), k = id(6)
+        const a = id(0), b = id(1), c = id(2), t = id(3), x = id(5)
         /** @type {Value} */
         const A = ['ref', a]
         /** @type {Value} */
         const B = ['ref', b]
         /** @type {Value} */
         const C = ['ref', c]
-        /** @type {Value} */
-        const T = ['ref', t]
         /** @type {(body: Block) => PreparedFunction} */
         const answering = ({ statements, exit }) => ({ target, parameters: [a, b, c], rest: null, self: null, captures: [], body: {
             statements, exit: exit[0] === 'yield' ? ['return', target, exit[1][0]] : exit,
         } })
         /** @type {PreparedFunction} */
         const identity = { target, parameters: [x], rest: null, self: null, captures: [], body: { statements: [], exit: ['return', target, ['ref', x]] } }
-        /** A definition of `t` as the call of `a`, before a value that chooses on it. @type {(value: Value) => Block} */
-        const after = value => ({ statements: [['define', t, ['()', A, []]]], exit: ['yield', [value]] })
         /** @type {Value} */
-        const TB = choice(T, T, B)
+        const AB = ['||', A, B]
+        /** @type {Value} */
+        const AC = ['&&', A, C]
         // an operand that fails where it is evaluated
         /** @type {Value} */
         const failing = ['.', null, 'x']
@@ -506,188 +486,90 @@ export const proof = {
          */
         const cases = [
             // each operator, with the operand not needed left unevaluated
-            [either(t, A, B), '($0,$1,$2)=>$0||$1', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 2]]],
-            [both(t, A, B), '($0,$1,$2)=>$0&&$1', [[[1, 2, 3], 'ok', 2], [[0, 2, 3], 'ok', 0]]],
-            [either(t, A, failing), '($0,$1,$2)=>$0||null.x', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'error']]],
-            [both(t, A, failing), '($0,$1,$2)=>$0&&null.x', [[[0, 2, 3], 'ok', 0], [[1, 2, 3], 'error']]],
-            // a chain, as blocks and as the statements of one region
-            [either(u, or(t, A, B), C), '($0,$1,$2)=>$0||$1||$2', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 2], [[0, 0, 3], 'ok', 3]]],
-            [{ statements: [['define', t, A], ['define', u, choice(T, T, B)]], exit: ['yield', [choice(['ref', u], ['ref', u], C)]] },
-                '($0,$1,$2)=>$0||$1||$2', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 2], [[0, 0, 3], 'ok', 3]]],
-            [both(u, and(t, A, B), C), '($0,$1,$2)=>$0&&$1&&$2', [[[1, 2, 3], 'ok', 3], [[1, 0, 3], 'ok', 0]]],
+            [yielding(AB), '($0,$1,$2)=>$0||$1', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 2]]],
+            [yielding(['&&', A, B]), '($0,$1,$2)=>$0&&$1', [[[1, 2, 3], 'ok', 2], [[0, 2, 3], 'ok', 0]]],
+            [yielding(['||', A, failing]), '($0,$1,$2)=>$0||null.x', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'error']]],
+            [yielding(['&&', A, failing]), '($0,$1,$2)=>$0&&null.x', [[[0, 2, 3], 'ok', 0], [[1, 2, 3], 'error']]],
+            // a chain
+            [yielding(['||', AB, C]), '($0,$1,$2)=>$0||$1||$2', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 2], [[0, 0, 3], 'ok', 3]]],
+            [yielding(['&&', ['&&', A, B], C]), '($0,$1,$2)=>$0&&$1&&$2', [[[1, 2, 3], 'ok', 3], [[1, 0, 3], 'ok', 0]]],
             // the two levels, each way: `&&` binds tighter, and an operator
             // of its own level to the right keeps its parentheses
-            [either(u, and(t, A, B), C), '($0,$1,$2)=>$0&&$1||$2', [[[1, 2, 3], 'ok', 2], [[0, 2, 3], 'ok', 3]]],
-            [both(u, or(t, A, B), C), '($0,$1,$2)=>($0||$1)&&$2', [[[1, 2, 3], 'ok', 3], [[0, 0, 3], 'ok', 0]]],
-            [either(t, A, and(u, B, C)), '($0,$1,$2)=>$0||$1&&$2', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 3]]],
-            [both(t, A, or(u, B, C)), '($0,$1,$2)=>$0&&($1||$2)', [[[1, 0, 3], 'ok', 3], [[0, 2, 3], 'ok', 0]]],
-            [either(t, A, or(u, B, C)), '($0,$1,$2)=>$0||($1||$2)', [[[0, 0, 3], 'ok', 3]]],
-            [both(t, A, and(u, B, C)), '($0,$1,$2)=>$0&&($1&&$2)', [[[1, 2, 3], 'ok', 3]]],
+            [yielding(['||', ['&&', A, B], C]), '($0,$1,$2)=>$0&&$1||$2', [[[1, 2, 3], 'ok', 2], [[0, 2, 3], 'ok', 3]]],
+            [yielding(['&&', AB, C]), '($0,$1,$2)=>($0||$1)&&$2', [[[1, 2, 3], 'ok', 3], [[0, 0, 3], 'ok', 0]]],
+            [yielding(['||', A, ['&&', B, C]]), '($0,$1,$2)=>$0||$1&&$2', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 3]]],
+            [yielding(['&&', A, ['||', B, C]]), '($0,$1,$2)=>$0&&($1||$2)', [[[1, 0, 3], 'ok', 3], [[0, 2, 3], 'ok', 0]]],
+            [yielding(['||', A, ['||', B, C]]), '($0,$1,$2)=>$0||($1||$2)', [[[0, 0, 3], 'ok', 3]]],
+            [yielding(['&&', A, ['&&', B, C]]), '($0,$1,$2)=>$0&&($1&&$2)', [[[1, 2, 3], 'ok', 3]]],
             // below a choice and above every other operator
-            [yielding(choice(or(t, A, B), 1, 2)), '($0,$1,$2)=>$0||$1?1:2', [[[0, 2, 3], 'ok', 1], [[0, 0, 3], 'ok', 2]]],
-            [yielding(['?:', and(t, A, B), 1, 2]), '($0,$1,$2)=>$0&&$1?1:2', [[[1, 2, 3], 'ok', 1], [[1, 0, 3], 'ok', 2]]],
-            [yielding(choice(A, or(t, B, C), and(u, B, C))), '($0,$1,$2)=>$0?$1||$2:$1&&$2', [[[1, 0, 3], 'ok', 3], [[0, 0, 3], 'ok', 0]]],
-            [either(t, choice(A, B, C), 4), '($0,$1,$2)=>($0?$1:$2)||4', [[[1, 0, 3], 'ok', 4], [[0, 2, 3], 'ok', 3]]],
-            [both(t, ['?:', A, B, C], 4), '($0,$1,$2)=>($0?$1:$2)&&4', [[[1, 0, 3], 'ok', 0], [[0, 2, 3], 'ok', 4]]],
-            [either(t, [',', [A, B]], C), '($0,$1,$2)=>($0,$1)||$2', [[[1, 0, 3], 'ok', 3], [[0, 2, 3], 'ok', 2]]],
-            [either(t, ['===', A, 1], ['===', B, 2]), '($0,$1,$2)=>$0===1||$1===2', []],
-            [yielding(['+', or(t, A, B), 1]), '($0,$1,$2)=>($0||$1)+1', [[[0, 2, 3], 'ok', 3]]],
-            [yielding(['+', 1, and(t, A, B)]), '($0,$1,$2)=>1+($0&&$1)', [[[1, 2, 3], 'ok', 3]]],
-            [yielding(['**', or(t, A, B), 2]), '($0,$1,$2)=>($0||$1)**2', [[[0, 3, 3], 'ok', 9]]],
-            [yielding(['**', 2, or(t, A, B)]), '($0,$1,$2)=>2**($0||$1)', [[[0, 3, 3], 'ok', 8]]],
-            // an optional chain a block's definition folds into ends where the block does
-            [yielding(['.', ['block', { statements: [['define', t, A]], exit: ['yield', [['?.', TB, 'x']]] }], 'y']), '($0,$1,$2)=>(($0||$1)?.x).y', [[[null, 3, 3], 'error']]],
-            [yielding(['()', ['block', { statements: [['define', t, A]], exit: ['yield', [['?.()', TB, []]]] }], []]), '($0,$1,$2)=>(($0||$1)?.())()', [[[null, 3, 3], 'error']]],
-            // and a member it folds into is called detached, as the block's answer is
-            [yielding(['()', ['block', { statements: [['define', t, A]], exit: ['yield', [['.', TB, 'x']]] }], []]), '($0,$1,$2)=>(0,($0||$1).x)()', [[[null, 3, 3], 'error']]],
-            [yielding(['()', [',', [['block', { statements: [['define', t, A]], exit: ['yield', [['.', TB, 'x']]] }]]], []]), '($0,$1,$2)=>(0,(($0||$1).x))()', [[[null, 3, 3], 'error']]],
-            [yielding(['?.()', ['block', { statements: [['define', t, A]], exit: ['yield', [['.', TB, 'x']]] }], []]), '($0,$1,$2)=>(0,($0||$1).x)?.()', [[[null, 3, 3], 'ok']]],
-            // a sign over an operator a block's definition folds into is grouped as any signed base is
-            [yielding(['**', ['block', { statements: [['define', t, A]], exit: ['yield', [['-', TB]]] }], 2]), '($0,$1,$2)=>(-($0||$1))**2', [[[0, 3, 3], 'ok', 9]]],
-            [yielding(['===', or(t, A, B), and(u, A, C)]), '($0,$1,$2)=>($0||$1)===($0&&$2)', []],
-            [yielding(['!', or(t, A, B)]), '($0,$1,$2)=>!($0||$1)', []],
-            [yielding(['-', and(t, A, B)]), '($0,$1,$2)=>-($0&&$1)', [[[1, 2, 3], 'ok', -2]]],
-            [yielding(['typeof', or(t, A, B)]), '($0,$1,$2)=>typeof ($0||$1)', []],
-            [yielding(['instanceof', or(t, A, B), 'Array']), '($0,$1,$2)=>($0||$1) instanceof Array', []],
-            [yielding(['in', 'x', or(t, A, B)]), '($0,$1,$2)=>"x" in ($0||$1)', []],
-            [yielding(['.', or(t, A, B), 'x']), '($0,$1,$2)=>($0||$1).x', []],
-            [yielding(['?.', or(t, A, B), 'x']), '($0,$1,$2)=>($0||$1)?.x', []],
-            [yielding(['()', or(t, A, B), [C]]), '($0,$1,$2)=>($0||$1)($2)', []],
+            [yielding(choice(AB, 1, 2)), '($0,$1,$2)=>$0||$1?1:2', [[[0, 2, 3], 'ok', 1], [[0, 0, 3], 'ok', 2]]],
+            [yielding(['?:', ['&&', A, B], 1, 2]), '($0,$1,$2)=>$0&&$1?1:2', [[[1, 2, 3], 'ok', 1], [[1, 0, 3], 'ok', 2]]],
+            [yielding(choice(A, ['||', B, C], ['&&', B, C])), '($0,$1,$2)=>$0?$1||$2:$1&&$2', [[[1, 0, 3], 'ok', 3], [[0, 0, 3], 'ok', 0]]],
+            [yielding(['||', choice(A, B, C), 4]), '($0,$1,$2)=>($0?$1:$2)||4', [[[1, 0, 3], 'ok', 4], [[0, 2, 3], 'ok', 3]]],
+            [yielding(['&&', ['?:', A, B, C], 4]), '($0,$1,$2)=>($0?$1:$2)&&4', [[[1, 0, 3], 'ok', 0], [[0, 2, 3], 'ok', 4]]],
+            [yielding(['||', [',', [A, B]], C]), '($0,$1,$2)=>($0,$1)||$2', [[[1, 0, 3], 'ok', 3], [[0, 2, 3], 'ok', 2]]],
+            [yielding(['||', ['===', A, 1], ['===', B, 2]]), '($0,$1,$2)=>$0===1||$1===2', []],
+            [yielding(['+', AB, 1]), '($0,$1,$2)=>($0||$1)+1', [[[0, 2, 3], 'ok', 3]]],
+            [yielding(['+', 1, ['&&', A, B]]), '($0,$1,$2)=>1+($0&&$1)', [[[1, 2, 3], 'ok', 3]]],
+            [yielding(['**', AB, 2]), '($0,$1,$2)=>($0||$1)**2', [[[0, 3, 3], 'ok', 9]]],
+            [yielding(['**', 2, AB]), '($0,$1,$2)=>2**($0||$1)', [[[0, 3, 3], 'ok', 8]]],
+            [yielding(['**', ['-', AB], 2]), '($0,$1,$2)=>(-($0||$1))**2', [[[0, 3, 3], 'ok', 9]]],
+            [yielding(['===', AB, AC]), '($0,$1,$2)=>($0||$1)===($0&&$2)', []],
+            [yielding(['!', AB]), '($0,$1,$2)=>!($0||$1)', []],
+            [yielding(['-', ['&&', A, B]]), '($0,$1,$2)=>-($0&&$1)', [[[1, 2, 3], 'ok', -2]]],
+            [yielding(['typeof', AB]), '($0,$1,$2)=>typeof ($0||$1)', []],
+            [yielding(['instanceof', AB, 'Array']), '($0,$1,$2)=>($0||$1) instanceof Array', []],
+            [yielding(['in', 'x', AB]), '($0,$1,$2)=>"x" in ($0||$1)', []],
+            [yielding(['.', AB, 'x']), '($0,$1,$2)=>($0||$1).x', []],
+            [yielding(['?.', AB, 'x']), '($0,$1,$2)=>($0||$1)?.x', []],
+            [yielding(['()', AB, [C]]), '($0,$1,$2)=>($0||$1)($2)', []],
             // and bare where the syntax around it ends the operand
-            [yielding(['()', ['Object.is'], [or(t, A, B), and(u, A, C)]]), '($0,$1,$2)=>Object.is($0||$1,$0&&$2)', []],
-            [yielding(['array', [or(t, A, B), ['...', and(u, A, C)]]]), '($0,$1,$2)=>[$0||$1,...$0&&$2]', []],
-            [yielding(['array', [['object', [[':', 'k', or(t, A, B)]]]]]), '($0,$1,$2)=>[{"k":$0||$1}]', []],
+            [yielding(['()', ['Object.is'], [AB, AC]]), '($0,$1,$2)=>Object.is($0||$1,$0&&$2)', []],
+            [yielding(['array', [AB, ['...', AC]]]), '($0,$1,$2)=>[$0||$1,...$0&&$2]', []],
+            [yielding(['array', [['object', [[':', 'k', AB]]]]]), '($0,$1,$2)=>[{"k":$0||$1}]', []],
             // a function to the right is grouped, as any operand looser than the operator
-            [either(t, A, ['function', identity]), '($0,$1,$2)=>$0||(($3)=>$3)', [[[1, 2, 3], 'ok', 1]]],
-            // a definition before a definition, whose own readers keep it
-            [{ statements: [['define', t, ['+', A, 1]], ['define', u, choice(T, T, B)]], exit: ['yield', [['array', [['ref', u], ['ref', u]]]]] },
-                '($0,$1,$2)=>{const $3=$0+1||$1;return [$3,$3];}', []],
-            // a definition read anywhere else keeps its name: in the other
-            // operand, after the choice, and by a function that captures it
-            [{ statements: [['define', t, ['+', A, 1]]], exit: ['yield', [choice(T, T, ['array', [T]])]] }, '($0,$1,$2)=>{const $3=$0+1;return $3||[$3];}', [[[-1, 2, 3], 'ok']]],
-            [{ statements: [['define', t, ['+', A, 1]]], exit: ['yield', [choice(T, ['+', T, B], T)]] }, '($0,$1,$2)=>{const $3=$0+1;return $3&&$3+$1;}', [[[1, 2, 3], 'ok', 4], [[-1, 2, 3], 'ok', 0]]],
-            [{ statements: [['define', t, ['+', A, 1]], ['define', u, choice(T, T, B)]], exit: ['yield', [['+', ['ref', u], T]]] },
-                '($0,$1,$2)=>{const $3=$0+1;const $4=$3||$1;return $4+$3;}', [[[1, 2, 3], 'ok', 4], [[-1, 2, 3], 'ok', 2]]],
-            [{ statements: [['define', t, ['+', A, 1]]], exit: ['yield', [choice(T, T, ['function', { ...identity, parameters: [], captures: [{ binding: k, value: T }], body: { statements: [], exit: ['return', target, ['ref', k]] } }])]] },
-                '($0,$1,$2)=>{const $3=$0+1;return $3||(()=>$3);}', [[[1, 2, 3], 'ok', 2]]],
-            // a choice that is no operator, and one on another name, which is that name's
-            [{ statements: [['define', t, ['+', A, 1]]], exit: ['yield', [choice(T, B, C)]] }, '($0,$1,$2)=>{const $3=$0+1;return $3?$1:$2;}', []],
-            [{ statements: [['define', t, ['+', A, 1]]], exit: ['yield', [choice(B, B, C)]] }, '($0,$1,$2)=>{const $3=$0+1;return $1||$2;}', []],
-            // a function keeps the name its definition gives it
-            [either(t, ['function', identity], B), '($0,$1,$2)=>{const $3=($4)=>$4;return $3||$1;}', []],
-            [both(t, [',', [['function', identity]]], B), '($0,$1,$2)=>{const $3=(($4)=>$4);return $3&&$1;}', [[[1, 2, 3], 'ok', 2]]],
-            // a mutable slot, and a definition a statement that defines nothing follows
-            [{ statements: [['slot', t, A, false]], exit: ['yield', [choice(T, T, B)]] }, '($0,$1,$2)=>{let $3=$0;return $3||$1;}', []],
-            [{ statements: [['define', t, ['+', A, 1]], ['slot', u, choice(T, T, B), false]], exit: ['yield', [['ref', u]]] }, '($0,$1,$2)=>{const $3=$0+1;let $4=$3||$1;return $4;}', []],
-            // what a block throws folds as what it answers does
-            [{ statements: [['define', t, ['+', A, 1]]], exit: ['throw', choice(T, T, B)] }, '($0,$1,$2)=>{throw $0+1||$1;}', [[[1, 2, 3], 'error'], [[-1, 2, 3], 'error']]],
+            [yielding(['||', A, ['function', identity]]), '($0,$1,$2)=>$0||(($3)=>$3)', [[[1, 2, 3], 'ok', 1]]],
+            // a right operand with a statement of its own is a function
+            // called in place, evaluated only where it is selected
+            [yielding(['||', A, ['block', squaring(t, B)]]), '($0,$1,$2)=>$0||(()=>{const $3=$1+1;return $3*$3;})()', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 9]]],
+            // and one with no statement is the value it yields, wherever it stands
+            [yielding(['||', A, ['block', yielding(['&&', B, C])]]), '($0,$1,$2)=>$0||$1&&$2', [[[0, 2, 3], 'ok', 3]]],
+            [yielding(['||', A, ['block', yielding(['||', B, C])]]), '($0,$1,$2)=>$0||($1||$2)', [[[0, 0, 3], 'ok', 3]]],
+            [yielding(['.', ['block', yielding(AB)], 'x']), '($0,$1,$2)=>($0||$1).x', []],
+            // what a block throws is written as what it answers is
+            [{ statements: [], exit: ['throw', AB] }, '($0,$1,$2)=>{throw $0||$1;}', [[[1, 2, 3], 'error'], [[0, 2, 3], 'error']]],
             // `??` takes the right operand for `null` and `undefined` alone
-            [coalesce(t, A, B), '($0,$1,$2)=>$0??$1', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 0], [[null, 2, 3], 'ok', 2]]],
-            [coalesce(t, undefined, B), '($0,$1,$2)=>undefined??$1', [[[1, 2, 3], 'ok', 2]]],
-            [either(t, A, B), '($0,$1,$2)=>$0||$1', [[[0, 2, 3], 'ok', 2]]],
-            [coalesce(t, A, failing), '($0,$1,$2)=>$0??null.x', [[[0, 2, 3], 'ok', 0], [[null, 2, 3], 'error']]],
-            [coalesce(t, undefined, failing), '($0,$1,$2)=>undefined??null.x', [[[1, 2, 3], 'error']]],
-            [coalesce(u, nc(t, A, B), C), '($0,$1,$2)=>$0??$1??$2', [[[null, 2, 3], 'ok', 2], [[0, 2, 3], 'ok', 0]]],
-            [coalesce(t, A, nc(u, B, C)), '($0,$1,$2)=>$0??($1??$2)', [[[null, 2, 3], 'ok', 2]]],
+            [yielding(['??', A, B]), '($0,$1,$2)=>$0??$1', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 0], [[null, 2, 3], 'ok', 2]]],
+            [yielding(['??', undefined, B]), '($0,$1,$2)=>undefined??$1', [[[1, 2, 3], 'ok', 2]]],
+            [yielding(['??', A, failing]), '($0,$1,$2)=>$0??null.x', [[[0, 2, 3], 'ok', 0], [[null, 2, 3], 'error']]],
+            [yielding(['??', undefined, failing]), '($0,$1,$2)=>undefined??null.x', [[[1, 2, 3], 'error']]],
+            [yielding(['??', ['??', A, B], C]), '($0,$1,$2)=>$0??$1??$2', [[[null, 2, 3], 'ok', 2], [[0, 2, 3], 'ok', 0]]],
+            [yielding(['??', A, ['??', B, C]]), '($0,$1,$2)=>$0??($1??$2)', [[[null, 2, 3], 'ok', 2]]],
             // and stands bare beside neither `||` nor `&&`, on either side
-            [either(u, nc(t, A, B), C), '($0,$1,$2)=>($0??$1)||$2', [[[null, 0, 3], 'ok', 3], [[1, 0, 3], 'ok', 1]]],
-            [both(u, nc(t, A, B), C), '($0,$1,$2)=>($0??$1)&&$2', [[[null, 0, 3], 'ok', 0], [[1, 0, 3], 'ok', 3]]],
-            [either(t, A, nc(u, B, C)), '($0,$1,$2)=>$0||($1??$2)', [[[0, 2, 3], 'ok', 2]]],
-            [both(t, A, nc(u, B, C)), '($0,$1,$2)=>$0&&($1??$2)', [[[1, 2, 3], 'ok', 2]]],
-            [coalesce(u, or(t, A, B), C), '($0,$1,$2)=>($0||$1)??$2', [[[0, 0, 3], 'ok', 0], [[1, 0, 3], 'ok', 1]]],
-            [coalesce(u, and(t, A, B), C), '($0,$1,$2)=>($0&&$1)??$2', [[[1, 2, 3], 'ok', 2], [[null, 2, 3], 'ok', 3]]],
-            [coalesce(t, A, or(u, B, C)), '($0,$1,$2)=>$0??($1||$2)', [[[null, 0, 3], 'ok', 3]]],
-            [coalesce(t, A, and(u, B, C)), '($0,$1,$2)=>$0??($1&&$2)', [[[null, 2, 3], 'ok', 3]]],
+            [yielding(['||', ['??', A, B], C]), '($0,$1,$2)=>($0??$1)||$2', [[[null, 0, 3], 'ok', 3], [[1, 0, 3], 'ok', 1]]],
+            [yielding(['&&', ['??', A, B], C]), '($0,$1,$2)=>($0??$1)&&$2', [[[null, 0, 3], 'ok', 0], [[1, 0, 3], 'ok', 3]]],
+            [yielding(['||', A, ['??', B, C]]), '($0,$1,$2)=>$0||($1??$2)', [[[0, 2, 3], 'ok', 2]]],
+            [yielding(['&&', A, ['??', B, C]]), '($0,$1,$2)=>$0&&($1??$2)', [[[1, 2, 3], 'ok', 2]]],
+            [yielding(['??', AB, C]), '($0,$1,$2)=>($0||$1)??$2', [[[0, 0, 3], 'ok', 0], [[1, 0, 3], 'ok', 1]]],
+            [yielding(['??', ['&&', A, B], C]), '($0,$1,$2)=>($0&&$1)??$2', [[[1, 2, 3], 'ok', 2], [[null, 2, 3], 'ok', 3]]],
+            [yielding(['??', A, ['||', B, C]]), '($0,$1,$2)=>$0??($1||$2)', [[[null, 0, 3], 'ok', 3]]],
+            [yielding(['??', A, ['&&', B, C]]), '($0,$1,$2)=>$0??($1&&$2)', [[[null, 2, 3], 'ok', 3]]],
             // a conditional's test takes it as it stands, and so does an
             // arm; its own operands bind as `|` does
-            [yielding(choice(nc(t, A, B), 1, 2)), '($0,$1,$2)=>$0??$1?1:2', [[[null, 0, 3], 'ok', 2], [[1, 0, 3], 'ok', 1]]],
-            [yielding(['?:', nc(t, A, B), 1, 2]), '($0,$1,$2)=>$0??$1?1:2', []],
-            [yielding(choice(A, nc(t, B, C), 4)), '($0,$1,$2)=>$0?$1??$2:4', []],
-            [coalesce(t, choice(A, B, C), 4), '($0,$1,$2)=>($0?$1:$2)??4', []],
-            [coalesce(t, ['|', A, B], ['|', B, C]), '($0,$1,$2)=>$0|$1??$1|$2', [[[1, 2, 4], 'ok', 3]]],
-            [yielding(['|', nc(t, A, B), C]), '($0,$1,$2)=>($0??$1)|$2', [[[null, 2, 4], 'ok', 6]]],
-            [yielding(['+', 1, nc(t, A, B)]), '($0,$1,$2)=>1+($0??$1)', []],
-            [coalesce(t, A, ['function', identity]), '($0,$1,$2)=>$0??(($3)=>$3)', []],
-            // a `??` on a definition read anywhere else keeps the name
-            [{ statements: [['define', t, ['+', A, 1]]], exit: ['yield', [choice(absent(T), ['array', [T]], T)]] }, '($0,$1,$2)=>{const $3=$0+1;return $3??[$3];}', []],
-            // A choice on a name needs no definition and is its operator
-            // too, so an operator comes back as itself whatever stood to
-            // its left.
-            [yielding(choice(A, A, B)), '($0,$1,$2)=>$0||$1', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 2]]],
-            [yielding(choice(A, B, A)), '($0,$1,$2)=>$0&&$1', [[[1, 2, 3], 'ok', 2], [[0, 2, 3], 'ok', 0]]],
-            [yielding(choice(absent(A), B, A)), '($0,$1,$2)=>$0??$1', [[[0, 2, 3], 'ok', 0], [[null, 2, 3], 'ok', 2]]],
-            [yielding(choice(A, A, choice(B, B, C))), '($0,$1,$2)=>$0||($1||$2)', [[[0, 0, 3], 'ok', 3]]],
-            [yielding(choice(absent(A), choice(B, C, B), A)), '($0,$1,$2)=>$0??($1&&$2)', []],
-            [yielding(['+', choice(A, A, B), choice(absent(A), B, A)]), '($0,$1,$2)=>($0||$1)+($0??$1)', [[[0, 2, 3], 'ok', 2]]],
-            // The same value is the same name: two expressions that are
-            // alike are evaluated twice, a demand is a call, and a test
-            // that is not the one `??` is lowered to is its own.
-            [yielding(choice(['()', A, []], ['()', A, []], B)), '($0,$1,$2)=>$0()?$0():$1', []],
-            [{ statements: [['memo', { binding: t, valueSlot: u, doneSlot: x, initializer: yielding(A) }]], exit: ['yield', [choice(['demand', t], ['demand', t], B)]] },
-                '($0,$1,$2)=>{const $3=(()=>{let $4,$5=false;return()=>{if(!$5){$4=$0;$5=true;}return $4;};})();return $3()?$3():$1;}', []],
-            [yielding(choice(choice(['===', A, undefined], true, ['===', A, null]), B, A)), '($0,$1,$2)=>($0===undefined?true:$0===null)?$1:$0', []],
-            [yielding(choice(choice(['===', A, null], true, ['===', A, 0]), B, A)), '($0,$1,$2)=>($0===null?true:$0===0)?$1:$0', []],
-            [yielding(choice(choice(['===', A, null], true, ['===', B, undefined]), C, A)), '($0,$1,$2)=>($0===null?true:$1===undefined)?$2:$0', []],
-            [yielding(choice(choice(['===', A, null], false, ['===', A, undefined]), B, A)), '($0,$1,$2)=>($0===null?false:$0===undefined)?$1:$0', []],
-            [yielding(choice(choice(['===', ['()', A, []], null], true, ['===', A, undefined]), B, A)), '($0,$1,$2)=>($0()===null?true:$0===undefined)?$1:$0', []],
-            [yielding(choice(choice(['!==', A, null], true, ['===', A, undefined]), B, A)), '($0,$1,$2)=>($0!==null?true:$0===undefined)?$1:$0', []],
-            [yielding(choice(choice(['===', A, null], true, A), B, A)), '($0,$1,$2)=>($0===null?true:$0)?$1:$0', []],
-            [yielding(choice(absent(A), B, C)), '($0,$1,$2)=>($0===null?true:$0===undefined)?$1:$2', []],
-            [yielding(choice(['if', ['===', A, null], yielding(true), squaring(x, B)], B, A)), '($0,$1,$2)=>($0===null?true:(()=>{const $3=$1+1;return $3*$3;})())?$1:$0', []],
-            [yielding(choice(['!', A], B, A)), '($0,$1,$2)=>!$0?$1:$0', []],
-            // The choice need not be the whole of the next value, only what
-            // it evaluates first: past a name, a leaf or a built-in, where
-            // nothing happens, the definition is evaluated where it stood.
-            [after(['array', [TB]]), '($0,$1,$2)=>[$0()||$1]', []],
-            [after(['array', [1, C, ['block', yielding(TB)]]]), '($0,$1,$2)=>[1,$2,$0()||$1]', []],
-            [after(['array', [['array', [choice(absent(T), B, T)]]]]), '($0,$1,$2)=>[[$0()??$1]]', []],
-            [after(['()', B, [TB]]), '($0,$1,$2)=>$1($0()||$1)', []],
-            [after(['()', ['Object.is'], [1, TB, ['()', C, []]]]), '($0,$1,$2)=>Object.is(1,$0()||$1,$2())', []],
-            [after(['()', TB, [C]]), '($0,$1,$2)=>($0()||$1)($2)', []],
-            [after(['+', TB, ['()', C, []]]), '($0,$1,$2)=>($0()||$1)+$2()', []],
-            [after(['+', B, TB]), '($0,$1,$2)=>$1+($0()||$1)', []],
-            [after(['!', TB]), '($0,$1,$2)=>!($0()||$1)', []],
-            [after(['.', TB, 'x']), '($0,$1,$2)=>($0()||$1).x', []],
-            [after(['?:', TB, 1, 2]), '($0,$1,$2)=>$0()||$1?1:2', []],
-            [after(choice(['!', TB], 1, 2)), '($0,$1,$2)=>!($0()||$1)?1:2', []],
-            [after([',', [TB, C]]), '($0,$1,$2)=>($0()||$1,$2)', []],
-            [after(['array', [['object', [[':', 'k', 1], [':', 'j', TB]]]]]), '($0,$1,$2)=>[{"k":1,"j":$0()||$1}]', []],
-            [after(['array', [['block', squaring(x, B)], TB]]), '($0,$1,$2)=>{const $3=$0();return [(()=>{const $4=$1+1;return $4*$4;})(),$3||$1];}', []],
-            [{ statements: [['define', t, ['()', A, []]], ['define', u, ['array', [TB]]]], exit: ['yield', [['array', [['ref', u], ['ref', u]]]]] },
-                '($0,$1,$2)=>{const $3=[$0()||$1];return [$3,$3];}', []],
-            [after(['array', [choice(T, T, ['block', squaring(x, B)])]]), '($0,$1,$2)=>[$0()||(()=>{const $3=$1+1;return $3*$3;})()]', []],
-            // Anything that happens before the choice keeps the definition
-            // where it is: a call, a member read, a spread, a conditional's
-            // arm, a computed key, and a value with nothing to evaluate.
-            [after(['array', [['()', C, []], TB]]), '($0,$1,$2)=>{const $3=$0();return [$2(),$3||$1];}', []],
-            [after(['array', [['...', C], TB]]), '($0,$1,$2)=>{const $3=$0();return [...$2,$3||$1];}', []],
-            [after(['()', B, [['...', C], TB]]), '($0,$1,$2)=>{const $3=$0();return $1(...$2,$3||$1);}', []],
-            [after(['()', ['.', C, 'x'], [TB]]), '($0,$1,$2)=>{const $3=$0();return (0,$2.x)($3||$1);}', []],
-            [after(['.', C, 'x', ['|()', [TB]]]), '($0,$1,$2)=>{const $3=$0();return $2.x($3||$1);}', []],
-            [after(['+', ['.', C, 'x'], TB]), '($0,$1,$2)=>{const $3=$0();return $2.x+($3||$1);}', []],
-            [after(['?:', C, TB, 1]), '($0,$1,$2)=>{const $3=$0();return $2?$3||$1:1;}', []],
-            [after(['array', [choice(C, C, TB)]]), '($0,$1,$2)=>{const $3=$0();return [$2||($3||$1)];}', []],
-            [after(['array', [['object', [['...', C], [':', 'k', TB]]]]]), '($0,$1,$2)=>{const $3=$0();return [{...$2,"k":$3||$1}];}', []],
-            [after(['array', [['object', [[':', C, 1], [':', 'k', TB]]]]]), '($0,$1,$2)=>{const $3=$0();return [{[$2]:1,"k":$3||$1}];}', []],
-            [after(['array', [['object', [[':', 'j', C]]], TB]]), '($0,$1,$2)=>{const $3=$0();return [{"j":$2},$3||$1];}', []],
-            [after(['array', [[',', []], TB]]), '($0,$1,$2)=>{const $3=$0();return [(undefined),$3||$1];}', []],
-            [after(['array', [['array', []], TB]]), '($0,$1,$2)=>{const $3=$0();return [[],$3||$1];}', []],
-            [after(['array', [['in', 'k', B], TB]]), '($0,$1,$2)=>{const $3=$0();return ["k" in $1,$3||$1];}', []],
-            // what a block throws is evaluated as what it answers is
-            [{ statements: [['define', t, ['()', A, []]]], exit: ['throw', ['array', [TB]]] }, '($0,$1,$2)=>{throw [$0()||$1];}', [[[1, 2, 3], 'error']]],
-            [{ statements: [['define', t, ['()', A, []]]], exit: ['throw', choice(T, T, ['block', squaring(x, B)])] }, '($0,$1,$2)=>{throw $0()||(()=>{const $3=$1+1;return $3*$3;})();}', []],
-            // The other operand a block with a statement: as what the
-            // function answers it is the `if` statement, which reads the
-            // definition by name; as an operand it is a function called in
-            // place, as it is for the conditional.
-            [either(t, ['+', A, 1], ['block', squaring(x, B)]), '($0,$1,$2)=>{const $3=$0+1;if($3){return $3;}else{const $4=$1+1;return $4*$4;}}', [[[1, 2, 3], 'ok', 2], [[-1, 2, 3], 'ok', 9]]],
-            [both(t, ['+', A, 1], ['block', squaring(x, B)]), '($0,$1,$2)=>{const $3=$0+1;if($3){const $4=$1+1;return $4*$4;}return $3;}', [[[1, 2, 3], 'ok', 9], [[-1, 2, 3], 'ok', 0]]],
-            [yielding(['array', [or(t, A, ['block', squaring(x, B)])]]), '($0,$1,$2)=>[$0||(()=>{const $3=$1+1;return $3*$3;})()]', []],
-            [{ statements: [['define', t, A], ['define', u, choice(T, T, ['block', squaring(x, B)])]], exit: ['yield', [['array', [['ref', u], ['ref', u]]]]] },
-                '($0,$1,$2)=>{const $3=$0||(()=>{const $4=$1+1;return $4*$4;})();return [$3,$3];}', []],
-            // A statement's block yields to nothing: its definition stays,
-            // with whatever evaluating it does.
-            [{ statements: [['block', either(t, ['()', A, []], B)]], exit: ['yield', [9]] }, '($0,$1,$2)=>{{const $3=$0();}return 9;}', [[[1, 2, 3], 'error']]],
+            [yielding(choice(['??', A, B], 1, 2)), '($0,$1,$2)=>$0??$1?1:2', [[[null, 0, 3], 'ok', 2], [[1, 0, 3], 'ok', 1]]],
+            [yielding(['?:', ['??', A, B], 1, 2]), '($0,$1,$2)=>$0??$1?1:2', []],
+            [yielding(choice(A, ['??', B, C], 4)), '($0,$1,$2)=>$0?$1??$2:4', []],
+            [yielding(['??', choice(A, B, C), 4]), '($0,$1,$2)=>($0?$1:$2)??4', []],
+            [yielding(['??', ['|', A, B], ['|', B, C]]), '($0,$1,$2)=>$0|$1??$1|$2', [[[1, 2, 4], 'ok', 3]]],
+            [yielding(['|', ['??', A, B], C]), '($0,$1,$2)=>($0??$1)|$2', [[[null, 2, 4], 'ok', 6]]],
+            [yielding(['+', 1, ['??', A, B]]), '($0,$1,$2)=>1+($0??$1)', []],
+            [yielding(['??', A, ['function', identity]]), '($0,$1,$2)=>$0??(($3)=>$3)', []],
+            // A conditional is written as itself, whatever its arms: one
+            // that selects as an operator would is no operator.
+            [yielding(choice(A, A, B)), '($0,$1,$2)=>$0?$0:$1', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 2]]],
+            [yielding(choice(A, B, A)), '($0,$1,$2)=>$0?$1:$0', [[[1, 2, 3], 'ok', 2], [[0, 2, 3], 'ok', 0]]],
+            [yielding(choice(choice(['===', A, null], true, ['===', A, undefined]), B, A)), '($0,$1,$2)=>($0===null?true:$0===undefined)?$1:$0', [[[null, 2, 3], 'ok', 2]]],
+            [{ statements: [['define', t, ['+', A, 1]]], exit: ['yield', [choice(['ref', t], ['ref', t], B)]] }, '($0,$1,$2)=>{const $3=$0+1;return $3?$3:$1;}', [[[1, 2, 3], 'ok', 2], [[-1, 2, 3], 'ok', 2]]],
         ]
         for (const [body, text, runs] of cases) {
             const fn = answering(body)
@@ -708,39 +590,34 @@ export const proof = {
         }
         // a function whose body yields keeps its braces, and a module, an
         // expression, a factory and a memo are written the same way
-        assertEq(expression(['function', { ...identity, body: either(t, ['ref', x], 1) }]), '($0)=>{return $0||1;}')
+        assertEq(expression(['function', { ...identity, body: yielding(['||', ['ref', x], 1]) }]), '($0)=>{return $0||1;}')
         /** @type {Block} */
-        const top = either(t, ['array', []], 1)
+        const top = yielding(['||', ['array', []], 1])
         assertEq(stringify(top), 'export default []||1;')
         assertEq(stringify(top, 'expression'), '[]||1')
         assertEq(stringify(top, 'factory'), 'export default()=>{return []||1;};')
-        assertEq(untagged(renderModule({ statements: [['define', t, ['array', []]], ['define', u, choice(T, T, 1)]], exit: ['yield', [['object', [[':', 'default', ['ref', u]], [':', 'a', ['ref', u]]]]]] })),
+        assertEq(untagged(renderModule({ statements: [['define', t, ['||', ['array', []], 1]]], exit: ['yield', [['object', [[':', 'default', ['ref', t]], [':', 'a', ['ref', t]]]]]] })),
             'const $0=[]||1;export const a=$0;export default $0;')
         assertEq(expression(['block', { statements: [['memo', { binding: a, valueSlot: b, doneSlot: c, initializer: top }]], exit: ['yield', [['demand', a]]] }]),
             '(()=>{const $0=(()=>{let $1,$2=false;return()=>{if(!$2){$1=[]||1;$2=true;}return $1;};})();return $0();})()')
         // Neither a chain nor an operand inside an operand uses the host stack.
         /** @type {number} */
         const count = 20_000
-        /** @type {Block} */
-        const chain = {
-            statements: [['define', id(0), 0], ...generate(count - 1, index => /** @type {const} */ (['define', id(index + 1), choice(['ref', id(index)], ['ref', id(index)], index + 1)]))],
-            exit: ['yield', [choice(['ref', id(count - 1)], ['ref', id(count - 1)], count)]],
-        }
-        assertEq(stringify(chain, 'expression'), generate(count + 1, index => `${index}`).join('||'))
+        /** @type {Value} */
+        let chain = 0
+        for (let index = 1; index <= count; index += 1) { chain = ['||', chain, index] }
+        assertEq(expression(chain), generate(count + 1, index => `${index}`).join('||'))
         /** @type {Value} */
         let nested = count
-        for (let index = count - 1; index >= 0; index -= 1) { nested = and(id(index), index, nested) }
+        for (let index = count - 1; index >= 0; index -= 1) { nested = ['&&', index, nested] }
         assertEq(expression(nested), `${generate(count, index => `${index}&&`).join('(')}${count}${')'.repeat(count - 1)}`)
-        /** @type {Block} */
-        const coalesced = {
-            statements: [['define', id(0), 0], ...generate(count - 1, index => /** @type {const} */ (['define', id(index + 1), choice(absent(named(index)), index + 1, named(index))]))],
-            exit: ['yield', [choice(absent(named(count - 1)), count, named(count - 1))]],
-        }
-        assertEq(stringify(coalesced, 'expression'), generate(count + 1, index => `${index}`).join('??'))
-        // nor does a nest of choices on a name
+        /** @type {Value} */
+        let coalesced = 0
+        for (let index = 1; index <= count; index += 1) { coalesced = ['??', coalesced, index] }
+        assertEq(expression(coalesced), generate(count + 1, index => `${index}`).join('??'))
         /** @type {Value} */
         let names = 1
-        for (let index = 0; index < count; index += 1) { names = choice(absent(A), names, A) }
+        for (let index = 0; index < count; index += 1) { names = ['??', A, names] }
         assertEq(functionStringify({ ...identity, parameters: [a], body: { statements: [], exit: ['return', target, names] } }), `($0)=>${'$0??('.repeat(count - 1)}$0??1${')'.repeat(count - 1)}`)
     },
     identityCapture: () => {

@@ -23,8 +23,6 @@
  * corpus format: a rule written twice is a rule that drifts.
  *
  * Canonical operation identity comes from [`fjs/edag`](../edag/README.md).
- * Source/native logical labels retain their independent oracle groups and
- * construct canonical conditionals through the shared source FAST sugar.
  * Canonical vocabularies fix operand counts; an `Op12Id`, legal at both of
  * the first two counts, uses the group's own `arity`.
  *
@@ -38,7 +36,7 @@
  *
  * @module
  *
- * @import { Exp, Op1, Op1Id, Op12, Op12Id, Op2, Op2Id, Op3, Op3Id } from '../edag/types.ts'
+ * @import { Exp, Logical, LogicalId, Op1, Op1Id, Op12, Op12Id, Op2, Op2Id, Op3, Op3Id } from '../edag/types.ts'
  * @import { AnyCase, CallbackName, Case, Data, Expectation, Group, OperatorGroup, SharedNode, Struct, Throws, Value } from './types.ts'
  *
  * @example
@@ -57,7 +55,6 @@ import {
     returns as constructorsReturns, throws as constructorsThrows, unreached as constructorsUnreached,
 } from './constructors/module.f.js'
 import { groups as memberGroups } from './member/module.f.js'
-import { logicalExp } from '../edag/from_fast/source/module.f.js'
 import { entry, hasEntry } from '../types/object/entry/module.f.js'
 import { assertNotNullish } from '../asserts/module.f.js'
 import { stringSerialize } from '../media/json/serializer/module.f.js'
@@ -183,7 +180,6 @@ export const arityOf = g => {
     // the constructor is a name, not an operand: one operand; and the key
     // of an `in` is a spelling, not an operand: one operand
     if (hasEntry(g, 'name') || hasEntry(g, 'key')) { return 1 }
-    if (g.op === '&&' || g.op === '||' || g.op === '??') { return 2 }
     if (isOp1Id(g.op)[0] === 'ok') { return 1 }
     return isOp3Id(g.op)[0] === 'ok' ? 3 : 2
 }
@@ -397,16 +393,15 @@ export const caseExp = shared => g => args => {
     if (hasEntry(g, 'name')) { return ['instanceof', a, assertNotNullish(entry(g, 'name'))] }
     // and so is the key of an `in`
     if (hasEntry(g, 'key')) { return ['in', g.key, a] }
-    if (g.op === '&&' || g.op === '||' || g.op === '??') { return logicalExp(g.op, a, b) }
     // `n` decides which vocabularies the tag can be in, and the check above
     // makes that agree with the operands. The casts are that step and nothing
     // more: an `Op12Id` is legal at either of the first two counts, so it is
     // in both.
-    /** @type {Op1 | Op2 | Op12 | Op3} */
+    /** @type {Op1 | Op2 | Op12 | Op3 | Logical} */
     const e = n === 1
         ? [/** @type {Op1Id | Op12Id} */ (g.op), a]
         : n === 2
-            ? [/** @type {Op2Id | Op12Id} */ (g.op), a, b]
+            ? [/** @type {Op2Id | Op12Id | LogicalId} */ (g.op), a, b]
             : [/** @type {Op3Id} */ (g.op), a, b, c]
     return e
 }

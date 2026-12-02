@@ -5,7 +5,8 @@
  *
  * @module
  *
- * @import { Binding, BindingId, BindingEvent, BindingScope, Entry, FunctionTarget, Item, Key, Operator, Step } from './types.ts'
+ * @import { Binding, BindingId, BindingEvent, BindingScope, Block, Entry, FunctionTarget, Item, Key, Operator, Step, Value } from './types.ts'
+ * @import { LogicalId } from '../../edag/types.ts'
  * @import { List, Result as ListResult } from '../../types/list/types.ts'
  * @import { PersistentMap } from '../../types/map/types.ts'
  */
@@ -185,6 +186,9 @@ export const mapOperator = map => operator => {
         case 'BigInt':
         case 'Number':
         case 'String': { return [operator[0], map(operator[1], 0)] }
+        case '&&':
+        case '||':
+        case '??': { return [operator[0], map(operator[1], 0), map(operator[2], 1)] }
         default: { return [operator[0], map(operator[1], 0), map(operator[2], 1)] }
     }
 }
@@ -262,7 +266,7 @@ export const operatorOperands = operator => {
  * @returns {number}
  */
 export const unskipped = operator => {
-    if (operator[0] === '?:' || operator[0] === '?.' || operator[0] === '?.()') { return 1 }
+    if (operator[0] === '?:' || operator[0] === '&&' || operator[0] === '||' || operator[0] === '??' || operator[0] === '?.' || operator[0] === '?.()') { return 1 }
     if (operator[0] !== '.' || operator.length === 3) { return operatorOperands(operator).length }
     let count = 1 + keyOperands(operator[2]).length
     /** @type {Step<T> | undefined} */
@@ -272,6 +276,28 @@ export const unskipped = operator => {
         current = current[2]
     }
     return count
+}
+
+/** A nullish test of an established value; `undefined` is the primitive, whatever a source name shadows. @type {(read: Value) => Value} */
+export const nullishTest = read => ['?:', ['===', read, null], true, ['===', read, undefined]]
+
+/** @type {(value: Value) => Block} */
+const yielded = value => ({ statements: [], exit: ['yield', [value]] })
+
+/**
+ * A logical operator as the block of the conditional it selects with, its
+ * left value named `id`: `&&` takes the right operand where that value is
+ * truthy, `||` where it is not, and `??` where it is nullish; the other arm
+ * is the left value itself. For a pass that has to give the right operand a
+ * region of its own, where the operator has only an operand.
+ *
+ * @type {(tag: LogicalId, left: Value, right: Value, id: BindingId) => Block}
+ */
+export const logicalChoice = (tag, left, right, id) => {
+    /** @type {Value} */
+    const read = ['ref', id]
+    return { statements: [['define', id, left, 'required']],
+        exit: ['yield', [['if', tag === '??' ? nullishTest(read) : read, yielded(tag === '||' ? read : right), yielded(tag === '||' ? right : read)]]] }
 }
 
 /**

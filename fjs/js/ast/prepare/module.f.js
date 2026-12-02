@@ -25,7 +25,7 @@
  * @import { List } from '../../../types/list/types.ts'
  */
 
-import { isSpread, mapOperator, operatorOperands } from '../module.f.js'
+import { isSpread, logicalChoice, mapOperator, operatorOperands } from '../module.f.js'
 import { scalarLoopOf } from '../loop/module.f.js'
 import { branchingPlainLoopOf, plainLoopOf } from '../loop/plain/module.f.js'
 import { ends, forOfLoopOf, round } from '../loop/for_of/module.f.js'
@@ -290,7 +290,7 @@ const constructorTask = value => call(() => {
     /** @type {(index: number, values: readonly Value[], statements: readonly Statement[]) => _Task<{ readonly value: Value, readonly statements: readonly Statement[] }>} */
     const each = (index, values, statements) => call(() => index === input.length
         ? done({ value: values.every((item, index) => item === input[Number(index)]) ? value : mapOperator((_, index) => values[Number(index)])(value), statements })
-        : bind(value[0] === '?.' && index !== 0 || value[0] === '.' && value.length === 4 && index >= 1 + (value[2] instanceof Array ? 1 : 0)
+        : bind(['?.', '&&', '||', '??'].includes(value[0]) && index !== 0 || value[0] === '.' && value.length === 4 && index >= 1 + (value[2] instanceof Array ? 1 : 0)
             ? done({ value: input[Number(index)], statements: [] }) : constructorTask(input[Number(index)]), result =>
             each(index + 1, [...values, result.value], [...statements, ...result.statements])))
     return each(0, [], [])
@@ -703,6 +703,22 @@ const prepareValueWith = prepareBlock => {
                 })
             }
             case '?:': { return prepareValue(['if', value[1], { statements: [], exit: ['yield', [value[2]]] }, { statements: [], exit: ['yield', [value[3]]] }], context) }
+            case '&&': case '||': case '??': {
+                const [tag, left, right] = value
+                // A right operand that transfers outward keeps its statements
+                // in the region of the conditional the operator selects with;
+                // any other prepares to a value alone and stays the operand.
+                if (nonlocalValue(right, context)) {
+                    /** @type {NormalValue} */
+                    const choice = ['block', logicalChoice(tag, left, right, context.next)]
+                    const summary = flows(['value', choice], context.flows)
+                    return prepareValue(choice, { ...context, flows: summary, next: Math.max(context.next + 1, assertNotNullish(mapGet(summary, choice)).next) })
+                }
+                return bind(prepareValue(right, context), lazy => {
+                    assert(lazy.statements.length === 0, 'a right operand with no transfer prepares to a value alone')
+                    return bind(prepareValue(left, { ...context, next: lazy.next }), eager => done({ value: [tag, eager.value, lazy.value], statements: eager.statements, next: eager.next }))
+                })
+            }
             default: {
                 const memberCall = value[0] === '()' && value[1] instanceof Array && value[1][0] === '.' && value[1].length === 3
                 // A direct property callee retains its receiver, just as graph

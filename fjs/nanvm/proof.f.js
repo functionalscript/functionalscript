@@ -51,7 +51,6 @@ import {
     valueExp,
     valuesExp,
 } from './module.f.js'
-import { conditional } from '../edag/testlib.f.js'
 import { hasEntry, entry } from '../types/object/entry/module.f.js'
 
 const { fromEntries, is } = Object
@@ -518,8 +517,8 @@ const unreachedOperand = {
     },
     /** In a lazy position the case answers, a container holding it too; in an eager one it returns an error. */
     lazy: () => {
-        assertEq(assertOk(corpus()(conditional('&&', false, valueExp(unreached)))), false)
-        assertEq(assertOk(corpus()(conditional('&&', false, valueExp([unreached])))), false)
+        assertEq(assertOk(corpus()(['&&', false, valueExp(unreached)])), false)
+        assertEq(assertOk(corpus()(['&&', false, valueExp([unreached])])), false)
         assertEq(assertOk(corpus()(['?:', true, 1, valueExp(unreached)])), 1)
     },
     failures: () => {

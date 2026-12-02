@@ -357,8 +357,9 @@ constant's name: `f: #c0: g has no signature`.
 
 Where JavaScript has one operator for two types, the operand's type picks
 the IR's: the lowering asks the [checker](../check/module.f.js) for it,
-with `typeOf`, in the scope where the term stands. FAST has no `&&`, `||`
-or `??`: they reach it as conditionals.
+with `typeOf`, in the scope where the term stands. `&&`, `||` and `??` are
+lowered as the conditional each selects with, the left value named once:
+the right operand is an arm, lowered only where it is selected.
 
 `a > b` is `lt(b, a)` and `a >= b` is `le(b, a)`. Where `a` does
 something, it is bound to a local first, so that it is still done before

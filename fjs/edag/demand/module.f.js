@@ -55,7 +55,7 @@ const prefix = (node, selected) => {
         const known = selected.findLast(([test]) => Object.is(test, node[1]))
         return known === undefined ? [[node[1]], null] : [[node[1]], [node[Number(known[1] ? 2 : 3)]]]
     }
-    if (node[0] === '?.' || node[0] === '?.()') { return [[node[1]], null] }
+    if (node[0] === '?.' || node[0] === '?.()' || node[0] === '&&' || node[0] === '||' || node[0] === '??') { return [[node[1]], null] }
     if (node[0] === 'instanceof') { return [[node[1]]] }
     // the key is a spelling; the check can throw, on a primitive
     if (node[0] === 'in') { return [[node[2]], null] }
