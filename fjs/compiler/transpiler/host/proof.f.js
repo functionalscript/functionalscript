@@ -8,6 +8,7 @@
  * @import { Exp } from '../../../edag/types.ts'
  * @import { RuntimeLoad as PresentLoad } from '../../types.ts'
  * @import { RuntimeLoad } from './types.ts'
+ * @import { StringMap } from '../../../types/object/types.ts'
  * @import { SourceError } from '../types.ts'
  * @import { Result } from '../../../types/result/types.ts'
  * @import { EdagValue, Runtime } from '../../../edag/value/types.ts'
@@ -25,17 +26,18 @@ import { virtualAt } from '../../../effects/node/virtual/module.f.js'
 import runtimeEdag from '../../../js/runtime/gen.edag.js'
 import { utf8 } from '../../../text/module.f.js'
 import { isArray } from '../../../types/array/module.f.js'
+import { definedEntries } from '../../../types/object/module.f.js'
 import { interpret as present, noRuntime as noPresentRuntime } from '../module.f.js'
 import { interpret, noRuntime } from './module.f.js'
 
-/** A tree of sources. @type {(files: { readonly [path in string]: string }) => Dir} */
-const tree = files => Object.fromEntries(Object.entries(files).map(([path, text]) => [path, [utf8(text)]]))
+/** A tree of sources. @type {(files: StringMap<string>) => Dir} */
+const tree = files => Object.fromEntries(definedEntries(files).map(([path, text]) => [path, [utf8(text)]]))
 
 /**
  * Both loaders' answers for the program at `path`, the same one: the host
  * loader's is returned.
  *
- * @type {(files: { readonly [path in string]: string }, path?: string, load?: RuntimeLoad, presentLoad?: PresentLoad) => Result<EdagValue, SourceError>}
+ * @type {(files: StringMap<string>, path?: string, load?: RuntimeLoad, presentLoad?: PresentLoad) => Result<EdagValue, SourceError>}
  */
 const agrees = (files, path = 'main', load = noRuntime, presentLoad = noPresentRuntime) => {
     const root = tree(files)
