@@ -188,9 +188,18 @@ says otherwise.
   cases. A closure holds `length`, `frame` and `edag`; a group member the
   group's shared frame, its members and an index, so that no function is
   held by the frame it reads; the functions that are no closure hold the
-  node that names them; a reference map holds the host's map. `typeof` then
-  stays the only test a value needs, and what kind of function it is is
-  read from what it answers, a map included.
+  node that names them. `typeof` then stays the only test a value needs,
+  and what kind of function it is is read from what it answers, a map
+  included.
+- **A reference map keeps the write that made it beside the host's map.**
+  The host's map has no iteration
+  ([`fjs/types/ref_map`](../../types/ref_map/module.f.js)), so it cannot be
+  written out from itself. A map's description holds the host's map, which
+  answers every call, and for a map holding entries the map it was made
+  from, the key and the value: the fold over the empty map that
+  [`FilledRefMap`](../value/types.ts) is today, one write a map, never
+  searched. `toEdag` writes that fold, so a used map is written as it is
+  now and none is refused.
 - **`undefined` is the host's, and "absent" is said where it is meant.** A
   place that relies on the tag today answers an option or a `Result`
   instead. No sentinel value stands for absence.
