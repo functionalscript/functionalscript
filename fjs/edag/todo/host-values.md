@@ -1,7 +1,7 @@
 ## Evaluate to host values, a function to its description
 
 **Priority:** P2
-**Status:** wip — one of three options, all proposed by the language designer; this one is being built as a stack of pull requests, and the other two stay open until its measurement is in
+**Status:** wip — chosen by the language designer over the two smaller options; built as a stack of pull requests beside the present values, which it replaces completely
 
 ### Problem
 
@@ -101,13 +101,12 @@ the interpreter calls, of which
   figure says nothing of the first cost, which is measured above and is
   the one that grows without bound.
 
-What it changes for the decision: on a program like this one, moving every
-interpreter to host values buys a few percent. The case for it is the
-reference map and the code that goes, not speed; and the map alone is what
-the two smaller options answer. Porting an interpreter to measure this
-directly means porting the dispatcher, `memo`, the methods, coercion, calls
-and the module loader beside the present ones, about 1,800 lines with their
-proofs, to confirm a figure this profile already bounds.
+What it says for the decision: on a program like this one, moving every
+interpreter to host values buys a few percent of time. The case for the
+move is the reference map, the memory a tagged tuple for every array,
+object and property takes, and the code that goes. An object's property
+read also goes from a scan of its properties to the host's own, which a
+program of small objects, as this one is, does not show.
 
 ### Options
 
@@ -305,13 +304,27 @@ value to a host one, becomes the identity on data.
   follow with the interpreter.
 - [x] Bound what the representation costs without porting an interpreter:
   the profile under "What the representation costs today".
-- [ ] Decide, on that figure, between carrying on here and one of the two
-  smaller options. The owner's.
-- [ ] If carrying on: measure on one interpreter before moving the rest:
-  the reference-map program above, and the whole compiler evaluated
-  (`fjs/module.f.js`), which took 19 min 25 s at `2ae0f18`. What a call
-  still costs there says whether `compiled` is worth an issue of its own.
-- [ ] Move the operations, then the interpreters, then the consumers.
+- [x] Decide, on that figure, between carrying on here and one of the two
+  smaller options. Decided by the owner: `EdagValue` is replaced
+  completely. The aims are the reference map, which at `O(n)` a call
+  cannot get worse, less memory and less collection, and whatever speed
+  follows; the profile bounds the last and does not weigh against the
+  first two.
+- [ ] Build the rest of the host stack beside the present one, so that
+  nothing that runs today changes until it is switched: calls, property
+  reads, coercion and the methods; then the dispatcher; then `memo`,
+  `amnesia` and the module loader.
+- [ ] Check the host interpreters against the present ones on the programs
+  the proofs already run: each answer written out with `toEdag` and
+  compared. This check exists only while both stacks do, and is the reason
+  to build beside and not convert in place.
+- [ ] Measure where both run: the reference-map program above, and the
+  whole compiler evaluated (`fjs/module.f.js`), which took 19 min 25 s at
+  `2ae0f18`. What a call still costs there says whether `compiled` is
+  worth an issue of its own.
+- [ ] Switch the consumers one at a time, `toEdag` where a linker or an
+  output takes the value; then delete `fjs/edag/value`, the present
+  dispatcher and interpreters, and the two smaller options' issues.
 - [ ] Delete [the store issue](./reference-map-store.md) with the pull
   request that makes the map the real one.
 
