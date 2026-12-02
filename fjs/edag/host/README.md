@@ -11,11 +11,12 @@ measured.
 |Module                                     |Holds                                                                     |
 |-------------------------------------------|--------------------------------------------------------------------------|
 |[`module`](./module.f.js)                  |`toEdag`: a host value written out as evaluated EDAG, sharing kept        |
-|[`semantics`](./semantics/module.f.js)     |strict equality, SameValue, `!`, `typeof` and `instanceof`                |
+|[`semantics`](./semantics/module.f.js)     |`isNullish`, and the `!`, `typeof`, `===`, `!==` and `instanceof` tables  |
 |[`spread`](./spread/module.f.js)           |what a spread contributes to an array and to an object                    |
 |[`primitive`](./primitive/module.f.js)     |numeric, bitwise and relational operators on primitives                   |
 
 Much of [`../value`](../value/README.md) has no counterpart, because the
-host already does it: truthiness and `typeof`, building an array or an
-object, an object's key order, and a property read, which is
-[`entry`](../../types/object/entry/module.f.js).
+host already does it: truthiness and `typeof`, equality, building an array
+or an object, an object's key order, ordered equality, which is
+[`structEq`](../../types/object/struct_eq/module.f.js), and a property
+read, which is [`entry`](../../types/object/entry/module.f.js).
