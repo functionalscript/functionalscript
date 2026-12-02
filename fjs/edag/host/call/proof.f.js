@@ -34,7 +34,7 @@ const expectCall = (length, items, expectedFixed, expectedRest) => {
     }), selected)
 }
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     lengths: () => {
         /** @type {Group} */
         const group = ['group', [], [[1, ['self', 1]], [3, ['self', 0]]]]
@@ -141,4 +141,4 @@ export const proof = {
         assertStructurallySame(call(closure(2), [data], invoke), ['ok', [data, undefined]])
         assertOk(call(closure(0), [], invoke))
     },
-}
+})
