@@ -108,8 +108,9 @@ computed keys, spreads and optional-chain continuations, without interpreting
 metadata as values. `operatorOperands(operator)` lists the same operands in
 stable source order. Neither helper changes evaluation regions; traversing a
 lazy operand does not establish its runtime value. `CoreBinaryTag` excludes
-logical and nullish source operators; source sugar expresses them with
-immutable bindings and conditional result regions.
+the logical operators, whose right operand is lazy: they are `_Logical`, and
+[`logicalChoice`](./module.f.js) gives the conditional each selects with, for
+a pass that needs the right operand as a region of its own.
 Member chains retain the [EDAG chain states](../../edag/types.ts): plain property
 paths nest accesses, and property continuations stay inside an open optional
 region. The shared `Step<V>` shape does not replace those producer invariants.

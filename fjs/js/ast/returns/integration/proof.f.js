@@ -4,7 +4,6 @@
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../../asserts/module.f.js'
-import { logicalValue } from '../../sugar/logical/module.f.js'
 import { fromFast } from '../../../../edag/from_fast/module.f.js'
 import { identityAnalysis } from '../../../../edag/analysis/module.f.js'
 import { memo } from '../../../../edag/memo/module.f.js'
@@ -29,9 +28,6 @@ const returningValue = (kind, condition, normal, returned = 7) => kind === 'if'
 
 /** @type {(value?: Value) => Value} */
 const escape = (value = 7) => ['block', body(['return', target, value])]
-
-/** Source logical tags are deliberately not normalized FAST operators. @type {(tag: '&&' | '||' | '??', left: Value) => Value} */
-const rawLogical = (tag, left) => /** @type {Value} */ (/** @type {unknown} */ ([tag, left, escape()]))
 
 /** @type {Value} */
 const constantFunction = ['function', {
@@ -876,7 +872,7 @@ export const proof = /** @type {const} */ ({
             ['??', 3, 3], ['??', null, 7], ['??', undefined, 7],
         ])
         for (const [tag, left, expected] of cases) {
-            assertEq(evaluate(calledFunction(requiredFunction(logicalValue(tag, left, escape(), 900)))), expected)
+            assertEq(evaluate(calledFunction(requiredFunction([tag, left, escape()]))), expected)
         }
     },
     eagerPreviouslyRefusedReturns: () => {
@@ -1300,13 +1296,6 @@ export const proof = /** @type {const} */ ({
         assertEq(repeated[0], repeated[1])
     },
     throw: {
-        rawLogicalAndSkippedReturn: () => calledFunction(requiredFunction(rawLogical('&&', false))),
-        rawLogicalAndSelectedReturn: () => calledFunction(requiredFunction(rawLogical('&&', true))),
-        rawLogicalOrSkippedReturn: () => calledFunction(requiredFunction(rawLogical('||', true))),
-        rawLogicalOrSelectedReturn: () => calledFunction(requiredFunction(rawLogical('||', false))),
-        rawNullishSkippedReturn: () => calledFunction(requiredFunction(rawLogical('??', 3))),
-        rawNullishNullReturn: () => calledFunction(requiredFunction(rawLogical('??', null))),
-        rawNullishUndefinedReturn: () => calledFunction(requiredFunction(rawLogical('??', undefined))),
         standaloneReturn: () => {
             const output = id(213)
             fromFast(result(ref(output), [['define', output, escape(), 'required']]))

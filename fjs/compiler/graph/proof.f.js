@@ -325,6 +325,15 @@ export const proof = {
             assertStructurallySame(shape.children, [
                 ['cond', ['a']], ['then', 1, 'lazy'], ['else', 2, 'lazy']])
         },
+        // The left operand always runs; the right only where the left does
+        // not decide the result, so it alone is marked.
+        logical: () => {
+            for (const tag of ['&&', '||', '??']) {
+                const shape = nodeShapeOf([tag, ['a'], 1], 'expected a shape')
+                assertEq(shape.label, tag)
+                assertStructurallySame(shape.children, [['left', ['a']], ['right', 1, 'lazy']])
+            }
+        },
         // Returning a left operand keeps the very same graph node in its
         // eager condition and its lazy selected-result position.
         selectedLeftOperand: () => {
@@ -438,10 +447,10 @@ export const proof = {
             assertStructurallySame(from(g, f).map(e => e.label), ['value'])
             const fn = nodeOf(g, '=>')
             assertStructurallySame(from(g, fn).map(e => [e.label, e.kind]), [['param 0', undefined], ['capture 0', undefined], ['body', 'lazy']])
-            // `&&` is a conditional, its arms lazy
-            assertStructurallySame(from(g, nodeOf(g, 'if')).map(e => [e.label, e.kind]), [['cond', undefined], ['then', 'lazy'], ['else', 'lazy']])
+            // `&&` is an operator, its right operand lazy
+            assertStructurallySame(from(g, nodeOf(g, '&&')).map(e => [e.label, e.kind]), [['left', undefined], ['right', 'lazy']])
             // the return is an arrow back to its function
-            assertStructurallySame(from(g, nodeOf(g, 'return')).map(e => [e.label, e.to, e.back]), [['to', fn, true], ['value', nodeOf(g, 'if'), undefined]])
+            assertStructurallySame(from(g, nodeOf(g, 'return')).map(e => [e.label, e.to, e.back]), [['to', fn, true], ['value', nodeOf(g, '&&'), undefined]])
         },
         // A lazy binding's value is a dashed edge from its node.
         lazy: () => {

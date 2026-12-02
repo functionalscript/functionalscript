@@ -175,8 +175,9 @@ owners; this proposal does not require a Rust input parser.
   reinterpret destructuring or defaults. Preserve one evaluation of an
   initializer, use fresh bindings, retain relevant source origins, and
   preserve scope, conditional evaluation and observable function arity.
-  The [short-circuit contract](../edag/README.md#source-logical-operators) records
-  the implemented conditional lowering and canonical schema migration.
+  The [logical operators](../edag/README.md#logical-operators) stay nodes of
+  their own; sugar lowers one to a conditional only where its right operand
+  writes a source binding.
 - **Graph construction preserves source sharing.** References to one binding
   refer to one graph node. Distinct equal expressions remain distinct unless
   an explicit, permitted optimization merges them.
@@ -961,14 +962,14 @@ Implement the epic's A-C in order: FAST model, existing input, existing output.
 Use small complete increments, reusing current implementations in their final
 owners and retiring each replaced path with its consumer. The foundation gate
 closes when all required existing consumers use the shared pipeline with their
-contracts preserved. New source features, broader tail-call handling and
-short-circuit tag removal follow that gate; none is first implemented in the
-old fold or a writer for later migration.
+contracts preserved. New source features and broader tail-call handling
+follow that gate; none is first implemented in the old fold or a writer for
+later migration.
 
 The [source-loop contract](../../spec/control-flow/loops/README.md#normalization-and-output),
 [loop construction](../edag/from_fast/loops.md),
 [tail-call analysis](../edag/to_fast/README.md#tail-call-eligibility) and
-[short-circuit removal](../edag/README.md#source-logical-operators) own those
+[logical operators](../edag/README.md#logical-operators) own those
 extensions. This architecture issue owns the shared foundation.
 Unrelated tokenizer moves and general directory reorganization do not block it.
 
@@ -1119,8 +1120,8 @@ parts do not delay the epic's foundation gate:
   caller-supplied corpus bindings use the common prepared FAST path.
 - [Tail-call loops](../compiler/architecture.md#loop-integration) — existing
   loop emission and its migration from writers into common FAST conversion.
-- [Short-circuit conditionals](../edag/README.md#source-logical-operators)
-  — later source sugar and canonical EDAG schema change.
+- [Logical operators](../edag/README.md#logical-operators)
+  — operator nodes with a lazy right operand, and the conditional each selects.
 - [FAST loop construction](../edag/from_fast/loops.md)
   — explicit-loop helper construction and graph round-trip rules.
 - [Operand classification ownership](../edag/todo/operand-classification-owner.md)

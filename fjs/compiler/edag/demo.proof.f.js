@@ -159,8 +159,7 @@ export const proof = {
          * `a * 3`, and once as `m && a`'s right operand — so one node
          * carries three solid lines and one broken, each from a port of its
          * own. A mark on the box could not have said which of the four was
-         * conditional. The selected-left arm returns the established test;
-         * the function's body has its own broken line.
+         * conditional. The function's body has its own broken line.
          */
         // The initial source has two edges that skip ranks — the array's
         // `0` and `1`, reaching `+` past the row `*` sits in — and neither
@@ -170,20 +169,20 @@ export const proof = {
         },
         lazyEdgeInTheInitialSource: () => {
             const html = htmlToString(demo.view(demo.init))
-            assertEq(lazyPositions(html), 3)
+            assertEq(lazyPositions(html), 2)
         },
         /**
          * Every lazy position, through the parser rather than by hand —
          * which the compiler accepts since Stage B landed.
          */
         lazyThroughTheParser: () => {
-            // Each function contributes its lazy body edge. Logical results add
-            // both conditional arms; nullishness also tests undefined lazily.
+            // Each function contributes its lazy body edge. A logical
+            // operator adds its right operand.
             const of = /** @type {(src: string) => number} */(src =>
                 lazyPositions(htmlToString(demo.view(src))) - 1)
-            assertEq(of('export default (...a) => a[0] && a[1];'), 2)
-            assertEq(of('export default (...a) => a[0] || a[1];'), 2)
-            assertEq(of('export default (...a) => a[0] ?? a[1];'), 4)
+            assertEq(of('export default (...a) => a[0] && a[1];'), 1)
+            assertEq(of('export default (...a) => a[0] || a[1];'), 1)
+            assertEq(of('export default (...a) => a[0] ?? a[1];'), 1)
             // Both arms of a conditional, and neither its condition.
             assertEq(of('export default (...a) => a[0] ? a[1] : a[2];'), 2)
             // An eager operator marks nothing.

@@ -141,15 +141,16 @@ stands in either bare, its body ending where `:` cannot continue it —
 `0 ? 2 : () => 3 ? 4 : 5` is `0 ? 2 : () => (3 ? 4 : 5)`.
 
 Unary `-` folds over an operand that lowers to a number or a `bigint`, exact
-and total arithmetic ([numbers](../values/numbers/README.md)). AST-to-FAST lowering
-establishes the left operand of `&&`, `||` and `??` once in its original
-region, then uses conditionals. For a binding `t` of that value, `t && b`
-becomes `t ? b : t`, `t || b` becomes `t ? t : b`, and `t ?? b` becomes
+and total arithmetic ([numbers](../values/numbers/README.md)). `&&`, `||` and
+`??` reach EDAG as nodes of their own, their right operand lazy
+([logical operators](../../fjs/edag/README.md#logical-operators)). Where a
+pass needs that operand as a region of its own, it establishes the left
+operand once in a binding `t` and uses the conditional the operator selects
+with: `t && b` is `t ? b : t`, `t || b` is `t ? t : b`, and `t ?? b` is
 `(t === null ? true : t === undefined) ? b : t`. The `undefined` is the
 primitive value even when source code shadows its name. Every occurrence of
-`t` shares the same established value; the selected arm alone runs.
-Canonical EDAG has no logical-operator tags. Other operators reach EDAG as
-nodes, over numbers too (`1 + 2`, `~1`). `+` would need `ToPrimitive` to
+`t` shares the same established value; the selected arm alone runs. Other
+operators reach EDAG as nodes, over numbers too (`1 + 2`, `~1`). `+` would need `ToPrimitive` to
 decide number or string, and folding the rest while leaving `+` a node would
 draw an inconsistent line: fold what is exact, and leave what needs an
 assumption to the readers that want a value. Of the other outputs
@@ -161,7 +162,8 @@ check whether the selected result belongs to their data format. The
 FunctionalScript writer, the `.js` output, spells canonical operators, with
 the parentheses its precedence and associativity ask for and no more —
 `1 + 2 * 3` and `(1 + 2) * 3` come back as written, less the spaces, and
-`(1 + 2) + 3` as `1+2+3`; logical source operators return as conditionals; a prefix
+`(1 + 2) + 3` as `1+2+3`; logical source operators return as themselves and
+a conditional as a conditional, `a ? a : b` included; a prefix
 or a negative number on the left of `**` is grouped, `(-2)**2`; a `-`
 before a text opening with `-` takes a space, `1- -2`; a function under an
 operator, and an operator's text under an access, stand in a group,
