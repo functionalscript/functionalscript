@@ -345,11 +345,13 @@ value to a host one, becomes the identity on data.
     host values, each answer written out with `toEdag` and compared with
     what the present dispatcher is proved to answer; that copy goes when
     the present dispatcher does;
-  - [ ] `memo`, `amnesia`, precomputation and the module loader. The
-    methods' proofs call fixture functions: of the bodies the generated
-    runtime holds, the dispatcher's proof runs `map` and the statics, and
-    `concat`, `reduce` and `reduceRight` are proved on host values with
-    the interpreters.
+  - [x] `amnesia` ([`../host/amnesia`](../host/amnesia/module.f.js)),
+    proved with the cases of [`../amnesia`](../amnesia/proof.f.js) over
+    host values;
+  - [ ] `memo`, precomputation and the module loader. The methods' proofs
+    call fixture functions: of the bodies the generated runtime holds, the
+    dispatcher's proof runs `map` and the statics, and `concat`, `reduce`
+    and `reduceRight` are still to be proved on host values.
 - [ ] Check the host interpreters against the present ones on the programs
   the proofs already run: each answer written out with `toEdag` and
   compared. This check exists only while both stacks do, and is the reason
