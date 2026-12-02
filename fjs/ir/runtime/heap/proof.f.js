@@ -57,8 +57,8 @@ export const proof = {
             }
         }
         // `alloc` answers a new owner's address, which only a seal takes, and nothing else counts on bits
-        assertEq(countsOf(iface), 'alloc: new, dup: -, drop: -, free: -')
-        assertEq(countsOf(debugIface), 'alloc: new, dup: -, drop: -, free: -, live: -, type_of: -')
+        assertEq(countsOf(iface), 'alloc: new, dup: -, drop: -, free: -, root: -, park: -, unroot: -, enter: -, leave: -, note_throw: -, recover: -')
+        assertEq(countsOf(debugIface), 'alloc: new, dup: -, drop: -, free: -, root: -, park: -, unroot: -, enter: -, leave: -, note_throw: -, recover: -, live: -, type_of: -')
         const [, live] = assertNotNullish(debugIface.functions.find(([k]) => k === 'live'))
         assertEq(live.params.length === 0 && equal(live.result, u(32)), true)
         const [, typeOf] = assertNotNullish(debugIface.functions.find(([k]) => k === 'type_of'))
@@ -68,8 +68,8 @@ export const proof = {
     effect: () => {
         /** @type {(m: Module) => string} */
         const fails = m => assertOk(check(m)).functions.map(([k, { fails }]) => `${k}: ${fails}`).join(', ')
-        assertEq(fails(module), 'place: false, alloc: false, grown: false, taken: false, dup: false, drop: false, free: false')
-        assertEq(fails(counted), 'place: false, alloc: false, grown: false, taken: false, paged: false, dup: false, drop: false, free: false, live: false, type_of: false')
+        assertEq(fails(module), 'place: false, alloc: false, grown: false, taken: false, dup: false, drop: false, free: false, root: false, park: false, unroot: false, enter: false, leave: false, note_throw: false, recover: false')
+        assertEq(fails(counted), 'place: false, alloc: false, grown: false, taken: false, paged: false, dup: false, drop: false, free: false, root: false, park: false, unroot: false, enter: false, leave: false, note_throw: false, recover: false, live: false, type_of: false')
     },
     // The release fast path lives in `place`: it loads the pointer, moves it past the rounded size where the region
     // holds it, and answers where it was. `alloc` is a thin wrapper that calls `place`.
