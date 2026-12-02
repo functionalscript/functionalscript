@@ -1,19 +1,19 @@
 /**
- * Logical source sugar preserves exact operand values, identities and regions.
+ * Logical operators keep exact operand values, identities and regions from
+ * source through normalized FAST to the graph, where each is its own node.
  *
- * @import { Exp } from '../../../../edag/types.ts'
- * @import { Block, Function as FastFunction, Value } from '../../types.ts'
- * @import { LogicalTag, SourceValue } from '../source.ts'
+ * @import { Exp, LogicalId } from '../../../edag/types.ts'
+ * @import { Block, Function as FastFunction, Value } from '../types.ts'
+ * @import { SourceValue } from './source.ts'
  */
 
-import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../../asserts/module.f.js'
-import { analysis } from '../../../../edag/analysis/module.f.js'
-import { fromFast } from '../../../../edag/from_fast/module.f.js'
-import { memo } from '../../../../edag/memo/module.f.js'
-import { toData } from '../../../../edag/value/to_unknown/module.f.js'
-import { parse } from '../../../../compiler/source/module.f.js'
-import { normalize } from '../module.f.js'
-import { logicalValue } from './module.f.js'
+import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
+import { analysis } from '../../../edag/analysis/module.f.js'
+import { fromFast } from '../../../edag/from_fast/module.f.js'
+import { memo } from '../../../edag/memo/module.f.js'
+import { toData } from '../../../edag/value/to_unknown/module.f.js'
+import { parse } from '../../../compiler/source/module.f.js'
+import { normalize } from './module.f.js'
 
 /** @type {(value: Value) => Block} */
 const yielded = value => ({ statements: [], exit: ['yield', [value]] })
@@ -39,7 +39,7 @@ const defaultGraph = source => {
     return member[2]
 }
 
-const tags = /** @type {readonly LogicalTag[]} */ (['&&', '||', '??'])
+const tags = /** @type {readonly LogicalId[]} */ (['&&', '||', '??'])
 
 export const proof = {
     exactPrimitiveValues: () => {
@@ -47,12 +47,12 @@ export const proof = {
         for (const tag of tags) {
             for (const left of values) {
                 const expected = tag === '&&' ? left && 37 : tag === '||' ? left || 37 : left ?? 37
-                const actual = assertOk(toData(assertOk(evaluated(fromFast(yielded(logicalValue(tag, left, 37, 0)))))))
+                const actual = assertOk(toData(assertOk(evaluated(fromFast(yielded([tag, left, 37]))))))
                 assert(Object.is(actual, expected), [tag, left, actual, expected])
             }
             for (const right of values) {
                 const left = tag === '&&' ? true : tag === '||' ? false : null
-                const actual = assertOk(toData(assertOk(evaluated(fromFast(yielded(logicalValue(tag, left, right, 0)))))))
+                const actual = assertOk(toData(assertOk(evaluated(fromFast(yielded([tag, left, right]))))))
                 assert(Object.is(actual, right), [tag, right, actual])
             }
         }
@@ -66,58 +66,29 @@ export const proof = {
             }
         }
     },
-    immutableLeftIdentity: () => {
-        const read = /** @type {const} */ (['ref', 7])
-        const reused = logicalValue('||', read, 2, 0)
-        assert(reused instanceof Array && reused[0] === 'if')
-        assertEq(reused[1], read)
-        assert(reused[2].exit[0] === 'yield')
-        assertEq(reused[2].exit[1][0], read)
-        const left = /** @type {Value} */ (['array', []])
-        const expanded = logicalValue('||', left, 2, 0)
-        assert(expanded instanceof Array && expanded[0] === 'block')
-        const definition = expanded[1].statements[0]
-        assert(definition[0] === 'define')
-        assertEq(definition[2], left)
-        assertEq(definition[3], 'required')
-        assert(expanded[1].exit[0] === 'yield')
-        const choice = expanded[1].exit[1][0]
-        assert(choice instanceof Array && choice[0] === 'if' && choice[1] instanceof Array && choice[1][0] === 'ref')
-        assertEq(choice[1][1], definition[1])
-        // the name is the binding the caller gives
-        assertEq(definition[1], 0)
-        const another = logicalValue('||', left, 2, 5)
-        assert(another instanceof Array && another[0] === 'block' && another[1].statements[0][0] === 'define')
-        assertEq(another[1].statements[0][1], 5)
-        const beside = logicalValue('||', ['array', [read]], 2, 0)
-        const besideResult = assertOk(evaluated(fromFast(yielded(beside), [[read[1], 7]])))
-        assertStructurallySame(assertOk(toData(besideResult)), [7])
+    // The left operand is the node's own, established once, named or not.
+    leftOperandNode: () => {
         for (const expression of ['(x=>[])(1)', '[]', '({value:1})', '(()=>1)']) {
             for (const tag of tags) {
                 const graph = defaultGraph(`(${expression}) ${tag} 2`)
-                assert(graph instanceof Array && graph[0] === '?:')
-                if (tag === '??') {
-                    const predicate = graph[1]
-                    assert(predicate instanceof Array && predicate[0] === '?:')
-                    const first = predicate[1]
-                    const second = predicate[3]
-                    assert(first instanceof Array && first[0] === '===' && second instanceof Array && second[0] === '===')
-                    assertEq(first[1], graph[3])
-                    assertEq(second[1], graph[3])
-                } else { assertEq(graph[1], graph[Number(tag === '||' ? 2 : 3)]) }
+                assert(graph instanceof Array && graph[0] === tag)
+                assert(graph[1] instanceof Array)
+                assertEq(graph[2], 2)
             }
         }
+        const read = /** @type {const} */ (['ref', 7])
+        const besideResult = assertOk(evaluated(fromFast(yielded(['||', ['array', [read]], 2]), [[read[1], 7]])))
+        assertStructurallySame(assertOk(toData(besideResult)), [7])
     },
     returnedReferenceIdentity: () => {
         const target = /** @type {const} */ ({ kind: 'function', index: 0 })
         const fn = /** @type {FastFunction} */ ({ target, parameters: [], rest: null, self: null, captures: [], body: { statements: [], exit: ['return', target, 1] } })
         const values = /** @type {readonly Value[]} */ ([['array', []], ['object', [[':', 'value', 1]]], ['function', fn]])
         for (const left of values) {
-            for (const tag of ['||', '??']) {
+            for (const tag of /** @type {readonly LogicalId[]} */ (['||', '??'])) {
                 const binding = 0
                 const read = /** @type {const} */ (['ref', binding])
-                const selected = logicalValue(/** @type {LogicalTag} */ (tag), read, 2, 0)
-                const graph = fromFast({ statements: [['define', binding, left, 'required']], exit: ['yield', [['array', [read, selected]]]] })
+                const graph = fromFast({ statements: [['define', binding, left, 'required']], exit: ['yield', [['array', [read, [tag, read, 2]]]]] })
                 const result = assertOk(evaluated(graph))
                 assert(result instanceof Array && result[0] === '[]')
                 assertEq(result[1][0], result[1][1])
@@ -145,15 +116,25 @@ export const proof = {
         assertStructurallySame(sourceData('const value=9;export default ((value=3)=>value||2)(0);'), { default: 2 })
         assertStructurallySame(sourceData('export default (([value],other=null,...rest)=>[value||other,other??rest.length])([0],undefined,4);'), { default: [null, 1] })
     },
+    // A right operand that writes a source binding joins both versions: the
+    // skipped one keeps the binding as it was, the selected one writes it.
+    changedRightOperand: () => {
+        /** @type {(left: string, tag: LogicalId) => unknown} */
+        const run = (left, tag) => sourceData(`export default (()=>{let x=0;const y=${left} ${tag} (()=>{x=2;return 3;})();return [x,y];})();`)
+        assertStructurallySame(run('1', '&&'), { default: [2, 3] })
+        assertStructurallySame(run('0', '&&'), { default: [0, 0] })
+        assertStructurallySame(run('1', '||'), { default: [0, 1] })
+        assertStructurallySame(run('0', '||'), { default: [2, 3] })
+        assertStructurallySame(run('null', '??'), { default: [2, 3] })
+        assertStructurallySame(run('0', '??'), { default: [0, 0] })
+    },
+    logicalAssignments: () => {
+        assertStructurallySame(sourceData('export default (()=>{let a=0;let b=1;let c=null;a||=2;b&&=3;c??=4;return [a,b,c];})();'), { default: [2, 3, 4] })
+        assertStructurallySame(sourceData('export default (()=>{let a=1;let b=0;let c=0;a||=null.x;b&&=null.x;c??=null.x;return [a,b,c];})();'), { default: [1, 0, 0] })
+        assertStructurallySame(sourceData('export default (()=>{let x=0;let a=0;a||=(()=>{x=5;return 6;})();return [x,a];})();'), { default: [5, 6] })
+        assertStructurallySame(sourceData('export default (()=>{let x=0;let c=1;c??=(()=>{x=5;return 6;})();return [x,c];})();'), { default: [0, 1] })
+    },
     primitiveUndefinedHygiene: () => {
-        const binding = 0
-        const selected = logicalValue('??', ['ref', binding], 2, binding + 1)
-        assert(selected instanceof Array && selected[0] === 'if')
-        const condition = selected[1]
-        assert(condition instanceof Array && condition[0] === 'if' && condition[3].exit[0] === 'yield')
-        const comparison = condition[3].exit[1][0]
-        assert(comparison instanceof Array && comparison[0] === '===')
-        assertEq(comparison[2], undefined)
         assertError(parse('')('const undefined=1;export default null??undefined;'))
         for (const source of ['1 ?? 2 || 3', '1 && 2 ?? 3', '1 || 2 ?? 3']) { assertError(parse('')(`export default ${source};`)) }
     },
@@ -169,17 +150,8 @@ export const proof = {
             assert(block.exit[0] === 'yield')
             let normalized = block.exit[1][0]
             let count = 0
-            while (normalized instanceof Array && normalized[0] === 'block') {
-                const definition = normalized[1].statements[0]
-                assert(definition[0] === 'define')
-                if (direction === 'left') { normalized = definition[2] }
-                else {
-                    const exit = normalized[1].exit
-                    assert(exit[0] === 'yield')
-                    const choice = exit[1][0]
-                    assert(choice instanceof Array && choice[0] === 'if' && choice[2].exit[0] === 'yield')
-                    normalized = choice[2].exit[1][0]
-                }
+            while (normalized instanceof Array && (normalized[0] === '&&' || normalized[0] === '??')) {
+                normalized = direction === 'left' ? normalized[1] : normalized[2]
                 count += 1
             }
             assertEq(count, 20_000)
@@ -187,10 +159,9 @@ export const proof = {
             let graph = fromFast(block)
             let graphCount = 0
             while (graph instanceof Array) {
-                assertEq(graph[0], '?:')
-                const choice = /** @type {readonly ['?:', Exp, Exp, Exp]} */ (graph)
-                if (direction === 'left') { assertEq(choice[1], choice[3]); graph = choice[1] }
-                else { graph = choice[2] }
+                assertEq(graph[0], direction === 'left' ? '&&' : '??')
+                const node = /** @type {readonly [LogicalId, Exp, Exp]} */ (graph)
+                graph = direction === 'left' ? node[1] : node[2]
                 graphCount += 1
             }
             assertEq(graphCount, 20_000)

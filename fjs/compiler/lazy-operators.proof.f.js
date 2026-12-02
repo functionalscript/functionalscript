@@ -1,4 +1,4 @@
-/** Source `||` and `&&` are written as themselves and read back as the graph they were written from. */
+/** Source `&&`, `||` and `??` are written as themselves and read back as the graph they were written from. */
 
 import { assertEq } from '../asserts/module.f.js'
 import { fjsRoundTrip } from './proof.f.js'
@@ -46,20 +46,20 @@ export const proof = /** @type {const} */ ({
         ['export default (...a) => a[0]() ?? a[1]() | a[2]();', '(...$0)=>$0[0]()??$0[1]()|$0[2]()'],
         ['export default (...a) => (a[0]() ?? a[1]()) | a[2]();', '(...$0)=>($0[0]()??$0[1]())|$0[2]()'],
     ]),
-    // A choice written out on a name is the graph its operator is, and
-    // comes back as the operator; one on two calls that are alike is not.
-    sameName: () => roundTrips([
-        ['export default (x, y) => x ? x : y;', '($0,$1)=>$0||$1'],
-        ['export default (x, y) => x ? y : x;', '($0,$1)=>$0&&$1'],
-        ['export default (x, y) => (x === null ? true : x === undefined) ? y : x;', '($0,$1)=>$0??$1'],
+    // A conditional is written as itself, even one that selects as an
+    // operator would: no pass recognizes one as an operator.
+    conditionalsStayConditionals: () => roundTrips([
+        ['export default (x, y) => x ? x : y;', '($0,$1)=>$0?$0:$1'],
+        ['export default (x, y) => x ? y : x;', '($0,$1)=>$0?$1:$0'],
+        ['export default (x, y) => (x === null ? true : x === undefined) ? y : x;', '($0,$1)=>($0===null?true:$0===undefined)?$1:$0'],
         ['export default (...a) => a[0]() ? a[0]() : a[1]();', '(...$0)=>$0[0]()?$0[0]():$0[1]()'],
     ]),
-    // A left value keeps its name where it is read again, where a block
-    // that is a statement stands beside it, and where anything is
-    // evaluated between it and its choice; past a name nothing is.
+    // A left value keeps its name where it is read again; an operator
+    // stands where the source wrote it, a right operand with statements
+    // of its own included.
     evaluationOrder: () => roundTrips([
         ['export default (...a) => { const t = a[0](); return [t || a[1](), t]; };', '(...$0)=>{const $1=$0[0]();return [$1||$0[1](),$1];}'],
-        ['export default (...a) => a[0]() || (() => { const s = [a[1]()]; return [s, s]; })();', '(...$0)=>{const $1=$0[0]();if($1){return $1;}else{const $2=[$0[1]()];return [$2,$2];}}'],
+        ['export default (...a) => a[0]() || (() => { const s = [a[1]()]; return [s, s]; })();', '(...$0)=>$0[0]()||(()=>{const $1=[$0[1]()];return [$1,$1];})()'],
         ['export default (...a) => { const t = a[0](); return [a[1](), t || 2]; };', '(...$0)=>{const $1=$0[0]();return [$0[1](),$1||2];}'],
         ['export default (...a) => { const t = a[0](); return a[1].x + (t || 2); };', '(...$0)=>{const $1=$0[0]();return $0[1].x+($1||2);}'],
         ['export default (...a) => [a[0]() || a[1](), a[2]() ?? 1];', '(...$0)=>[$0[0]()||$0[1](),$0[2]()??1]'],

@@ -6,11 +6,10 @@ value output, code-only function text and Rust output use this same conversion.
 Serializers receive prepared instructions and allocate lexical names; they do
 not inspect EDAG reachability, choose value owners or reconstruct recursion.
 `fromAnalysis` accepts a trusted table, including explicit fragment bindings;
-`toFast` is the checked graph boundary. Canonical graphs contain conditionals
-rather than logical/nullish tags. Source `&&`, `||` and `??` are lowered by
-AST-to-FAST sugar before graph construction; old tagged graphs are rejected at
-checked admission. Output conversion does not carry a compatibility rewrite or
-a second logical-lowering algorithm.
+`toFast` is the checked graph boundary. A logical node, `&&`, `||` or `??`,
+converts to the FAST operator of the same tag, its right operand a lazy
+region as a conditional's arms are
+([logical operators](../README.md#logical-operators)).
 
 Conversion runs one work thunk at a time. Each step returns the next thunk;
 the final continuation returns the completed root block directly. This keeps
@@ -149,6 +148,7 @@ evaluation and its use, not globally to an EDAG node:
 | --- | --- |
 | Direct call of the current invocation's resolved self | That call. |
 | Conditional | Its selected result arm, not its test. |
+| `&&`, `\|\|`, `??` | Its right operand, not its left: the operator is the conditional it selects with. |
 | Sequence/comma | Its final operand, after earlier required work. |
 | Other expression | No candidate established by these rules. |
 
