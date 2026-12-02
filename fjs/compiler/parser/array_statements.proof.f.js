@@ -8,8 +8,8 @@ import { parseFromTokens } from './module.f.js'
 import { _evaluate, stringifyModule, tokenizeString } from './proof.f.js'
 import { unresolved } from '../edag/module.f.js'
 import { analysis } from '../../edag/analysis/module.f.js'
-import { memo } from '../../edag/memo/module.f.js'
-import { toData } from '../../edag/value/to_unknown/module.f.js'
+import { memo } from '../../edag/host/memo/module.f.js'
+import { toData } from '../../edag/host/module.f.js'
 
 /** @type {(source: string) => Module} */
 const written = source => assertOk(parseSyntax(tokenizeString(source)))
