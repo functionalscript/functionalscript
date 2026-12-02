@@ -296,6 +296,11 @@ export const linkString = stringModule => program => {
 /** The name of a Heap function or constant in a program that links it: `heap.alloc`. @type {(name: string) => string} */
 export const linkedHeapName = name => `heap.${name}`
 
+const heapHostNames = /** @type {const} */ (['enter', 'leave', 'note_throw', 'recover', 'root', 'park', 'unroot'])
+
+/** Heap exports supplied by the linker for host coordination. */
+export const linkedHeapHostNames = heapHostNames.map(linkedHeapName)
+
 /**
  * A program that links a Heap arena
  * ([crossing.md](../../../../doc/sasha-gil/ir/crossing.md) H3d): drops the
@@ -354,7 +359,9 @@ export const linkHeap = heapModule => program => {
     const m = merged({
         prefix: linkedHeapName,
         redirect: module => module === 'Heap',
-        roots: [],
+        // Host brackets call these beside NaNVM enter/leave/recover; keep
+        // them even when the program body never names Heap.root/enter.
+        roots: heapHostNames,
     })(heapModule, program)
     if (m[0] === 'error') { return m }
     // The Heap interface's alloc counts new; the arena bodies do not carry that
@@ -369,12 +376,17 @@ export const linkHeap = heapModule => program => {
         : m[1].functions.map(([k, f]) => k === alloc
             ? /** @type {const} */ ([k, { ...f, counts: /** @type {const} */ ('new') }])
             : /** @type {const} */ ([k, f]))
+    // Host `irHeap` brackets need WASM exports, not only merged bodies: keep
+    // enter/leave/recover (and the bit-level root ops) on the instance.
+    const hostHeap = linkedHeapHostNames
+        .filter(name => functions.find(([k]) => k === name) !== undefined
+            && !program.exports.includes(name))
     return ok({
         imports,
         defines: /** @type {NonNullable<Module['defines']>} */ (program.defines),
         ...m[1],
         functions,
-        exports: program.exports,
+        exports: [...program.exports, ...hostHeap],
     })
 }
 

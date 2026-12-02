@@ -1,19 +1,21 @@
 /**
  * Proofs of the arena's model: the pointer moves by sizes rounded to 8, a
  * full region grows the memory by 16 pages or by the request, new pages
- * extend the region where they follow it and start one elsewhere, and the
- * arena runs out of memory where the host refuses or past `0xFFFF_0000`.
- * The debug arena keeps 16 bytes before each block and counts in a map
- * from offset to block, and refuses what its WASM traps on; its `init`
- * takes five pages, and each of its regions is new and ends where the
- * bitmaps in its tail start.
+ * extend the region where they follow it and start one elsewhere (blocks
+ * at `at+0x10`), and the arena runs out of memory where the host refuses
+ * or past `0xFFFF_0000`. The debug arena keeps 16 bytes before each block
+ * and counts in a map from offset to block; its `init` takes six pages.
+ * H4a adds depth/pending and a bit-level root table.
  *
  * @import { Arena, Counted } from './types.ts'
  */
 
 import { assert, assertEq, assertNotNullish } from '../../../../asserts/module.f.js'
-import { setReplace } from '../../../../types/ordered_map/module.f.js'
-import { alloc, allocCounted, block, drop, dup, free, other, round, start, startCounted, typeOf } from './module.f.js'
+import { at, setReplace } from '../../../../types/ordered_map/module.f.js'
+import {
+    alloc, allocCounted, block, drop, dup, enter, free, leave, noteThrow, other, park, recover, root, round,
+    start, startCounted, typeOf, unroot,
+} from './module.f.js'
 
 /** The arena and the address of a block that fits. @type {(a: Arena, n: number) => readonly [Arena, number]} */
 const allocated = (a, n) => assertNotNullish(alloc(a, n))
@@ -31,85 +33,66 @@ export const proof = {
     round: () => {
         assertEq([0, 1, 7, 8, 9, 0xFFFF_FFF1, 0xFFFF_FFF8].map(round).join(), '8,8,8,8,16,4294967288,4294967288')
     },
-    // `init` takes the next page: the state words, then the first region's blocks from 16 bytes in.
     start: () => {
         const a = assertNotNullish(start(1, 0x1_0000))
-        assertEq(`${a.pages} ${a.state} ${a.top} ${a.end}`, '2 65536 65552 131072')
-        // a host that lets the memory grow no more, and a memory whose next page is the last, give no arena
+        assertEq(`${a.pages} ${a.state} ${a.top} ${a.end}`, '3 65536 65552 131072')
+        assertEq(`${a.depth} ${a.pending} ${a.admits} ${a.marks.length} ${a.rootsFree} ${a.rootsLive}`, '0 false 0 0 0 0')
         assertEq(start(1, 1), null)
-        assertEq(start(0xFFFF, 0x1_0000), null)
-        assertEq(assertNotNullish(start(0xFFFE, 0x1_0000)).state, 0xFFFE_0000)
+        assertEq(start(0xFFFE, 0x1_0000), null)
+        assertEq(assertNotNullish(start(0xFFFD, 0x1_0000)).state, 0xFFFD_0000)
     },
-    // A block is its size rounded up to 8, at the pointer, which moves past it. A block of 0 bytes takes 8 too, so
-    // that it has an address of its own.
     alloc: () => {
         const a = assertNotNullish(start(1, 0x1_0000))
         const [b, p] = allocated(a, 5)
         const [c, q] = allocated(b, 0)
         const [d, r] = allocated(c, 16)
         assertEq(`${p} ${q} ${r} ${d.top}`, '65552 65560 65568 65584')
-        // the rest of the region holds exactly one more block that ends at its end
         const [e, s] = allocated(d, d.end - d.top)
-        assertEq(`${s} ${e.top === e.end} ${e.pages}`, '65584 true 2')
+        assertEq(`${s} ${e.top === e.end} ${e.pages}`, '65584 true 3')
     },
-    // A full region grows the memory by 16 pages, or by the pages for the bytes past its end where that is more,
-    // and new pages that follow the region extend it.
     grown: () => {
         const a = assertNotNullish(start(1, 0x1_0000))
         const [b, p] = allocated(a, 0x1_0000)
-        assertEq(`${p} ${b.pages} ${b.end} ${b.top}`, '65552 18 1179648 131088')
+        assertEq(`${p} ${b.pages} ${b.end} ${b.top}`, '196624 19 1245184 262160')
         const [c, q] = allocated(b, 0x20_0000)
-        assertEq(`${q} ${c.pages} ${c.end}`, '131088 35 2293760')
+        assertEq(`${q} ${c.pages} ${c.end}`, '262160 37 2424832')
     },
-    // Where 16 pages would end past the last page, a full region grows by the request alone: after `init` on
-    // 65,519 pages, a block of 8 bytes past a full region takes one page, which ends at 65,521.
     nearLastPage: () => {
-        const a = assertNotNullish(start(65_519, 0x1_0000))
+        const a = assertNotNullish(start(65_518, 0x1_0000))
         const [b, p] = allocated(a, 0xFFF0)
         const [c, q] = allocated(b, 8)
-        assertEq(`${q - p} ${c.pages} ${c.end / 0x1_0000} ${c.top - q}`, '65520 65521 65521 8')
+        assertEq(`${q - p} ${c.pages} ${c.end / 0x1_0000} ${c.top - q}`, '131072 65521 65521 8')
     },
-    // A region that ends where the memory does counts its tail: on a memory that may grow to 3 pages, a block of
-    // 0x1_0008 bytes after `init` runs 24 bytes past the region, so one page holds it where 16 are refused.
     tail: () => {
-        const [b, p] = allocated(assertNotNullish(start(1, 3)), 0x1_0008)
-        assertEq(`${p} ${b.pages} ${b.top} ${b.end}`, '65552 3 131096 196608')
+        const [b, p] = allocated(assertNotNullish(start(1, 5)), 0x1_0008)
+        assertEq(`${p} ${b.pages} ${b.top} ${b.end}`, '196624 5 262168 327680')
     },
-    // Pages that another allocator took first leave the region's tail, and the block starts a new region.
     elsewhere: () => {
         const a = other(assertNotNullish(start(1, 0x1_0000)), 3)
-        assertEq(a.pages, 5)
+        assertEq(a.pages, 6)
         const [b, p] = allocated(a, 0x1_0000)
-        assertEq(`${p} ${b.top} ${b.end} ${b.pages}`, '327680 393216 1376256 21')
-        // a host that refuses leaves the memory as it was
-        assertEq(other(b, 0x1_0000).pages, 21)
+        assertEq(`${p} ${b.top} ${b.end} ${b.pages}`, '393232 458768 1441792 22')
+        assertEq(other(b, 0x1_0000).pages, 22)
     },
-    // Where the host refuses 16 pages, the request alone may still fit; where it refuses that too, or the pages
-    // reach past the last, the arena is out of memory.
     refused: () => {
-        const a = assertNotNullish(start(1, 4))
+        const a = assertNotNullish(start(1, 5))
         const [b, p] = allocated(a, 0x1_0000)
-        assertEq(`${p} ${b.pages} ${b.end}`, '65552 3 196608')
+        assertEq(`${p} ${b.pages} ${b.end}`, '196624 5 327680')
         assertEq(alloc(b, 0x4_0000), null)
-        const last = assertNotNullish(start(0xFFFD, 0x1_0000))
+        const last = assertNotNullish(start(0xFFFC, 0x1_0000))
         assertEq(alloc(last, 0x2_0000), null)
-        assertEq(assertNotNullish(alloc(last, 0x1_0000))[0].end, 0xFFFF_0000)
-        assert(alloc(last, 0x8000) !== null)
-        const full = assertNotNullish(start(0xFFFE, 0x1_0000))
+        assertEq(alloc(last, 0x1_0000), null)
+        assert(alloc(assertNotNullish(start(0xFFFB, 0x1_0000)), 0x8000) !== null)
+        const full = assertNotNullish(start(0xFFFD, 0x1_0000))
         assertEq(alloc(full, 0x1_0000), null)
     },
-    // The debug arena's `init` takes five pages, the state's and four of directory, and its first region ends where
-    // the state page's bitmap starts, a KiB before the page's end.
     countedStart: () => {
         const c = assertNotNullish(startCounted(1, 0x1_0000))
-        assertEq(`${c.arena.pages} ${c.arena.state} ${c.arena.top} ${c.arena.end}`, '6 65536 65552 130048')
-        // five pages that the host does not let the memory grow by, or that reach past the last page, give no arena
-        assertEq(`${startCounted(1, 5)} ${startCounted(0xFFFB, 0x1_0000)}`, 'null null')
-        assertEq(assertNotNullish(startCounted(1, 6)).arena.pages, 6)
-        assertEq(assertNotNullish(startCounted(0xFFFA, 0x1_0000)).arena.state, 0xFFFA_0000)
+        assertEq(`${c.arena.pages} ${c.arena.state} ${c.arena.top} ${c.arena.end}`, '7 65536 65552 130048')
+        assertEq(`${startCounted(1, 5)} ${startCounted(0xFFFA, 0x1_0000)}`, 'null null')
+        assertEq(assertNotNullish(startCounted(1, 7)).arena.pages, 7)
+        assertEq(assertNotNullish(startCounted(0xFFF9, 0x1_0000)).arena.state, 0xFFF9_0000)
     },
-    // The debug arena's first block starts 32 bytes into the state's page, after its size word and header, and the
-    // pointer moves past both and the rounded size, 8 for a block of 0 bytes.
     counted: () => {
         const c = assertNotNullish(startCounted(1, 0x1_0000))
         assertEq(`${c.live} ${c.arena.top}`, '0 65552')
@@ -119,50 +102,183 @@ export const proof = {
         assertEq(`${shown(e, p)}, ${shown(e, q)}, ${shown(e, p + 8)}`, '5 7 1 false, 0 9 1 false, none')
         assertEq(startCounted(1, 1), null)
     },
-    // dup adds 1, drop takes 1 and answers whether the count reached 0, and only a block at 0 takes a free, once.
     counts: () => {
         const [c, p] = counted(assertNotNullish(startCounted(1, 0x1_0000)), 3, 8)
         const [d, first] = assertNotNullish(drop(assertNotNullish(dup(c, p)), p))
         const [e, last] = assertNotNullish(drop(d, p))
         assertEq(`${shown(d, p)}, ${first}, ${shown(e, p)}, ${last}, ${d.live} ${e.live}`, '8 3 1 false, false, 8 3 0 false, true, 1 0')
         assertEq(shown(assertNotNullish(free(e, p)), p), '8 3 0 true')
-        // a count of 0 takes no dup and no drop, a count above 0 no free, and a freed block no second free
         assertEq(`${dup(e, p)} ${drop(e, p)} ${free(c, p)} ${free(assertNotNullish(free(e, p)), p)}`, 'null null null null')
-        // nor does an address that no block has
         assertEq(`${dup(c, p + 8)} ${drop(c, p - 16)} ${free(e, 0)}`, 'null null null')
-        // a count of 0xFFFF_FFFF takes no dup, as the arena traps on a count past 32 bits, but takes a drop
         const top = { ...c, blocks: setReplace(`${p}`)({ n: 8, t: 3, count: 0xFFFF_FFFF, freed: false })(c.blocks) }
         assertEq(dup(top, p), null)
         assertEq(shown(assertNotNullish(dup(assertNotNullish(drop(top, p))[0], p)), p), '8 3 4294967295 false')
     },
-    // A block's type is told while its count is above 0, and neither at 0 nor at an address that no block has.
     typeOf: () => {
         const [c, p] = counted(assertNotNullish(startCounted(1, 0x1_0000)), 0x40, 8)
         const [e] = assertNotNullish(drop(c, p))
         assertEq(`${typeOf(c, p)} ${typeOf(assertNotNullish(dup(c, p)), p)} ${typeOf(e, p)} ${typeOf(c, p + 8)}`, '64 64 null null')
     },
-    // A block's 16 bytes count toward the region: a full region grows for a block of none, past the directory's
-    // pages, and a request that with them needs more pages than any region holds is out of memory.
     headers: () => {
         const c = assertNotNullish(startCounted(1, 0x1_0000))
         const [d] = counted(c, 0, c.arena.end - c.arena.top - 16)
         assertEq(d.arena.top, d.arena.end)
         const [e, q] = counted(d, 0, 0)
-        assertEq(`${q} ${e.arena.pages} ${e.arena.end}`, '393232 22 1425408')
+        assertEq(`${q} ${e.arena.pages} ${e.arena.end}`, '458784 23 1490944')
         assertEq(allocCounted(c, 0, 0xFFFF_FFF8), null)
         assertEq(alloc(assertNotNullish(start(1, 0x1_0000)), 0xFFFF_FFF8), null)
     },
-    // A debug region takes a page more for each 32 that its block needs, for the bitmaps in its tail, ends where
-    // they start, and is always new, though its pages follow the last region's.
     countedRegions: () => {
         const c = assertNotNullish(startCounted(1, 0x1_0000))
-        // 2 MiB and 16 bytes take 33 pages, and their bitmaps 2 more
         const [d, p] = counted(c, 0, 0x20_0000)
-        assertEq(`${p} ${d.arena.pages} ${d.arena.end} ${d.arena.end - p >= 0x20_0000}`, '393232 41 2651136 true')
+        assertEq(`${p} ${d.arena.pages} ${d.arena.end} ${d.arena.end - p >= 0x20_0000}`, '458784 42 2716672 true')
         const [e, q] = counted(d, 0, 0x20_0000)
-        assertEq(`${q} ${e.arena.pages} ${e.arena.end}`, '2686992 76 4944896')
-        // a region that would reach past the last page, or start there, is out of memory, as in release
-        assertEq(allocCounted(assertNotNullish(startCounted(0xFFF8, 0x1_0000)), 0, 0x1_0000), null)
-        assertEq(allocCounted(assertNotNullish(startCounted(0xFFFA, 0x2_0000)), 0, 0x1_0000), null)
+        assertEq(`${q} ${e.arena.pages} ${e.arena.end}`, '2752544 77 5010432')
+        assertEq(allocCounted(assertNotNullish(startCounted(0xFFF7, 0x1_0000)), 0, 0x1_0000), null)
+        assertEq(allocCounted(assertNotNullish(startCounted(0xFFF9, 0x2_0000)), 0, 0x1_0000), null)
+    },
+    depth: () => {
+        const a = assertNotNullish(start(1, 0x1_0000))
+        const b = assertNotNullish(enter(a))
+        const c = assertNotNullish(enter(b))
+        assertEq(`${c.depth} ${c.pending} ${c.marks.length}`, '2 false 2')
+        const d = recover(c)
+        assertEq(`${d.depth} ${d.pending} ${d.marks.length}`, '1 true 1')
+        const e = assertNotNullish(leave(d))
+        assertEq(`${e.depth} ${e.pending} ${e.marks.length}`, '0 false 0')
+        assertEq(leave(e), null)
+        assertEq(recover(e).pending, false)
+        assertEq(enter({ ...a, depth: 0x7FFF_FFFF }), null)
+        /** @type {(n: number) => readonly number[]} */
+        const zeros = n => n === 0 ? [] : [...zeros(n - 1), 0]
+        assertEq(enter({ ...a, marks: zeros(0x100) }), null)
+    },
+    roots: () => {
+        const a = assertNotNullish(start(1, 0x1_0000))
+        const box = /** @type {const} */ (0x1_0010n)
+        const [b, h] = assertNotNullish(root(a, box))
+        assertEq(`${b.rootsLive} ${b.admits} ${h & 0xFFFF} ${h >>> 16}`, '1 1 0 0')
+        const [c, out] = assertNotNullish(unroot(b, h))
+        assertEq(`${out === box} ${c.rootsLive} ${c.rootsFree}`, 'true 0 0')
+        assertEq(unroot(c, h), null)
+        assertEq(root(a, 0n), null)
+        assertEq(root(a, 0x1_0000_0010n), null)
+        assertEq(root({ ...a, rootsFree: 0xFFFF_FFFF }, box), null)
+        assertEq(root({ ...a, rootsLive: 0xFFFF_FFFF }, box), null)
+        assertEq(root({ ...a, admits: 0xFFFF_FFFF }, box), null)
+        assertEq(root({ ...a, rootsFree: -1 }, box), null)
+        assertEq(root({ ...a, rootsFree: 0xFBD }, box), null)
+        const [d, h2] = assertNotNullish(root(c, box))
+        assertEq(h2 >>> 16, 1)
+        assertEq(unroot(d, h), null)
+        const opaque = /** @type {const} */ (0x1_0000_0000_0010n)
+        assertEq(park(a, 0n), null)
+        const [e, hp] = assertNotNullish(park(c, opaque))
+        assertEq(`${e.rootsLive} ${hp & 0xFFFF}`, '1 0')
+        const [f, parked] = assertNotNullish(unroot(e, hp))
+        assertEq(`${parked === opaque} ${f.rootsLive}`, 'true 0')
+        // Free-list link and last-slot sentinel, as the IR arena's free list does.
+        /** @type {Arena} */
+        const linked = {
+            ...f,
+            rootsFree: 2,
+            roots: setReplace('2')(/** @type {import('./types.ts').RootSlot} */ (
+                { box: 0n, gen: 0, nextFree: 5 }
+            ))(f.roots),
+        }
+        const [g, h3] = assertNotNullish(root(linked, box))
+        assertEq(`${h3 & 0xFFFF} ${g.rootsFree}`, '2 5')
+        /** @type {Arena} */
+        const last = {
+            ...f,
+            rootsFree: 0xFBC,
+            roots: setReplace('4028')(/** @type {import('./types.ts').RootSlot} */ (
+                { box: 0n, gen: 3 }
+            ))(f.roots),
+        }
+        const [lasted, hl] = assertNotNullish(root(last, box))
+        assertEq(`${hl & 0xFFFF} ${hl >>> 16} ${lasted.rootsFree}`, '4028 3 4294967295')
+        assertEq(unroot(f, 0xFBD), null)
+        // Live slot with a zero live-count is refused before freeRoot.
+        const [liveAgain, hLive] = assertNotNullish(root(f, box))
+        assertEq(unroot({ ...liveAgain, rootsLive: 0 }, hLive), null)
+    },
+    admitRange: () => {
+        const a = assertNotNullish(start(1, 0x1_0000))
+        const durable = /** @type {const} */ (0x1_0010n)
+        const [b, hd] = assertNotNullish(root(a, durable))
+        const outer = assertNotNullish(enter(b))
+        const nested = assertNotNullish(enter(outer))
+        const child = /** @type {const} */ (0x1_0020n)
+        const [withChild, hc] = assertNotNullish(park(nested, child))
+        const afterNest = assertNotNullish(leave(withChild))
+        assertEq(`${afterNest.rootsLive} ${afterNest.depth}`, '2 1')
+        const abandoned = recover(noteThrow(afterNest))
+        assertEq(`${abandoned.depth} ${abandoned.pending} ${abandoned.rootsLive}`, '0 false 1')
+        assertEq(unroot(abandoned, hc), null)
+        const [kept, out] = assertNotNullish(unroot(abandoned, hd))
+        assertEq(`${out === durable} ${kept.rootsLive}`, 'true 0')
+        const first = assertNotNullish(enter(kept))
+        const [seq1, h1] = assertNotNullish(park(first, 0x1_0030n))
+        const afterFirst = assertNotNullish(leave(seq1))
+        const second = assertNotNullish(enter(afterFirst))
+        const [seq2, h2] = assertNotNullish(park(second, 0x1_0040n))
+        const afterThrow = recover(noteThrow(seq2))
+        assertEq(`${afterThrow.rootsLive}`, '1')
+        assertEq(unroot(afterThrow, h2), null)
+        const [ok, bits] = assertNotNullish(unroot(afterThrow, h1))
+        assertEq(`${bits === 0x1_0030n} ${ok.rootsLive}`, 'true 0')
+    },
+    // `noteThrow` closes the revoke range: admissions after `throwAt` (as in thrown()) survive.
+    throwAt: () => {
+        const a = assertNotNullish(start(1, 0x1_0000))
+        const entered = assertNotNullish(enter(a))
+        const [withAbandoned, ha] = assertNotNullish(park(entered, 0x1_0010n))
+        const noted = noteThrow(withAbandoned)
+        assertEq(`${noted.throwAt}`, '1')
+        const [withThrown, ht] = assertNotNullish(park(noted, 0x1_0020n))
+        assertEq(`${withThrown.admits} ${withThrown.throwAt}`, '2 1')
+        const after = recover(withThrown)
+        assertEq(`${after.rootsLive} ${after.depth}`, '1 0')
+        assertEq(unroot(after, ha), null)
+        const [kept, out] = assertNotNullish(unroot(after, ht))
+        assertEq(`${out === 0x1_0020n} ${kept.rootsLive}`, 'true 0')
+    },
+    // Generation `0xFFFF` retires the slot (off the free list), as the IR arena's `freeSlot`.
+    retireGen: () => {
+        const a = assertNotNullish(start(1, 0x1_0000))
+        /** @type {import('./types.ts').RootSlot} */
+        const saturated = { box: 0x1_0010n, gen: 0xFFFF, admit: 1 }
+        /** @type {Arena} */
+        const live = {
+            ...a,
+            rootsFree: 1,
+            rootsLive: 1,
+            admits: 1,
+            roots: setReplace('0')(saturated)(a.roots),
+        }
+        const h = (0xFFFF << 16) | 0
+        const [b, out] = assertNotNullish(unroot(live, h))
+        assertEq(`${out === 0x1_0010n} ${b.rootsLive} ${b.rootsFree}`, 'true 0 1')
+        const slot = at('0')(b.roots)
+        assert(slot !== null)
+        assertEq(`${slot.box === 0n} ${slot.gen} ${slot.nextFree === undefined}`, 'true 65535 true')
+        /** @type {import('./types.ts').RootSlot} */
+        const revoked = { box: 0x1_0020n, gen: 0xFFFF, admit: 1 }
+        /** @type {Arena} */
+        const nested = {
+            ...a,
+            rootsFree: 1,
+            rootsLive: 1,
+            admits: 1,
+            depth: 1,
+            marks: [0],
+            roots: setReplace('0')(revoked)(a.roots),
+        }
+        const abandoned = recover(noteThrow(nested))
+        assertEq(`${abandoned.rootsLive} ${abandoned.rootsFree}`, '0 1')
+        const cleared = at('0')(abandoned.roots)
+        assert(cleared !== null)
+        assertEq(`${cleared.box === 0n} ${cleared.gen} ${cleared.nextFree === undefined}`, 'true 65535 true')
     },
 }
