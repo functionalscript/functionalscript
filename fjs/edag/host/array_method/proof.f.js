@@ -37,7 +37,7 @@ const identity = fn(1, 'identity')
 const positive = fn(1, 'positive')
 const difference = fn(2, 'difference')
 const fail = fn(0, 'fail')
-const badConversion = { valueOf: fail, toString: fail }
+const badConversion = /** @type {const} */ ({ valueOf: fail, toString: fail })
 
 /** @type {(values: Values, key: string, args?: Values) => Value} */
 const run = (values, key, args = []) => assertOk(arrayMethod(values, key, args, invoke))
@@ -47,7 +47,7 @@ const data = (values, key, args, expected) => assertStructurallySame(run(values,
 
 export const proof = {
     copies: () => {
-        const child = {}
+        const child = /** @type {const} */ ({})
         const receiver = [child, 2, 3]
         const reversed = assertOk(arrayMethod(receiver, 'toReversed', [], invoke))
         assert(reversed instanceof Array)
@@ -82,7 +82,7 @@ export const proof = {
         }
         // Only original undefined defaults an end; conversion to undefined
         // takes the ordinary numeric path and produces zero.
-        const convertedUndefined = { valueOf: fn(0, 'answer', undefined) }
+        const convertedUndefined = /** @type {const} */ ({ valueOf: fn(0, 'answer', undefined) })
         data([1,2], 'slice', [0, convertedUndefined], [])
         data([1,2], 'slice', [0, undefined], [1,2])
     },
@@ -106,7 +106,7 @@ export const proof = {
         assertEq(assertError(arrayMethod([badConversion], 'join', [], invoke)), 'callback failed')
     },
     searching: () => {
-        const child = {}
+        const child = /** @type {const} */ ({})
         assertEq(run([child], 'indexOf', [child]), 0)
         assertEq(run([child], 'indexOf', [{}]), -1)
         assertEq(run([NaN, -0, undefined], 'includes', [NaN]), true)
@@ -165,8 +165,8 @@ export const proof = {
         data([2,1], 'toSorted', [fn(0, 'answer', NaN)], [2,1])
         data([], 'toSorted', [difference], [])
         data([1], 'toSorted', [fail], [1])
-        const first = { key: 1, name: 'a' }
-        const second = { key: 1, name: 'b' }
+        const first = /** @type {const} */ ({ key: 1, name: 'a' })
+        const second = /** @type {const} */ ({ key: 1, name: 'b' })
         const ordered = run([first,second], 'toSorted', [fn(2, 'byKey')])
         assert(ordered instanceof Array)
         assertEq(ordered[0], first)

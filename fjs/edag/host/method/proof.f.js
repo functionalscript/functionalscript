@@ -12,7 +12,7 @@ import { admits, callee, hasMethod, method } from './module.f.js'
 
 /** @type {HostFunction} */
 const fn = () => ['=>', 0, [], 5]
-const coercible = { valueOf: fn, toString: fn }
+const coercible = /** @type {const} */ ({ valueOf: fn, toString: fn })
 const failure = error(/** @type {const} */ (['failure']))
 /** @type {Invoke} */
 const skipped = () => { assert(false, 'unexpected callback') }
@@ -198,7 +198,7 @@ export const proof = {
         // `length` is no member name: the guard answers `false` without
         // asking `dot`, a throwing one included, and the call step reads
         // the own `length` instead, a number no call can make
-        const throwing = { dot: tagged(2, 'throw') }
+        const throwing = /** @type {const} */ ({ dot: tagged(2, 'throw') })
         for (const receiver of [[1], 'ab', fn]) {
             assertEq(assertOk(hasMethod(receiver, 'length', throwing, invoke)), false)
             assertEq(admits(receiver, 'length'), false)
@@ -208,7 +208,7 @@ export const proof = {
         // a native name is answered natively where `dot` answers nothing,
         // and by `dot`'s callee where it answers one
         assertEq(assertOk(method('abc', 'slice', [1], invoke, runtime)), 'bc')
-        const shadowing = { dot: tagged(2, 'shadow') }
+        const shadowing = /** @type {const} */ ({ dot: tagged(2, 'shadow') })
         assertEq(assertOk(method('abc', 'slice', [1], invoke, shadowing)), 'dotted')
         assertEq(assertOk(hasMethod('abc', 'slice', shadowing, invoke)), true)
         // the callee is called with the arguments alone, whatever the name

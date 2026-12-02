@@ -150,7 +150,7 @@ export const proof = {
         for (const receiver of [0, NaN, true, false, 1n, '', closure, {}, []]) {
             assertStructurallySame(assertOk(ownEntries(receiver)), [])
         }
-        const object = { a: data }
+        const object = /** @type {const} */ ({ a: data })
         const first = /** @type {Values} */ (assertOk(ownEntries(object)))
         const second = /** @type {Values} */ (assertOk(ownEntries(object)))
         assert(first !== second)
