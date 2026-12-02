@@ -30,7 +30,7 @@ const invoke = fn => {
     return value === 'throw' ? failure : ok(value)
 }
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     primitives: () => {
         for (const value of [undefined, null, false, 0, -0, NaN, 4n, 'text']) {
             assert(Object.is(assertOk(toPrimitive(value, 'number', skipped)), value))
@@ -88,4 +88,4 @@ export const proof = {
         assertEq(functionText(() => ['refMap', empty]), functionString(['refMap']))
         assertEq(functionText(() => ['refMap', empty(data, 1)[1], () => ['refMap', empty], data, 1]), functionString(['refMap']))
     },
-}
+})
