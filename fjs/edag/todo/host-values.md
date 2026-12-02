@@ -1,7 +1,7 @@
 ## Evaluate to host values, a function to its description
 
 **Priority:** P2
-**Status:** open — one of three options, all proposed by the language designer; none is chosen
+**Status:** wip — one of three options, all proposed by the language designer; this one is being built as a stack of pull requests, and the other two stay open until its measurement is in
 
 ### Problem
 
