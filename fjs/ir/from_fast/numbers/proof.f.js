@@ -13,7 +13,7 @@ import { any, l0, string } from '../../l0/module.f.js'
 import { native as rows } from '../../native/module.f.js'
 import { add, bool, call, constant, f64, f64c, false_, get, int, let_, lit, loop, lt, match, n, only, sealed, sub, trap, true_, u } from '../../module.f.js'
 import {
-    asAny, boolean, depthAfter, floats, inOrder, isAny, isFloat, nativeRow, numberOps, numbered, numberPath, numberRow, numeric, primitive,
+    asAny, boolean, depthAfter, floats, inOrder, isAny, isFloat, nativeRow, numberOps, numbered, numberPath, numberRow, numeric, primitive, remainderRow,
 } from './module.f.js'
 
 /** A scope of the lowering at a depth, with locals of these types. @type {(depth: number, locals: readonly Param[]) => _Scope} */
@@ -91,6 +91,10 @@ export const proof = {
         assertStructurallySame(assertOk(inOrder(sub)([get('a'), get('b')])), sub(get('a'), get('b')))
     },
     // A native row of two floats, refused for other operands, without the rows, or where an operand has no type.
+    remainderRow: () => {
+        const term = assertOk(remainderRow([get('left'), get('right')]))
+        assertEq(term[0], 'let')
+    },
     numberRow: () => {
         const scope = scopeOf(0, [['a', f64], ['b', f64c], ['i', u(8)]])
         const native = { ir: { ...scope.ir, imports: [...l0, /** @type {const} */ (['Native', rows])] } }

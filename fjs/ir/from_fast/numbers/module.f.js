@@ -19,7 +19,7 @@ import { entry } from '../../../types/object/entry/module.f.js'
 import { error, ok, okList, unwrap } from '../../../types/result/module.f.js'
 import { typeOf } from '../../check/module.f.js'
 import { any, kinds, string } from '../../l0/module.f.js'
-import { bool, call, constant, equal, f64, f64c, false_, fits, get, int, let_, lit, match, n, only, terms, true_ } from '../../module.f.js'
+import { bool, call, constant, div, eq, equal, f64, f64c, false_, field, fits, float, get, if_, int, let_, lit, make, match, mul, n, only, sub, terms, true_, trunc_sat, u } from '../../module.f.js'
 import { show } from '../../print/module.f.js'
 
 /** What the number paths read of the lowering's scope: the IR's scope and the depth that names the next local `#k`. @typedef {{ readonly ir: Scope, readonly depth: number }} Depth */
@@ -200,6 +200,24 @@ export const floats = ts => ts.every(isFloat)
 
 /** A call of L1's native row of numbers `name`, of floats lowered in their order. @type {(name: string) => (xs: readonly Term[]) => Result<Term, string>} */
 export const nativeRow = name => xs => ok(call('Native', name, xs))
+
+/**
+ * Positive u32 operands have an exact product q*b <= a. Their rounded f64
+ * quotient cannot cross an integer boundary: its rounding error is smaller
+ * than 1/b since a fits in 32 bits. Preserve signed zero and all other
+ * Number cases through the native row.
+ *
+ * @type {(xs: readonly Term[]) => Result<Term, string>}
+ */
+export const remainderRow = xs => ok(let_('#remainder.args', make([['a', xs[0]], ['b', xs[1]]]), args => {
+    const a = field(args, 'a')
+    const b = field(args, 'b')
+    const slow = call('Native', 'numberRemainder', [a, b])
+    /** @type {(x: Term) => Term} */
+    const positiveWord = x => eq(float(trunc_sat(int(1n, 0xffff_ffffn), x)), x)
+    const rest = sub(a, mul(float(trunc_sat(u(32), div(a, b))), b))
+    return if_(if_(positiveWord(a), positiveWord(b), false_), rest, slow)
+}))
 
 /** The operator of the IR of two operands, lowered in their order. @type {(f: (a: Term, b: Term) => Term) => (xs: readonly Term[]) => Result<Term, string>} */
 export const inOrder = f => xs => ok(f(xs[0], xs[1]))

@@ -20,7 +20,10 @@ export const proof = {
         const h = counting([], data, entries)
         const { exports } = new WebAssembly.Instance(program, {
             'fjs:l0': h.imports,
-            'fjs:l1-native': host(h.read, h.own, h.fail),
+            'fjs:l1-native': {
+                ...host(h.read, h.own, h.fail),
+                numberRemainder: () => { throw new Error('Collatz called the host remainder') },
+            },
         })
         if (typeof exports.init === 'function') { exports.init() }
         h.keep()

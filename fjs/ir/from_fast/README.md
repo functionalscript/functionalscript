@@ -283,7 +283,10 @@ that two arguments read is cast once, and one that holds no other kind is
 not cast. L0's `same` is cast in the same way.
 
 `%` of two floats is the row `numberRemainder`, since WASM has no
-instruction for it: L1's `numberIndex` tests `n % 1 === 0`, which is
+instruction for it. In linked programs, the numeric path handles two positive
+32-bit unsigned integers in IR: it truncates their quotient, multiplies back,
+and subtracts. Other numeric inputs retain the native row, including signed
+zero and fractional operands. L1's `numberIndex` tests `n % 1 === 0`, which is
 `eq(Native.numberRemainder(n, 1.0), 0.0)`. A module lowered without the
 runtime imports no row, so it refuses `%`, and `%` of integers is refused
 as their division is.
