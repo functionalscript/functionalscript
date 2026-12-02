@@ -30,8 +30,10 @@ const flatten = (values, depth) => values.flatMap(value =>
 /** Callback methods sharing element/index/receiver arguments. @type {(values: Values, key: string, fn: HostFunction, invoke: Invoke) => ValueResult} */
 const visit = (values, key, fn, invoke) => {
     const reverse = key === 'findLast' || key === 'findLastIndex'
-    /** @type {Values} */
-    let output = []
+    // Made from the values, an empty one too: an array written as a
+    // literal is one array wherever it is evaluated once, and what a
+    // method answers is a value of the program, new at each call.
+    let output = values.slice(0, 0)
     for (let offset = 0; offset < values.length; offset += 1) {
         const index = reverse ? values.length - 1 - offset : offset
         const element = values[Number(index)]
@@ -95,8 +97,8 @@ const compare = (a, b, comparator, invoke) => {
 /** Stable insertion keeps equal elements in their original order. @type {(values: Values, comparator: Value, invoke: Invoke) => ValueResult} */
 const sorted = (values, comparator, invoke) => {
     if (comparator !== undefined && typeof comparator !== 'function') { return error(undefined) }
-    /** @type {Values} */
-    let output = []
+    // made from the values for the reason `visit` gives
+    let output = values.slice(0, 0)
     for (const value of values) {
         let index = 0
         for (const previous of output) {
