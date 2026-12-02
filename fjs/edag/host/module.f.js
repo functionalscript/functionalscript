@@ -18,8 +18,8 @@
  * @module
  * @import { EdagValue, Function as EdagFunction, Group as EdagGroup, Property, Values as EdagValues } from '../value/types.ts'
  * @import { Value, Values, Description, Group } from './types.ts'
- * @import { _Walked } from './private.ts'
- * @import { RefMap } from '../../types/ref_map/types.ts'
+ * @import { _Seen, _Walked } from './private.ts'
+ * @import { RefMapKey } from '../../types/ref_map/types.ts'
  */
 
 import { isArray } from '../../types/array/module.f.js'
@@ -27,7 +27,10 @@ import { empty } from '../../types/ref_map/module.f.js'
 
 const { entries } = Object
 
-/** @type {(seen: RefMap, values: Values) => _Walked<EdagValues>} */
+/** Keep what a host reference was written as. @type {(seen: _Seen, key: RefMapKey, result: EdagValue) => _Walked<EdagValue>} */
+const written = ([values, groups], key, result) => [[values(key, result)[1], groups], result]
+
+/** @type {(seen: _Seen, values: Values) => _Walked<EdagValues>} */
 const each = (seen, values) => {
     /** @type {EdagValues} */
     let items = []
@@ -39,17 +42,17 @@ const each = (seen, values) => {
     return [seen, items]
 }
 
-/** A group written once, so every member written out of it names the same group. @type {(seen: RefMap, group: Group) => _Walked<EdagGroup>} */
+/** A group written once, so every member written out of it names the same group. @type {(seen: _Seen, group: Group) => _Walked<EdagGroup>} */
 const walkGroup = (seen, group) => {
-    const [known] = seen(group)
+    const [known] = seen[1](group)
     if (known !== undefined) { return [seen, /** @type {EdagGroup} */ (known)] }
-    const [next, frame] = each(seen, group[1])
+    const [[values, groups], frame] = each(seen, group[1])
     /** @type {EdagGroup} */
     const result = ['group', frame, group[2]]
-    return [next(group, result)[1], result]
+    return [[values, groups(group, result)[1]], result]
 }
 
-/** @type {(seen: RefMap, description: Description) => _Walked<EdagFunction>} */
+/** @type {(seen: _Seen, description: Description) => _Walked<EdagFunction>} */
 const describe = (seen, description) => {
     switch (description[0]) {
         case '=>': {
@@ -67,33 +70,30 @@ const describe = (seen, description) => {
             const [next, [map, k, v]] = each(seen, [from, key, value])
             return [next, ['.', ['()', map, [k, v]], 1]]
         }
-        // the node that names the function, as it is
-        default: { return [seen, description] }
+        // the node that names the function, a node of its own for each
+        // function: two functions of one name are two
+        default: { return [seen, /** @type {EdagFunction} */ ([description[0]])] }
     }
 }
 
-/** @type {(seen: RefMap, value: Value) => _Walked<EdagValue>} */
+/** @type {(seen: _Seen, value: Value) => _Walked<EdagValue>} */
 const walk = (seen, value) => {
     if (value === undefined) { return [seen, ['undefined']] }
     if (value === null || (typeof value !== 'object' && typeof value !== 'function')) { return [seen, value] }
-    const [known] = seen(value)
+    const [known] = seen[0](value)
     if (known !== undefined) { return [seen, /** @type {EdagValue} */ (known)] }
     if (typeof value === 'function') {
         const [next, result] = describe(seen, value())
-        return [next(value, result)[1], result]
+        return written(next, value, result)
     }
     if (isArray(value)) {
         const [next, items] = each(seen, value)
-        /** @type {EdagValue} */
-        const result = ['[]', items]
-        return [next(value, result)[1], result]
+        return written(next, value, ['[]', items])
     }
     const properties = entries(value)
     const [next, items] = each(seen, properties.map(([, item]) => item))
-    /** @type {EdagValue} */
-    const result = ['{}', properties.map(/** @type {(property: readonly [string, Value], i: number) => Property} */ (([key], i) => [':', key, items[Number(i)]]))]
-    return [next(value, result)[1], result]
+    return written(next, value, ['{}', properties.map(/** @type {(property: readonly [string, Value], i: number) => Property} */ (([key], i) => [':', key, items[Number(i)]]))])
 }
 
 /** The evaluated EDAG of a host value, with sharing kept. @type {(value: Value) => EdagValue} */
-export const toEdag = value => walk(empty, value)[1]
+export const toEdag = value => walk([empty, empty], value)[1]

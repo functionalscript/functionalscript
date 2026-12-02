@@ -8,6 +8,7 @@
  */
 
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
+import { isArray } from '../../types/array/module.f.js'
 import { empty } from '../../types/ref_map/module.f.js'
 import { toData } from '../value/to_unknown/module.f.js'
 import { validateClosure } from '../value/closure/module.f.js'
@@ -38,8 +39,8 @@ export const proof = {
     },
     // what the walk writes is what `toData` reads back
     dataRoundTrip: () => {
-        const shared = [1, { a: [undefined, 2n] }]
-        const value = { x: shared, y: [shared, 'text', null], 0: -0 }
+        const shared = /** @type {const} */ ([1, { a: [undefined, 2n] }])
+        const value = /** @type {const} */ ({ x: shared, y: [shared, 'text', null], 0: -0 })
         const back = assertOk(toData(toEdag(value)))
         assertStructurallySame(back, value)
         const { x, y } = /** @type {{ readonly x: unknown, readonly y: readonly unknown[] }} */ (back)
@@ -47,9 +48,9 @@ export const proof = {
     },
     // one host value is one node; two equal ones are two
     sharing: () => {
-        const one = [1]
-        const twin = [1]
-        const record = { one }
+        const one = /** @type {const} */ ([1])
+        const twin = /** @type {const} */ ([1])
+        const record = /** @type {const} */ ({ one })
         const [a, b, c, d, e] = items([one, one, twin, record, record])
         assertEq(a, b)
         assert(a !== c)
@@ -61,7 +62,7 @@ export const proof = {
         assert(toEdag(one) !== toEdag(one))
     },
     closures: () => {
-        const captured = [1]
+        const captured = /** @type {const} */ ([1])
         const body = /** @type {const} */ (['[]', [['frame', 0], ['arg', 0]]])
         /** @type {HostFunction} */
         const fn = () => ['=>', 1, [captured, undefined], body]
@@ -81,7 +82,7 @@ export const proof = {
     },
     // every member written out of one group names one group
     groups: () => {
-        const captured = { a: 1 }
+        const captured = /** @type {const} */ ({ a: 1 })
         /** @type {Group} */
         const group = ['group', [captured], [[0, ['self', 1]], [1, ['frame', 0]]]]
         /** @type {HostFunction} */
@@ -95,17 +96,35 @@ export const proof = {
         assertEq(a[1][1][0], data)
         assertEq(a[1][2], group[2])
         assertOk(validateClosure(toEdag([first, second])))
+        // the group's own array reached as data is data, whichever comes
+        // first: a group is no value, and is kept apart from the values
+        for (const order of [[group, first], [first, group]]) {
+            const written = items(order)
+            const [fn] = /** @type {readonly EdagGroupFunction[]} */ (written.filter(item => isArray(item) && item[0] === 'fn'))
+            const [data] = written.filter(item => item !== fn)
+            assertStructurallySame(fn[1], ['group', [['{}', [[':', 'a', 1]]]], group[2]])
+            assertStructurallySame(data, ['[]', ['group', ['[]', [['{}', [[':', 'a', 1]]]]], ['[]', [['[]', [0, ['[]', ['self', 1]]]], ['[]', [1, ['[]', ['frame', 0]]]]]]]])
+        }
     },
     // a function with no captures and no body is the node that names it
     named: () => {
         for (const node of /** @type {const} */ ([['entry'], ['hasEntry'], ['structEq'], ['slice'], ['charCodeAt'], ['Object.is']])) {
-            assertEq(toEdag(() => node), node)
+            assertStructurallySame(toEdag(() => node), node)
         }
+        // two functions of one name are two nodes, and one is one
+        const node = /** @type {const} */ (['entry'])
+        /** @type {HostFunction} */
+        const one = () => node
+        /** @type {HostFunction} */
+        const other = () => node
+        const [a, b, c] = items([one, one, other])
+        assertEq(a, b)
+        assert(a !== c)
     },
     // the empty map is the built-in; a map holding entries is the write
     // that made it, over the map it was made from
     referenceMaps: () => {
-        const key = [1]
+        const key = /** @type {const} */ ([1])
         /** @type {HostFunction} */
         const none = () => ['refMap', empty]
         const [, one] = empty(key, 'a')
