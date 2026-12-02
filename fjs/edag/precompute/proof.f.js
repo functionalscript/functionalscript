@@ -308,6 +308,10 @@ export const proof = {
         /** @type {EdagValue} */
         const data = ['[]', [1, ['{}', [[':', 'a', ['[]', []]]]]]]
         assert(run(data) === data)
+        // `NaN` is the value it was, so what holds it is itself
+        /** @type {EdagValue} */
+        const holder = ['[]', [NaN]]
+        assert(run(holder) === holder)
         /** @type {EdagValue} */
         const mixed = ['{}', [[':', 'data', data], [':', 'pair', pair]]]
         const [, [kept, [, , changed]]] = /** @type {readonly [string, readonly [unknown, readonly [string, string, Closure]]]} */ (run(mixed))

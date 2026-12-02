@@ -304,16 +304,23 @@ const closure = (runtime, steps) => fn => {
     return ['=>', length, kept.map(i => all[Number(i)]), result]
 }
 
-/** Whether each value is the one it was. @type {(before: Values, after: Values) => boolean} */
-const same = (before, after) => after.every((value, i) => value === before[Number(i)])
+/**
+ * Whether each value is the one it was, in any representation: by
+ * SameValue, so `NaN` is the value it was.
+ *
+ * @type {(before: readonly unknown[], after: readonly unknown[]) => boolean}
+ */
+export const same = (before, after) => after.every((value, i) => Object.is(value, before[Number(i)]))
 
 /**
  * The values of a container in order, the answered ones threaded through.
  *
- * @type {(one: (seen: RefMap, value: EdagValue) => readonly [RefMap, EdagValue]) => (seen: RefMap, values: Values) => readonly [RefMap, Values]}
+ * @template V
+ * @param {(seen: RefMap, value: V) => readonly [RefMap, V]} one
+ * @returns {(seen: RefMap, values: readonly V[]) => readonly [RefMap, readonly V[]]}
  */
-const each = one => (seen, values) => {
-    /** @type {Values} */
+export const each = one => (seen, values) => {
+    /** @type {readonly V[]} */
     let items = []
     for (const value of values) {
         const [next, item] = one(seen, value)
@@ -322,6 +329,17 @@ const each = one => (seen, values) => {
     }
     return [seen, items]
 }
+
+/**
+ * A value with its answer, and the answer as its own.
+ *
+ * @template {object} V
+ * @param {RefMap} seen
+ * @param {object} value
+ * @param {V} result
+ * @returns {readonly [RefMap, V]}
+ */
+export const answer = (seen, value, result) => [seen(value, result)[1](result, result)[1], result]
 
 /**
  * A value with `fn` of every closure in it, each over the answers of its
@@ -335,8 +353,8 @@ const each = one => (seen, values) => {
  * @type {(fn: (seen: RefMap, closure: Closure) => readonly [RefMap, EdagValue & object]) => (seen: RefMap, value: EdagValue) => readonly [RefMap, EdagValue]}
  */
 const values = fn => {
-    /** A value with its answer, and the answer as its own. @type {(seen: RefMap, value: EdagValue & object, result: EdagValue & object) => readonly [RefMap, EdagValue]} */
-    const answer = (seen, value, result) => [seen(value, result)[1](result, result)[1], result]
+    /** An answer as a value, whatever literal it was written as. @type {(seen: RefMap, value: object, result: EdagValue & object) => readonly [RefMap, EdagValue]} */
+    const answered = answer
     /** @type {(seen: RefMap, value: EdagValue) => readonly [RefMap, EdagValue]} */
     const walk = (seen, value) => {
         if (!(value instanceof Array)) { return [seen, value] }
@@ -345,17 +363,17 @@ const values = fn => {
         switch (value[0]) {
             case '[]': {
                 const [next, items] = each(walk)(seen, value[1])
-                return answer(next, value, same(value[1], items) ? value : ['[]', items])
+                return answered(next, value, same(value[1], items) ? value : ['[]', items])
             }
             case '{}': {
                 const [next, items] = each(walk)(seen, value[1].map(([, , item]) => item))
-                return answer(next, value, same(value[1].map(([, , item]) => item), items) ? value
+                return answered(next, value, same(value[1].map(([, , item]) => item), items) ? value
                     : ['{}', value[1].map((property, i) => property[2] === items[Number(i)] ? property : [':', property[1], items[Number(i)]])])
             }
             case '=>': {
                 const [next, slots] = each(walk)(seen, value[2])
                 const [last, result] = fn(next, same(value[2], slots) ? value : ['=>', value[1], slots, value[3]])
-                return answer(last, value, result)
+                return answered(last, value, result)
             }
             // a reference map holding entries: the map it was made from,
             // the key and the value
@@ -364,7 +382,7 @@ const values = fn => {
                 const before = [map, ...entry]
                 const [next, after] = each(walk)(seen, before)
                 const [made, key, item] = after
-                return answer(next, value, same(before, after) ? value : ['.', ['()', made, [key, item]], 1])
+                return answered(next, value, same(before, after) ? value : ['.', ['()', made, [key, item]], 1])
             }
             // A function of a group: its bodies are left as they are, and
             // its captures are answered as every other value's are, so a
@@ -374,11 +392,11 @@ const values = fn => {
             case 'fn': {
                 const [, group, index] = value
                 const [known] = seen(group)
-                if (known !== undefined) { return answer(seen, value, known === group ? value : ['fn', /** @type {Group} */ (known), index]) }
+                if (known !== undefined) { return answered(seen, value, known === group ? value : ['fn', /** @type {Group} */ (known), index]) }
                 const [next, slots] = each(walk)(seen, group[1])
                 /** @type {Group} */
                 const made = same(group[1], slots) ? group : ['group', slots, group[2]]
-                return answer(next(group, made)[1], value, made === group ? value : ['fn', made, index])
+                return answered(next(group, made)[1], value, made === group ? value : ['fn', made, index])
             }
             // `undefined`, a helper and a built-in
             default: { return [seen, value] }

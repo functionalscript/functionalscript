@@ -19,7 +19,7 @@
 
 import { empty as none } from '../../../types/ref_map/module.f.js'
 import { unwrap } from '../../../types/result/module.f.js'
-import { reduceWith, single } from '../../precompute/module.f.js'
+import { answer, each, reduceWith, same, single } from '../../precompute/module.f.js'
 import { call } from '../call/module.f.js'
 import { eachWith, invoke } from '../memo/module.f.js'
 import { described } from '../operations/module.f.js'
@@ -52,25 +52,6 @@ const closure = (runtime, steps) => {
     }
 }
 
-/** Whether each value is the one it was. @type {(before: Values, after: Values) => boolean} */
-const same = (before, after) => after.every((value, i) => value === before[Number(i)])
-
-/**
- * The values of a container in order, the answered ones threaded through.
- *
- * @type {(one: (seen: RefMap, value: Value) => readonly [RefMap, Value]) => (seen: RefMap, values: Values) => readonly [RefMap, Values]}
- */
-const each = one => (seen, values) => {
-    /** @type {Values} */
-    let items = []
-    for (const value of values) {
-        const [next, item] = one(seen, value)
-        seen = next
-        items = [...items, item]
-    }
-    return [seen, items]
-}
-
 /**
  * A value with `fn` of every closure in it, each over the answers of its
  * captures, after the values `seen` has answered, and those with the ones
@@ -83,8 +64,6 @@ const each = one => (seen, values) => {
  * @type {(fn: (seen: RefMap, closure: HostFunction, description: Closure) => readonly [RefMap, HostFunction]) => (seen: RefMap, value: Value) => readonly [RefMap, Value]}
  */
 const values = fn => {
-    /** A value with its answer, and the answer as its own. @type {(seen: RefMap, value: Value & object, result: Value & object) => readonly [RefMap, Value]} */
-    const answer = (seen, value, result) => [seen(value, result)[1](result, result)[1], result]
     /** @type {(seen: RefMap, value: HostFunction) => readonly [RefMap, Value]} */
     const walkFunction = (seen, value) => {
         const description = value()
@@ -102,6 +81,7 @@ const values = fn => {
             case 'refMap': {
                 if (description.length === 2) { return [seen, value] }
                 const [, , map, key, item] = description
+                /** @type {Values} */
                 const before = [map, key, item]
                 const [next, after] = each(walk)(seen, before)
                 const [made, newKey, newItem] = after
