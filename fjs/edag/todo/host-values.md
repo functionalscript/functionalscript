@@ -113,6 +113,74 @@ and the code that goes. An object's property read also goes from a scan of
 its properties to the host's own, which a program of small objects, as
 this one is, does not show.
 
+### Both stacks measured
+
+The host stack run beside the present one at `651edec`, each program
+interpreted whole by both loaders in one process
+([`../../compiler/transpiler/host`](../../compiler/transpiler/host/module.f.js)
+and [`../../compiler/transpiler`](../../compiler/transpiler/module.f.js)),
+under the package's runtime, on Node 26.14. The two answers, the root's
+export object as evaluated EDAG, were compared with sharing followed, and
+are the same for every program both stacks ran.
+
+**The reference map.** A function that sets `n` keys, each a new array,
+then reads each back and adds what it reads. It is not the program of the
+table under [Problem](#problem), whose times are of an older tree, so the
+two tables are not to be read against each other.
+
+| `n` | present | host |
+| --- | --- | --- |
+| 1,000 | 0.2 s | 0.2 s |
+| 2,000 | 0.3 s | 0.2 s |
+| 4,000 | 0.6 s | 0.3 s |
+| 8,000 | 1.4 s | 0.4 s |
+| 16,000 | 6.2 s | 0.6 s |
+| 32,000 | 25.5 s | 1.1 s |
+| 64,000 | 91.9 s | 1.7 s |
+| 256,000 | not run | 7.2 s |
+
+The present stack's time goes up four times where `n` doubles, and the
+host stack's with `n`: the first cost is gone.
+
+**Two programs that hardly use the map.**
+
+| program | present | host |
+| --- | --- | --- |
+| `fjs/ci/module.f.js` | 21.5 s | 21 s |
+| the whole compiler, `fjs/module.f.js` | 437.6 s | 413.4 s |
+
+Reading and parsing the sources is in both figures and is neither
+stack's: about 9 s of the first row, where the linker's walk of the same
+program, which interprets nothing, takes 9.3 s. The first row is several
+runs, each stack in a process of its own, between 20.1 s and 21.9 s for
+the host stack and 21.3 s and 21.7 s for the present one: no difference
+this measurement shows. The second is one run, the host stack first, and
+is 6% less. Peak resident memory on the whole compiler was 399 MB after
+the host stack's run and 483 MB after both.
+
+The first program profiled under each stack, self time by module:
+
+| where | present | host |
+| --- | --- | --- |
+| the dispatcher | 22.1% | 21.5% |
+| `memo` | 16.0% | 14.8% |
+| the value operations, `../value` and the rest of `../host` | 6.4% | 3.7% |
+| [`entry`](../../types/object/entry/module.f.js) | 4.9% | 7.6% |
+| garbage collection | 6.3% | 6.5% |
+
+- **Host values are not a speedup of ordinary interpretation.** What went
+  with the tagged values is under three points, and a property read, now
+  the host's own through `entry`, took most of it back. This is the lower
+  end of what [the profile before](#what-the-representation-costs-today)
+  allowed, and below it.
+- **A call still walks a graph.** The dispatcher and `memo` are 36% of the
+  run under host values, as they were 38% before, and neither stack does
+  anything about it. That is what a `compiled` body would answer, and the
+  figure is large enough for an issue of its own; none is filed here.
+- **The case for the move stands as it was made**: the reference map, and
+  the code that goes. Memory is less on the one figure taken, and that
+  figure is not a measurement of the representation.
+
 ### Options
 
 This one is chosen. The other two stay written down only until the switch
@@ -363,14 +431,19 @@ value to a host one, becomes the identity on data.
     `toEdag`. Its proof runs each program through both loaders and
     compares the answers, the runtime's `map`, `concat`, `reduce` and
     `reduceRight` bodies among them.
-- [ ] Check the host interpreters against the present ones on the programs
+- [x] Check the host interpreters against the present ones on the programs
   the proofs already run: each answer written out with `toEdag` and
-  compared. This check exists only while both stacks do, and is the reason
-  to build beside and not convert in place.
-- [ ] Measure where both run: the reference-map program above, and the
-  whole compiler evaluated (`fjs/module.f.js`), which took 19 min 25 s at
-  `2ae0f18`. What a call still costs there says whether `compiled` is
-  worth an issue of its own.
+  compared. The host proofs are the present proofs' cases with their
+  expectations, the loader's proof compares the two loaders directly, and
+  the whole compiler interpreted by both is one answer
+  ([both stacks measured](#both-stacks-measured)). This check exists only
+  while both stacks do, and is the reason to build beside and not convert
+  in place.
+- [x] Measure where both run: a reference-map program, and the whole
+  compiler evaluated (`fjs/module.f.js`)
+  ([both stacks measured](#both-stacks-measured)). The map's cost is gone
+  and nothing else moved: a call still walks a graph, which is 36% of a
+  run, so `compiled` is worth an issue of its own.
 - [ ] Switch the consumers one at a time, `toEdag` where a linker or an
   output takes the value; then delete the present dispatcher and
   interpreters, the two smaller options' issues, and what in
