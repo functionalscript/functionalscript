@@ -338,12 +338,17 @@ value to a host one, becomes the identity on data.
     dispatch through the runtime; `at` and `slice` are the host's own;
   - [x] identity: a group member by its group and index
     ([`same`](../host/semantics/module.f.js));
-  - [ ] the dispatcher, its reference map keying a group member by group
-    and index. The methods' proofs call fixture functions; the
-    bodies the generated runtime holds for `map`, `concat`, `reduce` and
-    `reduceRight` run on host values only once this exists, and are
-    proved with it;
-  - [ ] `memo`, `amnesia`, precomputation and the module loader.
+  - [x] the dispatcher ([`../host/operations`](../host/operations/module.f.js)),
+    its reference map keying a group member by group and index. Its proof
+    is the cases of [`../operations`](../operations/proof.f.js) run over
+    host values, each answer written out with `toEdag` and compared with
+    what the present dispatcher is proved to answer; that copy goes when
+    the present dispatcher does;
+  - [ ] `memo`, `amnesia`, precomputation and the module loader. The
+    methods' proofs call fixture functions: of the bodies the generated
+    runtime holds, the dispatcher's proof runs `map` and the statics, and
+    `concat`, `reduce` and `reduceRight` are proved on host values with
+    the interpreters.
 - [ ] Check the host interpreters against the present ones on the programs
   the proofs already run: each answer written out with `toEdag` and
   compared. This check exists only while both stacks do, and is the reason
