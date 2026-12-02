@@ -32,6 +32,9 @@ it counts in a header and traps on misuse. Memory enters the IR as a
 
 ### Tasks
 
+- **H4b in progress** — implement paged size classes on top of H4a. Keep the
+  counted arena for checked builds until H4d adds advancing tags.
+
 - [x] Design note and this `todo/`, the claim
 - [ ] Owner approval of the design, and answers to its open questions
       (memory, the five choices, how a build asks for debug and the
