@@ -453,9 +453,12 @@ value to a host one, becomes the identity on data.
     and the runtime it is given: `RuntimeLoad` answers a host object, and
     so do `runtimeAt`, the embedded runtime and NaNVM's `load`. `interpret`
     still answers evaluated EDAG, so no output changed;
-  - [ ] what else calls the present interpreters: the proofs under
-    `fjs/compiler` and `fjs/nanvm` that evaluate a graph themselves, and
-    `fjs/nanvm/values`.
+  - [x] [`fjs/nanvm/values`](../../nanvm/values/module.f.js), the last
+    module that is no proof: `computed` is the host value and `value`
+    writes it out, to the same generated Rust;
+  - [ ] the proofs that evaluate a graph themselves with the present
+    `memo`, `amnesia` and the tagged-value operations: about seventy
+    files under `fjs/compiler`, `fjs/js` and `fjs/nanvm`.
 - [ ] Then delete the present dispatcher and
   interpreters, the two smaller options' issues, and what in
   `fjs/edag/value` only they use: the operations over tagged values. What
