@@ -1,9 +1,10 @@
 /**
- * The shared operator corpus runs through represented EDAG interpretation and
- * an independent JavaScript reference. Amnesia evaluates lowered expressions
- * as a Result of host values; the reference applies native operators to
- * ordinary values decoded directly from the corpus's fixture descriptions.
- * No host-valued EDAG evaluator or callable runtime compilation is needed.
+ * The shared operator corpus runs through EDAG interpretation and an
+ * independent JavaScript reference. Amnesia evaluates lowered expressions
+ * as a Result of host values, a function among them its description; the
+ * reference applies native operators to ordinary values decoded directly
+ * from the corpus's fixture descriptions. No callable runtime compilation
+ * is needed.
  *
  * All corpus cases run through Amnesia, including canonical function text.
  * Existing host-allocation failures remain explicit host-throw assertions;
@@ -118,7 +119,7 @@ const js = {
  * The JavaScript a method group denotes: the host's own built-in, called on
  * the receiver with the rest as its arguments. One entry per method name,
  * each a call written out: a member is called by its name, never by a
- * computed key. The represented method dispatcher reached through the chain
+ * computed key. The interpreter's method dispatcher reached through the chain
  * node is exactly what these check against, and `referenceCoverage` refuses
  * a method group with no entry here.
  *
@@ -312,7 +313,7 @@ const fixtureShared = () => Object.entries(data.shared).reduce(
     (/** @type {readonly (readonly [string, unknown])[]} */ shared, [name, v]) =>
         [...shared, /** @type {const} */ ([name, fixture(shared, v)])], [])
 
-/** Evaluated corpus values stay represented until a proof requests data. @type {(v: Value) => HostValue} */
+/** A corpus value evaluated: a host value, a function in it still its description, until a proof requests data. @type {(v: Value) => HostValue} */
 const value = v => assertOk(corpus()(valuesExp(nodes)(v)))
 
 /** What kind of function an evaluated value is. @type {(v: HostValue) => string} */
@@ -334,7 +335,7 @@ const run = g => args => corpus()(exprOf(g)(args))
 
 /**
  * The host-reference tree preserves structural throwing leaves and excludes
- * only function-text-dependent cases. Represented interpretation below runs
+ * only function-text-dependent cases. Interpretation below runs
  * those cases too, because it owns the canonical EDAG-derived text.
  * @type {(g: Group) => (leaves: (c: AnyCase) => readonly (readonly[string, () => void])[]) => object}
  */
@@ -348,7 +349,7 @@ const tree = g => leaves => {
 }
 
 /**
- * Every case runs through represented interpretation, including canonical
+ * Every case runs through interpretation, including canonical
  * function text. Language failures inspect Result; existing allocation-limit
  * cases still assert their host exceptions until resource handling lands.
  * The framework reserves the exact name `throw`, so Result leaves with that
@@ -419,7 +420,7 @@ const referenceCoverage = () => {
  *
  * The node is what both consumers agree on — `amnesia` establishes it, the
  * printer recognises exactly it — so its shape is pinned here as data, and
- * its evaluation as a represented function. Nested, it is the same node inside the
+ * its evaluation as a function that answers its description. Nested, it is the same node inside the
  * container's, which is what lets a function sit in an array or object
  * operand without either consumer needing a second walk.
  */
