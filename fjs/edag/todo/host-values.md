@@ -332,7 +332,7 @@ value to a host one, becomes the identity on data.
   cannot get worse, less memory and less collection, and whatever speed
   follows; the profile bounds the last and does not weigh against the
   first two.
-- [ ] Build the rest of the host stack beside the present one, so that
+- [x] Build the rest of the host stack beside the present one, so that
   nothing that runs today changes until it is switched:
   - [x] calls, property reads and coercion
     ([`../host`](../host/README.md));
@@ -357,10 +357,12 @@ value to a host one, becomes the identity on data.
     The reduction of a body is one for both stacks: `reduceWith` in
     [`../precompute`](../precompute/module.f.js) asks nothing of what a
     value is, and moves with `single` when the present walk is deleted;
-  - [ ] the module loader. The methods' proofs
-    call fixture functions: of the bodies the generated runtime holds, the
-    dispatcher's proof runs `map` and the statics, and `concat`, `reduce`
-    and `reduceRight` are still to be proved on host values.
+  - [x] the module loader
+    ([`../../compiler/transpiler/host`](../../compiler/transpiler/host/module.f.js)):
+    `interpret`, answering the root's export object written out with
+    `toEdag`. Its proof runs each program through both loaders and
+    compares the answers, the runtime's `map`, `concat`, `reduce` and
+    `reduceRight` bodies among them.
 - [ ] Check the host interpreters against the present ones on the programs
   the proofs already run: each answer written out with `toEdag` and
   compared. This check exists only while both stacks do, and is the reason
