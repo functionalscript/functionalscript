@@ -571,6 +571,58 @@ export const proof = /** @type {const} */ ({
         const withLoop = normal([['loop', { target, parameters: [id(90)], initial: [ref(value)], results: [], body: { statements: [], exit: ['break', target, []] } }]])
         assertEq(branchOf(_joinResults(source(ref(condition), choice, normal(), withLoop, [recipe])))[4].statements[0][0], 'define')
     },
+    // A logical operator's right operand is the arm its left operand selects:
+    // a recipe only it reads moves into it, as into a selection's arm, and is
+    // required there. Source has no spelling for the recipe left outside.
+    logicalRightOperandsAreTheArmTheyAreSelectedIn: () => {
+        const condition = id(117), value = id(118), parsed = id(119)
+        const allocation = /** @type {Value} */ (['array', [7]])
+        const recipe = /** @type {Statement} */ (['define', value, allocation, 'lazy'])
+        const field = /** @type {Value} */ (['.', ref(value), 0])
+        const placed = /** @type {Value} */ (['block', result(field, [['define', value, allocation, 'required']])])
+        // the operator as the initializer a later read shares, its right
+        // operand a region
+        const shared = _joinResults(result(['array', [ref(parsed), ref(parsed)]], [recipe, ['define', parsed, ['||', ref(condition), ['block', result(field)]], 'required']]))
+        assertStructurallySame(shared.statements, [['define', parsed, ['||', ref(condition), placed], 'required']])
+        // the operator as the exit, its right operand a plain value
+        const exit = _joinResults(result(['??', ref(condition), ref(value)], [recipe]))
+        assertStructurallySame(exit, result(['??', ref(condition), ['block', result(ref(value), [['define', value, allocation, 'required']])]]))
+        // each operator yields its value on either side of its selection
+        for (const [before, after, falsy, truthy] of /** @type {const} */ ([
+            [result(['&&', ref(condition), ['block', result(field)]], [recipe]), result(['&&', ref(condition), placed]), false, 7],
+            [result(['||', ref(condition), field], [recipe]), result(['||', ref(condition), placed]), 7, true],
+        ])) {
+            const joined = _joinResults(before)
+            assertStructurallySame(joined, after)
+            for (const block of [before, joined]) {
+                assertEq(assertOk(toData(assertOk(evaluate(block, condition, false)))), falsy)
+                assertEq(assertOk(toData(assertOk(evaluate(block, condition, true)))), truthy)
+            }
+        }
+        // a left operand that reads the recipe demands it first: it stays
+        const left = result(['||', field, ['block', result(ref(value))]], [recipe])
+        assertStructurallySame(_joinResults(left).statements, [['define', value, allocation, 'required']])
+    },
+    // A declaration inside the right operand, the operator's value read
+    // again after it: the declaration's recipe is the operand's, so source
+    // can spell it.
+    logicalRightOperandsKeepTheirDeclarationsInSource: () => {
+        const text = /** @type {const} */ ('export default (m,s)=>{const p=m??(()=>{const t=[s];return t[0]?1:t;})();return p?p:0;};')
+        /** @type {readonly (readonly [import('../../types.ts').Exp, import('../../types.ts').Exp, unknown])[]} */
+        const cases = [[null, 5, 1], [null, 0, [0]], [2, 0, 2]]
+        let graph = moduleGraph(text)
+        let canonical = ''
+        for (let round = 0; round < 3; round = round + 1) {
+            for (const [m, s, expected] of cases) {
+                const invoked = /** @type {import('../../types.ts').Exp} */ (['()', _defaultExport(graph), [m, s]])
+                assertStructurallySame(assertOk(toData(assertOk(memo(assertOk(identityAnalysis(invoked)))({ args: [] })))), expected)
+            }
+            const source = assertOk(tryModuleStringify(graph))
+            graph = moduleGraph(source)
+            if (round === 1) { canonical = source }
+            if (round === 2) { assertEq(source, canonical) }
+        }
+    },
     lazyAndIndirectFirstUsesRetainMemoStorage: () => {
         const condition = id(91), value = id(92), other = id(93), resultId = id(94)
         const recipe = /** @type {Statement} */ (['define', value, ['array', [7]], 'lazy'])
