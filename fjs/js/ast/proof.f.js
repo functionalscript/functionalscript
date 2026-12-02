@@ -9,6 +9,9 @@ import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f
 import { analyzeBindings, isSpread, logicalChoice, mapOperator, nullishTest, operatorOperands, unskipped } from './module.f.js'
 import { generate } from '../../types/array/module.f.js'
 
+/** @type {(value: Value) => Block} */
+const yielded = value => ({ statements: [], exit: ['yield', [value]] })
+
 export const proof = {
     bigintOperands: () => {
         assertStructurallySame(operatorOperands(['BigInt', 7]), [7])
@@ -202,8 +205,6 @@ export const proof = {
         const left = ['()', ['ref', 0], []]
         /** @type {Value} */
         const t = ['ref', 7]
-        /** @type {(value: Value) => Block} */
-        const yielded = value => ({ statements: [], exit: ['yield', [value]] })
         /** @type {readonly (readonly [LogicalId, Value, Value, Value])[]} */
         const cases = [['&&', t, 1, t], ['||', t, t, 1], ['??', nullishTest(t), 1, t]]
         for (const [tag, test, then, otherwise] of cases) {
