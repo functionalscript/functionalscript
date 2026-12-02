@@ -15,7 +15,6 @@
 
 import { assertEq } from '../../../../asserts/module.f.js'
 import { _transpileDefault } from '../../../../compiler/transpiler/module.f.js'
-import { read } from '../../../../edag/value/property/module.f.js'
 import { virtualAt } from '../../../../effects/node/virtual/module.f.js'
 import { runtime as embeddedRuntime } from '../../../../compiler/embedded_runtime/module.f.js'
 import { utf8 } from '../../../../text/module.f.js'
