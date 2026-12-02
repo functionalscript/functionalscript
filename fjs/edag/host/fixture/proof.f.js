@@ -9,7 +9,7 @@ import { staticFunction } from '../operations/module.f.js'
 import { toEdag } from '../module.f.js'
 import { fromEdag } from './module.f.js'
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     data: () => {
         for (const value of [null, true, 0, NaN, 'text', 1n]) { assert(Object.is(fromEdag(value), value)) }
         assertEq(fromEdag(['undefined']), undefined)
@@ -34,4 +34,4 @@ export const proof = {
         ]
         for (const fixture of fixtures) { assertStructurallySame(toEdag(fromEdag(fixture)), fixture) }
     },
-}
+})
