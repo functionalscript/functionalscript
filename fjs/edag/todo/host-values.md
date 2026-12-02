@@ -464,7 +464,12 @@ value to a host one, becomes the identity on data.
     - [x] `fjs/compiler/parser`, twenty-nine, with the runtime its
       fixtures share, `_representedRuntime` of `fjs/js/runtime`'s proof,
       and that proof's other importer;
-    - [ ] the rest of `fjs/compiler`, and `fjs/nanvm`: about twenty.
+    - [x] the rest of `fjs/compiler`, sixteen. A proof that hands what it
+      evaluated to an output, or back into a graph, writes it out with
+      `toEdag` first; the transpiler's proof reads the written module
+      itself, where sharing shows, and calls a written function as a
+      graph;
+    - [ ] `fjs/nanvm` and the WebAssembly parity proof: five.
 - [ ] Then delete the present dispatcher and
   interpreters, the two smaller options' issues, and what in
   `fjs/edag/value` only they use: the operations over tagged values. What
