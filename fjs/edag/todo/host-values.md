@@ -349,7 +349,10 @@ value to a host one, becomes the identity on data.
   - [x] `amnesia` ([`../host/amnesia`](../host/amnesia/module.f.js)),
     proved with the cases of [`../amnesia`](../amnesia/proof.f.js) over
     host values;
-  - [ ] `memo`, precomputation and the module loader. The methods' proofs
+  - [x] `memo` ([`../host/memo`](../host/memo/module.f.js)), proved with
+    the cases of [`../memo`](../memo/proof.f.js) over host values, each
+    beside the host Amnesia's answer;
+  - [ ] precomputation and the module loader. The methods' proofs
     call fixture functions: of the bodies the generated runtime holds, the
     dispatcher's proof runs `map` and the statics, and `concat`, `reduce`
     and `reduceRight` are still to be proved on host values.
