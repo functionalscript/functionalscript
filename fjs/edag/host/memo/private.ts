@@ -1,4 +1,5 @@
 /** Immutable state within one memo invocation. @module */
+
 import type { Exp, ExpOp, Over } from '../../types.ts'
 import type { Tail } from '../operations/types.ts'
 import type { Value } from '../types.ts'
