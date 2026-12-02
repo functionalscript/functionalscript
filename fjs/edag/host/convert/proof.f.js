@@ -53,7 +53,7 @@ export const proof = {
     objects: () => {
         assertEq(assertOk(toString({}, skipped)), '[object Object]')
         assertEq(assertOk(toPrimitive({}, 'number', skipped)), '[object Object]')
-        const both = { valueOf: answering(7), toString: answering('text') }
+        const both = /** @type {const} */ ({ valueOf: answering(7), toString: answering('text') })
         assertEq(assertOk(toPrimitive(both, 'number', invoke)), 7)
         assertEq(assertOk(toPrimitive(both, 'string', invoke)), 'text')
         assertEq(assertOk(toNumber(both, invoke)), 7)
