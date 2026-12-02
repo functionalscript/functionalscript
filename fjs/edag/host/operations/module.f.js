@@ -399,8 +399,8 @@ export const operation = evaluator => {
                 if (valueKind === 'error') { return [state, result] }
                 properties = [...properties, [key, v]]
             }
-    }
-    return [state, ok(Object.fromEntries(properties))]
+        }
+        return [state, ok(Object.fromEntries(properties))]
     }
 
     /** @type {(node: readonly [import('../../types.ts').Op2Id | import('../../types.ts').Op12Id, E, E], state: S) => Evaluation<S>} */

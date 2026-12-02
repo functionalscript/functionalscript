@@ -183,7 +183,8 @@ The first program profiled under each stack, self time by module:
 
 ### Options
 
-Three are open, and none is chosen.
+This one is chosen. The other two stay written down only until the switch
+to it is done, and are deleted with the present stack.
 
 | | what a value is | reference map | the other two costs |
 | --- | --- | --- | --- |
