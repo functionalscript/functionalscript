@@ -3,7 +3,7 @@
 import { _evaluate, expectModule, expectRefused, tokenizeString } from './proof.f.js'
 import { parseFromTokens } from './module.f.js'
 import { assertOk, assertStructurallySame } from '../../asserts/module.f.js'
-import { toData } from '../../edag/value/to_unknown/module.f.js'
+import { toData } from '../../edag/host/module.f.js'
 
 /** @type {(source: string) => unknown} */
 const evaluated = source => assertOk(toData(_evaluate(assertOk(parseFromTokens(tokenizeString(source))))))
