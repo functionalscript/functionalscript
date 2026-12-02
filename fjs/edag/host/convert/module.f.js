@@ -59,15 +59,15 @@ const objectToPrimitive = (value, hint, invoke) => {
     return error(undefined)
 }
 
-/** Array join over elements already known to be an array's. @type {(values: Values, invoke: Invoke) => Result<string, Value>} */
-const joined = (values, invoke) => {
+/** Array join: a nullish element is empty text, and a conversion failure stops the join. @type {(values: Values, separator: string, invoke: Invoke) => Result<string, Value>} */
+export const join = (values, separator, invoke) => {
     let text = ''
     let prefix = ''
     for (const element of values) {
         const result = element === null || element === undefined ? ok('') : toString(element, invoke)
         if (result[0] === 'error') { return result }
         text += prefix + result[1]
-        prefix = ','
+        prefix = separator
     }
     return ok(text)
 }
@@ -76,7 +76,7 @@ const joined = (values, invoke) => {
 export const toPrimitive = (value, hint, invoke) => {
     if (isPrimitive(value)) { return ok(value) }
     if (typeof value === 'function') { return ok(functionText(value)) }
-    return value instanceof Array ? joined(value, invoke) : objectToPrimitive(value, hint, invoke)
+    return value instanceof Array ? join(value, ',', invoke) : objectToPrimitive(value, hint, invoke)
 }
 
 /** @type {(value: Value, invoke: Invoke) => Result<string, Value>} */

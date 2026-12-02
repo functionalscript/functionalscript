@@ -2,14 +2,14 @@
  * A property read answers own data, an indexed value's `length`, and a
  * function's declared `length`, and never reads through a prototype.
  *
- * @import { Function as HostFunction, Group, Object as HostObject, Value } from '../types.ts'
+ * @import { Function as HostFunction, Group, Object as HostObject, Value, Values } from '../types.ts'
  * @import { Invoke } from '../call/types.ts'
  */
 
-import { assert, assertEq, assertOk, assertError } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertOk, assertError, assertStructurallySame } from '../../../asserts/module.f.js'
 import { ok, error } from '../../../types/result/module.f.js'
 import { empty } from '../../../types/ref_map/module.f.js'
-import { functionAt, read, staticBody } from './module.f.js'
+import { functionAt, ownEntries, read, staticBody } from './module.f.js'
 
 const data = /** @type {const} */ ([1])
 
@@ -138,5 +138,24 @@ export const proof = {
         assertEq(functionAt(runtime, ['static', 'x']), undefined)
         assertEq(functionAt(undefined, ['static']), undefined)
         assertEq(functionAt(null, ['static']), undefined)
+    },
+    // `Object.entries`: own enumerable properties in JavaScript's own-key
+    // order, an entry holding `undefined` included; an array's elements
+    // and a string's code units under their index strings; nothing for a
+    // value that owns none; fresh arrays each call; a nullish receiver fails.
+    ownEntries: () => {
+        assertStructurallySame(assertOk(ownEntries({ b: undefined, 1: 2, a: 3 })), [['1', 2], ['b', undefined], ['a', 3]])
+        assertStructurallySame(assertOk(ownEntries([7, []])), [['0', 7], ['1', []]])
+        assertStructurallySame(assertOk(ownEntries('a\u{1f600}')), [['0', 'a'], ['1', '\ud83d'], ['2', '\ude00']])
+        for (const receiver of [0, NaN, true, false, 1n, '', closure, {}, []]) {
+            assertStructurallySame(assertOk(ownEntries(receiver)), [])
+        }
+        const object = { a: data }
+        const first = /** @type {Values} */ (assertOk(ownEntries(object)))
+        const second = /** @type {Values} */ (assertOk(ownEntries(object)))
+        assert(first !== second)
+        assert(first[0] !== second[0])
+        assertEq(/** @type {Values} */ (first[0])[1], data)
+        for (const receiver of [null, undefined]) { assertEq(assertError(ownEntries(receiver)), undefined) }
     },
 }

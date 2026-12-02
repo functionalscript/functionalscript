@@ -319,9 +319,12 @@ value to a host one, becomes the identity on data.
   nothing that runs today changes until it is switched:
   - [x] calls, property reads and coercion
     ([`../host`](../host/README.md));
-  - [ ] the methods: `at`, `slice`, `Object.entries`, the array methods
-    and member dispatch through the runtime;
-  - [ ] the dispatcher;
+  - [x] the methods: `Object.entries`, the array methods and member
+    dispatch through the runtime; `at` and `slice` are the host's own;
+  - [ ] the dispatcher. The methods' proofs call fixture functions; the
+    bodies the generated runtime holds for `map`, `concat`, `reduce` and
+    `reduceRight` run on host values only once this exists, and are
+    proved with it;
   - [ ] `memo`, `amnesia`, precomputation and the module loader.
 - [ ] Check the host interpreters against the present ones on the programs
   the proofs already run: each answer written out with `toEdag` and
