@@ -48,7 +48,7 @@ const data = (values, key, args, expected) => assertStructurallySame(run(values,
 export const proof = {
     copies: () => {
         const child = /** @type {const} */ ({})
-        const receiver = [child, 2, 3]
+        const receiver = /** @type {const} */ ([child, 2, 3])
         const reversed = assertOk(arrayMethod(receiver, 'toReversed', [], invoke))
         assert(reversed instanceof Array)
         assert(reversed !== receiver)
@@ -87,7 +87,7 @@ export const proof = {
         data([1,2], 'slice', [0, undefined], [1,2])
     },
     flattened: () => {
-        const nested = [2, [3]]
+        const nested = /** @type {const} */ ([2, [3]])
         data([1,nested], 'flat', [], [1,2,[3]])
         data([1,nested], 'flat', [Infinity], [1,2,3])
         data([1,nested], 'flat', [0], [1,[2,[3]]])
