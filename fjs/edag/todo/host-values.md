@@ -257,8 +257,11 @@ value to a host one, becomes the identity on data.
   comparing them with what the interpreters answer today.
 - [ ] Settle `undefined` and the object rules, where the operations are
   moved: "absent" said by an option, and one module reading and building
-  objects. In progress: the data operations over host values, under
-  [`../host`](../host/types.ts).
+  objects. Done for data: equality, spreads and the primitive operators
+  are in [`../host`](../host/README.md), and need neither, since the host
+  builds an object and [`entry`](../../types/object/entry/module.f.js)
+  reads one. Property reads of a function, coercion, the methods and calls
+  follow with the interpreter.
 - [ ] Measure on one interpreter before moving the rest: the reference-map
   program above, and the whole compiler evaluated (`fjs/module.f.js`), which
   took 19 min 25 s at `2ae0f18`. What a call still costs there says whether
