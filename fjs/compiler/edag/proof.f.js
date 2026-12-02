@@ -87,7 +87,7 @@ export const value = graph => unwrap(memo(assertOk(analysis(graph)))({ args: [] 
 export const execute = graph => assertOk(toData(value(graph)))
 
 /** Call represented functions without manufacturing host wrappers. @type {(fn: EdagValue, args: Values) => EdagValue} */
-export const apply = (fn, args) => assertOk(call(ok(fn), args.map(arg => () => ok(arg)), invoke))
+export const apply = (fn, args) => assertOk(call(fn, args, invoke))
 
 export const proof = {
     namedImports: {
@@ -977,7 +977,7 @@ export const proof = {
             const source = 'const assert = (...a) => a[0] ? undefined : (() => { throw a[1]; })(); export default (...a) => (assert(a[0] > 0, "neg"), a[0] + 1);'
             const f = value(compile(source).edag)
             assertStructurallySame(assertOk(toData(apply(f, [2]))), 3)
-            const [tag, thrown] = call(ok(f), [() => ok(-1)], invoke)
+            const [tag, thrown] = call(f, [-1], invoke)
             assertEq(tag, 'error')
             assertStructurallySame(thrown, 'neg')
         },
@@ -1111,7 +1111,7 @@ export const proof = {
             const parameter = value(compile('export default ({ a: { b }, c }, [d]) => [b, c, d];').edag)
             assertStructurallySame(assertOk(toData(apply(parameter, [['{}', [[':', 'a', ['{}', [[':', 'b', 1]]]], [':', 'c', 2]]], 'x']))), [1, 2, 'x'])
             /** @type {(fn: EdagValue, args: Values) => void} */
-            const refuses = (fn, args) => { assertError(call(ok(fn), args.map(arg => () => ok(arg)), invoke)) }
+            const refuses = (fn, args) => { assertError(call(fn, args, invoke)) }
             refuses(parameter, [['{}', []], 'x'])
             refuses(parameter, [['{}', [[':', 'a', ['{}', []]]]], ['{}', []]])
             refuses(value(compile('export default ([]) => 0;').edag), [['{}', []]])

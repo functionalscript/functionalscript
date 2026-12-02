@@ -76,7 +76,7 @@ export const proof = {
         }
     },
     objectComposition: () => {
-        const method = assertOk(func(0, [], 7n))
+        const method = func(0, [], 7n)
         const primitive = assertOk(objectToPrimitive(
             ['{}', [[':', 'valueOf', method]]], 'number', fn => {
                 assertEq(fn, method)

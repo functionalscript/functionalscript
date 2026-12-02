@@ -14,7 +14,6 @@ import { invoke, memo } from '../../../edag/memo/module.f.js'
 import { call } from '../../../edag/value/call/module.f.js'
 import { read } from '../../../edag/value/property/module.f.js'
 import { toData } from '../../../edag/value/to_unknown/module.f.js'
-import { ok } from '../../../types/result/module.f.js'
 import { _defaultExport, unresolved } from '../../../compiler/edag/module.f.js'
 import { parse } from '../../../compiler/source/module.f.js'
 import { functionStringify, stringify } from './module.f.js'
@@ -48,7 +47,7 @@ const evaluate = block => {
 }
 
 /** @type {(block: Block, args: Values) => ValueResult} */
-const invokeModule = (block, args) => call(evaluate(block), args.map(value => () => ok(value)), invoke)
+const invokeModule = (block, args) => call(assertOk(evaluate(block)), args, invoke)
 
 export const proof = /** @type {const} */ ({
     literalAndOperationCapturesBecomeEstablishedArguments: () => {
@@ -86,7 +85,7 @@ export const proof = /** @type {const} */ ({
         /** @type {Block} */
         const program = { statements: [['define', binding, ['function', captured]]], exit: ['yield', [ref(binding)]] }
         const closure = evaluate(program)
-        const result = call(closure, [5, 6, 7].map(value => () => ok(value)), invoke)
+        const result = call(assertOk(closure), [5, 6, 7], invoke)
         assertEq(assertOk(read(result, '0')), assertOk(closure))
         assertEq(assertOk(read(result, '1')), 3)
         assertEq(assertOk(read(result, '2')), 5)
@@ -106,7 +105,7 @@ export const proof = /** @type {const} */ ({
                 const value = assertOk(closure)
                 assert(value instanceof Array && value[0] === '=>')
                 assertEq(value[1], 1)
-                const result = call(closure, [() => ok(9)], invoke)
+                const result = call(assertOk(closure), [9], invoke)
                 for (const [index, expected] of values.map((expected, index) => /** @type {const} */ ([index, expected]))) { assertEq(assertOk(read(result, String(index))), expected) }
                 if (keepSelf) { assertEq(assertOk(read(result, String(width))), value) }
                 const runtime = stringify(program, 'module', true)

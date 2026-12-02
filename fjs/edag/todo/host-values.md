@@ -245,9 +245,9 @@ value to a host one, becomes the identity on data.
 
 ### Tasks
 
-- [ ] Land [value-taking constructors](../value/todo/constructors-take-values.md)
-  first: it is independent of the choice, and it removes the thunk types
-  and wrapping sites this move would otherwise carry over.
+- [x] Land value-taking constructors first: `array`, `object`, `func`,
+  `prepare` and `call` in [`../value`](../value/README.md) take evaluated
+  values, so the move carries no thunk types and no wrapping sites.
 - [ ] Settle the descriptions of functions that are no closure, and how a map is told from a function.
 - [ ] Settle `undefined` and the object rules.
 - [ ] Measure on one interpreter before moving the rest: the reference-map

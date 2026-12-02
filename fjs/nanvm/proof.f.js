@@ -422,7 +422,7 @@ const lambda = () => {
     assertStructurallySame(valueExp([functionValue]), ['[]', [lambdaExp()]])
     assertStructurallySame(valueExp({ f: functionValue }), ['{}', [[':', 'f', lambdaExp()]]])
     assertEq(/** @type {readonly unknown[]} */ (value(functionValue))[0], '=>')
-    assertStructurallySame(assertOk(call(ok(value(functionValue)), [], invoke)), ['undefined'])
+    assertStructurallySame(assertOk(call(value(functionValue), [], invoke)), ['undefined'])
     // A `returns` is the function a callback is, its value the body.
     assertStructurallySame(valueExp(returns([1])), ['=>', 0, [], ['[]', [1]]])
     assertStructurallySame(valueExp(returns(unreached)), functionExp(unreachedExp()))

@@ -31,7 +31,7 @@ const ev = e => assertOk(toData(value(e)))
 const fails = (e, expected = ['undefined']) => assertStructurallySame(assertError(vm(context)(e)), expected)
 
 /** @type {(fn: EdagValue, args?: Values) => EdagValue} */
-const apply = (fn, args = []) => assertOk(call(ok(fn), args.map(a => () => ok(a)), invoke))
+const apply = (fn, args = []) => assertOk(call(fn, args, invoke))
 
 /** @type {(v: EdagValue) => Values} */
 const elements = v => /** @type {ValueArray} */ (v)[1]

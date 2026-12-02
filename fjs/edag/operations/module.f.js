@@ -26,7 +26,7 @@ import { error, ok, okThen } from '../../types/result/module.f.js'
 import { array } from '../value/array/module.f.js'
 import { object, objectOf } from '../value/object/module.f.js'
 import { codeLength, func } from '../value/function/module.f.js'
-import { bind, call, invoker, prepareValues, settle } from '../value/call/module.f.js'
+import { bind, call, invoker, prepare, settle } from '../value/call/module.f.js'
 import { entry, findProperty, functionAt, hasEntry, read } from '../value/property/module.f.js'
 import { throwValue } from '../value/control/module.f.js'
 import { isFunction, isNullish, isUndefined, strictEqual, truthy, structEq, instanceOf, unary as semanticUnary, binary as semanticBinary } from '../value/semantics/module.f.js'
@@ -135,7 +135,7 @@ export const hasEntryCall = ([receiver, key], invoke) =>
  */
 export const intrinsicCall = ([name], [receiver, ...args], invoke) => {
     const own = isArray(receiver) && receiver[0] === '{}' ? findProperty(receiver, name) : undefined
-    return own === undefined ? method(receiver, name, args, invoke, undefined) : call(ok(own[2]), args.map(v => () => ok(v)), invoke)
+    return own === undefined ? method(receiver, name, args, invoke, undefined) : call(own[2], args, invoke)
 }
 
 /**
@@ -268,7 +268,7 @@ export const operation = evaluator => {
             const [tag, single] = result
             if (tag === 'error') { return [state, result] }
             if (spread) {
-                const resolved = array([['...', () => result]])
+                const resolved = array([['...', single]])
                 const [kind, value] = resolved
                 if (kind === 'error') { return [state, resolved] }
                 values = [...values, ...value[1]]
@@ -281,7 +281,7 @@ export const operation = evaluator => {
 
     /** The call prepared and left, after its arguments. @type {(callee: EdagValue, args: ItemsOver<E>, state: S) => Tail<S>} */
     const callValue = (callee, args, state) => then(items(args, state), (value, next) =>
-        [next, prepareValues(callee, /** @type {ValueArray} */ (value)[1])])
+        [next, prepare(callee, /** @type {ValueArray} */ (value)[1])])
 
     /** Continue past a call step, or leave its call where no step follows. @type {(after: Tail<S>, continuation: StepOver<E> | undefined, nextStep: (value: EdagValue, step: StepOver<E>, state: S) => Tail<S>) => Tail<S>} */
     const continued = (after, continuation, nextStep) => continuation === undefined ? after
@@ -328,7 +328,7 @@ export const operation = evaluator => {
             // a built-in method is answered as a value; a represented
             // function's call is left for the executor
             const result = builtin ? method(receiver, name, values, invoke, runtime)
-                : prepareValues(callee, values)
+                : prepare(callee, values)
             return continued([afterArgs, result], continuation, nextStep)
         })
         if (tag !== '|?.()') {
@@ -364,8 +364,7 @@ export const operation = evaluator => {
             const [kind, value] = first
             if (kind === 'error') { return [state, first] }
             if (item[0] === '...') {
-                const [, spread] = /** @type {readonly ['ok', import('../value/types.ts').Object]} */ (object([['...', () => first]]))
-                properties = [...properties, ...spread[1]]
+                properties = [...properties, ...object([['...', value]])[1]]
             } else {
                 const keyResult = toString(value, invoke)
                 const [keyKind, key] = keyResult
@@ -460,7 +459,7 @@ export const operation = evaluator => {
             case '=>': {
                 const [, length, captures, body] = node
                 return then(items(captures, state), (value, next) => [next,
-                    func(length, /** @type {ValueArray} */ (value)[1].map(v => () => ok(v)), expression(body))])
+                    ok(func(length, /** @type {ValueArray} */ (value)[1], expression(body)))])
             }
             case '()': { return then(operand(node[1], state), (callee, next) => callValue(callee, node[2], next)) }
             case '?.()': { return then(operand(node[1], state), (callee, next) => isNullish(callee)
@@ -509,7 +508,7 @@ export const operation = evaluator => {
             case 'in': {
                 const body = functionAt(runtime, ['in'])
                 return then(operand(node[2], state), (value, next) =>
-                    [next, body === undefined ? error(noIn) : call(ok(body), [() => ok(node[1]), () => ok(value)], invoke)])
+                    [next, body === undefined ? error(noIn) : call(body, [node[1], value], invoke)])
             }
             case 'tryFold': {
                 const [, step, complete, source, initial] = node
@@ -524,14 +523,14 @@ export const operation = evaluator => {
                     if (result[0] === 'error') { return [state, result] }
                     values = [...values, result[1]]
                 }
-                return [state, body === undefined ? error(noTryFold) : call(ok(body), values.map(value => () => ok(value)), invoke)]
+                return [state, body === undefined ? error(noTryFold) : call(body, values, invoke)]
             }
             // Conversion is the common runtime's !! body, invoked on the
             // evaluated operand; it has no independent native implementation.
             case 'Boolean': {
                 return then(operand(node[1], state), (value, next) => {
                     const body = functionAt(runtime, ['Boolean'])
-                    return [next, body === undefined ? error(noBoolean) : call(ok(body), [() => ok(value)], invoke)]
+                    return [next, body === undefined ? error(noBoolean) : call(body, [value], invoke)]
                 })
             }
             case 'String': { return then(operand(node[1], state), (value, next) => [next, toString(value, invoke)]) }

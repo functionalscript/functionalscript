@@ -55,7 +55,7 @@ const typeName = receiver => typeof receiver === 'string' ? 'String'
 export const callee = (runtime, key, receiver, invoke) => {
     const dot = functionAt(runtime, ['dot'])
     if (dot === undefined) { return ok(undefined) }
-    const answer = call(ok(dot), [() => ok(receiver), () => ok(key)], invoke)
+    const answer = call(dot, [receiver, key], invoke)
     return answer[0] === 'error' ? answer : ok(isUndefined(answer[1]) ? undefined : answer[1])
 }
 
@@ -135,7 +135,7 @@ const replace = (receiver, search, replacement, all, invoke) => {
     for (;;) {
         const at = receiver.indexOf(search, start)
         if (at < 0 || start > receiver.length) { return ok(text + receiver.slice(copied)) }
-        const result = call(ok(replacement), [() => ok(search), () => ok(at), () => ok(receiver)], invoke)
+        const result = call(replacement, [search, at, receiver], invoke)
         const [kind, value] = result
         if (kind === 'error') { return result }
         const converted = toString(value, invoke)
@@ -249,7 +249,7 @@ const native = (receiver, key, args, invoke) => {
 export const method = (receiver, key, args, invoke, runtime) => {
     if (!admits(receiver, key)) { return error(['undefined']) }
     return okThen((/** @type {EdagValue | undefined} */ f) => {
-        if (f !== undefined) { return call(ok(f), args.map(v => () => ok(v)), invoke) }
+        if (f !== undefined) { return call(f, args, invoke) }
         const answer = native(receiver, key, args, invoke)
         return answer === undefined ? error(['undefined']) : answer
     })(callee(runtime, key, receiver, invoke))

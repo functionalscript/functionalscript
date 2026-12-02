@@ -49,7 +49,7 @@ const s = ['[]', [1]]
 const array = v => /**@type {any}*/(v)
 
 /** Call a represented function; this proof adapter never exposes a runtime function. @type {(v: EdagValue, args?: Values) => EdagValue} */
-const apply = (v, args = []) => assertOk(call(ok(v), args.map(a => () => ok(a)), invoke))
+const apply = (v, args = []) => assertOk(call(v, args, invoke))
 
 /** The common runtime, loaded without a runtime as its bootstrap requires. */
 const commonRuntime = () => {

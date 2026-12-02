@@ -15,7 +15,6 @@ import { invoke, memo } from '../../edag/memo/module.f.js'
 import { call } from '../../edag/value/call/module.f.js'
 import { read } from '../../edag/value/property/module.f.js'
 import { toData } from '../../edag/value/to_unknown/module.f.js'
-import { ok } from '../../types/result/module.f.js'
 import { _defaultExport, unresolved } from '../edag/module.f.js'
 import { parse } from '../source/module.f.js'
 import { tryModuleStringify, tryStringify } from './module.f.js'
@@ -35,7 +34,7 @@ const versions = root => [root, reread(root)]
 const evaluate = root => memo(assertOk(identityAnalysis(root)))({ args: [] })
 
 /** @type {(root: Exp, args: Values) => ValueResult} */
-const invokeGraph = (root, args) => call(evaluate(root), args.map(value => () => ok(value)), invoke)
+const invokeGraph = (root, args) => call(assertOk(evaluate(root)), args, invoke)
 
 export const proof = /** @type {const} */ ({
     sharedLiteralPrefixesAreSourceValues: () => {
@@ -65,9 +64,10 @@ export const proof = /** @type {const} */ ({
             const result = evaluate(root)
             const first = read(result, '0')
             const second = read(result, '1')
-            assertEq(assertOk(first), assertOk(second))
-            const left = assertOk(call(first, [], invoke))
-            const right = assertOk(call(second, [], invoke))
+            const fn = assertOk(first)
+            assertEq(fn, assertOk(second))
+            const left = assertOk(call(fn, [], invoke))
+            const right = assertOk(call(fn, [], invoke))
             assertEq(left, right)
             assertStructurallySame(assertOk(toData(left)), [])
         }
@@ -77,7 +77,7 @@ export const proof = /** @type {const} */ ({
         for (const root of versions(['[]', [sequence, ['=>', 0, [sequence], ['frame', 0]]]])) {
             const result = evaluate(root)
             assertEq(assertOk(toData(assertOk(read(result, '0')))), undefined)
-            const captured = call(read(result, '1'), [], invoke)
+            const captured = call(assertOk(read(result, '1')), [], invoke)
             assertEq(assertOk(toData(assertOk(captured))), undefined)
         }
     },

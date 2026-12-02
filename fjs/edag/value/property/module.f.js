@@ -90,7 +90,7 @@ export const functionAt = (object, path) => {
 export const staticBody = (runtime, fn, invoke) => {
     const read = functionAt(runtime, ['static'])
     if (read === undefined) { return ok(undefined) }
-    const answer = call(ok(read), [() => ok(fn[0])], invoke)
+    const answer = call(read, [fn[0]], invoke)
     if (answer[0] === 'error') { return answer }
     const body = answer[1]
     return ok(isArray(body) && (body[0] === '=>' || body[0] === 'fn') ? body : undefined)

@@ -30,9 +30,9 @@ written once in [`../values.md`](../values.md), and the root
 |Module                                     |Holds                                                                         |
 |-------------------------------------------|------------------------------------------------------------------------------|
 |**Constructing**                           |                                                                              |
-|[`array`](./array/module.f.js)            |arrays from deferred items and spreads, and joining them as strings          |
-|[`object`](./object/module.f.js)          |objects from deferred properties and spreads, keys in enumeration order      |
-|[`function`](./function/module.f.js)      |functions from deferred captures and a body                                  |
+|[`array`](./array/module.f.js)            |arrays from evaluated items and spreads, and joining them as strings         |
+|[`object`](./object/module.f.js)          |objects from evaluated properties and spreads, keys in enumeration order     |
+|[`function`](./function/module.f.js)      |functions from evaluated captures and a body                                 |
 |**Reading**                                |                                                                              |
 |[`property`](./property/module.f.js)      |property lookup: object fields, array items and `length`, string code units  |
 |[`at`](./at/module.f.js)                  |`at` on arrays and strings, counting negative indices from the end           |
@@ -43,7 +43,7 @@ written once in [`../values.md`](../values.md), and the root
 |[`numeric`](./numeric/module.f.js)        |unary `+`, `-`, `~` and `Number(x)`                                          |
 |[`relational`](./relational/module.f.js)  |`<`, `<=`, `>`, `>=`                                                         |
 |[`coercion`](./coercion/module.f.js), [`convert`](./convert/module.f.js)|objects to primitives, primitives to strings and numbers|
-|[`control`](./control/module.f.js)        |`throw`, `?:` and sequencing, demanding only the operands they select        |
+|[`control`](./control/module.f.js)        |`throw`                                                                      |
 |**Calling**                                |                                                                              |
 |[`call`](./call/module.f.js)              |calls of represented functions, arguments resolved left to right             |
 |[`method`](./method/module.f.js)          |built-in method calls, resolved through the runtime the executor was given   |

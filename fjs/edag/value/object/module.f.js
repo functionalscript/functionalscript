@@ -1,8 +1,7 @@
 /**
- * Construct evaluated EDAG objects from deferred properties and spreads.
- * Each property thunk resolves its key to a string before its value; key
- * conversion belongs to the caller. Items evaluate left to right, stopping
- * at the first failure and returning it unchanged.
+ * Construct evaluated EDAG objects from evaluated properties and spreads.
+ * A property's key is a string already; key conversion, evaluation order
+ * and stopping at a failure belong to the caller.
  *
  * Spreads copy own enumerable properties from represented objects, arrays
  * and strings. String properties contain UTF-16 code units. Other values
@@ -15,13 +14,10 @@
  *
  * @module
  * @import { EdagValue, Property, Object as ValueObject } from '../types.ts'
- * @import { ObjectItems } from './types.ts'
  * @import { Entry } from '../../../types/object/types.ts'
- * @import { Result } from '../../../types/result/types.ts'
  */
 
 import { isArray } from '../../../types/array/module.f.js'
-import { mapOk, ok } from '../../../types/result/module.f.js'
 
 const { entries, fromEntries } = Object
 
@@ -49,17 +45,6 @@ const spreadProperties = value => {
 export const objectOf = properties =>
     ['{}', propertiesFromEntries(entries(fromEntries(properties.map(([, key, value]) => [key, value]))))]
 
-/** Build an object from deferred string-key properties and spreads. @type {(items: ObjectItems) => Result<ValueObject, EdagValue>} */
-export const object = items => {
-    /** @type {readonly Property[]} */
-    let properties = []
-    for (const item of items) {
-        const result = typeof item === 'function'
-            ? mapOk((/** @type {Property} */ property) => [property])(item())
-            : mapOk(spreadProperties)(item[1]())
-        const [kind, resolved] = result
-        if (kind === 'error') { return result }
-        properties = [...properties, ...resolved]
-    }
-    return ok(objectOf(properties))
-}
+/** Build an object from evaluated string-key properties and spreads. @type {(items: readonly (Property | readonly ['...', EdagValue])[]) => ValueObject} */
+export const object = items =>
+    objectOf(items.flatMap(item => item[0] === '...' ? spreadProperties(item[1]) : [item]))

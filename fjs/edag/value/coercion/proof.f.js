@@ -17,15 +17,15 @@ import { primitiveToBigInt, objectToPrimitive, primitiveToString, primitiveToNum
 const skipped = () => { assert(false, 'an unselected conversion method was invoked') }
 
 /** @type {(properties: readonly Property[]) => ValueObject} */
-const receiver = properties => assertOk(object(properties.map(property => () => ok(property))))
+const receiver = properties => object(properties.map(property => property))
 
 /** Predetermined method results; an unlisted method must remain uncalled. @type {(entries: readonly (readonly [ValueFunction, ValueResult])[]) => Invoke} */
 const answers = entries => fn => assertNotNullish(entries.find(([method]) => method === fn))[1]
 
 const undefinedValue = /** @type {const} */ (['undefined'])
 const data = /** @type {const} */ (['[]', [1]])
-const valueOf = assertOk(func(0, [() => ok(data)], ['throw', 'valueOf remains code']))
-const toString = assertOk(func(0, [], ['throw', 'toString remains code']))
+const valueOf = func(0, [data], ['throw', 'valueOf remains code'])
+const toString = func(0, [], ['throw', 'toString remains code'])
 const methods = receiver([[':', 'valueOf', valueOf], [':', 'toString', toString]])
 
 export const proof = {
@@ -123,7 +123,7 @@ export const proof = {
     },
     invocationBindings: () => {
         for (const length of [0, 1, 16]) {
-            const method = assertOk(func(length, [() => ok(data)], ['throw', 'invoker owns execution']))
+            const method = func(length, [data], ['throw', 'invoker owns execution'])
             const value = receiver([[':', 'valueOf', method]])
             const captures = method[2]
             const body = method[3]
