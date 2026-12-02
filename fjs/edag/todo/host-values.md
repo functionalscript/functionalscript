@@ -257,7 +257,8 @@ value to a host one, becomes the identity on data.
   comparing them with what the interpreters answer today.
 - [ ] Settle `undefined` and the object rules, where the operations are
   moved: "absent" said by an option, and one module reading and building
-  objects.
+  objects. In progress: the data operations over host values, under
+  [`../host`](../host/types.ts).
 - [ ] Measure on one interpreter before moving the rest: the reference-map
   program above, and the whole compiler evaluated (`fjs/module.f.js`), which
   took 19 min 25 s at `2ae0f18`. What a call still costs there says whether
