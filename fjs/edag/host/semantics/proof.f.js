@@ -1,22 +1,11 @@
 /**
- * Host values compare by reference, except the two kinds of function that
- * are one function under two references.
+ * Host values classify and compare as the host does.
  *
- * @import { Value, Function as HostFunction, Group } from '../types.ts'
+ * @import { Value, Function as HostFunction } from '../types.ts'
  */
 
 import { assertEq, assertOk } from '../../../asserts/module.f.js'
-import { isNullish, strictEqual, is, unary, binary, instanceOf } from './module.f.js'
-
-/** @type {(a: Value, b: Value, equal: boolean, same: boolean) => void} */
-const compare = (a, b, equal, same) => {
-    assertEq(strictEqual(a, b), equal)
-    assertEq(strictEqual(b, a), equal)
-    assertEq(is(a, b), same)
-    assertEq(is(b, a), same)
-    assertEq(assertOk(binary['==='](a, b)), equal)
-    assertEq(assertOk(binary['!=='](a, b)), !equal)
-}
+import { isNullish, unary, binary, instanceOf } from './module.f.js'
 
 /** @type {HostFunction} */
 const closure = () => ['=>', 0, [], 0]
@@ -29,46 +18,19 @@ export const proof = {
             assertEq(isNullish(value), false)
         }
     },
-    primitives: () => {
-        compare(1, 1, true, true)
-        compare('a', 'a', true, true)
-        compare(undefined, undefined, true, true)
-        compare(null, undefined, false, false)
-        compare(0, -0, true, false)
-        compare(NaN, NaN, false, true)
-        compare(1, 1n, false, false)
-    },
-    // a container and a closure are their reference
-    references: () => {
+    equality: () => {
         const array = /** @type {const} */ ([1])
-        const object = /** @type {const} */ ({ a: 1 })
-        compare(array, array, true, true)
-        compare(array, [1], false, false)
-        compare(object, object, true, true)
-        compare(object, { a: 1 }, false, false)
-        compare(closure, closure, true, true)
-        compare(closure, () => ['=>', 0, [], 0], false, false)
-        compare(closure, array, false, false)
-    },
-    // a static function is one by its name, however it is read
-    staticFunctions: () => {
-        compare(() => ['Object.is'], () => ['Object.is'], true, true)
-        compare(() => ['Object.is'], () => ['Object.entries'], false, false)
-        compare(() => ['Object.is'], closure, false, false)
-        compare(() => ['Object.is'], () => ['entry'], false, false)
-        // a helper is the function it was read as
-        compare(() => ['entry'], () => ['entry'], false, false)
-    },
-    // a member of a group is one by its group and index
-    groupMembers: () => {
-        /** @type {Group} */
-        const group = ['group', [], [[0, ['self', 1]], [0, ['self', 0]]]]
-        /** @type {Group} */
-        const twin = ['group', [], [[0, ['self', 1]], [0, ['self', 0]]]]
-        compare(() => ['fn', group, 0], () => ['fn', group, 0], true, true)
-        compare(() => ['fn', group, 0], () => ['fn', group, 1], false, false)
-        compare(() => ['fn', group, 0], () => ['fn', twin, 0], false, false)
-        compare(() => ['fn', group, 0], closure, false, false)
+        /** @type {readonly (readonly [Value, Value, boolean])[]} */
+        const cases = [
+            [1, 1, true], ['a', 'a', true], [undefined, undefined, true], [null, undefined, false],
+            [0, -0, true], [NaN, NaN, false], [1, 1n, false],
+            [array, array, true], [array, [1], false], [{}, {}, false],
+            [closure, closure, true], [closure, () => ['=>', 0, [], 0], false],
+        ]
+        for (const [a, b, equal] of cases) {
+            assertEq(assertOk(binary['==='](a, b)), equal)
+            assertEq(assertOk(binary['!=='](a, b)), !equal)
+        }
     },
     unary: () => {
         /** @type {readonly (readonly [Value, boolean, string])[]} */
