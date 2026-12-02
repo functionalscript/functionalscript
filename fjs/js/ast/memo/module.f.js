@@ -288,9 +288,7 @@ const valueTaskWith = blockTask => {
                         return bindings(1, ([id]) => valueTask(['block', logicalChoice(tag, left, right, id)], context))
                     }
                     const unchanged = test.value === left && selected.block === region
-                    const operand = selected.block.statements.length === 0 && selected.block.exit[0] === 'yield' && selected.block.exit[1].length === 1
-                        ? selected.block.exit[1][0] : /** @type {Value} */ (['block', selected.block])
-                    return done({ statements: test.statements, value: unchanged ? source : [tag, test.value, operand], memo: test.memo, usesMemo: test.usesMemo || selected.usesMemo })
+                    return done({ statements: test.statements, value: unchanged ? source : [tag, test.value, ['block', selected.block]], memo: test.memo, usesMemo: test.usesMemo || selected.usesMemo })
                 }))
         }
         if ((guarded(source) || source[0] === 'object' || itemSpreads(source))

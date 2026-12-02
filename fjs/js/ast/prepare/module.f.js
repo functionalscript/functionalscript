@@ -705,16 +705,18 @@ const prepareValueWith = prepareBlock => {
             case '?:': { return prepareValue(['if', value[1], { statements: [], exit: ['yield', [value[2]]] }, { statements: [], exit: ['yield', [value[3]]] }], context) }
             case '&&': case '||': case '??': {
                 const [tag, left, right] = value
-                // A right operand that prepares to a value alone stays the
-                // operand; one that needs statements keeps them in its region.
-                return bind(nonlocalValue(right, context) ? done(null) : prepareValue(right, context), lazy => {
-                    if (lazy !== null && lazy.statements.length === 0) {
-                        return bind(prepareValue(left, { ...context, next: lazy.next }), eager => done({ value: [tag, eager.value, lazy.value], statements: eager.statements, next: eager.next }))
-                    }
+                // A right operand that transfers outward keeps its statements
+                // in the region of the conditional the operator selects with;
+                // any other prepares to a value alone and stays the operand.
+                if (nonlocalValue(right, context)) {
                     /** @type {NormalValue} */
                     const choice = ['block', logicalChoice(tag, left, right, context.next)]
                     const summary = flows(['value', choice], context.flows)
                     return prepareValue(choice, { ...context, flows: summary, next: Math.max(context.next + 1, assertNotNullish(mapGet(summary, choice)).next) })
+                }
+                return bind(prepareValue(right, context), lazy => {
+                    assert(lazy.statements.length === 0, 'a right operand with no transfer prepares to a value alone')
+                    return bind(prepareValue(left, { ...context, next: lazy.next }), eager => done({ value: [tag, eager.value, lazy.value], statements: eager.statements, next: eager.next }))
                 })
             }
             default: {

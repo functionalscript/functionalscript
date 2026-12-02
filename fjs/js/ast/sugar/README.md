@@ -202,8 +202,8 @@ loads. The resulting FAST contains no source assignment or mutable slot.
 
 A logical operator stays an operator, its right operand lazy
 ([logical operators](../../../edag/README.md#logical-operators)). Where the
-right operand writes a source binding or leaves statements behind, the two
-versions need a join: the left operand is established once in an immutable
+right operand writes a source binding or does not complete normally, the two
+outcomes need a join: the left operand is established once in an immutable
 binding in the original expression region, and the operator becomes the
 conditional it selects with, the right operand in its selected arm and the
 established left value in the other. Nullish selection compares against null

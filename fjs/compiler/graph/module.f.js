@@ -639,9 +639,6 @@ export const sourceGraph = module => {
     }
     const operators = operatorShape({ array: 'array', object: 'object' })(exp => {
         switch (exp[0]) {
-            case '&&':
-            case '||':
-            case '??': { return { kind: 'op', label: exp[0], children: [['left', exp[1]], ['right', exp[2], 'lazy']] } }
             case 'function': {
                 const { length, parameters, rest, self, body } = /** @type {SourceFunction} */ (exp[1])
                 return {

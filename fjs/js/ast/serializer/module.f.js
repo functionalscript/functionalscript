@@ -258,26 +258,8 @@ const calledOnce = ({ statements, exit }) => {
 /** The values a flat block yields where it is written as them: no statement of its own. @type {(block: Block) => readonly Value[] | null} */
 const valued = ({ statements, exit }) => statements.length === 0 && exit[0] === 'yield' ? exit[1] : null
 
-/** The value a value is written as: its own behind the blocks that are written as the one value they answer. @type {(context: Context, input: Value) => Value} */
-const writtenValue = (context, input) => {
-    let value = syntaxValue(input)
-    while (value instanceof Array && value[0] === 'block') {
-        const values = valued(flatten(value[1]))
-        if (values === null) { break }
-        value = syntaxValue(values[0])
-    }
-    return value
-}
-
-/** The value a callee is written as: its own behind such blocks and the parentheses of a comma of one, however they nest. @type {(context: Context, input: Value) => Value} */
-const writtenCallee = (context, input) => {
-    let value = writtenValue(context, input)
-    while (value instanceof Array && value[0] === ',' && value[1].length === 1) { value = writtenValue(context, value[1][0]) }
-    return value
-}
-
-/** @type {(context: Context, value: Value) => number} */
-const precedence = (context, input) => {
+/** How tightly a value's text binds; a block left with statements is a call, of itself or as its callee. @type {(value: Value) => number} */
+const precedence = input => {
     const value = syntaxValue(input)
     if (!(value instanceof Array)) { return typeof value === 'number' && (value < 0 || Object.is(value, -0)) || typeof value === 'bigint' && value < 0n ? 14 : 16 }
     const op = value[0]
@@ -288,11 +270,6 @@ const precedence = (context, input) => {
     if (op === '||') { return 3 }
     if (op === '&&') { return 4 }
     if (op === 'if' || op === '?:') { return 2 }
-    if (op === 'block') {
-        // a block left with statements is a call, of itself or as its callee
-        const values = valued(flatten(value[1]))
-        return values === null ? 16 : precedence(context, values[0])
-    }
     const binary = value.length === 3 ? binaryLevels.find(([tag]) => tag === op) : undefined
     if (binary !== undefined) { return binary[1] }
     if (op === '**') { return 13 }
@@ -374,7 +351,7 @@ const stepsText = (expression, context, text, step) => {
 
 /** Parentheses close a native optional-chain region, of the value as it is written. @type {(context: Context, value: Value) => boolean} */
 const optionalRegion = (context, input) => {
-    const value = writtenValue(context, input)
+    const value = syntaxValue(input)
     if (!(value instanceof Array)) { return false }
     if (value[0] === '?.' || value[0] === '?.()') { return true }
     return value[0] === '.' && value.length === 4 && value[3][0] === '|?.()'
@@ -404,13 +381,13 @@ const operatorText = (expression, context, operator) => {
         }
         case '.': case '?.': {
             const text = expression(context, operator[1], 15)
-            const base = writtenValue(context, operator[1])
+            const base = syntaxValue(operator[1])
             const grouped = typeof base === 'number' || typeof base === 'bigint' || (operator[0] === '.' && optionalRegion(context, base))
             return stepsText(expression, context, `${grouped ? `(${text})` : text}${keyText(expression, context, operator[2], operator[0] === '?.')}`, /** @type {Step<Value> | undefined} */ (operator[3]))
         }
         case '()': {
             const callee = expression(context, operator[1], 15)
-            const value = writtenCallee(context, operator[1])
+            const value = calleeValue(operator[1])
             const detached = value instanceof Array && ['.', '?.'].includes(value[0])
             // a call after an optional call would continue its chain: `a?.(1)(2)`
             const grouped = detached ? `(${context.spelling.primitive(0)},${callee})` : optionalRegion(context, operator[1]) ? `(${callee})` : callee
@@ -418,7 +395,7 @@ const operatorText = (expression, context, operator) => {
         }
         case '?.()': {
             const callee = expression(context, operator[1], 15)
-            const value = writtenCallee(context, operator[1])
+            const value = calleeValue(operator[1])
             // a member that is the callee's value is no method step: it is called without a receiver
             const detached = value instanceof Array && ['.', '?.'].includes(value[0]) ? `(${context.spelling.primitive(0)},${callee})` : callee
             return stepsText(expression, context, `${detached}?.(${itemText(expression, context, operator[2])})`, /** @type {Step<Value> | undefined} */ (operator[3]))
@@ -442,10 +419,10 @@ const operatorText = (expression, context, operator) => {
         // admits; the right operand groups as `<`'s right operand would
         case 'in': { return `${context.spelling.primitive(operator[1])} ${context.spelling.keyword('in')} ${expression(context, operator[2], 10)}` }
         default: {
-            const level = precedence(context, operator)
+            const level = precedence(operator)
             const [tag, left, right] = operator
             const leftText = expression(context, left, level + (tag === '**' ? 1 : 0))
-            const leftValue = writtenValue(context, left)
+            const leftValue = syntaxValue(left)
             const signedLeaf = typeof leftValue === 'number' && (leftValue < 0 || Object.is(leftValue, -0)) || typeof leftValue === 'bigint' && leftValue < 0n
             const unary = leftValue instanceof Array && prefixTags.includes(leftValue[0]) && leftValue.length === 2
             const l = tag === '**' && (signedLeaf || unary) ? `(${leftText})` : leftText
@@ -575,8 +552,8 @@ const valueText = (expression, renderBlock, context, value) => {
         // a logical operator of its own level to the right is its own operand;
         // an operand of `??` is another `??` to the left, or binds as `|` does
         const [tag, left, right] = value
-        const level = precedence(context, value)
-        return tag === '??' ? `${expression(context, left, precedence(context, left) === level ? 0 : 5)}??${expression(context, right, 5)}`
+        const level = precedence(value)
+        return tag === '??' ? `${expression(context, left, precedence(left) === level ? 0 : 5)}??${expression(context, right, 5)}`
             : `${expression(context, left, level)}${tag}${expression(context, right, level + 1)}`
     }
     switch (value[0]) {
@@ -599,7 +576,7 @@ const expressionWith = renderBlock => {
     const expression = (context, value, minimum = 0) => {
         const text = context.rendered?.find(([child]) => Object.is(child, value))?.[1]
             ?? expressionText((context, value) => valueText(expression, renderBlock, context, value), context, value)
-        return minimum !== 0 && precedence(context, value) < minimum ? `(${text})` : text
+        return minimum !== 0 && precedence(value) < minimum ? `(${text})` : text
     }
     return expression
 }

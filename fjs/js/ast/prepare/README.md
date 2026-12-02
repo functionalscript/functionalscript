@@ -326,12 +326,11 @@ nested unary operations, binary operations, property accesses and final-value
 blocks containing required definitions. This is evidence for those preparation
 shapes; target parser and runtime limits belong to their respective boundaries.
 
-A logical operator whose right operand prepares to a value alone stays the
-operator, that value its lazy operand. One whose right operand needs
-statements, or transfers outward, becomes the conditional it selects with
-([`logicalChoice`](../module.f.js)): the left operand established once in a
-required definition, and the right operand's statements kept in its selected
-region.
+A logical operator whose right operand transfers outward becomes the
+conditional it selects with ([`logicalChoice`](../module.f.js)): the left
+operand established once in a required definition, and the right operand's
+statements kept in its selected region. Any other right operand prepares to a
+value alone and stays the operator's lazy operand.
 
 ## `for…of` statements
 
