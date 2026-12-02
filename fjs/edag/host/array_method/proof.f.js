@@ -45,7 +45,7 @@ const run = (values, key, args = []) => assertOk(arrayMethod(values, key, args, 
 /** @type {(values: Values, key: string, args: Values, expected: unknown) => void} */
 const data = (values, key, args, expected) => assertStructurallySame(run(values, key, args), expected)
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     copies: () => {
         const child = /** @type {const} */ ({})
         const receiver = /** @type {const} */ ([child, 2, 3])
@@ -179,4 +179,4 @@ export const proof = {
         assertEq(assertError(arrayMethod([0,badConversion], 'toSorted', [], invoke)), 'callback failed')
         assertEq(assertError(arrayMethod([badConversion,0], 'toSorted', [], invoke)), 'callback failed')
     },
-}
+})

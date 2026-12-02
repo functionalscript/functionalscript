@@ -41,7 +41,7 @@ const reads = (receiver, key, expected) => {
     assert(Object.is(assertOk(read(ok(receiver), key)), expected))
 }
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     failedReceiver: () => {
         const failure = error(data)
         assertEq(read(failure, 'length'), failure)
@@ -139,6 +139,7 @@ export const proof = {
         assertEq(functionAt(undefined, ['static']), undefined)
         assertEq(functionAt(null, ['static']), undefined)
     },
+<<<<<<< HEAD
     // `Object.entries`: own enumerable properties in JavaScript's own-key
     // order, an entry holding `undefined` included; an array's elements
     // and a string's code units under their index strings; nothing for a
@@ -159,3 +160,6 @@ export const proof = {
         for (const receiver of [null, undefined]) { assertEq(assertError(ownEntries(receiver)), undefined) }
     },
 }
+=======
+})
+>>>>>>> claude/nifty-allen-38wvho-host-call
