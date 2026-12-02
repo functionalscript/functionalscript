@@ -7,12 +7,11 @@
  * @import { Value, Function as HostFunction, Group } from './types.ts'
  */
 
-import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
+import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { isArray } from '../../types/array/module.f.js'
 import { empty } from '../../types/ref_map/module.f.js'
-import { toData } from '../value/to_unknown/module.f.js'
 import { validateClosure } from '../value/closure/module.f.js'
-import { toEdag } from './module.f.js'
+import { toData, toEdag } from './module.f.js'
 
 /** The items of a value written as an array. @type {(value: Value) => readonly EdagValue[]} */
 const items = value => /** @type {EdagArray} */ (toEdag(value))[1]
@@ -37,14 +36,15 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(toEdag(value),
             ['{}', [[':', '0', 4], [':', '1', 3], [':', 'b', 1], [':', '__proto__', 2], [':', 'a', ['undefined']]]])
     },
-    // what the walk writes is what `toData` reads back
+    // what the walk writes is what `toData` reads back, and a function is refused
     dataRoundTrip: () => {
         const shared = /** @type {const} */ ([1, { a: [undefined, 2n] }])
         const value = /** @type {const} */ ({ x: shared, y: [shared, 'text', null], 0: -0 })
-        const back = assertOk(toData(toEdag(value)))
+        const back = assertOk(toData(value))
         assertStructurallySame(back, value)
         const { x, y } = /** @type {{ readonly x: unknown, readonly y: readonly unknown[] }} */ (back)
         assertEq(x, y[0])
+        assertError(toData([() => ['=>', 0, [], 1]]))
     },
     // one host value is one node; two equal ones are two
     sharing: () => {

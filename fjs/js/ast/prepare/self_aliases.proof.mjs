@@ -12,8 +12,8 @@ import { throws } from 'node:assert/strict'
 import { assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { identityAnalysis } from '../../../edag/analysis/module.f.js'
 import { fromFast } from '../../../edag/from_fast/module.f.js'
-import { memo } from '../../../edag/memo/module.f.js'
-import { toData } from '../../../edag/value/to_unknown/module.f.js'
+import { memo } from '../../../edag/host/memo/module.f.js'
+import { toData } from '../../../edag/host/module.f.js'
 import { prepare, prepareFunction } from './module.f.js'
 import { functionStringify, stringify } from '../serializer/module.f.js'
 
@@ -98,7 +98,7 @@ const wholeBlock = fn => Function(`"use strict";return ${stringify(prepare(block
 const standalone = fn => Function(`"use strict";return (${functionStringify(prepareFunction(fn))});`)()
 
 /** One established callable makes the returned-self comparison meaningful.
- * @type {(fn: FastFunction, selected: boolean, identity?: boolean) => import('../../../edag/value/control/types.ts').ValueResult}
+ * @type {(fn: FastFunction, selected: boolean, identity?: boolean) => import('../../../edag/host/call/types.ts').ValueResult}
  */
 const represented = (fn, selected, identity = false) => {
     const callee = 8
