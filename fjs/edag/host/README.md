@@ -10,7 +10,7 @@ evaluated EDAG, until the interpreters over them are measured.
 
 |Module                                     |Holds                                                                     |
 |-------------------------------------------|--------------------------------------------------------------------------|
-|[`module`](./module.f.js)                  |`toEdag`: a host value written out as evaluated EDAG, sharing kept        |
+|[`module`](./module.f.js)                  |`toEdag`: a host value written out as evaluated EDAG, sharing kept; `toData`|
 |[`semantics`](./semantics/module.f.js)     |`isNullish`, `same`, `is`, `structEq`, and the operator tables            |
 |[`spread`](./spread/module.f.js)           |what a spread contributes to an array and to an object                    |
 |[`primitive`](./primitive/module.f.js)     |numeric, bitwise and relational operators on primitives                   |

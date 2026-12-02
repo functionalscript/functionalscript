@@ -4,16 +4,16 @@
  *
  * @import { BindingId } from '../types.ts'
  * @import { Block, Function as PreparedFunction, Value } from '../prepare/types.ts'
- * @import { Values } from '../../../edag/value/types.ts'
- * @import { ValueResult } from '../../../edag/value/control/types.ts'
+ * @import { Values } from '../../../edag/host/types.ts'
+ * @import { ValueResult } from '../../../edag/host/call/types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { toFast } from '../../../edag/to_fast/module.f.js'
 import { prepare } from '../prepare/module.f.js'
 import { identityAnalysis } from '../../../edag/analysis/module.f.js'
-import { invoke, memo } from '../../../edag/memo/module.f.js'
-import { call } from '../../../edag/value/call/module.f.js'
+import { invoke, memo } from '../../../edag/host/memo/module.f.js'
+import { call } from '../../../edag/host/call/module.f.js'
 import { ok } from '../../../types/result/module.f.js'
 import { _defaultExport, unresolved } from '../../../compiler/edag/module.f.js'
 import { parse } from '../../../compiler/source/module.f.js'

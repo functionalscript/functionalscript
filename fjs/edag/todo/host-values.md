@@ -456,8 +456,12 @@ value to a host one, becomes the identity on data.
     module that is no proof: `computed` is the host value and `value`
     writes it out, to the same generated Rust;
   - [ ] the proofs that evaluate a graph themselves with the present
-    `memo`, `amnesia` and the tagged-value operations: about seventy
-    files under `fjs/compiler`, `fjs/js` and `fjs/nanvm`.
+    `memo`, `amnesia` and the tagged-value operations, a directory at a
+    time. Most ask an interpreter for data, and change two imports:
+    `memo` for the host one and `toData` for
+    [`toData`](../host/module.f.js) of a host value.
+    - [x] `fjs/js/ast`, sixteen files;
+    - [ ] `fjs/compiler`, `fjs/js/runtime` and `fjs/nanvm`, about fifty.
 - [ ] Then delete the present dispatcher and
   interpreters, the two smaller options' issues, and what in
   `fjs/edag/value` only they use: the operations over tagged values. What
