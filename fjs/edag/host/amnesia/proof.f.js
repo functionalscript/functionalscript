@@ -111,7 +111,7 @@ const methods = ['{}', [
 /** `() => methods` — a chain starting with a call step needs one. @type {Exp} */
 const constMethods = ['=>', 0, [], methods]
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     groupsInResults: () => {
         const group = /** @type {const} */ (['group', [], [[0, ['self', 1]], [0, ['self', 0]]]])
         const a = /** @type {const} */ (['fn', group, 0])
@@ -894,4 +894,4 @@ export const proof = {
             fails([',', [['throw', 44], 0]], 44)
         },
     },
-}
+})
