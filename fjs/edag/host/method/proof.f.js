@@ -55,7 +55,7 @@ const runtime = { dot: tagged(2, 'dot') }
 /** Runtimes that answer no callee. @type {readonly (HostObject | undefined)[]} */
 const missing = [undefined, {}, { dot: 'x' }, { dot: tagged(2, 'none') }]
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     availability: () => {
         /** @type {(receiver: Value, key: string) => boolean} */
         const has = (receiver, key) => assertOk(hasMethod(receiver, key, undefined, skipped))
@@ -249,4 +249,4 @@ export const proof = {
         assertEq(method('aba', 'replace', ['a', callback], () => failure, undefined), failure)
         assertEq(method('aba', 'replace', ['a', callback], f => f === callback ? ok(coercible) : failure, undefined), failure)
     },
-}
+})

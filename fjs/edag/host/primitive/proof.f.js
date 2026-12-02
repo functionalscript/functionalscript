@@ -11,7 +11,7 @@ import { unary, binary, relational } from './module.f.js'
 /** @type {(actual: unknown, expected: unknown) => void} */
 const same = (actual, expected) => { assertEq(Object.is(actual, expected), true) }
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     unary: () => {
         same(assertOk(unary['+']('2')), 2)
         same(assertOk(unary['+'](undefined)), NaN)
@@ -85,4 +85,4 @@ export const proof = {
             assertEq(assertOk(relational['>='](a, b)), ge)
         }
     },
-}
+})
