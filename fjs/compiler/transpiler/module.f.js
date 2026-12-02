@@ -32,6 +32,7 @@
 import { assertOk } from '../../asserts/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
 import { entry, hasEntry } from '../../types/object/entry/module.f.js'
+import { isObject } from '../../types/object/module.f.js'
 import { toData, toUnknown } from '../../edag/value/to_unknown/module.f.js'
 import { toEdag } from '../../edag/host/module.f.js'
 import { identityAnalysis } from '../../edag/analysis/module.f.js'
@@ -105,14 +106,6 @@ export const noRuntime = pureOk(undefined)
  * @type {(load: RuntimeLoad) => (path: string) => Effect<ReadWhole | ResolveFileModule, EdagValue, SourceError>}
  */
 export const interpret = load => _program(mapStep(load, interpreting), ([module]) => toEdag(module))
-
-/**
- * A value that is an object: neither a primitive, an array nor a function.
- *
- * @param {Value | EdagValue} value
- * @returns {value is HostObject}
- */
-const isObject = value => typeof value === 'object' && value !== null && !(value instanceof Array)
 
 /**
  * The runtime at `path`, `fjs/js/runtime`'s source or a stand-in for it:
