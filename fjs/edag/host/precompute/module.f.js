@@ -47,6 +47,7 @@ const closure = (runtime, steps) => {
         const reduced = reduce(length, captures, [], body)
         if (reduced === null) { return fn }
         const [kept, lifted, result] = reduced
+        /** @type {Values} */
         const all = [...captures, ...lifted]
         return described(['=>', length, kept.map(i => all[Number(i)]), result])
     }
