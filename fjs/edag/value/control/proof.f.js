@@ -9,7 +9,6 @@
 import { assert, assertEq, assertOk, assertError, assertStructurallySame } from '../../../asserts/module.f.js'
 import { ok, error } from '../../../types/result/module.f.js'
 import { throwValue, conditional, sequence } from './module.f.js'
-import { conditional as sourceConditional } from '../../testlib.f.js'
 import { analysis } from '../../analysis/module.f.js'
 import { memo } from '../../memo/module.f.js'
 
@@ -108,11 +107,11 @@ export const proof = {
         }
     },
     nullishSelection: () => {
-        assertStructurallySame(assertOk(evaluated(sourceConditional('??', null, object))), object)
-        assertStructurallySame(assertOk(evaluated(sourceConditional('??', ['undefined'], object))), object)
+        assertStructurallySame(assertOk(evaluated(['??', null, object])), object)
+        assertStructurallySame(assertOk(evaluated(['??', ['undefined'], object])), object)
         // Falsy values other than null and undefined are retained.
         for (const value of [false, 0, -0, NaN, '', 0n, ...truthy]) {
-            assertStructurallySame(assertOk(evaluated(sourceConditional('??', value, ['throw', 'unselected']))), value)
+            assertStructurallySame(assertOk(evaluated(['??', value, ['throw', 'unselected']])), value)
         }
     },
     branches: () => {
@@ -134,8 +133,8 @@ export const proof = {
                 assertEq(conditional(ok(false), skipped, right), selected)
             }
             for (const [tag, left] of /** @type {const} */ ([['&&', true], ['||', false], ['??', null], ['??', ['undefined']]])) {
-                assertStructurallySame(assertOk(evaluated(sourceConditional(tag, left, value))), value)
-                assertStructurallySame(assertError(evaluated(sourceConditional(tag, left, ['throw', value]))), value)
+                assertStructurallySame(assertOk(evaluated([tag, left, value])), value)
+                assertStructurallySame(assertError(evaluated([tag, left, ['throw', value]])), value)
             }
         }
     },
@@ -144,7 +143,7 @@ export const proof = {
             const failure = error(value)
             assertEq(conditional(failure, skipped, skipped), failure)
             for (const tag of /** @type {const} */ (['&&', '||', '??'])) {
-                assertStructurallySame(assertError(evaluated(sourceConditional(tag, ['throw', value], ['throw', 'unselected']))), value)
+                assertStructurallySame(assertError(evaluated([tag, ['throw', value], ['throw', 'unselected']])), value)
             }
         }
     },
@@ -171,7 +170,8 @@ export const proof = {
             skipped,
         ), failure)
         assertEq(assertError(failure), func)
-        const graph = sourceConditional('||', sourceConditional('??', ['undefined'], ['throw', func]), ['throw', 'unselected'])
+        /** @type {Exp} */
+        const graph = ['||', ['??', ['undefined'], ['throw', func]], ['throw', 'unselected']]
         assertStructurallySame(assertError(evaluated(graph)), func)
     },
 }

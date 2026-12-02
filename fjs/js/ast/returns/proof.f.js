@@ -904,21 +904,26 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(result.exit, ['yield', []])
         assertEq(liftReturns(result, owner), result)
     },
-    rawLogicalOperators: () => {
-        const output = id(110)
-        const cases = /** @type {const} */ ([
-            ['&&', false], ['&&', true], ['||', true], ['||', false], ['??', 3], ['??', null], ['??', undefined],
-        ])
-        for (const [tag, left] of cases) {
-            // Immutable source-operator tuples are constructible, but normalized
-            // FAST excludes them. They must never enter eager return lifting.
-            const value = /** @type {Value} */ (/** @type {unknown} */ ([tag, left, ['block', returned(7)]]))
-            const source = returned(value)
-            assertEq(liftReturns(source, owner), source)
-            const required = body(['return', owner, ref(output)], [['define', output, value, 'required']])
-            assertEq(liftReturns(required, owner), required)
-            const leftReturn = returned(/** @type {Value} */ (/** @type {unknown} */ ([tag, ['block', returned(7)], left])))
-            assertEq(liftReturns(leftReturn, owner), leftReturn)
+    logicalOperatorReturns: () => {
+        const left = id(110)
+        for (const tag of /** @type {const} */ (['&&', '||', '??'])) {
+            // an operator whose right operand yields stays the operator
+            const plain = returned([tag, ref(left), 7])
+            assertEq(liftReturns(plain, owner), plain)
+            // a return in the right operand is lifted from the conditional
+            // the operator selects with, its left value named; the other
+            // arm yields that value
+            const lifted = liftReturns(returned([tag, ref(left), ['block', returned(7)]]), owner)
+            const [statement] = lifted.statements
+            assert(statement[0] === 'block', statement)
+            const [define, choice] = statement[2].statements
+            assert(define[0] === 'define' && choice[0] === 'if', statement)
+            assertStructurallySame(define, ['define', define[1], ref(left), 'required'])
+            const [selected, other] = tag === '||' ? [choice[4], choice[3]] : [choice[3], choice[4]]
+            assertStructurallySame(other, yielded([ref(define[1])]))
+            const [region] = selected.statements
+            assert(region[0] === 'block', selected)
+            assertStructurallySame(region[2], returned(7))
         }
     },
     conditionalTests: () => {

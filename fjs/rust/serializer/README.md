@@ -88,7 +88,7 @@ and [corpus generator](../../nanvm/rust/module.f.js). Their precise
 source arms happen to agree. Item formatting attributes also belong there;
 the serializer performs no branch simplification or temporary placement.
 
-Source `&&`, `||` and `??` reach this stage as conditional regions. The native
-`Any::logical_and`, `Any::logical_or` and `Any::nullish_coalescing` backend
-helpers were removed with their graph tags; canonical conditional selection
-and the independent native JavaScript corpus cases retain their semantics.
+`&&`, `||` and `??` are written as `Any::logical_and`, `Any::logical_or`
+and `Any::nullish_coalescing`, each with its right operand a thunk that the
+method establishes only where the left operand does not decide the result,
+as `Any::conditional` does for the arms of `?:`.

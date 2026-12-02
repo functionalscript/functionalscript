@@ -324,12 +324,15 @@ and the type-level API, operation nodes are grouped by their `exp`-operand
 count — `op0` (`undefined`, `args`, `rest`), `op1` (unary), `op2` (binary),
 `op3` (the conditional), and `op12` for the two tags legal at both of the
 first two counts (`+`, `-`)
-— not by semantic category. The four chain nodes follow a different rule and
+— not by semantic category. The one exception is `logical`, the lazy binary
+operators `&&`, `||` and `??`: a node type of its own rather than members of
+`op2`, so that a consumer dispatching on the eager binary operators has to
+decide about their laziness rather than remember a list. The four chain nodes follow a different rule and
 are their own kinds, because what distinguishes them is the hidden control
 flow they own rather than how many operands they take; see
 [Chains](#chains). This table is an overview; the contract of
 record for each node is the JSDoc in [module.f.js](module.f.js) — on the
-node's export and, for the operations, on the `op0Id`/`op1Id`/`op2Id`/`op12Id`/`op3Id`
+node's export and, for the operations, on the `op0Id`/`op1Id`/`op2Id`/`op12Id`/`op3Id`/`logicalId`
 vocabularies.
 
 | form | meaning |
@@ -362,6 +365,7 @@ vocabularies.
 | `[id, exp]` | unary operation, `id` one of `String` `Number` `Boolean` `BigInt` `!` `~` `typeof` `throw`. `Boolean` establishes its operand and invokes the [common runtime](../js/runtime/README.md)'s `Boolean` body, `value => !!value`. `throw` establishes its operand and fails with it as the thrown value, so it is the one node that never has a value |
 | `[id, exp, exp]` | binary operation, `id` one of `===` `!==` `>` `>=` `<` `<=` `*` `/` `%` `**` `&` `\|` `^` `<<` `>>` `>>>` |
 | `[id, exp]`, `[id, exp, exp]` | `id` one of `+` `-`: unary plus or negation, addition or subtraction — one tag at two arities, the node's length deciding, as a chain step's does; unary `+` is JS's and throws on a bigint where `Number` converts |
+| `['&&', exp, exp]`, `['\|\|', exp, exp]`, `['??', exp, exp]` | logical operation: the left operand, then the right only where the left does not decide — `&&` where `ToBoolean` of the left is `true`, `\|\|` where it is `false`, `??` where the left is `null` or `undefined`; otherwise the result is the left value itself, identity included, and the right operand is never established |
 | `['?:', exp, exp, exp]` | conditional: the condition, then exactly one arm — the one `ToBoolean` selects; the other is never established |
 | `['instanceof', exp, constructor]` | instance check, `x instanceof Array`: `true` of an array, `false` of every other value, never throws; `constructor` is a *name* from a closed list — `'Array'` alone today, not an operand — since no global is a value here. A reader walking operands generically needs an arm for it, or walks the name as a string literal |
 | `['in', key, exp]` | entry check, `"key" in x`: whether an object, an array or a function owns an enumerable entry under `key`, one holding `undefined` included, or the `length` an array and a function own; a throw for `null`, `undefined` and every primitive. `key` is a *spelling*, a string literal the compiler admitted — one naming no property a built-in prototype gives a value, `length` aside, so the own-property answer is JavaScript's — never evaluated, so a generic reader needs an arm for it as for `instanceof`. The answer is the runtime's body, `runtime.in(key, x)` ([spec: the `in` record](../../spec/todo/2346-in-operator.md)), which an executor calls, or substitutes natively |
@@ -725,48 +729,43 @@ shared, substituted, or hashed. That is the price of expressing control flow
 that no value can carry, and it is confined to exactly the positions that
 need it.
 
-## Source logical operators
+## Logical operators
 
-Source `&&`, `||` and `??` are lowered once by
-[`js/ast/sugar/logical`](../js/ast/sugar/logical/module.f.js) to conditional
-FAST. Establish the left operand in an immutable binding `t` in its original
-execution region, or reuse its existing reference:
+Source `&&`, `||` and `??` are EDAG nodes of their own, `['&&', a, b]`,
+`['||', a, b]` and `['??', a, b]`, the spelling the source and the
+[operator spec](../../spec/operators/README.md) use. The right operand is a
+lazy position, as a conditional's arms are: every pass that handles lazy
+regions — evaluation, analysis, demand, sharing, placement and the
+serializers — treats it as one, and the right operand of each is a tail
+position, so `a || f(x)` with `f` the function itself is a loop transition.
 
-| Source | Core value |
+A pass that needs the right operand as a region of its own, where the
+operator has only an operand, uses the conditional each operator selects
+with ([`logicalChoice`](../js/ast/module.f.js)). With the left value named
+`t`:
+
+| Source | Conditional |
 | --- | --- |
 | `a && b` | `t ? b : t` |
 | `a \|\| b` | `t ? t : b` |
 | `a ?? b` | `(t === null ? true : t === undefined) ? b : t` |
 
-Every use of `t` denotes the same established value; calls, allocations and
-functions retain their identity. Only the selected right operand executes.
-The `undefined` is the primitive value even when source code shadows its name.
-Source precedence and unparenthesized mixing restrictions remain unchanged.
-Normalized FAST and canonical EDAG contain no logical tags, so evaluators,
-placement and renderers use the common conditional mechanism.
+Sugar uses that form only where the right operand writes a source binding,
+whose versions the conditional joins, or leaves statements behind;
+preparation, where the right operand has statements or a transfer; the
+tail-call conversion, where the right operand calls the function itself, so
+`a || f(x)` is a loop; and the [IR lowering](../ir/from_fast/README.md),
+which has no logical operator of its own. A conditional written in source,
+such as `a ? a : b`, stays a conditional: no pass recognizes one as an
+operator.
 
-Canonical EDAG rejects the former logical tags, including in separately
-supplied graphs. Repository producers use the conditional schema. This changes
-graph structure, content hashes and affected function text; it does not map an
-old CAS hash to a replacement graph. Existing blobs retain their original bytes.
-Graph documents have no legacy import adapter. The declared round-trip domain
-for unaffected graphs is unchanged, and supported conditional conversions
-stabilize without accumulating bindings or wrappers.
-
-The migration deliberately adds nodes for nullish selection. Representative
-two-parameter functions, measured before and after the schema change, have:
-
-| Source body | Unique graph nodes, before → after | Source output bytes, before → after |
-| --- | --- | --- |
-| `a && b` | 4 → 4 | 31 → 33 |
-| `a \|\| b` | 4 → 4 | 31 → 33 |
-| `a ?? b` | 4 → 8 | 31 → 62 |
-| `f() ?? g()` | 6 → 10 | 35 → 88 |
-
-Counts include the function node and invocation-binding reads. Output counts
-include `export default` and the trailing semicolon. The final example binds
-`f()` once and reuses that value in both nullish tests and the selected result.
-No new optimizer is required by this lowering.
+Between
+[functionalscript/functionalscript#3145](https://github.com/functionalscript/functionalscript/pull/3145)
+and the restoration, source logical operators were lowered to conditionals
+and canonical EDAG refused the three tags. Graphs built in that period hold
+only conditionals, which stay valid EDAG, so nothing is refused and no
+adapter is needed. Content hashes of source that uses the operators change
+back; a stored blob keeps its bytes.
 
 ## Caveats
 

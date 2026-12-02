@@ -18,7 +18,7 @@
 import { concat, next } from '../../../types/list/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
-import { mapOperator, operatorOperands } from '../module.f.js'
+import { logicalChoice, mapOperator, operatorOperands } from '../module.f.js'
 import { exitValues, freeBindings } from '../control/module.f.js'
 import { _hasReturn, memoCells, recipeCells } from './cells/module.f.js'
 import { bind, call, done, fresh, runFrom } from '../task/module.f.js'
@@ -274,6 +274,24 @@ const valueTaskWith = blockTask => {
                         const original = test.value === source[1] && a.block === then && b.block === otherwise ? source : /** @type {Value} */ (['if', test.value, a.block, b.block])
                         return conditionalValue(test, a, b, original)
                     })))
+        }
+        if (source[0] === '&&' || source[0] === '||' || source[0] === '??') {
+            const [tag, left, right] = source
+            /** @type {Block} */
+            const region = { statements: [], exit: ['yield', [right]] }
+            return bind(valueTask(left, context), test =>
+                bind(blockTask(region, { ...context, memo: test.memo, operand: true, owners: null }), selected => {
+                    // a right operand that leaves the memo state as the left
+                    // found it is the operator's own; one that changes it
+                    // joins both states, as the conditional it selects with
+                    if (selected.normal && selected.memo !== test.memo) {
+                        return bindings(1, ([id]) => valueTask(['block', logicalChoice(tag, left, right, id)], context))
+                    }
+                    const unchanged = test.value === left && selected.block === region
+                    const operand = selected.block.statements.length === 0 && selected.block.exit[0] === 'yield' && selected.block.exit[1].length === 1
+                        ? selected.block.exit[1][0] : /** @type {Value} */ (['block', selected.block])
+                    return done({ statements: test.statements, value: unchanged ? source : [tag, test.value, operand], memo: test.memo, usesMemo: test.usesMemo || selected.usesMemo })
+                }))
         }
         if ((guarded(source) || source[0] === 'object' || itemSpreads(source))
             && (freeBindings({ statements: [], exit: ['yield', [source]] }).some(id => mapHas(context.aliases, id)) || ownsMemo(source, context.plan))) {

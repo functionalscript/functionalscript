@@ -10,7 +10,6 @@
  * @import { Context, Evaluator } from './types.ts'
  */
 
-import { conditional } from '../testlib.f.js'
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { invokerWith, moduleArgs, noBoolean, noIn, noTryFold, operation, staticCall } from './module.f.js'
 import { read } from '../value/property/module.f.js'
@@ -547,12 +546,12 @@ export const proof = /** @type {const} */ ({
         eq(['<<', 1, 3], 8)
         eq(['>>', -8, 1], -4)
         eq(['>>>', -1, 31], 1)
-        eq(conditional("&&", 0, 1), 0)
-        eq(conditional("&&", 2, 1), 1)
-        eq(conditional("||", 0, 1), 1)
-        eq(conditional("||", 2, 1), 2)
-        eq(conditional("??", null, 1), 1)
-        eq(conditional("??", 0, 1), 0)
+        eq(['&&', 0, 1], 0)
+        eq(['&&', 2, 1], 1)
+        eq(['||', 0, 1], 1)
+        eq(['||', 2, 1], 2)
+        eq(['??', null, 1], 1)
+        eq(['??', 0, 1], 0)
         eq(['?:', true, 1, 2], 1)
         eq(['?:', false, 1, 2], 2)
         eq([',', [1, 2]], 2)
@@ -943,7 +942,10 @@ export const proof = /** @type {const} */ ({
         const [state, result] = run(['+', 1, 2], ['already'])
         assertStructurallySame(state, ['already', 1, 2])
         assertStructurallySame(result, ['ok', 3])
-        assertStructurallySame(run(conditional("&&", 0, ['throw', 1]), [])[0], [0, 0])
+        // a logical operator establishes its left operand once, and its
+        // right only where the left does not decide
+        assertStructurallySame(run(['&&', 0, ['throw', 1]], [])[0], [0])
+        assertStructurallySame(run(['||', 0, 2], [])[0], [0, 2])
         assertStructurallySame(run(['?:', true, 1, ['throw', 2]], [])[0], [true, 1])
         const stop = /** @type {const} */ (['throw', 1])
         assertEq(run(['+', stop, 2], [])[0].length, 1)

@@ -326,9 +326,12 @@ nested unary operations, binary operations, property accesses and final-value
 blocks containing required definitions. This is evidence for those preparation
 shapes; target parser and runtime limits belong to their respective boundaries.
 
-Logical source spellings reach this pass as required definitions and explicit
-conditionals. Preparation has no separate short-circuit lowering policy: it
-preserves the established left operand and the selected conditional region.
+A logical operator whose right operand prepares to a value alone stays the
+operator, that value its lazy operand. One whose right operand needs
+statements, or transfers outward, becomes the conditional it selects with
+([`logicalChoice`](../module.f.js)): the left operand established once in a
+required definition, and the right operand's statements kept in its selected
+region.
 
 ## `for…of` statements
 

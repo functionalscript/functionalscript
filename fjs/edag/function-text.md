@@ -74,23 +74,19 @@ spellings and host behavior are pinned by the
 [function-text proofs](../compiler/serializer/function_text/proof.f.js) and the
 [prepared JavaScript proofs](../js/ast/serializer/proof.mjs).
 
-## Conditional representation of short-circuit expressions
+## Logical operators
 
-Source `&&`, `||` and `??` now lower to conditionals before canonical EDAG
-construction. The left operand is established once in its original evaluation
-region, and each selected arm returns the original operand value. Code-only
-text therefore uses conditional syntax; for example, a two-parameter `a && b`
-body has the form `($0,$1)=>$0?$1:$0`. Nullish choice uses strict comparisons
-with `null` and primitive `undefined`, preserving ordinary falsy values and
-source name shadowing.
+Source `&&`, `||` and `??` are [EDAG nodes](./README.md#logical-operators) of
+their own, and code-only text writes each as itself: a two-parameter `a && b`
+body has the form `($0,$1)=>$0&&$1`. A right operand with statements of its
+own is a function made and called in place, evaluated only where the operator
+selects it. A conditional is written as a conditional, `a ? a : b` included:
+the writer recognizes no conditional as an operator.
 
-This is a deliberate graph-schema and function-text migration. Former EDAG
-logical tags are rejected at checked graph boundaries; they are not retained
-as an alternate serializer input. Source syntax remains supported. Newly
-canonical graphs have their own structure and hash, and repeated conversions
-stabilize without restoring logical tags or accumulating wrappers. Captured
-identity, required left-operand work, skipped right-operand failures and exact
-returned values retain their existing semantic contracts.
+Graphs built while the operators were lowered to conditionals hold only
+conditionals, which stay valid, so their text is unchanged. Captured identity,
+required left-operand work, skipped right-operand failures and exact returned
+values retain their existing semantic contracts.
 
 ## A loop
 

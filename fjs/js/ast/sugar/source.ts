@@ -15,8 +15,7 @@ import type {
     _GuardedCall, _ContinuedGuardedCall, _Call, _Conditional, _Comma, _Leaf,
 } from '../types.ts'
 
-export type LogicalTag = Extract<BinaryTag, '&&' | '||' | '??'>
-/** Source syntax retains its full binary vocabulary until sugar expansion. */
+/** A binary operator of any tag, eager or logical, as the parser builds it. */
 export interface _SourceBinary<V> extends Readonly<[BinaryTag, V, V]> {}
 export type SourceOperator<V> = Operator<V> | _SourceBinary<V>
 

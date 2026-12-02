@@ -27,7 +27,7 @@ export const proof = {
             expectEdag(compile('export default (n) => { switch (n) { case 1: { return 1; } } return 2; };').edag, ['=>', 1, [], ['?:', ['===', ['arg', 0], 1], 1, 2]])
             /** @type {Exp} */
             const d = ['.', ['arg', 0], 0]
-            expectEdag(compile('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };').edag, ['=>', 1, [], ['?:', ['?:', ['===', d, 1], ['===', d, 1], ['===', d, 2]], 1, ['?:', ['===', d, 3], ['throw', 3], 0]]])
+            expectEdag(compile('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };').edag, ['=>', 1, [], ['?:', ['||', ['===', d, 1], ['===', d, 2]], 1, ['?:', ['===', d, 3], ['throw', 3], 0]]])
             /** @type {Exp} */
             const one = ['[]', [1]]
             expectEdag(compile('export default (n) => { switch (n[0]) { case 1: { const x = [1]; return [x, x]; } } const y = [2]; return y; };').edag, ['=>', 1, [], ['?:', ['===', d, 1], ['[]', [one, one]], ['[]', [2]]]])
@@ -42,7 +42,7 @@ export const proof = {
             same('export default (n) => { switch (n) { case 1: { return 1; } } return 2; };', 'export default (n) => n === 1 ? 1 : 2;')
             const shared = compile('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } } return 0; };').edag
             const or = /** @type {readonly any[]} */ (/** @type {readonly any[]} */ (shared)[3])[1]
-            assert(or[1] === or[2] && or[1][1] === or[3][1], shared)
+            assert(or[0] === '||' && or[1][1] === or[2][1], shared)
         },
         // what a switch computes, through the memo executor: strict
         // equality, the first match, and the `default` on none
