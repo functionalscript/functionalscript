@@ -6,14 +6,13 @@
 
 import { readdirSync } from 'node:fs'
 
-import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
+import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
 import { _transpileDefault } from '../../compiler/transpiler/module.f.js'
-import { pureOk } from '../../effects/module.f.js'
 import { vm } from '../../edag/amnesia/module.f.js'
 import { read } from '../../edag/value/property/module.f.js'
 import { virtualAt } from '../../effects/node/virtual/module.f.js'
 import { runNodeEffect } from '../../effects/node/module.mjs'
-import runtimeEdag from '../../js/runtime/gen.edag.js'
+import { runtime as embeddedRuntime } from '../../compiler/embedded_runtime/module.f.js'
 import { utf8 } from '../../text/module.f.js'
 import { corpus, exceptions, fixturesDirectory, undefinedDefault, withAliasing } from './module.f.js'
 
@@ -37,10 +36,6 @@ const reference = async name => {
  *
  * @type {import('../../edag/value/types.ts').Runtime}
  */
-const runtime = /** @type {import('../../edag/value/types.ts').Runtime} */ (assertOk(read(
-    vm({ frame: [], args: [] })(/** @type {import('../../edag/types.ts').Exp} */ (/** @type {unknown} */ (runtimeEdag))),
-    'runtime')))
-
 /**
  * What the interpreter makes of it, in the same shapes, under the runtime.
  * Only the error a module's own initialization raises is a throw; a parser
@@ -52,7 +47,7 @@ const runtime = /** @type {import('../../edag/value/types.ts').Runtime} */ (asse
  * @type {(name: string) => Promise<readonly [string, unknown?]>}
  */
 const interpreted = async name => {
-    const result = await runNodeEffect(_transpileDefault(pureOk(runtime))(`${fixturesDirectory}/${name}`))
+    const result = await runNodeEffect(_transpileDefault(embeddedRuntime)(`${fixturesDirectory}/${name}`))
     if (result[0] === 'error') {
         return 'thrown' in result[1] ? ['throws'] : ['failed', result[1]]
     }
@@ -70,7 +65,7 @@ export const proof = {
     // running the compiled body as `vm/runtime.rs` pins it on NaNVM.
     searchBeforePosition: () => {
         const order = { 'order.f.js': [utf8("export default 'abc'.startsWith({ toString: () => { throw 'A' } }, 0n);")] }
-        const [, result] = virtualAt(order)(_transpileDefault(pureOk(runtime))('order.f.js'))
+        const [, result] = virtualAt(order)(_transpileDefault(embeddedRuntime)('order.f.js'))
         assertEq(result[0], 'error')
         assertStructurallySame(/** @type {{ thrown: unknown }} */ (result[1]).thrown, 'A')
     },
