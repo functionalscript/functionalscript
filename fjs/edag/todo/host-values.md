@@ -462,7 +462,10 @@ value to a host one, becomes the identity on data.
     `memo` for the host one and `toData` for
     [`toData`](../host/module.f.js) of a host value.
     - [x] `fjs/js/ast`, sixteen files;
-    - [ ] `fjs/compiler`, `fjs/js/runtime` and `fjs/nanvm`, about fifty.
+    - [x] `fjs/compiler/parser`, twenty-nine, with the runtime its
+      fixtures share, `_representedRuntime` of `fjs/js/runtime`'s proof,
+      and that proof's other importer;
+    - [ ] the rest of `fjs/compiler`, and `fjs/nanvm`: about twenty.
 - [ ] Then delete the present dispatcher and
   interpreters, the two smaller options' issues, and what in
   `fjs/edag/value` only they use: the operations over tagged values. What

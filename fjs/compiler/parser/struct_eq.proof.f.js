@@ -1,5 +1,5 @@
 import { assert, assertEq, assertOk } from '../../asserts/module.f.js'
-import { vm } from '../../edag/amnesia/module.f.js'
+import { vm } from '../../edag/host/amnesia/module.f.js'
 import { parse } from '../transpiler/module.f.js'
 import { structEqSource } from '../../types/object/struct_eq/source.f.js'
 import { _helperText } from '../../js/ast/serializer/intrinsic/module.f.js'

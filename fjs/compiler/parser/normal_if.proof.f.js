@@ -5,8 +5,8 @@
 
 import { assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { identityAnalysis } from '../../edag/analysis/module.f.js'
-import { memo } from '../../edag/memo/module.f.js'
-import { toData } from '../../edag/value/to_unknown/module.f.js'
+import { memo } from '../../edag/host/memo/module.f.js'
+import { toData } from '../../edag/host/module.f.js'
 import { unresolved } from '../edag/module.f.js'
 import { parse } from '../source/module.f.js'
 
