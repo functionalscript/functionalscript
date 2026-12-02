@@ -13,13 +13,11 @@
  * counts as agreement.
  */
 
-import { assertEq, assertOk } from '../../../../asserts/module.f.js'
+import { assertEq } from '../../../../asserts/module.f.js'
 import { _transpileDefault } from '../../../../compiler/transpiler/module.f.js'
-import { pureOk } from '../../../../effects/module.f.js'
-import { vm } from '../../../../edag/amnesia/module.f.js'
 import { read } from '../../../../edag/value/property/module.f.js'
 import { virtualAt } from '../../../../effects/node/virtual/module.f.js'
-import runtimeEdag from '../../../../js/runtime/gen.edag.js'
+import { runtime as embeddedRuntime } from '../../../../compiler/embedded_runtime/module.f.js'
 import { utf8 } from '../../../../text/module.f.js'
 import {
     add, bitwiseAnd, divide, get, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate,
@@ -27,13 +25,9 @@ import {
 } from '../module.f.js'
 import { keySources, sources, value, withFunction } from './testlib.mjs'
 
-const runtime = /** @type {import('../../../../edag/value/types.ts').Runtime} */ (assertOk(read(
-    vm({ frame: [], args: [] })(/** @type {import('../../../../edag/types.ts').Exp} */ (/** @type {unknown} */ (runtimeEdag))),
-    'runtime')))
-
 /** What the interpreter answers for `export default <source>`. @type {(source: string) => readonly [string, unknown?]} */
 const interpreted = source => {
-    const [, result] = virtualAt({ 'e.f.js': [utf8(`export default ${source};`)] })(_transpileDefault(pureOk(runtime))('e.f.js'))
+    const [, result] = virtualAt({ 'e.f.js': [utf8(`export default ${source};`)] })(_transpileDefault(embeddedRuntime)('e.f.js'))
     if (result[0] === 'error') {
         return 'thrown' in result[1] ? ['throws'] : ['failed', JSON.stringify(result[1])]
     }

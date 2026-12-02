@@ -117,8 +117,8 @@ this one is, does not show.
 
 The host stack run beside the present one at `651edec`, each program
 interpreted whole by both loaders in one process
-([`../../compiler/transpiler/host`](../../compiler/transpiler/host/module.f.js)
-and [`../../compiler/transpiler`](../../compiler/transpiler/module.f.js)),
+(the host loader, then `compiler/transpiler/host`, and the present
+[`../../compiler/transpiler`](../../compiler/transpiler/module.f.js)),
 under the package's runtime, on Node 26.14. The two answers, the root's
 export object as evaluated EDAG, were compared with sharing followed, and
 are the same for every program both stacks ran.
@@ -426,11 +426,13 @@ value to a host one, becomes the identity on data.
     [`../precompute`](../precompute/module.f.js) asks nothing of what a
     value is, and moves with `single` when the present walk is deleted;
   - [x] the module loader
-    ([`../../compiler/transpiler/host`](../../compiler/transpiler/host/module.f.js)):
+    (built as `compiler/transpiler/host`, now
+    [`../../compiler/transpiler`](../../compiler/transpiler/module.f.js)):
     `interpret`, answering the root's export object written out with
-    `toEdag`. Its proof runs each program through both loaders and
-    compares the answers, the runtime's `map`, `concat`, `reduce` and
-    `reduceRight` bodies among them.
+    `toEdag`. Its proof ran each program through both loaders and
+    compared the answers, the runtime's `map`, `concat`, `reduce` and
+    `reduceRight` bodies among them; it went with the present loader, which
+    this one replaced in place.
 - [x] Check the host interpreters against the present ones on the programs
   the proofs already run: each answer written out with `toEdag` and
   compared. The host proofs are the present proofs' cases with their
@@ -445,7 +447,16 @@ value to a host one, becomes the identity on data.
   and nothing else moved: a call still walks a graph, which is 36% of a
   run, so `compiled` is worth an issue of its own.
 - [ ] Switch the consumers one at a time, `toEdag` where a linker or an
-  output takes the value; then delete the present dispatcher and
+  output takes the value:
+  - [x] the compiler's module loader
+    ([`../../compiler/transpiler`](../../compiler/transpiler/module.f.js))
+    and the runtime it is given: `RuntimeLoad` answers a host object, and
+    so do `runtimeAt`, the embedded runtime and NaNVM's `load`. `interpret`
+    still answers evaluated EDAG, so no output changed;
+  - [ ] what else calls the present interpreters: the proofs under
+    `fjs/compiler` and `fjs/nanvm` that evaluate a graph themselves, and
+    `fjs/nanvm/values`.
+- [ ] Then delete the present dispatcher and
   interpreters, the two smaller options' issues, and what in
   `fjs/edag/value` only they use: the operations over tagged values. What
   the serialized form needs stays, since `toEdag` answers it and the

@@ -8,16 +8,15 @@
  * @import { PartialMemOperationMap } from '../../effects/mock/types.ts'
  * @import { ParseError } from '../parser/types.ts'
  * @import { InitializationError } from './types.ts'
- * @import { EdagValue, Runtime } from '../../edag/value/types.ts'
- * @import { Exp } from '../../edag/types.ts'
+ * @import { EdagValue } from '../../edag/value/types.ts'
+ * @import { Object as HostObject } from '../../edag/host/types.ts'
  */
 
 import { _transpileDefault, interpret, noRuntime, parse, transpile, runtimeAt } from './module.f.js'
 import { _importSources } from '../source/module.f.js'
 import { _defaultExport, resolve, unresolved } from '../edag/module.f.js'
 import { invoke } from '../../edag/memo/module.f.js'
-import { vm } from '../../edag/amnesia/module.f.js'
-import runtimeEdag from '../../js/runtime/gen.edag.js'
+import { fromEdag } from '../../edag/host/fixture/module.f.js'
 import { read } from '../../edag/value/property/module.f.js'
 import { compileCommands } from '../../edag/value/to_unknown/module.f.js'
 import { factoryStringify } from '../serializer/value/module.f.js'
@@ -82,8 +81,7 @@ export const proof = {
     // the dependency's initializations call, and without a runtime the same
     // call fails the dependency's initialization.
     interpret: () => {
-        /** @type {Runtime} */
-        const runtime = ['{}', [[':', 'dot', ['=>', 2, [], ['?:', ['===', ['arg', 1], 'startsWith'], ['()', ['=>', 1, [], ['=>', 0, [['arg', 0]], ['frame', 0]]], [['arg', 0]]], ['undefined']]]]]]
+        const runtime = /** @type {HostObject} */ (fromEdag(['{}', [[':', 'dot', ['=>', 2, [], ['?:', ['===', ['arg', 1], 'startsWith'], ['()', ['=>', 1, [], ['=>', 0, [['arg', 0]], ['frame', 0]]], [['arg', 0]]], ['undefined']]]]]]))
         const root = {
             'main.f.js': [utf8("import d from './dep.f.js'; export default [d, 'xy'.startsWith('x')];")],
             'dep.f.js': [utf8("export default 'abc'.startsWith('b');")],
@@ -98,9 +96,9 @@ export const proof = {
     // interpreter cannot load is that failure, and one exporting no
     // `runtime` object — no such export, or not an object — names the file.
     runtimeAt: () => {
-        const at = /** @type {(text: string) => Result<EdagValue, ParseError | InitializationError>} */ (text =>
+        const at = /** @type {(text: string) => Result<HostObject, ParseError | InitializationError>} */ (text =>
             virtualAt({ 'r.f.js': [utf8(text)] })(runtimeAt('r.f.js'))[1])
-        assertStructurallySame(at('export const runtime = { member: {} };'), ok(['{}', [[':', 'member', ['{}', []]]]]))
+        assertStructurallySame(at('export const runtime = { member: {} };'), ok({ member: {} }))
         const refused = { message: 'no runtime export', metadata: null, path: 'r.f.js' }
         assertStructurallySame(at('export const runtime = 1;'), error(refused))
         assertStructurallySame(at('export default 1;'), error(refused))
@@ -177,10 +175,8 @@ export const proof = {
             }
             // Array map's body comes from the package's common runtime, not
             // a native fallback in the interpreter.
-            const common = assertOk(read(vm({ frame: [], args: [] })(/** @type {Exp} */ (/** @type {unknown} */ (runtimeEdag))), 'runtime'))
-            assert(common instanceof Array && common[0] === '{}')
             const root = /** @type {const} */ ({ main: [utf8('export default [1,2].map(x=>x+1);')] })
-            const [, result] = runtime({ ...emptyState, root })(transpile(pureOk(common))('main'))
+            const [, result] = runtime({ ...emptyState, root })(transpile(embeddedRuntime)('main'))
             assertStructurallySame(unwrap(result), { default: [2, 3] })
         },
         completeExports: () => {

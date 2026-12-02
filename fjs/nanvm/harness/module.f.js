@@ -24,7 +24,7 @@
  * @import { IoChannel, NodeProgram, Readdir } from '../../effects/node/types.ts'
  * @import { Effect } from '../../effects/types.ts'
  * @import { _CompileOp } from '../../compiler/types.ts'
- * @import { Runtime } from '../../edag/value/types.ts'
+ * @import { Object as HostObject } from '../../edag/host/types.ts'
  * @import { Result } from '../../types/result/types.ts'
  */
 
@@ -157,7 +157,7 @@ export const expectedModulesPath = `${expectedDirectory}/mod.rs`
  * or a value the Rust backend has no spelling for. A fixture whose
  * initialization throws has an expectation too, a module that throws.
  *
- * @type {(runtime: Runtime) => (name: string) => Effect<_CompileOp, void, IoChannel>}
+ * @type {(runtime: HostObject) => (name: string) => Effect<_CompileOp, void, IoChannel>}
  */
 const writeExpectation = runtime => name => resultStep(
     interpret(pureOk(runtime))(`${fixturesDirectory}/${name}`),
