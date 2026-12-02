@@ -11,6 +11,9 @@ import { is, isNullish, same, structEq, unary, binary, instanceOf } from './modu
 /** @type {HostFunction} */
 const closure = () => ['=>', 0, [], 0]
 
+/** @type {(group: Group, index: number) => HostFunction} */
+const member = (group, index) => () => ['fn', group, index]
+
 export const proof = {
     nullish: () => {
         assertEq(isNullish(null), true)
@@ -40,8 +43,6 @@ export const proof = {
         const group = ['group', [], [[0, ['self', 1]], [0, ['self', 0]]]]
         /** @type {Group} */
         const other = ['group', [], [[0, ['self', 1]], [0, ['self', 0]]]]
-        /** @type {(group: Group, index: number) => HostFunction} */
-        const member = (group, index) => () => ['fn', group, index]
         const first = member(group, 0)
         /** @type {readonly (readonly [Value, Value, boolean])[]} */
         const cases = [

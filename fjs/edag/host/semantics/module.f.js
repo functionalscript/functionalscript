@@ -34,7 +34,12 @@ export const instanceOf = {
 }
 
 /** @type {(a: Description, b: Description) => boolean} */
-const sameMember = (a, b) => a[0] === 'fn' && b[0] === 'fn' && a[1] === b[1] && a[2] === b[2]
+const sameMember = (a, b) => {
+    if (a[0] !== 'fn' || b[0] !== 'fn') { return false }
+    const [, group, index] = a
+    const [, otherGroup, otherIndex] = b
+    return group === otherGroup && index === otherIndex
+}
 
 /** Whether two values the host tells apart are one member of one group. @type {(a: Value, b: Value) => boolean} */
 const oneMember = (a, b) => typeof a === 'function' && typeof b === 'function' && sameMember(a(), b())
