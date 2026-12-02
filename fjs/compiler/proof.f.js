@@ -6,7 +6,6 @@
  * @import { NodeOp } from '../effects/node/types.ts'
  * @import { Commands } from '../effects/types.ts'
  * @import { CompileValue } from '../edag/value/to_unknown/types.ts'
- * @import { Exp } from '../edag/types.ts'
  */
 
 import { exitCode, readUtf8File, nodeCommands } from '../effects/node/module.f.js'
@@ -14,8 +13,7 @@ import { runtime as embeddedRuntime } from './embedded_runtime/module.f.js'
 import { compileWithRuntime, compileFile, packageRuntime, outputText, noRuntime, runtimeSource, _compileMarked, _stringifyTree } from './module.f.js'
 import { transpile } from './transpiler/module.f.js'
 import { parse } from './source/module.f.js'
-import runtimeEdag from '../js/runtime/gen.edag.js'
-import { errorMessage, pureOk } from '../effects/module.f.js'
+import { errorMessage } from '../effects/module.f.js'
 import { resolve, unresolved } from './edag/module.f.js'
 import { analysis } from '../edag/analysis/module.f.js'
 import { memo } from '../edag/memo/module.f.js'
@@ -632,10 +630,8 @@ export const proof = {
         assertEq(compileSource('const f = x => y => x + y; export default f(2)(3);')('output.data.js'), 'export default 5;')
         // Supply the authored common runtime for map rather than extending
         // the stand-in with a second implementation of its body.
-        const common = unwrap(read(memo(unwrap(analysis(/** @type {Exp} */ (/** @type {unknown} */ (runtimeEdag)))))({ args: [] }), 'runtime'))
-        assert(common instanceof Array && common[0] === '{}')
         const root = /** @type {const} */ ({ 'input.f.js': [utf8('export default [1, 2].map(x => x + 1);')] })
-        const [state, result] = virtualAt(root)(compileFile(pureOk(common))('input.f.js', 'output.json'))
+        const [state, result] = virtualAt(root)(compileFile(embeddedRuntime)('input.f.js', 'output.json'))
         unwrap(result)
         assertEq(readOutput(state.root, 'output.json'), '[2,3]')
         assertEq(jsonRefused('export const unused = null.x; export default 7;'), 'input.f.js - error: module initialization failed')
