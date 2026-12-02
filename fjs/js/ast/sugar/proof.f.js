@@ -38,11 +38,8 @@ const runtime = /** @type {import('../../../edag/host/types.ts').Object} */ (ass
 
 const result = (/** @type {string} */ source) => assertOk(toData(assertOk(memo(assertOk(analysis(graph(source))))({ args: [], runtime }))))
 
-/** Object-rest reconstruction uses the package runtime's existing fromEntries. */
-const objectRestRuntime = runtime
-
-/** Evaluate object-rest source with the common runtime, bootstrapped once above. @param {string} source */
-const restResult = source => assertOk(toData(assertOk(memo(assertOk(analysis(graph(source))))({ args: [], runtime: objectRestRuntime }))))
+/** Evaluate object-rest source with the common runtime, bootstrapped once above: reconstruction uses its fromEntries. @param {string} source */
+const restResult = source => assertOk(toData(assertOk(memo(assertOk(analysis(graph(source))))({ args: [], runtime }))))
 
 /** The function directly exported by the source fixture. @type {(source: string) => FastFunction} */
 const fn = source => {
@@ -177,7 +174,7 @@ export const proof = {
             'const {a:{...unused}}={a:null};export default 0;',
             'export default (({...unused})=>0)(null);',
             'for(const {...unused} of [undefined]){}export default 0;',
-        ]) { assertError(memo(assertOk(analysis(graph(source))))({ args: [], runtime: objectRestRuntime })) }
+        ]) { assertError(memo(assertOk(analysis(graph(source))))({ args: [], runtime })) }
     },
     objectRestPredicatesCaptureNothingAndRestOnlyNeedsNone: () => {
         const callbacks = foldNodes(
