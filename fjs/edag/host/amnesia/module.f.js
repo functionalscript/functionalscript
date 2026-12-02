@@ -50,6 +50,9 @@ const holdsMember = value => {
         const [known, next] = seen(first, true)
         if (known !== undefined) { continue }
         seen = next
+        // An object's values as the host holds them: `undefined` here is a
+        // value of the program, not a key the record lacks, so this is no
+        // record to read with `definedValues`.
         const children = typeof first === 'function' ? held(first) : isArray(first) ? first : Object.values(first)
         if (children === undefined) { return true }
         for (const child of children) { pending = { first: child, tail: pending } }
