@@ -17,7 +17,7 @@
  * @import { _ProofContext } from './private.ts'
  */
 
-import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
+import { assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { isArray } from '../../../types/array/module.f.js'
 import { ok } from '../../../types/result/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
