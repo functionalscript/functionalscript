@@ -14,7 +14,7 @@ const closure = () => ['=>', 0, [], 0]
 /** @type {(group: Group, index: number) => HostFunction} */
 const member = (group, index) => () => ['fn', group, index]
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     nullish: () => {
         assertEq(isNullish(null), true)
         assertEq(isNullish(undefined), true)
@@ -107,4 +107,4 @@ export const proof = {
             assertEq(instanceOf.Array(value), false)
         }
     },
-}
+})
