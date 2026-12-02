@@ -352,7 +352,12 @@ value to a host one, becomes the identity on data.
   - [x] `memo` ([`../host/memo`](../host/memo/module.f.js)), proved with
     the cases of [`../memo`](../memo/proof.f.js) over host values, each
     beside the host Amnesia's answer;
-  - [ ] precomputation and the module loader. The methods' proofs
+  - [x] precomputation ([`../host/precompute`](../host/precompute/module.f.js)),
+    proved with the cases of [`../precompute`](../precompute/proof.f.js).
+    The reduction of a body is one for both stacks: `reduceWith` in
+    [`../precompute`](../precompute/module.f.js) asks nothing of what a
+    value is, and moves with `single` when the present walk is deleted;
+  - [ ] the module loader. The methods' proofs
     call fixture functions: of the bodies the generated runtime holds, the
     dispatcher's proof runs `map` and the statics, and `concat`, `reduce`
     and `reduceRight` are still to be proved on host values.

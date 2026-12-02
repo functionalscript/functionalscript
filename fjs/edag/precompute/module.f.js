@@ -35,11 +35,12 @@
  *
  * @module
  *
- * @import { Exp } from '../types.ts'
+ * @import { Exp, Primitive } from '../types.ts'
  * @import { Closure, EdagValue, Group, Runtime, Values } from '../value/types.ts'
  * @import { Node, Operand } from '../analysis/types.ts'
  * @import { PersistentMap } from '../../types/map/types.ts'
  * @import { RefMap } from '../../types/ref_map/types.ts'
+ * @import { Result } from '../../types/result/types.ts'
  */
 
 import { generate } from '../../types/array/module.f.js'
@@ -111,7 +112,7 @@ const prune = (length, count, unknown, body) => {
  *
  * @type {(length: number, first: readonly number[], body: Exp) => readonly [kept: readonly number[], body: Exp] | null}
  */
-const single = (length, first, body) => {
+export const single = (length, first, body) => {
     const kept = first.filter((slot, i) => slot === i)
     const [kind, table] = identityAnalysis(['=>', length, first.map(() => null), body])
     if (kind === 'error' || table.nodes.length < 2) { return null }
@@ -168,10 +169,19 @@ const single = (length, first, body) => {
  * down: its closed slots are known, the rest are not, and a value its body
  * lifts is lifted here and handed to it through a slot.
  *
- * @type {(runtime: Runtime | undefined, steps: number) => (length: number, slots: Values, unknown: readonly number[], body: Exp) => readonly [kept: readonly number[], lifted: Values, body: Exp] | null}
+ * It asks nothing of what a value is, so one reduction serves every
+ * representation: `each` evaluates the closed nodes over the slots, a slot
+ * unknown here given as `null` and never read, and `literal` answers the
+ * expression that is a value, or `undefined` where the value has an
+ * identity and is lifted.
+ *
+ * @template V
+ * @param {(slots: readonly (V | Primitive)[], roots: readonly Exp[]) => readonly Result<V, unknown>[]} each
+ * @param {(value: V) => Exp | undefined} literal
+ * @returns {(length: number, slots: readonly (V | Primitive)[], unknown: readonly number[], body: Exp) => readonly [kept: readonly number[], lifted: readonly V[], body: Exp] | null}
  */
-const reduce = (runtime, steps) => {
-    /** @type {(length: number, slots: Values, unknown: readonly number[], body: Exp) => readonly [kept: readonly number[], lifted: Values, body: Exp] | null} */
+export const reduceWith = (each, literal) => {
+    /** @type {(length: number, slots: readonly (V | Primitive)[], unknown: readonly number[], body: Exp) => readonly [kept: readonly number[], lifted: readonly V[], body: Exp] | null} */
     const go = (length, slots, unknown, body) => {
         const [kind, table] = identityAnalysis(['=>', length, slots.map(() => null), body])
         // A body the analysis refuses, and a primitive one, stay as they are.
@@ -196,25 +206,23 @@ const reduce = (runtime, steps) => {
         const read = [root, ...nodes.flatMap((node, i) => scope[Number(i)] === self && !closed[Number(i)] ? named(ownOperandsOf(node)) : [])]
         /** The closed nodes among them, each evaluated once. */
         const reached = nodes.flatMap((_, i) => closed[Number(i)] && read.includes(i) ? [i] : [])
-        const results = eachWith(runtime, steps)(slots, reached.map(i => exps[Number(i)]))
+        const results = each(slots, reached.map(i => exps[Number(i)]))
         /** The nodes whose values replace them. */
         const done = reached.filter((i, at) => results[Number(at)][0] === 'ok' && computes(nodes[Number(i)]))
 
         /** @type {PersistentMap<number, Exp>} */
         let built = noExps
-        /** @type {Values} */
+        /** @type {readonly V[]} */
         let lifted = []
         let changed = false
         for (let i = 0; i < nodes.length; i += 1) {
             const node = nodes[Number(i)]
             if (done.includes(i)) {
                 const value = unwrap(results[Number(reached.indexOf(i))])
+                const exp = literal(value)
                 changed = true
-                if (!(value instanceof Array)) {
-                    built = mapSet(built, i, value)
-                } else if (value[0] === 'undefined') {
-                    // a node of this body's own, as the scope rule asks
-                    built = mapSet(built, i, ['undefined'])
+                if (exp !== undefined) {
+                    built = mapSet(built, i, exp)
                 } else {
                     built = mapSet(built, i, ['frame', slots.length + lifted.length])
                     lifted = [...lifted, value]
@@ -274,6 +282,14 @@ const reduce = (runtime, steps) => {
 }
 
 /**
+ * A value with no identity as the expression it is: a primitive, and
+ * `undefined` as a node of the body's own, as the scope rule asks.
+ *
+ * @type {(value: EdagValue) => Exp | undefined}
+ */
+const literal = value => !(value instanceof Array) ? value : value[0] === 'undefined' ? ['undefined'] : undefined
+
+/**
  * The closure with its closed nodes evaluated, or the closure itself where
  * nothing was.
  *
@@ -281,7 +297,7 @@ const reduce = (runtime, steps) => {
  */
 const closure = (runtime, steps) => fn => {
     const [, length, captures, body] = fn
-    const reduced = reduce(runtime, steps)(length, captures, [], body)
+    const reduced = reduceWith(eachWith(runtime, steps), literal)(length, captures, [], body)
     if (reduced === null) { return fn }
     const [kept, lifted, result] = reduced
     const all = [...captures, ...lifted]
