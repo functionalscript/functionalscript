@@ -63,6 +63,7 @@
  * @import { Counting, StringEmit } from '../types.ts'
  * @import { _Nanvm } from './private.ts'
  * @import { Host as NativeHost } from '../../../native/host/types.ts'
+ * @import { IrHeapBracket } from '../../../runtime/heap/types.ts'
  */
 
 import { allTags, emitA, emitB, enabledTagsOf } from '../../../runtime/string/short.f.js'
@@ -144,9 +145,13 @@ const isCopy = value => value === undefined || value === null || typeof value ==
  * or always a dyn-ref (A). Default is {@link emitB} (S4 decision gate);
  * pass {@link emitA} for the control.
  *
- * @type {(nanvm: WebAssembly.Module) => (values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit) => Counting}
+ * Optional `irHeap` is the IR Heap instance's `enter` / `leave` /
+ * `note_throw` / `recover` (H4a): `note_throw` snapshots admit `at` before
+ * `thrown()` may root; `recover` revokes `mark+1..=at` beside NaNVM.
+ *
+ * @type {(nanvm: WebAssembly.Module) => (values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, irHeap?: IrHeapBracket | null) => Counting}
  */
-export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = emitB) => {
+export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = emitB, irHeap = null) => {
     /** The table of code that the module fills and the adapter calls into. */
     const table = new WebAssembly.Table({ element: 'anyfunc', initial: entries })
     /** The JavaScript functions that `own` gave NaNVM, by code index from `HOST`. @type {Function[]} */
@@ -280,6 +285,7 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         /** @type {(...xs: unknown[]) => unknown} */
         const fn = (...xs) => {
             n.enter()
+            irHeap?.enter()
             const args = own(xs)
             try {
                 const r = n.call(f, args)
@@ -287,18 +293,23 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
                 n.drop(r)
                 n.drop(args)
                 n.leave()
+                irHeap?.leave()
                 return v
             } catch (e) {
                 if (n.has_thrown() === 0) {
-                    // a misuse threw nothing: free what the call made, and end its mark
+                    // Misuse: skip note_throw; recover uses admits-now.
                     n.recover()
+                    irHeap?.recover()
                     prune()
                     throw e
                 }
+                // Snapshot admit `at` before thrown() may root; recover after.
+                irHeap?.note_throw()
                 const t = n.thrown()
                 const v = read(t)
                 n.drop(t)
                 n.recover()
+                irHeap?.recover()
                 prune()
                 throw v
             }
@@ -335,7 +346,11 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         first,
         native: /** @type {NativeHost} */ (/** @type {unknown} */ (instance.exports)),
         has_thrown: () => n.has_thrown() === 0 ? 0 : 1,
-        thrown: n.thrown,
+        thrown: () => {
+            // Top-level testlib materializes before recover; snapshot first.
+            irHeap?.note_throw()
+            return n.thrown()
+        },
         trap: e => {
             // the text comes through memory, as bytes that the host reads do
             const len = n.trap_text_length()
@@ -346,19 +361,23 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
             return String.fromCharCode(...Array.from({ length: len }, (_, k) => view.getUint16(ptr + 2 * k, true)))
         },
         recover: () => {
+            // No note_throw: thrown() already noted, or misuse uses admits-now.
             const before = others()
             n.recover()
+            irHeap?.recover()
             prune()
             return entry(before - others())
         },
         read,
         own,
         fail: value => {
+            irHeap?.note_throw()
             fail(value)
         },
         keep: () => {
             kept = others()
             n.enter()
+            irHeap?.enter()
         },
         live: () => entry(others() - kept),
         builders: () => Array.from({ length: n.open_builders() }, (_, k) => k),
