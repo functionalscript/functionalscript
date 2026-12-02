@@ -1,11 +1,10 @@
 /**
  * Array construction retains ordinary values and shallow spread elements,
- * iterates strings by code point, and stops at the first failed operand.
+ * iterates strings by code point, and fails at a non-iterable spread.
  * Joining preserves nullish slots and delegates every other element unchanged.
  *
  * @import { EdagValue, Primitive, Values } from '../types.ts'
  * @import { ItemsOver } from '../../types.ts'
- * @import { ValueThunk } from '../control/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
  */
 
@@ -29,7 +28,7 @@ const values = [
     data, object, func,
 ]
 
-/** Checks exact elements, including signed zero, NaN and represented identities. @type {(items: ItemsOver<ValueThunk>, expected: Values) => void} */
+/** Checks exact elements, including signed zero, NaN and represented identities. @type {(items: ItemsOver<EdagValue>, expected: Values) => void} */
 const expectValues = (items, expected) => {
     const [tag, actual] = assertOk(array(items))
     assertEq(tag, '[]')
@@ -48,31 +47,31 @@ const primitiveText = value => {
 export const proof = {
     empty: () => {
         expectValues([], [])
-        expectValues([['...', () => ok(['[]', []])]], [])
-        expectValues([['...', () => ok('')], ['...', () => ok(['[]', []])]], [])
+        expectValues([['...', ['[]', []]]], [])
+        expectValues([['...', ''], ['...', ['[]', []]]], [])
     },
     ordinaryValues: () => {
-        expectValues(values.map(value => () => ok(value)), values)
+        expectValues(values, values)
     },
     mixedSpreads: () => {
         const source = /** @type {const} */ (['[]', [data, object, func]])
         expectValues([
-            () => ok(0),
-            ['...', () => ok(source)],
-            () => ok(source),
-            ['...', () => ok('xy')],
-            () => ok(undefinedValue),
+            0,
+            ['...', source],
+            source,
+            ['...', 'xy'],
+            undefinedValue,
         ], [0, data, object, func, source, 'x', 'y', undefinedValue])
     },
     stringCodePoints: () => {
-        expectValues([['...', () => ok('a😀𝄞b')]], ['a', '😀', '𝄞', 'b'])
-        expectValues([['...', () => ok('\ud800x\udc00')]], ['\ud800', 'x', '\udc00'])
+        expectValues([['...', 'a😀𝄞b']], ['a', '😀', '𝄞', 'b'])
+        expectValues([['...', '\ud800x\udc00']], ['\ud800', 'x', '\udc00'])
     },
     freshIdentity: () => {
         assertEq(Object.is(assertOk(array([])), assertOk(array([]))), false)
         const source = /** @type {const} */ (['[]', [data, object, func]])
-        /** @type {ItemsOver<ValueThunk>} */
-        const items = [['...', () => ok(source)]]
+        /** @type {ItemsOver<EdagValue>} */
+        const items = [['...', source]]
         const first = assertOk(array(items))
         const second = assertOk(array(items))
         assertEq(Object.is(first, source), false)
@@ -85,23 +84,12 @@ export const proof = {
     },
     dataOnly: () => {
         const tags = /** @type {const} */ (['undefined', '[]', '{}', '=>', '...', 'args', 'throw', 'frame', 'arg'])
-        expectValues(tags.map(value => () => ok(value)), tags)
+        expectValues(tags, tags)
         const quoted = /** @type {const} */ (['[]', ['+', 1, 2, undefinedValue, data]])
         const throws = /** @type {const} */ (['=>', 0, [], ['throw', 'body remains code']])
-        expectValues([() => ok(quoted), () => ok(throws)], [quoted, throws])
-        expectValues([['...', () => ok(quoted)]], ['+', 1, 2, undefinedValue, data])
-        expectValues([['...', () => ok('=>')]], ['=', '>'])
-    },
-    operandFailures: () => {
-        for (const failure of [error(data), error(object), error(func), error(undefinedValue), error(NaN)]) {
-            const fail = () => failure
-            assertEq(array([fail, skipped]), failure)
-            assertEq(array([() => ok(1), fail, skipped]), failure)
-            assertEq(array([() => ok(1), () => ok(2), fail]), failure)
-            assertEq(array([['...', fail], skipped]), failure)
-            assertEq(array([() => ok(1), ['...', fail], skipped]), failure)
-            assertEq(array([() => ok(1), () => ok(2), ['...', fail]]), failure)
-        }
+        expectValues([quoted, throws], [quoted, throws])
+        expectValues([['...', quoted]], ['+', 1, 2, undefinedValue, data])
+        expectValues([['...', '=>']], ['=', '>'])
     },
     nonIterableSpreads: () => {
         /** @type {readonly EdagValue[]} */
@@ -110,12 +98,12 @@ export const proof = {
             0n, 1n, -1n, ['{}', []], ['=>', 0, [], 0], object, func,
         ]
         for (const value of nonIterable) {
-            assertStructurallySame(assertError(array([['...', () => ok(value)], skipped])), ['undefined'])
+            assertStructurallySame(assertError(array([['...', value], 1])), ['undefined'])
         }
-        /** @type {ItemsOver<ValueThunk>} */
-        const prefix = [() => ok(1), ['...', () => ok(data)], ['...', () => ok('ab')]]
-        assertStructurallySame(assertError(array([...prefix, ['...', () => ok(object)], skipped])), ['undefined'])
-        assertStructurallySame(assertError(array([...prefix, ['...', () => ok(func)]])), ['undefined'])
+        /** @type {ItemsOver<EdagValue>} */
+        const prefix = [1, ['...', data], ['...', 'ab']]
+        assertStructurallySame(assertError(array([...prefix, ['...', object], 1])), ['undefined'])
+        assertStructurallySame(assertError(array([...prefix, ['...', func]])), ['undefined'])
     },
     joinEmptyAndSingletons: () => {
         assertEq(assertOk(join(['[]', []], 'unused', skipped)), '')

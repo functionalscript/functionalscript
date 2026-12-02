@@ -29,9 +29,6 @@ const callable = isFunction
 /** A relative position clamped to a length. @type {(value: number, length: number) => number} */
 const position = (value, length) => value < 0 ? max(length + value, 0) : min(value, length)
 
-/** @type {(fn: ValueFunction, args: Values, invoke: Invoke) => ValueResult} */
-const apply = (fn, args, invoke) => call(ok(fn), args.map(value => () => ok(value)), invoke)
-
 /** Flatten represented arrays, leaving all other tuple forms intact. @type {(values: Values, depth: number) => Values} */
 const flatten = (values, depth) => values.flatMap(value =>
     depth > 0 && isArray(value) && value[0] === '[]' ? flatten(value[1], depth - 1) : [value])
@@ -45,7 +42,7 @@ const visit = (receiver, key, fn, invoke) => {
     for (let offset = 0; offset < values.length; offset += 1) {
         const index = reverse ? values.length - 1 - offset : offset
         const element = values[Number(index)]
-        const result = apply(fn, [element, index, receiver], invoke)
+        const result = call(fn, [element, index, receiver], invoke)
         const [kind, value] = result
         if (kind === 'error') { return result }
         if (key === 'flatMap') {
@@ -91,7 +88,7 @@ const compare = (a, b, comparator, invoke) => {
     if (isUndefined(a)) { return ok(isUndefined(b) ? 0 : 1) }
     if (isUndefined(b)) { return ok(-1) }
     if (callable(comparator)) {
-        const result = apply(comparator, [a, b], invoke)
+        const result = call(comparator, [a, b], invoke)
         const [kind, value] = result
         return kind === 'error' ? result : toNumber(value, invoke)
     }

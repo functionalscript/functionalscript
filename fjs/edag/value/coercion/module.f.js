@@ -77,7 +77,7 @@ export const objectToPrimitive = (value, hint, invoke) => {
         }
         const [, , method] = property
         if (!isFunction(method)) { continue }
-        const result = call(ok(method), [], invoke)
+        const result = call(method, [], invoke)
         const [kind, primitive] = result
         if (kind === 'error' || !isArray(primitive) || primitive[0] === 'undefined') {
             // The payload guard proves the success type; retain the original

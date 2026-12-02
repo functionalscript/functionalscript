@@ -43,7 +43,7 @@ const squaring = (binding, value) => ({ statements: [['define', binding, ['+', v
 const invokeSource = (source, args = []) => {
     const graph = _defaultExport(unresolved(assertOk(parse('/prepared-guard.f.mjs')(source))).edag)
     const fn = memo(assertOk(identityAnalysis(graph)))({ args: [] })
-    return call(fn, args.map(value => () => ok(value)), invoke)
+    return call(assertOk(fn), args, invoke)
 }
 
 export const proof = {

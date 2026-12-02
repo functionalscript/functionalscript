@@ -75,29 +75,28 @@ and `typeof`; its `binary` table supplies `===` and `!==`. Both tables
 accept evaluated values and return `Result` successes. Callers own operand
 evaluation and failure propagation.
 
-[`value/control`](value/control/module.f.js) adds Result-based `throw` and
-`?:`, taking an evaluated first operand and deferring conditional arms
-with thunks. Its `sequence` helper runs deferred operands in order and returns
-the first failure or last success unchanged; an empty sequence yields tagged
-undefined. Earlier values may be discarded, but their failures still stop the
-sequence. The helpers provide stateless control flow; executor state belongs
-to the invocation/cache layer.
+[`value/control`](value/control/module.f.js) adds Result-based `throw`.
+Sequencing and the choice of a conditional's arm belong to
+[`operations`](operations/module.f.js), with operand evaluation; executor
+state belongs to the invocation/cache layer.
+
+The constructors below take evaluated values. Evaluating operands in order
+and stopping at the first failure belong to `operations`.
 
 [`value/array`](value/array/module.f.js) constructs evaluated arrays from
-deferred items, resolving array and string spreads in order. Construction
-stops at the first failure, preserves element identity and creates a fresh
-array value. A non-iterable spread returns `error(['undefined'])`.
+evaluated items, resolving array and string spreads in order. Construction
+preserves element identity and creates a fresh array value. A non-iterable
+spread returns `error(['undefined'])`.
 
 [`value/object`](value/object/module.f.js) constructs evaluated objects from
-deferred string-key properties and object, array and string spreads. It
-preserves property value identity, stops at the first failure and creates a
-fresh object with unique keys in JavaScript enumeration order. Property
-thunks perform key resolution before value evaluation; key coercion belongs
-to the operation/invocation layer.
+evaluated string-key properties and object, array and string spreads. It
+preserves property value identity and creates a fresh object with unique
+keys in JavaScript enumeration order. Key coercion belongs to the
+operation/invocation layer.
 
 [`value/function`](value/function/module.f.js) constructs function values
-from deferred captures and valid body templates. Captures evaluate in order,
-retaining their identities and propagating the first failure unchanged.
+from evaluated captures and valid body templates, retaining the captures'
+identities.
 A function is made over the body graph it was given, so two made by one
 arrow share it. `ownBodies` gives each function of a value a fresh copy of
 its body, including nested function templates, while sharing within that
@@ -106,10 +105,10 @@ written. Body code stays unevaluated; captured values stay outside the copy. Mem
 the retained body with a fresh invocation cache.
 
 [`value/call`](value/call/module.f.js) prepares bare calls over represented
-values. It resolves deferred arguments and spreads, pads missing fixed
-arguments with tagged undefined and creates a fresh rest array per call.
-Callee and argument failures propagate unchanged; arguments resolve before
-a non-function fails. An executor callback receives the original function
+values. It takes an evaluated callee and arguments, spreads resolved, pads
+missing fixed arguments with tagged undefined and creates a fresh rest
+array per call. A non-function fails with tagged undefined. An executor
+callback receives the original function
 and its fixed/rest bindings and owns body evaluation and invocation state.
 A call in tail position of a body is prepared and left for the executor,
 which makes it in the invocation's place

@@ -46,7 +46,7 @@ const roundTrip = source => {
  */
 const forInterpreter = (interpret, invoke) => {
     /** @type {(fn: EdagValue, args: Values) => EdagValue} */
-    const apply = (fn, args) => assertOk(call(ok(fn), args.map(arg => () => ok(arg)), invoke))
+    const apply = (fn, args) => assertOk(call(fn, args, invoke))
     return {
         importsAndCaptures: () => {
             const root = {

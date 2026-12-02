@@ -363,11 +363,11 @@ export const proof = {
             const result = memo(assertOk(identityAnalysis(moduleGraph(text))))({ args: [] })
             const fn = assertOk(read(result, 'f'))
             assertEq(fn, assertOk(read(result, 'default')))
-            const called = assertOk(call(ok(fn), [() => ok(1), () => ok(2)], invoke))
+            const called = assertOk(call(fn, [1, 2], invoke))
             assertStructurallySame(assertOk(toData(called)), [1, 2])
             const primitive = /** @type {const} */ (['{}', [[':', 'a', ['=>', 0, [7], ['frame', 0]]]]])
             const restored = memo(assertOk(identityAnalysis(moduleGraph(assertOk(tryModuleStringify(primitive))))))({ args: [] })
-            assertEq(assertOk(call(read(restored, 'a'), [], invoke)), 7)
+            assertEq(assertOk(call(assertOk(read(restored, 'a')), [], invoke)), 7)
         },
         refusals: () => {
             for (const graph of /** @type {readonly Exp[]} */ ([

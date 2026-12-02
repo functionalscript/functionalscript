@@ -16,7 +16,6 @@ import { call } from '../../edag/value/call/module.f.js'
 import { read } from '../../edag/value/property/module.f.js'
 import { toData } from '../../edag/value/to_unknown/module.f.js'
 import { stringify } from '../../js/ast/serializer/module.f.js'
-import { ok } from '../../types/result/module.f.js'
 import { unresolved } from '../edag/module.f.js'
 import { parse } from '../source/module.f.js'
 import { tryModuleStringify } from './module.f.js'
@@ -69,10 +68,10 @@ export const proof = {
         for (let round = 0; round < 3; round = round + 1) {
             const fn = assertOk(read(evaluate(current), 'default'))
             for (const input of [-2, 0, 4]) {
-                assertEq(assertOk(call(ok(fn), [() => ok(input)], invoke)), input + 1)
+                assertEq(assertOk(call(fn, [input], invoke)), input + 1)
             }
             // Assigning a result still evaluates it: BigInt plus Number fails.
-            assertError(call(ok(fn), [() => ok(1n)], invoke))
+            assertError(call(fn, [1n], invoke))
             const text = assertOk(tryModuleStringify(current))
             if (round === 2) { assertEq(text, previous) }
             current = graph(text)

@@ -1,29 +1,24 @@
 /**
  * Object construction normalizes ordered properties, decodes spreads and
- * preserves field values while stopping at the first failed operand.
+ * preserves field values.
  *
  * @import { EdagValue, Property } from '../types.ts'
- * @import { PropertyThunk, ObjectItems } from './types.ts'
  */
 
-import { assert, assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
-import { ok, error } from '../../../types/result/module.f.js'
+import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import { object, objectOf } from './module.f.js'
 
-/** A later operand that must never be evaluated. @type {() => never} */
-const skipped = () => { assert(false, 'an operand after a failure was evaluated') }
-
-/** @type {(key: string, value: EdagValue) => PropertyThunk} */
-const field = (key, value) => () => ok([':', key, value])
+/** @type {(key: string, value: EdagValue) => Property} */
+const field = (key, value) => [':', key, value]
 
 const undefinedValue = /** @type {const} */ (['undefined'])
 const data = /** @type {const} */ (['[]', ['+', 1, 2]])
 const record = /** @type {const} */ (['{}', [[':', 'value', data]]])
 const func = /** @type {const} */ (['=>', 0, [data], ['throw', 'body remains code']])
 
-/** Checks enumeration order and exact field values, including NaN and signed zero. @type {(items: ObjectItems, expected: readonly Property[]) => void} */
+/** Checks enumeration order and exact field values, including NaN and signed zero. @type {(items: Parameters<typeof object>[0], expected: readonly Property[]) => void} */
 const expectProperties = (items, expected) => {
-    const [tag, actual] = assertOk(object(items))
+    const [tag, actual] = object(items)
     assertEq(tag, '{}')
     assertEq(actual.length, expected.length)
     for (let i = 0; i < expected.length; i += 1) {
@@ -49,9 +44,9 @@ export const proof = {
     empty: () => {
         expectProperties([], [])
         expectProperties([
-            ['...', () => ok(['{}', []])],
-            ['...', () => ok(['[]', []])],
-            ['...', () => ok('')],
+            ['...', ['{}', []]],
+            ['...', ['[]', []]],
+            ['...', ''],
         ], [])
     },
     ordinaryFields: () => {
@@ -67,9 +62,9 @@ export const proof = {
         )
     },
     decodedSpreads: () => {
-        expectProperties([['...', () => ok(record)]], record[1])
+        expectProperties([['...', record]], record[1])
         const source = /** @type {const} */ (['[]', [data, record, func, undefinedValue]])
-        expectProperties([['...', () => ok(source)]], [
+        expectProperties([['...', source]], [
             [':', '0', data], [':', '1', record], [':', '2', func], [':', '3', undefinedValue],
         ])
     },
@@ -80,18 +75,18 @@ export const proof = {
             0n, 1n, -1n, ['=>', 0, [], 0], func,
         ]
         for (const value of values) {
-            expectProperties([['...', () => ok(value)]], [])
+            expectProperties([['...', value]], [])
         }
-        expectProperties([field('kept', data), ['...', () => ok(func)]], [[':', 'kept', data]])
+        expectProperties([field('kept', data), ['...', func]], [[':', 'kept', data]])
     },
     stringCodeUnits: () => {
-        expectProperties([['...', () => ok('a😀b')]], [
+        expectProperties([['...', 'a😀b']], [
             [':', '0', 'a'], [':', '1', '\ud83d'], [':', '2', '\ude00'], [':', '3', 'b'],
         ])
-        expectProperties([['...', () => ok('\ud800x\udc00')]], [
+        expectProperties([['...', '\ud800x\udc00']], [
             [':', '0', '\ud800'], [':', '1', 'x'], [':', '2', '\udc00'],
         ])
-        expectProperties([['...', () => ok('=>')]], [[':', '0', '='], [':', '1', '>']])
+        expectProperties([['...', '=>']], [[':', '0', '='], [':', '1', '>']])
     },
     normalization: () => {
         expectProperties([
@@ -108,9 +103,9 @@ export const proof = {
     mixedSpreads: () => {
         const source = /** @type {const} */ (['{}', [[':', 'x', data], [':', 'b', func]]])
         expectProperties([
-            field('x', 0), field('a', 1), ['...', () => ok(source)], field('b', record),
-            ['...', () => ok(['[]', ['array', data]])],
-            ['...', () => ok('ab')], field('0', func), field('z', undefinedValue),
+            field('x', 0), field('a', 1), ['...', source], field('b', record),
+            ['...', ['[]', ['array', data]]],
+            ['...', 'ab'], field('0', func), field('z', undefinedValue),
         ], [
             [':', '0', func], [':', '1', 'b'], [':', 'x', data],
             [':', 'a', 1], [':', 'b', record], [':', 'z', undefinedValue],
@@ -126,12 +121,12 @@ export const proof = {
         ])
     },
     freshIdentity: () => {
-        assertEq(Object.is(assertOk(object([])), assertOk(object([]))), false)
+        assertEq(Object.is(object([]), object([])), false)
         const source = /** @type {const} */ (['{}', [[':', 'data', data], [':', 'func', func]]])
-        /** @type {ObjectItems} */
-        const items = [['...', () => ok(source)]]
-        const first = assertOk(object(items))
-        const second = assertOk(object(items))
+        /** @type {Parameters<typeof object>[0]} */
+        const items = [['...', source]]
+        const first = object(items)
+        const second = object(items)
         assertEq(Object.is(first, source), false)
         assertEq(Object.is(second, source), false)
         assertEq(Object.is(first, second), false)
@@ -141,17 +136,6 @@ export const proof = {
             const [, , value] = source[1][Number(i)]
             assertEq(firstProperties[Number(i)][2], value)
             assertEq(secondProperties[Number(i)][2], value)
-        }
-    },
-    operandFailures: () => {
-        for (const failure of [error(data), error(record), error(func), error(undefinedValue), error(NaN)]) {
-            const fail = () => failure
-            assertEq(object([fail, skipped]), failure)
-            assertEq(object([field('a', 1), fail, skipped]), failure)
-            assertEq(object([field('a', 1), ['...', () => ok(record)], fail]), failure)
-            assertEq(object([['...', fail], skipped]), failure)
-            assertEq(object([field('a', 1), ['...', fail], skipped]), failure)
-            assertEq(object([field('a', 1), ['...', () => ok('ab')], ['...', fail]]), failure)
         }
     },
 }

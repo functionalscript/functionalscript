@@ -8,7 +8,6 @@
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame as same } from '../../asserts/module.f.js'
-import { ok } from '../../types/result/module.f.js'
 import { invoke } from '../memo/module.f.js'
 import { call } from '../value/call/module.f.js'
 import { structEq } from '../value/semantics/module.f.js'
@@ -17,7 +16,7 @@ import { precompute } from './module.f.js'
 const run = precompute(undefined, 1_000)
 
 /** @type {(v: EdagValue, args?: Values) => EdagValue} */
-const apply = (v, args = []) => assertOk(call(ok(v), args.map(a => () => ok(a)), invoke))
+const apply = (v, args = []) => assertOk(call(v, args, invoke))
 
 /** The precomputed closure. @type {(fn: Closure) => Closure} */
 const closure = fn => {
@@ -104,7 +103,7 @@ export const proof = {
         same(result, ['=>', 1, [['[]', [1]]], ['?:', ['arg', 0], boom, ['frame', 0]]])
         assert(result[3] instanceof Array && result[3][2] === boom)
         agree(fn, result, [false])
-        assertError(call(ok(result), [() => ok(true)], invoke))
+        assertError(call(result, [true], invoke))
     },
     frame: () => {
         // `make` captured: `() => make(1)` calls it once, here
@@ -192,7 +191,7 @@ export const proof = {
         const result = closure(fn)
         same(result, ['=>', 1, [['[]', [1]]], ['=>', 0, [['arg', 0], ['.', null, 'x'], ['frame', 0]],
             ['[]', [['frame', 0], ['frame', 1], ['frame', 2]]]]])
-        assertError(call(ok(result), [() => ok(1)], invoke))
+        assertError(call(result, [1], invoke))
     },
     nestedUntouched: () => {
         // `x => [y => [x, y], y => 5, [1]]`: nothing to evaluate in either inner function

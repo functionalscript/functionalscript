@@ -1,8 +1,8 @@
 /**
  * Prepare and delegate bare calls of represented functions.
- * A failed callee skips arguments. Otherwise arguments and spreads resolve
- * left to right, stopping at the first failure. Arguments resolve before
- * rejecting a non-function, matching JavaScript's call evaluation order.
+ * The callee and the arguments are evaluated already, spreads resolved:
+ * their order, and a non-function rejected only after its arguments, as
+ * JavaScript's call evaluation has it, are the caller's.
  *
  * Missing fixed arguments bind to tagged undefined; supplied values retain
  * their identities. Each successful call receives a fresh rest array after
@@ -23,14 +23,12 @@
  * bindings satisfy the compiler/admission contract and are not revalidated.
  *
  * @module
- * @import { ItemsOver } from '../../types.ts'
  * @import { EdagValue, Values, Array as ValueArray } from '../types.ts'
- * @import { ValueResult, ValueThunk } from '../control/types.ts'
+ * @import { ValueResult } from '../control/types.ts'
  * @import { Body, Invoke, Outcome } from './types.ts'
  */
 
 import { error } from '../../../types/result/module.f.js'
-import { array } from '../array/module.f.js'
 import { codeLength } from '../function/module.f.js'
 import { isFunction } from '../semantics/module.f.js'
 import { helperLength, isHelper } from '../../module.f.js'
@@ -60,13 +58,8 @@ export const bind = (length, values) => {
     return [fixed, rest]
 }
 
-/**
- * Bind evaluated arguments to a bare call without making it: {@link prepare}
- * for a caller that holds the callee and the values already.
- *
- * @type {(fn: EdagValue, values: Values) => Outcome}
- */
-export const prepareValues = (fn, values) => {
+/** Bind arguments to a bare call without making it. @type {(fn: EdagValue, values: Values) => Outcome} */
+export const prepare = (fn, values) => {
     if (!isFunction(fn)) { return error(['undefined']) }
     // a helper takes as many as its `length` says; a static function's are
     // bound where its body is found, so none is here
@@ -76,16 +69,6 @@ export const prepareValues = (fn, values) => {
         : 0
     const [fixed, rest] = bind(length, values)
     return ['call', fn, fixed, rest]
-}
-
-/** Bind arguments to a bare call without making it. @type {(callee: ValueResult, args: ItemsOver<ValueThunk>) => Outcome} */
-export const prepare = (callee, args) => {
-    const [kind, fn] = callee
-    if (kind === 'error') { return callee }
-    const argumentsResult = array(args)
-    const [argumentKind, argumentsArray] = argumentsResult
-    if (argumentKind === 'error') { return argumentsResult }
-    return prepareValues(fn, argumentsArray[1])
 }
 
 /** Make the call an outcome leaves, if one, where its value is needed now. @type {(invoke: Invoke) => (outcome: Outcome) => ValueResult} */
@@ -98,5 +81,5 @@ export const invoker = body => (fn, fixed, rest) => {
     return outcome
 }
 
-/** Bind arguments and make an ordinary bare call. @type {(callee: ValueResult, args: ItemsOver<ValueThunk>, invoke: Invoke) => ValueResult} */
-export const call = (callee, args, invoke) => settle(invoke)(prepare(callee, args))
+/** Bind arguments and make an ordinary bare call. @type {(fn: EdagValue, args: Values, invoke: Invoke) => ValueResult} */
+export const call = (fn, args, invoke) => settle(invoke)(prepare(fn, args))

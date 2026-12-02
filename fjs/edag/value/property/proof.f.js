@@ -28,7 +28,7 @@ const missing = (receiver, key) => {
 const undefinedValue = /** @type {const} */ (['undefined'])
 const data = /** @type {const} */ (['[]', ['+', 1, 2]])
 const record = /** @type {const} */ (['{}', [[':', 'value', data]]])
-const functionValue = assertOk(func(1, [() => ok(data)], ['frame', 0]))
+const functionValue = func(1, [data], ['frame', 0])
 const nonIndices = /** @type {const} */ (['-1', '-0', '01', '+1', '1.0', '1.5', '1e0', ' 1', '1 ', '', '4294967295'])
 
 export const proof = {
@@ -47,18 +47,18 @@ export const proof = {
     objects: () => {
         /** @type {readonly EdagValue[]} */
         const values = [null, undefinedValue, false, true, 0, -0, NaN, Infinity, '', 'undefined', 0n, 1n, data, record, functionValue]
-        const receiver = assertOk(object(values.map((value, i) => () => ok([':', `field${i}`, value]))))
+        const receiver = object(values.map((value, i) => [':', `field${i}`, value]))
         for (let i = 0; i < values.length; i += 1) {
             expectValue(receiver, `field${i}`, values[Number(i)])
         }
         missing(receiver, 'notStored')
     },
     storedKeys: () => {
-        const receiver = assertOk(object([
-            () => ok([':', '__proto__', data]), () => ok([':', 'constructor', functionValue]),
-            () => ok([':', 'toString', record]), () => ok([':', 'length', null]),
-            () => ok([':', '0', undefinedValue]), () => ok([':', '01', -0]), () => ok([':', '', NaN]),
-        ]))
+        const receiver = object([
+            [':', '__proto__', data], [':', 'constructor', functionValue],
+            [':', 'toString', record], [':', 'length', null],
+            [':', '0', undefinedValue], [':', '01', -0], [':', '', NaN],
+        ])
         expectValue(receiver, '__proto__', data)
         expectValue(receiver, 'constructor', functionValue)
         expectValue(receiver, 'toString', record)
@@ -70,7 +70,7 @@ export const proof = {
     },
     arrays: () => {
         const values = /** @type {const} */ ([data, record, functionValue, null, undefinedValue, NaN, -0])
-        const receiver = assertOk(array(values.map(value => () => ok(value))))
+        const receiver = assertOk(array(values.map(value => value)))
         expectValue(receiver, 'length', values.length)
         for (let i = 0; i < values.length; i += 1) { expectValue(receiver, String(i), values[Number(i)]) }
         for (const key of nonIndices) { missing(receiver, key) }
@@ -89,14 +89,14 @@ export const proof = {
         missing(text, '4')
         expectValue('', 'length', 0)
         missing('', '0')
-        const spread = assertOk(array([['...', () => ok(text)]]))
+        const spread = assertOk(array([['...', text]]))
         expectValue(spread, 'length', 3)
         expectValue(spread, '1', '😀')
         expectValue(spread, '2', 'b')
     },
     functions: () => {
         for (const length of [0, 1, 16]) {
-            const receiver = assertOk(func(length, [() => ok(data)], ['throw', 'body remains code']))
+            const receiver = func(length, [data], ['throw', 'body remains code'])
             expectValue(receiver, 'length', length)
             for (const key of ['0', '1', '2', '3', 'captures', 'body', 'edag', 'constructor', 'toString']) {
                 missing(receiver, key)
@@ -145,7 +145,7 @@ export const proof = {
         // an entry holding `undefined` reads as none, and `hasEntry` tells
         // it from none
         assertStructurallySame(some(['{}', [[':', 'u', undefinedValue]]], 'u'), undefinedValue)
-        const items = assertOk(array([() => ok(data), () => ok(record)]))
+        const items = assertOk(array([data, record]))
         assertEq(some(items, '1'), record)
         for (const key of ['length', '2', '01', '-1']) { none(items, key) }
         assertEq(some('ab', '1'), 'b')
@@ -236,12 +236,12 @@ export const proof = {
         }
     },
     invocation: () => {
-        const fn = assertOk(func(1, [() => ok(record)], ['.', ['frame', 0], 'value']))
-        const argumentsValue = assertOk(array([() => ok(data)]))
-        const holder = assertOk(object([
-            () => ok([':', 'fn', fn]), () => ok([':', 'arguments', argumentsValue]),
-        ]))
-        const result = call(read(ok(holder), 'fn'), [() => read(read(ok(holder), 'arguments'), '0')], (actual, fixed, rest) => {
+        const fn = func(1, [record], ['.', ['frame', 0], 'value'])
+        const argumentsValue = assertOk(array([data]))
+        const holder = object([
+            [':', 'fn', fn], [':', 'arguments', argumentsValue],
+        ])
+        const result = call(assertOk(read(ok(holder), 'fn')), [assertOk(read(read(ok(holder), 'arguments'), '0'))], (actual, fixed, rest) => {
             assertEq(actual, fn)
             assert(actual[0] === '=>')
             assertEq(fixed[0], data)
