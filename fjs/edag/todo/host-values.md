@@ -166,7 +166,8 @@ A value is the host's own value, except a function.
   equality, asks the host first and compares two functions' descriptions
   only where the host says they differ
   ([`same`](../host/semantics/module.f.js)); a reference map keys a member
-  by its group and index. A closure and a static function stay one host
+  by its own `[length, body]` tuple in its group, which the group node
+  makes once for each member. A closure and a static function stay one host
   function each.
 
   **A call is a change of frame.** The interpreter holds the frame it is
@@ -339,7 +340,7 @@ value to a host one, becomes the identity on data.
   - [x] identity: a group member by its group and index
     ([`same`](../host/semantics/module.f.js));
   - [x] the dispatcher ([`../host/operations`](../host/operations/module.f.js)),
-    its reference map keying a group member by group and index. Its proof
+    its reference map keying a group member by its tuple in the group. Its proof
     is the cases of [`../operations`](../operations/proof.f.js) run over
     host values, each answer written out with `toEdag` and compared with
     what the present dispatcher is proved to answer; that copy goes when

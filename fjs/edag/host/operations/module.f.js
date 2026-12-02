@@ -17,9 +17,8 @@
  * @import { Body, Invoke, Outcome, ValueResult } from '../call/types.ts'
  * @import { Context, Evaluation, Evaluator, Tail } from './types.ts'
  * @import { Result } from '../../../types/result/types.ts'
- * @import { RefMap } from '../../../types/ref_map/types.ts'
  * @import { Entry } from '../../../types/object/types.ts'
- * @import { _ResolvedMember, _Slots } from './private.ts'
+ * @import { _ResolvedMember } from './private.ts'
  */
 
 import { isArray } from '../../../types/array/module.f.js'
@@ -107,41 +106,29 @@ export const entryCall = ([receiver, key], invoke) => isNullish(receiver) ? erro
 export const hasEntryCall = ([receiver, key], invoke) => isNullish(receiver) ? error(undefined)
     : okThen((/** @type {string} */ name) => ok(hasEntry(receiver, name)))(toString(key, invoke))
 
-/** What a map holds under a group: each member's value by its index. @type {(map: RefMap, group: Group) => _Slots} */
-const slots = (map, group) => /** @type {_Slots | undefined} */ (map(group)[0]) ?? {}
+/**
+ * What the host's map is keyed by for `key`: the reference itself, and for
+ * a member of a group the member's own `[length, body]` tuple in its
+ * group, since two host functions may stand for one member. The group
+ * node makes that tuple once for each member, and it is no value of the
+ * program, so it is one key for the member and collides with no other.
+ *
+ * @type {(key: object | HostFunction) => object}
+ */
+const refKey = key => {
+    if (typeof key !== 'function') { return key }
+    const description = key()
+    if (description[0] !== 'fn') { return key }
+    const [, [, , members], index] = description
+    return members[Number(index)]
+}
 
 /**
- * What a reference map holds for `key`, or `undefined`. A member of a
- * group is found by its group and index, since two host functions may
- * stand for one member; every other reference is the host map's own key.
- *
- * @type {(map: RefMap, key: Value) => Value}
+ * Whether a value is a reference, what a reference map is keyed by.
+ * @param {Value} key
+ * @returns {key is HostObject | Values | HostFunction}
  */
-const refMapFind = (map, key) => {
-    if (typeof key === 'function') {
-        const description = key()
-        if (description[0] === 'fn') {
-            const [, group, index] = description
-            return entry(slots(map, group), String(index))
-        }
-        return /** @type {Value} */ (map(key)[0])
-    }
-    return typeof key === 'object' && key !== null ? /** @type {Value} */ (map(key)[0]) : undefined
-}
-
-/** The map with `key` set to `value`, a group member under its group and index. @type {(map: RefMap, key: object | HostFunction, value: Value) => RefMap} */
-const refMapSet = (map, key, value) => {
-    if (typeof key === 'function') {
-        const description = key()
-        if (description[0] === 'fn') {
-            const [, group, index] = description
-            /** @type {readonly Entry<Value>[]} */
-            const held = Object.entries(slots(map, group))
-            return map(group, Object.fromEntries([...held, [String(index), value]]))[1]
-        }
-    }
-    return map(key, value)[1]
-}
+const isReference = key => typeof key === 'function' || typeof key === 'object' && key !== null
 
 /**
  * A reference map called, `['refMap']`'s body and that of every map made
@@ -153,11 +140,9 @@ const refMapSet = (map, key, value) => {
  * @type {(fn: HostFunction, description: EmptyRefMap | FilledRefMap, key: Value, value: Value) => ValueResult}
  */
 const refMapCall = (fn, [, map], key, value) => {
-    const old = refMapFind(map, key)
-    if (value === undefined) { return ok([old, fn]) }
-    return typeof key === 'function' || typeof key === 'object' && key !== null
-        ? ok([old, described(['refMap', refMapSet(map, key, value), fn, key, value])])
-        : error(noKey)
+    if (!isReference(key)) { return value === undefined ? ok([undefined, fn]) : error(noKey) }
+    const [old, next] = map(refKey(key), value)
+    return ok([/** @type {Value} */ (old), value === undefined ? fn : described(['refMap', next, fn, key, value])])
 }
 
 /**
