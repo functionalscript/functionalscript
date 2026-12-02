@@ -16,7 +16,10 @@ import type { Exp, GroupMember } from '../types.ts'
 import type { EntryFunction, HasEntryFunction, Intrinsic, Static } from '../value/types.ts'
 import type { RefMap } from '../../types/ref_map/types.ts'
 
-export type Value = null | boolean | number | string | bigint | undefined | Values | Object | Function
+/** A primitive, the host's `undefined` included. */
+export type Primitive = null | boolean | number | string | bigint | undefined
+
+export type Value = Primitive | Values | Object | Function
 
 export type Values = readonly Value[]
 
