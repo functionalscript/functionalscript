@@ -219,7 +219,8 @@ recipe out in turn. An ordinary function body is placed this way too; it has no 
 recover.
 A recipe every read of which sits in one selected arm is carried into that
 arm, wherever the selection is: a statement, a required initializer or an
-operand of one, the exit's value, or a region inside a value. In the arm it
+operand of one, the exit's value, or a region inside a value. A logical
+operator's right operand is the arm its left operand selects. In the arm it
 stands at its first proven demand, or at the arm's head where the arm reads it
 on every path. A selection reads on every path what its test reads, or what
 both of its arms read.
