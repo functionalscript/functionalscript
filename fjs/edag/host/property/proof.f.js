@@ -139,7 +139,6 @@ export const proof = /** @type {const} */ ({
         assertEq(functionAt(undefined, ['static']), undefined)
         assertEq(functionAt(null, ['static']), undefined)
     },
-<<<<<<< HEAD
     // `Object.entries`: own enumerable properties in JavaScript's own-key
     // order, an entry holding `undefined` included; an array's elements
     // and a string's code units under their index strings; nothing for a
@@ -159,7 +158,4 @@ export const proof = /** @type {const} */ ({
         assertEq(/** @type {Values} */ (first[0])[1], data)
         for (const receiver of [null, undefined]) { assertEq(assertError(ownEntries(receiver)), undefined) }
     },
-}
-=======
 })
->>>>>>> claude/nifty-allen-38wvho-host-call
