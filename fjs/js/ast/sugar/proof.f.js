@@ -389,6 +389,25 @@ export const proof = {
         }
         assertStructurallySame(result('let value=8;value+=value;export default value;'), { default: 16 })
     },
+    // In an expression that writes a source binding, a right operand that
+    // writes nothing is the operator's own; one that writes, or does not
+    // complete normally, is the conditional the operator selects with, the
+    // right operand in its selected arm alone.
+    statefulLogicalOperands: () => {
+        const left = '(()=>{x=[x];return a;})()'
+        for (const tag of ['&&', '||', '??']) {
+            const plain = fn(`export default a=>{let x=[a];return [${left} ${tag} [x],x];};`)
+            assert(!plain.body.statements.some(statement => statement[0] === 'if'), tag)
+            for (const right of ['(()=>{x=[x];return 1;})()', '(()=>{x=[x];throw 1;})()']) {
+                const normalized = fn(`export default a=>{let x=[a];return [${left} ${tag} ${right},x];};`)
+                assert(normalized.body.statements.some(statement => statement[0] === 'if'), [tag, right])
+            }
+        }
+        const f = (/** @type {string} */ right) => `const f=a=>{let x=[a];return [${left}||${right},x];};`
+        assertStructurallySame(result(`${f('[x]')}export default [f(0),f(1)];`), { default: [[[[[0]]], [[0]]], [1, [[1]]]] })
+        assertStructurallySame(result(`${f('(()=>{x=[x];return 2;})()')}export default [f(0),f(1)];`), { default: [[2, [[[0]]]], [1, [[1]]]] })
+        assertStructurallySame(result(`${f('(()=>{x=[x];throw 2;})()')}export default f(1);`), { default: [1, [[1]]] })
+    },
     compoundLogicalWritesAreTheOperatorOrExistOnlyInTheSelectedRegion: () => {
         for (const tag of ['&&', '||', '??']) {
             // a right operand that writes nothing is the operator's own, lazy

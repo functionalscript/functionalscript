@@ -348,6 +348,11 @@ export const proof = {
                 assert(decides ? Object.is(answered, established) : answered === 7, [tag, left])
             }
         }
+        // a body's selected arm that its test established is that value,
+        // not another evaluation of it
+        /** @type {Exp} */
+        const test = ['<', ['arg', 0], 1]
+        eq(['()', ['=>', 1, [], ['?:', test, 7, test]], [5]], false)
     },
     // A body's slots are per call: a constructor inside is fresh per call
     // and one within a call, and a body's `args` and frame slots are its own.

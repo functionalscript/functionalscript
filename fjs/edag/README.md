@@ -751,8 +751,9 @@ with ([`logicalChoice`](../js/ast/module.f.js)). With the left value named
 | `a ?? b` | `(t === null ? true : t === undefined) ? b : t` |
 
 Sugar uses that form only where the right operand writes a source binding,
-whose versions the conditional joins, or leaves statements behind;
-preparation, where the right operand has statements or a transfer; the
+whose versions the conditional joins, or does not complete normally;
+preparation, where the right operand transfers outward; memo planning,
+where the right operand's demands change the loop's memo cells; the
 tail-call conversion, where the right operand calls the function itself, so
 `a || f(x)` is a loop; and the [IR lowering](../ir/from_fast/README.md),
 which has no logical operator of its own. A conditional written in source,
