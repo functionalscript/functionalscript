@@ -17,7 +17,7 @@ import { toEdag } from './module.f.js'
 /** The items of a value written as an array. @type {(value: Value) => readonly EdagValue[]} */
 const items = value => /** @type {EdagArray} */ (toEdag(value))[1]
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     primitives: () => {
         for (const value of [null, false, true, 0, -0, NaN, Infinity, '', 'undefined', '[]', 0n, -1n]) {
             assert(Object.is(toEdag(value), value))
@@ -142,4 +142,4 @@ export const proof = {
         assertEq(from, a)
         assertEq(written, k)
     },
-}
+})
