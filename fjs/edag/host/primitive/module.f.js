@@ -14,6 +14,7 @@
  * @import { Primitive, Value } from '../types.ts'
  * @import { Primitive as EdagPrimitive, EdagValue } from '../../value/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
+ * @import { RequiredMap } from '../../../types/object/types.ts'
  */
 
 import { error } from '../../../types/result/module.f.js'
@@ -30,7 +31,7 @@ const unaryOver = operator => value => host(operator(tagUndefined(value)))
 /** @type {<T>(operator: (a: EdagPrimitive, b: EdagPrimitive) => Result<T, EdagValue>) => (a: Primitive, b: Primitive) => Result<T, Value>} */
 const binaryOver = operator => (a, b) => host(operator(tagUndefined(a), tagUndefined(b)))
 
-/** @type {Readonly<Record<'+' | '-' | '~' | 'Number' | 'BigInt', (value: Primitive) => Result<number | bigint, Value>>>} */
+/** @type {RequiredMap<'+' | '-' | '~' | 'Number' | 'BigInt', (value: Primitive) => Result<number | bigint, Value>>} */
 export const unary = {
     '+': unaryOver(numericUnary['+']),
     '-': unaryOver(numericUnary['-']),
@@ -39,7 +40,7 @@ export const unary = {
     BigInt: unaryOver(numericUnary.BigInt),
 }
 
-/** @type {Readonly<Record<'+' | '-' | '*' | '/' | '%' | '**' | '&' | '|' | '^' | '<<' | '>>' | '>>>', (a: Primitive, b: Primitive) => Result<string | number | bigint, Value>>>} */
+/** @type {RequiredMap<'+' | '-' | '*' | '/' | '%' | '**' | '&' | '|' | '^' | '<<' | '>>' | '>>>', (a: Primitive, b: Primitive) => Result<string | number | bigint, Value>>} */
 export const binary = {
     '+': binaryOver(numericBinary['+']),
     '-': binaryOver(numericBinary['-']),
@@ -55,7 +56,7 @@ export const binary = {
     '>>>': binaryOver(numericBinary['>>>']),
 }
 
-/** @type {Readonly<Record<'<' | '<=' | '>' | '>=', (a: Primitive, b: Primitive) => Result<boolean, Value>>>} */
+/** @type {RequiredMap<'<' | '<=' | '>' | '>=', (a: Primitive, b: Primitive) => Result<boolean, Value>>} */
 export const relational = {
     '<': binaryOver(relationalBinary['<']),
     '<=': binaryOver(relationalBinary['<=']),
