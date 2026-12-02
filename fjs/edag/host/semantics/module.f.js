@@ -13,6 +13,7 @@
  * @import { Value, Description } from '../types.ts'
  * @import { ConstructorId } from '../../types.ts'
  * @import { Result } from '../../../types/result/types.ts'
+ * @import { RequiredMap } from '../../../types/object/types.ts'
  */
 
 import { isArray } from '../../../types/array/module.f.js'
@@ -22,13 +23,13 @@ import { makeStructEq } from '../../../js/runtime/gen.struct_eq.f.js'
 /** Whether a value is `null` or `undefined`: what `??` and `?.` step past. @type {(value: Value) => value is null | undefined} */
 export const isNullish = value => value === null || value === undefined
 
-/** @type {Readonly<Record<'!' | 'typeof', (value: Value) => Result<boolean | string, Value>>>} */
+/** @type {RequiredMap<'!' | 'typeof', (value: Value) => Result<boolean | string, Value>>} */
 export const unary = {
     '!': value => ok(!value),
     typeof: value => ok(typeof value),
 }
 
-/** `x instanceof c` for each constructor the EDAG names. Never throws. @type {Readonly<Record<ConstructorId, (value: Value) => boolean>>} */
+/** `x instanceof c` for each constructor the EDAG names. Never throws. @type {RequiredMap<ConstructorId, (value: Value) => boolean>} */
 export const instanceOf = {
     Array: isArray,
 }
@@ -58,7 +59,7 @@ export const is = (a, b) => Object.is(a, b) || oneMember(a, b)
  */
 export const structEq = makeStructEq(/** @type {(a: unknown, b: unknown) => boolean} */ (is), Object.entries)
 
-/** @type {Readonly<Record<'===' | '!==', (a: Value, b: Value) => Result<boolean, Value>>>} */
+/** @type {RequiredMap<'===' | '!==', (a: Value, b: Value) => Result<boolean, Value>>} */
 export const binary = {
     '===': (a, b) => ok(same(a, b)),
     '!==': (a, b) => ok(!same(a, b)),
