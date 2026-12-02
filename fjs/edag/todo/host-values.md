@@ -176,6 +176,56 @@ a value is.
   The error side becomes `unknown`: whether that is every value a program
   can throw and nothing else, or also the interpreter's own failures.
 
+### Proposed answers
+
+Answers to the questions above, proposed and not decided: the option itself
+is not chosen, and each answer stands until the design or the measurement
+says otherwise.
+
+- **Every function value is `() => description`, and the description is a
+  tagged union.** A closure, a group member, an intrinsic, a static
+  function, `entry`, `hasEntry`, `structEq` and a reference map are its
+  cases. A closure holds `length`, `frame` and `edag`; a group member the
+  group's shared frame, its members and an index, so that no function is
+  held by the frame it reads; the functions that are no closure hold the
+  node that names them; a reference map holds the host's map. `typeof` then
+  stays the only test a value needs, and what kind of function it is is
+  read from what it answers, a map included.
+- **`undefined` is the host's, and "absent" is said where it is meant.** A
+  place that relies on the tag today answers an option or a `Result`
+  instead. No sentinel value stands for absence.
+- **One module reads and builds objects.** Every read is of an own
+  enumerable property and every construction makes `__proto__` a data key,
+  and no operation outside that module writes `o[k]`: one such read answers
+  through the prototype, silently. The host already enumerates in language
+  order, so the normalization an evaluated object has today goes.
+- **The serialized form is `EdagValue`, unchanged.** A total
+  `toEdag: Value => EdagValue` is the walk, used where the linker and an
+  output take a value and nowhere inside an interpreter, so the emitters,
+  the value serializer and the function-text renderer read what they read
+  today. [`ownBodies`](../value/function/module.f.js) stays at that
+  boundary, where it already is.
+- **`toEdag` replaces `_Subset`.** `Value` is host data and
+  `() => Description`, with no relation to `Exp` to assert; that every
+  value has an EDAG is what the total function says, and its proof checks.
+- **The error side is `Value`, not `unknown`.** What a program throws is a
+  language value. `unknown` would admit an interpreter's own failure into
+  the channel a program's `throw` uses, and those keep their own channels
+  ([`../values.md`](../values.md)).
+
+### Risks
+
+- **A description that reaches the host is a wrong value, not a failure.**
+  A host that calls one is answered a description where it expected a
+  result. [`to_unknown`](../value/to_unknown/module.f.js) therefore still
+  walks every value and converts each function; it is the identity only on
+  a value that holds none.
+- **The case for speed is measured in one part of three.** Only the
+  reference map has figures. What emulation costs is spread over the
+  profile with no figure of its own, and a call still walks a graph. What
+  is certain without a measurement is what goes: normalization, the tagged
+  `undefined`, `FilledRefMap` and the conversion of data.
+
 ### Scope
 
 `EdagValue` is named in about thirty modules: all of `fjs/edag/value`,
@@ -186,6 +236,9 @@ value to a host one, becomes the identity on data.
 
 ### Tasks
 
+- [ ] Land [value-taking constructors](../value/todo/constructors-take-values.md)
+  first: it is independent of the choice, and it removes the thunk types
+  and wrapping sites this move would otherwise carry over.
 - [ ] Settle the descriptions of functions that are no closure, and how a map is told from a function.
 - [ ] Settle `undefined` and the object rules.
 - [ ] Measure on one interpreter before moving the rest: the reference-map
