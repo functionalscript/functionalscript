@@ -14,7 +14,9 @@ export const proof = {
     nullish: () => {
         assertEq(isNullish(null), true)
         assertEq(isNullish(undefined), true)
-        for (const value of /** @type {readonly Value[]} */ ([false, 0, NaN, '', 0n, [], {}, closure])) {
+        /** @type {readonly Value[]} */
+        const values = [false, 0, NaN, '', 0n, [], {}, closure]
+        for (const value of values) {
             assertEq(isNullish(value), false)
         }
     },
@@ -51,7 +53,9 @@ export const proof = {
     instanceOf: () => {
         assertEq(instanceOf.Array([]), true)
         assertEq(instanceOf.Array([1, [2]]), true)
-        for (const value of /** @type {readonly Value[]} */ ([null, undefined, 'ab', {}, { length: 0 }, closure])) {
+        /** @type {readonly Value[]} */
+        const values = [null, undefined, 'ab', {}, { length: 0 }, closure]
+        for (const value of values) {
             assertEq(instanceOf.Array(value), false)
         }
     },
