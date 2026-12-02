@@ -194,7 +194,7 @@ export const proof = /** @type {const} */ ({
         /** @type {FixtureObject} */
         const selfRuntime = ['{}', [[':', 'static', ['=>', 1, [['{}', [[':', 'Object.is', ['=>', 0, [], ['===', ['self'], ['Object.is']]]]]]], ['()', ['entry'], [['frame', 0], ['arg', 0]]]]]]]
         assertEq(assertOk(vm({ frame: [], args: [], runtime: selfRuntime })(['()', ['Object.is'], []])), true)
-        const missing = 'no binding for the static Object.is'
+        const missing = /** @type {const} */ ('no binding for the static Object.is')
         assertEq(assertError(vm({ frame: [], args: [] })(direct)), missing)
         assertEq(assertError(vm({ frame: [], args: [], runtime: ['{}', [[':', 'static', ['=>', 1, [['{}', []]], ['()', ['entry'], [['frame', 0], ['arg', 0]]]]]]] })(['Object.is'])), missing)
         // a runtime without `static`, and a `static` that is no function,
