@@ -6,7 +6,7 @@
  * represented throughout conversion.
  *
  * @module
- * @import { EdagValue, Primitive } from '../types.ts'
+ * @import { EdagValue, Primitive, Function as ValueFunction } from '../types.ts'
  * @import { Invoke } from '../call/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
  */
@@ -24,25 +24,33 @@ import { objectToPrimitive, primitiveToString, primitiveToNumber } from '../coer
 /** @type {(result: Result<Primitive, EdagValue>) => Result<string, EdagValue>} */
 const stringResult = result => result[0] === 'error' ? result : ok(primitiveToString(result[1]))
 
+/**
+ * The text of a function: a static function's is the text ECMAScript
+ * requires of a built-in, its name's, and any other's is the shared
+ * renderer's.
+ *
+ * The writer's table is by node identity, so that a node the body shares
+ * is one `const` and two equal nodes are two. Captures are represented by
+ * slot names and do not enter the rendered text. The function's captures
+ * may hold two functions made from one arrow, which share their body until
+ * given their own. A reference map holding entries has the text of the
+ * built-in it is: its entries are values, not code.
+ *
+ * @type {(value: ValueFunction) => string}
+ */
+export const functionString = value => {
+    if (isStatic(value)) { return staticText(value[0]) }
+    const table = assertOk(identityAnalysis(value[0] === '.' ? ['refMap'] : ownBodies(value)))
+    return functionText(table, /** @type {readonly ['#', number]} */ (table.root)[1])
+}
+
 /** @type {(value: EdagValue, hint: 'number' | 'string', invoke: Invoke) => Result<Primitive, EdagValue>} */
 export const toPrimitive = (value, hint, invoke) => {
     if (!isArray(value) || value[0] === 'undefined') { return ok(value) }
-    if (isStatic(value)) { return ok(staticText(value[0])) }
     switch (value[0]) {
         case '{}': { return objectToPrimitive(value, hint, invoke) }
         case '[]': { return join(value, ',', element => stringResult(toPrimitive(element, 'string', invoke))) }
-        default: {
-            // The writer's table, by node identity, so that a node the body
-            // shares is one `const` and two equal nodes are two. Captures
-            // are represented by slot names and do not enter the rendered
-            // text.
-            // The function's captures may hold two functions made from
-            // one arrow, which share their body until given their own.
-            // A reference map holding entries has the text of the built-in
-            // it is: its entries are values, not code.
-            const table = assertOk(identityAnalysis(value[0] === '.' ? ['refMap'] : ownBodies(value)))
-            return ok(functionText(table, /** @type {readonly ['#', number]} */ (table.root)[1]))
-        }
+        default: { return ok(functionString(value)) }
     }
 }
 
