@@ -41,7 +41,7 @@ const reads = (receiver, key, expected) => {
     assert(Object.is(assertOk(read(ok(receiver), key)), expected))
 }
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     failedReceiver: () => {
         const failure = error(data)
         assertEq(read(failure, 'length'), failure)
@@ -158,4 +158,4 @@ export const proof = {
         assertEq(/** @type {Values} */ (first[0])[1], data)
         for (const receiver of [null, undefined]) { assertEq(assertError(ownEntries(receiver)), undefined) }
     },
-}
+})
