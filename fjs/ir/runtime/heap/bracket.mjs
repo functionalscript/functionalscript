@@ -62,9 +62,8 @@ export const bindIrHeap = (slot, exports) => {
  * A counting host whose `keep` / `thrown` / `recover` also drive the Heap
  * bracket. `note_throw` runs when a throw is recorded (`fail` / `throw`) and
  * again-safe before `thrown()` materializes; `recover` does not re-snapshot
- * (misuse traps rely on recover's admits-now fallback). Success-path `leave`
- * is for nested NaNVM calls that use {@link bracketCall}; export-style
- * `keep` without `leave` matches today's testlib (fresh host per case).
+ * (misuse traps rely on recover's admits-now fallback). Testlib uses a fresh
+ * host per case, so successful export calls need no `leave` here.
  *
  * @type {(h: Counting, heap: IrHeapBracket) => Counting}
  */
@@ -98,24 +97,5 @@ export const withIrHeap = (h, heap) => {
             heap.recover()
             return h.recover()
         },
-    }
-}
-
-/**
- * Run `body` under matching Heap enter/leave/recover.
- * Used when a nested host call needs a successful `leave`.
- *
- * @type {(heap: IrHeapBracket, body: () => unknown) => unknown}
- */
-export const bracketCall = (heap, body) => {
-    heap.enter()
-    try {
-        const v = body()
-        heap.leave()
-        return v
-    } catch (e) {
-        // Throw path should have noted at record time; misuse uses admits-now.
-        heap.recover()
-        throw e
     }
 }

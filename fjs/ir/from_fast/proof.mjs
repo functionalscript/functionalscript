@@ -66,7 +66,7 @@ import { print } from '../print/module.f.js'
 import { edges, held, product, run, spellings } from '../wasm/testlib.mjs'
 import { keySources, value, withFunction } from '../../wasm/runtime/l1/parity/testlib.mjs'
 import * as helpers from './helpers.f.js'
-import { errorTable } from './link/module.f.js'
+import { errorTable, linkedHeapHostNames } from './link/module.f.js'
 import { lower } from './module.f.js'
 import * as sample from './sample.f.js'
 import * as strings from './strings.f.js'
@@ -1862,7 +1862,7 @@ export const proof = {
         const programExports = [...m.exports].filter(k => !k.startsWith('heap.')).toSorted()
         assertEq(programExports.join(' '), Object.keys(programs).toSorted().join(' '))
         assertEq(heapExports.join(' '),
-            'heap.enter heap.leave heap.note_throw heap.park heap.recover heap.root heap.unroot')
+            linkedHeapHostNames.toSorted().join(' '))
         // linkHeap drops Heap; linkCrossing adds Memory and Units where a wrapper copies an IR string.
         assertEq(m.imports.map(([k]) => k).join(' '), 'Memory Units Ref String BigInt Containers Functions Native')
         assert(m.defines !== undefined && m.defines.name === 'Any')

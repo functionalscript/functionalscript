@@ -155,7 +155,7 @@ export const proof = {
     },
     roots: () => {
         const a = assertNotNullish(start(1, 0x1_0000))
-        const box = 0x1_0010n
+        const box = /** @type {const} */ (0x1_0010n)
         const [b, h] = assertNotNullish(root(a, box))
         assertEq(`${b.rootsLive} ${b.admits} ${h & 0xFFFF} ${h >>> 16}`, '1 1 0 0')
         const [c, out] = assertNotNullish(unroot(b, h))
@@ -171,13 +171,14 @@ export const proof = {
         const [d, h2] = assertNotNullish(root(c, box))
         assertEq(h2 >>> 16, 1)
         assertEq(unroot(d, h), null)
-        const opaque = 0x1_0000_0000_0010n
+        const opaque = /** @type {const} */ (0x1_0000_0000_0010n)
         assertEq(park(a, 0n), null)
         const [e, hp] = assertNotNullish(park(c, opaque))
         assertEq(`${e.rootsLive} ${hp & 0xFFFF}`, '1 0')
         const [f, parked] = assertNotNullish(unroot(e, hp))
         assertEq(`${parked === opaque} ${f.rootsLive}`, 'true 0')
         // Free-list link and last-slot sentinel, as the IR arena's free list does.
+        /** @type {Arena} */
         const linked = {
             ...f,
             rootsFree: 2,
@@ -187,6 +188,7 @@ export const proof = {
         }
         const [g, h3] = assertNotNullish(root(linked, box))
         assertEq(`${h3 & 0xFFFF} ${g.rootsFree}`, '2 5')
+        /** @type {Arena} */
         const last = {
             ...f,
             rootsFree: 0xFBC,
@@ -203,11 +205,11 @@ export const proof = {
     },
     admitRange: () => {
         const a = assertNotNullish(start(1, 0x1_0000))
-        const durable = 0x1_0010n
+        const durable = /** @type {const} */ (0x1_0010n)
         const [b, hd] = assertNotNullish(root(a, durable))
         const outer = assertNotNullish(enter(b))
         const nested = assertNotNullish(enter(outer))
-        const child = 0x1_0020n
+        const child = /** @type {const} */ (0x1_0020n)
         const [withChild, hc] = assertNotNullish(park(nested, child))
         const afterNest = assertNotNullish(leave(withChild))
         assertEq(`${afterNest.rootsLive} ${afterNest.depth}`, '2 1')
@@ -247,6 +249,7 @@ export const proof = {
         const a = assertNotNullish(start(1, 0x1_0000))
         /** @type {import('./types.ts').RootSlot} */
         const saturated = { box: 0x1_0010n, gen: 0xFFFF, admit: 1 }
+        /** @type {Arena} */
         const live = {
             ...a,
             rootsFree: 1,
@@ -262,6 +265,7 @@ export const proof = {
         assertEq(`${slot.box === 0n} ${slot.gen} ${slot.nextFree === undefined}`, 'true 65535 true')
         /** @type {import('./types.ts').RootSlot} */
         const revoked = { box: 0x1_0020n, gen: 0xFFFF, admit: 1 }
+        /** @type {Arena} */
         const nested = {
             ...a,
             rootsFree: 1,

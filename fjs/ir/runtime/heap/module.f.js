@@ -292,6 +292,26 @@ const openRegion = (meta, at, then) =>
                                 let_('curr', memoryOf('store32', [or(meta, n(8n)), at]), () =>
                                     let_('restart', memoryOf('store32', [state, or(at, n(0x10n))]), () => then)))))))))
 
+// The meta page is aligned, so or keeps these addresses typed as u(32).
+/** @type {(meta: Term) => Term} */
+const rootsFreeAt = meta => or(meta, n(0xCn))
+
+/** @type {(meta: Term) => Term} */
+const rootsLiveAt = meta => or(meta, n(0x14n))
+
+/** @type {(meta: Term) => Term} */
+const rootsBase = meta => or(meta, n(0x20n))
+
+/** @type {(meta: Term) => Term} */
+const admitsAt = meta => or(meta, n(0x18n))
+
+/** @type {(meta: Term, slot: Term, gen: Term, index: Term) => Term} */
+const freeSlot = (meta, slot, gen, index) => if_(eq(gen, n(0xFFFFn)),
+    make([]),
+    let_('bumped', memoryOf('store32', [or(slot, n(8n)), add(gen, n(1n))]), () =>
+        let_('linked', memoryOf('store32', [or(slot, n(0xCn)), memoryOf('load32', [rootsFreeAt(meta)])]), () =>
+            memoryOf('store32', [rootsFreeAt(meta), index]))))
+
 /**
  * `enter` / `leave` / `note_throw` / `recover` for `meta`: depth in bits
  * 0–30 of `depthAt`, pending in bit 31, and a birth-mark stack of admit
@@ -302,21 +322,10 @@ const openRegion = (meta, at, then) =>
  * @type {(meta: Term) => readonly (readonly [string, Fn])[]}
  */
 const enterLeaveRecover = meta => {
-    // meta is page-aligned; keep mark/root field addresses as `u(32)` with `or`.
-    const admitsAt = or(meta, n(0x18n))
     const marksLenAt = or(meta, n(0x1Cn))
     // throwAt, then marks: roots end at 0xFBF0; marks at 0xFC00.
     const throwAt = or(meta, n(0xFBF0n))
     const marksBase = or(meta, n(0xFC00n))
-    const rootsFreeAt = or(meta, n(0xCn))
-    const rootsLiveAt = or(meta, n(0x14n))
-    const rootsBase = or(meta, n(0x20n))
-    /** @type {(slot: Term, gen: Term, index: Term) => Term} */
-    const freeSlot = (slot, gen, index) => if_(eq(gen, n(0xFFFFn)),
-        make([]),
-        let_('bumped', memoryOf('store32', [or(slot, n(8n)), add(gen, n(1n))]), () =>
-            let_('linked', memoryOf('store32', [or(slot, n(0xCn)), memoryOf('load32', [rootsFreeAt])]), () =>
-                memoryOf('store32', [rootsFreeAt, index]))))
     /**
      * Revoke live slots with admit id in `mark+1..=at`, then `then`.
      *
@@ -325,7 +334,7 @@ const enterLeaveRecover = meta => {
     const revokeSlots = (mark, at, then) =>
         loop('revoke', [['i', int(0n, rootsCapacity), n(0n)]], i =>
             if_(lt(i, n(rootsCapacity)),
-                let_('slot', and(add(rootsBase, shl(i, n(4n))), n(0xFFFF_FFFFn)), slot =>
+                let_('slot', and(add(rootsBase(meta), shl(i, n(4n))), n(0xFFFF_FFFFn)), slot =>
                     let_('b', memoryOf('load64', [slot]), b =>
                         if_(eq(b, n(0n)),
                             next('revoke', [['i', add(i, n(1n))]]),
@@ -334,10 +343,10 @@ const enterLeaveRecover = meta => {
                                     next('revoke', [['i', add(i, n(1n))]]),
                                     let_('gen', and(memoryOf('load32', [or(slot, n(8n))]), n(0xFFFFn)), gen =>
                                         let_('cleared', memoryOf('store64', [slot, n(0n)]), () =>
-                                            let_('live', memoryOf('load32', [rootsLiveAt]), live =>
+                                            let_('live', memoryOf('load32', [rootsLiveAt(meta)]), live =>
                                                 if_(eq(live, n(0n)), misuse('no live root'),
-                                                    let_('dropped', memoryOf('store32', [rootsLiveAt, sub(live, n(1n))]), () =>
-                                                        let_('freed', freeSlot(slot, gen, i), () =>
+                                                    let_('dropped', memoryOf('store32', [rootsLiveAt(meta), sub(live, n(1n))]), () =>
+                                                        let_('freed', freeSlot(meta, slot, gen, i), () =>
                                                             next('revoke', [['i', add(i, n(1n))]])))))))))))),
                 then))
     /** @type {(d: Term, depth: Term) => Term} */
@@ -357,7 +366,7 @@ const enterLeaveRecover = meta => {
                 if_(eq(len, n(marksCapacity)), misuse('a mark stack past capacity'),
                     let_('pushed', memoryOf('store32', [
                         and(or(marksBase, shl(len, n(2n))), n(0xFFFF_FFFFn)),
-                        memoryOf('load32', [admitsAt]),
+                        memoryOf('load32', [admitsAt(meta)]),
                     ]), () =>
                         let_('counted', memoryOf('store32', [
                             marksLenAt,
@@ -377,7 +386,7 @@ const enterLeaveRecover = meta => {
     /** @type {(d: Term) => Term} */
     const recoverBody = d => let_('depth', and(d, n(0x7FFF_FFFFn)), depth =>
         let_('noted', memoryOf('load32', [throwAt]), noted =>
-            let_('at', if_(eq(noted, n(0xFFFF_FFFFn)), memoryOf('load32', [admitsAt]), noted), at =>
+            let_('at', if_(eq(noted, n(0xFFFF_FFFFn)), memoryOf('load32', [admitsAt(meta)]), noted), at =>
                 let_('throw.cleared', memoryOf('store32', [throwAt, n(0xFFFF_FFFFn)]), () =>
                     let_('len', memoryOf('load32', [marksLenAt]), len =>
                         if_(eq(len, n(0n)),
@@ -392,7 +401,7 @@ const enterLeaveRecover = meta => {
         ['enter', fn([], unit, () => let_('d', memoryOf('load32', [depthAt]), enterBody))],
         ['leave', fn([], unit, () => let_('d', memoryOf('load32', [depthAt]), leaveBody))],
         ['note_throw', fn([], unit, () =>
-            memoryOf('store32', [throwAt, memoryOf('load32', [admitsAt])]))],
+            memoryOf('store32', [throwAt, memoryOf('load32', [admitsAt(meta)])]))],
         ['recover', fn([], unit, () => let_('d', memoryOf('load32', [depthAt]), recoverBody))],
     ]
 }
@@ -405,22 +414,13 @@ const enterLeaveRecover = meta => {
  * @type {(meta: Term) => readonly (readonly [string, Fn])[]}
  */
 const rootFns = meta => {
-    const rootsFreeAt = or(meta, n(0xCn))
-    const rootsLiveAt = or(meta, n(0x14n))
-    const rootsBase = or(meta, n(0x20n))
-    /** @type {(slot: Term, gen: Term, index: Term) => Term} */
-    const freeSlot = (slot, gen, index) => if_(eq(gen, n(0xFFFFn)),
-        make([]),
-        let_('bumped', memoryOf('store32', [or(slot, n(8n)), add(gen, n(1n))]), () =>
-            let_('linked', memoryOf('store32', [or(slot, n(0xCn)), memoryOf('load32', [rootsFreeAt])]), () =>
-                memoryOf('store32', [rootsFreeAt, index]))))
     /** @type {(slot: Term, gen: Term, index: Term, b: Term) => Term} */
-    const afterDrop = (slot, gen, index, b) => let_('freed', freeSlot(slot, gen, index), () => b)
+    const afterDrop = (slot, gen, index, b) => let_('freed', freeSlot(meta, slot, gen, index), () => b)
     /** @type {(slot: Term, gen: Term, index: Term, b: Term, live: Term) => Term} */
     const afterLive = (slot, gen, index, b, live) => if_(eq(live, n(0n)), misuse('no live root'),
-        let_('dropped', memoryOf('store32', [rootsLiveAt, sub(live, n(1n))]), () => afterDrop(slot, gen, index, b)))
+        let_('dropped', memoryOf('store32', [rootsLiveAt(meta), sub(live, n(1n))]), () => afterDrop(slot, gen, index, b)))
     /** @type {(slot: Term, gen: Term, index: Term, b: Term) => Term} */
-    const afterClear = (slot, gen, index, b) => let_('live', memoryOf('load32', [rootsLiveAt]), live =>
+    const afterClear = (slot, gen, index, b) => let_('live', memoryOf('load32', [rootsLiveAt(meta)]), live =>
         afterLive(slot, gen, index, b, live))
     /** @type {(slot: Term, gen: Term, index: Term, b: Term, h: Term) => Term} */
     const afterGen = (slot, gen, index, b, h) => if_(eq(gen, shr(h, n(16n))),
@@ -431,32 +431,31 @@ const rootFns = meta => {
         let_('gen', and(memoryOf('load32', [or(slot, n(8n))]), n(0xFFFFn)), gen => afterGen(slot, gen, index, b, h)))
     /** @type {(index: Term, h: Term) => Term} */
     const afterIndex = (index, h) => if_(lt(index, n(rootsCapacity)),
-        let_('slot', and(add(rootsBase, shl(index, n(4n))), n(0xFFFF_FFFFn)), slot =>
+        let_('slot', and(add(rootsBase(meta), shl(index, n(4n))), n(0xFFFF_FFFFn)), slot =>
             let_('b', memoryOf('load64', [slot]), b => afterBox(slot, index, b, h))),
         misuse('a stale handle'))
-    const admitsAt = or(meta, n(0x18n))
     /** @type {(free: Term, b: Term) => Term} */
     const takeSlot = (free, b) =>
-        let_('slot', and(add(rootsBase, shl(free, n(4n))), n(0xFFFF_FFFFn)), slot =>
+        let_('slot', and(add(rootsBase(meta), shl(free, n(4n))), n(0xFFFF_FFFFn)), slot =>
             let_('gen', and(memoryOf('load32', [or(slot, n(8n))]), n(0xFFFFn)), gen =>
                 let_('rest', memoryOf('load32', [or(slot, n(0xCn))]), rest =>
-                    let_('admits', memoryOf('load32', [admitsAt]), admits =>
+                    let_('admits', memoryOf('load32', [admitsAt(meta)]), admits =>
                         if_(eq(admits, n(0xFFFF_FFFFn)), misuse('an admit count past 32 bits'),
                             let_('next', add(admits, n(1n)), nextAdmit =>
                                 let_('boxed', memoryOf('store64', [slot, b]), () =>
                                     let_('born', memoryOf('store32', [or(slot, n(0xCn)), nextAdmit]), () =>
-                                        let_('advanced', memoryOf('store32', [admitsAt, nextAdmit]), () =>
-                                            let_('popped', memoryOf('store32', [rootsFreeAt, rest]), () =>
-                                                let_('live', memoryOf('load32', [rootsLiveAt]), live =>
+                                        let_('advanced', memoryOf('store32', [admitsAt(meta), nextAdmit]), () =>
+                                            let_('popped', memoryOf('store32', [rootsFreeAt(meta), rest]), () =>
+                                                let_('live', memoryOf('load32', [rootsLiveAt(meta)]), live =>
                                                     if_(lt(live, n(0xFFFF_FFFFn)),
-                                                        let_('counted', memoryOf('store32', [rootsLiveAt, add(live, n(1n))]), () =>
+                                                        let_('counted', memoryOf('store32', [rootsLiveAt(meta), add(live, n(1n))]), () =>
                                                             or(shl(gen, n(16n)), free)),
                                                         misuse('a live root count past 32 bits')))))))))))))
     /** @type {(free: Term, b: Term) => Term} */
     const afterFree = (free, b) => if_(eq(free, n(freeSentinel)), misuse('no free root'),
         if_(lt(free, n(rootsCapacity)), takeSlot(free, b), misuse('no free root')))
     /** @type {(b: Term) => Term} */
-    const admit = b => let_('free', memoryOf('load32', [rootsFreeAt]), free => afterFree(free, b))
+    const admit = b => let_('free', memoryOf('load32', [rootsFreeAt(meta)]), free => afterFree(free, b))
     return [
         ['root', fn([['b', box]], handle, b =>
             if_(eq(b, n(0n)), misuse('not a box'),

@@ -21,7 +21,7 @@ import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 import { module as stringModule } from '../../runtime/string/ir.f.js'
 import { sourceOf } from '../testlib.f.js'
 import {
-    errorTable, link, linkAny, linkCrossing, linkHeap, linkString, linkedAnyName, linkedCrossingName, linkedHeapName, linkedName, linkedStringName, uses,
+    errorTable, link, linkAny, linkCrossing, linkHeap, linkString, linkedAnyName, linkedCrossingName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, uses,
 } from './module.f.js'
 
 /**
@@ -446,11 +446,7 @@ export const proof = {
         // taken retries through place, so counts:`new` on alloc does not break growth.
         assert(linked.functions.find(([k]) => k === 'heap.place') !== undefined)
         // Host `irHeap` needs enter/leave/note_throw/recover (and root ops) as WASM exports.
-        assertStructurallySame(
-            ['heap.enter', 'heap.leave', 'heap.note_throw', 'heap.recover', 'heap.root', 'heap.park', 'heap.unroot']
-                .map(name => linked.exports.includes(name)),
-            [true, true, true, true, true, true, true],
-        )
+        assertStructurallySame(linked.exports.slice(withString.exports.length), linkedHeapHostNames)
         assertOk(checkPlain(linked))
         assert(linked.functions.find(([k]) => k === 'heap.dup') !== undefined)
         // Heap.alloc in the linked string body becomes self.heap.alloc.
