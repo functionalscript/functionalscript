@@ -270,8 +270,8 @@ export const proof = {
         for (const seed of [5, 6, 7]) { assert(run(seed, 10_000, 40)[0] < 10_000) }
     },
     // Near the last page, where a chunk would end past it, a full region grows by the request alone, as the model
-    // does, in both arenas: after `init` on pages that end at 65,520, blocks of 32 KiB until a region grows, which
-    // takes one page each time, well below the arena's last page.
+    // does, in both arenas: after H4a's two-page (release) / six-page (counted) `init`, blocks of 32 KiB until a
+    // region grows, which takes one page each time, well below the arena's last page.
     nearLastPage: () => {
         const plain = load(release, 0x1_0000, 65_519)
         let a = assertNotNullish(start(65_519, 0x1_0000))
@@ -285,18 +285,18 @@ export const proof = {
             assertEq(debugged.heap.alloc(1, 0x8000) >>> 0, q)
             c = c1
         }
-        assertEq(`${a.pages} ${c.arena.pages}`, '65522 65522')
+        assertEq(`${a.pages} ${c.arena.pages}`, '65523 65523')
         assertEq(plain.memory.buffer.byteLength, a.pages * 0x1_0000)
         assertEq(debugged.memory.buffer.byteLength, c.arena.pages * 0x1_0000)
     },
-    // A region that ends where the memory does counts its tail, as the model does: on a memory that may grow to 3
-    // pages, a block of 0x1_0008 bytes after `init` takes the one page that the host still gives.
+    // A region that ends where the memory does counts its tail, as the model does: on a memory that may grow to 5
+    // pages (H4a `init` already takes 2), a block of 0x1_0008 bytes after `init` takes the pages the host still gives.
     tail: () => {
-        const { heap, memory } = load(release, 3)
-        const [after, at] = assertNotNullish(alloc(assertNotNullish(start(1, 3)), 0x1_0008))
+        const { heap, memory } = load(release, 5)
+        const [after, at] = assertNotNullish(alloc(assertNotNullish(start(1, 5)), 0x1_0008))
         assertEq(heap.alloc(0, 0x1_0008) >>> 0, at)
         assertEq(memory.buffer.byteLength, after.pages * 0x1_0000)
-        assertEq(after.pages, 3)
+        assertEq(after.pages, 5)
     },
     // Blocks of 0 bytes take 8 each, as the model's do, so no two blocks share an address, in either arena.
     empty: () => {
