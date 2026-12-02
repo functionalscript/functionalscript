@@ -10,8 +10,8 @@
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { analysis } from '../../../edag/analysis/module.f.js'
 import { fromFast } from '../../../edag/from_fast/module.f.js'
-import { memo } from '../../../edag/memo/module.f.js'
-import { toData } from '../../../edag/value/to_unknown/module.f.js'
+import { memo } from '../../../edag/host/memo/module.f.js'
+import { toData } from '../../../edag/host/module.f.js'
 import { parse } from '../../../compiler/source/module.f.js'
 import { normalize } from './module.f.js'
 
@@ -90,8 +90,8 @@ export const proof = {
                 const read = /** @type {const} */ (['ref', binding])
                 const graph = fromFast({ statements: [['define', binding, left, 'required']], exit: ['yield', [['array', [read, [tag, read, 2]]]]] })
                 const result = assertOk(evaluated(graph))
-                assert(result instanceof Array && result[0] === '[]')
-                assertEq(result[1][0], result[1][1])
+                assert(result instanceof Array)
+                assertEq(result[0], result[1])
             }
         }
         assertStructurallySame(sourceData('const make=()=>[]||null.x; export default [make()===make(),typeof make()];'), { default: [false, 'object'] })
