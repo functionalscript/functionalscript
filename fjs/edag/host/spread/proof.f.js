@@ -14,7 +14,7 @@ const closure = () => ['=>', 0, [], 0]
 /** @type {readonly Value[]} */
 const primitives = [null, undefined, false, true, 0, NaN, 1n]
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     arrayElements: () => {
         const inner = /** @type {const} */ ([1])
         const source = /** @type {const} */ ([inner, undefined, closure])
@@ -55,4 +55,4 @@ export const proof = {
             assertStructurallySame(properties(value), [])
         }
     },
-}
+})
