@@ -281,6 +281,9 @@ export const unskipped = operator => {
 /** A nullish test of an established value; `undefined` is the primitive, whatever a source name shadows. @type {(read: Value) => Value} */
 export const nullishTest = read => ['?:', ['===', read, null], true, ['===', read, undefined]]
 
+/** @type {(value: Value) => Block} */
+const yielded = value => ({ statements: [], exit: ['yield', [value]] })
+
 /**
  * A logical operator as the block of the conditional it selects with, its
  * left value named `id`: `&&` takes the right operand where that value is
@@ -293,8 +296,6 @@ export const nullishTest = read => ['?:', ['===', read, null], true, ['===', rea
 export const logicalChoice = (tag, left, right, id) => {
     /** @type {Value} */
     const read = ['ref', id]
-    /** @type {(value: Value) => Block} */
-    const yielded = value => ({ statements: [], exit: ['yield', [value]] })
     return { statements: [['define', id, left, 'required']],
         exit: ['yield', [['if', tag === '??' ? nullishTest(read) : read, yielded(tag === '||' ? read : right), yielded(tag === '||' ? right : read)]]] }
 }
