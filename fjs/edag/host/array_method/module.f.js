@@ -16,6 +16,7 @@ import { ok, error } from '../../../types/result/module.f.js'
 import { call } from '../call/module.f.js'
 import { join, toNumber, toString } from '../convert/module.f.js'
 import { toIntegerOrInfinity } from '../../value/convert/module.f.js'
+import { same } from '../semantics/module.f.js'
 import { min } from '../../../types/number/min/module.f.js'
 import { max } from '../../../types/number/max/module.f.js'
 
@@ -69,7 +70,7 @@ const search = (values, key, args, invoke) => {
     const sought = args[0]
     for (let i = index; i >= 0 && i < values.length; i += reverse ? -1 : 1) {
         const value = values[Number(i)]
-        if (value === sought || key === 'includes' && Object.is(value, sought)) { return ok(key === 'includes' ? true : i) }
+        if (same(value, sought) || key === 'includes' && Object.is(value, sought)) { return ok(key === 'includes' ? true : i) }
     }
     return ok(missing)
 }
