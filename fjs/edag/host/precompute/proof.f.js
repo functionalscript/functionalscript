@@ -269,13 +269,14 @@ export const proof = /** @type {const} */ ({
         // each of its functions
         /** @type {Group} */
         const plain = ['group', [7], [[0, ['frame', 0]], [0, 1]]]
+        /** @type {Values} */
         const both = [described(['fn', plain, 0]), described(['fn', plain, 1])]
         assertEq(run(both), both)
     },
     capturedOnce: () => {
         // `pair(s, s)` of `(a, b) => x => [a, b, x]`: two captures of one
         // value are one
-        const s = [1]
+        const s = /** @type {const} */ ([1])
         const fn = described(['=>', 1, [s, s], ['[]', [['frame', 0], ['frame', 1], ['arg', 0]]]])
         const result = run(fn)
         same(toEdag(result), ['=>', 1, [['[]', [1]]], ['[]', [['frame', 0], ['frame', 0], ['arg', 0]]]])
@@ -295,7 +296,7 @@ export const proof = /** @type {const} */ ({
     capturedOnceNested: () => {
         // a function the body makes reads the one slot twice, and its other
         // slots, a primitive and a node, stay
-        const s = [1]
+        const s = /** @type {const} */ ([1])
         const fn = described(['=>', 1, [s, s], ['=>', 0, [['frame', 0], ['frame', 1], 5, ['[]', [['arg', 0]]]],
             ['[]', [['frame', 0], ['frame', 1], ['frame', 2], ['frame', 3]]]]])
         const result = run(fn)
@@ -305,7 +306,7 @@ export const proof = /** @type {const} */ ({
     },
     capturedOnceLifted: () => {
         // a function a closed node answers captures each value once too
-        const s = [1]
+        const s = /** @type {const} */ ([1])
         same(
             toEdag(run(described(['=>', 0, [s, s], ['=>', 0, [['frame', 0], ['frame', 1]], ['[]', [['frame', 0], ['frame', 1]]]]]))),
             ['=>', 0, [['=>', 0, [['[]', [1]]], ['[]', [['frame', 0], ['frame', 0]]]]], ['frame', 0]])
@@ -313,8 +314,11 @@ export const proof = /** @type {const} */ ({
     existing: () => {
         // what exists is never made again: a container nothing changed in
         // is itself, and beside a function that changed its neighbours are
-        const data = [1, { a: [] }]
+        const data = /** @type {const} */ ([1, { a: [] }])
         assert(run(data) === data)
+        // `NaN` is the value it was, so what holds it is itself
+        const holder = /** @type {const} */ ([NaN])
+        assert(run(holder) === holder)
         const pair = fromEdag(pairFixture)
         const result = run({ data, pair })
         assert(typeof result === 'object' && result !== null && !(result instanceof Array))
@@ -329,7 +333,7 @@ export const proof = /** @type {const} */ ({
         // a reference map nothing changed in is itself; one holding a
         // function that changed is the same calls over its answer, and its
         // key is still the array the value holds beside it
-        const key = [1]
+        const key = /** @type {const} */ ([1])
         const data = items(apply(refMap(), [key, 7]))[1]
         assert(run(data) === data)
         const filled = items(apply(data, [key, fromEdag(pairFixture)]))[1]
