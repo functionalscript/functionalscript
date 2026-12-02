@@ -1,6 +1,7 @@
 /** Member resolution retained between the property read and call guard. @module */
 
-import type { Value } from '../types.ts'
+import type { Object, Value } from '../types.ts'
+import type { Fixture, FixtureArray, FixtureObject } from '../fixture/types.ts'
 
 export type _ResolvedMember = {
     readonly name: string
@@ -8,11 +9,11 @@ export type _ResolvedMember = {
     readonly builtin: boolean
 }
 
-/** A proof's context: its bindings as evaluated EDAG fixtures, its runtime as one or as a host value. */
+/** A proof's context: its bindings as fixtures, its runtime as one or as a host value. */
 export type _ProofContext = {
-    readonly frame: import('../../value/types.ts').Values
-    readonly args: import('../../value/types.ts').Values
-    readonly fixed?: import('../../value/types.ts').Values
-    readonly rest?: import('../../value/types.ts').Array
-    readonly runtime?: import('../../value/types.ts').Runtime | import('../types.ts').Object | undefined
+    readonly frame: readonly Fixture[]
+    readonly args: readonly Fixture[]
+    readonly fixed?: readonly Fixture[]
+    readonly rest?: FixtureArray
+    readonly runtime?: FixtureObject | Object | undefined
 }
