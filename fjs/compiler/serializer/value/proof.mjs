@@ -14,13 +14,11 @@ import { Buffer } from 'node:buffer'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { interpret, noRuntime } from '../../transpiler/module.f.js'
 import { virtualAt } from '../../../effects/node/virtual/module.f.js'
+import { runtime as embeddedRuntime } from '../../embedded_runtime/module.f.js'
 import { utf8 } from '../../../text/module.f.js'
 import { factoryStringify, stringify } from './module.f.js'
 import { tryStringify } from '../module.f.js'
-import { vm } from '../../../edag/amnesia/module.f.js'
 import { read } from '../../../edag/value/property/module.f.js'
-import runtimeEdag from '../../../js/runtime/gen.edag.js'
-import { pureOk } from '../../../effects/module.f.js'
 import { source as referenceMap } from '../../parser/ref_map/module.f.js'
 
 /** Load actual module syntax. @type {(source: string) => Promise<any>} */
@@ -2339,8 +2337,6 @@ export const proof = {
     // one map met twice is one map, and two maps are two. The empty map,
     // never called, is written as the map the language recognizes.
     referenceMap: async () => {
-        const runtime = assertOk(read(vm({ frame: [], args: [] })(/** @type {Exp} */ (/** @type {unknown} */ (runtimeEdag))), 'runtime'))
-        assert(runtime instanceof Array && runtime[0] === '{}')
         const root = /** @type {const} */ ({
             main: [utf8(`${referenceMap}
 const a = { name: 'a' }
@@ -2350,7 +2346,7 @@ const [, two] = one(b, 2)
 export default { a, b, one, two, again: two, empty }
 `)],
         })
-        const [, result] = virtualAt(root)(interpret(pureOk(runtime))('main'))
+        const [, result] = virtualAt(root)(interpret(embeddedRuntime)('main'))
         const { a, b, one, two, again, empty } = (await compile(assertOk(result))).default
         assertEq(two(a)[0], 1)
         assertEq(two(b)[0], 2)
