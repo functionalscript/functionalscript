@@ -22,6 +22,7 @@ evaluated EDAG, until the interpreters over them are measured.
 |[`operations`](./operations/module.f.js)   |the dispatcher: one node evaluated, the calls of functions with no body   |
 |[`amnesia`](./amnesia/module.f.js)         |the interpreter that remembers nothing but groups and what it is given    |
 |[`memo`](./memo/module.f.js)               |the executor that shares by identity: `memo`, `eachWith` and `invoke`     |
+|[`precompute`](./precompute/module.f.js)   |what a function computes the same way in every call, evaluated once       |
 |[`fixture`](./fixture/module.f.js)         |`fromEdag`: a fixture written as evaluated EDAG, as its host value        |
 
 Much of [`../value`](../value/README.md) has no counterpart, because the
