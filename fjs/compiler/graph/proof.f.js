@@ -521,6 +521,15 @@ export const proof = {
             const unknown = fastGraph({ parameters: [], body: { statements: [], exit: ['yield', [/** @type {any} */ (['new', 1])]] } })
             assert(unknown.nodes.some(n => n.label === 'new (not yet drawn)'), 'drawn as itself')
         },
+        // A conditional value is drawn as the statement is, with no results:
+        // its test, and each block lazy, with what the blocks define.
+        ifValue: () => {
+            const g = fastGraph({ parameters: [0], body: { statements: [], exit: ['yield', [['if', ['ref', 0],
+                { statements: [], exit: ['yield', [1]] },
+                { statements: [['define', 1, ['array', [['ref', 0]]], 'required']], exit: ['yield', [['ref', 1]]] }]]] } })
+            assertStructurallySame(from(g, nodeOf(g, 'if')).map(e => [e.label, e.kind]), [['cond', undefined], ['then', 'lazy'], ['else', 'lazy']])
+            assertStructurallySame(g.nodes.filter(n => n.kind === 'binding').map(n => n.label), ['$0', '$1'])
+        },
         // A reference to a binding the module does not define is refused,
         // not drawn as an empty box.
         throw: {

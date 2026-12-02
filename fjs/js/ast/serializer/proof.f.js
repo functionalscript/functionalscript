@@ -532,6 +532,10 @@ export const proof = {
             // a right operand with a statement of its own is a function
             // called in place, evaluated only where it is selected
             [yielding(['||', A, ['block', squaring(t, B)]]), '($0,$1,$2)=>$0||(()=>{const $3=$1+1;return $3*$3;})()', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 9]]],
+            // and one with no statement is the value it yields, wherever it stands
+            [yielding(['||', A, ['block', yielding(['&&', B, C])]]), '($0,$1,$2)=>$0||$1&&$2', [[[0, 2, 3], 'ok', 3]]],
+            [yielding(['||', A, ['block', yielding(['||', B, C])]]), '($0,$1,$2)=>$0||($1||$2)', [[[0, 0, 3], 'ok', 3]]],
+            [yielding(['.', ['block', yielding(AB)], 'x']), '($0,$1,$2)=>($0||$1).x', []],
             // what a block throws is written as what it answers is
             [{ statements: [], exit: ['throw', AB] }, '($0,$1,$2)=>{throw $0||$1;}', [[[1, 2, 3], 'error'], [[0, 2, 3], 'error']]],
             // `??` takes the right operand for `null` and `undefined` alone

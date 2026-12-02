@@ -1,6 +1,7 @@
 /**
  * Memo normalization keeps a caller's first-demand value across loop helpers.
  * @import { BindingId, Block, Definition, Exit, Function as FastFunction, Loop, LoopTarget, Statement, Value } from '../types.ts'
+ * @import { LogicalId } from '../../../edag/types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
@@ -954,6 +955,43 @@ export const proof = /** @type {const} */ ({
             assert(value instanceof Array)
             assertStructurallySame(value[0], [5])
             assertEq(value[1], selected ? 6 : 7)
+        }
+    },
+    // A logical operator's right operand is a lazy region: a demand there
+    // happens only where the operator selects it, and the operator stays
+    // itself where that operand demands nothing.
+    logicalOperators: () => {
+        /** @type {readonly (readonly [LogicalId, Value, boolean])[]} */
+        const cases = [['||', false, true], ['||', 1, false], ['&&', true, true], ['&&', 0, false], ['??', null, true], ['??', 0, false]]
+        for (const [tag, left, selects] of cases) {
+            const value = evaluate(yielded(['array', [[tag, left, ['.', ref(lazy), 0]], ref(lazy)]], [['define', lazy, ['array', [5]], 'lazy']]))
+            assert(value instanceof Array)
+            assertEq(value[0], selects ? 5 : left)
+            assertStructurallySame(value[1], [5])
+            /** @type {Block} */
+            const plain = yielded([tag, left, 7])
+            assertStructurallySame(normalizeMemo(plain), plain)
+            // a demand the loop's memo cells record joins both states, as
+            // the conditional the operator selects with
+            const looped = evaluate(crossing([tag, left, ['.', ref(lazy), 0]], ['array', [5]]))
+            assert(looped instanceof Array)
+            assertEq(looped[0], selects ? 5 : left)
+            assertStructurallySame(looped[1], [5])
+            // one whose right operand leaves the cells as the left found
+            // them, already demanded or never, stays the operator
+            for (const [value, expected] of /** @type {readonly (readonly [Value, unknown])[]} */ ([
+                [['array', [[tag, left, 7], ['.', ref(lazy), 0]]], [selects ? 7 : left, 5]],
+                [['array', [['.', ref(lazy), 0], [tag, left, ['.', ref(lazy), 0]]]], [5, selects ? 5 : left]],
+                [['array', [[tag, ['.', ref(lazy), 0], 7]]], [tag === '&&' ? 7 : 5]],
+            ])) {
+                const result = evaluate(crossing(value, ['array', [5]]))
+                assert(result instanceof Array)
+                assertStructurallySame(result[0], expected)
+            }
+            // and so does one that does not complete normally, whatever it demands
+            const throwing = crossing([tag, left, ['block', { statements: [], exit: ['throw', ['.', ref(lazy), 0]] }]], ['array', [5]])
+            const outcome = memo(assertOk(identityAnalysis(fromFast(normalizeMemo(throwing)))))({ args: [] })
+            assertEq(outcome[0], selects ? 'error' : 'ok')
         }
     },
     branchShadowRestoration: () => {
