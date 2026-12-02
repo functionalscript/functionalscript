@@ -1,8 +1,8 @@
 ## Restore logical operators in EDAG
 
 **Priority:** P2
-**Status:** wip — the owner decided on 2026-12-02 to restore them; the
-proposal's open choices below wait for the owner
+**Status:** wip — the owner decided on 2026-12-02 to restore them, with
+the option this proposal takes for each choice below
 
 ### Problem
 
@@ -55,7 +55,7 @@ as a conditional arm is.
   directly. The [IR lowering](../../ir/from_fast/README.md) lowers them to
   its own branch, since it admits the conditional form today.
 
-Open, each with the option this proposal would take:
+Choices, each settled by the owner on 2026-12-02 as this proposal takes it:
 
 1. **A class of its own.** Before the lowering, the three tags sat in
    `op2Id`, with `lazyOp2Id` naming the lazy ones so that consumers could
@@ -76,7 +76,7 @@ Open, each with the option this proposal would take:
 
 ### Tasks
 
-- [ ] The owner settles the three open choices.
+- [x] The owner settles the three choices.
 - [ ] **Consumers.** Schema and types; reference evaluation and the value
       evaluators; analysis, demand, sharing and loop analysis; `to_fast`
       (with source and tail); the FAST types, preparation and both
