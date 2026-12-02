@@ -21,7 +21,7 @@ export type Value = null | boolean | number | string | bigint | undefined | Valu
 export type Values = readonly Value[]
 
 /** Own enumerable properties only; no operation reads through the prototype. */
-export type Object = { readonly [key in string]: Value }
+export type Object = { readonly [key in string]?: Value }
 
 /** A function value. Calling it answers what the function is, never the function's result. */
 export type Function = () => Description
