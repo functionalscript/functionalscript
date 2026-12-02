@@ -297,7 +297,10 @@ export const operation = evaluator => {
                 values = [...values, single]
             }
         }
-        return [state, ok(values)]
+        // A copy, so that a literal of no items is an array of its own:
+        // the one written above is one array wherever this is evaluated
+        // once, and two empty literals of a program are two values.
+        return [state, ok([...values])]
     }
 
     /** The call prepared and left, after its arguments. @type {(callee: Value, args: ItemsOver<E>, state: S) => Tail<S>} */
