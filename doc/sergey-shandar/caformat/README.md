@@ -16,9 +16,15 @@ The first bit:
 
 ### Variable-size Types
 
-- 2: `string`. Item: 16 bits.
-- 3: `bigint`. Item: 1 bit.
-- 4: `array`. Item: `any`.
-- 5: `object`. Item: `(string, any)`.
-- 6: `function`: EDAG.
-- 7: `group-function`: index, function-group
+- 2: `string`. `u16[]`.
+- 3: `bigint`. `u1[]`.
+- 4: `array`. `any[]`.
+- 5: `object`. `[string, any][]`.
+- 6: `function`: `[length: u32, frame: any[], edag: any]`.
+- 7: `group-function`: `[index: u32, frame: any[], group: [length: u32, edag: any][]`.
+
+## Length for variable size
+
+- 32 bit
+
+## EDAG
