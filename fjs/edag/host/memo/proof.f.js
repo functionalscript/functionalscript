@@ -203,7 +203,7 @@ export const proof = /** @type {const} */ ({
             ['!==', a, b],
             ['.', a, 'length'], ['.', b, 'length'], ['typeof', a],
         ]]
-        const expected = [true, true, true, true, 1, 0, 'function']
+        const expected = /** @type {const} */ ([true, true, true, true, 1, 0, 'function'])
         assertStructurallySame(run(check), expected)
         assertStructurallySame(oracle(check), expected)
         // Read through a call returning the two members. Recomputing the
