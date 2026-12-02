@@ -8,8 +8,6 @@ import { readdirSync } from 'node:fs'
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
 import { _transpileDefault } from '../../compiler/transpiler/module.f.js'
-import { vm } from '../../edag/amnesia/module.f.js'
-import { read } from '../../edag/value/property/module.f.js'
 import { virtualAt } from '../../effects/node/virtual/module.f.js'
 import { runNodeEffect } from '../../effects/node/module.mjs'
 import { runtime as embeddedRuntime } from '../../compiler/embedded_runtime/module.f.js'
@@ -29,13 +27,6 @@ const reference = async name => {
     }
 }
 
-/**
- * The runtime the interpreter answers `startsWith` from: `fjs/js/runtime`'s
- * EDAG, which `npm run gen` writes beside its source, evaluated to its
- * export object and read for `runtime`, as `../proof.f.js` does.
- *
- * @type {import('../../edag/value/types.ts').Runtime}
- */
 /**
  * What the interpreter makes of it, in the same shapes, under the runtime.
  * Only the error a module's own initialization raises is a throw; a parser
