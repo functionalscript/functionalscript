@@ -11,7 +11,7 @@ const tryFold = (
     it0: unknown,
     state: unknown
 ): unknown => {
-    const it = [...it0]
+    const it = it0 instanceof Array ? it0 : [...it0]
     const { length } = it
     let i = 0
     while (i < length) {
