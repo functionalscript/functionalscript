@@ -3,10 +3,10 @@
 What an interpreter evaluates to once a value is the host's own
 ([the issue](../todo/host-values.md)): a primitive, an array and an object
 are what they are in the host, and a function is a host function answering
-its description ([`types.ts`](./types.ts)). No interpreter answers these
-yet; the modules here are built beside [`../value`](../value/README.md),
-which holds the same operations over evaluated EDAG, until one does and is
-measured.
+its description ([`types.ts`](./types.ts)). Nothing that runs today
+answers these yet; the modules here are built beside
+[`../value`](../value/README.md), which holds the same operations over
+evaluated EDAG, until the interpreters over them are measured.
 
 |Module                                     |Holds                                                                     |
 |-------------------------------------------|--------------------------------------------------------------------------|
@@ -20,6 +20,8 @@ measured.
 |[`array_method`](./array_method/module.f.js)|the array methods answered natively                                      |
 |[`method`](./method/module.f.js)           |a built-in call: the runtime's `dot` first, the native answer otherwise   |
 |[`operations`](./operations/module.f.js)   |the dispatcher: one node evaluated, the calls of functions with no body   |
+|[`amnesia`](./amnesia/module.f.js)         |the interpreter that remembers nothing but groups and what it is given    |
+|[`fixture`](./fixture/module.f.js)         |`fromEdag`: a fixture written as evaluated EDAG, as its host value        |
 
 Much of [`../value`](../value/README.md) has no counterpart, because the
 host already does it: truthiness and `typeof`, building an array or an

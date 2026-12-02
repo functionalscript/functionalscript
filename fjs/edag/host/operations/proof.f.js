@@ -8,9 +8,10 @@
  * order and failure propagation remain observable.
  *
  * @import { Exp, ExpOp } from '../../types.ts'
- * @import { EdagValue, Runtime } from '../../value/types.ts'
+ * @import { EdagValue } from '../../value/types.ts'
  * @import { ValueResult as EdagResult } from '../../value/control/types.ts'
- * @import { Value, Object as HostObject, Closure, Named } from '../types.ts'
+ * @import { Value, Object as HostObject, Closure } from '../types.ts'
+ * @import { Fixture, FixtureObject } from '../fixture/types.ts'
  * @import { Invoke, Outcome, ValueResult } from '../call/types.ts'
  * @import { Context, Evaluator } from './types.ts'
  * @import { _ProofContext } from './private.ts'
@@ -24,29 +25,12 @@ import { described, invokerWith, noBoolean, noIn, noKey, noTryFold, operation, s
 import { read } from '../property/module.f.js'
 import { settle } from '../call/module.f.js'
 import { toEdag } from '../module.f.js'
+import { fromEdag } from '../fixture/module.f.js'
 import runtimeEdag from '../../../js/runtime/gen.edag.js'
-import { isStatic, noStatic, staticIds, staticPath } from '../../module.f.js'
+import { noStatic, staticIds, staticPath } from '../../module.f.js'
 import { isNative } from '../../../js/static/module.f.js'
 
-/**
- * An evaluated EDAG fixture as the host value it stands for: data as the
- * host's, a closure over its captures, a static as the one function of its
- * name, and a helper as a function of its own.
- *
- * @type {(value: EdagValue) => Value}
- */
-const fromEdag = value => {
-    if (!isArray(value)) { return value }
-    switch (value[0]) {
-        case 'undefined': { return undefined }
-        case '[]': { return value[1].map(fromEdag) }
-        case '{}': { return Object.fromEntries(value[1].map(([, key, held]) => [key, fromEdag(held)])) }
-        case '=>': { return described(['=>', value[1], value[2].map(fromEdag), value[3]]) }
-        default: { return isStatic(value) ? staticFunction(value[0]) : described(/** @type {Named} */ (value)) }
-    }
-}
-
-/** A fixture runtime: evaluated EDAG taken to its host value, a host one as it is. @type {(runtime: Runtime | HostObject | undefined) => HostObject | undefined} */
+/** A fixture runtime: evaluated EDAG taken to its host value, a host one as it is. @type {(runtime: FixtureObject | HostObject | undefined) => HostObject | undefined} */
 const hostRuntime = runtime => runtime === undefined ? undefined
     : isArray(runtime) ? /** @type {HostObject} */ (fromEdag(runtime)) : runtime
 
@@ -64,7 +48,7 @@ const hostContext = context => {
     }
 }
 
-/** The invoker that walks a closure's body afresh under its invocation's context. @type {(runtime: Runtime | HostObject | undefined) => Invoke} */
+/** The invoker that walks a closure's body afresh under its invocation's context. @type {(runtime: FixtureObject | HostObject | undefined) => Invoke} */
 const invokeWith = runtime => invokerWith((fn, context) => outcome(context)(fn[3]))(hostRuntime(runtime))
 
 /** An expression in tail position under `context`: its value, or the call it leaves. @type {(context: Context) => (e: Exp) => Outcome} */
@@ -127,13 +111,13 @@ const failure = (e, expected = ['undefined']) => { assertStructurallySame(run(e,
 /** @type {import('../../types.ts').Function} */
 const identity = ['=>', 1, [], ['arg', 0]]
 
-/** A runtime whose `in` is a function of two parameters with the body given. @type {(body: Exp) => Runtime} */
+/** A runtime whose `in` is a function of two parameters with the body given. @type {(body: Exp) => FixtureObject} */
 const inRuntime = body => ['{}', [[':', 'in', ['=>', 2, [], body]]]]
 
-/** A runtime whose Boolean conversion has the supplied body. @type {(body: Exp) => Runtime} */
+/** A runtime whose Boolean conversion has the supplied body. @type {(body: Exp) => FixtureObject} */
 const booleanRuntime = body => ['{}', [[':', 'Boolean', ['=>', 1, [], body]]]]
 
-/** A node evaluated under the executor's context with the runtime given, or none. @type {(runtime: Runtime | HostObject | undefined, node: Exp) => unknown} */
+/** A node evaluated under the executor's context with the runtime given, or none. @type {(runtime: FixtureObject | HostObject | undefined, node: Exp) => unknown} */
 const under = (runtime, node) => vm({ ...context, runtime })(node)
 /** @type {import('../../types.ts').Object} */
 const throws = ['{}', [[':', 'valueOf', ['=>', 0, [], ['throw', 'conversion']]]]]
@@ -154,7 +138,7 @@ export const proof = /** @type {const} */ ({
         failure(['()', ['structEq'], [0, 0, ['throw', 'extra']]], 'extra')
     },
     tryFoldDispatch: () => {
-        const echo = /** @type {Runtime} */ (['{}', [[':', 'tryFold', ['=>', 4, [], ['[]', [['arg', 0], ['arg', 1], ['arg', 2], ['arg', 3]]]]]]])
+        const echo = /** @type {FixtureObject} */ (['{}', [[':', 'tryFold', ['=>', 4, [], ['[]', [['arg', 0], ['arg', 1], ['arg', 2], ['arg', 3]]]]]]])
         const fold = /** @type {const} */ (['tryFold', 'step', 'complete', ['[]', [1]], ['+', 2, 3]])
         assertStructurallySame(under(echo, fold), ['ok', ['[]', ['step', 'complete', ['[]', [1]], 5]]])
         assertStructurallySame(run(fold, []), [fold.slice(1), ['error', noTryFold]])
@@ -170,7 +154,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(under(booleanRuntime(['throw', 'runtime body']), ['Boolean', ['throw', 'operand']]), ['error', 'operand'])
         failure(['Boolean', 7], noBoolean)
         failure(['Boolean', ['throw', 'operand']], 'operand')
-        for (const missing of [/** @type {Runtime} */ (['{}', []]), /** @type {Runtime} */ (['{}', [[':', 'Boolean', 0]]])]) {
+        for (const missing of [/** @type {FixtureObject} */ (['{}', []]), /** @type {FixtureObject} */ (['{}', [[':', 'Boolean', 0]]])]) {
             assertStructurallySame(under(missing, ['Boolean', 7]), ['error', noBoolean])
         }
 
@@ -253,7 +237,7 @@ export const proof = /** @type {const} */ ({
             eq(['String', ['Math.min']], 'function min() { [native code] }')
             eq(['===', ['Math.min'], ['Math.min']], true)
             eq(['===', ['Math.min'], ['Math.max']], false)
-            const throwing = /** @type {Runtime} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
+            const throwing = /** @type {FixtureObject} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
             assertStructurallySame(under(throwing, ['()', ['Math.min'], [2, 1, 3]]), ['ok', 1])
         },
     },
@@ -304,7 +288,7 @@ export const proof = /** @type {const} */ ({
             eq(['String', ['Math.max']], 'function max() { [native code] }')
             eq(['===', ['Math.max'], ['Math.max']], true)
             eq(['===', ['Math.max'], ['Math.imul']], false)
-            const throwing = /** @type {Runtime} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
+            const throwing = /** @type {FixtureObject} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
             assertStructurallySame(under(throwing, ['()', ['Math.max'], [1, 3, 2]]), ['ok', 3])
         },
     },
@@ -339,7 +323,7 @@ export const proof = /** @type {const} */ ({
             eq(['String', ['Math.sqrt']], 'function sqrt() { [native code] }')
             eq(['===', ['Math.sqrt'], ['Math.sqrt']], true)
             eq(['===', ['Math.sqrt'], ['Math.abs']], false)
-            const throwing = /** @type {Runtime} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
+            const throwing = /** @type {FixtureObject} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
             assertStructurallySame(under(throwing, ['()', ['Math.sqrt'], [4]]), ['ok', 2])
         },
     },
@@ -376,7 +360,7 @@ export const proof = /** @type {const} */ ({
             eq(['String', ['Math.ceil']], 'function ceil() { [native code] }')
             eq(['===', ['Math.ceil'], ['Math.ceil']], true)
             eq(['===', ['Math.ceil'], ['Math.floor']], false)
-            const throwing = /** @type {Runtime} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
+            const throwing = /** @type {FixtureObject} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
             assertStructurallySame(under(throwing, ['()', ['Math.ceil'], [-1.9]]), ['ok', -1])
         },
     },
@@ -414,7 +398,7 @@ export const proof = /** @type {const} */ ({
             eq(['String', ['Math.clz32']], 'function clz32() { [native code] }')
             eq(['===', ['Math.clz32'], ['Math.clz32']], true)
             eq(['===', ['Math.clz32'], ['Math.floor']], false)
-            const throwing = /** @type {Runtime} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
+            const throwing = /** @type {FixtureObject} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
             assertStructurallySame(under(throwing, ['()', ['Math.clz32'], [1]]), ['ok', 31])
         },
     },
@@ -455,7 +439,7 @@ export const proof = /** @type {const} */ ({
             eq(['String', ['Math.imul']], 'function imul() { [native code] }')
             eq(['===', ['Math.imul'], ['Math.imul']], true)
             eq(['===', ['Math.imul'], ['Math.sqrt']], false)
-            const throwing = /** @type {Runtime} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
+            const throwing = /** @type {FixtureObject} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
             assertStructurallySame(under(throwing, ['()', ['Math.imul'], [2, 3]]), ['ok', 6])
         },
     },
@@ -492,7 +476,7 @@ export const proof = /** @type {const} */ ({
             eq(['.', ['Math.abs'], 'length'], 1)
             eq(['String', ['Math.abs']], 'function abs() { [native code] }')
             eq(['===', ['Math.abs'], ['Math.abs']], true)
-            const throwing = /** @type {Runtime} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
+            const throwing = /** @type {FixtureObject} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
             assertStructurallySame(under(throwing, ['()', ['Math.abs'], [-1.9]]), ['ok', 1.9])
         },
     },
@@ -528,7 +512,7 @@ export const proof = /** @type {const} */ ({
             eq(['.', ['Math.floor'], 'length'], 1)
             eq(['String', ['Math.floor']], 'function floor() { [native code] }')
             eq(['===', ['Math.floor'], ['Math.floor']], true)
-            const throwing = /** @type {Runtime} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
+            const throwing = /** @type {FixtureObject} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
             assertStructurallySame(under(throwing, ['()', ['Math.floor'], [-1.9]]), ['ok', -2])
         },
     },
@@ -565,7 +549,7 @@ export const proof = /** @type {const} */ ({
             eq(['String', ['Math.trunc']], 'function trunc() { [native code] }')
             eq(['===', ['Math.trunc'], ['Math.trunc']], true)
             // Native binding is independent of the common runtime's static lookup.
-            const throwing = /** @type {Runtime} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
+            const throwing = /** @type {FixtureObject} */ (['{}', [[':', 'static', ['=>', 1, [], ['throw', 'unused runtime']]]]])
             assertStructurallySame(under(throwing, ['()', ['Math.trunc'], [1.9]]), ['ok', 1])
         },
     },
@@ -725,7 +709,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(under(inRuntime(['throw', 'not an object']), ['in', 'x', 1]), ['error', 'not an object'])
         assertStructurallySame(under(inRuntime(['throw', 'asked']), ['in', 'x', ['throw', 'operand']]), ['error', 'operand'])
         failure(['in', 'x', 5], noIn)
-        for (const missing of [/** @type {Runtime} */ (['{}', []]), /** @type {Runtime} */ (['{}', [[':', 'in', 0]]])]) {
+        for (const missing of [/** @type {FixtureObject} */ (['{}', []]), /** @type {FixtureObject} */ (['{}', [[':', 'in', 0]]])]) {
             assertStructurallySame(under(missing, ['in', 'x', 5]), ['error', noIn])
         }
         // the language's own runtime, `fjs/js/runtime`, answers it as the
@@ -747,13 +731,13 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(under(real, ['in', '0', 'abc']), ['error', 'in: not an object'])
     },
     memberRuntime: () => {
-        /** @type {(answer: Exp) => Runtime} */
+        /** @type {(answer: Exp) => FixtureObject} */
         const runtime = answer => ['{}', [[':', 'dot', ['=>', 2, [], answer]]]]
-        /** @type {(runtime: Runtime, node: Exp, expected: EdagValue) => void} */
+        /** @type {(runtime: FixtureObject, node: Exp, expected: EdagValue) => void} */
         const check = (runtime, node, expected) => {
             assertStructurallySame(vm({ ...context, runtime })(node), ['ok', expected])
         }
-        /** @type {(runtime: Runtime, node: Exp, expected: EdagValue) => void} */
+        /** @type {(runtime: FixtureObject, node: Exp, expected: EdagValue) => void} */
         const refuses = (runtime, node, expected) => {
             assertStructurallySame(vm({ ...context, runtime })(node), ['error', expected])
         }
@@ -765,7 +749,7 @@ export const proof = /** @type {const} */ ({
         const absent = runtime(['undefined'])
         check(absent, ['memberPresent', 'abc', 'startsWith'], false)
         check(absent, ['memberPresent', 'abc', 'slice'], true)
-        for (const missing of [/** @type {Runtime} */ (['{}', []]), /** @type {Runtime} */ (['{}', [[':', 'dot', 0]]])]) {
+        for (const missing of [/** @type {FixtureObject} */ (['{}', []]), /** @type {FixtureObject} */ (['{}', [[':', 'dot', 0]]])]) {
             check(missing, ['memberPresent', 'abc', 'startsWith'], false)
             check(missing, ['memberPresent', 'abc', 'slice'], true)
         }
@@ -789,7 +773,7 @@ export const proof = /** @type {const} */ ({
     memberStaticRead: () => {
         // A pre-established static receiver still needs its runtime body
         // when its length is read; the query performs that read first.
-        /** @type {(runtime: Runtime | undefined) => EdagResult} */
+        /** @type {(runtime: FixtureObject | undefined) => EdagResult} */
         const query = runtime => vm({ frame: [['Object.is']], args: [], runtime })(['memberPresent', ['frame', 0], 'length'])
         assertStructurallySame(query(undefined), ['error', noStatic('Object.is')])
         assertStructurallySame(query(['{}', []]), ['error', noStatic('Object.is')])
@@ -818,7 +802,7 @@ export const proof = /** @type {const} */ ({
         failure(['Object.is'], 'no binding for the static Object.is')
         // a `static` that throws is the call's throw, asked for the body
         // directly, as the executors ask after the read
-        /** @type {Runtime} */
+        /** @type {FixtureObject} */
         const throwing = ['{}', [[':', 'static', ['=>', 1, [], ['throw', 'boom']]]]]
         const asked = invokeWith(throwing)
         assertEq(assertError(settled(asked)(staticCall(hostRuntime(throwing), staticFunction('Object.is'), 'Object.is', [], () => { throw 'unreached' }, asked))), 'boom')
@@ -849,7 +833,7 @@ export const proof = /** @type {const} */ ({
     // arguments so the dispatch contract is independent of numerical tests.
     commonStatics: () => {
         for (const [id, name] of /** @type {const} */ ([['Math.log2', 'log2'], ['Math.fround', 'fround'], ['Math.round', 'round'], ['encodeURIComponent', 'encodeURIComponent']])) {
-            /** @type {Runtime} */
+            /** @type {FixtureObject} */
             const runtime = ['{}', [[':', 'static', ['=>', 1, [['{}', [[':', id, ['=>', 1, [], ['[]', [['arg', 0], ['self'], ['rest']]]]]]]], ['()', ['entry'], [['frame', 0], ['arg', 0]]]]]]]
             assertStructurallySame(under(runtime, [id]), ['ok', [id]])
             assertStructurallySame(under(runtime, ['()', [id], [8, 9]]), ['ok', ['[]', [8, [id], ['[]', [9]]]]])
@@ -1055,7 +1039,7 @@ export const proof = /** @type {const} */ ({
         assertEq(third[4], member)
         // a static's body, found in the runtime's `static`, is run with
         // the arguments bound to its length and the static as `self`
-        const runtime = hostRuntime(/** @type {Runtime} */ (['{}', [[':', 'static', ['=>', 1, [], ['=>', 2, [], 'echo']]]]]))
+        const runtime = hostRuntime(/** @type {FixtureObject} */ (['{}', [[':', 'static', ['=>', 1, [], ['=>', 2, [], 'echo']]]]]))
         const fourth = /** @type {readonly Value[]} */ (assertOk(invokerWith(echo)(runtime)(staticFunction('Object.is'), [], [1, 2, 3])))
         assertEq(fourth[5], runtime)
         assertStructurallySame(fourth.slice(0, 4), [[], [], [1, 2], [3]])
