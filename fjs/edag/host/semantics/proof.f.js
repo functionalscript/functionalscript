@@ -10,7 +10,7 @@ import { isNullish, unary, binary, instanceOf } from './module.f.js'
 /** @type {HostFunction} */
 const closure = () => ['=>', 0, [], 0]
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     nullish: () => {
         assertEq(isNullish(null), true)
         assertEq(isNullish(undefined), true)
@@ -59,4 +59,4 @@ export const proof = {
             assertEq(instanceOf.Array(value), false)
         }
     },
-}
+})
