@@ -1,7 +1,7 @@
 /**
  * The shared operator corpus runs through represented EDAG interpretation and
  * an independent JavaScript reference. Amnesia evaluates lowered expressions
- * as Result<EdagValue, EdagValue>; the reference applies native operators to
+ * as a Result of host values; the reference applies native operators to
  * ordinary values decoded directly from the corpus's fixture descriptions.
  * No host-valued EDAG evaluator or callable runtime compilation is needed.
  *
@@ -13,9 +13,9 @@
  * fixture environment, preserving identity within each implementation.
  *
  * @import { Exp } from '../edag/types.ts'
- * @import { EdagValue, Array as ValueArray } from '../edag/value/types.ts'
- * @import { ValueResult } from '../edag/value/control/types.ts'
- * @import { Context } from '../edag/amnesia/types.ts'
+ * @import { Object as HostObject, Value as HostValue } from '../edag/host/types.ts'
+ * @import { ValueResult } from '../edag/host/call/types.ts'
+ * @import { Context } from '../edag/host/amnesia/types.ts'
  * @import { AnyCase, CallbackName, Group, SharedNode, Value } from './types.ts'
  * @import { StringMap } from '../types/object/types.ts'
  */
@@ -23,12 +23,13 @@
 import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../asserts/module.f.js'
 import { structurallySame } from '../types/object/structurally_same/module.f.js'
 import { exp } from '../edag/module.f.js'
-import { vm, invoke } from '../edag/amnesia/module.f.js'
-import { call } from '../edag/value/call/module.f.js'
-import { read } from '../edag/value/property/module.f.js'
+import { vm, invoke } from '../edag/host/amnesia/module.f.js'
+import { call } from '../edag/host/call/module.f.js'
+import { read } from '../edag/host/property/module.f.js'
 import runtimeEdag from '../js/runtime/gen.edag.js'
-import { toData } from '../edag/value/to_unknown/module.f.js'
+import { toData } from '../edag/host/module.f.js'
 import { ok } from '../types/result/module.f.js'
+import { isArray } from '../types/array/module.f.js'
 import { validate } from '../rtti/validate/module.f.js'
 import {
     callback,
@@ -201,9 +202,9 @@ const reference = key => {
  * dispatcher has no native implementation of, including `concat`, run the body
  * it holds, against the host's own built-in.
  *
- * @type {import('../edag/value/types.ts').Runtime}
+ * @type {HostObject}
  */
-const runtimeValue = /** @type {import('../edag/value/types.ts').Runtime} */ (assertOk(read(
+const runtimeValue = /** @type {HostObject} */ (assertOk(read(
     vm({ frame: [], args: [] })(/** @type {Exp} */ (/** @type {unknown} */ (runtimeEdag))),
     'runtime')))
 
@@ -233,11 +234,11 @@ const context = { frame: [], args: [], runtime: runtimeValue }
  * `amnesia` forgets by design, so the nodes it must not recompute are handed
  * to it rather than walked by a second evaluator here.
  *
- * @type {(shared: readonly SharedNode[]) => readonly (readonly[Exp, EdagValue])[]}
+ * @type {(shared: readonly SharedNode[]) => readonly (readonly[Exp, HostValue])[]}
  */
 const sharedMemo = shared => shared.reduce(
-    (/** @type {readonly (readonly[Exp, EdagValue])[]} */ memo, [, node]) =>
-        [...memo, /** @type {readonly[Exp, EdagValue]} */
+    (/** @type {readonly (readonly[Exp, HostValue])[]} */ memo, [, node]) =>
+        [...memo, /** @type {readonly[Exp, HostValue]} */
             ([node, assertOk(vm({ ...context, memo })(node))])],
     [])
 
@@ -311,8 +312,14 @@ const fixtureShared = () => Object.entries(data.shared).reduce(
     (/** @type {readonly (readonly [string, unknown])[]} */ shared, [name, v]) =>
         [...shared, /** @type {const} */ ([name, fixture(shared, v)])], [])
 
-/** Evaluated corpus values stay represented until a proof requests data. @type {(v: Value) => EdagValue} */
+/** Evaluated corpus values stay represented until a proof requests data. @type {(v: Value) => HostValue} */
 const value = v => assertOk(corpus()(valuesExp(nodes)(v)))
+
+/** What kind of function an evaluated value is. @type {(v: HostValue) => string} */
+const kind = v => {
+    assert(typeof v === 'function')
+    return v()[0]
+}
 
 /** Only function-free results cross this existing data conversion boundary. @type {(result: ValueResult) => unknown} */
 const runtime = result => assertOk(toData(assertOk(result)))
@@ -421,13 +428,15 @@ const lambda = () => {
     assertStructurallySame(valueExp(functionValue), lambdaExp())
     assertStructurallySame(valueExp([functionValue]), ['[]', [lambdaExp()]])
     assertStructurallySame(valueExp({ f: functionValue }), ['{}', [[':', 'f', lambdaExp()]]])
-    assertEq(/** @type {readonly unknown[]} */ (value(functionValue))[0], '=>')
-    assertStructurallySame(assertOk(call(value(functionValue), [], invoke)), ['undefined'])
+    assertEq(kind(value(functionValue)), '=>')
+    assertEq(assertOk(call(value(functionValue), [], invoke)), undefined)
     // A `returns` is the function a callback is, its value the body.
     assertStructurallySame(valueExp(returns([1])), ['=>', 0, [], ['[]', [1]]])
     assertStructurallySame(valueExp(returns(unreached)), functionExp(unreachedExp()))
     // Two function operands are two closures, not one node reached twice.
-    const [, [f, g]] = /** @type {ValueArray} */ (value([functionValue, functionValue]))
+    const pair = value([functionValue, functionValue])
+    assert(isArray(pair))
+    const [f, g] = pair
     assert(f !== g, ['one closure reached twice'])
     // A function is shareable like any other value: two are two closures, one
     // reached through `ref` is one, and a nested one is the same node inside
@@ -441,7 +450,7 @@ const lambda = () => {
     assertEq(same(ref('fn'), ref('fn')), true)
     assertEq(same(ref('holder'), [ref('fn')]), false)
     const [[, fn], [, holder]] = sharedMemo(own)
-    assert(/** @type {ValueArray} */ (holder)[1][0] === fn, ['nested function is a copy'])
+    assert(isArray(holder) && holder[0] === fn, ['nested function is a copy'])
 }
 
 /**
@@ -463,7 +472,7 @@ const callbacksProof = () => {
     assertEq(call('zero', [1, 3]), 0)
     assertStructurallySame(valueExp(callback('double')), callbackExp('double'))
     assertStructurallySame(valueExp([callback('args')]), ['[]', [['=>', 0, [], ['rest']]]])
-    assertEq(/** @type {readonly unknown[]} */ (value(callback('args')))[0], '=>')
+    assertEq(kind(value(callback('args'))), '=>')
 }
 
 /**
@@ -492,7 +501,7 @@ const concatRuntime = () => {
     // Call operands are evaluated before the body starts converting them.
     assertEq(assertError(evaluate(['.', '', 'concat', ['|()', [first, ['throw', 'argument']]]])), 'argument')
     assertEq(assertError(evaluate(['.', 1, 'concat', ['|()', [['throw', 'argument']]]])), 'argument')
-    assertStructurallySame(assertOk(evaluate(['.', 1, 'concat', ['|?.()', [['throw', 'skipped']]]])), ['undefined'])
+    assertStructurallySame(assertOk(evaluate(['.', 1, 'concat', ['|?.()', [['throw', 'skipped']]]])), undefined)
 }
 
 /**
@@ -553,7 +562,7 @@ const nestedSharing = () => {
     const memo = sharedMemo(own)
     const [[, baseValue], [, wrapperValue]] = memo
     assert(
-        /** @type {ValueArray} */ (wrapperValue)[1][0] === baseValue,
+        isArray(wrapperValue) && wrapperValue[0] === baseValue,
         ['the evaluated wrapper holds a copy, not the shared value'])
 }
 
