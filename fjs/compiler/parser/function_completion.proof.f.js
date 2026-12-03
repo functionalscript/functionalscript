@@ -7,10 +7,10 @@ import { parseSyntax } from './syntax/module.f.js'
 import { normalize } from '../../js/ast/sugar/module.f.js'
 import { prepare } from '../../js/ast/prepare/module.f.js'
 import { stringify } from '../../js/ast/serializer/module.f.js'
-import { memo } from '../../edag/memo/module.f.js'
+import { memo } from '../../edag/host/memo/module.f.js'
 import { analysis } from '../../edag/analysis/module.f.js'
 import { unresolved } from '../edag/module.f.js'
-import { toData } from '../../edag/value/to_unknown/module.f.js'
+import { toData } from '../../edag/host/module.f.js'
 
 /** @type {(body: string, parameters?: string) => import('../../js/ast/types.ts').Function} */
 const fastFunction = (body, parameters = 'a') => {

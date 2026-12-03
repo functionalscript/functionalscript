@@ -9,8 +9,7 @@
 import { assert, assertEq, assertOk, assertError } from '../../../asserts/module.f.js'
 import { ok, error } from '../../../types/result/module.f.js'
 import { empty } from '../../../types/ref_map/module.f.js'
-import { functionString } from '../../value/convert/module.f.js'
-import { functionText, toPrimitive, toString, toNumber } from './module.f.js'
+import { functionString, functionText, toIntegerOrInfinity, toPrimitive, toString, toNumber } from './module.f.js'
 
 /** @type {Invoke} */
 const skipped = () => { assert(false, 'unexpected call') }
@@ -31,6 +30,17 @@ const invoke = fn => {
 }
 
 export const proof = /** @type {const} */ ({
+    // Truncation toward zero; `NaN` and `-0` become `+0`, and the
+    // infinities stay.
+    toIntegerOrInfinity: () => {
+        assertEq(toIntegerOrInfinity(2.7), 2)
+        assertEq(toIntegerOrInfinity(-2.7), -2)
+        assert(Object.is(toIntegerOrInfinity(NaN), 0))
+        assert(Object.is(toIntegerOrInfinity(-0), 0))
+        assert(Object.is(toIntegerOrInfinity(-0.5), 0))
+        assertEq(toIntegerOrInfinity(Infinity), Infinity)
+        assertEq(toIntegerOrInfinity(-Infinity), -Infinity)
+    },
     primitives: () => {
         for (const value of [undefined, null, false, 0, -0, NaN, 4n, 'text']) {
             assert(Object.is(assertOk(toPrimitive(value, 'number', skipped)), value))

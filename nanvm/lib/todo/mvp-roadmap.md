@@ -328,7 +328,7 @@ JavaScript and host modules are not part of the Rust source-loading contract.
 Reached incrementally: Stage 1 removed authored TypeScript from the compiler
 source into `.f.mjs` independently of parser coverage. Stage 2 also requires
 removing host behavior outside FJS: the memo executor's captured mutable cache
-needs an [immutable rewrite](../../../fjs/edag/memo/todo/immutable-cache.md) preserving
+needs an [immutable rewrite](../../../fjs/edag/host/memo/todo/immutable-cache.md) preserving
 sharing and lazy evaluation before native self-hosting. Host `Map` dependencies
 in the compiler, analysis and executor also need
 [container migration](../../../fjs/compiler/todo/load-modules-without-import-effect.md#native-prerequisites)

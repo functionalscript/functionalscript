@@ -8,10 +8,12 @@
  * @module
  * @import { Exp, Function as EdagFunction } from '../../edag/types.ts'
  * @import { EdagValue } from '../../edag/value/types.ts'
+ * @import { Value } from '../../edag/host/types.ts'
  */
 
 import { identityAnalysis } from '../../edag/analysis/module.f.js'
-import { memo } from '../../edag/memo/module.f.js'
+import { toEdag } from '../../edag/host/module.f.js'
+import { memo } from '../../edag/host/memo/module.f.js'
 import { generate as generateRust } from '../../compiler/rust/module.f.js'
 import { unwrap } from '../../types/result/module.f.js'
 
@@ -28,9 +30,10 @@ export const path = 'nanvm/harness/gen.values/captures.rs'
  * The sibling callables share evaluated slots; their fourth slot is unused.
  * The factory captures the shared array and makes a fresh local array for
  * each returned function, which either returns or throws that local capture.
- * @type {() => EdagValue}
+ * The graph as the interpreter answers it, a host value.
+ * @type {() => Value}
  */
-export const value = () => {
+export const computed = () => {
     /** @type {Exp} */
     const shared = ['[]', [['+', 1, 2]]]
     /** @type {Exp} */
@@ -57,6 +60,9 @@ export const value = () => {
     ]]
     return unwrap(memo(unwrap(identityAnalysis(expression)))({ args: [] }))
 }
+
+/** {@link computed} written out as evaluated EDAG, sharing kept: what the emitter reads. @type {() => EdagValue} */
+export const value = () => toEdag(computed())
 
 /** Emit the interpreted value through the existing Rust backend. @type {() => string} */
 export const generate = () => [

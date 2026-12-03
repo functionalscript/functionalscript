@@ -59,7 +59,7 @@ The host pipeline needs semantic migrations before compiler coverage can make
 it self-hosting:
 
 - The memo executor now threads an immutable cache through evaluation. Its
-  [native parity checks](../../edag/memo/todo/immutable-cache.md) must still prove
+  [native parity checks](../../edag/host/memo/todo/immutable-cache.md) must still prove
   sharing, laziness and per-invocation identity after compilation.
 - Host `Map` dependencies still need migration: the walk in
   [analysis](../../edag/analysis/module.f.js) tracks visited node identities
@@ -69,7 +69,7 @@ it self-hosting:
   open. Replace these uses with immutable containers expressed in admitted FJS,
   or obtain an approved `Map` design before implementing language support.
 - Tag dispatch also uses host-only property access:
-  [operations](../../edag/operations/module.f.js)'s `semanticUnary[node[0]]`,
+  [operations](../../edag/host/operations/module.f.js)'s `semanticUnary[node[0]]`,
   `numericUnary[node[0]]`, `semanticBinary[tag]`, `relational[tag]` and
   `numericBinary[tag]`, and
   [analysis](../../edag/analysis/module.f.js)'s `handlers[e[0]]` select functions

@@ -3,11 +3,12 @@
  *
  * @import { Function as FastFunction, Loop, Value } from '../../../js/ast/types.ts'
  * @import { Exp } from '../../types.ts'
- * @import { Runtime } from '../../value/types.ts'
+ * @import { Object as Runtime } from '../../host/types.ts'
  */
 
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { fromFast } from '../module.f.js'
+import { described } from '../../host/operations/module.f.js'
 import { liftReturns } from '../../../js/ast/returns/module.f.js'
 import { staticIds } from '../../module.f.js'
 import { toFast } from '../../to_fast/module.f.js'
@@ -15,7 +16,7 @@ import { _id as id, _ref as ref, _result as result, _target as target, _body as 
 import { requiredFunction, escape, failed, mixed, evaluate, failure, flat } from '../member_returns/proof.f.js'
 
 /** A represented provider; its answer establishes the read without invoking it. @type {(answer: Exp) => Runtime} */
-export const staticRuntime = answer => ['{}', [[':', 'static', ['=>', 1, [], answer]]]]
+export const staticRuntime = answer => ({ static: described(['=>', 1, [], answer]) })
 
 /** @type {Runtime} */
 const throwingCall = staticRuntime(['=>', 0, [], ['throw', 'native invocation']])
@@ -47,8 +48,8 @@ export const proof = /** @type {const} */ ({
     },
     staticReadFailsBeforeSuccessfulArgumentReturn: () => {
         const throwingRead = staticRuntime(['throw', 'static read'])
-        const missing = /** @type {readonly (Runtime | undefined)[]} */ ([undefined, ['{}', []],
-            ['{}', [[':', 'static', 0]]], staticRuntime(['undefined']), staticRuntime(0), staticRuntime(['{}', []])])
+        const missing = /** @type {readonly (Runtime | undefined)[]} */ ([undefined, {},
+            { static: 0 }, staticRuntime(['undefined']), staticRuntime(0), staticRuntime(['{}', []])])
         for (const callee of wrappers(['Number.isInteger'])) {
             const graph = calledFunction(requiredFunction(['()', callee, [escape()]]))
             assertEq(failure(graph, throwingRead), 'static read')

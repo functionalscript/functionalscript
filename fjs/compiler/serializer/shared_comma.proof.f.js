@@ -5,16 +5,16 @@
  * preserve successful allocation sharing and retain selected required work.
  *
  * @import { Exp } from '../../edag/types.ts'
- * @import { ValueResult } from '../../edag/value/control/types.ts'
- * @import { Values } from '../../edag/value/types.ts'
+ * @import { ValueResult } from '../../edag/host/call/types.ts'
+ * @import { Values } from '../../edag/host/types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { identityAnalysis } from '../../edag/analysis/module.f.js'
-import { invoke, memo } from '../../edag/memo/module.f.js'
-import { call } from '../../edag/value/call/module.f.js'
-import { read } from '../../edag/value/property/module.f.js'
-import { toData } from '../../edag/value/to_unknown/module.f.js'
+import { invoke, memo } from '../../edag/host/memo/module.f.js'
+import { call } from '../../edag/host/call/module.f.js'
+import { read } from '../../edag/host/property/module.f.js'
+import { toData } from '../../edag/host/module.f.js'
 import { _defaultExport, unresolved } from '../edag/module.f.js'
 import { parse } from '../source/module.f.js'
 import { tryModuleStringify, tryStringify } from './module.f.js'
