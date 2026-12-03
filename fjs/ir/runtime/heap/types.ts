@@ -15,3 +15,9 @@ export type IrHeapBracket = {
     readonly note_throw: () => unknown
     readonly recover: () => unknown
 }
+
+/**
+ * A bracket that a host makes before the program's instance and fills from
+ * its exports once the instance is made.
+ */
+export type IrHeapSlot = { -readonly [K in keyof IrHeapBracket]: IrHeapBracket[K] }

@@ -110,7 +110,7 @@ const load = arena => {
     const init = /** @type {() => void} */ (heap.init)
     init()
     const irHeap = emptyIrHeap()
-    bindIrHeap(irHeap, heap)
+    bindIrHeap(irHeap, heap, k => k)
     const h = withIrHeap(raw, irHeap)
     const imports = { 'fjs:l0': h.imports, 'fjs:ir/heap': heap }
     const s = new WebAssembly.Instance(strings, imports).exports

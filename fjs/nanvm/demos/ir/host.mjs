@@ -42,7 +42,8 @@ export const bindIr = (l0, program, exportName) => {
                 'fjs:l0': h.imports,
                 'fjs:l1-native': h.native ?? nativeHost(h.read, h.own, h.fail),
             })
-            bindIrHeap(irHeap, exports)
+            // A program exports the Heap's bracket as `linkedHeapName` names it.
+            bindIrHeap(irHeap, exports, k => `heap.${k}`)
             if (typeof exports.init === 'function') { exports.init() }
             h.keep()
             const f = exports[exportName]
