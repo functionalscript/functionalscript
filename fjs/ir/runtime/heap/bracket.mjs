@@ -12,37 +12,40 @@
 /** The bracket's exports, as the arena names them. */
 const names = /** @type {const} */ (['enter', 'leave', 'note_throw', 'recover'])
 
-/**
- * A mutable no-op bracket, filled later by {@link bindIrHeap} once the
- * instance that exports the Heap's bracket is made.
- *
- * @type {() => IrHeapSlot}
- */
-export const emptyIrHeap = () => ({
+/** A bracket of no-ops. @type {IrHeapBracket} */
+const noop = {
     enter: () => {},
     leave: () => {},
     note_throw: () => {},
     recover: () => {},
-})
+}
 
 /**
- * Point `slot` at the instance's Heap bracket exports, each under the name
- * that `name` gives: a program that links the Heap exports them as
+ * A slot whose bracket forwards to no-ops until `bind` points it at the
+ * instance's Heap exports: a program that links the Heap exports them as
  * `linkedHeapName` names them, `heap.enter`, and an arena compiled alone
- * under its own names, `enter`. Answers whether the instance exports all
- * four; where it does not, `slot` is left as it was.
+ * under its own names, `enter`. The bracket's members stay readonly; only
+ * the slot's own cell changes, once the instance is made.
  *
- * @type {(slot: IrHeapSlot, exports: WebAssembly.Exports, name: (k: string) => string) => boolean}
+ * @type {() => IrHeapSlot}
  */
-export const bindIrHeap = (slot, exports, name) => {
-    const found = names.map(k => exports[name(k)])
-    if (!found.every(f => typeof f === 'function')) { return false }
-    const [enter, leave, noteThrow, recover] = /** @type {readonly (() => unknown)[]} */ (/** @type {unknown} */ (found))
-    slot.enter = enter
-    slot.leave = leave
-    slot.note_throw = noteThrow
-    slot.recover = recover
-    return true
+export const irHeapSlot = () => {
+    let to = noop
+    return {
+        bracket: {
+            enter: () => to.enter(),
+            leave: () => to.leave(),
+            note_throw: () => to.note_throw(),
+            recover: () => to.recover(),
+        },
+        bind: (exports, name) => {
+            const found = names.map(k => exports[name(k)])
+            if (!found.every(f => typeof f === 'function')) { return false }
+            const [enter, leave, note_throw, recover] = /** @type {readonly (() => unknown)[]} */ (/** @type {unknown} */ (found))
+            to = { enter, leave, note_throw, recover }
+            return true
+        },
+    }
 }
 
 /**

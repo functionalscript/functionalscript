@@ -9,7 +9,7 @@
 
 import { emitB, nanvmHost } from '../../../ir/l0/host/nanvm/module.mjs'
 import { host as nativeHost } from '../../../ir/native/host/module.mjs'
-import { bindIrHeap, emptyIrHeap } from '../../../ir/runtime/heap/bracket.mjs'
+import { irHeapSlot } from '../../../ir/runtime/heap/bracket.mjs'
 import { layoutOf } from '../../../ir/wasm/layout.mjs'
 
 export { layoutOf }
@@ -36,14 +36,14 @@ export const bindIr = (l0, program, exportName) => {
     const make = nanvmHost(l0)
     return {
         invoke: () => {
-            const irHeap = emptyIrHeap()
-            const h = make([], data, entries, emitB, irHeap)
+            const irHeap = irHeapSlot()
+            const h = make([], data, entries, emitB, irHeap.bracket)
             const { exports } = new WebAssembly.Instance(program, {
                 'fjs:l0': h.imports,
                 'fjs:l1-native': h.native ?? nativeHost(h.read, h.own, h.fail),
             })
             // A program exports the Heap's bracket as `linkedHeapName` names it.
-            bindIrHeap(irHeap, exports, k => `heap.${k}`)
+            irHeap.bind(exports, k => `heap.${k}`)
             if (typeof exports.init === 'function') { exports.init() }
             h.keep()
             const f = exports[exportName]
