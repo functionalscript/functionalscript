@@ -295,11 +295,11 @@ a body as an answer: every admitted pair is answered, natively or by a
 body, and no other pair is.
 
 - **The represented interpreter** —
-  [`edag/value/method`](../../edag/value/method/module.f.js) — implements
+  [`edag/host/method`](../../edag/host/method/module.f.js) — implements
   most names natively through the host's own built-ins, and the rest from
   the runtime its executor is given: the evaluated `runtime` export, in the
   `runtime` field of an `amnesia` or `memo` context
-  ([`edag/operations/types.ts`](../../edag/operations/types.ts)), which
+  ([`edag/host/operations/types.ts`](../../edag/host/operations/types.ts)), which
   reaches every function the invocation calls. The transpiler takes it as
   `interpret(load)`, a `RuntimeLoad` run once the root is known to be a
   module. The CLI and compiler demo use the `runtime` export of the
@@ -412,7 +412,7 @@ never answered with `undefined`: the parser admits a static only from
 asking its context's runtime's `static` the same way, fails naming the id
 where a runtime answers no body. `Object.entries` has no body: the
 `statics` table lists it as the built-in itself, the represented interpreter
-answers it with a function value of its own, `edag/value/entries`, and in
+answers it with a function value of its own, `edag/host/property`, and in
 NaNVM's value it is a closure over `Any::entries`
 (`nanvm/harness/fixtures/object-entries.mjs`). The completeness test in
 `vm/lambda/method.rs` checks every path `../static` admits is a function
@@ -504,7 +504,7 @@ cycle:
    receiver the name is no member of and the function of the arguments
    otherwise — with its proof case by case, and `npm start compile`
    accepting the module.
-2. Remove the interpreter's native case in `edag/value/method`, so the
+2. Remove the interpreter's native case in `edag/host/method`, so the
    body is what answers it there.
 3. Remove NaNVM's entry in `vm/lambda` and the typed method under it:
    `dot` is asked first, so the entry is unreachable once the body exists,

@@ -1,9 +1,7 @@
 /**
- * The dispatcher over host values answers what the dispatcher over
- * evaluated EDAG answers: these are the cases of
- * [`../../operations/proof.f.js`](../../operations/proof.f.js), their
- * fixtures taken to host values and each answer written back with `toEdag`
- * before it is compared. Operands are walked afresh on every edge, with
+ * What the dispatcher over host values answers: the fixtures are written
+ * as evaluated EDAG and taken to host values, and each answer is written
+ * back with `toEdag` before it is compared. Operands are walked afresh on every edge, with
  * nothing remembered, while the state records each demand so evaluation
  * order and failure propagation remain observable.
  *

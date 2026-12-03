@@ -1,10 +1,16 @@
 # EDAG values
 
-`EdagValue` is the evaluated subset of [EDAG](README.md), and the sole language
-value representation of the FJS interpreters. [Memo](memo/module.f.js),
-[Amnesia](amnesia/module.f.js), and compiler module initialization use
-`Result<EdagValue, EdagValue>`. The old AST value evaluator is retired.
-Rust NaNVM keeps its native `Any` representation.
+`EdagValue` is the evaluated subset of [EDAG](README.md): the form a value
+is written out in. The interpreters, [Memo](host/memo/module.f.js) and
+[Amnesia](host/amnesia/module.f.js), evaluate to
+[host values](host/README.md), and [`toEdag`](host/module.f.js) writes one
+out as an `EdagValue` for a linker or an output. Rust NaNVM keeps its native
+`Any` representation.
+
+This page states the contracts in the written form. Where it says an
+operation answers `['undefined']` or keeps a node, the interpreters answer
+the host's `undefined` and keep the host's reference
+([what remains to restate](todo/values-doc-host-values.md)).
 
 **EDAG interpretation** computes a value graph from code and reports success or
 language failure through `Result`. **Runtime compilation** converts that graph
@@ -57,7 +63,7 @@ The proposed public interpreter admission API
 is tracked [separately](../compiler/todo/interpret-edag.md).
 
 Both interpreters use the same value forms and represented
-[operation dispatcher](operations/module.f.js), with their own
+[operation dispatcher](host/operations/module.f.js), with their own
 [execution models](execution-models.md). Memo reuses a shared computation
 within one invocation and starts fresh on the next. Amnesia recomputes each
 edge except caller-established nodes. Neither interns equal-looking values.
@@ -97,7 +103,7 @@ last call step of a chain, whose callee is a represented function, where
 the body's value would be the call's: at the body's root, in an arm of a
 `?:` there, as the last operand of a `,` or the right operand of `&&`, `||`
 or `??` there, and so on through those positions — is prepared and left for
-the executor, [`value/call`](value/call/module.f.js)'s `Call`, rather than
+the executor, [`value/call`](host/call/module.f.js)'s `Call`, rather than
 made inside the invocation; the executor makes it in the invocation's place,
 one after the other, so a chain of tail calls however long holds one set of
 host frames. A body's outcome is therefore a value, a throw, or such a call.
@@ -203,8 +209,8 @@ is separate from runtime conversion's intentional reflection erasure.
 Explicit computation and allocation make future time and memory accounting
 possible, including work inside costly operations. [Resource limits](../compiler/todo/bound-edag-interpreter-resources.md)
 remain deferred; this contract adds no budget or stopped-outcome API.
-Host [string](value/method/todo/string-allocation-failures.md) and
-[BigInt](value/numeric/todo/bigint-allocation-failures.md) capacity failures
+Host [string](host/method/todo/string-allocation-failures.md) and
+[BigInt](host/primitive/todo/bigint-allocation-failures.md) capacity failures
 can still escape the represented channel. Public admission, native
 self-hosting prerequisites and broader backend support remain separately
 tracked work.

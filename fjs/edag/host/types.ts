@@ -1,6 +1,6 @@
 /**
- * Host values: what an interpreter evaluates to once a value is the host's
- * own ([host values](../todo/host-values.md)). A primitive, an array and an
+ * Host values: what an interpreter evaluates to ([`README.md`](./README.md)).
+ * A primitive, an array and an
  * object are what they are in the host, `undefined` included, and their
  * identity is the host's. A function is the one exception: a host function
  * of no arguments that answers its {@link Description}, so `typeof` tells a

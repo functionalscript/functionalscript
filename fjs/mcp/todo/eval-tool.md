@@ -14,7 +14,7 @@ does not need one.
 The compiler and interpreter are now connected.
 [`compiler/transpiler.interpret(load)(path)`](../../compiler/transpiler/module.f.js)
 loads dependencies, lowers each module with `unresolved`, and initializes its
-complete represented export object through [Memo](../../edag/memo/module.f.js)
+complete represented export object through [Memo](../../edag/host/memo/module.f.js)
 under the runtime `load` answers — the package's
 [`fjs/js/runtime`](../../js/runtime/README.md), whose bodies answer the
 member functions the interpreter has no native implementation of, or
@@ -71,7 +71,7 @@ text
        -> memo(...)({ args: [], runtime })  (complete represented module exports,
                                           under the package's runtime, which the
                                           tool loads once as `fjs compile` does)
-       -> read "default"          (edag/value/property)
+       -> read "default"          (edag/host/property)
        -> toData                  (edag/value/to_unknown)
        -> tryJsonStringify)       (media/datajs/serializer)
   -> okResult / errorResult       (protocol/mcp)
@@ -168,9 +168,9 @@ Explicit `toString` and indirect array/coercion paths use that renderer, without
 host arrow factories. The contract is in
 [`edag/function-text.md`](../../edag/function-text.md), with direct/indirect
 conversion proofs in
-[`value/convert/proof.f.js`](../../edag/value/convert/proof.f.js), explicit
+[`value/convert/proof.f.js`](../../edag/host/convert/proof.f.js), explicit
 method proofs in
-[`value/method/proof.f.js`](../../edag/value/method/proof.f.js), and Memo's
+[`value/method/proof.f.js`](../../edag/host/method/proof.f.js), and Memo's
 shared corpus in [`nanvm/proof.f.js`](../../nanvm/proof.f.js).
 The proposed evaluator keeps these conversions represented until it obtains
 the final data value. The three inputs above remain useful MCP integration

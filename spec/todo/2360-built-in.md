@@ -259,7 +259,7 @@ before implementation began. The destructuring and text decisions above
 are that session's reading of the direction, open to the owner's review.
 
 **Implemented** as proposed: `fjs/js/static`'s `natives` lists the path,
-the represented interpreter answers it from `fjs/edag/value/entries`, and
+the represented interpreter answers it from `fjs/edag/host/property`, and
 NaNVM with a closure over `Any::entries` in the runtime value, which the
 `statics` table lists as the built-in itself;
 `nanvm/harness/fixtures/object-entries.mjs` and
@@ -277,7 +277,7 @@ whole object at every entry: O(n²) for n keys. The authored modules write
 `Object.fromEntries` instead — at `35daed16`, 20 non-proof modules read it
 directly, on 30 lines, among them `fjs/rtti/data` (8) and `fjs/rtti/parse`,
 `fjs/types/object` (which destructures it from `Object`),
-`fjs/compiler/parser/grammar`, `fjs/edag/value/object` and `fjs/media/json`
+`fjs/compiler/parser/grammar`, `fjs/edag/host/operations` and `fjs/media/json`
 — and none of them can be renamed `.f.js` while it does. Modules that call
 `fjs/types/object`'s helper or define a `fromEntries` of their own are not
 counted: this name does not block them.

@@ -10,9 +10,9 @@
  * module `sq(3)` is one node read twice.
  *
  * **The two interpreters differ only in what they remember**, and the
- * initial module is chosen to show it. [`memo`](./memo/module.f.js)
+ * initial module is chosen to show it. [`memo`](./host/memo/module.f.js)
  * evaluates each shared node once per call and reuses the value;
- * [`amnesia`](./amnesia/README.md) evaluates a node again at every edge that
+ * [`amnesia`](./host/amnesia/README.md) evaluates a node again at every edge that
  * reaches it. For a number that changes nothing, so both answer `9` for
  * `sq(3)`. For a constructor it changes identity: `o` is one `{}` node read
  * twice, so `o === o` is `true` under memo and `false` under amnesia, which

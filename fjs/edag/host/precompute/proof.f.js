@@ -1,9 +1,8 @@
 /**
  * What `precompute` answers over host values: the closure it builds,
  * written out as evaluated EDAG, and what calling it answers beside the
- * function it was given. These are the cases of
- * [`../../precompute/proof.f.js`](../../precompute/proof.f.js), their
- * fixtures taken to host values.
+ * function it was given. The fixtures are written as evaluated EDAG and
+ * taken to host values.
  *
  * @import { Exp } from '../../types.ts'
  * @import { Closure, Function as HostFunction, Group, Value, Values } from '../types.ts'
