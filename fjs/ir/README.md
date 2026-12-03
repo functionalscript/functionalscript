@@ -1035,6 +1035,88 @@ it before H3d.
   every block is freed at the end. NaNVM's test runs it with NaNVM as the
   host.
 
+## What the inline pass adds
+
+A hint on a function, `hint({ inline: 'always' }, fn(...))` or `'never'`,
+and the pass that reads it, [`inline`](./inline/module.f.js), the last
+step of a program's lowering, after the runtime modules are linked and
+before the lifetime pass
+([inline-decisions.md](./todo/inline-decisions.md) keeps the profile that
+may later answer for functions with no hint).
+
+- **The checker refuses a hint it cannot keep**: a value that is no
+  `inline` of `always` or `never`, an `always` function that reaches itself
+  through calls of `always` functions alone, one read as a `code` value,
+  and one that is the `kind` of a type the module defines, since the
+  emitter calls a `kind` in each `match` of the type.
+- **A call of an `always` function is its body**, bound to the arguments
+  under a prefix of its own, `#i0.`, in a `block` only where the body has a
+  `br return` or is narrower than the result. A borrowed argument already
+  made is lent in place, so the lifetime pass writes no `dup` of it. An
+  `always` function that the module does not export goes.
+- **Hooks are copied by the emitter.** A `dup` or `drop` of a defined
+  type keeps its calls through the lifetime pass, which writes more of
+  them; `inlineHooks` copies one hinted `always` into each call on the
+  checked module before emit. A `kind` stays a call: the checker refuses
+  `always` on it.
+- **What Any hints.** `isRef`, the scalars `to_f64`, `from_f64`,
+  `to_bool`, `from_bool` and `same`, and the `drop` hook are hinted
+  `always` (#4145, #4147, #4161); the scalars alone took `sumTo` down by
+  about 40% on NaNVM.
+
+## What the crossing adds
+
+H3c ([crossing.md](../../doc/sasha-gil/ir/crossing.md)): a long IR string
+never reaches NaNVM, which holds no reference into the IR heap
+([long-strings.md, choice 1](../../doc/sasha-gil/ir/long-strings.md#1-whether-nanvm-holds-references-into-the-ir-heap)).
+`linkCrossing` in [`from_fast/link`](./from_fast/link/module.f.js) runs
+after the Heap is linked and before the inline pass.
+
+- **A wrapper for each import that takes a string.** Each call of such an
+  import becomes a call of a `cross.<name>` wrapper, hinted `always`. An
+  owned argument that is an IR string is copied into a NaNVM string by
+  `Units.make_string`, and the IR reference is left for the lifetime pass
+  to drop; a borrowed one is copied for the call alone.
+- **A result that leaves the IR is copied too.** An export whose result
+  can hold a string moves its body to `cross.body.<name>` and becomes a
+  wrapper over it; a function read as a `code` value gets a
+  `cross.code.<name>` wrapper, which stays a function of its own.
+- **A refusal names the export,** not the moved body.
+
+## What linking the heap adds
+
+H3d ([benchmark.md, After H3d](../../doc/sasha-gil/ir/benchmark.md#after-h3d-linked-ir-heap)):
+a program links the IR heap by default.
+
+- **The default is the release arena**, Any's `withHeap` and String's heap
+  path, in that order: `linkAny`, `linkString`, `linkHeap`, then the
+  crossing. `debug` (or `checkedKind`, which `debug` sets) links Any's
+  `checkedWithHeap` and the counted arena, since the checked Any asks the
+  Heap's `type_of`.
+- **`linkHeap`** drops the `Heap` import, merges the arena's functions that
+  the program reaches as `heap.<name>`, adds the imports the arena needs,
+  and marks the linked `alloc` as counting new. It refuses an arena that
+  lacks a function or constant that the program uses.
+- **The host's brackets are exported.** `heap.enter`, `heap.leave`,
+  `heap.note_throw`, `heap.recover`, `heap.root`, `heap.park` and
+  `heap.unroot` stay on the instance even where no body names them.
+
+## What the arena's roots add
+
+H4a ([h4.md](../../doc/sasha-gil/ir/h4.md)), the first step of H4, on both
+arenas of [`runtime/heap`](./runtime/heap/module.f.js).
+
+- **A walk record and a root table.** The first region's meta page holds
+  its walk record and the root table; a later region starts with a
+  16-byte walk header. `root` takes an IR box whose tag bits are 0 (until
+  H4d), `park` any other non-zero box, and both answer a handle of an index
+  and a generation, which `unroot` gives back.
+- **Brackets beside NaNVM's.** `enter` and `leave` keep a call depth;
+  `note_throw` records where a throw stood, and `recover` revokes the root
+  slots admitted since the matching mark. The NaNVM host calls each beside
+  its own `enter`, `leave` and `recover`; `runtime/heap/bracket.mjs` binds
+  them from an instance's exports. H4a does not recount yet (H4c).
+
 ## What every slice refuses
 
 Everything else is refused with the function's name and the reason, never
