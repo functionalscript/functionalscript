@@ -48,7 +48,7 @@ The optional [Rust EDAG library](../../../todo/rust-edag.md) is separate,
 deferred work and does not block these consumers.
 
 The memo executor now uses an immutable cache threaded through demanded operands.
-Its [native parity checks](../../edag/memo/todo/immutable-cache.md) remain open;
+Its [native parity checks](../../edag/host/memo/todo/immutable-cache.md) remain open;
 this rewrite does not claim that the dependency closure compiles to native code.
 Host `Map` dependencies and runtime string-key dispatch in the executor's
 dependency closure also need the
@@ -58,7 +58,7 @@ and static calls. Neither migration approves new language semantics.
 
 ### Proposal
 
-The interpreter is [`fjs/edag/memo`](../../edag/memo/module.f.js), using
+The interpreter is [`fjs/edag/memo`](../../edag/host/memo/module.f.js), using
 represented [`value`](../../edag/value/types.ts) operations and the
 [`analysis`](../../edag/analysis/module.f.js) table. The requirements below govern
 its remaining entry-point and integration work, not a second interpreter for an
@@ -204,7 +204,7 @@ hardening TODO after the baseline interpreter exists.
 
 ### Tasks
 
-- [x] Provide represented memo interpretation in [`../../edag/memo`](../../edag/memo/module.f.js).
+- [x] Provide represented memo interpretation in [`../../edag/memo`](../../edag/host/memo/module.f.js).
 - [x] Replace the captured mutable cache with immutable evaluation state,
       preserving sharing, lazy demand, fresh calls and capture identity.
 - [x] Render every admitted function body through the shared function-text
@@ -213,7 +213,7 @@ hardening TODO after the baseline interpreter exists.
       Direct and indirect conversion remain within the represented VM; checked
       admission and callable runtime compilation are separate boundaries.
 - [ ] Before native self-hosting, complete the
-      [native cache parity checks](../../edag/memo/todo/immutable-cache.md).
+      [native cache parity checks](../../edag/host/memo/todo/immutable-cache.md).
 - [ ] At the entry accepting final EDAG supplied as FJS data, check the
       remaining constructible malformed shapes, metadata and bindings once
       before interpretation. Preserve sharing and reuse analysis; do not
@@ -233,7 +233,7 @@ hardening TODO after the baseline interpreter exists.
       constructors preserve reference identity.
 - [x] Start a fresh body-node memoization context for every function invocation; do
       not reuse memoized body results across different argument contexts.
-      Pinned by `body` in [`../../edag/memo/proof.f.js`](../../edag/memo/proof.f.js).
+      Pinned by `body` in [`../../edag/memo/proof.f.js`](../../edag/host/memo/proof.f.js).
 - [ ] Carry analysis's rejection of operation nodes shared across function boundaries
       into the public validation entry; keep body graphs disjoint while allowing
       sharing inside one body.
@@ -263,7 +263,7 @@ hardening TODO after the baseline interpreter exists.
 - [x] Add proofs that primitive, array, object, property-access, import-resolved, and
       shared-node EDAGs evaluate to the expected values.
 - [x] Add Stage 2 proofs for non-capturing functions, ordinary calls, and method calls.
-      Done: `agrees` in [`../../edag/memo/proof.f.js`](../../edag/memo/proof.f.js)
+      Done: `agrees` in [`../../edag/memo/proof.f.js`](../../edag/host/memo/proof.f.js)
       runs `=>`, an ordinary `()` call and method calls through `|()` and `|?.()`
       beside amnesia.
 - [x] Execute optional nodes per
@@ -274,12 +274,12 @@ hardening TODO after the baseline interpreter exists.
       short-circuit of the rest of the continuation — and its one exception, `|!()`,
       which the parentheses put outside the region and which therefore runs on the
       `undefined` a short-circuit produced. Done: `chains` in
-      [`../../edag/memo/proof.f.js`](../../edag/memo/proof.f.js) and the chain
-      proofs in [`../../edag/amnesia/proof.f.js`](../../edag/amnesia/proof.f.js).
+      [`../../edag/memo/proof.f.js`](../../edag/host/memo/proof.f.js) and the chain
+      proofs in [`../../edag/amnesia/proof.f.js`](../../edag/host/amnesia/proof.f.js).
 - [x] Add an invocation-scope proof such as calling `x => [x]` with `1` and `2`:
       results contain the corresponding argument and do not reuse the constructed
       array across calls, while repeated references inside one call still share.
-      Done: `body` in [`../../edag/memo/proof.f.js`](../../edag/memo/proof.f.js).
+      Done: `body` in [`../../edag/memo/proof.f.js`](../../edag/host/memo/proof.f.js).
 - [x] Add a validation proof that an operation node reused both outside and inside a
       function body is rejected. Done: `throw` in
       [`../../edag/analysis/proof.f.js`](../../edag/analysis/proof.f.js)
@@ -296,7 +296,7 @@ hardening TODO after the baseline interpreter exists.
 
 ### Related
 
-- [immutable-cache](../../edag/memo/todo/immutable-cache.md) — semantic prerequisite
+- [immutable-cache](../../edag/host/memo/todo/immutable-cache.md) — semantic prerequisite
   for compiling the memo executor to Rust, independent of syntax coverage.
 - [load-modules-without-import-effect](./load-modules-without-import-effect.md) —
   composes loading around this interpreter; does not implement a second executor.

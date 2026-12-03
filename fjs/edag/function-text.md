@@ -1,7 +1,7 @@
 # A function's text in the EDAG interpreters
 
 Amnesia and memo retain function bodies and evaluated captures as `EdagValue`s.
-Their shared [conversion](./value/convert/module.f.js) uses canonical code
+Their shared [conversion](./host/convert/module.f.js) uses canonical code
 rendered from the EDAG for explicit `String(f)` and indirect conversion through
 arrays, object coercion, keys and built-in methods. Neither interpreter creates
 host callables or overrides a host function's `toString`.

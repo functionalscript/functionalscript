@@ -35,7 +35,7 @@ keeps its value. [Program and value outputs](../../spec/command-line/output.md#e
 
 ## 1. Amnesia
 
-[Amnesia](amnesia/README.md) is a tree-walking evaluator. Most incoming edges evaluate
+[Amnesia](host/amnesia/README.md) is a tree-walking evaluator. Most incoming edges evaluate
 their target again. Each group and each call result exposing one of its
 members is retained for the invocation. A peer returned by a member has the
 same identity as the corresponding projection of the original group.
@@ -95,7 +95,7 @@ work. The traversal is [`analysis`](./analysis/module.f.js): one table per
 program — by node identity, `identityAnalysis`, where the compiler
 evaluates a module and wherever a body is invoked — the shared entries by
 index, each cached within its scope; the
-executor over it is [`memo`](./memo/module.f.js), returning represented
+executor over it is [`memo`](./host/memo/module.f.js), returning represented
 `EdagValue` results. Its immutable invocation cache gains a shared entry on
 first demand. Calls interpret retained function bodies with fresh cache state.
 

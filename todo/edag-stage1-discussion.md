@@ -274,8 +274,8 @@ emitted them. The current compiler and represented interpreters implement
 optional chains and their steps, `Number`, `String`, `typeof`, `throw`, comma
 anchors, fixed/rest functions, captures and `self`. The
 [compiler EDAG proofs](../fjs/compiler/edag/proof.f.js),
-[Memo proofs](../fjs/edag/memo/proof.f.js) and
-[Amnesia proofs](../fjs/edag/amnesia/proof.f.js) cover these paths. The current
+[Memo proofs](../fjs/edag/host/memo/proof.f.js) and
+[Amnesia proofs](../fjs/edag/host/amnesia/proof.f.js) cover these paths. The current
 [node inventory](../fjs/edag/README.md#nodes) is the schema reference; source
 limits still apply; an authored comma is admitted in
 parentheses ([comma](../spec/operators/comma/README.md)).

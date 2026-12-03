@@ -15,9 +15,9 @@ functions, `static`, `dot` and, since the `in` operator's body, `in`
 Every member function the compiler admits — the `allowedCalls` of
 [`js/prototype`](../prototype/module.f.js) — is implemented at least twice,
 in two languages. The represented interpreter answers it in
-[`edag/value/method`](../../edag/value/method/module.f.js)'s `stringMethod`
+[`edag/host/method`](../../edag/host/method/module.f.js)'s `stringMethod`
 and `numberMethod` and in
-[`edag/value/array_method`](../../edag/value/array_method/module.f.js), for
+[`edag/value/array_method`](../../edag/host/array_method/module.f.js), for
 the most part by handing the receiver to the host engine; NaNVM answers it
 again in Rust, in `nanvm/lib/src/vm/lambda`'s `string.rs`, `number.rs` and
 `method.rs`. Three more files exist only to keep the two in agreement: the
@@ -171,7 +171,7 @@ tables.
 represented — `['[]', items]`, `['undefined']` — so it cannot call the
 module's host functions on them. The runtime is compiled to EDAG once, as a
 generated `gen.*` module `npm run gen` writes and CI checks for staleness,
-and `edag/value/method` calls the entry for a pair through `call` as it
+and `edag/host/method` calls the entry for a pair through `call` as it
 calls any function value, with the primitives the one table it keeps by
 hand. The interpreter thereby stays independent of the compiler at run
 time, and the floor is explicit rather than discovered when the
@@ -229,7 +229,7 @@ the example, the third, which gets its own `todo/` when its turn comes.
 - [x] `fjs/js/runtime/module.f.js` with the first body, `startsWith`;
       `proof.f.mjs` at full coverage; `npm start compile` accepts it;
       `types.ts` pins every key an allowed name on its type's prototype.
-- [x] `edag/value/method` answers a body's name from the runtime its
+- [x] `edag/host/method` answers a body's name from the runtime its
       executor is given and no longer calls the host engine for it; the
       executors' contexts carry the runtime, the transpiler takes it as
       `interpret(load)`, and the harness loads it for the expectations.

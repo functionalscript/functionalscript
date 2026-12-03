@@ -1,6 +1,6 @@
 /**
  * What a function computes the same way in every call, evaluated once
- * ([the issue](../../todo/host-values.md)). The reduction of a body asks
+ * ([host values](../README.md)). The reduction of a body asks
  * nothing of what a value is: `reduceWith` takes the evaluation and the
  * literal of a value from its caller. The walk of a value is a host
  * value's.
@@ -400,7 +400,7 @@ const values = fn => {
 
 /**
  * A value with each closure in it capturing a value once
- * ([`single`](../../precompute/module.f.js)). Nothing is evaluated, so it
+ * (`single`). Nothing is evaluated, so it
  * ends on any value.
  */
 const once = values((seen, fn, [, length, slots, body]) => {
