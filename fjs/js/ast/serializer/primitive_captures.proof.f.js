@@ -4,16 +4,16 @@
  *
  * @import { BindingId } from '../types.ts'
  * @import { Block, Capture, Function as PreparedFunction, Statement, Value } from '../prepare/types.ts'
- * @import { ValueResult } from '../../../edag/value/control/types.ts'
- * @import { Values } from '../../../edag/value/types.ts'
+ * @import { ValueResult } from '../../../edag/host/call/types.ts'
+ * @import { Values } from '../../../edag/host/types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { identityAnalysis } from '../../../edag/analysis/module.f.js'
-import { invoke, memo } from '../../../edag/memo/module.f.js'
-import { call } from '../../../edag/value/call/module.f.js'
-import { read } from '../../../edag/value/property/module.f.js'
-import { toData } from '../../../edag/value/to_unknown/module.f.js'
+import { invoke, memo } from '../../../edag/host/memo/module.f.js'
+import { call } from '../../../edag/host/call/module.f.js'
+import { read } from '../../../edag/host/property/module.f.js'
+import { toData } from '../../../edag/host/module.f.js'
 import { _defaultExport, unresolved } from '../../../compiler/edag/module.f.js'
 import { parse } from '../../../compiler/source/module.f.js'
 import { functionStringify, stringify } from './module.f.js'
@@ -103,8 +103,10 @@ export const proof = /** @type {const} */ ({
                 const program = moduleOf(captured)
                 const closure = evaluate(program)
                 const value = assertOk(closure)
-                assert(value instanceof Array && value[0] === '=>')
-                assertEq(value[1], 1)
+                assert(typeof value === 'function')
+                const description = value()
+                assert(description[0] === '=>')
+                assertEq(description[1], 1)
                 const result = call(assertOk(closure), [9], invoke)
                 for (const [index, expected] of values.map((expected, index) => /** @type {const} */ ([index, expected]))) { assertEq(assertOk(read(result, String(index))), expected) }
                 if (keepSelf) { assertEq(assertOk(read(result, String(width))), value) }

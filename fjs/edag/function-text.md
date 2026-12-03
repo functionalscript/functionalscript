@@ -1,7 +1,8 @@
 # A function's text in the EDAG interpreters
 
-Amnesia and memo retain function bodies and evaluated captures as `EdagValue`s.
-Their shared [conversion](./value/convert/module.f.js) uses canonical code
+Amnesia and memo retain a function's body and evaluated captures in its
+description, which the host function standing for it answers.
+Their shared [conversion](./host/convert/module.f.js) uses canonical code
 rendered from the EDAG for explicit `String(f)` and indirect conversion through
 arrays, object coercion, keys and built-in methods. Neither interpreter creates
 host callables or overrides a host function's `toString`.
@@ -50,7 +51,7 @@ in `fjs/types/function/length`. Their text was accepted as the host's in
 [#2469](https://github.com/functionalscript/functionalscript/pull/2469).
 Changing those closures with a `Proxy`, property mutation or a JavaScript import
 was rejected in [#2418](https://github.com/functionalscript/functionalscript/pull/2418).
-Keeping code as represented data removes that need. Both interpreters now
+Keeping code as data removes that need. Both interpreters now
 check canonical text, including the corpus's cases that the independent
 JavaScript reference still skips because its function text is host-defined.
 

@@ -6,13 +6,13 @@
  * native loops too.
  *
  * @import { Exp } from '../../edag/types.ts'
- * @import { ValueResult } from '../../edag/value/control/types.ts'
+ * @import { ValueResult } from '../../edag/host/call/types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { analysis, identityAnalysis } from '../../edag/analysis/module.f.js'
-import { memo } from '../../edag/memo/module.f.js'
-import { toData } from '../../edag/value/to_unknown/module.f.js'
+import { memo } from '../../edag/host/memo/module.f.js'
+import { toData } from '../../edag/host/module.f.js'
 import { _defaultExport, unresolved } from '../edag/module.f.js'
 import { parse } from '../source/module.f.js'
 import { tryMarked, tryStringify } from './module.f.js'
@@ -171,7 +171,7 @@ export const proof = /** @type {const} */ ({
         /** @type {Exp} */
         const supplied = ['=>', 1, [], ['.', ['tryFold', fold[1], fold[2], fold[3], ['[]', [['throw', 'initial']]]], 0]]
         for (const read of [supplied, graph(assertOk(tryStringify(supplied)))]) {
-            assertStructurallySame(assertError(evaluate(['()', read, [null]])), ['undefined'])
+            assertEq(assertError(evaluate(['()', read, [null]])), undefined)
             assertEq(assertError(evaluate(['()', read, [['[]', []]]])), 'initial')
         }
     },

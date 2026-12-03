@@ -165,7 +165,7 @@ it, so nothing grows that was not already that size.
 - [ ] Any other walk keyed by node identity across scopes, found by
       running the compiled compiler.
 - [ ] Delete `ownBodies` and pass values as they are, and what
-      `../README.md`, `../values.md` and `host-values.md` say of it.
+      `../README.md` and `../values.md` say of it.
 - [x] Restate the rule in `../README.md` and `../execution-models.md`.
 - [ ] Open question 1, once the second compilation completes.
 

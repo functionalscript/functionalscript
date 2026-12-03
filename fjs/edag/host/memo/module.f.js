@@ -265,7 +265,7 @@ const counted = (runtime, depth) => (outcome, steps) => {
  * roots share is one value, and a root that fails leaves the roots after
  * it to their own answers. A root the count ends in fails, and so does
  * every root after it. The roots are nodes that read neither an argument
- * nor `self` ([`../../precompute`](../../precompute/module.f.js)).
+ * nor `self` ([`../precompute`](../precompute/module.f.js)).
  *
  * @type {(runtime: HostObject | undefined, steps: number) => (frame: Values, roots: readonly Exp[]) => readonly ValueResult[]}
  */

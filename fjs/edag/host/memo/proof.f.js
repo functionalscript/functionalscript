@@ -1,9 +1,8 @@
 /**
  * What the memo executor over host values answers, each claim beside
  * Amnesia's answer to the same graph: the same value wherever sharing does
- * not decide it, and both answers pinned where it does. These are the
- * cases of [`../../memo/proof.f.js`](../../memo/proof.f.js), their
- * fixtures taken to host values.
+ * not decide it, and both answers pinned where it does. The fixtures are
+ * written as evaluated EDAG and taken to host values.
  *
  * @import { Exp } from '../../types.ts'
  * @import { EdagValue } from '../../value/types.ts'

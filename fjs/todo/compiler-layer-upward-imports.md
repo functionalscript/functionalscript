@@ -25,7 +25,7 @@ layers import upward. At `c162c3a`:
   `prototypeNames` and `prohibitedCalls`, inside the parser, consumed by
   `edag/to_fast/source`. Its JSDoc still says "Exported for the writer in
   ../serializer".
-- `edag/value/convert` imports `functionText` from `compiler/serializer`, and
+- `edag/host/convert` imports `functionText` from `compiler/serializer`, and
   `edag/value/to_unknown` imports `factoryStringify` from
   `compiler/serializer/value`.
 
