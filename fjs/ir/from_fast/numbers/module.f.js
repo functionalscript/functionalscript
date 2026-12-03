@@ -198,9 +198,6 @@ export const boolean = ts => ts.every(t => equal(t, bool))
 /** Whether operands are floats, which a native row of numbers takes. @type {(ts: readonly Type[]) => boolean} */
 export const floats = ts => ts.every(isFloat)
 
-/** A call of L1's native row of numbers `name`, of floats lowered in their order. @type {(name: string) => (xs: readonly Term[]) => Result<Term, string>} */
-export const nativeRow = name => xs => ok(call('Native', name, xs))
-
 /**
  * Positive u32 operands have an exact product q*b <= a. Their rounded f64
  * quotient cannot cross an integer boundary: its rounding error is smaller
