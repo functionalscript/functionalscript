@@ -317,9 +317,13 @@ value to a host one, becomes the identity on data.
   follows; the profile bounds the last and does not weigh against the
   first two.
 - [ ] Build the rest of the host stack beside the present one, so that
-  nothing that runs today changes until it is switched: calls, property
-  reads, coercion and the methods; then the dispatcher; then `memo`,
-  `amnesia` and the module loader.
+  nothing that runs today changes until it is switched:
+  - [x] calls, property reads and coercion
+    ([`../host`](../host/README.md));
+  - [ ] the methods: `at`, `slice`, `Object.entries`, the array methods
+    and member dispatch through the runtime;
+  - [ ] the dispatcher;
+  - [ ] `memo`, `amnesia`, precomputation and the module loader.
 - [ ] Check the host interpreters against the present ones on the programs
   the proofs already run: each answer written out with `toEdag` and
   compared. This check exists only while both stacks do, and is the reason
