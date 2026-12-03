@@ -11,7 +11,8 @@
  * @import { Value, Values, Object as HostObject } from '../types.ts'
  * @import { ValueResult } from '../call/types.ts'
  * @import { FixtureObject } from '../fixture/types.ts'
- * @import { Context, Established } from './types.ts'
+ * @import { Context } from '../operations/types.ts'
+ * @import { Established } from './types.ts'
  */
 
 import { assert, assertEq, assertOk, assertError, assertStructurallySame } from '../../../asserts/module.f.js'
@@ -21,10 +22,10 @@ import { call } from '../call/module.f.js'
 import { toEdag } from '../module.f.js'
 import { fromEdag } from '../fixture/module.f.js'
 
-/** A context whose runtime, where it has one, is a fixture or a host value. @type {(context: Omit<Context, 'runtime'> & { readonly runtime?: FixtureObject | HostObject | undefined }) => (e: Exp) => ValueResult} */
-const vm = context => {
+/** A context whose runtime, where it has one, is a fixture or a host value. @type {(context: Omit<Context, 'runtime'> & { readonly runtime?: FixtureObject | HostObject | undefined }, memo?: Established) => (e: Exp) => ValueResult} */
+const vm = (context, memo) => {
     const { runtime } = context
-    return hostVm({ ...context, runtime: isArray(runtime) ? /** @type {HostObject} */ (fromEdag(runtime)) : runtime })
+    return hostVm({ ...context, runtime: isArray(runtime) ? /** @type {HostObject} */ (fromEdag(runtime)) : runtime }, memo)
 }
 
 /** The one value in `context`'s frame, slot `0`. */
@@ -303,7 +304,7 @@ export const proof = /** @type {const} */ ({
         const o = ['{}', []]
         /** @type {Established} */
         const one = [[o, value(o)]]
-        assertEq(assertOk(vm({ ...context, memo: one })(['===', o, o])), true)
+        assertEq(assertOk(vm(context, one)(['===', o, o])), true)
         eq(['===', ['{}', []], ['{}', []]], false)
         eq(['<', 2, 3], true)
         eq(['<=', 3, 3], true)
@@ -448,19 +449,19 @@ export const proof = /** @type {const} */ ({
         // Established: one value, so the comparison is an identity.
         /** @type {Established} */
         const one = [[node, value(node)]]
-        assertEq(assertOk(vm({ ...context, memo: one })(['===', node, node])), true)
+        assertEq(assertOk(vm(context, one)(['===', node, node])), true)
         // ... and it is the caller's value that comes back, not a fresh one.
         const marker = /** @type {const} */ (['[]', ['marker']])
         /** @type {Established} */
         const markerMemo = [[node, marker]]
-        assertEq(assertOk(vm({ ...context, memo: markerMemo })(node)), marker)
+        assertEq(assertOk(vm(context, markerMemo)(node)), marker)
         // A node the memo does not hold is computed as always.
-        assertStructurallySame(assertOk(vm({ ...context, memo: one })(['[]', [3]])), [3])
+        assertStructurallySame(assertOk(vm(context, one)(['[]', [3]])), [3])
         // A call is a new invocation, so nothing established crosses into a
         // body: the node inside evaluates fresh and is not the caller's value.
         /** @type {Exp} */
         const body = ['=>', 0, [], node]
-        const f = assertOk(vm({ ...context, memo: markerMemo })(body))
+        const f = assertOk(vm(context, markerMemo)(body))
         assert(apply(f) !== marker, ['the memo crossed a call boundary'])
     },
     // Operands are evaluated through `vm(context)`, so a node composes with
