@@ -26,7 +26,7 @@
 import { error, ok } from '../../../types/result/module.f.js'
 import { any, array, builder, func, memory, object, string, units } from '../../l0/module.f.js'
 import {
-    and, call, code, definedBy, eq, f64, fn, get, hint, i, if_, le, let_, misuse, n, never, only, or, own, terms, u, unseal,
+    and, call, code, collect, definedBy, eq, f64, fn, freshName, get, hint, i, if_, le, let_, misuse, n, never, only, or, own, u, unseal,
 } from '../../module.f.js'
 import { BLOCK, IR_STRING, KIND, REF_TAG } from '../../runtime/box/module.f.js'
 import { most } from '../../runtime/string/heap.f.js'
@@ -73,10 +73,7 @@ const renamed = linked => {
 }
 
 /** The functions and constants of the module's own that a term calls or reads, by their names. @type {(t: Term) => readonly string[]} */
-export const uses = t => [
-    ...(t[0] === 'call' && t[1] === 'self' ? [t[2]] : t[0] === 'code' ? [t[1]] : t[0] === 'constant' && t[1] === 'self' ? [t[2]] : []),
-    ...terms(t).flatMap(uses),
-]
+export const uses = collect(t => t[0] === 'call' && t[1] === 'self' ? [t[2]] : t[0] === 'code' ? [t[1]] : t[0] === 'constant' && t[1] === 'self' ? [t[2]] : [])
 
 /**
  * How one runtime module links into a program.
@@ -329,11 +326,8 @@ export const linkHeap = heapModule => program => {
     // lacks the matching kind of member — a function call needs a
     // function, a constant read needs a constant.
     /** @type {(t: Term) => readonly (readonly ['call' | 'constant', string])[]} */
-    const heapUses = t => [
-        ...(t[0] === 'call' && t[1] === 'Heap' ? /** @type {const} */ ([['call', t[2]]]) : []),
-        ...(t[0] === 'constant' && t[1] === 'Heap' ? /** @type {const} */ ([['constant', t[2]]]) : []),
-        ...terms(t).flatMap(heapUses),
-    ]
+    const heapUse = t => (t[0] === 'call' || t[0] === 'constant') && t[1] === 'Heap' ? [[t[0], t[2]]] : []
+    const heapUses = collect(heapUse)
     const raw = [
         ...program.functions.flatMap(([, f]) => heapUses(f.body)),
         ...(program.constants ?? []).flatMap(([, c]) => heapUses(c.value)),
@@ -414,16 +408,7 @@ const isIrStringBox = b => eq(and(b, n(REF_TAG | KIND)), n(IR_STRING))
  *
  * @type {(base: string, taken: readonly string[]) => string}
  */
-const freshOf = (base, taken) => {
-    if (!taken.includes(base)) { return base }
-    let i = 0
-    let candidate = `${base}0`
-    while (taken.includes(candidate)) {
-        i = i + 1
-        candidate = `${base}${i}`
-    }
-    return candidate
-}
+const freshOf = (base, taken) => freshName(x => !taken.includes(x), k => k === 0 ? base : `${base}${k - 1}`, 0)[0]
 
 /**
  * The NaNVM string of the units of the IR string whose bits are `bits`, which
@@ -578,10 +563,7 @@ const crossImports = [
  *
  * @type {(t: Term) => readonly string[]}
  */
-const codesOf = t => [
-    ...(t[0] === 'code' ? [t[1]] : []),
-    ...terms(t).flatMap(codesOf),
-]
+const codesOf = collect(t => t[0] === 'code' ? [t[1]] : [])
 
 /** Distinct strings, in first-seen order. @type {(xs: readonly string[]) => readonly string[]} */
 const unique = xs => xs.filter((x, i) => xs.indexOf(x) === i)
@@ -607,10 +589,7 @@ const at = (entries, k) => {
 export const linkCrossing = program => {
     if (definedBy(program) !== 'Any') { return error('the program does not define Any') }
     /** @type {(t: Term) => readonly string[]} */
-    const callKeys = t => [
-        ...(t[0] === 'call' ? [`${t[1]}.${t[2]}`] : []),
-        ...terms(t).flatMap(callKeys),
-    ]
+    const callKeys = collect(t => t[0] === 'call' ? [`${t[1]}.${t[2]}`] : [])
     const constantsOf = program.constants ?? []
     const bodies = [
         ...program.functions.map(([, f]) => f.body),

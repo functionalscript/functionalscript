@@ -4,8 +4,8 @@
 
 import { assert, assertEq } from '../asserts/module.f.js'
 import {
-    abs, add, block, bool, br, call, call_ref, cast, code, codeOf, compareIn, constant, div, eq, equal, exact, f64, f64c, false_, field, fits, float, fn,
-    get, hint, i, if_, inside, int, isCopy, isOwn, le, leaves, let_, lit, loop, lt, make, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, return_,
+    abs, add, block, collect, bool, br, call, call_ref, cast, code, codeOf, compareIn, constant, div, eq, equal, exact, f64, f64c, false_, field, fits, float, fn,
+    freshName, get, hint, i, if_, inside, int, isCopy, isOwn, le, leaves, let_, lit, loop, lt, make, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, return_,
     definedBy, interfacesOf, release, seal, sealed, signature, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unseal, variant,
 } from './module.f.js'
 
@@ -79,6 +79,13 @@ export const proof = {
         assert(equal(constant('Any', 'null'), ['constant', 'Any', 'null']))
         assert(equal([unseal(get('v')), release(get('v'))], [['op', 'unseal', [get('v')]], ['op', 'release', [get('v')]]]))
         assert(equal(seal(sealed('C', 'cell'), get('b')), ['op', 'seal', [get('b')], sealed('C', 'cell')]))
+    },
+    // Every answer of a term and of the terms inside it, depth first, and the first free name.
+    collect: () => {
+        const t = let_('v', call('self', 'f', [get('x')]), call('self', 'g', [call('self', 'h', [])]))
+        assert(equal(collect(x => x[0] === 'call' ? [x[2]] : [])(t), ['f', 'g', 'h']))
+        assert(equal(freshName(x => x !== 'a0' && x !== 'a1', k => `a${k}`, 0), ['a2', 3]))
+        assert(equal(freshName(() => true, k => `a${k}`, 5), ['a5', 6]))
     },
     // The terms that a term holds, in their order, and the typed terms in the same places of a typed term.
     parts: () => {
