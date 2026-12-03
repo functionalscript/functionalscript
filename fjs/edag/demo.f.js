@@ -34,7 +34,8 @@
  * @module
  *
  * @import { Demo, DemoEvent } from '../website/demo/types.ts'
- * @import { EdagValue, Runtime } from './value/types.ts'
+ * @import { Object as HostObject, Value } from './host/types.ts'
+ * @import { ValueResult } from './host/call/types.ts'
  * @import { Exp } from './types.ts'
  * @import { Result } from '../types/result/types.ts'
  */
@@ -46,12 +47,12 @@ import { parse } from '../compiler/transpiler/module.f.js'
 import { unresolved } from '../compiler/edag/module.f.js'
 import { toText } from '../text/marked/module.f.js'
 import { identityAnalysis } from './analysis/module.f.js'
-import { memo } from './memo/module.f.js'
-import { vm } from './amnesia/module.f.js'
-import { read } from './value/property/module.f.js'
+import { memo } from './host/memo/module.f.js'
+import { vm } from './host/amnesia/module.f.js'
+import { read } from './host/property/module.f.js'
 import { assertOk } from '../asserts/module.f.js'
 import runtimeEdag from '../js/runtime/gen.edag.js'
-import { toData } from './value/to_unknown/module.f.js'
+import { toData } from './host/module.f.js'
 import { trySerialize } from '../media/datajs/serializer/module.f.js'
 import { toArray } from '../types/list/alt/module.f.js'
 import { error, ok } from '../types/result/module.f.js'
@@ -61,9 +62,9 @@ import { error, ok } from '../types/result/module.f.js'
  * which `npm run gen` writes beside its source, evaluated and read for its
  * `runtime` export.
  *
- * @type {Runtime}
+ * @type {HostObject}
  */
-const runtime = /** @type {Runtime} */ (assertOk(read(
+const runtime = /** @type {HostObject} */ (assertOk(read(
     vm({ frame: [], args: [] })(/** @type {Exp} */ (/** @type {unknown} */ (runtimeEdag))),
     'runtime')))
 
@@ -72,7 +73,7 @@ const runtime = /** @type {Runtime} */ (assertOk(read(
  * `undefined` and a `bigint` as JSON cannot, or why it has no data form — a
  * function, say.
  *
- * @type {(v: EdagValue) => string}
+ * @type {(v: Value) => string}
  */
 const data = v => {
     const d = toData(v)
@@ -86,7 +87,7 @@ const data = v => {
  * An interpreter's answer for a module: the module's exports, or what it
  * threw.
  *
- * @type {(r: Result<EdagValue, EdagValue>) => string}
+ * @type {(r: ValueResult) => string}
  */
 export const answer = r => r[0] === 'ok' ? data(r[1]) : `throws ${data(r[1])}`
 

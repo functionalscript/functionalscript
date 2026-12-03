@@ -470,10 +470,16 @@ value to a host one, becomes the identity on data.
       `toEdag` first; the transpiler's proof reads the written module
       itself, where sharing shows, and calls a written function as a
       graph;
-    - [x] `fjs/nanvm`'s proof, the last. Its corpus proof and the
+    - [x] `fjs/nanvm`'s proof. Its corpus proof and the
       WebAssembly parity proof stopped evaluating anything when the
       loader switched, and the proofs of `expected` and `values` name
-      only types of the serialized form, which stays.
+      only types of the serialized form, which stays;
+    - [x] `fjs/edag`'s own, which the list above had missed: fourteen
+      proofs under `from_fast` and `to_fast`, the demo, and the runtime
+      fixtures they share with five more and with `fjs/js/ast/returns`.
+      What still evaluates on the present interpreters is their own
+      proofs and those of the tagged-value operations, which go with
+      them.
 - [ ] Then delete the present dispatcher and
   interpreters, the two smaller options' issues, and what in
   `fjs/edag/value` only they use: the operations over tagged values. What
