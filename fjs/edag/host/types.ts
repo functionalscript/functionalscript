@@ -28,10 +28,16 @@ export type Object = { readonly [key in string]?: Value }
 
 /**
  * A function value. Calling it answers what the function is, never the
- * function's result. One function of the program is one host function:
- * whatever makes these makes one for each static function by its name and
- * one for each member of a group, however often either is read, so that
- * `===` and a reference map compare functions as the language does.
+ * function's result. A closure is one host function, and so is a static
+ * function, one by its name however often it is read: the host's `===`
+ * compares them as the language does.
+ *
+ * A member of a group is not: two host functions may answer one
+ * `['fn', group, index]`. A member reaches its siblings and they reach it,
+ * which as host functions would be a cycle of closures, and
+ * FunctionalScript builds none. It is identified by its group and index,
+ * as it is in evaluated EDAG, and what compares two values asks
+ * [`same`](./semantics/module.f.js).
  */
 export type Function = () => Description
 

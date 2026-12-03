@@ -1,14 +1,18 @@
 /**
- * Host values classify and compare as the host does.
+ * Host values classify and compare as the host does, and a member of a
+ * function group by its group and index.
  *
- * @import { Value, Function as HostFunction } from '../types.ts'
+ * @import { Value, Function as HostFunction, Group } from '../types.ts'
  */
 
 import { assertEq, assertOk } from '../../../asserts/module.f.js'
-import { isNullish, unary, binary, instanceOf } from './module.f.js'
+import { is, isNullish, same, structEq, unary, binary, instanceOf } from './module.f.js'
 
 /** @type {HostFunction} */
 const closure = () => ['=>', 0, [], 0]
+
+/** @type {(group: Group, index: number) => HostFunction} */
+const member = (group, index) => () => ['fn', group, index]
 
 export const proof = /** @type {const} */ ({
     nullish: () => {
@@ -33,6 +37,50 @@ export const proof = /** @type {const} */ ({
             assertEq(assertOk(binary['==='](a, b)), equal)
             assertEq(assertOk(binary['!=='](a, b)), !equal)
         }
+    },
+    // Two host functions answering one group and index are one member;
+    // another index, or an equal group that is another group, is another.
+    members: () => {
+        /** @type {Group} */
+        const group = ['group', [], [[0, ['self', 1]], [0, ['self', 0]]]]
+        /** @type {Group} */
+        const other = ['group', [], [[0, ['self', 1]], [0, ['self', 0]]]]
+        const first = member(group, 0)
+        /** @type {readonly (readonly [Value, Value, boolean])[]} */
+        const cases = [
+            [first, first, true], [first, member(group, 0), true],
+            [first, member(group, 1), false], [first, member(other, 0), false],
+            [first, closure, false], [closure, first, false], [first, 0, false], [0, first, false],
+        ]
+        for (const [a, b, equal] of cases) {
+            assertEq(same(a, b), equal)
+            assertEq(is(a, b), equal)
+            assertEq(assertOk(binary['==='](a, b)), equal)
+            assertEq(assertOk(binary['!=='](a, b)), !equal)
+            assertEq(structEq([a, { x: a }], [b, { x: b }]), equal)
+        }
+    },
+    sameValue: () => {
+        assertEq(same(NaN, NaN), false)
+        assertEq(is(NaN, NaN), true)
+        assertEq(same(0, -0), true)
+        assertEq(is(0, -0), false)
+        assertEq(is(closure, closure), true)
+        assertEq(is(closure, () => ['=>', 0, [], 0]), false)
+    },
+    // Ordered content: arrays and objects by their entries in order, leaves by SameValue.
+    structEq: () => {
+        assertEq(structEq([1, { a: [NaN], b: 'x' }], [1, { a: [NaN], b: 'x' }]), true)
+        assertEq(structEq({ a: 1, b: 2 }, { b: 2, a: 1 }), false)
+        assertEq(structEq([0], [-0]), false)
+        assertEq(structEq([1], [1, 2]), false)
+        assertEq(structEq([], {}), false)
+        assertEq(structEq({}, []), false)
+        assertEq(structEq({ a: 1 }, { a: 1, b: 2 }), false)
+        assertEq(structEq({ a: 1 }, { b: 1 }), false)
+        assertEq(structEq(null, {}), false)
+        assertEq(structEq([closure], [closure]), true)
+        assertEq(structEq([closure], [() => ['=>', 0, [], 0]]), false)
     },
     unary: () => {
         /** @type {readonly (readonly [Value, boolean, string])[]} */

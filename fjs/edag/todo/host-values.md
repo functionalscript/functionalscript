@@ -155,6 +155,21 @@ A value is the host's own value, except a function.
   description is behind a call so that a function value is told from data by `typeof`, and is one
   reference, which is its identity.
 
+  A member of a function group is the exception, found while porting the
+  dispatcher and decided by the language designer. Inside member `a`,
+  `['self', 1]` has to answer the function the outside holds for `b`, and
+  `b` has to reach `a` the same way: as host functions that is a cycle of
+  closures, and FunctionalScript builds none (the compiler refuses the
+  `const` that would tie it). So two host functions may answer one
+  `['fn', group, index]`, and a member is identified by its group and
+  index, as it is in evaluated EDAG today. Every comparison of two values
+  in the host stack, `===`, SameValue, the array searches and ordered
+  equality, asks the host first and compares two functions' descriptions
+  only where the host says they differ
+  ([`same`](../host/semantics/module.f.js)); a reference map keys a member
+  by its group and index. A closure and a static function stay one host
+  function each.
+
   **A call is a change of frame.** The interpreter holds the frame it is
   evaluating over. To run a function's `edag` it puts that frame on a stack
   of its own and takes the function's `frame` in its place; when the body
@@ -322,7 +337,10 @@ value to a host one, becomes the identity on data.
     ([`../host`](../host/README.md));
   - [x] the methods: `Object.entries`, the array methods and member
     dispatch through the runtime; `at` and `slice` are the host's own;
-  - [ ] the dispatcher. The methods' proofs call fixture functions; the
+  - [x] identity: a group member by its group and index
+    ([`same`](../host/semantics/module.f.js));
+  - [ ] the dispatcher, its reference map keying a group member by group
+    and index. The methods' proofs call fixture functions; the
     bodies the generated runtime holds for `map`, `concat`, `reduce` and
     `reduceRight` run on host values only once this exists, and are
     proved with it;

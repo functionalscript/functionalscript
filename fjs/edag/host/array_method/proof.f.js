@@ -2,7 +2,7 @@
  * Array methods over host values keep element identities, convert their
  * arguments in language order and pass a callback's failure through.
  *
- * @import { Function as HostFunction, Value, Values } from '../types.ts'
+ * @import { Function as HostFunction, Group, Value, Values } from '../types.ts'
  * @import { Invoke } from '../call/types.ts'
  */
 
@@ -127,6 +127,18 @@ export const proof = /** @type {const} */ ({
             assertEq(assertError(arrayMethod([0], key, [0, 1n], invoke)), undefined)
         }
         assertEq(run([1], 'includes', [2]), false)
+        // a group member is found by its group and index, whichever host
+        // function stands for it
+        /** @type {Group} */
+        const group = ['group', [], [[0, 0], [0, 1]]]
+        /** @type {(index: number) => HostFunction} */
+        const member = index => () => ['fn', group, index]
+        for (const key of ['indexOf', 'lastIndexOf']) {
+            assertEq(run([member(0), member(1)], key, [member(1)]), 1)
+            assertEq(run([member(0)], key, [member(1)]), -1)
+        }
+        assertEq(run([member(0)], 'includes', [member(0)]), true)
+        assertEq(run([member(0)], 'includes', [member(1)]), false)
     },
     predicates: () => {
         data([-1,2,0,3], 'filter', [positive], [2,3])
