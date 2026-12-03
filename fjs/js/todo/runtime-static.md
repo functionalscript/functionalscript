@@ -274,7 +274,7 @@ this proposal does not take.
 - [x] File this proposal, and obtain approval for the mechanism and
       `Object.is` before the next task.
 - [x] Nest the member table under `runtime.member` and key it by the
-      global's name: the module, `types.ts`, `edag/value/method`'s `body`,
+      global's name: the module, `types.ts`, `edag/host/method`'s `body`,
       `vm/runtime.rs` and `type_name`, `nanvm/methods`'s type column,
       and the README.
 - [x] `js/static` with `statics = [['Object', 'is']]` and `isStatic`;

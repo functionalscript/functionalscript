@@ -9,8 +9,8 @@ import { assert, assertEq, assertError, assertOk, assertStructurallySame } from 
 import { _joinResults } from './module.f.js'
 import { identityAnalysis } from '../../analysis/module.f.js'
 import { fromFast } from '../../from_fast/module.f.js'
-import { memo } from '../../memo/module.f.js'
-import { toData } from '../../value/to_unknown/module.f.js'
+import { memo } from '../../host/memo/module.f.js'
+import { toData } from '../../host/module.f.js'
 import { parse } from '../../../compiler/transpiler/module.f.js'
 import { unresolved, _defaultExport } from '../../../compiler/edag/module.f.js'
 import { tryModuleStringify } from '../../../compiler/serializer/module.f.js'
@@ -49,7 +49,7 @@ const moduleGraph = text => unresolved(assertOk(parseModule(text))).edag
 const ending = (exit, statements = []) => ({ statements, exit })
 /** @type {(message: string) => Value} */
 const fail = message => ['block', { statements: [], exit: ['throw', message] }]
-/** @type {(block: Block, parameter: BindingId, argument: boolean) => import('../../../types/result/types.ts').Result<import('../../value/types.ts').EdagValue, import('../../value/types.ts').EdagValue>} */
+/** @type {(block: Block, parameter: BindingId, argument: boolean) => import('../../host/call/types.ts').ValueResult} */
 const evaluate = (block, parameter, argument) => {
     const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
     const fn = /** @type {FastFunction} */ ({ target: owner, parameters: [parameter], rest: null, self: null, captures: [], body: { statements: block.statements, exit: ['return', owner, block.exit[0] === 'yield' ? block.exit[1][0] : undefined] } })

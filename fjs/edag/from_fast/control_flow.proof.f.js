@@ -1,14 +1,14 @@
 /** Control-flow conformance from normalized FAST, independently of source admission.
  * @import { BindingId, Block, Capture, Function as FastFunction, FunctionTarget, Loop, LoopTarget, Statement, Value } from '../../js/ast/types.ts'
- * @import { ValueResult } from '../value/control/types.ts'
+ * @import { ValueResult } from '../host/call/types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { fromFast } from './module.f.js'
 import { _controlFlowFunctions, block, func, functionTarget, id, ref } from './control_flow/module.f.js'
 import { identityAnalysis } from '../analysis/module.f.js'
-import { memo } from '../memo/module.f.js'
-import { toData } from '../value/to_unknown/module.f.js'
+import { memo } from '../host/memo/module.f.js'
+import { toData } from '../host/module.f.js'
 
 /** @type {() => LoopTarget} */
 const loopTarget = () => ({ kind: 'loop', index: 0 })

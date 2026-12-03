@@ -2,7 +2,7 @@
 
 import { assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { normalize } from '../../js/ast/sugar/module.f.js'
-import { toData } from '../../edag/value/to_unknown/module.f.js'
+import { toData } from '../../edag/host/module.f.js'
 import { parseFromTokens } from './module.f.js'
 import { _evaluate, stringifyModule, tokenizeString } from './proof.f.js'
 import { generate } from '../../types/array/module.f.js'
