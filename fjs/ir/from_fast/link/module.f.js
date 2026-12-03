@@ -390,8 +390,14 @@ export const linkHeap = heapModule => program => {
     })
 }
 
-/** The name of a crossing wrapper in a program that links it: `cross.push`. @type {(name: string) => string} */
-export const linkedCrossingName = name => `cross.${name}`
+/**
+ * The name of a crossing wrapper in a program that links it,
+ * `cross.Containers.push`: the interface is in it, so two interfaces'
+ * functions of one name have a wrapper each.
+ *
+ * @type {(iface: string, op: string) => string}
+ */
+export const linkedCrossingName = (iface, op) => `cross.${iface}.${op}`
 
 /**
  * Whether a type can hold a string in a signature today's checker admits:
@@ -589,7 +595,7 @@ export const linkCrossing = program => {
     const usedCodes = unique(bodies.flatMap(codesOf))
     const neededImports = crossImports(program.imports).filter(x => usedCalls.includes(`${x.iface}.${x.op}`))
     /** @type {readonly (readonly [string, string])[]} */
-    const importNames = neededImports.map(x => /** @type {const} */ ([`${x.iface}.${x.op}`, linkedCrossingName(x.op)]))
+    const importNames = neededImports.map(x => /** @type {const} */ ([`${x.iface}.${x.op}`, linkedCrossingName(x.iface, x.op)]))
     /** Export names whose result can hold a string. */
     const exportWrap = program.exports.filter(exportName => {
         const f = program.functions.find(([k]) => k === exportName)
@@ -613,13 +619,18 @@ export const linkCrossing = program => {
         return error(`${nested}: a result that holds a string in a product or a sum does not cross into NaNVM`)
     }
     const wrapperNames = [
-        ...neededImports.map(x => linkedCrossingName(x.op)),
+        ...neededImports.map(x => linkedCrossingName(x.iface, x.op)),
         ...exportWrap.map(exportName => `cross.body.${exportName}`),
         ...codeWrap.map(codeName => `cross.code.${codeName}`),
     ]
     const collide = [...program.functions, ...constantsOf].find(([k]) => wrapperNames.includes(k))
     if (collide !== undefined) {
         return error(`${collide[0]} is already a function or constant of the program`)
+    }
+    // An interface named `body` or `code` could name a wrapper as an export's or a code's: refuse two of one name.
+    const twice = wrapperNames.find((k, i) => wrapperNames.indexOf(k) !== i)
+    if (twice !== undefined) {
+        return error(`${twice} names two crossing wrappers`)
     }
     if (wrapperNames.length === 0) {
         return ok(program)
@@ -636,7 +647,7 @@ export const linkCrossing = program => {
         const args = x.params.map(([param]) => get(param))
         const taken = x.params.map(([param]) => param)
         const body = wrappedCall(x.iface, x.op, args, x.owned, x.borrowed, taken)
-        return /** @type {const} */ ([linkedCrossingName(x.op), hint({ inline: 'always' }, fn(x.params, x.result, body))])
+        return /** @type {const} */ ([linkedCrossingName(x.iface, x.op), hint({ inline: 'always' }, fn(x.params, x.result, body))])
     })
     /** Code-index wrappers: materialized, so checkPlain accepts the redirected `code`. */
     const codeWrappers = codeWrap.map(codeName => {

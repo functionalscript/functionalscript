@@ -555,7 +555,7 @@ export const proof = {
             'the Heap arena has no constant state')
     },
     linkCrossing: () => {
-        assertEq(linkedCrossingName('push'), 'cross.push')
+        assertEq(linkedCrossingName('Containers', 'push'), 'cross.Containers.push')
         assertEq(assertError(linkCrossing({ imports: l0, functions: [], exports: [] })), 'the program does not define Any')
         /** @type {Module} */
         const anyStub = {
@@ -617,16 +617,16 @@ export const proof = {
         assert(linked.imports.find(([k]) => k === 'Memory') !== undefined)
         assert(linked.imports.find(([k]) => k === 'Units') !== undefined)
         assertStructurallySame(linked.functions.find(([k]) => k === 'pushIt')?.[1].body,
-            call('self', 'cross.push', [get('b'), get('v')]))
+            call('self', 'cross.Containers.push', [get('b'), get('v')]))
         assertStructurallySame(linked.functions.find(([k]) => k === 'findIt')?.[1].body,
-            call('self', 'cross.find', [get('o'), get('k')]))
+            call('self', 'cross.Containers.find', [get('o'), get('k')]))
         // length cannot hold a string as its result, and String.length is not a crossing import.
         assertStructurallySame(linked.functions.find(([k]) => k === 'len')?.[1].body,
             call('String', 'length', [get('s')]))
-        assert(linked.functions.find(([k]) => k === 'cross.push') !== undefined)
-        assert(linked.functions.find(([k]) => k === 'cross.find') !== undefined)
-        assertEq(linked.functions.find(([k]) => k === 'cross.push')?.[1].inline, 'always')
-        assertEq(linked.functions.find(([k]) => k === 'cross.find')?.[1].inline, 'always')
+        assert(linked.functions.find(([k]) => k === 'cross.Containers.push') !== undefined)
+        assert(linked.functions.find(([k]) => k === 'cross.Containers.find') !== undefined)
+        assertEq(linked.functions.find(([k]) => k === 'cross.Containers.push')?.[1].inline, 'always')
+        assertEq(linked.functions.find(([k]) => k === 'cross.Containers.find')?.[1].inline, 'always')
         // Export text moves its body; the export wrapper is always-inlined.
         assert(linked.functions.find(([k]) => k === 'cross.body.text') !== undefined)
         assertEq(linked.functions.find(([k]) => k === 'text')?.[1].inline, 'always')
@@ -648,7 +648,7 @@ export const proof = {
             call_ref(codeOf('len'), [get('s')]))
         // The constant's push call is rewritten.
         assertStructurallySame(linked.constants?.find(([k]) => k === '#push')?.[1].value,
-            call('self', 'cross.push', [
+            call('self', 'cross.Containers.push', [
                 call('Containers', 'begin_array', [lit(u(31), 0n)]), lit(string, 'x'),
             ]))
         // Wrapper locals stay fresh when params already use r / bits / p / len
@@ -685,13 +685,32 @@ export const proof = {
         // A colliding wrapper name is refused.
         assertEq(assertError(linkCrossing({
             ...withAny,
-            functions: [...withAny.functions, ['cross.push', fn([], never, () => trap('x'))]],
-        })), 'cross.push is already a function or constant of the program')
+            functions: [...withAny.functions, ['cross.Containers.push', fn([], never, () => trap('x'))]],
+        })), 'cross.Containers.push is already a function or constant of the program')
         // A colliding constant name is refused the same way.
         assertEq(assertError(linkCrossing({
             ...withAny,
-            constants: [...(withAny.constants ?? []), ['cross.push', { type: f64, value: lit(f64c, 0) }]],
-        })), 'cross.push is already a function or constant of the program')
+            constants: [...(withAny.constants ?? []), ['cross.Containers.push', { type: f64, value: lit(f64c, 0) }]],
+        })), 'cross.Containers.push is already a function or constant of the program')
+        // Two interfaces' functions of one name have a wrapper each.
+        /** @type {(name: string) => readonly [string, import('../../types.ts').Interface]} */
+        const sameIn = name => [name, { abi: `test:${name}`, types: [], functions: [['same', { params: [own('s', string)], result: f64 }]] }]
+        const both = assertOk(linkCrossing({
+            ...withAny,
+            imports: [...withAny.imports, sameIn('A'), sameIn('B')],
+            functions: [...withAny.functions,
+                ['sameA', fn([own('s', string)], f64, s => call('A', 'same', [s]))],
+                ['sameB', fn([own('s', string)], f64, s => call('B', 'same', [s]))],
+            ],
+        }))
+        assertStructurallySame(both.functions.find(([k]) => k === 'sameA')?.[1].body, call('self', 'cross.A.same', [get('s')]))
+        assertStructurallySame(both.functions.find(([k]) => k === 'sameB')?.[1].body, call('self', 'cross.B.same', [get('s')]))
+        // An interface named `body` whose function wraps as an export's moved body would: refused.
+        assertEq(assertError(linkCrossing({
+            ...withAny,
+            imports: [...withAny.imports, ['body', { abi: 'test:body', types: [], functions: [['text', { params: [own('s', string)], result: f64 }]] }]],
+            functions: [...withAny.functions, ['viaText', fn([own('s', string)], f64, s => call('body', 'text', [s]))]],
+        })), 'cross.body.text names two crossing wrappers')
         // Nothing to wrap leaves the program alone.
         const { constants: _dropped, ...noConst } = withAny
         assertStructurallySame(assertOk(linkCrossing({
