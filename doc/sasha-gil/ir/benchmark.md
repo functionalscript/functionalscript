@@ -4,7 +4,9 @@ Measured 2026-11-21, first after slice 12 ([`fjs/ir/todo/slices.md`](../../../fj
 and again after the first three levers (#4049, #4050, #4052), then on
 2026-11-22 on `main` after the next three (#4055 to #4057,
 [third run](#after-the-next-three-levers)), and on 2026-11-24 after
-[linkAny (checkpoint 4e)](#after-linkany-checkpoint-4e): how fast
+[linkAny (checkpoint 4e)](#after-linkany-checkpoint-4e), and on 2026-11-28
+after the IR heap was linked ([After H3d](#after-h3d-linked-ir-heap), the
+current run, which follows the summary): how fast
 untyped FunctionalScript programs run when the IR lowers them to WASM and
 NaNVM's `.wasm` is their runtime, beside the counting host and JavaScript
 itself, and where the time goes. This is a measurement, not a decision.
@@ -56,6 +58,52 @@ are historical for numeric loops once Any is linked — see
   program; about 4× / 1.6× vs the prior B rows. See
   [After H3d](#after-h3d-linked-ir-heap).
 
+## After H3d (linked IR heap)
+
+2026-11-28 (America/Los_Angeles), Node 26.13.1, emit B, on this container
+(4-core Intel Xeon at 2.1 GHz), at `e9b5f88e03` (H3d measure commit on
+H3c). Programs default-link Any's `withHeap`, String's heap path, and the
+release arena; `debug` / `checkedKind` take the counted arena. Median of
+batches as the runner does. Compared to
+[records + length binders](#after-records--length-binders) under B at
+`5594e2c164` (the revision that introduced those rows): `shortOps`
+3.56 ms → 840 µs (~4×), `repeat` 1.16 ms → 743 µs (~1.6×). Both make
+**no L0 calls** during the program (were 10,000 / 10,984). The heap
+wins; no card to keep it off by default.
+
+`longArray` is new in H3d (`e9b5f88e03`), so it has no prior row on H3c.
+Its before number is that same program run on the short-only path: H3c
+tip `244d2b5606` (emit B, no IR heap) with `longArray` staged from
+`e9b5f88e03` for the measure only (not committed on H3c): NaNVM 348.3 µs,
+counting 1.09 ms, 3,480 L0 calls (`drop_ref` 1,159, `dup_ref` 771,
+`item` 386, `find` 322, `length` 194). After H3d at `e9b5f88e03`: 296.5 µs
+/ 982.2 µs / 2,766 L0 (~1.2× on NaNVM). The heap wins on it too; still no
+card.
+
+| Program | JavaScript | Typed IR as WASM | IR on NaNVM's `.wasm` | IR on the counting host | NaNVM / JavaScript | Counting / NaNVM |
+| --- | --- | --- | --- | --- | --- | --- |
+| `sumTo` | 25.2 µs | 5.0 µs | 22.6 µs | 25.6 µs | 1× | 1.1× |
+| `sumToAny` | 25.6 µs | | 157.6 µs | 155.5 µs | 6× | 1.0× |
+| `fib` | 314 ns | 46 ns | 215 ns | 574 ns | 1× | 2.7× |
+| `readFields` | 25.2 µs | | 4.53 ms | 30.46 ms | 180× | 6.7× |
+| `callMany` | 2.6 µs | | 1.30 ms | 3.32 ms | 507× | 2.6× |
+| `shortOps` | 28.9 µs | | 839.8 µs | 872.9 µs | 29× | 1.0× |
+| `repeat` | 3.8 µs | | 742.5 µs | 1.66 ms | 197× | 2.2× |
+| `longArray` | 3.1 µs | | 296.5 µs | 982.2 µs | 95× | 3.3× |
+| `bigSum` | 7.7 µs | | 1.89 ms | 7.36 ms | 247× | 3.9× |
+
+| Program | L0 calls | Most called |
+| --- | --- | --- |
+| `shortOps` | 0 | |
+| `repeat` | 0 | |
+| `longArray` | 2,766 | `drop_ref` 834, `dup_ref` 448, `item` 386, `find` 322, `length` 194 |
+
+`longArray` still pays container / Ref traffic when long IR strings cross
+into an array (choice 1's copies). H3e locks what these rows change into
+[long-strings.md](./long-strings.md), [heap.md](./heap.md) and
+[`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md); a rope stays
+optional and only if a later wall asks for it.
+
 ## Setup
 
 - A cloud container: 4 cores of an Intel Xeon at 2.1 GHz, Node 26.13.1.
@@ -90,7 +138,10 @@ lowering takes today:
 
 `n` is 10,000 unless the table says otherwise.
 
-## Times
+## Earlier times
+
+The runs before H3d, oldest first.
+[After H3d](#after-h3d-linked-ir-heap) above is the current one.
 
 After the three levers:
 
@@ -295,51 +346,24 @@ Full suite under emit B:
 variant C (S5+) stay the larger string levers — until H3d links the IR
 heap ([After H3d](#after-h3d-linked-ir-heap)).
 
-### After H3d (linked IR heap)
+### After the inline reference kind (D1)
 
-2026-11-28 (America/Los_Angeles), Node 26.13.1, emit B, on this container
-(4-core Intel Xeon at 2.1 GHz), at `e9b5f88e03` (H3d measure commit on
-H3c). Programs default-link Any's `withHeap`, String's heap path, and the
-release arena; `debug` / `checkedKind` take the counted arena. Median of
-batches as the runner does. Compared to
-[records + length binders](#after-records--length-binders) under B at
-`5594e2c164` (the revision that introduced those rows): `shortOps`
-3.56 ms → 840 µs (~4×), `repeat` 1.16 ms → 743 µs (~1.6×). Both make
-**no L0 calls** during the program (were 10,000 / 10,984). The heap
-wins; no card to keep it off by default.
+2026-11-26, Node 26.13.1, emit B, one run each on this container, on
+top of #4142 (before #4128, which splits `shortOps` and `repeat`'s loop
+state too).
+Any's `kind` of a reference reads its `tttt` bits in place of calling
+NaNVM's `kind_ref`; `checkedKind` keeps the call for a debug build.
 
-`longArray` is new in H3d (`e9b5f88e03`), so it has no prior row on H3c.
-Its before number is that same program run on the short-only path: H3c
-tip `244d2b5606` (emit B, no IR heap) with `longArray` staged from
-`e9b5f88e03` for the measure only (not committed on H3c): NaNVM 348.3 µs,
-counting 1.09 ms, 3,480 L0 calls (`drop_ref` 1,159, `dup_ref` 771,
-`item` 386, `find` 322, `length` 194). After H3d at `e9b5f88e03`: 296.5 µs
-/ 982.2 µs / 2,766 L0 (~1.2× on NaNVM). The heap wins on it too; still no
-card.
+| Program | IR on NaNVM's `.wasm`, before | after | L0 calls, before | after |
+| --- | --- | --- | --- | --- |
+| `readFields` | 9.60 ms | 7.36 ms | 100,000 | 40,000 |
+| `callMany` | 1.90 ms | 1.68 ms | 14,000 | 10,000 |
+| `shortOps` | 35.20 ms | 33.64 ms | 310,025 | 190,016 |
+| `repeat` | 3.77 ms | 3.27 ms | 34,002 | 19,004 |
+| `bigSum` | 5.00 ms | 2.62 ms | 77,028 | 27,010 |
 
-| Program | JavaScript | Typed IR as WASM | IR on NaNVM's `.wasm` | IR on the counting host | NaNVM / JavaScript | Counting / NaNVM |
-| --- | --- | --- | --- | --- | --- | --- |
-| `sumTo` | 25.2 µs | 5.0 µs | 22.6 µs | 25.6 µs | 1× | 1.1× |
-| `sumToAny` | 25.6 µs | | 157.6 µs | 155.5 µs | 6× | 1.0× |
-| `fib` | 314 ns | 46 ns | 215 ns | 574 ns | 1× | 2.7× |
-| `readFields` | 25.2 µs | | 4.53 ms | 30.46 ms | 180× | 6.7× |
-| `callMany` | 2.6 µs | | 1.30 ms | 3.32 ms | 507× | 2.6× |
-| `shortOps` | 28.9 µs | | 839.8 µs | 872.9 µs | 29× | 1.0× |
-| `repeat` | 3.8 µs | | 742.5 µs | 1.66 ms | 197× | 2.2× |
-| `longArray` | 3.1 µs | | 296.5 µs | 982.2 µs | 95× | 3.3× |
-| `bigSum` | 7.7 µs | | 1.89 ms | 7.36 ms | 247× | 3.9× |
-
-| Program | L0 calls | Most called |
-| --- | --- | --- |
-| `shortOps` | 0 | |
-| `repeat` | 0 | |
-| `longArray` | 2,766 | `drop_ref` 834, `dup_ref` 448, `item` 386, `find` 322, `length` 194 |
-
-`longArray` still pays container / Ref traffic when long IR strings cross
-into an array (choice 1's copies). H3e locks what these rows change into
-[long-strings.md](./long-strings.md), [heap.md](./heap.md) and
-[`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md); a rope stays
-optional and only if a later wall asks for it.
+The numeric programs make no L0 calls either way; their times moved
+only by noise.
 
 ## Where the time goes (historical: before linkAny)
 
@@ -557,22 +581,3 @@ node --cpu-prof doc/sasha-gil/ir/benchmark.run.mjs nanvm shortOps B   # a profil
 
 The files are prototypes, not part of the build, and each `.mjs` starts
 with `// @ts-nocheck`, as the folder's other companions do.
-
-### After the inline reference kind (D1)
-
-2026-11-26, Node 26.13.1, emit B, one run each on this container, on
-top of #4142 (before #4128, which splits `shortOps` and `repeat`'s loop
-state too).
-Any's `kind` of a reference reads its `tttt` bits in place of calling
-NaNVM's `kind_ref`; `checkedKind` keeps the call for a debug build.
-
-| Program | IR on NaNVM's `.wasm`, before | after | L0 calls, before | after |
-| --- | --- | --- | --- | --- |
-| `readFields` | 9.60 ms | 7.36 ms | 100,000 | 40,000 |
-| `callMany` | 1.90 ms | 1.68 ms | 14,000 | 10,000 |
-| `shortOps` | 35.20 ms | 33.64 ms | 310,025 | 190,016 |
-| `repeat` | 3.77 ms | 3.27 ms | 34,002 | 19,004 |
-| `bigSum` | 5.00 ms | 2.62 ms | 77,028 | 27,010 |
-
-The numeric programs make no L0 calls either way; their times moved
-only by noise.
