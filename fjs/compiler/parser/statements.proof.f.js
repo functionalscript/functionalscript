@@ -18,7 +18,7 @@ import { parseFromTokens } from './module.f.js'
 import { expectModule, expectRefused, stringifyModule, tokenizeString } from './proof.f.js'
 import { unresolved } from '../edag/module.f.js'
 import { analysis } from '../../edag/analysis/module.f.js'
-import { memo } from '../../edag/memo/module.f.js'
+import { memo } from '../../edag/host/memo/module.f.js'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 
 /** A module's AST, which the source must be accepted to have. @type {(source: string) => import('./types.ts').ResolvedModule} */
@@ -110,10 +110,10 @@ export const proof = {
     // The call is evaluated, its value discarded, and its failure the
     // module's or the function's, as JavaScript's is.
     evaluated: () => {
-        assertStructurallySame(run(`${f} f(1); export default 2;`), ['ok', ['{}', [[':', 'default', 2]]]])
+        assertStructurallySame(run(`${f} f(1); export default 2;`), ['ok', { default: 2 }])
         assertEq(run(`${f} f(0, 'boom'); export default 2;`)[0], 'error')
         assertEq(run(`${f} const g = (...a) => { f(a[0], 'no'); return 3; }; export default g(0);`)[0], 'error')
-        assertStructurallySame(run(`${f} const g = (...a) => { f(a[0], 'no'); return 3; }; export default g(1);`), ['ok', ['{}', [[':', 'default', 3]]]])
+        assertStructurallySame(run(`${f} const g = (...a) => { f(a[0], 'no'); return 3; }; export default g(1);`), ['ok', { default: 3 }])
     },
     // A syntax error the grammar finds is reported ahead of a semantic one,
     // wherever each sits.
