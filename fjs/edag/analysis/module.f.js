@@ -44,7 +44,7 @@
  * stands, so that the text keeps the sharing the graph has and adds none
  * (but for a pure node no one block holds, which it writes in each block);
  * and the one the compiler evaluates a module and every invoked body by
- * ([`../memo`](../memo/module.f.js)), so that a function value holds its
+ * ([`../memo`](../host/memo/module.f.js)), so that a function value holds its
  * body as the graph has it, and its text is the writer's.
  *
  * **Sharing decides how many times, never when.** An edge from a lazy
@@ -68,7 +68,7 @@
  *
  * @module
  *
- * @import { Arg, Exp, ExpOp, Frame, Index, Items, ItemsOver, Op0, Op1, Op2, Op3, Op12, Primitive, Properties, StepOver, TagMap } from '../types.ts'
+ * @import { Arg, Exp, ExpOp, Frame, Index, Items, ItemsOver, Logical, Op0, Op1, Op2, Op3, Op12, Primitive, Properties, StepOver, TagMap } from '../types.ts'
  * @import { OptionLambda, OptionPropertyLambda, PropertyLambda } from '../types.ts'
  * @import { Analysis, IndexOperand, ItemOperand, Node, Operand, PropertyOperand, Ref, Step } from './types.ts'
  * @import { _Entry, _Exps, _Handler, _Handlers, _Scope, _State } from './private.ts'
@@ -243,11 +243,11 @@ const o12 = walk => scope => (state, e) => {
     return [u, [tag, x, y]]
 }
 
-/** Both operands, the lazy ones included: an edge is an edge. @type {_Handler<Op2, Node>} */
+/** Both operands, the lazy ones included: an edge is an edge. @type {_Handler<Op2 | Logical, Node>} */
 const o2 = walk => scope => (state, [tag, a, b]) => {
     const [t, x] = walk(scope)(state, a)
     const [u, y] = walk(scope)(t, b)
-    return [u, [tag, x, y]]
+    return [u, /** @type {Node} */ ([tag, x, y])]
 }
 
 /** @type {_Handler<Op3, Node>} */
@@ -325,6 +325,9 @@ const handlers = {
     '>>': o2,
     '>>>': o2,
     '?:': o3,
+    '&&': o2,
+    '||': o2,
+    '??': o2,
     tryFold: walk => scope => (state, [tag, step, complete, source, initial]) => {
         const edge = walk(scope)
         const [afterStep, f] = edge(state, step)

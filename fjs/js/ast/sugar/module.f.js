@@ -8,6 +8,7 @@
  * @import { BindingEvent, BindingId, BindingScope, Block, Function as FastFunction, Loop, Operator, Statement, Value } from '../types.ts'
  * @import { Result } from '../../../types/result/types.ts'
  * @import { ResolvedModule } from '../../../compiler/parser/types.ts'
+ * @import { LogicalId } from '../../../edag/types.ts'
  * @import { ExpansionPlan, SourceBlock, SourceExit, SourceForOf, SourceFunction, SourceLoop, SourceOperator, SourceStatement, SourceSwitch, SourceValue } from './source.ts'
  * @import { Module } from './types.ts'
  * @import { Task } from '../task/types.ts'
@@ -16,10 +17,9 @@
 
 import { error, ok, unwrap } from '../../../types/result/module.f.js'
 import { assert, assertNotNullish } from '../../../asserts/module.f.js'
-import { mapOperator, operatorOperands } from '../module.f.js'
+import { mapOperator, nullishTest, operatorOperands } from '../module.f.js'
 import { foldNodes, hasLoopTransfer } from '../control/module.f.js'
 import { returnedBlock, hasRetainedReturn } from './completion/module.f.js'
-import { logicalCondition, logicalValue } from './logical/module.f.js'
 import { _exposeOperands } from '../returns/module.f.js'
 import { bind, call, done, run } from '../task/module.f.js'
 import { after } from '../unique/module.f.js'
@@ -227,6 +227,25 @@ const conditionalValue = (test, then, otherwise, context, next) => {
         normal: then.normal || otherwise.normal, next: next + 1 + sources.length }
 }
 
+/**
+ * A logical operator whose right operand leaves no changed source binding
+ * and no statement behind is the operator itself, its right operand lazy. One
+ * that does needs both versions joined, so the left value is named and the
+ * operator is the conditional it selects with: `&&` takes the right operand
+ * where the left is truthy, `||` where it is not, `??` where it is nullish.
+ * @type {(tag: LogicalId, left: _Evaluated, right: _Evaluated, context: Context) => _Evaluated}
+ */
+const logicalState = (tag, left, right, context) => {
+    if (right.normal && right.statements.length === 0 && changedSources(left.environment, right.environment, context).length === 0) {
+        return { ...left, value: [tag, left.value, right.value], next: right.next }
+    }
+    const id = right.next
+    const value = reference(id)
+    const prefix = { ...left, statements: [...left.statements, /** @type {Statement} */ (['define', id, left.value, 'required'])], value: tag === '??' ? nullishTest(value) : value }
+    const same = unchangedValue(value, left.environment, id + 1)
+    return tag === '||' ? conditionalValue(prefix, same, right, context, id + 1) : conditionalValue(prefix, right, same, context, id + 1)
+}
+
 /** Source expressions thread changed immutable versions through their evaluation regions. @type {(stateTask: _StateTask) => (environment: Environment, context: Context, next: number) => (source: SourceValue) => _Evaluated} */
 const normalizedStateWith = stateTask => (environment, context, next) => source => run(stateTask(source, environment, context, next))
 
@@ -417,11 +436,6 @@ const normalizedValueWith = (normalizedBlock, stateTask) => (environment, contex
             const found = leafWith(normalizedBlock, stateTask)(environment, context, work.value, count)
             if (found !== null) { results = { value: found.value, rest: results }; count = found.next; work = work.rest; continue }
             const source = /** @type {SourceOperator<SourceValue>} */ (work.value)
-            if (source[0] === '&&' || source[0] === '||' || source[0] === '??') {
-                const operands = [source[1], source[2]]
-                work = operands.reduceRight((rest, value) => ({ kind: 'expand', value, rest }), /** @type {Work} */ ({ kind: 'logical', tag: source[0], operands, rest: work.rest }))
-                continue
-            }
             const operator = source[0] === ',' ? /** @type {Operator<SourceValue>} */ ([',', commaValues(source[1])]) : /** @type {Operator<SourceValue>} */ (source)
             const operands = operatorOperands(operator)
             work = operands.reduceRight((rest, value) => ({ kind: 'expand', value, rest }), /** @type {Work} */ ({ kind: 'operator', value: operator, operands, rest: work.rest }))
@@ -436,8 +450,7 @@ const normalizedValueWith = (normalizedBlock, stateTask) => (environment, contex
             remaining = result.rest
         }
         const completed = values
-        // one for a logical operator's left operand, named or not
-        results = { value: work.kind === 'logical' ? logicalValue(work.tag, completed[0], completed[1], count) : mapOperator((_, index) => completed[Number(index)])(work.value), rest: remaining }
+        results = { value: mapOperator((_, index) => completed[Number(index)])(work.value), rest: remaining }
         count = count + 1
         work = work.rest
     }
@@ -603,15 +616,8 @@ const stateTaskWith = normalizedBlock => (source, environment, context, next) =>
                 return bind(stateTask(source[2], left.environment, context, left.next), a =>
                     bind(stateTask(source[3], left.environment, context, a.next), b => done(conditionalValue(left, a, b, context, b.next))))
             }
-            const id = left.next
-            const value = reference(id)
-            const prefix = { ...left, statements: [...left.statements, /** @type {Statement} */ (['define', id, left.value, 'required'])], value }
-            return bind(stateTask(source[2], left.environment, context, left.next + 1), right => {
-                const same = unchangedValue(value, left.environment, right.next)
-                if (source[0] === '&&') { return done(conditionalValue(prefix, right, same, context, right.next)) }
-                if (source[0] === '||') { return done(conditionalValue(prefix, same, right, context, right.next)) }
-                return done(conditionalValue({ ...prefix, value: ['?:', ['===', value, null], true, ['===', value, undefined]] }, right, same, context, right.next))
-            })
+            const tag = /** @type {LogicalId} */ (source[0])
+            return bind(stateTask(source[2], left.environment, context, left.next), right => done(logicalState(tag, left, right, context)))
         })
     }
     return sequencedOperatorWith(stateTask)(/** @type {Operator<SourceValue>} */ (source), environment, context, next)
@@ -627,9 +633,8 @@ const caseCondition = (discriminant, labels, value, next) => {
         const [label, made] = value(labels[Number(index)], count)
         /** @type {Value} */
         const test = ['===', reference(discriminant), label]
-        // one for the left operand of each `||`, named or not
-        condition = index === 0 ? test : logicalValue('||', condition, test, made)
-        count = made + 1
+        condition = index === 0 ? test : ['||', condition, test]
+        count = made
     }
     return [condition, count]
 }
@@ -997,10 +1002,11 @@ const normalizedBlock = (source, environment, context, next, retained = []) => {
             assert(context.bindings.some(fact => fact.id === id && fact.isMutable), 'compound write without complete source analysis')
             const current = lookup(inner, id)
             const right = normalizedStateWith(stateTask)(inner, context, count)(operand)
-            if (tag !== '&&' && tag !== '||' && tag !== '??') {
+            const lazy = tag === '&&' || tag === '||' || tag === '??'
+            if (!lazy || right.normal && right.statements.length === 0 && changedSources(inner, right.environment, context).length === 0) {
                 statements = [...statements, ...right.statements]
                 if (!right.normal) { return { block: pruneAliases({ statements, exit: ['yield', []] }, []), environment: right.environment, normal: false, hasLoopExit, hasFunctionExit, next: right.next } }
-                const made = establish(right.environment, id, [tag, current, right.value], false, right.next)
+                const made = establish(right.environment, id, /** @type {Value} */ ([tag, current, right.value]), false, right.next)
                 inner = made.environment
                 statements = [...statements, ...made.statements]
                 count = made.next
@@ -1010,7 +1016,7 @@ const normalizedBlock = (source, environment, context, next, retained = []) => {
             const selected = made === null ? right : { ...right, statements: [...right.statements, ...made.statements],
                 environment: made.environment, value: lookup(made.environment, id), next: made.next }
             const skipped = unchangedValue(current, inner, selected.next)
-            const test = unchangedValue(logicalCondition(tag, current), inner, selected.next)
+            const test = unchangedValue(tag === '??' ? nullishTest(current) : current, inner, selected.next)
             const joined = conditionalValue(test, tag === '||' ? skipped : selected, tag === '||' ? selected : skipped, context, selected.next)
             statements = [...statements, ...joined.statements]
             inner = joined.environment

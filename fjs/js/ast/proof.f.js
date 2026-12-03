@@ -1,12 +1,16 @@
 /**
  * Resolved write/capture facts and operand mappings preserve identity and metadata.
  *
- * @import { BindingScope, Entry, Operator, Step, Value } from './types.ts'
+ * @import { Block, BindingScope, Entry, Operator, Step, Value } from './types.ts'
+ * @import { LogicalId } from '../../edag/types.ts'
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { analyzeBindings, isSpread, mapOperator, operatorOperands, unskipped } from './module.f.js'
+import { analyzeBindings, isSpread, logicalChoice, mapOperator, nullishTest, operatorOperands, unskipped } from './module.f.js'
 import { generate } from '../../types/array/module.f.js'
+
+/** @type {(value: Value) => Block} */
+const yielded = value => ({ statements: [], exit: ['yield', [value]] })
 
 export const proof = {
     bigintOperands: () => {
@@ -130,6 +134,9 @@ export const proof = {
             [['array', [1, ['...', 2]]], ['array', [11, ['...', 12]]], [1, 2]],
             [['object', [[':', 1, 2], ['...', 3], [':', 4, 5]]], ['object', [[':', 11, 12], ['...', 13], [':', 14, 15]]], [1, 2, 3, 4, 5]],
             [[',', [1, 2]], [',', [11, 12]], [1, 2]],
+            [['&&', 1, 2], ['&&', 11, 12], [1, 2]],
+            [['||', 1, 2], ['||', 11, 12], [1, 2]],
+            [['??', 1, 2], ['??', 11, 12], [1, 2]],
             [['()', 1, [2, ['...', 3]]], ['()', 11, [12, ['...', 13]]], [1, 2, 3]],
             [['.', 1, 'x'], ['.', 11, 'x'], [1]],
             [['memberPresent', 1, 'x'], ['memberPresent', 11, 'x'], [1]],
@@ -190,5 +197,21 @@ export const proof = {
             assertEq(operand[1], index)
         }
         assertStructurallySame(mapOperator(value => value)(['object', []]), ['object', []])
+    },
+    // Each operator selects the right operand where its left value does not
+    // decide the result, and otherwise answers that value itself.
+    logicalChoice: () => {
+        /** @type {Value} */
+        const left = ['()', ['ref', 0], []]
+        /** @type {Value} */
+        const t = ['ref', 7]
+        /** @type {readonly (readonly [LogicalId, Value, Value, Value])[]} */
+        const cases = [['&&', t, 1, t], ['||', t, t, 1], ['??', nullishTest(t), 1, t]]
+        for (const [tag, test, then, otherwise] of cases) {
+            assertStructurallySame(logicalChoice(tag, left, 1, 7), {
+                statements: [['define', 7, left, 'required']],
+                exit: ['yield', [['if', test, yielded(then), yielded(otherwise)]]],
+            })
+        }
     },
 }

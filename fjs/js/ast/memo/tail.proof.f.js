@@ -6,8 +6,8 @@
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { identityAnalysis } from '../../../edag/analysis/module.f.js'
 import { fromFast } from '../../../edag/from_fast/module.f.js'
-import { memo } from '../../../edag/memo/module.f.js'
-import { toData } from '../../../edag/value/to_unknown/module.f.js'
+import { memo } from '../../../edag/host/memo/module.f.js'
+import { toData } from '../../../edag/host/module.f.js'
 import { normalizeLazyReturns, normalizeMemo } from './module.f.js'
 
 const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
@@ -46,7 +46,7 @@ const source = (initializer, prefix = []) => ({ target: owner, parameters: [n, a
 const normalize = fn => ({ ...fn, body: normalizeMemo(fn.body, [], fn.target, fn.self) })
 /** @type {(fn: FastFunction) => FastFunction} */
 const normalizeReturns = fn => ({ ...fn, body: normalizeLazyReturns(fn.body, fn.target, fn.self) })
-/** @type {(fn: FastFunction, args: readonly Item<Value>[]) => import('../../../edag/value/control/types.ts').ValueResult} */
+/** @type {(fn: FastFunction, args: readonly Item<Value>[]) => import('../../../edag/host/call/types.ts').ValueResult} */
 const evaluate = (fn, args) => memo(assertOk(identityAnalysis(fromFast(body(['yield', [['()', ['function', fn], args]]])))))({ args: [] })
 /** @type {(fn: FastFunction, args: readonly Item<Value>[]) => unknown} */
 const data = (fn, args) => assertOk(toData(assertOk(evaluate(fn, args))))

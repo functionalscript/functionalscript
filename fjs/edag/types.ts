@@ -47,6 +47,8 @@ import type {
     op2Id,
     op3,
     op3Id,
+    logical,
+    logicalId,
     optionCall,
     optionDot,
     optionLambda,
@@ -72,6 +74,7 @@ export type Exp =
     | OptionCall
     | Comma
     | Op3
+    | Logical
     | Op12
     | Op2
     | Op1
@@ -319,6 +322,15 @@ export type Op3Id = '?:'
 
 export type Op3 = readonly[Op3Id, Exp, Exp, Exp]
 
+// LogicalIds — `&&`, `||` and `??`: the left operand is established, the
+// right one only where the left decides nothing. A kind of its own, not
+// `Op2Id`, whose operands are both established. See `logical` in
+// `module.f.js`.
+
+export type LogicalId = '&&' | '||' | '??'
+
+export type Logical = readonly[LogicalId, Exp, Exp]
+
 // Instance check — one operand and a constructor *name*, which is no
 // operand: `Over` keeps it as the literal it is. See `instanceOf` in
 // `module.f.js`.
@@ -338,7 +350,7 @@ export type TryFold = readonly['tryFold', Exp, Exp, Exp, Exp]
 export type MemberPresent = readonly ['memberPresent', Exp, Index]
 
 /** The operator ids at every arity: the tag of an operator node. */
-export type OpId = Op1Id | Op2Id | Op12Id | Op3Id | InstanceOf[0] | In[0]
+export type OpId = Op1Id | Op2Id | Op12Id | Op3Id | LogicalId | InstanceOf[0] | In[0]
 
 // Operation nodes by tag
 
@@ -359,7 +371,7 @@ type Get0<T extends ExpOp, K extends ExpOp[0]> =
  * correlated-union workaround (microsoft/TypeScript#47109). Indexing a
  * table with a non-generic union key still yields the uncallable union, so
  * dispatch must go through such a `K`; `operation` in
- * [`operations`](./operations/module.f.js) and the walk in
+ * [`operations`](./host/operations/module.f.js) and the walk in
  * [`analysis`](./analysis/module.f.js) both do.
  */
 export type TagMap = { readonly[K in ExpOp[0]]: Get0<ExpOp, K> }
@@ -373,6 +385,8 @@ type _NotIsOp1 = Assert<Equal<TagMap['!'], Op1>>
 type _PlusIsOp12 = Assert<Equal<TagMap['+'], Op12>>
 type _MinusIsOp12 = Assert<Equal<TagMap['-'], Op12>>
 type _ConditionalIsOp3 = Assert<Equal<TagMap['?:'], Op3>>
+type _AndIsLogical = Assert<Equal<TagMap['&&'], Logical>>
+type _NullishIsLogical = Assert<Equal<TagMap['??'], Logical>>
 type _InstanceofIsInstanceOf = Assert<Equal<TagMap['instanceof'], InstanceOf>>
 type _InstanceofIsOpId = Assert<Equal<Extract<OpId, 'instanceof'>, 'instanceof'>>
 type _InIsIn = Assert<Equal<TagMap['in'], In>>
@@ -504,3 +518,5 @@ type _Op12Id = Assert<Check<Op12Id, typeof op12Id>>
 type _Op12 = Assert<Check<Op12, typeof op12>>
 type _Op3Id = Assert<Check<Op3Id, typeof op3Id>>
 type _Op3 = Assert<Check<Op3, typeof op3>>
+type _LogicalId = Assert<Check<LogicalId, typeof logicalId>>
+type _Logical = Assert<Check<Logical, typeof logical>>

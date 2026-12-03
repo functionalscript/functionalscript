@@ -45,7 +45,7 @@ import { demo, run as runDemo } from './demo.f.js'
 import { htmlToString } from '../media/html/module.f.js'
 import { runPure } from '../effects/module.f.js'
 import {
-    exp, fromValue, isStatic, mapItems, mapSteps, op0Id, op1Id, op12Id, op2Id, op3Id,
+    exp, fromValue, isStatic, logicalId, mapItems, mapSteps, op0Id, op1Id, op12Id, op2Id, op3Id,
     helperIds, helperLength, helpers, intrinsicIds, intrinsics, isFunctionNode, isHelper, isIntrinsic,
     noStatic, optionLambda, optionPropertyLambda, propertyLambda, staticIds, staticPath, staticText, stepOperands,
 } from './module.f.js'
@@ -78,6 +78,9 @@ const vOp2Id = value => validate(op2Id)(value)
 
 /** @type {ValidateE} */
 const vOp12Id = value => validate(op12Id)(value)
+
+/** @type {ValidateE} */
+const vLogicalId = value => validate(logicalId)(value)
 
 /** @type {ValidateE} */
 const vOp3Id = value => validate(op3Id)(value)
@@ -749,12 +752,27 @@ export const proof = {
             assertEq(entry({ length: 3 }, 'length'), 3)
         },
     },
-    formerLogicalTags: () => {
-        for (const tag of ['&&', '||', '??']) {
-            assertNoMatch(vOp2Id(tag))
-            assertNoMatch(v([tag, 1, 2]))
-            assertNoMatch(v(['[]', [[tag, 1, 2]]]))
-        }
+    // The lazy binary operators are a node class of their own: admitted
+    // as an expression, nested in one, and as its operands, and no member
+    // of the eager `op2Id`.
+    logical: {
+        ok: () => {
+            for (const tag of ['&&', '||', '??']) {
+                assertOk(vLogicalId(tag))
+                assertNoMatch(vOp2Id(tag))
+                assertOk(v([tag, 1, 2]))
+                assertOk(v(['[]', [[tag, 1, 2]]]))
+                assertOk(v([tag, [tag, 1, 2], ['?:', 1, 2, 3]]))
+            }
+        },
+        missingTailIsError: () => {
+            assertNoMatch(v(['&&', 1]))
+            assertNoMatch(v(['||']))
+        },
+        unknownIdIsRejected: () => {
+            assertNoMatch(vLogicalId('?:'))
+            assertNoMatch(vLogicalId('|'))
+        },
     },
     op2: {
         ok: () => {

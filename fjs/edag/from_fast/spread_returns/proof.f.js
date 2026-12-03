@@ -3,7 +3,7 @@
  *
  * @import { BindingId, Function as FastFunction, Loop, Value } from '../../../js/ast/types.ts'
  * @import { Exp } from '../../types.ts'
- * @import { Runtime } from '../../value/types.ts'
+ * @import { Object as Runtime } from '../../host/types.ts'
  */
 
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
@@ -112,7 +112,7 @@ export const proof = /** @type {const} */ ({
     runtimePresencePrecedesSpreadControl: () => {
         assertEq(failure(calledFunction(requiredFunction(['.', 'abc', 'slice', ['|()', [['...', escape()]]]])), throwingRuntime), 'lookup')
         assertEq(failure(calledFunction(requiredFunction(['.', 'abc', 'slice', ['|?.()', [['...', escape()]]]])), throwingRuntime), 'lookup')
-        for (const runtime of /** @type {readonly (Runtime | undefined)[]} */ ([undefined, ['{}', []], runtimeReturning(['undefined'])])) {
+        for (const runtime of /** @type {readonly (Runtime | undefined)[]} */ ([undefined, {}, runtimeReturning(['undefined'])])) {
             assertEq(evaluate(calledFunction(requiredFunction(['.', 'abc', 'startsWith', ['|?.()', [['...', 0], escape()]]])), runtime), undefined)
             assertEq(evaluate(calledFunction(requiredFunction(['.', 'abc', 'startsWith', ['|()', [['...', ['array', []]], escape()]]])), runtime), 7)
         }

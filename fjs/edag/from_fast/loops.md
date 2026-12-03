@@ -189,16 +189,16 @@ Computed keys retain the existing `['Number', ['ref', binding]]` wrapper around
 the established number; a bare binding reference is not an `Index`/`Key`.
 
 One shared resolver derived from
-[`operations.property`](../operations/module.f.js) serves the existing call
+[`operations.property`](../host/operations/module.f.js) serves the existing call
 and the query:
 
-1. Perform [`read`](../value/property/module.f.js) first and propagate its
+1. Perform [`read`](../host/property/module.f.js) first and propagate its
    failure, including nullish-receiver and static-function `length` failures.
    The operation spells the already-converted string/number key with `String`.
 2. Retain exact stored-object own-property presence, even for a stored undefined
    value. An own field suppresses native/runtime fallback.
 3. With no stored own field and an admitted built-in name, use the existing
-   [`hasMethod`](../value/method/module.f.js) guard. Otherwise answer whether
+   [`hasMethod`](../host/method/module.f.js) guard. Otherwise answer whether
    the read value is nonnullish. Reuse the current method inventory.
 
 | Resolved case | Query outcome |
@@ -357,8 +357,8 @@ names the exact EDAG → FAST → EDAG domain: canonical binding reads, captures
 required anchors and supported invocation roots. Other supported inputs retain
 semantics and explicit sharing under their documented normalization, then
 stabilize on repeated conversion. Removing a helper wrapper does not itself
-promise the old graph identity. The short-circuit schema migration has its own
-[graph compatibility policy](../README.md#source-logical-operators).
+promise the old graph identity. The logical operators have their own
+[graph compatibility note](../README.md#logical-operators).
 
 The construction proofs retain the delivered integration cases:
 

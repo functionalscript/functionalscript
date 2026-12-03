@@ -890,6 +890,11 @@ export const proof = {
             '',
         ].join('\n'))
         assertEq(why(fa, module([], ['?:', 's', 1, 2])), noString)
+        // a logical operator is the conditional it selects with, its left
+        // value named once; `??` tests it against `null`, a constant of Any
+        assertEq(ir(fa, module([], ['&&', ['ref', a], 1])), ['fn f(a: f64) -> f64 =', '    if a then 1.0 else a', '', 'export f', ''].join('\n'))
+        assertEq(ir(fa, module([], ['||', ['ref', a], 1])), ['fn f(a: f64) -> f64 =', '    if a then a else 1.0', '', 'export f', ''].join('\n'))
+        assertEq(why(fa, module([], ['??', ['ref', a], 1])), 'f: null is a constant of Any, which a module lowered without the runtime does not import')
         assertEq(why(fa, module([], ['if', true, blk([], ['return', target, 's']), yields(1)])), noString)
         assertEq(why(fa, module([['define', x, 1, 'lazy']], ['ref', x])), 'f: a lazy definition is not in this slice')
         assertEq(why(fa, module([['if', [], true, yields(1), yields(1)]], 1)), 'f: a statement with 0 results is not in this slice')

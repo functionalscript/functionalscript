@@ -1,6 +1,6 @@
 /** @import { Exp } from '../../edag/types.ts' */
 
-import { vm } from '../../edag/amnesia/module.f.js'
+import { vm } from '../../edag/host/amnesia/module.f.js'
 import { assertError, assertOk, assert, assertEq, assertStructurallySame, assertNotNullish } from '../../asserts/module.f.js'
 import { _moduleExports } from '../../compiler/edag/module.f.js'
 import { allowedCalls } from '../prototype/module.f.js'
@@ -13,7 +13,7 @@ import edag from './gen.edag.js'
 import { identity } from '../../types/function/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 
-export const _representedRuntime = /** @type {import('../../edag/value/types.ts').Runtime} */ (assertOk(vm({ frame: [], args: [] })(['.', /** @type {Exp} */ (/** @type {unknown} */ (edag)), 'runtime'])))
+export const _representedRuntime = /** @type {import('../../edag/host/types.ts').Object} */ (assertOk(vm({ frame: [], args: [] })(['.', /** @type {Exp} */ (/** @type {unknown} */ (edag)), 'runtime'])))
 
 const { entries, values } = Object
 
@@ -177,7 +177,7 @@ export const proof = /** @type {const} */ ({
         const fail = /** @type {Exp} */ (['=>', 2, [], ['throw', 'step failed']])
         assertEq(assertError(evaluate(['tryFold', fail, complete, 'a', 0])), 'step failed')
         assertEq(assertOk(evaluate(['tryFold', fail, complete, '', 42])), 42)
-        assertStructurallySame(assertError(evaluate(['tryFold', fail, complete, null, 0])), ['undefined'])
+        assertEq(assertError(evaluate(['tryFold', fail, complete, null, 0])), undefined)
         assertEq(assertError(evaluate(['tryFold', fail, complete, ['throw', 'source failed'], ['throw', 'state failed']])), 'source failed')
         assertEq(assertError(vm(context)(['tryFold', sum, complete, '', 0])), 'no binding for the tryFold operator')
     },

@@ -1292,7 +1292,7 @@
       ],
       "steps": [
         {
-          "uses": "actions/setup-node@v7.1.0",
+          "uses": "actions/setup-node@v7.2.0",
           "with": {
             "package-manager-cache": "false",
             "node-version": "26.14.0"

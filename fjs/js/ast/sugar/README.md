@@ -200,16 +200,16 @@ share their established binding; primitive comparisons preserve `NaN` and the
 sign of zero. Required input definitions retain unused and lazy-only module
 loads. The resulting FAST contains no source assignment or mutable slot.
 
-Logical syntax remains in `SourceValue`, independently of the canonical
-operation vocabulary. [`logicalValue`](./logical/module.f.js) establishes a
-left operand once in an immutable binding in the original expression region,
-then selects the right operand or the established left value. An existing
-reference is reused. The right operand stays in its selected yielding arm;
-the normalization introduces no function boundary or eager outer temporary.
-Nullish selection compares against null and primitive undefined with nested
-conditionals. Switch label joins use this same lowering, so their graph is
-the graph of the equivalent written logical expression. Normalized FAST and
-canonical EDAG contain no logical or nullish operation tags.
+A logical operator stays an operator, its right operand lazy
+([logical operators](../../../edag/README.md#logical-operators)). Where the
+right operand writes a source binding or does not complete normally, the two
+outcomes need a join: the left operand is established once in an immutable
+binding in the original expression region, and the operator becomes the
+conditional it selects with, the right operand in its selected arm and the
+established left value in the other. Nullish selection compares against null
+and primitive undefined with nested conditionals. Switch labels join their
+tests with `||`, so their graph is the graph of the equivalent written
+logical expression.
 
 `tryNormalize(resolved, imports)` reports unsupported source constructs as a
 Result before producing FAST. `normalize` retains its strict convenience API

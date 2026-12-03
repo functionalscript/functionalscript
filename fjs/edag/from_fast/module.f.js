@@ -131,7 +131,7 @@ const sameCapture = (m, n) => m === n || (['arg', 'rest', 'frame', 'self'].inclu
 
 /** Positions whose anchors remain in their conditional region. @type {(operator: Operator<Value>, index: number) => boolean} */
 const isLazyOperand = (operator, index) => {
-    if (operator[0] === '?:' || operator[0] === '?.' || operator[0] === '?.()') { return index !== 0 }
+    if (['?:', '&&', '||', '??', '?.', '?.()'].includes(operator[0])) { return index !== 0 }
     if (operator[0] === '.') { return index >= (operator[2] instanceof Array ? 2 : 1) }
     return false
 }
@@ -187,7 +187,7 @@ const invokes = value => {
     if (value[0] === '()' || value[0] === '?.()' || value[0] === 'Boolean') { return true }
     if ((value[0] === '.' || value[0] === '?.' || value[0] === 'memberPresent') && value[2] instanceof Array) { return true }
     if (value[0] === 'object' && value[1].some(entry => entry[0] === ':' && typeof entry[1] !== 'string')) { return true }
-    if (value.length > 1 && !['array', 'object', '.', '?.', 'memberPresent', '?:', ',', '!', 'typeof', '===', '!==', 'instanceof', 'throw'].includes(value[0])
+    if (value.length > 1 && !['array', 'object', '.', '?.', 'memberPresent', '?:', '&&', '||', '??', ',', '!', 'typeof', '===', '!==', 'instanceof', 'throw'].includes(value[0])
         && operatorOperands(value).some(operand => operand instanceof Array)) { return true }
     /** @type {Step<Value> | undefined} */
     let next = (value[0] === '.' || value[0] === '?.') && value.length === 4 ? /** @type {import('../../js/ast/types.ts')._ContinuedAccess<Value>} */ (value)[3] : undefined
@@ -277,7 +277,7 @@ const summary = (node, parts, external) => {
         const end = prefixEnd(value)
         const demandEnd = prefixEnd(value, true)
         const numeric = ['+', '-', '*', '/', '%', '**', '~', '&', '|', '^', '<<', '>>', '>>>', '<', '<=', '>', '>=', 'Number', 'String'].includes(value[0]) && operatorOperands(value).every(operand => typeof operand === 'number')
-        const total = value.length === 1 || numeric || ['!', 'typeof', '===', '!==', 'instanceof', ',', '?:'].includes(value[0])
+        const total = value.length === 1 || numeric || ['!', 'typeof', '===', '!==', 'instanceof', ',', '?:', '&&', '||', '??'].includes(value[0])
             || value[0] === 'array' && value[1].every(item => !(item instanceof Array) || item[0] !== '...')
             || value[0] === 'object' && value[1].every(entry => entry[0] === ':' && typeof entry[1] === 'string')
         return { ...empty, references: eager.flatMap(part => part.references), prefix: prefixReads(parts.filter((_, index) => index < end && !isLazyOperand(value, index))), demand: prefixReads(parts.filter((_, index) => index < demandEnd && !isLazyOperand(value, index)), true), fails: !total || parts.some(part => part.fails), diverges: invokes(value) || parts.some(part => part.diverges) }
