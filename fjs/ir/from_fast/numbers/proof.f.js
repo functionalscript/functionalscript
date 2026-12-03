@@ -95,6 +95,7 @@ export const proof = {
         const term = assertOk(remainderRow([get('left'), get('right')]))
         assertEq(term[0], 'let')
     },
+    // A native row of two floats, refused for other operands, without the rows, or where an operand has no type.
     numberRow: () => {
         const scope = scopeOf(0, [['a', f64], ['b', f64c], ['i', u(8)]])
         const native = { ir: { ...scope.ir, imports: [...l0, /** @type {const} */ (['Native', rows])] } }
