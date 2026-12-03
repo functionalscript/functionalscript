@@ -11,7 +11,7 @@
  *
  * @import { Result } from '../../../types/result/types.ts'
  * @import { Primitive } from '../../../media/datajs/types.ts'
- * @import { Module, Param, Scope, Term, Type } from '../../types.ts'
+ * @import { Int, Module, Param, Scope, Term, Type } from '../../types.ts'
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
@@ -19,7 +19,7 @@ import { entry } from '../../../types/object/entry/module.f.js'
 import { error, ok, okList, unwrap } from '../../../types/result/module.f.js'
 import { typeOf } from '../../check/module.f.js'
 import { any, kinds, string } from '../../l0/module.f.js'
-import { bool, call, constant, div, eq, equal, f64, f64c, false_, field, fits, float, get, if_, int, let_, lit, make, match, mul, n, only, sub, terms, true_, trunc_sat, u } from '../../module.f.js'
+import { and, bool, call, constant, div, eq, equal, f64, f64c, false_, field, fits, float, get, if_, int, let_, lit, make, match, mul, n, only, shr, sub, terms, true_, trunc_sat, u } from '../../module.f.js'
 import { show } from '../../print/module.f.js'
 
 /** What the number paths read of the lowering's scope: the IR's scope and the depth that names the next local `#k`. @typedef {{ readonly ir: Scope, readonly depth: number }} Depth */
@@ -218,6 +218,38 @@ export const remainderRow = xs => ok(let_('#remainder.args', make([['a', xs[0]],
     const rest = sub(a, mul(float(trunc_sat(u(32), div(a, b))), b))
     return if_(if_(positiveWord(a), positiveWord(b), false_), rest, slow)
 }))
+
+/** The non-negative 32-bit integers, which JavaScript's `ToInt32` keeps as they are. */
+const word = int(0n, 0x7FFF_FFFFn)
+
+/** Whether a float holds an integer of `range` exactly. @type {(range: Int, x: Term) => Term} */
+const exactIn = (range, x) => eq(float(trunc_sat(range, x)), x)
+
+/**
+ * A bit operator of two floats, `>>` or `&`, as a native row `row` with a
+ * path of the IR's own: where the left operand is an integer in
+ * `[0, 2^31 - 1]` and the right one an integer of `count`, `ToInt32` keeps
+ * both as they are, and `op` of the IR, which takes unsigned integers,
+ * answers what JavaScript does. `>>` takes a count in `[0, 31]`, so its
+ * right shift needs no sign and no mask; `&` takes a second word. A `-0`
+ * passes the test as `0`, whose answer `+0` is JavaScript's too. NaN, a
+ * fraction, a negative operand and a larger one take the row.
+ *
+ * @type {(row: string, op: (a: Term, b: Term) => Term, count: Int) => (xs: readonly Term[]) => Result<Term, string>}
+ */
+const bitRow = (row, op, count) => xs => ok(let_(`#${row}.args`, make([['a', xs[0]], ['b', xs[1]]]), args => {
+    const a = field(args, 'a')
+    const b = field(args, 'b')
+    return if_(if_(exactIn(word, a), exactIn(count, b), false_),
+        float(op(trunc_sat(word, a), trunc_sat(count, b))),
+        call('Native', row, [a, b]))
+}))
+
+/** `>>` of two floats: the IR's `shr` of a word by a count in `[0, 31]`, the row `numberShiftRight` else. */
+export const shiftRightRow = bitRow('numberShiftRight', shr, int(0n, 31n))
+
+/** `&` of two floats: the IR's `and` of two words, the row `numberAnd` else. */
+export const andRow = bitRow('numberAnd', and, word)
 
 /** The operator of the IR of two operands, lowered in their order. @type {(f: (a: Term, b: Term) => Term) => (xs: readonly Term[]) => Result<Term, string>} */
 export const inOrder = f => xs => ok(f(xs[0], xs[1]))
