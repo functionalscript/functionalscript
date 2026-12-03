@@ -1046,17 +1046,19 @@ may later answer for functions with no hint).
 
 - **The checker refuses a hint it cannot keep**: a value that is no
   `inline` of `always` or `never`, an `always` function that reaches itself
-  through calls of `always` functions alone, and one read as a `code`
-  value.
+  through calls of `always` functions alone, one read as a `code` value,
+  and one that is the `kind` of a type the module defines, since the
+  emitter calls a `kind` in each `match` of the type.
 - **A call of an `always` function is its body**, bound to the arguments
   under a prefix of its own, `#i0.`, in a `block` only where the body has a
   `br return` or is narrower than the result. A borrowed argument already
   made is lent in place, so the lifetime pass writes no `dup` of it. An
   `always` function that the module does not export goes.
-- **Hooks are copied by the emitter.** A `kind`, `dup` or `drop` of a
-  defined type keeps its calls through the lifetime pass, which writes
-  more of them; `inlineHooks` copies a hook hinted `always` into each call
-  on the checked module before emit.
+- **Hooks are copied by the emitter.** A `dup` or `drop` of a defined
+  type keeps its calls through the lifetime pass, which writes more of
+  them; `inlineHooks` copies one hinted `always` into each call on the
+  checked module before emit. A `kind` stays a call: the checker refuses
+  `always` on it.
 - **What Any hints.** `isRef`, the scalars `to_f64`, `from_f64`,
   `to_bool`, `from_bool` and `same`, and the `drop` hook are hinted
   `always` (#4145, #4147, #4161); the scalars alone took `sumTo` down by
