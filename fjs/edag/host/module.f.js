@@ -10,7 +10,7 @@
  * entries is written as the write that made it, the fold over the empty
  * map, since the host's map cannot be enumerated.
  *
- * The answer is a value as the interpreters make one today: a function's
+ * In the answer a function's
  * body is the code it was made from, shared with every function made from
  * that code, and what analyses or writes it takes it through
  * [`ownBodies`](../value/function/module.f.js) first.

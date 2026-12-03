@@ -6,8 +6,8 @@
  * of no arguments that answers its {@link Description}, so `typeof` tells a
  * function from data, and the function's reference is its identity.
  *
- * No interpreter answers these yet. [`toEdag`](./module.f.js) writes one out
- * as the evaluated EDAG the linker and every output read.
+ * [`toEdag`](./module.f.js) writes one out as the evaluated EDAG the linker
+ * and every output read.
  *
  * @module
  */

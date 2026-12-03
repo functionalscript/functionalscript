@@ -312,7 +312,7 @@ renders every admitted body, while `tryFunctionText` checks separately supplied
 expressions. Represented conversion shares it without creating host wrappers;
 Rust output supplies its text to `IStaticFunction`. Proofs are in
 [`serializer`](../serializer/proof.f.js) (`functionText`),
-[`represented conversion`](../../edag/host/convert/proof.f.js) (`functions`,
+[`conversion`](../../edag/host/convert/proof.f.js) (`functions`,
 `completeFunctionText`), and [`Rust output`](../../edag/rust/proof.f.js).
 Ordinary runtime callables produced after EDAG reflection is erased retain the
 [host-text exception](../../edag/function-text.md#host-runtime-values).
