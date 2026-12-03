@@ -8,7 +8,7 @@
 
 import type { All, Mkdir, ReadWhole, Readdir, ResolveFileModule, Rm, Write, WriteBytes, WriteFile } from '../effects/node/types.ts'
 import type { Effect } from '../effects/types.ts'
-import type { Runtime } from '../edag/value/types.ts'
+import type { Object as HostObject } from '../edag/host/types.ts'
 import type { SourceError } from './transpiler/types.ts'
 import type { Marked } from '../text/marked/types.ts'
 import type { Result } from '../types/result/types.ts'
@@ -34,7 +34,7 @@ export type DemoState = {
  * source, pass a custom runtime or supply `undefined`. Graph outputs and
  * direct JSON inputs bypass the loader.
  */
-export type RuntimeLoad = Effect<ReadWhole | ResolveFileModule, Runtime | undefined, SourceError>
+export type RuntimeLoad = Effect<ReadWhole | ResolveFileModule, HostObject | undefined, SourceError>
 
 /** Render an input module, retaining separate source and output diagnostics. */
 export type _OutputWriter<T> = (path: string) => Effect<ReadWhole | ResolveFileModule, Result<T, string>, SourceError>
