@@ -16,14 +16,23 @@ import type { Exp, GroupMember } from '../types.ts'
 import type { EntryFunction, HasEntryFunction, Intrinsic, Static } from '../value/types.ts'
 import type { RefMap } from '../../types/ref_map/types.ts'
 
-export type Value = null | boolean | number | string | bigint | undefined | Values | Object | Function
+/** A primitive, the host's `undefined` included. */
+export type Primitive = null | boolean | number | string | bigint | undefined
+
+export type Value = Primitive | Values | Object | Function
 
 export type Values = readonly Value[]
 
 /** Own enumerable properties only; no operation reads through the prototype. */
 export type Object = { readonly [key in string]?: Value }
 
-/** A function value. Calling it answers what the function is, never the function's result. */
+/**
+ * A function value. Calling it answers what the function is, never the
+ * function's result. One function of the program is one host function:
+ * whatever makes these makes one for each static function by its name and
+ * one for each member of a group, however often either is read, so that
+ * `===` and a reference map compare functions as the language does.
+ */
 export type Function = () => Description
 
 /** A closure: its length, its frame of captured values and its unevaluated body. */
