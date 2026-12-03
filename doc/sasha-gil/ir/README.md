@@ -77,10 +77,11 @@ as long as they are git-based under that design branch.
 
 Slice 1 of the runtime-in-IR work and short strings S1–S4 are built
 ([runtime-in-ir.md](./runtime-in-ir.md), [short-strings.md](./short-strings.md)).
-The Heap's bump arenas are on `main` through H2d; H3a–H3b (Any
-`withHeap`, long IR strings) are on `main`; H3c–H3e are the open stack
-through notes; H4's design note is [h4.md](./h4.md) (choices taken
-2026-11-28; next coding step H4a).
+The Heap's bump arenas, H3a–H3e (Any `withHeap`, long IR strings, the
+crossing, the heap linked by default and its measure) and H4a (arena
+roots, `park`, and the host brackets, #4200, 2026-12-02) are on `main`.
+H4's design note is [h4.md](./h4.md) (choices taken 2026-11-28; next
+coding step H4b).
 
 Still waiting for the owner:
 

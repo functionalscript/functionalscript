@@ -18,8 +18,9 @@ IR path
 ([benchmark.md, After H3d](../../../doc/sasha-gil/ir/benchmark.md#after-h3d-linked-ir-heap)).
 Containers, functions, and NaNVM-backed strings still live in NaNVM.
 Remaining work is H4: roots, tags, `recover` recount, and paged size
-classes ([#4196](https://github.com/functionalscript/functionalscript/pull/4196);
-`doc/sasha-gil/ir/h4.md` lands with that PR).
+classes ([h4.md](../../../doc/sasha-gil/ir/h4.md)); H4a, the arena's
+roots, `park` and host brackets, is on `main`
+([#4200](https://github.com/functionalscript/functionalscript/pull/4200)).
 
 ### Proposal
 
@@ -102,9 +103,13 @@ it counts in a header and traps on misuse. Memory enters the IR as a
       [h4.md](../../../doc/sasha-gil/ir/h4.md) (paged size classes, region
       walk, root table, recount `recover`, debug/test box tag; coding
       stack H4a–H4d). Owner chose A on each of six choices, 2026-11-28
-- [ ] **H4a–H4d** — Implement per [h4.md](../../../doc/sasha-gil/ir/h4.md):
-      region+roots+`enter`/`leave` on the arena, paged module, recount,
-      tags+measure
+- [x] **H4a** — Region record, roots and `park` on the arena, and the
+      host's `enter`/`leave`/`note_throw`/`recover` brackets, per
+      [h4.md](../../../doc/sasha-gil/ir/h4.md)
+      ([#4200](https://github.com/functionalscript/functionalscript/pull/4200),
+      2026-12-02)
+- [ ] **H4b–H4d** — Implement per [h4.md](../../../doc/sasha-gil/ir/h4.md):
+      paged module, recount, tags+measure
       ([long-strings.md, choice 3](../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap))
 
 ### Related
