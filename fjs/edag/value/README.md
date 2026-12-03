@@ -1,58 +1,33 @@
 # EDAG values
 
-What an EDAG evaluates to, and every operation on it. A value is data or a
-function: data is a primitive, or an array or object node whose items are
-values; a function keeps its evaluated captures and its body as an
-unevaluated EDAG expression. [`module.f.js`](./module.f.js) holds the shape
-schemas, [`types.ts`](./types.ts) the `EdagValue` type, and the directories
-below hold the operations both interpreters, [`memo`](../memo/README.md) and
-[`amnesia`](../amnesia/README.md), share.
+The form a value is written out in. A value is data or a function: data is
+a primitive, or an array or object node whose items are values; a function
+keeps its evaluated captures and its body as an unevaluated EDAG
+expression. [`module.f.js`](./module.f.js) holds the shape schemas and
+[`types.ts`](./types.ts) the `EdagValue` type.
 
-The contracts these modules keep (identity, failure, runtime compilation) are
-written once in [`../values.md`](../values.md), and the root
-[`README.md`](../README.md) walks through the larger ones.
+Nothing here evaluates. The interpreters answer
+[host values](../host/README.md), and
+[`toEdag`](../host/module.f.js) writes one out in this form for a linker
+or an output to read. The contracts (identity, failure, runtime
+compilation) are written once in [`../values.md`](../values.md).
 
-## Three rules every module here keeps
-
-- **Identity is kept.** An array, object or function value is a node, and two
-  values are the same value only when they are the same node. A constructor
-  makes a fresh node; every other operation passes nodes through.
-- **Failure is a value.** An operation answers `Result<EdagValue, EdagValue>`.
-  Its own failure, such as calling a non-function, is
-  `error(['undefined'])`; a failure it receives from an operand or a callback
-  passes through unchanged.
+- **Identity is the node's.** An array, object or function value is a
+  node, and two values are the same value only when they are the same
+  node.
 - **Undefined is tagged.** `undefined` is the value `['undefined']`, so an
   absent value and a missing one are never confused with JavaScript's own
   `undefined`.
 
 ## The modules
 
-|Module                                     |Holds                                                                         |
-|-------------------------------------------|------------------------------------------------------------------------------|
-|**Constructing**                           |                                                                              |
-|[`array`](./array/module.f.js)            |arrays from evaluated items and spreads, and joining them as strings         |
-|[`object`](./object/module.f.js)          |objects from evaluated properties and spreads, keys in enumeration order     |
-|[`function`](./function/module.f.js)      |functions from evaluated captures and a body                                 |
-|**Reading**                                |                                                                              |
-|[`property`](./property/module.f.js)      |property lookup: object fields, array items and `length`, string code units  |
-|[`at`](./at/module.f.js)                  |`at` on arrays and strings, counting negative indices from the end           |
-|[`slice`](./slice/module.f.js)            |`slice` on arrays and strings                                                |
-|[`entries`](./entries/module.f.js)        |`Object.entries`, the one static no body can define                          |
-|**Operating**                              |                                                                              |
-|[`semantics`](./semantics/module.f.js)    |truthiness, `typeof`, and strict equality by node identity                   |
-|[`numeric`](./numeric/module.f.js)        |unary `+`, `-`, `~` and `Number(x)`                                          |
-|[`relational`](./relational/module.f.js)  |`<`, `<=`, `>`, `>=`                                                         |
-|[`coercion`](./coercion/module.f.js), [`convert`](./convert/module.f.js)|objects to primitives, primitives to strings and numbers|
-|[`control`](./control/module.f.js)        |`throw`                                                                      |
-|**Calling**                                |                                                                              |
-|[`call`](./call/module.f.js)              |calls of represented functions, arguments resolved left to right             |
-|[`method`](./method/module.f.js)          |built-in method calls, resolved through the runtime the executor was given   |
-|[`array_method`](./array_method/module.f.js)|`map`, `filter`, `sort` and the other pure array methods                   |
-|**Checking and leaving**                   |                                                                              |
-|[`metadata`](./metadata/module.f.js)      |unique, ordered object keys in data supplied from outside                   |
-|[`closure`](./closure/module.f.js)        |closure bindings, body scopes and function lengths in supplied data          |
+|Module                                    |Holds                                                                         |
+|------------------------------------------|------------------------------------------------------------------------------|
+|[`function`](./function/module.f.js)      |functions from evaluated captures and a body; `ownBodies`                     |
+|[`metadata`](./metadata/module.f.js)      |unique, ordered object keys in data supplied from outside                     |
+|[`closure`](./closure/module.f.js)        |closure bindings, body scopes and function lengths in supplied data           |
 |[`to_unknown`](./to_unknown/module.f.js)  |`toData`: values as ordinary JavaScript values, sharing kept; `toUnknown` compiles functions|
 
-The checks in `metadata` and `closure` are for EDAG that arrives as data, at an
-explicit boundary. A VM that builds values with the constructors above keeps
-the invariants by construction and does not check every result again.
+The checks in `metadata` and `closure` are for EDAG that arrives as data,
+at an explicit boundary. What `toEdag` writes keeps the invariants by
+construction and is not checked again.

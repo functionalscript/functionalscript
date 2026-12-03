@@ -1,14 +1,14 @@
 /** Deferred owning self tails keep their first-demand and invocation owners.
  * @import { BindingId, Block, Function as FastFunction, Value } from '../../js/ast/types.ts'
- * @import { ValueResult } from '../value/control/types.ts'
+ * @import { ValueResult } from '../host/call/types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { fromFast } from './module.f.js'
 import { _fixtures } from './deferred_tail_calls/fixtures.f.js'
 import { identityAnalysis } from '../analysis/module.f.js'
-import { memo } from '../memo/module.f.js'
-import { toData } from '../value/to_unknown/module.f.js'
+import { memo } from '../host/memo/module.f.js'
+import { toData } from '../host/module.f.js'
 
 /** @type {(block: Block) => ValueResult} */
 const interpreted = block => memo(assertOk(identityAnalysis(fromFast(block))))({ args: [] })

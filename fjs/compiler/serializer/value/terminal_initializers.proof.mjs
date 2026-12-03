@@ -9,7 +9,8 @@ import { Buffer } from 'node:buffer'
 import { assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { identityAnalysis } from '../../../edag/analysis/module.f.js'
 import { fromFast } from '../../../edag/from_fast/module.f.js'
-import { memo } from '../../../edag/memo/module.f.js'
+import { memo } from '../../../edag/host/memo/module.f.js'
+import { toEdag } from '../../../edag/host/module.f.js'
 import { stringify } from './module.f.js'
 
 /** @type {(length: number) => Promise<any>} */
@@ -28,7 +29,7 @@ const load = async length => {
             ] } }],
     } }
     const graph = fromFast({ statements: [], exit: ['yield', [['function', fn]]] })
-    const value = assertOk(memo(assertOk(identityAnalysis(graph)))({ args: [] }))
+    const value = toEdag(assertOk(memo(assertOk(identityAnalysis(graph)))({ args: [] })))
     const text = stringify(value)
     return (await import(`data:text/javascript;base64,${Buffer.from(text).toString('base64')}`)).default
 }

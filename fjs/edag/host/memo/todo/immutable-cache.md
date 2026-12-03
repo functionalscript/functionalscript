@@ -19,14 +19,14 @@ self-hosting, separate from ordinary compiler coverage and resource hardening.
 
 This rewrite alone does not make the executor's dependency closure admitted
 FJS. Its analysis dependency still constructs host `Map` values.
-Their [container migration](../../../compiler/todo/load-modules-without-import-effect.md#native-prerequisites)
+Their [container migration](../../../../compiler/todo/load-modules-without-import-effect.md#native-prerequisites)
 is a separate native prerequisite; immutable use of `Map` is not language
 admission.
 
 ### Proposal
 
 The cache is an immutable association list from analyzed node indices to
-`EdagValue`s. Evaluation threads it alongside language results; only demanded
+values. Evaluation threads it alongside language results; only demanded
 shared nodes acquire entries. The native step below must prove this behavior
 after the interpreter's dependency closure compiles. This task does not approve
 mutable captures or make the optional Rust EDAG executor a bootstrap dependency.
@@ -50,9 +50,9 @@ invocation owns its cache; captured values keep their existing identities.
 
 ### Related
 
-- [interpret-edag](../../../compiler/todo/interpret-edag.md) — owns public validation
+- [interpret-edag](../../../../compiler/todo/interpret-edag.md) — owns public validation
   and interpreter integration.
-- [FJS module loading](../../../compiler/todo/load-modules-without-import-effect.md) —
+- [FJS module loading](../../../../compiler/todo/load-modules-without-import-effect.md) —
   its native path depends on parity and compiler coverage; Node loading can proceed separately.
-- [callable-function-objects](../../../../nanvm/lib/todo/callable-function-objects.md)
+- [callable-function-objects](../../../../../nanvm/lib/todo/callable-function-objects.md)
   — the direct AOT captured-frame contract.

@@ -612,7 +612,7 @@ call contract, and keep their hand-written Rust tests.
    the hand-written assertions it covers.
 3. **The interpreter compiled to Rust runs the corpus.** Blocked, not
    planned: it needs the host `Map` dependencies of the executor migrated and
-   the [immutable memo cache](../../../fjs/edag/memo/todo/immutable-cache.md)
+   the [immutable memo cache](../../../fjs/edag/host/memo/todo/immutable-cache.md)
    native-parity checks. Recorded here so the corpus is written to be run
    there, not so it waits for it.
 
@@ -799,7 +799,7 @@ level.
    open: it needs a per-fixture marker (like the operator corpus's `host`)
    and its own source-to-export glue, which is upkeep to pay only if a
    `memo`-only value bug appears. `memo`'s immutable-cache rewrite still has
-   [open native-parity checks](../../../fjs/edag/memo/todo/immutable-cache.md).
+   [open native-parity checks](../../../fjs/edag/host/memo/todo/immutable-cache.md).
 
 5. ~~Who authors the step 2 expectation?~~ Decided: the interpreter's value,
    printed as Rust, and its JSON text where it has one (the layer that does

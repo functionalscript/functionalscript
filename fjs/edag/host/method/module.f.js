@@ -23,9 +23,7 @@ import { allowedCalls, prototypes } from '../../../js/prototype/module.f.js'
 import { call } from '../call/module.f.js'
 import { functionAt } from '../property/module.f.js'
 import { isNullish } from '../semantics/module.f.js'
-import { toNumber, toString } from '../convert/module.f.js'
-import { toIntegerOrInfinity } from '../../value/convert/module.f.js'
-import { _runtimeOnly } from '../../value/method/module.f.js'
+import { toIntegerOrInfinity, toNumber, toString } from '../convert/module.f.js'
 import { arrayMethod } from '../array_method/module.f.js'
 import { max } from '../../../types/number/max/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
@@ -69,6 +67,17 @@ export const admits = (receiver, key) => {
     if (isNullish(receiver)) { return false }
     return assertNotNullish(entry(prototypes, typeName(receiver))).some(name => name === key) && allowedCalls.some(name => name === key)
 }
+
+/**
+ * The admitted names this dispatcher has no native implementation of:
+ * each is answered by the runtime's `dot`, and by nothing without one. The
+ * list is what `native` below leaves out, named once so the guard of an
+ * optional call can ask it without running a native. The NaNVM metadata
+ * generator reuses it to keep runtime-only fallback consistent.
+ *
+ * @type {readonly string[]}
+ */
+export const _runtimeOnly = ['startsWith', 'codePointAt', 'map', 'concat', 'reduce', 'reduceRight']
 
 /**
  * Whether a call of `key` on the receiver has an implementation bound, the

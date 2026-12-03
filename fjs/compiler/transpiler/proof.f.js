@@ -8,17 +8,16 @@
  * @import { PartialMemOperationMap } from '../../effects/mock/types.ts'
  * @import { ParseError } from '../parser/types.ts'
  * @import { InitializationError } from './types.ts'
- * @import { EdagValue, Runtime } from '../../edag/value/types.ts'
- * @import { Exp } from '../../edag/types.ts'
+ * @import { EdagValue } from '../../edag/value/types.ts'
+ * @import { Object as HostObject } from '../../edag/host/types.ts'
  */
 
 import { _transpileDefault, interpret, noRuntime, parse, transpile, runtimeAt } from './module.f.js'
 import { _importSources } from '../source/module.f.js'
 import { _defaultExport, resolve, unresolved } from '../edag/module.f.js'
-import { invoke } from '../../edag/memo/module.f.js'
-import { vm } from '../../edag/amnesia/module.f.js'
-import runtimeEdag from '../../js/runtime/gen.edag.js'
-import { read } from '../../edag/value/property/module.f.js'
+import { memo } from '../../edag/host/memo/module.f.js'
+import { analysis } from '../../edag/analysis/module.f.js'
+import { fromEdag } from '../../edag/host/fixture/module.f.js'
 import { compileCommands } from '../../edag/value/to_unknown/module.f.js'
 import { factoryStringify } from '../serializer/value/module.f.js'
 import { notImplemented, pureOk } from '../../effects/module.f.js'
@@ -59,6 +58,17 @@ const defaultValue = value => {
     return value.default
 }
 
+/** What a written object holds under a key: the node itself, so that sharing shows. @type {(object: EdagValue, key: string) => EdagValue} */
+const held = (object, key) => {
+    assert(isArray(object) && object[0] === '{}')
+    const property = object[1].find(([, name]) => name === key)
+    assert(property !== undefined)
+    return property[2]
+}
+
+/** A written function called with no arguments. @type {(fn: EdagValue) => ReturnType<ReturnType<typeof memo>>} */
+const called = fn => memo(assertOk(analysis(['()', fn, []])))({ args: [] })
+
 /** @type {(root: Dir, path: string) => Result<EdagValue, ParseError | InitializationError>} */
 const represented = (root, path) => virtualAt(root)(interpret(noRuntime)(path))[1]
 
@@ -82,8 +92,7 @@ export const proof = {
     // the dependency's initializations call, and without a runtime the same
     // call fails the dependency's initialization.
     interpret: () => {
-        /** @type {Runtime} */
-        const runtime = ['{}', [[':', 'dot', ['=>', 2, [], ['?:', ['===', ['arg', 1], 'startsWith'], ['()', ['=>', 1, [], ['=>', 0, [['arg', 0]], ['frame', 0]]], [['arg', 0]]], ['undefined']]]]]]
+        const runtime = /** @type {HostObject} */ (fromEdag(['{}', [[':', 'dot', ['=>', 2, [], ['?:', ['===', ['arg', 1], 'startsWith'], ['()', ['=>', 1, [], ['=>', 0, [['arg', 0]], ['frame', 0]]], [['arg', 0]]], ['undefined']]]]]]))
         const root = {
             'main.f.js': [utf8("import d from './dep.f.js'; export default [d, 'xy'.startsWith('x')];")],
             'dep.f.js': [utf8("export default 'abc'.startsWith('b');")],
@@ -98,9 +107,9 @@ export const proof = {
     // interpreter cannot load is that failure, and one exporting no
     // `runtime` object — no such export, or not an object — names the file.
     runtimeAt: () => {
-        const at = /** @type {(text: string) => Result<EdagValue, ParseError | InitializationError>} */ (text =>
+        const at = /** @type {(text: string) => Result<HostObject, ParseError | InitializationError>} */ (text =>
             virtualAt({ 'r.f.js': [utf8(text)] })(runtimeAt('r.f.js'))[1])
-        assertStructurallySame(at('export const runtime = { member: {} };'), ok(['{}', [[':', 'member', ['{}', []]]]]))
+        assertStructurallySame(at('export const runtime = { member: {} };'), ok({ member: {} }))
         const refused = { message: 'no runtime export', metadata: null, path: 'r.f.js' }
         assertStructurallySame(at('export const runtime = 1;'), error(refused))
         assertStructurallySame(at('export default 1;'), error(refused))
@@ -177,10 +186,8 @@ export const proof = {
             }
             // Array map's body comes from the package's common runtime, not
             // a native fallback in the interpreter.
-            const common = assertOk(read(vm({ frame: [], args: [] })(/** @type {Exp} */ (/** @type {unknown} */ (runtimeEdag))), 'runtime'))
-            assert(common instanceof Array && common[0] === '{}')
             const root = /** @type {const} */ ({ main: [utf8('export default [1,2].map(x=>x+1);')] })
-            const [, result] = runtime({ ...emptyState, root })(transpile(pureOk(common))('main'))
+            const [, result] = runtime({ ...emptyState, root })(transpile(embeddedRuntime)('main'))
             assertStructurallySame(unwrap(result), { default: [2, 3] })
         },
         completeExports: () => {
@@ -189,11 +196,11 @@ export const proof = {
                 dep: [utf8('export const n=41; export const f=()=>{throw 7;};')],
             }
             const exports = unwrap(represented(root, 'main'))
-            assertStructurallySame(unwrap(read(ok(exports), 'answer')), 42)
-            const callback = unwrap(read(ok(exports), 'callback'))
+            assertStructurallySame(held(exports, 'answer'), 42)
+            const callback = held(exports, 'callback')
             assert(isArray(callback) && callback[0] === '=>')
             // Loading exports the function without running its throwing body.
-            assertStructurallySame(invoke(callback, [], ['[]', []]), error(7))
+            assertStructurallySame(called(callback), error(7))
         },
         capturedDiamondIdentity: () => {
             const root = {
@@ -202,14 +209,13 @@ export const proof = {
                 right: [utf8('import value,{get} from "./dep"; export const b=value; export const g=get;')],
                 dep: [utf8('const shared=[]; export const get=()=>shared; export default shared;')],
             }
-            const pair = unwrap(read(ok(unwrap(represented(root, 'main'))), 'default'))
+            const pair = held(unwrap(represented(root, 'main')), 'default')
             assert(isArray(pair) && pair[0] === '[]')
             const [a, b, f, g] = pair[1]
             assert(a === b && f === g)
             assert(isArray(f) && f[0] === '=>')
             assert(f[2][0] === a)
-            assert(unwrap(invoke(f, [], ['[]', []])) === a)
-            assert(unwrap(invoke(f, [], ['[]', []])) === a)
+            assertEq(assertOk(memo(assertOk(analysis(['===', ['()', f, []], a])))({ args: [] })), true)
         },
         projectBeforeMaterializing: () => {
             const root = /** @type {const} */ ({ main: [utf8('export const callback=x=>x; export default 42;')] })
@@ -292,7 +298,7 @@ export const proof = {
             b: [utf8('import {f} from "./a"; export const g = () => f(); export const h = f;')],
         }
         const [, [f, g, h]] = /** @type {readonly [string, readonly (readonly [string, number, readonly unknown[], unknown])[]]} */ (
-            assertOk(read(ok(assertOk(represented(root, 'main'))), 'default')))
+            held(assertOk(represented(root, 'main')), 'default'))
         assertStructurallySame(f, ['=>', 0, [['[]', [1, 2]]], ['frame', 0]])
         assertStructurallySame(g, ['=>', 0, [['[]', [1, 2]]], ['frame', 0]])
         assert(f === h)

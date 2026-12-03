@@ -10,9 +10,9 @@ import { fromFast } from '../../../edag/from_fast/module.f.js'
 import { freeLoopBindings } from '../../../edag/from_fast/control/module.f.js'
 import { foldNodes } from '../control/module.f.js'
 import { analysis } from '../../../edag/analysis/module.f.js'
-import { memo } from '../../../edag/memo/module.f.js'
-import { toData } from '../../../edag/value/to_unknown/module.f.js'
-import { read } from '../../../edag/value/property/module.f.js'
+import { memo } from '../../../edag/host/memo/module.f.js'
+import { toData } from '../../../edag/host/module.f.js'
+import { read } from '../../../edag/host/property/module.f.js'
 import runtimeEdag from '../../runtime/gen.edag.js'
 import { normalize as normalizeModule } from './module.f.js'
 import { collisions, declared } from '../unique/module.f.js'
@@ -34,16 +34,12 @@ const normalize = (resolved, imports) => {
 const graph = source => fromFast(normalize(assertOk(parse('')(source)), []).body)
 
 /** Evaluate represented data through the EDAG interpreter. @param {string} source */
-const runtime = /** @type {import('../../../edag/value/types.ts').Runtime} */ (assertOk(read(memo(assertOk(analysis(/** @type {Exp} */ (runtimeEdag))))({ args: [] }), 'runtime')))
+const runtime = /** @type {import('../../../edag/host/types.ts').Object} */ (assertOk(read(memo(assertOk(analysis(/** @type {Exp} */ (runtimeEdag))))({ args: [] }), 'runtime')))
 
 const result = (/** @type {string} */ source) => assertOk(toData(assertOk(memo(assertOk(analysis(graph(source))))({ args: [], runtime }))))
 
-/** Object-rest reconstruction uses the package runtime's existing fromEntries. */
-const objectRestRuntime = assertOk(read(memo(assertOk(analysis(/** @type {Exp} */ (runtimeEdag))))({ args: [] }), 'runtime'))
-assert(objectRestRuntime instanceof Array && objectRestRuntime[0] === '{}')
-
-/** Evaluate object-rest source with the common runtime, bootstrapped once above. @param {string} source */
-const restResult = source => assertOk(toData(assertOk(memo(assertOk(analysis(graph(source))))({ args: [], runtime: objectRestRuntime }))))
+/** Evaluate object-rest source with the common runtime, bootstrapped once above: reconstruction uses its fromEntries. @param {string} source */
+const restResult = source => assertOk(toData(assertOk(memo(assertOk(analysis(graph(source))))({ args: [], runtime }))))
 
 /** The function directly exported by the source fixture. @type {(source: string) => FastFunction} */
 const fn = source => {
@@ -178,7 +174,7 @@ export const proof = {
             'const {a:{...unused}}={a:null};export default 0;',
             'export default (({...unused})=>0)(null);',
             'for(const {...unused} of [undefined]){}export default 0;',
-        ]) { assertError(memo(assertOk(analysis(graph(source))))({ args: [], runtime: objectRestRuntime })) }
+        ]) { assertError(memo(assertOk(analysis(graph(source))))({ args: [], runtime })) }
     },
     objectRestPredicatesCaptureNothingAndRestOnlyNeedsNone: () => {
         const callbacks = foldNodes(

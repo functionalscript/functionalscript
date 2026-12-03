@@ -1,14 +1,14 @@
 /** Normal joins retain only their actual predecessors and one continuation.
  * @import { BindingId, Block, Function as FastFunction, Statement, Value } from '../../js/ast/types.ts'
  * @import { Exp } from '../types.ts'
- * @import { ValueResult } from '../value/control/types.ts'
+ * @import { ValueResult } from '../host/call/types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { fromFast } from './module.f.js'
 import { identityAnalysis } from '../analysis/module.f.js'
-import { memo } from '../memo/module.f.js'
-import { toData } from '../value/to_unknown/module.f.js'
+import { memo } from '../host/memo/module.f.js'
+import { toData } from '../host/module.f.js'
 
 const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
 /** @type {(index: number) => BindingId} */

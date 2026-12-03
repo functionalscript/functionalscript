@@ -55,7 +55,7 @@ export const proof = {
     // the interpreter cannot load, or an export that is no object.
     load: () => {
         const [, result] = virtualAt(withRuntime('export const runtime = { member: { x: 1 } };'))(load())
-        assertStructurallySame(assertOk(result), ['{}', [[':', 'member', ['{}', [[':', 'x', 1]]]]]])
+        assertStructurallySame(assertOk(result), { member: { x: 1 } })
         const [, unreadable] = virtual(emptyState)(load())
         assertEq(unreadable[0], 'error')
         const [, notAnObject] = virtualAt(withRuntime('export const runtime = 1;'))(load())
