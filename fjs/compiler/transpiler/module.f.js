@@ -1,5 +1,5 @@
 /**
- * Interpret source modules into represented export objects. Loading establishes
+ * Interpret source modules into export objects. Loading establishes
  * each dependency once, in import order, before interpreting its importer.
  * Runtime materialization happens only at the public value-output boundaries.
  *
