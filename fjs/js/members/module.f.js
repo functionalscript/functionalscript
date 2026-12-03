@@ -12,7 +12,7 @@
  * `map`, `reduce`, `reduceRight`, and both `concat` bodies are also used by the `member` section of
  * [`../runtime`](../runtime/module.f.js), beside its `startsWith` and
  * `codePointAt` bodies. The remaining names are answered natively today,
- * NaNVM in `vm/lambda` and the interpreter in `fjs/edag/value/method`.
+ * NaNVM in `vm/lambda` and the interpreter in `fjs/edag/host/method`.
  * Which names stay native, and how the
  * executors are generated from this table, is decided after it is filled
  * ([`../todo/runtime-members.md`](../todo/runtime-members.md)).

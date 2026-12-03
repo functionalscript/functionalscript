@@ -3,16 +3,16 @@
  * @import { Exp } from '../../edag/types.ts'
  * @import { SourceBlock, SourceValue } from '../../js/ast/sugar/source.ts'
  * @import { ResolvedModule } from './types.ts'
- * @import { EdagValue, Values } from '../../edag/value/types.ts'
+ * @import { Object as HostObject, Value, Values } from '../../edag/host/types.ts'
  */
 
 import { errorLocation, parseFromTokens } from './module.f.js'
 import { parseSyntax } from './syntax/module.f.js'
 import { unresolved } from '../edag/module.f.js'
 import { analysis } from '../../edag/analysis/module.f.js'
-import { memo } from '../../edag/memo/module.f.js'
-import { toData } from '../../edag/value/to_unknown/module.f.js'
-import { read } from '../../edag/value/property/module.f.js'
+import { memo } from '../../edag/host/memo/module.f.js'
+import { toData } from '../../edag/host/module.f.js'
+import { read } from '../../edag/host/property/module.f.js'
 import { tokenize } from '../tokenizer/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { stringToList } from '../../text/utf16/module.f.js'
@@ -89,7 +89,7 @@ export const expectRefused = (source, message, column) => {
     assertEq(value.metadata?.column, column, source)
 }
 
-/** Parser fixtures execute through the shared represented interpreter. @type {(ast: ResolvedModule, args?: Values, runtime?: import('../../edag/value/types.ts').Runtime) => EdagValue} */
+/** Parser fixtures execute through the shared represented interpreter. @type {(ast: ResolvedModule, args?: Values, runtime?: HostObject) => Value} */
 export const _evaluate = (ast, args = [], runtime) => assertOk(memo(assertOk(analysis(unresolved(ast).edag)))({ args, runtime }))
 
 export const proof = {
@@ -97,7 +97,7 @@ export const proof = {
         expectModule('export default BigInt(1);', '["{}",[[":","default",["BigInt",1]]]]')
         expectModule('export default (BigInt)("12");', '["{}",[[":","default",["BigInt","12"]]]]')
         const value = _evaluate(unwrap(parseFromTokens(tokenizeString('export default [BigInt("0x10"), BigInt(true), BigInt(-0), BigInt([7]), BigInt({ valueOf: () => 12 })];'))))
-        assertStructurallySame(assertOk(read(ok(value), 'default')), ['[]', [16n, 1n, 0n, 7n, 12n]])
+        assertStructurallySame(assertOk(read(ok(value), 'default')), [16n, 1n, 0n, 7n, 12n])
         for (const source of ['export default BigInt();', 'export default BigInt(1, 2);', 'export default BigInt(...[1]);']) {
             expectRefused(source, 'BigInt takes one argument', 16)
         }
@@ -127,7 +127,7 @@ export const proof = {
             const source = 'import d, { x, x as y, default as z, as as from, } from "./dep"; export default [d,x,y,z,from];'
             const module = unwrap(parseFromTokens(tokenizeString(source)))
             assertStructurallySame(module.imports.map(({ binding, ...record }) => record), ['default', 'x', 'x', 'default', 'as'].map(name => ({ specifier: './dep', json: false, name })))
-            const exports = /** @type {const} */ (['{}', [[':', 'default', 1], [':', 'x', 2], [':', 'as', 3]]])
+            const exports = /** @type {const} */ ({ default: 1, x: 2, as: 3 })
             assertStructurallySame(assertOk(toData(_evaluate(module, module.imports.map(() => exports)))), { default: [1, 2, 2, 1, 3] })
             const syntax = unwrap(parseSyntax(tokenizeString(source)))
             assertStructurallySame(syntax.imports[0].bindings.map(b => [nameOf(b), b.local.token]), [
@@ -139,7 +139,7 @@ export const proof = {
         empty: () => {
             const module = unwrap(parseFromTokens(tokenizeString('import {} from "./dep"; import d, {} from "./dep"; export default d;')))
             assertStructurallySame(module.imports.map(nameOf), [null, 'default'])
-            const exports = /** @type {const} */ (['{}', [[':', 'default', 7]]])
+            const exports = /** @type {const} */ ({ default: 7 })
             assertStructurallySame(assertOk(toData(_evaluate(module, [exports, exports]))), { default: 7 })
         },
         json: () => {
@@ -272,7 +272,7 @@ export const proof = {
         shape: () => {
             const [tag, value] = parseFromTokens(tokenizeString('export default n => { switch (n[0]) { case 1: case 2: { const x = [1]; return [x, x]; } case 3: { throw 3; } } const y = [2]; return y; };'))
             assert(tag === 'ok')
-            assertEq(stringifyModule(value), "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"?:\",[\"?:\",[\"===\",[\".\",[\"arg\",0],0],1],[\"===\",[\".\",[\"arg\",0],0],1],[\"===\",[\".\",[\"arg\",0],0],2]],[\"[]\",[[\"[]\",[1]],[\"[]\",[1]]]],[\"?:\",[\"===\",[\".\",[\"arg\",0],0],3],[\"throw\",3],[\"[]\",[2]]]]]]]]")
+            assertEq(stringifyModule(value), "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"?:\",[\"||\",[\"===\",[\".\",[\"arg\",0],0],1],[\"===\",[\".\",[\"arg\",0],0],2]],[\"[]\",[[\"[]\",[1]],[\"[]\",[1]]]],[\"?:\",[\"===\",[\".\",[\"arg\",0],0],3],[\"throw\",3],[\"[]\",[2]]]]]]]]")
             // with a `default`, its block is the last alternate, and the
             // switch is the body's last statement
             const [tag2, value2] = parseFromTokens(tokenizeString('export default n => { switch (n) { case 1: { return 1; } default: { return 0; } } };'))
@@ -1167,7 +1167,7 @@ export const proof = {
         // object through its own `valueOf`
         evaluated: () => {
             const value = _evaluate(unwrap(parseFromTokens(tokenizeString('export default [Number("0x10"), Number(" 4 "), Number(1n), Number([7]), Number(null), Number({ valueOf: () => 7 }), Number("x")];'))))
-            assertStructurallySame(assertOk(read(ok(value), 'default')), ['[]', [16, 4, 1, 7, 0, 7, NaN]])
+            assertStructurallySame(assertOk(read(ok(value), 'default')), [16, 4, 1, 7, 0, 7, NaN])
         },
         // the word bound, in every position a name is bound, and read
         // anywhere but as the conversion's callee
@@ -1228,7 +1228,7 @@ export const proof = {
         // reads it: a number's string, so `NaN` names nothing
         indexEvaluated: () => {
             const value = _evaluate(unwrap(parseFromTokens(tokenizeString('const xs = [10, 20, 30]; export default [xs[Number("1")], xs[Number(2n)], "abc"[Number(true)], { "1": "o" }[Number("1")], xs[Number("x")]];'))))
-            assertStructurallySame(assertOk(read(ok(value), 'default')), ['[]', [20, 30, 'b', 'o', ['undefined']]])
+            assertStructurallySame(assertOk(read(ok(value), 'default')), [20, 30, 'b', 'o', undefined])
         },
         // any other value in brackets is refused at the token it begins
         // with, after the base, as JavaScript evaluates the two

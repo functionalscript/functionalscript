@@ -1,7 +1,7 @@
 /** Written source shapes survive the shared block grammar before FAST lowering. */
 
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
-import { toData } from '../../../edag/value/to_unknown/module.f.js'
+import { toData } from '../../../edag/host/module.f.js'
 import { parseFromTokens } from '../module.f.js'
 import { _evaluate, tokenizeString } from '../proof.f.js'
 import { parseSyntax } from './module.f.js'

@@ -181,6 +181,7 @@ import { arrayBuilt, objectBuilt } from './spread/module.f.js'
 import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standIn, standsFor, values } from './scope/module.f.js'
 import { link, linkAny, linkCrossing, linkHeap, linkString, linkedName, uses } from './link/module.f.js'
 import { show } from '../print/module.f.js'
+import { logicalChoice } from '../../js/ast/module.f.js'
 import { checkedWithHeap, withHeap as anyWithHeap } from '../runtime/any/module.f.js'
 import { counted as countedHeap, module as releaseHeap } from '../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../runtime/string/heap.f.js'
@@ -1674,6 +1675,10 @@ const value = (scope, v) => {
             const [left, right] = aligned(scope, parts[1][1], parts[1][2])
             return ok(if_(condition(scope, parts[1][0]), left, right))
         }
+        // `&&`, `||` and `??` as the conditional each selects with, the left
+        // value named by a stand-in: the right operand is an arm, lowered
+        // only where it is selected
+        case '&&': case '||': case '??': { return value(scope, ['block', logicalChoice(v[0], v[1], v[2], standIn(scope))]) }
         case '()': { return callTerm(value, scope, v[1], v[2]) }
         case '-': {
             /** @type {(t: Type, x: Term) => Term | null} */

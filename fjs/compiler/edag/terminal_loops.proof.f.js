@@ -2,7 +2,7 @@
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { analysis } from '../../edag/analysis/module.f.js'
-import { memo } from '../../edag/memo/module.f.js'
+import { memo } from '../../edag/host/memo/module.f.js'
 import { parse } from '../transpiler/module.f.js'
 import { apply, compile, execute, value } from './proof.f.js'
 
@@ -64,8 +64,10 @@ export const proof = {
         ]) {
             assertOk(parse('')(source))
             const closure = value(compile(source).edag)
-            assert(closure instanceof Array && closure[0] === '=>')
-            assertEq(closure[1], 0)
+            assert(typeof closure === 'function')
+            const description = closure()
+            assert(description[0] === '=>')
+            assertEq(description[1], 0)
         }
     },
     completionIsDecidedDuringFastLowering: () => {

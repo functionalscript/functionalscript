@@ -1,16 +1,16 @@
 /**
  * @import { Exp } from '../../edag/types.ts'
- * @import { EdagValue, Values } from '../../edag/value/types.ts'
- * @import { Invoke } from '../../edag/value/call/types.ts'
+ * @import { Value, Values } from '../../edag/host/types.ts'
+ * @import { Invoke } from '../../edag/host/call/types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { analysis, checked } from '../../edag/analysis/module.f.js'
-import { vm, invoke as amnesiaInvoke } from '../../edag/amnesia/module.f.js'
-import { invoke, memo } from '../../edag/memo/module.f.js'
-import { call } from '../../edag/value/call/module.f.js'
-import { read } from '../../edag/value/property/module.f.js'
-import { toData } from '../../edag/value/to_unknown/module.f.js'
+import { vm, invoke as amnesiaInvoke } from '../../edag/host/amnesia/module.f.js'
+import { invoke, memo } from '../../edag/host/memo/module.f.js'
+import { call } from '../../edag/host/call/module.f.js'
+import { read } from '../../edag/host/property/module.f.js'
+import { toData } from '../../edag/host/module.f.js'
 import { isArray, generate } from '../../types/array/module.f.js'
 import { maxLength } from '../../types/function/length/module.f.js'
 import { virtualAt } from '../../effects/node/virtual/module.f.js'
@@ -23,13 +23,13 @@ import { tryStringify, tryModuleStringify } from '../serializer/module.f.js'
 /** @type {(source: string) => Exp} */
 const graph = source => _defaultExport(unresolved(unwrap(parse('parameters.f.mjs')(source))).edag)
 
-/** @type {(e: Exp) => EdagValue} */
+/** @type {(e: Exp) => Value} */
 const interpret = e => unwrap(memo(assertOk(analysis(e)))({ args: [] }))
 
-/** @type {(value: EdagValue) => Values} */
+/** @type {(value: Value) => Values} */
 const elements = value => {
-    assert(isArray(value) && value[0] === '[]')
-    return value[1]
+    assert(isArray(value))
+    return value
 }
 
 /** @type {(source: string) => Exp} */
@@ -42,11 +42,11 @@ const roundTrip = source => {
 }
 
 /** The compiler's parameter contract holds under both execution models.
- * @type {(interpret: (e: Exp) => EdagValue, invoke: Invoke) => object}
+ * @type {(interpret: (e: Exp) => Value, invoke: Invoke) => object}
  */
 const forInterpreter = (interpret, invoke) => {
-    /** @type {(fn: EdagValue, args: Values) => EdagValue} */
-    const apply = (fn, args) => assertOk(call(ok(fn), args.map(arg => () => ok(arg)), invoke))
+    /** @type {(fn: Value, args: Values) => Value} */
+    const apply = (fn, args) => assertOk(call(fn, args, invoke))
     return {
         importsAndCaptures: () => {
             const root = {
@@ -79,10 +79,7 @@ const forInterpreter = (interpret, invoke) => {
             const represented = interpret(e)
             for (const args of [[], [undefined], [1], [1,2], [1,2,3], [1,2,3,undefined], [-0,2,3,4,5]]) {
                 const expected = native(args[0], args[1], args[2], ...args.slice(3))
-                // These fixtures contain only numbers and undefined; no host
-                // containers or callbacks cross into the interpreter.
-                const values = args.map(arg => arg === undefined ? /** @type {const} */ (['undefined']) : arg)
-                assertStructurallySame(assertOk(toData(apply(represented, values))), expected)
+                assertStructurallySame(assertOk(toData(apply(represented, args))), expected)
             }
         },
         capturesAndIdentity: () => {

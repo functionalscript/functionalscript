@@ -1,7 +1,8 @@
 # A function's text in the EDAG interpreters
 
-Amnesia and memo retain function bodies and evaluated captures as `EdagValue`s.
-Their shared [conversion](./value/convert/module.f.js) uses canonical code
+Amnesia and memo retain a function's body and evaluated captures in its
+description, which the host function standing for it answers.
+Their shared [conversion](./host/convert/module.f.js) uses canonical code
 rendered from the EDAG for explicit `String(f)` and indirect conversion through
 arrays, object coercion, keys and built-in methods. Neither interpreter creates
 host callables or overrides a host function's `toString`.
@@ -50,7 +51,7 @@ in `fjs/types/function/length`. Their text was accepted as the host's in
 [#2469](https://github.com/functionalscript/functionalscript/pull/2469).
 Changing those closures with a `Proxy`, property mutation or a JavaScript import
 was rejected in [#2418](https://github.com/functionalscript/functionalscript/pull/2418).
-Keeping code as represented data removes that need. Both interpreters now
+Keeping code as data removes that need. Both interpreters now
 check canonical text, including the corpus's cases that the independent
 JavaScript reference still skips because its function text is host-defined.
 
@@ -74,23 +75,19 @@ spellings and host behavior are pinned by the
 [function-text proofs](../compiler/serializer/function_text/proof.f.js) and the
 [prepared JavaScript proofs](../js/ast/serializer/proof.mjs).
 
-## Conditional representation of short-circuit expressions
+## Logical operators
 
-Source `&&`, `||` and `??` now lower to conditionals before canonical EDAG
-construction. The left operand is established once in its original evaluation
-region, and each selected arm returns the original operand value. Code-only
-text therefore uses conditional syntax; for example, a two-parameter `a && b`
-body has the form `($0,$1)=>$0?$1:$0`. Nullish choice uses strict comparisons
-with `null` and primitive `undefined`, preserving ordinary falsy values and
-source name shadowing.
+Source `&&`, `||` and `??` are [EDAG nodes](./README.md#logical-operators) of
+their own, and code-only text writes each as itself: a two-parameter `a && b`
+body has the form `($0,$1)=>$0&&$1`. A right operand with statements of its
+own is a function made and called in place, evaluated only where the operator
+selects it. A conditional is written as a conditional, `a ? a : b` included:
+the writer recognizes no conditional as an operator.
 
-This is a deliberate graph-schema and function-text migration. Former EDAG
-logical tags are rejected at checked graph boundaries; they are not retained
-as an alternate serializer input. Source syntax remains supported. Newly
-canonical graphs have their own structure and hash, and repeated conversions
-stabilize without restoring logical tags or accumulating wrappers. Captured
-identity, required left-operand work, skipped right-operand failures and exact
-returned values retain their existing semantic contracts.
+Graphs built while the operators were lowered to conditionals hold only
+conditionals, which stay valid, so their text is unchanged. Captured identity,
+required left-operand work, skipped right-operand failures and exact returned
+values retain their existing semantic contracts.
 
 ## A loop
 

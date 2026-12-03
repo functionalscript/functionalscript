@@ -81,6 +81,21 @@ export const proof = {
         assert(singleton.block.exit[0] === 'yield')
         assertEq(singleton.block.exit[1][0], last)
     },
+    // The right operand of a logical operator is a terminal region and the
+    // left value the other arm, its one binding numbered from `first`.
+    logicalOperatorsBecomeTheirChoice: () => {
+        /** @type {Value} */
+        const left = ['()', ['ref', binding], []]
+        for (const tag of /** @type {const} */ (['&&', '||', '??'])) {
+            /** @type {Value} */
+            const source = [tag, left, 1]
+            assertEq(_tailPrefix(source), 1)
+            const region = _tailRegion(source, 7)
+            assert(region.kind === 'block')
+            assertStructurallySame(region.block.statements, [['define', 7, left, 'required']])
+            assert(region.block.exit[0] === 'yield' && region.block.exit[1][0] instanceof Array && region.block.exit[1][0][0] === 'if')
+        }
+    },
     baseValuesAndOrdinaryFunctionsStayOpaque: () => {
         const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
         /** @type {FastFunction} */

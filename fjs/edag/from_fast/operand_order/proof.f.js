@@ -3,15 +3,15 @@
  *
  * @import { BindingId, Block, Function as FastFunction, Loop, Value } from '../../../js/ast/types.ts'
  * @import { Exp } from '../../types.ts'
- * @import { Runtime } from '../../value/types.ts'
+ * @import { Object as Runtime } from '../../host/types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { fromFast } from '../module.f.js'
 import { toFast } from '../../to_fast/module.f.js'
 import { identityAnalysis } from '../../analysis/module.f.js'
-import { vm } from '../../amnesia/module.f.js'
-import { memo } from '../../memo/module.f.js'
+import { vm } from '../../host/amnesia/module.f.js'
+import { memo } from '../../host/memo/module.f.js'
 import { _id as id, _ref as ref, _result as result, _target as target, _body as body } from '../proof.f.js'
 import { requiredFunction, failed, evaluate, flat, throwingRuntime } from '../member_returns/proof.f.js'
 import { tryStringify } from '../../../compiler/serializer/module.f.js'
@@ -27,17 +27,17 @@ export const _invalid = ['()', 0, []]
 /** @type {(graph: Exp) => Exp} */
 export const _convert = graph => fromFast(assertOk(toFast(graph)))
 
-/** The two supplied graph reproductions retain distinct first failures. @type {readonly (readonly [Exp, Exp])[]} */
+/** The two supplied graph reproductions retain distinct first failures. @type {readonly (readonly [Exp, string | undefined])[]} */
 export const _graphs = (() => {
     const bad = /** @type {const} */ (['.', null, 'x'])
     const both = /** @type {const} */ (['[]', [bad, bad]])
     return [
-        [['[]', [['()', 0, []], [',', [['throw', 'later'], 1]]]], ['undefined']],
+        [['[]', [['()', 0, []], [',', [['throw', 'later'], 1]]]], undefined],
         [['===', ['throw', 'earlier'], ['.', bad, 'f', ['|()', [both, both]]]], 'earlier'],
     ]
 })()
 
-/** Invocation-local represented executors agree before and after conversion. @type {(graph: Exp, expected: Exp, runtime?: Runtime) => void} */
+/** Invocation-local represented executors agree before and after conversion. @type {(graph: Exp, expected: string | undefined, runtime?: Runtime) => void} */
 const firstFailure = (graph, expected, runtime) => {
     for (const current of [graph, _convert(graph)]) {
         assertStructurallySame(memo(assertOk(identityAnalysis(current)))({ args: [], runtime }), ['error', expected])
@@ -104,7 +104,7 @@ export const proof = {
         for (const [graph, expected] of _graphs) { firstFailure(graph, expected) }
     },
     eagerConsumersKeepEarlierFailedComputations: () => {
-        for (const value of _consumers(_invalid)) { firstFailure(fromFast(result(value)), ['undefined']) }
+        for (const value of _consumers(_invalid)) { firstFailure(fromFast(result(value)), undefined) }
     },
     earlierOperatorCoercionPrecedesLaterAnchors: () => {
         const object = /** @type {Value} */ (['object', [[':', 'valueOf', ['function', requiredFunction(failed('coercion'))]]]])
@@ -135,14 +135,14 @@ export const proof = {
     },
     externalLoopCapturesPrecedeEntryAnchors: () => {
         const { external, block } = _loopEntry()
-        firstFailure(fromFast(block, [[external, ['()', 0, []]]]), ['undefined'])
+        firstFailure(fromFast(block, [[external, ['()', 0, []]]]), undefined)
         firstFailure(fromFast(block, [[external, ['throw', 'capture']]]), 'capture')
     },
     multipleNormalResultsRetainOperandOrderAndSharing: () => {
         const first = id(41), second = id(42), shared = id(43)
         const yielded = body(['yield', [_invalid, _anchored(1, failed('later result'))]])
-        firstFailure(fromFast(yielded), ['undefined'])
-        firstFailure(fromFast(result(['array', [ref(first), ref(second)]], [['block', [first, second], yielded]])), ['undefined'])
+        firstFailure(fromFast(yielded), undefined)
+        firstFailure(fromFast(result(['array', [ref(first), ref(second)]], [['block', [first, second], yielded]])), undefined)
         const graph = fromFast(body(['yield', [ref(shared), ref(shared)]], [['define', shared, ['array', [4]], 'required']]))
         for (const current of [graph, _convert(graph)]) {
             const value = evaluate(current)

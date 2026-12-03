@@ -1,11 +1,9 @@
 /**
  * Execute the emitted Collatz demo through WebAssembly using the JavaScript
  * counting host. This exercises the program without a compiled NaNVM L0.
- *
- * @module
  */
 
-import { assertEq } from '../../../asserts/module.f.js'
+import { assert, assertEq } from '../../../asserts/module.f.js'
 import { counting } from '../../../ir/l0/host/count/module.mjs'
 import { host } from '../../../ir/native/host/module.mjs'
 import { layoutOf } from '../../../ir/wasm/layout.mjs'
@@ -28,7 +26,7 @@ export const proof = {
         if (typeof exports.init === 'function') { exports.init() }
         h.keep()
         const invoke = exports[irExportName]
-        if (typeof invoke !== 'function') { throw new Error(irExportName) }
+        assert(typeof invoke === 'function', irExportName)
         const result = invoke()
         const report = h.read(result)
         h.imports.drop(result)

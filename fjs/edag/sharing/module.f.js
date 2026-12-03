@@ -18,8 +18,12 @@ import { isHelper, stepOperands } from '../module.f.js'
 import { empty, mapEntries, mapGet, mapSet } from '../../types/map/module.f.js'
 
 /**
- * The conditional establishes its condition, then the selected arm. Source
- * logical operators have already become conditionals; every op2 is eager.
+ * The operations that establish every operand after the first only
+ * conditionally: `&&`, `||` and `??` establish the right operand only if the
+ * left decides nothing, and `?:` establishes the one arm its condition
+ * selects — the EDAG's positional laziness, as `logicalId` and `op3Id` in
+ * [`../module.f.js`](../module.f.js) state it. In each the deciding operand
+ * comes first and every later one is lazy; every op2 is eager.
  *
  * The chain nodes have lazy positions of their own, {@link chainLazy}: a
  * `?.` or `?.()` node's key or arguments and its continuation's operands
@@ -31,7 +35,7 @@ import { empty, mapEntries, mapGet, mapSet } from '../../types/map/module.f.js'
  *
  * @type {readonly string[]}
  */
-export const lazy = ['?:']
+export const lazy = ['&&', '||', '??', '?:']
 
 /**
  * `true` for the tag of a node that opens a chain: `.`, `?.` and `?.()`,

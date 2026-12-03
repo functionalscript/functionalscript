@@ -11,7 +11,8 @@
 
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { analysis } from '../../../edag/analysis/module.f.js'
-import { memo } from '../../../edag/memo/module.f.js'
+import { memo } from '../../../edag/host/memo/module.f.js'
+import { toEdag } from '../../../edag/host/module.f.js'
 import { unresolved } from '../../edag/module.f.js'
 import { _stringifyTree } from '../../module.f.js'
 import { parseFromTokens } from '../../parser/module.f.js'
@@ -19,7 +20,7 @@ import { tokenizeString } from '../../parser/proof.f.js'
 import { stringify } from './module.f.js'
 
 /** @type {(node: Exp) => EdagValue} */
-const evaluate = node => assertOk(memo(assertOk(analysis(node)))({ args: [] }))
+const evaluate = node => toEdag(assertOk(memo(assertOk(analysis(node)))({ args: [] })))
 
 /** The graph a text is parsed to. @type {(text: string) => Exp} */
 const parse = text => {
