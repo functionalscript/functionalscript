@@ -16,10 +16,13 @@ measured.
 |[`primitive`](./primitive/module.f.js)     |numeric, bitwise and relational operators on primitives                   |
 |[`call`](./call/module.f.js)               |fixed and rest bindings of a bare call, and making it through an invoker  |
 |[`property`](./property/module.f.js)       |property lookup: own data, an indexed `length`, a function's `length`     |
-|[`convert`](./convert/module.f.js)         |values to primitives, strings and numbers, and a function's text          |
+|[`convert`](./convert/module.f.js)         |values to primitives, strings and numbers, array `join`, a function's text|
+|[`array_method`](./array_method/module.f.js)|the array methods answered natively                                      |
+|[`method`](./method/module.f.js)           |a built-in call: the runtime's `dot` first, the native answer otherwise   |
 
 Much of [`../value`](../value/README.md) has no counterpart, because the
 host already does it: truthiness and `typeof`, equality, building an array
 or an object, an object's key order, ordered equality, which is
-[`structEq`](../../types/object/struct_eq/module.f.js), and a property
-read, which is [`entry`](../../types/object/entry/module.f.js).
+[`structEq`](../../types/object/struct_eq/module.f.js), a property
+read, which is [`entry`](../../types/object/entry/module.f.js), and `at` and
+`slice`, which are the host's methods of those names.

@@ -92,3 +92,16 @@ export const read = (receiver, key, runtime, invoke) => {
     if (typeof value === 'string' || value instanceof Array) { return ok(key === 'length' ? value.length : own(value, key)) }
     return ok(typeof value === 'object' ? own(value, key) : undefined)
 }
+
+/**
+ * `Object.entries`, the one static no body can define: the own enumerable
+ * properties as `[key, value]` pairs, each a new array in a new array, a
+ * string's by UTF-16 code unit, none for a value that owns none, and a
+ * failure for a nullish receiver.
+ *
+ * @type {(receiver: Value) => ValueResult}
+ */
+export const ownEntries = receiver => receiver === null || receiver === undefined ? error(undefined)
+    // the host's own for every value, one that owns none included: an
+    // empty array written here would be one array for all of them
+    : ok(Object.entries(receiver))
