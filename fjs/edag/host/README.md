@@ -19,6 +19,7 @@ measured.
 |[`convert`](./convert/module.f.js)         |values to primitives, strings and numbers, array `join`, a function's text|
 |[`array_method`](./array_method/module.f.js)|the array methods answered natively                                      |
 |[`method`](./method/module.f.js)           |a built-in call: the runtime's `dot` first, the native answer otherwise   |
+|[`operations`](./operations/module.f.js)   |the dispatcher: one node evaluated, the calls of functions with no body   |
 
 Much of [`../value`](../value/README.md) has no counterpart, because the
 host already does it: truthiness and `typeof`, building an array or an
