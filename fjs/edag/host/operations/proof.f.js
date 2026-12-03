@@ -9,7 +9,7 @@
  *
  * @import { Exp, ExpOp } from '../../types.ts'
  * @import { EdagValue } from '../../value/types.ts'
- * @import { ValueResult as EdagResult } from '../../value/control/types.ts'
+ * @import { Result } from '../../../types/result/types.ts'
  * @import { Value, Object as HostObject, Closure } from '../types.ts'
  * @import { Fixture, FixtureObject } from '../fixture/types.ts'
  * @import { Invoke, Outcome, ValueResult } from '../call/types.ts'
@@ -76,13 +76,13 @@ const invoke = invokeWith(undefined)
 /** @type {(context: Context) => (e: Exp) => ValueResult} */
 const hostVm = context => e => settle(invokeWith(context.runtime))(outcome(context)(e))
 
-/** A host answer, a value or a throw, written out as evaluated EDAG. @type {(result: ValueResult) => EdagResult} */
+/** A host answer, a value or a throw, written out as evaluated EDAG. @type {(result: ValueResult) => Result<EdagValue, EdagValue>} */
 const written = ([kind, value]) => [kind, toEdag(value)]
 
-/** The outcome with the call it leaves made, written out. @type {(invoke: Invoke) => (outcome: Outcome) => EdagResult} */
+/** The outcome with the call it leaves made, written out. @type {(invoke: Invoke) => (outcome: Outcome) => Result<EdagValue, EdagValue>} */
 const settled = invoke => outcome => written(settle(invoke)(outcome))
 
-/** @type {(context: _ProofContext) => (e: Exp) => EdagResult} */
+/** @type {(context: _ProofContext) => (e: Exp) => Result<EdagValue, EdagValue>} */
 const vm = context => e => written(hostVm(hostContext(context))(e))
 
 /** @type {_ProofContext} */
@@ -98,7 +98,7 @@ const evaluator = {
 }
 const dispatch = operation(evaluator)
 
-/** The node's outcome with the call it leaves, if one, made. @type {(e: ExpOp, state: readonly Exp[]) => readonly [readonly Exp[], EdagResult]} */
+/** The node's outcome with the call it leaves, if one, made. @type {(e: ExpOp, state: readonly Exp[]) => readonly [readonly Exp[], Result<EdagValue, EdagValue>]} */
 const run = (e, state) => {
     const [next, outcome] = dispatch(e, state)
     return [next, settled(invoke)(outcome)]
@@ -773,7 +773,7 @@ export const proof = /** @type {const} */ ({
     memberStaticRead: () => {
         // A pre-established static receiver still needs its runtime body
         // when its length is read; the query performs that read first.
-        /** @type {(runtime: FixtureObject | undefined) => EdagResult} */
+        /** @type {(runtime: FixtureObject | undefined) => Result<EdagValue, EdagValue>} */
         const query = runtime => vm({ frame: [['Object.is']], args: [], runtime })(['memberPresent', ['frame', 0], 'length'])
         assertStructurallySame(query(undefined), ['error', noStatic('Object.is')])
         assertStructurallySame(query(['{}', []]), ['error', noStatic('Object.is')])

@@ -6,22 +6,45 @@
  *
  * @module
  * @import { Description, Function as HostFunction, Object as HostObject, Primitive, Value, Values } from '../types.ts'
- * @import { Function as EdagFunction } from '../../value/types.ts'
+ * @import { FilledRefMap, Function as EdagFunction } from '../../value/types.ts'
  * @import { Invoke } from '../call/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
  */
 
+import { assertOk } from '../../../asserts/module.f.js'
 import { ok, error } from '../../../types/result/module.f.js'
 import { entry, hasEntry } from '../../../types/object/entry/module.f.js'
-import { functionString } from '../../value/convert/module.f.js'
+import { functionText as rendered } from '../../../compiler/serializer/module.f.js'
+import { identityAnalysis } from '../../analysis/module.f.js'
+import { isStatic, staticText } from '../../module.f.js'
+import { ownBodies } from '../../value/function/module.f.js'
 import { call } from '../call/module.f.js'
+
+/**
+ * The text of a function written out as EDAG, a reference map as the
+ * built-in alone: a static function's is the text ECMAScript requires of a
+ * built-in, its name's, and any other's is the shared renderer's.
+ *
+ * The writer's table is by node identity, so that a node the body shares
+ * is one `const` and two equal nodes are two. Captures are represented by
+ * slot names and do not enter the rendered text. The function's captures
+ * may hold two functions made from one arrow, which share their body until
+ * given their own.
+ *
+ * @type {(value: Exclude<EdagFunction, FilledRefMap>) => string}
+ */
+export const functionString = value => {
+    if (isStatic(value)) { return staticText(value[0]) }
+    const table = assertOk(identityAnalysis(ownBodies(value)))
+    return rendered(table, /** @type {readonly ['#', number]} */ (table.root)[1])
+}
 
 /**
  * The function as the renderer reads one, with nothing in its frame: the
  * text names a capture by its slot and holds none of its value, so the
  * captures are not written out to render it.
  *
- * @type {(description: Description) => EdagFunction}
+ * @type {(description: Description) => Exclude<EdagFunction, FilledRefMap>}
  */
 const shape = description => {
     switch (description[0]) {
@@ -92,3 +115,6 @@ export const toNumber = (value, invoke) => {
     const primitive = result[1]
     return typeof primitive === 'bigint' ? error(undefined) : ok(Number(primitive))
 }
+
+/** ToIntegerOrInfinity of a number ToNumber has answered: truncated, with `NaN` and `-0` as `0`. @type {(value: number) => number} */
+export const toIntegerOrInfinity = value => Math.trunc(value) || 0

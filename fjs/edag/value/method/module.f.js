@@ -24,6 +24,7 @@ import { allowedCalls, prototypes } from '../../../js/prototype/module.f.js'
 import { call } from '../call/module.f.js'
 import { functionAt } from '../property/module.f.js'
 import { isFunction, isNullish, isUndefined, tagUndefined } from '../semantics/module.f.js'
+import { _runtimeOnly as hostRuntimeOnly } from '../../host/method/module.f.js'
 import { toIntegerOrInfinity, toNumber, toString } from '../convert/module.f.js'
 import { arrayMethod } from '../array_method/module.f.js'
 import { at } from '../at/module.f.js'
@@ -59,16 +60,8 @@ export const callee = (runtime, key, receiver, invoke) => {
     return answer[0] === 'error' ? answer : ok(isUndefined(answer[1]) ? undefined : answer[1])
 }
 
-/**
- * The admitted names this dispatcher has no native implementation of:
- * each is answered by the runtime's `dot`, and by nothing without one. The
- * list is what `native` below leaves out, named once so the guard of an
- * optional call can ask it without running a native. The NaNVM metadata
- * generator reuses it to keep runtime-only fallback consistent.
- *
- * @type {readonly string[]}
- */
-export const _runtimeOnly = ['startsWith', 'codePointAt', 'map', 'concat', 'reduce', 'reduceRight']
+/** The admitted names this dispatcher has no native implementation of, the host dispatcher's. @type {readonly string[]} */
+export const _runtimeOnly = hostRuntimeOnly
 
 /**
  * Whether `key` is a name a call may make on the receiver: a non-nullish
