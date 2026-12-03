@@ -15,7 +15,7 @@
  * No reverse conversion or recovery of EDAG reflection is implied.
  *
  * @module
- * @import { EdagValue } from '../types.ts'
+ * @import { EdagValue, Function as ValueFunction } from '../types.ts'
  * @import { Result } from '../../../types/result/types.ts'
  * @import { Unknown } from '../../../media/datajs/types.ts'
  * @import { Commands, CommandSet, Effect, Func, IoChannel } from '../../../effects/types.ts'
@@ -27,7 +27,18 @@ import { assoc, isArray } from '../../../types/array/module.f.js'
 import { error, mapOk, ok } from '../../../types/result/module.f.js'
 import { commandsOf, do_, pureOk } from '../../../effects/module.f.js'
 import { factoryStringify } from '../../../compiler/serializer/value/module.f.js'
-import { isFunction, untagUndefined } from '../semantics/module.f.js'
+import { isHelper, isStatic } from '../../module.f.js'
+
+/** Untags undefined, retaining every other value. @param {EdagValue} value */
+const untagUndefined = value => isArray(value) && value[0] === 'undefined' ? undefined : value
+
+/**
+ * Whether a value is a function: a closure, a helper (`entry`, `slice`),
+ * a reference map, or a static function, `Object.is`.
+ *
+ * @type {(value: EdagValue) => value is ValueFunction}
+ */
+const isFunction = value => isArray(value) && (value[0] === '=>' || value[0] === 'fn' || value[0] === '.' || isHelper(value) || isStatic(value))
 
 /** Decode data while retaining all completed container identities. @type {(copies: _Copies, input: EdagValue) => _Converted} */
 const convert = (copies, input) => {

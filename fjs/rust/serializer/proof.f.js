@@ -332,7 +332,7 @@ export const proof = {
             ['+', 1, 2], ['-', 1, 2], ['*', 1, 2], ['/', 1, 2], ['%', 1, 2], ['**', 1, 2],
             ['&', 1, 2], ['|', 1, 2], ['^', 1, 2], ['<<', 1, 2], ['>>', 1, 2], ['>>>', 1, 2],
             ['===', 1, 2], ['!==', 1, 2], ['<', 1, 2], ['<=', 1, 2], ['>', 1, 2], ['>=', 1, 2],
-            ['?:', true, 1, 2],
+            ['?:', true, 1, 2], ['&&', true, 1], ['||', true, 1], ['??', true, 1],
             ['instanceof', ['array', []], 'Array'],
             ['in', 'x', ['object', []]],
         ]
@@ -345,6 +345,10 @@ export const proof = {
         // runtime in scope it is refused, as a member call is
         assert(text(['in', 'x', 1], true).startsWith('Any::call((Any::dot(runtime.clone(), string_any("in")).end())?, [string_any("x"), '))
         assertEq(valueTagged(['in', 'x', 1], { ...options, runtime: null }, [], false)[0], 'error')
+        // a logical operator is its VM method, the right operand a thunk
+        assertEq(text(['||', 0, 1], true), 'Any::logical_or(f64_any(0x0), || Ok(f64_any(0x3ff0000000000000)))')
+        assert(text(['&&', 0, 1], true).startsWith('Any::logical_and('))
+        assert(text(['??', 0, 1], true).startsWith('Any::nullish_coalescing('))
         assertEq(op1Rust['+']?.('v'), 'Any::unary_plus(v)')
         assertEq(op1Rust.throw?.('v'), 'Err(v)')
     },

@@ -350,7 +350,9 @@ const withoutLinkedAny = (m, keepCrossing = false) => {
                 const src = body !== undefined ? body[1] : f
                 return /** @type {const} */ ([k, { ...src, body: rewrite(src.body) }])
             }),
-        exports: m.exports,
+        // Host heap brackets stay on the linked module; goldens omit them
+        // (link/proof.f.js covers heap.enter / note_throw / …).
+        exports: m.exports.filter(k => !k.startsWith('heap.')),
     }
 }
 
@@ -896,8 +898,9 @@ export const proof = {
         ].join('\n'))
         assertEq(program('export const f = (a, b) => a !== b || !a'), [
             'fn f(p0: any, p1: any) -> any =',
-            '    let #0 = if l1.strictEquals(p0, p1) then false else true',
-            '    let #i0.b = if #0 then #0 else if l1.toBoolean(p0) then false else true',
+            '    let #i0.b =',
+            '        let #0 = if l1.strictEquals(p0, p1) then false else true',
+            '        if #0 then #0 else if l1.toBoolean(p0) then false else true',
             '    if #i0.b then seal(any.only(boolean), 18442240474082181136) else seal(any.only(boolean), 9218868437227405328)',
             '',
             'fn l1.strictEquals(a: any, b: any) -> bool =',
@@ -1627,8 +1630,8 @@ export const proof = {
         ].join('\n'))
         assertEq(program('export const f = (a, b) => -(a ? 1 : 2) === 4 && !(1 < 2) !== true'), [
             'fn f(p0: any, p1: any) -> any =',
-            '    let #0 = eq(neg(if l1.toBoolean(p0) then 1.0 else 2.0), 4.0)',
             '    let #i0.b =',
+            '        let #0 = eq(neg(if l1.toBoolean(p0) then 1.0 else 2.0), 4.0)',
             '        if #0',
             '        then',
             '            if if lt(1.0, 2.0) then false else true',

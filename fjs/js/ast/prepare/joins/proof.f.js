@@ -4,14 +4,14 @@
  * graph representation without a native JavaScript compilation boundary.
  *
  * @import { BindingId, Block, Function as FastFunction, Loop, Statement, Value } from '../../types.ts'
- * @import { ValueResult } from '../../../../edag/value/control/types.ts'
+ * @import { ValueResult } from '../../../../edag/host/call/types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../../asserts/module.f.js'
 import { identityAnalysis } from '../../../../edag/analysis/module.f.js'
 import { fromFast } from '../../../../edag/from_fast/module.f.js'
-import { memo } from '../../../../edag/memo/module.f.js'
-import { toData } from '../../../../edag/value/to_unknown/module.f.js'
+import { memo } from '../../../../edag/host/memo/module.f.js'
+import { toData } from '../../../../edag/host/module.f.js'
 import { _freshAtRoot, _immutableJoin } from './module.f.js'
 import { collisions } from '../../unique/module.f.js'
 

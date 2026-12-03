@@ -11,12 +11,10 @@ and chunk APIs use the same spelling with token kinds. Source-spelling
 admission follows common placement; runtime value output accepts its wider
 evaluated-value domain.
 
-Source logical operators are normalized to single-evaluation conditionals by
-AST-to-FAST sugar. Normalized/prepared FAST and canonical EDAG contain no
-`&&`, `||` or `??` operation. Checked graph inputs reject those former tags;
-the serializers spell the conditional form and provide no legacy graph adapter.
-This intentionally changes graph structure, hashes and function text while
-preserving source semantics and stable canonical round trips.
+Source logical operators `&&`, `||` and `??` stay operators through
+normalized and prepared FAST and canonical EDAG, each with a lazy right
+operand ([logical operators](../../edag/README.md#logical-operators)). The
+serializers write each as itself, and a conditional as a conditional.
 
 The common stages own evaluation regions, established captures, shared identity,
 lazy memo storage and loop reconstruction. These wrappers select an output form;

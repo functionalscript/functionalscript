@@ -15,7 +15,7 @@ import { generate } from '../../../types/array/generate/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { isBinary, isUnary, lazyLayers } from '../../../compiler/ast/module.f.js'
 import { isHelper, isStatic } from '../../../edag/module.f.js'
-import { isSpread, mapOperator, operatorOperands } from '../module.f.js'
+import { isSpread, logicalChoice, mapOperator, operatorOperands } from '../module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { bind, call, done, fresh, runFrom } from '../task/module.f.js'
 import { after } from '../unique/module.f.js'
@@ -27,7 +27,7 @@ const some = count => bind(fresh(count), first => done(generate(count, index => 
 /** @type {(id: BindingId) => Value} */
 const ref = id => ['ref', id]
 
-/** Source logical tags must first become FAST conditional regions. @type {(node: readonly unknown[]) => boolean} */
+/** A binary operator both of whose operands are eager: a logical one has a lazy right operand. @type {(node: readonly unknown[]) => boolean} */
 const eagerBinary = node => isBinary(node) && !lazyLayers.some(layer => Object.values(layer).some(tag => tag === node[0]))
 
 /** Graph inputs allow only value-owned loops; physical callers may retain exact active targets. @type {(owner: FunctionTarget | null, permitted: readonly LoopTarget[]) => _Context} */
@@ -387,6 +387,15 @@ const valueTask = (source, destination, owner, permitted) => call(() => {
         || source[0] === 'object'
         || source[0] === '()' || source[0] === 'array') {
         return eagerTask(valueTask, /** @type {Operator<Value>} */ (source), destination, owner, permitted)
+    }
+    if (source[0] === '&&' || source[0] === '||' || source[0] === '??') {
+        const [tag, left, right] = source
+        // returns in the right operand are lifted from the conditional it
+        // selects with, the left value named, where the operator has no region
+        return bind(bind(one, id => valueTask(left, id, owner, permitted)), test =>
+            bind(blockTask(valueTask, { statements: [], exit: ['yield', [right]] }, operandContext(owner, permitted), 'value'), a =>
+                test.statement === null && !a.returns ? done(plain(source, test.callee && a.callee))
+                    : bind(one, id => valueTask(['block', logicalChoice(tag, left, right, id)], destination, owner, permitted))))
     }
     if (source[0] !== 'if' && source[0] !== '?:') { return done(plain(source)) }
     const then = source[0] === 'if' ? source[2] : /** @type {Block} */ ({ statements: [], exit: ['yield', [source[2]]] })

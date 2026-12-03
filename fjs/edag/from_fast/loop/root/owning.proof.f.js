@@ -8,8 +8,8 @@ import { assert, assertEq, assertError, assertOk, assertStructurallySame } from 
 import { identityAnalysis } from '../../../analysis/module.f.js'
 import { fromFast } from '../../module.f.js'
 import { completeTransfers } from '../completions/module.f.js'
-import { memo } from '../../../memo/module.f.js'
-import { toData } from '../../../value/to_unknown/module.f.js'
+import { memo } from '../../../host/memo/module.f.js'
+import { toData } from '../../../host/module.f.js'
 import { _invocationTransition } from '../../../../js/ast/invocation/module.f.js'
 import { _directOwningInvocationRoot, invocationRootOf } from './module.f.js'
 
@@ -33,7 +33,7 @@ const fn = (loop, hasRest = false) => ({ target: owner, parameters: hasRest ? [e
     rest: hasRest ? entryRest : null, self, captures: [],
     body: { statements: [['loop', loop]], exit: ['return', owner, ref(result)] } })
 
-/** @type {(source: FastFunction, args: readonly Value[]) => import('../../../value/control/types.ts').ValueResult} */
+/** @type {(source: FastFunction, args: readonly Value[]) => import('../../../host/call/types.ts').ValueResult} */
 const evaluate = (source, args) => memo(assertOk(identityAnalysis(fromFast({ statements: [],
     exit: ['yield', [['()', ['function', source], args]]] }))))({ args: [] })
 

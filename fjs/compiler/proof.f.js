@@ -6,7 +6,6 @@
  * @import { NodeOp } from '../effects/node/types.ts'
  * @import { Commands } from '../effects/types.ts'
  * @import { CompileValue } from '../edag/value/to_unknown/types.ts'
- * @import { Exp } from '../edag/types.ts'
  */
 
 import { exitCode, readUtf8File, nodeCommands } from '../effects/node/module.f.js'
@@ -14,13 +13,13 @@ import { runtime as embeddedRuntime } from './embedded_runtime/module.f.js'
 import { compileWithRuntime, compileFile, packageRuntime, outputText, noRuntime, runtimeSource, _compileMarked, _stringifyTree } from './module.f.js'
 import { transpile } from './transpiler/module.f.js'
 import { parse } from './source/module.f.js'
-import runtimeEdag from '../js/runtime/gen.edag.js'
-import { errorMessage, pureOk } from '../effects/module.f.js'
+import { errorMessage } from '../effects/module.f.js'
 import { resolve, unresolved } from './edag/module.f.js'
 import { analysis } from '../edag/analysis/module.f.js'
-import { memo } from '../edag/memo/module.f.js'
-import { read } from '../edag/value/property/module.f.js'
-import { toData, compileCommands } from '../edag/value/to_unknown/module.f.js'
+import { memo } from '../edag/host/memo/module.f.js'
+import { read } from '../edag/host/property/module.f.js'
+import { toData } from '../edag/host/module.f.js'
+import { compileCommands } from '../edag/value/to_unknown/module.f.js'
 import { tryParse as parseDataJs, tryStringify } from '../media/datajs/module.f.js'
 import { bytes, difference } from '../media/datajs/vectors/module.f.js'
 import { virtual, virtualAt, virtualOperationMap, emptyState, nodeProgramOptions } from '../effects/node/virtual/module.f.js'
@@ -632,10 +631,8 @@ export const proof = {
         assertEq(compileSource('const f = x => y => x + y; export default f(2)(3);')('output.data.js'), 'export default 5;')
         // Supply the authored common runtime for map rather than extending
         // the stand-in with a second implementation of its body.
-        const common = unwrap(read(memo(unwrap(analysis(/** @type {Exp} */ (/** @type {unknown} */ (runtimeEdag)))))({ args: [] }), 'runtime'))
-        assert(common instanceof Array && common[0] === '{}')
         const root = /** @type {const} */ ({ 'input.f.js': [utf8('export default [1, 2].map(x => x + 1);')] })
-        const [state, result] = virtualAt(root)(compileFile(pureOk(common))('input.f.js', 'output.json'))
+        const [state, result] = virtualAt(root)(compileFile(embeddedRuntime)('input.f.js', 'output.json'))
         unwrap(result)
         assertEq(readOutput(state.root, 'output.json'), '[2,3]')
         assertEq(jsonRefused('export const unused = null.x; export default 7;'), 'input.f.js - error: module initialization failed')
@@ -910,8 +907,8 @@ export const proof = {
         // and branch-local or captured arrays retain their shared identity.
         logical: () => {
             assertEq(fjsRoundTrip('export default (...a) => (a[0] && a[1] || a[2]) ?? a[3];'), 'export default (...$0)=>($0[0]&&$0[1]||$0[2])??$0[3];')
-            assertEq(fjsRoundTrip('export default (...a) => a[0] && (() => { const x = null.x; return 1; })();'), 'export default (...$0)=>{const $1=$0[0];if($1){const $2=null.x;return 1;}return $1;};')
-            assertEq(fjsRoundTrip('export default (...a) => a[0] ? (() => { const x = [1]; return [a[1] && x, a[2] && x]; })() : 4;'), 'export default (...$0)=>{if($0[0]){const $1=[1];const $2=$0[1]&&$1;return [$2,$0[2]&&$1];}return 4;};')
+            assertEq(fjsRoundTrip('export default (...a) => a[0] && (() => { const x = null.x; return 1; })();'), 'export default (...$0)=>$0[0]&&(()=>{const $1=null.x;return 1;})();')
+            assertEq(fjsRoundTrip('export default (...a) => a[0] ? (() => { const x = [1]; return [a[1] && x, a[2] && x]; })() : 4;'), 'export default (...$0)=>{if($0[0]){const $1=[1];return [$0[1]&&$1,$0[2]&&$1];}return 4;};')
             assertEq(fjsRoundTrip('const c = []; export default (...a) => [a[0] && c, a[1] && c];'), 'const $0=[];export default (...$1)=>[$1[0]&&$0,$1[1]&&$0];')
             assertEq(fjsRoundTrip('export default (...a) => (a[0] + 1) && a[1] + (a[2] ? 1 : 2);'), 'export default (...$0)=>$0[0]+1&&$0[1]+($0[2]?1:2);')
         },
@@ -1349,17 +1346,17 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
             /** The lines of the module's body. @type {(source: string) => readonly string[]} */
             const body = source => graphSource(source)('output.rs').split('\n').filter(line => line.startsWith('    '))
             assertStructurallySame(body('export default 1 && 2;'), [
-                '    Ok([(string_key("default"), if Any::<A>::to_boolean(&f64_any(0x3ff0000000000000)) { f64_any(0x4000000000000000) } else { f64_any(0x3ff0000000000000) })].to_object().to_any())',
+                '    Ok([(string_key("default"), (Any::logical_and(f64_any(0x3ff0000000000000), || Ok(f64_any(0x4000000000000000))))?)].to_object().to_any())',
             ])
             assertStructurallySame(body('export default false || 1n / 0n;'), [
-                '    Ok([(string_key("default"), if Any::<A>::to_boolean(&false.to_any()) { false.to_any() } else { (bigint_any(1) / bigint_any(0))? })].to_object().to_any())',
+                '    Ok([(string_key("default"), (Any::logical_or(false.to_any(), || bigint_any(1) / bigint_any(0)))?)].to_object().to_any())',
             ])
             assertStructurallySame(body('export default null ?? 1;'), [
-                '    Ok([(string_key("default"), if Any::<A>::to_boolean(&if Any::<A>::to_boolean(&(strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any()))?) { true.to_any() } else { (strict_eq(Nullish::Null.to_any(), Nullish::Undefined.to_any()))? }) { f64_any(0x3ff0000000000000) } else { Nullish::Null.to_any() })].to_object().to_any())',
+                '    Ok([(string_key("default"), (Any::nullish_coalescing(Nullish::Null.to_any(), || Ok(f64_any(0x3ff0000000000000))))?)].to_object().to_any())',
             ])
             assertStructurallySame(body('const c = [1]; export default [false && c, true && c];'), [
                 '    let _b0: Any<A> = [f64_any(0x3ff0000000000000)].to_array().to_any();',
-                '    Ok([(string_key("default"), [if Any::<A>::to_boolean(&false.to_any()) { _b0.clone() } else { false.to_any() }, if Any::<A>::to_boolean(&true.to_any()) { _b0.clone() } else { true.to_any() }].to_array().to_any())].to_object().to_any())',
+                '    Ok([(string_key("default"), [(Any::logical_and(false.to_any(), || Ok(_b0.clone())))?, (Any::logical_and(true.to_any(), || Ok(_b0.clone())))?].to_array().to_any())].to_object().to_any())',
             ])
         },
         // Conditional source arms remain selected Rust branches; rest reads

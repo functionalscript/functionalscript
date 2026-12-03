@@ -7,7 +7,6 @@
  */
 
 import { assert, assertEq } from '../../asserts/module.f.js'
-import { logicalValue } from '../../js/ast/sugar/logical/module.f.js'
 import { compile, expectEdag, lowered } from './proof.f.js'
 
 /**
@@ -32,16 +31,16 @@ const expectPlusChain = depth => exp => {
 }
 
 /**
- * Confirms the conditional graph of a left-associative source `&&` chain,
- * with each result reusing its condition and bottoming out at `1`. Walked as
- * {@link expectPlusChain} is, for the same reason.
+ * Confirms the graph of a left-associative source `&&` chain, nesting on its
+ * own left and bottoming out at `1`. Walked as {@link expectPlusChain} is,
+ * for the same reason.
  * @type {(depth: number) => (exp: Exp) => void}
  */
 const expectAndChain = depth => exp => {
     let node = exp
     let remaining = depth
     while (remaining > 0) {
-        assert(node instanceof Array && node[0] === '?:' && node[2] === 1 && node[3] === node[1], node)
+        assert(node instanceof Array && node[0] === '&&' && node[2] === 1, node)
         node = node[1]
         remaining = remaining - 1
     }
@@ -95,7 +94,7 @@ export const proof = {
         // here rather than parsed, `lowered`'s own comment has why
         /** @type {FastValue} */
         let and = 1
-        for (let i = 0; i < 20_000; i += 1) { and = logicalValue('&&', and, 1, i) }
+        for (let i = 0; i < 20_000; i += 1) { and = ['&&', and, 1] }
         expectAndChain(20_000)(lowered(and))
         /** @type {FastValue} */
         let otherwise = 3

@@ -10,7 +10,8 @@ import { throws } from 'node:assert/strict'
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { identityAnalysis } from '../../../edag/analysis/module.f.js'
-import { memo } from '../../../edag/memo/module.f.js'
+import { memo } from '../../../edag/host/memo/module.f.js'
+import { toEdag } from '../../../edag/host/module.f.js'
 import { fromAnalysis } from '../../../edag/to_fast/module.f.js'
 import { _independentTailRecipes } from '../../../edag/to_fast/tail/fixtures.f.js'
 import { prepare } from '../../../js/ast/prepare/module.f.js'
@@ -42,7 +43,7 @@ const hasWhile = source => {
 const outputs = async graph => {
     const table = assertOk(identityAnalysis(graph))
     const code = javascript(prepare(fromAnalysis(table)), 'module', true)
-    const value = valueStringify(assertOk(memo(table)({ args: [] })))
+    const value = valueStringify(toEdag(assertOk(memo(table)({ args: [] }))))
     const fn = assertOk(tryFunctionText(graph))
     for (const text of [code, value, fn]) { hasWhile(text) }
     return [await load(code), await load(value), Function(`"use strict";return (${fn});`)()]

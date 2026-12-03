@@ -1,14 +1,42 @@
 /**
  * The native fixture starts from a computed value, preserving slot positions
  * and sharing. `nanvm-harness` compiles and invokes its generated Rust module.
- * @import { Array as ValueArray, Closure, Object as ValueObject } from '../../edag/value/types.ts'
+ * @import { Closure, Object as ValueObject } from '../../edag/value/types.ts'
+ * @import { Closure as HostClosure, Object as HostObject, Value, Values } from '../../edag/host/types.ts'
+ * @import { ValueResult } from '../../edag/host/call/types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
-import { invoke } from '../../edag/memo/module.f.js'
-import { generate, path, value } from './module.f.js'
+import { call } from '../../edag/host/call/module.f.js'
+import { entry } from '../../types/object/entry/module.f.js'
+import { invoke } from '../../edag/host/memo/module.f.js'
+import { computed, generate, path, value } from './module.f.js'
 
-export const proof = {
+/** The computed export object. @type {() => HostObject} */
+const exports = () => {
+    const result = computed()
+    assert(typeof result === 'object' && result !== null && !(result instanceof Array))
+    return result
+}
+
+/** A function called by the interpreter that computed it. @type {(fn: Value, args: Values) => ValueResult} */
+const apply = (fn, args) => call(fn, args, invoke)
+
+/** What a closure is. @type {(value: Value) => HostClosure} */
+const closure = value => {
+    assert(typeof value === 'function')
+    const description = value()
+    assert(description[0] === '=>')
+    return description
+}
+
+/** An array as a value. @type {(value: Value) => Values} */
+const items = value => {
+    assert(value instanceof Array)
+    return value
+}
+
+export const proof = /** @type {const} */ ({
     captures: () => {
         const [, properties] = /** @type {ValueObject} */ (value())
         assertStructurallySame(properties.map(([, key]) => key),
@@ -30,45 +58,44 @@ export const proof = {
         assert(body !== otherBody)
     },
     invocation: () => {
-        const [, properties] = /** @type {ValueObject} */ (value())
-        const shared = properties[0][2]
-        const call = /** @type {Closure} */ (properties[2][2])
-        const first = assertOk(invoke(call, [3], ['[]', []]))
-        const second = assertOk(invoke(call, [3], ['[]', []]))
+        const all = exports()
+        const { shared } = all
+        // `call` is no property name a pattern may spell
+        const fn = /** @type {Value} */ (entry(all, 'call'))
+        const first = assertOk(apply(fn, [3]))
+        const second = assertOk(apply(fn, [3]))
         assert(first !== second)
         for (const result of [first, second]) {
-            assertStructurallySame(result, ['[]', [5, shared, shared]])
-            const [, items] = /** @type {ValueArray} */ (result)
-            assertEq(items[1], shared)
-            assertEq(items[2], shared)
+            assertStructurallySame(result, [5, shared, shared])
+            const [, one, other] = items(result)
+            assertEq(one, shared)
+            assertEq(other, shared)
         }
     },
     nestedCaptures: () => {
-        const [, properties] = /** @type {ValueObject} */ (value())
-        const shared = properties[0][2]
-        const make = /** @type {Closure} */ (properties[5][2])
-        assertEq(make[1], 1)
-        const first = /** @type {Closure} */ (assertOk(invoke(make, [7], ['[]', []])))
-        const second = /** @type {Closure} */ (assertOk(invoke(make, [7], ['[]', []])))
+        const { shared, make } = exports()
+        assertEq(closure(make)[1], 1)
+        const first = assertOk(apply(make, [7]))
+        const second = assertOk(apply(make, [7]))
         assert(first !== second)
         // two functions made by one arrow are two functions over one body
-        assertEq(first[3], second[3])
-        assert(first[2][1] !== second[2][1])
+        assertEq(closure(first)[3], closure(second)[3])
+        assert(closure(first)[2][1] !== closure(second)[2][1])
         for (const fn of [first, second]) {
-            const [, length, [outer, local]] = fn
+            const [, length, [outer, local]] = closure(fn)
             assertEq(length, 1)
             assertEq(outer, shared)
-            assertStructurallySame(local, ['[]', [7]])
-            const before = assertOk(invoke(fn, [true], ['[]', []]))
-            assertEq(assertError(invoke(fn, [false], ['[]', []])), local)
-            const after = assertOk(invoke(fn, [true], ['[]', []]))
+            assertStructurallySame(local, [7])
+            const before = assertOk(apply(fn, [true]))
+            assertEq(assertError(apply(fn, [false])), local)
+            const after = assertOk(apply(fn, [true]))
             assert(before !== after)
             for (const result of [before, after]) {
-                assertStructurallySame(result, ['[]', [shared, local, local]])
-                const [, items] = /** @type {ValueArray} */ (result)
-                assertEq(items[0], shared)
-                assertEq(items[1], local)
-                assertEq(items[2], local)
+                assertStructurallySame(result, [shared, local, local])
+                const [captured, one, other] = items(result)
+                assertEq(captured, shared)
+                assertEq(one, local)
+                assertEq(other, local)
             }
         }
     },
@@ -78,4 +105,4 @@ export const proof = {
         assert(rust.startsWith('// Fixture source: `fjs/nanvm/values/module.f.js`; regenerate with `npm run gen`.'))
         assert(rust.includes('pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>>'))
     },
-}
+})

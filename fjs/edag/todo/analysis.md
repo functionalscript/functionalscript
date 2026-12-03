@@ -16,7 +16,7 @@ running it, and neither can ask the graph directly.
 - A JavaScript-compatible executor
   ([`../execution-models.md`](../execution-models.md) §2) evaluates a shared
   node once per scope and reuses the value, so that `[s, s]` holds one array
-  as JavaScript's does; [`amnesia`](../amnesia/README.md) deliberately does
+  as JavaScript's does; [`amnesia`](../host/amnesia/README.md) deliberately does
   not, and evaluates it once per edge.
 
 Sharing in an EDAG is node identity, which a walk can only see with a memo
@@ -153,7 +153,7 @@ type Analysis = {
 
 Two consumers then follow, and share amnesia's operations:
 
-- **`fjs/edag/memo`**, a JavaScript-compatible executor: the table in, a
+- **`fjs/edag/host/memo`**, a JavaScript-compatible executor: the table in, a
   value out, each shared node evaluated once per scope and its value reused.
   It runs the table, not the EDAG. Amnesia's per-tag operations become a table both executors
   read, parameterized by how a child is evaluated — amnesia recurses, the
@@ -196,14 +196,14 @@ the compiler's evaluation, no longer take (`identityAnalysis`).
       against sharing outside and a body inside a body, and a lazy operand.
 - [x] Amnesia's operations factored into a table parameterized by the child
       evaluation, amnesia unchanged in behavior and its proofs green.
-- [x] `fjs/edag/memo`: the executor over the table, with proofs that `[s, s]`
+- [x] `fjs/edag/host/memo`: the executor over the table, with proofs that `[s, s]`
       holds one array, that a body's node is fresh per call, and that a lazy
       operand is evaluated only when demanded — each beside amnesia's answer
       where sharing does not decide it, and `['===', s, s]` pinned as `true`
       here and `false` in amnesia.
 - [x] The FunctionalScript writer reads the table for its hoisting: `analysis`
       in [`fjs/compiler/serializer`](../../compiler/serializer/module.f.js), which hoists
-      from `shared` — now the identity table, `identityAnalysis`. The value outputs running the EDAG through `fjs/edag/memo`
+      from `shared` — now the identity table, `identityAnalysis`. The value outputs running the EDAG through `fjs/edag/host/memo`
       is the integration task of
       [`interpret-edag.md`](../../compiler/todo/interpret-edag.md), which carries the
       `[cfg.x, cfg.x]` pin.
@@ -213,7 +213,7 @@ the compiler's evaluation, no longer take (`identityAnalysis`).
 
 - [`../execution-models.md`](../execution-models.md) — §2.2 is this analysis,
   §2.3 the writer over it.
-- [`../amnesia/README.md`](../amnesia/README.md) — the operations both
+- [`../amnesia/README.md`](../host/amnesia/README.md) — the operations both
   executors share, and why amnesia itself stays an oracle.
 - [`fjs/compiler/todo/interpret-edag.md`](../../compiler/todo/interpret-edag.md) — the
   interpreter plan, whose per-invocation memoization this table serves.

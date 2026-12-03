@@ -2,7 +2,7 @@
  * @import { BindingId, Block, Function as FastFunction, Loop, Statement, Value } from '../../js/ast/types.ts'
  * @import { Exp } from '../types.ts'
  * @import { Environment, Transfer } from './types.ts'
- * @import { Runtime } from '../value/types.ts'
+ * @import { Object as Runtime } from '../host/types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
@@ -10,9 +10,10 @@ import { anchored, fromFast, lowerBlock, lowerValue } from './module.f.js'
 import { completeTransfers } from './loop/completions/module.f.js'
 import { directInvocationRoot, invocationRootOf } from './loop/root/module.f.js'
 import { identityAnalysis } from '../analysis/module.f.js'
-import { memo } from '../memo/module.f.js'
+import { memo } from '../host/memo/module.f.js'
+import { described } from '../host/operations/module.f.js'
 import { toFast } from '../to_fast/module.f.js'
-import { toData } from '../value/to_unknown/module.f.js'
+import { toData } from '../host/module.f.js'
 import { generate, dedup } from '../../types/array/module.f.js'
 import { size } from '../../types/object/size/module.f.js'
 
@@ -237,7 +238,8 @@ export const proof = {
     unusedBooleanRetainsItsRuntimeCall: () => {
         const converted = id(33)
         const later = id(34)
-        const runtime = /** @type {Runtime} */ (['{}', [[':', 'Boolean', ['=>', 1, [], ['throw', 'Boolean runtime']]]]])
+        /** @type {Runtime} */
+        const runtime = { Boolean: described(['=>', 1, [], ['throw', 'Boolean runtime']]) }
         const ignored = fromFast(result(3, [['define', converted, ['Boolean', false], 'required']]))
         assertEq(assertError(memo(assertOk(identityAnalysis(ignored)))({ args: [], runtime })), 'Boolean runtime')
         assertEq(assertError(memo(assertOk(identityAnalysis(ignored)))({ args: [] })), 'no binding for the Boolean operator')
@@ -262,7 +264,7 @@ export const proof = {
         const graph = fromFast(result(['array', [ref(second), ref(first)]], [
             ['define', first, ['.', null, 'x'], 'required'], ['define', second, ['block', { statements: [], exit: ['throw', 2] }], 'required'],
         ]))
-        assertStructurallySame(assertError(memo(assertOk(identityAnalysis(graph)))({ args: [] })), ['undefined'])
+        assertStructurallySame(assertError(memo(assertOk(identityAnalysis(graph)))({ args: [] })), undefined)
     },
     wholeAnchorListDemands: () => {
         const first = /** @type {Exp} */ (['.', null, 'first'])
