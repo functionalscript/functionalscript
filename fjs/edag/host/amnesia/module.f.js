@@ -10,8 +10,8 @@
  * @import { Exp } from '../../types.ts'
  * @import { Value, Values, Object as HostObject } from '../types.ts'
  * @import { Invoke, Outcome, ValueResult } from '../call/types.ts'
- * @import { Evaluation, Tail } from '../operations/types.ts'
- * @import { Context, Established } from './types.ts'
+ * @import { Context, Evaluation, Tail } from '../operations/types.ts'
+ * @import { Established } from './types.ts'
  * @import { List, NonEmpty } from '../../../types/list/types.ts'
  */
 
@@ -60,9 +60,8 @@ const holdsMember = value => {
     return false
 }
 
-/** An expression in tail position: its value, or the call it leaves. @type {(context: Context, invoke: Invoke) => (e: Exp) => Outcome} */
-const outcome = (context, invoke) => {
-    const { memo } = context
+/** An expression in tail position, under the nodes the caller established: its value, or the call it leaves. @type {(context: Context, invoke: Invoke, memo: Established) => (e: Exp) => Outcome} */
+const outcome = (context, invoke, memo) => {
     const settled = settle(invoke)
     /**
      * Groups and call results exposing their members must survive a repeated
@@ -71,7 +70,7 @@ const outcome = (context, invoke) => {
      */
     const evaluate = (e, groups, tail) => {
         if (!isArray(e)) { return [groups, ok(e)] }
-        const established = memo?.find(([node]) => node === e) ?? groups.find(([node]) => node === e)
+        const established = memo.find(([node]) => node === e) ?? groups.find(([node]) => node === e)
         if (established !== undefined) { return [groups, ok(established[1])] }
         const run = operation({
             context,
@@ -96,15 +95,21 @@ const outcome = (context, invoke) => {
  *
  * @type {(runtime: HostObject | undefined) => Invoke}
  */
-export const invokeWith = runtime => invokerWith((fn, context) => outcome(context, invokeWith(context.runtime))(fn[3]))(runtime)
+export const invokeWith = runtime => invokerWith((fn, context) => outcome(context, invokeWith(context.runtime), [])(fn[3]))(runtime)
 
 /** {@link invokeWith} no runtime: every member function it answers is one the dispatcher implements natively. @type {Invoke} */
 export const invoke = invokeWith(undefined)
 
-/** @type {(context: Context) => (e: Exp) => ValueResult} */
-export const vm = context => {
+/**
+ * An evaluator under `context`, and under the nodes the caller established,
+ * none unless given. They are the caller's for this evaluation alone: a
+ * function it calls starts with none.
+ *
+ * @type {(context: Context, memo?: Established) => (e: Exp) => ValueResult}
+ */
+export const vm = (context, memo = []) => {
     const invoke = invokeWith(context.runtime)
-    const last = outcome(context, invoke)
+    const last = outcome(context, invoke, memo)
     const settled = settle(invoke)
     return e => settled(last(e))
 }
