@@ -9,11 +9,14 @@
  *
  * @module
  *
- * @import { BindingId, Block, Exit, Loop, LoopTarget, Value } from '../types.ts'
+ * @import { BindingId, Block, Exit, Loop, LoopTarget, Statement, Value } from '../types.ts'
  * @import { _Context as Context, _Link as Link, _Task as Task } from './private.ts'
+ * @import { Rebuild, Rebuilt } from './types.ts'
  */
 
-import { operatorOperands } from '../module.f.js'
+import { mapOperator, operatorOperands } from '../module.f.js'
+import { bind as taskBind, call, done as taskDone, run } from '../task/module.f.js'
+import { ok, unwrap } from '../../../types/result/module.f.js'
 
 /** @type {(tasks: readonly Task[], tail: Link<Task> | null) => Link<Task> | null} */
 const prepend = (tasks, tail) => tasks.reduceRight((tail, first) => ({ first, tail }), tail)
@@ -92,6 +95,14 @@ export const foldNodes = (f, init) => root => {
     return acc
 }
 
+/** How many nodes {@link foldNodes} meets that `found` holds of. @type {(found: (node: Value | Block) => boolean) => (root: Value | Block) => number} */
+export const countNodes = found => foldNodes(/** @type {(n: number, node: Value | Block) => number} */ ((n, node) => found(node) ? n + 1 : n), 0)
+
+/** How often a tree reads a binding, a function's captures counted and its body not. @type {(id: BindingId) => (root: Value | Block) => number} */
+export const reads = id => countNodes(node => node instanceof Array && node[0] === 'ref' && node[1] === id)
+
+const bodyBindings = (/** @type {Loop} */ loop) => loop.fold === undefined ? loop.parameters : [...loop.parameters, loop.fold.active, loop.fold.item]
+
 /**
  * Expand statements in lexical order. Each work item holds its immutable
  * scope snapshot, so sibling block locals never become caller bindings.
@@ -117,7 +128,7 @@ const blockTasks = (block, context) => {
         }
         if (statement[0] === 'loop') {
             const loop = statement[1]
-            tasks = [...tasks, ...valueTasks(loop.initial, inner), blockTask(loop.body, { bound: [...scope, ...loop.parameters] })]
+            tasks = [...tasks, ...valueTasks(loop.fold === undefined ? loop.initial : [['ref', loop.fold.source], ...loop.initial], inner), blockTask(loop.body, { bound: [...scope, ...bodyBindings(loop)] })]
             scope = [...scope, ...loop.results]
             continue
         }
@@ -161,8 +172,8 @@ export const freeBindings = (block, bound = []) => {
     return bindings
 }
 
-/** A loop helper's body dependencies; entry expressions belong to its caller. @type {(loop: Loop) => readonly BindingId[]} */
-export const freeLoopBindings = loop => freeBindings(loop.body, loop.parameters)
+/** @type {(loop: Loop) => readonly BindingId[]} */
+export const freeLoopBindings = loop => freeBindings(loop.body, bodyBindings(loop))
 
 /**
  * Find a transfer to one exact loop target through values and statement
@@ -173,3 +184,92 @@ export const freeLoopBindings = loop => freeBindings(loop.body, loop.parameters)
  */
 export const hasLoopTransfer = (root, target, kind = undefined) => someBlock(({ exit }) =>
     (exit[0] === 'continue' || exit[0] === 'break') && exit[1] === target && (kind === undefined || exit[0] === kind))(root)
+
+/** @type {<T>(value: T) => Rebuilt<T>} */
+const rebuilt = value => taskDone(ok(value))
+
+/** The first refusal ends the walk. @type {<T, U>(task: Rebuilt<T>, then: (value: T) => Rebuilt<U>) => Rebuilt<U>} */
+const then = (task, next) => taskBind(task, result => result[0] === 'error' ? taskDone(result) : next(result[1]))
+
+/**
+ * Each item in order; the same array where no item changed.
+ *
+ * @template T
+ * @param {readonly T[]} items
+ * @param {(item: T) => Rebuilt<T>} visit
+ * @returns {Rebuilt<readonly T[]>}
+ */
+const each = (items, visit) => {
+    /** @type {(index: number, values: readonly T[]) => Rebuilt<readonly T[]>} */
+    const next = (index, values) => call(() => index === items.length
+        ? rebuilt(values.every((value, index) => Object.is(value, items[Number(index)])) ? items : values)
+        : then(visit(items[Number(index)]), value => next(index + 1, [...values, value])))
+    return next(0, [])
+}
+
+/**
+ * A block rebuilt from its leaves up, an ordinary function's body with it.
+ * Each value is handed to `value` once its operands, regions, captures and
+ * body are rebuilt, and each statement and block to its own hook the same
+ * way; a node nothing changed is handed on, and answered, as the node it
+ * was. A hook's refusal ends the walk and is the answer. The walk is a
+ * task, so depth is bounded by memory and not by the host's call stack.
+ *
+ * @type {(hooks: Rebuild) => (block: Block) => Rebuilt<Block>}
+ */
+export const rebuild = hooks => {
+    /** @type {(source: Value) => Rebuilt<Value>} */
+    const valueTask = source => call(/** @type {() => Rebuilt<Value>} */ (() => {
+        if (!(source instanceof Array) || source[0] === 'ref') { return hooks.value(source) }
+        if (source[0] === 'block') { return then(blockTask(source[1]), block => hooks.value(block === source[1] ? source : ['block', block])) }
+        if (source[0] === 'if') {
+            return then(valueTask(source[1]), test => then(blockTask(source[2]), yes => then(blockTask(source[3]), no =>
+                hooks.value(Object.is(test, source[1]) && yes === source[2] && no === source[3] ? source : ['if', test, yes, no]))))
+        }
+        if (source[0] === 'function') {
+            const fn = source[1]
+            return then(each(fn.captures, capture => then(valueTask(capture.value), value => rebuilt(Object.is(value, capture.value) ? capture : { ...capture, value }))), captures =>
+                then(blockTask(fn.body), body => hooks.value(captures === fn.captures && body === fn.body ? source : ['function', { ...fn, captures, body }])))
+        }
+        const values = operatorOperands(source)
+        return then(each(values, valueTask), operands => hooks.value(operands === values ? source : mapOperator((_, index) => operands[Number(index)])(source)))
+    }))
+    /** Statement and terminal loops keep the same entry and body walk. @type {(loop: Loop) => Rebuilt<Loop>} */
+    const loopTask = loop => then(each(loop.initial, valueTask), initial => then(blockTask(loop.body), body =>
+        rebuilt(initial === loop.initial && body === loop.body ? loop : { ...loop, initial, body })))
+    /** @type {(source: Statement) => Rebuilt<Statement>} */
+    const statementTask = source => call(/** @type {() => Rebuilt<Statement>} */ (() => {
+        if (source[0] === 'define') { return then(valueTask(source[2]), value => hooks.statement(Object.is(value, source[2]) ? source : ['define', source[1], value, source[3]])) }
+        if (source[0] === 'block') { return then(blockTask(source[2]), block => hooks.statement(block === source[2] ? source : ['block', source[1], block])) }
+        if (source[0] === 'if') {
+            return then(valueTask(source[2]), test => then(blockTask(source[3]), yes => then(blockTask(source[4]), no =>
+                hooks.statement(Object.is(test, source[2]) && yes === source[3] && no === source[4] ? source : ['if', source[1], test, yes, no]))))
+        }
+        return then(loopTask(source[1]), loop => hooks.statement(loop === source[1] ? source : ['loop', loop]))
+    }))
+    /** @type {(source: Block) => Rebuilt<Block>} */
+    const blockTask = source => then(each(source.statements, statementTask), statements => {
+        const exit = source.exit
+        if (exit[0] === 'loop') {
+            return then(loopTask(exit[1]), loop => hooks.block(statements === source.statements && loop === exit[1] ? source : { statements, exit: ['loop', loop] }))
+        }
+        const before = exitValues(exit)
+        return then(each(before, valueTask), values => {
+            if (statements === source.statements && values === before) { return hooks.block(source) }
+            /** @type {Exit} */
+            const mapped = exit[0] === 'yield' ? ['yield', values]
+                : exit[0] === 'break' || exit[0] === 'continue' ? [exit[0], exit[1], values]
+                    : exit[0] === 'throw' ? ['throw', values[0]] : ['return', exit[1], values[0]]
+            return hooks.block({ statements, exit: mapped })
+        })
+    })
+    return blockTask
+}
+
+/**
+ * `f` of every value of a block, leaves first: {@link rebuild} for a change
+ * that is never refused.
+ *
+ * @type {(f: (value: Value) => Value) => (block: Block) => Block}
+ */
+export const mapValues = f => block => unwrap(run(rebuild({ value: value => rebuilt(f(value)), statement: rebuilt, block: rebuilt })(block)))

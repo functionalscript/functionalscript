@@ -8,23 +8,23 @@
  * @import { PartialMemOperationMap } from '../../effects/mock/types.ts'
  * @import { ParseError } from '../parser/types.ts'
  * @import { InitializationError } from './types.ts'
- * @import { EdagValue, Runtime } from '../../edag/value/types.ts'
- * @import { Exp } from '../../edag/types.ts'
+ * @import { EdagValue } from '../../edag/value/types.ts'
+ * @import { Object as HostObject } from '../../edag/host/types.ts'
  */
 
 import { _transpileDefault, interpret, noRuntime, parse, transpile, runtimeAt } from './module.f.js'
 import { _importSources } from '../source/module.f.js'
 import { _defaultExport, resolve, unresolved } from '../edag/module.f.js'
-import { invoke } from '../../edag/memo/module.f.js'
-import { vm } from '../../edag/amnesia/module.f.js'
-import runtimeEdag from '../../js/runtime/gen.edag.js'
-import { read } from '../../edag/value/property/module.f.js'
+import { memo } from '../../edag/host/memo/module.f.js'
+import { analysis } from '../../edag/analysis/module.f.js'
+import { fromEdag } from '../../edag/host/fixture/module.f.js'
 import { compileCommands } from '../../edag/value/to_unknown/module.f.js'
 import { factoryStringify } from '../serializer/value/module.f.js'
 import { notImplemented, pureOk } from '../../effects/module.f.js'
 import { isArray } from '../../types/array/module.f.js'
 import { isObject } from '../../types/object/module.f.js'
-import { compile, runtimeSource } from '../module.f.js'
+import { runtime as embeddedRuntime } from '../embedded_runtime/module.f.js'
+import { compileWithRuntime } from '../module.f.js'
 import { errorLocation } from '../parser/module.f.js'
 import { nodeCommands, exitCode, ioError } from '../../effects/node/module.f.js'
 import { tryStringify } from '../../media/datajs/module.f.js'
@@ -36,15 +36,7 @@ import { utf8ToString } from '../../text/utf8/module.f.js'
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { entry, hasEntry } from '../../types/object/entry/module.f.js'
 
-/**
- * The package's runtime at its path beside a root's files: `fjs compile` interprets a data output under it, and the virtual root is the package.
- *
- * @type {(root: Dir) => Dir}
- */
-const withRuntime = root => ({
-    ...root,
-    'fjs': { 'js': { 'runtime': { 'module.f.js': [utf8("const startsWith = self => s => self.slice(0, s.length) === s; export const runtime = { member: { startsWith }, dot: (self, key) => key === 'startsWith' ? startsWith(self) : undefined };")] } } },
-})
+const compile = compileWithRuntime(embeddedRuntime)
 
 // The virtual host declares lexical path identities; native URL behavior has host proofs.
 /** @type {(path: string) => (imports: readonly import('../ast/types.ts').AstImport[]) => Result<readonly import('../source/types.ts')._Source[], ParseError>} */
@@ -65,6 +57,17 @@ const defaultValue = value => {
     assert(isObject(value))
     return value.default
 }
+
+/** What a written object holds under a key: the node itself, so that sharing shows. @type {(object: EdagValue, key: string) => EdagValue} */
+const held = (object, key) => {
+    assert(isArray(object) && object[0] === '{}')
+    const property = object[1].find(([, name]) => name === key)
+    assert(property !== undefined)
+    return property[2]
+}
+
+/** A written function called with no arguments. @type {(fn: EdagValue) => ReturnType<ReturnType<typeof memo>>} */
+const called = fn => memo(assertOk(analysis(['()', fn, []])))({ args: [] })
 
 /** @type {(root: Dir, path: string) => Result<EdagValue, ParseError | InitializationError>} */
 const represented = (root, path) => virtualAt(root)(interpret(noRuntime)(path))[1]
@@ -89,8 +92,7 @@ export const proof = {
     // the dependency's initializations call, and without a runtime the same
     // call fails the dependency's initialization.
     interpret: () => {
-        /** @type {Runtime} */
-        const runtime = ['{}', [[':', 'dot', ['=>', 2, [], ['?:', ['===', ['arg', 1], 'startsWith'], ['()', ['=>', 1, [], ['=>', 0, [['arg', 0]], ['frame', 0]]], [['arg', 0]]], ['undefined']]]]]]
+        const runtime = /** @type {HostObject} */ (fromEdag(['{}', [[':', 'dot', ['=>', 2, [], ['?:', ['===', ['arg', 1], 'startsWith'], ['()', ['=>', 1, [], ['=>', 0, [['arg', 0]], ['frame', 0]]], [['arg', 0]]], ['undefined']]]]]]))
         const root = {
             'main.f.js': [utf8("import d from './dep.f.js'; export default [d, 'xy'.startsWith('x')];")],
             'dep.f.js': [utf8("export default 'abc'.startsWith('b');")],
@@ -105,9 +107,9 @@ export const proof = {
     // interpreter cannot load is that failure, and one exporting no
     // `runtime` object — no such export, or not an object — names the file.
     runtimeAt: () => {
-        const at = /** @type {(text: string) => Result<EdagValue, ParseError | InitializationError>} */ (text =>
+        const at = /** @type {(text: string) => Result<HostObject, ParseError | InitializationError>} */ (text =>
             virtualAt({ 'r.f.js': [utf8(text)] })(runtimeAt('r.f.js'))[1])
-        assertStructurallySame(at('export const runtime = { member: {} };'), ok(['{}', [[':', 'member', ['{}', []]]]]))
+        assertStructurallySame(at('export const runtime = { member: {} };'), ok({ member: {} }))
         const refused = { message: 'no runtime export', metadata: null, path: 'r.f.js' }
         assertStructurallySame(at('export const runtime = 1;'), error(refused))
         assertStructurallySame(at('export default 1;'), error(refused))
@@ -184,10 +186,8 @@ export const proof = {
             }
             // Array map's body comes from the package's common runtime, not
             // a native fallback in the interpreter.
-            const common = assertOk(read(vm({ frame: [], args: [] })(/** @type {Exp} */ (/** @type {unknown} */ (runtimeEdag))), 'runtime'))
-            assert(common instanceof Array && common[0] === '{}')
             const root = /** @type {const} */ ({ main: [utf8('export default [1,2].map(x=>x+1);')] })
-            const [, result] = runtime({ ...emptyState, root })(transpile(pureOk(common))('main'))
+            const [, result] = runtime({ ...emptyState, root })(transpile(embeddedRuntime)('main'))
             assertStructurallySame(unwrap(result), { default: [2, 3] })
         },
         completeExports: () => {
@@ -196,11 +196,11 @@ export const proof = {
                 dep: [utf8('export const n=41; export const f=()=>{throw 7;};')],
             }
             const exports = unwrap(represented(root, 'main'))
-            assertStructurallySame(unwrap(read(ok(exports), 'answer')), 42)
-            const callback = unwrap(read(ok(exports), 'callback'))
+            assertStructurallySame(held(exports, 'answer'), 42)
+            const callback = held(exports, 'callback')
             assert(isArray(callback) && callback[0] === '=>')
             // Loading exports the function without running its throwing body.
-            assertStructurallySame(invoke(callback, [], ['[]', []]), error(7))
+            assertStructurallySame(called(callback), error(7))
         },
         capturedDiamondIdentity: () => {
             const root = {
@@ -209,17 +209,16 @@ export const proof = {
                 right: [utf8('import value,{get} from "./dep"; export const b=value; export const g=get;')],
                 dep: [utf8('const shared=[]; export const get=()=>shared; export default shared;')],
             }
-            const pair = unwrap(read(ok(unwrap(represented(root, 'main'))), 'default'))
+            const pair = held(unwrap(represented(root, 'main')), 'default')
             assert(isArray(pair) && pair[0] === '[]')
             const [a, b, f, g] = pair[1]
             assert(a === b && f === g)
             assert(isArray(f) && f[0] === '=>')
             assert(f[2][0] === a)
-            assert(unwrap(invoke(f, [], ['[]', []])) === a)
-            assert(unwrap(invoke(f, [], ['[]', []])) === a)
+            assertEq(assertOk(memo(assertOk(analysis(['===', ['()', f, []], a])))({ args: [] })), true)
         },
         projectBeforeMaterializing: () => {
-            const root = withRuntime({ main: [utf8('export const callback=x=>x; export default 42;')] })
+            const root = /** @type {const} */ ({ main: [utf8('export const callback=x=>x; export default 42;')] })
             const runner = runtime({ ...emptyState, root })
             assertStructurallySame(runner(_transpileDefault(noRuntime)('main'))[1], ok(ok(42)))
             assertStructurallySame(runner(transpile(noRuntime)('main'))[1], error(notImplemented('compileValue')))
@@ -273,7 +272,7 @@ export const proof = {
                 const diagnostic = 'callable materialization requires a target compile/load boundary'
                 assertStructurallySame(virtualAt(root)(_transpileDefault(noRuntime)('main'))[1], ok(error(diagnostic)))
                 for (const output of ['output.json', 'output.data.js']) {
-                    const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['main', output])))
+                    const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['main', output])))
                     assertEq(exitCode(code), 1)
                     assertEq(state.stderr.trim(), `${output} - error: ${diagnostic}`)
                     assertEq(entry(state.root, output), undefined)
@@ -299,7 +298,7 @@ export const proof = {
             b: [utf8('import {f} from "./a"; export const g = () => f(); export const h = f;')],
         }
         const [, [f, g, h]] = /** @type {readonly [string, readonly (readonly [string, number, readonly unknown[], unknown])[]]} */ (
-            assertOk(read(ok(assertOk(represented(root, 'main'))), 'default')))
+            held(assertOk(represented(root, 'main')), 'default'))
         assertStructurallySame(f, ['=>', 0, [['[]', [1, 2]]], ['frame', 0]])
         assertStructurallySame(g, ['=>', 0, [['[]', [1, 2]]], ['frame', 0]])
         assert(f === h)
@@ -322,7 +321,7 @@ export const proof = {
                 assertStructurallySame(run(root)('main'), expected)
                 assertStructurallySame(virtualAt(root)(resolve('main'))[1], expected)
                 for (const output of ['output.json', 'output.data.js', 'output.f.js', 'output.rs']) {
-                    const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['main', output])))
+                    const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['main', output])))
                     assertEq(exitCode(code), 1)
                     assertEq(state.stderr.trim(), `one - error: module has no ${name} export`)
                     assertEq(entry(state.root, output), undefined)
@@ -355,7 +354,7 @@ export const proof = {
             const descendants = defaultValue(overlapResult)
             assert(descendants instanceof Array && descendants[0] === descendants[1])
             // and JSON, a tree, writes the descendant where each root reaches it
-            const [state, code] = virtualAt(withRuntime(overlap))(compile(nodeProgramOptions(['main', 'output.json'])))
+            const [state, code] = virtualAt(overlap)(compile(nodeProgramOptions(['main', 'output.json'])))
             assertEq(exitCode(code), 0, state.stderr)
             const written = state.root['output.json']
             assert(written instanceof Array && written.length === 1)
@@ -509,7 +508,6 @@ export const proof = {
                 resolveFileModule: (name, parent) => state => {
                     if (parent === null) {
                         // the package's runtime, which a data output loads
-                        if (name === runtimeSource('.')) { return [state, ok({ id: 'file:///pkg/runtime.f.js', path: '/pkg/runtime.f.js' })] }
                         assertEq(name, 'main.f.js')
                         return [state, main === null ? error(ioError({ message: 'missing module' })) : ok(root)]
                     }
@@ -523,7 +521,6 @@ export const proof = {
                         : ok({ id: 'file:///real/dep.f.js', path: '/real/dep.f.js' })]
                 },
                 readWhole: path => state => {
-                    if (path === '/pkg/runtime.f.js') { return [state, ok([utf8('export const runtime = {};')])] }
                     assert([root.path, '/real/dep.f.js', '/real/data.json'].includes(path))
                     const source = path === root.path ? main : dependency
                     assert(source !== null)
@@ -636,7 +633,7 @@ export const proof = {
                 'input.f.js': [utf8('import value from "pkg"; export default value;')],
                 pkg: [utf8('export default 7;')],
             }
-            const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', output])))
+            const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', output])))
             assertEq(exitCode(code), 1, state.stderr)
             assertEq(entry(state.root, output), undefined)
             assertEq(state.stderr.trim(), 'input.f.js - error: unsupported import specifier "pkg": expected ./, ../, or /')
@@ -763,7 +760,7 @@ export const proof = {
     invalidImportDiagnostic: () => {
         for (const specifier of ['./bad%.f.js', './dep.f.js?v=1', './dep.f.js#copy']) {
             for (const output of ['out.data.js', 'out.edag.data.js', 'out.f.js', 'out.json', 'out.rs']) {
-                const root = withRuntime({ 'input.f.js': [utf8(`import value from "${specifier}"; export default value;`)] })
+                const root = /** @type {const} */ ({ 'input.f.js': [utf8(`import value from "${specifier}"; export default value;`)] })
                 const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', output])))
                 assertEq(exitCode(code), 1, state.stderr)
                 assertEq(entry(state.root, output), undefined)

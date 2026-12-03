@@ -428,6 +428,42 @@ export const proof = /** @type {const} */ ({
         assertEq(_tailFunction(graph).body.statements[0][0], 'loop')
         assertEq(evaluate(['()', fromFast(assertOk(toFast(graph))), [3]]), 'done')
     },
+    // The right operand of a logical operator is a terminal region: a call
+    // of the function itself there is a transition, a lazy recipe read only
+    // there is selected as at a conditional's arm, and an operator with
+    // neither stays the value the invocation finishes with.
+    logicalRightOperandsAreTerminal: () => {
+        /** @type {Exp} */
+        const n = ['arg', 0]
+        /** @type {Exp} */
+        const again = ['()', ['self'], [['-', n, 1]]]
+        /** @type {readonly (readonly [Exp, unknown])[]} */
+        const loops = [
+            [['||', ['===', n, 0], again], true],
+            [['&&', ['!==', n, 0], again], false],
+            [['??', ['?:', ['===', n, 0], 'done', null], again], 'done'],
+        ]
+        for (const [body, result] of loops) {
+            const graph = /** @type {Exp} */ (['=>', 1, [], body])
+            assertEq(_tailFunction(graph).body.statements[0][0], 'loop')
+            assertEq(evaluate(['()', fromFast(assertOk(toFast(graph))), [3]]), result)
+        }
+        const self = 69, parameter = 70, recipe = 71
+        const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
+        assert(_tailCalls(yielded(['||', ref(parameter), ['()', ref(self), [1]]]), [parameter], self, target) !== null)
+        // a call of itself in the left operand is no transition
+        assertEq(_tailCalls(yielded(['||', ['()', ref(self), [1]], 2]), [parameter], self, target), null)
+        assertEq(_tailCalls(yielded(['&&', ref(parameter), 2]), [parameter], self, target), null)
+        for (const tag of /** @type {const} */ (['&&', '||', '??'])) {
+            /** @type {Statement} */
+            const definition = ['define', recipe, ['array', [ref(parameter)]], 'lazy']
+            const { original, lowered, body } = lowering(yielded([tag, ref(parameter), ref(recipe)], [definition]), [parameter], self)
+            assert(!statementsOf(body).includes(definition))
+            for (const argument of [0, 1, null]) {
+                assertStructurallySame(evaluate(['()', lowered, [argument]]), evaluate(['()', original, [argument]]))
+            }
+        }
+    },
     deepTerminalRegions: () => {
         const self = 67
         const parameter = 68

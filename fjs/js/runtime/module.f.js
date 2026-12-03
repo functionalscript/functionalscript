@@ -6,7 +6,7 @@
  * ([DESIGN.md §13](../../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution)).
  *
  * `member` holds, by name, the member functions whose body is written,
- * `startsWith`, `codePointAt`, `map` and `concat`: each a FunctionalScript function of the
+ * `startsWith`, `codePointAt`, `map`, `concat`, `reduce` and `reduceRight`: each a FunctionalScript function of the
  * receiver alone, answering `undefined` for a receiver the name is no
  * member of, or the function of the arguments as the call passed them,
  * `undefined` past the end — so the body dispatches on its receiver's type
@@ -47,6 +47,8 @@
  * executor binds the runtime and how a name gets its body.
  *
  * @module
+ * @import { StringMap } from '../../types/object/types.ts'
+ * @import { _FromEntriesRun } from './private.ts'
  */
 
 import { isNegativeZero } from '../../types/number/is_negative_zero/module.f.js'
@@ -54,9 +56,13 @@ import { entry, hasEntry } from '../../types/object/entry/module.f.js'
 import { charCodeAt, slice } from '../intrinsic/module.f.js'
 import { makeStructEq } from './gen.struct_eq.f.js'
 import { map as arrayMap } from '../members/array/map/module.f.js'
+import { reduce, reduceRight } from '../members/array/reduce/module.f.js'
 import { concat as arrayConcat } from '../members/array/concat/module.f.js'
 import { concat as stringConcat } from '../members/string/concat/module.f.js'
 import { encodeUriComponent } from '../../text/percent/encode_uri_component/module.f.js'
+
+/** Typed array bodies the stock Rust runtime can substitute by identity. */
+export const arrayBodies = /** @type {const} */ ({ map: arrayMap, reduce, reduceRight })
 
 /** The native enumerator, shared by its own static entry and the keys and values bodies. */
 const ownEntries = Object.entries
@@ -144,6 +150,9 @@ const is = (a, b) => a === b
     ? isNegativeZero(a) === isNegativeZero(b)
     : isNaN_(a) && isNaN_(b)
 
+/** Entries per sequential block before adjacent blocks merge. @type {8} */
+const fromEntriesBlockSize = 8
+
 /**
  * [`Object.fromEntries`](https://tc39.es/ecma262/#sec-object.fromentries)
  * over the one iterable the language builds, an array: a fresh plain
@@ -157,24 +166,44 @@ const is = (a, b) => a === b
  * does a value that is not an array: JavaScript iterates a string, which
  * the language does not admit as entries, and refuses the rest
  * ([`2360-built-in.md`](../../../spec/todo/2360-built-in.md#objectfromentries-proposal-and-approval)).
- * Each element copies the object built so far, so `n` entries cost O(n²);
- * an executor may answer the node natively only as a substitution of this
+ * Fold up to eight entries into a small object, then merge equal numbers
+ * of completed blocks, older on the left. This bounds property copies at
+ * O(n log n) while keeping the small-object loop simple. An executor
+ * may answer the node natively only as a substitution of this
  * body ([DESIGN.md §13](../../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution)).
  *
  * @type {(entries: unknown) => { readonly [k in string]: unknown }}
  */
 const fromEntries = entries => {
     if (!(entries instanceof Array)) { throw 'Object.fromEntries: not an array' }
-    /** @type {{ readonly [k in string]: unknown }} */
-    let result = {}
+    /** @type {_FromEntriesRun | null} */
+    let stack = null
+    /** @type {StringMap<unknown>} */
+    let chunk = {}
+    let nextBlock = fromEntriesBlockSize
     let i = 0
     while (i < entries.length) {
+        if (i === nextBlock) {
+            let size = 1
+            while (stack !== null && stack.size === size) {
+                chunk = { ...stack.value, ...chunk }
+                stack = stack.rest
+                size *= 2
+            }
+            stack = { value: chunk, size, rest: stack }
+            chunk = {}
+            nextBlock += fromEntriesBlockSize
+        }
         const e = entries[Number(i)]
         if (e === null || typeof e !== 'object' && typeof e !== 'function') { throw 'Object.fromEntries: an entry is not an object' }
-        result = { ...result, [e[0]]: e[1] }
-        i = i + 1
+        chunk = { ...chunk, [e[0]]: e[1] }
+        i += 1
     }
-    return result
+    while (stack !== null) {
+        chunk = { ...stack.value, ...chunk }
+        stack = stack.rest
+    }
+    return chunk
 }
 
 /**
@@ -266,7 +295,9 @@ const numberLog2 = n => {
             state = { x: state.x * 0x10_0000_0000_0000, k: state.k - 52 } // 2^52
         }
     }
-    for (const [scale, exponent] of log2Scales) {
+    // Use an indexed loop so this runtime body can bootstrap without tryFold.
+    for (let index = 0; index < log2Scales.length; index += 1) {
+        const [scale, exponent] = log2Scales[Number(index)]
         if (state.x >= scale) {
             state = { x: state.x / scale, k: state.k + exponent }
         }
@@ -380,6 +411,10 @@ export const member = {
      * @type {(self: unknown) => undefined | ((callback: unknown) => readonly unknown[])}
      */
     map: self => !(self instanceof Array) ? undefined : callback => arrayMap(self, callback),
+    /** @type {(self: unknown) => undefined | ((callback: unknown, ...initial: readonly unknown[]) => unknown)} */
+    reduce: self => !(self instanceof Array) ? undefined : (callback, ...initial) => reduce(self, callback, ...initial),
+    /** @type {(self: unknown) => undefined | ((callback: unknown, ...initial: readonly unknown[]) => unknown)} */
+    reduceRight: self => !(self instanceof Array) ? undefined : (callback, ...initial) => reduceRight(self, callback, ...initial),
     /**
      * [`String.prototype.startsWith`](https://tc39.es/ecma262/#sec-string.prototype.startswith),
      * a string's and no other type's: whether `ToString(search)` occurs
@@ -448,7 +483,31 @@ export const statics = {
     'Math.round': round,
 }
 
-/** The runtime: table lookup, the `in` and `Boolean` operator bodies, and the reference map. */
+/**
+ * Thread state through an array or string until the step requests an early
+ * result. The completion callback runs once, on exhaustion only.
+ *
+ * @template State, Result
+ * @param {(item: unknown, state: State) => readonly [false, State] | readonly [true, Result]} step
+ * @param {(state: State) => Result} complete
+ * @param {unknown} source
+ * @param {State} initial
+ * @returns {Result}
+ */
+const tryFold = (step, complete, source, initial) => {
+    const items = source instanceof Array ? source : [.../** @type {string} */ (source)]
+    let state = initial
+    let index = 0
+    while (index < items.length) {
+        const iteration = step(items[Number(index)], state)
+        if (iteration[0]) { return iteration[1] }
+        state = iteration[1]
+        index += 1
+    }
+    return complete(state)
+}
+
+/** Shared dispatchers and operator bodies. */
 export const runtime = {
     /**
      * `Boolean(value)`, defined by logical negation twice. It reads no
@@ -523,4 +582,5 @@ export const runtime = {
         return hasEntry(self, key) || key === 'length' && (self instanceof Array || typeof self === 'function')
     },
     structEq: makeStructEq(is, ownEntries),
+    tryFold,
 }

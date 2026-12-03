@@ -5,8 +5,8 @@
  */
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../../asserts/module.f.js'
 import { checked, identityAnalysis } from '../../../analysis/module.f.js'
-import { memo } from '../../../memo/module.f.js'
-import { toData } from '../../../value/to_unknown/module.f.js'
+import { memo } from '../../../host/memo/module.f.js'
+import { toData } from '../../../host/module.f.js'
 import { toFast } from '../../../to_fast/module.f.js'
 import { fromFast } from '../../module.f.js'
 import { rootLoopOf } from '../module.f.js'
@@ -234,6 +234,7 @@ export const proof = {
         assertEq(invocationRootOf({ ...fn, body: body(['return', target, ref(output)]) }), null)
         assertEq(invocationRootOf({ ...fn, body: body(['return', target, ref(output)], [['define', output, 1, 'required']]) }), null)
         for (const changed of [
+            { ...loop, fold: { source: a, active: 8, item: 9 } },
             { ...loop, parameters: [x] }, { ...loop, initial: [ref(a)] },
             { ...loop, results: [] }, { ...loop, results: [output, alias] },
             { ...loop, initial: [ref(b), ref(a)] }, { ...loop, initial: [ref(a + 1_000), ref(b)] },

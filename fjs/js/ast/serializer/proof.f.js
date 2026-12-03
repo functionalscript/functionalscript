@@ -4,22 +4,22 @@
  *
  * @import { BindingId } from '../types.ts'
  * @import { Block, Function as PreparedFunction, Value } from '../prepare/types.ts'
- * @import { Values } from '../../../edag/value/types.ts'
- * @import { ValueResult } from '../../../edag/value/control/types.ts'
+ * @import { Values } from '../../../edag/host/types.ts'
+ * @import { ValueResult } from '../../../edag/host/call/types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { toFast } from '../../../edag/to_fast/module.f.js'
 import { prepare } from '../prepare/module.f.js'
 import { identityAnalysis } from '../../../edag/analysis/module.f.js'
-import { invoke, memo } from '../../../edag/memo/module.f.js'
-import { call } from '../../../edag/value/call/module.f.js'
+import { invoke, memo } from '../../../edag/host/memo/module.f.js'
+import { call } from '../../../edag/host/call/module.f.js'
 import { ok } from '../../../types/result/module.f.js'
 import { _defaultExport, unresolved } from '../../../compiler/edag/module.f.js'
 import { parse } from '../../../compiler/source/module.f.js'
 import { fromTagged, tagged, untagged, withNames } from '../../../text/marked/module.f.js'
 import { disagreement } from '../../marked/module.f.js'
-import { functionStringify, render, renderModule, stringify } from './module.f.js'
+import { functionStringify, render, renderModule, stringify, stringifyModule } from './module.f.js'
 import { generate } from '../../../types/array/module.f.js'
 
 /** @type {(index: number) => BindingId} */
@@ -28,7 +28,7 @@ const id = index => index
 /** @type {(value: Value) => Block} */
 const yielding = value => ({ statements: [], exit: ['yield', [value]] })
 
-/** Prepared choice fixtures; source logical lowering is tested in sugar. @type {(condition: Value, then: Value, otherwise: Value) => Value} */
+/** Prepared choice fixtures. @type {(condition: Value, then: Value, otherwise: Value) => Value} */
 const choice = (condition, then, otherwise) => ['if', condition, yielding(then), yielding(otherwise)]
 
 /** @type {(value: Value) => string} */
@@ -43,10 +43,22 @@ const squaring = (binding, value) => ({ statements: [['define', binding, ['+', v
 const invokeSource = (source, args = []) => {
     const graph = _defaultExport(unresolved(assertOk(parse('/prepared-guard.f.mjs')(source))).edag)
     const fn = memo(assertOk(identityAnalysis(graph)))({ args: [] })
-    return call(fn, args.map(value => () => ok(value)), invoke)
+    return call(assertOk(fn), args, invoke)
 }
 
 export const proof = {
+    directText: () => {
+        /** @type {readonly Value[]} */
+        const values = [['+', ['+', 1]], ['+', 1, ['+', 2]], ['-', -0], ['-', 1, -2n], ['-', -Infinity],
+            '\u0000!fast0\u0000\u0001\u0002\ud800', ['entry'], ['memberPresent', null, 'key']]
+        const block = yielding(['array', values])
+        for (const kind of /** @type {const} */ (['expression', 'factory', 'module'])) {
+            assertEq(stringify(block, kind), untagged(render(block, kind)))
+        }
+        const named = yielding(['object', [[':', '$0', ['refMap']], [':', 'default', ['+', ['+', 1]]]]])
+        assertEq(stringifyModule(named), untagged(renderModule(named)))
+        assert(stringifyModule(named).endsWith('export default + +1;'))
+    },
     sourceKeepsPrunedGroupReferences: () => {
         /** @type {(source: string) => import('../../../edag/types.ts').Exp} */
         const graph = source => _defaultExport(unresolved(assertOk(parse('/group.f.js')(source))).edag)
@@ -107,6 +119,7 @@ export const proof = {
         }
     },
     stackSafety: () => {
+        /** @type {number} */
         const count = 20_000
         /** @type {Value} */
         let unary = 1
@@ -185,6 +198,16 @@ export const proof = {
         assertEq(expression(['in', 'a-b', ['<', 1, 2]]), '"a-b" in (1<2)')
         assertEq(expression(['in', 'x', ['+', 1, 2]]), '"x" in 1+2')
     },
+    tryFoldExpression: () => {
+        const block = yielding(['tryFold', ['Object.is'], ['Math.abs'], ['array', []], -2])
+        const value = stringify(block, 'expression')
+        const marked = render(block, 'expression')
+        assertEq(untagged(marked), value)
+        assertEq(disagreement(withNames(assertOk(fromTagged(marked)))), null)
+        assert(value.includes('for(const item of '))
+        const graph = _defaultExport(unresolved(assertOk(parse('/fold.f.js')(`export default ${value};`))).edag)
+        assertStructurallySame(graph, ['tryFold', ['Object.is'], ['Math.abs'], ['[]', []], -2])
+    },
     expressionBoundaryGrouping: () => {
         assertEq(expression(['()', ['Object.is'], [1, 1]]), 'Object.is(1,1)')
         assertEq(expression(['()', ['slice'], ['abc', 1, 2]]), '(($0,$1,$2)=>$0.slice($1,$2))("abc",1,2)')
@@ -192,6 +215,9 @@ export const proof = {
         assertEq(expression(['.', ['.', 'a', 'b', ['|?.()', []]], 'c']), '("a".b?.()).c')
         // a call of an optional call's result is outside its chain
         assertEq(expression(['()', ['?.()', null, [1]], [2]]), '(null?.(1))(2)')
+        // a guarded call of a member that is a value, not a method step, is detached as a plain call is
+        assertEq(expression(['?.()', ['.', ['array', []], 'includes'], [1]]), '(0,[].includes)?.(1)')
+        assertEq(expression(['?.()', ['block', yielding(['.', ['array', []], 'includes'])], [1]]), '(0,[].includes)?.(1)')
         assertEq(expression(['()', ['block', yielding(['?.()', null, [1]])], [2]]), '(null?.(1))(2)')
         assertEq(expression(['+', 1, ['+', 2]]), '1+ +2')
         assertEq(expression(['+', ['+', 2]]), '+ +2')
@@ -199,6 +225,8 @@ export const proof = {
         assertEq(expression(['-', 1, -2]), '1- -2')
         assertEq(expression(['**', -2n, 3]), '(-2n)**3')
         assertEq(expression(['**', ['-', 2], 3]), '(-2)**3')
+        // a base that is a block with statements of its own is a call, whatever it answers
+        assertEq(expression(['**', ['block', { statements: [['define', id(0), ['+', 1, 1]]], exit: ['yield', [['-', ['*', ['ref', id(0)], ['ref', id(0)]]]]] }], 3]), '(()=>{const $0=1+1;return -($0*$0);})()**3')
     },
     detachedWrappedCallees: () => {
         const member = /** @type {Value} */ (['.', 'abc', 'slice'])
@@ -404,8 +432,8 @@ export const proof = {
         assertEq(assertOk(invokeSource(guarded, [1, 2])), 9)
         assertEq(assertOk(invokeSource(guarded, [0, 2])), 1)
         assertEq(assertOk(invokeSource(guarded, [1, 0])), 9)
-        // Captures are read in place where the statements read them in slot
-        // order, and under names of their own before the `if` otherwise.
+        // Captures are read in place, by the names they capture, in
+        // whatever order the statements read them.
         const outer = id(5), second = id(6), first = id(7), last = id(8), self = id(9)
         /** @type {(taken: BindingId, other: BindingId) => string} */
         const capturing = (taken, other) => stringify({ statements: [['define', outer, ['array', [1]]], ['define', second, ['array', [2]]]], exit: ['yield', [['function', {
@@ -413,7 +441,7 @@ export const proof = {
             captures: [{ binding: first, value: ['ref', outer] }, { binding: last, value: ['ref', second] }],
         }]]] }, 'expression')
         assertEq(capturing(first, last), '(()=>{const $0=[1];const $1=[2];return ($2,$3)=>{if($2){const $4=[$0];return [$4,$4];}return $1;};})()')
-        assertEq(capturing(last, first), '(()=>{const $0=[1];const $1=[2];return ($2,$3)=>{const $4=$0;const $5=$1;if($2){const $6=[$5];return [$6,$6];}return $4;};})()')
+        assertEq(capturing(last, first), '(()=>{const $0=[1];const $1=[2];return ($2,$3)=>{if($2){const $4=[$1];return [$4,$4];}return $0;};})()')
         // A function retaining self names itself in either block, by its
         // definition's name in source and its own at run time.
         /** @type {Block} */
@@ -425,6 +453,172 @@ export const proof = {
         assertEq(stringify(recursive, 'module', true), 'const $0=(function $1($2,$3){if($2){const $4=$2-1;return $1($4,$3)+$4;}return $3;});export default $0;')
         assertEq(assertOk(invokeSource(recursion, [0, 7])), 7)
         assertEq(assertOk(invokeSource(recursion, [3, 7])), 10)
+    },
+    // A logical operator is written as itself, at its own level, and its
+    // right operand is evaluated only where it is selected.
+    lazyOperatorsAreOperators: () => {
+        const target = /** @type {const} */ ({ kind: 'function', index: 0 })
+        const a = id(0), b = id(1), c = id(2), t = id(3), x = id(5)
+        /** @type {Value} */
+        const A = ['ref', a]
+        /** @type {Value} */
+        const B = ['ref', b]
+        /** @type {Value} */
+        const C = ['ref', c]
+        /** @type {(body: Block) => PreparedFunction} */
+        const answering = ({ statements, exit }) => ({ target, parameters: [a, b, c], rest: null, self: null, captures: [], body: {
+            statements, exit: exit[0] === 'yield' ? ['return', target, exit[1][0]] : exit,
+        } })
+        /** @type {PreparedFunction} */
+        const identity = { target, parameters: [x], rest: null, self: null, captures: [], body: { statements: [], exit: ['return', target, ['ref', x]] } }
+        /** @type {Value} */
+        const AB = ['||', A, B]
+        /** @type {Value} */
+        const AC = ['&&', A, C]
+        // an operand that fails where it is evaluated
+        /** @type {Value} */
+        const failing = ['.', null, 'x']
+        /**
+         * A function's body, its text, and what the text read back answers
+         * for each triple of arguments, or that it fails.
+         *
+         * @type {readonly (readonly [Block, string, readonly (readonly [readonly [number | null, number, number], 'ok' | 'error', number?])[]])[]}
+         */
+        const cases = [
+            // each operator, with the operand not needed left unevaluated
+            [yielding(AB), '($0,$1,$2)=>$0||$1', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 2]]],
+            [yielding(['&&', A, B]), '($0,$1,$2)=>$0&&$1', [[[1, 2, 3], 'ok', 2], [[0, 2, 3], 'ok', 0]]],
+            [yielding(['||', A, failing]), '($0,$1,$2)=>$0||null.x', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'error']]],
+            [yielding(['&&', A, failing]), '($0,$1,$2)=>$0&&null.x', [[[0, 2, 3], 'ok', 0], [[1, 2, 3], 'error']]],
+            // a chain
+            [yielding(['||', AB, C]), '($0,$1,$2)=>$0||$1||$2', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 2], [[0, 0, 3], 'ok', 3]]],
+            [yielding(['&&', ['&&', A, B], C]), '($0,$1,$2)=>$0&&$1&&$2', [[[1, 2, 3], 'ok', 3], [[1, 0, 3], 'ok', 0]]],
+            // the two levels, each way: `&&` binds tighter, and an operator
+            // of its own level to the right keeps its parentheses
+            [yielding(['||', ['&&', A, B], C]), '($0,$1,$2)=>$0&&$1||$2', [[[1, 2, 3], 'ok', 2], [[0, 2, 3], 'ok', 3]]],
+            [yielding(['&&', AB, C]), '($0,$1,$2)=>($0||$1)&&$2', [[[1, 2, 3], 'ok', 3], [[0, 0, 3], 'ok', 0]]],
+            [yielding(['||', A, ['&&', B, C]]), '($0,$1,$2)=>$0||$1&&$2', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 3]]],
+            [yielding(['&&', A, ['||', B, C]]), '($0,$1,$2)=>$0&&($1||$2)', [[[1, 0, 3], 'ok', 3], [[0, 2, 3], 'ok', 0]]],
+            [yielding(['||', A, ['||', B, C]]), '($0,$1,$2)=>$0||($1||$2)', [[[0, 0, 3], 'ok', 3]]],
+            [yielding(['&&', A, ['&&', B, C]]), '($0,$1,$2)=>$0&&($1&&$2)', [[[1, 2, 3], 'ok', 3]]],
+            // below a choice and above every other operator
+            [yielding(choice(AB, 1, 2)), '($0,$1,$2)=>$0||$1?1:2', [[[0, 2, 3], 'ok', 1], [[0, 0, 3], 'ok', 2]]],
+            [yielding(['?:', ['&&', A, B], 1, 2]), '($0,$1,$2)=>$0&&$1?1:2', [[[1, 2, 3], 'ok', 1], [[1, 0, 3], 'ok', 2]]],
+            [yielding(choice(A, ['||', B, C], ['&&', B, C])), '($0,$1,$2)=>$0?$1||$2:$1&&$2', [[[1, 0, 3], 'ok', 3], [[0, 0, 3], 'ok', 0]]],
+            [yielding(['||', choice(A, B, C), 4]), '($0,$1,$2)=>($0?$1:$2)||4', [[[1, 0, 3], 'ok', 4], [[0, 2, 3], 'ok', 3]]],
+            [yielding(['&&', ['?:', A, B, C], 4]), '($0,$1,$2)=>($0?$1:$2)&&4', [[[1, 0, 3], 'ok', 0], [[0, 2, 3], 'ok', 4]]],
+            [yielding(['||', [',', [A, B]], C]), '($0,$1,$2)=>($0,$1)||$2', [[[1, 0, 3], 'ok', 3], [[0, 2, 3], 'ok', 2]]],
+            [yielding(['||', ['===', A, 1], ['===', B, 2]]), '($0,$1,$2)=>$0===1||$1===2', []],
+            [yielding(['+', AB, 1]), '($0,$1,$2)=>($0||$1)+1', [[[0, 2, 3], 'ok', 3]]],
+            [yielding(['+', 1, ['&&', A, B]]), '($0,$1,$2)=>1+($0&&$1)', [[[1, 2, 3], 'ok', 3]]],
+            [yielding(['**', AB, 2]), '($0,$1,$2)=>($0||$1)**2', [[[0, 3, 3], 'ok', 9]]],
+            [yielding(['**', 2, AB]), '($0,$1,$2)=>2**($0||$1)', [[[0, 3, 3], 'ok', 8]]],
+            [yielding(['**', ['-', AB], 2]), '($0,$1,$2)=>(-($0||$1))**2', [[[0, 3, 3], 'ok', 9]]],
+            [yielding(['===', AB, AC]), '($0,$1,$2)=>($0||$1)===($0&&$2)', []],
+            [yielding(['!', AB]), '($0,$1,$2)=>!($0||$1)', []],
+            [yielding(['-', ['&&', A, B]]), '($0,$1,$2)=>-($0&&$1)', [[[1, 2, 3], 'ok', -2]]],
+            [yielding(['typeof', AB]), '($0,$1,$2)=>typeof ($0||$1)', []],
+            [yielding(['instanceof', AB, 'Array']), '($0,$1,$2)=>($0||$1) instanceof Array', []],
+            [yielding(['in', 'x', AB]), '($0,$1,$2)=>"x" in ($0||$1)', []],
+            [yielding(['.', AB, 'x']), '($0,$1,$2)=>($0||$1).x', []],
+            [yielding(['?.', AB, 'x']), '($0,$1,$2)=>($0||$1)?.x', []],
+            [yielding(['()', AB, [C]]), '($0,$1,$2)=>($0||$1)($2)', []],
+            // and bare where the syntax around it ends the operand
+            [yielding(['()', ['Object.is'], [AB, AC]]), '($0,$1,$2)=>Object.is($0||$1,$0&&$2)', []],
+            [yielding(['array', [AB, ['...', AC]]]), '($0,$1,$2)=>[$0||$1,...$0&&$2]', []],
+            [yielding(['array', [['object', [[':', 'k', AB]]]]]), '($0,$1,$2)=>[{"k":$0||$1}]', []],
+            // a function to the right is grouped, as any operand looser than the operator
+            [yielding(['||', A, ['function', identity]]), '($0,$1,$2)=>$0||(($3)=>$3)', [[[1, 2, 3], 'ok', 1]]],
+            // a right operand with a statement of its own is a function
+            // called in place, evaluated only where it is selected
+            [yielding(['||', A, ['block', squaring(t, B)]]), '($0,$1,$2)=>$0||(()=>{const $3=$1+1;return $3*$3;})()', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 9]]],
+            // and one with no statement is the value it yields, wherever it stands
+            [yielding(['||', A, ['block', yielding(['&&', B, C])]]), '($0,$1,$2)=>$0||$1&&$2', [[[0, 2, 3], 'ok', 3]]],
+            [yielding(['||', A, ['block', yielding(['||', B, C])]]), '($0,$1,$2)=>$0||($1||$2)', [[[0, 0, 3], 'ok', 3]]],
+            [yielding(['.', ['block', yielding(AB)], 'x']), '($0,$1,$2)=>($0||$1).x', []],
+            // what a block throws is written as what it answers is
+            [{ statements: [], exit: ['throw', AB] }, '($0,$1,$2)=>{throw $0||$1;}', [[[1, 2, 3], 'error'], [[0, 2, 3], 'error']]],
+            // `??` takes the right operand for `null` and `undefined` alone
+            [yielding(['??', A, B]), '($0,$1,$2)=>$0??$1', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 0], [[null, 2, 3], 'ok', 2]]],
+            [yielding(['??', undefined, B]), '($0,$1,$2)=>undefined??$1', [[[1, 2, 3], 'ok', 2]]],
+            [yielding(['??', A, failing]), '($0,$1,$2)=>$0??null.x', [[[0, 2, 3], 'ok', 0], [[null, 2, 3], 'error']]],
+            [yielding(['??', undefined, failing]), '($0,$1,$2)=>undefined??null.x', [[[1, 2, 3], 'error']]],
+            [yielding(['??', ['??', A, B], C]), '($0,$1,$2)=>$0??$1??$2', [[[null, 2, 3], 'ok', 2], [[0, 2, 3], 'ok', 0]]],
+            [yielding(['??', A, ['??', B, C]]), '($0,$1,$2)=>$0??($1??$2)', [[[null, 2, 3], 'ok', 2]]],
+            // and stands bare beside neither `||` nor `&&`, on either side
+            [yielding(['||', ['??', A, B], C]), '($0,$1,$2)=>($0??$1)||$2', [[[null, 0, 3], 'ok', 3], [[1, 0, 3], 'ok', 1]]],
+            [yielding(['&&', ['??', A, B], C]), '($0,$1,$2)=>($0??$1)&&$2', [[[null, 0, 3], 'ok', 0], [[1, 0, 3], 'ok', 3]]],
+            [yielding(['||', A, ['??', B, C]]), '($0,$1,$2)=>$0||($1??$2)', [[[0, 2, 3], 'ok', 2]]],
+            [yielding(['&&', A, ['??', B, C]]), '($0,$1,$2)=>$0&&($1??$2)', [[[1, 2, 3], 'ok', 2]]],
+            [yielding(['??', AB, C]), '($0,$1,$2)=>($0||$1)??$2', [[[0, 0, 3], 'ok', 0], [[1, 0, 3], 'ok', 1]]],
+            [yielding(['??', ['&&', A, B], C]), '($0,$1,$2)=>($0&&$1)??$2', [[[1, 2, 3], 'ok', 2], [[null, 2, 3], 'ok', 3]]],
+            [yielding(['??', A, ['||', B, C]]), '($0,$1,$2)=>$0??($1||$2)', [[[null, 0, 3], 'ok', 3]]],
+            [yielding(['??', A, ['&&', B, C]]), '($0,$1,$2)=>$0??($1&&$2)', [[[null, 2, 3], 'ok', 3]]],
+            // a conditional's test takes it as it stands, and so does an
+            // arm; its own operands bind as `|` does
+            [yielding(choice(['??', A, B], 1, 2)), '($0,$1,$2)=>$0??$1?1:2', [[[null, 0, 3], 'ok', 2], [[1, 0, 3], 'ok', 1]]],
+            [yielding(['?:', ['??', A, B], 1, 2]), '($0,$1,$2)=>$0??$1?1:2', []],
+            [yielding(choice(A, ['??', B, C], 4)), '($0,$1,$2)=>$0?$1??$2:4', []],
+            [yielding(['??', choice(A, B, C), 4]), '($0,$1,$2)=>($0?$1:$2)??4', []],
+            [yielding(['??', ['|', A, B], ['|', B, C]]), '($0,$1,$2)=>$0|$1??$1|$2', [[[1, 2, 4], 'ok', 3]]],
+            [yielding(['|', ['??', A, B], C]), '($0,$1,$2)=>($0??$1)|$2', [[[null, 2, 4], 'ok', 6]]],
+            [yielding(['+', 1, ['??', A, B]]), '($0,$1,$2)=>1+($0??$1)', []],
+            [yielding(['??', A, ['function', identity]]), '($0,$1,$2)=>$0??(($3)=>$3)', []],
+            // A conditional is written as itself, whatever its arms: one
+            // that selects as an operator would is no operator.
+            [yielding(choice(A, A, B)), '($0,$1,$2)=>$0?$0:$1', [[[1, 2, 3], 'ok', 1], [[0, 2, 3], 'ok', 2]]],
+            [yielding(choice(A, B, A)), '($0,$1,$2)=>$0?$1:$0', [[[1, 2, 3], 'ok', 2], [[0, 2, 3], 'ok', 0]]],
+            [yielding(choice(choice(['===', A, null], true, ['===', A, undefined]), B, A)), '($0,$1,$2)=>($0===null?true:$0===undefined)?$1:$0', [[[null, 2, 3], 'ok', 2]]],
+            [{ statements: [['define', t, ['+', A, 1]]], exit: ['yield', [choice(['ref', t], ['ref', t], B)]] }, '($0,$1,$2)=>{const $3=$0+1;return $3?$3:$1;}', [[[1, 2, 3], 'ok', 2], [[-1, 2, 3], 'ok', 2]]],
+        ]
+        for (const [body, text, runs] of cases) {
+            const fn = answering(body)
+            const block = yielding(['function', fn])
+            const source = stringify(block)
+            assertEq(source, `export default ${text};`)
+            // the runtime spelling and the code-only text are the same,
+            assertEq(stringify(block, 'module', true), source)
+            assertEq(functionStringify(fn), text)
+            // and the marks are the tokenizer's
+            assertEq(untagged(render(block)), source)
+            assertEq(disagreement(withNames(assertOk(fromTagged(render(block))))), null)
+            for (const [args, tag, expected] of runs) {
+                const [got, result] = invokeSource(source, args)
+                assertEq(got, tag, source)
+                assert(expected === undefined || result === expected, source)
+            }
+        }
+        // a function whose body yields keeps its braces, and a module, an
+        // expression, a factory and a memo are written the same way
+        assertEq(expression(['function', { ...identity, body: yielding(['||', ['ref', x], 1]) }]), '($0)=>{return $0||1;}')
+        /** @type {Block} */
+        const top = yielding(['||', ['array', []], 1])
+        assertEq(stringify(top), 'export default []||1;')
+        assertEq(stringify(top, 'expression'), '[]||1')
+        assertEq(stringify(top, 'factory'), 'export default()=>{return []||1;};')
+        assertEq(untagged(renderModule({ statements: [['define', t, ['||', ['array', []], 1]]], exit: ['yield', [['object', [[':', 'default', ['ref', t]], [':', 'a', ['ref', t]]]]]] })),
+            'const $0=[]||1;export const a=$0;export default $0;')
+        assertEq(expression(['block', { statements: [['memo', { binding: a, valueSlot: b, doneSlot: c, initializer: top }]], exit: ['yield', [['demand', a]]] }]),
+            '(()=>{const $0=(()=>{let $1,$2=false;return()=>{if(!$2){$1=[]||1;$2=true;}return $1;};})();return $0();})()')
+        // Neither a chain nor an operand inside an operand uses the host stack.
+        /** @type {number} */
+        const count = 20_000
+        /** @type {Value} */
+        let chain = 0
+        for (let index = 1; index <= count; index += 1) { chain = ['||', chain, index] }
+        assertEq(expression(chain), generate(count + 1, index => `${index}`).join('||'))
+        /** @type {Value} */
+        let nested = count
+        for (let index = count - 1; index >= 0; index -= 1) { nested = ['&&', index, nested] }
+        assertEq(expression(nested), `${generate(count, index => `${index}&&`).join('(')}${count}${')'.repeat(count - 1)}`)
+        /** @type {Value} */
+        let coalesced = 0
+        for (let index = 1; index <= count; index += 1) { coalesced = ['??', coalesced, index] }
+        assertEq(expression(coalesced), generate(count + 1, index => `${index}`).join('??'))
+        /** @type {Value} */
+        let names = 1
+        for (let index = 0; index < count; index += 1) { names = ['??', A, names] }
+        assertEq(functionStringify({ ...identity, parameters: [a], body: { statements: [], exit: ['return', target, names] } }), `($0)=>${'$0??('.repeat(count - 1)}$0??1${')'.repeat(count - 1)}`)
     },
     identityCapture: () => {
         const outer = id(0)
@@ -487,11 +681,11 @@ export const proof = {
             body: { statements: [], exit: ['return', target, ['array', [['ref', secondCapture], ['ref', captured]]]] },
         }
         const reversed = stringify({ statements: [['define', outer, ['array', [1]]], ['define', second, ['array', [2]]]], exit: ['yield', [['function', reordered]]] }, 'expression')
-        assert(reversed.includes('const $2=$0;const $3=$1;'))
-        // read in slot order, the captures are read as the names they
-        // capture: the reader orders slots by first reference, so the text
-        // says the same without a name for each. A body that is a block, and
-        // one that reads a slot twice, are no different
+        // the captures are read as the names they capture, in the body's own
+        // order and not the slots': no name of the function's stands for one
+        assertEq(reversed, '(()=>{const $0=[1];const $1=[2];return ()=>[$1,$0];})()')
+        // a body that is a block, and one that reads a slot twice, are no
+        // different
         /** @type {Block['statements']} */
         const defined = [['define', outer, ['array', [1]]], ['define', second, ['array', [2]]]]
         /** @type {(body: Block) => string} */

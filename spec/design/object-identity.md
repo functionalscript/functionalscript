@@ -41,18 +41,15 @@ on the pull request that filed the proposal, and accepted the rest in the
   body written twice, in one module or in two, is two functions that are not
   `===`, on a JavaScript engine and compiled alike. The leaf is never merged
   with another.
-- **The interpreters answer the node with itself, and a map holding a key
-  is the call that set it**, `['.', ['()', map, [key, value]], 1]`. Every
-  evaluated value is an EDAG expression, which the serializer, the
-  function-text renderer and the memo interpreter's call rely on, and a
-  lookup table is not one; nor have the interpreters a store that lasts
-  across invocations to keep it beside the map. The calls are an
-  expression, and the one that makes the map: written out, it is the
-  built-in and its calls, which every reader recognizes as a reference
-  map. A read searches them newest first with `===`. Every answer is the
-  same; a call takes `O(n)` steps there, and
-  [a store](../../fjs/edag/todo/reference-map-store.md) is what would
-  restore the bound. This replaces the value first accepted,
+- **A map holding a key is written out as the call that set it**,
+  `['.', ['()', map, [key, value]], 1]`. A value written out is an EDAG
+  expression, which the serializer and the function-text renderer rely on,
+  and a lookup table is not one. The calls are an expression, and the one
+  that makes the map: written out, it is the built-in and its calls, which
+  every reader recognizes as a reference map. The interpreters hold the
+  host's map, which answers a call within the bound, and beside it the
+  write that made it, which is what the map is written out from
+  ([`FilledRefMap`](../../fjs/edag/host/types.ts)). This replaces the value first accepted,
   `['refMap', index, sets]`, and the map first implemented, a function of
   the runtime's written in FunctionalScript over a list of pairs: that one
   was an ordinary function to whatever read its text, so a program
@@ -131,8 +128,7 @@ the empty map, which is the recognized map again once read back:
 The entries are ordinary data, one per key with the key's current value. That
 uses the existing [function representation](./serialization.md) and
 its sharing, which keeps a key the same reference as its other uses in the
-graph, and adds no format. This is the form for NaNVM's map, and for the
-interpreters once they have [a store](../../fjs/edag/todo/reference-map-store.md).
+graph, and adds no format. This is the form for NaNVM's map.
 
 The map has no order, so the serializer supplies one from what it already
 has: the entries are written in the order of their keys' positions in the

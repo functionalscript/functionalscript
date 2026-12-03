@@ -52,7 +52,7 @@ commented rather than merely fail, because a parse error takes the whole file
 down. Nothing about the specification is in doubt, and the EDAG is unaffected:
 `['?.', u, 'b', ['|!()', c]]` denotes the throwing reading, and
 `optionRegion.throw.closeStepOnUndefined` in
-[`fjs/edag/amnesia/proof.f.js`](../../fjs/edag/amnesia/proof.f.js) pins it by
+[`fjs/edag/host/amnesia/proof.f.js`](../../fjs/edag/host/amnesia/proof.f.js) pins it by
 evaluating the node, which is an oracle that works on every runner.
 
 ### Trigger
@@ -82,14 +82,14 @@ parse half, filed for the `new` sibling.
       Its rendered-text and represented-interpreter proofs remain active.
 - [ ] Once fixed: trim "Where the host engines disagree" in
       `fjs/edag/README.md` and the matching paragraph in
-      `fjs/edag/amnesia/README.md` to the parts that outlive the bug. Keep the
+      `fjs/edag/host/amnesia/README.md` to the parts that outlive the bug. Keep the
       node-level proof either way — it pins the specification, not the host.
 
 ### Related
 
 - [fjs/edag/README.md § Where the host engines disagree](../../fjs/edag/README.md#where-the-host-engines-disagree)
   — the shape of record for the `|!()` step and this divergence.
-- [fjs/edag/amnesia/README.md](../../fjs/edag/amnesia/README.md) — `skip` is
+- [fjs/edag/host/amnesia/README.md](../../fjs/edag/host/amnesia/README.md) — `skip` is
   what makes the specified answer come out on every host.
 - [interpret-edag.md](../../fjs/compiler/todo/interpret-edag.md) and
   [compile-modules-to-edag.md](../../fjs/compiler/todo/compile-modules-to-edag.md) —

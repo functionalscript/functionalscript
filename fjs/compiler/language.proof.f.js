@@ -9,28 +9,16 @@
  */
 
 import { exitCode } from '../effects/node/module.f.js'
-import { compile } from './module.f.js'
 import { noRuntime, transpile } from './transpiler/module.f.js'
 import { virtualAt, emptyState, nodeProgramOptions } from '../effects/node/virtual/module.f.js'
-/** @import { Dir } from '../effects/node/virtual/types.ts' */
 
 import { utf8 } from '../text/module.f.js'
 import { isObject } from '../types/object/module.f.js'
 import { tryParse as parseDataJs } from '../media/datajs/module.f.js'
 import { assert, assertEq, assertStructurallySame } from '../asserts/module.f.js'
-import { compileSource, graphSource, defaultValue, fjsRoundTrip, importing, jsonOf, jsonRefused, moduleRefused, protoValue, readOutput, runtime, stderrOf, withCfg, withSelected } from './proof.f.js'
+import { compile, compileSource, graphSource, defaultValue, fjsRoundTrip, importing, jsonOf, jsonRefused, moduleRefused, protoValue, readOutput, runtime, stderrOf, withCfg, withSelected } from './proof.f.js'
 import { toJson } from '../media/json/module.f.js'
 import { generate } from '../types/array/module.f.js'
-
-/**
- * The package's runtime at its path beside a root's files: `fjs compile` interprets a data output under it, and the virtual root is the package.
- *
- * @type {(root: Dir) => Dir}
- */
-const withRuntime = root => ({
-    ...root,
-    'fjs': { 'js': { 'runtime': { 'module.f.js': [utf8("export const runtime = { member: { String: { startsWith: (self, s) => self.slice(0, s.length) === s } } };")] } } },
-})
 
 export const proof = {
     // A guard is written back as what it lowers to: the conditional where
@@ -45,7 +33,7 @@ export const proof = {
         assertEq(compileSource('export default (m) => { const a = [1]; if (m) { return a; } return 0; };')('output.js'), 'const $0=[1];export default ($1)=>$1?$0:0;')
         assertEq(compileSource('export default (a) => { if (a) { throw 1; } const y = [2]; return y; };')('output.js'), 'const $0=[2];export default ($1)=>{if($1){throw 1;}return $0;};')
         assertEq(compileSource('export default (a) => { if (a) { throw 1; } const z = [2]; return 1; };')('output.js'), 'export default ($0)=>{if($0){throw 1;}return 1;};')
-        assertEq(compileSource('export default (v, msg) => { if (v) { return undefined; } throw msg ?? "assertion failed"; };')('output.js'), "export default ($0,$1)=>{if($0){return undefined;}throw ($1===null?true:$1===undefined)?\"assertion failed\":$1;};")
+        assertEq(compileSource('export default (v, msg) => { if (v) { return undefined; } throw msg ?? "assertion failed"; };')('output.js'), "export default ($0,$1)=>{if($0){return undefined;}throw $1??\"assertion failed\";};")
         assertEq(compileSource('export default (a) => { if (a) { throw 1; } const z = [2]; return 1; };')('output.edag.data.js'), 'export default ["{}",[[":","default",["=>",1,[],["?:",["arg",0],["throw",1],[",",[["[]",[2]],1]]]]]]];')
         assert(graphSource('export default (a) => { if (a) { const x = [1]; return [x, x]; } return 0; };')('output.rs').includes("if Any::<A>::to_boolean(&_args.argument(0)) {\n        let _b1: Any<A> = [f64_any(0x3ff0000000000000)].to_array().to_any();\n        Ok([_b1.clone(), _b1.clone()].to_array().to_any())\n    } else { Ok(f64_any(0x0)) }"))
         assertEq(jsonRefused('export default (a) => { if (a) { return 1; } return 2; };'), 'output.json - error: callable materialization requires a target compile/load boundary')
@@ -58,10 +46,10 @@ export const proof = {
     // labels of one case joined by conditional regions after the first.
     switches: () => {
         assertEq(compileSource('export default (n) => { switch (n) { case 1: { return 1; } } return 2; };')('output.js'), 'export default ($0)=>$0===1?1:2;')
-        assertEq(compileSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.js'), "export default ($0)=>{const $1=$0[0];if((()=>{const $2=$1===1;return $2?$2:$1===2;})()){return 1;}if($1===3){throw 3;}return 0;};")
+        assertEq(compileSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.js'), "export default ($0)=>{const $1=$0[0];if($1===1||$1===2){return 1;}if($1===3){throw 3;}return 0;};")
         assertEq(compileSource('export default (n) => { switch (n[0]) { case 1: { const x = [1]; return [x, x]; } } const y = [2]; return y; };')('output.js'), 'const $0=(()=>{const $1=[1];return [$1,$1];})();const $2=[2];export default ($3)=>$3[0]===1?$0:$2;')
-        assertEq(compileSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.edag.data.js'), "const $0=[\".\",[\"arg\",0],0];const $1=[\"===\",$0,1];export default [\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"?:\",[\"?:\",$1,$1,[\"===\",$0,2]],1,[\"?:\",[\"===\",$0,3],[\"throw\",3],0]]]]]];")
-        assert(graphSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.rs').includes("        let _b1: Any<A> = (Any::dot(_args.argument(0), f64_any(0x0)).end())?;\n        if Any::<A>::to_boolean(&{\n            let _b2: Any<A> = (strict_eq(_b1.clone(), f64_any(0x3ff0000000000000)))?;\n            if Any::<A>::to_boolean(&_b2) { _b2.clone() } else { (strict_eq(_b1.clone(), f64_any(0x4000000000000000)))? }\n        }) { Ok(f64_any(0x3ff0000000000000)) } else { if Any::<A>::to_boolean(&(strict_eq(_b1.clone(), f64_any(0x4008000000000000)))?) { Err(f64_any(0x4008000000000000)) } else { Ok(f64_any(0x0)) } }"))
+        assertEq(compileSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.edag.data.js'), "const $0=[\".\",[\"arg\",0],0];export default [\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"?:\",[\"||\",[\"===\",$0,1],[\"===\",$0,2]],1,[\"?:\",[\"===\",$0,3],[\"throw\",3],0]]]]]];")
+        assert(graphSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.rs').includes("        let _b1: Any<A> = (Any::dot(_args.argument(0), f64_any(0x0)).end())?;\n        if Any::<A>::to_boolean(&(Any::logical_or((strict_eq(_b1.clone(), f64_any(0x3ff0000000000000)))?, || strict_eq(_b1.clone(), f64_any(0x4000000000000000))))?) { Ok(f64_any(0x3ff0000000000000)) } else { if Any::<A>::to_boolean(&(strict_eq(_b1.clone(), f64_any(0x4008000000000000)))?) { Err(f64_any(0x4008000000000000)) } else { Ok(f64_any(0x0)) } }"))
         assertEq(jsonRefused('export default (n) => { switch (n) { case 1: { return 1; } } return 2; };'), 'output.json - error: callable materialization requires a target compile/load boundary')
     },
     // JSON denotes a tree, so a node the export reaches twice is written
@@ -180,7 +168,7 @@ export const proof = {
         // imported with it, is refused under both readers
         jsonImport: () => {
             const root = { 'input.f.js': [utf8('import d from "./d.json" with { type: "json" }; export default [d, 1];')], 'd.json': [utf8('{"a": [null]}')] }
-            const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.json'])))
+            const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.json'])))
             assertEq(exitCode(code), 0)
             assertEq(readOutput(state.root, 'output.json'), '[{"a":[null]},1]')
             const [edagState, edagCode] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.edag.data.js'])))
@@ -682,7 +670,7 @@ export const proof = {
                 'main.f.js': [utf8('import a from "./a.json" with { type: "json" };\nexport default [a];')],
                 'a.json': [utf8('{"__proto__":{"a":42}}')],
             }
-            const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['main.f.js', 'out.json'])))
+            const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['main.f.js', 'out.json'])))
             assertEq(exitCode(code), 0, state.stderr)
             assertEq(readOutput(state.root, 'out.json'), '[{"__proto__":{"a":42}}]')
         },
@@ -722,14 +710,14 @@ export const proof = {
         // compilation errors, not silently accepted properties.
         idKeyRejected: () => {
             const root = { 'input.f.js': [utf8('export default {__proto__:{"a":42}};')] }
-            const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
+            const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
             assertEq(exitCode(code), 1)
             assert(state.stderr.includes('__proto__ requires the computed key form'), state.stderr)
             assertEq(state.root['output.data.js'], undefined)
         },
         stringKeyRejected: () => {
             const root = { 'input.f.js': [utf8('export default {"__proto__":{"a":42}};')] }
-            const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
+            const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
             assertEq(exitCode(code), 1)
             assert(state.stderr.includes('__proto__ requires the computed key form'), state.stderr)
             assertEq(state.root['output.data.js'], undefined)
@@ -751,7 +739,7 @@ export const proof = {
             /** @type {(source: string) => string} */
             const compiled = source => {
                 const root = { 'input.f.js': [utf8(source)], 'm.f.js': [utf8('export default [1];')] }
-                const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
+                const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
                 assertEq(exitCode(code), 0, state.stderr)
                 return readOutput(state.root, 'output.data.js')
             }

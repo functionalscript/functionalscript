@@ -1,26 +1,25 @@
 /**
  * @import { Unknown } from '../media/datajs/types.ts'
- * @import { Dir } from '../effects/node/virtual/types.ts'
  * @import { Accept, Document, Normalize } from '../media/datajs/vectors/types.ts'
  * @import { Analysis } from '../edag/analysis/types.ts'
  * @import { Vec } from '../types/bit_vec/types.ts'
  * @import { NodeOp } from '../effects/node/types.ts'
  * @import { Commands } from '../effects/types.ts'
  * @import { CompileValue } from '../edag/value/to_unknown/types.ts'
- * @import { Exp } from '../edag/types.ts'
  */
 
 import { exitCode, readUtf8File, nodeCommands } from '../effects/node/module.f.js'
-import { compile, compileFile, outputText, noRuntime, runtimeSource, _stringifyTree } from './module.f.js'
+import { runtime as embeddedRuntime } from './embedded_runtime/module.f.js'
+import { compileWithRuntime, compileFile, packageRuntime, outputText, noRuntime, runtimeSource, _compileMarked, _stringifyTree } from './module.f.js'
 import { transpile } from './transpiler/module.f.js'
 import { parse } from './source/module.f.js'
-import runtimeEdag from '../js/runtime/gen.edag.js'
-import { errorMessage, pureOk } from '../effects/module.f.js'
+import { errorMessage } from '../effects/module.f.js'
 import { resolve, unresolved } from './edag/module.f.js'
 import { analysis } from '../edag/analysis/module.f.js'
-import { memo } from '../edag/memo/module.f.js'
-import { read } from '../edag/value/property/module.f.js'
-import { toData, compileCommands } from '../edag/value/to_unknown/module.f.js'
+import { memo } from '../edag/host/memo/module.f.js'
+import { read } from '../edag/host/property/module.f.js'
+import { toData } from '../edag/host/module.f.js'
+import { compileCommands } from '../edag/value/to_unknown/module.f.js'
 import { tryParse as parseDataJs, tryStringify } from '../media/datajs/module.f.js'
 import { bytes, difference } from '../media/datajs/vectors/module.f.js'
 import { virtual, virtualAt, virtualOperationMap, emptyState, nodeProgramOptions } from '../effects/node/virtual/module.f.js'
@@ -62,18 +61,7 @@ const nextDemo = (state, event) => {
     return unwrap(effect())
 }
 
-/**
- * The package's runtime at its path, beside a root's files, for the compiles
- * of a data output: `fjs compile` interprets the module under it, and the
- * virtual root is the package. A stand-in holding one body, so a module
- * calling `startsWith` at initialization compiles too.
- *
- * @type {(root: Dir) => Dir}
- */
-const withRuntime = root => ({
-    ...root,
-    'fjs': { 'js': { 'runtime': { 'module.f.js': [utf8("const startsWith = self => s => self.slice(0, s.length) === s; export const runtime = { member: { startsWith }, dot: (self, key) => key === 'startsWith' ? startsWith(self) : undefined };")] } } },
-})
+export const compile = compileWithRuntime(embeddedRuntime)
 
 /** @type {Commands<NodeOp | CompileValue>} */
 const runtimeCommands = [...nodeCommands, ...compileCommands]
@@ -145,8 +133,9 @@ export const readOutput = (root, path) => {
 
 /** @type {(source: string) => (outputFileName: string) => string} */
 export const compileSource = source => outputFileName => {
+    /** @type {typeof emptyState.root} */
     const root = { 'input.f.js': [utf8(source)] }
-    const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', outputFileName])))
+    const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', outputFileName])))
     assertEq(exitCode(code), 0, state.stderr)
     return readOutput(state.root, outputFileName)
 }
@@ -173,7 +162,7 @@ export const graphSource = source => outputFileName => {
  * @type {(root: typeof emptyState.root) => string}
  */
 export const stderrOf = root => {
-    const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
+    const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
     assertEq(exitCode(code), 1)
     assertEq(state.root['output.data.js'], undefined)
     return state.stderr.trim()
@@ -200,7 +189,7 @@ export const withSelected = source => `const x = []; const a = { selected: 1, ot
  */
 export const jsonRefused = source => {
     const root = { 'input.f.js': [utf8(source)] }
-    const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.json'])))
+    const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.json'])))
     assertEq(exitCode(code), 1, state.stderr)
     assertEq(state.root['output.json'], undefined)
     return state.stderr.trim()
@@ -214,9 +203,11 @@ export const jsonRefused = source => {
  * @type {(root: typeof emptyState.root) => string}
  */
 const fjsRefused = root => {
-    const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.f.js'])))
+    const run = virtualAt(root)
+    const [state, code] = run(compile(nodeProgramOptions(['input.f.js', 'output.f.js'])))
     assertEq(exitCode(code), 1, state.stderr)
     assertEq(state.root['output.f.js'], undefined)
+    assertEq(assertError(assertOk(run(_compileMarked(noRuntime, false)('input.f.js', 'output.f.js'))[1])), state.stderr.trim())
     return state.stderr.trim()
 }
 
@@ -259,6 +250,19 @@ export const fjsRoundTrip = source => {
 }
 
 /**
+ * The `.f.js` output of a module whose first output establishes the graph
+ * the round trip holds for: a function there reads its captures in another
+ * order than the source named them, and the reader, which orders a
+ * function's capture slots by first reference, gives the output's order
+ * back. Which slot holds a capture is no part of what a function is, so the
+ * writer adds no text to keep the source's order; compiling the output
+ * gives the same output again, and {@link fjsRoundTrip} holds from there.
+ *
+ * @type {(source: string) => string}
+ */
+export const fjsSettles = source => fjsRoundTrip(graphSource(source)('output.f.js'))
+
+/**
  * Modules the FunctionalScript writer accepts, one per thing it has a
  * spelling for that a value output has none of or writes differently: a
  * function in every position, an anchor, an access left unevaluated, and the
@@ -296,7 +300,7 @@ const fjsCorpus = [
 
 /** The `.json` document `fjs compile` writes for the module `a.f.js` in `root`. @type {(root: typeof emptyState.root) => string} */
 export const jsonOf = root => {
-    const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['a.f.js', 'output.json'])))
+    const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['a.f.js', 'output.json'])))
     assertEq(exitCode(code), 0, state.stderr)
     return readOutput(state.root, 'output.json')
 }
@@ -355,23 +359,21 @@ export const proof = {
         assertEq(_stringifyTree(undefined), 'undefined')
         assertEq(_stringifyTree({ z: undefined, a: [undefined] }), '{"a":[undefined],"z":undefined}')
     },
-    // A data output interprets the module under the package's runtime: a
-    // module calling `startsWith` at initialization writes its value. The
-    // runtime is loaded then and only then — a code output of the same
-    // module, and a JSON input, compile from a package without one — and a
-    // package without one fails a data output naming the runtime.
+    // Both code and data outputs evaluate built-ins with only program files in the virtual tree.
     runtime: () => {
         const root = { 'input.f.js': [utf8("export default 'ab'.startsWith('a');")] }
-        const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.json'])))
+        const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.json'])))
         assertEq(exitCode(code), 0, state.stderr)
         assertEq(readOutput(state.root, 'output.json'), 'true')
-        const [codeState, codeCode] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.f.js'])))
+        const [codeState, codeCode] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.f.js'])))
         assertEq(exitCode(codeCode), 0, codeState.stderr)
         const [jsonState, jsonCode] = virtualAt({ 'input.json': [utf8('1')] })(compile(nodeProgramOptions(['input.json', 'output.data.js'])))
         assertEq(exitCode(jsonCode), 0, jsonState.stderr)
-        const [missingState, missingCode] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.json'])))
-        assertEq(exitCode(missingCode), 1)
-        assertEq(missingState.stderr.trim(), `${runtimeSource('.')} - error: file not found`)
+    },
+    packageRuntime: () => {
+        const root = /** @type {const} */ ({ 'input.f.js': [utf8('export default 1;')] })
+        const [, result] = virtualAt(root)(compileFile(packageRuntime('.'))('input.f.js', 'output.json'))
+        assertEq(errorMessage(assertError(result)), `${runtimeSource('.')} - error: file not found`)
         assertEq(runtimeSource('/pkg'), '/pkg/fjs/js/runtime/module.f.js')
     },
     namedRestOutput: () => {
@@ -398,15 +400,15 @@ export const proof = {
         imports: () => {
             const input = 'import a from "./dep.f.js"; export default a;'
             const root = { 'input.f.js': [utf8(input)], 'dep.f.js': [utf8('export const x=[]; export default x;')] }
-            const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.json'])))
+            const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.json'])))
             assertEq(exitCode(code), 0, state.stderr)
             assertEq(readOutput(state.root, 'output.json'), '[]')
-            const [source, sourceCode] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.f.js'])))
+            const [source, sourceCode] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.f.js'])))
             assertEq(exitCode(sourceCode), 0, source.stderr)
             assertStructurallySame(evaluate(readOutput(source.root, 'output.f.js')), ['ok', []])
             assertEq(stderrOf({ ...root, 'dep.f.js': [utf8('export const x=7;')] }), 'dep.f.js - error: module has no default export')
             assertEq(stderrOf({ ...root, 'dep.f.js': [utf8('export const bad=null.x; export default 7;')] }), 'dep.f.js - error: module initialization failed')
-            const [defined, definedCode] = virtualAt(withRuntime({ ...root, 'dep.f.js': [utf8('export const x=1; export default undefined;')] }))(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
+            const [defined, definedCode] = virtualAt({ ...root, 'dep.f.js': [utf8('export const x=1; export default undefined;')] })(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
             assertEq(exitCode(definedCode), 0, defined.stderr)
             assertEq(readOutput(defined.root, 'output.data.js'), 'export default undefined;')
         },
@@ -434,7 +436,7 @@ export const proof = {
             for (const document of ['7', 'null', '{"default":7}']) {
                 for (const output of ['output.json', 'output.data.js', 'output.f.js']) {
                     const root = { 'input.json': [utf8(document)] }
-                    const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.json', output])))
+                    const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.json', output])))
                     assertEq(exitCode(code), 0, state.stderr)
                     const expected = output.endsWith('.json') ? document : `export default ${document};`
                     assertEq(readOutput(state.root, output), expected)
@@ -565,7 +567,7 @@ export const proof = {
             ]
             for (const [input, bytes, named] of cases) {
                 const root = { [input]: [bytes] }
-                const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions([input, 'output.json'])))
+                const [state, code] = virtualAt(root)(compile(nodeProgramOptions([input, 'output.json'])))
                 assertEq(exitCode(code), 1, state.stderr)
                 assert(state.stderr.includes(`${named} - error: not UTF-8 text`), state.stderr)
                 assertEq(state.root['output.json'], undefined)
@@ -574,13 +576,13 @@ export const proof = {
                 'input.f.js': [utf8('import a from "./a.json" with { type: "json" };\nexport default a;')],
                 'a.json': [source('"a', bad, '"')],
             }
-            const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.json'])))
+            const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.json'])))
             assertEq(exitCode(code), 1, state.stderr)
             assert(state.stderr.includes('a.json - error: not UTF-8 text'), state.stderr)
         }
         // Correct UTF-8 beyond ASCII still reads, a four-byte sequence included.
         const root = { 'input.f.js': [utf8('export default "é中😀";')] }
-        const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.json'])))
+        const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.json'])))
         assertEq(exitCode(code), 0, state.stderr)
         assertEq(readOutput(state.root, 'output.json'), '"é中😀"')
     },
@@ -589,14 +591,14 @@ export const proof = {
         // it, so a success would claim work the command line asked for and
         // never did (DESIGN.md §10). No output is written.
         const root = { 'input.f.js': [utf8('export default 42;')] }
-        const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.json', '--tree'])))
+        const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.json', '--tree'])))
         assertEq(exitCode(code), 1)
         assert(state.stderr.includes('unexpected argument --tree'), state.stderr)
         assertEq(state.root['output.json'], undefined)
     },
     success: () => {
         const root = { 'input.f.js': [utf8('export default 42;')] }
-        const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
+        const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
         assertEq(exitCode(code), 0)
         const content = readOutput(state.root, 'output.data.js')
         assertEq(content, 'export default 42;')
@@ -604,14 +606,14 @@ export const proof = {
     // The output's directory is created when it does not exist, however deep.
     missingDirectory: () => {
         const root = { 'input.f.js': [utf8('export default 42;')] }
-        const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'gen.out/sub/output.data.js'])))
+        const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'gen.out/sub/output.data.js'])))
         assertEq(exitCode(code), 0, state.stderr)
         const [, read] = virtual(state)(readUtf8File('gen.out/sub/output.data.js'))
         assertStructurallySame(read, ['ok', 'export default 42;'])
     },
     jsonOutput: () => {
         const root = { 'input.f.js': [utf8('export default 42;')] }
-        const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.json'])))
+        const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.json'])))
         assertEq(exitCode(code), 0)
         const content = readOutput(state.root, 'output.json')
         assertEq(content, '42')
@@ -629,10 +631,8 @@ export const proof = {
         assertEq(compileSource('const f = x => y => x + y; export default f(2)(3);')('output.data.js'), 'export default 5;')
         // Supply the authored common runtime for map rather than extending
         // the stand-in with a second implementation of its body.
-        const common = unwrap(read(memo(unwrap(analysis(/** @type {Exp} */ (/** @type {unknown} */ (runtimeEdag)))))({ args: [] }), 'runtime'))
-        assert(common instanceof Array && common[0] === '{}')
         const root = /** @type {const} */ ({ 'input.f.js': [utf8('export default [1, 2].map(x => x + 1);')] })
-        const [state, result] = virtualAt(root)(compileFile(pureOk(common))('input.f.js', 'output.json'))
+        const [state, result] = virtualAt(root)(compileFile(embeddedRuntime)('input.f.js', 'output.json'))
         unwrap(result)
         assertEq(readOutput(state.root, 'output.json'), '[2,3]')
         assertEq(jsonRefused('export const unused = null.x; export default 7;'), 'input.f.js - error: module initialization failed')
@@ -684,7 +684,7 @@ export const proof = {
             /** @type {(outputFileName: string) => string} */
             const refused = outputFileName => {
                 const root = { 'input.f.js': [utf8('export default 1;')] }
-                const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', outputFileName])))
+                const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', outputFileName])))
                 assertEq(exitCode(code), 1)
                 assertEq(entry(state.root, outputFileName), undefined)
                 return state.stderr.trim()
@@ -906,11 +906,11 @@ export const proof = {
         // is established once, right-side work stays in the selected arm,
         // and branch-local or captured arrays retain their shared identity.
         logical: () => {
-            assertEq(fjsRoundTrip('export default (...a) => (a[0] && a[1] || a[2]) ?? a[3];'), 'export default (...$0)=>{const $1=$0[0];const $2=$1?$0[1]:$1;const $3=$2?$2:$0[2];return ($3===null?true:$3===undefined)?$0[3]:$3;};')
-            assertEq(fjsRoundTrip('export default (...a) => a[0] && (() => { const x = null.x; return 1; })();'), 'export default (...$0)=>{const $1=$0[0];if($1){const $2=null.x;return 1;}return $1;};')
-            assertEq(fjsRoundTrip('export default (...a) => a[0] ? (() => { const x = [1]; return [a[1] && x, a[2] && x]; })() : 4;'), 'export default (...$0)=>{if($0[0]){const $1=[1];const $2=$0[1];const $3=$2?$1:$2;const $4=$0[2];return [$3,$4?$1:$4];}return 4;};')
-            assertEq(fjsRoundTrip('const c = []; export default (...a) => [a[0] && c, a[1] && c];'), 'const $0=[];export default (...$1)=>[(()=>{const $2=$1[0];return $2?$0:$2;})(),(()=>{const $3=$1[1];return $3?$0:$3;})()];')
-            assertEq(fjsRoundTrip('export default (...a) => (a[0] + 1) && a[1] + (a[2] ? 1 : 2);'), 'export default (...$0)=>{const $1=$0[0]+1;return $1?$0[1]+($0[2]?1:2):$1;};')
+            assertEq(fjsRoundTrip('export default (...a) => (a[0] && a[1] || a[2]) ?? a[3];'), 'export default (...$0)=>($0[0]&&$0[1]||$0[2])??$0[3];')
+            assertEq(fjsRoundTrip('export default (...a) => a[0] && (() => { const x = null.x; return 1; })();'), 'export default (...$0)=>$0[0]&&(()=>{const $1=null.x;return 1;})();')
+            assertEq(fjsRoundTrip('export default (...a) => a[0] ? (() => { const x = [1]; return [a[1] && x, a[2] && x]; })() : 4;'), 'export default (...$0)=>{if($0[0]){const $1=[1];return [$0[1]&&$1,$0[2]&&$1];}return 4;};')
+            assertEq(fjsRoundTrip('const c = []; export default (...a) => [a[0] && c, a[1] && c];'), 'const $0=[];export default (...$1)=>[$1[0]&&$0,$1[1]&&$0];')
+            assertEq(fjsRoundTrip('export default (...a) => (a[0] + 1) && a[1] + (a[2] ? 1 : 2);'), 'export default (...$0)=>$0[0]+1&&$0[1]+($0[2]?1:2);')
         },
         // The lazy operators and the conditional, and the block a lazy
         // operand opens where it needs one: a call of a parameterless
@@ -956,11 +956,11 @@ export const proof = {
             assertEq(fjsRoundTrip('const f = (n) => { const g = f; return () => [f, g]; }; export default f;'), 'const $0=($1)=>()=>[$0,$0];export default $0;')
             assertEq(compileSource('const f = (a) => { const b = a; return () => [a, b]; }; export default [String(f), String(f(1))];')('output.json'), '["($0)=>()=>[$0,$0]","()=>[$0,$0]"]')
             // a loop's block whose `const`s read the captures in another
-            // order than the source named them uses the scalar helper's
-            // ordered capture aliases, which read back as the same frame
+            // order than the source named them reads them in place: the
+            // output establishes that order, and reads back as itself
             assertEq(
-                fjsRoundTrip('export default (b, f) => { let w = 0; while (w < 3) { const u0 = f(b); const u1 = b + u0; const u2 = f?.(u1); w = w + 1; } return 0; };'),
-                'export default ($0,$1)=>{const $2=($3)=>{const $4=$1;const $5=$0;let $6=$3;while((()=>{const $7=$6;return $7<3;})()){const $8=$6;const $9=$5+$4($5);const $10=$4?.($9);const $11=$8+1;$6=$11;}return $6;};const $12=$2(0);return 0;};')
+                fjsSettles('export default (b, f) => { let w = 0; while (w < 3) { const u0 = f(b); const u1 = b + u0; const u2 = f?.(u1); w = w + 1; } return 0; };'),
+                'export default ($0,$1)=>{const $2=($3)=>{let $4=$3;while((()=>{const $5=$4;return $5<3;})()){const $6=$4;const $7=$0+$1($0);const $8=$1?.($7);const $9=$6+1;$4=$9;}return $4;};const $10=$2(0);return 0;};')
             // An inlined alias leaves one value use. Removing its redundant
             // anchor also removes the temporary in both function and module
             // output, while preserving the computation at that value use.
@@ -1034,7 +1034,7 @@ export const proof = {
                 'input.f.js': [utf8('import m from "./m.f.js"; export default [m];')],
                 'm.f.js': [utf8('const u = []; export default 1;')],
             }
-            const [output, outputCode] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.f.js'])))
+            const [output, outputCode] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.f.js'])))
             assertEq(exitCode(outputCode), 0, output.stderr)
             assertStructurallySame(evaluate(readOutput(output.root, 'output.f.js')), ['ok', [1]])
             // the EDAG holds it, the comma being a node like any other
@@ -1053,7 +1053,14 @@ export const proof = {
             assertEq(compileSource(`export default ${unspelled};`)('output.f.js'), 'export default [1,1];')
             // asked for its graph, the line says the refusal is the output's
             /** @type {(root: typeof emptyState.root) => string} */
-            const graphRefused = root => errorMessage(assertError(virtualAt(root)(compileFile(noRuntime, true)('input.f.js', 'output.f.js'))[1]))
+            const graphRefused = root => {
+                const run = virtualAt(root)
+                const [state, result] = run(compileFile(noRuntime, true)('input.f.js', 'output.f.js'))
+                const diagnostic = errorMessage(assertError(result))
+                assertEq(assertError(assertOk(run(_compileMarked(noRuntime, true)('input.f.js', 'output.f.js'))[1])), diagnostic)
+                assertEq(state.root['output.f.js'], undefined)
+                return diagnostic
+            }
             assertEq(
                 graphRefused({ 'input.f.js': [utf8(`export default ${unspelled};`)] }),
                 'output.f.js - error: cannot write as FunctionalScript: an internal member-presence query, in input.f.js')
@@ -1099,7 +1106,7 @@ export const proof = {
             const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.edag.data.js'])))
             assertEq(exitCode(code), 0, state.stderr)
             assertEq(readOutput(state.root, 'output.edag.data.js'), 'const $0=["[]",["text"]];export default ["{}",[[":","default",["[]",[1,1,$0,["{}",[[":","x",$0]]]]]]]];')
-            const [moduleState, moduleCode] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
+            const [moduleState, moduleCode] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
             assertEq(exitCode(moduleCode), 0, moduleState.stderr)
             assertEq(readOutput(moduleState.root, 'output.data.js'), 'const $0=["text"];export default [1,1,$0,{"x":$0}];')
         },
@@ -1109,7 +1116,7 @@ export const proof = {
             const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.edag.data.mjs'])))
             assertEq(exitCode(code), 0, state.stderr)
             assertEq(readOutput(state.root, 'output.edag.data.mjs'), 'export default ["{}",[[":","default",["{}",[[":","a",["undefined"]]]]]]];')
-            const [moduleState, moduleCode] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.data.mjs'])))
+            const [moduleState, moduleCode] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.data.mjs'])))
             assertEq(exitCode(moduleCode), 0, moduleState.stderr)
             assertEq(readOutput(moduleState.root, 'output.data.mjs'), 'export default {"a":undefined};')
         },
@@ -1260,7 +1267,7 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         largeOutput: () => {
             const source = `export default [${generate(5000, i => i).join(', ')}];`
             const root = { 'input.f.js': [utf8(source)] }
-            const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.rs'])))
+            const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.rs'])))
             assertEq(exitCode(code), 0, state.stderr)
             const file = state.root['output.rs']
             assert(file instanceof Array, file)
@@ -1339,17 +1346,17 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
             /** The lines of the module's body. @type {(source: string) => readonly string[]} */
             const body = source => graphSource(source)('output.rs').split('\n').filter(line => line.startsWith('    '))
             assertStructurallySame(body('export default 1 && 2;'), [
-                '    Ok([(string_key("default"), if Any::<A>::to_boolean(&f64_any(0x3ff0000000000000)) { f64_any(0x4000000000000000) } else { f64_any(0x3ff0000000000000) })].to_object().to_any())',
+                '    Ok([(string_key("default"), (Any::logical_and(f64_any(0x3ff0000000000000), || Ok(f64_any(0x4000000000000000))))?)].to_object().to_any())',
             ])
             assertStructurallySame(body('export default false || 1n / 0n;'), [
-                '    Ok([(string_key("default"), if Any::<A>::to_boolean(&false.to_any()) { false.to_any() } else { (bigint_any(1) / bigint_any(0))? })].to_object().to_any())',
+                '    Ok([(string_key("default"), (Any::logical_or(false.to_any(), || bigint_any(1) / bigint_any(0)))?)].to_object().to_any())',
             ])
             assertStructurallySame(body('export default null ?? 1;'), [
-                '    Ok([(string_key("default"), if Any::<A>::to_boolean(&if Any::<A>::to_boolean(&(strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any()))?) { true.to_any() } else { (strict_eq(Nullish::Null.to_any(), Nullish::Undefined.to_any()))? }) { f64_any(0x3ff0000000000000) } else { Nullish::Null.to_any() })].to_object().to_any())',
+                '    Ok([(string_key("default"), (Any::nullish_coalescing(Nullish::Null.to_any(), || Ok(f64_any(0x3ff0000000000000))))?)].to_object().to_any())',
             ])
             assertStructurallySame(body('const c = [1]; export default [false && c, true && c];'), [
                 '    let _b0: Any<A> = [f64_any(0x3ff0000000000000)].to_array().to_any();',
-                '    Ok([(string_key("default"), [if Any::<A>::to_boolean(&false.to_any()) { _b0.clone() } else { false.to_any() }, if Any::<A>::to_boolean(&true.to_any()) { _b0.clone() } else { true.to_any() }].to_array().to_any())].to_object().to_any())',
+                '    Ok([(string_key("default"), [(Any::logical_and(false.to_any(), || Ok(_b0.clone())))?, (Any::logical_and(true.to_any(), || Ok(_b0.clone())))?].to_array().to_any())].to_object().to_any())',
             ])
         },
         // Conditional source arms remain selected Rust branches; rest reads
@@ -1420,7 +1427,7 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     // separately.
     fileNotFound: {
         module: () => {
-            const [state, code] = virtualAt(withRuntime({}))(compile(nodeProgramOptions(['missing.f.js', 'output.data.js'])))
+            const [state, code] = virtualAt({})(compile(nodeProgramOptions(['missing.f.js', 'output.data.js'])))
             assertEq(exitCode(code), 1)
             assertEq(state.stderr.trim(), 'missing.f.js - error: file not found')
             assertEq(state.root['output.data.js'], undefined)
@@ -1434,7 +1441,7 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         // A file that is there is never reported missing: the read's own
         // failure is what the error says.
         directory: () => {
-            const [state, code] = virtualAt(withRuntime({ 'dir.f.js': {} }))(compile(nodeProgramOptions(['dir.f.js', 'output.data.js'])))
+            const [state, code] = virtualAt({ 'dir.f.js': {} })(compile(nodeProgramOptions(['dir.f.js', 'output.data.js'])))
             assertEq(exitCode(code), 1)
             assertEq(state.stderr.trim(), 'dir.f.js - error: dir.f.js is not a regular file')
         },
@@ -1444,7 +1451,7 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     largeInput: () => {
         const comment = `// ${'x'.repeat(80000)}\n`
         const root = { 'input.f.js': [utf8(comment), utf8(`${comment}export default 7;`)] }
-        const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
+        const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
         assertEq(exitCode(code), 0, state.stderr)
         assertEq(readOutput(state.root, 'output.data.js'), 'export default 7;')
     },
@@ -1456,7 +1463,7 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     parseError: {
         spanOneLine: () => {
             const root = { 'bad.f.js': [utf8('export default @')] }
-            const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['bad.f.js', 'output.data.js'])))
+            const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['bad.f.js', 'output.data.js'])))
             assertEq(exitCode(code), 1)
             assertEq(state.stderr.trim(), 'bad.f.js:1:16-17 - error: unexpected token')
             assertEq(state.root['output.data.js'], undefined)
@@ -1465,7 +1472,7 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
             // an unterminated string swallowing a newline: the far end names its
             // own line, because repeating the start's would place it wrongly
             const root = { 'bad.f.js': [utf8('export default "a\nb"')] }
-            const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['bad.f.js', 'output.data.js'])))
+            const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['bad.f.js', 'output.data.js'])))
             assertEq(exitCode(code), 1)
             assertEq(state.stderr.trim(), 'bad.f.js:1:16-2:3 - error: unexpected token')
             assertEq(state.root['output.data.js'], undefined)
@@ -1474,7 +1481,7 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
             // a *grammar* failure points at one token and has no span — see
             // `ParseError` in fjs/compiler/parser/types.ts for why
             const root = { 'bad.f.js': [utf8('export default ]')] }
-            const [state, code] = virtualAt(withRuntime(root))(compile(nodeProgramOptions(['bad.f.js', 'output.data.js'])))
+            const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['bad.f.js', 'output.data.js'])))
             assertEq(exitCode(code), 1)
             assertEq(state.stderr.trim(), 'bad.f.js:1:16 - error: unexpected token')
             assertEq(state.root['output.data.js'], undefined)

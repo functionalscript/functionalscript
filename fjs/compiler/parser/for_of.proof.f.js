@@ -1,11 +1,13 @@
 /** Declared array/string iteration preserves state, lexical exits and reached work. */
 
+import { _representedRuntime as runtime } from '../../js/runtime/proof.f.js'
 import { assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { identityAnalysis } from '../../edag/analysis/module.f.js'
-import { memo } from '../../edag/memo/module.f.js'
-import { toData } from '../../edag/value/to_unknown/module.f.js'
+import { memo } from '../../edag/host/memo/module.f.js'
+import { toData } from '../../edag/host/module.f.js'
 import { stringToList } from '../../text/utf16/module.f.js'
-import { unresolved } from '../edag/module.f.js'
+import { tryFoldSource } from '../../js/ast/module.f.js'
+import { _defaultExport, unresolved } from '../edag/module.f.js'
 import { parse } from '../source/module.f.js'
 import { tokenize } from '../tokenizer/module.f.js'
 import { parseSyntax } from './syntax/module.f.js'
@@ -19,13 +21,26 @@ const syntax = source => parseSyntax(tokenize(stringToList(source))(path))
 /** @type {(source: string) => ReturnType<ReturnType<typeof memo>>} */
 const outcome = source => {
     const graph = unresolved(assertOk(parse(path)(source))).edag
-    return memo(assertOk(identityAnalysis(graph)))({ args: [] })
+    return memo(assertOk(identityAnalysis(graph)))({ args: [], runtime })
 }
 
 /** @type {(source: string) => unknown} */
 const evaluated = source => assertOk(toData(assertOk(outcome(source))))
 
 export const proof = /** @type {const} */ ({
+    emittedFoldIsReadBackAsAnOperator: () => {
+        /** @type {string} */
+        const args = '(0,1,"ab",3)'
+        const call = `(${tryFoldSource})`
+        assertStructurallySame(_defaultExport(unresolved(assertOk(parse(path)(`export default ${call}${args};`))).edag),
+            ['tryFold', 0, 1, 'ab', 3])
+        // A different callee or argument list still follows ordinary call semantics.
+        assertStructurallySame(evaluated(`export default ((step,complete,source,initial)=>initial)${args};`), { default: 3 })
+        assertStructurallySame(evaluated(`export default ${call}(...[0,s=>s,[],7]);`), { default: 7 })
+        const stop = tryFoldSource.replace('return iteration[1];', 'return;')
+        assertStructurallySame(evaluated(`export default (${stop})(()=>[true,5],s=>s,[1],0);`), { default: undefined })
+        assertError(parse(path)(`export default (${tryFoldSource.replace('return iteration', 'return\niteration')})${args};`))
+    },
     declaredLoopsRunInModuleFunctionAndBranchContexts: () => {
         /** @type {readonly (readonly [string, unknown])[]} */
         const cases = [

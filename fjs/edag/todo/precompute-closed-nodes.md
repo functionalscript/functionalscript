@@ -1,7 +1,7 @@
 ## Precompute closed nodes of a function body
 
 **Priority:** P3 — experiment
-**Status:** wip — [`../precompute`](../precompute/module.f.js) runs on
+**Status:** wip — [`../precompute`](../host/precompute/module.f.js) runs on
 every module the interpreter loads, within a count of steps
 
 ### Problem
@@ -59,7 +59,7 @@ What they ask of the design, and where each stands:
   Done.
 - **A closed call that does not end** is stopped by a count of steps, not
   a clock, so that a cached value is the same on every run. Done, in
-  [`../memo`](../memo/module.f.js)'s `eachWith`: the closed nodes of one
+  [`../memo`](../host/memo/module.f.js)'s `eachWith`: the closed nodes of one
   function have a count of nodes to evaluate between them, 100 000 where
   a module is loaded, and a call may nest 64 invocations deep. The count
   travels through the invocation's state and through every call a node
@@ -107,7 +107,7 @@ come later. *(Decided by the task owner.)*
 
 **Evaluate, then lift.** Each closed node an open node reads, and the body
 where it is closed itself, is evaluated once by
-[`memo`](../memo/module.f.js)'s `eachWith`, all in one invocation over the
+[`memo`](../host/memo/module.f.js)'s `eachWith`, all in one invocation over the
 captures, so a node two of them share stays one value:
 
 - `error` — the node stays where it is, and the function fails where and
@@ -245,7 +245,7 @@ on NaNVM, the same as the uncurried one.
 ### Tasks
 
 - [x] Settle calls and frames (above).
-- [x] `fjs/edag/precompute`: closedness, evaluation and lifting over an
+- [x] `fjs/edag/host/precompute`: closedness, evaluation and lifting over an
       evaluated value, with proofs.
 - [x] Drop a capture the body no longer reads, and a comma operand already
       evaluated: both are what the FunctionalScript writer refuses.

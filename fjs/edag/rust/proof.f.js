@@ -13,18 +13,20 @@
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { mapOk, ok, unwrap } from '../../types/result/module.f.js'
-import { bindingLine, expExpr, expExprTagged, holdsFunction, needsRuntime, readsArgs, scopeTagged, statementsOf } from './module.f.js'
+import { ok, unwrap } from '../../types/result/module.f.js'
+import { bindingLine, expExpr, expExprTagged, holdsFunction, needsRuntime, readsArgs, scopeTagged, scopeWith, statementsOf } from './module.f.js'
+import { plainPrinter } from '../../rust/serializer/module.f.js'
 import { fromTagged, untagged } from '../../text/marked/module.f.js'
 import { unmarkedWords } from './unmarked/module.f.js'
-import { conditional } from '../testlib.f.js'
 import { toJson } from '../../media/json/module.f.js'
 
 /** A fragment with no externally supplied bindings and no runtime. */
 const nodeExpr = expExpr([])
 
-/** Plain Rust for a graph scope: `scopeTagged`'s lines without their tags. @type {(root: Exp, runtime?: string | null) => Result<Scope, readonly unknown[]>} */
-const scope = (root, runtime = null) => mapOk(({ lines, uses }) => ({ lines: lines.map(untagged), uses }))(scopeTagged(root, undefined, runtime))
+const plainScope = scopeWith(plainPrinter)
+
+/** Plain Rust for a graph scope. @type {(root: Exp, runtime?: string | null) => Result<Scope, readonly unknown[]>} */
+const scope = (root, runtime = null) => plainScope(root, undefined, runtime)
 
 /**
  * That the printer marked every word it marks: the tagged text has no plain
@@ -179,7 +181,7 @@ export const proof = {
                 /** @type {Exp} */
                 const c = ['()', counting, [0]]
                 assertEq(scoped(['[]', [c, c]]).at(-1), "Ok([_b9.clone(), _b9.clone()].to_array().to_any())")
-                assertStructurallySame(scoped(conditional('&&', true, ['[]', [c]])), ["if Any::<A>::to_boolean(&true.to_any()) {","    let _b8: Any<A> = A::static_function(|_self, _args| {","        let mut _b386: Any<A> = _args.argument(0);","        '_loop8: while Any::<A>::to_boolean(&{","            let _b387: Any<A> = _b386.clone();","            (Any::lt(_b387.clone(), f64_any(0x4024000000000000)))?","        }) {","            let _b382: Any<A> = _b386.clone();","            let _b388: Any<A> = (_b382.clone() + f64_any(0x3ff0000000000000))?;","            _b386 = _b388.clone();","        }","        let _b383: Any<A> = _b386;","        Ok(_b383.clone())","    }, 1, Array::default(), Some(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return $2<10;})()){const $3=$1;const $4=$3+1;$1=$4;}return $1;}\")).to_any();","    Ok([(Any::call(_b8.clone(), [f64_any(0x0)].to_array().to_any()))?].to_array().to_any())","} else { Ok(true.to_any()) }"])
+                assertStructurallySame(scoped(['&&', true, ['[]', [c]]]), ["Any::logical_and(true.to_any(), || {","    let _b8: Any<A> = A::static_function(|_self, _args| {","        let mut _b386: Any<A> = _args.argument(0);","        '_loop8: while Any::<A>::to_boolean(&{","            let _b387: Any<A> = _b386.clone();","            (Any::lt(_b387.clone(), f64_any(0x4024000000000000)))?","        }) {","            let _b382: Any<A> = _b386.clone();","            let _b388: Any<A> = (_b382.clone() + f64_any(0x3ff0000000000000))?;","            _b386 = _b388.clone();","        }","        let _b383: Any<A> = _b386;","        Ok(_b383.clone())","    }, 1, Array::default(), Some(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return $2<10;})()){const $3=$1;const $4=$3+1;$1=$4;}return $1;}\")).to_any();","    Ok([(Any::call(_b8.clone(), [f64_any(0x0)].to_array().to_any()))?].to_array().to_any())","})"])
             },
             // a slot is a temporary of the scope around, an atom too, bound
             // once as a frame is built once, and cloned at every read; a
@@ -223,7 +225,7 @@ export const proof = {
                     ['[]', [held, ['()', held, [1]]]],
                     ['()', ['=>', 1, [], ['?:', ['rest'], call(1), ['arg', 0]]], [1]],
                     ['()', ['=>', 1, [], ['arg', 0]], [1]],
-                    conditional('&&', true, ['()', counting, [1]]),
+                    ['&&', true, ['()', counting, [1]]],
                     [',', [['()', counting, [1]], 1]],
                 ]
                 for (const e of cases) { assert(scoped(e).some(line => line.includes('A::static_function(')), e) }
@@ -498,12 +500,12 @@ export const proof = {
         // a function reading a static holds the runtime in its frame, one
         // slot after its own, and reads the static through it
         assertStructurallySame(scoped(['=>', 0, [], ['Object.is']]), ["Ok(A::static_function(|_self, _args| { static_read(&A::frame(_self)[0], \"Object.is\") }, 0, [runtime.clone()].to_array(), Some(\"()=>Object.is\")).to_any())"])
-        assertStructurallySame(scoped(conditional('&&', true, ['Object.is'])), ["if Any::<A>::to_boolean(&true.to_any()) { static_read(&runtime, \"Object.is\") } else { Ok(true.to_any()) }"])
+        assertStructurallySame(scoped(['&&', true, ['Object.is']]), ["Any::logical_and(true.to_any(), || static_read(&runtime, \"Object.is\"))"])
         // a thunk's answer is the static's read where the scope binds
         // nothing, or binds other temporaries; a shared static bound before
         // the thunk is read once, and the thunk answers the temporary
-        assertStructurallySame(scoped(conditional('&&', ['Object.is'], conditional('&&', true, ['Number.isNaN']))), ["let _b0: Any<A> = (static_read(&runtime, \"Object.is\"))?;","if Any::<A>::to_boolean(&_b0) { if Any::<A>::to_boolean(&true.to_any()) { static_read(&runtime, \"Number.isNaN\") } else { Ok(true.to_any()) } } else { Ok(_b0.clone()) }"])
-        assertStructurallySame(scoped(conditional('&&', is, conditional('&&', true, is))), ["let _b0: Any<A> = (static_read(&runtime, \"Object.is\"))?;","if Any::<A>::to_boolean(&_b0) { if Any::<A>::to_boolean(&true.to_any()) { Ok(_b0.clone()) } else { Ok(true.to_any()) } } else { Ok(_b0.clone()) }"])
+        assertStructurallySame(scoped(['&&', ['Object.is'], ['&&', true, ['Number.isNaN']]]), ["Any::logical_and((static_read(&runtime, \"Object.is\"))?, || Any::logical_and(true.to_any(), || static_read(&runtime, \"Number.isNaN\")))"])
+        assertStructurallySame(scoped(['&&', is, ['&&', true, is]]), ["let _b0: Any<A> = (static_read(&runtime, \"Object.is\"))?;","Any::logical_and(_b0.clone(), || Any::logical_and(true.to_any(), || Ok(_b0.clone())))"])
         // with no runtime in scope, the runtime module's own, a static is
         // refused, and a member call with it: the core may not use what it
         // defines. The one native static the core lists as itself,
@@ -531,46 +533,47 @@ export const proof = {
      */
     lazy: () => {
         assertEq(
-            printed(conditional('&&', false, 1)),
-            "if Any::<A>::to_boolean(&false.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(false.to_any()) }")
+            printed(['&&', false, 1]),
+            "Any::logical_and(false.to_any(), || Ok(f64_any(0x3ff0000000000000)))")
         assertEq(
-            printed(conditional('||', true, 1)),
-            "if Any::<A>::to_boolean(&true.to_any()) { Ok(true.to_any()) } else { Ok(f64_any(0x3ff0000000000000)) }")
+            printed(['||', true, 1]),
+            "Any::logical_or(true.to_any(), || Ok(f64_any(0x3ff0000000000000)))")
         assertEq(
-            printed(conditional('??', null, 1)),
-            "if Any::<A>::to_boolean(&if Any::<A>::to_boolean(&(strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any()))?) { true.to_any() } else { (strict_eq(Nullish::Null.to_any(), Nullish::Undefined.to_any()))? }) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(Nullish::Null.to_any()) }")
+            printed(['??', null, 1]),
+            "Any::nullish_coalescing(Nullish::Null.to_any(), || Ok(f64_any(0x3ff0000000000000)))")
         // `false && (1n / 0n)`: the throwing operation stays inside the
         // unselected branch, whether the statement is bare or propagating.
         assertEq(
-            printed(conditional('&&', false, ['/', 1n, 0n])),
-            "if Any::<A>::to_boolean(&false.to_any()) { bigint_any(1) / bigint_any(0) } else { Ok(false.to_any()) }")
-        // The right operand remains in its selected conditional region.
+            printed(['&&', false, ['/', 1n, 0n]]),
+            "Any::logical_and(false.to_any(), || bigint_any(1) / bigint_any(0))")
+        // The right operand is a thunk the method establishes only where
+        // the left operand does not decide the result.
         assertStructurallySame(
-            scoped(conditional('&&', false, ['/', 1n, 0n])),
-            ["if Any::<A>::to_boolean(&false.to_any()) { bigint_any(1) / bigint_any(0) } else { Ok(false.to_any()) }"])
+            scoped(['&&', false, ['/', 1n, 0n]]),
+            ["Any::logical_and(false.to_any(), || bigint_any(1) / bigint_any(0))"])
         // Nested expressions propagate failure only inside their branch,
         // whether that branch returns an operation or a container.
         const nestedRegion = '(f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000))? * f64_any(0x4008000000000000)'
         assertEq(
-            printed(conditional('&&', false, ['*', ['*', 1, 2], 3])),
-            `if Any::<A>::to_boolean(&false.to_any()) { ${nestedRegion} } else { Ok(false.to_any()) }`)
+            printed(['&&', false, ['*', ['*', 1, 2], 3]]),
+            `Any::logical_and(false.to_any(), || ${nestedRegion})`)
         assertStructurallySame(
-            scoped(conditional('&&', false, ['*', ['*', 1, 2], 3])),
-            ["if Any::<A>::to_boolean(&false.to_any()) { (f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000))? * f64_any(0x4008000000000000) } else { Ok(false.to_any()) }"])
+            scoped(['&&', false, ['*', ['*', 1, 2], 3]]),
+            ["Any::logical_and(false.to_any(), || (f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000))? * f64_any(0x4008000000000000))"])
         const arrayRegion = 'Ok([(bigint_any(1) / bigint_any(0))?].to_array().to_any())'
         assertEq(
-            printed(conditional('&&', false, ['[]', [['/', 1n, 0n]]])),
-            `if Any::<A>::to_boolean(&false.to_any()) { ${arrayRegion} } else { Ok(false.to_any()) }`)
+            printed(['&&', false, ['[]', [['/', 1n, 0n]]]]),
+            `Any::logical_and(false.to_any(), || ${arrayRegion})`)
         assertStructurallySame(
-            scoped(conditional('&&', false, ['[]', [['/', 1n, 0n]]])),
-            ["if Any::<A>::to_boolean(&false.to_any()) { Ok([(bigint_any(1) / bigint_any(0))?].to_array().to_any()) } else { Ok(false.to_any()) }"])
+            scoped(['&&', false, ['[]', [['/', 1n, 0n]]]]),
+            ["Any::logical_and(false.to_any(), || Ok([(bigint_any(1) / bigint_any(0))?].to_array().to_any()))"])
         // A `.` read is an operation too, and a container is a value.
         assertStructurallySame(
-            scoped(conditional('||', true, ['.', ['{}', []], 'a'])),
-            ["if Any::<A>::to_boolean(&true.to_any()) { Ok(true.to_any()) } else { Any::dot(Object::default().to_any(), string_any(\"a\")).end() }"])
+            scoped(['||', true, ['.', ['{}', []], 'a']]),
+            ["Any::logical_or(true.to_any(), || Any::dot(Object::default().to_any(), string_any(\"a\")).end())"])
         assertEq(
-            printed(conditional('||', true, ['[]', [['-', 1]]])),
-            "if Any::<A>::to_boolean(&true.to_any()) { Ok(true.to_any()) } else { Ok([(<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)))?].to_array().to_any()) }")
+            printed(['||', true, ['[]', [['-', 1]]]]),
+            "Any::logical_or(true.to_any(), || Ok([(<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)))?].to_array().to_any()))")
         // Each conditional arm keeps its own Result boundary, including
         // another conditional nested inside that arm.
         assertStructurallySame(
@@ -583,19 +586,19 @@ export const proof = {
         // The thrown value is evaluated before constructing the failure.
         assertStructurallySame(scoped(['throw', ['[]', [1]]]), ["Err([f64_any(0x3ff0000000000000)].to_array().to_any())"])
         assertEq(
-            printed(['?:', conditional('&&', true, false), conditional('||', false, 1), 2]),
-            "if Any::<A>::to_boolean(&if Any::<A>::to_boolean(&true.to_any()) { false.to_any() } else { true.to_any() }) { if Any::<A>::to_boolean(&false.to_any()) { Ok(false.to_any()) } else { Ok(f64_any(0x3ff0000000000000)) } } else { Ok(f64_any(0x4000000000000000)) }")
+            printed(['?:', ['&&', true, false], ['||', false, 1], 2]),
+            "if Any::<A>::to_boolean(&(Any::logical_and(true.to_any(), || Ok(false.to_any())))?) { Any::logical_or(false.to_any(), || Ok(f64_any(0x3ff0000000000000))) } else { Ok(f64_any(0x4000000000000000)) }")
         assertStructurallySame(
-            scoped(['?:', conditional('&&', true, false), conditional('||', false, ['[]', [['-', 1]]]), 2]),
-            ["if Any::<A>::to_boolean(&if Any::<A>::to_boolean(&true.to_any()) { false.to_any() } else { true.to_any() }) { if Any::<A>::to_boolean(&false.to_any()) { Ok(false.to_any()) } else { Ok([(<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)))?].to_array().to_any()) } } else { Ok(f64_any(0x4000000000000000)) }"])
+            scoped(['?:', ['&&', true, false], ['||', false, ['[]', [['-', 1]]]], 2]),
+            ["if Any::<A>::to_boolean(&(Any::logical_and(true.to_any(), || Ok(false.to_any())))?) { Any::logical_or(false.to_any(), || Ok([(<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)))?].to_array().to_any())) } else { Ok(f64_any(0x4000000000000000)) }"])
         // The first operand is eager, and composed where its rendering
         // would otherwise re-associate — exactly as an eager operator's.
         assertEq(
-            printed(conditional('&&', ['*', 1, 2], 3)),
-            "{\n    let _b0: Any<A> = (f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000))?;\n    if Any::<A>::to_boolean(&_b0) { Ok(f64_any(0x4008000000000000)) } else { Ok(_b0.clone()) }\n}")
+            printed(['&&', ['*', 1, 2], 3]),
+            "Any::logical_and((f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000))?, || Ok(f64_any(0x4008000000000000)))")
         assertStructurallySame(
-            scoped(conditional('&&', ['*', 1, 2], 3)),
-            ["let _b0: Any<A> = (f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000))?;","if Any::<A>::to_boolean(&_b0) { Ok(f64_any(0x4008000000000000)) } else { Ok(_b0.clone()) }"])
+            scoped(['&&', ['*', 1, 2], 3]),
+            ["Any::logical_and((f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000))?, || Ok(f64_any(0x4008000000000000)))"])
     },
     /** A composed operand keeps its parentheses; an atomic one does not. */
     nesting: () => {
@@ -697,13 +700,13 @@ export const proof = {
         // — a shared operation included, which is its binding there, not
         // the operation.
         assertEq(
-            printedWith(shared)(conditional('??', null, base)),
-            "if Any::<A>::to_boolean(&if Any::<A>::to_boolean(&(strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any()))?) { true.to_any() } else { (strict_eq(Nullish::Null.to_any(), Nullish::Undefined.to_any()))? }) { Ok(x.clone()) } else { Ok(Nullish::Null.to_any()) }")
+            printedWith(shared)(['??', null, base]),
+            "Any::nullish_coalescing(Nullish::Null.to_any(), || Ok(x.clone()))")
         /** @type {Exp} */
         const op = ['*', 1, 2]
         assertEq(
-            printedWith([[op, 'y.clone()']])(conditional('??', null, op)),
-            "if Any::<A>::to_boolean(&if Any::<A>::to_boolean(&(strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any()))?) { true.to_any() } else { (strict_eq(Nullish::Null.to_any(), Nullish::Undefined.to_any()))? }) { Ok(y.clone()) } else { Ok(Nullish::Null.to_any()) }")
+            printedWith([[op, 'y.clone()']])(['??', null, op]),
+            "Any::nullish_coalescing(Nullish::Null.to_any(), || Ok(y.clone()))")
         // A bound operation is its name as an operand too, atomic as
         // written, where the operation would be composed.
         assertEq(printedWith([[op, 'y.clone()']])(['-', op]), "<Any<A> as core::ops::Neg>::neg(y.clone())")
@@ -711,15 +714,15 @@ export const proof = {
         // A node inside a lazy operand is a temporary of the thunk's block
         // in the bare mode too, over the bindings around it.
         assertEq(
-            printedWith(shared)(conditional('??', null, ['[]', [base, ['-', base]]])),
-            "if Any::<A>::to_boolean(&if Any::<A>::to_boolean(&(strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any()))?) { true.to_any() } else { (strict_eq(Nullish::Null.to_any(), Nullish::Undefined.to_any()))? }) { Ok([x.clone(), (<Any<A> as core::ops::Neg>::neg(x.clone()))?].to_array().to_any()) } else { Ok(Nullish::Null.to_any()) }")
+            printedWith(shared)(['??', null, ['[]', [base, ['-', base]]]]),
+            "Any::nullish_coalescing(Nullish::Null.to_any(), || Ok([x.clone(), (<Any<A> as core::ops::Neg>::neg(x.clone()))?].to_array().to_any()))")
         // A node reached eagerly and lazily prints where it stands in the
         // bare mode, in the thunk too — a comma as its block expression.
         /** @type {Exp} */
         const comma = [',', [1, 2]]
         assertEq(
-            printed(['[]', [comma, conditional('&&', true, comma)]]),
-            "{\n    let _b0: Any<A> = {\n        let _b108: Any<A> = f64_any(0x3ff0000000000000);\n        f64_any(0x4000000000000000)\n    };\n    [_b0.clone(), if Any::<A>::to_boolean(&true.to_any()) { _b0.clone() } else { true.to_any() }].to_array().to_any()\n}")
+            printed(['[]', [comma, ['&&', true, comma]]]),
+            "{\n    let _b0: Any<A> = {\n        let _b108: Any<A> = f64_any(0x3ff0000000000000);\n        f64_any(0x4000000000000000)\n    };\n    [_b0.clone(), (Any::logical_and(true.to_any(), || Ok(_b0.clone())))?].to_array().to_any()\n}")
     },
     /**
      * The lines of a prepared scope preserve shared identity, lazy evaluation
@@ -785,11 +788,11 @@ export const proof = {
             /** @type {Exp} */
             const c = ['[]', [1]]
             // two thunks reach it, and neither may bind it for the other
-            assert(scoped(['[]', [conditional('&&', true, c), conditional('&&', false, c)]]).some(line => line.includes('RefCell')))
+            assert(scoped(['[]', [['&&', true, c], ['&&', false, c]]]).some(line => line.includes('RefCell')))
             // it is the thunk, twice
             assert(scoped(['?:', true, c, c]).some(line => line.includes('RefCell')))
             // and one thunk reaches it only through its own lazy operands
-            assert(scoped(['?:', true, 1, ['[]', [conditional('&&', 1, c), conditional('&&', 2, c)]]]).some(line => line.includes('RefCell')))
+            assert(scoped(['?:', true, 1, ['[]', [['&&', 1, c], ['&&', 2, c]]]]).some(line => line.includes('RefCell')))
         },
         /**
          * A shared node one thunk's root reaches eagerly, and nothing
@@ -805,7 +808,7 @@ export const proof = {
             assertStructurallySame(scoped(['?:', true, 1, ['[]', [c, c]]]), ["if Any::<A>::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else {","    let _b0: Any<A> = [f64_any(0x3ff0000000000000)].to_array().to_any();","    Ok([_b0.clone(), _b0.clone()].to_array().to_any())","}"])
             /** @type {Exp} */
             const d = ['[]', [2]]
-            assertStructurallySame(scoped(['?:', true, 1, conditional('&&', 2, ['[]', [d, d]])]), ["if Any::<A>::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { if Any::<A>::to_boolean(&f64_any(0x4000000000000000)) {","    let _b0: Any<A> = [f64_any(0x4000000000000000)].to_array().to_any();","    Ok([_b0.clone(), _b0.clone()].to_array().to_any())","} else { Ok(f64_any(0x4000000000000000)) } }"])
+            assertStructurallySame(scoped(['?:', true, 1, ['&&', 2, ['[]', [d, d]]]]), ["if Any::<A>::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Any::logical_and(f64_any(0x4000000000000000), || {","    let _b0: Any<A> = [f64_any(0x4000000000000000)].to_array().to_any();","    Ok([_b0.clone(), _b0.clone()].to_array().to_any())","}) }"])
             // one the scope's root reaches eagerly as well is the scope's
             // temporary, as ever
             assertStructurallySame(scoped(['[]', [c, ['?:', true, 1, ['[]', [c, c]]]]]), ["let _b0: Any<A> = [f64_any(0x3ff0000000000000)].to_array().to_any();","Ok([_b0.clone(), if Any::<A>::to_boolean(&true.to_any()) { f64_any(0x3ff0000000000000) } else { [_b0.clone(), _b0.clone()].to_array().to_any() }].to_array().to_any())"])
@@ -820,7 +823,7 @@ export const proof = {
             const args = ['args']
             assertStructurallySame(scoped(['?:', true, args, args]), ["if Any::<A>::to_boolean(&true.to_any()) { Ok(args.clone().to_any()) } else { Ok(args.clone().to_any()) }"])
             assertStructurallySame(scoped(['?:', true, ['[]', [args]], ['[]', [args]]]), ["if Any::<A>::to_boolean(&true.to_any()) { Ok([args.clone().to_any()].to_array().to_any()) } else { Ok([args.clone().to_any()].to_array().to_any()) }"])
-            assertStructurallySame(scoped(conditional('||', conditional('&&', true, args), args)), ["let _b1: Any<A> = if Any::<A>::to_boolean(&true.to_any()) { args.clone().to_any() } else { true.to_any() };","if Any::<A>::to_boolean(&_b1) { Ok(_b1.clone()) } else { Ok(args.clone().to_any()) }"])
+            assertStructurallySame(scoped(['||', ['&&', true, args], args]), ["Any::logical_or((Any::logical_and(true.to_any(), || Ok(args.clone().to_any())))?, || Ok(args.clone().to_any()))"])
             /** @type {Exp} */
             const c = ['[]', []]
             assertStructurallySame(scoped(['?:', true, 1, ['[]', [c, c]]]), ["if Any::<A>::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else {","    let _b0: Any<A> = Array::default().to_any();","    Ok([_b0.clone(), _b0.clone()].to_array().to_any())","}"])
@@ -832,8 +835,8 @@ export const proof = {
          */
         sharedLazyOperation: () => {
             /** @type {Exp} */
-            const x = conditional('||', 1n, ['/', 1n, 0n])
-            assertStructurallySame(scoped([',', [x, conditional('&&', true, x)]]), ["let _b1: Any<A> = if Any::<A>::to_boolean(&bigint_any(1)) { bigint_any(1) } else { (bigint_any(1) / bigint_any(0))? };","if Any::<A>::to_boolean(&true.to_any()) { Ok(_b1.clone()) } else { Ok(true.to_any()) }"])
+            const x = ['||', 1n, ['/', 1n, 0n]]
+            assertStructurallySame(scoped([',', [x, ['&&', true, x]]]), ["let _b1: Any<A> = (Any::logical_or(bigint_any(1), || bigint_any(1) / bigint_any(0)))?;","Any::logical_and(true.to_any(), || Ok(_b1.clone()))"])
         },
         /** An empty sequence supplies undefined, including when nested. */
         emptyComma: () => {
@@ -1057,21 +1060,21 @@ export const proof = {
         assertStructurallySame(scoped([',', [c, 1]]), ["let _b72: Any<A> = Array::default().to_any();","Ok(f64_any(0x3ff0000000000000))"])
         assertStructurallySame(scoped(['*', 1, c]), ["f64_any(0x3ff0000000000000) * Array::default().to_any()"])
         assertStructurallySame(scoped(['.', c, 'length']), ["Any::dot(Array::default().to_any(), string_any(\"length\")).end()"])
-        assertStructurallySame(scoped(conditional('&&', c, 1)), ["let _b0: Any<A> = Array::default().to_any();","if Any::<A>::to_boolean(&_b0) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(_b0.clone()) }"])
+        assertStructurallySame(scoped(['&&', c, 1]), ["Any::logical_and(Array::default().to_any(), || Ok(f64_any(0x3ff0000000000000)))"])
         assertStructurallySame(scoped(['?:', c, 1, 2]), ["if Any::<A>::to_boolean(&Array::default().to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) }"])
         // Not through a function's body, established only when it is called.
         assertStructurallySame(scoped(['=>', 0, [], ['[]', [c]]]), ["Ok(A::static_function(|_self, _args| { Ok([Array::default().to_any()].to_array().to_any()) }, 0, Array::default(), Some(\"()=>[[]]\")).to_any())"])
         // Not through a lazy operand, at any depth below it.
-        assertStructurallySame(scoped(conditional('&&', true, c)), ["if Any::<A>::to_boolean(&true.to_any()) { Ok(Array::default().to_any()) } else { Ok(true.to_any()) }"])
-        assertStructurallySame(scoped(conditional('||', true, c)), ["if Any::<A>::to_boolean(&true.to_any()) { Ok(true.to_any()) } else { Ok(Array::default().to_any()) }"])
-        assertStructurallySame(scoped(conditional('??', true, c)), ["if Any::<A>::to_boolean(&if Any::<A>::to_boolean(&(strict_eq(true.to_any(), Nullish::Null.to_any()))?) { true.to_any() } else { (strict_eq(true.to_any(), Nullish::Undefined.to_any()))? }) { Ok(Array::default().to_any()) } else { Ok(true.to_any()) }"])
+        assertStructurallySame(scoped(['&&', true, c]), ["Any::logical_and(true.to_any(), || Ok(Array::default().to_any()))"])
+        assertStructurallySame(scoped(['||', true, c]), ["Any::logical_or(true.to_any(), || Ok(Array::default().to_any()))"])
+        assertStructurallySame(scoped(['??', true, c]), ["Any::nullish_coalescing(true.to_any(), || Ok(Array::default().to_any()))"])
         assertStructurallySame(scoped(['?:', true, c, 2]), ["if Any::<A>::to_boolean(&true.to_any()) { Ok(Array::default().to_any()) } else { Ok(f64_any(0x4000000000000000)) }"])
         assertStructurallySame(scoped(['?:', true, 1, ['[]', [c, c]]]), ["if Any::<A>::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else {","    let _b0: Any<A> = Array::default().to_any();","    Ok([_b0.clone(), _b0.clone()].to_array().to_any())","}"])
         // One eager reach is enough, wherever the lazy ones are.
-        assertStructurallySame(scoped(['[]', [conditional('&&', true, c), c]]), ["let _b0: Any<A> = Array::default().to_any();","Ok([if Any::<A>::to_boolean(&true.to_any()) { _b0.clone() } else { true.to_any() }, _b0.clone()].to_array().to_any())"])
+        assertStructurallySame(scoped(['[]', [['&&', true, c], c]]), ["let _b0: Any<A> = Array::default().to_any();","Ok([(Any::logical_and(true.to_any(), || Ok(_b0.clone())))?, _b0.clone()].to_array().to_any())"])
         // A list whose first item spells a lazy tag is a list: both `c`s
         // are items, reached.
-        assertStructurallySame(scoped(['[]', ['&&', c, conditional('&&', true, c)]]), ["let _b0: Any<A> = Array::default().to_any();","Ok([string_any(\"&&\"), _b0.clone(), if Any::<A>::to_boolean(&true.to_any()) { _b0.clone() } else { true.to_any() }].to_array().to_any())"])
+        assertStructurallySame(scoped(['[]', ['&&', c, ['&&', true, c]]]), ["let _b0: Any<A> = Array::default().to_any();","Ok([string_any(\"&&\"), _b0.clone(), (Any::logical_and(true.to_any(), || Ok(_b0.clone())))?].to_array().to_any())"])
         // The root comes first, and a primitive root reaches nothing.
         assertStructurallySame(scoped(c), ["Ok(Array::default().to_any())"])
         assertStructurallySame(scoped(1), ["Ok(f64_any(0x3ff0000000000000))"])

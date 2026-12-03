@@ -106,6 +106,18 @@ export const proof = {
         assertStructurallySame(nodesOf(['Boolean', ['[]', []]]), [['[]', []], ['Boolean', ['#', 0]]])
         assertStructurallySame(nodesOf(['Boolean', ['undefined']]), [['undefined'], ['Boolean', ['#', 0]]])
     },
+    tryFoldOperands: () => {
+        const step = /** @type {const} */ (['=>', 2, [], 0])
+        const complete = /** @type {const} */ (['=>', 1, [], 1])
+        const seed = /** @type {const} */ (['+', 2, 3])
+        const fold = () => /** @type {const} */ (['tryFold', step, complete, empty, seed])
+        assertStructurallySame(nodesOf(['[]', [fold(), fold()]]), [
+            step, complete, empty, seed,
+            ['tryFold', ['#', 0], ['#', 1], ['#', 2], ['#', 3]],
+            ['tryFold', ['#', 0], ['#', 1], ['#', 2], ['#', 3]],
+            ['[]', [['#', 4], ['#', 5]]],
+        ])
+    },
     bigintOperand: () => {
         assertStructurallySame(nodesOf(['BigInt', ['+', 1, 2]]), [['+', 1, 2], ['BigInt', ['#', 0]]])
     },

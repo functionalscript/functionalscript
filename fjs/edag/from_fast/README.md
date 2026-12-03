@@ -286,8 +286,8 @@ arms.
 `instanceof` evaluates only its value operand and retains the literal `Array`
 constructor metadata. A returning operand skips the check; normal completion
 retains its Boolean result.
-Source logical tags stay outside eager lifting; their producer expands them
-to canonical conditionals before normalized FAST construction.
+A logical operator's right operand stays outside eager lifting, as a
+conditional's arms do; only its left operand lifts.
 
 Eager-call snapshots can retain redundant required anchors through the first
 round trips. The mixed recursive-call fixture stabilizes by its third graph

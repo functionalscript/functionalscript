@@ -326,6 +326,55 @@ nested unary operations, binary operations, property accesses and final-value
 blocks containing required definitions. This is evidence for those preparation
 shapes; target parser and runtime limits belong to their respective boundaries.
 
-Logical source spellings reach this pass as required definitions and explicit
-conditionals. Preparation has no separate short-circuit lowering policy: it
-preserves the established left operand and the selected conditional region.
+A logical operator whose right operand transfers outward becomes the
+conditional it selects with ([`logicalChoice`](../module.f.js)): the left
+operand established once in a required definition, and the right operand's
+statements kept in its selected region. Any other right operand prepares to a
+value alone and stays the operator's lazy operand.
+
+## `for…of` statements
+
+Under `sourceLoops`, a block's guard followed by its loop
+([`forOfLoopOf`](../loop/for_of/module.f.js)) is prepared as one
+`['for-of', { target, item, source, body }]` statement after a mutable slot
+for each variable. The statement has no state of its own: a round writes
+the slots, and what follows the loop reads them. A round ends at its end,
+or, where it is a decision of its ends, at a `continue` that closes each
+arm. The guard's operand supplies the iterable expression in the header.
+Source readback lowers this statement to EDAG `tryFold`. Other targets
+consume their usual loop or fold representation.
+
+- **Writes.** A block that ends a round writes the variables it changes.
+  A definition of that block the round reads once, as a variable's next
+  value, becomes that variable's write where it stood. An inner `for…of`
+  of that block that takes the variable itself at entry and answers its
+  next value, and reads it nowhere else, counts in the variable's own
+  slot. Every other write closes the block, in variable order.
+- **Reads.** A variable reads as its slot. Where that would read a write
+  of the same round — anything reads it after its write, or a lazy
+  definition reads it — or a function of the round captures it, the round
+  names it first, `const v = s`: source refuses a captured variable that
+  is reassigned.
+- **Results.** A result is its slot; one a later function captures is
+  named after the loop for the same reason.
+- **`continue`.** A round with ends of its own is a decision, an `if`
+  without results that closes it, each arm an end or a decision in turn.
+  An end hands on references and primitives alone, so each write is an
+  assignment the source made. Each end is written in the exact form: the
+  writes of what that end changes, then `continue;`, the last arm's
+  included. An `if` neither arm
+  of which completes is followed by its second arm, `if(c){…continue;}…`,
+  as source follows an arm that ends in `continue`.
+
+```js
+// source
+for (const x of xs) { if (x < 0) { continue } t = t + x }
+// written
+for(const $2 of $0){if($2<0){continue;}$1=$1+$2;continue;}
+```
+
+On readback, each arm ends the round with its next state. Writing both
+arms to fall through would change the graph.
+
+The [proofs](./for_of.proof.f.js) pin each rule's text. Bodies with a
+`break` or a `return` are [open](./todo/for-of-exits.md).

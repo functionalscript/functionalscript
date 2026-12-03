@@ -8,12 +8,8 @@
 
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { isArray } from '../../../types/array/module.f.js'
-import { ok, error } from '../../../types/result/module.f.js'
 import { validateClosure } from '../closure/module.f.js'
 import { codeLength, func, ownBodies } from './module.f.js'
-
-/** A later capture that must never be evaluated. @type {() => never} */
-const skipped = () => { assert(false, 'a capture after a failure was evaluated') }
 
 /** Collect code-array references for comparisons between scopes. @type {(part: unknown) => readonly (readonly unknown[])[]} */
 const arrays = part => isArray(part) ? [part, ...part.flatMap(arrays)] : []
@@ -26,7 +22,7 @@ const capturedFunction = /** @type {const} */ (['=>', 0, [data], ['throw', 'capt
 export const proof = {
     primitiveBodies: () => {
         for (const body of [null, false, true, 0, -0, NaN, Infinity, -Infinity, '', 'undefined', '=>', '[]', 0n, 1n, -1n]) {
-            const [tag, length, captures, actual] = assertOk(func(0, [], body))
+            const [tag, length, captures, actual] = func(0, [], body)
             assertEq(tag, '=>')
             assertEq(length, 0)
             assertEq(captures.length, 0)
@@ -35,14 +31,14 @@ export const proof = {
     },
     emptyBody: () => {
         const template = /** @type {const} */ (['[]', []])
-        const value = assertOk(func(0, [], template))
+        const value = func(0, [], template)
         assertStructurallySame(value, ['=>', 0, [], ['[]', []]])
         assertEq(value[3], template)
-        const undefinedBody = assertOk(func(0, [], undefinedValue))
+        const undefinedBody = func(0, [], undefinedValue)
         assertEq(undefinedBody[3], undefinedValue)
     },
     parameterLength: () => {
-        assertStructurallySame(assertOk(func(16, [], ['arg', 15])), ['=>', 16, [], ['arg', 15]])
+        assertStructurallySame(func(16, [], ['arg', 15]), ['=>', 16, [], ['arg', 15]])
     },
     captures: () => {
         /** @type {readonly EdagValue[]} */
@@ -50,7 +46,7 @@ export const proof = {
             null, undefinedValue, false, true, 0, -0, NaN, Infinity, -Infinity,
             '', 'undefined', 0n, 1n, -1n, data, record, capturedFunction, data, capturedFunction,
         ]
-        const [, , actual] = assertOk(func(0, expected.map(value => () => ok(value)), 0))
+        const [, , actual] = func(0, expected, 0)
         assertEq(actual.length, expected.length)
         for (let i = 0; i < expected.length; i += 1) {
             assertEq(Object.is(actual[Number(i)], expected[Number(i)]), true)
@@ -61,15 +57,15 @@ export const proof = {
     // Two functions made from one arrow are two functions over one body.
     sharedBody: () => {
         const template = /** @type {const} */ (['[]', [['+', ['arg', 0], 1]]])
-        const first = assertOk(func(1, [], template))
-        const second = assertOk(func(1, [], template))
+        const first = func(1, [], template)
+        const second = func(1, [], template)
         assertEq(Object.is(first, second), false)
         assertEq(first[3], template)
         assertEq(second[3], template)
     },
     unevaluatedBody: () => {
         const template = /** @type {const} */ (['throw', 'body remains code'])
-        assertEq(assertOk(func(0, [], template))[3], template)
+        assertEq(func(0, [], template)[3], template)
     },
     groupMembers: () => {
         const group = /** @type {const} */ (['group', [data], [[0, ['self', 1]], [1, ['frame', 0]]]])
@@ -120,7 +116,7 @@ export const proof = {
             const expected = /** @type {const} */ (['[]', [
                 ['+', ['arg', 0], 1], ['+', ['arg', 0], 1], ['[]', []], ['[]', []],
             ]])
-            const made = /** @type {const} */ (['[]', [assertOk(func(1, [], template)), assertOk(func(1, [], template))]])
+            const made = /** @type {const} */ (['[]', [func(1, [], template), func(1, [], template)]])
             const [, [first, second]] = /** @type {readonly ['[]', readonly [Closure, Closure]]} */ (ownBodies(made))
             assertEq(Object.is(first, second), false)
             assertStructurallySame(first[3], expected)
@@ -150,9 +146,9 @@ export const proof = {
         nestedFunctions: () => {
             const inner = /** @type {const} */ (['[]', [['frame', 0], ['arg', 0]]])
             const template = /** @type {const} */ (['=>', 1, [['arg', 0]], inner])
-            const maker = assertOk(func(1, [], template))
-            const made = assertOk(func(1, [() => ok(data)], inner))
-            const again = assertOk(func(1, [() => ok(data)], inner))
+            const maker = func(1, [], template)
+            const made = func(1, [data], inner)
+            const again = func(1, [data], inner)
             const graph = /** @type {const} */ (['[]', [data, maker, made, again]])
             assertEq(assertOk(validateClosure(graph)), graph)
             const [, [captured, ownMaker, ownMade, ownAgain]] = /** @type {readonly ['[]', readonly [EdagValue, Closure, Closure, Closure]]} */ (ownBodies(graph))
@@ -171,7 +167,7 @@ export const proof = {
         },
         // One value reached twice is one value; two equal values are two.
         identity: () => {
-            const fn = assertOk(func(0, [() => ok(data)], ['frame', 0]))
+            const fn = func(0, [data], ['frame', 0])
             const twin = /** @type {const} */ (['[]', ['+', 1, 2]])
             const value = /** @type {const} */ (['{}', [[':', 'a', fn], [':', 'b', fn], [':', 'c', data], [':', 'd', twin], [':', 'e', ['[]', [record, record]]]]])
             const [, properties] = /** @type {ValueObject} */ (ownBodies(value))
@@ -187,13 +183,5 @@ export const proof = {
             assertEq(first, second)
             assertEq(first[1][0][2], c)
         },
-    },
-    captureFailures: () => {
-        for (const failure of [error(data), error(record), error(capturedFunction), error(undefinedValue), error(NaN)]) {
-            const fail = () => failure
-            assertEq(func(0, [fail, skipped], 0), failure)
-            assertEq(func(0, [() => ok(data), fail, skipped], 0), failure)
-            assertEq(func(0, [() => ok(data), () => ok(record), fail], 0), failure)
-        }
     },
 }

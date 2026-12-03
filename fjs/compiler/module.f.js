@@ -12,10 +12,8 @@
  *
  * Every output is also available as **marked text** — the same text with the
  * kind of each keyword, literal, string and number its writer spelled — which
- * the demo pages colour from. {@link _compileMarked} is the compile but for
- * its tail, the directory and the write, and {@link compileFile} writes the
- * text of its result, so a file never holds markup. There is no command-line
- * option for it (`fjs/text/marked/README.md`, §10).
+ * the demo pages colour from. {@link _compileMarked} renders those runs.
+ * {@link compileFile} selects the plain printers for Rust and JavaScript files.
  *
  * @module
  *
@@ -23,10 +21,11 @@
  * @import { Chunk, Marked } from '../text/marked/types.ts'
  * @import { Result } from '../types/result/types.ts'
  * @import { Unknown } from '../media/datajs/types.ts'
- * @import { _Checked, _CompileOp, OutputRefusal, RuntimeLoad } from './types.ts'
+ * @import { _Checked, _CompileOp, _OutputWriter, OutputRefusal, RuntimeLoad } from './types.ts'
  * @import { ParseError } from './parser/types.ts'
  * @import { SourceError } from './transpiler/types.ts'
  * @import { Exp } from '../edag/types.ts'
+ * @import { Refusal } from '../edag/to_fast/source/types.ts'
  * @import { EdagValue } from '../edag/value/types.ts'
  * @import { Effect, IoChannel, IoError } from '../effects/types.ts'
  * @import { Env, Program, ReadWhole, ResolveFileModule, Write } from '../effects/node/types.ts'
@@ -36,10 +35,11 @@ import { _transpileDefault, interpret, noRuntime as transpilerNoRuntime, runtime
 import { ownBodies } from '../edag/value/function/module.f.js'
 import { errorLocation } from './parser/module.f.js'
 import { _origin, resolve, resolveOver } from './edag/module.f.js'
-import { toRustMarked } from './rust/module.f.js'
+import { toRust, toRustMarked } from './rust/module.f.js'
 import { _numberSerialize, tryJsonMarked, tryMarked } from '../media/datajs/serializer/module.f.js'
-import { tryMarked as fjsMarked, tryModuleLocated, tryModuleMarked, unlocated } from './serializer/module.f.js'
+import { tryMarked as fjsMarked, tryModuleLocated, tryModuleMarked, tryModuleStringify, tryModuleStringifyLocated, tryStringify as fjsStringify, unlocated } from './serializer/module.f.js'
 import { arrayWrap, boolSerialize, colon, nullSerialize, objectWrap, stringSerialize } from '../media/json/serializer/module.f.js'
+import { identity } from '../types/function/module.f.js'
 import { flat, map } from '../types/list/module.f.js'
 import { error, mapOk, ok, okThen } from '../types/result/module.f.js'
 import { concat } from '../types/string/module.f.js'
@@ -129,33 +129,19 @@ const edagText = path => mapStep(resolve(path), tryMarked)
  * refuses is the input's failure, and a value the writer has no spelling
  * for is the output's: no other text is written in place of either.
  *
- * @type {(load: RuntimeLoad, write: (value: Exp) => Result<Marked, string>) => (path: string) => Effect<ReadWhole | ResolveFileModule, Result<Marked, string>, SourceError>}
+ * @template T
+ * @param {RuntimeLoad} load
+ * @param {(value: Exp) => Result<T, string>} write
+ * @returns {_OutputWriter<T>}
  */
 const valueText = (load, write) => path => resultStep(
     interpret(load)(path),
-    /** @type {(result: Result<EdagValue, SourceError>) => Effect<ReadWhole | ResolveFileModule, Result<Marked, string>, SourceError>} */
+    /** @type {(result: Result<EdagValue, SourceError>) => Effect<ReadWhole | ResolveFileModule, Result<T, string>, SourceError>} */
     (result) => {
         const [kind, value] = result
         if (kind === 'ok') { return pureOk(write(ownBodies(value))) }
         return 'thrown' in value ? pureOk(write(['throw', ownBodies(value.thrown)])) : pureError(value)
     })
-
-/**
- * The program at `path` as the text of its `.rs` output: linked by `./edag`
- * into one graph, the same as {@link edagText}, and printed against the
- * `nanvm-lib` API by `./rust`.
- *
- * @type {(native: boolean) => (path: string) => Effect<ReadWhole | ResolveFileModule, Result<Marked, string>, ParseError>}
- */
-const rustGraph = native => path => mapStep(resolve(path), root => toRustMarked(root, native))
-
-/**
- * The `.rs` output of the module at `path`: what it initializes to printed
- * against the `nanvm-lib` API ({@link valueText}).
- *
- * @type {(load: RuntimeLoad, native: boolean) => (path: string) => Effect<ReadWhole | ResolveFileModule, Result<Marked, string>, SourceError>}
- */
-const rustText = (load, native) => valueText(load, value => toRustMarked(value, native))
 
 /**
  * The program at `path` as the text of the FunctionalScript module it is:
@@ -167,24 +153,22 @@ const rustText = (load, native) => valueText(load, value => toRustMarked(value, 
  * runs. A refusal says it is the output's, since the module itself was
  * accepted, and then what the writer has no spelling for.
  *
- * @type {(path: string) => Effect<ReadWhole | ResolveFileModule, Result<Marked, string>, ParseError>}
+ * @template T
+ * @param {(graph: Exp) => Result<T, string>} value
+ * @param {(graph: Exp) => Result<T, string>} module
+ * @param {(graph: Exp) => Result<T, Refusal>} located
+ * @returns {(load: RuntimeLoad, graph: boolean) => _OutputWriter<T>}
  */
-const fjsGraph = path => mapStep(resolveOver(path, null), ([linked, graph]) => {
-    const written = path.endsWith('.json') ? unlocated(fjsMarked(graph)) : tryModuleLocated(graph)
-    if (written[0] === 'ok') { return written }
-    const [reason, node] = written[1]
-    return error(`cannot write as FunctionalScript: ${reason}${_origin(linked, node)}`)
-})
-
-/**
- * The FunctionalScript output of the module at `path`: what it initializes
- * to written as source ({@link valueText}).
- *
- * @type {(load: RuntimeLoad) => (path: string) => Effect<ReadWhole | ResolveFileModule, Result<Marked, string>, SourceError>}
- */
-const fjsText = load => path => valueText(
-    load,
-    value => path.endsWith('.json') ? fjsMarked(value) : tryModuleMarked(value))(path)
+const fjsWriter = (value, module, located) => (load, graph) => path => {
+    const json = path.endsWith('.json')
+    if (!graph) { return valueText(load, json ? value : module)(path) }
+    return mapStep(resolveOver(path, null), ([linked, root]) => {
+        const written = json ? unlocated(value(root)) : located(root)
+        if (written[0] === 'ok') { return written }
+        const [reason, node] = written[1]
+        return error(`cannot write as FunctionalScript: ${reason}${_origin(linked, node)}`)
+    })
+}
 
 /**
  * Write the default export of a module, or the whole document for a direct
@@ -216,33 +200,33 @@ const dataText = write => load => path => mapStep(_transpileDefault(load)(path),
  * for a caller whose subject is the writer or the VM that runs what it
  * writes, where a module computed ahead would leave nothing to look at.
  *
- * @type {(load: RuntimeLoad, graph?: boolean) => (outputFileName: string) => ((inputFileName: string) => Effect<ReadWhole | ResolveFileModule, Result<Marked, string>, SourceError>) | null}
+ * @template T
+ * @param {(root: Exp, native: boolean) => Result<T, string>} rust
+ * @param {(load: RuntimeLoad, graph: boolean) => _OutputWriter<T>} js
+ * @param {(write: _OutputWriter<Marked>) => _OutputWriter<T>} fromMarked
+ * @returns {(load: RuntimeLoad, graph?: boolean) => (outputFileName: string) => _OutputWriter<T> | null}
  */
-const outputMarked = (load, graph = false) => outputFileName => {
-    if (outputFileName.endsWith('.json')) { return dataText(tryJsonMarked)(load) }
-    if (isEdag(outputFileName)) { return edagText }
-    if (isDataJs(outputFileName)) { return dataText(tryMarked)(load) }
-    if (isFjs(outputFileName)) { return graph ? fjsGraph : fjsText(load) }
+const output = (rust, js, fromMarked) => (load, graph = false) => outputFileName => {
+    if (outputFileName.endsWith('.json')) { return fromMarked(dataText(tryJsonMarked)(load)) }
+    if (isEdag(outputFileName)) { return fromMarked(edagText) }
+    if (isDataJs(outputFileName)) { return fromMarked(dataText(tryMarked)(load)) }
+    if (isFjs(outputFileName)) { return js(load, graph) }
     if (outputFileName.endsWith('.rs')) {
         const native = outputFileName.endsWith('.native.rs')
-        return graph ? rustGraph(native) : rustText(load, native)
+        /** @type {(root: Exp) => Result<T, string>} */
+        const write = root => rust(root, native)
+        return graph ? path => mapStep(resolve(path), write) : valueText(load, write)
     }
     return null
 }
 
-/** Flatten a successful marked output to plain text. */
+const outputMarked = output(toRustMarked, fjsWriter(fjsMarked, tryModuleMarked, tryModuleLocated), identity)
 const textResult = mapOk(toText)
 
-/**
- * The output route as plain text, preserving its input and output refusals,
- * a data output interpreting the module under the runtime `load` answers.
- *
- * @type {(load: RuntimeLoad) => (outputFileName: string) => ((inputFileName: string) => Effect<ReadWhole | ResolveFileModule, Result<string, string>, SourceError>) | null}
- */
-export const outputText = load => outputFileName => {
-    const write = outputMarked(load)(outputFileName)
-    return write === null ? null : inputFileName => mapStep(write(inputFileName), textResult)
-}
+/** Plain output for files, including the caller's choice of Rust target.
+ * @type {(load: RuntimeLoad, graph?: boolean) => (outputFileName: string) => _OutputWriter<string> | null} */
+export const outputText = output(toRust, fjsWriter(fjsStringify, tryModuleStringify, tryModuleStringifyLocated),
+    write => path => mapStep(write(path), textResult))
 
 /**
  * Why an output name is refused: it names no language, so there is no
@@ -379,15 +363,14 @@ const refused = message => pureError(ioError({ message }))
  * A raw refusal beside its CLI diagnostic, and the source error it reports
  * when there is one: where in the module the refusal is.
  *
- * @type {(message: string, diagnostic: string, source?: SourceError | null) => Result<Marked, OutputRefusal>}
+ * @type {(message: string, diagnostic: string, source?: SourceError | null) => Result<never, OutputRefusal>}
  */
 const refusal = (message, diagnostic, source = null) => error([message, diagnostic, source])
 
 /**
  * The output `outputFileName` asks for from the module `inputFileName`, as
- * marked text — what {@link compileFile} writes the text of — or why it is
- * refused: an output extension naming no language, a parse error, or a
- * refused output. A refusal is `[message, diagnostic, source]`: the message
+ * rendered by `route`, or the diagnostic for an unrecognized extension,
+ * a source error, or a refused output. A refusal is `[message, diagnostic, source]`: the message
  * alone, which a page shows beside the output it is about; the line the
  * command prints, which adds where the refusal is; and, for a refusal of the
  * module rather than of the output, the source error itself, whose token a
@@ -396,19 +379,18 @@ const refusal = (message, diagnostic, source = null) => error([message, diagnost
  * `fjs compile` writes runs this and the text it shows is the file's, which
  * its proof pins. Exported for linkage, as the other `_` exports are.
  *
- * `graph` is {@link outputMarked}'s: a code output of the program as
- * written, not of its value.
- *
- * @type {(load: RuntimeLoad, graph?: boolean) => (inputFileName: string, outputFileName: string) => Effect<ReadWhole | ResolveFileModule, Result<Marked, OutputRefusal>, never>}
+ * @template T
+ * @param {(name: string) => _OutputWriter<T> | null} route
+ * @returns {(inputFileName: string, outputFileName: string) => Effect<ReadWhole | ResolveFileModule, Result<T, OutputRefusal>, never>}
  */
-export const _outputMarked = (load, graph = false) => (inputFileName, outputFileName) => {
-    const text = outputMarked(load, graph)(outputFileName)
+const outputAt = route => (inputFileName, outputFileName) => {
+    const text = route(outputFileName)
     if (text === null) {
         return pureOk(refusal(unknownOutput, `${outputFileName} - error: ${unknownOutput}`))
     }
     return resultStep(
         text(inputFileName),
-        /** @type {(result: Result<Result<Marked, string>, SourceError>) => Effect<never, Result<Marked, OutputRefusal>, never>} */
+        /** @type {(result: Result<Result<T, string>, SourceError>) => Effect<never, Result<T, OutputRefusal>, never>} */
         (result) => {
             const [kind, value] = result
             if (kind === 'error') { return pureOk(refusal(value.message, diagnostic(inputFileName)(value), value)) }
@@ -417,8 +399,11 @@ export const _outputMarked = (load, graph = false) => (inputFileName, outputFile
         })
 }
 
+/** The highlighted output used by the compiler demos. @param {RuntimeLoad} load */
+export const _outputMarked = (load, graph = false) => outputAt(outputMarked(load, graph))
+
 /** Keep the CLI diagnostic when compilation is refused.
- * @type {(result: Result<Marked, OutputRefusal>) => Result<Marked, string>}
+ * @type {<T>(result: Result<T, OutputRefusal>) => Result<T, string>}
  */
 const compileResult = result => {
     const [tag, value] = result
@@ -438,27 +423,26 @@ export const _compileMarked = (load, graph) => (inputFileName, outputFileName) =
     _outputMarked(load, graph)(inputFileName, outputFileName), compileResult)
 
 /**
- * The runtime of the package at `packageRoot`, `fjs/js/runtime/module.f.js`
- * there: what `fjs compile` interprets a data output under.
+ * The path to the authored common runtime in the package at `packageRoot`.
  *
  * @type {(packageRoot: string) => string}
  */
 export const runtimeSource = packageRoot => `${packageRoot}/fjs/js/runtime/module.f.js`
 
-/** The runtime of the package at `packageRoot`, loaded when a data output interprets its module. @type {(packageRoot: string) => RuntimeLoad} */
+/** Load the runtime from a caller's package tree. @type {(packageRoot: string) => RuntimeLoad} */
 export const packageRuntime = packageRoot => runtimeAt(runtimeSource(packageRoot))
 
 export const noRuntime = transpilerNoRuntime
 
 /**
  * Compiles the FunctionalScript module `inputFileName` into `outputFileName`,
- * in the language the output's extension declares — what {@link compile} does
+ * in the language the output's extension declares — what {@link compileWithRuntime} does
  * with two arguments, as one effect a program can sequence: `fjs/nanvm/harness`
  * compiles every harness fixture through it, from the graph and under
  * {@link noRuntime}, since that route interprets nothing. The output's directory is created
  * first. A failure is the diagnostic the command prints, carried as the
  * message of an `IoError`: an output extension naming no language, a parse
- * error, or a refused output, each as {@link compile} describes.
+ * error, or a refused output, each as {@link compileWithRuntime} describes.
  *
  * `graph` asks for a code output of the program as written, not of its
  * value ({@link _outputMarked}).
@@ -466,11 +450,11 @@ export const noRuntime = transpilerNoRuntime
  * @type {(load: RuntimeLoad, graph?: boolean) => (inputFileName: string, outputFileName: string) => Effect<_CompileOp, void, IoChannel>}
  */
 export const compileFile = (load, graph = false) => (inputFileName, outputFileName) => step(
-    _compileMarked(load, graph)(inputFileName, outputFileName),
-    /** @type {(result: Result<Marked, string>) => Effect<_CompileOp, void, IoChannel>} */
+    outputAt(outputText(load, graph))(inputFileName, outputFileName),
+    /** @type {(result: Result<string, OutputRefusal>) => Effect<_CompileOp, void, IoChannel>} */
     (result) => {
-        const [tag, value] = result
-        return tag === 'error' ? refused(value) : writeFiles([[outputFileName, toText(value)]])
+        const [tag, value] = compileResult(result)
+        return tag === 'error' ? refused(value) : writeFiles([[outputFileName, value]])
     })
 
 /**
@@ -480,8 +464,7 @@ export const compileFile = (load, graph = false) => (inputFileName, outputFileNa
  * `.edag.data.js` and `.edag.data.mjs`, a DataJS document for `.data.js`
  * and `.data.mjs`, and a FunctionalScript module for every other `.js` and
  * `.mjs`. A data output and a code output interpret the module under the
- * runtime of the package the command runs from, {@link packageRuntime},
- * loaded then and only then; the EDAG output interprets nothing. A code
+ * runtime supplied by `load`. The EDAG output writes the linked graph. A code
  * output is the module's value, initialized and precomputed
  * ({@link valueText}), or the program as written where it has none.
  * Each of the three module outputs is in normalized form — one line, shared
@@ -515,9 +498,9 @@ export const compileFile = (load, graph = false) => (inputFileName, outputFileNa
  * since the module itself is sound; a refused program is reported against
  * the input, as a parse error is.
  *
- * @type {Program<_CompileOp>}
+ * @type {(load: RuntimeLoad) => Program<_CompileOp>}
  */
-export const compile = ({ args, env, packageRoot }) => {
+export const compileWithRuntime = load => ({ args, env }) => {
     if (args.length === 0) {
         return check(env)
     }
@@ -527,5 +510,5 @@ export const compile = ({ args, env, packageRoot }) => {
     if (args.length > 2) {
         return errorExit(`Error: unexpected argument ${args[2]}: fjs compile <input> <output>`)
     }
-    return exitStep(compileFile(packageRuntime(packageRoot))(args[0], args[1]))
+    return exitStep(compileFile(load)(args[0], args[1]))
 }

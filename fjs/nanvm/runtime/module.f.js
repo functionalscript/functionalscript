@@ -17,7 +17,7 @@
  * @import { Effect, IoChannel } from '../../effects/types.ts'
  * @import { ReadWhole, ResolveFileModule } from '../../effects/node/types.ts'
  * @import { _CompileOp } from '../../compiler/types.ts'
- * @import { Runtime } from '../../edag/value/types.ts'
+ * @import { Object as HostObject } from '../../edag/host/types.ts'
  */
 
 import { ioError, pureError, pureOk, resultStep } from '../../effects/module.f.js'
@@ -40,11 +40,9 @@ export const rustPath = 'nanvm/lib/src/vm/gen.runtime.rs'
 export const nativeRustPath = /** @type {const} */ ('nanvm/fjsrs/src/gen.runtime.native.rs')
 
 /**
- * Where its EDAG goes as ordinary JavaScript, beside its source, for the corpus proof
- * [`../proof.f.js`](../proof.f.js) and the compiler's demo: the consumers
- * that need the runtime as data without a file system. Nothing the compiler
- * imports reads it — `npm run gen` deletes every `gen.*` first, and a
- * generator whose own imports needed one could not start.
+ * Where the CLI, demos and corpus proofs import the common runtime as data.
+ * The generator links the authored source so it can recreate this file
+ * after a clean.
  */
 export const edagPath = 'fjs/js/runtime/gen.edag.js'
 
@@ -74,7 +72,7 @@ export const generate = () => resultStep(resolve(source), result => {
     /** @type {(readonly [string, string])[]} */
     let files = []
     for (const path of [rustPath, nativeRustPath]) {
-        const [tag, rust] = generateRuntime(value, path === nativeRustPath)
+        const [tag, rust] = generateRuntime(value, path === nativeRustPath, true)
         if (tag === 'error') { return pureError(ioError({ message: `${path}: ${rust}` })) }
         files = [...files, [path, `${rust}\n${numericalNotice}`]]
     }
@@ -85,11 +83,11 @@ export const generate = () => resultStep(resolve(source), result => {
 })
 
 /**
- * The runtime interpreted from its source: its `runtime` export, as an
- * executor takes it. A source the interpreter cannot load, or one exporting
+ * The runtime interpreted from its source: its `runtime` export, the host
+ * object an executor takes. A source the interpreter cannot load, or one exporting
  * no `runtime` object, is the failure of whatever generator asked for it.
  *
- * @type {() => Effect<ReadWhole | ResolveFileModule, Runtime, IoChannel>}
+ * @type {() => Effect<ReadWhole | ResolveFileModule, HostObject, IoChannel>}
  */
 export const load = () => resultStep(runtimeAt(source), result => {
     const [kind, value] = result

@@ -15,7 +15,9 @@
  */
 export const concat = (self, ...items) => {
     let result = self
-    for (const item of items) {
+    // Keep this loop independent of the shared runtime during bootstrap.
+    for (let index = 0; index < items.length; index += 1) {
+        const item = items[Number(index)]
         result = result + String(item)
     }
     return result

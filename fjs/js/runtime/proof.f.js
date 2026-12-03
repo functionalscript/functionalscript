@@ -1,6 +1,7 @@
 /** @import { Exp } from '../../edag/types.ts' */
 
-import { assert, assertEq, assertStructurallySame, assertNotNullish } from '../../asserts/module.f.js'
+import { vm } from '../../edag/host/amnesia/module.f.js'
+import { assertError, assertOk, assert, assertEq, assertStructurallySame, assertNotNullish } from '../../asserts/module.f.js'
 import { _moduleExports } from '../../compiler/edag/module.f.js'
 import { allowedCalls } from '../prototype/module.f.js'
 import { isNative, statics as staticPaths } from '../static/module.f.js'
@@ -11,6 +12,8 @@ import { encodeUriComponent } from '../../text/percent/encode_uri_component/modu
 import edag from './gen.edag.js'
 import { identity } from '../../types/function/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
+
+export const _representedRuntime = /** @type {import('../../edag/host/types.ts').Object} */ (assertOk(vm({ frame: [], args: [] })(['.', /** @type {Exp} */ (/** @type {unknown} */ (edag)), 'runtime'])))
 
 const { entries, values } = Object
 
@@ -157,6 +160,34 @@ const samples = [
 ]
 
 export const proof = /** @type {const} */ ({
+    tryFoldThreadsStateAndCompletesOnExhaustion: () => {
+        const append = (/** @type {unknown} */ item, /** @type {string} */ state) =>
+            /** @type {const} */ ([false, state + '[' + String(item) + ']'])
+        const complete = (/** @type {string} */ state) => state + '!'
+        assertEq(runtime.tryFold(append, complete, ['a', 'b'], ''), '[a][b]!')
+        assertEq(runtime.tryFold(append, complete, 'a😀\ud800', ''), '[a][😀][\ud800]!')
+        assertEq(runtime.tryFold(append, complete, [], 'seed'), 'seed!')
+    },
+    tryFoldRunsFromTheCompiledRuntime: () => {
+        const context = /** @type {const} */ ({ frame: [], args: [] })
+        const evaluate = vm({ ...context, runtime: _representedRuntime })
+        const complete = /** @type {Exp} */ (['=>', 1, [], ['arg', 0]])
+        const sum = /** @type {Exp} */ (['=>', 2, [], ['[]', [false, ['+', ['arg', 0], ['arg', 1]]]]])
+        assertEq(assertOk(evaluate(['tryFold', sum, complete, ['[]', [1, 2, 3]], 4])), 10)
+        const fail = /** @type {Exp} */ (['=>', 2, [], ['throw', 'step failed']])
+        assertEq(assertError(evaluate(['tryFold', fail, complete, 'a', 0])), 'step failed')
+        assertEq(assertOk(evaluate(['tryFold', fail, complete, '', 42])), 42)
+        assertEq(assertError(evaluate(['tryFold', fail, complete, null, 0])), undefined)
+        assertEq(assertError(evaluate(['tryFold', fail, complete, ['throw', 'source failed'], ['throw', 'state failed']])), 'source failed')
+        assertEq(assertError(vm(context)(['tryFold', sum, complete, '', 0])), 'no binding for the tryFold operator')
+    },
+    tryFoldStopsWithoutCallingCompletion: () => {
+        const result = /** @type {const} */ ({})
+        assertEq(runtime.tryFold(item => {
+            assertEq(item, 1)
+            return [true, result]
+        }, () => { throw 'unexpected completion' }, [1, 2], undefined), result)
+    },
     min: {
         numbers: () => {
             const min = /** @type {(...values: readonly unknown[]) => number} */ (statics['Math.min'])
@@ -594,6 +625,26 @@ export const proof = /** @type {const} */ ({
         assertEq(member.map({}), undefined)
         assertEq(runtime.dot(input, 'map') === undefined, false)
     },
+    reductions: () => {
+        const input = /** @type {const} */ (['a', 'b', 'c'])
+        /** @type {(accumulator: unknown, value: unknown) => string} */
+        const append = (accumulator, value) => `${accumulator}${value}`
+        const own = /** @type {const} */ ({ reduce: f, reduceRight: f })
+        const shadow = /** @type {const} */ ({ reduce: undefined, reduceRight: undefined })
+        for (const [name, order] of /** @type {const} */ ([['reduce', 'abc'], ['reduceRight', 'cba']])) {
+            const bind = assertNotNullish(entry(member, name))
+            for (const self of samples.filter(value => !(value instanceof Array))) {
+                assertEq(bind(self), undefined, self)
+            }
+            assertEq(runtime.dot(own, name), f)
+            assertEq(runtime.dot(shadow, name), undefined)
+            const body = assertNotNullish(bind(input))
+            assertEq(body.length, 1)
+            const method = /** @type {typeof body} */ (runtime.dot(input, name))
+            assertEq(method(append), order)
+            assertEq(method(append, undefined, 'ignored'), `undefined${order}`)
+        }
+    },
     fromCharCode: () => {
         const { fromCharCode } = String
         assertEq(statics['String.fromCharCode'], fromCharCode)
@@ -611,7 +662,7 @@ export const proof = /** @type {const} */ ({
         assert(!runtime.structEq({ x: 0 }, { x: -0 }))
     },
     keys: () => {
-        assertEq(Object.keys(runtime).toSorted().join(), 'Boolean,dot,in,static,structEq')
+        assertEq(Object.keys(runtime).toSorted().join(), 'Boolean,dot,in,static,structEq,tryFold')
         for (const [name, entry] of entries(members)) {
             assert(allowed.includes(name), name)
             assertEq(entry.length, 1)
@@ -689,6 +740,7 @@ export const proof = /** @type {const} */ ({
             [], [['a', 1]], [['b', 1], ['10', 2], ['2', 3], ['b', 4]],
             [[1, 'n'], [true, 'b'], [undefined, 'u'], [null, 'z'], [2n, 'g']],
             [['a']], [['__proto__', 1]], [{ 0: 'a', 1: 1 }], [array, object, f],
+            [[{ toString: () => 'a' }, 1], ['b', 2], ['a', 3]],
             entries({ x: 1, y: [2] }),
         ]
         for (const c of cases) {
@@ -697,6 +749,18 @@ export const proof = /** @type {const} */ ({
             assertStructurallySame(expected, entries(fromEntries(c)), c)
         }
         assert(body([]) !== body([]))
+    },
+    fromEntriesMergeOrder: () => {
+        /** @type {readonly string[]} */
+        const keys = ['b', '10', '__proto__', 'a', '2', 'b', 'c', 'a', '__proto__', '1', 'd', 'a', '2', 'c', '01', 'b', 'd']
+        const pairs = [...keys, ...keys].map((key, index) => /** @type {const} */ ([key, { index }]))
+        for (const length of [7, 8, 9, 15, 16, 17, 31, 32, 33]) {
+            const prefix = pairs.slice(0, length)
+            const actual = statics['Object.fromEntries'](prefix)
+            const expected = Object.fromEntries(prefix)
+            assertStructurallySame(Object.keys(actual), Object.keys(expected), length)
+            for (const [key, value] of entries(expected)) { assertEq(entry(actual, key), value, [length, key]) }
+        }
     },
     // `Object.keys` projects native entries through the shared mapper. Its
     // fresh arrays compare structurally with the host, detached or called on
@@ -936,6 +1000,8 @@ export const proof = /** @type {const} */ ({
         assertEq(intrinsicsOf(edag).includes('charCodeAt'), true)
     },
     throw: {
+        reduceEmpty: () => assertNotNullish(member.reduce([]))(identity),
+        reduceRightEmpty: () => assertNotNullish(member.reduceRight([]))(identity),
         minBigint: () => { table['Math.min'](1n, 0) },
         minBigintAfterNaN: () => { table['Math.min'](NaN, 1n) },
         minBigintAfterInfinity: () => { table['Math.min'](-Infinity, 1n) },

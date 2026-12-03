@@ -90,10 +90,9 @@ choose their VM at the call site.
 Every output `fjs compile` writes — `.json`, `.data.js`, `.js`,
 `.edag.data.js` and `.rs` — is also available as **marked text**: the same
 text with the kind of each keyword, literal, string and number its writer
-spelled, which the demo pages colour from. `_compileMarked` is `compile`
-without creating the directory and writing the file, and `compileFile` writes
-`toText` of its result, so the file never holds markup. There is no command
-line option for it. See [`../text/marked/README.md`](../text/marked/README.md).
+spelled. The demo uses `_outputMarked` for those token kinds. For Rust and JavaScript files,
+the CLI selects the plain token formatter when constructing the corresponding
+printer. Flattening its highlighted output produces identical source. See [`../text/marked/README.md`](../text/marked/README.md).
 
 ## AST
 
@@ -110,9 +109,9 @@ analysis ([variables](../../spec/bindings/variables/README.md#declarations-witho
 Classic `for (init; condition; step)` statements retain a loop-local header
 scope and lower to `while`, running the step on normal body completion and
 owning continues. Empty clauses are allowed, with an omitted condition meaning
-`true`. Braced `for…of` declarations over arrays and strings materialize the
-source through spread and use the same aggregate loop state and completion
-machinery. `for…in`, assignment-target iteration and update operators remain
+`true`. Braced `for…of` declarations lower to the EDAG `tryFold` operation.
+They traverse arrays directly and spread strings into Unicode code points.
+The step carries aggregate loop state and communicates early exits. `for…in`, assignment-target iteration and update operators remain
 separate features.
 
 [`js/ast/sugar`](../js/ast/sugar/module.f.js) owns pattern/default expansion and
@@ -145,6 +144,12 @@ values keep their identity. An initialization failure retains its
 represented `thrown` payload and source path. The CLI reports `module
 initialization failed` at that path; parse and resolution errors keep their
 existing diagnostics.
+
+The CLI and the in-memory compiler use the `runtime` export from the
+embedded [common runtime EDAG](../js/runtime/gen.edag.js). A native
+compiler needs only the input module and its imports at run time.
+The generator links the common runtime from its authored source, so a
+clean build can recreate the embedded graph.
 
 `transpile(load)(path)` composes `interpret` with `toUnknown` and returns the
 complete ordinary runtime value, including callable exports, with EDAG
@@ -314,9 +319,10 @@ from unparenthesized `&&`/`||` as JavaScript does. Required definition placement
 belongs to [`edag/from_fast`](../edag/from_fast/README.md): an initializer read
 only in a lazy arm still executes when its declaration executes, so
 `const c = null.x; export default [a && c, b && c];` fails during initialization.
-The shared [logical lowering](../edag/README.md#source-logical-operators)
-establishes the left value once and constructs conditionals; canonical EDAG
-rejects the former logical tags. Source operators retain their grammar.
+Each operator is an EDAG node of its own, whose right operand is a lazy
+region ([logical operators](../edag/README.md#logical-operators)); a pass that
+needs that operand as a region of its own uses the conditional the operator
+selects.
 
 `!` and `typeof` came after both stages, the third and fourth prefixes
 beside `-` and `~`: the grammar gives each `unaryOperand` as the other two

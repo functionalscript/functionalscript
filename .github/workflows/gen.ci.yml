@@ -54,7 +54,7 @@
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.13.1\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
           "shell": "bash"
         },
         {
@@ -130,7 +130,7 @@
     },
     "ubuntu-arm": {
       "runs-on": "ubuntu-26.04-arm",
-      "timeout-minutes": 30,
+      "timeout-minutes": 45,
       "steps": [
         {
           "uses": "actions/checkout@v7.0.1",
@@ -165,7 +165,7 @@
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.13.1\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
           "shell": "bash"
         },
         {
@@ -409,7 +409,7 @@
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.13.1\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
           "shell": "bash"
         },
         {
@@ -500,7 +500,7 @@
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.13.1\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true' || steps.init.outputs.hit-suite != 'true'"
         },
@@ -603,7 +603,7 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.13.1\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
@@ -711,7 +711,7 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.13.1\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true' || steps.init.outputs.hit-suite != 'true'"
         },
@@ -1053,7 +1053,7 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.13.1\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
           "shell": "bash"
         },
         {
@@ -1187,7 +1187,7 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.13.1\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-self-compile != 'true'"
         },
@@ -1262,7 +1262,7 @@
           }
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.13.1\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
           "shell": "bash"
         },
         {
@@ -1292,10 +1292,10 @@
       ],
       "steps": [
         {
-          "uses": "actions/setup-node@v7.1.0",
+          "uses": "actions/setup-node@v7.2.0",
           "with": {
             "package-manager-cache": "false",
-            "node-version": "26.13.1"
+            "node-version": "26.14.0"
           }
         },
         {

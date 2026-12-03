@@ -9,9 +9,8 @@
  * @module
  * @import { Analysis } from '../analysis/types.ts'
  * @import { Exp, ExpOp, Index, StepOver } from '../types.ts'
- * @import { BindingId } from '../../js/ast/types.ts'
- * @import { Block, Value } from '../../js/ast/prepare/types.ts'
- * @import { External, Options, Scope } from '../../rust/serializer/types.ts'
+ * @import { Block } from '../../js/ast/prepare/types.ts'
+ * @import { External, Options, Printer, Scope } from '../../rust/serializer/types.ts'
  * @import { Result } from '../../types/result/types.ts'
  */
 
@@ -22,8 +21,7 @@ import { functionStringify } from '../../js/ast/serializer/module.f.js'
 import { isFunctionNode, isIntrinsic, isStatic } from '../module.f.js'
 import { operandsOf, visit, withBodies } from '../sharing/module.f.js'
 import { error, mapOk, ok, okThen } from '../../types/result/module.f.js'
-import { tagged, untagged } from '../../text/marked/module.f.js'
-import { bindingTagged, scopeTagged as preparedScope, valueTagged } from '../../rust/serializer/module.f.js'
+import { plainPrinter, taggedPrinter } from '../../rust/serializer/module.f.js'
 import { generate } from '../../types/array/generate/module.f.js'
 
 /**
@@ -51,7 +49,7 @@ export const needsRuntime = root => visit(withBodies)(root).some(([node]) => {
     switch (operation[0]) {
         case 'memberPresent': { return true }
         // Entry checks and boolean conversion call their shared runtime bodies.
-        case 'in': case 'structEq': case 'Boolean': { return true }
+        case 'in': case 'tryFold': case 'structEq': case 'Boolean': { return true }
         case '.': case '?.': { return memberCall(operation[3], true) }
         case '?.()': { return memberCall(operation[3], false) }
         default: { return false }
@@ -60,9 +58,9 @@ export const needsRuntime = root => visit(withBodies)(root).some(([node]) => {
 
 /**
  * Bindings supplied to a fragment are not rediscovered by target serialization.
- * @type {(root: Exp, shared: readonly (readonly [Exp, string])[], text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null) => Result<{readonly block: Block, readonly external: readonly External[], readonly options: Options}, readonly unknown[]>}
+ * @type {(mark: Printer['mark'], root: Exp, shared: readonly (readonly [Exp, string])[], text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null) => Result<{readonly block: Block, readonly external: readonly External[], readonly options: Options}, readonly unknown[]>}
  */
-const converted = (root, shared, text, runtime) => {
+const converted = (mark, root, shared, text, runtime) => {
     const analyzed = identityAnalysis(root)
     if (analyzed[0] === 'error') { return error([analyzed[1], root]) }
     const a = analyzed[1]
@@ -90,8 +88,8 @@ const converted = (root, shared, text, runtime) => {
     /** @type {readonly External[]} */
     const external = [
         ...supplied,
-        ...parameters.map((binding, i) => ({ binding, text: `args.argument(${tagged('number')(`${i}`)})` })),
-        ...captures.map((binding, i) => ({ binding, text: `A::frame(self_)[${tagged('number')(`${i}`)}].clone()` })),
+        ...parameters.map((binding, i) => ({ binding, text: `args.argument(${mark('number')(`${i}`)})` })),
+        ...captures.map((binding, i) => ({ binding, text: `A::frame(self_)[${mark('number')(`${i}`)}].clone()` })),
         { binding: args, text: 'args.clone().to_any()', uses: [['vm', 'ToAny']] },
         { binding: rest, text: 'rest.clone().to_any()', uses: [['vm', 'ToAny']] },
         { binding: self, text: 'Function::new(self_.clone()).to_any()', uses: [['vm', 'Function'], ['vm', 'ToAny']] },
@@ -115,21 +113,34 @@ const resultRoot = root => root instanceof Array && !isStatic(root) && !isIntrin
 /**
  * One corpus expression, with named shared operands preserved by identity.
  * Eager nested operations use the corpus's Result-returning scope wrapper.
- * @type {(shared: readonly (readonly [Exp, string])[], runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>}
+ * @type {(printer: Printer) => (shared: readonly (readonly [Exp, string])[], runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>}
  */
-export const expExprTagged = (shared, runtime = null) => root => okThen(({ block, external, options }) => mapOk(([text]) => text)(valueTagged(['block', block], options, external, resultRoot(root))))(converted(root, shared, undefined, runtime))
+const expressionWith = ({ mark, value }) => (shared, runtime = null) => root => okThen(({ block, external, options }) =>
+    mapOk(([text]) => text)(value(['block', block], options, external, resultRoot(root))))(converted(mark, root, shared, undefined, runtime))
 
-/** The same expression with presentation tags removed. @type {(shared: readonly (readonly [Exp, string])[], runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>} */
-export const expExpr = (shared, runtime = null) => root => mapOk(untagged)(expExprTagged(shared, runtime)(root))
+/** A corpus expression with its token kinds. @type {ReturnType<typeof expressionWith>} */
+export const expExprTagged = expressionWith(taggedPrinter)
 
-/** A graph scope through the common conversion and preparation passes. @type {(root: Exp, text?: (e: ExpOp) => string | undefined, runtime?: string | null, native?: boolean) => Result<Scope, readonly unknown[]>} */
-export const scopeTagged = (root, text = undefined, runtime = null, native = false) => okThen(({ block, external, options }) => preparedScope(block, options, external, native))(converted(root, [], text, runtime))
+/** A corpus expression as plain Rust. @type {ReturnType<typeof expressionWith>} */
+export const expExpr = expressionWith(plainPrinter)
+
+/** A graph scope through the common conversion and preparation passes, with any root-scope values the caller has already bound.
+ * @type {(printer: Printer) => (root: Exp, text?: (e: ExpOp) => string | undefined, runtime?: string | null, native?: boolean, shared?: readonly (readonly [Exp, string])[]) => Result<Scope, readonly unknown[]>}
+ */
+export const scopeWith = ({ mark, scope }) => (root, text = undefined, runtime = null, native = false, shared = []) => okThen(({ block, external, options }) =>
+    scope(block, options, external, native))(converted(mark, root, shared, text, runtime))
+
+/** A graph scope with its token kinds. @type {ReturnType<typeof scopeWith>} */
+export const scopeTagged = scopeWith(taggedPrinter)
+
+const plainScope = scopeWith(plainPrinter)
 
 /** A corpus scope over its supplied names, through the same prepared serializer. @type {(shared: readonly (readonly [Exp, string])[], runtime?: string | null) => (root: Exp) => Result<readonly string[], readonly unknown[]>} */
-export const statementsOf = (shared, runtime = null) => root => okThen(({ block, external, options }) => mapOk(({ lines }) => lines.map(untagged))(preparedScope(block, options, external)))(converted(root, shared, undefined, runtime))
+export const statementsOf = (shared, runtime = null) => root => mapOk((/** @type {Scope} */ { lines }) => lines)(plainScope(root, undefined, runtime, false, shared))
 
 /** A corpus-supplied name uses the target's ordinary prepared binding spelling. @type {(shared: readonly (readonly [Exp, string])[], name: string, runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>} */
-export const bindingLine = (shared, name, runtime = null) => root => okThen(({ block, external, options }) => mapOk(([text]) => untagged(text))(bindingTagged(name, ['block', block], options, external)))(converted(root, shared, undefined, runtime))
+export const bindingLine = (shared, name, runtime = null) => root => okThen(({ block, external, options }) =>
+    mapOk(([text]) => text)(plainPrinter.binding(name, ['block', block], options, external)))(converted(plainPrinter.mark, root, shared, undefined, runtime))
 
 /** A graph's own-scope read metadata. @type {(tag: string) => (root: Exp) => boolean} */
 const reads = tag => root => visit(operandsOf)(root).some(([node]) => node instanceof Array && node[0] === tag)

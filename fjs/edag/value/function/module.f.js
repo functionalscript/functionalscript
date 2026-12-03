@@ -1,8 +1,8 @@
 /**
- * Construct evaluated EDAG functions from deferred captures and body code,
+ * Construct evaluated EDAG functions from evaluated captures and body code,
  * and give the functions of a value bodies of their own.
- * Captures evaluate left to right. The first failure returns unchanged and
- * stops later captures; successful slots retain their value identities.
+ * Slots retain their value identities; evaluating the captures is the
+ * caller's.
  *
  * Each construction creates a fresh function over the body code it was
  * given: two functions made from one arrow share that code, and a function
@@ -26,15 +26,12 @@
  * @module
  * @import { Exp } from '../../types.ts'
  * @import { EdagValue, Values, Closure, CodeFunction, Group, GroupFunction } from '../types.ts'
- * @import { ValueThunk } from '../control/types.ts'
- * @import { Result } from '../../../types/result/types.ts'
  * @import { _Part, _Copies, _Own } from './private.ts'
  * @import { RefMap } from '../../../types/ref_map/types.ts'
  */
 
 import { assoc, isArray } from '../../../types/array/module.f.js'
 import { empty as none } from '../../../types/ref_map/module.f.js'
-import { ok } from '../../../types/result/module.f.js'
 
 /** Copy code arrays once by identity, retaining primitive leaves. @type {(copies: _Copies, part: _Part) => readonly [_Copies, _Part]} */
 const copy = (copies, part) => {
@@ -54,18 +51,8 @@ const copy = (copies, part) => {
 /** Number of fixed parameters of a represented function. @type {(fn: CodeFunction) => number} */
 export const codeLength = fn => fn[0] === '=>' ? fn[1] : fn[1][2][Number(fn[2])][0]
 
-/** Build a fresh function with evaluated captures over its body code. @type {(length: number, captures: readonly ValueThunk[], template: Exp) => Result<Closure, EdagValue>} */
-export const func = (length, captures, template) => {
-    /** @type {Values} */
-    let values = []
-    for (const capture of captures) {
-        const result = capture()
-        const [kind, value] = result
-        if (kind === 'error') { return result }
-        values = [...values, value]
-    }
-    return ok(['=>', length, values, template])
-}
+/** Build a fresh function with evaluated captures over its body code. @type {(length: number, captures: Values, template: Exp) => Closure} */
+export const func = (length, captures, template) => ['=>', length, captures, template]
 
 /** {@link own} of each value in order. @type {(own: _Own) => (seen: RefMap, values: Values) => readonly [RefMap, Values]} */
 const each = own => (seen, values) => {

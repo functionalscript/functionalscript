@@ -67,6 +67,7 @@
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
+import { stringLiteral } from '../../../js/string_escape/module.f.js'
 import { serialize as bigintSerialize } from '../../../types/bigint/module.f.js'
 import { empty, flat } from '../../../types/list/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
@@ -76,7 +77,7 @@ import { add, empty as noneStarted, fromValues, has } from '../../../types/set/m
 import { empty as noNames, fromEntries, mapEntries, mapGet, mapSet, size } from '../../../types/map/module.f.js'
 import { walkFold } from '../../../types/stack_walk/module.f.js'
 import { chunksMarked, chunkStrings, chunksText, keyword, withNames } from '../../../text/marked/module.f.js'
-import { arrayWrap, boolSerialize, colon, leafSerialize as leafSerializeWith, nullSerialize, numberSerialize, objectWrap, stringSerialize } from '../../json/serializer/module.f.js'
+import { arrayWrap, boolSerialize, colon, leafSerialize as leafSerializeWith, nullSerialize, numberSerialize, numberText, objectWrap, stringSerialize } from '../../json/serializer/module.f.js'
 
 // ── leaves and keys ───────────────────────────────────────────────────────────
 
@@ -95,7 +96,7 @@ const undefinedSerialize = [['undefined', 'literal']]
  *
  * @type {(value: number) => List<Chunk>}
  */
-export const _numberSerialize = value => Number.isFinite(value) ? numberSerialize(value) : [[`${value}`, 'literal']]
+export const _numberSerialize = value => Number.isFinite(value) ? numberSerialize(value) : [[numberText(value), 'literal']]
 
 /**
  * A leaf as a document spells it — this format's counterpart to JSON's
@@ -110,6 +111,16 @@ export const leafSerialize = leafSerializeWith(_numberSerialize)({
     bigint: value => [[bigintSerialize(value), 'number']],
     undefined: () => undefinedSerialize,
 })
+
+/** DataJS leaf spelling for a writer that only needs text. @type {(value: Primitive) => string} */
+export const leafText = value => {
+    switch (typeof value) {
+        case 'string': { return stringLiteral(value) }
+        case 'bigint': { return bigintSerialize(value) }
+        case 'number': { return numberText(value) }
+        default: { return String(value) }
+    }
+}
 
 const protoKey = '__proto__'
 

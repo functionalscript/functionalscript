@@ -5,18 +5,17 @@
  * graph forms outside the source writer profile assert their exact refusal.
  *
  * @import { Exp } from '../../edag/types.ts'
- * @import { ValueResult } from '../../edag/value/control/types.ts'
+ * @import { ValueResult } from '../../edag/host/call/types.ts'
  * @import { Block as PreparedBlock } from '../../js/ast/prepare/types.ts'
  */
 
 import { assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { identityAnalysis } from '../../edag/analysis/module.f.js'
-import { invoke, memo } from '../../edag/memo/module.f.js'
-import { call } from '../../edag/value/call/module.f.js'
-import { read } from '../../edag/value/property/module.f.js'
-import { toData } from '../../edag/value/to_unknown/module.f.js'
+import { invoke, memo } from '../../edag/host/memo/module.f.js'
+import { call } from '../../edag/host/call/module.f.js'
+import { read } from '../../edag/host/property/module.f.js'
+import { toData } from '../../edag/host/module.f.js'
 import { stringify } from '../../js/ast/serializer/module.f.js'
-import { ok } from '../../types/result/module.f.js'
 import { unresolved } from '../edag/module.f.js'
 import { parse } from '../source/module.f.js'
 import { tryModuleStringify } from './module.f.js'
@@ -69,10 +68,10 @@ export const proof = {
         for (let round = 0; round < 3; round = round + 1) {
             const fn = assertOk(read(evaluate(current), 'default'))
             for (const input of [-2, 0, 4]) {
-                assertEq(assertOk(call(ok(fn), [() => ok(input)], invoke)), input + 1)
+                assertEq(assertOk(call(fn, [input], invoke)), input + 1)
             }
             // Assigning a result still evaluates it: BigInt plus Number fails.
-            assertError(call(ok(fn), [() => ok(1n)], invoke))
+            assertError(call(fn, [1n], invoke))
             const text = assertOk(tryModuleStringify(current))
             if (round === 2) { assertEq(text, previous) }
             current = graph(text)
@@ -179,9 +178,9 @@ export const proof = {
             ['const fail=()=>{throw 2;};export default (()=>{let n=0;return [(()=>{n=n+1;throw 1;})(),fail()];})();', 1],
             ['const fail=()=>{throw 1;};export default (()=>{let n=0;const r=(()=>{n=fail();n=1;return 0;})();return [r,n];})();', 1],
             ['const fail=()=>{throw 1;};export default (()=>{let n=0;const r=(()=>{n=n+1;const required=fail();return n;})();return [r,n];})();', 1],
-            ['export default (()=>{let n=0;return null.f((()=>{n=n+1;throw 2;})());})();', ['undefined'], 'an internal member-presence query'],
-            ['const take=(...args)=>args;export default (()=>{let n=0;return take(...null,(()=>{n=n+1;throw 2;})());})();', ['undefined']],
-            ['export default (()=>{let n=0;return [...null,(()=>{n=n+1;throw 2;})()];})();', ['undefined']],
+            ['export default (()=>{let n=0;return null.f((()=>{n=n+1;throw 2;})());})();', undefined, 'an internal member-presence query'],
+            ['const take=(...args)=>args;export default (()=>{let n=0;return take(...null,(()=>{n=n+1;throw 2;})());})();', undefined],
+            ['export default (()=>{let n=0;return [...null,(()=>{n=n+1;throw 2;})()];})();', undefined],
             ['const key={toString:()=>{throw 1;},valueOf:()=>0};export default (()=>{let n=0;return {[key]:(()=>{n=n+1;throw 2;})()};})();', 1],
         ]
         for (const [source, expected, refusal] of cases) {

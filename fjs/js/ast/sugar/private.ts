@@ -1,7 +1,7 @@
 /** Implementation details of resolved-source normalization. @module */
 
 import type { Binding, BindingId, BindingScope, Block, LoopTarget, Operator, Statement, Value } from '../types.ts'
-import type { LogicalTag, SourceBlock, SourceValue } from './source.ts'
+import type { SourceBlock, SourceValue } from './source.ts'
 import type { PersistentMap } from '../../../types/map/types.ts'
 import type { Task } from '../task/types.ts'
 
@@ -14,7 +14,6 @@ export type Context = {
         readonly target: LoopTarget
         readonly sources: readonly BindingId[]
         /** Generated iteration inputs precede source state on an owning continue. */
-        readonly continuePrefix?: readonly Value[]
     } | null
     readonly breakRegion: Context['loop']
     readonly writes: PersistentMap<SourceValue | SourceBlock, readonly BindingId[]>
@@ -51,6 +50,5 @@ export type _EvaluatedValues = Established & {
 export type Work =
     | { readonly kind: 'expand'; readonly value: SourceValue; readonly rest: Work }
     | { readonly kind: 'operator'; readonly value: Operator<SourceValue>; readonly operands: readonly SourceValue[]; readonly rest: Work }
-    | { readonly kind: 'logical'; readonly tag: LogicalTag; readonly operands: readonly SourceValue[]; readonly rest: Work }
     | null
 export type Results = { readonly value: Value; readonly rest: Results } | null

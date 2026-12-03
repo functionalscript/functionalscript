@@ -114,7 +114,7 @@ proofs; the proof keys name the relevant cases within each linked file.
 | A: FAST and binding facts | [AST proofs](../js/ast/proof.f.js), `bindings.wholeScope`, and [control proofs](../js/ast/control/proof.f.js), `lexicalResults`, cover binding identities, writes/captures and explicit results. |
 | B: Source input | [Parser bindings](parser/bindings.proof.f.js), `completeSourceScan`, [sugar](../js/ast/sugar/proof.f.js), `generalLoopStateUsesDeclarationOrderAndSharedWriteFacts`, and [construction](../edag/from_fast/proof.f.js), `bindingIdentityAndOrder`, preserve source facts before graph construction. |
 | C: Shared output | [Conversion](../edag/to_fast/proof.f.js), `identities` and `regions`, preserves sharing and placement; [function text](serializer/function_text/proof.mjs), `loops`, and [Rust](../../nanvm/harness/tests/while_loop.rs), `a_million_rounds`, cover bounded-stack execution. |
-| D: Logical lowering | [Logical sugar](../js/ast/sugar/logical/proof.f.js), `immutableLeftIdentity` and `originalLazyRegions`, retains lazy operands; [schema proofs](../edag/proof.f.js), `formerLogicalTags`, refuses retired graph tags. |
+| D: Logical operators | [Schema proofs](../edag/proof.f.js), `logical`, admit the three operator nodes; [compiler proofs](edag/proof.f.js), `logicalLeftIdentity`, keep the operator and its lazy right operand; [memo proofs](../edag/host/memo/proof.f.js), `lazyVocabulary`, keep the right operand a lazy region. |
 | E: Structured construction | [Construction proofs](../edag/from_fast/proof.f.js), `generalLoopRoundTrips`, `nestedLoopSequentialResults` and `loopReturnsKeepSourceFunctionOwnership`, cover explicit state/results and completion ownership; [root proofs](../edag/from_fast/loop/root/proof.f.js), `aliasFrameAndWideInvocation`, cover invocation-root reuse. |
 | F: General tail calls | [Tail-call proofs](../edag/to_fast/tail_calls/proof.f.js), `swappedAndDependentArgumentsReadOneOldParameterSnapshot`, `loweredRestParameterSetupRunsAgainEachIteration` and `sharedLazyValuesResetOncePerIterationAndFreshInvocation`, cover simultaneous arguments, rest/default setup and invocation lifetimes. |
 | G: Rebinding and captures | [Binding admission](parser/bindings.proof.f.js), `destructuredParameterWritesAndCaptures`, `shadowedNamesKeepTheirOwnWriteClassification` and `unreachableWritesStillPreventEscapingCaptures`, applies one write-based capture rule before optimization. |
@@ -155,7 +155,16 @@ continuation or an owning continue. The
 [parser proofs](parser/for.proof.f.js) cover scope, transfers and reached
 evaluation. No new EDAG operation is introduced.
 
-Labels, iteration syntax such as [`for…of`](../../spec/todo/3270-for.md),
+A `for…of` loop lowers to `tryFold(step, complete, source, initial)`.
+The EDAG interpreter and Rust call the common runtime. The JavaScript
+writer emits a native `for…of`. For a loop it can reconstruct, the body
+uses local variables and ordinary statements. For a general fold, the
+loop calls the step function and returns its result on early exit.
+Exhausting the input calls the completion function with the last state.
+The [writer proofs](serializer/for_of.proof.f.js) and
+[compiler proofs](for-of-output.proof.f.js) cover evaluation and readback.
+
+Labels, the remaining iteration syntax of [`for`](../../spec/todo/3270-for.md),
 mutual-recursion elimination, general trampolining, a general CFG, global liveness
 optimization and [mutable object contents](../../spec/design/mutability.md) are
 separate work. The [compiler vocabulary issue](../todo/compiler-vocabulary-and-modularization.md)

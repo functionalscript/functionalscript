@@ -3,17 +3,16 @@
  * Repeated writes establish semantic behavior, without a graph/hash fixed point.
  * @import { Exp } from '../../edag/types.ts'
  * @import { Primitive } from '../../media/datajs/types.ts'
- * @import { ValueResult } from '../../edag/value/control/types.ts'
- * @import { Values } from '../../edag/value/types.ts'
+ * @import { ValueResult } from '../../edag/host/call/types.ts'
+ * @import { Values } from '../../edag/host/types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { identityAnalysis } from '../../edag/analysis/module.f.js'
-import { invoke, memo } from '../../edag/memo/module.f.js'
-import { call } from '../../edag/value/call/module.f.js'
-import { read } from '../../edag/value/property/module.f.js'
-import { toData } from '../../edag/value/to_unknown/module.f.js'
-import { ok } from '../../types/result/module.f.js'
+import { invoke, memo } from '../../edag/host/memo/module.f.js'
+import { call } from '../../edag/host/call/module.f.js'
+import { read } from '../../edag/host/property/module.f.js'
+import { toData } from '../../edag/host/module.f.js'
 import { _defaultExport, unresolved } from '../edag/module.f.js'
 import { parse } from '../source/module.f.js'
 import { tryFunctionText, tryStringify } from './module.f.js'
@@ -77,7 +76,7 @@ const versions = root => {
 /** @type {(root: Exp) => ValueResult} */
 const evaluate = root => memo(assertOk(identityAnalysis(root)))({ args: [] })
 /** @type {(root: ValueResult, args?: Values) => ValueResult} */
-const invokeValue = (root, args = []) => call(root, args.map(value => () => ok(value)), invoke)
+const invokeValue = (root, args = []) => call(assertOk(root), args, invoke)
 /** @type {(value: ValueResult) => unknown} */
 const data = value => assertOk(toData(assertOk(value)))
 

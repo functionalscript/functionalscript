@@ -4,9 +4,9 @@ The built-in functions, defined once. [`module.f.js`](./module.f.js)
 holds two tables and exports `runtime`, six functions an executor can call. Two look up table entries, two implement
 the `in` and `Boolean` operators, one makes a reference map, and one compares
 values in structural order.
-The `member` table holds, by name, the member
-functions whose **body** is written, `startsWith`, `codePointAt`, `map` and `concat`: each a
-FunctionalScript function of the receiver alone, answering `undefined`
+The `member` table holds the shared bodies for `startsWith`, `codePointAt`,
+`map`, `concat`, `reduce` and `reduceRight`.
+Each is a FunctionalScript function of the receiver alone, answering `undefined`
 for a receiver the name is no member of, or the function of the arguments
 as the call passed them, `undefined` past the end — the body dispatches on
 its receiver's type itself, and an executor asks it in two steps, the
@@ -48,13 +48,13 @@ containers. The body calls no runtime operation, so it can run during runtime
 initialization. Each executor uses this body, and a missing binding is refused
 as `no binding for the Boolean operator`.
 
-`Object.keys` and `Object.values` project keys and values from native `Object.entries` through the same
-typed array `map` body that implements the member function. The runtime captures
-the entries function once and calls both functions directly, without a member
-lookup or a new native operation. Enumeration order and undefined-valued
-entries come from the existing primitive. Values retain their reference
-identity, and each call creates a fresh result array. The array mapper copies
-its immutable accumulator, so these reference bodies cost O(n²).
+`Object.keys` and `Object.values` project keys and values from native
+`Object.entries` through the same typed array `map` helper that implements
+the member function. The runtime captures the entries function once and calls
+both functions directly. Enumeration order and undefined-valued entries come
+from the existing primitive. Values retain their reference
+identity, and each call creates a fresh result array. These projections also
+use the native array mapper in generated Rust.
 
 `concat` dispatches to the typed array and string bodies in
 [`../members`](../members/module.f.js). An array call copies its receiver,
@@ -66,6 +66,23 @@ explicit `undefined`. The bodies use primitive operations and plain helper
 calls, so they can run while the runtime is being initialized. Both
 executors require these shared bodies; their former native implementations
 are removed. Own properties still shadow the built-in through `runtime.dot`.
+
+Array `reduce` visits elements from the start, and `reduceRight` visits them
+from the end. Each passes the accumulator, element, index and original array
+to the callback. An explicit initial value, including `undefined`, starts the
+accumulator. When omitted, the first element in the traversal supplies it and
+the callback starts with the next element. Both methods validate the callback
+even on an empty array. An empty array returns a supplied initial value and
+throws if it has none. A callback that throws ends the reduction immediately.
+The EDAG interpreter and other language targets use the
+[FunctionalScript reductions](../members/array/reduce/module.f.js).
+Generated Rust calls NaNVM's left-to-right or right-to-left fold.
+
+## `tryFold`
+
+`runtime.tryFold(step, complete, source, initial)` traverses an array or expands
+a string into code points. A step returns `[false, nextState]` to advance or
+`[true, result]` to finish immediately. Exhaustion calls `complete(state)` once.
 
 ## Inside the admitted set
 
@@ -267,10 +284,9 @@ of an optional call, `a.startsWith?.(x)`, asks the
 same steps before it evaluates `x`, the body's first step among them; a
 body is pure, so a guard and a call ask it twice at no cost but the
 call.
-A native beside a body is unreachable, since `dot` answers first; a VM
-that measures a gain in a native substitutes it for the body in its
-dispatch ([DESIGN.md §13](../../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution)),
-never as an entry in the table. The corpus in
+A native table entry beside a body is unreachable through ordinary calls,
+since `dot` answers first. For the three array helpers, Rust substitutes
+their implementations when generating the runtime. The corpus in
 [`../../nanvm/member`](../../nanvm/member/module.f.js) checks every body
 against the host engine, which stays the oracle for a name without one,
 as it was for every name before. The completeness table
@@ -279,18 +295,17 @@ a body as an answer: every admitted pair is answered, natively or by a
 body, and no other pair is.
 
 - **The represented interpreter** —
-  [`edag/value/method`](../../edag/value/method/module.f.js) — implements
+  [`edag/host/method`](../../edag/host/method/module.f.js) — implements
   most names natively through the host's own built-ins, and the rest from
   the runtime its executor is given: the evaluated `runtime` export, in the
   `runtime` field of an `amnesia` or `memo` context
-  ([`edag/operations/types.ts`](../../edag/operations/types.ts)), which
+  ([`edag/host/operations/types.ts`](../../edag/host/operations/types.ts)), which
   reaches every function the invocation calls. The transpiler takes it as
   `interpret(load)`, a `RuntimeLoad` run once the root is known to be a
-  module; `fjs compile` loads it from the package it runs
-  from, `fjs/js/runtime/module.f.js` there, when a data output interprets a
-  module and not before; `fjs/nanvm/harness` loads it the same way, from
-  the repository root, for the fixture expectations it writes; and the
-  compiler's demo, which has no file system, takes the generated EDAG. An
+  module. The CLI and compiler demo use the `runtime` export of the
+  embedded EDAG. The native compiler can therefore compile a module with
+  only its source and imports present. The NaNVM harness loads the runtime
+  from the repository source for the fixture expectations it writes. An
   executor given no runtime answers a body's name with the `TypeError` of a
   VM that binds nothing, never with a host built-in.
 - **NaNVM** — `npm run gen` compiles this module to
@@ -307,13 +322,9 @@ The generator also writes the module's EDAG as
 `gen.edag.js` beside it, an ordinary JavaScript module exporting the graph
 as `unknown`. This explicit data boundary prevents TypeScript from
 expanding the shared graph into an oversized inferred API.
-The EDAG is for the one consumer that needs the runtime
-as data without the compiler: the corpus proof
-[`../../nanvm/proof.f.js`](../../nanvm/proof.f.js), which runs every
-member-function case through `amnesia` with this runtime and against the
-host. Nothing the compiler imports reads a generated file: `npm run gen`
-deletes every `gen.*` before it regenerates, and a generator whose own
-imports needed one could not start.
+The CLI, demos and corpus proofs evaluate this graph to obtain the runtime.
+The [generation entry point](../../dev/gen/main.mjs) runs independently of
+the CLI so it can recreate the graph after `npm run gen:clean`.
 
 ## How it is compiled and used
 
@@ -322,12 +333,12 @@ One source, three forms, and each executor runs the one it can:
 ```mermaid
 flowchart LR
     src["fjs/js/runtime/module.f.js<br/>the source"]
-    compiler["fjs compile<br/>on the host engine, no runtime needed"]
+    compiler["runtime generator<br/>link the authored source"]
     host["host function<br/>import"]
     edag["gen.edag.js<br/>EDAG"]
     rust["nanvm/lib/src/vm/gen.runtime.rs<br/>Rust"]
     proof["runtime proof<br/>the body on host values"]
-    corpus["corpus proofs<br/>evaluate once, pass as the context's runtime"]
+    corpus["CLI, demos and proofs<br/>evaluate once, pass as the context's runtime"]
     harness["harness<br/>interpret(pureOk(runtime)), compiled live"]
     interpreter["EDAG interpreter<br/>amnesia and memo"]
     naive["nanvm-lib<br/>runtime::#lt;A#gt;(), the value a compiled module takes"]
@@ -370,7 +381,7 @@ sequenceDiagram
     M->>L: Any::dot([1], "map").end_call(&runtime, args)
     L->>L: own property? none on an array
     L->>R: runtime.dot(receiver, "map")
-    R-->>L: the shared map function of the arguments
+    R-->>L: the common member wrapper bound to the array
     L->>L: f.call(args)
     L-->>M: the answer, or Err(thrown)
 ```
@@ -401,7 +412,7 @@ never answered with `undefined`: the parser admits a static only from
 asking its context's runtime's `static` the same way, fails naming the id
 where a runtime answers no body. `Object.entries` has no body: the
 `statics` table lists it as the built-in itself, the represented interpreter
-answers it with a function value of its own, `edag/value/entries`, and in
+answers it with a function value of its own, `edag/host/property`, and in
 NaNVM's value it is a closure over `Any::entries`
 (`nanvm/harness/fixtures/object-entries.mjs`). The completeness test in
 `vm/lambda/method.rs` checks every path `../static` admits is a function
@@ -417,8 +428,8 @@ parameter as `_runtime`, so every module has the one signature.
 **The runtime module itself is printed with no runtime in scope.** The
 runtime printer, [`fjs/compiler/rust/runtime`](../../compiler/rust/runtime/module.f.js),
 hands this module's `runtime` export to the same backend, into
-`pub fn runtime<A: IStaticFunction>() -> Result<Any<A>, Any<A>>`, with
-two differences. Every static body the `statics` table names carries the
+`pub fn runtime<A: IStaticFunction>() -> Result<Any<A>, Any<A>>`.
+Every static body the `statics` table names carries the
 NativeFunction text of its id, `function is() { [native code] }`, in
 place of its body's, since a static function is the built-in, not its
 body, and `String(Object.is)` is observable — the represented interpreter
@@ -440,12 +451,12 @@ module-level functions use static descriptors. A body that captures another
 static function loads that function by its descriptor. A member factory
 creates a closure with a frame for each receiver when called.
 
-Nothing is held by the library and no VM binds anything: a VM is a value
-representation, and the runtime is a value a module is given. A VM that
-wants a native implementation of a name that has a body substitutes it by
-a measured change to the call step's order
-([DESIGN.md §13](../../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution));
-the table is asked after `dot`, so an entry beside a body is unreachable.
+When generating either Rust runtime, the printer recognizes the private
+FunctionalScript helpers for array `map`, `reduce` and `reduceRight` by
+function identity and emits their NaNVM implementations. The shared member
+wrappers check the receiver, bind it and supply the observable function text.
+A compiled module resolves the call through the runtime its host provides.
+See [the design rule for substitution](../../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution).
 
 ## Two invariants
 
@@ -493,7 +504,7 @@ cycle:
    receiver the name is no member of and the function of the arguments
    otherwise — with its proof case by case, and `npm start compile`
    accepting the module.
-2. Remove the interpreter's native case in `edag/value/method`, so the
+2. Remove the interpreter's native case in `edag/host/method`, so the
    body is what answers it there.
 3. Remove NaNVM's entry in `vm/lambda` and the typed method under it:
    `dot` is asked first, so the entry is unreachable once the body exists,
@@ -502,9 +513,9 @@ cycle:
    the body through `amnesia` and on NaNVM.
 
 `startsWith` is the first; `codePointAt`, over the intrinsic `charCodeAt`,
-the second. Array `map` uses the typed body in
-[`../members/array/map`](../members/array/map/module.f.js), shared with the
-member inventory. It checks the callback before iterating, passes the element,
-index and original array, and propagates the first throw. The interpreter and
-NaNVM have no native `map` fallback. The simple immutable accumulation copies
-the result on each iteration, so it costs O(n²).
+the second. Array `map` checks the callback before iterating, passes the
+element, index and original array, and propagates the first throw. Its
+[FunctionalScript body](../members/array/map/module.f.js) stacks array chunks
+and merges equal-sized neighbors, preserving input order with O(n log n)
+element copies. The Rust helper reserves space for the receiver's length and
+writes each callback result into the output buffer in order.

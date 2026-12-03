@@ -7,7 +7,8 @@
  * @import { DocumentedCommands } from './cli/types.ts'
  */
 
-import { compile } from './compiler/module.f.js'
+import { compileWithRuntime } from './compiler/module.f.js'
+import { runtime } from './compiler/embedded_runtime/module.f.js'
 import { main as testMain } from './emergent_testing/module.f.js'
 import { main as coverageMain } from './emergent_testing/cov/module.f.js'
 import { main as depsMain } from './deps/module.f.js'
@@ -56,7 +57,7 @@ export const commands = [
         examples: ['fjs compile', "printf 'export default 42;\\n' > example.f.js\nfjs compile ./example.f.js ./example.json"],
         note: 'With no arguments, check every .f.js under the current directory. The POSIX shell example writes example.f.js and example.json in the current directory. The output extension selects its format.',
         docs: 'fjs/compiler/README.md',
-        handler: compile,
+        handler: compileWithRuntime(runtime),
     },
     {
         names: ['cas', 's'],
