@@ -36,12 +36,12 @@
 
 import { toRust } from '../../compiler/rust/module.f.js'
 import { ownBodies } from '../../edag/value/function/module.f.js'
-import { read } from '../../edag/value/property/module.f.js'
 import { toData } from '../../edag/value/to_unknown/module.f.js'
 import { tryJsonStringify } from '../../media/datajs/serializer/module.f.js'
 import { stringToU8List } from '../../text/utf8/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
-import { assertOk } from '../../asserts/module.f.js'
+import { assert } from '../../asserts/module.f.js'
+import { isArray } from '../../types/array/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
 import { withoutNegativeZero } from '../corpus/module.f.js'
 import { encodeScalar } from '../../basen/base16/module.f.js'
@@ -96,6 +96,18 @@ const throwing = [
     '}',
 ].join('\n')
 
+/**
+ * What a written export object holds as `default`, `undefined` where it
+ * exports none.
+ *
+ * @type {(module: EdagValue) => EdagValue}
+ */
+const defaultOf = module => {
+    assert(isArray(module) && module[0] === '{}')
+    const property = module[1].find(([, name]) => name === 'default')
+    return property === undefined ? ['undefined'] : property[2]
+}
+
 /** The graph module of a value, as `{ default: value }`, its functions given bodies of their own. @type {(value: EdagValue) => Result<string, string>} */
 const graph = value => toRust(['{}', [[':', 'default', ownBodies(value)]]])
 
@@ -119,8 +131,7 @@ export const expectation = fixture => interpreted => {
             ? ok([header(fixture), '', throwing, '', none, throwsConstant(true), ''].join('\n'))
             : error(`${fixture}: ${failure.message}`)
     }
-    // An export object always answers `default`, if only `undefined`.
-    const value = assertOk(read(ok(interpreted[1]), 'default'))
+    const value = defaultOf(interpreted[1])
     const printed = graph(value)
     return printed[0] === 'error'
         ? error(`${fixture}: ${printed[1]}`)

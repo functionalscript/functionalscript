@@ -480,6 +480,11 @@ value to a host one, becomes the identity on data.
       What still evaluates on the present interpreters is their own
       proofs and those of the tagged-value operations, which go with
       them.
+- [x] Make the host modules hold what they borrowed, so that the deletion
+  removes files and changes none: the primitive operators, the text of a
+  function, `ToIntegerOrInfinity`, the runtime-only set and the reduction
+  of a body, which `fjs/edag/precompute` now reads from the host module.
+  `fjs/nanvm/expected` reads a module's default export itself.
 - [ ] Then delete the present dispatcher and
   interpreters, the two smaller options' issues, and what in
   `fjs/edag/value` only they use: the operations over tagged values. What
