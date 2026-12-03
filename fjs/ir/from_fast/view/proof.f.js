@@ -3,8 +3,6 @@
  * parameters of an L0 function, `fromUnit`, and each function of the view
  * with the refusals it makes.
  *
- * @module
- *
  * @import { Param, Term } from '../../types.ts'
  * @import { Depth } from '../scope/module.f.js'
  */
