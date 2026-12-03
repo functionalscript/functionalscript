@@ -1,7 +1,7 @@
 ## Evaluate to host values, a function to its description
 
 **Priority:** P2
-**Status:** open — one of three options, all proposed by the language designer; none is chosen
+**Status:** wip — one of three options, all proposed by the language designer; this one is being built as a stack of pull requests, and the other two stay open until its measurement is in
 
 ### Problem
 
@@ -248,14 +248,21 @@ value to a host one, becomes the identity on data.
 - [x] Land value-taking constructors first: `array`, `object`, `func`,
   `prepare` and `call` in [`../value`](../value/README.md) take evaluated
   values, so the move carries no thunk types and no wrapping sites.
-- [ ] Settle the descriptions of functions that are no closure, and how a map is told from a function.
-- [ ] Settle `undefined` and the object rules.
+- [x] Settle the descriptions of functions that are no closure, and how a
+  map is told from a function: `Description` in
+  [`../host/types.ts`](../host/types.ts), as the proposed answers have it.
+- [x] Write a host value out as EDAG, with sharing kept: `toEdag` in
+  [`../host`](../host/module.f.js). It comes before the measurement because
+  an interpreter over host values is checked by writing its answers out and
+  comparing them with what the interpreters answer today.
+- [ ] Settle `undefined` and the object rules, where the operations are
+  moved: "absent" said by an option, and one module reading and building
+  objects.
 - [ ] Measure on one interpreter before moving the rest: the reference-map
   program above, and the whole compiler evaluated (`fjs/module.f.js`), which
   took 19 min 25 s at `2ae0f18`. What a call still costs there says whether
   `compiled` is worth an issue of its own.
 - [ ] Move the operations, then the interpreters, then the consumers.
-- [ ] Write a host value out as EDAG, with sharing kept.
 - [ ] Delete [the store issue](./reference-map-store.md) with the pull
   request that makes the map the real one.
 
