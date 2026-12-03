@@ -16,7 +16,7 @@
  * @import { Exp } from '../edag/types.ts'
  * @import { Object as HostObject, Value as HostValue } from '../edag/host/types.ts'
  * @import { ValueResult } from '../edag/host/call/types.ts'
- * @import { Context } from '../edag/host/amnesia/types.ts'
+ * @import { Context } from '../edag/host/operations/types.ts'
  * @import { AnyCase, CallbackName, Group, SharedNode, Value } from './types.ts'
  * @import { StringMap } from '../types/object/types.ts'
  */
@@ -240,7 +240,7 @@ const context = { frame: [], args: [], runtime: runtimeValue }
 const sharedMemo = shared => shared.reduce(
     (/** @type {readonly (readonly[Exp, HostValue])[]} */ memo, [, node]) =>
         [...memo, /** @type {readonly[Exp, HostValue]} */
-            ([node, assertOk(vm({ ...context, memo })(node))])],
+            ([node, assertOk(vm(context, memo)(node))])],
     [])
 
 /**
@@ -248,7 +248,7 @@ const sharedMemo = shared => shared.reduce(
  *
  * @type {(shared: readonly SharedNode[]) => (e: Exp) => ValueResult}
  */
-const shared = s => vm({ ...context, memo: sharedMemo(s) })
+const shared = s => vm(context, sharedMemo(s))
 
 /** The corpus's shared values as nodes, lowered once. */
 const nodes = sharedExp(data.shared)
