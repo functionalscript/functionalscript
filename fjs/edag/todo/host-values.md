@@ -1,7 +1,7 @@
 ## Evaluate to host values, a function to its description
 
 **Priority:** P2
-**Status:** wip — one of three options, all proposed by the language designer; this one is being built as a stack of pull requests, and the other two stay open until its measurement is in
+**Status:** wip — chosen by the language designer over the two smaller options; built as a stack of pull requests beside the present values, which it replaces completely
 
 ### Problem
 
@@ -68,9 +68,55 @@ It ran 2,501,232 calls of 493 different functions.
   is over a third of the interpreted time by itself: it is the program's
   work, made slow by the calls and closures it is written with.
 
+### What the representation costs today
+
+The same evaluation profiled again at `a3b09ec`, before any interpreter
+answers host values: `fjs compile ./fjs/ci/module.f.js` to a `.data.js`
+under Node's CPU profiler, 21.3 s of samples, self time by module.
+
+| where | share |
+| --- | --- |
+| the dispatcher, [`../operations`](../operations/module.f.js) | 21.9% |
+| [`../memo`](../memo/module.f.js) | 15.5% |
+| the value operations, everything under [`../value`](../value/README.md) | 6.5% |
+| garbage collection | 5.5% |
+| the rest of `fjs/edag`, `fjs/js` and `fjs/compiler` | 7.6% |
+| everything else | 43.1% |
+
+"Everything else" is `fjs/types`, `fjs/ebnf` and the like: the compiler's
+own parsing and analysis, which no interpreter runs here, and the helpers
+the interpreter calls, of which
+[`entry`](../../types/object/entry/module.f.js) alone is 5.1%.
+
+- **The representation is the small part.** What host values remove is the
+  work under `../value` and the share of the dispatcher and of the garbage
+  collector that builds and takes apart tagged tuples. The first is 6.5%;
+  the other two are not separated by a profile of self time, and are less
+  than the 27.4% the dispatcher and the collector take together.
+- **Walking the graph is the large part.** The dispatcher and `memo` are
+  37.4% between them. `memo` stays as it is under host values, and so does
+  the dispatcher's walk, less the part of it above: it is the third cost
+  of the problem above, which `compiled` answers and this proposal does
+  not.
+- **This program does not use the reference map**, as before, so the
+  figure says nothing of the first cost, which is measured above and is
+  the one that grows without bound.
+
+What is measured and what is not. Measured: 6.5% of this run is value
+operations, which host values replace. Not measured: how much of the
+dispatcher's 21.9% and the collector's 5.5% is the representation's, so
+the speedup on this program is somewhere between the 6.5% and those added
+to it, and no figure here says where. `memo`'s 15.5% is untouched either
+way. The move is therefore not decided on speed: its case is the reference
+map, the memory a tagged tuple for every array, object and property takes,
+and the code that goes. An object's property read also goes from a scan of
+its properties to the host's own, which a program of small objects, as
+this one is, does not show.
+
 ### Options
 
-Three are open, and none is chosen.
+This one is chosen. The other two stay written down only until the switch
+to it is done, and are deleted with the present stack.
 
 | | what a value is | reference map | the other two costs |
 | --- | --- | --- | --- |
@@ -262,11 +308,34 @@ value to a host one, becomes the identity on data.
   builds an object and [`entry`](../../types/object/entry/module.f.js)
   reads one. Property reads of a function, coercion, the methods and calls
   follow with the interpreter.
-- [ ] Measure on one interpreter before moving the rest: the reference-map
-  program above, and the whole compiler evaluated (`fjs/module.f.js`), which
-  took 19 min 25 s at `2ae0f18`. What a call still costs there says whether
-  `compiled` is worth an issue of its own.
-- [ ] Move the operations, then the interpreters, then the consumers.
+- [x] Bound what the representation costs without porting an interpreter:
+  the profile under "What the representation costs today".
+- [x] Decide, on that figure, between carrying on here and one of the two
+  smaller options. Decided by the owner: `EdagValue` is replaced
+  completely. The aims are the reference map, which at `O(n)` a call
+  cannot get worse, less memory and less collection, and whatever speed
+  follows; the profile bounds the last and does not weigh against the
+  first two.
+- [ ] Build the rest of the host stack beside the present one, so that
+  nothing that runs today changes until it is switched: calls, property
+  reads, coercion and the methods; then the dispatcher; then `memo`,
+  `amnesia` and the module loader.
+- [ ] Check the host interpreters against the present ones on the programs
+  the proofs already run: each answer written out with `toEdag` and
+  compared. This check exists only while both stacks do, and is the reason
+  to build beside and not convert in place.
+- [ ] Measure where both run: the reference-map program above, and the
+  whole compiler evaluated (`fjs/module.f.js`), which took 19 min 25 s at
+  `2ae0f18`. What a call still costs there says whether `compiled` is
+  worth an issue of its own.
+- [ ] Switch the consumers one at a time, `toEdag` where a linker or an
+  output takes the value; then delete the present dispatcher and
+  interpreters, the two smaller options' issues, and what in
+  `fjs/edag/value` only they use: the operations over tagged values. What
+  the serialized form needs stays, since `toEdag` answers it and the
+  outputs read it: `EdagValue` and its types, `ownBodies`, and the checks
+  a boundary accepting EDAG data makes (`metadata`, `closure`). Whether
+  they stay under that name is that pull request's to say.
 - [ ] Delete [the store issue](./reference-map-store.md) with the pull
   request that makes the map the real one.
 
