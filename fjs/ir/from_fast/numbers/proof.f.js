@@ -90,7 +90,6 @@ export const proof = {
         assertStructurallySame(assertOk(nativeRow('numberAnd')([get('a'), get('b')])), call('Native', 'numberAnd', [get('a'), get('b')]))
         assertStructurallySame(assertOk(inOrder(sub)([get('a'), get('b')])), sub(get('a'), get('b')))
     },
-    // A native row of two floats, refused for other operands, without the rows, or where an operand has no type.
     remainderRow: () => {
         const term = assertOk(remainderRow([get('left'), get('right')]))
         assertEq(term[0], 'let')
