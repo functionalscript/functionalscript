@@ -120,8 +120,8 @@ The owner chose **A** (2026-11-28): a new `linkCrossing` in
 call of a wrapper that it adds to the program, `cross.Containers.push`,
 `cross.Containers.find` and so on, named with the interface so two
 interfaces' functions of one name never share one. It covers hand-written
-IR too, and the lowering stays unaware of the heap. **B** (wrap in the lowering from FAST) is rejected: it
-misses hand-written IR.
+IR too, and the lowering stays unaware of the heap. **B** (wrap in the
+lowering from FAST) is rejected: it misses hand-written IR.
 
 ### What crosses: every place a value goes into NaNVM
 

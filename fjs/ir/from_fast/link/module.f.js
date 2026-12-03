@@ -508,7 +508,10 @@ const wrapResult = (params, target, args) => {
 
 /**
  * Whether a type holds a string inside a product or a sum, where no wrapper
- * reaches it: a result of such a type is refused, not passed through.
+ * reaches it: a result of such a type is refused, not passed through. The
+ * checker, which runs after the crossing, refuses any product or sum but
+ * `bool` and `never` today, so this only refuses earlier and by name; it
+ * stays for when a slice lets products and sums through.
  *
  * @type {(t: Type) => boolean}
  */
