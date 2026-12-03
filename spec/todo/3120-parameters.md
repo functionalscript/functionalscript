@@ -71,7 +71,7 @@ arrow parameter lists. The task extends that syntax
 without losing the function's observable `length` when compiling, executing
 or writing its EDAG.
 
-The previous [`=>` operation](../../fjs/edag/operations/module.f.js) constructs
+The previous [`=>` operation](../../fjs/edag/host/operations/module.f.js) constructs
 `(...args) => ...`, whose `length` is zero. Merely lowering named parameters
 to indexed reads of the existing `['args']` would therefore change results.
 
@@ -399,7 +399,7 @@ source rest binding in that future case or silently admit initializers now.
 - [x] Prove represented direct/indirect and built-in-method conversion
       against the EDAG renderer, including captures, nested functions and
       `self`: see the
-      [conversion proofs](../../fjs/edag/value/convert/proof.f.js),
+      [conversion proofs](../../fjs/edag/host/convert/proof.f.js),
       [function-text proofs](../../fjs/compiler/serializer/function_text/proof.f.js)
       and [shared corpus](../../fjs/nanvm/proof.f.js).
 - [x] Preserve ordinary callable exports, nested returns, arity, callbacks

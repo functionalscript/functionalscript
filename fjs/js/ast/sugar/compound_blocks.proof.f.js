@@ -4,8 +4,8 @@ import { assertEq, assertError, assertOk, assertStructurallySame } from '../../.
 import { parse } from '../../../compiler/source/module.f.js'
 import { unresolved } from '../../../compiler/edag/module.f.js'
 import { analysis } from '../../../edag/analysis/module.f.js'
-import { memo } from '../../../edag/memo/module.f.js'
-import { toData } from '../../../edag/value/to_unknown/module.f.js'
+import { memo } from '../../../edag/host/memo/module.f.js'
+import { toData } from '../../../edag/host/module.f.js'
 
 /** @param {string} source */
 const evaluate = source => memo(assertOk(analysis(unresolved(assertOk(parse('/compound-blocks.f.js')(source))).edag)))({ args: [] })

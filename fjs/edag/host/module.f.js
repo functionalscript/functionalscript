@@ -10,7 +10,7 @@
  * entries is written as the write that made it, the fold over the empty
  * map, since the host's map cannot be enumerated.
  *
- * The answer is a value as the interpreters make one today: a function's
+ * In the answer a function's
  * body is the code it was made from, shared with every function made from
  * that code, and what analyses or writes it takes it through
  * [`ownBodies`](../value/function/module.f.js) first.
@@ -20,8 +20,11 @@
  * @import { Value, Values, Description, Group } from './types.ts'
  * @import { _Seen, _Walked } from './private.ts'
  * @import { RefMapKey } from '../../types/ref_map/types.ts'
+ * @import { Result } from '../../types/result/types.ts'
+ * @import { Unknown } from '../../media/datajs/types.ts'
  */
 
+import { toData as edagToData } from '../value/to_unknown/module.f.js'
 import { isArray } from '../../types/array/module.f.js'
 import { empty } from '../../types/ref_map/module.f.js'
 
@@ -97,3 +100,13 @@ const walk = (seen, value) => {
 
 /** The evaluated EDAG of a host value, with sharing kept. @type {(value: Value) => EdagValue} */
 export const toEdag = value => walk([empty, empty], value)[1]
+
+/**
+ * A host value as the data an output takes, copied, with sharing kept, or
+ * the refusal of a value that holds a function:
+ * [`toData`](../value/to_unknown/module.f.js) of what {@link toEdag}
+ * writes, so a function is refused as it is there.
+ *
+ * @type {(value: Value) => Result<Unknown, string>}
+ */
+export const toData = value => edagToData(toEdag(value))

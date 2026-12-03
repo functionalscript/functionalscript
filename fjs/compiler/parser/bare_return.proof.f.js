@@ -1,7 +1,7 @@
 /** Explicit bare returns share the existing undefined operand and control flow. */
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { normalize } from '../../js/ast/sugar/module.f.js'
-import { toData } from '../../edag/value/to_unknown/module.f.js'
+import { toData } from '../../edag/host/module.f.js'
 import { parse } from '../source/module.f.js'
 import { parseSyntax } from './syntax/module.f.js'
 import { _evaluate, stringifyModule, tokenizeString } from './proof.f.js'

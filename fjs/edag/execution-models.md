@@ -35,7 +35,7 @@ keeps its value. [Program and value outputs](../../spec/command-line/output.md#e
 
 ## 1. Amnesia
 
-[Amnesia](amnesia/README.md) is a tree-walking evaluator. Most incoming edges evaluate
+[Amnesia](host/amnesia/README.md) is a tree-walking evaluator. Most incoming edges evaluate
 their target again. Each group and each call result exposing one of its
 members is retained for the invocation. A peer returned by a member has the
 same identity as the corresponding projection of the original group.
@@ -48,8 +48,8 @@ vm(context)(['===', shared, shared]) // ['ok', false]
 The EDAG node is shared, but Amnesia creates two arrays. This deliberately does
 not implement EDAG/JavaScript identity semantics; its purpose is to provide the
 simplest evaluator for semantic proofs. It returns
-`Result<EdagValue, EdagValue>` through the same represented operation dispatcher
-as memo. Calls preserve the selected executor's reuse policy. Caller-established
+`Result<Value, Value>` of [host values](./host/README.md) through the same
+operation dispatcher as memo. Calls preserve the selected executor's reuse policy. Caller-established
 values may be supplied by exact node identity; Amnesia never extends that table
 or carries it into a function invocation.
 
@@ -95,8 +95,8 @@ work. The traversal is [`analysis`](./analysis/module.f.js): one table per
 program — by node identity, `identityAnalysis`, where the compiler
 evaluates a module and wherever a body is invoked — the shared entries by
 index, each cached within its scope; the
-executor over it is [`memo`](./memo/module.f.js), returning represented
-`EdagValue` results. Its immutable invocation cache gains a shared entry on
+executor over it is [`memo`](./host/memo/module.f.js), returning host
+values. Its immutable invocation cache gains a shared entry on
 first demand. Calls interpret retained function bodies with fresh cache state.
 
 This evaluation is **EDAG interpretation**. Converting the resulting value
