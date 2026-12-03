@@ -167,7 +167,7 @@ import { ARRAY, BIGINT, BOOLEAN, FUNCTION, NULL, NUMBER, OBJECT, STRING, UNDEFIN
 import { typeOf } from '../check/module.f.js'
 import { any, array, builder, func, kinds, l0, lengths, object, string } from '../l0/module.f.js'
 import {
-    add, bool, call, cast, codeOf, constant, div, eq, equal, exact, f64, f64c, false_, field, float, fn, get, if_, le, let_, lit, loop, lt,
+    add, bool, call, cast, codeOf, collect, constant, div, eq, equal, exact, f64, f64c, false_, field, float, fn, get, if_, le, let_, lit, loop, lt,
     make, match, mul, n, ne, neg, next, not, only, product, return_, signature, sub, terms, throw_, trap, true_, u,
 } from '../module.f.js'
 import { native } from '../native/module.f.js'
@@ -1915,7 +1915,7 @@ const lowerConstant = ({ functions, imports, constants, closureOf }, capture, im
 }
 
 /** The module's own constants that a term reads. @type {(t: Term) => readonly string[]} */
-const reads = t => t[0] === 'constant' ? (t[1] === 'self' ? [t[2]] : []) : terms(t).flatMap(reads)
+const reads = collect(t => t[0] === 'constant' && t[1] === 'self' ? [t[2]] : [])
 
 /** The types of the constants that the lowering made. @type {(done: readonly _Lowered[]) => _Context['constants']} */
 const typesOf = done => done.flatMap(([, r]) => r[0] === 'ok' ? [/** @type {const} */ ([r[1][0], r[1][1].type])] : [])

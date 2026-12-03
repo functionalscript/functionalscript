@@ -29,9 +29,12 @@ Around them, passes re-spell the child table for one node kind's sake:
 - `emit` in [`wasm`](../wasm/module.f.js) writes "every function's body,
   then every constant's term" once per collector
   (`literalsOf`, `codesOf`, `hasCallRef`, `blockTypes`, `callRefTypes`).
-- "What a term names of its own module" is collected separately by
+- "What a term names of its own module" was collected separately by
   `uses` in `from_fast/link`, `reads` in `from_fast`, `uses` in
-  [`check`](../check/module.f.js).
+  [`check`](../check/module.f.js). These collectors over a `Term`, and
+  `codesOf`, `callKeys`, `heapUses`, `labelsOf` and `binders` beside them,
+  now share `collect` of [`module.f.js`](../module.f.js); the collectors
+  over a typed term in `wasm` and `inline` do not yet.
 
 A new term kind is an edit to each of these switches, and one that
 forgets `bound` hands the lifetime pass a fresh name that is not fresh.

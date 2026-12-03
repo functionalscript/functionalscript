@@ -88,7 +88,7 @@ import {
 } from './refinement/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
-import { bool, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, terms, u, unit } from '../module.f.js'
+import { bool, collect, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
 import { memory, ref } from '../l0/module.f.js'
@@ -1442,10 +1442,10 @@ const misdefined = (m, own) => {
 }
 
 /** The names of the module's functions that a term reads as values. @type {(t: Term) => readonly string[]} */
-const codes = t => [...(t[0] === 'code' ? [t[1]] : []), ...terms(t).flatMap(codes)]
+const codes = collect(t => t[0] === 'code' ? [t[1]] : [])
 
 /** The functions of the module that a term calls. @type {(t: Term) => readonly string[]} */
-const callees = t => [...(t[0] === 'call' && t[1] === 'self' ? [t[2]] : []), ...terms(t).flatMap(callees)]
+const callees = collect(t => t[0] === 'call' && t[1] === 'self' ? [t[2]] : [])
 
 /**
  * Why a function's inline hint does not hold, or `null` where each does: a
