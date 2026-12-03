@@ -19,9 +19,10 @@ import { checkedWithHeap, module as anyModule, withHeap as anyWithHeap } from '.
 import { counted as countedHeap, iface as heapIface, module as releaseHeap } from '../../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 import { module as stringModule } from '../../runtime/string/ir.f.js'
+import { native } from '../../native/module.f.js'
 import { sourceOf } from '../testlib.f.js'
 import {
-    errorTable, link, linkAny, linkCrossing, linkHeap, linkString, linkedAnyName, linkedCrossingName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, uses,
+    crossImports, errorTable, link, linkAny, linkCrossing, linkHeap, linkString, linkedAnyName, linkedCrossingName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, uses,
 } from './module.f.js'
 
 /**
@@ -702,6 +703,27 @@ export const proof = {
             functions: [['len', fn([['s', string]], u(31), s => call('String', 'length', [s]))]],
             exports: ['len'],
         })
+        // A result whose string sits in a product, in a product in a sum, is refused; one of no string is not.
+        /** @type {(result: import('../../types.ts').Type) => Module} */
+        const returning = result => ({
+            ...noConst,
+            functions: [['pair', fn([], result, () => trap('x'))]],
+            exports: ['pair'],
+        })
+        assertEq(assertError(linkCrossing(returning(['product', [['n', f64], ['s', string]]]))),
+            'pair: a result that holds a string in a product or a sum does not cross into NaNVM')
+        assertEq(assertError(linkCrossing(returning(['sum', [['none', ['product', []]], ['some', ['product', [['s', any]]]]]]))),
+            'pair: a result that holds a string in a product or a sum does not cross into NaNVM')
+        assertOk(linkCrossing(returning(['product', [['n', f64], ['b', bool]]])))
+        // A code read of such a function is refused too.
+        assertEq(assertError(linkCrossing({
+            ...noConst,
+            functions: [
+                ['pair', fn([], ['product', [['s', string]]], () => trap('x'))],
+                ['viaPair', fn([], f64, () => let_('p', call_ref(codeOf('pair'), []), () => lit(f64c, 0)))],
+            ],
+            exports: ['viaPair'],
+        })), 'pair: a result that holds a string in a product or a sum does not cross into NaNVM')
         // Memory and Units already present stay; an export name with no function is skipped.
         const withMem = assertOk(linkCrossing({
             ...withAny,
@@ -710,6 +732,22 @@ export const proof = {
         }))
         assertEq(withMem.imports[0][0], 'Memory')
         assertEq(withMem.imports[1][0], 'Units')
+    },
+    // The wrapped imports are read from the interfaces: each parameter that can hold a string, owned or borrowed; String's own are not.
+    crossImports: () => {
+        assertStructurallySame(
+            crossImports([...l0, ['Native', native]]).map(({ iface, op, owned, borrowed }) => [`${iface}.${op}`, owned, borrowed]),
+            [
+                ['Containers.find', [], [1]],
+                ['Containers.push', [1], []],
+                ['Containers.push_property', [1, 2], []],
+                ['Containers.join', [], [1]],
+                ['Functions.make_function', [3], []],
+                ['Functions.throw', [0], []],
+                ['Native.stringToNumber', [], [0]],
+                ['Native.stringToBigInt', [], [0]],
+                ['Native.bigintLess', [], [0, 1]],
+            ])
     },
     errorTable: () => {
         assertStructurallySame(assertOk(errorTable(fast("export const error = { a: 'TypeError: a', b: 'RangeError: b' }"))), [['a', 'TypeError: a'], ['b', 'RangeError: b']])
