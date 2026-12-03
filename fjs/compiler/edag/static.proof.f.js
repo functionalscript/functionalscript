@@ -12,22 +12,24 @@
  * API, which is the case that rule names outright.
  *
  * @import { Exp } from '../../edag/types.ts'
- * @import { Runtime } from '../../edag/value/types.ts'
+ * @import { Object as HostObject } from '../../edag/host/types.ts'
  */
 
-import { memo } from '../../edag/memo/module.f.js'
-import { toData } from '../../edag/value/to_unknown/module.f.js'
-import { read } from '../../edag/value/property/module.f.js'
+import { memo } from '../../edag/host/memo/module.f.js'
+import { toData } from '../../edag/host/module.f.js'
+import { read } from '../../edag/host/property/module.f.js'
+import { described } from '../../edag/host/operations/module.f.js'
+import { isObject } from '../../types/object/module.f.js'
 import { analysis } from '../../edag/analysis/module.f.js'
 import runtimeEdag from '../../js/runtime/gen.edag.js'
 import { unwrap } from '../../types/result/module.f.js'
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { apply, compile, execute, expectEdag, value } from './proof.f.js'
 
-/** The authored common runtime, evaluated without requiring a runtime. @type {() => Runtime} */
+/** The authored common runtime, evaluated without requiring a runtime. @type {() => HostObject} */
 const commonRuntime = () => {
     const runtime = assertOk(read(['ok', value(/** @type {Exp} */ (/** @type {unknown} */ (runtimeEdag)))], 'runtime'))
-    assert(runtime instanceof Array && runtime[0] === '{}')
+    assert(isObject(runtime))
     return runtime
 }
 
@@ -191,8 +193,8 @@ export const proof = {
         assertStructurallySame(execute(compile(`${helper} const call = (f, o) => f(o, "x"); export default call(entry, { x: 3 });`).edag), 3)
         assertStructurallySame(executeWithRuntime(compile(`${helper} export default [10, 20].map(entry);`).edag), [undefined, undefined])
         const fn = value(compile(`${helper} export default entry;`).edag)
-        assertStructurallySame(assertOk(toData(apply(fn, [['{}', [[':', 'y', 4]]], 'y']))), 4)
-        assertStructurallySame(assertOk(toData(apply(fn, [['[]', [5]], 0]))), 5)
+        assertStructurallySame(assertOk(toData(apply(fn, [{ y: 4 }, 'y']))), 4)
+        assertStructurallySame(assertOk(toData(apply(fn, [[5], 0]))), 5)
         // and the helper's text is the helper, in the writer's spelling
         assertStructurallySame(execute(compile(`${helper} export default entry.toString();`).edag), '($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}')
     },
@@ -205,17 +207,17 @@ export const proof = {
         expectEdag(compile('export default Object.is;').edag, ['Object.is'])
         expectEdag(compile('export default Object["is"](0, -0);').edag, ['()', ['Object.is'], [0, -0]])
         expectEdag(compile('const { is } = Object; export default [is, Object.is];').edag, ['[]', [['Object.is'], ['Object.is']]])
-        /** @type {import('../../edag/value/types.ts').Runtime} */
-        const runtime = ['{}', [[':', 'static', ['=>', 1, [['{}', [[':', 'Object.is', ['=>', 2, [], ['===', ['arg', 0], ['arg', 1]]]]]]], ['()', ['entry'], [['frame', 0], ['arg', 0]]]]]]]
+        /** @type {HostObject} */
+        const runtime = { static: described(['=>', 1, [{ 'Object.is': described(['=>', 2, [], ['===', ['arg', 0], ['arg', 1]]]) }], ['()', ['entry'], [['frame', 0], ['arg', 0]]]]) }
         const run = memo(assertOk(analysis(compile('const { is } = Object; const f = () => Object.is; export default [is(1, 1), Object.is(1, 2), is === f(), [1].map(x => f()(x, 1))];').edag)))
-        assertStructurallySame(assertOk(toData(unwrap(run({ args: [], runtime: ['{}', [
-            ...runtime[1], [':', 'dot', assertOk(read(['ok', commonRuntime()], 'dot'))],
-        ]] })))), [true, false, true, [true]])
+        assertStructurallySame(assertOk(toData(unwrap(run({ args: [], runtime: {
+            ...runtime, dot: assertOk(read(['ok', commonRuntime()], 'dot')),
+        } })))), [true, false, true, [true]])
         assertEq(assertError(run({ args: [] })), 'no binding for the static Object.is')
         // a `Number` predicate the same way, read at its own path
         expectEdag(compile('const { isInteger } = Number; export default [isInteger, Number["isFinite"]];').edag, ['[]', [['Number.isInteger'], ['Number.isFinite']]])
-        /** @type {import('../../edag/value/types.ts').Runtime} */
-        const numbers = ['{}', [[':', 'static', ['=>', 1, [['{}', [[':', 'Number.isNaN', ['=>', 1, [], ['typeof', ['arg', 0]]]]]]], ['()', ['entry'], [['frame', 0], ['arg', 0]]]]]]]
+        /** @type {HostObject} */
+        const numbers = { static: described(['=>', 1, [{ 'Number.isNaN': described(['=>', 1, [], ['typeof', ['arg', 0]]]) }], ['()', ['entry'], [['frame', 0], ['arg', 0]]]]) }
         const typed = memo(assertOk(analysis(compile('const { isNaN } = Number; export default [isNaN("x"), Number.isNaN(1)];').edag)))
         assertStructurallySame(assertOk(toData(unwrap(typed({ args: [], runtime: numbers })))), ['string', 'number'])
         assertEq(assertError(typed({ args: [], runtime })), 'no binding for the static Number.isNaN')

@@ -1,6 +1,6 @@
 /**
  * @import { Exp } from '../../edag/types.ts'
- * @import { EdagValue, Values } from '../../edag/value/types.ts'
+ * @import { Value, Values } from '../../edag/host/types.ts'
  * @import { Value as FastValue } from '../../js/ast/types.ts'
  * @import { Unresolved } from './types.ts'
  * @import { ParseError } from '../parser/types.ts'
@@ -9,11 +9,11 @@
  * @import { Dir } from '../../effects/node/virtual/types.ts'
  */
 
-import { invoke, memo } from '../../edag/memo/module.f.js'
-import { vm } from '../../edag/amnesia/module.f.js'
-import { call } from '../../edag/value/call/module.f.js'
-import { read } from '../../edag/value/property/module.f.js'
-import { toData } from '../../edag/value/to_unknown/module.f.js'
+import { invoke, memo } from '../../edag/host/memo/module.f.js'
+import { vm } from '../../edag/host/amnesia/module.f.js'
+import { call } from '../../edag/host/call/module.f.js'
+import { read } from '../../edag/host/property/module.f.js'
+import { toData } from '../../edag/host/module.f.js'
 import { isArray } from '../../types/array/module.f.js'
 import { tryModuleStringify } from '../serializer/module.f.js'
 import { analysis } from '../../edag/analysis/module.f.js'
@@ -80,13 +80,13 @@ const returnsOne = ['function', {
     body: { statements: [], exit: ['yield', [1]] },
 }]
 
-/** Interpret before choosing an output boundary. @type {(graph: Exp) => EdagValue} */
+/** Interpret before choosing an output boundary. @type {(graph: Exp) => Value} */
 export const value = graph => unwrap(memo(assertOk(analysis(graph)))({ args: [] }))
 
 /** Ordinary data comparisons erase reflection explicitly. @type {(graph: Exp) => unknown} */
 export const execute = graph => assertOk(toData(value(graph)))
 
-/** Call represented functions without manufacturing host wrappers. @type {(fn: EdagValue, args: Values) => EdagValue} */
+/** Call represented functions without manufacturing host wrappers. @type {(fn: Value, args: Values) => Value} */
 export const apply = (fn, args) => assertOk(call(fn, args, invoke))
 
 export const proof = {
@@ -178,10 +178,9 @@ export const proof = {
             for (const module of [graph, roundTrip]) {
                 const result = ok(value(module))
                 const direct = assertOk(read(result, 'direct'))
-                assert(isArray(direct) && direct[0] === '[]')
-                const [, values] = direct
-                assert(values.every(value => value === values[0]))
-                assertEq(apply(assertOk(read(result, 'captured')), []), values[0])
+                assert(isArray(direct))
+                assert(direct.every(value => value === direct[0]))
+                assertEq(apply(assertOk(read(result, 'captured')), []), direct[0])
             }
         },
         cycles: () => {
@@ -190,7 +189,7 @@ export const proof = {
         },
         amnesiaFailure: () => {
             const graph = unwrap(linked({ main: file('import {} from "./dep"; export default 1;'), dep: file('export const a=1; export const bad=null.x;') })('main'))
-            assertStructurallySame(assertError(vm({ frame: [], args: [] })(graph)), ['undefined'])
+            assertStructurallySame(assertError(vm({ frame: [], args: [] })(graph)), undefined)
         },
         throw: {
             unusedNamed: () => execute(unwrap(linked({ main: file('import {a} from "./dep"; export default 1;'), dep: file('export const a=1; export const bad=null.x;') })('main'))),
@@ -1103,18 +1102,18 @@ export const proof = {
             const chars = value(compile('export default (s) => { const [x, y] = s; return [y, x]; };').edag)
             assertStructurallySame(assertOk(toData(apply(chars, ['ab']))), ['b', 'a'])
             const swapped = value(compile('export default (o) => { const { a: { b }, c } = o; return [b, c]; };').edag)
-            assertStructurallySame(assertOk(toData(apply(swapped, [['{}', [[':', 'a', ['{}', [[':', 'b', 1]]]], [':', 'c', 2]]]]))), [1, 2])
+            assertStructurallySame(assertOk(toData(apply(swapped, [{ a: { b: 1 }, c: 2 }]))), [1, 2])
             // a parameter's pattern, at every call, with the argument's
             // failure — the check JavaScript gives a caller through an
             // empty pattern included — and `undefined` for a missing argument's
             // property as an access gives it, where a nullish one fails
             const parameter = value(compile('export default ({ a: { b }, c }, [d]) => [b, c, d];').edag)
-            assertStructurallySame(assertOk(toData(apply(parameter, [['{}', [[':', 'a', ['{}', [[':', 'b', 1]]]], [':', 'c', 2]]], 'x']))), [1, 2, 'x'])
-            /** @type {(fn: EdagValue, args: Values) => void} */
+            assertStructurallySame(assertOk(toData(apply(parameter, [{ a: { b: 1 }, c: 2 }, 'x']))), [1, 2, 'x'])
+            /** @type {(fn: Value, args: Values) => void} */
             const refuses = (fn, args) => { assertError(call(fn, args, invoke)) }
-            refuses(parameter, [['{}', []], 'x'])
-            refuses(parameter, [['{}', [[':', 'a', ['{}', []]]]], ['{}', []]])
-            refuses(value(compile('export default ([]) => 0;').edag), [['{}', []]])
+            refuses(parameter, [{}, 'x'])
+            refuses(parameter, [{ a: {} }, {}])
+            refuses(value(compile('export default ([]) => 0;').edag), [{}])
             refuses(value(compile('export default ({}) => 0;').edag), [null])
             assertStructurallySame(assertOk(toData(apply(value(compile('export default ({ a }, [b]) => [a, b];').edag), [1, '😀']))), [undefined, '😀'])
             refuses(value(compile('export default ({ a }) => a;').edag), [])

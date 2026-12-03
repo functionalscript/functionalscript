@@ -18,7 +18,6 @@ import { runtime as embeddedRuntime } from '../../embedded_runtime/module.f.js'
 import { utf8 } from '../../../text/module.f.js'
 import { factoryStringify, stringify } from './module.f.js'
 import { tryStringify } from '../module.f.js'
-import { read } from '../../../edag/value/property/module.f.js'
 import { source as referenceMap } from '../../parser/ref_map/module.f.js'
 
 /** Load actual module syntax. @type {(source: string) => Promise<any>} */
