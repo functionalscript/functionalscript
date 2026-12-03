@@ -47,7 +47,7 @@ in three shapes:
   throw 'expected a module export object'
   ```
 
-  `fjs/cli`, `fjs/edag/value/object` and `fjs/ebnf/byte` (its `} else if`)
+  `fjs/cli`, `fjs/edag/host/operations` and `fjs/ebnf/byte` (its `} else if`)
   are the others.
 - **A `switch` that can finish without terminating**, 7 modules, 4 of the
   loader's: no `default` although every case returns (`fjs/types/btree` and

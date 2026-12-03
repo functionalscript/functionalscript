@@ -31,7 +31,7 @@ an item that needs a decision says so.
 - Default function text (the `function-text` exception): the "default-text
   observations" task of `callable-function-objects.md`.
 - Host resource failures such as an oversized BigInt shift:
-  [bigint-allocation-failures](../../edag/value/numeric/todo/bigint-allocation-failures.md)
+  [bigint-allocation-failures](../../edag/host/primitive/todo/bigint-allocation-failures.md)
   and the interpreter resource work it points to. Those mark resources that
   the host fails on too; item 6 below is not that case.
 - The parity corpus (`parity.mjs`), which checks hosts and not values.

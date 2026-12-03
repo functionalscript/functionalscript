@@ -126,13 +126,12 @@ map's text.
 | --- | --- | --- |
 | A JavaScript engine running the source | the function above | `O(log n)` |
 | NaNVM | its own, a trie over each key's address ([`ref_map`](../../../nanvm/lib/src/vm/unstable/README.md)) | `O(log n)` |
-| The EDAG interpreters | the calls that set its keys, searched newest first with `===` ([`FilledRefMap`](../../../fjs/edag/value/types.ts)) | `O(n)` |
+| The EDAG interpreters | the host's map, with the write that made it beside it ([`FilledRefMap`](../../../fjs/edag/host/types.ts)) | `O(log n)` |
 
-The interpreters hold every value as an EDAG expression and have no store
-that lasts across calls, so they have nowhere to keep a lookup table
-([store](../../../fjs/edag/todo/reference-map-store.md)). A map one of them
-has set a key in is the expression that set it, `map(key, value)[1]`, down
-to the built-in.
+The interpreters hold a value as the host's own, so a map is the host's
+map ([`ref_map`](../../../fjs/types/ref_map/module.f.js)). Written out, a
+map one of them has set a key in is the expression that set it,
+`map(key, value)[1]`, down to the built-in.
 
 **A reference map is written as a reference map.** Whatever executor made
 it and however many keys it holds, a map written out is the built-in and

@@ -1,7 +1,6 @@
 /**
  * Fixtures written as evaluated EDAG, taken to the host values they stand
- * for: what lets a proof of the host stack run the cases the present
- * stack is proved with ([the issue](../../todo/host-values.md)). The
+ * for, so a proof states a value in the form it is written out in. The
  * other direction is [`toEdag`](../module.f.js).
  *
  * @module

@@ -54,6 +54,13 @@ export const proof = {
         assert(text.includes('Some(&[0x5b, 0x30, 0x5d])'))
         assert(text.includes('f64_any(0x8000000000000000)'))
     },
+    // A module that exports no default is expected as one whose default is
+    // `undefined`.
+    noDefault: () => {
+        /** @type {EdagValue} */
+        const named = ['{}', [[':', 'x', 1]]]
+        assertEq(assertOk(expectation('f.mjs')(ok(named))), of(['undefined']))
+    },
     // A value JSON cannot spell has a graph and no JSON text.
     noJsonForm: () => {
         for (const value of /** @type {readonly EdagValue[]} */ ([['undefined'], 1n, NaN, ['=>', 0, [], ['undefined']]])) {

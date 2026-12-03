@@ -3,16 +3,17 @@
  *
  * @import { BindingId, Block, Function as FastFunction, Loop, Statement, Value } from '../../../js/ast/types.ts'
  * @import { Exp } from '../../types.ts'
- * @import { Runtime } from '../../value/types.ts'
+ * @import { Object as Runtime } from '../../host/types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { fromFast } from '../module.f.js'
 import { liftReturns } from '../../../js/ast/returns/module.f.js'
 import { identityAnalysis } from '../../analysis/module.f.js'
-import { memo } from '../../memo/module.f.js'
+import { memo } from '../../host/memo/module.f.js'
+import { described } from '../../host/operations/module.f.js'
 import { toFast } from '../../to_fast/module.f.js'
-import { toData } from '../../value/to_unknown/module.f.js'
+import { toData } from '../../host/module.f.js'
 import { _id as id, _ref as ref, _result as result, _target as target, _body as body, _calledFunction as calledFunction, _collectingMemo as collectingMemo, _collectedMemo as collectedMemo } from '../proof.f.js'
 
 /** Its result is the binding `first`. @type {(value: Value, parameters?: readonly BindingId[], first?: number) => FastFunction} */
@@ -44,10 +45,10 @@ export const evaluate = (graph, runtime) => assertOk(toData(assertOk(memo(assert
 export const failure = (graph, runtime) => assertError(memo(assertOk(identityAnalysis(graph)))({ args: [], runtime }))
 
 /** A pure represented lookup provider, with no argument-stage call. @type {(value: Exp) => Runtime} */
-export const runtimeReturning = value => ['{}', [[':', 'dot', ['=>', 2, [], value]]]]
+export const runtimeReturning = value => ({ dot: described(['=>', 2, [], value]) })
 
 /** @type {Runtime} */
-export const throwingRuntime = ['{}', [[':', 'dot', ['=>', 2, [], ['throw', 'lookup']]]]]
+export const throwingRuntime = { dot: described(['=>', 2, [], ['throw', 'lookup']]) }
 
 /** Flat analysis avoids recursively comparing redundant expanded DAGs. @type {(graph: Exp) => unknown} */
 export const flat = graph => {
@@ -142,7 +143,7 @@ export const proof = /** @type {const} */ ({
             const shadowed = /** @type {Value} */ (['object', [[':', 'toString', undefined]]])
             assertEq(evaluate(calledFunction(requiredFunction(['.', shadowed, 'toString', ['|?.()', [escape()]]])), runtime), undefined)
         }
-        for (const runtime of /** @type {readonly (Runtime | undefined)[]} */ ([undefined, ['{}', []], runtimeReturning(['undefined'])])) {
+        for (const runtime of /** @type {readonly (Runtime | undefined)[]} */ ([undefined, {}, runtimeReturning(['undefined'])])) {
             assertEq(evaluate(calledFunction(requiredFunction(['.', 'abc', 'startsWith', ['|?.()', [escape()]]])), runtime), undefined)
             assertEq(evaluate(calledFunction(requiredFunction(['.', 'abc', 'startsWith', ['|()', [escape()]]])), runtime), 7)
         }

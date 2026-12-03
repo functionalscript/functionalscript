@@ -5,8 +5,8 @@
  */
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../../asserts/module.f.js'
 import { checked, identityAnalysis } from '../../../analysis/module.f.js'
-import { memo } from '../../../memo/module.f.js'
-import { toData } from '../../../value/to_unknown/module.f.js'
+import { memo } from '../../../host/memo/module.f.js'
+import { toData } from '../../../host/module.f.js'
 import { toFast } from '../../../to_fast/module.f.js'
 import { fromFast } from '../../module.f.js'
 import { rootLoopOf } from '../module.f.js'

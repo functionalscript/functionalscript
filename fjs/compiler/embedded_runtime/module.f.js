@@ -6,11 +6,11 @@
  * @module
  *
  * @import { Exp } from '../../edag/types.ts'
- * @import { Runtime } from '../../edag/value/types.ts'
+ * @import { Object as HostObject } from '../../edag/host/types.ts'
  */
 
-import { vm } from '../../edag/amnesia/module.f.js'
-import { read } from '../../edag/value/property/module.f.js'
+import { vm } from '../../edag/host/amnesia/module.f.js'
+import { read } from '../../edag/host/property/module.f.js'
 import { pureOk } from '../../effects/module.f.js'
 import graph from '../../js/runtime/gen.edag.js'
 import { unwrap } from '../../types/result/module.f.js'
@@ -18,4 +18,4 @@ import { unwrap } from '../../types/result/module.f.js'
 const exports = vm({ frame: [], args: [] })(/** @type {Exp} */ (/** @type {unknown} */ (graph)))
 
 /** The runtime loader for the shipped CLI and the in-memory compiler. */
-export const runtime = pureOk(/** @type {Runtime} */ (unwrap(read(exports, 'runtime'))))
+export const runtime = pureOk(/** @type {HostObject} */ (unwrap(read(exports, 'runtime'))))

@@ -1,8 +1,6 @@
 /**
- * Execution, ordered failures and optional chains over host values: the
- * cases of [`../../amnesia/proof.f.js`](../../amnesia/proof.f.js), which
- * Amnesia over evaluated EDAG is proved with, their fixtures taken to host
- * values. Amnesia recomputes shared code while retaining the identity of
+ * Execution, ordered failures and optional chains over host values, the
+ * fixtures written as evaluated EDAG and taken to host values. Amnesia recomputes shared code while retaining the identity of
  * captured, passed and explicitly established values. Nothing here
  * validates the input graph.
  *

@@ -10,7 +10,7 @@
 
 import { parseFromTokens } from './module.f.js'
 import { _evaluate, expectRefused, stringifyModule, tokenizeString } from './proof.f.js'
-import { read } from '../../edag/value/property/module.f.js'
+import { read } from '../../edag/host/property/module.f.js'
 import { ok } from '../../types/result/module.f.js'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 
@@ -32,7 +32,7 @@ export const proof = {
             const pair = make(42);
             export default [even(4), odd(4), pair[0]()[0], pair[0]()[1] === pair[1], pair[1]() === pair[0]]`
         const module = assertOk(parseFromTokens(tokenizeString(source)))
-        assertStructurallySame(assertOk(read(ok(_evaluate(module)), 'default')), ['[]', [true, false, 42, true, true]])
+        assertStructurallySame(assertOk(read(ok(_evaluate(module)), 'default')), [true, false, 42, true, true])
         expectRefused('const a=()=>b; const b=()=>1; export default a', 'const not found', 13)
         expectRefused('export default () => { const a=()=>b; const b=()=>1; return a }', 'const not found', 36)
     },

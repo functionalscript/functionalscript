@@ -1,6 +1,6 @@
 /**
- * The operators on host primitives are the EDAG value operators, with the
- * host's `undefined` as an operand and as the payload of a failure.
+ * The operators on host primitives, with the host's `undefined` as an
+ * operand and as the payload of a failure.
  *
  * @import { Primitive } from '../types.ts'
  */
@@ -28,6 +28,12 @@ export const proof = /** @type {const} */ ({
         same(assertOk(unary.BigInt(true)), 1n)
         same(assertError(unary.BigInt(undefined)), undefined)
         same(assertError(unary.BigInt(1.5)), undefined)
+        same(assertOk(unary.BigInt(3n)), 3n)
+        same(assertOk(unary.BigInt(false)), 0n)
+        same(assertOk(unary.BigInt(4)), 4n)
+        same(assertOk(unary.BigInt(' 0x10 ')), 16n)
+        same(assertError(unary.BigInt('1.5')), undefined)
+        same(assertError(unary.BigInt(null)), undefined)
     },
     binary: () => {
         same(assertOk(binary['+'](1, 2)), 3)
@@ -49,6 +55,14 @@ export const proof = /** @type {const} */ ({
         same(assertOk(binary['<<'](1, 33)), 2)
         same(assertOk(binary['>>'](-8, 1)), -4)
         same(assertOk(binary['>>>'](-1, 0)), 0xffff_ffff)
+        same(assertOk(binary['-'](5n, 2n)), 3n)
+        same(assertOk(binary['*'](3, 4)), 12)
+        same(assertOk(binary['&'](6n, 3n)), 2n)
+        same(assertOk(binary['|'](6, 3)), 7)
+        same(assertOk(binary['^'](6n, 3n)), 5n)
+        same(assertOk(binary['<<'](1n, 4n)), 16n)
+        same(assertOk(binary['<<'](16n, -2n)), 4n)
+        same(assertOk(binary['>>'](16n, 2n)), 4n)
         // an operator's own failure carries the host's `undefined`
         same(assertError(binary['+'](1, 1n)), undefined)
         same(assertError(binary['-'](1n, undefined)), undefined)

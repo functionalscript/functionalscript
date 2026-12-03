@@ -3,8 +3,8 @@
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { identityAnalysis } from '../../../edag/analysis/module.f.js'
 import { fromFast } from '../../../edag/from_fast/module.f.js'
-import { memo } from '../../../edag/memo/module.f.js'
-import { toData } from '../../../edag/value/to_unknown/module.f.js'
+import { memo } from '../../../edag/host/memo/module.f.js'
+import { toData } from '../../../edag/host/module.f.js'
 import { _invocationTransition, _isSelf, _restArguments, _restTransition } from './module.f.js'
 import { collisions } from '../unique/module.f.js'
 
@@ -21,7 +21,7 @@ const loopOver = transition => ({ statements: [['loop', { target, parameters: [f
             { statements: [], exit: ['break', target, [['array', [['ref', first], ['ref', second]]]]] }]],
         exit: ['continue', target, [['ref', first], ['ref', second]]] } }]], exit: ['yield', [['ref', result]]] })
 
-/** @type {(transition: Block) => import('../../../edag/value/control/types.ts').ValueResult} */
+/** @type {(transition: Block) => import('../../../edag/host/call/types.ts').ValueResult} */
 const runTransition = transition => memo(assertOk(identityAnalysis(fromFast(loopOver(transition)))))({ args: [] })
 
 export const proof = /** @type {const} */ ({
