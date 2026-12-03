@@ -74,7 +74,7 @@
 
 import { assertNotNullish } from '../../asserts/module.f.js'
 import { any } from '../l0/module.f.js'
-import { terms } from '../module.f.js'
+import { collect, freshName } from '../module.f.js'
 
 /** @type {_Env} */
 const top = { locals: [], labels: [] }
@@ -150,10 +150,7 @@ const siteOf = (widens, t) => {
  *
  * @type {(t: Term) => readonly string[]}
  */
-const labelsOf = t => {
-    const own = t[0] === 'block' || t[0] === 'loop' || t[0] === 'br' ? [t[1]] : []
-    return [...own, ...terms(t).flatMap(labelsOf)]
-}
+const labelsOf = collect(t => t[0] === 'block' || t[0] === 'loop' || t[0] === 'br' ? [t[1]] : [])
 
 /**
  * A label for a widen `block` that is not already open in the function, not
@@ -162,11 +159,7 @@ const labelsOf = t => {
  *
  * @type {(taken: readonly string[]) => string}
  */
-const freshWiden = taken => {
-    /** @type {(n: string) => string} */
-    const next = n => taken.includes(n) ? next(`${n}_`) : n
-    return next('W')
-}
+const freshWiden = taken => freshName(x => !taken.includes(x), k => `W${'_'.repeat(k)}`, 0)[0]
 
 /**
  * A value as `get` would answer it: full `any`. A `block` of full `any` is
@@ -205,13 +198,10 @@ const movable = widens => values => values.filter(x => {
 const escape = k => k.replaceAll('\\', '\\\\').replaceAll('.', '\\.').replaceAll('/', '\\/')
 
 /** The names that a term binds. @type {(t: Term) => readonly string[]} */
-const binders = t => {
-    const own = t[0] === 'let' ? [t[1]]
-        : t[0] === 'loop' ? t[2].map(([k]) => k)
-        : t[0] === 'match' ? t[2].flatMap(([, binder]) => binder === null ? [] : [binder])
-        : []
-    return [...own, ...terms(t).flatMap(binders)]
-}
+const binders = collect(t => t[0] === 'let' ? [t[1]]
+    : t[0] === 'loop' ? t[2].map(([k]) => k)
+    : t[0] === 'match' ? t[2].flatMap(([, binder]) => binder === null ? [] : [binder])
+    : [])
 
 /** The keys of an object. @type {(site: _Site) => readonly string[]} */
 const keysOf = site => site.map(([k]) => k)
