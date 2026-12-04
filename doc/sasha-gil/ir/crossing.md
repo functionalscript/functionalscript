@@ -119,10 +119,11 @@ string could raise the shared `most` again.
 The owner chose **A** (2026-11-28): a new `linkCrossing` in
 `fjs/ir/from_fast/link/module.f.js`, after `linkString`, as `linkAny` and
 `linkString` are. It rewrites each call of an import listed below into a
-call of a wrapper that it adds to the program, `cross.push`, `cross.find`
-and so on. It covers hand-written IR too, and the lowering stays unaware
-of the heap. **B** (wrap in the lowering from FAST) is rejected: it
-misses hand-written IR.
+call of a wrapper that it adds to the program, `cross.Containers.push`,
+`cross.Containers.find` and so on, named with the interface so two
+interfaces' functions of one name never share one. It covers hand-written
+IR too, and the lowering stays unaware of the heap. **B** (wrap in the
+lowering from FAST) is rejected: it misses hand-written IR.
 
 ### What crosses: every place a value goes into NaNVM
 

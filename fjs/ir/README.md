@@ -1073,10 +1073,11 @@ never reaches NaNVM, which holds no reference into the IR heap
 after the Heap is linked and before the inline pass.
 
 - **A wrapper for each import that takes a string.** Each call of such an
-  import becomes a call of a `cross.<name>` wrapper, hinted `always`. An
-  owned argument that is an IR string is copied into a NaNVM string by
-  `Units.make_string`, and the IR reference is left for the lifetime pass
-  to drop; a borrowed one is copied for the call alone.
+  import becomes a call of a `cross.<interface>.<name>` wrapper, as
+  `cross.Containers.push`, hinted `always`. An owned argument that is an
+  IR string is copied into a NaNVM string by `Units.make_string`, and the
+  IR reference is left for the lifetime pass to drop; a borrowed one is
+  copied for the call alone.
 - **A result that leaves the IR is copied too.** An export whose result
   can hold a string moves its body to `cross.body.<name>` and becomes a
   wrapper over it; a function read as a `code` value gets a
