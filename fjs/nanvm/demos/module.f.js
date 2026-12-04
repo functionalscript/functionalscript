@@ -223,9 +223,10 @@ const compileSample = runtime => {
  *
  * @type {(places: readonly (Place | FunctionPlace)[]) => Effect<_CompileOp, void, IoChannel>}
  */
-export const generate = places => step(
-    step(linkedRuntime(), runtime => forEachStep(pureOk(places), compileSample(runtime))),
-    () => writeFiles([[modulesPath, modules(places)], [buildScriptPath, buildScript(places)]]))
+export const generate = places => {
+    const compiled = step(linkedRuntime(), runtime => forEachStep(pureOk(places), compileSample(runtime)))
+    return step(compiled, () => writeFiles([[modulesPath, modules(places)], [buildScriptPath, buildScript(places)]]))
+}
 
 /** @type {NodeProgram} */
 export const main = _options => exitStep(generate(samples))
