@@ -715,6 +715,11 @@ export const proof = {
             imports: [...withAny.imports, ['body', { abi: 'test:body', types: [], functions: [['text', { params: [own('s', string)], result: f64 }]] }]],
             functions: [...withAny.functions, ['viaText', fn([own('s', string)], f64, s => call('body', 'text', [s]))]],
         })), 'cross.body.text names two crossing wrappers')
+        // A function of the program named as the linked Heap's `check`, with no Heap linked: refused.
+        assertEq(assertError(linkCrossing({
+            ...withAny,
+            functions: [...withAny.functions, ['heap.check', fn([['b', u(64)]], u(64), b => b)]],
+        })), 'heap.check is a function of the program, but no Heap is linked')
         // Nothing to wrap leaves the program alone.
         const { constants: _dropped, ...noConst } = withAny
         assertStructurallySame(assertOk(linkCrossing({

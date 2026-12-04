@@ -563,15 +563,21 @@ const at = (entries, k) => {
  * `code` whose result can hold a string points at a materialized result
  * wrapper; each exported function whose result can hold a string is such a
  * wrapper over its moved body. A program whose own name collides with a
- * wrapper's is refused, as `linkAny` refuses one. Memory and Units are
- * imported where a wrapper needs them.
+ * wrapper's is refused, as `linkAny` refuses one, and so is one that
+ * defines `heap.check` without the rest of a linked Heap. Memory and Units
+ * are imported where a wrapper needs them.
  *
  * @type {(program: Module) => Result<Module, string>}
  */
 export const linkCrossing = program => {
     if (definedBy(program) !== 'Any') { return error('the program does not define Any') }
-    // a copy reads an IR string through the linked Heap's `check` where a Heap is linked
-    const checked = program.functions.some(([k]) => k === linkedHeapName('check'))
+    // a copy reads an IR string through the linked Heap's `check` where a Heap is linked: `linkHeap` always keeps
+    // `check` and the host names, so `heap.check` with no host names is the program's own, refused
+    const has = (/** @type {string} */ name) => program.functions.some(([k]) => k === name)
+    const checked = has(linkedHeapName('check'))
+    if (checked && !linkedHeapHostNames.every(has)) {
+        return error(`${linkedHeapName('check')} is a function of the program, but no Heap is linked`)
+    }
     /** @type {(t: Term) => readonly string[]} */
     const callKeys = collect(t => t[0] === 'call' ? [`${t[1]}.${t[2]}`] : [])
     const constantsOf = program.constants ?? []

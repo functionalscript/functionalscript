@@ -369,6 +369,27 @@ export const proof = {
         assert(traps(() => heap.check(large)))
         assertEq(heap.live(), 1)
     },
+    // A box into the state page or the meta page names no block, even where their words read as a live block's
+    // header in a page of class 0 with room past it.
+    metadata: () => {
+        const { raw: heap, memory } = load(0x1_0000, true)
+        const first = Number(heap.alloc(7, 8)) & ~0xFFFF
+        const view = new DataView(memory.buffer)
+        for (const page of [first - 0x2_0000, first - 0x1_0000]) {
+            const at = page + 0x40
+            const end = view.getUint32(page + 4, true)
+            const cls = view.getUint32(page + 0xC, true)
+            const head = view.getBigUint64(at, true)
+            view.setUint32(page + 4, 0xFFFF_0000, true)
+            view.setUint32(page + 0xC, 0, true)
+            view.setBigUint64(at, 1n, true)
+            assert(traps(() => heap.check(BigInt(at + 8))), page)
+            view.setUint32(page + 4, end, true)
+            view.setUint32(page + 0xC, cls, true)
+            view.setBigUint64(at, head, true)
+        }
+        assertEq(heap.live(), 1)
+    },
     // A block retires at its last tag: its 65,536th free leaves it out of its page's free list for good.
     retired: () => {
         const { raw: heap } = load(0x1_0000, true)

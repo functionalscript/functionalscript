@@ -1109,9 +1109,10 @@ const pagedLiveAt = field(state, 0x18n)
 /**
  * `body` of the address `p` that box `b` names and its header's address
  * `at`, in the debug paged heap, where a block starts there and its
- * header's tag, bits 48 to 63, is the box's, bits 32 to 47: a slot of a
- * class's page below the next slot that no block has had, or a large
- * block's run's first. Elsewhere a misuse.
+ * header's tag, bits 48 to 63, is the box's, bits 32 to 47: in a page
+ * above the state and meta pages, a slot of a class's page below the next
+ * slot that no block has had, or a large block's run's first. Elsewhere a
+ * misuse.
  *
  * @type {(b: Term, body: (p: Term, at: Term) => Term) => Term}
  */
@@ -1119,6 +1120,8 @@ const taggedBlock = (b, body) => let_('p', addressOf(b), p =>
     if_(lt(p, n(pageHeader + 8n)), notBlock,
         let_('at', sub(p, n(8n)), at =>
             let_('page', and(p, n(0xFFFF_0000n)), page =>
+                // the state page and the meta page hold no block, nor does the memory below them
+                if_(lt(page, add(state, n(0x2_0000n))), notBlock,
                 let_('cls', memoryOf('load32', [field(page, 0xCn)]), c =>
                     let_('starts', if_(lt(c, n(40n)),
                         let_('slot', add(call('self', 'class_size', [c]), n(8n)), slot =>
@@ -1130,7 +1133,7 @@ const taggedBlock = (b, body) => let_('p', addressOf(b), p =>
                         if_(eq(c, n(largeClass)), eq(at, field(page, pageHeader)), false_)), starts =>
                         if_(starts,
                             if_(eq(memoryOf('load16', [or(at, n(6n))]), and(shr(b, n(32n)), n(0xFFFFn))), body(p, at), misuse('a stale reference')),
-                            notBlock)))))))
+                            notBlock))))))))
 
 /** One live block more or less in the debug paged heap, then `then`. @type {(more: boolean, then: Term) => Term} */
 const lived = (more, then) => let_('live', memoryOf('load32', [pagedLiveAt]), live =>
