@@ -89,20 +89,22 @@ const grow = (pages, most, k) => pages + k <= most ? pages : null
 /**
  * The paged heap that `init` makes in a memory of `pages` pages, which the
  * host lets grow to `most`, or `null` where the memory cannot grow by two
- * pages before the last; with `tagged`, the debug paged heap (H4d).
+ * pages before the last (the state and meta pages); with `tagged`, the
+ * debug paged heap (H4d), whose third page is its page map.
  *
  * @type {(pages: number, most: number, tagged?: boolean) => Paged | null}
  */
 export const start = (pages, most, tagged = false) => {
-    const g = grow(pages, most, 2)
-    if (g === null || g + 2 > lastPage) { return null }
+    const own = tagged ? 3 : 2
+    const g = grow(pages, most, own)
+    if (g === null || g + own > lastPage) { return null }
     const state = g * page
     return {
-        pages: pages + 2,
+        pages: pages + own,
         most,
         state,
-        bump: state + 2 * page,
-        end: state + 2 * page,
+        bump: state + own * page,
+        end: state + own * page,
         current: 0,
         first: 0,
         runs: [],
