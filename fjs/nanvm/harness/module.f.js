@@ -26,6 +26,7 @@
  * @import { _CompileOp } from '../../compiler/types.ts'
  * @import { Object as HostObject } from '../../edag/host/types.ts'
  * @import { Result } from '../../types/result/types.ts'
+ * @import { Exp } from '../../edag/types.ts'
  */
 
 import { compileFile, noRuntime } from '../../compiler/module.f.js'
@@ -41,7 +42,8 @@ import { stringLiteral } from '../../media/rust/module.f.js'
 import { constSlice, generatedHeader } from '../../media/rust/item/module.f.js'
 import { corpus, fixturesDirectory as corpusFixturesDirectory } from '../corpus/module.f.js'
 import { expectation } from '../expected/module.f.js'
-import { load as loadRuntime } from '../runtime/module.f.js'
+import { linked as linkedRuntime, load as loadRuntime } from '../runtime/module.f.js'
+import { toRustOver } from '../../compiler/rust/runtime/module.f.js'
 
 export const fixturesDirectory = corpusFixturesDirectory
 
@@ -139,12 +141,13 @@ export const expectedModules = names => unwrap(expectedText(names))
  *
  * @type {() => Effect<_CompileOp, void, IoChannel>}
  */
-export const generateFixtures = () => step(fixtures(), names => {
+export const generateFixtures = () => step(fixtures(), names => step(linkedRuntime(), runtime => {
+    const compile = compileFile(noRuntime, true, runtime)
     const compiled = forEachStep(
         pureOk(names),
-        name => compileFile(noRuntime, true)(`${fixturesDirectory}/${name}`, `${directory}/${rustName(name)}.rs`))
+        name => compile(`${fixturesDirectory}/${name}`, `${directory}/${rustName(name)}.rs`))
     return step(compiled, () => writeFiles([[modulesPath, modules(names.map(rustName))]]))
-})
+}))
 
 /** Where the corpus fixtures are with their expectations: one `.rs` each, a `gen.` name `gen:clean` empties. */
 export const expectedDirectory = 'nanvm/harness/gen.expected'
@@ -159,14 +162,14 @@ export const expectedModulesPath = `${expectedDirectory}/mod.rs`
  * spelling for. A fixture whose initialization throws has an expectation
  * too, that it throws.
  *
- * @type {(runtime: HostObject) => (name: string) => Effect<_CompileOp, void, IoChannel>}
+ * @type {(runtime: HostObject, write: (root: Exp) => Result<string, string>) => (name: string) => Effect<_CompileOp, void, IoChannel>}
  */
-const writeExpectation = runtime => name => {
+const writeExpectation = (runtime, write) => name => {
     const path = `${fixturesDirectory}/${name}`
     return resultStep(resolve(path), linked => resultStep(
         interpret(pureOk(runtime))(path),
         result => {
-            const text = linked[0] === 'ok' ? expectation(name, linked[1])(result) : error(`${name}: ${linked[1].message}`)
+            const text = linked[0] === 'ok' ? expectation(name, linked[1], write)(result) : error(`${name}: ${linked[1].message}`)
             return text[0] === 'ok'
                 ? writeUtf8File(`${expectedDirectory}/${rustName(name)}.rs`, text[1])
                 : pureError(ioError({ message: text[1] }))
@@ -196,7 +199,8 @@ export const generateExpected = () => {
     const selected = history(mapStep(fixtures(), corpus))
     const directoryReady = historyStep(selected, () => mkdir(expectedDirectory, { recursive: true }))
     const runtimeReady = historyStep(directoryReady, () => loadRuntime())
-    const written = historyStep(runtimeReady, (runtime, _, names) => forEachStep(pureOk(names), writeExpectation(runtime)))
+    const written = historyStep(runtimeReady, (runtime, _, names) => step(linkedRuntime(), graph =>
+        forEachStep(pureOk(names), writeExpectation(runtime, toRustOver(graph)))))
     return step(written, ([, , , names]) => {
         const text = expectedText(names.map(rustName))
         return text[0] === 'ok'

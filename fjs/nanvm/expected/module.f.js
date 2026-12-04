@@ -111,9 +111,9 @@ const defaultOf = module => {
  * The program of a fixture's graph and a value, as `{ actual, expected }`,
  * the value's functions given bodies of their own.
  *
- * @type {(root: Exp, value: EdagValue) => Result<string, string>}
+ * @type {(write: (root: Exp) => Result<string, string>, root: Exp, value: EdagValue) => Result<string, string>}
  */
-const graph = (root, value) => toRust(['{}', [[':', 'actual', root], [':', 'expected', ownBodies(value)]]])
+const graph = (write, root, value) => write(['{}', [[':', 'actual', root], [':', 'expected', ownBodies(value)]]])
 
 /** Replace the first line of a printed module with the expectation's header. @type {(fixture: string) => (text: string) => string} */
 const withHeader = fixture => text => [header(fixture), ...text.split('\n').slice(1)].join('\n')
@@ -126,14 +126,18 @@ const withHeader = fixture => text => [header(fixture), ...text.split('\n').slic
  * `thrown` an initialization failure carries and a parse or loader failure
  * does not.
  *
- * @type {(fixture: string, root: Exp) => (interpreted: Result<EdagValue, SourceError>) => Result<string, string>}
+ * `write` is the writer of the program: `toRust`, under which the program
+ * reads the runtime it is given, or one over a runtime the program carries
+ * (`toRustOver` in [`../../compiler/rust/runtime`](../../compiler/rust/runtime/module.f.js)).
+ *
+ * @type {(fixture: string, root: Exp, write?: (root: Exp) => Result<string, string>) => (interpreted: Result<EdagValue, SourceError>) => Result<string, string>}
  */
-export const expectation = (fixture, root) => interpreted => {
+export const expectation = (fixture, root, write = toRust) => interpreted => {
     const throws = interpreted[0] === 'error'
     if (throws && !hasEntry(interpreted[1], 'thrown')) { return error(`${fixture}: ${interpreted[1].message}`) }
     /** @type {EdagValue} */
     const value = throws ? ['undefined'] : defaultOf(interpreted[1])
-    const printed = graph(root, value)
+    const printed = graph(write, root, value)
     return printed[0] === 'error'
         ? error(`${fixture}: ${printed[1]}`)
         : ok([withHeader(fixture)(printed[1]).trimEnd(), '', throws ? none : jsonConstant(jsonText(value)), throwsConstant(throws), ''].join('\n'))

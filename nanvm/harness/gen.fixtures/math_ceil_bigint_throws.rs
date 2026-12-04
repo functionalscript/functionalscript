@@ -2,16 +2,30 @@
 
 use nanvm_lib::vm::unstable::static_read;
 use nanvm_lib::vm::{
-    Any, BigInt, IVm, PooledBigInt, StaticBigInt, StaticString, String, ToAny, ToArray, ToObject,
-    ascii,
+    Any, Array, BigInt, IStaticFunction, PooledBigInt, StaticBigInt, StaticString, String, ToAny,
+    ToArray, ToObject, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("static").in_pool(&LITERAL_POOL);
+    static LITERAL_1: StaticString = ascii("Math.ceil").in_pool(&LITERAL_POOL);
+    let runtime: Result<Any<A>, Any<A>> = {
+        Ok([(String::from_static(&LITERAL_0), {
+            let _b2: Any<A> = {
+                let _b0: Any<A> = A::static_function(|_self, _args| Any::entry(_args.argument(0), _args.argument(1)), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}")).to_any();
+                let _b491: Any<A> = A::static_function(|_self, _args| Any::has_entry(_args.argument(0), _args.argument(1)).map(|v| v.to_any()), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}")).to_any();
+                _b0.clone()
+            };
+            let _b4: Any<A> = [(String::from_static(&LITERAL_1), A::static_function(|_self, _args| _args.argument(0).to_number().map(|v| v.ceil().to_any()), 1, Array::default(), Some("function ceil() { [native code] }")).to_any())].to_object().to_any();
+            A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone(), _args.argument(0)].to_array().to_any()) }, 1, [_b2.clone(), _b4.clone()].to_array(), Some("($2)=>$0($1,$2)")).to_any()
+        })].to_object().to_any())
+    };
+    let runtime: Any<A> = runtime?;
+    static LITERAL_2: StaticString = ascii("default").in_pool(&LITERAL_POOL);
+    static LITERAL_3: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
     let _b0: Any<A> = (static_read(&runtime, "Math.ceil"))?;
-    Ok([(String::from_static(&LITERAL_0), (Any::call(_b0.clone(), [BigInt::from_pooled_static(&LITERAL_1).to_any()].to_array().to_any()))?)].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_2), (Any::call(_b0.clone(), [BigInt::from_pooled_static(&LITERAL_3).to_any()].to_array().to_any()))?)].to_object().to_any())
 }

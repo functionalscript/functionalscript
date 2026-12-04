@@ -7,9 +7,13 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     static LITERAL_POOL: u8 = 0;
     static LITERAL_0: StaticString = ascii("Boolean").in_pool(&LITERAL_POOL);
+    let runtime: Result<Any<A>, Any<A>> = {
+        Ok([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { <&Any<A> as core::ops::Not>::not(&(<&Any<A> as core::ops::Not>::not(&_args.argument(0)))?) }, 1, Array::default(), Some("($0)=>!!$0")).to_any())].to_object().to_any())
+    };
+    let runtime: Any<A> = runtime?;
     static LITERAL_1: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
     static LITERAL_2: StaticString = ascii("unreached Boolean operand").in_pool(&LITERAL_POOL);
     static LITERAL_3: StaticString = ascii("default").in_pool(&LITERAL_POOL);

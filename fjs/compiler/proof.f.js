@@ -9,7 +9,7 @@
  */
 
 import { exitCode, readUtf8File, nodeCommands } from '../effects/node/module.f.js'
-import { runtime as embeddedRuntime } from './embedded_runtime/module.f.js'
+import { runtime as embeddedRuntime, runtimeGraph } from './embedded_runtime/module.f.js'
 import { compileWithRuntime, compileFile, packageRuntime, outputText, noRuntime, runtimeSource, _compileMarked, _stringifyTree } from './module.f.js'
 import { transpile } from './transpiler/module.f.js'
 import { parse } from './source/module.f.js'
@@ -33,7 +33,7 @@ import { assert, assertEq, assertError, assertOk, assertNotNullish, assertStruct
 import { _writtenProgram, demo, outputs } from './demo.f.js'
 import { compiled, compiledProgram, runtime as compiledRuntime } from './compiled/module.f.js'
 import { disagreement } from '../js/marked/module.f.js'
-import { textOfResult } from '../text/marked/module.f.js'
+import { textOfResult, toText } from '../text/marked/module.f.js'
 import { examples } from './examples/module.f.js'
 import { htmlToString } from '../media/html/module.f.js'
 import { encodeQuery } from '../website/demo/sharing/module.f.js'
@@ -391,6 +391,25 @@ export const proof = {
         assertEq(exitCode(codeCode), 0, codeState.stderr)
         const [jsonState, jsonCode] = virtualAt({ 'input.json': [utf8('1')] })(compile(nodeProgramOptions(['input.json', 'output.data.js'])))
         assertEq(exitCode(jsonCode), 0, jsonState.stderr)
+    },
+    // A `.rs` output carries the runtime it is compiled over, pruned to what
+    // the module uses, where the command is given the runtime's graph; the
+    // marked output is the same text. Without the graph the module reads
+    // the runtime it is handed.
+    rustCarriesItsRuntime: () => {
+        const root = { 'input.f.js': [utf8('export default s => Object.is(s, 1);')] }
+        const carrying = compileWithRuntime(embeddedRuntime, runtimeGraph)
+        const [state, code] = virtualAt(root)(carrying(nodeProgramOptions(['input.f.js', 'output.rs'])))
+        assertEq(exitCode(code), 0, state.stderr)
+        const rust = readOutput(state.root, 'output.rs')
+        assert(rust.includes('(_runtime: Any<A>)') && rust.includes('    let runtime: Any<A> = runtime?;\n') && rust.includes('"function is() { [native code] }"'))
+        assert(!rust.includes('Math.fround'))
+        const [, marked] = virtualAt(root)(_compileMarked(embeddedRuntime, false, runtimeGraph)('input.f.js', 'output.rs'))
+        assertEq(toText(assertOk(assertOk(marked))), rust)
+        const [alone, aloneCode] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.rs'])))
+        assertEq(exitCode(aloneCode), 0, alone.stderr)
+        const read = readOutput(alone.root, 'output.rs')
+        assert(read.includes('(runtime: Any<A>)') && !read.includes('let runtime'))
     },
     packageRuntime: () => {
         const root = /** @type {const} */ ({ 'input.f.js': [utf8('export default 1;')] })

@@ -18,9 +18,10 @@
  * @import { ReadWhole, ResolveFileModule } from '../../effects/node/types.ts'
  * @import { _CompileOp } from '../../compiler/types.ts'
  * @import { Object as HostObject } from '../../edag/host/types.ts'
+ * @import { Exp } from '../../edag/types.ts'
  */
 
-import { ioError, pureError, pureOk, resultStep } from '../../effects/module.f.js'
+import { ioError, pureError, pureOk, resultStep, step } from '../../effects/module.f.js'
 import { writeFiles } from '../../effects/node/module.f.js'
 import { runtimeSource } from '../../compiler/module.f.js'
 import { runtimeAt } from '../../compiler/transpiler/module.f.js'
@@ -59,6 +60,19 @@ const numericalNotice = `/*
 `
 
 /**
+ * The runtime module linked into one graph, from its source: what a
+ * generator of `.rs` modules hands the compiler for each to carry
+ * (`compileFile` in [`../../compiler`](../../compiler/module.f.js)). A
+ * source the linker refuses is the failure of whatever generator asked.
+ *
+ * @type {() => Effect<ReadWhole | ResolveFileModule, Exp, IoChannel>}
+ */
+export const linked = () => resultStep(resolve(source), result => {
+    const [kind, value] = result
+    return kind === 'ok' ? pureOk(value) : pureError(ioError({ message: `${source}: ${value.message}` }))
+})
+
+/**
  * The runtime linked into one graph and written as Rust and typed JavaScript
  * data. A resolved EDAG is a valid acyclic data graph by construction, so a
  * serializer refusal would violate the compiler's invariant. A source the
@@ -66,9 +80,7 @@ const numericalNotice = `/*
  *
  * @type {() => Effect<_CompileOp, void, IoChannel>}
  */
-export const generate = () => resultStep(resolve(source), result => {
-    const [kind, value] = result
-    if (kind === 'error') { return pureError(ioError({ message: `${source}: ${value.message}` })) }
+export const generate = () => step(linked(), value => {
     /** @type {(readonly [string, string])[]} */
     let files = []
     for (const path of [rustPath, nativeRustPath]) {

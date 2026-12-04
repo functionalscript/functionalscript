@@ -240,7 +240,7 @@ const reasonText = reason => reason.map(value => String(value)).join(': ')
  * Report an unsupported Rust module against the requested output.
  * @type {(generate: ReturnType<typeof generateWith>) => (root: Exp, native?: boolean) => Result<string, string>}
  */
-const report = generate => (root, native = false) => {
+export const report = generate => (root, native = false) => {
     const result = generate(root, native)
     return result[0] === 'ok'
         ? result
@@ -262,6 +262,12 @@ const toRustTagged = report(generateWith(taggedPrinter))
 export const toRust = report(generateResult)
 
 /**
+ * A tagged writer's text as marked runs, resolved at the module boundary.
+ * @type {(tagged: (root: Exp, native?: boolean) => Result<string, string>) => (root: Exp, native?: boolean) => Result<Marked, string>}
+ */
+export const marked = tagged => (root, native = false) => mapOk((/** @type {string} */ text) => withNames(unwrap(fromTagged(text))))(tagged(root, native))
+
+/**
  * {@link toRust} as marked text: the generated module's comment, keywords,
  * string and number literals and `true`/`false` carry their kinds, which the
  * printer says where it spells them, and every word left over is a name, an
@@ -270,4 +276,4 @@ export const toRust = report(generateResult)
  *
  * @type {(root: Exp, native?: boolean) => Result<Marked, string>}
  */
-export const toRustMarked = (root, native = false) => mapOk(text => withNames(unwrap(fromTagged(text))))(toRustTagged(root, native))
+export const toRustMarked = marked(toRustTagged)

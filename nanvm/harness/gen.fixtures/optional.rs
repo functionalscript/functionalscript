@@ -7,7 +7,11 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+    let runtime: Result<Any<A>, Any<A>> = {
+        Ok(Object::default().to_any())
+    };
+    let runtime: Any<A> = runtime?;
     static LITERAL_POOL: u8 = 0;
     static LITERAL_0: StaticString = ascii("default").in_pool(&LITERAL_POOL);
     static LITERAL_1: StaticString = ascii("a").in_pool(&LITERAL_POOL);
