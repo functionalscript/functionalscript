@@ -111,8 +111,8 @@ export const proof = {
     /** Boolean is a runtime body, including inside a captured function. */
     booleanRuntime: () => {
         assertStructurallySame(scoped(['Boolean', 0]), [
-            'static LITERAL_POOL: u8 = 0;',
-            'static LITERAL_0: StaticString = ascii("Boolean").in_pool(&LITERAL_POOL);',
+            
+            'static LITERAL_0: StaticString = ascii("Boolean");',
             '{ let (boolean_value, boolean_body) = (f64_any(0x0), (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) }',
         ])
         assertStructurallySame(printedWithout(['Boolean', 0]),
@@ -257,7 +257,7 @@ export const proof = {
             assertStructurallySame(scoped(empty), ["let _b2: Any<A> = A::static_function(|_self, _args| { '_loop2: loop { continue '_loop2; } }, 0, Array::default(), Some(\"()=>{L0:while(true){continue L0;}}\")).to_any();","Ok(_b2.clone())"])
             /** @type {Exp} */
             const minted = ['[]', [['arg', 0]]]
-            assertStructurallySame(scoped(loop(['.', minted, 0], call(['.', minted, 'length']))), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"length\").in_pool(&LITERAL_POOL);","let _b8: Any<A> = A::static_function(|_self, _args| {","    let _b397: Any<A> = _args.argument(0);","    let mut _b398: Any<A> = _b397.clone();","    let mut _b399: Any<A> = Nullish::Undefined.to_any();","    '_loop8: loop {","        let _b337: Any<A> = _b398.clone();","        let _b1: Any<A> = [_b337.clone()].to_array().to_any();","        if Any::<A>::to_boolean(&(Any::dot(_b1.clone(), f64_any(0x0)).end())?) {","            let _b400: Any<A> = (Any::dot(_b1.clone(), String::from_static(&LITERAL_0).to_any()).end())?;","            _b398 = _b400.clone();","            continue '_loop8;","        } else {","            let _b401: Any<A> = _b337.clone();","            _b399 = _b401.clone();","            break '_loop8;","        }","    }","    let _b356: Any<A> = _b399.clone();","    Ok(_b356.clone())","}, 1, Array::default(), Some(\"($0)=>{const $1=$0;let $2=$1;let $3=undefined;L0:while(true){const $4=$2;const $5=[$4];if($5[0]){const $6=$5.length;$2=$6;continue L0;}else{const $7=$4;$3=$7;break L0;}}const $8=$3;return $8;}\")).to_any();","Ok(_b8.clone())"])
+            assertStructurallySame(scoped(loop(['.', minted, 0], call(['.', minted, 'length']))), ["static LITERAL_0: StaticString = ascii(\"length\");","let _b8: Any<A> = A::static_function(|_self, _args| {","    let _b397: Any<A> = _args.argument(0);","    let mut _b398: Any<A> = _b397.clone();","    let mut _b399: Any<A> = Nullish::Undefined.to_any();","    '_loop8: loop {","        let _b337: Any<A> = _b398.clone();","        let _b1: Any<A> = [_b337.clone()].to_array().to_any();","        if Any::<A>::to_boolean(&(Any::dot(_b1.clone(), f64_any(0x0)).end())?) {","            let _b400: Any<A> = (Any::dot(_b1.clone(), String::from_static(&LITERAL_0).to_any()).end())?;","            _b398 = _b400.clone();","            continue '_loop8;","        } else {","            let _b401: Any<A> = _b337.clone();","            _b399 = _b401.clone();","            break '_loop8;","        }","    }","    let _b356: Any<A> = _b399.clone();","    Ok(_b356.clone())","}, 1, Array::default(), Some(\"($0)=>{const $1=$0;let $2=$1;let $3=undefined;L0:while(true){const $4=$2;const $5=[$4];if($5[0]){const $6=$5.length;$2=$6;continue L0;}else{const $7=$4;$3=$7;break L0;}}const $8=$3;return $8;}\")).to_any();","Ok(_b8.clone())"])
             /** @type {Exp} */
             const n = ['+', ['arg', 0], 1]
             assertStructurallySame(scoped(loop(['<', n, 10], call(n))).slice(2, 8), ["    '_loop7: while Any::<A>::to_boolean(&{","        let _b311: Any<A> = _b310.clone();","        (Any::lt((_b311.clone() + f64_any(0x3ff0000000000000))?, f64_any(0x4024000000000000)))?","    }) {","        let _b306: Any<A> = _b310.clone();","        let _b312: Any<A> = (_b306.clone() + f64_any(0x3ff0000000000000))?;"])
@@ -324,7 +324,7 @@ export const proof = {
         },
         primitives: () => {
             assertStructurallySame(usedBy(['[]', [null, true, 1, 'a', '\ud800', 2n, 2n ** 64n]]), {
-                vm: ['BigInt', 'Nullish', 'PooledBigInt', 'StaticBigInt', 'StaticString', 'String', 'ToAny', 'ToArray', 'ascii', 'utf16'],
+                vm: ['BigInt', 'Nullish', 'StaticBigInt', 'StaticString', 'String', 'ToAny', 'ToArray', 'ascii', 'utf16'],
                 unstable: ['f64_any'],
             })
         },
@@ -560,7 +560,7 @@ export const proof = {
         // the left operand does not decide the result.
         assertStructurallySame(
             scoped(['&&', false, ['/', 1n, 0n]]),
-            ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);","static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);","Any::logical_and(false.to_any(), || BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any())"])
+            ["static LITERAL_0: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };","static LITERAL_1: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] };","Any::logical_and(false.to_any(), || BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any())"])
         // Nested expressions propagate failure only inside their branch,
         // whether that branch returns an operation or a container.
         const nestedRegion = '(f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000))? * f64_any(0x4008000000000000)'
@@ -576,11 +576,11 @@ export const proof = {
             `Any::logical_and(false.to_any(), || ${arrayRegion})`)
         assertStructurallySame(
             scoped(['&&', false, ['[]', [['/', 1n, 0n]]]]),
-            ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);","static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);","Any::logical_and(false.to_any(), || Ok([(BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any())?].to_array().to_any()))"])
+            ["static LITERAL_0: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };","static LITERAL_1: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] };","Any::logical_and(false.to_any(), || Ok([(BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any())?].to_array().to_any()))"])
         // A `.` read is an operation too, and a container is a value.
         assertStructurallySame(
             scoped(['||', true, ['.', ['{}', []], 'a']]),
-            ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"a\").in_pool(&LITERAL_POOL);","Any::logical_or(true.to_any(), || Any::dot(Object::default().to_any(), String::from_static(&LITERAL_0).to_any()).end())"])
+            ["static LITERAL_0: StaticString = ascii(\"a\");","Any::logical_or(true.to_any(), || Any::dot(Object::default().to_any(), String::from_static(&LITERAL_0).to_any()).end())"])
         assertEq(
             printed(['||', true, ['[]', [['-', 1]]]]),
             "Any::logical_or(true.to_any(), || Ok([(<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)))?].to_array().to_any()))")
@@ -588,7 +588,7 @@ export const proof = {
         // another conditional nested inside that arm.
         assertStructurallySame(
             scoped(['?:', true, 1, ['/', 1n, 0n]]),
-            ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);","static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);","if Any::<A>::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any() }"])
+            ["static LITERAL_0: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };","static LITERAL_1: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] };","if Any::<A>::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() }"])
         // A throw is the selected arm's Err, or the scope's own Err.
         assertStructurallySame(
             scoped(['?:', true, 1, ['throw', 2]]),
@@ -749,7 +749,7 @@ export const proof = {
         operationRoot: () => {
             assertStructurallySame(
                 scoped(['.', ['{}', []], 'a']),
-                ['static LITERAL_POOL: u8 = 0;', 'static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);', 'Any::dot(Object::default().to_any(), String::from_static(&LITERAL_0).to_any()).end()'])
+                ['static LITERAL_0: StaticString = ascii("a");', 'Any::dot(Object::default().to_any(), String::from_static(&LITERAL_0).to_any()).end()'])
         },
         /**
          * Unshared values remain expressions, including nested containers
@@ -758,7 +758,7 @@ export const proof = {
         temporaries: () => {
             assertStructurallySame(
                 scoped(['[]', [['*', 1, 2], ['{}', [[':', 'k', ['[]', [1]]]]], ['[]', []], ['undefined'], null]]),
-                ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"k\").in_pool(&LITERAL_POOL);","Ok([(f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000))?, [(String::from_static(&LITERAL_0), [f64_any(0x3ff0000000000000)].to_array().to_any())].to_object().to_any(), Array::default().to_any(), Nullish::Undefined.to_any(), Nullish::Null.to_any()].to_array().to_any())"])
+                ["static LITERAL_0: StaticString = ascii(\"k\");","Ok([(f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000))?, [(String::from_static(&LITERAL_0), [f64_any(0x3ff0000000000000)].to_array().to_any())].to_object().to_any(), Array::default().to_any(), Nullish::Undefined.to_any(), Nullish::Null.to_any()].to_array().to_any())"])
         },
         /**
          * Nested operations propagate their failure with `?`; the root
@@ -768,7 +768,7 @@ export const proof = {
             assertStructurallySame(scoped(['*', 1, 2]), ['f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000)'])
             assertStructurallySame(scoped(['*', 1, ['*', 2, 3]]), ["f64_any(0x3ff0000000000000) * (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))?"])
             assertStructurallySame(scoped(['-', ['undefined']]), ["<Any<A> as core::ops::Neg>::neg(Nullish::Undefined.to_any())"])
-            assertStructurallySame(scoped(['.', ['.', ['{}', [[':', 'a', ['{}', []]]]], 'a'], 'b']), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"a\").in_pool(&LITERAL_POOL);","static LITERAL_1: StaticString = ascii(\"b\").in_pool(&LITERAL_POOL);","Any::dot((Any::dot([(String::from_static(&LITERAL_0), Object::default().to_any())].to_object().to_any(), String::from_static(&LITERAL_0).to_any()).end())?, String::from_static(&LITERAL_1).to_any()).end()"])
+            assertStructurallySame(scoped(['.', ['.', ['{}', [[':', 'a', ['{}', []]]]], 'a'], 'b']), ["static LITERAL_0: StaticString = ascii(\"a\");","static LITERAL_1: StaticString = ascii(\"b\");","Any::dot((Any::dot([(String::from_static(&LITERAL_0), Object::default().to_any())].to_object().to_any(), String::from_static(&LITERAL_0).to_any()).end())?, String::from_static(&LITERAL_1).to_any()).end()"])
             assertStructurallySame(scoped(['[]', [['()', ['args'], [1]]]]), ["let _b0: Any<A> = args.clone().to_any();","Ok([(Any::call(_b0.clone(), [f64_any(0x3ff0000000000000)].to_array().to_any()))?].to_array().to_any())"])
             // A literal root is `Ok` of the literal.
             assertStructurallySame(scoped(1), ['Ok(f64_any(0x3ff0000000000000))'])
@@ -792,7 +792,7 @@ export const proof = {
          * its discarded operands before producing its last value.
          */
         commaTemporary: () => {
-            assertStructurallySame(scoped(['.', [',', [['-', 1], ['{}', [[':', 'a', 1]]]]], 'a']), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"a\").in_pool(&LITERAL_POOL);","Any::dot({","    let _b152: Any<A> = (<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)))?;","    [(String::from_static(&LITERAL_0), f64_any(0x3ff0000000000000))].to_object().to_any()","}, String::from_static(&LITERAL_0).to_any()).end()"])
+            assertStructurallySame(scoped(['.', [',', [['-', 1], ['{}', [[':', 'a', 1]]]]], 'a']), ["static LITERAL_0: StaticString = ascii(\"a\");","Any::dot({","    let _b152: Any<A> = (<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)))?;","    [(String::from_static(&LITERAL_0), f64_any(0x3ff0000000000000))].to_object().to_any()","}, String::from_static(&LITERAL_0).to_any()).end()"])
         },
         sharedOnlyThroughLazyOperands: () => {
             /** @type {Exp} */
@@ -846,7 +846,7 @@ export const proof = {
         sharedLazyOperation: () => {
             /** @type {Exp} */
             const x = ['||', 1n, ['/', 1n, 0n]]
-            assertStructurallySame(scoped([',', [x, ['&&', true, x]]]), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);","static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);","let _b1: Any<A> = (Any::logical_or(BigInt::from_pooled_static(&LITERAL_0).to_any(), || BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any()))?;","Any::logical_and(true.to_any(), || Ok(_b1.clone()))"])
+            assertStructurallySame(scoped([',', [x, ['&&', true, x]]]), ["static LITERAL_0: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };","static LITERAL_1: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] };","let _b1: Any<A> = (Any::logical_or(BigInt::from_static(&LITERAL_0).to_any(), || BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any()))?;","Any::logical_and(true.to_any(), || Ok(_b1.clone()))"])
         },
         /** An empty sequence supplies undefined, including when nested. */
         emptyComma: () => {
@@ -882,7 +882,7 @@ export const proof = {
             assertEq(
                 printed(['()', ['args'], [',', 'args']]),
                 "{\n    let _b0: Any<A> = args.clone().to_any();\n    Any::call(_b0.clone(), [string_any(\",\"), string_any(\"args\")].to_array().to_any())\n}")
-            assertStructurallySame(scoped(['?.()', ['undefined'], [',', 'args']]), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\",\").in_pool(&LITERAL_POOL);","static LITERAL_1: StaticString = ascii(\"args\").in_pool(&LITERAL_POOL);","Any::option_call(Nullish::Undefined.to_any(), || Ok([String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()].to_array().to_any())).end()"])
+            assertStructurallySame(scoped(['?.()', ['undefined'], [',', 'args']]), ["static LITERAL_0: StaticString = ascii(\",\");","static LITERAL_1: StaticString = ascii(\"args\");","Any::option_call(Nullish::Undefined.to_any(), || Ok([String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()].to_array().to_any())).end()"])
         },
         /**
          * A body that reads its arguments names the parameter; one that
@@ -948,7 +948,7 @@ export const proof = {
             const read = ['.', ['{}', []], 'a']
             assertStructurallySame(
                 scoped(['[]', [['=>', 0, [read], ['frame', 0]], read]]),
-                ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"a\").in_pool(&LITERAL_POOL);","let _b1: Any<A> = (Any::dot(Object::default().to_any(), String::from_static(&LITERAL_0).to_any()).end())?;","Ok([A::static_function(|_self, _args| { Ok(A::frame(_self)[0].clone()) }, 0, [_b1.clone()].to_array(), Some(\"()=>$0\")).to_any(), _b1.clone()].to_array().to_any())"])
+                ["static LITERAL_0: StaticString = ascii(\"a\");","let _b1: Any<A> = (Any::dot(Object::default().to_any(), String::from_static(&LITERAL_0).to_any()).end())?;","Ok([A::static_function(|_self, _args| { Ok(A::frame(_self)[0].clone()) }, 0, [_b1.clone()].to_array(), Some(\"()=>$0\")).to_any(), _b1.clone()].to_array().to_any())"])
         },
         /**
          * A nested function captures through its parent: the inner frame
@@ -1027,9 +1027,9 @@ export const proof = {
     knownLiterals: () => {
         const scope = scopeWith(plainPrinter)
         const first = unwrap(scope('a'))
-        assertStructurallySame(first.statics, ['static LITERAL_POOL: u8 = 0;', 'static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);'])
+        assertStructurallySame(first.statics, ['static LITERAL_0: StaticString = ascii("a");'])
         const second = unwrap(scope(['[]', ['a', 'b']], undefined, null, false, [], first.literals))
-        assertStructurallySame(second.statics, ['static LITERAL_1: StaticString = ascii("b").in_pool(&LITERAL_POOL);'])
+        assertStructurallySame(second.statics, ['static LITERAL_1: StaticString = ascii("b");'])
     },
     /**
          * What a graph asks of the runtime, by key: each static id, each
@@ -1102,10 +1102,10 @@ export const proof = {
         // operator's operands, a `.` base, and a lazy operation's first
         // operand.
         assertStructurallySame(scoped(['[]', [c]]), ["Ok([Array::default().to_any()].to_array().to_any())"])
-        assertStructurallySame(scoped(['{}', [[':', 'k', c]]]), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"k\").in_pool(&LITERAL_POOL);","Ok([(String::from_static(&LITERAL_0), Array::default().to_any())].to_object().to_any())"])
+        assertStructurallySame(scoped(['{}', [[':', 'k', c]]]), ["static LITERAL_0: StaticString = ascii(\"k\");","Ok([(String::from_static(&LITERAL_0), Array::default().to_any())].to_object().to_any())"])
         assertStructurallySame(scoped([',', [c, 1]]), ["let _b72: Any<A> = Array::default().to_any();","Ok(f64_any(0x3ff0000000000000))"])
         assertStructurallySame(scoped(['*', 1, c]), ["f64_any(0x3ff0000000000000) * Array::default().to_any()"])
-        assertStructurallySame(scoped(['.', c, 'length']), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"length\").in_pool(&LITERAL_POOL);","Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end()"])
+        assertStructurallySame(scoped(['.', c, 'length']), ["static LITERAL_0: StaticString = ascii(\"length\");","Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end()"])
         assertStructurallySame(scoped(['&&', c, 1]), ["Any::logical_and(Array::default().to_any(), || Ok(f64_any(0x3ff0000000000000)))"])
         assertStructurallySame(scoped(['?:', c, 1, 2]), ["if Any::<A>::to_boolean(&Array::default().to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) }"])
         // Not through a function's body, established only when it is called.
@@ -1120,7 +1120,7 @@ export const proof = {
         assertStructurallySame(scoped(['[]', [['&&', true, c], c]]), ["let _b0: Any<A> = Array::default().to_any();","Ok([(Any::logical_and(true.to_any(), || Ok(_b0.clone())))?, _b0.clone()].to_array().to_any())"])
         // A list whose first item spells a lazy tag is a list: both `c`s
         // are items, reached.
-        assertStructurallySame(scoped(['[]', ['&&', c, ['&&', true, c]]]), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"&&\").in_pool(&LITERAL_POOL);","let _b0: Any<A> = Array::default().to_any();","Ok([String::from_static(&LITERAL_0).to_any(), _b0.clone(), (Any::logical_and(true.to_any(), || Ok(_b0.clone())))?].to_array().to_any())"])
+        assertStructurallySame(scoped(['[]', ['&&', c, ['&&', true, c]]]), ["static LITERAL_0: StaticString = ascii(\"&&\");","let _b0: Any<A> = Array::default().to_any();","Ok([String::from_static(&LITERAL_0).to_any(), _b0.clone(), (Any::logical_and(true.to_any(), || Ok(_b0.clone())))?].to_array().to_any())"])
         // The root comes first, and a primitive root reaches nothing.
         assertStructurallySame(scoped(c), ["Ok(Array::default().to_any())"])
         assertStructurallySame(scoped(1), ["Ok(f64_any(0x3ff0000000000000))"])
@@ -1163,7 +1163,7 @@ export const proof = {
             ['Ok(spread_object([property_item((Nullish::Undefined.to_any()).to_string()?, f64_any(0x3ff0000000000000))]))']),
         mixed: () => assertStructurallySame(
             scoped(['{}', [[':', 'a', 0], [':', 1, 2]]]),
-            ['static LITERAL_POOL: u8 = 0;', 'static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);', 'Ok(spread_object([property_item(String::from_static(&LITERAL_0), f64_any(0x0)), property_item((f64_any(0x3ff0000000000000)).to_string()?, f64_any(0x4000000000000000))]))']),
+            ['static LITERAL_0: StaticString = ascii("a");', 'Ok(spread_object([property_item(String::from_static(&LITERAL_0), f64_any(0x0)), property_item((f64_any(0x3ff0000000000000)).to_string()?, f64_any(0x4000000000000000))]))']),
         spread: () => assertStructurallySame(
             scoped(['{}', [[':', 1, 2], ['...', ['{}', []]]]]),
             ['Ok(spread_object([property_item((f64_any(0x3ff0000000000000)).to_string()?, f64_any(0x4000000000000000)), spread_entries(Object::default().to_any())]))']),
@@ -1195,7 +1195,7 @@ export const proof = {
         /** One step into a chain, the inner read's key is cast as it is outside one. */
         dotOfDot: () => assertStructurallySame(
             scoped(['.', ['.', ['[]', []], ['Number', 1]], 'x']),
-            ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"x\").in_pool(&LITERAL_POOL);","Any::dot((Any::dot(Array::default().to_any(), (Any::number(f64_any(0x3ff0000000000000)))?).end())?, String::from_static(&LITERAL_0).to_any()).end()"]),
+            ["static LITERAL_0: StaticString = ascii(\"x\");","Any::dot((Any::dot(Array::default().to_any(), (Any::number(f64_any(0x3ff0000000000000)))?).end())?, String::from_static(&LITERAL_0).to_any()).end()"]),
         /** Under `?.` the key is a thunk that casts, its operand inside it. */
         optionDot: () => assertStructurallySame(
             scoped(['?.', ['{}', []], ['Number', ['+', 1]]]),
@@ -1207,7 +1207,7 @@ export const proof = {
         /** A `|.` step's key is lazy too. */
         step: () => assertStructurallySame(
             scoped(['?.', ['{}', []], 'a', ['|.', ['Number', ['+', 2]]]]),
-            ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"a\").in_pool(&LITERAL_POOL);","Any::option_dot(Object::default().to_any(), || Ok(String::from_static(&LITERAL_0).to_any())).dot(|| Ok((Any::number((Any::unary_plus(f64_any(0x4000000000000000)))?))?)).end()"]),
+            ["static LITERAL_0: StaticString = ascii(\"a\");","Any::option_dot(Object::default().to_any(), || Ok(String::from_static(&LITERAL_0).to_any())).dot(|| Ok((Any::number((Any::unary_plus(f64_any(0x4000000000000000)))?))?)).end()"]),
     },
     /** Empty EDAG sequences retain the evaluator's undefined result. */
     emptySequence: () => assertEq(printed([',', []]), 'Ok(Nullish::Undefined.to_any())'),
@@ -1323,19 +1323,19 @@ export const proof = {
                 `Any::dot(Object::default().to_any(), string_any("b")).end_call(&runtime, ${thunk})`)
             assertStructurallySame(
                 scoped(['.', ['{}', []], 'b', ['|()', [['/', 1n, 0n]]]]),
-                ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"b\").in_pool(&LITERAL_POOL);","static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);","static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);","Any::dot(Object::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&runtime, || Ok([(BigInt::from_pooled_static(&LITERAL_1).to_any() / BigInt::from_pooled_static(&LITERAL_2).to_any())?].to_array().to_any()))"])
+                ["static LITERAL_0: StaticString = ascii(\"b\");","static LITERAL_1: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };","static LITERAL_2: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] };","Any::dot(Object::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&runtime, || Ok([(BigInt::from_static(&LITERAL_1).to_any() / BigInt::from_static(&LITERAL_2).to_any())?].to_array().to_any()))"])
             assertStructurallySame(
                 scoped(['?.()', ['undefined'], [['-', 1]]]),
                 ["Any::option_call(Nullish::Undefined.to_any(), || Ok([(<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)))?].to_array().to_any())).end()"])
             assertStructurallySame(
                 scoped(['?.', ['{}', []], 'b', ['|.', 'c', ['|()', [['-', 1]]]]]),
-                ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"b\").in_pool(&LITERAL_POOL);","static LITERAL_1: StaticString = ascii(\"c\").in_pool(&LITERAL_POOL);","Any::option_dot(Object::default().to_any(), || Ok(String::from_static(&LITERAL_0).to_any())).dot(|| Ok(String::from_static(&LITERAL_1).to_any())).call(&runtime, || Ok([(<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)))?].to_array().to_any())).end()"])
+                ["static LITERAL_0: StaticString = ascii(\"b\");","static LITERAL_1: StaticString = ascii(\"c\");","Any::option_dot(Object::default().to_any(), || Ok(String::from_static(&LITERAL_0).to_any())).dot(|| Ok(String::from_static(&LITERAL_1).to_any())).call(&runtime, || Ok([(<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)))?].to_array().to_any())).end()"])
         },
         /** An unshared chain remains nested, with `?` propagating its failure. */
         temporary: () => {
             assertStructurallySame(
                 scoped(['[]', [['?.', ['{}', []], 'a']]]),
-                ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"a\").in_pool(&LITERAL_POOL);","Ok([(Any::option_dot(Object::default().to_any(), || Ok(String::from_static(&LITERAL_0).to_any())).end())?].to_array().to_any())"])
+                ["static LITERAL_0: StaticString = ascii(\"a\");","Ok([(Any::option_dot(Object::default().to_any(), || Ok(String::from_static(&LITERAL_0).to_any())).end())?].to_array().to_any())"])
         },
         /**
          * Lazy chain arguments use the common prepared memoized bindings
@@ -1363,12 +1363,12 @@ export const proof = {
         preparedRegions: () => {
             /** @type {Exp} */
             const c = ['[]', []]
-            assertStructurallySame(scoped(['.', c, 'a', ['|()', []]]), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"a\").in_pool(&LITERAL_POOL);","Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&runtime, || Ok(Array::default().to_any()))"])
-            assertStructurallySame(scoped(['?.', c, 'a']), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"a\").in_pool(&LITERAL_POOL);","Any::option_dot(Array::default().to_any(), || Ok(String::from_static(&LITERAL_0).to_any())).end()"])
+            assertStructurallySame(scoped(['.', c, 'a', ['|()', []]]), ["static LITERAL_0: StaticString = ascii(\"a\");","Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&runtime, || Ok(Array::default().to_any()))"])
+            assertStructurallySame(scoped(['?.', c, 'a']), ["static LITERAL_0: StaticString = ascii(\"a\");","Any::option_dot(Array::default().to_any(), || Ok(String::from_static(&LITERAL_0).to_any())).end()"])
             assertStructurallySame(scoped(['?.()', c, []]), ["let _b0: Any<A> = Array::default().to_any();","Any::option_call(_b0.clone(), || Ok(Array::default().to_any())).end()"])
-            assertStructurallySame(scoped(['.', ['{}', []], 'a', ['|()', [c]]]), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"a\").in_pool(&LITERAL_POOL);","Any::dot(Object::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&runtime, || Ok([Array::default().to_any()].to_array().to_any()))"])
+            assertStructurallySame(scoped(['.', ['{}', []], 'a', ['|()', [c]]]), ["static LITERAL_0: StaticString = ascii(\"a\");","Any::dot(Object::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&runtime, || Ok([Array::default().to_any()].to_array().to_any()))"])
             assertStructurallySame(scoped(['?.()', ['undefined'], [c]]), ["Any::option_call(Nullish::Undefined.to_any(), || Ok([Array::default().to_any()].to_array().to_any())).end()"])
-            assertStructurallySame(scoped(['?.', ['{}', []], 'a', ['|.', 'b', ['|()', [c]]]]), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"a\").in_pool(&LITERAL_POOL);","static LITERAL_1: StaticString = ascii(\"b\").in_pool(&LITERAL_POOL);","Any::option_dot(Object::default().to_any(), || Ok(String::from_static(&LITERAL_0).to_any())).dot(|| Ok(String::from_static(&LITERAL_1).to_any())).call(&runtime, || Ok([Array::default().to_any()].to_array().to_any())).end()"])
+            assertStructurallySame(scoped(['?.', ['{}', []], 'a', ['|.', 'b', ['|()', [c]]]]), ["static LITERAL_0: StaticString = ascii(\"a\");","static LITERAL_1: StaticString = ascii(\"b\");","Any::option_dot(Object::default().to_any(), || Ok(String::from_static(&LITERAL_0).to_any())).dot(|| Ok(String::from_static(&LITERAL_1).to_any())).call(&runtime, || Ok([Array::default().to_any()].to_array().to_any())).end()"])
         },
     },
     /**
@@ -1384,7 +1384,7 @@ export const proof = {
             assertEq(
                 printed(['[]', [1, ['...', 'ab']]]),
                 'spread_array([value_item(f64_any(0x3ff0000000000000)), spread_item(string_any("ab"))?])')
-            assertStructurallySame(scoped(['[]', [['[]', [['...', 'ab']]], 3]]), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"ab\").in_pool(&LITERAL_POOL);","Ok([(spread_array([spread_item(String::from_static(&LITERAL_0).to_any())?]))?, f64_any(0x4008000000000000)].to_array().to_any())"])
+            assertStructurallySame(scoped(['[]', [['[]', [['...', 'ab']]], 3]]), ["static LITERAL_0: StaticString = ascii(\"ab\");","Ok([(spread_array([spread_item(String::from_static(&LITERAL_0).to_any())?]))?, f64_any(0x4008000000000000)].to_array().to_any())"])
         },
         call: () => {
             assertEq(
@@ -1393,7 +1393,7 @@ export const proof = {
         },
         /** A call step's and an optional call's arguments are a thunk, answering `spread_array`'s `Result`. */
         thunks: () => {
-            assertStructurallySame(scoped(['.', ['args'], 'at', ['|()', [['...', 'ab']]]]), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"at\").in_pool(&LITERAL_POOL);","static LITERAL_1: StaticString = ascii(\"ab\").in_pool(&LITERAL_POOL);","Any::dot(args.clone().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&runtime, || spread_array([spread_item(String::from_static(&LITERAL_1).to_any())?]))"])
+            assertStructurallySame(scoped(['.', ['args'], 'at', ['|()', [['...', 'ab']]]]), ["static LITERAL_0: StaticString = ascii(\"at\");","static LITERAL_1: StaticString = ascii(\"ab\");","Any::dot(args.clone().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&runtime, || spread_array([spread_item(String::from_static(&LITERAL_1).to_any())?]))"])
             assertEq(
                 printed(['?.()', ['undefined'], [['...', 'ab']]]),
                 'Any::option_call(Nullish::Undefined.to_any(), || spread_array([spread_item(string_any("ab"))?])).end()')
@@ -1427,23 +1427,23 @@ export const proof = {
             const a = ['.', ['args'], 'a']
             /** @type {Spread} */
             const s = ['...', a]
-            assertStructurallySame(scoped(['[]', [s, s]]), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"a\").in_pool(&LITERAL_POOL);","let _b1: Any<A> = (Any::dot(args.clone().to_any(), String::from_static(&LITERAL_0).to_any()).end())?;","spread_array([spread_item(_b1.clone())?, spread_item(_b1.clone())?])"])
+            assertStructurallySame(scoped(['[]', [s, s]]), ["static LITERAL_0: StaticString = ascii(\"a\");","let _b1: Any<A> = (Any::dot(args.clone().to_any(), String::from_static(&LITERAL_0).to_any()).end())?;","spread_array([spread_item(_b1.clone())?, spread_item(_b1.clone())?])"])
             // Member lookup is no barrier before the arguments' shared demand.
             assertStructurallySame(scoped(['.', ['args'], 'at', ['|()', [s, s]]]), [
-                'static LITERAL_POOL: u8 = 0;',
-                'static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);',
-                'static LITERAL_1: StaticString = ascii("at").in_pool(&LITERAL_POOL);',
+                
+                'static LITERAL_0: StaticString = ascii("a");',
+                'static LITERAL_1: StaticString = ascii("at");',
                 'let _b2: Any<A> = (Any::dot(args.clone().to_any(), String::from_static(&LITERAL_0).to_any()).end())?;',
                 'Any::dot(args.clone().to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || spread_array([spread_item(_b2.clone())?, spread_item(_b2.clone())?]))',
             ])
             /** @type {Property} */
             const p = [':', 'k', a]
-            assertStructurallySame(scoped(['{}', [p, p]]), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"a\").in_pool(&LITERAL_POOL);","static LITERAL_1: StaticString = ascii(\"k\").in_pool(&LITERAL_POOL);","let _b1: Any<A> = (Any::dot(args.clone().to_any(), String::from_static(&LITERAL_0).to_any()).end())?;","Ok([(String::from_static(&LITERAL_1), _b1.clone()), (String::from_static(&LITERAL_1), _b1.clone())].to_object().to_any())"])
+            assertStructurallySame(scoped(['{}', [p, p]]), ["static LITERAL_0: StaticString = ascii(\"a\");","static LITERAL_1: StaticString = ascii(\"k\");","let _b1: Any<A> = (Any::dot(args.clone().to_any(), String::from_static(&LITERAL_0).to_any()).end())?;","Ok([(String::from_static(&LITERAL_1), _b1.clone()), (String::from_static(&LITERAL_1), _b1.clone())].to_object().to_any())"])
         },
         /** A spread array nested in a corpus expression is an operation, as an operator is. */
         preparedScopes: () => {
-            assertStructurallySame(scoped(['[]', [['[]', [['...', 'ab']]]]]), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"ab\").in_pool(&LITERAL_POOL);","Ok([(spread_array([spread_item(String::from_static(&LITERAL_0).to_any())?]))?].to_array().to_any())"])
-            assertStructurallySame(scoped(['[]', [['[]', ['ab']]]]), ["static LITERAL_POOL: u8 = 0;","static LITERAL_0: StaticString = ascii(\"ab\").in_pool(&LITERAL_POOL);","Ok([[String::from_static(&LITERAL_0).to_any()].to_array().to_any()].to_array().to_any())"])
+            assertStructurallySame(scoped(['[]', [['[]', [['...', 'ab']]]]]), ["static LITERAL_0: StaticString = ascii(\"ab\");","Ok([(spread_array([spread_item(String::from_static(&LITERAL_0).to_any())?]))?].to_array().to_any())"])
+            assertStructurallySame(scoped(['[]', [['[]', ['ab']]]]), ["static LITERAL_0: StaticString = ascii(\"ab\");","Ok([[String::from_static(&LITERAL_0).to_any()].to_array().to_any()].to_array().to_any())"])
         },
     },
 }

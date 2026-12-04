@@ -12,12 +12,11 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         Ok(Object::default().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("at").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("1").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("actual");
+    static LITERAL_1: StaticString = ascii("default");
+    static LITERAL_2: StaticString = ascii("at");
+    static LITERAL_3: StaticString = ascii("1");
+    static LITERAL_4: StaticString = ascii("expected");
     Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), {
         let _b0: Any<A> = [f64_any(0x4024000000000000), f64_any(0x4034000000000000), f64_any(0x403e000000000000)].to_array().to_any();
         [(Any::dot(_b0.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x0)].to_array().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())))?, (strict_eq((Any::dot(_b0.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x4008000000000000)].to_array().to_any())))?, Nullish::Undefined.to_any()))?, (strict_eq((Any::dot(_b0.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0xc010000000000000)].to_array().to_any())))?, Nullish::Undefined.to_any()))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x3ffb333333333333)].to_array().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([String::from_static(&LITERAL_3).to_any()].to_array().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?].to_array().to_any()

@@ -8,12 +8,11 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("tab\there").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("it's").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("A").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("length").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("default");
+    static LITERAL_1: StaticString = ascii("tab\there");
+    static LITERAL_2: StaticString = ascii("it's");
+    static LITERAL_3: StaticString = ascii("A");
+    static LITERAL_4: StaticString = ascii("length");
     Ok([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| {
         let _b264: Any<A> = _args.rest(0).to_any();
         Any::dot((Any::dot([String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any(), (Any::number((Any::dot(_b264.clone(), f64_any(0x0)).end())?))?).end())?, String::from_static(&LITERAL_4).to_any()).end()

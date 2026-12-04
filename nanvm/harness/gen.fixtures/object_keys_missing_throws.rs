@@ -9,9 +9,8 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     let array_map_body: Any<A> = nanvm_lib::vm::unstable::array_map_body::<A>();
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("Object.keys").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("static");
+    static LITERAL_1: StaticString = ascii("Object.keys");
     let runtime: Result<Any<A>, Any<A>> = {
         let _b78: Any<A> = A::static_function(|_self, _args| Any::entries(_args.argument(0)), 1, Array::default(), Some("function entries() { [native code] }")).to_any();
         let _b84: Any<A> = A::static_function(|_self, _args| { Any::dot(if Any::<A>::to_boolean(&(Any::instanceof_(&_args.argument(0), Constructor::Array))?) { _args.argument(0) } else { (spread_array([spread_item(_args.argument(0))?]))? }, f64_any(0x0)).end() }, 1, Array::default(), Some("($0)=>($0 instanceof Array?$0:[...$0])[0]")).to_any();
@@ -26,7 +25,7 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_2: StaticString = ascii("default").in_pool(&LITERAL_POOL);
+    static LITERAL_2: StaticString = ascii("default");
     let _b0: Any<A> = (static_read(&runtime, "Object.keys"))?;
     Ok([(String::from_static(&LITERAL_2), (Any::call(_b0.clone(), Array::default().to_any()))?)].to_object().to_any())
 }

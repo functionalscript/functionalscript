@@ -8,12 +8,11 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("Math.log2").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("x").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("k").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("static");
+    static LITERAL_1: StaticString = ascii("Math.log2");
+    static LITERAL_2: StaticString = ascii("length");
+    static LITERAL_3: StaticString = ascii("x");
+    static LITERAL_4: StaticString = ascii("k");
     let runtime: Result<Any<A>, Any<A>> = {
         let _b124: Any<A> = A::static_function(|_self, _args| { _args.argument(0) - f64_any(0x0) }, 1, Array::default(), Some("($0)=>$0-0")).to_any();
         Ok([(String::from_static(&LITERAL_0), {
@@ -83,11 +82,11 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_5: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("log2 conversion").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("8").in_pool(&LITERAL_POOL);
+    static LITERAL_5: StaticString = ascii("default");
+    static LITERAL_6: StaticString = ascii("valueOf");
+    static LITERAL_7: StaticString = ascii("log2 conversion");
+    static LITERAL_8: StaticString = ascii("toString");
+    static LITERAL_9: StaticString = ascii("8");
     let _b0: Any<A> = (static_read(&runtime, "Math.log2"))?;
     Ok([(String::from_static(&LITERAL_5), (Any::call(_b0.clone(), [[(String::from_static(&LITERAL_6), A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_7).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"log2 conversion\";}")).to_any()), (String::from_static(&LITERAL_8), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_9).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>\"8\"")).to_any())].to_object().to_any()].to_array().to_any()))?)].to_object().to_any())
 }

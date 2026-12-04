@@ -101,11 +101,7 @@ pub fn run<A: IStaticFunction>() {
 
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
-    check_throws::<A>("bigint", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::unary_plus(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }));
+    check_throws::<A>("bigint", scope(|| { Any::unary_plus(bigint_any(0)) }));
 }
 `],
     ['conditional.rs', `${header}use crate::harness::*;
@@ -113,18 +109,8 @@ pub fn run<A: IStaticFunction>() {
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     check::<A>("pick", scope(|| { if Any::<A>::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x3ff0000000000000));
-    check::<A>("skip", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        if Any::<A>::to_boolean(&false.to_any()) { BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any() } else { Ok(f64_any(0x4000000000000000)) }
-    }), f64_any(0x4000000000000000));
-    // TODO: not yet: check::<A>("skipNested", scope(|| {
-    //     static LITERAL_POOL: u8 = 0;
-    //     static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-    //     static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-    //     if Any::<A>::to_boolean(&false.to_any()) { Ok([(BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any())?].to_array().to_any()) } else { Ok(f64_any(0x4000000000000000)) }
-    // }), f64_any(0x4000000000000000));
+    check::<A>("skip", scope(|| { if Any::<A>::to_boolean(&false.to_any()) { bigint_any(1) / bigint_any(0) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
+    // TODO: not yet: check::<A>("skipNested", scope(|| { if Any::<A>::to_boolean(&false.to_any()) { Ok([(bigint_any(1) / bigint_any(0))?].to_array().to_any()) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
 }
 `],
     ['mul.rs', `${header}use crate::harness::*;
@@ -140,16 +126,8 @@ pub fn run<A: IStaticFunction>() {
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("last", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("at").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any()))
-    }), f64_any(0x4000000000000000));
-    check::<A>("noArgument", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("at").in_pool(&LITERAL_POOL);
-        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), Nullish::Undefined.to_any());
+    check::<A>("last", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("at")).end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())) }), f64_any(0x4000000000000000));
+    check::<A>("noArgument", scope(|| { Any::dot(Array::default().to_any(), string_any("at")).end_call(&rt, || Ok(Array::default().to_any())) }), Nullish::Undefined.to_any());
 }
 `],
 ]
@@ -328,7 +306,7 @@ export const proof = {
                 ],
             }],
         }))
-        assert(rust.includes('check_throws::<A>("nested", scope(|| {\n        static LITERAL_POOL: u8 = 0;\n        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);\n        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);\n        (BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any())? + f64_any(0x3ff0000000000000)\n    }));'), rust)
+        assert(rust.includes('check_throws::<A>("nested", scope(|| { (bigint_any(1) / bigint_any(0))? + f64_any(0x3ff0000000000000) }));'), rust)
         assert(rust.includes('check::<A>("flat", scope(|| { f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000) }), f64_any(0x4008000000000000));'), rust)
     },
     generateData: () => {

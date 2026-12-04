@@ -8,10 +8,9 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("ab").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("slice");
+    static LITERAL_1: StaticString = ascii("default");
+    static LITERAL_2: StaticString = ascii("ab");
     let _b0: Any<A> = A::static_function(|_self, _args| Any::dot(_args.argument(0), String::from_static(&LITERAL_0).to_any()).end_call_native(|| Ok([_args.argument(1), _args.argument(2)].to_array().to_any())), 3, Array::default(), Some("($0,$1,$2)=>$0.slice($1,$2)")).to_any();
     Ok([(String::from_static(&LITERAL_1), [(Any::call(_b0.clone(), [String::from_static(&LITERAL_2).to_any(), f64_any(0x0), f64_any(0x3ff0000000000000)].to_array().to_any()))?, (Any::call(_b0.clone(), [f64_any(0x4014000000000000), f64_any(0x0), f64_any(0x3ff0000000000000)].to_array().to_any()))?].to_array().to_any())].to_object().to_any())
 }

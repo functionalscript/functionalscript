@@ -13,31 +13,11 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("numberNan", scope(|| { <&Any<A> as core::ops::Not>::not(&f64_any(0x7ff8000000000000)) }), true.to_any());
     check::<A>("numberPositive", scope(|| { <&Any<A> as core::ops::Not>::not(&f64_any(0x4002666666666666)) }), false.to_any());
     check::<A>("numberNegative", scope(|| { <&Any<A> as core::ops::Not>::not(&f64_any(0xc002666666666666)) }), false.to_any());
-    check::<A>("stringEmpty", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
-        <&Any<A> as core::ops::Not>::not(&String::from_static(&LITERAL_0).to_any())
-    }), true.to_any());
-    check::<A>("stringNonEmpty", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        <&Any<A> as core::ops::Not>::not(&String::from_static(&LITERAL_0).to_any())
-    }), false.to_any());
-    check::<A>("bigintZero", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        <&Any<A> as core::ops::Not>::not(&BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), true.to_any());
-    check::<A>("bigintPositive", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
-        <&Any<A> as core::ops::Not>::not(&BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), false.to_any());
-    check::<A>("bigintNegative", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
-        <&Any<A> as core::ops::Not>::not(&BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), false.to_any());
+    check::<A>("stringEmpty", scope(|| { <&Any<A> as core::ops::Not>::not(&string_any("")) }), true.to_any());
+    check::<A>("stringNonEmpty", scope(|| { <&Any<A> as core::ops::Not>::not(&string_any("a")) }), false.to_any());
+    check::<A>("bigintZero", scope(|| { <&Any<A> as core::ops::Not>::not(&bigint_any(0)) }), true.to_any());
+    check::<A>("bigintPositive", scope(|| { <&Any<A> as core::ops::Not>::not(&bigint_any(5)) }), false.to_any());
+    check::<A>("bigintNegative", scope(|| { <&Any<A> as core::ops::Not>::not(&bigint_any(-5)) }), false.to_any());
     check::<A>("emptyArray", scope(|| { <&Any<A> as core::ops::Not>::not(&Array::default().to_any()) }), false.to_any());
     check::<A>("emptyObject", scope(|| { <&Any<A> as core::ops::Not>::not(&Object::default().to_any()) }), false.to_any());
     check::<A>("function", scope(|| { <&Any<A> as core::ops::Not>::not(&A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any()) }), false.to_any());

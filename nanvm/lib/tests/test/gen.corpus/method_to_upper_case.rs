@@ -5,64 +5,14 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("ascii", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("aBc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toUpperCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("ABC"));
-    check::<A>("latin1", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[228, 246]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toUpperCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("ÄÖ"));
-    check::<A>("sharpS", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[223]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toUpperCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("SS"));
-    check::<A>("apostropheN", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[329]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toUpperCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("ʼN"));
-    check::<A>("kelvinSign", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[8490]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toUpperCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("K"));
-    check::<A>("titlecase", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[453]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toUpperCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("Ǆ"));
-    check::<A>("pair", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[55297, 56360]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toUpperCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("𐐀"));
-    check::<A>("loneSurrogate", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[97, 55296, 98, 56320]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toUpperCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any_utf16(&[65, 55296, 66, 56320]));
-    check::<A>("empty", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toUpperCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any(""));
-    check::<A>("argumentIgnored", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toUpperCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
-    }), string_any("A"));
+    check::<A>("ascii", scope(|| { Any::dot(string_any("aBc"), string_any("toUpperCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("ABC"));
+    check::<A>("latin1", scope(|| { Any::dot(string_any("äö"), string_any("toUpperCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("ÄÖ"));
+    check::<A>("sharpS", scope(|| { Any::dot(string_any("ß"), string_any("toUpperCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("SS"));
+    check::<A>("apostropheN", scope(|| { Any::dot(string_any("ŉ"), string_any("toUpperCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("ʼN"));
+    check::<A>("kelvinSign", scope(|| { Any::dot(string_any("K"), string_any("toUpperCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("K"));
+    check::<A>("titlecase", scope(|| { Any::dot(string_any("ǅ"), string_any("toUpperCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("Ǆ"));
+    check::<A>("pair", scope(|| { Any::dot(string_any("𐐨"), string_any("toUpperCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("𐐀"));
+    check::<A>("loneSurrogate", scope(|| { Any::dot(string_any_utf16(&[97, 55296, 98, 56320]), string_any("toUpperCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any_utf16(&[65, 55296, 66, 56320]));
+    check::<A>("empty", scope(|| { Any::dot(string_any(""), string_any("toUpperCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
+    check::<A>("argumentIgnored", scope(|| { Any::dot(string_any("a"), string_any("toUpperCase")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any("A"));
 }

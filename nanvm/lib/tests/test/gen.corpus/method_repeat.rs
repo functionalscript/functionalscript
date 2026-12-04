@@ -5,66 +5,14 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("twice", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("ab").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("repeat").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any()))
-    }), string_any("abab"));
-    check::<A>("truncated", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("ab").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("repeat").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4007333333333333)].to_array().to_any()))
-    }), string_any("abab"));
-    check::<A>("zero", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("ab").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("repeat").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any()))
-    }), string_any(""));
-    check::<A>("noArgument", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("ab").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("repeat").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any(""));
-    check::<A>("string", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("repeat").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("3").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }), string_any("aaa"));
-    check::<A>("emptyMany", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("repeat").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x408f400000000000)].to_array().to_any()))
-    }), string_any(""));
-    check_throws::<A>("negative", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("repeat").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any()))
-    }));
-    check_throws::<A>("infinity", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("repeat").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x7ff0000000000000)].to_array().to_any()))
-    }));
-    check_throws::<A>("emptyInfinity", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("repeat").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x7ff0000000000000)].to_array().to_any()))
-    }));
-    check_throws::<A>("bigint", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("repeat").in_pool(&LITERAL_POOL);
-        static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([BigInt::from_pooled_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }));
+    check::<A>("twice", scope(|| { Any::dot(string_any("ab"), string_any("repeat")).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("abab"));
+    check::<A>("truncated", scope(|| { Any::dot(string_any("ab"), string_any("repeat")).end_call(&rt, || Ok([f64_any(0x4007333333333333)].to_array().to_any())) }), string_any("abab"));
+    check::<A>("zero", scope(|| { Any::dot(string_any("ab"), string_any("repeat")).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), string_any(""));
+    check::<A>("noArgument", scope(|| { Any::dot(string_any("ab"), string_any("repeat")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
+    check::<A>("string", scope(|| { Any::dot(string_any("a"), string_any("repeat")).end_call(&rt, || Ok([string_any("3")].to_array().to_any())) }), string_any("aaa"));
+    check::<A>("emptyMany", scope(|| { Any::dot(string_any(""), string_any("repeat")).end_call(&rt, || Ok([f64_any(0x408f400000000000)].to_array().to_any())) }), string_any(""));
+    check_throws::<A>("negative", scope(|| { Any::dot(string_any("a"), string_any("repeat")).end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())) }));
+    check_throws::<A>("infinity", scope(|| { Any::dot(string_any("a"), string_any("repeat")).end_call(&rt, || Ok([f64_any(0x7ff0000000000000)].to_array().to_any())) }));
+    check_throws::<A>("emptyInfinity", scope(|| { Any::dot(string_any(""), string_any("repeat")).end_call(&rt, || Ok([f64_any(0x7ff0000000000000)].to_array().to_any())) }));
+    check_throws::<A>("bigint", scope(|| { Any::dot(string_any("a"), string_any("repeat")).end_call(&rt, || Ok([bigint_any(1)].to_array().to_any())) }));
 }

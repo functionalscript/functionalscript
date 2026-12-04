@@ -13,18 +13,17 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         Ok(Object::default().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("b").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("c").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("localOwner").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("nested").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("parameterized").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("partial").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("requiredRead").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("snapshotObservation").in_pool(&LITERAL_POOL);
-    static LITERAL_10: StaticString = ascii("tail").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("a");
+    static LITERAL_1: StaticString = ascii("b");
+    static LITERAL_2: StaticString = ascii("c");
+    static LITERAL_3: StaticString = ascii("default");
+    static LITERAL_4: StaticString = ascii("localOwner");
+    static LITERAL_5: StaticString = ascii("nested");
+    static LITERAL_6: StaticString = ascii("parameterized");
+    static LITERAL_7: StaticString = ascii("partial");
+    static LITERAL_8: StaticString = ascii("requiredRead");
+    static LITERAL_9: StaticString = ascii("snapshotObservation");
+    static LITERAL_10: StaticString = ascii("tail");
     let _b7: Any<A> = A::static_function(|_self, _args| { if Any::<A>::to_boolean(&_args.argument(0)) {
         let _b2: Any<A> = [_args.argument(1), f64_any(0x401c000000000000)].to_array().to_any();
         if Any::<A>::to_boolean(&(Any::dot(_b2.clone(), f64_any(0x0)).end())?) { Any::dot(_b2.clone(), f64_any(0x3ff0000000000000)).end() } else { Ok(f64_any(0x4022000000000000)) }

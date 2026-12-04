@@ -13,76 +13,19 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("nanAndOne", scope(|| { Any::logical_and(f64_any(0x7ff8000000000000), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x7ff8000000000000));
     check::<A>("oneAndZero", scope(|| { Any::logical_and(f64_any(0x3ff0000000000000), || Ok(f64_any(0x0))) }), f64_any(0x0));
     check::<A>("oneAndTwo", scope(|| { Any::logical_and(f64_any(0x3ff0000000000000), || Ok(f64_any(0x4000000000000000))) }), f64_any(0x4000000000000000));
-    check::<A>("emptyStringAndOne", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
-        Any::logical_and(String::from_static(&LITERAL_0).to_any(), || Ok(f64_any(0x3ff0000000000000)))
-    }), string_any(""));
-    check::<A>("nonEmptyStringAndOne", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        Any::logical_and(String::from_static(&LITERAL_0).to_any(), || Ok(f64_any(0x3ff0000000000000)))
-    }), f64_any(0x3ff0000000000000));
-    check::<A>("bigZeroAndOne", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::logical_and(BigInt::from_pooled_static(&LITERAL_0).to_any(), || Ok(f64_any(0x3ff0000000000000)))
-    }), bigint_any(0));
-    check::<A>("bigOneAndTwo", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::logical_and(BigInt::from_pooled_static(&LITERAL_0).to_any(), || Ok(f64_any(0x4000000000000000)))
-    }), f64_any(0x4000000000000000));
+    check::<A>("emptyStringAndOne", scope(|| { Any::logical_and(string_any(""), || Ok(f64_any(0x3ff0000000000000))) }), string_any(""));
+    check::<A>("nonEmptyStringAndOne", scope(|| { Any::logical_and(string_any("a"), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
+    check::<A>("bigZeroAndOne", scope(|| { Any::logical_and(bigint_any(0), || Ok(f64_any(0x3ff0000000000000))) }), bigint_any(0));
+    check::<A>("bigOneAndTwo", scope(|| { Any::logical_and(bigint_any(1), || Ok(f64_any(0x4000000000000000))) }), f64_any(0x4000000000000000));
     check::<A>("emptyArrayAndOne", scope(|| { Any::logical_and(Array::default().to_any(), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
     check::<A>("emptyObjectAndOne", scope(|| { Any::logical_and(Object::default().to_any(), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
     check::<A>("functionAndOne", scope(|| { Any::logical_and(A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any(), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
-    check::<A>("falseAndUnreached", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::logical_and(false.to_any(), || BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any())
-    }), false.to_any());
-    check::<A>("nullAndUnreached", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::logical_and(Nullish::Null.to_any(), || BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any())
-    }), Nullish::Null.to_any());
-    check::<A>("undefinedAndUnreached", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::logical_and(Nullish::Undefined.to_any(), || BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any())
-    }), Nullish::Undefined.to_any());
-    check::<A>("zeroAndUnreached", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::logical_and(f64_any(0x0), || BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any())
-    }), f64_any(0x0));
-    check::<A>("nanAndUnreached", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::logical_and(f64_any(0x7ff8000000000000), || BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any())
-    }), f64_any(0x7ff8000000000000));
-    check::<A>("emptyStringAndUnreached", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::logical_and(String::from_static(&LITERAL_0).to_any(), || BigInt::from_pooled_static(&LITERAL_1).to_any() / BigInt::from_pooled_static(&LITERAL_2).to_any())
-    }), string_any(""));
-    check::<A>("bigZeroAndUnreached", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::logical_and(BigInt::from_pooled_static(&LITERAL_0).to_any(), || BigInt::from_pooled_static(&LITERAL_1).to_any() / BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), bigint_any(0));
-    check::<A>("falseAndNestedUnreached", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::logical_and(false.to_any(), || Ok([(BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any())?].to_array().to_any()))
-    }), false.to_any());
+    check::<A>("falseAndUnreached", scope(|| { Any::logical_and(false.to_any(), || bigint_any(1) / bigint_any(0)) }), false.to_any());
+    check::<A>("nullAndUnreached", scope(|| { Any::logical_and(Nullish::Null.to_any(), || bigint_any(1) / bigint_any(0)) }), Nullish::Null.to_any());
+    check::<A>("undefinedAndUnreached", scope(|| { Any::logical_and(Nullish::Undefined.to_any(), || bigint_any(1) / bigint_any(0)) }), Nullish::Undefined.to_any());
+    check::<A>("zeroAndUnreached", scope(|| { Any::logical_and(f64_any(0x0), || bigint_any(1) / bigint_any(0)) }), f64_any(0x0));
+    check::<A>("nanAndUnreached", scope(|| { Any::logical_and(f64_any(0x7ff8000000000000), || bigint_any(1) / bigint_any(0)) }), f64_any(0x7ff8000000000000));
+    check::<A>("emptyStringAndUnreached", scope(|| { Any::logical_and(string_any(""), || bigint_any(1) / bigint_any(0)) }), string_any(""));
+    check::<A>("bigZeroAndUnreached", scope(|| { Any::logical_and(bigint_any(0), || bigint_any(1) / bigint_any(0)) }), bigint_any(0));
+    check::<A>("falseAndNestedUnreached", scope(|| { Any::logical_and(false.to_any(), || Ok([(bigint_any(1) / bigint_any(0))?].to_array().to_any())) }), false.to_any());
 }

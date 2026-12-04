@@ -179,10 +179,6 @@ impl<A: IVm> BigInt<A> {
     pub fn from_static(value: &'static crate::vm::StaticBigInt) -> Self {
         Self(A::load_bigint(value))
     }
-
-    pub fn from_pooled_static(value: &'static crate::vm::PooledBigInt) -> Self {
-        Self(A::load_pooled_bigint(value))
-    }
 }
 
 impl<A: IVm> BigInt<A> {

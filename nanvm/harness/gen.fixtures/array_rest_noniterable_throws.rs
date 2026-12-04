@@ -12,10 +12,9 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         Ok(Object::default().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("default").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("length");
+    static LITERAL_1: StaticString = ascii("slice");
+    static LITERAL_2: StaticString = ascii("default");
     let _b0: Any<A> = spread_object([property_item((f64_any(0x0)).to_string()?, f64_any(0x3ff0000000000000)), property_item(String::from_static(&LITERAL_0), f64_any(0x3ff0000000000000))]);
     let _b292: Any<A> = (Any::dot(if Any::<A>::to_boolean(&(Any::instanceof_(&_b0, Constructor::Array))?) { _b0.clone() } else { (spread_array([spread_item(_b0.clone())?]))? }, String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?;
     Ok([(String::from_static(&LITERAL_2), f64_any(0x401c000000000000))].to_object().to_any())

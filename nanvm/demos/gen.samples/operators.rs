@@ -8,10 +8,9 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("big").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("small").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("default");
+    static LITERAL_1: StaticString = ascii("big");
+    static LITERAL_2: StaticString = ascii("small");
     Ok([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| {
         let _b972: Any<A> = _args.rest(0).to_any();
         Ok([((Any::dot(_b972.clone(), f64_any(0x0)).end())? + (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))?)?, (f64_any(0x401c000000000000) % (Any::dot(_b972.clone(), f64_any(0x0)).end())?)?, (Any::pow(f64_any(0x4000000000000000), (Any::dot(_b972.clone(), f64_any(0x0)).end())?))?, (Any::bitwise_not((Any::dot(_b972.clone(), f64_any(0x0)).end())?))?, (<&Any<A> as core::ops::Not>::not(&(Any::dot(_b972.clone(), f64_any(0x0)).end())?))?, (Any::typeof_(&(Any::dot(_b972.clone(), f64_any(0x0)).end())?))?, if Any::<A>::to_boolean(&(Any::gt((Any::dot(_b972.clone(), f64_any(0x0)).end())?, f64_any(0x3ff0000000000000)))?) { String::from_static(&LITERAL_1).to_any() } else { String::from_static(&LITERAL_2).to_any() }].to_array().to_any())

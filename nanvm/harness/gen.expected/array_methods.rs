@@ -9,11 +9,10 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("dot").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("concat").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("string").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("length");
+    static LITERAL_1: StaticString = ascii("dot");
+    static LITERAL_2: StaticString = ascii("concat");
+    static LITERAL_3: StaticString = ascii("string");
     let runtime: Result<Any<A>, Any<A>> = {
         let _b30: Any<A> = A::static_function(|_self, _args| {
             let _b3828: Any<A> = _args.rest(1).to_any();
@@ -91,21 +90,21 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_4: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("flat").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("indexOf").in_pool(&LITERAL_POOL);
-    static LITERAL_10: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-    static LITERAL_11: StaticString = ascii("with").in_pool(&LITERAL_POOL);
-    static LITERAL_12: StaticString = ascii("toReversed").in_pool(&LITERAL_POOL);
-    static LITERAL_13: StaticString = ascii("toSorted").in_pool(&LITERAL_POOL);
-    static LITERAL_14: StaticString = ascii("toSpliced").in_pool(&LITERAL_POOL);
-    static LITERAL_15: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-    static LITERAL_16: StaticString = ascii("-").in_pool(&LITERAL_POOL);
-    static LITERAL_17: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
-    static LITERAL_18: StaticString = ascii("3-1-2").in_pool(&LITERAL_POOL);
+    static LITERAL_4: StaticString = ascii("actual");
+    static LITERAL_5: StaticString = ascii("default");
+    static LITERAL_6: StaticString = ascii("slice");
+    static LITERAL_7: StaticString = ascii("flat");
+    static LITERAL_8: StaticString = ascii("includes");
+    static LITERAL_9: StaticString = ascii("indexOf");
+    static LITERAL_10: StaticString = ascii("lastIndexOf");
+    static LITERAL_11: StaticString = ascii("with");
+    static LITERAL_12: StaticString = ascii("toReversed");
+    static LITERAL_13: StaticString = ascii("toSorted");
+    static LITERAL_14: StaticString = ascii("toSpliced");
+    static LITERAL_15: StaticString = ascii("join");
+    static LITERAL_16: StaticString = ascii("-");
+    static LITERAL_17: StaticString = ascii("expected");
+    static LITERAL_18: StaticString = ascii("3-1-2");
     Ok([(String::from_static(&LITERAL_4), [(String::from_static(&LITERAL_5), {
         let _b0: Any<A> = [f64_any(0x4008000000000000), f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any();
         [(Any::dot(_b0.clone(), String::from_static(&LITERAL_6).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_6).to_any()).end_call(&runtime, || Ok([f64_any(0xc000000000000000), f64_any(0xbff0000000000000)].to_array().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([[f64_any(0x4010000000000000)].to_array().to_any(), f64_any(0x4014000000000000)].to_array().to_any())))?, (Any::dot([[f64_any(0x3ff0000000000000)].to_array().to_any(), [f64_any(0x4000000000000000), [f64_any(0x4008000000000000)].to_array().to_any()].to_array().to_any()].to_array().to_any(), String::from_static(&LITERAL_7).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_8).to_any()).end_call(&runtime, || Ok([f64_any(0x4000000000000000)].to_array().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_9).to_any()).end_call(&runtime, || Ok([f64_any(0x4000000000000000)].to_array().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_10).to_any()).end_call(&runtime, || Ok([f64_any(0x4022000000000000)].to_array().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_11).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000), f64_any(0x401c000000000000)].to_array().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_12).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_13).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_14).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000), f64_any(0x3ff0000000000000), f64_any(0x4020000000000000), f64_any(0x4022000000000000)].to_array().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_15).to_any()).end_call(&runtime, || Ok([String::from_static(&LITERAL_16).to_any()].to_array().to_any())))?].to_array().to_any()

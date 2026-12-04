@@ -6,10 +6,9 @@ use nanvm_lib::vm::{Any, IVm, StaticString, String, ToAny, ToObject, ascii};
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("b").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("two").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("default");
+    static LITERAL_1: StaticString = ascii("a");
+    static LITERAL_2: StaticString = ascii("b");
+    static LITERAL_3: StaticString = ascii("two");
     Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), f64_any(0x3ff0000000000000)), (String::from_static(&LITERAL_2), String::from_static(&LITERAL_3).to_any())].to_object().to_any())].to_object().to_any())
 }

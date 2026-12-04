@@ -4,75 +4,24 @@ use crate::harness::*;
 
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
-    check_throws::<A>("unreachedCondition", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        if Any::<A>::to_boolean(&(BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any())?) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) }
-    }));
+    check_throws::<A>("unreachedCondition", scope(|| { if Any::<A>::to_boolean(&(bigint_any(1) / bigint_any(0))?) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }));
     check::<A>("truePicksConsequent", scope(|| { if Any::<A>::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x3ff0000000000000));
     check::<A>("falsePicksAlternate", scope(|| { if Any::<A>::to_boolean(&false.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
     check::<A>("nullPicksAlternate", scope(|| { if Any::<A>::to_boolean(&Nullish::Null.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
     check::<A>("undefinedPicksAlternate", scope(|| { if Any::<A>::to_boolean(&Nullish::Undefined.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
     check::<A>("zeroPicksAlternate", scope(|| { if Any::<A>::to_boolean(&f64_any(0x0)) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
     check::<A>("nanPicksAlternate", scope(|| { if Any::<A>::to_boolean(&f64_any(0x7ff8000000000000)) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
-    check::<A>("emptyStringPicksAlternate", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
-        if Any::<A>::to_boolean(&String::from_static(&LITERAL_0).to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) }
-    }), f64_any(0x4000000000000000));
-    check::<A>("nonEmptyStringPicksConsequent", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        if Any::<A>::to_boolean(&String::from_static(&LITERAL_0).to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) }
-    }), f64_any(0x3ff0000000000000));
-    check::<A>("bigZeroPicksAlternate", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        if Any::<A>::to_boolean(&BigInt::from_pooled_static(&LITERAL_0).to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) }
-    }), f64_any(0x4000000000000000));
-    check::<A>("bigNonZeroPicksConsequent", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
-        if Any::<A>::to_boolean(&BigInt::from_pooled_static(&LITERAL_0).to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) }
-    }), f64_any(0x3ff0000000000000));
+    check::<A>("emptyStringPicksAlternate", scope(|| { if Any::<A>::to_boolean(&string_any("")) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
+    check::<A>("nonEmptyStringPicksConsequent", scope(|| { if Any::<A>::to_boolean(&string_any("a")) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x3ff0000000000000));
+    check::<A>("bigZeroPicksAlternate", scope(|| { if Any::<A>::to_boolean(&bigint_any(0)) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
+    check::<A>("bigNonZeroPicksConsequent", scope(|| { if Any::<A>::to_boolean(&bigint_any(5)) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x3ff0000000000000));
     check::<A>("emptyArrayPicksConsequent", scope(|| { if Any::<A>::to_boolean(&Array::default().to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x3ff0000000000000));
     check::<A>("emptyObjectPicksConsequent", scope(|| { if Any::<A>::to_boolean(&Object::default().to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x3ff0000000000000));
     check::<A>("functionPicksConsequent", scope(|| { if Any::<A>::to_boolean(&A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x3ff0000000000000));
-    check::<A>("truePicksStringConsequent", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("yes").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("no").in_pool(&LITERAL_POOL);
-        if Any::<A>::to_boolean(&true.to_any()) { Ok(String::from_static(&LITERAL_0).to_any()) } else { Ok(String::from_static(&LITERAL_1).to_any()) }
-    }), string_any("yes"));
-    check::<A>("falsePicksBigAlternate", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000002] }.in_pool(&LITERAL_POOL);
-        if Any::<A>::to_boolean(&false.to_any()) { Ok(BigInt::from_pooled_static(&LITERAL_0).to_any()) } else { Ok(BigInt::from_pooled_static(&LITERAL_1).to_any()) }
-    }), bigint_any(2));
-    check::<A>("trueSkipsAlternate", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        if Any::<A>::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any() }
-    }), f64_any(0x3ff0000000000000));
-    check::<A>("falseSkipsConsequent", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        if Any::<A>::to_boolean(&false.to_any()) { BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any() } else { Ok(f64_any(0x4000000000000000)) }
-    }), f64_any(0x4000000000000000));
-    check::<A>("nullSkipsConsequent", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        if Any::<A>::to_boolean(&Nullish::Null.to_any()) { BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any() } else { Ok(f64_any(0x4000000000000000)) }
-    }), f64_any(0x4000000000000000));
-    check::<A>("emptyArraySkipsAlternate", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        if Any::<A>::to_boolean(&Array::default().to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any() }
-    }), f64_any(0x3ff0000000000000));
+    check::<A>("truePicksStringConsequent", scope(|| { if Any::<A>::to_boolean(&true.to_any()) { Ok(string_any("yes")) } else { Ok(string_any("no")) } }), string_any("yes"));
+    check::<A>("falsePicksBigAlternate", scope(|| { if Any::<A>::to_boolean(&false.to_any()) { Ok(bigint_any(1)) } else { Ok(bigint_any(2)) } }), bigint_any(2));
+    check::<A>("trueSkipsAlternate", scope(|| { if Any::<A>::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { bigint_any(1) / bigint_any(0) } }), f64_any(0x3ff0000000000000));
+    check::<A>("falseSkipsConsequent", scope(|| { if Any::<A>::to_boolean(&false.to_any()) { bigint_any(1) / bigint_any(0) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
+    check::<A>("nullSkipsConsequent", scope(|| { if Any::<A>::to_boolean(&Nullish::Null.to_any()) { bigint_any(1) / bigint_any(0) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
+    check::<A>("emptyArraySkipsAlternate", scope(|| { if Any::<A>::to_boolean(&Array::default().to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { bigint_any(1) / bigint_any(0) } }), f64_any(0x3ff0000000000000));
 }

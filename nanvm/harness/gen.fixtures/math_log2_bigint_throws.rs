@@ -2,19 +2,18 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item, static_read, strict_eq};
 use nanvm_lib::vm::{
-    Any, Array, BigInt, Constructor, IStaticFunction, PooledBigInt, StaticBigInt, StaticString,
-    String, ToAny, ToArray, ToObject, ascii,
+    Any, Array, BigInt, Constructor, IStaticFunction, StaticBigInt, StaticString, String, ToAny,
+    ToArray, ToObject, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("Math.log2").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("x").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("k").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("static");
+    static LITERAL_1: StaticString = ascii("Math.log2");
+    static LITERAL_2: StaticString = ascii("length");
+    static LITERAL_3: StaticString = ascii("x");
+    static LITERAL_4: StaticString = ascii("k");
     let runtime: Result<Any<A>, Any<A>> = {
         let _b124: Any<A> = A::static_function(|_self, _args| { _args.argument(0) - f64_any(0x0) }, 1, Array::default(), Some("($0)=>$0-0")).to_any();
         Ok([(String::from_static(&LITERAL_0), {
@@ -84,8 +83,8 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_5: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_6: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+    static LITERAL_5: StaticString = ascii("default");
+    static LITERAL_6: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };
     let _b0: Any<A> = (static_read(&runtime, "Math.log2"))?;
-    Ok([(String::from_static(&LITERAL_5), (Any::call(_b0.clone(), [BigInt::from_pooled_static(&LITERAL_6).to_any()].to_array().to_any()))?)].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_5), (Any::call(_b0.clone(), [BigInt::from_static(&LITERAL_6).to_any()].to_array().to_any()))?)].to_object().to_any())
 }

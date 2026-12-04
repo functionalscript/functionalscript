@@ -8,12 +8,11 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("make").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("noop").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("other").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("repeated").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("default");
+    static LITERAL_1: StaticString = ascii("make");
+    static LITERAL_2: StaticString = ascii("noop");
+    static LITERAL_3: StaticString = ascii("other");
+    static LITERAL_4: StaticString = ascii("repeated");
     let _b5: Any<A> = A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any();
     Ok([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(f64_any(0x4045000000000000)) }, 0, Array::default(), Some("()=>42")).to_any()), (String::from_static(&LITERAL_1), A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any()) }, 0, Array::default(), Some("()=>()=>undefined")).to_any()), (String::from_static(&LITERAL_2), _b5.clone()), (String::from_static(&LITERAL_3), A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any()), (String::from_static(&LITERAL_4), _b5.clone())].to_object().to_any())
 }

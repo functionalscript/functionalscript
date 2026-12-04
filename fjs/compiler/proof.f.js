@@ -346,16 +346,13 @@ const roundTripCorpus = [
     { a: protoValue },
 ]
 
-/** The pool marker a `.rs` scope holding a literal declares first, as a line of a module's body. */
-export const literalPool = '    static LITERAL_POOL: u8 = 0;'
-
 /**
  * The declaration of the ASCII string literal `index` of a module's body,
  * as a line of it: a key or a string value is loaded from this static.
  *
  * @type {(index: number, text: string) => string}
  */
-export const staticString = (index, text) => `    static LITERAL_${index}: StaticString = ascii("${text}").in_pool(&LITERAL_POOL);`
+export const staticString = (index, text) => `    static LITERAL_${index}: StaticString = ascii("${text}");`
 
 /**
  * The lines of a `.rs` module's body: the indented lines after its `pub fn`,
@@ -457,7 +454,7 @@ export const proof = {
             const source = 'export const z=5; export const a=z; export default 7;'
             assertEq(compileSource(source)('output.f.js'), 'export const a=5;export const z=5;export default 7;')
             const rust = compileSource(source)('output.rs')
-            assert(rust.includes([literalPool, staticString(0, 'a'), staticString(1, 'default'), staticString(2, 'z')].join('\n')))
+            assert(rust.includes([staticString(0, 'a'), staticString(1, 'default'), staticString(2, 'z')].join('\n')))
             assert(rust.includes('(String::from_static(&LITERAL_0), f64_any(0x4014000000000000))'))
             assert(rust.includes('(String::from_static(&LITERAL_2), f64_any(0x4014000000000000))'))
             assert(rust.includes('(String::from_static(&LITERAL_1), f64_any(0x401c000000000000))'))

@@ -11,28 +11,10 @@ pub fn run<A: IStaticFunction>() {
         let _b89: Any<A> = _args.rest(0).to_any();
         Any::dot(_b89.clone(), f64_any(0x0)).end()
     }, 0, Array::default(), Some("(...$0)=>$0[0]")).to_any();
-    check::<A>("wideBigintByItself", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000000, 0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        strict_eq(BigInt::from_pooled_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), true.to_any());
-    check::<A>("wideBigintByItselfSwapped", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000000, 0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        strict_eq(BigInt::from_pooled_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), true.to_any());
-    check::<A>("wideBigintByNext", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000000, 0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001, 0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        strict_eq(BigInt::from_pooled_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_1).to_any())
-    }), false.to_any());
-    check::<A>("wideBigintByNextSwapped", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001, 0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000000, 0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        strict_eq(BigInt::from_pooled_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_1).to_any())
-    }), false.to_any());
+    check::<A>("wideBigintByItself", scope(|| { strict_eq(bigint_any_words(false, &[0x0000000000000000, 0x0000000000000001]), bigint_any_words(false, &[0x0000000000000000, 0x0000000000000001])) }), true.to_any());
+    check::<A>("wideBigintByItselfSwapped", scope(|| { strict_eq(bigint_any_words(false, &[0x0000000000000000, 0x0000000000000001]), bigint_any_words(false, &[0x0000000000000000, 0x0000000000000001])) }), true.to_any());
+    check::<A>("wideBigintByNext", scope(|| { strict_eq(bigint_any_words(false, &[0x0000000000000000, 0x0000000000000001]), bigint_any_words(false, &[0x0000000000000001, 0x0000000000000001])) }), false.to_any());
+    check::<A>("wideBigintByNextSwapped", scope(|| { strict_eq(bigint_any_words(false, &[0x0000000000000001, 0x0000000000000001]), bigint_any_words(false, &[0x0000000000000000, 0x0000000000000001])) }), false.to_any());
     check::<A>("nullByNull", scope(|| { strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any()) }), true.to_any());
     check::<A>("nullByNullSwapped", scope(|| { strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any()) }), true.to_any());
     check::<A>("undefinedByUndefined", scope(|| { strict_eq(Nullish::Undefined.to_any(), Nullish::Undefined.to_any()) }), true.to_any());
@@ -67,84 +49,20 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("undefinedByNanSwapped", scope(|| { strict_eq(f64_any(0x7ff8000000000000), Nullish::Undefined.to_any()) }), false.to_any());
     check::<A>("undefinedByZero", scope(|| { strict_eq(Nullish::Undefined.to_any(), f64_any(0x0)) }), false.to_any());
     check::<A>("undefinedByZeroSwapped", scope(|| { strict_eq(f64_any(0x0), Nullish::Undefined.to_any()) }), false.to_any());
-    check::<A>("stringBySameString", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("hello").in_pool(&LITERAL_POOL);
-        strict_eq(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_0).to_any())
-    }), true.to_any());
-    check::<A>("stringBySameStringSwapped", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("hello").in_pool(&LITERAL_POOL);
-        strict_eq(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_0).to_any())
-    }), true.to_any());
-    check::<A>("stringByOtherString", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("hello").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("world").in_pool(&LITERAL_POOL);
-        strict_eq(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any())
-    }), false.to_any());
-    check::<A>("stringByOtherStringSwapped", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("world").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("hello").in_pool(&LITERAL_POOL);
-        strict_eq(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any())
-    }), false.to_any());
-    check::<A>("zeroByStringZero", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("0").in_pool(&LITERAL_POOL);
-        strict_eq(f64_any(0x0), String::from_static(&LITERAL_0).to_any())
-    }), false.to_any());
-    check::<A>("zeroByStringZeroSwapped", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("0").in_pool(&LITERAL_POOL);
-        strict_eq(String::from_static(&LITERAL_0).to_any(), f64_any(0x0))
-    }), false.to_any());
-    check::<A>("bigintBySameBigint", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000c] }.in_pool(&LITERAL_POOL);
-        strict_eq(BigInt::from_pooled_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), true.to_any());
-    check::<A>("bigintBySameBigintSwapped", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000c] }.in_pool(&LITERAL_POOL);
-        strict_eq(BigInt::from_pooled_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), true.to_any());
-    check::<A>("bigintByNegatedBigint", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000c] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x000000000000000c] }.in_pool(&LITERAL_POOL);
-        strict_eq(BigInt::from_pooled_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_1).to_any())
-    }), false.to_any());
-    check::<A>("bigintByNegatedBigintSwapped", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x000000000000000c] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000c] }.in_pool(&LITERAL_POOL);
-        strict_eq(BigInt::from_pooled_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_1).to_any())
-    }), false.to_any());
-    check::<A>("bigintByOtherBigint", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000c] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000d] }.in_pool(&LITERAL_POOL);
-        strict_eq(BigInt::from_pooled_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_1).to_any())
-    }), false.to_any());
-    check::<A>("bigintByOtherBigintSwapped", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000d] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000c] }.in_pool(&LITERAL_POOL);
-        strict_eq(BigInt::from_pooled_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_1).to_any())
-    }), false.to_any());
-    check::<A>("twelveByStringTwelve", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000c] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("12").in_pool(&LITERAL_POOL);
-        strict_eq(BigInt::from_pooled_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any())
-    }), false.to_any());
-    check::<A>("twelveByStringTwelveSwapped", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("12").in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000c] }.in_pool(&LITERAL_POOL);
-        strict_eq(String::from_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_1).to_any())
-    }), false.to_any());
+    check::<A>("stringBySameString", scope(|| { strict_eq(string_any("hello"), string_any("hello")) }), true.to_any());
+    check::<A>("stringBySameStringSwapped", scope(|| { strict_eq(string_any("hello"), string_any("hello")) }), true.to_any());
+    check::<A>("stringByOtherString", scope(|| { strict_eq(string_any("hello"), string_any("world")) }), false.to_any());
+    check::<A>("stringByOtherStringSwapped", scope(|| { strict_eq(string_any("world"), string_any("hello")) }), false.to_any());
+    check::<A>("zeroByStringZero", scope(|| { strict_eq(f64_any(0x0), string_any("0")) }), false.to_any());
+    check::<A>("zeroByStringZeroSwapped", scope(|| { strict_eq(string_any("0"), f64_any(0x0)) }), false.to_any());
+    check::<A>("bigintBySameBigint", scope(|| { strict_eq(bigint_any(12), bigint_any(12)) }), true.to_any());
+    check::<A>("bigintBySameBigintSwapped", scope(|| { strict_eq(bigint_any(12), bigint_any(12)) }), true.to_any());
+    check::<A>("bigintByNegatedBigint", scope(|| { strict_eq(bigint_any(12), bigint_any(-12)) }), false.to_any());
+    check::<A>("bigintByNegatedBigintSwapped", scope(|| { strict_eq(bigint_any(-12), bigint_any(12)) }), false.to_any());
+    check::<A>("bigintByOtherBigint", scope(|| { strict_eq(bigint_any(12), bigint_any(13)) }), false.to_any());
+    check::<A>("bigintByOtherBigintSwapped", scope(|| { strict_eq(bigint_any(13), bigint_any(12)) }), false.to_any());
+    check::<A>("twelveByStringTwelve", scope(|| { strict_eq(bigint_any(12), string_any("12")) }), false.to_any());
+    check::<A>("twelveByStringTwelveSwapped", scope(|| { strict_eq(string_any("12"), bigint_any(12)) }), false.to_any());
     check::<A>("arrayByItself", scope(|| { strict_eq(empty_array.clone(), empty_array.clone()) }), true.to_any());
     check::<A>("arrayByItselfSwapped", scope(|| { strict_eq(empty_array.clone(), empty_array.clone()) }), true.to_any());
     check::<A>("arrayByEqualArray", scope(|| { strict_eq(Array::default().to_any(), Array::default().to_any()) }), false.to_any());
@@ -153,16 +71,8 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("stringArrayByItselfSwapped", scope(|| { strict_eq(string_array.clone(), string_array.clone()) }), true.to_any());
     check::<A>("objectByItself", scope(|| { strict_eq(object.clone(), object.clone()) }), true.to_any());
     check::<A>("objectByItselfSwapped", scope(|| { strict_eq(object.clone(), object.clone()) }), true.to_any());
-    check::<A>("objectByEqualObject", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("0").in_pool(&LITERAL_POOL);
-        strict_eq(object.clone(), [(String::from_static(&LITERAL_0), String::from_static(&LITERAL_0).to_any())].to_object().to_any())
-    }), false.to_any());
-    check::<A>("objectByEqualObjectSwapped", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("0").in_pool(&LITERAL_POOL);
-        strict_eq([(String::from_static(&LITERAL_0), String::from_static(&LITERAL_0).to_any())].to_object().to_any(), object.clone())
-    }), false.to_any());
+    check::<A>("objectByEqualObject", scope(|| { strict_eq(object.clone(), [(string_key("0"), string_any("0"))].to_object().to_any()) }), false.to_any());
+    check::<A>("objectByEqualObjectSwapped", scope(|| { strict_eq([(string_key("0"), string_any("0"))].to_object().to_any(), object.clone()) }), false.to_any());
     check::<A>("functionByItself", scope(|| { strict_eq(first.clone(), first.clone()) }), true.to_any());
     check::<A>("functionByItselfSwapped", scope(|| { strict_eq(first.clone(), first.clone()) }), true.to_any());
     check::<A>("functionBySameText", scope(|| {

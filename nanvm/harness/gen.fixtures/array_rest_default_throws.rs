@@ -13,10 +13,9 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         Ok(Object::default().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("array rest default").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("default").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("array rest default");
+    static LITERAL_1: StaticString = ascii("slice");
+    static LITERAL_2: StaticString = ascii("default");
     let _b1: Any<A> = A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_0).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"array rest default\";}")).to_any();
     let _b3: Any<A> = [Nullish::Undefined.to_any(), f64_any(0x3ff0000000000000)].to_array().to_any();
     let _b6: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_b3, Constructor::Array))?) { _b3.clone() } else { (spread_array([spread_item(_b3.clone())?]))? };

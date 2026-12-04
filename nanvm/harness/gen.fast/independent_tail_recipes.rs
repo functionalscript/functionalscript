@@ -9,11 +9,10 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("scalar").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("vectors").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("selectedFailure").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("snapshots").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("scalar");
+    static LITERAL_1: StaticString = ascii("vectors");
+    static LITERAL_2: StaticString = ascii("selectedFailure");
+    static LITERAL_3: StaticString = ascii("snapshots");
     let _b15: Any<A> = A::static_function(|_self, _args| {
         let _b9734: Any<A> = _args.argument(0);
         let _b9735: Any<A> = _args.argument(1);

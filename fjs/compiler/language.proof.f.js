@@ -862,7 +862,7 @@ export const proof = {
         outputs: () => {
             assertEq(compileSource('const o = { a: 1 }; export default { ...o };')('output.edag.data.js'), 'export default ["{}",[[":","default",["{}",[["...",["{}",[[":","a",1]]]]]]]]];')
             assertEq(compileSource('const o = { a: 1 }; export default { x: 0, ...o, ...{ y: 1 }, };')('output.js'), 'export default {"x":0,"a":1,"y":1};')
-            assert(graphSource('const o = { a: 1 }; export default { x: 1, ...o, y: 2 };')('output.rs').includes("    static LITERAL_1: StaticString = ascii(\"x\").in_pool(&LITERAL_POOL);\n    static LITERAL_2: StaticString = ascii(\"a\").in_pool(&LITERAL_POOL);\n    static LITERAL_3: StaticString = ascii(\"y\").in_pool(&LITERAL_POOL);\n    Ok([(String::from_static(&LITERAL_0), spread_object([property_item(String::from_static(&LITERAL_1), f64_any(0x3ff0000000000000)), spread_entries([(String::from_static(&LITERAL_2), f64_any(0x3ff0000000000000))].to_object().to_any()), property_item(String::from_static(&LITERAL_3), f64_any(0x4000000000000000))]))]"))
+            assert(graphSource('const o = { a: 1 }; export default { x: 1, ...o, y: 2 };')('output.rs').includes("    static LITERAL_1: StaticString = ascii(\"x\");\n    static LITERAL_2: StaticString = ascii(\"a\");\n    static LITERAL_3: StaticString = ascii(\"y\");\n    Ok([(String::from_static(&LITERAL_0), spread_object([property_item(String::from_static(&LITERAL_1), f64_any(0x3ff0000000000000)), spread_entries([(String::from_static(&LITERAL_2), f64_any(0x3ff0000000000000))].to_object().to_any()), property_item(String::from_static(&LITERAL_3), f64_any(0x4000000000000000))]))]"))
         },
         // a call whose function reads its rest array through a spread stays
         // a call
@@ -955,7 +955,7 @@ export const proof = {
         assertEq(compileSource('throw "boom";')('output.edag.data.js'), 'export default ["throw","boom"];')
         assertEq(moduleRefused('throw "boom";'), 'input.f.js - error: module initialization failed')
         assertEq(jsonRefused('export const a = [1]; throw a;'), 'input.f.js - error: module initialization failed')
-        assert(graphSource('throw "boom";')('output.rs').includes('    static LITERAL_0: StaticString = ascii("boom").in_pool(&LITERAL_POOL);\n    Err(String::from_static(&LITERAL_0).to_any())\n'))
+        assert(graphSource('throw "boom";')('output.rs').includes('    static LITERAL_0: StaticString = ascii("boom");\n    Err(String::from_static(&LITERAL_0).to_any())\n'))
         assert(graphSource('export default () => { throw 1; };')('output.rs').includes('{ Err(f64_any(0x3ff0000000000000)) }'))
         assertEq(stderrOf({ 'input.f.js': [utf8('import d from "./dep.f.js"; export default d;')], 'dep.f.js': [utf8('throw 1;')] }), 'dep.f.js - error: module initialization failed')
     },

@@ -7,14 +7,13 @@ use nanvm_lib::vm::{Any, IStaticFunction, StaticString, String, ToAny, ToArray, 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("unused").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("shared").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("alias").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("call").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("again").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("other").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("make").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("unused");
+    static LITERAL_1: StaticString = ascii("shared");
+    static LITERAL_2: StaticString = ascii("alias");
+    static LITERAL_3: StaticString = ascii("call");
+    static LITERAL_4: StaticString = ascii("again");
+    static LITERAL_5: StaticString = ascii("other");
+    static LITERAL_6: StaticString = ascii("make");
     let _b0: Any<A> = [f64_any(0x4008000000000000)].to_array().to_any();
     let _b1: Any<A> = [(String::from_static(&LITERAL_0), f64_any(0x4022000000000000))].to_object().to_any();
     let _b8: Any<A> = A::static_function(|_self, _args| { Ok([(A::frame(_self)[0].clone() + _args.argument(0))?, A::frame(_self)[1].clone(), A::frame(_self)[2].clone()].to_array().to_any()) }, 1, [f64_any(0x4000000000000000), _b0.clone(), _b0.clone(), _b1.clone()].to_array(), Some("($4)=>[$0+$4,$1,$2]")).to_any();

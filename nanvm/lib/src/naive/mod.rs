@@ -72,16 +72,11 @@ impl IVm for Naive {
         string::String::Static(value)
     }
     fn load_bigint(value: &'static StaticBigInt) -> Self::InternalBigInt {
-        Container::borrowed(value.sign, value, value.words)
-    }
-    fn load_pooled_bigint(value: &'static PooledBigInt) -> Self::InternalBigInt {
-        Container::pooled_bigint(value)
+        Container::literal(value)
     }
 }
 
-use crate::vm::{
-    IStaticVm, PooledBigInt, StaticArray, StaticBigInt, StaticFunction, StaticObject, StaticString,
-};
+use crate::vm::{IStaticVm, StaticArray, StaticBigInt, StaticFunction, StaticObject, StaticString};
 
 impl IStaticVm for Naive {
     fn load_array(value: &'static StaticArray<Self>) -> Self::InternalArray {

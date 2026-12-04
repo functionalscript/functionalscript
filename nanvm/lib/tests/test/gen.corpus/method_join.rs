@@ -5,125 +5,29 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("noArgument", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("1,2,3"));
-    check::<A>("undefinedSeparator", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any()))
-    }), string_any("1,2"));
-    check::<A>("separator", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("-").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_1).to_any()].to_array().to_any()))
-    }), string_any("1-2"));
-    check::<A>("emptySeparator", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_1).to_any()].to_array().to_any()))
-    }), string_any("12"));
-    check::<A>("functionSeparatorEmpty", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any()].to_array().to_any()))
-    }), string_any(""));
-    check::<A>("functionSeparatorSingle", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any()].to_array().to_any()))
-    }), string_any("1"));
-    check::<A>("functionInSeparatorEmpty", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([[A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any()].to_array().to_any()].to_array().to_any()))
-    }), string_any(""));
-    check::<A>("nullSeparator", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([Nullish::Null.to_any()].to_array().to_any()))
-    }), string_any("1null2"));
-    check::<A>("numberSeparator", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any()))
-    }), string_any("102"));
-    check::<A>("arraySeparator", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([[f64_any(0x4008000000000000), f64_any(0x4010000000000000)].to_array().to_any()].to_array().to_any()))
-    }), string_any("13,42"));
-    check::<A>("nullish", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii(";").in_pool(&LITERAL_POOL);
-        Any::dot([Nullish::Null.to_any(), Nullish::Undefined.to_any(), f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_1).to_any()].to_array().to_any()))
-    }), string_any(";;1"));
-    check::<A>("nested", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii(";").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), [f64_any(0x4000000000000000), [f64_any(0x4008000000000000), Nullish::Null.to_any()].to_array().to_any()].to_array().to_any()].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_1).to_any()].to_array().to_any()))
-    }), string_any("1;2,3,"));
-    check::<A>("values", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        Any::dot([true.to_any(), BigInt::from_pooled_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any(), Object::default().to_any(), f64_any(0x8000000000000000)].to_array().to_any(), String::from_static(&LITERAL_2).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("true,5,a,[object Object],0"));
-    check::<A>("empty", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("-").in_pool(&LITERAL_POOL);
-        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_1).to_any()].to_array().to_any()))
-    }), string_any(""));
-    check::<A>("one", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("-").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_1).to_any()].to_array().to_any()))
-    }), string_any("1"));
-    check::<A>("bigintSeparator", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([BigInt::from_pooled_static(&LITERAL_1).to_any()].to_array().to_any()))
-    }), string_any("102"));
-    check::<A>("ownToStringSeparator", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("-").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x0), f64_any(0x4000000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([[(String::from_static(&LITERAL_1), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_2).to_any()) }, 0, [rt.clone()].to_array(), Some("()=>\"-\"")).to_any())].to_object().to_any()].to_array().to_any()))
-    }), string_any("0-2"));
-    check::<A>("ownToStringElement", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("x").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        static LITERAL_3: StaticString = ascii(";").in_pool(&LITERAL_POOL);
-        Any::dot([[(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_1).to_any()) }, 0, [rt.clone()].to_array(), Some("()=>\"x\"")).to_any())].to_object().to_any(), f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_2).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_3).to_any()].to_array().to_any()))
-    }), string_any("x;1"));
-    check_throws::<A>("emptyThrowingSeparator", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_3: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([[(String::from_static(&LITERAL_1), A::static_function(|_self, _args| { BigInt::from_pooled_static(&LITERAL_2).to_any() / BigInt::from_pooled_static(&LITERAL_3).to_any() }, 0, [rt.clone()].to_array(), Some("()=>1n/0n")).to_any())].to_object().to_any()].to_array().to_any()))
-    }));
+    check::<A>("noArgument", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("join")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("1,2,3"));
+    check::<A>("undefinedSeparator", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("join")).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any())) }), string_any("1,2"));
+    check::<A>("separator", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("join")).end_call(&rt, || Ok([string_any("-")].to_array().to_any())) }), string_any("1-2"));
+    check::<A>("emptySeparator", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("join")).end_call(&rt, || Ok([string_any("")].to_array().to_any())) }), string_any("12"));
+    check::<A>("functionSeparatorEmpty", scope(|| { Any::dot(Array::default().to_any(), string_any("join")).end_call(&rt, || Ok([A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any()].to_array().to_any())) }), string_any(""));
+    check::<A>("functionSeparatorSingle", scope(|| { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("join")).end_call(&rt, || Ok([A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any()].to_array().to_any())) }), string_any("1"));
+    check::<A>("functionInSeparatorEmpty", scope(|| { Any::dot(Array::default().to_any(), string_any("join")).end_call(&rt, || Ok([[A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any()].to_array().to_any()].to_array().to_any())) }), string_any(""));
+    check::<A>("nullSeparator", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("join")).end_call(&rt, || Ok([Nullish::Null.to_any()].to_array().to_any())) }), string_any("1null2"));
+    check::<A>("numberSeparator", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("join")).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), string_any("102"));
+    check::<A>("arraySeparator", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("join")).end_call(&rt, || Ok([[f64_any(0x4008000000000000), f64_any(0x4010000000000000)].to_array().to_any()].to_array().to_any())) }), string_any("13,42"));
+    check::<A>("nullish", scope(|| { Any::dot([Nullish::Null.to_any(), Nullish::Undefined.to_any(), f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("join")).end_call(&rt, || Ok([string_any(";")].to_array().to_any())) }), string_any(";;1"));
+    check::<A>("nested", scope(|| { Any::dot([f64_any(0x3ff0000000000000), [f64_any(0x4000000000000000), [f64_any(0x4008000000000000), Nullish::Null.to_any()].to_array().to_any()].to_array().to_any()].to_array().to_any(), string_any("join")).end_call(&rt, || Ok([string_any(";")].to_array().to_any())) }), string_any("1;2,3,"));
+    check::<A>("values", scope(|| { Any::dot([true.to_any(), bigint_any(5), string_any("a"), Object::default().to_any(), f64_any(0x8000000000000000)].to_array().to_any(), string_any("join")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("true,5,a,[object Object],0"));
+    check::<A>("empty", scope(|| { Any::dot(Array::default().to_any(), string_any("join")).end_call(&rt, || Ok([string_any("-")].to_array().to_any())) }), string_any(""));
+    check::<A>("one", scope(|| { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("join")).end_call(&rt, || Ok([string_any("-")].to_array().to_any())) }), string_any("1"));
+    check::<A>("bigintSeparator", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("join")).end_call(&rt, || Ok([bigint_any(0)].to_array().to_any())) }), string_any("102"));
+    check::<A>("ownToStringSeparator", scope(|| { Any::dot([f64_any(0x0), f64_any(0x4000000000000000)].to_array().to_any(), string_any("join")).end_call(&rt, || Ok([[(string_key("toString"), A::static_function(|_self, _args| { Ok(string_any("-")) }, 0, [rt.clone()].to_array(), Some("()=>\"-\"")).to_any())].to_object().to_any()].to_array().to_any())) }), string_any("0-2"));
+    check::<A>("ownToStringElement", scope(|| { Any::dot([[(string_key("toString"), A::static_function(|_self, _args| { Ok(string_any("x")) }, 0, [rt.clone()].to_array(), Some("()=>\"x\"")).to_any())].to_object().to_any(), f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("join")).end_call(&rt, || Ok([string_any(";")].to_array().to_any())) }), string_any("x;1"));
+    check_throws::<A>("emptyThrowingSeparator", scope(|| { Any::dot(Array::default().to_any(), string_any("join")).end_call(&rt, || Ok([[(string_key("toString"), A::static_function(|_self, _args| { bigint_any(1) / bigint_any(0) }, 0, [rt.clone()].to_array(), Some("()=>1n/0n")).to_any())].to_object().to_any()].to_array().to_any())) }));
     check::<A>("functions", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("|").in_pool(&LITERAL_POOL);
         Any::dot([A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any(), A::static_function(|_self, _args| {
             let _b179: Any<A> = _args.rest(0).to_any();
             Any::dot(_b179.clone(), f64_any(0x0)).end()
-        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0]")).to_any()].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_1).to_any()].to_array().to_any()))
+        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0]")).to_any()].to_array().to_any(), string_any("join")).end_call(&rt, || Ok([string_any("|")].to_array().to_any()))
     }), string_any("()=>undefined|(...$0)=>$0[0]"));
 }

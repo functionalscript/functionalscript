@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, BigInt, Function, IStaticFunction, Nullish, Object, PooledBigInt, StaticBigInt,
-    StaticString, String, ToAny, ToArray, ToObject, ascii,
+    Any, BigInt, Function, IStaticFunction, Nullish, Object, StaticBigInt, StaticString, String,
+    ToAny, ToArray, ToObject, ascii,
 };
 
 #[rustfmt::skip]
@@ -13,23 +13,22 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         Ok(Object::default().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000002] }.in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("charCodeAt").in_pool(&LITERAL_POOL);
-    static LITERAL_3: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-    static LITERAL_4: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("the longest Collatz chain below ").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii(" starts at ").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii(" and takes ").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii(" steps\n").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_10: StaticString = ascii("command").in_pool(&LITERAL_POOL);
-    static LITERAL_11: StaticString = ascii("write").in_pool(&LITERAL_POOL);
-    static LITERAL_12: StaticString = ascii("payload").in_pool(&LITERAL_POOL);
-    static LITERAL_13: StaticString = ascii("stdout").in_pool(&LITERAL_POOL);
-    static LITERAL_14: StaticString = ascii("continuation").in_pool(&LITERAL_POOL);
-    static LITERAL_15: StaticString = ascii("ok").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("length");
+    static LITERAL_1: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000002] };
+    static LITERAL_2: StaticString = ascii("charCodeAt");
+    static LITERAL_3: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };
+    static LITERAL_4: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] };
+    static LITERAL_5: StaticString = ascii("the longest Collatz chain below ");
+    static LITERAL_6: StaticString = ascii(" starts at ");
+    static LITERAL_7: StaticString = ascii(" and takes ");
+    static LITERAL_8: StaticString = ascii(" steps\n");
+    static LITERAL_9: StaticString = ascii("default");
+    static LITERAL_10: StaticString = ascii("command");
+    static LITERAL_11: StaticString = ascii("write");
+    static LITERAL_12: StaticString = ascii("payload");
+    static LITERAL_13: StaticString = ascii("stdout");
+    static LITERAL_14: StaticString = ascii("continuation");
+    static LITERAL_15: StaticString = ascii("ok");
     let _b28: Any<A> = A::static_function(|_self, _args| {
         let _b23: Any<A> = A::static_function(|_self, _args| {
             let mut _b13711: Any<A> = _args.argument(0);
@@ -39,13 +38,13 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
             }) {
                 let _b3178: Any<A> = _b13711.clone();
                 let _b8: Any<A> = (Any::dot(_b3178.clone(), f64_any(0x0)).end())?;
-                let _b13713: Any<A> = [(_b8.clone() + f64_any(0x3ff0000000000000))?, (((Any::dot(_b3178.clone(), f64_any(0x3ff0000000000000)).end())? * BigInt::from_pooled_static(&LITERAL_1).to_any())? + (if Any::<A>::to_boolean(&(((Any::dot(A::frame(_self)[0].clone(), String::from_static(&LITERAL_2).to_any()).end_call(&A::frame(_self)[1], || Ok([(_b8.clone() >> f64_any(0x4008000000000000))?].to_array().to_any())))? >> (f64_any(0x401c000000000000) - (_b8.clone() % f64_any(0x4020000000000000))?)?)? & f64_any(0x3ff0000000000000))?) { BigInt::from_pooled_static(&LITERAL_3).to_any() } else { BigInt::from_pooled_static(&LITERAL_4).to_any() }))?].to_array().to_any();
+                let _b13713: Any<A> = [(_b8.clone() + f64_any(0x3ff0000000000000))?, (((Any::dot(_b3178.clone(), f64_any(0x3ff0000000000000)).end())? * BigInt::from_static(&LITERAL_1).to_any())? + (if Any::<A>::to_boolean(&(((Any::dot(A::frame(_self)[0].clone(), String::from_static(&LITERAL_2).to_any()).end_call(&A::frame(_self)[1], || Ok([(_b8.clone() >> f64_any(0x4008000000000000))?].to_array().to_any())))? >> (f64_any(0x401c000000000000) - (_b8.clone() % f64_any(0x4020000000000000))?)?)? & f64_any(0x3ff0000000000000))?) { BigInt::from_static(&LITERAL_3).to_any() } else { BigInt::from_static(&LITERAL_4).to_any() }))?].to_array().to_any();
                 _b13711 = _b13713.clone();
             }
             let _b3179: Any<A> = _b13711;
             Ok(_b3179.clone())
         }, 1, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("($1)=>{let $2=$1;while((()=>{const $3=$2;return $3[0]<$0.length*8;})()){const $4=$2;const $5=$4[0];const $6=[$5+1,$4[1]*2n+($0.charCodeAt($5>>3)>>7-$5%8&1?1n:0n)];$2=$6;}return $2;}")).to_any();
-        <Any<A> as core::ops::Neg>::neg((Any::dot((Any::call(_b23.clone(), [[f64_any(0x3ff0000000000000), BigInt::from_pooled_static(&LITERAL_3).to_any()].to_array().to_any()].to_array().to_any()))?, f64_any(0x3ff0000000000000)).end())?)
+        <Any<A> as core::ops::Neg>::neg((Any::dot((Any::call(_b23.clone(), [[f64_any(0x3ff0000000000000), BigInt::from_static(&LITERAL_3).to_any()].to_array().to_any()].to_array().to_any()))?, f64_any(0x3ff0000000000000)).end())?)
     }, 1, [runtime.clone()].to_array(), Some("($0)=>{const $1=($2)=>{let $3=$2;while((()=>{const $4=$3;return $4[0]<$0.length*8;})()){const $5=$3;const $6=$5[0];const $7=[$6+1,$5[1]*2n+($0.charCodeAt($6>>3)>>7-$6%8&1?1n:0n)];$3=$7;}return $3;};return -$1([1,1n])[1];}")).to_any();
     let _b43: Any<A> = A::static_function(|_self, _args| { (((((String::from_static(&LITERAL_5).to_any() + (f64_any(0x40dd4c0000000000).to_string().map(|v| v.to_any()))?)? + String::from_static(&LITERAL_6).to_any())? + ((_args.argument(0) % f64_any(0x4130000000000000))?.to_string().map(|v| v.to_any()))?)? + String::from_static(&LITERAL_7).to_any())? + (((_args.argument(0) - (_args.argument(0) % f64_any(0x4130000000000000))?)? / f64_any(0x4130000000000000))?.to_string().map(|v| v.to_any()))?)? + String::from_static(&LITERAL_8).to_any() }, 1, [runtime.clone()].to_array(), Some("($0)=>\"the longest Collatz chain below \"+String(30000)+\" starts at \"+String($0%1048576)+\" and takes \"+String(($0-$0%1048576)/1048576)+\" steps\\n\"")).to_any();
     let _b57: Any<A> = A::static_function(|_self, _args| {

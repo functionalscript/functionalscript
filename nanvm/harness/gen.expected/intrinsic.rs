@@ -10,11 +10,10 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     let array_map_body: Any<A> = nanvm_lib::vm::unstable::array_map_body::<A>();
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("Number.isNaN").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("dot").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("map").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("static");
+    static LITERAL_1: StaticString = ascii("Number.isNaN");
+    static LITERAL_2: StaticString = ascii("dot");
+    static LITERAL_3: StaticString = ascii("map");
     let runtime: Result<Any<A>, Any<A>> = {
         let _b0: Any<A> = A::static_function(|_self, _args| Any::entry(_args.argument(0), _args.argument(1)), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}")).to_any();
         let _b1: Any<A> = A::static_function(|_self, _args| Any::has_entry(_args.argument(0), _args.argument(1)).map(|v| v.to_any()), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}")).to_any();
@@ -32,23 +31,23 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_4: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("charCodeAt").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("abcdef").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("").in_pool(&LITERAL_POOL);
-    static LITERAL_10: StaticString = ascii("own").in_pool(&LITERAL_POOL);
-    static LITERAL_11: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_12: StaticString = ascii("xyz").in_pool(&LITERAL_POOL);
-    static LITERAL_13: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-    static LITERAL_14: StaticString = utf16(&[55357, 56832]).in_pool(&LITERAL_POOL);
-    static LITERAL_15: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
-    static LITERAL_16: StaticString = ascii("bc").in_pool(&LITERAL_POOL);
-    static LITERAL_17: StaticString = ascii("cdef").in_pool(&LITERAL_POOL);
-    static LITERAL_18: StaticString = ascii("ef").in_pool(&LITERAL_POOL);
-    static LITERAL_19: StaticString = ascii("function").in_pool(&LITERAL_POOL);
-    static LITERAL_20: StaticString = ascii("yz").in_pool(&LITERAL_POOL);
+    static LITERAL_4: StaticString = ascii("slice");
+    static LITERAL_5: StaticString = ascii("charCodeAt");
+    static LITERAL_6: StaticString = ascii("actual");
+    static LITERAL_7: StaticString = ascii("default");
+    static LITERAL_8: StaticString = ascii("abcdef");
+    static LITERAL_9: StaticString = ascii("");
+    static LITERAL_10: StaticString = ascii("own");
+    static LITERAL_11: StaticString = ascii("length");
+    static LITERAL_12: StaticString = ascii("xyz");
+    static LITERAL_13: StaticString = ascii("abc");
+    static LITERAL_14: StaticString = utf16(&[55357, 56832]);
+    static LITERAL_15: StaticString = ascii("expected");
+    static LITERAL_16: StaticString = ascii("bc");
+    static LITERAL_17: StaticString = ascii("cdef");
+    static LITERAL_18: StaticString = ascii("ef");
+    static LITERAL_19: StaticString = ascii("function");
+    static LITERAL_20: StaticString = ascii("yz");
     let _b0: Any<A> = A::static_function(|_self, _args| Any::dot(_args.argument(0), String::from_static(&LITERAL_4).to_any()).end_call_native(|| Ok([_args.argument(1), _args.argument(2)].to_array().to_any())), 3, Array::default(), Some("($0,$1,$2)=>$0.slice($1,$2)")).to_any();
     let _b22: Any<A> = A::static_function(|_self, _args| Any::dot(_args.argument(0), String::from_static(&LITERAL_5).to_any()).end_call_native(|| Ok([_args.argument(1)].to_array().to_any())), 2, Array::default(), Some("($0,$1)=>$0.charCodeAt($1)")).to_any();
     let _b24: Any<A> = (static_read(&runtime, "Number.isNaN"))?;

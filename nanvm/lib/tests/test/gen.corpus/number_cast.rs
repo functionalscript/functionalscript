@@ -15,177 +15,42 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("numberInfinity", scope(|| { Any::number(f64_any(0x7ff0000000000000)) }), f64_any(0x7ff0000000000000));
     check::<A>("numberNegativeInfinity", scope(|| { Any::number(f64_any(0xfff0000000000000)) }), f64_any(0xfff0000000000000));
     check::<A>("numberNan", scope(|| { Any::number(f64_any(0x7ff8000000000000)) }), f64_any(0x7ff8000000000000));
-    check::<A>("stringEmpty", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
-        Any::number(String::from_static(&LITERAL_0).to_any())
-    }), f64_any(0x0));
-    check::<A>("stringZero", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("0").in_pool(&LITERAL_POOL);
-        Any::number(String::from_static(&LITERAL_0).to_any())
-    }), f64_any(0x0));
-    check::<A>("stringNumber", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("2.3").in_pool(&LITERAL_POOL);
-        Any::number(String::from_static(&LITERAL_0).to_any())
-    }), f64_any(0x4002666666666666));
-    check::<A>("stringExponent", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("2.3e2").in_pool(&LITERAL_POOL);
-        Any::number(String::from_static(&LITERAL_0).to_any())
-    }), f64_any(0x406cc00000000000));
-    check::<A>("stringNotANumber", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        Any::number(String::from_static(&LITERAL_0).to_any())
-    }), f64_any(0x7ff8000000000000));
+    check::<A>("stringEmpty", scope(|| { Any::number(string_any("")) }), f64_any(0x0));
+    check::<A>("stringZero", scope(|| { Any::number(string_any("0")) }), f64_any(0x0));
+    check::<A>("stringNumber", scope(|| { Any::number(string_any("2.3")) }), f64_any(0x4002666666666666));
+    check::<A>("stringExponent", scope(|| { Any::number(string_any("2.3e2")) }), f64_any(0x406cc00000000000));
+    check::<A>("stringNotANumber", scope(|| { Any::number(string_any("a")) }), f64_any(0x7ff8000000000000));
     check::<A>("arrayEmpty", scope(|| { Any::number(Array::default().to_any()) }), f64_any(0x0));
     check::<A>("arrayNumber", scope(|| { Any::number([f64_any(0x4002666666666666)].to_array().to_any()) }), f64_any(0x4002666666666666));
     check::<A>("arrayNegativeNumber", scope(|| { Any::number([f64_any(0xbfd3333333333333)].to_array().to_any()) }), f64_any(0xbfd3333333333333));
-    check::<A>("arrayString", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("-2.3").in_pool(&LITERAL_POOL);
-        Any::number([String::from_static(&LITERAL_0).to_any()].to_array().to_any())
-    }), f64_any(0xc002666666666666));
-    check::<A>("arrayPositiveString", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("0.3").in_pool(&LITERAL_POOL);
-        Any::number([String::from_static(&LITERAL_0).to_any()].to_array().to_any())
-    }), f64_any(0x3fd3333333333333));
+    check::<A>("arrayString", scope(|| { Any::number([string_any("-2.3")].to_array().to_any()) }), f64_any(0xc002666666666666));
+    check::<A>("arrayPositiveString", scope(|| { Any::number([string_any("0.3")].to_array().to_any()) }), f64_any(0x3fd3333333333333));
     check::<A>("arrayNull", scope(|| { Any::number([Nullish::Null.to_any()].to_array().to_any()) }), f64_any(0x0));
     check::<A>("arrayPair", scope(|| { Any::number([Nullish::Null.to_any(), Nullish::Null.to_any()].to_array().to_any()) }), f64_any(0x7ff8000000000000));
     check::<A>("objectEmpty", scope(|| { Any::number(Object::default().to_any()) }), f64_any(0x7ff8000000000000));
-    check::<A>("objectOwnValueOf", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-        Any::number([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any())].to_object().to_any())
-    }), f64_any(0x7ff8000000000000));
-    check::<A>("objectOwnValueOfNumber", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-        Any::number([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(f64_any(0x4002666666666666)) }, 0, Array::default(), Some("()=>2.3")).to_any())].to_object().to_any())
-    }), f64_any(0x4002666666666666));
-    check::<A>("objectOwnToString", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("2.3").in_pool(&LITERAL_POOL);
-        Any::number([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_1).to_any()) }, 0, Array::default(), Some("()=>\"2.3\"")).to_any())].to_object().to_any())
-    }), f64_any(0x4002666666666666));
-    check::<A>("objectOwnBoth", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("2").in_pool(&LITERAL_POOL);
-        Any::number([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, 0, Array::default(), Some("()=>1")).to_any()), (String::from_static(&LITERAL_1), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_2).to_any()) }, 0, Array::default(), Some("()=>\"2\"")).to_any())].to_object().to_any())
-    }), f64_any(0x3ff0000000000000));
-    check::<A>("objectOwnValueOfNotAFunction", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("x").in_pool(&LITERAL_POOL);
-        Any::number([(String::from_static(&LITERAL_0), String::from_static(&LITERAL_1).to_any())].to_object().to_any())
-    }), f64_any(0x7ff8000000000000));
-    check::<A>("objectOwnValueOfNotPrimitive", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("2").in_pool(&LITERAL_POOL);
-        Any::number([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(Object::default().to_any()) }, 0, Array::default(), Some("()=>{return {};}")).to_any()), (String::from_static(&LITERAL_1), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_2).to_any()) }, 0, Array::default(), Some("()=>\"2\"")).to_any())].to_object().to_any())
-    }), f64_any(0x4000000000000000));
-    check_throws::<A>("objectOwnNoPrimitive", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::number([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(Array::default().to_any()) }, 0, Array::default(), Some("()=>[]")).to_any())].to_object().to_any())
-    }));
-    check_throws::<A>("objectOwnValueOfThrows", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        static LITERAL_3: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        static LITERAL_4: StaticString = ascii("2").in_pool(&LITERAL_POOL);
-        Any::number([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { BigInt::from_pooled_static(&LITERAL_1).to_any() / BigInt::from_pooled_static(&LITERAL_2).to_any() }, 0, Array::default(), Some("()=>1n/0n")).to_any()), (String::from_static(&LITERAL_3), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_4).to_any()) }, 0, Array::default(), Some("()=>\"2\"")).to_any())].to_object().to_any())
-    }));
+    check::<A>("objectOwnValueOf", scope(|| { Any::number([(string_key("valueOf"), A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any())].to_object().to_any()) }), f64_any(0x7ff8000000000000));
+    check::<A>("objectOwnValueOfNumber", scope(|| { Any::number([(string_key("valueOf"), A::static_function(|_self, _args| { Ok(f64_any(0x4002666666666666)) }, 0, Array::default(), Some("()=>2.3")).to_any())].to_object().to_any()) }), f64_any(0x4002666666666666));
+    check::<A>("objectOwnToString", scope(|| { Any::number([(string_key("toString"), A::static_function(|_self, _args| { Ok(string_any("2.3")) }, 0, Array::default(), Some("()=>\"2.3\"")).to_any())].to_object().to_any()) }), f64_any(0x4002666666666666));
+    check::<A>("objectOwnBoth", scope(|| { Any::number([(string_key("valueOf"), A::static_function(|_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, 0, Array::default(), Some("()=>1")).to_any()), (string_key("toString"), A::static_function(|_self, _args| { Ok(string_any("2")) }, 0, Array::default(), Some("()=>\"2\"")).to_any())].to_object().to_any()) }), f64_any(0x3ff0000000000000));
+    check::<A>("objectOwnValueOfNotAFunction", scope(|| { Any::number([(string_key("valueOf"), string_any("x"))].to_object().to_any()) }), f64_any(0x7ff8000000000000));
+    check::<A>("objectOwnValueOfNotPrimitive", scope(|| { Any::number([(string_key("valueOf"), A::static_function(|_self, _args| { Ok(Object::default().to_any()) }, 0, Array::default(), Some("()=>{return {};}")).to_any()), (string_key("toString"), A::static_function(|_self, _args| { Ok(string_any("2")) }, 0, Array::default(), Some("()=>\"2\"")).to_any())].to_object().to_any()) }), f64_any(0x4000000000000000));
+    check_throws::<A>("objectOwnNoPrimitive", scope(|| { Any::number([(string_key("toString"), A::static_function(|_self, _args| { Ok(Array::default().to_any()) }, 0, Array::default(), Some("()=>[]")).to_any())].to_object().to_any()) }));
+    check_throws::<A>("objectOwnValueOfThrows", scope(|| { Any::number([(string_key("valueOf"), A::static_function(|_self, _args| { bigint_any(1) / bigint_any(0) }, 0, Array::default(), Some("()=>1n/0n")).to_any()), (string_key("toString"), A::static_function(|_self, _args| { Ok(string_any("2")) }, 0, Array::default(), Some("()=>\"2\"")).to_any())].to_object().to_any()) }));
     check::<A>("function", scope(|| { Any::number(A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any()) }), f64_any(0x7ff8000000000000));
-    check::<A>("bigintZero", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::number(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), f64_any(0x0));
-    check::<A>("bigintPositive", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::number(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), f64_any(0x3ff0000000000000));
-    check::<A>("bigintNegative", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::number(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), f64_any(0xbff0000000000000));
-    check::<A>("bigintTieDown", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0020000000000001] }.in_pool(&LITERAL_POOL);
-        Any::number(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), f64_any(0x4340000000000000));
-    check::<A>("bigintTieUp", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0020000000000003] }.in_pool(&LITERAL_POOL);
-        Any::number(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), f64_any(0x4340000000000002));
-    check::<A>("bigintWideTieDown", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000800, 0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::number(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), f64_any(0x43f0000000000000));
-    check::<A>("bigintWideTieUp", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000001800, 0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::number(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), f64_any(0x43f0000000000002));
-    check::<A>("bigintWideSticky", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000801, 0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::number(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), f64_any(0x43f0000000000001));
-    check::<A>("bigintSeveralWords", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0xc373e0ee4e3f0ad2, 0x000000018ee90ff6] }.in_pool(&LITERAL_POOL);
-        Any::number(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), f64_any(0x45f8ee90ff6c373e));
-    check::<A>("bigintLargestFinite", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0xfffffffffffff800] }.in_pool(&LITERAL_POOL);
-        Any::number(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), f64_any(0x7fefffffffffffff));
-    check::<A>("bigintBelowOverflowTie", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xfffffffffffffbff] }.in_pool(&LITERAL_POOL);
-        Any::number(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), f64_any(0x7fefffffffffffff));
-    check::<A>("bigintOverflowTie", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0xfffffffffffffc00] }.in_pool(&LITERAL_POOL);
-        Any::number(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), f64_any(0x7ff0000000000000));
-    check::<A>("bigintNegativeOverflowTie", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0xfffffffffffffc00] }.in_pool(&LITERAL_POOL);
-        Any::number(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), f64_any(0xfff0000000000000));
-    check::<A>("bigintBeyondRange", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::number(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), f64_any(0x7ff0000000000000));
-    check::<A>("bigintNegativeBeyondRange", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::number(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), f64_any(0xfff0000000000000));
-    check::<A>("bigintObject", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000007] }.in_pool(&LITERAL_POOL);
-        Any::number([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(BigInt::from_pooled_static(&LITERAL_1).to_any()) }, 0, Array::default(), Some("()=>7n")).to_any())].to_object().to_any())
-    }), f64_any(0x401c000000000000));
+    check::<A>("bigintZero", scope(|| { Any::number(bigint_any(0)) }), f64_any(0x0));
+    check::<A>("bigintPositive", scope(|| { Any::number(bigint_any(1)) }), f64_any(0x3ff0000000000000));
+    check::<A>("bigintNegative", scope(|| { Any::number(bigint_any(-1)) }), f64_any(0xbff0000000000000));
+    check::<A>("bigintTieDown", scope(|| { Any::number(bigint_any(9007199254740993)) }), f64_any(0x4340000000000000));
+    check::<A>("bigintTieUp", scope(|| { Any::number(bigint_any(9007199254740995)) }), f64_any(0x4340000000000002));
+    check::<A>("bigintWideTieDown", scope(|| { Any::number(bigint_any_words(false, &[0x0000000000000800, 0x0000000000000001])) }), f64_any(0x43f0000000000000));
+    check::<A>("bigintWideTieUp", scope(|| { Any::number(bigint_any_words(false, &[0x0000000000001800, 0x0000000000000001])) }), f64_any(0x43f0000000000002));
+    check::<A>("bigintWideSticky", scope(|| { Any::number(bigint_any_words(false, &[0x0000000000000801, 0x0000000000000001])) }), f64_any(0x43f0000000000001));
+    check::<A>("bigintSeveralWords", scope(|| { Any::number(bigint_any_words(false, &[0xc373e0ee4e3f0ad2, 0x000000018ee90ff6])) }), f64_any(0x45f8ee90ff6c373e));
+    check::<A>("bigintLargestFinite", scope(|| { Any::number(bigint_any_words(false, &[0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0xfffffffffffff800])) }), f64_any(0x7fefffffffffffff));
+    check::<A>("bigintBelowOverflowTie", scope(|| { Any::number(bigint_any_words(false, &[0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xfffffffffffffbff])) }), f64_any(0x7fefffffffffffff));
+    check::<A>("bigintOverflowTie", scope(|| { Any::number(bigint_any_words(false, &[0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0xfffffffffffffc00])) }), f64_any(0x7ff0000000000000));
+    check::<A>("bigintNegativeOverflowTie", scope(|| { Any::number(bigint_any_words(true, &[0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0xfffffffffffffc00])) }), f64_any(0xfff0000000000000));
+    check::<A>("bigintBeyondRange", scope(|| { Any::number(bigint_any_words(false, &[0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000001])) }), f64_any(0x7ff0000000000000));
+    check::<A>("bigintNegativeBeyondRange", scope(|| { Any::number(bigint_any_words(true, &[0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000000, 0x0000000000000001])) }), f64_any(0xfff0000000000000));
+    check::<A>("bigintObject", scope(|| { Any::number([(string_key("valueOf"), A::static_function(|_self, _args| { Ok(bigint_any(7)) }, 0, Array::default(), Some("()=>7n")).to_any())].to_object().to_any()) }), f64_any(0x401c000000000000));
 }

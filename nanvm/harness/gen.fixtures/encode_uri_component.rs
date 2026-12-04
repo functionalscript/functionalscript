@@ -2,26 +2,25 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item, static_read, strict_eq};
 use nanvm_lib::vm::{
-    Any, Array, BigInt, Constructor, IStaticFunction, Nullish, Object, PooledBigInt, StaticBigInt,
-    StaticString, String, ToAny, ToArray, ToObject, ascii, utf16,
+    Any, Array, BigInt, Constructor, IStaticFunction, Nullish, Object, StaticBigInt, StaticString,
+    String, ToAny, ToArray, ToObject, ascii, utf16,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     let array_map_body: Any<A> = nanvm_lib::vm::unstable::array_map_body::<A>();
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("%").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("0123456789ABCDEF").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("encodeURIComponent").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("charCodeAt").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("encodeURIComponent: unpaired surrogate").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("dot").in_pool(&LITERAL_POOL);
-    static LITERAL_10: StaticString = ascii("map").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("%");
+    static LITERAL_1: StaticString = ascii("0123456789ABCDEF");
+    static LITERAL_2: StaticString = ascii("");
+    static LITERAL_3: StaticString = ascii("static");
+    static LITERAL_4: StaticString = ascii("encodeURIComponent");
+    static LITERAL_5: StaticString = ascii("charCodeAt");
+    static LITERAL_6: StaticString = ascii("slice");
+    static LITERAL_7: StaticString = ascii("encodeURIComponent: unpaired surrogate");
+    static LITERAL_8: StaticString = ascii("length");
+    static LITERAL_9: StaticString = ascii("dot");
+    static LITERAL_10: StaticString = ascii("map");
     let runtime: Result<Any<A>, Any<A>> = {
         let _b0: Any<A> = A::static_function(|_self, _args| Any::entry(_args.argument(0), _args.argument(1)), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}")).to_any();
         let _b1: Any<A> = A::static_function(|_self, _args| Any::has_entry(_args.argument(0), _args.argument(1)).map(|v| v.to_any()), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}")).to_any();
@@ -86,34 +85,34 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_11: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-    static LITERAL_12: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000002] }.in_pool(&LITERAL_POOL);
-    static LITERAL_13: StaticString = ascii("a b").in_pool(&LITERAL_POOL);
-    static LITERAL_14: StaticString = utf16(&[38634]).in_pool(&LITERAL_POOL);
-    static LITERAL_15: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-    static LITERAL_16: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-    static LITERAL_17: StaticString = utf16(&[120, 32, 47, 32, 38634]).in_pool(&LITERAL_POOL);
-    static LITERAL_18: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-    static LITERAL_19: StaticString = ascii("must not convert").in_pool(&LITERAL_POOL);
-    static LITERAL_20: StaticString = utf16(&[102, 97, 108, 108, 98, 97, 99, 107, 32, 55357, 56832]).in_pool(&LITERAL_POOL);
-    static LITERAL_21: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_22: StaticString = ascii("AZaz09-_.!~*'()").in_pool(&LITERAL_POOL);
-    static LITERAL_23: StaticString = ascii(" /?:@&=+$,#%[]").in_pool(&LITERAL_POOL);
-    static LITERAL_24: StaticString = ascii("\u{0}\t\n\r\u{1f}").in_pool(&LITERAL_POOL);
-    static LITERAL_25: StaticString = ascii("\u{7f}").in_pool(&LITERAL_POOL);
-    static LITERAL_26: StaticString = utf16(&[128]).in_pool(&LITERAL_POOL);
-    static LITERAL_27: StaticString = utf16(&[2047]).in_pool(&LITERAL_POOL);
-    static LITERAL_28: StaticString = utf16(&[2048]).in_pool(&LITERAL_POOL);
-    static LITERAL_29: StaticString = utf16(&[55295]).in_pool(&LITERAL_POOL);
-    static LITERAL_30: StaticString = utf16(&[57344]).in_pool(&LITERAL_POOL);
-    static LITERAL_31: StaticString = utf16(&[65535]).in_pool(&LITERAL_POOL);
-    static LITERAL_32: StaticString = utf16(&[55296, 56320]).in_pool(&LITERAL_POOL);
-    static LITERAL_33: StaticString = utf16(&[56319, 57343]).in_pool(&LITERAL_POOL);
-    static LITERAL_34: StaticString = utf16(&[1055, 47, 38634, 32, 55357, 56832]).in_pool(&LITERAL_POOL);
-    static LITERAL_35: StaticString = utf16(&[97, 37, 50, 48, 47, 55357, 56832, 0, 38634, 33]).in_pool(&LITERAL_POOL);
-    static LITERAL_36: StaticString = ascii("x").in_pool(&LITERAL_POOL);
-    static LITERAL_37: StaticString = ascii("ignored argument").in_pool(&LITERAL_POOL);
-    let _b16: Any<A> = [Nullish::Undefined.to_any(), Nullish::Null.to_any(), true.to_any(), false.to_any(), f64_any(0x0), f64_any(0x8000000000000000), f64_any(0x3ff8000000000000), f64_any(0x7ff8000000000000), f64_any(0x7ff0000000000000), f64_any(0xfff0000000000000), BigInt::from_pooled_static(&LITERAL_11).to_any(), BigInt::from_pooled_static(&LITERAL_12).to_any(), Array::default().to_any(), [Nullish::Undefined.to_any(), Nullish::Null.to_any()].to_array().to_any(), [f64_any(0x3ff0000000000000), String::from_static(&LITERAL_13).to_any(), [String::from_static(&LITERAL_14).to_any()].to_array().to_any()].to_array().to_any(), Object::default().to_any(), [(String::from_static(&LITERAL_15), f64_any(0x3ff0000000000000))].to_object().to_any(), [(String::from_static(&LITERAL_16), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_17).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>\"x / 雪\"")).to_any()), (String::from_static(&LITERAL_18), A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_19).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"must not convert\";}")).to_any())].to_object().to_any(), [(String::from_static(&LITERAL_16), A::static_function(|_self, _args| { Ok(Object::default().to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{return {};}")).to_any()), (String::from_static(&LITERAL_18), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_20).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>\"fallback 😀\"")).to_any())].to_object().to_any()].to_array().to_any();
+    static LITERAL_11: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };
+    static LITERAL_12: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000002] };
+    static LITERAL_13: StaticString = ascii("a b");
+    static LITERAL_14: StaticString = utf16(&[38634]);
+    static LITERAL_15: StaticString = ascii("a");
+    static LITERAL_16: StaticString = ascii("toString");
+    static LITERAL_17: StaticString = utf16(&[120, 32, 47, 32, 38634]);
+    static LITERAL_18: StaticString = ascii("valueOf");
+    static LITERAL_19: StaticString = ascii("must not convert");
+    static LITERAL_20: StaticString = utf16(&[102, 97, 108, 108, 98, 97, 99, 107, 32, 55357, 56832]);
+    static LITERAL_21: StaticString = ascii("default");
+    static LITERAL_22: StaticString = ascii("AZaz09-_.!~*'()");
+    static LITERAL_23: StaticString = ascii(" /?:@&=+$,#%[]");
+    static LITERAL_24: StaticString = ascii("\u{0}\t\n\r\u{1f}");
+    static LITERAL_25: StaticString = ascii("\u{7f}");
+    static LITERAL_26: StaticString = utf16(&[128]);
+    static LITERAL_27: StaticString = utf16(&[2047]);
+    static LITERAL_28: StaticString = utf16(&[2048]);
+    static LITERAL_29: StaticString = utf16(&[55295]);
+    static LITERAL_30: StaticString = utf16(&[57344]);
+    static LITERAL_31: StaticString = utf16(&[65535]);
+    static LITERAL_32: StaticString = utf16(&[55296, 56320]);
+    static LITERAL_33: StaticString = utf16(&[56319, 57343]);
+    static LITERAL_34: StaticString = utf16(&[1055, 47, 38634, 32, 55357, 56832]);
+    static LITERAL_35: StaticString = utf16(&[97, 37, 50, 48, 47, 55357, 56832, 0, 38634, 33]);
+    static LITERAL_36: StaticString = ascii("x");
+    static LITERAL_37: StaticString = ascii("ignored argument");
+    let _b16: Any<A> = [Nullish::Undefined.to_any(), Nullish::Null.to_any(), true.to_any(), false.to_any(), f64_any(0x0), f64_any(0x8000000000000000), f64_any(0x3ff8000000000000), f64_any(0x7ff8000000000000), f64_any(0x7ff0000000000000), f64_any(0xfff0000000000000), BigInt::from_static(&LITERAL_11).to_any(), BigInt::from_static(&LITERAL_12).to_any(), Array::default().to_any(), [Nullish::Undefined.to_any(), Nullish::Null.to_any()].to_array().to_any(), [f64_any(0x3ff0000000000000), String::from_static(&LITERAL_13).to_any(), [String::from_static(&LITERAL_14).to_any()].to_array().to_any()].to_array().to_any(), Object::default().to_any(), [(String::from_static(&LITERAL_15), f64_any(0x3ff0000000000000))].to_object().to_any(), [(String::from_static(&LITERAL_16), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_17).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>\"x / 雪\"")).to_any()), (String::from_static(&LITERAL_18), A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_19).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"must not convert\";}")).to_any())].to_object().to_any(), [(String::from_static(&LITERAL_16), A::static_function(|_self, _args| { Ok(Object::default().to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{return {};}")).to_any()), (String::from_static(&LITERAL_18), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_20).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>\"fallback 😀\"")).to_any())].to_object().to_any()].to_array().to_any();
     let _b17: Any<A> = (static_read(&runtime, "encodeURIComponent"))?;
     let _b19: Any<A> = (static_read(&runtime, "encodeURIComponent"))?;
     let _b21: Any<A> = (static_read(&runtime, "encodeURIComponent"))?;

@@ -8,9 +8,8 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("Object.entries").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("static");
+    static LITERAL_1: StaticString = ascii("Object.entries");
     let runtime: Result<Any<A>, Any<A>> = {
         Ok([(String::from_static(&LITERAL_0), {
             let _b2: Any<A> = {
@@ -23,12 +22,12 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_2: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("hello").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("b").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("c").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("length").in_pool(&LITERAL_POOL);
+    static LITERAL_2: StaticString = ascii("default");
+    static LITERAL_3: StaticString = ascii("a");
+    static LITERAL_4: StaticString = ascii("hello");
+    static LITERAL_5: StaticString = ascii("b");
+    static LITERAL_6: StaticString = ascii("c");
+    static LITERAL_7: StaticString = ascii("length");
     Ok([(String::from_static(&LITERAL_2), A::static_function(|_self, _args| {
         let _b414: Any<A> = _args.rest(0).to_any();
         let _b0: Any<A> = (static_read(&A::frame(_self)[0], "Object.entries"))?;

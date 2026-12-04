@@ -8,8 +8,7 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("default").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("default");
     Ok([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| {
         let _b264: Any<A> = _args.rest(0).to_any();
         (Any::dot([f64_any(0x0), f64_any(0xc045400000000000), f64_any(0x4072c00000000000), f64_any(0x3e7ad7f29abcaf48)].to_array().to_any(), (Any::number((Any::dot(_b264.clone(), f64_any(0x0)).end())?))?).end())? * f64_any(0x4000000000000000)

@@ -6,7 +6,7 @@
  * @import { Options, Printer, Scope, Uses } from './types.ts'
  */
 
-import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
+import { assert, assertEq, assertError, assertStructurallySame } from '../../asserts/module.f.js'
 import { mapOk, unwrap } from '../../types/result/module.f.js'
 import { fromTagged, toText, untagged } from '../../text/marked/module.f.js'
 import { unmarkedWords } from '../../edag/rust/unmarked/module.f.js'
@@ -126,9 +126,7 @@ export const proof = {
         const body = yielding([['array', ['hi', 'hi', ['function', fn]]]])
         const output = unwrap(scopeTagged(body, { ...options, text: () => 'hi' }, [], true))
         const lines = output.lines.map(untagged)
-        assertEq(lines[0], 'static LITERAL_POOL: u8 = 0;')
-        assertEq(lines[1], 'static LITERAL_0: StaticString = ascii("hi").in_pool(&LITERAL_POOL);')
-        assert(!print([], 42).includes('LITERAL_POOL'))
+        assertEq(lines[0], 'static LITERAL_0: StaticString = ascii("hi");')
         assertEq(lines.join('\n').split('StaticAny::String(&LITERAL_0)').length, 3)
         assert(lines.join('\n').includes('text: Some(&LITERAL_0)'))
         assert(output.uses.vm.includes('StaticFunction'))
@@ -138,23 +136,28 @@ export const proof = {
     /**
      * A scope given the literals of an earlier one reads those by their
      * statics, declares only its own, numbered after them, and answers
-     * all of them for the next. The pool is declared with the first
-     * literal of the function and not again.
+     * all of them for the next.
      */
     sharedLiterals: () => {
         const first = unwrap(scopeParts(yielding([['array', ['a', 1n]]]), options))
-        assertStructurallySame(first.statics.map(line => line.split(':')[0]), ['static LITERAL_POOL', 'static LITERAL_0', 'static LITERAL_1'])
+        assertStructurallySame(first.statics.map(line => line.split(':')[0]), ['static LITERAL_0', 'static LITERAL_1'])
         const second = unwrap(scopeParts(yielding([['array', ['b', 'a', 1n]]]), { ...options, known: first.literals }))
-        assertStructurallySame(second.statics, ['static LITERAL_2: StaticString = ascii("b").in_pool(&LITERAL_POOL);'])
-        assertStructurallySame(second.lines, ['Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_1).to_any()].to_array().to_any())'])
+        assertStructurallySame(second.statics, ['static LITERAL_2: StaticString = ascii("b");'])
+        assertStructurallySame(second.lines, ['Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_0).to_any(), BigInt::from_static(&LITERAL_1).to_any()].to_array().to_any())'])
         // Nothing of its own: nothing declared, and the same literals on.
         const third = unwrap(scopeParts(yielding(['b']), { ...options, known: second.literals }))
         assertStructurallySame(third.statics, [])
         assertStructurallySame(third.lines, ['Ok(String::from_static(&LITERAL_2).to_any())'])
-        // An earlier scope with no literal leaves the pool to the next.
+        // An earlier scope with no literal leaves the numbering to the next.
         const none = unwrap(scopeParts(yielding([1]), options))
         assertStructurallySame(none.statics, [])
-        assertEq(unwrap(scopeParts(yielding(['a']), { ...options, known: none.literals })).statics[0], 'static LITERAL_POOL: u8 = 0;')
+        assertStructurallySame(unwrap(scopeParts(yielding(['a']), { ...options, known: none.literals })).statics, ['static LITERAL_0: StaticString = ascii("a");'])
+        // Asked for copies, a scope builds each literal by a call and declares
+        // none; a native scope, whose descriptors name them, is refused.
+        const copies = unwrap(scopeParts(yielding([['array', ['a', 1n]]]), { ...options, copies: true }))
+        assertStructurallySame(copies.statics, [])
+        assertStructurallySame(copies.lines, ['Ok([string_any("a"), bigint_any(1)].to_array().to_any())'])
+        assertEq(`${assertError(scopeParts(yielding(['a']), { ...options, copies: true }, [], true))[0]}`, 'no native scope of literal copies: its descriptors name their literals')
         // A bare value declares nothing, whatever it is given.
         assertEq(untagged(unwrap(valueTagged('a', { ...options, known: first.literals }))[0]), 'string_any("a")')
     },
@@ -171,22 +174,21 @@ export const proof = {
         const tagged = unwrap(scopeTagged(yielding([v]), options))
         assertStructurallySame(plain.lines, tagged.lines.map(untagged))
         assertStructurallySame(plain.lines, [
-            'static LITERAL_POOL: u8 = 0;',
-            'static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);',
-            'static LITERAL_1: StaticString = utf16(&[55296]).in_pool(&LITERAL_POOL);',
-            'static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);',
-            'static LITERAL_3: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000000, 0x0000000000000001] }.in_pool(&LITERAL_POOL);',
-            'Ok([[(String::from_static(&LITERAL_0), String::from_static(&LITERAL_0).to_any())].to_object().to_any(), String::from_static(&LITERAL_1).to_any(), BigInt::from_pooled_static(&LITERAL_2).to_any(), BigInt::from_pooled_static(&LITERAL_3).to_any(), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_0).to_any()) }, 0, [runtime.clone()].to_array(), Some("function0")).to_any()].to_array().to_any())',
+            
+            'static LITERAL_0: StaticString = ascii("a");',
+            'static LITERAL_1: StaticString = utf16(&[55296]);',
+            'static LITERAL_2: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] };',
+            'static LITERAL_3: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000000, 0x0000000000000001] };',
+            'Ok([[(String::from_static(&LITERAL_0), String::from_static(&LITERAL_0).to_any())].to_object().to_any(), String::from_static(&LITERAL_1).to_any(), BigInt::from_static(&LITERAL_2).to_any(), BigInt::from_static(&LITERAL_3).to_any(), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_0).to_any()) }, 0, [runtime.clone()].to_array(), Some("function0")).to_any()].to_array().to_any())',
         ])
         assertStructurallySame(plain.uses, {
-            vm: ['BigInt', 'PooledBigInt', 'StaticBigInt', 'StaticString', 'String', 'ToAny', 'ToArray', 'ToObject', 'ascii', 'utf16'],
+            vm: ['BigInt', 'StaticBigInt', 'StaticString', 'String', 'ToAny', 'ToArray', 'ToObject', 'ascii', 'utf16'],
             unstable: [],
         })
-        assert(!unwrap(scope(yielding([1]), options)).lines.join('\n').includes('LITERAL_POOL'))
         // The statics are apart from the lines, for a caller to place.
         const parts = unwrap(scopeParts(yielding([v]), options))
         assertStructurallySame([...parts.statics, ...parts.lines], plain.lines)
-        assertEq(parts.statics.length, 5)
+        assertEq(parts.statics.length, 4)
         assertEq(parts.lines.length, 1)
         assertEq(text(v), '[[(string_key("a"), string_any("a"))].to_object().to_any(), string_any_utf16(&[55296]), bigint_any(5), bigint_any_words(true, &[0x0000000000000000, 0x0000000000000001]), A::static_function(|_self, _args| { Ok(string_any("a")) }, 0, [runtime.clone()].to_array(), Some("function0")).to_any()].to_array().to_any()')
     },
@@ -249,7 +251,7 @@ export const proof = {
         const big = /** @type {const} */ (0x1_0000_0000_0000_0002n)
         const rust = print(defs, captureReader(['very long string', big, ['ref', y], -0, 'very long string', big, null, true], 0x120))
         const string = /** @type {const} */ ('String::from_static(&LITERAL_1).to_any()')
-        const bigint = /** @type {const} */ ('BigInt::from_pooled_static(&LITERAL_2).to_any()')
+        const bigint = /** @type {const} */ ('BigInt::from_static(&LITERAL_2).to_any()')
         const expected = /** @type {const} */ ([
             string, bigint, 'Nullish::Undefined.to_any()', 'f64_any(0x8000000000000000)',
             string, bigint, 'Nullish::Null.to_any()', 'true.to_any()',
@@ -289,8 +291,8 @@ export const proof = {
     nativeKeys: () => {
         const output = unwrap(scopeTagged(yielding([['object', [[':', 'default', 'default']]]]), options, [], true))
         const lines = output.lines.map(untagged)
-        assertEq(lines.filter(line => line.endsWith('.in_pool(&LITERAL_POOL);')).length, 1)
-        assert(lines[2].includes('(&LITERAL_0, StaticAny::String(&LITERAL_0))'))
+        assertEq(lines.filter(line => line.endsWith(';')).length, 1)
+        assert(lines[1].includes('(&LITERAL_0, StaticAny::String(&LITERAL_0))'))
         /** @type {readonly Value[]} */
         const values = [
             ['.', ['object', []], 'a', ['|.', 'b']],
@@ -301,11 +303,11 @@ export const proof = {
         assert(printed.uses.unstable.includes('static_read_keys'))
         const rust = printed.lines.map(untagged).join('\n')
         assert(!rust.includes('string_any') && !rust.includes('LITERAL_undefined'))
-        assert(rust.includes('utf16(&[55296]).in_pool(&LITERAL_POOL)'))
+        assert(rust.includes('static LITERAL_2: StaticString = utf16(&[55296]);'))
         const core = unwrap(scopeTagged(yielding([['Math.abs']]), { ...options, runtime: null }, [], true))
         assert(core.lines.join('').includes('StaticString'))
         // A string literal is spelled only in a descriptor, never built when the module runs.
-        assert(rust.includes('StaticString = ascii("a").in_pool(&LITERAL_POOL);'))
+        assert(rust.includes('StaticString = ascii("a");'))
         assert(!quoted(printed.lines.map(untagged)) && !quoted(core.lines.map(untagged)))
     },
     nativePrimitiveObjects: () => {
@@ -337,7 +339,7 @@ export const proof = {
         const output = unwrap(scopeTagged(body, options, [], true))
         const rust = output.lines.map(untagged).join('\n')
         assertEq(rust.split(': StaticArray<A>').length - 1, 4)
-        assert(rust.includes('StaticArray(&[StaticAny::Nullish(Nullish::Null), StaticAny::Nullish(Nullish::Undefined), StaticAny::Boolean(false), StaticAny::Number(f64::from_bits(0x8000000000000000)), StaticAny::String(&LITERAL_0), StaticAny::PooledBigInt(&LITERAL_1)])'))
+        assert(rust.includes('StaticArray(&[StaticAny::Nullish(Nullish::Null), StaticAny::Nullish(Nullish::Undefined), StaticAny::Boolean(false), StaticAny::Number(f64::from_bits(0x8000000000000000)), StaticAny::String(&LITERAL_0), StaticAny::BigInt(&LITERAL_1)])'))
         assertEq(rust.split('= StaticArray(&[]);').length - 1, 2)
         assert(output.uses.vm.includes('StaticAny'))
         assert(!unwrap(scopeTagged(body, options)).uses.vm.includes('StaticArray'))
@@ -397,11 +399,11 @@ export const proof = {
         const body = yielding([['array', [0n, -1n, wide, wide]]])
         const output = unwrap(scopeTagged(body, options, [], true))
         const lines = output.lines.map(untagged)
-        assertEq(lines.filter(line => line.endsWith('.in_pool(&LITERAL_POOL);')).length, 3)
+        assertEq(lines.filter(line => line.endsWith(';')).length, 3)
         assert(lines.some(line => line.includes('Sign::Positive, words: &[]')))
         assert(lines.some(line => line.includes('Sign::Negative, words: &[0x0000000000000001]')))
         assert(lines.some(line => line.includes('Sign::Positive, words: &[0x0000000000000002, 0x0000000000000001]')))
-        assertEq(lines.join('\n').split('StaticAny::PooledBigInt(&LITERAL_2)').length, 3)
+        assertEq(lines.join('\n').split('StaticAny::BigInt(&LITERAL_2)').length, 3)
     },
     primitives: () => {
         for (const value of [undefined, null, true, false, 0, -0, 1, NaN, Infinity, -Infinity, '', 'a\ud800b', '\u{1f600}', 0n, -(2n ** 63n), 2n ** 64n]) {

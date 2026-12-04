@@ -11,16 +11,15 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("number").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("dot").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("charCodeAt").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("concat").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("string").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("startsWith").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("codePointAt").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("length");
+    static LITERAL_1: StaticString = ascii("number");
+    static LITERAL_2: StaticString = ascii("dot");
+    static LITERAL_3: StaticString = ascii("charCodeAt");
+    static LITERAL_4: StaticString = ascii("slice");
+    static LITERAL_5: StaticString = ascii("concat");
+    static LITERAL_6: StaticString = ascii("string");
+    static LITERAL_7: StaticString = ascii("startsWith");
+    static LITERAL_8: StaticString = ascii("codePointAt");
     let runtime: Result<Any<A>, Any<A>> = {
         let _b30: Any<A> = A::static_function(|_self, _args| {
             let _b7176: Any<A> = _args.rest(1).to_any();
@@ -134,37 +133,37 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_9: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_10: StaticString = utf16(&[104, 101, 108, 108, 111, 44, 32, 119, 246, 114, 108, 100]).in_pool(&LITERAL_POOL);
-    static LITERAL_11: StaticString = ascii("substring").in_pool(&LITERAL_POOL);
-    static LITERAL_12: StaticString = ascii("padStart").in_pool(&LITERAL_POOL);
-    static LITERAL_13: StaticString = ascii("*").in_pool(&LITERAL_POOL);
-    static LITERAL_14: StaticString = ascii("padEnd").in_pool(&LITERAL_POOL);
-    static LITERAL_15: StaticString = ascii("ab").in_pool(&LITERAL_POOL);
-    static LITERAL_16: StaticString = ascii("repeat").in_pool(&LITERAL_POOL);
-    static LITERAL_17: StaticString = ascii("split").in_pool(&LITERAL_POOL);
-    static LITERAL_18: StaticString = ascii(", ").in_pool(&LITERAL_POOL);
-    static LITERAL_19: StaticString = ascii("replace").in_pool(&LITERAL_POOL);
-    static LITERAL_20: StaticString = ascii("l").in_pool(&LITERAL_POOL);
-    static LITERAL_21: StaticString = ascii("L").in_pool(&LITERAL_POOL);
-    static LITERAL_22: StaticString = ascii("replaceAll").in_pool(&LITERAL_POOL);
-    static LITERAL_23: StaticString = ascii("indexOf").in_pool(&LITERAL_POOL);
-    static LITERAL_24: StaticString = ascii("o").in_pool(&LITERAL_POOL);
-    static LITERAL_25: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-    static LITERAL_26: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-    static LITERAL_27: StaticString = utf16(&[119, 246, 114]).in_pool(&LITERAL_POOL);
-    static LITERAL_28: StaticString = ascii("hello").in_pool(&LITERAL_POOL);
-    static LITERAL_29: StaticString = ascii("endsWith").in_pool(&LITERAL_POOL);
-    static LITERAL_30: StaticString = utf16(&[119, 246, 114, 108, 100]).in_pool(&LITERAL_POOL);
-    static LITERAL_31: StaticString = ascii("at").in_pool(&LITERAL_POOL);
-    static LITERAL_32: StaticString = ascii("charAt").in_pool(&LITERAL_POOL);
-    static LITERAL_33: StaticString = ascii("  x ").in_pool(&LITERAL_POOL);
-    static LITERAL_34: StaticString = ascii("trim").in_pool(&LITERAL_POOL);
-    static LITERAL_35: StaticString = ascii("trimStart").in_pool(&LITERAL_POOL);
-    static LITERAL_36: StaticString = ascii("trimEnd").in_pool(&LITERAL_POOL);
-    static LITERAL_37: StaticString = ascii("!").in_pool(&LITERAL_POOL);
-    static LITERAL_38: StaticString = utf16(&[97, 55296]).in_pool(&LITERAL_POOL);
-    static LITERAL_39: StaticString = ascii("isWellFormed").in_pool(&LITERAL_POOL);
-    static LITERAL_40: StaticString = ascii("toWellFormed").in_pool(&LITERAL_POOL);
+    static LITERAL_9: StaticString = ascii("default");
+    static LITERAL_10: StaticString = utf16(&[104, 101, 108, 108, 111, 44, 32, 119, 246, 114, 108, 100]);
+    static LITERAL_11: StaticString = ascii("substring");
+    static LITERAL_12: StaticString = ascii("padStart");
+    static LITERAL_13: StaticString = ascii("*");
+    static LITERAL_14: StaticString = ascii("padEnd");
+    static LITERAL_15: StaticString = ascii("ab");
+    static LITERAL_16: StaticString = ascii("repeat");
+    static LITERAL_17: StaticString = ascii("split");
+    static LITERAL_18: StaticString = ascii(", ");
+    static LITERAL_19: StaticString = ascii("replace");
+    static LITERAL_20: StaticString = ascii("l");
+    static LITERAL_21: StaticString = ascii("L");
+    static LITERAL_22: StaticString = ascii("replaceAll");
+    static LITERAL_23: StaticString = ascii("indexOf");
+    static LITERAL_24: StaticString = ascii("o");
+    static LITERAL_25: StaticString = ascii("lastIndexOf");
+    static LITERAL_26: StaticString = ascii("includes");
+    static LITERAL_27: StaticString = utf16(&[119, 246, 114]);
+    static LITERAL_28: StaticString = ascii("hello");
+    static LITERAL_29: StaticString = ascii("endsWith");
+    static LITERAL_30: StaticString = utf16(&[119, 246, 114, 108, 100]);
+    static LITERAL_31: StaticString = ascii("at");
+    static LITERAL_32: StaticString = ascii("charAt");
+    static LITERAL_33: StaticString = ascii("  x ");
+    static LITERAL_34: StaticString = ascii("trim");
+    static LITERAL_35: StaticString = ascii("trimStart");
+    static LITERAL_36: StaticString = ascii("trimEnd");
+    static LITERAL_37: StaticString = ascii("!");
+    static LITERAL_38: StaticString = utf16(&[97, 55296]);
+    static LITERAL_39: StaticString = ascii("isWellFormed");
+    static LITERAL_40: StaticString = ascii("toWellFormed");
     Ok([(String::from_static(&LITERAL_9), [(Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_4).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000), f64_any(0x4010000000000000)].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_4).to_any()).end_call(&runtime, || Ok([f64_any(0xc008000000000000)].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_11).to_any()).end_call(&runtime, || Ok([f64_any(0x4010000000000000), f64_any(0x3ff0000000000000)].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_12).to_any()).end_call(&runtime, || Ok([f64_any(0x402c000000000000), String::from_static(&LITERAL_13).to_any()].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_14).to_any()).end_call(&runtime, || Ok([f64_any(0x402c000000000000), String::from_static(&LITERAL_15).to_any()].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_16).to_any()).end_call(&runtime, || Ok([f64_any(0x4000000000000000)].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_17).to_any()).end_call(&runtime, || Ok([String::from_static(&LITERAL_18).to_any()].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_19).to_any()).end_call(&runtime, || Ok([String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_21).to_any()].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_22).to_any()).end_call(&runtime, || Ok([String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_21).to_any()].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_23).to_any()).end_call(&runtime, || Ok([String::from_static(&LITERAL_24).to_any()].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_25).to_any()).end_call(&runtime, || Ok([String::from_static(&LITERAL_24).to_any()].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_26).to_any()).end_call(&runtime, || Ok([String::from_static(&LITERAL_27).to_any()].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_7).to_any()).end_call(&runtime, || Ok([String::from_static(&LITERAL_28).to_any()].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_29).to_any()).end_call(&runtime, || Ok([String::from_static(&LITERAL_30).to_any()].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_31).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_31).to_any()).end_call(&runtime, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_32).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_3).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&runtime, || Ok([f64_any(0x4020000000000000)].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_33).to_any(), String::from_static(&LITERAL_34).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(String::from_static(&LITERAL_33).to_any(), String::from_static(&LITERAL_35).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(String::from_static(&LITERAL_33).to_any(), String::from_static(&LITERAL_36).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_5).to_any()).end_call(&runtime, || Ok([String::from_static(&LITERAL_37).to_any(), f64_any(0x3ff0000000000000)].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_38).to_any(), String::from_static(&LITERAL_39).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(String::from_static(&LITERAL_38).to_any(), String::from_static(&LITERAL_40).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?].to_array().to_any())].to_object().to_any())
 }

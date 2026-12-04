@@ -5,165 +5,39 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("number", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(f64_any(0x3ff8000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("1.5"));
-    check::<A>("negativeZero", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(f64_any(0x8000000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("0"));
-    check::<A>("boolean", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(true.to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("true"));
-    check::<A>("string", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("ab").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("ab"));
-    check::<A>("bigint", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(BigInt::from_pooled_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("5"));
-    check::<A>("array", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("b").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), String::from_static(&LITERAL_0).to_any(), Nullish::Null.to_any(), Nullish::Undefined.to_any(), [f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any()].to_array().to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("1,b,,,2,3"));
-    check::<A>("object", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(Object::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("[object Object]"));
-    check::<A>("radixTen", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(f64_any(0x406fe00000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4024000000000000)].to_array().to_any()))
-    }), string_any("255"));
-    check::<A>("radixUndefined", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(f64_any(0x406fe00000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any()))
-    }), string_any("255"));
-    check::<A>("radix", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(f64_any(0x406fe00000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4030000000000000)].to_array().to_any()))
-    }), string_any("ff"));
-    check::<A>("radixTwo", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(f64_any(0xc06fe00000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any()))
-    }), string_any("-11111111"));
-    check::<A>("radixTruncated", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(f64_any(0x406fe00000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4030e66666666666)].to_array().to_any()))
-    }), string_any("ff"));
-    check::<A>("radixString", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("36").in_pool(&LITERAL_POOL);
-        Any::dot(f64_any(0x406fe00000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_1).to_any()].to_array().to_any()))
-    }), string_any("73"));
-    check::<A>("radixLargeInteger", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(f64_any(0x444b1ae4d6e2ef50), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4030000000000000)].to_array().to_any()))
-    }), string_any("3635c9adc5dea00000"));
-    check::<A>("radixNegativeZero", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(f64_any(0x8000000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any()))
-    }), string_any("0"));
-    check::<A>("radixNan", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(f64_any(0x7ff8000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any()))
-    }), string_any("NaN"));
-    check::<A>("radixInfinity", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(f64_any(0xfff0000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4030000000000000)].to_array().to_any()))
-    }), string_any("-Infinity"));
-    check_throws::<A>("radixOne", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(f64_any(0x406fe00000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
-    }));
-    check_throws::<A>("radixThirtySeven", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(f64_any(0x406fe00000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4042800000000000)].to_array().to_any()))
-    }));
-    check_throws::<A>("radixOutOfRangeOnNan", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(f64_any(0x7ff8000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4042800000000000)].to_array().to_any()))
-    }));
-    // TODO: the digits of a fraction in another radix are the engine's: check::<A>("radixFraction", scope(|| {
-    //     static LITERAL_POOL: u8 = 0;
-    //     static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-    //     Any::dot(f64_any(0x3fe0000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any()))
-    // }), string_any("0.1"));
-    check::<A>("bigintRadix", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x00000000000000ff] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(BigInt::from_pooled_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4030000000000000)].to_array().to_any()))
-    }), string_any("ff"));
-    check::<A>("bigintNegativeRadix", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x00000000000000ff] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(BigInt::from_pooled_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4042000000000000)].to_array().to_any()))
-    }), string_any("-73"));
-    check::<A>("bigintRadixTen", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000a] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(BigInt::from_pooled_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any()))
-    }), string_any("10"));
-    check_throws::<A>("bigintRadixOutOfRange", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(BigInt::from_pooled_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any()))
-    }));
-    check::<A>("argumentIgnored", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4030000000000000)].to_array().to_any()))
-    }), string_any("1"));
-    check_throws::<A>("null", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(Nullish::Null.to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }));
-    check_throws::<A>("undefined", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(Nullish::Undefined.to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }));
-    check::<A>("function", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("()=>undefined"));
+    check::<A>("number", scope(|| { Any::dot(f64_any(0x3ff8000000000000), string_any("toString")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("1.5"));
+    check::<A>("negativeZero", scope(|| { Any::dot(f64_any(0x8000000000000000), string_any("toString")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("0"));
+    check::<A>("boolean", scope(|| { Any::dot(true.to_any(), string_any("toString")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("true"));
+    check::<A>("string", scope(|| { Any::dot(string_any("ab"), string_any("toString")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("ab"));
+    check::<A>("bigint", scope(|| { Any::dot(bigint_any(5), string_any("toString")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("5"));
+    check::<A>("array", scope(|| { Any::dot([f64_any(0x3ff0000000000000), string_any("b"), Nullish::Null.to_any(), Nullish::Undefined.to_any(), [f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any()].to_array().to_any(), string_any("toString")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("1,b,,,2,3"));
+    check::<A>("object", scope(|| { Any::dot(Object::default().to_any(), string_any("toString")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("[object Object]"));
+    check::<A>("radixTen", scope(|| { Any::dot(f64_any(0x406fe00000000000), string_any("toString")).end_call(&rt, || Ok([f64_any(0x4024000000000000)].to_array().to_any())) }), string_any("255"));
+    check::<A>("radixUndefined", scope(|| { Any::dot(f64_any(0x406fe00000000000), string_any("toString")).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any())) }), string_any("255"));
+    check::<A>("radix", scope(|| { Any::dot(f64_any(0x406fe00000000000), string_any("toString")).end_call(&rt, || Ok([f64_any(0x4030000000000000)].to_array().to_any())) }), string_any("ff"));
+    check::<A>("radixTwo", scope(|| { Any::dot(f64_any(0xc06fe00000000000), string_any("toString")).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("-11111111"));
+    check::<A>("radixTruncated", scope(|| { Any::dot(f64_any(0x406fe00000000000), string_any("toString")).end_call(&rt, || Ok([f64_any(0x4030e66666666666)].to_array().to_any())) }), string_any("ff"));
+    check::<A>("radixString", scope(|| { Any::dot(f64_any(0x406fe00000000000), string_any("toString")).end_call(&rt, || Ok([string_any("36")].to_array().to_any())) }), string_any("73"));
+    check::<A>("radixLargeInteger", scope(|| { Any::dot(f64_any(0x444b1ae4d6e2ef50), string_any("toString")).end_call(&rt, || Ok([f64_any(0x4030000000000000)].to_array().to_any())) }), string_any("3635c9adc5dea00000"));
+    check::<A>("radixNegativeZero", scope(|| { Any::dot(f64_any(0x8000000000000000), string_any("toString")).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("0"));
+    check::<A>("radixNan", scope(|| { Any::dot(f64_any(0x7ff8000000000000), string_any("toString")).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("NaN"));
+    check::<A>("radixInfinity", scope(|| { Any::dot(f64_any(0xfff0000000000000), string_any("toString")).end_call(&rt, || Ok([f64_any(0x4030000000000000)].to_array().to_any())) }), string_any("-Infinity"));
+    check_throws::<A>("radixOne", scope(|| { Any::dot(f64_any(0x406fe00000000000), string_any("toString")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }));
+    check_throws::<A>("radixThirtySeven", scope(|| { Any::dot(f64_any(0x406fe00000000000), string_any("toString")).end_call(&rt, || Ok([f64_any(0x4042800000000000)].to_array().to_any())) }));
+    check_throws::<A>("radixOutOfRangeOnNan", scope(|| { Any::dot(f64_any(0x7ff8000000000000), string_any("toString")).end_call(&rt, || Ok([f64_any(0x4042800000000000)].to_array().to_any())) }));
+    // TODO: the digits of a fraction in another radix are the engine's: check::<A>("radixFraction", scope(|| { Any::dot(f64_any(0x3fe0000000000000), string_any("toString")).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("0.1"));
+    check::<A>("bigintRadix", scope(|| { Any::dot(bigint_any(255), string_any("toString")).end_call(&rt, || Ok([f64_any(0x4030000000000000)].to_array().to_any())) }), string_any("ff"));
+    check::<A>("bigintNegativeRadix", scope(|| { Any::dot(bigint_any(-255), string_any("toString")).end_call(&rt, || Ok([f64_any(0x4042000000000000)].to_array().to_any())) }), string_any("-73"));
+    check::<A>("bigintRadixTen", scope(|| { Any::dot(bigint_any(10), string_any("toString")).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any())) }), string_any("10"));
+    check_throws::<A>("bigintRadixOutOfRange", scope(|| { Any::dot(bigint_any(1), string_any("toString")).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }));
+    check::<A>("argumentIgnored", scope(|| { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("toString")).end_call(&rt, || Ok([f64_any(0x4030000000000000)].to_array().to_any())) }), string_any("1"));
+    check_throws::<A>("null", scope(|| { Any::dot(Nullish::Null.to_any(), string_any("toString")).end_call(&rt, || Ok(Array::default().to_any())) }));
+    check_throws::<A>("undefined", scope(|| { Any::dot(Nullish::Undefined.to_any(), string_any("toString")).end_call(&rt, || Ok(Array::default().to_any())) }));
+    check::<A>("function", scope(|| { Any::dot(A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any(), string_any("toString")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("()=>undefined"));
     check::<A>("callback", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
         Any::dot(A::static_function(|_self, _args| {
             let _b92: Any<A> = _args.rest(0).to_any();
             Any::dot(_b92.clone(), f64_any(0x0)).end()
-        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0]")).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
+        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0]")).to_any(), string_any("toString")).end_call(&rt, || Ok(Array::default().to_any()))
     }), string_any("(...$0)=>$0[0]"));
 }

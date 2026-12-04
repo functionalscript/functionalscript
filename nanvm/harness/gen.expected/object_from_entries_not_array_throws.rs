@@ -11,17 +11,16 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("Object.fromEntries").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("Object.fromEntries: not an array").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("rest").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("value").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("size").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("object").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("function").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("Object.fromEntries: an entry is not an object").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("static");
+    static LITERAL_1: StaticString = ascii("Object.fromEntries");
+    static LITERAL_2: StaticString = ascii("Object.fromEntries: not an array");
+    static LITERAL_3: StaticString = ascii("rest");
+    static LITERAL_4: StaticString = ascii("value");
+    static LITERAL_5: StaticString = ascii("length");
+    static LITERAL_6: StaticString = ascii("size");
+    static LITERAL_7: StaticString = ascii("object");
+    static LITERAL_8: StaticString = ascii("function");
+    static LITERAL_9: StaticString = ascii("Object.fromEntries: an entry is not an object");
     let runtime: Result<Any<A>, Any<A>> = {
         Ok([(String::from_static(&LITERAL_0), {
             let _b2: Any<A> = {
@@ -128,9 +127,9 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_10: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_11: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_12: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
+    static LITERAL_10: StaticString = ascii("actual");
+    static LITERAL_11: StaticString = ascii("default");
+    static LITERAL_12: StaticString = ascii("expected");
     let _b0: Any<A> = (static_read(&runtime, "Object.fromEntries"))?;
     Ok([(String::from_static(&LITERAL_10), [(String::from_static(&LITERAL_11), (Any::call(_b0.clone(), [f64_any(0x4014000000000000)].to_array().to_any()))?)].to_object().to_any()), (String::from_static(&LITERAL_12), Nullish::Undefined.to_any())].to_object().to_any())
 }

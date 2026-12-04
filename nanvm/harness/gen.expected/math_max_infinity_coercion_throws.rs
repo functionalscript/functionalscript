@@ -9,9 +9,8 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("Math.max").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("static");
+    static LITERAL_1: StaticString = ascii("Math.max");
     let runtime: Result<Any<A>, Any<A>> = {
         Ok([(String::from_static(&LITERAL_0), {
             let _b2: Any<A> = {
@@ -24,11 +23,11 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_2: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("max conversion after infinity").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
+    static LITERAL_2: StaticString = ascii("actual");
+    static LITERAL_3: StaticString = ascii("default");
+    static LITERAL_4: StaticString = ascii("valueOf");
+    static LITERAL_5: StaticString = ascii("max conversion after infinity");
+    static LITERAL_6: StaticString = ascii("expected");
     let _b0: Any<A> = (static_read(&runtime, "Math.max"))?;
     Ok([(String::from_static(&LITERAL_2), [(String::from_static(&LITERAL_3), (Any::call(_b0.clone(), [f64_any(0x7ff0000000000000), f64_any(0x4000000000000000), [(String::from_static(&LITERAL_4), A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_5).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"max conversion after infinity\";}")).to_any())].to_object().to_any()].to_array().to_any()))?)].to_object().to_any()), (String::from_static(&LITERAL_6), Nullish::Undefined.to_any())].to_object().to_any())
 }

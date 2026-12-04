@@ -13,12 +13,11 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         Ok(Object::default().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("array rest default").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("actual");
+    static LITERAL_1: StaticString = ascii("array rest default");
+    static LITERAL_2: StaticString = ascii("slice");
+    static LITERAL_3: StaticString = ascii("default");
+    static LITERAL_4: StaticString = ascii("expected");
     Ok([(String::from_static(&LITERAL_0), {
         let _b1: Any<A> = A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_1).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"array rest default\";}")).to_any();
         let _b3: Any<A> = [Nullish::Undefined.to_any(), f64_any(0x3ff0000000000000)].to_array().to_any();
