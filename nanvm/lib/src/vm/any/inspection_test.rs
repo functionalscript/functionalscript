@@ -294,12 +294,9 @@ fn debug_borrows_the_vm_value() {
 fn a_constant_loads_as_a_copy_by_default() {
     use crate::vm::{ContainerWrapper, StaticBigInt, StaticString, ascii, utf16};
 
-    static ASCII: StaticString = ascii("ab");
-    static WIDE: StaticString = utf16(&[0xd800, 0x61]);
-    static WORDS: StaticBigInt = StaticBigInt {
-        sign: Sign::Negative,
-        words: &[5, 1],
-    };
+    static ASCII: StaticString = unsafe { ascii("ab") };
+    static WIDE: StaticString = unsafe { utf16(&[0xd800, 0x61]) };
+    static WORDS: StaticBigInt = unsafe { crate::vm::bigint(Sign::Negative, &[5, 1]) };
 
     let ascii = crate::vm::String::<InspectVm>::from_static(&ASCII);
     assert_eq!(ascii.internal().items(), [0x61, 0x62]);

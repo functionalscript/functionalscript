@@ -6,8 +6,13 @@ use nanvm_lib::vm::unstable::{
 };
 use nanvm_lib::vm::{
     Any, Array, Constructor, Function, IVm, Nullish, Number, Object, StaticAny, StaticArray,
-    StaticFunction, StaticString, String, ToAny, ToArray, ToObject, ascii,
+    StaticFunction, StaticString, String, ToAny, ToArray, ToObject,
 };
+
+const fn ascii(text: &'static str) -> StaticString {
+    // SAFETY: this generated program declares one descriptor for each literal value.
+    unsafe { nanvm_lib::vm::ascii(text) }
+}
 
 /// The runtime as a value: the `runtime` export of `fjs/js/runtime`, its `static`, `dot`, `in` and `Boolean`
 /// functions, the first two over the tables they close over, as the ordinary backend prints any module — every

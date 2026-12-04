@@ -324,7 +324,7 @@ export const proof = {
         },
         primitives: () => {
             assertStructurallySame(usedBy(['[]', [null, true, 1, 'a', '\ud800', 2n, 2n ** 64n]]), {
-                vm: ['BigInt', 'Nullish', 'StaticBigInt', 'StaticString', 'String', 'ToAny', 'ToArray', 'ascii', 'utf16'],
+                vm: ['BigInt', 'Nullish', 'StaticBigInt', 'StaticString', 'String', 'ToAny', 'ToArray', 'ascii', 'bigint', 'utf16'],
                 unstable: ['f64_any'],
             })
         },
@@ -560,7 +560,7 @@ export const proof = {
         // the left operand does not decide the result.
         assertStructurallySame(
             scoped(['&&', false, ['/', 1n, 0n]]),
-            ["static LITERAL_0: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };","static LITERAL_1: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] };","Any::logical_and(false.to_any(), || BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any())"])
+            ["static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);","static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[]);","Any::logical_and(false.to_any(), || BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any())"])
         // Nested expressions propagate failure only inside their branch,
         // whether that branch returns an operation or a container.
         const nestedRegion = '(f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000))? * f64_any(0x4008000000000000)'
@@ -576,7 +576,7 @@ export const proof = {
             `Any::logical_and(false.to_any(), || ${arrayRegion})`)
         assertStructurallySame(
             scoped(['&&', false, ['[]', [['/', 1n, 0n]]]]),
-            ["static LITERAL_0: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };","static LITERAL_1: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] };","Any::logical_and(false.to_any(), || Ok([(BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any())?].to_array().to_any()))"])
+            ["static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);","static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[]);","Any::logical_and(false.to_any(), || Ok([(BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any())?].to_array().to_any()))"])
         // A `.` read is an operation too, and a container is a value.
         assertStructurallySame(
             scoped(['||', true, ['.', ['{}', []], 'a']]),
@@ -588,7 +588,7 @@ export const proof = {
         // another conditional nested inside that arm.
         assertStructurallySame(
             scoped(['?:', true, 1, ['/', 1n, 0n]]),
-            ["static LITERAL_0: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };","static LITERAL_1: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] };","if Any::<A>::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() }"])
+            ["static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);","static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[]);","if Any::<A>::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() }"])
         // A throw is the selected arm's Err, or the scope's own Err.
         assertStructurallySame(
             scoped(['?:', true, 1, ['throw', 2]]),
@@ -846,7 +846,7 @@ export const proof = {
         sharedLazyOperation: () => {
             /** @type {Exp} */
             const x = ['||', 1n, ['/', 1n, 0n]]
-            assertStructurallySame(scoped([',', [x, ['&&', true, x]]]), ["static LITERAL_0: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };","static LITERAL_1: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] };","let _b1: Any<A> = (Any::logical_or(BigInt::from_static(&LITERAL_0).to_any(), || BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any()))?;","Any::logical_and(true.to_any(), || Ok(_b1.clone()))"])
+            assertStructurallySame(scoped([',', [x, ['&&', true, x]]]), ["static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);","static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[]);","let _b1: Any<A> = (Any::logical_or(BigInt::from_static(&LITERAL_0).to_any(), || BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any()))?;","Any::logical_and(true.to_any(), || Ok(_b1.clone()))"])
         },
         /** An empty sequence supplies undefined, including when nested. */
         emptyComma: () => {
@@ -1323,7 +1323,7 @@ export const proof = {
                 `Any::dot(Object::default().to_any(), string_any("b")).end_call(&runtime, ${thunk})`)
             assertStructurallySame(
                 scoped(['.', ['{}', []], 'b', ['|()', [['/', 1n, 0n]]]]),
-                ["static LITERAL_0: StaticString = ascii(\"b\");","static LITERAL_1: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };","static LITERAL_2: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] };","Any::dot(Object::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&runtime, || Ok([(BigInt::from_static(&LITERAL_1).to_any() / BigInt::from_static(&LITERAL_2).to_any())?].to_array().to_any()))"])
+                ["static LITERAL_0: StaticString = ascii(\"b\");","static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);","static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[]);","Any::dot(Object::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&runtime, || Ok([(BigInt::from_static(&LITERAL_1).to_any() / BigInt::from_static(&LITERAL_2).to_any())?].to_array().to_any()))"])
             assertStructurallySame(
                 scoped(['?.()', ['undefined'], [['-', 1]]]),
                 ["Any::option_call(Nullish::Undefined.to_any(), || Ok([(<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)))?].to_array().to_any())).end()"])

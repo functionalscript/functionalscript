@@ -77,7 +77,10 @@ the count of files declaring a pool at `505a679`:
 | `nanvm/demos/gen.samples` | 42 |
 
 **The rule, decided:** a value of one generated program never meets a value
-of another. Nothing enforces it; a violation is a wrong `===`.
+of another. A violation is a wrong `===`. Nothing checks it between two
+generated programs; hand-written code cannot break it by accident, since
+the functions that make a descriptor are `unsafe` and a generated file
+wraps them for itself.
 
 One pair breaks it today: `nanvm/harness/src/compare.rs` compares a
 fixture's result with its expectation module, generated apart from it.

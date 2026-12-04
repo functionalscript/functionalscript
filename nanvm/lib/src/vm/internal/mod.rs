@@ -106,6 +106,6 @@ pub trait IVm: Sized + Clone + From<Unpacked<Self>> + 'static {
     /// A bigint constant as the VM's bigint, as [`load_string`](Self::load_string)
     /// is for a string.
     fn load_bigint(value: &'static StaticBigInt) -> Self::InternalBigInt {
-        Self::InternalBigInt::new_ok(value.sign, value.words.iter().copied())
+        Self::InternalBigInt::new_ok(value.sign(), value.words().iter().copied())
     }
 }

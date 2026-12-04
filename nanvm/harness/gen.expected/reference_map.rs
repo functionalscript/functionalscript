@@ -3,8 +3,13 @@
 use nanvm_lib::vm::unstable::{f64_any, ref_map, spread_array, spread_item, strict_eq};
 use nanvm_lib::vm::{
     Any, Constructor, IStaticFunction, Nullish, Object, StaticString, String, ToAny, ToArray,
-    ToObject, ascii,
+    ToObject,
 };
+
+const fn ascii(text: &'static str) -> StaticString {
+    // SAFETY: this generated program declares one descriptor for each literal value.
+    unsafe { nanvm_lib::vm::ascii(text) }
+}
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
