@@ -11,10 +11,7 @@ use nanvm_lib::{
 };
 
 fn function() -> Function<Naive> {
-    let call = Function::try_from(
-        mixed_self_uses::module::<Naive>(nanvm_lib::vm::runtime::<Naive>().unwrap()).unwrap(),
-    )
-    .unwrap();
+    let call = Function::try_from(mixed_self_uses::module::<Naive>().unwrap()).unwrap();
     assert_eq!(call.length(), 1);
     call
 }

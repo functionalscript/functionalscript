@@ -149,7 +149,7 @@ export const compileSource = source => outputFileName => {
  * @type {(source: string) => (outputFileName: string) => string}
  */
 export const graphSource = source => outputFileName => {
-    const [state, result] = virtualAt({ 'input.f.js': [utf8(source)] })(compileFile(noRuntime, true)('input.f.js', outputFileName))
+    const [state, result] = virtualAt({ 'input.f.js': [utf8(source)] })(compileFile(noRuntime, true, runtimeGraph)('input.f.js', outputFileName))
     assertOk(result)
     return readOutput(state.root, outputFileName)
 }
@@ -391,8 +391,8 @@ export const proof = {
     },
     // A `.rs` output carries the runtime it is compiled over, pruned to what
     // the module uses, where the command is given the runtime's graph; the
-    // marked output is the same text. Without the graph the module reads
-    // the runtime it is handed.
+    // marked output is the same text. Without the graph a module that reads
+    // a built-in is refused, and one that reads none is written alone.
     rustCarriesItsRuntime: () => {
         /** @type {typeof emptyState.root} */
         const root = { 'input.f.js': [utf8('export default s => Object.is(s, 1);')] }
@@ -400,14 +400,17 @@ export const proof = {
         const [state, code] = virtualAt(root)(carrying(nodeProgramOptions(['input.f.js', 'output.rs'])))
         assertEq(exitCode(code), 0, state.stderr)
         const rust = readOutput(state.root, 'output.rs')
-        assert(rust.includes('(_runtime: Any<A>)') && rust.includes('    let runtime: Any<A> = runtime?;\n') && rust.includes('"function is() { [native code] }"'))
+        assert(rust.includes('()') && rust.includes('    let runtime: Any<A> = runtime?;\n') && rust.includes('"function is() { [native code] }"'))
         assert(!rust.includes('Math.fround'))
         const [, marked] = virtualAt(root)(_compileMarked(embeddedRuntime, false, runtimeGraph)('input.f.js', 'output.rs'))
         assertEq(toText(assertOk(assertOk(marked))), rust)
-        const [alone, aloneCode] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.rs'])))
+        const [refused, refusedCode] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.rs'])))
+        assertEq(exitCode(refusedCode), 1)
+        assert(refused.stderr.includes('no runtime for a module that reads a built-in'))
+        const plain = { 'input.f.js': [utf8('export default s => s;')] }
+        const [alone, aloneCode] = virtualAt(plain)(compile(nodeProgramOptions(['input.f.js', 'output.rs'])))
         assertEq(exitCode(aloneCode), 0, alone.stderr)
-        const read = readOutput(alone.root, 'output.rs')
-        assert(read.includes('(runtime: Any<A>)') && !read.includes('let runtime'))
+        assert(!readOutput(alone.root, 'output.rs').includes('let runtime'))
     },
     packageRuntime: () => {
         const root = /** @type {const} */ ({ 'input.f.js': [utf8('export default 1;')] })

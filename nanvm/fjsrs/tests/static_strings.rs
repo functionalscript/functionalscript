@@ -1,4 +1,4 @@
-use nanvm_lib::vm::{Any, Array, BigInt, Function, ToAny, ToArray, exports_with_runtime};
+use nanvm_lib::vm::{Any, Array, BigInt, Function, ToAny, ToArray, exports};
 
 mod fixture {
     use nanvm_fjsrs::Vm as A;
@@ -7,7 +7,7 @@ mod fixture {
 
 #[test]
 fn closures_and_common_runtime_share_the_native_vm() {
-    let module = exports_with_runtime(fixture::module, nanvm_fjsrs::runtime().unwrap()).unwrap();
+    let module = exports(fixture::module).unwrap();
     let exported = Function::try_from(module.own_property(&"default".into()).unwrap()).unwrap();
     assert_eq!(exported.text().unwrap(), "()=>$0()".into());
     let call = |name: &str| {
@@ -39,7 +39,7 @@ fn closures_and_common_runtime_share_the_native_vm() {
 
 #[test]
 fn primitive_arrays_preserve_identity_and_contents() {
-    let module = exports_with_runtime(fixture::module, nanvm_fjsrs::runtime().unwrap()).unwrap();
+    let module = exports(fixture::module).unwrap();
     let get = |name: &str| module.own_property(&name.into()).unwrap();
     assert_eq!(get("first"), get("alias"));
     assert_ne!(get("first"), get("second"));
@@ -59,7 +59,7 @@ fn primitive_arrays_preserve_identity_and_contents() {
 
 #[test]
 fn primitive_objects_preserve_properties_and_identity() {
-    let module = exports_with_runtime(fixture::module, nanvm_fjsrs::runtime().unwrap()).unwrap();
+    let module = exports(fixture::module).unwrap();
     let get = |name: &str| module.own_property(&name.into()).unwrap();
     assert_eq!(get("record"), get("recordAlias"));
     assert_ne!(get("left"), get("right"));
@@ -83,8 +83,8 @@ fn primitive_objects_preserve_properties_and_identity() {
 
 #[test]
 fn static_functions_preserve_identity_metadata_and_nested_calls() {
-    let module = exports_with_runtime(fixture::module, nanvm_fjsrs::runtime().unwrap()).unwrap();
-    let reload = exports_with_runtime(fixture::module, nanvm_fjsrs::runtime().unwrap()).unwrap();
+    let module = exports(fixture::module).unwrap();
+    let reload = exports(fixture::module).unwrap();
     let get = |name: &str| module.own_property(&name.into()).unwrap();
     assert_eq!(get("id"), get("idAlias"));
     assert_eq!(get("id"), reload.own_property(&"id".into()).unwrap());
@@ -110,8 +110,8 @@ fn static_functions_preserve_identity_metadata_and_nested_calls() {
 
 #[test]
 fn static_functions_read_captured_functions_and_self_by_identity() {
-    let module = exports_with_runtime(fixture::module, nanvm_fjsrs::runtime().unwrap()).unwrap();
-    let reload = exports_with_runtime(fixture::module, nanvm_fjsrs::runtime().unwrap()).unwrap();
+    let module = exports(fixture::module).unwrap();
+    let reload = exports(fixture::module).unwrap();
     let get = |name: &str| module.own_property(&name.into()).unwrap();
     for name in ["default", "capturedId", "capturedWrapper", "readSelf"] {
         assert_eq!(get(name), reload.own_property(&name.into()).unwrap());
@@ -166,7 +166,7 @@ fn native_dot_creates_fresh_functions_bound_to_the_receiver() {
 
 #[test]
 fn static_object_members_share_the_exported_function() {
-    let load = || exports_with_runtime(fixture::module, nanvm_fjsrs::runtime().unwrap()).unwrap();
+    let load = || exports(fixture::module).unwrap();
     let module = load();
     let table = module.own_property(&"functionTable".into()).unwrap();
     assert_eq!(load().own_property(&"functionTable".into()).unwrap(), table);
@@ -204,7 +204,7 @@ fn static_object_members_share_the_exported_function() {
 
 #[test]
 fn nested_static_objects_preserve_identity_across_module_loads() {
-    let load = || exports_with_runtime(fixture::module, nanvm_fjsrs::runtime().unwrap()).unwrap();
+    let load = || exports(fixture::module).unwrap();
     let module = load();
     let table = module.own_property(&"functionTable".into()).unwrap();
     let tables = module.own_property(&"tables".into()).unwrap();
@@ -225,7 +225,7 @@ fn nested_static_objects_preserve_identity_across_module_loads() {
 
 #[test]
 fn static_array_entries_share_the_exported_function_and_object() {
-    let load = || exports_with_runtime(fixture::module, nanvm_fjsrs::runtime().unwrap()).unwrap();
+    let load = || exports(fixture::module).unwrap();
     let module = load();
     let items = module.own_property(&"items".into()).unwrap();
     assert_eq!(load().own_property(&"items".into()).unwrap(), items);
@@ -243,7 +243,7 @@ fn static_array_entries_share_the_exported_function_and_object() {
 
 #[test]
 fn containers_and_static_functions_share_the_named_array() {
-    let load = || exports_with_runtime(fixture::module, nanvm_fjsrs::runtime().unwrap()).unwrap();
+    let load = || exports(fixture::module).unwrap();
     let first = load();
     let items = first.own_property(&"items".into()).unwrap();
     for module in [first.clone(), load()] {
@@ -271,7 +271,7 @@ fn containers_and_static_functions_share_the_named_array() {
 
 #[test]
 fn inline_containers_preserve_literal_identity() {
-    let load = || exports_with_runtime(fixture::module, nanvm_fjsrs::runtime().unwrap()).unwrap();
+    let load = || exports(fixture::module).unwrap();
     let module = load();
     let parts = |value| {
         let grid = nanvm_lib::vm::Object::try_from(value).unwrap();
@@ -302,7 +302,7 @@ fn inline_containers_preserve_literal_identity() {
 
 #[test]
 fn inline_function_sites_preserve_identity_and_captures() {
-    let load = || exports_with_runtime(fixture::module, nanvm_fjsrs::runtime().unwrap()).unwrap();
+    let load = || exports(fixture::module).unwrap();
     let module = load();
     let handlers = module.own_property(&"handlers".into()).unwrap();
     assert_eq!(load().own_property(&"handlers".into()).unwrap(), handlers);

@@ -6,7 +6,7 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+pub fn module<A: IVm>() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("actual");
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x7fffffffffffffff] };

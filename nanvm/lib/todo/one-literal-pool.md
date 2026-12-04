@@ -108,7 +108,10 @@ Each a pull request, in this order:
 - [x] Remove the marker: two static literals compare by address, and the
       operator corpus prints its strings and bigints as copies, since its
       fragments meet the statics of the runtime `nanvm-lib` ships.
-- [ ] Remove the `runtime` parameter and the runtime `nanvm-lib` ships.
+- [x] Remove the `runtime` parameter: a module is `fn() -> Result`, and one
+      that reads a built-in is refused where no runtime is bundled.
+- [ ] Remove the runtime `nanvm-lib` ships: the operator corpus and the
+      library's own tests still read it.
 
 ### Related
 

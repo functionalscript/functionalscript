@@ -14,7 +14,6 @@
 use nanvm_effects_node::Native;
 use nanvm_lib::vm::{
     Any, Array, IVm, Module, Nullish, Number, Object, ToAny, ToArray, ToObject, exports,
-    exports_with_runtime,
 };
 use std::io::{Read, Write};
 
@@ -93,15 +92,6 @@ pub fn run<A: IVm, R: Read, O: Write, E: Write>(
     run_exports(exports(module)?, options, host)
 }
 
-/// Run a native module with the common runtime compiled for the same VM.
-pub fn run_native<R: Read, O: Write, E: Write>(
-    module: Module<Vm>,
-    options: &Options,
-    host: &mut Native<R, O, E>,
-) -> Result<u8, Any<Vm>> {
-    run_exports(exports_with_runtime(module, runtime()?)?, options, host)
-}
-
 fn run_exports<A: IVm, R: Read, O: Write, E: Write>(
     exports: Object<A>,
     options: &Options,
@@ -133,7 +123,7 @@ fn exit_code<A: IVm>(code: f64) -> Result<u8, Any<A>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Options, exit_code, program, run, run_native};
+    use super::{Options, exit_code, program, run};
     use nanvm_effects_node::Native;
     use nanvm_lib::{
         naive::Naive,
@@ -153,7 +143,7 @@ mod tests {
             home: "/home/user".into(),
         };
         let mut host = Native::buffered(&[]);
-        let code = run_native(module, &options, &mut host);
+        let code = run(module, &options, &mut host);
         let text = |bytes: &Vec<u8>| String::from_utf8(bytes.clone()).unwrap();
         (code, text(host.stdout()), text(host.stderr()))
     }
@@ -199,7 +189,7 @@ mod tests {
     /// A program whose exit code says what it was started with: the count
     /// of its arguments, ten for the environment variable the test sets,
     /// and a hundred times the length of its home.
-    fn counting(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+    fn counting() -> Result<Any<A>, Any<A>> {
         let main = A::static_function(
             |_self, args| {
                 let options = args.argument(0);
@@ -251,7 +241,7 @@ mod tests {
     }
 
     /// A program whose `main` answers an effect that ends in no `Result`.
-    fn ending_in_text(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+    fn ending_in_text() -> Result<Any<A>, Any<A>> {
         let end = A::static_function(|_, _| Ok("done".into()), 0, Array::default(), None);
         let main = A::static_function(
             |this, _| Ok(A::frame(this)[0].clone()),
@@ -266,13 +256,13 @@ mod tests {
     /// function and one whose end is no exit code are all throws.
     #[test]
     fn what_is_no_program_throws() {
-        fn throwing(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+        fn throwing() -> Result<Any<A>, Any<A>> {
             Err("boom".into())
         }
-        fn empty(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+        fn empty() -> Result<Any<A>, Any<A>> {
             Ok([].to_object().to_any())
         }
-        fn number(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+        fn number() -> Result<Any<A>, Any<A>> {
             Ok([("main".into(), 1.0.to_any())].to_object().to_any())
         }
         assert_eq!(started(throwing, &[]).0, Err("boom".into()));

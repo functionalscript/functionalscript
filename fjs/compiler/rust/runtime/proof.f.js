@@ -294,7 +294,7 @@ export const proof = {
             const rust = assertOk(bundled(stock, true)(graph, native))
             assertEq(rust, toText(assertOk(fromTagged(assertOk(bundledWith(taggedPrinter)(stock, true)(graph, native))))))
             for (const line of [
-                `pub fn module${native ? '' : '<A: IStaticFunction>'}(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {`,
+                `pub fn module${native ? '' : '<A: IStaticFunction>'}() -> Result<Any<A>, Any<A>> {`,
                 '    let runtime: Result<Any<A>, Any<A>> = {\n',
                 '    };\n    let runtime: Any<A> = runtime?;\n',
                 '"function is() { [native code] }"',
@@ -326,8 +326,10 @@ export const proof = {
         assertEq(rust, assertOk(bundled(stock, true)(graph)))
         assertEq(toText(assertOk(toRustMarkedOver(stock)(graph))), rust)
         assertEq(assertError(toRustOver(7)(graph)), 'no Rust spelling for this module: the runtime module is no object of exports: 7')
-        assertEq(assertOk(toRustOver(undefined)(graph)), assertOk(toRust(graph)))
-        assertEq(toText(assertOk(toRustMarkedOver(undefined)(graph))), toText(assertOk(toRustMarked(graph))))
+        // with no runtime a module is written alone, and refused where it reads a built-in
+        assertEq(assertOk(toRustOver(undefined)(1)), assertOk(toRust(1)))
+        assertEq(toText(assertOk(toRustMarkedOver(undefined)(1))), toText(assertOk(toRustMarked(1))))
+        assertEq(assertError(toRustOver(undefined)(graph)), 'no Rust spelling for this module: no runtime for a module that reads a built-in: bundle one')
     },
     /**
      * A small module, whole: a helper a static body captures, the body a

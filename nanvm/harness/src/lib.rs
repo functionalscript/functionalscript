@@ -219,7 +219,7 @@ mod tests {
 
     /// A module written by hand in the shape the generator prints, throwing
     /// a value of the test's choosing.
-    fn throwing<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+    fn throwing<A: IVm>() -> Result<Any<A>, Any<A>> {
         Err("boom".into())
     }
 
@@ -232,7 +232,7 @@ mod tests {
 
     /// A module written by hand answering what no compiled module does: a
     /// value that is not the export object.
-    fn not_an_object<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+    fn not_an_object<A: IVm>() -> Result<Any<A>, Any<A>> {
         Ok(Number::from(42.0).to_any())
     }
 
