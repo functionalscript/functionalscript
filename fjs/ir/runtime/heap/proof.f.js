@@ -19,7 +19,7 @@ import { functions } from '../../../media/wasm/wat/module.f.js'
 import { check } from '../../check/module.f.js'
 import { equal, u } from '../../module.f.js'
 import { emit } from '../../wasm/module.f.js'
-import { counted, debugIface, iface, module, paged } from './module.f.js'
+import { checkedPaged, counted, debugIface, iface, module, paged } from './module.f.js'
 
 /** The interface's functions by name. */
 const names = iface.functions.map(([k]) => k)
@@ -53,7 +53,7 @@ export const proof = {
     signatures: () => {
         /** How each function of an interface counts on bits, `-` for nothing. @type {(i: typeof iface) => string} */
         const countsOf = i => i.functions.map(([k, { counts }]) => `${k}: ${counts ?? '-'}`).join(', ')
-        for (const [m, face] of /** @type {const} */ ([[module, iface], [counted, debugIface], [paged, iface]])) {
+        for (const [m, face] of /** @type {const} */ ([[module, iface], [counted, debugIface], [paged, iface], [checkedPaged, debugIface]])) {
             for (const [name, { params, result }] of face.functions) {
                 const [, f] = assertNotNullish(m.functions.find(([k]) => k === name))
                 assertEq(equal(f.params, params) && equal(f.result, result), true)
@@ -73,6 +73,8 @@ export const proof = {
         const fails = m => assertOk(check(m)).functions.map(([k, { fails }]) => `${k}: ${fails}`).join(', ')
         assertEq(fails(module), 'place: false, alloc: false, grown: false, taken: false, dup: false, drop: false, free: false, check: false, root: false, park: false, unroot: false, enter: false, leave: false, note_throw: false, recover: false')
         assertEq(fails(paged), 'place: false, alloc: false, class_of: false, class_size: false, small: false, fresh: false, take: false, large: false, pages: false, grown: false, region: false, insert_run: false, linked_run: false, take_run: false, dup: false, drop: false, check: false, free: false, free_small: false, free_run: false, recount: false, walk: false, walk_pages: false, walk_slots: false, visit: false, mark_roots: false, mark: false, root: false, park: false, unroot: false, enter: false, leave: false, note_throw: false, recover: false')
+        assertEq(fails(checkedPaged).includes('true'), false)
+        assertEq(checkedPaged.exports.join(), counted.exports.join())
         assertEq(fails(counted), 'place: false, alloc: false, grown: false, taken: false, paged: false, dup: false, drop: false, check: false, free: false, root: false, park: false, unroot: false, enter: false, leave: false, note_throw: false, recover: false, live: false, type_of: false')
     },
     // The release fast path lives in `place`: it loads the pointer, moves it past the rounded size where the region

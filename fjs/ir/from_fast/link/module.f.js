@@ -354,8 +354,9 @@ export const linkHeap = heapModule => program => {
         prefix: linkedHeapName,
         redirect: module => module === 'Heap',
         // Host brackets call these beside NaNVM enter/leave/recover; keep
-        // them even when the program body never names Heap.root/enter.
-        roots: heapHostNames,
+        // them even when the program body never names Heap.root/enter, and
+        // `check`, which a crossing's copy of an IR string reads through.
+        roots: [...heapHostNames, 'check'],
     })(heapModule, program)
     if (m[0] === 'error') { return m }
     // The Heap interface's alloc counts new; the arena bodies do not carry that
@@ -415,14 +416,17 @@ const freshOf = (base, taken) => freshName(x => !taken.includes(x), k => k === 0
 
 /**
  * The NaNVM string of the units of the IR string whose bits are `bits`, which
- * the caller owns. Does not drop the IR reference. Locals are fresh vs `taken`.
+ * the caller owns, read at the address that the linked Heap's `check`
+ * answers where `checked`, so a stale box traps in a heap that tags, and at
+ * its address bits where no Heap is linked. Does not drop the IR
+ * reference. Locals are fresh vs `taken`.
  *
- * @type {(bits: Term, taken: readonly string[]) => Term}
+ * @type {(bits: Term, taken: readonly string[], checked: boolean) => Term}
  */
-const copyIr = (bits, taken) => {
+const copyIr = (bits, taken, checked) => {
     const p = freshOf('p', taken)
     const len = freshOf('len', [...taken, p])
-    return let_(p, and(bits, n(BLOCK)), pRef =>
+    return let_(p, checked ? call('self', linkedHeapName('check'), [bits]) : and(bits, n(BLOCK)), pRef =>
         let_(len, call('Memory', 'load32', [pRef]), lenRef =>
             // load32 is u(32); make_string takes u(31). A length past most is forged.
             if_(le(lenRef, n(most)),
@@ -436,12 +440,12 @@ const copyIr = (bits, taken) => {
  * the IR value is left unused so the lifetime pass drops it through Any.
  * Every other value passes through. Locals are fresh vs `taken`.
  *
- * @type {(v: Term, taken: readonly string[]) => Term}
+ * @type {(v: Term, taken: readonly string[], checked: boolean) => Term}
  */
-const takeOwned = (v, taken) => {
+const takeOwned = (v, taken, checked) => {
     const bits = freshOf('bits', taken)
     return let_(bits, unseal(v), bitsRef =>
-        if_(isIrStringBox(bitsRef), copyIr(bitsRef, [...taken, bits]), v))
+        if_(isIrStringBox(bitsRef), copyIr(bitsRef, [...taken, bits], checked), v))
 }
 
 /**
@@ -451,9 +455,9 @@ const takeOwned = (v, taken) => {
  * lifetime pass to drop after the call). `taken` is the function's
  * parameter names (and any locals already bound around the call).
  *
- * @type {(mod: string, op: string, args: readonly Term[], owned: readonly number[], borrowed: readonly number[], taken: readonly string[]) => Term}
+ * @type {(mod: string, op: string, args: readonly Term[], owned: readonly number[], borrowed: readonly number[], taken: readonly string[], checked: boolean) => Term}
  */
-const wrappedCall = (mod, op, args, owned, borrowed, taken0) => {
+const wrappedCall = (mod, op, args, owned, borrowed, taken0, checked) => {
     /** @type {(xs: readonly Term[], k: number, taken: readonly string[]) => Term} */
     const goBorrowed = (xs, k, taken) => {
         if (k >= borrowed.length) { return call(mod, op, xs) }
@@ -464,7 +468,7 @@ const wrappedCall = (mod, op, args, owned, borrowed, taken0) => {
         const c = freshOf(`c${i}`, afterBb)
         return let_(bb, unseal(v), b =>
             if_(isIrStringBox(b),
-                let_(c, copyIr(b, [...afterBb, c]), cRef =>
+                let_(c, copyIr(b, [...afterBb, c], checked), cRef =>
                     goBorrowed(xs.map((a, j) => j === i ? cRef : a), k + 1, [...afterBb, c])),
                 goBorrowed(xs, k + 1, afterBb)))
     }
@@ -473,7 +477,7 @@ const wrappedCall = (mod, op, args, owned, borrowed, taken0) => {
         if (k >= owned.length) { return goBorrowed(xs, 0, taken) }
         const i = owned[Number(k)]
         const o = freshOf(`o${i}`, taken)
-        return let_(o, takeOwned(xs[Number(i)], [...taken, o]), x =>
+        return let_(o, takeOwned(xs[Number(i)], [...taken, o], checked), x =>
             goOwned(xs.map((a, j) => j === i ? x : a), k + 1, [...taken, o]))
     }
     return goOwned(args, 0, taken0)
@@ -483,12 +487,12 @@ const wrappedCall = (mod, op, args, owned, borrowed, taken0) => {
  * A flat string-bearing result after the body runs: a long IR string becomes
  * a NaNVM string. Locals are fresh vs the function's parameters.
  *
- * @type {(params: readonly Param[], target: string, args: readonly Term[]) => Term}
+ * @type {(params: readonly Param[], target: string, args: readonly Term[], checked: boolean) => Term}
  */
-const wrapResult = (params, target, args) => {
+const wrapResult = (params, target, args, checked) => {
     const taken = params.map(([param]) => param)
     const r = freshOf('r', taken)
-    return let_(r, call('self', target, args), rRef => takeOwned(rRef, [...taken, r]))
+    return let_(r, call('self', target, args), rRef => takeOwned(rRef, [...taken, r], checked))
 }
 
 /**
@@ -566,6 +570,8 @@ const at = (entries, k) => {
  */
 export const linkCrossing = program => {
     if (definedBy(program) !== 'Any') { return error('the program does not define Any') }
+    // a copy reads an IR string through the linked Heap's `check` where a Heap is linked
+    const checked = program.functions.some(([k]) => k === linkedHeapName('check'))
     /** @type {(t: Term) => readonly string[]} */
     const callKeys = collect(t => t[0] === 'call' ? [`${t[1]}.${t[2]}`] : [])
     const constantsOf = program.constants ?? []
@@ -628,7 +634,7 @@ export const linkCrossing = program => {
     const importWrappers = neededImports.map(x => {
         const args = x.params.map(([param]) => get(param))
         const taken = x.params.map(([param]) => param)
-        const body = wrappedCall(x.iface, x.op, args, x.owned, x.borrowed, taken)
+        const body = wrappedCall(x.iface, x.op, args, x.owned, x.borrowed, taken, checked)
         return /** @type {const} */ ([linkedCrossingName(x.iface, x.op), hint({ inline: 'always' }, fn(x.params, x.result, body))])
     })
     /** Code-index wrappers: materialized, so checkPlain accepts the redirected `code`. */
@@ -636,7 +642,7 @@ export const linkCrossing = program => {
         const f = /** @type {NonNullable<ReturnType<typeof program.functions.find>>} */ (program.functions.find(([k]) => k === codeName))
         const target = at(bodyNames, codeName) ?? codeName
         const args = f[1].params.map(([param]) => get(param))
-        const body = wrapResult(f[1].params, target, args)
+        const body = wrapResult(f[1].params, target, args, checked)
         return /** @type {const} */ ([`cross.code.${codeName}`, fn(f[1].params, f[1].result, body)])
     })
     // Keep each function's place: a wrapped export becomes cross.body.f then f.
@@ -647,7 +653,7 @@ export const linkCrossing = program => {
         }
         const { inline: _ignored, ...rest } = f
         const args = f.params.map(([param]) => get(param))
-        const wrap = wrapResult(f.params, bodyName, args)
+        const wrap = wrapResult(f.params, bodyName, args, checked)
         return [
             /** @type {const} */ ([bodyName, { ...rest, body: rewrite(f.body) }]),
             /** @type {const} */ ([k, hint({ inline: 'always' }, fn(f.params, f.result, wrap))]),
