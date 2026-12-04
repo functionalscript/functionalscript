@@ -33,14 +33,19 @@ export type _Context = Options & {
     }
     readonly owner?: Statement
     readonly names?: _Names
+    /** The literals the enclosing scope declares as statics; absent where nothing declares them. */
+    readonly literals?: _Literals
     readonly ready?: readonly PersistentMap<unknown, _Output>[]
 }
+
+/** A scope's string and bigint literals, each with the number of its `LITERAL_n` static. */
+export type _Literals = PersistentMap<string | bigint, number>
 
 export type _Names = {
     readonly containers: PersistentMap<Value, _Container>
     readonly staticBindings: _StaticBindings
     readonly staticFunctions: PersistentMap<Function, _StaticBindings>
-    readonly literals: PersistentMap<string | bigint, number>
+    readonly literals: _Literals
     readonly bindings: PersistentMap<BindingId, string>
     readonly loops: PersistentMap<LoopTarget, string>
 }

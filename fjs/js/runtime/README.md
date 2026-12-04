@@ -370,7 +370,8 @@ export printed by the ordinary backend as any module is, which whoever
 runs compiled modules — the harness, a program embedding a VM — builds
 once and hands to each; two VMs in one process build two. The module
 reaches every built-in through it. For `[1].map(() => 5)`, the output is
-`Any::dot(c0, string_any("map")).end_call(&runtime, c1)`, and the library
+`Any::dot(c0, String::from_static(&LITERAL_0).to_any()).end_call(&runtime, c1)`,
+over the static that holds `"map"`, and the library
 takes it from there:
 
 ```mermaid

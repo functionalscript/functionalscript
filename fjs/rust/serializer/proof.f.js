@@ -126,6 +126,53 @@ export const proof = {
         assert(output.uses.vm.includes('StaticString'))
         assertEq(useLines(output.uses, null).join('\n').includes('null'), false)
     },
+    /**
+     * A generic scope declares its string and bigint literals as statics,
+     * as the native one does: the descriptors name no VM. A callable's text
+     * stays a `&str` argument there, and a bare value, which has nowhere to
+     * declare a static, builds its literals by call.
+     */
+    genericLiterals: () => {
+        /** @type {Value} */
+        const v = ['array', [['object', [[':', 'a', 'a']]], '\ud800', 5n, -(2n ** 64n), ['function', { ...fn, parameters: [], rest: null, self: null, body: yielding(['a']) }]]]
+        const plain = unwrap(scope(yielding([v]), options))
+        const tagged = unwrap(scopeTagged(yielding([v]), options))
+        assertStructurallySame(plain.lines, tagged.lines.map(untagged))
+        assertStructurallySame(plain.lines, [
+            'static LITERAL_POOL: u8 = 0;',
+            'static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);',
+            'static LITERAL_1: StaticString = utf16(&[55296]).in_pool(&LITERAL_POOL);',
+            'static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);',
+            'static LITERAL_3: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000000, 0x0000000000000001] }.in_pool(&LITERAL_POOL);',
+            'Ok([[(String::from_static(&LITERAL_0), String::from_static(&LITERAL_0).to_any())].to_object().to_any(), String::from_static(&LITERAL_1).to_any(), BigInt::from_pooled_static(&LITERAL_2).to_any(), BigInt::from_pooled_static(&LITERAL_3).to_any(), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_0).to_any()) }, 0, [runtime.clone()].to_array(), Some("function0")).to_any()].to_array().to_any())',
+        ])
+        assertStructurallySame(plain.uses, {
+            vm: ['BigInt', 'PooledBigInt', 'StaticBigInt', 'StaticString', 'String', 'ToAny', 'ToArray', 'ToObject', 'ascii', 'utf16'],
+            unstable: [],
+        })
+        assert(!unwrap(scope(yielding([1]), options)).lines.join('\n').includes('LITERAL_POOL'))
+        assertEq(text(v), '[[(string_key("a"), string_any("a"))].to_object().to_any(), string_any_utf16(&[55296]), bigint_any(5), bigint_any_words(true, &[0x0000000000000000, 0x0000000000000001]), A::static_function(|_self, _args| { Ok(string_any("a")) }, 0, [runtime.clone()].to_array(), Some("function0")).to_any()].to_array().to_any()')
+    },
+    /**
+     * A wrapped `use` fills each line to 99 columns, and its last to 100:
+     * the last name's comma is the trailing one, which rustfmt adds after
+     * the name has fitted.
+     */
+    useLastLine: () => {
+        const long = 'a'.repeat(90)
+        assertStructurallySame(useLines({ vm: [], unstable: [long, 'bcd'] }, null).slice(0, 3), [
+            'use nanvm_lib::vm::unstable::{',
+            `    ${long}, bcd,`,
+            '};',
+        ])
+        assertEq(`    ${long}, bcd,`.length, 100)
+        assertStructurallySame(useLines({ vm: [], unstable: [long, 'bcd', 'e'] }, null).slice(0, 4), [
+            'use nanvm_lib::vm::unstable::{',
+            `    ${long},`,
+            '    bcd, e,',
+            '};',
+        ])
+    },
     nativeFunctions: () => {
         /** @type {(v: Value) => Value} */
         const arrow = v => ['function', { ...fn, body: yielding([v]) }]

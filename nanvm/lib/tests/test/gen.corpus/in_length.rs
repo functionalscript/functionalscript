@@ -5,12 +5,54 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("emptyArray", scope(|| { Any::call((Any::dot(rt.clone(), string_any("in")).end())?, [string_any("length"), Array::default().to_any()].to_array().to_any()) }), true.to_any());
-    check::<A>("array", scope(|| { Any::call((Any::dot(rt.clone(), string_any("in")).end())?, [string_any("length"), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any()].to_array().to_any()) }), true.to_any());
-    check::<A>("function", scope(|| { Any::call((Any::dot(rt.clone(), string_any("in")).end())?, [string_any("length"), A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any()].to_array().to_any()) }), true.to_any());
-    check::<A>("emptyObject", scope(|| { Any::call((Any::dot(rt.clone(), string_any("in")).end())?, [string_any("length"), Object::default().to_any()].to_array().to_any()) }), false.to_any());
-    check::<A>("object", scope(|| { Any::call((Any::dot(rt.clone(), string_any("in")).end())?, [string_any("length"), [(string_key("a"), f64_any(0x3ff0000000000000))].to_object().to_any()].to_array().to_any()) }), false.to_any());
-    check::<A>("arrayLikeObject", scope(|| { Any::call((Any::dot(rt.clone(), string_any("in")).end())?, [string_any("length"), [(string_key("length"), f64_any(0x0))].to_object().to_any()].to_array().to_any()) }), true.to_any());
-    check_throws::<A>("string", scope(|| { Any::call((Any::dot(rt.clone(), string_any("in")).end())?, [string_any("length"), string_any("abc")].to_array().to_any()) }));
-    check_throws::<A>("undefined", scope(|| { Any::call((Any::dot(rt.clone(), string_any("in")).end())?, [string_any("length"), Nullish::Undefined.to_any()].to_array().to_any()) }));
+    check::<A>("emptyArray", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("in").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("length").in_pool(&LITERAL_POOL);
+        Any::call((Any::dot(rt.clone(), String::from_static(&LITERAL_0).to_any()).end())?, [String::from_static(&LITERAL_1).to_any(), Array::default().to_any()].to_array().to_any())
+    }), true.to_any());
+    check::<A>("array", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("in").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("length").in_pool(&LITERAL_POOL);
+        Any::call((Any::dot(rt.clone(), String::from_static(&LITERAL_0).to_any()).end())?, [String::from_static(&LITERAL_1).to_any(), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any()].to_array().to_any())
+    }), true.to_any());
+    check::<A>("function", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("in").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("length").in_pool(&LITERAL_POOL);
+        Any::call((Any::dot(rt.clone(), String::from_static(&LITERAL_0).to_any()).end())?, [String::from_static(&LITERAL_1).to_any(), A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any()].to_array().to_any())
+    }), true.to_any());
+    check::<A>("emptyObject", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("in").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("length").in_pool(&LITERAL_POOL);
+        Any::call((Any::dot(rt.clone(), String::from_static(&LITERAL_0).to_any()).end())?, [String::from_static(&LITERAL_1).to_any(), Object::default().to_any()].to_array().to_any())
+    }), false.to_any());
+    check::<A>("object", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("in").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("length").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        Any::call((Any::dot(rt.clone(), String::from_static(&LITERAL_0).to_any()).end())?, [String::from_static(&LITERAL_1).to_any(), [(String::from_static(&LITERAL_2), f64_any(0x3ff0000000000000))].to_object().to_any()].to_array().to_any())
+    }), false.to_any());
+    check::<A>("arrayLikeObject", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("in").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("length").in_pool(&LITERAL_POOL);
+        Any::call((Any::dot(rt.clone(), String::from_static(&LITERAL_0).to_any()).end())?, [String::from_static(&LITERAL_1).to_any(), [(String::from_static(&LITERAL_1), f64_any(0x0))].to_object().to_any()].to_array().to_any())
+    }), true.to_any());
+    check_throws::<A>("string", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("in").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("length").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
+        Any::call((Any::dot(rt.clone(), String::from_static(&LITERAL_0).to_any()).end())?, [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_2).to_any()].to_array().to_any())
+    }));
+    check_throws::<A>("undefined", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("in").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("length").in_pool(&LITERAL_POOL);
+        Any::call((Any::dot(rt.clone(), String::from_static(&LITERAL_0).to_any()).end())?, [String::from_static(&LITERAL_1).to_any(), Nullish::Undefined.to_any()].to_array().to_any())
+    }));
 }

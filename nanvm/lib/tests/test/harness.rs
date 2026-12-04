@@ -1,21 +1,23 @@
 //! Hand-written support for the generated operator tests.
 //!
 //! A file of `gen.corpus/` contains one statement per case and nothing
-//! else. The functions a literal becomes, and `===`/`!==` as operator
-//! results, are `nanvm_lib::vm::unstable`'s, the same ones a compiled module
-//! calls; every assertion, and the one value constructor no literal spells,
+//! else. A string or bigint literal of a case is a static its scope
+//! declares, as in a compiled module; the functions an expected value's
+//! literal becomes, and `===`/`!==` as operator results, are
+//! `nanvm_lib::vm::unstable`'s; every assertion, and the one value constructor no literal spells,
 //! lives here, so the printer in `fjs/nanvm/rust/module.f.js` only has to
 //! name them. Re-exports at the top are what a generated file's
 //! `use crate::harness::*;` pulls in, a glob so that no file lists what it
 //! happens to use.
 
 pub use nanvm_lib::vm::{
-    Any, Array, Constructor, IStaticFunction, IVm, Nullish, Object, ToAny, ToArray, ToObject,
-    runtime,
+    Any, Array, BigInt, Constructor, IStaticFunction, IVm, Nullish, Object, PooledBigInt,
+    StaticBigInt, StaticString, String, ToAny, ToArray, ToObject, ascii, runtime,
     unstable::{
         bigint_any, bigint_any_words, f64_any, strict_eq, strict_ne, string_any, string_any_utf16,
         string_key,
     },
+    utf16,
 };
 
 use nanvm_lib::{common::sized_index::SizedIndex, vm::Unpacked};

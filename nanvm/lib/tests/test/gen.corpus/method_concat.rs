@@ -5,17 +5,76 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("noArgument", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("concat")).end_call(&rt, || Ok(Array::default().to_any())) }), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any());
-    check::<A>("array", scope(|| { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("concat")).end_call(&rt, || Ok([[f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any()].to_array().to_any())) }), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any());
-    check::<A>("value", scope(|| { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("concat")).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any());
-    check::<A>("several", scope(|| { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("concat")).end_call(&rt, || Ok([f64_any(0x4000000000000000), [f64_any(0x4008000000000000)].to_array().to_any(), Array::default().to_any(), f64_any(0x4010000000000000)].to_array().to_any())) }), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000), f64_any(0x4010000000000000)].to_array().to_any());
-    check::<A>("oneLevel", scope(|| { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("concat")).end_call(&rt, || Ok([[[f64_any(0x4000000000000000)].to_array().to_any()].to_array().to_any()].to_array().to_any())) }), [f64_any(0x3ff0000000000000), [f64_any(0x4000000000000000)].to_array().to_any()].to_array().to_any());
-    check::<A>("object", scope(|| { Any::dot(Array::default().to_any(), string_any("concat")).end_call(&rt, || Ok([[(string_key("a"), f64_any(0x3ff0000000000000))].to_object().to_any()].to_array().to_any())) }), [[(string_key("a"), f64_any(0x3ff0000000000000))].to_object().to_any()].to_array().to_any());
-    check::<A>("nullish", scope(|| { Any::dot(Array::default().to_any(), string_any("concat")).end_call(&rt, || Ok([Nullish::Null.to_any(), Nullish::Undefined.to_any()].to_array().to_any())) }), [Nullish::Null.to_any(), Nullish::Undefined.to_any()].to_array().to_any());
-    check::<A>("string", scope(|| { Any::dot(Array::default().to_any(), string_any("concat")).end_call(&rt, || Ok([string_any("ab")].to_array().to_any())) }), [string_any("ab")].to_array().to_any());
-    check::<A>("empty", scope(|| { Any::dot(Array::default().to_any(), string_any("concat")).end_call(&rt, || Ok(Array::default().to_any())) }), Array::default().to_any());
-    check::<A>("stringValues", scope(|| { Any::dot(string_any("a"), string_any("concat")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), Nullish::Null.to_any(), [f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), Nullish::Undefined.to_any()].to_array().to_any())) }), string_any("a1null2,3undefined"));
-    check::<A>("stringNoArgument", scope(|| { Any::dot(string_any("a"), string_any("concat")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a"));
-    check::<A>("stringObject", scope(|| { Any::dot(string_any(""), string_any("concat")).end_call(&rt, || Ok([Object::default().to_any()].to_array().to_any())) }), string_any("[object Object]"));
-    check::<A>("stringBigint", scope(|| { Any::dot(string_any("a"), string_any("concat")).end_call(&rt, || Ok([bigint_any(1)].to_array().to_any())) }), string_any("a1"));
+    check::<A>("noArgument", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("concat").in_pool(&LITERAL_POOL);
+        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
+    }), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any());
+    check::<A>("array", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("concat").in_pool(&LITERAL_POOL);
+        Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([[f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any()].to_array().to_any()))
+    }), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any());
+    check::<A>("value", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("concat").in_pool(&LITERAL_POOL);
+        Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any()))
+    }), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any());
+    check::<A>("several", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("concat").in_pool(&LITERAL_POOL);
+        Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000), [f64_any(0x4008000000000000)].to_array().to_any(), Array::default().to_any(), f64_any(0x4010000000000000)].to_array().to_any()))
+    }), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000), f64_any(0x4010000000000000)].to_array().to_any());
+    check::<A>("oneLevel", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("concat").in_pool(&LITERAL_POOL);
+        Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([[[f64_any(0x4000000000000000)].to_array().to_any()].to_array().to_any()].to_array().to_any()))
+    }), [f64_any(0x3ff0000000000000), [f64_any(0x4000000000000000)].to_array().to_any()].to_array().to_any());
+    check::<A>("object", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("concat").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([[(String::from_static(&LITERAL_1), f64_any(0x3ff0000000000000))].to_object().to_any()].to_array().to_any()))
+    }), [[(string_key("a"), f64_any(0x3ff0000000000000))].to_object().to_any()].to_array().to_any());
+    check::<A>("nullish", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("concat").in_pool(&LITERAL_POOL);
+        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([Nullish::Null.to_any(), Nullish::Undefined.to_any()].to_array().to_any()))
+    }), [Nullish::Null.to_any(), Nullish::Undefined.to_any()].to_array().to_any());
+    check::<A>("string", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("concat").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("ab").in_pool(&LITERAL_POOL);
+        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_1).to_any()].to_array().to_any()))
+    }), [string_any("ab")].to_array().to_any());
+    check::<A>("empty", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("concat").in_pool(&LITERAL_POOL);
+        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
+    }), Array::default().to_any());
+    check::<A>("stringValues", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("concat").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), Nullish::Null.to_any(), [f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), Nullish::Undefined.to_any()].to_array().to_any()))
+    }), string_any("a1null2,3undefined"));
+    check::<A>("stringNoArgument", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("concat").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
+    }), string_any("a"));
+    check::<A>("stringObject", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("concat").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Object::default().to_any()].to_array().to_any()))
+    }), string_any("[object Object]"));
+    check::<A>("stringBigint", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("concat").in_pool(&LITERAL_POOL);
+        static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([BigInt::from_pooled_static(&LITERAL_2).to_any()].to_array().to_any()))
+    }), string_any("a1"));
 }

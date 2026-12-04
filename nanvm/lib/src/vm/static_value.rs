@@ -120,14 +120,11 @@ impl<A: IStaticVm> StaticAny<A> {
     }
 }
 
-/// Loads compiled constants. Repeated loads of one array, object or function
-/// have the same identity. Distinct named descriptors have distinct identities.
+/// Loads the compiled constants that name their VM. Repeated loads of one
+/// array, object or function have the same identity. Distinct named
+/// descriptors have distinct identities. A string and a bigint name no VM and
+/// have no identity: every VM loads them, through [`IVm`].
 pub trait IStaticVm: IVm {
-    fn load_string(value: &'static StaticString) -> Self::InternalString;
-    fn load_bigint(value: &'static StaticBigInt) -> Self::InternalBigInt;
-    fn load_pooled_bigint(value: &'static PooledBigInt) -> Self::InternalBigInt {
-        Self::load_bigint(&value.value)
-    }
     fn load_array(value: &'static StaticArray<Self>) -> Self::InternalArray;
     fn load_object(value: &'static StaticObject<Self>) -> Self::InternalObject;
     fn load_function(value: &'static StaticFunction<Self>) -> Self::InternalFunction;

@@ -5,22 +5,124 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("separator", scope(|| { Any::dot(string_any("a,b,,c"), string_any("split")).end_call(&rt, || Ok([string_any(",")].to_array().to_any())) }), [string_any("a"), string_any("b"), string_any(""), string_any("c")].to_array().to_any());
-    check::<A>("noArgument", scope(|| { Any::dot(string_any("a,b"), string_any("split")).end_call(&rt, || Ok(Array::default().to_any())) }), [string_any("a,b")].to_array().to_any());
-    check::<A>("undefinedSeparator", scope(|| { Any::dot(string_any("a,b"), string_any("split")).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any())) }), [string_any("a,b")].to_array().to_any());
-    check::<A>("emptySeparator", scope(|| { Any::dot(string_any("abc"), string_any("split")).end_call(&rt, || Ok([string_any("")].to_array().to_any())) }), [string_any("a"), string_any("b"), string_any("c")].to_array().to_any());
-    check::<A>("limit", scope(|| { Any::dot(string_any("a,b,c"), string_any("split")).end_call(&rt, || Ok([string_any(","), f64_any(0x4000000000000000)].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
-    check::<A>("limitZero", scope(|| { Any::dot(string_any("a,b"), string_any("split")).end_call(&rt, || Ok([string_any(","), f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
-    check::<A>("limitZeroFunctionSeparator", scope(|| { Any::dot(string_any("a"), string_any("split")).end_call(&rt, || Ok([A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any(), f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
-    check::<A>("limitZeroFunctionInSeparator", scope(|| { Any::dot(string_any("a"), string_any("split")).end_call(&rt, || Ok([[A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any()].to_array().to_any(), f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
-    check::<A>("limitNegativeIsHuge", scope(|| { Any::dot(string_any("a,b"), string_any("split")).end_call(&rt, || Ok([string_any(","), f64_any(0xbff0000000000000)].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
-    check::<A>("emptyLimit", scope(|| { Any::dot(string_any("abc"), string_any("split")).end_call(&rt, || Ok([string_any(""), f64_any(0x4000000000000000)].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
-    check::<A>("undefinedLimitZero", scope(|| { Any::dot(string_any("a"), string_any("split")).end_call(&rt, || Ok([Nullish::Undefined.to_any(), f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
-    check::<A>("emptyString", scope(|| { Any::dot(string_any(""), string_any("split")).end_call(&rt, || Ok([string_any(",")].to_array().to_any())) }), [string_any("")].to_array().to_any());
-    check::<A>("emptyStringEmptySeparator", scope(|| { Any::dot(string_any(""), string_any("split")).end_call(&rt, || Ok([string_any("")].to_array().to_any())) }), Array::default().to_any());
-    check::<A>("trailing", scope(|| { Any::dot(string_any("a,"), string_any("split")).end_call(&rt, || Ok([string_any(",")].to_array().to_any())) }), [string_any("a"), string_any("")].to_array().to_any());
-    check::<A>("longSeparator", scope(|| { Any::dot(string_any("a::b::"), string_any("split")).end_call(&rt, || Ok([string_any("::")].to_array().to_any())) }), [string_any("a"), string_any("b"), string_any("")].to_array().to_any());
-    check::<A>("nullSeparator", scope(|| { Any::dot(string_any("anullb"), string_any("split")).end_call(&rt, || Ok([Nullish::Null.to_any()].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
-    check::<A>("pair", scope(|| { Any::dot(string_any("😀"), string_any("split")).end_call(&rt, || Ok([string_any("")].to_array().to_any())) }), [string_any_utf16(&[55357]), string_any_utf16(&[56832])].to_array().to_any());
-    check_throws::<A>("bigintLimit", scope(|| { Any::dot(string_any("a"), string_any("split")).end_call(&rt, || Ok([string_any(","), bigint_any(1)].to_array().to_any())) }));
+    check::<A>("separator", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a,b,,c").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii(",").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
+    }), [string_any("a"), string_any("b"), string_any(""), string_any("c")].to_array().to_any());
+    check::<A>("noArgument", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a,b").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
+    }), [string_any("a,b")].to_array().to_any());
+    check::<A>("undefinedSeparator", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a,b").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any()))
+    }), [string_any("a,b")].to_array().to_any());
+    check::<A>("emptySeparator", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii("").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
+    }), [string_any("a"), string_any("b"), string_any("c")].to_array().to_any());
+    check::<A>("limit", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a,b,c").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii(",").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x4000000000000000)].to_array().to_any()))
+    }), [string_any("a"), string_any("b")].to_array().to_any());
+    check::<A>("limitZero", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a,b").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii(",").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x0)].to_array().to_any()))
+    }), Array::default().to_any());
+    check::<A>("limitZeroFunctionSeparator", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any(), f64_any(0x0)].to_array().to_any()))
+    }), Array::default().to_any());
+    check::<A>("limitZeroFunctionInSeparator", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([[A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any()].to_array().to_any(), f64_any(0x0)].to_array().to_any()))
+    }), Array::default().to_any());
+    check::<A>("limitNegativeIsHuge", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a,b").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii(",").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0xbff0000000000000)].to_array().to_any()))
+    }), [string_any("a"), string_any("b")].to_array().to_any());
+    check::<A>("emptyLimit", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii("").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x4000000000000000)].to_array().to_any()))
+    }), [string_any("a"), string_any("b")].to_array().to_any());
+    check::<A>("undefinedLimitZero", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any(), f64_any(0x0)].to_array().to_any()))
+    }), Array::default().to_any());
+    check::<A>("emptyString", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii(",").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
+    }), [string_any("")].to_array().to_any());
+    check::<A>("emptyStringEmptySeparator", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_0).to_any()].to_array().to_any()))
+    }), Array::default().to_any());
+    check::<A>("trailing", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a,").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii(",").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
+    }), [string_any("a"), string_any("")].to_array().to_any());
+    check::<A>("longSeparator", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a::b::").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii("::").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
+    }), [string_any("a"), string_any("b"), string_any("")].to_array().to_any());
+    check::<A>("nullSeparator", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("anullb").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Nullish::Null.to_any()].to_array().to_any()))
+    }), [string_any("a"), string_any("b")].to_array().to_any());
+    check::<A>("pair", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = utf16(&[55357, 56832]).in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii("").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
+    }), [string_any_utf16(&[55357]), string_any_utf16(&[56832])].to_array().to_any());
+    check_throws::<A>("bigintLimit", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("split").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii(",").in_pool(&LITERAL_POOL);
+        static LITERAL_3: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), BigInt::from_pooled_static(&LITERAL_3).to_any()].to_array().to_any()))
+    }));
 }
