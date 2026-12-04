@@ -202,7 +202,8 @@ const dataText = write => load => path => mapStep(_transpileDefault(load)(path),
  *
  * A `.rs` output carries the runtime whose graph is `runtime`, pruned to
  * what the module uses ([`./rust/runtime`](./rust/runtime/module.f.js));
- * with none it is the module alone, reading the runtime it is given.
+ * with none it is the module alone, and one that reads a built-in is
+ * refused.
  *
  * @template T
  * @param {(runtime: Exp | undefined) => (root: Exp, native: boolean) => Result<T, string>} rust
@@ -462,8 +463,8 @@ export const noRuntime = transpilerNoRuntime
  * value ({@link _outputMarked}).
  *
  * `runtime` is the graph of the runtime a `.rs` output carries, pruned to
- * what the module uses; with none the module reads the runtime it is
- * given. It is prepared once, for every file compiled after.
+ * what the module uses; with none a module that reads a built-in is
+ * refused. It is prepared once, for every file compiled after.
  *
  * @type {(load: RuntimeLoad, graph?: boolean, runtime?: Exp) => (inputFileName: string, outputFileName: string) => Effect<_CompileOp, void, IoChannel>}
  */

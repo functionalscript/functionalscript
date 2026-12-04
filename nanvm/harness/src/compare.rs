@@ -35,7 +35,7 @@ use nanvm_lib::{
 pub struct Case {
     /// The fixture's Rust module name.
     pub name: &'static str,
-    /// The `module` holding both sides, of the runtime value it is given:
+    /// The `module` holding both sides, over the runtime it carries:
     /// `actual`, the compiled fixture's export object, and `expected`, the
     /// interpreter's value of its default as a graph. A fixture that throws
     /// throws here.
