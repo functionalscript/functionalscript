@@ -28,15 +28,38 @@ therefore use the runtime's statics for the values they share.
 
 ### Proposal
 
-1. The runtime generator writes the runtime's literals as public statics of
-   `nanvm-lib`, one per value.
-2. The Rust writer knows that list, being of the same revision. A program
-   literal whose value is in it is printed as a path to the runtime's static;
-   only the rest are declared by the program.
-3. With that, every static literal of a program and its runtime is one static
-   per value. The marker goes: `in_pool`, `LITERAL_POOL`, `literal_pool`,
+**Decided:** the runtime is bundled into the program. A compiled module
+builds its own runtime value in its own function, and the writer numbers
+the literals of both in one pass, so a program and its runtime are one
+static per value with no name shared across crates.
+
+1. The writer returns a scope's literal statics apart from its lines, and
+   takes the literals an earlier scope of the same function declared, so
+   two scopes of one function share them.
+2. A module that needs the runtime prints it before its own scope, in the
+   same function: `let runtime: Any<A> = …;`. The `runtime` parameter is
+   left in place and unread, so nothing that calls a module changes yet.
+3. The bundled runtime is pruned to what the program can reach. A use of
+   the runtime is not a graph edge but a key the writer spells, so the
+   pruning is by key: the `static` entries whose ids the program names,
+   `in`, `Boolean`, `structEq` and `tryFold` where it has the operator, and
+   the member table whole wherever a member is called. Narrowing the
+   member table waits on calls resolved at compile time
+   ([direct calls](../../../fjs/edag/todo/direct-calls.md)). Measured at
+   `505a679`: the runtime is about 88 KB of Rust, and about 250 generated
+   modules of the repository need it, so step 2 does not land without
+   this one.
+4. The marker goes: `in_pool`, `LITERAL_POOL`, `literal_pool`,
    `PooledBigInt`, `load_pooled_bigint` and the `Pooled*` variants are
-   removed, and two static literals compare by pointer.
+   removed, and two static literals compare by pointer. The operator
+   corpus, whose cases are fragments run on one runtime value, builds its
+   strings and bigints as copies.
+5. The `runtime` parameter of a module goes, and `nanvm-lib` no longer
+   ships a compiled runtime.
+
+Rejected: the runtime's literals as public statics of `nanvm-lib` that a
+program names by path. It ties every generated file to the numbering of
+one revision of the library and removes nothing from the runtime.
 
 ### Several programs in one executable
 
@@ -66,22 +89,18 @@ The corpus of `nanvm/lib/tests/test/gen.corpus` needs nothing: its expected
 values are built by `string_any` and `bigint_any`, as copies, which compare
 by content.
 
-### Runtime static names
-
-Undecided: the name a program reaches a runtime literal by. A name derived
-from the value (`S_length`, and code units for a string that is no
-identifier) fails to build against another revision of `nanvm-lib`; a
-number (`LITERAL_7`) is shorter and would load another string.
-
 ### Tasks
 
 Each a pull request, in this order:
 
 - [x] A fixture and its expectation in one file.
-- [ ] Runtime literals as public statics of `nanvm-lib`, and the Rust writer
-      printing a runtime literal as a path to its static.
+- [ ] The writer: statics apart from lines, and literals carried from one
+      scope to the next.
+- [ ] The runtime pruned to a program's keys.
+- [ ] The runtime bundled into the module that needs it.
 - [ ] Remove the marker. Time the compiler compiled by itself before and
       after.
+- [ ] Remove the `runtime` parameter and the runtime `nanvm-lib` ships.
 
 ### Related
 
