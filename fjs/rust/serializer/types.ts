@@ -4,6 +4,7 @@ import type { BindingId } from '../../js/ast/types.ts'
 import type { TokenKind } from '../../text/marked/types.ts'
 import type { Result } from '../../types/result/types.ts'
 import type { Block, Function, Value } from '../../js/ast/prepare/types.ts'
+import type { PersistentMap } from '../../types/map/types.ts'
 
 export type Use = readonly [module: 'vm' | 'unstable', name: string]
 export type Printed<T> = readonly [value: T, uses: readonly Use[]]
@@ -11,12 +12,30 @@ export type Uses = {
     readonly vm: readonly string[]
     readonly unstable: readonly string[]
 }
-export type Scope = { readonly lines: readonly string[]; readonly uses: Uses }
+/** A scope's string and bigint literals, each with the number of its `LITERAL_n` static. */
+export type Literals = PersistentMap<string | bigint, number>
+
+/**
+ * A printed scope: the statics it declares for its literals, its lines, the
+ * names both spell, and every literal in reach of it, the ones it was given
+ * and its own, for a later scope of the same function to be given.
+ */
+export type Scope = {
+    readonly statics: readonly string[]
+    readonly lines: readonly string[]
+    readonly uses: Uses
+    readonly literals: Literals
+}
 
 /** Target runtime spelling and externally chosen function representation. */
 export type Options = {
     readonly runtime: string | null
     readonly text: (fn: Function) => string
+    /**
+     * The literals an earlier scope of the same function declared, which a
+     * scope reads by their statics and does not declare again.
+     */
+    readonly known?: Literals
 }
 
 /** A prepared binding rendered as a target expression, for corpus adapters. */
