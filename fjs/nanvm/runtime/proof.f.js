@@ -18,7 +18,7 @@ const withRuntime = text => ({ 'fjs': { 'js': { 'runtime': { 'module.f.js': [utf
 export const proof = {
     paths: () => {
         assertEq(source, './fjs/js/runtime/module.f.js')
-        assertEq(rustPath, 'nanvm/lib/src/vm/gen.runtime.rs')
+        assertEq(rustPath, 'nanvm/lib/tests/test/gen.runtime.rs')
         assertEq(edagPath, 'fjs/js/runtime/gen.edag.js')
     },
     // Both compiles, in order: the static runtime, a module holding one

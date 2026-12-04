@@ -53,8 +53,7 @@ The statics come back apart from the scope's lines, for the caller to place,
 with every literal in reach of the scope. A later scope of the same function
 is given those as `known`: it reads them by their statics, declares only its
 own, numbered after them, and answers the whole set again. Two scopes of one
-function then hold one static per value
-([one literal pool](../../../nanvm/lib/todo/one-literal-pool.md)).
+function then hold one static per value.
 
 A descriptor is made by `ascii`, `utf16` or `bigint` of `nanvm_lib::vm`,
 which are `unsafe`: two descriptors of one value compare as different

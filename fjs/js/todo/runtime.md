@@ -237,7 +237,7 @@ the example, the third, which gets its own `todo/` when its turn comes.
       module takes, asked before its native table
       ([`../runtime/README.md`](../runtime/README.md)); `npm run gen`
       compiles the module to
-      `vm/gen.runtime.rs`; the corpus runs the body; `starts_with` left
+      `tests/test/gen.runtime.rs`; the corpus runs the body; `starts_with` left
       `vm/lambda/string.rs`; the four-row completeness test counts a
       body as an answer.
 - [ ] The rest of the string batch, a few names per pull request as

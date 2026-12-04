@@ -1,5 +1,5 @@
 //! The runtime, `fjs/js/runtime`, as a value: `npm run gen` compiles the
-//! module into `gen.runtime.rs` beside this file, through the runtime
+//! module into `tests/test/gen.runtime.rs`, through the runtime
 //! printer (`fjs/compiler/rust/runtime`) and the ordinary backend, as any
 //! module is compiled. [`runtime`] answers the `runtime` export object —
 //! four functions: `static` and `dot` over the module's tables, `in`,
@@ -23,9 +23,11 @@
 //! the library asks nothing of it but through the value it is given. The
 //! design: `fjs/js/runtime/README.md`, "How NaNVM finds it".
 
-/// The compiled runtime: a `#[path]`, since a `gen.` name is not a Rust
-/// identifier. Its one item, `runtime`, is re-exported from `vm`.
-#[path = "gen.runtime.rs"]
+/// The whole runtime, compiled for this crate's tests only: the library
+/// ships none. A `#[path]` into `tests/`, where the operator corpus reads
+/// the same file.
+#[cfg(test)]
+#[path = "../../tests/test/gen.runtime.rs"]
 pub(super) mod compiled;
 
 use crate::vm::{Any, IVm, Object, error};

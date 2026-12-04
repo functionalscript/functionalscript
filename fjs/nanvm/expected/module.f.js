@@ -19,9 +19,7 @@
  *
  * The two sides are one program because a string or bigint literal is one
  * static per value in a program, and two statics of one value are compared
- * as different
- * ([one literal pool](../../../nanvm/lib/todo/one-literal-pool.md)): an
- * expectation printed apart from its fixture would be a second program
+ * as different: an expectation printed apart from its fixture would be a second program
  * whose values meet the first's.
  *
  * A fixture whose initialization throws is expected to throw: its `module`

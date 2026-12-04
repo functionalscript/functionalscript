@@ -37,8 +37,8 @@ export const source = runtimeSource('.')
  * Where its Rust goes: beside the binder `vm/runtime.rs`, which includes
  * it by `#[path]`, since a `gen.` name is not a Rust identifier.
  */
-export const rustPath = 'nanvm/lib/src/vm/gen.runtime.rs'
-export const nativeRustPath = /** @type {const} */ ('nanvm/fjsrs/src/gen.runtime.native.rs')
+export const rustPath = 'nanvm/lib/tests/test/gen.runtime.rs'
+export const nativeRustPath = /** @type {const} */ ('nanvm/fjsrs/tests/generated/gen.runtime.native.rs')
 
 /**
  * Where the CLI, demos and corpus proofs import the common runtime as data.

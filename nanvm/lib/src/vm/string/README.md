@@ -22,7 +22,7 @@ equal to what the compiler admits. The same arrangement for `Array` is
 
 `startsWith`, `codePointAt` and `concat` have no entries here: their bodies are written once, in
 [`fjs/js/runtime`](../../../../../fjs/js/runtime/README.md), which
-`npm run gen` compiles into [`../gen.runtime.rs`](../gen.runtime.rs), and
+`npm run gen` compiles into [`tests/test/gen.runtime.rs`](../../../tests/test/gen.runtime.rs), and
 the call step reaches them through [`../runtime.rs`](../runtime.rs).
 The names still here have no body yet: the
 primitives a body is written over, and the names whose bodies wait on a

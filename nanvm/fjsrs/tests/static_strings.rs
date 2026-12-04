@@ -5,6 +5,13 @@ mod fixture {
     include!("generated/gen.strings.native.rs");
 }
 
+/// The whole runtime in the native form, which the program does not link:
+/// it bundles its own.
+mod native_runtime {
+    use nanvm_fjsrs::Vm as A;
+    include!("generated/gen.runtime.native.rs");
+}
+
 #[test]
 fn closures_and_common_runtime_share_the_native_vm() {
     let module = exports(fixture::module).unwrap();
@@ -133,7 +140,7 @@ fn static_functions_read_captured_functions_and_self_by_identity() {
 
 #[test]
 fn native_runtime_shares_its_object_is_builtin() {
-    let runtime = nanvm_fjsrs::runtime().unwrap();
+    let runtime = native_runtime::runtime().unwrap();
     let lookup = || nanvm_lib::vm::unstable::static_read(&runtime, "Object.is").unwrap();
     let is = Function::try_from(lookup()).unwrap();
     assert_eq!(is.clone().to_any(), lookup());
@@ -146,7 +153,7 @@ fn native_runtime_shares_its_object_is_builtin() {
 
 #[test]
 fn native_dot_creates_fresh_functions_bound_to_the_receiver() {
-    let runtime = nanvm_fjsrs::runtime().unwrap();
+    let runtime = native_runtime::runtime().unwrap();
     let dot = Function::try_from(runtime.dot("dot".into()).end().unwrap()).unwrap();
     let bind = |receiver: &str| {
         dot.call([receiver.into(), "startsWith".into()].to_array())
