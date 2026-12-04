@@ -1110,10 +1110,21 @@ const recountFunctions = [
 const pagedLiveAt = field(state, 0x18n)
 
 /**
+ * The byte of the debug paged heap's page map for the page at `page`: the
+ * third page from the state, one byte for each of the memory's 65,536
+ * pages, 1 where a block has started its page (a class's page, or a large
+ * block's run's first), 0 elsewhere, so a run's later pages, which hold a
+ * block's payload, are never read as a page record.
+ *
+ * @type {(page: Term) => Term}
+ */
+const pageMapAt = page => word(add(add(state, n(0x2_0000n)), shr(page, n(16n))))
+
+/**
  * `body` of the address `p` that box `b` names and its header's address
  * `at`, in the debug paged heap, where a block starts there and its
  * header's tag, bits 48 to 63, is the box's, bits 32 to 47: in a page
- * above the state and meta pages, a slot of a class's page below the next
+ * that the page map marks, a slot of a class's page below the next
  * slot that no block has had, or a large block's run's first. Elsewhere a
  * misuse.
  *
@@ -1123,8 +1134,9 @@ const taggedBlock = (b, body) => let_('p', addressOf(b), p =>
     if_(lt(p, n(pageHeader + 8n)), notBlock,
         let_('at', sub(p, n(8n)), at =>
             let_('page', and(p, n(0xFFFF_0000n)), page =>
-                // the state page and the meta page hold no block, nor does the memory below them
-                if_(lt(page, add(state, n(0x2_0000n))), notBlock,
+                // only a page where a block has started holds a page record: not the state, meta or map pages,
+                // not the memory below them, and not a large block's run's later pages, which hold its payload
+                if_(eq(memoryOf('load8', [pageMapAt(page)]), n(0n)), notBlock,
                 let_('cls', memoryOf('load32', [field(page, 0xCn)]), c =>
                     let_('starts', if_(lt(c, n(40n)),
                         let_('slot', add(call('self', 'class_size', [c]), n(8n)), slot =>
@@ -1162,7 +1174,9 @@ const lived = (more, then) => let_('live', memoryOf('load32', [pagedLiveAt]), li
 const taggedFunctions = [
     ['alloc', fn([['t', type], ['n', size]], token, (t, k) => let_('p', call('self', 'place', [t, k]), p =>
         if_(lt(p, n(8n)), notBlock,
-            lived(true, or(p, shl(memoryOf('load16', [sub(p, n(2n))]), n(32n)))))))],
+            // its page, a class's or a large run's first, is marked as one where a block starts
+            let_('mapped', memoryOf('store8', [pageMapAt(and(p, n(0xFFFF_0000n))), n(1n)]), () =>
+                lived(true, or(p, shl(memoryOf('load16', [sub(p, n(2n))]), n(32n))))))))],
     ['take', fn([['t', type], ['c', sizeClass], ['page', address]], address, (t, c, page) =>
         let_('slot', add(call('self', 'class_size', [c]), n(8n)), slot =>
             let_('free', memoryOf('load32', [page]), free =>
@@ -1307,6 +1321,9 @@ export const paged = {
  */
 export const checkedPaged = {
     ...paged,
+    // the state page, the meta page and the page map
+    constants: [['state', { type: stateAt, value: startedWith(3n, 0x3_0000n, at =>
+        stored('bump', at, add(at, n(0x3_0000n)), metaStarted(add(at, n(0x1_0000n)), at))) }]],
     functions: [
         ...overridden([...pagedFunctions, ...recountFunctions], taggedFunctions),
         ...rootFns(pagedMeta, (b, then) => let_('rooted', call('self', 'check', [b]), () => then)),

@@ -384,7 +384,7 @@ export const proof = {
         const { raw: heap, memory } = load(0x1_0000, true)
         const first = Number(heap.alloc(7, 8)) & ~0xFFFF
         const view = new DataView(memory.buffer)
-        for (const page of [first - 0x2_0000, first - 0x1_0000]) {
+        for (const page of [first - 0x3_0000, first - 0x2_0000, first - 0x1_0000]) {
             const at = page + 0x40
             const end = view.getUint32(page + 4, true)
             const cls = view.getUint32(page + 0xC, true)
@@ -398,6 +398,19 @@ export const proof = {
             view.setBigUint64(at, head, true)
         }
         assertEq(heap.live(), 1)
+    },
+    // A large block's later pages hold its payload, not a page record: a box into one names no block, whatever
+    // the payload reads as.
+    continuation: () => {
+        const { raw: heap, memory } = load(0x1_0000, true)
+        const large = heap.alloc(7, 0x2_0000)
+        const page = (Number(large) & ~0xFFFF) + 0x1_0000
+        const view = new DataView(memory.buffer)
+        view.setUint32(page + 4, 0xFFFF_0000, true)
+        view.setUint32(page + 0xC, 0x40, true)
+        view.setBigUint64(page + 0x30, 1n, true)
+        for (const b of [page + 0x38, page + 0x40]) { assert(traps(() => heap.check(BigInt(b))), b) }
+        assertEq(heap.check(large), Number(large))
     },
     // A block retires at its last tag: its 65,536th free leaves it out of its page's free list for good.
     retired: () => {

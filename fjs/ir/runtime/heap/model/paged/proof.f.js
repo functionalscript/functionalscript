@@ -165,7 +165,7 @@ export const proof = {
         const [h1, p] = allocated(h, 10)
         const [h2, q] = allocated(released(h1, p), 0x2001)
         const h3 = released(h2, q)
-        assertEq(`${assertNotNullish(block(h3, p)).tag} ${assertNotNullish(block(h3, q)).tag} ${h3.runs.length} ${h3.lists[1].join()}`, '1 1 0 196608')
+        assertEq(`${assertNotNullish(block(h3, p)).tag} ${assertNotNullish(block(h3, q)).tag} ${h3.runs.length} ${h3.lists[1].join()}`, '1 1 0 262144')
         const [h4, r] = allocated(h3, 10)
         assertEq(`${r} ${assertNotNullish(block(h4, r)).tag}`, `${p} 1`)
         let g = h4
@@ -175,7 +175,7 @@ export const proof = {
         }
         assertEq(assertNotNullish(block(g, p)).tag, 0xFFFF)
         const g2 = released(g, p)
-        assertEq(`${assertNotNullish(block(g2, p)).retired} ${assertNotNullish(record(g2, 0x3_0000)).free.length}`, 'true 0')
+        assertEq(`${assertNotNullish(block(g2, p)).retired} ${assertNotNullish(record(g2, 0x4_0000)).free.length}`, 'true 0')
         const [, s] = allocated(g2, 10)
         assertEq(s, p + 24)
         // a page that its blocks fill leaves its class's list, and a free puts it back
@@ -186,7 +186,7 @@ export const proof = {
             return fill(h1, k - 1, [...ps, x])
         }
         const [f, xs] = fill(assertNotNullish(start(1, 0x1_0000, true)), 7, [])
-        assertEq(`${f.lists[39].length} ${released(f, xs[0]).lists[39].join()}`, '0 196608')
+        assertEq(`${f.lists[39].length} ${released(f, xs[0]).lists[39].join()}`, '0 262144')
     },
     counts: () => {
         const [h, p] = allocated(started(0x1_0000), 8)
