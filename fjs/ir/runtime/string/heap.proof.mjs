@@ -33,6 +33,7 @@ import { hostOf } from '../../wasm/testlib.mjs'
 import { withHeap as anyWithHeap } from '../any/module.f.js'
 import { BLOCK, IR_STRING, isIrStringBits } from '../box/module.f.js'
 import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
+import { byAddress } from '../heap/testlib.mjs'
 import { counted, module as release, paged } from '../heap/module.f.js'
 import { most, withHeap } from './heap.f.js'
 import { concat, substring, unit } from './model/module.f.js'
@@ -124,7 +125,7 @@ const load = arena => {
     return {
         s: /** @type {Strings} */ (/** @type {unknown} */ (s)),
         any: /** @type {Any} */ (/** @type {unknown} */ (any)),
-        heap: /** @type {Heap} */ (/** @type {unknown} */ (heap)),
+        heap: /** @type {Heap} */ (/** @type {unknown} */ (byAddress(heap))),
         memory: /** @type {WebAssembly.Memory} */ (memory),
         h,
         hostShort,
