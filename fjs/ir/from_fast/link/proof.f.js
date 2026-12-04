@@ -9,7 +9,7 @@
  * @import { Module, Term } from '../../types.ts'
  */
 
-import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { checkPlain } from '../../check/module.f.js'
 import {
     add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, own, trap, true_, trunc_sat, u, variant,
@@ -444,6 +444,10 @@ export const proof = {
         assert(linked.imports.find(([k]) => k === 'Memory') !== undefined)
         assert(linked.functions.find(([k]) => k === 'heap.alloc') !== undefined)
         assertEq(linked.functions.find(([k]) => k === 'heap.alloc')?.[1].counts, 'new')
+        // `check` is linked whether or not the program reads a string, since a crossing's copy reads through it
+        assert(linked.functions.find(([k]) => k === 'heap.check') !== undefined)
+        const crossed = assertOk(linkCrossing(linked))
+        assert(uses(assertNotNullish(crossed.functions.find(([k]) => k === 'join'))[1].body).includes('heap.check'))
         // taken retries through place, so counts:`new` on alloc does not break growth.
         assert(linked.functions.find(([k]) => k === 'heap.place') !== undefined)
         // Host `irHeap` needs enter/leave/note_throw/recover (and root ops) as WASM exports.

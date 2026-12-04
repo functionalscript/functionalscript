@@ -27,19 +27,21 @@ import { check } from '../../check/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { alloc, block, classOf, drop, dup, free, other, recount, record, start } from './model/paged/module.f.js'
 import { round } from './model/module.f.js'
-import { paged } from './module.f.js'
+import { checkedPaged, paged } from './module.f.js'
 import { byAddress } from './testlib.mjs'
 
-/** The paged heap's WebAssembly module, compiled once. */
-const compiled = new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(paged))))))
+/** The paged heap's WebAssembly module and the debug paged heap's, which tags, each compiled once. */
+const [compiled, tagging] = [paged, checkedPaged].map(m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(m)))))))
 
 /**
  * A paged heap on a memory of one page that may grow to `most`, after
- * `init`: the heap's functions that the proofs call, and the memory.
+ * `init`, the debug one where `tagged`: the heap's functions that the
+ * proofs call by address, the same by box, and the memory.
  *
  * @param {number} most
+ * @param {boolean} [tagged]
  */
-const load = most => {
+const load = (most, tagged = false) => {
     /**
      * The heap's functions that the proofs call.
      *
@@ -57,11 +59,33 @@ const load = most => {
      *     readonly recover: () => unknown
      * }} Heap
      */
+    /**
+     * The heap's functions by box: `alloc` answers a token, and the rest take a box.
+     *
+     * @typedef {{
+     *     readonly alloc: (t: number, n: number) => bigint
+     *     readonly dup: (b: bigint) => unknown
+     *     readonly drop: (b: bigint) => number
+     *     readonly free: (b: bigint) => unknown
+     *     readonly check: (b: bigint) => number
+     *     readonly type_of: (b: bigint) => number
+     *     readonly live: () => number
+     *     readonly root: (b: bigint) => number
+     *     readonly unroot: (h: number) => bigint
+     *     readonly enter: () => unknown
+     *     readonly note_throw: () => unknown
+     *     readonly recover: () => unknown
+     * }} Boxed
+     */
     const memory = new WebAssembly.Memory({ initial: 1, maximum: most })
-    const { exports } = new WebAssembly.Instance(compiled, { 'fjs:l0': { memory } })
+    const { exports } = new WebAssembly.Instance(tagged ? tagging : compiled, { 'fjs:l0': { memory } })
     const init = /** @type {() => void} */ (exports.init)
     init()
-    return { heap: /** @type {Heap} */ (/** @type {unknown} */ (byAddress(exports))), memory }
+    return {
+        heap: /** @type {Heap} */ (/** @type {unknown} */ (byAddress(exports))),
+        raw: /** @type {Boxed} */ (/** @type {unknown} */ (exports)),
+        memory,
+    }
 }
 
 /** Whether `f` traps, as a misuse reaches an `unreachable`. @type {(f: () => unknown) => boolean} */
@@ -110,11 +134,11 @@ const matches = (memory, h, live) => {
     const words = new DataView(memory.buffer)
     const bytes = new Uint8Array(memory.buffer)
     for (const [p, [j, n]] of live) {
-        const { t, count } = assertNotNullish(block(h, p))
+        const { t, count, tag } = assertNotNullish(block(h, p))
         const at = p - p % 0x1_0000
         const r = assertNotNullish(record(h, at))
         assertEq(`${words.getUint32(at + 0xC, true)} ${words.getUint32(at + 8, true)}`, `${r.cls} ${r.used}`)
-        assertEq(words.getBigUint64(p - 8, true), BigInt(count) | BigInt(r.cls) << 32n | BigInt(t) << 40n)
+        assertEq(words.getBigUint64(p - 8, true), BigInt(count) | BigInt(r.cls) << 32n | BigInt(t) << 40n | BigInt(tag) << 48n)
         for (let i = 0; i < n; i += 1) { assert(bytes[p + i] === byte(j, i), [p, j, i]) }
     }
 }
@@ -126,14 +150,16 @@ const growOther = (memory, k) => {
 
 /**
  * Runs `steps` operations from `seed` on a paged heap that may grow to
- * `most` pages, beside the model, caught throws among them where `throws`. Answers how many steps ran before both
+ * `most` pages, the debug one where `tagged`, beside the model, caught
+ * throws among them where `throws`. Every call takes the box that the
+ * model's tag makes. Answers how many steps ran before both
  * ran out of memory, or `steps`, how many allocations took an address
  * that a freed block had, and how many blocks a recount freed.
  *
- * @type {(seed: number, steps: number, most: number, throws: boolean) => readonly [ran: number, reused: number, recounted: number]}
+ * @type {(seed: number, steps: number, most: number, throws: boolean, tagged?: boolean) => readonly [ran: number, reused: number, recounted: number]}
  */
-const run = (seed, steps, most, throws) => {
-    const { heap, memory } = load(most)
+const run = (seed, steps, most, throws, tagged = false) => {
+    const { raw: heap, memory } = load(most, tagged)
     const next = random(seed)
     /** The blocks alive, by address: the index of the block that wrote it, and its size. @type {Map<number, readonly [number, number]>} */
     const live = new Map()
@@ -141,7 +167,9 @@ const run = (seed, steps, most, throws) => {
     const owners = []
     /** @type {Set<number>} */
     const freed = new Set()
-    let model = assertNotNullish(start(1, most))
+    let model = assertNotNullish(start(1, most, tagged))
+    /** The box of the block at `p`, with its tag. @type {(p: number) => bigint} */
+    const box = p => BigInt(p) | BigInt(assertNotNullish(block(model, p)).tag) << 32n
     let born = 0
     let reused = 0
     let recounted = 0
@@ -149,11 +177,11 @@ const run = (seed, steps, most, throws) => {
         if (throws && owners.length > 0 && next(40) === 0) {
             // a caught throw: the owners that a root keeps stay, and the recount frees what the others held
             const kept = owners.filter(() => next(2) === 0)
-            const handles = kept.map(p => heap.root(BigInt(p)))
+            const handles = kept.map(p => heap.root(box(p)))
             heap.enter()
             heap.note_throw()
             heap.recover()
-            handles.forEach((h, i) => assertEq(Number(heap.unroot(h)), kept[i]))
+            handles.forEach((h, i) => assertEq(heap.unroot(h), box(kept[i])))
             model = assertNotNullish(recount(model, kept))
             for (const p of live.keys()) {
                 if (assertNotNullish(block(model, p)).freed) {
@@ -181,16 +209,16 @@ const run = (seed, steps, most, throws) => {
                 return [s, reused, recounted]
             }
             const [after, p] = expected
-            assertEq(heap.alloc(t, n) >>> 0, p)
-            reused += freed.delete(p) ? 1 : 0
             model = after
+            assertEq(heap.alloc(t, n), box(p))
+            reused += freed.delete(p) ? 1 : 0
             fill(memory, born, p, n)
             live.set(p, [born, n])
             owners.push(p)
             born += 1
         } else if (op < 7) {
             const p = owners[next(owners.length)]
-            heap.dup(p)
+            heap.dup(box(p))
             model = assertNotNullish(dup(model, p))
             owners.push(p)
         } else {
@@ -198,10 +226,10 @@ const run = (seed, steps, most, throws) => {
             const p = owners[i]
             owners.splice(i, 1)
             const [after, last] = assertNotNullish(drop(model, p))
-            assertEq(heap.drop(p), last ? 1 : 0)
+            assertEq(heap.drop(box(p)), last ? 1 : 0)
             model = after
             if (last) {
-                heap.free(p)
+                heap.free(box(p))
                 model = assertNotNullish(free(model, p))
                 live.delete(p)
                 freed.add(p)
@@ -209,6 +237,7 @@ const run = (seed, steps, most, throws) => {
         }
     }
     matches(memory, model, live)
+    if (tagged) { assertEq(heap.live(), live.size) }
     return [steps, reused, recounted]
 }
 
@@ -225,6 +254,10 @@ export const proof = {
         }
         assert(reused > 1_000, reused)
         assert(recounted > 1_000, recounted)
+        // the debug paged heap answers the model's tokens too, each with its block's tag
+        for (let seed = 1; seed <= 6; seed += 1) {
+            assertEq(run(seed, 1_500, 0x1_0000, true, true)[0], 1_500)
+        }
     },
     // A small memory, with no throw to free its blocks, runs out where the model does, after the host refused a chunk and the heap grew by the request.
     outOfMemory: () => {
@@ -312,6 +345,45 @@ export const proof = {
         const pages = memory.buffer.byteLength
         for (let r = 1; r < 20; r += 1) { call(r) }
         assertEq(memory.buffer.byteLength, pages)
+    },
+    // A freed block's tag moves on, so its reuse answers a new token and every call with the old box traps; a box
+    // whose address starts no block traps too, and `live` and `type_of` answer as the debug arena's do.
+    stale: () => {
+        const { raw: heap } = load(0x1_0000, true)
+        const old = heap.alloc(7, 16)
+        const p = Number(old)
+        const large = heap.alloc(7, 0x3000)
+        assertEq(`${heap.type_of(old)} ${heap.check(old)} ${heap.live()}`, `7 ${p} 2`)
+        assertEq(heap.drop(old), 1)
+        heap.free(old)
+        const fresh = heap.alloc(9, 16)
+        assertEq(fresh, old | 1n << 32n)
+        for (const f of [heap.dup, heap.drop, heap.free, heap.check, heap.type_of, heap.root]) { assert(traps(() => f(old))) }
+        for (const b of [old + 8n, old + 0x18n + 0x10n, BigInt(p & ~0xFFFF), large + 0x1_0000n, large + 8n]) {
+            assert(traps(() => heap.dup(b)), b)
+        }
+        heap.unroot(heap.root(fresh))
+        assertEq(`${heap.type_of(fresh)} ${heap.live()}`, '9 2')
+        assertEq(heap.drop(large), 1)
+        heap.free(large)
+        assert(traps(() => heap.check(large)))
+        assertEq(heap.live(), 1)
+    },
+    // A block retires at its last tag: its 65,536th free leaves it out of its page's free list for good.
+    retired: () => {
+        const { raw: heap } = load(0x1_0000, true)
+        let b = heap.alloc(1, 8)
+        for (let i = 0; i < 0xFFFF; i += 1) {
+            assertEq(heap.drop(b), 1)
+            heap.free(b)
+            const next = heap.alloc(1, 8)
+            assertEq(next, b + (1n << 32n))
+            b = next
+        }
+        assertEq(heap.drop(b), 1)
+        heap.free(b)
+        assertEq(heap.alloc(1, 8), (b & 0xFFFF_FFFFn) + 0x10n)
+        assert(traps(() => heap.dup(b)))
     },
     // The classes of the IR are the model's: a block of each size takes a slot of its class, in a page of its own.
     classes: () => {
