@@ -134,8 +134,22 @@ it counts in a header and traps on misuse. Memory enters the IR as a
       constant that holds an IR object must be a root, or the recount frees
       it ([heap.md](../../../doc/sasha-gil/ir/heap.md#a-caught-throw));
       today's literals are NaNVM strings, so none does
-- [ ] **H4d** — Implement per [h4.md](../../../doc/sasha-gil/ir/h4.md):
-      tags+measure
+- [x] **H4d, part 1: boxes and tokens** — `alloc` answers a `u(48)`
+      token, address and tag; `dup`, `drop`, `free`, `type_of` and the new
+      `check` take the box, kind bits and all, and `check` answers the
+      address for a read (release: a mask, inlined; debug arena: tag 0 and
+      a live block). The checker lets a `u(48)` new owner take a tag in
+      bits 48 to 63 (`ownerBits`), so `or(IR_STRING, Heap.alloc(…))` still
+      seals and a `u(64)` new owner's rule is unchanged. String reads go
+      through `check`; Any's hooks hand the Heap the box; checked Any's
+      canonical-box test admits bits 32 to 47. Every heap keeps tag 0
+- [ ] **H4d, part 2: tags** — A debug paged heap whose `free` (and so the
+      recount's sweep) advances a block's tag, retiring it at the last;
+      `dup`, `drop`, `free`, `check`, `type_of` and `root` trap on a stale
+      tag; `live`; debug links it. The crossing copy (`copyIr` in
+      `from_fast/link`) still masks the address with no `check`
+- [ ] **H4d, part 3: measure** — size classes against the arena on the
+      benchmark, and pick the release default
       ([long-strings.md, choice 3](../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap))
 
 ### Related
