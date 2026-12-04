@@ -626,7 +626,7 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
-        // `%`, `>>` and `&` of `any` match each `any` once against `number`, for L1's native rows, and call L1 else; of two floats they call the rows alone.
+        // `%`, `>>` and `&` of `any` match each `any` once against `number`, for their numeric paths, and call L1 otherwise.
         assertEq(program('export const f = (a, b) => [a % b, (a >> 1) & b, 7 % 2]'), [
             'const #n0: any.only(number) =',
             '    let #i0.x =',
@@ -642,7 +642,9 @@ export const proof = {
             '            match p1',
             '              number as #2 =>',
             '                let #3 = canon(from_bits(unseal(#2)))',
-            '                let #i2.x = Native.numberRemainder(#1, #3)',
+            '                let #i2.x =',
+            '                    let #remainder.args = { a: #1, b: #3 }',
+            '                    if if eq(float(trunc_sat(int(1, 4294967295), #remainder.args.a)), #remainder.args.a) then eq(float(trunc_sat(int(1, 4294967295), #remainder.args.b)), #remainder.args.b) else false then sub(#remainder.args.a, mul(float(trunc_sat(u(32), div(#remainder.args.a, #remainder.args.b))), #remainder.args.b)) else Native.numberRemainder(#remainder.args.a, #remainder.args.b)',
             '                seal(any.only(number), to_bits(canon(#i2.x)))',
             '              else =>',
             '                l1.remainder(p0, p1)',
@@ -669,7 +671,9 @@ export const proof = {
             '                l1.bitwiseAnd(#3, p1)',
             '          else =>',
             '            l1.bitwiseAnd(#3, p1)',
-            '    let #2 = Native.numberRemainder(7.0, 2.0)',
+            '    let #2 =',
+            '        let #remainder.args = { a: 7.0, b: 2.0 }',
+            '        if if eq(float(trunc_sat(int(1, 4294967295), #remainder.args.a)), #remainder.args.a) then eq(float(trunc_sat(int(1, 4294967295), #remainder.args.b)), #remainder.args.b) else false then sub(#remainder.args.a, mul(float(trunc_sat(u(32), div(#remainder.args.a, #remainder.args.b))), #remainder.args.b)) else Native.numberRemainder(#remainder.args.a, #remainder.args.b)',
             '    match Containers.seal(Containers.push(Containers.push(Containers.push(Containers.begin_array(3), #0), #1), seal(any.only(number), to_bits(canon(#2)))))',
             '      array as array =>',
             '        array',
