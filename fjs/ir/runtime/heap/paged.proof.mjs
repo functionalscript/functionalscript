@@ -8,7 +8,10 @@
  * memory size, page records and headers, and leave every live block's
  * bytes as they were written. A freed block is reused, and so are the
  * pages of a freed large block, so the memory stops growing once a program
- * frees what it allocates. Misuse of a count traps,
+ * frees what it allocates. A caught throw, among the steps, keeps only
+ * the blocks that the root table names, with a count of its entries, as
+ * the model's recount does (H4c); a nested `recover` waits for the outer
+ * `leave`, and a clean `leave` frees nothing. Misuse of a count traps,
  * and the root table and the call brackets are the arenas'. The effect is
  * the run on the engine.
  *
@@ -22,7 +25,7 @@ import { assert, assertEq, assertNotNullish, assertOk } from '../../../asserts/m
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
 import { emit } from '../../wasm/module.f.js'
-import { alloc, block, classOf, drop, dup, free, other, record, start } from './model/paged/module.f.js'
+import { alloc, block, classOf, drop, dup, free, other, recount, record, start } from './model/paged/module.f.js'
 import { round } from './model/module.f.js'
 import { paged } from './module.f.js'
 
@@ -45,9 +48,12 @@ const load = most => {
      *     readonly drop: (p: number) => number
      *     readonly free: (p: number) => unknown
      *     readonly root: (b: bigint) => number
+     *     readonly park: (b: bigint) => number
      *     readonly unroot: (h: number) => bigint
      *     readonly enter: () => unknown
      *     readonly leave: () => unknown
+     *     readonly note_throw: () => unknown
+     *     readonly recover: () => unknown
      * }} Heap
      */
     const memory = new WebAssembly.Memory({ initial: 1, maximum: most })
@@ -119,13 +125,13 @@ const growOther = (memory, k) => {
 
 /**
  * Runs `steps` operations from `seed` on a paged heap that may grow to
- * `most` pages, beside the model. Answers how many steps ran before both
- * ran out of memory, or `steps`, and how many allocations took an address
- * that a freed block had.
+ * `most` pages, beside the model, caught throws among them where `throws`. Answers how many steps ran before both
+ * ran out of memory, or `steps`, how many allocations took an address
+ * that a freed block had, and how many blocks a recount freed.
  *
- * @type {(seed: number, steps: number, most: number) => readonly [ran: number, reused: number]}
+ * @type {(seed: number, steps: number, most: number, throws: boolean) => readonly [ran: number, reused: number, recounted: number]}
  */
-const run = (seed, steps, most) => {
+const run = (seed, steps, most, throws) => {
     const { heap, memory } = load(most)
     const next = random(seed)
     /** The blocks alive, by address: the index of the block that wrote it, and its size. @type {Map<number, readonly [number, number]>} */
@@ -137,7 +143,27 @@ const run = (seed, steps, most) => {
     let model = assertNotNullish(start(1, most))
     let born = 0
     let reused = 0
+    let recounted = 0
     for (let s = 0; s < steps; s += 1) {
+        if (throws && owners.length > 0 && next(40) === 0) {
+            // a caught throw: the owners that a root keeps stay, and the recount frees what the others held
+            const kept = owners.filter(() => next(2) === 0)
+            const handles = kept.map(p => heap.root(BigInt(p)))
+            heap.enter()
+            heap.note_throw()
+            heap.recover()
+            handles.forEach((h, i) => assertEq(Number(heap.unroot(h)), kept[i]))
+            model = assertNotNullish(recount(model, kept))
+            for (const p of live.keys()) {
+                if (assertNotNullish(block(model, p)).freed) {
+                    live.delete(p)
+                    freed.add(p)
+                    recounted += 1
+                }
+            }
+            owners.splice(0, owners.length, ...kept)
+            continue
+        }
         if (next(25) === 0) {
             const k = 1 + next(3)
             model = other(model, k)
@@ -151,7 +177,7 @@ const run = (seed, steps, most) => {
             if (expected === null) {
                 assert(traps(() => heap.alloc(t, n)), [seed, s, n, 'expected out of memory'])
                 matches(memory, model, live)
-                return [s, reused]
+                return [s, reused, recounted]
             }
             const [after, p] = expected
             assertEq(heap.alloc(t, n) >>> 0, p)
@@ -182,24 +208,27 @@ const run = (seed, steps, most) => {
         }
     }
     matches(memory, model, live)
-    return [steps, reused]
+    return [steps, reused, recounted]
 }
 
 export const proof = {
     // Every size, large runs among them, answers the model's address, and frees make room that the next blocks reuse.
     sequences: () => {
         let reused = 0
+        let recounted = 0
         for (let seed = 1; seed <= 12; seed += 1) {
-            const [ran, r] = run(seed, 1_500, 0x1_0000)
+            const [ran, r, c] = run(seed, 1_500, 0x1_0000, true)
             assertEq(ran, 1_500)
             reused += r
+            recounted += c
         }
         assert(reused > 1_000, reused)
+        assert(recounted > 1_000, recounted)
     },
-    // A small memory runs out where the model does, after the host refused a chunk and the heap grew by the request.
+    // A small memory, with no throw to free its blocks, runs out where the model does, after the host refused a chunk and the heap grew by the request.
     outOfMemory: () => {
         for (let seed = 1; seed <= 12; seed += 1) {
-            const [ran] = run(seed, 1_500, 60 + seed * 5)
+            const [ran] = run(seed, 1_500, 60 + seed * 5, false)
             assert(ran < 1_500, [seed, ran])
         }
     },
@@ -217,6 +246,70 @@ export const proof = {
         cycle(0)
         const pages = memory.buffer.byteLength
         for (let r = 1; r < 20; r += 1) { cycle(r) }
+        assertEq(memory.buffer.byteLength, pages)
+    },
+    // A caught throw keeps what a root from before the call names, with a count of its roots, and frees the rest,
+    // the roots that the call made included, so the next block of the class takes the freed one's address.
+    caughtThrow: () => {
+        const { heap, memory } = load(0x1_0000)
+        const a = heap.alloc(1, 16) >>> 0
+        const ha = heap.root(BigInt(a))
+        heap.enter()
+        const b = heap.alloc(1, 16) >>> 0
+        heap.dup(a)
+        const hb = heap.root(BigInt(b))
+        heap.note_throw()
+        heap.recover()
+        assertEq(new DataView(memory.buffer).getUint32(a - 8, true), 1)
+        assert(traps(() => heap.unroot(hb)))
+        assertEq(heap.alloc(1, 16) >>> 0, b)
+        assertEq(heap.unroot(ha), BigInt(a))
+    },
+    // A clean `leave` frees nothing; a nested `recover` frees nothing either, and the outer `leave` recounts.
+    nested: () => {
+        const { heap, memory } = load(0x1_0000)
+        heap.enter()
+        const x = heap.alloc(1, 16) >>> 0
+        heap.leave()
+        assertEq(new DataView(memory.buffer).getUint32(x - 8, true), 1)
+        heap.enter()
+        heap.enter()
+        const y = heap.alloc(1, 16) >>> 0
+        heap.note_throw()
+        heap.recover()
+        assertEq(new DataView(memory.buffer).getUint32(y - 8, true), 1)
+        heap.leave()
+        // both freed, the page holds no block, and the next blocks take it from its start again
+        assertEq(heap.alloc(1, 16) >>> 0, x)
+        assertEq(heap.alloc(1, 16) >>> 0, y)
+    },
+    // A parked box is no reference into the IR heap, and a root of a block that a `free` took traps at the recount.
+    parked: () => {
+        const { heap } = load(0x1_0000)
+        const p = heap.alloc(1, 16) >>> 0
+        const h = heap.park(BigInt(p))
+        heap.recover()
+        assertEq(heap.alloc(1, 16) >>> 0, p)
+        assertEq(heap.unroot(h), BigInt(p))
+        const q = heap.alloc(1, 16) >>> 0
+        heap.root(BigInt(q))
+        assertEq(heap.drop(q), 1)
+        heap.free(q)
+        assert(traps(() => heap.recover()))
+    },
+    // Calls that throw and leave all they made stop growing the memory after the first.
+    boundedThrows: () => {
+        const { heap, memory } = load(0x1_0000)
+        /** @type {(round: number) => void} */
+        const call = r => {
+            heap.enter()
+            for (let i = 0; i < 1_000; i += 1) { heap.alloc(1, (i * 37 + r) % 0x3000) }
+            heap.note_throw()
+            heap.recover()
+        }
+        call(0)
+        const pages = memory.buffer.byteLength
+        for (let r = 1; r < 20; r += 1) { call(r) }
         assertEq(memory.buffer.byteLength, pages)
     },
     // The classes of the IR are the model's: a block of each size takes a slot of its class, in a page of its own.

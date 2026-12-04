@@ -30,7 +30,8 @@
  * @import { Paged, PagedBlock, PagedPage } from '../types.ts'
  */
 
-import { at as entryAt, empty, setReplace } from '../../../../../types/ordered_map/module.f.js'
+import { fold } from '../../../../../types/list/module.f.js'
+import { at as entryAt, empty, entries, setReplace } from '../../../../../types/ordered_map/module.f.js'
 import { repeat } from '../../../../../types/array/repeat/module.f.js'
 import { round } from '../module.f.js'
 
@@ -304,4 +305,39 @@ export const free = (h, p) => {
     // a page holds 7 blocks or more, so the free of one of its blocks put it back in its class's list before the last
     if (r1.used === 0) { return insertRun(withList(h1, r.cls, h1.lists[Number(r.cls)].filter(x => x !== at)), at, 1) }
     return listed ? h1 : withList(h1, r.cls, [at, ...h1.lists[Number(r.cls)]])
+}
+
+/** `xs`, in increasing order, with `x` in its place. @type {(xs: readonly number[], x: number) => readonly number[]} */
+const inserted = (xs, x) => {
+    const i = xs.findIndex(y => y > x)
+    return i === -1 ? [...xs, x] : [...xs.slice(0, i), x, ...xs.slice(i)]
+}
+
+/**
+ * The heap after the recount from the roots that a `recover` runs once no
+ * call is left (H4c): every block that no `free` took gets the count of
+ * the entries of `roots`, the address of each box that `root` keeps, that
+ * name it, and then each whose count is 0 is freed, in address order, as
+ * the walk of the heap's regions and pages meets it. `null` where a root
+ * names no block, or one that a `free` took.
+ *
+ * @type {(h: Paged, roots: readonly number[]) => Paged | null}
+ */
+export const recount = (h, roots) => {
+    /** @type {(e: readonly [string, PagedBlock]) => (xs: readonly number[]) => readonly number[]} */
+    const add = ([k, b]) => xs => b.freed ? xs : inserted(xs, Number(k))
+    const live = fold(add)(/** @type {readonly number[]} */ ([]))(entries(h.blocks))
+    /** @type {(p: number) => (h: Paged) => Paged} */
+    const zero = p => g => withBlock(g, p, { .../** @type {PagedBlock} */ (block(g, p)), count: 0 })
+    /** @type {(p: number) => (h: Paged | null) => Paged | null} */
+    const mark = p => g => {
+        if (g === null) { return null }
+        const b = block(g, p)
+        return b === null || b.freed ? null : withBlock(g, p, { ...b, count: b.count + 1 })
+    }
+    const marked = fold(mark)(/** @type {Paged | null} */ (fold(zero)(h)(live)))(roots)
+    if (marked === null) { return null }
+    /** @type {(p: number) => (h: Paged) => Paged} */
+    const sweep = p => g => /** @type {PagedBlock} */ (block(g, p)).count === 0 ? /** @type {Paged} */ (free(g, p)) : g
+    return fold(sweep)(marked)(live)
 }

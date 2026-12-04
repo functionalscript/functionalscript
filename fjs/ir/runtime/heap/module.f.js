@@ -120,6 +120,14 @@ const marksCapacity = /** @type {const} */ (0x100n)
  */
 const rootsCapacity = /** @type {const} */ (0xFBDn)
 
+/**
+ * The bit of a root-table slot's generation word that `root` sets and
+ * `park` leaves clear: the recount counts the slot's box as a reference
+ * into the IR heap only where it is set. A freed slot's word holds its next
+ * generation alone.
+ */
+const irRoot = /** @type {const} */ (0x8000_0000n)
+
 /** Free-list sentinel: no next free slot. */
 const freeSentinel = /** @type {const} */ (0xFFFF_FFFFn)
 
@@ -316,13 +324,16 @@ const freeSlot = (meta, slot, gen, index) => if_(eq(gen, n(0xFFFFn)),
 /**
  * `enter` / `leave` / `note_throw` / `recover` for `meta`: depth in bits
  * 0–30 of `depthAt`, pending in bit 31, and a birth-mark stack of admit
- * counters (NaNVM `free_born` shape). H4a clears pending at depth 0 and
- * does not recount; `note_throw` stores throw-time `at`, and `recover`
- * revokes live slots whose admit id is in `mark+1..=at`.
+ * counters (NaNVM `free_born` shape). Depth 0 clears pending;
+ * `note_throw` stores throw-time `at`, and `recover`
+ * revokes live slots whose admit id is in `mark+1..=at`. When no call is
+ * left, `recount` runs after every `recover`, and after a `leave` where the
+ * mark is pending; the arenas pass a term that does nothing, and the paged
+ * heap its recount (H4c).
  *
- * @type {(meta: Term) => readonly (readonly [string, Fn])[]}
+ * @type {(meta: Term, recount: Term) => readonly (readonly [string, Fn])[]}
  */
-const enterLeaveRecover = meta => {
+const enterLeaveRecover = (meta, recount) => {
     const marksLenAt = or(meta, n(0x1Cn))
     // throwAt, then marks: roots end at 0xFBF0; marks at 0xFC00.
     const throwAt = or(meta, n(0xFBF0n))
@@ -353,13 +364,15 @@ const enterLeaveRecover = meta => {
     /** @type {(d: Term, depth: Term) => Term} */
     const bumpDepth = (d, depth) => memoryOf('store32', [depthAt,
         or(and(d, n(0x8000_0000n)), and(add(depth, n(1n)), n(0x7FFF_FFFFn)))])
+    /** Depth 0 and no mark, then the recount; `tag` keeps each binding's name its own. @type {(tag: string) => Term} */
+    const outermost = tag => let_(`outermost.${tag}`, memoryOf('store32', [depthAt, n(0n)]), () => recount)
     /** @type {(d: Term, after: Term) => Term} */
     const storeDepth = (d, after) => if_(eq(after, n(0n)),
-        memoryOf('store32', [depthAt, n(0n)]),
+        if_(eq(and(d, n(0x8000_0000n)), n(0n)), memoryOf('store32', [depthAt, n(0n)]), outermost('leave')),
         memoryOf('store32', [depthAt, or(and(d, n(0x8000_0000n)), after)]))
     /** @type {(after: Term) => Term} */
-    const storeRecoverDepth = after => memoryOf('store32', [depthAt,
-        if_(eq(after, n(0n)), n(0n), or(n(0x8000_0000n), after))])
+    const storeRecoverDepth = after => if_(eq(after, n(0n)), outermost('nested'),
+        memoryOf('store32', [depthAt, or(n(0x8000_0000n), after)]))
     /** @type {(d: Term) => Term} */
     const enterBody = d => let_('depth', and(d, n(0x7FFF_FFFFn)), depth =>
         if_(eq(depth, n(0x7FFF_FFFFn)), misuse('a depth past 31 bits'),
@@ -382,7 +395,7 @@ const enterLeaveRecover = meta => {
                         storeDepth(d, sub(depth, n(1n))))))))
     /** @type {(mark: Term, at: Term, depth: Term) => Term} */
     const afterAt = (mark, at, depth) => if_(eq(depth, n(0n)),
-        revokeSlots(mark, at, memoryOf('store32', [depthAt, n(0n)])),
+        revokeSlots(mark, at, outermost('top')),
         revokeSlots(mark, at, storeRecoverDepth(sub(depth, n(1n)))))
     /** @type {(d: Term) => Term} */
     const recoverBody = d => let_('depth', and(d, n(0x7FFF_FFFFn)), depth =>
@@ -391,7 +404,7 @@ const enterLeaveRecover = meta => {
                 let_('throw.cleared', memoryOf('store32', [throwAt, n(0xFFFF_FFFFn)]), () =>
                     let_('len', memoryOf('load32', [marksLenAt]), len =>
                         if_(eq(len, n(0n)),
-                            memoryOf('store32', [depthAt, n(0n)]),
+                            outermost('unmarked'),
                             let_('idx', sub(len, n(1n)), idx =>
                                 let_('mark', memoryOf('load32', [
                                     and(or(marksBase, shl(idx, n(2n))), n(0xFFFF_FFFFn)),
@@ -435,8 +448,8 @@ const rootFns = meta => {
         let_('slot', and(add(rootsBase(meta), shl(index, n(4n))), n(0xFFFF_FFFFn)), slot =>
             let_('b', memoryOf('load64', [slot]), b => afterBox(slot, index, b, h))),
         misuse('a stale handle'))
-    /** @type {(free: Term, b: Term) => Term} */
-    const takeSlot = (free, b) =>
+    /** @type {(free: Term, b: Term, flag: bigint) => Term} */
+    const takeSlot = (free, b, flag) =>
         let_('slot', and(add(rootsBase(meta), shl(free, n(4n))), n(0xFFFF_FFFFn)), slot =>
             let_('gen', and(memoryOf('load32', [or(slot, n(8n))]), n(0xFFFFn)), gen =>
                 let_('rest', memoryOf('load32', [or(slot, n(0xCn))]), rest =>
@@ -444,6 +457,7 @@ const rootFns = meta => {
                         if_(eq(admits, n(0xFFFF_FFFFn)), misuse('an admit count past 32 bits'),
                             let_('next', add(admits, n(1n)), nextAdmit =>
                                 let_('boxed', memoryOf('store64', [slot, b]), () =>
+                                    let_('flagged', memoryOf('store32', [or(slot, n(8n)), or(gen, n(flag))]), () =>
                                     let_('born', memoryOf('store32', [or(slot, n(0xCn)), nextAdmit]), () =>
                                         let_('advanced', memoryOf('store32', [admitsAt(meta), nextAdmit]), () =>
                                             let_('popped', memoryOf('store32', [rootsFreeAt(meta), rest]), () =>
@@ -451,20 +465,20 @@ const rootFns = meta => {
                                                     if_(lt(live, n(0xFFFF_FFFFn)),
                                                         let_('counted', memoryOf('store32', [rootsLiveAt(meta), add(live, n(1n))]), () =>
                                                             or(shl(gen, n(16n)), free)),
-                                                        misuse('a live root count past 32 bits')))))))))))))
-    /** @type {(free: Term, b: Term) => Term} */
-    const afterFree = (free, b) => if_(eq(free, n(freeSentinel)), misuse('no free root'),
-        if_(lt(free, n(rootsCapacity)), takeSlot(free, b), misuse('no free root')))
-    /** @type {(b: Term) => Term} */
-    const admit = b => let_('free', memoryOf('load32', [rootsFreeAt(meta)]), free => afterFree(free, b))
+                                                        misuse('a live root count past 32 bits'))))))))))))))
+    /** @type {(free: Term, b: Term, flag: bigint) => Term} */
+    const afterFree = (free, b, flag) => if_(eq(free, n(freeSentinel)), misuse('no free root'),
+        if_(lt(free, n(rootsCapacity)), takeSlot(free, b, flag), misuse('no free root')))
+    /** @type {(b: Term, flag: bigint) => Term} */
+    const admit = (b, flag) => let_('free', memoryOf('load32', [rootsFreeAt(meta)]), free => afterFree(free, b, flag))
     return [
         ['root', fn([['b', box]], handle, b =>
             if_(eq(b, n(0n)), misuse('not a box'),
                 if_(eq(and(shr(b, n(32n)), n(0xFFFFn)), n(0n)),
-                    admit(b),
+                    admit(b, irRoot),
                     misuse('not a box'))))],
         ['park', fn([['b', box]], handle, b =>
-            if_(eq(b, n(0n)), misuse('not a box'), admit(b)))],
+            if_(eq(b, n(0n)), misuse('not a box'), admit(b, 0n)))],
         ['unroot', fn([['h', handle]], box, h =>
             let_('index', and(h, n(0xFFFFn)), index => afterIndex(index, h)))],
     ]
@@ -534,7 +548,7 @@ export const module = {
         ['drop', fn([['p', address]], bool, () => false_)],
         ['free', fn([['p', address]], unit, () => misuse('free in the release arena, where no drop releases a block'))],
         ...rootFns(releaseMeta),
-        ...enterLeaveRecover(releaseMeta),
+        ...enterLeaveRecover(releaseMeta, make([])),
     ],
     exports: ['alloc', 'dup', 'drop', 'free', 'root', 'park', 'unroot', 'enter', 'leave', 'note_throw', 'recover'],
 }
@@ -689,7 +703,7 @@ export const counted = {
                     if_(eq(memoryOf('load32', [mark]), n(0n)), memoryOf('store32', [mark, n(1n)]), misuse('a second free'))),
                 misuse('free of a live block'))))],
         ...rootFns(countedMeta),
-        ...enterLeaveRecover(countedMeta),
+        ...enterLeaveRecover(countedMeta, make([])),
         ['live', fn([], u(32), () => memoryOf('load32', [liveAt]))],
         // the type is the header word's sixth byte, bits 40 to 47
         ['type_of', fn([['p', address]], type, p => headerOf(p, at =>
@@ -961,6 +975,93 @@ const pagedFunctions = [
             if_(lt(k, n(1n)), misuse('not a block'), if_(le(k, n(lastPage)), call('self', 'insert_run', [page, k]), misuse('not a block')))))],
 ]
 
+/** Which pass of the recount a walk takes: 0 sets each count to 0, 1 frees each block that no root reached. */
+const pass = int(0n, 1n)
+
+/**
+ * The paged heap's recount from the roots (H4c,
+ * [heap.md, A caught throw](../../../../doc/sasha-gil/ir/heap.md#a-caught-throw)),
+ * which `recover` runs, and `leave` where a nested `recover` marked it,
+ * once no call is left: a walk of every block sets its count to 0, each
+ * slot that `root` filled adds 1 to its block's count, and a second walk
+ * frees each block whose count is still 0, as `free` does, so its page and
+ * its class's list end as they would after the program's own `free`. The
+ * walk goes through the regions in the order they were made, which is
+ * address order, and through each region's pages: a class's page slot by
+ * slot up to the next slot that no block has had, a large block's run as
+ * its one block, and a run of pages that hold no block passed over. No
+ * type of block holds a reference yet (an IR string holds units alone), so
+ * the recount follows no field; a kind whose blocks hold references adds
+ * its walk here.
+ *
+ * @type {readonly (readonly [string, Fn])[]}
+ */
+const recountFunctions = [
+    ['recount', fn([], unit, () =>
+        let_('zeroed', call('self', 'walk', [n(0n)]), () =>
+            let_('marked', call('self', 'mark_roots', []), () =>
+                call('self', 'walk', [n(1n)]))))],
+    // the regions from the first, each up to its end, or the current one up to the next page that no class has had
+    ['walk', fn([['pass', pass]], unit, phase =>
+        loop('regions', [['r', address, memoryOf('load32', [firstRegionAt])]], r =>
+            if_(eq(r, n(0n)), make([]),
+                let_('stop', if_(eq(r, memoryOf('load32', [currentRegionAt])), memoryOf('load32', [bumpAt]), memoryOf('load32', [field(r, 0x24n)])), stop =>
+                    let_('pages', call('self', 'walk_pages', [phase, r, stop]), () =>
+                        next('regions', [['r', memoryOf('load32', [field(r, 0x20n)])]]))))))],
+    // the pages from `from` up to `stop`: a run's length is read before its block is freed, which may join it with
+    // the run before
+    ['walk_pages', fn([['pass', pass], ['from', address], ['stop', address]], unit, (phase, from, stop) =>
+        loop('pages', [['page', address, from]], page =>
+            if_(lt(page, stop),
+                let_('cls', memoryOf('load32', [field(page, 0xCn)]), c =>
+                    if_(lt(c, n(40n)),
+                        let_('slots', call('self', 'walk_slots', [phase, c, page]), () =>
+                            next('pages', [['page', word(add(page, n(0x1_0000n)))]])),
+                        let_('k', memoryOf('load32', [field(page, 0x18n)]), k =>
+                            if_(eq(k, n(0n)), misuse('not a page'),
+                                let_('after', add(page, mul(k, n(0x1_0000n))), after =>
+                                    if_(le(after, stop),
+                                        let_('large', if_(eq(c, n(largeClass)), call('self', 'visit', [phase, field(page, pageHeader + 8n)]),
+                                            if_(eq(c, n(none)), make([]), misuse('not a page'))), () =>
+                                            next('pages', [['page', word(after)]])),
+                                        misuse('not a page'))))))),
+                make([]))))],
+    // the slots of class `c`'s page at `page`, up to the next that no block has had
+    ['walk_slots', fn([['pass', pass], ['c', sizeClass], ['page', address]], unit, (phase, c, page) =>
+        let_('slot', add(call('self', 'class_size', [c]), n(8n)), slot =>
+            let_('end', memoryOf('load32', [field(page, 4n)]), end =>
+                loop('slots', [['at', address, field(page, pageHeader)]], at =>
+                    if_(lt(at, end),
+                        let_('visited', call('self', 'visit', [phase, word(add(at, n(8n)))]), () =>
+                            next('slots', [['at', word(add(at, slot))]])),
+                        make([]))))))],
+    // the block at `p`, where no `free` took it: its count set to 0, or freed where its count is 0
+    ['visit', fn([['pass', pass], ['p', address]], unit, (phase, p) =>
+        if_(lt(p, n(8n)), misuse('not a block'),
+            let_('at', sub(p, n(8n)), at =>
+                if_(eq(memoryOf('load8', [add(at, n(4n))]), n(none)), make([]),
+                    if_(eq(phase, n(0n)), memoryOf('store32', [at, n(0n)]),
+                        if_(eq(memoryOf('load32', [at]), n(0n)), call('self', 'free', [p]), make([])))))))],
+    // 1 more on the count of the block of each box that `root` keeps
+    ['mark_roots', fn([], unit, () =>
+        loop('roots', [['i', int(0n, rootsCapacity), n(0n)]], i =>
+            if_(lt(i, n(rootsCapacity)),
+                let_('slot', and(add(rootsBase(pagedMeta), shl(i, n(4n))), n(0xFFFF_FFFFn)), slot =>
+                    let_('b', memoryOf('load64', [slot]), b =>
+                        let_('counted', if_(eq(b, n(0n)), make([]),
+                            if_(eq(and(memoryOf('load32', [or(slot, n(8n))]), n(irRoot)), n(0n)), make([]),
+                                call('self', 'mark', [and(b, n(0xFFFF_FFF8n))]))), () =>
+                            next('roots', [['i', add(i, n(1n))]])))),
+                make([]))))],
+    ['mark', fn([['p', address]], unit, p =>
+        if_(lt(p, n(8n)), misuse('not a block'),
+            let_('at', sub(p, n(8n)), at =>
+                if_(eq(memoryOf('load8', [add(at, n(4n))]), n(none)), misuse('a root of a free block'),
+                    let_('count', memoryOf('load32', [at]), count =>
+                        if_(eq(count, n(0xFFFF_FFFFn)), misuse('a count past 32 bits'),
+                            memoryOf('store32', [at, add(count, n(1n))])))))))],
+]
+
 /**
  * The paged heap, the production heap of release builds
  * ([heap.md, Paged size classes](../../../../doc/sasha-gil/ir/heap.md#paged-size-classes-the-production-heap),
@@ -994,8 +1095,11 @@ const pagedFunctions = [
  *   is more, as the arenas do. New pages that follow the current region
  *   extend it; elsewhere they start a new region, and the pages left in
  *   the one before become a run.
- * - **No tags yet** (H4d), and no recount (H4c): `recover` is the arenas',
- *   and no debug build links this heap until tags gate the reuse.
+ * - **A caught throw is recounted from the roots** once no call is left
+ *   (H4c): `recover` runs the recount, and so does a `leave` where a nested
+ *   `recover` left the mark pending; a clean `leave` costs nothing.
+ * - **No tags yet** (H4d), so no debug build links this heap until tags
+ *   gate the reuse.
  *
  * @type {Module}
  */
@@ -1005,8 +1109,9 @@ export const paged = {
         stored('bump', at, add(at, n(0x2_0000n)), metaStarted(add(at, n(0x1_0000n)), at))) }]],
     functions: [
         ...pagedFunctions,
+        ...recountFunctions,
         ...rootFns(pagedMeta),
-        ...enterLeaveRecover(pagedMeta),
+        ...enterLeaveRecover(pagedMeta, call('self', 'recount', [])),
     ],
     exports: module.exports,
 }
