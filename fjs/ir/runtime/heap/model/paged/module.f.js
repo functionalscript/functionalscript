@@ -89,26 +89,29 @@ const grow = (pages, most, k) => pages + k <= most ? pages : null
 /**
  * The paged heap that `init` makes in a memory of `pages` pages, which the
  * host lets grow to `most`, or `null` where the memory cannot grow by two
- * pages before the last.
+ * pages before the last (the state and meta pages); with `tagged`, the
+ * debug paged heap (H4d), whose third page is its page map.
  *
- * @type {(pages: number, most: number) => Paged | null}
+ * @type {(pages: number, most: number, tagged?: boolean) => Paged | null}
  */
-export const start = (pages, most) => {
-    const g = grow(pages, most, 2)
-    if (g === null || g + 2 > lastPage) { return null }
+export const start = (pages, most, tagged = false) => {
+    const own = tagged ? 3 : 2
+    const g = grow(pages, most, own)
+    if (g === null || g + own > lastPage) { return null }
     const state = g * page
     return {
-        pages: pages + 2,
+        pages: pages + own,
         most,
         state,
-        bump: state + 2 * page,
-        end: state + 2 * page,
+        bump: state + own * page,
+        end: state + own * page,
         current: 0,
         first: 0,
         runs: [],
         lists: repeat(40)(/** @type {readonly number[]} */ ([])),
         records: empty,
         blocks: empty,
+        tagged,
     }
 }
 
@@ -237,7 +240,7 @@ export const alloc = (h, t, n) => {
         if (r === null) { return null }
         const [h1, at] = r
         const p = at + pageHeader + 8
-        return [withBlock(withRecord(h1, at, { cls: largeClass, free: [], bump: 0, used: 1, run: k }), p, { t, count: 1, freed: false }), p]
+        return [withBlock(withRecord(h1, at, { cls: largeClass, free: [], bump: 0, used: 1, run: k }), p, { t, count: 1, freed: false, tag: 0 }), p]
     }
     const c = classOf(s)
     const [head] = h.lists[Number(c)]
@@ -253,7 +256,8 @@ export const alloc = (h, t, n) => {
     const h2 = withRecord(h1, at, r2)
     const h3 = full ? withList(h2, c, h2.lists[Number(c)].filter(x => x !== at)) : h2
     const p = slotAt + 8
-    return [withBlock(h3, p, { t, count: 1, freed: false }), p]
+    // a slot keeps its tag, which a free moved on, and a slot that no block has had holds 0
+    return [withBlock(h3, p, { t, count: 1, freed: false, tag: block(h, p)?.tag ?? 0 }), p]
 }
 
 /**
@@ -295,9 +299,19 @@ export const drop = (h, p) => {
 export const free = (h, p) => {
     const b = block(h, p)
     if (b === null || b.count !== 0 || b.freed) { return null }
-    const h0 = withBlock(h, p, { ...b, freed: true })
     const at = p - p % page
-    const r = /** @type {PagedPage} */ (record(h0, at))
+    const r = /** @type {PagedPage} */ (record(h, at))
+    if (h.tagged) {
+        // the tag moves on, or the block retires at the last; a large block's pages and an empty page stay as they are
+        if (b.tag === 0xFFFF) { return withBlock(h, p, { ...b, freed: true, retired: true }) }
+        const h0 = withBlock(h, p, { ...b, freed: true, tag: b.tag + 1 })
+        if (r.cls === largeClass) { return h0 }
+        const r1 = { ...r, free: [p - 8, ...r.free], used: r.used - 1 }
+        const listed = h0.lists[Number(r.cls)].includes(at)
+        const h1 = withRecord(h0, at, r1)
+        return listed ? h1 : withList(h1, r.cls, [at, ...h1.lists[Number(r.cls)]])
+    }
+    const h0 = withBlock(h, p, { ...b, freed: true })
     if (r.cls === largeClass) { return insertRun(h0, at, r.run) }
     const listed = h0.lists[Number(r.cls)].includes(at)
     const r1 = { ...r, free: [p - 8, ...r.free], used: r.used - 1 }

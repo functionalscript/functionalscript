@@ -83,11 +83,17 @@ export type PagedPage = {
     readonly run: number
 }
 
-/** A block of the paged heap: its type, its count, and whether a `free` took it. */
+/**
+ * A block of the paged heap: its type, its count, whether a `free` took
+ * it, its tag (0 but in the debug paged heap), and whether it retired at
+ * its last tag.
+ */
 export type PagedBlock = {
     readonly t: number
     readonly count: number
     readonly freed: boolean
+    readonly tag: number
+    readonly retired?: boolean
 }
 
 /**
@@ -95,8 +101,8 @@ export type PagedBlock = {
  * the host lets it grow to, where its state is, the next page that no
  * class has had and the end of its region, the current and first regions,
  * the runs of pages that hold no block, in address order, each class's list of pages with a free block,
- * first first, each page's record by its address, and each block by its
- * address, in decimal.
+ * first first, each page's record by its address, each block by its
+ * address, in decimal, and whether it is the debug paged heap, which tags.
  */
 export type Paged = {
     readonly pages: number
@@ -110,4 +116,5 @@ export type Paged = {
     readonly lists: readonly (readonly number[])[]
     readonly records: OrderedMap<PagedPage>
     readonly blocks: OrderedMap<PagedBlock>
+    readonly tagged: boolean
 }

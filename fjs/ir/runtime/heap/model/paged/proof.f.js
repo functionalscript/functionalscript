@@ -158,6 +158,36 @@ export const proof = {
         const g2 = assertNotNullish(recount(g1, [x, y]))
         assertEq(`${y} ${assertNotNullish(block(g2, y)).count} ${assertNotNullish(recount(g2, [])).runs.join(' ')}`, '1245240 1 196608,17')
     },
+    // the debug paged heap moves a freed block's tag on, keeps an empty page with its class and a freed large block's
+    // pages as they are, and retires a block at its last tag
+    tagged: () => {
+        const h = assertNotNullish(start(1, 0x1_0000, true))
+        const [h1, p] = allocated(h, 10)
+        const [h2, q] = allocated(released(h1, p), 0x2001)
+        const h3 = released(h2, q)
+        assertEq(`${assertNotNullish(block(h3, p)).tag} ${assertNotNullish(block(h3, q)).tag} ${h3.runs.length} ${h3.lists[1].join()}`, '1 1 0 262144')
+        const [h4, r] = allocated(h3, 10)
+        assertEq(`${r} ${assertNotNullish(block(h4, r)).tag}`, `${p} 1`)
+        let g = h4
+        for (let i = 1; i < 0xFFFF; i += 1) {
+            const [g1] = allocated(released(g, p), 10)
+            g = g1
+        }
+        assertEq(assertNotNullish(block(g, p)).tag, 0xFFFF)
+        const g2 = released(g, p)
+        assertEq(`${assertNotNullish(block(g2, p)).retired} ${assertNotNullish(record(g2, 0x4_0000)).free.length}`, 'true 0')
+        const [, s] = allocated(g2, 10)
+        assertEq(s, p + 24)
+        // a page that its blocks fill leaves its class's list, and a free puts it back
+        /** @type {(h: Paged, k: number, ps: readonly number[]) => readonly [Paged, readonly number[]]} */
+        const fill = (h, k, ps) => {
+            if (k === 0) { return [h, ps] }
+            const [h1, x] = allocated(h, 0x2000)
+            return fill(h1, k - 1, [...ps, x])
+        }
+        const [f, xs] = fill(assertNotNullish(start(1, 0x1_0000, true)), 7, [])
+        assertEq(`${f.lists[39].length} ${released(f, xs[0]).lists[39].join()}`, '0 262144')
+    },
     counts: () => {
         const [h, p] = allocated(started(0x1_0000), 8)
         const h1 = assertNotNullish(dup(h, p))
