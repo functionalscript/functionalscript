@@ -88,6 +88,10 @@ export const proof = {
         const none = unwrap(bundle(undefined, false, [])(['{}', []]))
         assertEq(none.bound, 'IVm')
         assertEq(unwrap(item('module', undefined, 'runtime', false, [], none)(['=>', 0, [], ['Object.is']])).bound, 'IStaticFunction')
+        // A native body may not read the runtime it builds, and says so; one with no bundle builds none.
+        const native = unwrap(item('module', undefined, 'runtime', true, [], none)(['[]', [1]])).scope.lines
+        assertEq(native.slice(0, 4).join('\n'), '#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\n#[allow(unused_variables)]\npub fn module() -> Result<Any<A>, Any<A>> {')
+        assert(!unwrap(item('module', undefined, 'runtime', true)(['[]', [1]])).scope.lines.includes('#[allow(unused_variables)]'))
     },
     suppliedValueIdentity: () => {
         const first = /** @type {Exp} */ (['=>', 0, [], 7])

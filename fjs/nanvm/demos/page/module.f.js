@@ -66,8 +66,8 @@ export const samplePath = directory => `${directory}/sample.f.js`
 /** Where the compiled samples go, a `gen.` name `gen:clean` empties. */
 export const rustDirectory = 'nanvm/demos/gen.samples'
 
-/** The Rust `fjs compile` writes for a sample, committed. @type {(name: string) => string} */
-export const rustPath = name => `${rustDirectory}/${name}.rs`
+/** The Rust `fjs compile` writes for a sample, in the native form its name asks for, committed. @type {(name: string) => string} */
+export const rustPath = name => `${rustDirectory}/${name}.native.rs`
 
 /**
  * Where the website build writes the module, its disassembly and its samples'
