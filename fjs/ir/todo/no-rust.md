@@ -24,5 +24,7 @@ program no longer calls, so the budget only shrinks.
 
 ### Tasks
 
-- [ ] The roadmap note
-- [ ] The import budget and its proof
+- [x] The roadmap note
+- [x] The import budget and its proof
+- [ ] The steps of the note's [order](../../../doc/sasha-gil/ir/no-rust.md#the-order),
+      each its own stack of PRs, once the owner picks
