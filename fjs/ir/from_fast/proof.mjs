@@ -1893,6 +1893,7 @@ export const proof = {
     // `%`, `>>` and `&` of numbers on the edges of the IR's own paths (`%` of two positive words, `>>` of a non-negative word by a
     // count in [0, 31], `&` of two non-negative words) and of the native rows: each answers what JavaScript does, `-0` included.
     bitsRun: () => {
+        /** @type {readonly number[]} */
         const edges = [0, -0, 1, 2, 3, 7, 12, 31, 32, 33, -1, -9, 2 ** 31 - 1, 2 ** 31, 2 ** 32 - 1, 2 ** 32, 2 ** 32 + 8, 0.5, 1.5, -0.5, NaN, Infinity, -Infinity, 2 ** 53]
         const m = fromPrograms()
         run({ ...m, exports: ['bits'] }, { bits: ([a, b]) => ({ any: programs.bits(held(a), held(b)) }) }, {
