@@ -1,0 +1,107 @@
+## One literal pool per executable
+
+**Priority:** P2
+**Status:** wip
+
+### Problem
+
+A generated module declares a marker, `LITERAL_POOL`, and tags every string
+and bigint literal with it: `ascii("a").in_pool(&LITERAL_POOL)`. Two literals
+of one pool are one static per value, so `literal_eq` answers both ways from
+the pointers: the same static is equal, two statics are not. Without the
+marker only the first half holds.
+
+The marker exists because one executable links several generated files, and
+each declares its own static for a value the others also hold:
+
+- the runtime, `nanvm/lib/src/vm/gen.runtime.rs`, holds `"length"`, `"value"`,
+  `"a"` and tens more, private to `fn runtime`;
+- the program holds its own, and repeats many of the runtime's.
+
+So the shortcut never applies between a program's literal and the runtime's,
+every literal carries a second word, the generated text repeats
+`.in_pool(&LITERAL_POOL)` on each line, and the API carries `PooledBigInt`
+and two `Pooled*` variants of `StaticString` for it.
+
+An executable links one runtime: runtimes are not mixed. A program can
+therefore use the runtime's statics for the values they share.
+
+### Proposal
+
+**Decided:** the runtime is bundled into the program. A compiled module
+builds its own runtime value in its own function, and the writer numbers
+the literals of both in one pass, so a program and its runtime are one
+static per value with no name shared across crates.
+
+1. The writer returns a scope's literal statics apart from its lines, and
+   takes the literals an earlier scope of the same function declared, so
+   two scopes of one function share them.
+2. A module that needs the runtime prints it before its own scope, in the
+   same function: `let runtime: Any<A> = …;`. The `runtime` parameter is
+   left in place and unread, so nothing that calls a module changes yet.
+3. The bundled runtime is pruned to what the program can reach. A use of
+   the runtime is not a graph edge but a key the writer spells, so the
+   pruning is by key: the `static` entries whose ids the program names,
+   `in`, `Boolean`, `structEq` and `tryFold` where it has the operator, and
+   the member table whole wherever a member is called. Narrowing the
+   member table waits on calls resolved at compile time
+   ([direct calls](../../../fjs/edag/todo/direct-calls.md)). Measured at
+   `505a679`: the runtime is about 88 KB of Rust, and about 250 generated
+   modules of the repository need it, so step 2 does not land without
+   this one.
+4. The marker goes: `in_pool`, `LITERAL_POOL`, `literal_pool`,
+   `PooledBigInt`, `load_pooled_bigint` and the `Pooled*` variants are
+   removed, and two static literals compare by pointer. The operator
+   corpus, whose cases are fragments run on one runtime value, builds its
+   strings and bigints as copies.
+5. The `runtime` parameter of a module goes, and `nanvm-lib` no longer
+   ships a compiled runtime.
+
+Rejected: the runtime's literals as public statics of `nanvm-lib` that a
+program names by path. It ties every generated file to the numbering of
+one revision of the library and removes nothing from the runtime.
+
+### Several programs in one executable
+
+Step 4 is sound only where every static literal that can meet another was
+deduplicated against it. These link many separately generated modules, by
+the count of files declaring a pool at `505a679`:
+
+| Location | Generated files |
+| --- | --- |
+| `nanvm/harness/gen.fixtures` | 168 |
+| `nanvm/lib/tests/test/gen.corpus` | 81 |
+| `nanvm/harness/gen.expected` | 76 |
+| `nanvm/demos/gen.samples` | 42 |
+
+**The rule, decided:** a value of one generated program never meets a value
+of another. Nothing enforces it; a violation is a wrong `===`.
+
+One pair breaks it today: `nanvm/harness/src/compare.rs` compares a
+fixture's result with its expectation module, generated apart from it.
+Without the marker an equal string of each would compare as different.
+**Decided:** a fixture and its expectation are printed into one generated
+file and share one set of statics. For two functions of a file to share
+them, a module's literal statics are declared at file scope, not inside
+`fn module`.
+
+The corpus of `nanvm/lib/tests/test/gen.corpus` needs nothing: its expected
+values are built by `string_any` and `bigint_any`, as copies, which compare
+by content.
+
+### Tasks
+
+Each a pull request, in this order:
+
+- [ ] A fixture and its expectation in one file.
+- [ ] The writer: statics apart from lines, and literals carried from one
+      scope to the next.
+- [ ] The runtime pruned to a program's keys.
+- [ ] The runtime bundled into the module that needs it.
+- [ ] Remove the marker. Time the compiler compiled by itself before and
+      after.
+- [ ] Remove the `runtime` parameter and the runtime `nanvm-lib` ships.
+
+### Related
+
+- [static constants](./static-constants.md)
