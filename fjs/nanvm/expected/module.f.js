@@ -1,24 +1,32 @@
 /**
- * The expectation of one corpus fixture, as the text of a Rust module, for
- * the Stage 8 comparison (see
+ * One corpus fixture with its expectation, as the text of a Rust module,
+ * for the Stage 8 comparison (see
  * [callable-function-objects](../../../nanvm/lib/todo/callable-function-objects.md)).
  *
- * It is the FJS interpreter's value of the fixture's `default` export, which
- * `fjs/nanvm/corpus`'s proof ties to Node's, in two layers that fail
- * independently:
+ * The expectation is the FJS interpreter's value of the fixture's `default`
+ * export, which `fjs/nanvm/corpus`'s proof ties to Node's, in two layers
+ * that fail independently:
  *
- * - `module`, the value as a graph, printed by the compiler's Rust backend as
- *   the object `{ default: <value> }`. It keeps sharing, `bigint`,
- *   `undefined`, `NaN` and `-0`, and it shares the Rust literal emitter with
- *   the compiled fixture;
+ * - `module`, one program holding both sides: the object
+ *   `{ actual, expected }`, `actual` the fixture's own graph and `expected`
+ *   the interpreter's value as a graph, printed by the compiler's Rust
+ *   backend. The value keeps sharing, `bigint`, `undefined`, `NaN` and `-0`,
+ *   and it shares the Rust literal emitter with the fixture;
  * - `JSON`, the UTF-8 bytes of the compiler's own JSON text of the value,
  *   with `-0` written as `0`, or `None` when the value has no JSON form. It
  *   shares nothing with the Rust emitter, which is its use, and is spelled as
  *   numbers so that not even a string literal's escaping is shared.
  *
+ * The two sides are one program because a string or bigint literal is one
+ * static per value in a program, and two statics of one value are compared
+ * as different
+ * ([one literal pool](../../../nanvm/lib/todo/one-literal-pool.md)): an
+ * expectation printed apart from its fixture would be a second program
+ * whose values meet the first's.
+ *
  * A fixture whose initialization throws is expected to throw: its `module`
- * returns an `Err`, whose value no one compares (an engine's thrown value is
- * its own), its `JSON` is `None`, and its `THROWS` is `true`. Every
+ * holds the fixture and `undefined` for a value no one reads, its `JSON` is
+ * `None`, and its `THROWS` is `true`. Every
  * expectation says `THROWS`, so that a compiled fixture which throws where a
  * value is expected, or the reverse, fails by that record and not by whatever
  * the two sides happen to share.
@@ -30,6 +38,7 @@
  *
  * @import { Result } from '../../types/result/types.ts'
  * @import { EdagValue } from '../../edag/value/types.ts'
+ * @import { Exp } from '../../edag/types.ts'
  * @import { SourceError } from '../../compiler/transpiler/types.ts'
  * @import { Unknown } from '../../media/datajs/types.ts'
  */
@@ -86,16 +95,6 @@ const jsonText = value => {
     return text[0] === 'ok' ? text[1] : null
 }
 
-/** A module that throws, for a fixture that does. */
-const throwing = [
-    'use nanvm_lib::vm::{Any, IVm, Nullish, ToAny};',
-    '',
-    '#[rustfmt::skip]',
-    'pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {',
-    '    Err(Nullish::Undefined.to_any())',
-    '}',
-].join('\n')
-
 /**
  * What a written export object holds as `default`, `undefined` where it
  * exports none.
@@ -108,32 +107,34 @@ const defaultOf = module => {
     return property === undefined ? ['undefined'] : property[2]
 }
 
-/** The graph module of a value, as `{ default: value }`, its functions given bodies of their own. @type {(value: EdagValue) => Result<string, string>} */
-const graph = value => toRust(['{}', [[':', 'default', ownBodies(value)]]])
+/**
+ * The program of a fixture's graph and a value, as `{ actual, expected }`,
+ * the value's functions given bodies of their own.
+ *
+ * @type {(root: Exp, value: EdagValue) => Result<string, string>}
+ */
+const graph = (root, value) => toRust(['{}', [[':', 'actual', root], [':', 'expected', ownBodies(value)]]])
 
 /** Replace the first line of a printed module with the expectation's header. @type {(fixture: string) => (text: string) => string} */
 const withHeader = fixture => text => [header(fixture), ...text.split('\n').slice(1)].join('\n')
 
 /**
- * The expectation of `fixture` from its interpretation: the module and
- * constant text, a throwing module for an initialization that threw, or the
- * reason there is none (the fixture could not be loaded at all, or its value
- * has no Rust spelling). A loading failure and a throw are told apart by the
+ * `fixture`, whose graph is `root`, with its expectation from its
+ * interpretation: the module and constant text, or the reason there is
+ * none (the fixture could not be loaded at all, or it or its value has no
+ * Rust spelling). A loading failure and a throw are told apart by the
  * `thrown` an initialization failure carries and a parse or loader failure
  * does not.
  *
- * @type {(fixture: string) => (interpreted: Result<EdagValue, SourceError>) => Result<string, string>}
+ * @type {(fixture: string, root: Exp) => (interpreted: Result<EdagValue, SourceError>) => Result<string, string>}
  */
-export const expectation = fixture => interpreted => {
-    if (interpreted[0] === 'error') {
-        const failure = interpreted[1]
-        return hasEntry(failure, 'thrown')
-            ? ok([header(fixture), '', throwing, '', none, throwsConstant(true), ''].join('\n'))
-            : error(`${fixture}: ${failure.message}`)
-    }
-    const value = defaultOf(interpreted[1])
-    const printed = graph(value)
+export const expectation = (fixture, root) => interpreted => {
+    const throws = interpreted[0] === 'error'
+    if (throws && !hasEntry(interpreted[1], 'thrown')) { return error(`${fixture}: ${interpreted[1].message}`) }
+    /** @type {EdagValue} */
+    const value = throws ? ['undefined'] : defaultOf(interpreted[1])
+    const printed = graph(root, value)
     return printed[0] === 'error'
         ? error(`${fixture}: ${printed[1]}`)
-        : ok([withHeader(fixture)(printed[1]).trimEnd(), '', jsonConstant(jsonText(value)), throwsConstant(false), ''].join('\n'))
+        : ok([withHeader(fixture)(printed[1]).trimEnd(), '', throws ? none : jsonConstant(jsonText(value)), throwsConstant(throws), ''].join('\n'))
 }

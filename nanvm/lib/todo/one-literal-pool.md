@@ -56,10 +56,10 @@ of another. Nothing enforces it; a violation is a wrong `===`.
 One pair breaks it today: `nanvm/harness/src/compare.rs` compares a
 fixture's result with its expectation module, generated apart from it.
 Without the marker an equal string of each would compare as different.
-**Decided:** a fixture and its expectation are printed into one generated
-file and share one set of statics. For two functions of a file to share
-them, a module's literal statics are declared at file scope, not inside
-`fn module`.
+**Decided, and done:** a fixture and its expectation are printed into one
+generated file and share one set of statics. They are one program, whose
+`module` answers `{ actual, expected }`, so the writer declares each
+literal once with nothing new to learn.
 
 The corpus of `nanvm/lib/tests/test/gen.corpus` needs nothing: its expected
 values are built by `string_any` and `bigint_any`, as copies, which compare
@@ -76,8 +76,7 @@ number (`LITERAL_7`) is shorter and would load another string.
 
 Each a pull request, in this order:
 
-- [ ] Literal statics at file scope; a fixture and its expectation in one
-      file.
+- [x] A fixture and its expectation in one file.
 - [ ] Runtime literals as public statics of `nanvm-lib`, and the Rust writer
       printing a runtime literal as a path to its static.
 - [ ] Remove the marker. Time the compiler compiled by itself before and
