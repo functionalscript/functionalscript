@@ -400,7 +400,7 @@ export const proof = {
         const [state, code] = virtualAt(root)(carrying(nodeProgramOptions(['input.f.js', 'output.rs'])))
         assertEq(exitCode(code), 0, state.stderr)
         const rust = readOutput(state.root, 'output.rs')
-        assert(rust.includes('()') && rust.includes('    let runtime: Any<A> = runtime?;\n') && rust.includes('"function is() { [native code] }"'))
+        assert(rust.includes('pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {\n') && rust.includes('    let runtime: Any<A> = runtime?;\n') && rust.includes('"function is() { [native code] }"'))
         assert(!rust.includes('Math.fround'))
         const [, marked] = virtualAt(root)(_compileMarked(embeddedRuntime, false, runtimeGraph)('input.f.js', 'output.rs'))
         assertEq(toText(assertOk(assertOk(marked))), rust)
