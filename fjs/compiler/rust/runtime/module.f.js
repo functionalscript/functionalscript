@@ -59,7 +59,7 @@ import { generatedHeader } from '../../../media/rust/item/module.f.js'
 import { isNative } from '../../../js/static/module.f.js'
 import { isStatic, nativeFunctionText, staticPath } from '../../../edag/module.f.js'
 import { itemWith, moduleText } from '../module.f.js'
-import { visit, withBodies } from '../../../edag/sharing/module.f.js'
+import { operandsOf, visit } from '../../../edag/sharing/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { assertNotNullish } from '../../../asserts/module.f.js'
 
@@ -238,7 +238,17 @@ const pruned = uses => table => {
     const statics = only(assertNotNullish(literalProperties(table.statics)), uses.statics)
     const member = members === null ? undefined : only(members, named)
     const value = only(properties.map(([tag, key, node]) => [tag, key, rebound(rebound(node, table.statics, statics), table.member, member)]), keys)
-    const reached = visit(withBodies)(value)
+    // A supplied value is bound for the scope that builds the runtime, not
+    // for a body: a node only a body reaches is that body's computation.
+    // It stands in place of its node, so what only its operands reach is
+    // not built; and evaluated for nothing, ahead of a sequence's value,
+    // it is not read.
+    /** @type {(node: unknown) => boolean} */
+    const isSupplied = node => table.supplied.some(([s]) => s === node)
+    /** @type {(node: readonly unknown[]) => readonly unknown[]} */
+    const operands = node => isSupplied(node) ? []
+        : operandsOf(node).filter((operand, index, all) => node[0] !== ',' || index === all.length - 1 || !isSupplied(operand))
+    const reached = visit(operands)(value)
     return { ...table, value, supplied: table.supplied.filter(([node]) => reached.some(([r]) => r === node)) }
 }
 
