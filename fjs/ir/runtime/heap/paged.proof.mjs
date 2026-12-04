@@ -28,6 +28,7 @@ import { emit } from '../../wasm/module.f.js'
 import { alloc, block, classOf, drop, dup, free, other, recount, record, start } from './model/paged/module.f.js'
 import { round } from './model/module.f.js'
 import { paged } from './module.f.js'
+import { byAddress } from './testlib.mjs'
 
 /** The paged heap's WebAssembly module, compiled once. */
 const compiled = new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(paged))))))
@@ -60,7 +61,7 @@ const load = most => {
     const { exports } = new WebAssembly.Instance(compiled, { 'fjs:l0': { memory } })
     const init = /** @type {() => void} */ (exports.init)
     init()
-    return { heap: /** @type {Heap} */ (/** @type {unknown} */ (exports)), memory }
+    return { heap: /** @type {Heap} */ (/** @type {unknown} */ (byAddress(exports))), memory }
 }
 
 /** Whether `f` traps, as a misuse reaches an `unreachable`. @type {(f: () => unknown) => boolean} */
