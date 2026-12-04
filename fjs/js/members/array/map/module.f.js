@@ -5,24 +5,36 @@
  * caller's optional `thisArg` has no effect.
  *
  * @module
+ * @import { Stack } from '../../../../common/monoid/types.ts'
  */
 
 /**
  * Map every element in order, checking the callback even for an empty array.
- * Array spread preserves immutability; no member call or runtime lookup is
- * needed, so this body can be part of the common runtime itself.
+ * Merge equal-sized chunks as they arrive. The stack holds at most one
+ * chunk of each power-of-two length, with the newest chunk on top.
  *
  * @type {(self: readonly unknown[], callback: unknown) => readonly unknown[]}
  */
 export const map = (self, callback) => {
     if (typeof callback !== 'function') { throw 'Array.prototype.map: not a function' }
-    /** @type {readonly unknown[]} */
-    let result = []
+    /** @type {Stack<readonly unknown[]>} */
+    let stack = null
     let i = 0
     while (i < self.length) {
-        const value = callback(self[Number(i)], i, self)
-        result = [...result, value]
+        let chunk = [callback(self[Number(i)], i, self)]
+        while (stack !== null && stack.value.length === chunk.length) {
+            chunk = [...stack.value, ...chunk]
+            stack = stack.rest
+        }
+        stack = { value: chunk, rest: stack }
         i += 1
+    }
+    if (stack === null) { return [] }
+    let result = stack.value
+    stack = stack.rest
+    while (stack !== null) {
+        result = [...stack.value, ...result]
+        stack = stack.rest
     }
     return result
 }

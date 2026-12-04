@@ -932,6 +932,34 @@ export const proof = {
         assertStructurallySame(prepare(yielding(['memberPresent', ['ref', binding], ['Number', ['+', 1, 2]]])), yielding(['memberPresent', ['ref', binding], ['Number', ['+', 1, 2]]]))
         assertStructurallySame(prepare({ statements: [], exit: ['throw', 9] }), { statements: [], exit: ['throw', 9] })
     },
+    // A logical operator whose right operand prepares to a value alone stays
+    // the operator; one whose right operand returns from the function is the
+    // conditional it selects with, the left value established once.
+    logicalOperators: () => {
+        const parameter = id(0)
+        const target = /** @type {const} */ ({ kind: 'function', index: 0 })
+        for (const tag of /** @type {const} */ (['&&', '||', '??'])) {
+            assertStructurallySame(prepare(yielding([tag, 1, 2])), yielding([tag, 1, 2]))
+            // a right operand with statements of its own keeps them in its block
+            /** @type {NormalValue} */
+            const call = ['()', ['ref', parameter], []]
+            /** @type {NormalValue} */
+            const pair = ['array', [['ref', id(1)], ['ref', id(1)]]]
+            const kept = prepareFunction({ target, parameters: [parameter], rest: null, self: null, captures: [], body: { statements: [],
+                exit: ['return', target, [tag, ['ref', parameter], ['block', { statements: [['define', id(1), call, 'required']], exit: ['yield', [pair]] }]]] } })
+            assertStructurallySame(kept.body, { statements: [],
+                exit: ['return', target, [tag, ['ref', parameter], ['block', { statements: [['define', id(1), call]], exit: ['yield', [pair]] }]]] })
+            /** @type {NormalValue} */
+            const returning = ['block', { statements: [], exit: ['return', target, 7] }]
+            const prepared = prepareFunction({ target, parameters: [parameter], rest: null, self: null, captures: [], body: { statements: [], exit: ['return', target, ['array', [[tag, ['ref', parameter], returning]]]] } })
+            const choice = prepared.body.statements.find(statement => statement[0] === 'block')
+            assert(choice !== undefined && choice[0] === 'block')
+            const [definition] = choice[1].statements
+            assert(definition[0] === 'define')
+            assertStructurallySame(definition[2], ['ref', parameter])
+            assert(choice[1].statements.some(statement => statement[0] === 'if'), tag)
+        }
+    },
     memoLifetime: () => {
         const a = id(0)
         const b = id(1)

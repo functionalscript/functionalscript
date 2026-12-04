@@ -20,7 +20,7 @@ import type { member, runtime, statics } from './module.f.js'
 /** The runtime: table lookups `static` and `dot`, operator bodies `in` and `Boolean`, and the structural comparison, `structEq`. */
 export type Runtime = typeof runtime
 
-type _Sections = Assert<Equal<keyof Runtime, 'Boolean' | 'dot' | 'in' | 'static' | 'structEq'>>
+type _Sections = Assert<Equal<keyof Runtime, 'Boolean' | 'dot' | 'in' | 'static' | 'structEq' | 'tryFold'>>
 
 /** The Boolean conversion operator's body. */
 export type BooleanConversion = Runtime['Boolean']

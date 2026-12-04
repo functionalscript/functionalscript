@@ -9,10 +9,10 @@
  * and every entry as callable with the receiver and the arguments.
  *
  * An entry is a body, or `todo` where none is written yet. The typed
- * `map` and both `concat` bodies are also used by the `member` section of
+ * `map`, `reduce`, `reduceRight`, and both `concat` bodies are also used by the `member` section of
  * [`../runtime`](../runtime/module.f.js), beside its `startsWith` and
  * `codePointAt` bodies. The remaining names are answered natively today,
- * NaNVM in `vm/lambda` and the interpreter in `fjs/edag/value/method`.
+ * NaNVM in `vm/lambda` and the interpreter in `fjs/edag/host/method`.
  * Which names stay native, and how the
  * executors are generated from this table, is decided after it is filled
  * ([`../todo/runtime-members.md`](../todo/runtime-members.md)).
@@ -24,6 +24,7 @@
 
 import { todo } from '../../asserts/module.f.js'
 import { map } from './array/map/module.f.js'
+import { reduce, reduceRight } from './array/reduce/module.f.js'
 import { concat as arrayConcat } from './array/concat/module.f.js'
 import { concat as stringConcat } from './string/concat/module.f.js'
 
@@ -88,8 +89,8 @@ export const members = {
         join: todo,
         lastIndexOf: todo,
         map,
-        reduce: todo,
-        reduceRight: todo,
+        reduce,
+        reduceRight,
         slice: todo,
         some: todo,
         toReversed: todo,

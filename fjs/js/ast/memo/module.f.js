@@ -18,7 +18,7 @@
 import { concat, next } from '../../../types/list/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
-import { mapOperator, operatorOperands } from '../module.f.js'
+import { logicalChoice, mapOperator, operatorOperands } from '../module.f.js'
 import { exitValues, freeBindings } from '../control/module.f.js'
 import { _hasReturn, memoCells, recipeCells } from './cells/module.f.js'
 import { bind, call, done, fresh, runFrom } from '../task/module.f.js'
@@ -275,6 +275,22 @@ const valueTaskWith = blockTask => {
                         return conditionalValue(test, a, b, original)
                     })))
         }
+        if (source[0] === '&&' || source[0] === '||' || source[0] === '??') {
+            const [tag, left, right] = source
+            /** @type {Block} */
+            const region = { statements: [], exit: ['yield', [right]] }
+            return bind(valueTask(left, context), test =>
+                bind(blockTask(region, { ...context, memo: test.memo, operand: true, owners: null }), selected => {
+                    // a right operand that leaves the memo state as the left
+                    // found it is the operator's own; one that changes it
+                    // joins both states, as the conditional it selects with
+                    if (selected.normal && selected.memo !== test.memo) {
+                        return bindings(1, ([id]) => valueTask(['block', logicalChoice(tag, left, right, id)], context))
+                    }
+                    const unchanged = test.value === left && selected.block === region
+                    return done({ statements: test.statements, value: unchanged ? source : [tag, test.value, ['block', selected.block]], memo: test.memo, usesMemo: test.usesMemo || selected.usesMemo })
+                }))
+        }
         if ((guarded(source) || source[0] === 'object' || itemSpreads(source))
             && (freeBindings({ statements: [], exit: ['yield', [source]] }).some(id => mapHas(context.aliases, id)) || ownsMemo(source, context.plan))) {
             return bindings(1, ([destination]) => bind(_exposeOperandsTask(source, destination, context.sourceOwner), value => {
@@ -356,7 +372,7 @@ const loopTask = (blockTask, valueTask, loop, context, terminal = false) => call
         const items = assertNotNullish(entry(initial, 'values'))
         return bind(blockTask(loop.body, { ...context, aliases: withoutAliases(context.aliases, loop.parameters), selfAliases: withoutSelfAliases(context.selfAliases, loop.parameters), memo, owners: { first: { source: loop.target, target }, tail: context.owners }, operand: false }), body => {
             const internal = /** @type {Loop} */ ({
-                target, parameters: [state, memo], initial: [['array', items], ref(initial.memo)], results: terminal ? [] : [result, outputMemo],
+                ...loop, target, parameters: [state, memo], initial: [['array', items], ref(initial.memo)], results: terminal ? [] : [result, outputMemo],
                 body: { statements: [
                     ...loop.parameters.map((id, i) => /** @type {Statement} */ (['define', id, ['.', ref(state), i], 'required'])),
                     ...body.block.statements,

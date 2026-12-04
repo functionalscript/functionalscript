@@ -24,9 +24,9 @@
  */
 
 import { error, ok } from '../../../types/result/module.f.js'
-import { any, array, builder, func, memory, object, string, units } from '../../l0/module.f.js'
+import { memory, units } from '../../l0/module.f.js'
 import {
-    and, call, code, definedBy, eq, f64, fn, get, hint, i, if_, le, let_, misuse, n, never, only, or, own, terms, u, unseal,
+    and, call, collect, definedBy, eq, fn, freshName, get, hint, if_, isOwn, le, let_, misuse, n, or, unseal,
 } from '../../module.f.js'
 import { BLOCK, IR_STRING, KIND, REF_TAG } from '../../runtime/box/module.f.js'
 import { most } from '../../runtime/string/heap.f.js'
@@ -73,10 +73,7 @@ const renamed = linked => {
 }
 
 /** The functions and constants of the module's own that a term calls or reads, by their names. @type {(t: Term) => readonly string[]} */
-export const uses = t => [
-    ...(t[0] === 'call' && t[1] === 'self' ? [t[2]] : t[0] === 'code' ? [t[1]] : t[0] === 'constant' && t[1] === 'self' ? [t[2]] : []),
-    ...terms(t).flatMap(uses),
-]
+export const uses = collect(t => t[0] === 'call' && t[1] === 'self' ? [t[2]] : t[0] === 'code' ? [t[1]] : t[0] === 'constant' && t[1] === 'self' ? [t[2]] : [])
 
 /**
  * How one runtime module links into a program.
@@ -296,6 +293,11 @@ export const linkString = stringModule => program => {
 /** The name of a Heap function or constant in a program that links it: `heap.alloc`. @type {(name: string) => string} */
 export const linkedHeapName = name => `heap.${name}`
 
+const heapHostNames = /** @type {const} */ (['enter', 'leave', 'note_throw', 'recover', 'root', 'park', 'unroot'])
+
+/** Heap exports supplied by the linker for host coordination. */
+export const linkedHeapHostNames = heapHostNames.map(linkedHeapName)
+
 /**
  * A program that links a Heap arena
  * ([crossing.md](../../../../doc/sasha-gil/ir/crossing.md) H3d): drops the
@@ -324,11 +326,8 @@ export const linkHeap = heapModule => program => {
     // lacks the matching kind of member — a function call needs a
     // function, a constant read needs a constant.
     /** @type {(t: Term) => readonly (readonly ['call' | 'constant', string])[]} */
-    const heapUses = t => [
-        ...(t[0] === 'call' && t[1] === 'Heap' ? /** @type {const} */ ([['call', t[2]]]) : []),
-        ...(t[0] === 'constant' && t[1] === 'Heap' ? /** @type {const} */ ([['constant', t[2]]]) : []),
-        ...terms(t).flatMap(heapUses),
-    ]
+    const heapUse = t => (t[0] === 'call' || t[0] === 'constant') && t[1] === 'Heap' ? [[t[0], t[2]]] : []
+    const heapUses = collect(heapUse)
     const raw = [
         ...program.functions.flatMap(([, f]) => heapUses(f.body)),
         ...(program.constants ?? []).flatMap(([, c]) => heapUses(c.value)),
@@ -354,7 +353,9 @@ export const linkHeap = heapModule => program => {
     const m = merged({
         prefix: linkedHeapName,
         redirect: module => module === 'Heap',
-        roots: [],
+        // Host brackets call these beside NaNVM enter/leave/recover; keep
+        // them even when the program body never names Heap.root/enter.
+        roots: heapHostNames,
     })(heapModule, program)
     if (m[0] === 'error') { return m }
     // The Heap interface's alloc counts new; the arena bodies do not carry that
@@ -369,20 +370,28 @@ export const linkHeap = heapModule => program => {
         : m[1].functions.map(([k, f]) => k === alloc
             ? /** @type {const} */ ([k, { ...f, counts: /** @type {const} */ ('new') }])
             : /** @type {const} */ ([k, f]))
+    // Host `irHeap` brackets need WASM exports, not only merged bodies: keep
+    // enter/leave/recover (and the bit-level root ops) on the instance.
+    const hostHeap = linkedHeapHostNames
+        .filter(name => functions.find(([k]) => k === name) !== undefined
+            && !program.exports.includes(name))
     return ok({
         imports,
         defines: /** @type {NonNullable<Module['defines']>} */ (program.defines),
         ...m[1],
         functions,
-        exports: program.exports,
+        exports: [...program.exports, ...hostHeap],
     })
 }
 
-/** The name of a crossing wrapper in a program that links it: `cross.push`. @type {(name: string) => string} */
-export const linkedCrossingName = name => `cross.${name}`
-
-/** A string or `undefined`, which `make_function` takes as its text. */
-const text = only(any, 'string', 'undefined')
+/**
+ * The name of a crossing wrapper in a program that links it,
+ * `cross.Containers.push`: the interface is in it, so two interfaces'
+ * functions of one name have a wrapper each.
+ *
+ * @type {(iface: string, op: string) => string}
+ */
+export const linkedCrossingName = (iface, op) => `cross.${iface}.${op}`
 
 /**
  * Whether a type can hold a string in a signature today's checker admits:
@@ -402,16 +411,7 @@ const isIrStringBox = b => eq(and(b, n(REF_TAG | KIND)), n(IR_STRING))
  *
  * @type {(base: string, taken: readonly string[]) => string}
  */
-const freshOf = (base, taken) => {
-    if (!taken.includes(base)) { return base }
-    let i = 0
-    let candidate = `${base}0`
-    while (taken.includes(candidate)) {
-        i = i + 1
-        candidate = `${base}${i}`
-    }
-    return candidate
-}
+const freshOf = (base, taken) => freshName(x => !taken.includes(x), k => k === 0 ? base : `${base}${k - 1}`, 0)[0]
 
 /**
  * The NaNVM string of the units of the IR string whose bits are `bits`, which
@@ -492,9 +492,21 @@ const wrapResult = (params, target, args) => {
 }
 
 /**
- * Which import calls the crossing wraps: owned and borrowed parameter
- * indices, and the result type of the import (for the wrapper's signature).
- * The import's own name is `op` — `name` is a prohibited property read.
+ * Whether a type holds a string inside a product or a sum, where no wrapper
+ * reaches it: a result of such a type is refused, not passed through. The
+ * checker, which runs after the crossing, refuses any product or sum but
+ * `bool` and `never` today, so this only refuses earlier and by name; it
+ * stays for when a slice lets products and sums through.
+ *
+ * @type {(t: Type) => boolean}
+ */
+const nestsString = t => (t[0] === 'product' || t[0] === 'sum') && t[1].some(([, x]) => holdsString(x) || nestsString(x))
+
+/**
+ * An import call that the crossing wraps: the interface and the function,
+ * its parameters and result (the wrapper's signature), and the indices of
+ * the parameters that can hold a string, owned and borrowed. The import's
+ * own name is `op`; `name` is a prohibited property read.
  *
  * @typedef {{
  *   readonly iface: string,
@@ -506,70 +518,30 @@ const wrapResult = (params, target, args) => {
  * }} CrossImport
  */
 
-/** The imports that take a string or any that may be one. @type {readonly CrossImport[]} */
-const crossImports = [
-    {
-        iface: 'Containers', op: 'push',
-        params: [own('b', builder), own('v', any)], result: builder,
-        owned: [1], borrowed: [],
-    },
-    {
-        iface: 'Containers', op: 'push_property',
-        params: [own('b', builder), own('k', string), own('v', any)], result: builder,
-        owned: [1, 2], borrowed: [],
-    },
-    {
-        iface: 'Functions', op: 'throw',
-        params: [own('v', any)], result: never,
-        owned: [0], borrowed: [],
-    },
-    {
-        iface: 'Functions', op: 'make_function',
-        params: [
-            ['c', code([['borrow', func], ['borrow', array]], any)],
-            own('frame', array),
-            ['length', u(31)],
-            own('text', text),
-        ],
-        result: func,
-        owned: [3], borrowed: [],
-    },
-    {
-        iface: 'Containers', op: 'find',
-        params: [['o', object], ['k', string]], result: i(32),
-        owned: [], borrowed: [1],
-    },
-    {
-        iface: 'Containers', op: 'join',
-        params: [['parts', array], ['separator', string]], result: string,
-        owned: [], borrowed: [1],
-    },
-    {
-        iface: 'Native', op: 'stringToNumber',
-        params: [['s', string]], result: f64,
-        owned: [], borrowed: [0],
-    },
-    {
-        iface: 'Native', op: 'stringToBigInt',
-        params: [['s', string]], result: only(any, 'bigint'),
-        owned: [], borrowed: [0],
-    },
-    {
-        iface: 'Native', op: 'bigintLess',
-        params: [['a', any], ['b', any]], result: f64,
-        owned: [], borrowed: [0, 1],
-    },
-]
+/**
+ * The import calls that the crossing wraps, read from the interfaces that a
+ * program imports: each function with a parameter that can hold a string,
+ * which is taken over where the parameter is owned and copied for the call
+ * where it is borrowed. Any's and String's own functions are not among
+ * them: the program defines Any, and `linkString` sends an IR string to
+ * String's IR path, and only a NaNVM string to the import.
+ *
+ * @type {(imports: Module['imports']) => readonly CrossImport[]}
+ */
+export const crossImports = imports => imports.flatMap(([iface, i]) => iface === 'Any' || iface === 'String' ? [] : i.functions.flatMap(([op, { params, result }]) => {
+    /** @type {(owning: boolean) => readonly number[]} */
+    const where = owning => params.flatMap((p, k) => holdsString(p[1]) && isOwn(p) === owning ? [k] : [])
+    const owned = where(true)
+    const borrowed = where(false)
+    return owned.length + borrowed.length === 0 ? [] : [{ iface, op, params, result, owned, borrowed }]
+}))
 
 /**
  * The names that a term names as a `code` of the module's own.
  *
  * @type {(t: Term) => readonly string[]}
  */
-const codesOf = t => [
-    ...(t[0] === 'code' ? [t[1]] : []),
-    ...terms(t).flatMap(codesOf),
-]
+const codesOf = collect(t => t[0] === 'code' ? [t[1]] : [])
 
 /** Distinct strings, in first-seen order. @type {(xs: readonly string[]) => readonly string[]} */
 const unique = xs => xs.filter((x, i) => xs.indexOf(x) === i)
@@ -595,10 +567,7 @@ const at = (entries, k) => {
 export const linkCrossing = program => {
     if (definedBy(program) !== 'Any') { return error('the program does not define Any') }
     /** @type {(t: Term) => readonly string[]} */
-    const callKeys = t => [
-        ...(t[0] === 'call' ? [`${t[1]}.${t[2]}`] : []),
-        ...terms(t).flatMap(callKeys),
-    ]
+    const callKeys = collect(t => t[0] === 'call' ? [`${t[1]}.${t[2]}`] : [])
     const constantsOf = program.constants ?? []
     const bodies = [
         ...program.functions.map(([, f]) => f.body),
@@ -606,9 +575,9 @@ export const linkCrossing = program => {
     ]
     const usedCalls = unique(bodies.flatMap(callKeys))
     const usedCodes = unique(bodies.flatMap(codesOf))
-    const neededImports = crossImports.filter(x => usedCalls.includes(`${x.iface}.${x.op}`))
+    const neededImports = crossImports(program.imports).filter(x => usedCalls.includes(`${x.iface}.${x.op}`))
     /** @type {readonly (readonly [string, string])[]} */
-    const importNames = neededImports.map(x => /** @type {const} */ ([`${x.iface}.${x.op}`, linkedCrossingName(x.op)]))
+    const importNames = neededImports.map(x => /** @type {const} */ ([`${x.iface}.${x.op}`, linkedCrossingName(x.iface, x.op)]))
     /** Export names whose result can hold a string. */
     const exportWrap = program.exports.filter(exportName => {
         const f = program.functions.find(([k]) => k === exportName)
@@ -623,14 +592,27 @@ export const linkCrossing = program => {
     })
     /** @type {readonly (readonly [string, string])[]} */
     const codeNames = codeWrap.map(codeName => /** @type {const} */ ([codeName, `cross.code.${codeName}`]))
+    // A result whose string sits in a product or a sum has no wrapper: refuse it rather than let an IR string cross.
+    const nested = [...program.exports, ...usedCodes].find(k => {
+        const f = program.functions.find(([j]) => j === k)
+        return f !== undefined && nestsString(f[1].result)
+    })
+    if (nested !== undefined) {
+        return error(`${nested}: a result that holds a string in a product or a sum does not cross into NaNVM`)
+    }
     const wrapperNames = [
-        ...neededImports.map(x => linkedCrossingName(x.op)),
+        ...neededImports.map(x => linkedCrossingName(x.iface, x.op)),
         ...exportWrap.map(exportName => `cross.body.${exportName}`),
         ...codeWrap.map(codeName => `cross.code.${codeName}`),
     ]
     const collide = [...program.functions, ...constantsOf].find(([k]) => wrapperNames.includes(k))
     if (collide !== undefined) {
         return error(`${collide[0]} is already a function or constant of the program`)
+    }
+    // An interface named `body` or `code` could name a wrapper as an export's or a code's: refuse two of one name.
+    const twice = wrapperNames.find((k, i) => wrapperNames.indexOf(k) !== i)
+    if (twice !== undefined) {
+        return error(`${twice} names two crossing wrappers`)
     }
     if (wrapperNames.length === 0) {
         return ok(program)
@@ -647,7 +629,7 @@ export const linkCrossing = program => {
         const args = x.params.map(([param]) => get(param))
         const taken = x.params.map(([param]) => param)
         const body = wrappedCall(x.iface, x.op, args, x.owned, x.borrowed, taken)
-        return /** @type {const} */ ([linkedCrossingName(x.op), hint({ inline: 'always' }, fn(x.params, x.result, body))])
+        return /** @type {const} */ ([linkedCrossingName(x.iface, x.op), hint({ inline: 'always' }, fn(x.params, x.result, body))])
     })
     /** Code-index wrappers: materialized, so checkPlain accepts the redirected `code`. */
     const codeWrappers = codeWrap.map(codeName => {

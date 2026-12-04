@@ -19,11 +19,10 @@
  */
 
 import type { Assert } from '../asserts/types.ts'
-import type { ConstructorId, Exp, Op12Id, Op1Id, Op2, Op2Id, Op3Id, Plain } from '../edag/types.ts'
+import type { ConstructorId, Exp, LogicalId, Op12Id, Op1Id, Op2, Op2Id, Op3Id, Plain } from '../edag/types.ts'
 import type { AllowedCall } from '../js/prototype/types.ts'
 import type { FixedArray } from '../types/array/types.ts'
 import type { Equal } from '../types/ts/types.ts'
-import type { LogicalTag } from '../js/ast/sugar/source.ts'
 
 /**
  * A value under test, written as itself — anywhere, nesting included.
@@ -214,14 +213,14 @@ export type Group1 = {
 }
 
 /**
- * The cases of one canonical binary operation or source/native logical label.
+ * The cases of one binary operation, eager or logical.
  *
  * `commutative` additionally checks every case with its arguments swapped,
  * which is what the hand-written tests did for `*`. It lives here and not on
  * {@link Group1}, so it is binary-only by construction.
  */
 export type Group2 = {
-    readonly op: Op2Id | LogicalTag
+    readonly op: Op2Id | LogicalId
     readonly commutative?: boolean
     readonly cases: readonly Case<2>[]
 }

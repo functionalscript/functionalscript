@@ -38,7 +38,7 @@ const otherwise = source[0] === 'if' ? source[3] : ({ statements: [], exit: ['yi
 
 **The block that yields one value.** `{ statements: [], exit: ['yield',
 [value]] }` is spelled inline at about thirty sites under `fjs/js/ast` and
-`fjs/edag` at `d7bead6`, while [`sugar/logical`](../sugar/logical/module.f.js)
+`fjs/edag` at `d7bead6`, while [`logicalChoice`](../module.f.js)
 keeps a private `yielded` for it.
 
 **A value is a reference to a binding.** `value instanceof Array &&
@@ -71,7 +71,7 @@ ref: (binding: BindingId) => Value
 ```
 
 `namesBinding` is deleted from `from_fast/loop` and its importers take
-`isRefTo`; the three `names` and the inline spellings go; `sugar/logical`'s
+`isRefTo`; the three `names` and the inline spellings go; `logicalChoice`'s
 `yielded` becomes the import. A call site reads `const chain =
 memberCall(source); if (chain !== null) { … }` instead of the four-clause
 test and the rebuilt array.

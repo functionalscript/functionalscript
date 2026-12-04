@@ -66,7 +66,7 @@ import { print } from '../print/module.f.js'
 import { edges, held, product, run, spellings } from '../wasm/testlib.mjs'
 import { keySources, value, withFunction } from '../../wasm/runtime/l1/parity/testlib.mjs'
 import * as helpers from './helpers.f.js'
-import { errorTable } from './link/module.f.js'
+import { errorTable, linkedHeapHostNames } from './link/module.f.js'
 import { lower } from './module.f.js'
 import * as sample from './sample.f.js'
 import * as strings from './strings.f.js'
@@ -591,9 +591,10 @@ export const proof = {
         "                            trap('not bigint')",
         "                    else",
         "                        if",
-        "                            let #1 = eq(#0, 6.0)",
-        "                            let #2 = if #1 then #1 else eq(#0, 7.0)",
-        "                            if #2 then #2 else eq(#0, 8.0)",
+        "                            let #1 =",
+        "                                let #1 = eq(#0, 6.0)",
+        "                                if #1 then #1 else eq(#0, 7.0)",
+        "                            if #1 then #1 else eq(#0, 8.0)",
         "                        then",
         "                            match a",
         "                              array | object | function as a.same =>",
@@ -726,9 +727,10 @@ export const proof = {
         "            let #2 =",
         "                loop L0 (#2: f64 = 0.0)",
         "                    if",
-        "                        let #3 = lt(#2, #0)",
-        "                        let #4 = if #3 then lt(#2, #1) else #3",
-        "                        if #4",
+        "                        let #3 =",
+        "                            let #3 = lt(#2, #0)",
+        "                            if #3 then lt(#2, #1) else #3",
+        "                        if #3",
         "                        then",
         "                            eq(",
         "                                float(",
@@ -741,7 +743,7 @@ export const proof = {
         "                                )",
         "                            )",
         "                        else",
-        "                            #4",
+        "                            #3",
         "                    then",
         "                        br L0 { #2: add(#2, 1.0) }",
         "                    else",
@@ -817,9 +819,10 @@ export const proof = {
         "                else",
         "                    true",
         "            else",
-        "                let #1 = eq(#0, 6.0)",
-        "                let #2 = if #1 then #1 else eq(#0, 7.0)",
-        "                if #2 then #2 else eq(#0, 8.0)",
+        "                let #1 =",
+        "                    let #1 = eq(#0, 6.0)",
+        "                    if #1 then #1 else eq(#0, 7.0)",
+        "                if #1 then #1 else eq(#0, 8.0)",
         "",
         "fn typeOf(v: any) -> any =",
         "    let #0 = float(Any.kind(v))",
@@ -848,9 +851,10 @@ export const proof = {
             '',
             'fn index(n: f64) -> f64 =',
             '    if',
-            '        let #0 = eq(Native.numberRemainder(n, 1.0), 0.0)',
-            '        let #1 = if #0 then le(0.0, n) else #0',
-            '        if #1 then le(n, 4294967295.0) else #1',
+            '        let #0 =',
+            '            let #0 = eq(Native.numberRemainder(n, 1.0), 0.0)',
+            '            if #0 then le(0.0, n) else #0',
+            '        if #0 then le(n, 4294967295.0) else #0',
             '    then',
             '        n',
             '    else',
@@ -903,12 +907,13 @@ export const proof = {
         assertEq(print({ ...m, imports: [] }), [
             'fn first(v: any) -> any =',
             '    if',
-            '        let #0 = float(Any.kind(v))',
-            '        let #1 = eq(#0, 6.0)',
-            '        let #2 = if #1 then #1 else eq(#0, 7.0)',
-            '        if #2',
+            '        let #0 =',
+            '            let #0 = float(Any.kind(v))',
+            '            let #1 = eq(#0, 6.0)',
+            '            if #1 then #1 else eq(#0, 7.0)',
+            '        if #0',
             '        then',
-            '            let #3 =',
+            '            let #1 =',
             '                float(',
             '                    match v',
             '                      string as v.string =>',
@@ -922,9 +927,9 @@ export const proof = {
             '                      undefined | null | boolean | number =>',
             "                        trap('no length')",
             '                )',
-            '            lt(0.0, #3)',
+            '            lt(0.0, #1)',
             '        else',
-            '            #2',
+            '            #0',
             '    then',
             '        match v',
             '          array | object as v.item =>',
@@ -1857,7 +1862,12 @@ export const proof = {
     // bodies of L1 that they reach, by their linked names, and no others.
     programs: () => {
         const m = fromPrograms()
-        assertEq([...m.exports].toSorted().join(' '), Object.keys(programs).toSorted().join(' '))
+        // Program exports vs host heap brackets that linkHeap always exposes.
+        const heapExports = [...m.exports].filter(k => k.startsWith('heap.')).toSorted()
+        const programExports = [...m.exports].filter(k => !k.startsWith('heap.')).toSorted()
+        assertEq(programExports.join(' '), Object.keys(programs).toSorted().join(' '))
+        assertEq(heapExports.join(' '),
+            linkedHeapHostNames.toSorted().join(' '))
         // linkHeap drops Heap; linkCrossing adds Memory and Units where a wrapper copies an IR string.
         assertEq(m.imports.map(([k]) => k).join(' '), 'Memory Units Ref String BigInt Containers Functions Native')
         assert(m.defines !== undefined && m.defines.name === 'Any')
@@ -1880,6 +1890,16 @@ export const proof = {
     // JavaScript throws. A throw of L1 leaves what the caller made for it
     // behind, a boxed key or number, which the host recovers.
     programsRun: () => runPrograms(fromPrograms(), programs, ['allBelow', 'apply', 'below', 'bits', 'called', 'countDown', 'first', 'method', 'mixed', 'pair', 'sum3', 'twice']),
+    // `%`, `>>` and `&` of numbers on the edges of the IR's own paths (`%` of two positive words, `>>` of a non-negative word by a
+    // count in [0, 31], `&` of two non-negative words) and of the native rows: each answers what JavaScript does, `-0` included.
+    bitsRun: () => {
+        /** @type {readonly number[]} */
+        const edges = [0, -0, 1, 2, 3, 7, 12, 31, 32, 33, -1, -9, 2 ** 31 - 1, 2 ** 31, 2 ** 32 - 1, 2 ** 32, 2 ** 32 + 8, 0.5, 1.5, -0.5, NaN, Infinity, -Infinity, 2 ** 53]
+        const m = fromPrograms()
+        run({ ...m, exports: ['bits'] }, { bits: ([a, b]) => ({ any: programs.bits(held(a), held(b)) }) }, {
+            bits: edges.flatMap(a => edges.map(b => [{ any: a }, { any: b }])),
+        })
+    },
     // The same programs on the counted arena (`debug: true`).
     programsRunDebug: () => runPrograms(fromPrograms(true), programs, ['allBelow', 'apply', 'below', 'bits', 'called', 'countDown', 'first', 'method', 'mixed', 'pair', 'sum3', 'twice']),
     // The records pass: the objects that a program only reads back by keys
@@ -1905,7 +1925,8 @@ export const proof = {
     // its frame through `#self`.
     closures: () => {
         const m = fromClosures()
-        assertEq([...m.exports].toSorted().join(' '), Object.keys(closures).toSorted().join(' '))
+        assertEq([...m.exports].filter(k => !k.startsWith('heap.')).toSorted().join(' '),
+            Object.keys(closures).toSorted().join(' '))
         const text = print({ ...m, imports: [] })
         assert(text.includes('fn #f1(#self: any.only(function), #args: any.only(array)) -> any ='))
         assert(text.includes('Functions.make_function('))
@@ -1920,7 +1941,8 @@ export const proof = {
     // Slice 11c: every export of the spreads, each against JavaScript.
     spreads: () => {
         const m = fromSpreads()
-        assertEq([...m.exports].toSorted().join(' '), Object.keys(spreads).toSorted().join(' '))
+        assertEq([...m.exports].filter(k => !k.startsWith('heap.')).toSorted().join(' '),
+            Object.keys(spreads).toSorted().join(' '))
     },
     spreadsRun: () => runPrograms(fromSpreads(), spreads, ['around', 'spreadCall', 'spreadMixed']),
     spreadsRunDebug: () => runPrograms(fromSpreads(true), spreads, ['around', 'spreadCall', 'spreadMixed']),

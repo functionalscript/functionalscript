@@ -6,9 +6,11 @@ selected shared bindings, evaluation regions, memo lifetimes, loop storage and
 transfers. The serializer chooses Rust names, grouping, declarations, runtime
 operation calls and token marks.
 
-`scopeTagged(block, options, external)` returns marked statement lines and
-import-use metadata in a `Result`. `scope` removes the marks from those same
-lines. `valueTagged` renders one value; its `result` flag selects a
+`scope(block, options, external)` returns Rust lines and import-use metadata in
+a `Result`. `scopeTagged` uses the same emitter with token kinds attached to
+keywords and literals. File output uses `plainPrinter` and display output uses
+`taggedPrinter`. Each supplies token spelling for the body and its enclosing
+Rust item. `valueTagged` renders one value. Its `result` flag selects a
 `Result<Any<A>, Any<A>>` expression instead of an `Any<A>` expression. Nested
 fallible operations propagate with `?`, so callers provide a Result-returning
 Rust context. Lazy operands use Result-returning callables. A prepared memo
@@ -86,7 +88,7 @@ and [corpus generator](../../nanvm/rust/module.f.js). Their precise
 source arms happen to agree. Item formatting attributes also belong there;
 the serializer performs no branch simplification or temporary placement.
 
-Source `&&`, `||` and `??` reach this stage as conditional regions. The native
-`Any::logical_and`, `Any::logical_or` and `Any::nullish_coalescing` backend
-helpers were removed with their graph tags; canonical conditional selection
-and the independent native JavaScript corpus cases retain their semantics.
+`&&`, `||` and `??` are written as `Any::logical_and`, `Any::logical_or`
+and `Any::nullish_coalescing`, each with its right operand a thunk that the
+method establishes only where the left operand does not decide the result,
+as `Any::conditional` does for the arms of `?:`.

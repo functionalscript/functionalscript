@@ -12,6 +12,7 @@
  * @import { List } from '../../types/list/types.ts'
  * @import { Chunk, Marked } from '../../text/marked/types.ts'
  * @import { Block } from '../../js/ast/types.ts'
+ * @import { Block as PreparedBlock } from '../../js/ast/prepare/types.ts'
  */
 
 import { _defaultExport, _moduleExports, _moduleThrows } from '../edag/module.f.js'
@@ -21,19 +22,20 @@ import { isFunctionNode, isHelper } from '../../edag/module.f.js'
 import { fromAnalysis, functionFromAnalysis } from '../../edag/to_fast/module.f.js'
 import { sourceRefusal } from '../../edag/to_fast/source/module.f.js'
 import { _sourceLoops } from '../../edag/to_fast/source/loops/module.f.js'
+import { _sourceForOf } from '../../edag/to_fast/source/for_of/module.f.js'
 import { prepare, prepareFunction } from '../../js/ast/prepare/module.f.js'
-import { functionStringify, render, renderModule } from '../../js/ast/serializer/module.f.js'
+import { functionStringify, render, renderModule, stringify, stringifyModule } from '../../js/ast/serializer/module.f.js'
 import { isIdentifier } from '../../js/identifier/module.f.js'
-import { chunkStrings, chunksMarked, chunksText, fromTagged, withNames } from '../../text/marked/module.f.js'
+import { chunkStrings, fromTagged, withNames } from '../../text/marked/module.f.js'
 import { error, mapOk, ok, okThen } from '../../types/result/module.f.js'
 import { _helperText } from '../../js/ast/serializer/intrinsic/module.f.js'
-import { _resolve } from '../../js/ast/serializer/names/module.f.js'
+import { _resolveText } from '../../js/ast/serializer/names/module.f.js'
 
 /** @type {readonly string[]} */
 const reservedExports = [...keywords, ...literalWords, ...reservedGlobals, 'then']
 
-/** Tagged lexical output as the established chunk API. @type {(text: string) => Document} */
-const chunks = text => mapOk((/** @type {import('../../text/marked/types.ts').Marked} */ runs) => runs.map(run => run[1] === undefined ? run[0] : run))(fromTagged(text))
+/** Keep the chunk API's lexical boundaries and its bare strings for unmarked runs. @type {(runs: Marked) => readonly Chunk[]} */
+const chunks = runs => runs.map(run => run[1] === undefined ? run[0] : run)
 
 /** A refusal of no one node. @type {<T>(result: Result<T, string>) => Result<T, Refusal>} */
 export const unlocated = result => result[0] === 'ok' ? result : error([result[1], null])
@@ -45,29 +47,29 @@ const reasonOf = result => result[0] === 'ok' ? result : error(result[1][0])
  * Source admission and graph placement, each exactly once. A refusal names
  * the graph's node it is of, where it is of one.
  *
- * @type {(e: Exp, module?: boolean) => Result<List<Chunk>, Refusal>}
+ * @type {<T>(write: (block: PreparedBlock, module: boolean) => Result<T, string>) => (e: Exp, module?: boolean) => Result<T, Refusal>}
  */
-const located = (e, module = false) => okThen((/** @type {Analysis} */ a) => {
+const located = write => (e, module = false) => okThen((/** @type {Analysis} */ a) => {
     return okThen((/** @type {Block} */ fast) => {
         const why = sourceRefusal(a, fast, module)
-        return why === null ? unlocated(chunks(module ? renderModule(prepare(fast, { sourceLoops: true })) : render(prepare(fast, { sourceLoops: true })))) : error(why)
-    })(unlocated(_sourceLoops(fromAnalysis(a))))
+        return why === null ? unlocated(write(prepare(fast, { sourceLoops: true }), module)) : error(why)
+    })(unlocated(mapOk(_sourceForOf)(_sourceLoops(fromAnalysis(a)))))
 })(unlocated(okThen(checked)(identityAnalysis(e))))
 
-/** @type {(e: Exp, module?: boolean) => Document} */
-const source = (e, module = false) => reasonOf(located(e, module))
+const plain = located((block, module) => ok(module ? stringifyModule(block) : stringify(block)))
+const runs = located((block, module) => fromTagged(module ? renderModule(block) : render(block)))
 
 /** A value graph as a FunctionalScript default-export module. @type {(e: Exp) => Document} */
-export const _trySerialize = e => source(e)
+export const _trySerialize = e => mapOk(chunks)(reasonOf(runs(e)))
 
-/** Plain chunks of {@link _trySerialize}. @type {(e: Exp) => import('../../types/result/types.ts').Result<import('../../types/list/types.ts').List<string>, string>} */
+/** Plain chunks of {@link _trySerialize}. @type {(e: Exp) => Result<List<string>, string>} */
 export const trySerialize = e => mapOk(chunkStrings)(_trySerialize(e))
 
-/** Marked source from the same token spelling as plain output. @type {(e: Exp) => import('../../types/result/types.ts').Result<import('../../text/marked/types.ts').Marked, string>} */
-export const tryMarked = e => mapOk(value => withNames(chunksMarked(value)))(_trySerialize(e))
+/** Marked source from the same token spelling as plain output. @type {(e: Exp) => Result<Marked, string>} */
+export const tryMarked = e => mapOk(withNames)(reasonOf(runs(e)))
 
-/** A default-export source module as one string. @type {(e: Exp) => import('../../types/result/types.ts').Result<string, string>} */
-export const tryStringify = e => mapOk(chunksText)(_trySerialize(e))
+/** A default-export source module as one string. @type {(e: Exp) => Result<string, string>} */
+export const tryStringify = e => reasonOf(plain(e))
 
 /**
  * Code-only function text from an admitted identity table. Captures retain
@@ -77,11 +79,11 @@ export const tryStringify = e => mapOk(chunksText)(_trySerialize(e))
  */
 export const functionText = (a, i) => {
     const node = a.nodes[Number(i)]
-    if (isHelper(node)) { return chunksText(_resolve([_helperText(node[0])('function')])) }
+    if (isHelper(node)) { return _resolveText(_helperText(node[0])('function')) }
     return functionStringify(prepareFunction(functionFromAnalysis(a, i)))
 }
 
-/** Checked code-only text for a supplied graph function. @type {(e: Exp) => import('../../types/result/types.ts').Result<string, string>} */
+/** Checked code-only text for a supplied graph function. @type {(e: Exp) => Result<string, string>} */
 export const tryFunctionText = e => {
     if (!isFunctionNode(e)) { return error('not a function') }
     return okThen(a => {
@@ -90,9 +92,11 @@ export const tryFunctionText = e => {
     })(identityAnalysis(e))
 }
 
-/** A graph namespace as source preserving every exported name, a refusal with its node. @type {(e: Exp) => Result<List<Chunk>, Refusal>} */
-const locatedModule = e => {
-    if (_moduleThrows(e)) { return located(e) }
+/** A graph namespace as source preserving every exported name, a refusal with its node.
+ * @type {<T>(write: (e: Exp, module?: boolean) => Result<T, Refusal>) => (e: Exp) => Result<T, Refusal>}
+ */
+const locatedModule = write => e => {
+    if (_moduleThrows(e)) { return write(e) }
     const members = _moduleExports(e)
     if (members.length === 0) { return error(['a module without exports', null]) }
     const keys = members.map(([, key]) => key)
@@ -100,14 +104,19 @@ const locatedModule = e => {
     if (sorted.some((key, index) => index > 0 && key === sorted[Number(index - 1)])) { return error(['duplicate export names', null]) }
     if (keys.some(key => key !== 'default' && (!isIdentifier(key) || reservedExports.includes(key)))) { return error(['an unsupported export name', null]) }
     if (keys.length === 1 && keys[0] === 'default') {
-        const compact = located(_defaultExport(e))
+        const compact = write(_defaultExport(e))
         if (compact[0] === 'ok') { return compact }
     }
-    return located(e, true)
+    return write(e, true)
 }
 
+const moduleRuns = locatedModule(runs)
+
+/** Plain named-export source or the rejection and its original graph node. @type {(e: Exp) => Result<string, Refusal>} */
+export const tryModuleStringifyLocated = locatedModule(plain)
+
 /** A graph namespace as source preserving every exported name. @type {(e: Exp) => Document} */
-export const _tryModuleSerialize = e => reasonOf(locatedModule(e))
+export const _tryModuleSerialize = e => mapOk(chunks)(reasonOf(moduleRuns(e)))
 
 /**
  * The named-export module's token marks, or why it has no spelling and the
@@ -116,13 +125,13 @@ export const _tryModuleSerialize = e => reasonOf(locatedModule(e))
  *
  * @type {(e: Exp) => Result<Marked, Refusal>}
  */
-export const tryModuleLocated = e => mapOk((/** @type {List<Chunk>} */ value) => withNames(chunksMarked(value)))(locatedModule(e))
+export const tryModuleLocated = e => mapOk(withNames)(moduleRuns(e))
 
-/** Plain chunks of a named-export module. @type {(e: Exp) => import('../../types/result/types.ts').Result<import('../../types/list/types.ts').List<string>, string>} */
+/** Plain chunks of a named-export module. @type {(e: Exp) => Result<List<string>, string>} */
 export const tryModuleSerialize = e => mapOk(chunkStrings)(_tryModuleSerialize(e))
 
-/** The named-export module's token marks. @type {(e: Exp) => import('../../types/result/types.ts').Result<import('../../text/marked/types.ts').Marked, string>} */
-export const tryModuleMarked = e => mapOk(value => withNames(chunksMarked(value)))(_tryModuleSerialize(e))
+/** The named-export module's token marks. @type {(e: Exp) => Result<Marked, string>} */
+export const tryModuleMarked = e => reasonOf(tryModuleLocated(e))
 
-/** The named-export source as one string. @type {(e: Exp) => import('../../types/result/types.ts').Result<string, string>} */
-export const tryModuleStringify = e => mapOk(chunksText)(_tryModuleSerialize(e))
+/** The named-export source as one string. @type {(e: Exp) => Result<string, string>} */
+export const tryModuleStringify = e => reasonOf(tryModuleStringifyLocated(e))

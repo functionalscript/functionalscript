@@ -3,14 +3,15 @@
 **Status:** H3c implemented in #4182; H3d implemented in #4185; H3e notes
 from H3d's measure rows are in #4195; H4 design note decided in
 [h4.md](./h4.md) (#4196; owner chose A on each of six choices,
-2026-11-28). H4 coding (H4a–H4d) and later still open. This note
+2026-11-28). H4a is implemented in #4200 (2026-12-02); H4b–H4d and later
+are still open. This note
 is also the handoff of the IR heap work: where things stand, what H3c
 does in detail, how to check it, and what comes after (H3d, H3e, H4).
 The design it follows is [long-strings.md](./long-strings.md) (the owner
 chose A on its six choices, 2026-11-27) and [heap.md](./heap.md); the
 task list is [fjs/ir/todo/heap.md](../../../fjs/ir/todo/heap.md).
 
-## Where things stand (2026-11-28)
+## Where things stand (2026-12-03)
 
 The steps are stacked PRs, each on the branch of the one before, so each
 PR's diff is its own step.
@@ -25,10 +26,11 @@ PR's diff is its own step.
 | H3 note | #4156 | `…-h3doc` | merged |
 | H3a IR references in Any | #4159 | `…-h3a` | merged |
 | H3b long strings in the IR | #4163 | `…-h3b` | merged |
-| H3c the crossing | #4182 | `…-h3c` | open — `most` capped, counting host chunked, `linkCrossing` after `linkString` and before `inlineHinted`; wrap-kind proofs on both hosts |
-| H3d link and measure | #4185 | `…-h3d` | open — heap linked by default, release arena / `counted` under `debug` **or** `checkedKind` (either → `checkedWithHeap` + counted arena), measured (heap wins) |
-| H3e notes from H3d | #4195 | `cursor/h3e-notes-b850` | open — H3d rows locked into long-strings.md, heap.md, todo/heap.md, benchmark.md |
-| H4 design note | #4196 | `cursor/h4-design-note-b850` | open — [h4.md](./h4.md): choices taken (A×6, 2026-11-28); coding stack H4a–H4d |
+| H3c the crossing | #4182 | `…-h3c` | merged 2026-11-29 — `most` capped, counting host chunked, `linkCrossing` after `linkString` and before `inlineHinted`; wrap-kind proofs on both hosts |
+| H3d link and measure | #4185 | `…-h3d` | merged 2026-11-29 — heap linked by default, release arena / `counted` under `debug` **or** `checkedKind` (either → `checkedWithHeap` + counted arena), measured (heap wins) |
+| H3e notes from H3d | #4195 | `cursor/h3e-notes-b850` | merged 2026-11-29 — H3d rows locked into long-strings.md, heap.md, todo/heap.md, benchmark.md |
+| H4 design note | #4196 | `cursor/h4-design-note-b850` | merged 2026-11-29 — [h4.md](./h4.md): choices taken (A×6, 2026-11-28); coding stack H4a–H4d |
+| H4a arena roots, `park`, brackets | #4200 | `cursor/h4a-arena-roots-b850` | merged 2026-12-02 |
 
 What H3a and H3b built, which H3c uses:
 
@@ -117,10 +119,11 @@ string could raise the shared `most` again.
 The owner chose **A** (2026-11-28): a new `linkCrossing` in
 `fjs/ir/from_fast/link/module.f.js`, after `linkString`, as `linkAny` and
 `linkString` are. It rewrites each call of an import listed below into a
-call of a wrapper that it adds to the program, `cross.push`, `cross.find`
-and so on. It covers hand-written IR too, and the lowering stays unaware
-of the heap. **B** (wrap in the lowering from FAST) is rejected: it
-misses hand-written IR.
+call of a wrapper that it adds to the program, `cross.Containers.push`,
+`cross.Containers.find` and so on, named with the interface so two
+interfaces' functions of one name never share one. It covers hand-written
+IR too, and the lowering stays unaware of the heap. **B** (wrap in the
+lowering from FAST) is rejected: it misses hand-written IR.
 
 ### What crosses: every place a value goes into NaNVM
 
@@ -278,7 +281,8 @@ chose A on each of its six choices (2026-11-28). Coding stack: H4a
 (region+roots+`enter`/`leave` on the arena) → H4b (paged module) → H4c
 (recount) → H4d (tags+measure). Branch for this note:
 `cursor/h4-design-note-b850` (git-based on H3e). Coding branches
-`cursor/h4a-…` and up, each git-based on the one below.
+`cursor/h4a-…` and up, each git-based on the one below. H4a merged as
+#4200 on 2026-12-02; H4b is next.
 
 ## Working on the stack
 

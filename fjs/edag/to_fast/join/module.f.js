@@ -278,8 +278,9 @@ const exclusiveArm = (test, then, otherwise, rebuilt, target, deferred) => {
 
 /**
  * The one selected arm inside a value that holds every read of the binding:
- * a selection's, or the selection's inside the one operand that reads it.
- * A function's captures and a block keep their recipes outside.
+ * a selection's, a logical operator's right operand, which is the arm its
+ * left operand selects, or the selected arm inside the one operand that
+ * reads it. A function's captures and a block keep their recipes outside.
  *
  * @type {(value: Value, target: BindingId, deferred: readonly Definition[]) => Task<_Arm<Value> | null>}
  */
@@ -290,6 +291,12 @@ const valueArm = (value, target, deferred) => call(() => {
     const reading = operands.flatMap((operand, index) => reads(operand, target, deferred) ? [index] : [])
     if (reading.length !== 1) { return done(null) }
     const [index] = reading
+    if (index === 1 && (value[0] === '&&' || value[0] === '||' || value[0] === '??')) {
+        const [tag, left, right] = value
+        /** @type {Block} */
+        const arm = right instanceof Array && right[0] === 'block' ? right[1] : { statements: [], exit: ['yield', [right]] }
+        return done({ arm, rebuilt: arm => /** @type {Value} */ ([tag, left, ['block', arm]]) })
+    }
     return bind(valueArm(operands[Number(index)], target, deferred), found => done(found === null ? null : /** @type {_Arm<Value>} */ ({
         arm: found.arm, rebuilt: arm => mapOperator((operand, position) => position === index ? found.rebuilt(arm) : operand)(value),
     })))

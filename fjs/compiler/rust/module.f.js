@@ -21,28 +21,27 @@
  * crate is the output's one dependency, so the functions a literal becomes
  * are `vm::unstable`'s, never copied here.
  *
- * **The module says what it wrote.** The printer tags what it spells — a
- * keyword, `true` and `false`, a string or number literal, the generated
- * comment — and `toRustMarked` resolves the runs; `toRust` and `generate`
- * answer the plain text, as they always have. The skeleton here marks its own
- * words, `pub fn`, `use` and the comment. Why tagged text and not runs all
- * through the printer, and how it is proved: `fjs/text/marked/README.md`, §4
- * and §9.
+ * The printer spells keywords, literals and the generated comment through
+ * a token writer. For plain Rust the writer returns each token as given.
+ * `toRustMarked` uses the tagged writer and resolves the runs at the module
+ * boundary; see `fjs/text/marked/README.md`, §§4 and 9.
  *
  * @module
  *
  * @import { Exp, ExpOp } from '../../edag/types.ts'
  * @import { Scope } from '../../edag/rust/types.ts'
+ * @import { Printer } from '../../rust/serializer/types.ts'
+ * @import { FunctionItem, SuppliedValue } from './types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { Marked } from '../../text/marked/types.ts'
  */
 
 import { error, mapOk, okThen, unwrap } from '../../types/result/module.f.js'
 import { analysis, checked } from '../../edag/analysis/module.f.js'
-import { holdsFunction, needsRuntime, readsArgs, scopeTagged } from '../../edag/rust/module.f.js'
-import { useLinesTagged } from '../../rust/serializer/module.f.js'
+import { holdsFunction, needsRuntime, readsArgs, scopeWith } from '../../edag/rust/module.f.js'
+import { plainPrinter, taggedPrinter } from '../../rust/serializer/module.f.js'
 import { generatedHeader, indent } from '../../media/rust/item/module.f.js'
-import { fromTagged, tagged, untagged, withNames } from '../../text/marked/module.f.js'
+import { fromTagged, withNames } from '../../text/marked/module.f.js'
 
 /**
  * The bound on the module's VM parameter: `IVm`, or `IStaticFunction` —
@@ -73,20 +72,20 @@ const vmBound = root => holdsFunction(root) ? 'IStaticFunction' : 'IVm'
  * module's parameter, or is `null` for the runtime module itself, which
  * has none and may use nothing it defines.
  *
- * @type {(root: Exp, text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, native?: boolean) => Result<Scope, readonly unknown[]>}
+ * @type {(scope: ReturnType<typeof scopeWith>, root: Exp, text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, native: boolean, supplied: readonly SuppliedValue[]) => Result<Scope, readonly unknown[]>}
  */
-const body = (root, text, runtime, native) => {
+const body = (scope, root, text, runtime, native, supplied) => {
     const [kind, a] = okThen(checked)(analysis(root))
     if (kind === 'error') { return error([a, root]) }
     return readsArgs(root)
     ? error(['no Rust for `args` in a module\'s own scope; a module has no arguments', root])
-    : mapOk((/** @type {Scope} */ { lines, uses }) => ({ lines: lines.map(l => `${indent}${l}`), uses }))(scopeTagged(root, text, runtime, native))
+    : mapOk((/** @type {Scope} */ { lines, uses }) => ({ lines: lines.map(l => `${indent}${l}`), uses }))(scope(root, text, runtime, native, supplied.map(([node, name]) => [node, `${name}.clone()`])))
 }
 
 /**
- * A module's scope as one Rust function item, tagged, with the names it
+ * A module's scope as one Rust function item with the names it
  * spells and the bound on its VM parameter, under `#[rustfmt::skip]`:
- * {@link generateTagged}'s `module`,
+ * a compiled `module`,
  * `pub fn module<A: bound>(runtime: Any<A>) -> Result<Any<A>, Any<A>>`,
  * of the runtime value every compiled module takes — named `_runtime`
  * where the module reaches no built-in, so the parameter is the same and
@@ -94,27 +93,49 @@ const body = (root, text, runtime, native) => {
  * ([`./runtime`](./runtime/module.f.js)), `pub fn runtime<A: bound>()`,
  * with no parameter, since it is the value, and with the texts `text`
  * gives its built-ins. `runtime` is the parameter's name, or `null` for
- * none.
+ * none. A supplied node reads its local value, initialized once before the scope.
  *
- * @type {(name: string, text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, native?: boolean) => (root: Exp) => Result<{ readonly lines: readonly string[], readonly uses: Scope['uses'], readonly bound: string }, readonly unknown[]>}
+ * @type {(printer: Printer) => (name: string, text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, native?: boolean, supplied?: readonly SuppliedValue[]) => (root: Exp) => Result<FunctionItem, readonly unknown[]>}
  */
-export const itemTagged = (name, text, runtime, native = false) => root => mapOk((/** @type {Scope} */ { lines, uses }) => {
-    const bound = vmBound(root)
-    const parameter = runtime === null ? '' : `${needsRuntime(root) ? runtime : `_${runtime}`}: Any<A>`
-    return {
-        lines: [
-            '#[rustfmt::skip]',
-            // Preparation preserves the condition even when both results agree.
-            // Folding those arms here would introduce a target-specific pass.
-            '#[allow(clippy::if_same_then_else)]',
-            `${tagged('keyword')('pub')} ${tagged('keyword')('fn')} ${name}${native ? '' : `<A: ${bound}>`}(${parameter}) -> Result<Any<A>, Any<A>> {`,
-            ...lines,
-            '}',
-        ],
-        uses,
-        bound,
-    }
-})(body(root, text, runtime, native))
+export const itemWith = printer => {
+    const keyword = printer.mark('keyword')
+    const scope = scopeWith(printer)
+    return (name, text, runtime, native = false, supplied = []) => root => mapOk((/** @type {Scope} */ { lines, uses }) => {
+        const bound = vmBound(root)
+        const parameter = runtime === null ? '' : `${needsRuntime(root) ? runtime : `_${runtime}`}: Any<A>`
+        return {
+            scope: {
+                lines: [
+                    '#[rustfmt::skip]',
+                    // Preparation preserves the condition even when both results agree.
+                    // Folding those arms here would introduce a target-specific pass.
+                    '#[allow(clippy::if_same_then_else)]',
+                    `${keyword('pub')} ${keyword('fn')} ${name}${native ? '' : `<A: ${bound}>`}(${parameter}) -> Result<Any<A>, Any<A>> {`,
+                    ...supplied.map(([, local, initializer]) => `${indent}${keyword('let')} ${local}: Any<A> = ${initializer};`),
+                    ...lines,
+                    '}',
+                ],
+                uses,
+            },
+            bound,
+        }
+    })(body(scope, root, text, runtime, native, supplied))
+}
+
+/** One function item with its token kinds. @type {ReturnType<typeof itemWith>} */
+export const itemTagged = itemWith(taggedPrinter)
+
+/** A Rust file containing one function item, with the imports required by its body.
+ * @type {(printer: Printer, header: string, native: boolean) => (item: FunctionItem) => string}
+ */
+export const moduleText = ({ mark, useLines }, header, native) => ({ scope, bound }) => [
+    mark('comment')(header),
+    '',
+    ...useLines(scope.uses, native ? null : bound),
+    '',
+    ...scope.lines,
+    '',
+].join('\n')
 
 /**
  * The EDAG as a generated Rust module, or the refusal: a node shape this
@@ -134,24 +155,15 @@ export const itemTagged = (name, text, runtime, native = false) => root => mapOk
  * of one literal. A layout-preserving printer would have to reproduce
  * rustfmt's own wrapping, which is what the skip avoids paying for.
  *
- * @type {(root: Exp, native?: boolean) => Result<string, readonly unknown[]>}
+ * @type {(printer: Printer) => (root: Exp, native?: boolean) => Result<string, readonly unknown[]>}
  */
-const generateTagged = (root, native = false) => mapOk((/** @type {{ readonly lines: readonly string[], readonly uses: Scope['uses'], readonly bound: string }} */ { lines, uses, bound }) => [
-    tagged('comment')(generatedHeader('`fjs compile`', 'recompile the source module instead')),
-    '',
-    ...useLinesTagged(uses, native ? null : bound),
-    '',
-    ...lines,
-    '',
-].join('\n'))(itemTagged('module', undefined, 'runtime', native)(root))
+const generateWith = printer => {
+    const item = itemWith(printer)
+    const header = generatedHeader('`fjs compile`', 'recompile the source module instead')
+    return (root, native = false) => mapOk(moduleText(printer, header, native))(item('module', undefined, 'runtime', native)(root))
+}
 
-/**
- * {@link generateTagged} as plain text, the form every caller before marked
- * text knows.
- *
- * @type {(root: Exp) => Result<string, readonly unknown[]>}
- */
-const generateResult = root => mapOk(untagged)(generateTagged(root))
+const generateResult = generateWith(plainPrinter)
 
 /**
  * {@link generateResult} as a throwing convenience, for direct use and for
@@ -166,7 +178,7 @@ export const generate = root => unwrap(generateResult(root))
 
 /**
  * The reason {@link generateResult} refused, as text. Every refusal
- * `scopeTagged` reports (`fjs/edag/rust/module.f.js`) is a `[reason, detail]`
+ * `scopeWith` reports (`fjs/edag/rust/module.f.js`) is a `[reason, detail]`
  * pair — `lookup`'s convention, kept by every refusal added since — never a
  * bare value, so joining the pair's own `String` forms is exact rather than
  * approximate.
@@ -176,16 +188,17 @@ export const generate = root => unwrap(generateResult(root))
 const reasonText = reason => reason.map(value => String(value)).join(': ')
 
 /**
- * The Rust module with token kinds still tagged in the text, or its refusal.
- *
- * @type {(root: Exp, native?: boolean) => Result<string, string>}
+ * Report an unsupported Rust module against the requested output.
+ * @type {(generate: ReturnType<typeof generateWith>) => (root: Exp, native?: boolean) => Result<string, string>}
  */
-const toRustTagged = (root, native = false) => {
-    const result = generateTagged(root, native)
+const report = generate => (root, native = false) => {
+    const result = generate(root, native)
     return result[0] === 'ok'
         ? result
         : error(`no Rust spelling for this module: ${reasonText(result[1])}`)
 }
+
+const toRustTagged = report(generateWith(taggedPrinter))
 
 /**
  * The EDAG as Rust, or the refusal: a node shape this printer has no
@@ -195,9 +208,9 @@ const toRustTagged = (root, native = false) => {
  * `Result`, including structural graph diagnostics from analysis.
  * No `try`/`catch` or host adapter is needed to report unsupported output.
  *
- * @type {(root: Exp) => Result<string, string>}
+ * @type {(root: Exp, native?: boolean) => Result<string, string>}
  */
-export const toRust = root => mapOk(untagged)(toRustTagged(root))
+export const toRust = report(generateResult)
 
 /**
  * {@link toRust} as marked text: the generated module's comment, keywords,

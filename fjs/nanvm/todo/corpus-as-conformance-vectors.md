@@ -10,13 +10,13 @@ Every case in [`fjs/nanvm/`](../README.md) now denotes an EDAG expression:
 validates it against the [`fjs/edag`](../../edag/README.md) schema and runs it
 through `amnesia` with the corpus's shared nodes supplied as memoized values.
 [`rust/module.f.js`](../rust/module.f.js) prints direct operator calls.
-Authoring is shared, but the corpus still needs to exercise `fjs/edag/memo`
+Authoring is shared, but the corpus still needs to exercise `fjs/edag/host/memo`
 and compare direct Rust execution with interpretation of the same EDAG as data.
 
 The [roadmap](../../../nanvm/lib/todo/mvp-roadmap.md) supplies that native path
 by AOT-compiling the FJS interpreter and its runner to Rust. It does not add
 an interpreter to `nanvm-lib`. The native conformance run depends on the
-[immutable-cache rewrite](../../edag/memo/todo/immutable-cache.md),
+[immutable-cache rewrite](../../edag/host/memo/todo/immutable-cache.md),
 [host-container migration](../../compiler/todo/load-modules-without-import-effect.md#native-prerequisites),
 public interpreter integration and compiler coverage of the required FJS dependency
 closure. Host-side corpus integration can proceed independently.
@@ -67,10 +67,10 @@ expressions may later travel through `Any`/CBOR serialization, but that is
 not a prerequisite.
 
 On JavaScript hosts, run the corpus through
-[`fjs/edag/memo`](../../edag/memo/module.f.js) as well. Its observable results,
+[`fjs/edag/host/memo`](../../edag/host/memo/module.f.js) as well. Its observable results,
 including sharing and throws, must agree with direct Rust and with the same
 FJS interpreter compiled to Rust. `amnesia` stays
-the oracle ([`../../edag/amnesia/README.md`](../../edag/amnesia/README.md)),
+the oracle ([`../../edag/amnesia/README.md`](../../edag/host/amnesia/README.md)),
 so memo runs beside it rather than replacing it, the two answers pinned where
 sharing decides them. The proof's own inline evaluator is already gone:
 `amnesia` takes the corpus's shared nodes as `Context`'s `memo`.
@@ -90,7 +90,7 @@ plan or native self-hosting.
 - [x] Add `&&`, `||`, and `??` groups with their value results.
 - [x] Add non-establishment cases: the `unreached` operand, no throw node
       needed.
-- [ ] Run the corpus through `fjs/edag/memo` beside `amnesia`, pinning both
+- [ ] Run the corpus through `fjs/edag/host/memo` beside `amnesia`, pinning both
       answers where sharing decides them, and register the corpus as its test
       suite.
 - [ ] Extend the printer to construct each case's expression as an `Any` and

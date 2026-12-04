@@ -2,11 +2,12 @@
  * Lexical braces survive syntax parsing and disappear after name resolution.
  * @import { SourceFunction } from '../../js/ast/sugar/source.ts'
  */
+import { _representedRuntime } from '../../js/runtime/proof.f.js'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { parse } from '../source/module.f.js'
 import { parseSyntax } from './syntax/module.f.js'
 import { tokenizeString, _evaluate } from './proof.f.js'
-import { toData } from '../../edag/value/to_unknown/module.f.js'
+import { toData } from '../../edag/host/module.f.js'
 import { normalize } from '../../js/ast/sugar/module.f.js'
 import { prepare } from '../../js/ast/prepare/module.f.js'
 import { stringify } from '../../js/ast/serializer/module.f.js'
@@ -26,7 +27,7 @@ export const _function = source => {
 }
 
 /** @type {(source: string, expected: unknown) => void} */
-const evaluates = (source, expected) => assertStructurallySame(assertOk(toData(_evaluate(assertOk(parse('')(source))))), { default: expected })
+const evaluates = (source, expected) => assertStructurallySame(assertOk(toData(_evaluate(assertOk(parse('')(source)), [], _representedRuntime))), { default: expected })
 
 export const proof = {
     syntax: () => {

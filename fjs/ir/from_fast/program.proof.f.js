@@ -85,7 +85,7 @@ const programRuntime = { ...runtime, l1: standIn }
 /**
  * A linked program as the program goldens read it: without Any's defines
  * and `any.*` / `string.*` / `heap.*` / `cross.*` bodies, and with each
- * linked `any.X` / `string.length` / `string.unit` / `cross.push` written as
+ * linked `any.X` / `string.length` / `string.unit` / `cross.Containers.push` written as
  * `Any.X` / `String.*` / `Containers.push` again so the golden still shows
  * the import form. Heap linking, short-path / heap String, and the crossing
  * are proved in [`link/proof.f.js`](./link/proof.f.js) and the string IR
@@ -116,7 +116,7 @@ const withoutLinkedAny = (m, keepCrossing = false) => {
         if (!name.startsWith('cross.') || name.startsWith('cross.body.') || name.startsWith('cross.code.')) {
             return null
         }
-        const hit = crossing.find(([k]) => k === name.slice(6))
+        const hit = crossing.find(([, iface, op]) => `${iface}.${op}` === name.slice(6))
         return hit === undefined ? null : /** @type {const} */ ([hit[1], hit[2]])
     }
     /** Structural equality for small Term fragments (variant lists, gets). @type {(a: unknown, b: unknown) => boolean} */
@@ -350,7 +350,9 @@ const withoutLinkedAny = (m, keepCrossing = false) => {
                 const src = body !== undefined ? body[1] : f
                 return /** @type {const} */ ([k, { ...src, body: rewrite(src.body) }])
             }),
-        exports: m.exports,
+        // Host heap brackets stay on the linked module; goldens omit them
+        // (link/proof.f.js covers heap.enter / note_throw / …).
+        exports: m.exports.filter(k => !k.startsWith('heap.')),
     }
 }
 
@@ -624,7 +626,7 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
-        // `%`, `>>` and `&` of `any` match each `any` once against `number`, for L1's native rows, and call L1 else; of two floats they call the rows alone.
+        // `%`, `>>` and `&` of `any` match each `any` once against `number`, for their numeric paths, and call L1 otherwise.
         assertEq(program('export const f = (a, b) => [a % b, (a >> 1) & b, 7 % 2]'), [
             'const #n0: any.only(number) =',
             '    let #i0.x =',
@@ -640,7 +642,9 @@ export const proof = {
             '            match p1',
             '              number as #2 =>',
             '                let #3 = canon(from_bits(unseal(#2)))',
-            '                let #i2.x = Native.numberRemainder(#1, #3)',
+            '                let #i2.x =',
+            '                    let #remainder.args = { a: #1, b: #3 }',
+            '                    if if eq(float(trunc_sat(int(1, 4294967295), #remainder.args.a)), #remainder.args.a) then eq(float(trunc_sat(int(1, 4294967295), #remainder.args.b)), #remainder.args.b) else false then sub(#remainder.args.a, mul(float(trunc_sat(u(32), div(#remainder.args.a, #remainder.args.b))), #remainder.args.b)) else Native.numberRemainder(#remainder.args.a, #remainder.args.b)',
             '                seal(any.only(number), to_bits(canon(#i2.x)))',
             '              else =>',
             '                l1.remainder(p0, p1)',
@@ -651,7 +655,9 @@ export const proof = {
             '            match p0',
             '              number as #1 =>',
             '                let #2 = canon(from_bits(unseal(#1)))',
-            '                let #i4.x = Native.numberShiftRight(#2, 1.0)',
+            '                let #i4.x =',
+            '                    let #numberShiftRight.args = { a: #2, b: 1.0 }',
+            '                    if if eq(float(trunc_sat(u(31), #numberShiftRight.args.a)), #numberShiftRight.args.a) then eq(float(trunc_sat(u(5), #numberShiftRight.args.b)), #numberShiftRight.args.b) else false then float(shr(trunc_sat(u(31), #numberShiftRight.args.a), trunc_sat(u(5), #numberShiftRight.args.b))) else Native.numberShiftRight(#numberShiftRight.args.a, #numberShiftRight.args.b)',
             '                seal(any.only(number), to_bits(canon(#i4.x)))',
             '              else =>',
             '                l1.shiftRight(p0, self.#n0)',
@@ -661,13 +667,17 @@ export const proof = {
             '            match p1',
             '              number as #6 =>',
             '                let #7 = canon(from_bits(unseal(#6)))',
-            '                let #i7.x = Native.numberAnd(#5, #7)',
+            '                let #i7.x =',
+            '                    let #numberAnd.args = { a: #5, b: #7 }',
+            '                    if if eq(float(trunc_sat(u(31), #numberAnd.args.a)), #numberAnd.args.a) then eq(float(trunc_sat(u(31), #numberAnd.args.b)), #numberAnd.args.b) else false then float(and(trunc_sat(u(31), #numberAnd.args.a), trunc_sat(u(31), #numberAnd.args.b))) else Native.numberAnd(#numberAnd.args.a, #numberAnd.args.b)',
             '                seal(any.only(number), to_bits(canon(#i7.x)))',
             '              else =>',
             '                l1.bitwiseAnd(#3, p1)',
             '          else =>',
             '            l1.bitwiseAnd(#3, p1)',
-            '    let #2 = Native.numberRemainder(7.0, 2.0)',
+            '    let #2 =',
+            '        let #remainder.args = { a: 7.0, b: 2.0 }',
+            '        if if eq(float(trunc_sat(int(1, 4294967295), #remainder.args.a)), #remainder.args.a) then eq(float(trunc_sat(int(1, 4294967295), #remainder.args.b)), #remainder.args.b) else false then sub(#remainder.args.a, mul(float(trunc_sat(u(32), div(#remainder.args.a, #remainder.args.b))), #remainder.args.b)) else Native.numberRemainder(#remainder.args.a, #remainder.args.b)',
             '    match Containers.seal(Containers.push(Containers.push(Containers.push(Containers.begin_array(3), #0), #1), seal(any.only(number), to_bits(canon(#2)))))',
             '      array as array =>',
             '        array',
@@ -896,8 +906,9 @@ export const proof = {
         ].join('\n'))
         assertEq(program('export const f = (a, b) => a !== b || !a'), [
             'fn f(p0: any, p1: any) -> any =',
-            '    let #0 = if l1.strictEquals(p0, p1) then false else true',
-            '    let #i0.b = if #0 then #0 else if l1.toBoolean(p0) then false else true',
+            '    let #i0.b =',
+            '        let #0 = if l1.strictEquals(p0, p1) then false else true',
+            '        if #0 then #0 else if l1.toBoolean(p0) then false else true',
             '    if #i0.b then seal(any.only(boolean), 18442240474082181136) else seal(any.only(boolean), 9218868437227405328)',
             '',
             'fn l1.strictEquals(a: any, b: any) -> bool =',
@@ -1627,8 +1638,8 @@ export const proof = {
         ].join('\n'))
         assertEq(program('export const f = (a, b) => -(a ? 1 : 2) === 4 && !(1 < 2) !== true'), [
             'fn f(p0: any, p1: any) -> any =',
-            '    let #0 = eq(neg(if l1.toBoolean(p0) then 1.0 else 2.0), 4.0)',
             '    let #i0.b =',
+            '        let #0 = eq(neg(if l1.toBoolean(p0) then 1.0 else 2.0), 4.0)',
             '        if #0',
             '        then',
             '            if if lt(1.0, 2.0) then false else true',
@@ -1691,7 +1702,9 @@ export const proof = {
             '        match p1',
             '          number as #1 =>',
             '            let #2 = canon(from_bits(unseal(#1)))',
-            '            let #i1.x = Native.numberShiftRight(#2, 3.0)',
+            '            let #i1.x =',
+            '                let #numberShiftRight.args = { a: #2, b: 3.0 }',
+            '                if if eq(float(trunc_sat(u(31), #numberShiftRight.args.a)), #numberShiftRight.args.a) then eq(float(trunc_sat(u(5), #numberShiftRight.args.b)), #numberShiftRight.args.b) else false then float(shr(trunc_sat(u(31), #numberShiftRight.args.a), trunc_sat(u(5), #numberShiftRight.args.b))) else Native.numberShiftRight(#numberShiftRight.args.a, #numberShiftRight.args.b)',
             '            seal(any.only(number), to_bits(canon(#i1.x)))',
             '          else =>',
             '            l1.shiftRight(p1, self.#n0)',

@@ -259,7 +259,7 @@ before implementation began. The destructuring and text decisions above
 are that session's reading of the direction, open to the owner's review.
 
 **Implemented** as proposed: `fjs/js/static`'s `natives` lists the path,
-the represented interpreter answers it from `fjs/edag/value/entries`, and
+the interpreter answers it from `fjs/edag/host/property`, and
 NaNVM with a closure over `Any::entries` in the runtime value, which the
 `statics` table lists as the built-in itself;
 `nanvm/harness/fixtures/object-entries.mjs` and
@@ -277,7 +277,7 @@ whole object at every entry: O(n²) for n keys. The authored modules write
 `Object.fromEntries` instead — at `35daed16`, 20 non-proof modules read it
 directly, on 30 lines, among them `fjs/rtti/data` (8) and `fjs/rtti/parse`,
 `fjs/types/object` (which destructures it from `Object`),
-`fjs/compiler/parser/grammar`, `fjs/edag/value/object` and `fjs/media/json`
+`fjs/compiler/parser/grammar`, `fjs/edag/host/operations` and `fjs/media/json`
 — and none of them can be renamed `.f.js` while it does. Modules that call
 `fjs/types/object`'s helper or define a `fromEntries` of their own are not
 counted: this name does not block them.
@@ -300,7 +300,7 @@ than destructuring it, since an array pattern iterates and JavaScript's
 answer for `{ 0: 'a', 1: 1 }` is `{ a: 1 }` — so by [DESIGN.md §13](../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution)
 the runtime's `static` section holds it, as it holds `Object.is`'s: the one
 source of what the built-in answers. A backend may answer the node natively
-to avoid the quadratic copy only as a substitution rule keyed on the node,
+as a substitution rule keyed on the node,
 with the naive emission kept and the harness running its fixtures both ways
 — never as a second implementation in the body's place. Its text is the
 NativeFunction text every static in the runtime's `statics` table carries,
@@ -325,13 +325,11 @@ proposed in
 which added it, before implementation began
 ([DESIGN.md §12](../../doc/DESIGN.md#12-preserve-harmless-javascript-conventions)).
 
-**Implemented** as proposed: `fjs/js/static`'s `statics` lists the path,
-and the runtime's `statics` table holds the body, a `while` loop over the
-array that spreads the object built so far with each entry's computed key,
-refusing a value that is not an array and an element that is not an object;
-every executor answers the node from it, NaNVM through the compiled runtime.
-No executor substitutes a native for it yet, so `n` entries cost O(n²)
-there. `nanvm/harness/fixtures/object-from-entries.mjs`,
+**Implemented.** The runtime reads entries in input order. It combines adjacent
+objects by spreading the earlier one first and the later one second. This
+merge is associative and the empty object is its identity. Balancing the merges
+bounds total property copies by O(n log n) for n entries. Rust and the EDAG
+evaluator both use this common body. `nanvm/harness/fixtures/object-from-entries.mjs`,
 `object-from-entries-throws.mjs` and
 `object-from-entries-not-array-throws.mjs` hold the executors to Node.
 

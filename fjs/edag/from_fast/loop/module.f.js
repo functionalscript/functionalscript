@@ -25,9 +25,9 @@ import { after } from '../../../js/ast/unique/module.f.js'
  * function boundaries or into nested loops, which have their own helper owner.
  * Escaping transfers still require completion lowering. An explicit postorder
  * worklist keeps deeply nested statement regions off the host stack.
- * @type {(loop: Loop) => Block}
+ * @type {(loop: Loop, fold?: FastFunction['target']) => Block}
  */
-const aggregateBody = loop => {
+const aggregateBody = (loop, fold) => {
     /** @typedef {{ readonly block: Block; readonly finish: boolean; readonly rest: Work | null }} Work */
     /** @typedef {{ readonly first: Block; readonly tail: Result | null }} Result */
     /** @type {Work | null} */
@@ -63,7 +63,9 @@ const aggregateBody = loop => {
         }
         const exit = block.exit
         blocks = { first: { statements: toArray(statements), exit: (exit[0] === 'break' || exit[0] === 'continue') && exit[1] === loop.target
-            ? [exit[0], exit[1], [['array', exit[2]]]] : exit }, tail: blocks }
+            ? fold === undefined ? [exit[0], exit[1], [['array', exit[2]]]]
+                : ['return', fold, ['array', [exit[0] === 'break', ['array', exit[2]]]]]
+            : exit }, tail: blocks }
     }
     return assertNotNullish(blocks).first
 }
@@ -124,6 +126,7 @@ export const rootLoopOf = fn => {
     const last = body.statements.at(-1)
     if (last === undefined || last[0] !== 'loop') { return null }
     const loop = last[1]
+    if (loop.fold !== undefined) { return null }
     if (loop.parameters.length !== 1 || loop.results.length !== 1 || !namesBinding(exit[2], loop.results[0])) { return null }
     const aliases = invocationAliases(fn, body.statements.slice(0, -1))
     return aliases !== null && aliases[0].some(binding => namesBinding(loop.initial[0], binding)) && !readsEntryParameters(loop, aliases) ? loop : null
@@ -195,6 +198,32 @@ export const aggregateHelper = (loop, next = after({ statements: [['loop', loop]
                 },
             }]],
             exit: ['return', target, ['ref', result]],
+        },
+    }
+}
+
+/**
+ * The normalized loop's iteration and exhaustion share a step function.
+ * The callback supplies the item and whether the loop has exhausted its
+ * input. Owning transfers have already been resolved.
+ * @type {(loop: Loop, state: BindingId) => FastFunction}
+ */
+export const foldStep = (loop, state) => {
+    const target = /** @type {const} */ ({ kind: 'function', index: loop.target.index })
+    const { active, item } = assertNotNullish(loop.fold)
+    const body = aggregateBody(loop, target)
+    return {
+        target,
+        parameters: [active, item, state],
+        rest: null,
+        self: null,
+        captures: freeLoopBindings(loop).map(binding => ({ binding, value: ['ref', binding] })),
+        body: {
+            statements: [
+                ...loop.parameters.map((binding, index) => /** @type {Statement} */ (['define', binding, ['.', ['ref', state], index], 'required'])),
+                ...body.statements,
+            ],
+            exit: body.exit,
         },
     }
 }

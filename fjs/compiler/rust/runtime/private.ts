@@ -5,6 +5,7 @@
  */
 
 import type { Exp } from '../../../edag/types.ts'
+import type { SuppliedValue } from '../types.ts'
 
 /** Required module initialization followed by its namespace/value. */
 export type _Sequenced = {
@@ -33,4 +34,5 @@ export type _BuiltIn = {
 export type _Table = {
     readonly builtIns: readonly _BuiltIn[]
     readonly value: Exp
+    readonly supplied: readonly SuppliedValue[]
 }

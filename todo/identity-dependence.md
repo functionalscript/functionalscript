@@ -248,7 +248,7 @@ a table is joined. None of these fails under sharing.
    by contract (section 4), so the texts of two executors may differ for
    equal content. Whether the check compares content, or the compiler's
    own sharing is made the same by construction, is to decide.
-3. **The interpreters' caches and function groups.** `fjs/edag/memo` and
+3. **The interpreters' caches and function groups.** `fjs/edag/host/memo` and
    `amnesia` cache a node's value per invocation. A miss gives equal
    content, but for a function of a group the rule promises one identity,
    so a miss there may be a wrong answer and not only a cost.

@@ -283,10 +283,21 @@ that two arguments read is cast once, and one that holds no other kind is
 not cast. L0's `same` is cast in the same way.
 
 `%` of two floats is the row `numberRemainder`, since WASM has no
-instruction for it: L1's `numberIndex` tests `n % 1 === 0`, which is
+instruction for it. In linked programs, the numeric path handles two positive
+32-bit unsigned integers in IR: it truncates their quotient, multiplies back,
+and subtracts. Other numeric inputs retain the native row, including signed
+zero and fractional operands. L1's `numberIndex` tests `n % 1 === 0`, which is
 `eq(Native.numberRemainder(n, 1.0), 0.0)`. A module lowered without the
 runtime imports no row, so it refuses `%`, and `%` of integers is refused
 as their division is.
+
+`>>` and `&` of two floats take the IR's own `shr` and `and` where
+JavaScript's `ToInt32` keeps both operands as they are and an operator of
+unsigned integers answers the same: a left operand that is an integer in
+`[0, 2^31 - 1]`, and a right one in `[0, 31]` for `>>` or in
+`[0, 2^31 - 1]` for `&`. A `-0` passes as `0`, whose answer `+0` is
+JavaScript's too. Every other pair, a negative, a fraction, NaN or a larger
+integer, takes the row `numberShiftRight` or `numberAnd`.
 
 ## Constants
 
@@ -357,8 +368,9 @@ constant's name: `f: #c0: g has no signature`.
 
 Where JavaScript has one operator for two types, the operand's type picks
 the IR's: the lowering asks the [checker](../check/module.f.js) for it,
-with `typeOf`, in the scope where the term stands. FAST has no `&&`, `||`
-or `??`: they reach it as conditionals.
+with `typeOf`, in the scope where the term stands. `&&`, `||` and `??` are
+lowered as the conditional each selects with, the left value named once:
+the right operand is an arm, lowered only where it is selected.
 
 `a > b` is `lt(b, a)` and `a >= b` is `le(b, a)`. Where `a` does
 something, it is bound to a local first, so that it is still done before

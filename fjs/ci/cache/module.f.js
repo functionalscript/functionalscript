@@ -33,7 +33,7 @@ import { stringifySorted } from '../../media/json/module.f.js'
 import { join } from '../../path/module.f.js'
 import { stringToU8List } from '../../text/utf8/module.f.js'
 import { u8ListToMaxVecChunksMsb } from '../../types/bit_vec/module.f.js'
-import { actions, bun, deno, images, jobTimeout, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmtime } from '../config/module.f.js'
+import { actions, bun, deno, images, jobTimeout, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime } from '../config/module.f.js'
 import { checks as jobChecks, platform as jobPlatform } from '../smart/module.f.js'
 import { jobs } from '../self/module.f.js'
 import { select } from './inputs/module.f.js'
@@ -42,7 +42,7 @@ import { main as publish } from './publish/module.f.js'
 const digest = computeSync(sha256)
 
 /** All version pins contribute to the cache contract. @type {typeof import('../config/module.f.js')} */
-const pins = { actions, bun, deno, images, jobTimeout, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmtime }
+const pins = { actions, bun, deno, images, jobTimeout, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime }
 
 /** @type {(value: Unknown) => Vec} */
 const contentHash = value => digest(u8ListToMaxVecChunksMsb(stringToU8List(stringifySorted(value))))

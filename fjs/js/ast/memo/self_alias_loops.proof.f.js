@@ -8,7 +8,7 @@
 import { assert, assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
 import { identityAnalysis } from '../../../edag/analysis/module.f.js'
 import { fromFast } from '../../../edag/from_fast/module.f.js'
-import { memo } from '../../../edag/memo/module.f.js'
+import { memo } from '../../../edag/host/memo/module.f.js'
 import { prepareFunction } from '../prepare/module.f.js'
 import { functionStringify } from '../serializer/module.f.js'
 import { _freshSelf, normalizeLazyReturns, normalizeMemo } from './module.f.js'
@@ -81,7 +81,7 @@ const fixture = (kind, mode, capture) => {
     return { target: owner, parameters: [selected], rest: null, self, captures: [], body }
 }
 
-/** @type {(fn: FastFunction, selected: boolean) => import('../../../edag/value/control/types.ts').ValueResult} */
+/** @type {(fn: FastFunction, selected: boolean) => import('../../../edag/host/call/types.ts').ValueResult} */
 const invoke = (fn, selected) => {
     const graph = fromFast({ statements: [], exit: ['yield', [['()', ['function', fn], [selected]]]] })
     return memo(assertOk(identityAnalysis(graph)))({ args: [] })

@@ -6,8 +6,10 @@
  * @import { BindingId, Block, Function as FastFunction, Loop, Value } from '../types.ts'
  */
 
-import { assertEq } from '../../../asserts/module.f.js'
-import { children, exitValues, foldNodes, freeBindings, freeLoopBindings, hasLoopTransfer, someBlock } from './module.f.js'
+import { assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
+import { children, countNodes, exitValues, foldNodes, freeBindings, freeLoopBindings, hasLoopTransfer, mapValues, reads as readsOf, rebuild, someBlock } from './module.f.js'
+import { done, run } from '../task/module.f.js'
+import { error, ok } from '../../../types/result/module.f.js'
 import { generate } from '../../../types/array/module.f.js'
 
 const a = 0
@@ -50,7 +52,57 @@ const reads = foldNodes(
 /** How many nodes the walk meets. */
 const count = foldNodes(/** @type {(n: number) => number} */ (n => n + 1), 0)
 
+/** @type {(exit: Block['exit']) => Block} */
+const ending = exit => ({ statements: [], exit })
+
+/** A block with every kind of value, statement and exit, each reading `id`. @type {(id: BindingId) => Block} */
+const everyKind = id => {
+    /** @type {Value} */
+    const read = ['ref', id]
+    return {
+        statements: [
+            ['define', local, ['+', read, 1], 'required'],
+            ['define', result, fn([{ binding: state, value: read }], nestedReturning(read)), 'lazy'],
+            ['define', innerState, ['block', yielding(read)], 'required'],
+            ['define', innerResult, ['if', read, ending(['throw', read]), yielding(read)], 'required'],
+            ['block', [8], yielding(read)],
+            ['if', [], read, ending(['break', outer, [read]]), ending(['continue', outer, [read]])],
+            ['loop', { target: inner, parameters: [9], initial: [read], results: [10], body: ending(['break', inner, [read]]) }],
+        ],
+        exit: ['loop', { target: inner, parameters: [11], initial: [read], results: [], body: returning(read) }],
+    }
+}
+
+/** @type {<T>(node: T) => import('./types.ts').Rebuilt<T>} */
+const kept = node => done(ok(node))
+
 export const proof = {
+    // A walk that changes nothing answers the block it was given; one that
+    // changes a leaf rebuilds every node above it, a function's body with it.
+    rebuild: () => {
+        const block = everyKind(a)
+        assertEq(assertOk(run(rebuild({ value: kept, statement: kept, block: kept })(block))), block)
+        assertEq(mapValues(value => value)(block), block)
+        assertStructurallySame(mapValues(value => value instanceof Array && value[0] === 'ref' && value[1] === a ? ['ref', b] : value)(block), everyKind(b))
+    },
+    // Each rebuilt statement and block reaches its hook, and the first
+    // refusal is the answer.
+    rebuildHooks: () => {
+        const block = everyKind(a)
+        /** @type {Block} */
+        const empty = { statements: [], exit: ['yield', []] }
+        assertEq(assertOk(run(rebuild({ value: kept, statement: kept, block: () => kept(empty) })(block))), empty)
+        const defined = assertOk(run(rebuild({ value: kept, block: kept, statement: statement => kept(statement[0] === 'define' ? statement : block.statements[0]) })(block)))
+        assertEq(defined.statements.every(statement => statement[0] === 'define'), true)
+        assertEq(assertError(run(rebuild({ value: value => done(value === 1 ? error('one') : ok(value)), statement: kept, block: kept })(block))), 'one')
+    },
+    // Reads are counted where the walk meets them: a capture, not a body.
+    reads: () => {
+        const block = everyKind(a)
+        assertEq(readsOf(a)(block), 14)
+        assertEq(readsOf(b)(block), 0)
+        assertEq(countNodes(node => node === block)(block), 1)
+    },
     transferKindsKeepLoopOwnershipAndFunctionBoundaries: () => {
         assertEq(hasLoopTransfer.length, 2)
         const continued = /** @type {Block} */ ({ statements: [], exit: ['continue', outer, []] })
@@ -157,6 +209,16 @@ export const proof = {
         identities(freeBindings({ statements: [['loop', loop]], exit: ['yield', [['ref', result]]] }), [a, b, c])
         identities(freeLoopBindings(loop), [b, c])
         identities(freeLoopBindings(nested), [c, state])
+    },
+    foldBindings: () => {
+        /** @type {Loop} */
+        const loop = {
+            target: outer, fold: { source: a, active: local, item: innerState },
+            parameters: [state], initial: [['ref', b]], results: [result],
+            body: ending(['break', outer, [['array', [['ref', local], ['ref', innerState], ['ref', state], ['ref', c]]]]]),
+        }
+        identities(freeBindings({ statements: [['loop', loop]], exit: ['yield', [['ref', result]]] }), [a, b, c])
+        identities(freeLoopBindings(loop), [c])
     },
     groupCapturesAreLocalToTheirDeclarations: () => {
         // a binding outside the group

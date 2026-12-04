@@ -6,23 +6,22 @@
  * @import { Block, BindingId, Function as FastFunction, Value } from '../../js/ast/types.ts'
  * @import { Exp, ExpOp } from '../types.ts'
  * @import { Analysis, Node } from '../analysis/types.ts'
- * @import { EdagValue, Values } from '../value/types.ts'
+ * @import { Value as HostValue, Values } from '../host/types.ts'
  * @import { List } from '../../types/list/types.ts'
  */
 
-import { conditional } from '../testlib.f.js'
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { analysis, identityAnalysis } from '../analysis/module.f.js'
 import { fromFast } from '../from_fast/module.f.js'
 import { fromAnalysis, functionFromAnalysis, toFast } from './module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
-import { memo, invoke } from '../memo/module.f.js'
-import { vm } from '../amnesia/module.f.js'
-import { toData } from '../value/to_unknown/module.f.js'
+import { memo, invoke } from '../host/memo/module.f.js'
+import { vm } from '../host/amnesia/module.f.js'
+import { toData } from '../host/module.f.js'
 import { sourceReason } from './source/module.f.js'
-import { call } from '../value/call/module.f.js'
-import { read } from '../value/property/module.f.js'
-import { strictEqual } from '../value/semantics/module.f.js'
+import { call } from '../host/call/module.f.js'
+import { read } from '../host/property/module.f.js'
+import { same } from '../host/semantics/module.f.js'
 import { ok } from '../../types/result/module.f.js'
 import { prepare } from '../../js/ast/prepare/module.f.js'
 import { collisions, declared } from '../../js/ast/unique/module.f.js'
@@ -31,7 +30,7 @@ import { stringify } from '../../js/ast/serializer/module.f.js'
 import { tryFunctionText, tryStringify } from '../../compiler/serializer/module.f.js'
 import { parse } from '../../compiler/source/module.f.js'
 import { _defaultExport, unresolved } from '../../compiler/edag/module.f.js'
-import { generate } from '../../types/array/module.f.js'
+import { generate, isArray } from '../../types/array/module.f.js'
 
 /** Compare semantic graph tables without merging allocation identities. @type {(graph: Exp) => void} */
 const roundTrip = graph => assertStructurallySame(assertOk(analysis(fromFast(assertOk(toFast(graph))))), assertOk(analysis(graph)))
@@ -39,13 +38,13 @@ const roundTrip = graph => assertStructurallySame(assertOk(analysis(fromFast(ass
 /** @param {Exp} graph */
 const run = graph => memo(assertOk(identityAnalysis(graph)))({ args: [] })
 
-/** @type {(fn: EdagValue, args?: Values) => EdagValue} */
-const apply = (fn, args = []) => assertOk(call(ok(fn), args.map(arg => () => ok(arg)), invoke))
+/** @type {(fn: HostValue, args?: Values) => HostValue} */
+const apply = (fn, args = []) => assertOk(call(fn, args, invoke))
 
-/** @type {(value: EdagValue) => Values} */
+/** @type {(value: HostValue) => Values} */
 const elements = value => {
-    assert(value instanceof Array && value[0] === '[]')
-    return value[1]
+    assert(isArray(value))
+    return value
 }
 
 /** Both writers emit FunctionalScript for these groups. Read each module back
@@ -97,11 +96,11 @@ export const proof = {
             const make = assertOk(run(candidate))
             const [first, second] = elements(apply(make, ['outer']))
             const [again, captured, rest] = elements(apply(second, [1, 2]))
-            assert(strictEqual(again, first))
+            assert(same(again, first))
             assertEq(captured, 'outer')
-            assertStructurallySame(rest, ['[]', [1, 2]])
+            assertStructurallySame(rest, [1, 2])
             const [other, arg] = elements(apply(apply(first, ['inner'])))
-            assert(strictEqual(other, second))
+            assert(same(other, second))
             assertEq(arg, 'inner')
             assertEq(assertOk(read(ok(first), 'length')), 1)
             const [, next] = elements(apply(make, ['next']))
@@ -116,8 +115,8 @@ export const proof = {
         for (const candidate of groupRoundTrips(graph)) {
             const selected = assertOk(run(candidate))
             const sibling = apply(selected)
-            assertEq(strictEqual(sibling, selected), false)
-            assert(strictEqual(apply(sibling), selected))
+            assert(!same(sibling, selected))
+            assert(same(apply(sibling), selected))
         }
     },
     selectedGroupEntry: () => {
@@ -155,7 +154,7 @@ export const proof = {
 
         const make = fromFast(block)
         const failing = /** @type {const} */ (['=>', 0, [], ['throw', 'capture demanded']])
-        assertStructurallySame(assertOk(run(['()', make, [failing, false]])), ['[]', [0, 0]])
+        assertStructurallySame(assertOk(run(['()', make, [failing, false]])), [0, 0])
         assertEq(assertError(run(['()', make, [failing, true]])), 'capture demanded')
 
         // Each call of the capture function allocates an array. Both
@@ -169,7 +168,7 @@ export const proof = {
         assertStructurallySame(assertOk(run(['[]', [
             captured, ['===', captured, ['.', right, 1]],
             ['===', ['.', left, 0], second], ['===', ['.', right, 0], first],
-        ]])), ['[]', [['[]', []], true, true, true]])
+        ]])), [[], true, true, true])
     },
     // A named import is its module's computations, then the export it
     // selects. Once those are bound, reading them again does nothing, so the
@@ -227,7 +226,7 @@ export const proof = {
             ['()', ['=>', 0, [], 2], []], ['?.()', ['undefined'], []],
             ['?.', null, ['Number', 1]], ['?.', null, 'x', ['|.', 'y']],
             ['.', ['rest'], 'at', ['|()', [1]]],
-            conditional('&&', true, 2), conditional('||', false, 2), conditional('??', null, 2), ['?:', true, 1, 2],
+            ['&&', true, 2], ['||', false, 2], ['??', null, 2], ['?:', true, 1, 2],
             [',', [['[]', []], 2]], ['throw', 'failure'], ['[]', [['throw', 1]]],
         ]
         for (const graph of graphs) {
@@ -295,7 +294,7 @@ export const proof = {
     },
     regions: () => {
         const shared = /** @type {const} */ (['[]', []])
-        const graph = /** @type {const} */ (['[]', [conditional('&&', true, shared), conditional('||', false, shared)]])
+        const graph = /** @type {const} */ (['[]', [['&&', true, shared], ['||', false, shared]]])
         const fast = assertOk(toFast(graph))
         assert(fast.statements.some(statement => statement[0] === 'define' && statement[3] === 'lazy'))
         roundTrip(graph)
@@ -308,7 +307,7 @@ export const proof = {
         const anchored = /** @type {const} */ (['[]', []])
         const field = /** @type {const} */ (['.', anchored, 'length'])
         roundTrip([',', [anchored, ['?:', true, field, field]]])
-        roundTrip([',', [shared, conditional('&&', false, shared)]])
+        roundTrip([',', [shared, ['&&', false, shared]]])
         roundTrip([',', [shared, 2]])
         const call = /** @type {const} */ (['()', ['=>', 0, [], ['throw', 'failure']], []])
         // Both arms read the call, so the function reads it on every path:
@@ -423,7 +422,7 @@ export const proof = {
     anchorOrder: () => {
         const second = /** @type {const} */ (['[]', [1]])
         const before = /** @type {const} */ (['[]', [2]])
-        const graph = /** @type {Exp} */ ([',', [before, second, ['[]', [conditional('&&', 1, ['[]', [second, second]]), conditional('&&', 2, ['[]', [2]])]]]])
+        const graph = /** @type {Exp} */ ([',', [before, second, ['[]', [['&&', 1, ['[]', [second, second]]], ['&&', 2, ['[]', [2]]]]]]])
         roundTrip(graph)
     },
     sharedOwnersRetainDemandOrder: () => {
@@ -480,7 +479,7 @@ export const proof = {
         for (const selected of [false, true]) {
             const graph = /** @type {Exp} */ ([',', [['[]', [['?:', selected, shared, 1]]], ['[]', [shared, 2]]]])
             roundTrip(graph)
-            assertStructurallySame(assertOk(memo(assertOk(identityAnalysis(fromFast(assertOk(toFast(graph))))))({ args: [] })), ['[]', [['[]', []], 2]])
+            assertStructurallySame(assertOk(memo(assertOk(identityAnalysis(fromFast(assertOk(toFast(graph))))))({ args: [] })), [[], 2])
         }
     },
     sharedOwnersPreserveSelectedIdentity: () => {
@@ -497,7 +496,7 @@ export const proof = {
         const skipped = /** @type {const} */ (['throw', 1])
         const graph = /** @type {Exp} */ (['[]', [['?:', false, skipped, 0], ['?:', false, skipped, 1]]])
         for (const value of [graph, fromFast(assertOk(toFast(graph)))]) {
-            assertStructurallySame(assertOk(memo(assertOk(identityAnalysis(value)))({ args: [] })), ['[]', [0, 1]])
+            assertStructurallySame(assertOk(memo(assertOk(identityAnalysis(value)))({ args: [] })), [0, 1])
         }
     },
     sharedOwnerCapturesRemainInvocationLocal: () => {
@@ -513,7 +512,7 @@ export const proof = {
         ]])
         let restored = graph
         for (let i = 0; i < 4; i += 1) {
-            assertStructurallySame(assertOk(memo(assertOk(identityAnalysis(restored)))({ args: [] })), ['[]', [true, true, true]])
+            assertStructurallySame(assertOk(memo(assertOk(identityAnalysis(restored)))({ args: [] })), [true, true, true])
             restored = fromFast(assertOk(toFast(restored)))
         }
     },

@@ -70,6 +70,8 @@ const op12IdSchema = or('+', '-')
 
 const op3IdSchema = or('?:')
 
+const logicalIdSchema = or('&&', '||', '??')
+
 const constructorIdSchema = or('Array')
 
 /**
@@ -87,6 +89,7 @@ const schemasFor = expression => {
     const op2Id = op2IdSchema
     const op12Id = op12IdSchema
     const op3Id = op3IdSchema
+    const logicalId = logicalIdSchema
     const constructorId = constructorIdSchema
 
     const exps = rttiArray(exp)
@@ -182,14 +185,17 @@ const schemasFor = expression => {
 
     const op3 = /** @type {const} */ ([op3Id, exp, exp, exp])
 
+    const logical = /** @type {const} */ ([logicalId, exp, exp])
+
     const instanceOf = /** @type {const} */ (['instanceof', exp, constructorId])
 
     const inOp = /** @type {const} */ (['in', string, exp])
+    const tryFoldOp = /** @type {const} */ (['tryFold', exp, exp, exp, exp])
 
     return {
         exps, func, groupMember, group, fn, indexedSelf, spread, items, array, args, property, properties, object, numberCast, index, memberPresent,
-        propertyLambda, callNode: call, dot, optionDot, optionCall, comma, op0, op1, op2, op12, op3,
-        instanceOf, inOp, _optionLambda: optionLambdaSchema, optionLambda,
+        propertyLambda, callNode: call, dot, optionDot, optionCall, comma, op0, op1, op2, op12, op3, logical,
+        instanceOf, inOp, tryFoldOp, _optionLambda: optionLambdaSchema, optionLambda,
         _optionPropertyLambda: optionPropertyLambdaSchema, optionPropertyLambda,
     }
 }
@@ -212,12 +218,14 @@ const schemasFor = expression => {
  *  typeof optionCall,
  *  typeof comma,
  *  typeof op3,
+ *  typeof logical,
  *  typeof op12,
  *  typeof op2,
  *  typeof op1,
  *  typeof op0,
  *  typeof instanceOf,
  *  typeof inOp,
+ *  typeof tryFoldOp,
  *  typeof memberPresent,
  *  typeof func,
  *  typeof group,
@@ -239,12 +247,14 @@ export const _exp = () => {
         schemas.optionCall,
         schemas.comma,
         schemas.op3,
+        schemas.logical,
         schemas.op12,
         schemas.op2,
         schemas.op1,
         schemas.op0,
         schemas.instanceOf,
         schemas.inOp,
+        schemas.tryFoldOp,
         schemas.memberPresent,
         schemas.func,
         schemas.group,
@@ -977,9 +987,9 @@ export const op1 = schemas.op1
 // Binary Operations
 
 /**
- * Eager comparison, arithmetic and bitwise operators. Source logical operators
- * are normalized to conditionals before graph construction. `+` and `-` also
- * have unary arities and belong to op12; static functions remain values.
+ * Eager comparison, arithmetic and bitwise operators: both operands are
+ * established. The lazy binary operators are {@link logical}. `+` and `-`
+ * also have unary arities and belong to op12; static functions remain values.
  */
 export const op2Id = op2IdSchema
 
@@ -1036,6 +1046,29 @@ export const op3Id = op3IdSchema
 /** @type {readonly [typeof op3Id, typeof exp, typeof exp, typeof exp]} */
 export const op3 = schemas.op3
 
+// Logical Operations
+
+/**
+ * `&&`, `||` and `??`, short-circuiting exactly as in JS:
+ * `['&&', a, b]` establishes `a`, and is `a`'s value where `ToBoolean(a)` is
+ * `false`, otherwise `b`'s; `||` is `a`'s value where `ToBoolean(a)` is
+ * `true`, otherwise `b`'s; `??` is `b`'s value where `a` is `null` or
+ * `undefined`, otherwise `a`'s. The result is the operand itself, never its
+ * Boolean conversion, so an object or a function keeps its identity and
+ * `-0` stays `-0`.
+ *
+ * The right operand is lazy, positionally as `?:`'s arms are: it is
+ * established only where the left decides nothing, and the same node
+ * reached from an eager position elsewhere still is. That is why the three
+ * are a vocabulary of their own rather than `op2Id` members, which establish
+ * both operands: a consumer that dispatches on the node kinds has to decide
+ * about this one's laziness, rather than remember a list.
+ */
+export const logicalId = logicalIdSchema
+
+/** @type {readonly [typeof logicalId, typeof exp, typeof exp]} */
+export const logical = schemas.logical
+
 // Instance Check
 
 /**
@@ -1080,6 +1113,9 @@ export const instanceOf = schemas.instanceOf
  */
 /** @type {readonly ['in', typeof string, typeof exp]} */
 export const inOp = schemas.inOp
+
+/** @type {readonly ['tryFold', typeof exp, typeof exp, typeof exp, typeof exp]} */
+export const tryFoldOp = schemas.tryFoldOp
 
 // Traversal
 

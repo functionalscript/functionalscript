@@ -407,6 +407,31 @@ export const terms = t => {
     }
 }
 
+/**
+ * What `f` answers of a term and of every term inside it, depth first, in
+ * their order: the one walker of the passes that collect names of a term.
+ *
+ * @template T
+ * @param {(t: Term) => readonly T[]} f
+ * @returns {(t: Term) => readonly T[]}
+ */
+export const collect = f => {
+    /** @type {(t: Term) => readonly T[]} */
+    const go = t => [...f(t), ...terms(t).flatMap(go)]
+    return go
+}
+
+/**
+ * The first name, from `nameAt(k)` on, that `free` admits, and the number
+ * after it: the one search of the passes that make new names.
+ *
+ * @type {(free: (name: string) => boolean, nameAt: (k: number) => string, k: number) => readonly [string, number]}
+ */
+export const freshName = (free, nameAt, k) => {
+    const x = nameAt(k)
+    return free(x) ? [x, k + 1] : freshName(free, nameAt, k + 1)
+}
+
 /** The typed terms that a typed term holds, in their order, as `terms` reads a term. @type {(t: TypedTerm) => readonly Typed[]} */
 export const inside = t => {
     switch (t[0]) {

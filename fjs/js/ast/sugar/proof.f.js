@@ -10,9 +10,9 @@ import { fromFast } from '../../../edag/from_fast/module.f.js'
 import { freeLoopBindings } from '../../../edag/from_fast/control/module.f.js'
 import { foldNodes } from '../control/module.f.js'
 import { analysis } from '../../../edag/analysis/module.f.js'
-import { memo } from '../../../edag/memo/module.f.js'
-import { toData } from '../../../edag/value/to_unknown/module.f.js'
-import { read } from '../../../edag/value/property/module.f.js'
+import { memo } from '../../../edag/host/memo/module.f.js'
+import { toData } from '../../../edag/host/module.f.js'
+import { read } from '../../../edag/host/property/module.f.js'
 import runtimeEdag from '../../runtime/gen.edag.js'
 import { normalize as normalizeModule } from './module.f.js'
 import { collisions, declared } from '../unique/module.f.js'
@@ -34,14 +34,12 @@ const normalize = (resolved, imports) => {
 const graph = source => fromFast(normalize(assertOk(parse('')(source)), []).body)
 
 /** Evaluate represented data through the EDAG interpreter. @param {string} source */
-const result = source => assertOk(toData(assertOk(memo(assertOk(analysis(graph(source))))({ args: [] }))))
+const runtime = /** @type {import('../../../edag/host/types.ts').Object} */ (assertOk(read(memo(assertOk(analysis(/** @type {Exp} */ (runtimeEdag))))({ args: [] }), 'runtime')))
 
-/** Object-rest reconstruction uses the package runtime's existing fromEntries. */
-const objectRestRuntime = assertOk(read(memo(assertOk(analysis(/** @type {Exp} */ (runtimeEdag))))({ args: [] }), 'runtime'))
-assert(objectRestRuntime instanceof Array && objectRestRuntime[0] === '{}')
+const result = (/** @type {string} */ source) => assertOk(toData(assertOk(memo(assertOk(analysis(graph(source))))({ args: [], runtime }))))
 
-/** Evaluate object-rest source with the common runtime, bootstrapped once above. @param {string} source */
-const restResult = source => assertOk(toData(assertOk(memo(assertOk(analysis(graph(source))))({ args: [], runtime: objectRestRuntime }))))
+/** Evaluate object-rest source with the common runtime, bootstrapped once above: reconstruction uses its fromEntries. @param {string} source */
+const restResult = source => assertOk(toData(assertOk(memo(assertOk(analysis(graph(source))))({ args: [], runtime }))))
 
 /** The function directly exported by the source fixture. @type {(source: string) => FastFunction} */
 const fn = source => {
@@ -66,7 +64,7 @@ export const proof = {
         /** @type {readonly string[]} */
         const sources = [
             'export default ([a, b = 1], { c, ...d }) => [a, b, c, d]',
-            'export default (a, b, c) => [a() || b(), a() && c(), a() ?? b()]',
+            'export default (a, b, c) => { const x = a() || b(); const y = a() && c(); const z = a() ?? b(); return [x, y, z] }',
             'export default (a, b) => (c, d) => (e, ...f) => [a, b, c, d, e, f]',
             'export default a => { let x = 0; if (a) { x = 1 } else { x = 3 } for (const i of a) { x = x + i } while (x < 9) { x = x + 1 } return x }',
         ]
@@ -176,7 +174,7 @@ export const proof = {
             'const {a:{...unused}}={a:null};export default 0;',
             'export default (({...unused})=>0)(null);',
             'for(const {...unused} of [undefined]){}export default 0;',
-        ]) { assertError(memo(assertOk(analysis(graph(source))))({ args: [], runtime: objectRestRuntime })) }
+        ]) { assertError(memo(assertOk(analysis(graph(source))))({ args: [], runtime })) }
     },
     objectRestPredicatesCaptureNothingAndRestOnlyNeedsNone: () => {
         const callbacks = foldNodes(
@@ -253,21 +251,27 @@ export const proof = {
         assertEq(normalized.body.statements.filter(statement => statement[0] === 'define' && statement[2] instanceof Array && statement[2][0] === '.' && statement[2][2] === 'a').length, 1)
         assertError(memo(assertOk(analysis(graph('const {a=null.x}={};export default 0;'))))({ args: [] }))
     },
-    forOfSpreadAndCursorUseTheExistingLoopRepresentation: () => {
+    forOfSpreadAndCallbackBindingsAreExplicit: () => {
         const normalized = fn('export default source=>{let sum=0;for(const item of source){if(item<0){break;}sum+=item;if(item===1){continue;}}return sum;};')
         const loop = normalized.body.statements.find(statement => statement[0] === 'loop')
         assert(loop !== undefined && loop[0] === 'loop')
         const entry = normalized.body.statements[Number(normalized.body.statements.indexOf(loop) - 1)]
         assert(entry[0] === 'define' && entry[3] === 'required')
-        assert(entry[2] instanceof Array && entry[2][0] === 'array')
-        const spread = entry[2][1][0]
+        // an array is read as it is, and anything else by a copy of it
+        assert(entry[2] instanceof Array && entry[2][0] === '?:')
+        const [, test, array, copy] = entry[2]
+        assert(test instanceof Array && test[0] === 'instanceof' && test[2] === 'Array')
+        assertStructurallySame(array, test[1])
+        assert(copy instanceof Array && copy[0] === 'array')
+        const spread = copy[1][0]
         assert(spread instanceof Array && spread[0] === '...')
-        assertEq(loop[1].parameters.length, 2)
-        assertEq(loop[1].initial[0], 0)
+        assertStructurallySame(spread[1], test[1])
+        assertEq(loop[1].parameters.length, 1)
+        assertEq(loop[1].fold?.source, entry[1])
         assertEq(loop[1].results.length, 1)
         const guard = loop[1].body.statements[0]
         assert(guard[0] === 'if')
-        assert(guard[2] instanceof Array && guard[2][0] === '<')
+        assertStructurallySame(guard[2], ['ref', loop[1].fold?.active])
         assert(guard[4].exit[0] === 'break')
         assertEq(guard[4].exit[2].length, 1)
         const resumed = guard[3].statements.find(statement => statement[0] === 'if' && statement[4].exit[0] === 'yield')
@@ -292,7 +296,7 @@ export const proof = {
             'for(const item of null){}export default 0;',
             'for(const item of [1]){const failure=null.x;}export default 0;',
             'for(const item of [1]){throw item;}export default 0;',
-        ]) { assertError(memo(assertOk(analysis(graph(source))))({ args: [] })) }
+        ]) { assertError(memo(assertOk(analysis(graph(source))))({ args: [], runtime })) }
     },
     forOfSourceTransfersSkipTheLoopAndFollowingStatements: () => {
         const resolved = assertOk(parse('')('let outer=0;outer=1;export default 0;'))
@@ -305,10 +309,10 @@ export const proof = {
             source: ['block', { statements: [write], exit: ['throw', 7] }],
             body: { statements: [], exit: ['yield', undefined] },
         }]], exit: ['yield', ['.', null, 'unreached']] } }, [])
-        assertError(memo(assertOk(analysis(fromFast(fast.body))))({ args: [] }))
+        assertError(memo(assertOk(analysis(fromFast(fast.body))))({ args: [], runtime }))
         assert(!fast.body.statements.some(statement => statement[0] === 'loop'))
     },
-    forOfWithoutUserStateStillAdvancesAndValidatesItsInput: () => {
+    forOfWithoutUserStateStillRunsAndValidatesItsInput: () => {
         const resolved = assertOk(parse('')('export default 0;'))
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
         const item = 0
@@ -319,15 +323,15 @@ export const proof = {
             }]], exit: ['yield', 7] } }, [])
             const loop = fast.body.statements.find(statement => statement[0] === 'loop')
             assert(loop !== undefined && loop[0] === 'loop')
-            assertEq(loop[1].parameters.length, 1)
+            assertEq(loop[1].parameters.length, 0)
             assertEq(loop[1].results.length, 0)
-            assertEq(assertOk(toData(assertOk(memo(assertOk(analysis(fromFast(fast.body))))({ args: [] })))), 7)
+            assertEq(assertOk(toData(assertOk(memo(assertOk(analysis(fromFast(fast.body))))({ args: [], runtime })))), 7)
         }
         const invalid = normalize({ ...resolved, body: { statements: [['for-of', {
             target, item, events: [], source: null,
             body: { statements: [], exit: ['yield', undefined] },
         }]], exit: ['yield', 7] } }, [])
-        assertError(memo(assertOk(analysis(fromFast(invalid.body))))({ args: [] }))
+        assertError(memo(assertOk(analysis(fromFast(invalid.body))))({ args: [], runtime }))
     },
     forUpdatesRunAtNormalCompletionAndOwningContinues: () => {
         const cases = /** @type {const} */ ([
@@ -381,16 +385,40 @@ export const proof = {
         }
         assertStructurallySame(result('let value=8;value+=value;export default value;'), { default: 16 })
     },
-    compoundLogicalWritesExistOnlyInTheSelectedRegion: () => {
+    // In an expression that writes a source binding, a right operand that
+    // writes nothing is the operator's own; one that writes, or does not
+    // complete normally, is the conditional the operator selects with, the
+    // right operand in its selected arm alone.
+    statefulLogicalOperands: () => {
+        const left = '(()=>{x=[x];return a;})()'
         for (const tag of ['&&', '||', '??']) {
-            const normalized = fn(`export default (value,right)=>{value ${tag}= right;return value;};`)
+            const plain = fn(`export default a=>{let x=[a];return [${left} ${tag} [x],x];};`)
+            assert(!plain.body.statements.some(statement => statement[0] === 'if'), tag)
+            for (const right of ['(()=>{x=[x];return 1;})()', '(()=>{x=[x];throw 1;})()']) {
+                const normalized = fn(`export default a=>{let x=[a];return [${left} ${tag} ${right},x];};`)
+                assert(normalized.body.statements.some(statement => statement[0] === 'if'), [tag, right])
+            }
+        }
+        const f = (/** @type {string} */ right) => `const f=a=>{let x=[a];return [${left}||${right},x];};`
+        assertStructurallySame(result(`${f('[x]')}export default [f(0),f(1)];`), { default: [[[[[0]]], [[0]]], [1, [[1]]]] })
+        assertStructurallySame(result(`${f('(()=>{x=[x];return 2;})()')}export default [f(0),f(1)];`), { default: [[2, [[[0]]]], [1, [[1]]]] })
+        assertStructurallySame(result(`${f('(()=>{x=[x];throw 2;})()')}export default f(1);`), { default: [1, [[1]]] })
+    },
+    compoundLogicalWritesAreTheOperatorOrExistOnlyInTheSelectedRegion: () => {
+        for (const tag of ['&&', '||', '??']) {
+            // a right operand that writes nothing is the operator's own, lazy
+            const plain = fn(`export default (value,right)=>{value ${tag}= right;return value;};`)
+            const [definition] = plain.body.statements
+            assert(definition !== undefined && definition[0] === 'define')
+            assertStructurallySame(definition[2], [tag, ['ref', plain.parameters[0]], ['ref', plain.parameters[1]]])
+            // one that writes a source binding defines it only where it is selected
+            const normalized = fn(`export default (value)=>{let x=0;value ${tag}= (()=>{x=1;return 2;})();return [value,x];};`)
             const branch = normalized.body.statements.find(statement => statement[0] === 'if')
             assert(branch !== undefined && branch[0] === 'if')
             const selected = tag === '||' ? branch[4] : branch[3]
             const skipped = tag === '||' ? branch[3] : branch[4]
-            assertEq(branch[1].length, 2)
-            assertEq(selected.statements.length, 1)
-            assertEq(selected.statements[0][0], 'define')
+            assertEq(branch[1].length, 3)
+            assert(selected.statements.some(statement => statement[0] === 'define'))
             assertEq(skipped.statements.length, 0)
             assert(skipped.exit[0] === 'yield')
             const previous = skipped.exit[1][0]

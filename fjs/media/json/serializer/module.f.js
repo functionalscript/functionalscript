@@ -54,6 +54,9 @@ export const stringSerialize
 /** @type {List<Chunk>} */
 export const nullSerialize = [['null', 'literal']]
 
+/** ECMAScript number text with the sign of zero preserved. @type {(value: number) => string} */
+export const numberText = value => is(value, -0) ? '-0' : String(value)
+
 /**
  * Serializes a number as a JSON number literal.
  *
@@ -71,7 +74,7 @@ export const nullSerialize = [['null', 'literal']]
  * @type {(_: number) => List<Chunk>}
  */
 export const numberSerialize
-    = input => Number.isFinite(input) ? [[is(input, -0) ? '-0' : String(input), 'number']] : nullSerialize
+    = input => Number.isFinite(input) ? [[numberText(input), 'number']] : nullSerialize
 
 /** @type {List<Chunk>} */
 const trueSerialize = [['true', 'literal']]

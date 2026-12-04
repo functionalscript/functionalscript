@@ -7,7 +7,8 @@
 
 import { assert, assertEq, assertError, assertOk, assertNotNullish as assertDefined, assertStructurallySame } from '../../asserts/module.f.js'
 import { analysis } from '../../edag/analysis/module.f.js'
-import { memo } from '../../edag/memo/module.f.js'
+import { memo } from '../../edag/host/memo/module.f.js'
+import { toEdag } from '../../edag/host/module.f.js'
 import { generate, itemTagged, toRust, toRustMarked } from './module.f.js'
 import { toText, untagged } from '../../text/marked/module.f.js'
 import { unmarkedWords, wordsOf } from '../../edag/rust/unmarked/module.f.js'
@@ -17,7 +18,6 @@ import { parse } from '../transpiler/module.f.js'
 import { _rustOf, demo } from './demo.f.js'
 import { examples } from '../examples/module.f.js'
 import { htmlToString } from '../../media/html/module.f.js'
-import { conditional } from '../../edag/testlib.f.js'
 import { toJson } from '../../media/json/module.f.js'
 
 /** The shared examples the Rust output refuses: the two the front end does, and the imports it has no file set for. */
@@ -26,7 +26,9 @@ const refusedByRust = ['An import', 'A named import and a call', 'A module impor
 export const proof = {
     nativeStrings: () => {
         const value = /** @type {const} */ ('x\ud800')
-        const rust = toText(unwrap(toRustMarked(['[]', [value, ['=>', 0, [], value], '']], true)))
+        const graph = /** @type {Exp} */ (['[]', [value, ['=>', 0, [], value], '']])
+        const rust = assertOk(toRust(graph, true))
+        assertEq(rust, toText(assertOk(toRustMarked(graph, true))))
         assertEq(rust.split('utf16(&[120, 55296])').length, 2)
         assert(rust.includes('StaticAny::String(&LITERAL_0)'))
         assert(rust.includes('String::from_static(&LITERAL_0)'))
@@ -51,20 +53,32 @@ export const proof = {
      */
     itemTagged: () => {
         const given = /** @type {Exp} */ (['=>', 1, [], ['arg', 0]])
-        const { lines, uses, bound } = unwrap(itemTagged('runtime', e => e === given ? 'function id() { [native code] }' : undefined, null)(['{}', [[':', 'id', given]]]))
+        const { scope, bound } = unwrap(itemTagged('runtime', e => e === given ? 'function id() { [native code] }' : undefined, null)(['{}', [[':', 'id', given]]]))
         assertEq(bound, 'IStaticFunction')
-        assertEq(lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn runtime<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {\n    Ok([(string_key(\"id\"), A::static_function(|_self, _args| { Ok(_args.argument(0)) }, 1, Array::default(), Some(\"function id() { [native code] }\")).to_any())].to_object().to_any())\n}")
-        assertEq(uses.unstable.join(), 'string_key')
+        assertEq(scope.lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn runtime<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {\n    Ok([(string_key(\"id\"), A::static_function(|_self, _args| { Ok(_args.argument(0)) }, 1, Array::default(), Some(\"function id() { [native code] }\")).to_any())].to_object().to_any())\n}")
+        assertEq(scope.uses.unstable.join(), 'string_key')
         assertEq(unwrap(itemTagged('module', undefined, 'runtime')(1)).bound, 'IVm')
         // a module names its parameter where it reaches a built-in — a
         // static read, a member call — and takes it unnamed otherwise
-        assertEq(unwrap(itemTagged('module', undefined, 'runtime')(1)).lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    Ok(f64_any(0x3ff0000000000000))\n}")
-        assertEq(unwrap(itemTagged('module', undefined, 'runtime')(['Object.is'])).lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IVm>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    static_read(&runtime, \"Object.is\")\n}")
+        assertEq(unwrap(itemTagged('module', undefined, 'runtime')(1)).scope.lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    Ok(f64_any(0x3ff0000000000000))\n}")
+        assertEq(unwrap(itemTagged('module', undefined, 'runtime')(['Object.is'])).scope.lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IVm>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    static_read(&runtime, \"Object.is\")\n}")
+    },
+    suppliedValueIdentity: () => {
+        const first = /** @type {Exp} */ (['=>', 0, [], 7])
+        const other = /** @type {Exp} */ (['=>', 0, [], 7])
+        const value = /** @type {Exp} */ (['[]', [first, first, other]])
+        const result = assertOk(itemTagged('module', undefined, null, false, [[first, 'provided', 'make_value()']])(value))
+        const rust = result.scope.lines.map(untagged).join('\n')
+        assert(rust.includes('let provided: Any<A> = make_value();'))
+        assert(rust.includes('[provided.clone(), provided.clone(), A::static_function('))
+        assert(rust.includes('Some("()=>7")'))
     },
     structuralRefusals: () => {
         for (const length of [-0, -1, 0.5, NaN, Infinity]) {
-            assertEq(assertError(toRust(['=>', length, [], 1])),
-                `no Rust spelling for this module: invalid function length: =>,${length},,1`)
+            const graph = /** @type {Exp} */ (['=>', length, [], 1])
+            const error = `no Rust spelling for this module: invalid function length: =>,${length},,1`
+            assertEq(assertError(toRust(graph)), error)
+            assertEq(assertError(toRustMarked(graph, true)), error)
         }
         /** @type {Exp} */
         const shared = ['[]', []]
@@ -136,7 +150,7 @@ export const proof = {
     /** An interpreted function value compiles without the corpus's helper. */
     undefinedFunctionValue: () => {
         const code = assertOk(analysis(['=>', 0, [], ['undefined']]))
-        const value = assertOk(memo(code)({ args: [] }))
+        const value = toEdag(assertOk(memo(code)({ args: [] })))
         assertEq(assertOk(toRust(value)), "// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::vm::{Any, Array, IStaticFunction, Nullish, ToAny};\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    Ok(A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some(\"()=>undefined\")).to_any())\n}\n")
     },
     /**
@@ -247,9 +261,9 @@ export const proof = {
          * run against `nanvm-lib`.
          */
         lazyOperator: () => {
-            assertStructurallySame(toRust(conditional('&&', false, ['/', 1n, 0n])), ["ok","// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::vm::unstable::bigint_any;\nuse nanvm_lib::vm::{Any, IVm, ToAny};\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    if Any::<A>::to_boolean(&false.to_any()) { bigint_any(1) / bigint_any(0) } else { Ok(false.to_any()) }\n}\n"])
-            assertEq(toRust(conditional('||', true, ['/', 1n, 0n]))[0], 'ok')
-            assertEq(toRust(conditional('??', 1, ['/', 1n, 0n]))[0], 'ok')
+            assertStructurallySame(toRust(['&&', false, ['/', 1n, 0n]]), ["ok","// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::vm::unstable::bigint_any;\nuse nanvm_lib::vm::{Any, IVm, ToAny};\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    Any::logical_and(false.to_any(), || bigint_any(1) / bigint_any(0))\n}\n"])
+            assertEq(toRust(['||', true, ['/', 1n, 0n]])[0], 'ok')
+            assertEq(toRust(['??', 1, ['/', 1n, 0n]])[0], 'ok')
         },
         /**
          * `?:` with a throwing unselected arm becomes a Rust `if`: only
@@ -267,9 +281,9 @@ export const proof = {
         sharedThroughLazyOperand: () => {
             /** @type {Exp} */
             const c = ['[]', []]
-            const result = toRust(['[]', [c, conditional('&&', false, c)]])
+            const result = toRust(['[]', [c, ['&&', false, c]]])
             assertEq(result[0], 'ok')
-            assert(result[1].includes('    let _b0: Any<A> = Array::default().to_any();\n    Ok([_b0.clone(), if Any::<A>::to_boolean(&false.to_any()) { _b0.clone() } else { false.to_any() }].to_array().to_any())'), result)
+            assert(result[1].includes('    let _b0: Any<A> = Array::default().to_any();\n    Ok([_b0.clone(), (Any::logical_and(false.to_any(), || Ok(_b0.clone())))?].to_array().to_any())'), result)
         },
         /**
          * Preparation owns lazy sharing. A value used within one arm binds
@@ -285,14 +299,14 @@ export const proof = {
             assertEq(owned[0], 'ok')
             assert(owned[1].includes('    if Any::<A>::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else {\n        let _b0: Any<A> = (bigint_any(1) / bigint_any(0))?;\n        Ok([_b0.clone(), _b0.clone()].to_array().to_any())\n    }'), owned)
             assertStructurallySame(
-                toRust(['[]', [conditional('&&', true, boom), conditional('&&', false, boom)]]),
-                ["ok","// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::vm::unstable::bigint_any;\nuse nanvm_lib::vm::{Any, IVm, ToAny, ToArray};\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    Ok([if Any::<A>::to_boolean(&true.to_any()) { (bigint_any(1) / bigint_any(0))? } else { true.to_any() }, if Any::<A>::to_boolean(&false.to_any()) { (bigint_any(1) / bigint_any(0))? } else { false.to_any() }].to_array().to_any())\n}\n"])
+                toRust(['[]', [['&&', true, boom], ['&&', false, boom]]]),
+                ["ok","// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::vm::unstable::bigint_any;\nuse nanvm_lib::vm::{Any, IVm, ToAny, ToArray};\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    Ok([(Any::logical_and(true.to_any(), || bigint_any(1) / bigint_any(0)))?, (Any::logical_and(false.to_any(), || bigint_any(1) / bigint_any(0)))?].to_array().to_any())\n}\n"])
             /** @type {Exp} */
             const c = ['[]', [1]]
-            assertEq(toRust(['[]', [conditional('&&', true, c), conditional('&&', false, c)]])[0], "ok")
+            assertEq(toRust(['[]', [['&&', true, c], ['&&', false, c]]])[0], "ok")
             /** @type {Exp} */
             const empty = ['[]', []]
-            assertEq(toRust(['[]', [conditional('&&', true, empty), conditional('&&', false, empty)]])[0], 'ok')
+            assertEq(toRust(['[]', [['&&', true, empty], ['&&', false, empty]]])[0], 'ok')
             assertEq(toRust(['=>', 0, [], ['?:', true, ['rest'], ['rest']]])[0], 'ok')
         },
         /**

@@ -2,15 +2,15 @@
 
 This serializer consumes the prepared model in [`prepare`](../prepare/README.md).
 It chooses JavaScript grouping, lexical names, helper syntax and token marks.
-Source logical operators have already become single-evaluation conditional
-regions. The prepared serializer emits their conditional spelling; it contains
-no logical/nullish tag handling or source-operator recovery.
+Source logical operators reach it as operators, `&&`, `||` and `??`, whose
+right operand is a lazy region; the serializer writes each as itself, by the
+rule below.
 EDAG reachability, shared-value ownership, lazy memo lifetimes, loop slots and
 simultaneous transfers have already been decided by the common passes.
 
-`render` emits marked text and `stringify` removes those same marks. Their
-module, expression and factory forms share one spelling. `renderModule`
-preserves named exports. Both modes can establish literal captures through a
+`stringify` emits plain JavaScript and `render` attaches token kinds for display.
+Their module, expression and factory forms share one emitter and resolve the same
+symbolic names. `stringifyModule` and `renderModule` preserve named exports. Both modes can establish literal captures through a
 capture factory; runtime mode also supports repeated capture values and labels
 general loops and transfers with their exact
 targets. Source mode (`runtime = false`) emits bare `break` and `continue`;
@@ -53,14 +53,36 @@ definition's value rather than the answer. And a module's export or an
 expression's value, which no `return` may leave. A block that throws or
 returns is no value, so a guard that throws is `if(a){throw b;}return c;`.
 
+A logical operator is written as itself, `a||b`, `a&&b`, `a??b`, and its
+right operand where it has statements is a block like any other in a value
+position, a function made and called in place:
+`a||(()=>{const t=b+1;return t*t;})()`. A conditional is written as a
+conditional, `a?a:b` included: the writer recognizes no choice as an operator,
+so each reads back as what it was written from.
+
+`&&` binds tighter than `||`, both bind looser than every other operator and
+tighter than the conditional, and an operator of its own level to the right
+keeps its parentheses, `a||(b||c)`, which is another graph than `a||b||c`.
+`??` stands bare beside neither of the two, as the language requires: an
+operand of `??` is another `??` to its left or binds as `|` does, so
+`(a??b)||c`, `a??(b||c)`, `(a||b)??c`, `a&&(b??c)` keep their parentheses,
+`a??b??c` needs none and `a??(b??c)` keeps its own. A conditional's test and
+its arms take all three as they stand, `a??b?1:2`.
+
 Binding and loop identities determine names; diagnostic indices are not keys.
-The reader gives a function's capture slots the order its text first refers to
-them in. A source function with several captures therefore reads them in place
-where its body's order of first reference is the slot order, and otherwise
-names them in slot order before the body, so parsing the output preserves that
-order where body reads differ. The order is read off the body as it was
-written, once: the text is the writer's own symbols, the same parts `names`
-resolves.
+A function reads a capture by the name it is captured under, where its body
+reads it; no name of the function's own stands between them. The reader gives
+a function's capture slots the order its text first refers to them in, so a
+text read back has its slots in that order, which need not be the order they
+had: which slot holds a capture is no part of what a function is.
+The writer never adds text only so that a graph reads back as it was, so a
+text need not read back to the graph it was written from. The reader numbers
+capture slots by first reference in the text, and the writer places
+definitions where the text needs them, which can put a later capture's first
+reference ahead of an earlier one's: the graph read back then has those slots,
+and the names and order of the captured definitions, the other way round. What
+holds is that the texts settle: the text written from the graph a written text
+reads back to is written the same again.
 Literal captures use factory parameters in capture order. A wide source factory
 receives one private array and establishes its slots in that same order, keeping
 its parameter count within the source limit. A source function retaining self
@@ -71,13 +93,22 @@ Scalar loops retain the source grammar's paired `let` and `while`, including a
 loop whose transition keeps its parameter unchanged. Ordinary prepared memo
 instructions render one lexical memo cell and demand function.
 
+A `for…of` statement is spelled `for(const item of source){…}`: the item
+is a round's own `const`, so a function of the round holds its round's
+item, and the variables are the `let`s declared before the statement. `of`
+is a name to the tokenizer and is marked as one.
+
 A prepared terminal-loop exit uses the same loop syntax and target identities
 as a loop statement. It ends its containing region with the loop itself;
 the renderer adds no normal result, fallback return or synthetic throw.
 
 Syntax scans, ordinary expression rendering and chain continuation rendering
 use explicit immutable work stacks. Final result blocks are flattened into the
-same lexical region, retaining their required definitions and final exit. The
+same lexical region, retaining their required definitions and final exit. A
+lazy operator's operands, and a block that is one value, are rendered on the
+same stack. How often each binding is named is counted once, where the names
+are allocated, so no block is scanned again to decide an operator. The
 proofs exercise 20,000-node unary, binary, property and result-block trees,
-including result blocks with required definitions. This is a prepared-model
+including result blocks with required definitions, chains of 20,000 lazy
+operators and nests of them 20,000 deep, on definitions and on names. This is a prepared-model
 depth guarantee; it does not expand the separate raw graph admission domain.

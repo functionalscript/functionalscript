@@ -163,15 +163,14 @@
 import { assertNotNullish } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../types/result/module.f.js'
-import { ARRAY, BIGINT, BOOLEAN, FUNCTION, NULL, NUMBER, OBJECT, STRING, UNDEFINED } from '../../wasm/runtime/l0/module.f.js'
 import { typeOf } from '../check/module.f.js'
-import { any, array, builder, func, kinds, l0, lengths, object, string } from '../l0/module.f.js'
+import { any, array, builder, func, kinds, l0, object, string } from '../l0/module.f.js'
 import {
-    add, bool, call, cast, codeOf, constant, div, eq, equal, exact, f64, f64c, false_, field, float, fn, get, if_, le, let_, lit, loop, lt,
+    add, bool, call, cast, codeOf, collect, constant, div, eq, equal, exact, f64, f64c, false_, field, float, fn, get, if_, le, let_, lit, loop, lt,
     make, match, mul, n, ne, neg, next, not, only, product, return_, signature, sub, terms, throw_, trap, true_, u,
 } from '../module.f.js'
 import { native } from '../native/module.f.js'
-import { asAny, boolean, floats, inOrder, isAny, isFloat, nativeRow, numbered, numberPath, numberRow, numeric, primitive } from './numbers/module.f.js'
+import { andRow, asAny, boolean, floats, inOrder, isAny, isFloat, numbered, numberPath, numberRow, numeric, primitive, remainderRow, shiftRightRow } from './numbers/module.f.js'
 import { records } from '../records/module.f.js'
 import { inline as inlineHinted } from '../inline/module.f.js'
 import { literals } from './literals/module.f.js'
@@ -181,6 +180,8 @@ import { arrayBuilt, objectBuilt } from './spread/module.f.js'
 import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standIn, standsFor, values } from './scope/module.f.js'
 import { link, linkAny, linkCrossing, linkHeap, linkString, linkedName, uses } from './link/module.f.js'
 import { show } from '../print/module.f.js'
+import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
+import { logicalChoice } from '../../js/ast/module.f.js'
 import { checkedWithHeap, withHeap as anyWithHeap } from '../runtime/any/module.f.js'
 import { counted as countedHeap, module as releaseHeap } from '../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../runtime/string/heap.f.js'
@@ -366,9 +367,6 @@ const isTransfer = t => {
     while (x[0] === 'let') { x = x[3] }
     return x[0] === 'br' || x[0] === 'trap'
 }
-
-/** A term's local name, or `fallback` where it is no `get`. @type {(t: Term, fallback: string) => string} */
-const localOf = (t, fallback) => t[0] === 'get' ? t[1] : fallback
 
 /** @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, c: Value, a: Block, b: Block, tail: _Tail) => Result<Term, string>} */
 const choice = (lowerValue, lowerBlock, scope, c, a, b, tail) => {
@@ -642,136 +640,6 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
 const local = scope => v => {
     const m = v instanceof Array && v[0] === 'ref' ? meaning(scope, v[1]) : null
     return m === null ? error('a capture that is no binding of the function is not in this slice') : ok(m)
-}
-
-// the L0 view
-
-/** The L0 view's tags of the kinds of `any`, which JavaScript reads as numbers. @type {readonly (readonly [string, number])[]} */
-const tags = [
-    ['UNDEFINED', UNDEFINED], ['NULL', NULL], ['BOOLEAN', BOOLEAN], ['NUMBER', NUMBER], ['STRING', STRING],
-    ['BIGINT', BIGINT], ['ARRAY', ARRAY], ['OBJECT', OBJECT], ['FUNCTION', FUNCTION],
-]
-
-/**
- * `length(x)`: an arm for each module of L0 whose `length` takes some of
- * `x`'s kinds, naming `x` at those kinds, and a trap for the kinds that no
- * `length` takes, or a call of the one module that takes them all.
- * JavaScript reads a length as a number.
- *
- * @type {(x: Term, held: readonly string[], base: string) => Term}
- */
-const lengthOf = (x, held, base) => {
-    const named = lengths.flatMap(([, , ks]) => ks)
-    const parts = lengths.map(([module, , ks]) => /** @type {const} */ ([module, ks.filter(k => held.includes(k))])).filter(([, ks]) => ks.length > 0)
-    const others = held.filter(k => !named.includes(k))
-    if (parts.length === 1 && others.length === 0) { return float(call(parts[0][0], 'length', [x])) }
-    /** @type {readonly (readonly [readonly string[], string | null, Term])[]} */
-    const arms = [
-        ...parts.map(([module, ks]) => {
-            const binder = `${base}.${module.toLowerCase()}`
-            return /** @type {const} */ ([ks, binder, call(module, 'length', [get(binder)])])
-        }),
-        [others, null, trap('no length')],
-    ]
-    return float(match(x, arms.filter(([vs]) => vs.length > 0)))
-}
-
-/** The functions of the L0 view that the lowering reads, beside its tags, each with how many arguments it takes. @type {readonly (readonly [string, number])[]} */
-const viewFunctions = [
-    ['kind', 1], ['asBoolean', 1], ['asNumber', 1], ['asString', 1], ['asArray', 1], ['asObject', 1], ['asFunction', 1],
-    ['length', 1], ['unit', 2], ['same', 2], ['text', 1],
-    ['fromUnit', 1], ['concat', 2], ['substring', 3], ['item', 2], ['find', 2], ['join', 2],
-    ['buildArray', 4], ['buildObject', 5],
-]
-
-/** The parameters of a function of an interface of L0. @type {(module: string, name: string) => readonly Param[]} */
-const paramsOf = (module, name) => {
-    const [, i] = assertNotNullish(l0.find(([k]) => k === module))
-    return assertNotNullish(i.functions.find(([k]) => k === name))[1].params
-}
-
-/**
- * `fromUnit(c)`: the string of the UTF-16 unit that the float `c` holds
- * exactly, which traps (`'inexact'`) where it holds none. JavaScript reads
- * a unit as a number.
- *
- * @type {(scope: _Scope, c: Term) => Result<Term, string>}
- */
-const fromUnitTerm = (scope, c) => {
-    const t = typeOf(scope.ir)(c)
-    if (t[0] === 'error') { return t }
-    return !isFloat(t[1]) ? refuse(scope)(`fromUnit of ${show(t[1])} is not in this slice`)
-        : ok(exact(u(16), c, `${localOf(c, 'fromUnit')}.unit`, k => call('String', 'from_unit', [k])))
-}
-
-/**
- * A function of the L0 view of terms, the first a value of `any`: `kind`, a
- * cast, `length`, `unit`, `substring` or `item`. A cast of a value that
- * holds no other kind is the value, and one of a value that never holds the
- * kind is refused, since it would always trap. A name for the operand of an
- * arm that the call makes is the operand's, or the function's, and the
- * kinds there: `v.number`. An index is a float that must hold an integer
- * exactly, named for the operand and its role: `s.index`, `s.start`.
- *
- * @type {(scope: _Scope, name: string, args: readonly Term[]) => Result<Term, string>}
- */
-const viewTerm = (scope, name, args) => {
-    const no = refuse(scope)
-    const types = okList(args.map(x => typeOf(scope.ir)(x)))
-    if (types[0] === 'error') { return types }
-    const [x, i, j] = args
-    const [type, at, to] = types[1]
-    if (type[0] !== 'sealed') { return no(`${name} of ${show(type)} is not in this slice`) }
-    const held = type[3] ?? kinds
-    const takes = name === 'unit' || name === 'substring' ? 'string' : casts.find(([k]) => k === name)?.[1]
-    if (takes !== undefined && !held.includes(takes)) { return no(`${name} of ${show(type)}: ${name} takes ${takes === 'array' ? 'an' : 'a'} ${takes}`) }
-    const base = x[0] === 'get' ? x[1] : name
-    /** `x` at `kind` in `body`: itself where it holds no other kind, else a cast. @type {(kind: string, body: (y: Term) => Term) => Term} */
-    const as = (kind, body) => held.every(k => k === kind) ? body(x) : cast(only(any, kind), x, `${base}.${kind}`, body)
-    switch (name) {
-        case 'kind': { return ok(float(call('Any', 'kind', [x]))) }
-        case 'asBoolean': { return ok(as('boolean', y => call('Any', 'to_bool', [y]))) }
-        case 'asNumber': { return ok(as('number', y => call('Any', 'to_f64', [y]))) }
-        case 'asString': { return ok(as('string', y => y)) }
-        case 'asArray': { return ok(as('array', y => y)) }
-        case 'asObject': { return ok(as('object', y => y)) }
-        case 'asFunction': { return ok(as('function', y => y)) }
-        case 'length': {
-            return lengths.some(([, , ks]) => ks.some(k => held.includes(k))) ? ok(lengthOf(x, held, base))
-                : no(`length of ${show(type)}: none of its kinds has a length`)
-        }
-        case 'text': { return ok(as('function', y => call('Functions', 'text', [y]))) }
-        case 'substring': {
-            if (!isFloat(at) || !isFloat(to)) { return no(`substring from ${show(at)} to ${show(to)} is not in this slice`) }
-            // JavaScript reads the string, then the end, then the start
-            return ok(as('string', y => exact(u(31), j, `${base}.end`, e => exact(u(31), i, `${base}.start`, b => call('String', 'substring', [y, b, e])))))
-        }
-        case 'item': {
-            const ks = held.filter(k => k === 'array' || k === 'object')
-            if (ks.length === 0) { return no(`item of ${show(type)}: item takes an array or an object`) }
-            if (!isFloat(at)) { return no(`item at ${show(at)} is not in this slice`) }
-            /** @type {(y: Term) => Term} */
-            const read = y => exact(u(31), i, `${base}.index`, k => call('Containers', 'item', [y, k]))
-            return ok(ks.length === held.length ? read(x) : cast(only(any, ...ks), x, `${base}.${ks.length === 1 ? ks[0] : 'item'}`, read))
-        }
-        case 'find': {
-            if (!held.includes('object')) { return no(`find of ${show(type)}: find takes an object`) }
-            if (at[0] !== 'sealed' || !(at[3] ?? kinds).includes('string')) { return no(`find of a key of ${show(at)}: find takes a string`) }
-            // JavaScript reads the index as a number.
-            return ok(float(as('object', y => {
-                const keyName = `${localOf(i, 'find')}.string`
-                const key = (at[3] ?? kinds).every(k => k === 'string') ? i
-                    : cast(only(any, 'string'), i, keyName, get(keyName))
-                return call('Containers', 'find', [y, key])
-            })))
-        }
-        default: {
-            // JavaScript reads an index and a unit as numbers: the index must hold an integer exactly.
-            if (!isFloat(at)) { return no(`unit at ${show(at)} is not in this slice`) }
-            const index = `${i[0] === 'get' ? i[1] : 'unit'}.index`
-            return ok(float(as('string', y => exact(u(31), i, index, k => call('String', 'unit', [y, k])))))
-        }
-    }
 }
 
 /** Whether a value is a function literal. @type {(v: Value) => v is readonly ['function', FastFunction]} */
@@ -1674,6 +1542,10 @@ const value = (scope, v) => {
             const [left, right] = aligned(scope, parts[1][1], parts[1][2])
             return ok(if_(condition(scope, parts[1][0]), left, right))
         }
+        // `&&`, `||` and `??` as the conditional each selects with, the left
+        // value named by a stand-in: the right operand is an arm, lowered
+        // only where it is selected
+        case '&&': case '||': case '??': { return value(scope, ['block', logicalChoice(v[0], v[1], v[2], standIn(scope))]) }
         case '()': { return callTerm(value, scope, v[1], v[2]) }
         case '-': {
             /** @type {(t: Type, x: Term) => Term | null} */
@@ -1725,9 +1597,9 @@ const value = (scope, v) => {
         }
         case '*': { return viaL1(value, scope, 'multiply', numeric, [v[1], v[2]], inOrder(mul)) ?? binary(value, scope, mul, v[1], v[2]) }
         case '/': { return viaL1(value, scope, 'divide', numeric, [v[1], v[2]], inOrder(div)) ?? binary(value, scope, div, v[1], v[2]) }
-        case '%': { return viaL1(value, scope, 'remainder', floats, [v[1], v[2]], nativeRow('numberRemainder')) ?? rowOf(value, '%', 'numberRemainder', scope, [v[1], v[2]]) }
-        case '>>': { return viaL1(value, scope, 'shiftRight', floats, [v[1], v[2]], nativeRow('numberShiftRight')) ?? rowOf(value, '>>', 'numberShiftRight', scope, [v[1], v[2]]) }
-        case '&': { return viaL1(value, scope, 'bitwiseAnd', floats, [v[1], v[2]], nativeRow('numberAnd')) ?? rowOf(value, '&', 'numberAnd', scope, [v[1], v[2]]) }
+        case '%': { return viaL1(value, scope, 'remainder', floats, [v[1], v[2]], remainderRow) ?? rowOf(value, '%', 'numberRemainder', scope, [v[1], v[2]]) }
+        case '>>': { return viaL1(value, scope, 'shiftRight', floats, [v[1], v[2]], shiftRightRow) ?? rowOf(value, '>>', 'numberShiftRight', scope, [v[1], v[2]]) }
+        case '&': { return viaL1(value, scope, 'bitwiseAnd', floats, [v[1], v[2]], andRow) ?? rowOf(value, '&', 'numberAnd', scope, [v[1], v[2]]) }
         case 'object': { return objectLiteral(value, scope, v[1]) }
         case 'array': { return arrayOf(value, scope, v[1]) }
         case '?.': {
@@ -1910,7 +1782,7 @@ const lowerConstant = ({ functions, imports, constants, closureOf }, capture, im
 }
 
 /** The module's own constants that a term reads. @type {(t: Term) => readonly string[]} */
-const reads = t => t[0] === 'constant' ? (t[1] === 'self' ? [t[2]] : []) : terms(t).flatMap(reads)
+const reads = collect(t => t[0] === 'constant' && t[1] === 'self' ? [t[2]] : [])
 
 /** The types of the constants that the lowering made. @type {(done: readonly _Lowered[]) => _Context['constants']} */
 const typesOf = done => done.flatMap(([, r]) => r[0] === 'ok' ? [/** @type {const} */ ([r[1][0], r[1][1].type])] : [])

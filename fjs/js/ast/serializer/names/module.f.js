@@ -36,38 +36,45 @@ export const _binding = reference => _name(`!${reference.slice(1, -1)}`)
 /** A reference to fixed parameter `k` of the function at `path`. @type {(path: string, k: number) => string} */
 export const _arg = (path, k) => _name(`${path}/arg${k}`)
 
-/**
- * Resolve symbolic chunks, preserving chunk boundaries. Forward references
- * are supported by allocating all declarations before replacing references.
- * Every call owns its counter; no renderer carries mutable allocation state.
- *
- * A chunk's kind is kept: a symbol inside a marked chunk is resolved in its
- * text.
- *
- * @type {(chunks: readonly Chunk[], reserved?: readonly string[], external?: readonly string[]) => readonly Chunk[]}
- */
-export const _resolve = (chunks, reserved = [], external = []) => {
+/** Symbolic declarations in a text split at its NUL delimiters, in source order. @type {(parts: readonly string[]) => readonly string[]} */
+const declared = parts => parts.filter((part, i) => i % 2 === 1 && part.startsWith('!')).map(part => part.slice(1))
+
+/** Assign all names before replacing any reference, including a forward reference.
+ * @type {(declarations: readonly string[], reserved: readonly string[], external: readonly string[]) => (parts: readonly string[]) => string} */
+const resolver = (declarations, reserved, external) => {
     const reservedNames = fromValues(reserved)
     const keys = values(fromValues([
         ...external.map(reference => reference.slice(1, -1)),
-        ...chunks.flatMap(chunk => chunkText(chunk).split('\u0000').filter((part, i) => i % 2 === 1 && part.startsWith('!')).map(part => part.slice(1))),
+        ...declarations,
     ]))
     // At most size(reservedNames) candidates can be occupied. Generate enough
     // numbers once, without recursion or copying an accumulated prefix.
     const available = generate(keys.length + size(reservedNames), n => n)
         .filter(n => !has(`$${n}`)(reservedNames))
     const numbers = fromEntries(keys.map((key, i) => /** @type {const} */ ([key, available[Number(i)]])))
-    /** @type {(text: string) => string} */
-    const resolveText = text => text.split('\u0000').map((part, i) => {
+    return parts => parts.map((part, i) => {
         if (i % 2 === 0) { return part }
         const key = part.startsWith('!') ? part.slice(1) : part
         return `$${assertNotNullish(mapGet(numbers, key), ['undeclared serializer binding', key])}`
     }).join('')
-    /** @type {(chunk: Chunk) => Chunk} */
-    const resolveChunk = chunk => {
-        if (typeof chunk === 'string') { return resolveText(chunk) }
-        const [text, kind] = chunk
-        return kind === undefined ? [resolveText(text)] : [resolveText(text), kind]
-    }
-    return chunks.map(resolveChunk)
+}
+
+/** Resolve the symbolic names of a whole document, splitting it only once.
+ * @type {(text: string, reserved?: readonly string[], external?: readonly string[]) => string} */
+export const _resolveText = (text, reserved = [], external = []) => {
+    const parts = text.split('\u0000')
+    return resolver(declared(parts), reserved, external)(parts)
+}
+
+/** Resolve a chunked document while retaining its boundaries and token kinds.
+ * @type {(chunks: readonly Chunk[], reserved?: readonly string[], external?: readonly string[]) => readonly Chunk[]} */
+export const _resolve = (chunks, reserved = [], external = []) => {
+    const parts = chunks.map(chunk => chunkText(chunk).split('\u0000'))
+    const resolve = resolver(parts.flatMap(declared), reserved, external)
+    return chunks.map((chunk, i) => {
+        const text = resolve(parts[Number(i)])
+        if (typeof chunk === 'string') { return text }
+        const kind = chunk[1]
+        return kind === undefined ? [text] : [text, kind]
+    })
 }

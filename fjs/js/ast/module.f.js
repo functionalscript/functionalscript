@@ -5,12 +5,14 @@
  *
  * @module
  *
- * @import { Binding, BindingId, BindingEvent, BindingScope, Entry, FunctionTarget, Item, Key, Operator, Step } from './types.ts'
+ * @import { Binding, BindingId, BindingEvent, BindingScope, Block, Entry, FunctionTarget, Item, Key, Operator, Step, Value } from './types.ts'
+ * @import { LogicalId } from '../../edag/types.ts'
  * @import { List, Result as ListResult } from '../../types/list/types.ts'
  * @import { PersistentMap } from '../../types/map/types.ts'
  */
 
 import { concat, next, reverse } from '../../types/list/module.f.js'
+import { identity } from '../../types/function/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { empty as noPositions, mapGet, mapSet } from '../../types/map/module.f.js'
 import { fromValues, values as setValues } from '../../types/set/module.f.js'
@@ -173,6 +175,7 @@ export const mapOperator = map => operator => {
         }
         case 'instanceof': { return ['instanceof', map(operator[1], 0), operator[2]] }
         case 'in': { return ['in', operator[1], map(operator[2], 0)] }
+        case 'tryFold': { return ['tryFold', map(operator[1], 0), map(operator[2], 1), map(operator[3], 2), map(operator[4], 3)] }
         case '?:': { return ['?:', map(operator[1], 0), map(operator[2], 1), map(operator[3], 2)] }
         case '+':
         case '-': { return operator.length === 2 ? [operator[0], map(operator[1], 0)] : [operator[0], map(operator[1], 0), map(operator[2], 1)] }
@@ -183,6 +186,9 @@ export const mapOperator = map => operator => {
         case 'BigInt':
         case 'Number':
         case 'String': { return [operator[0], map(operator[1], 0)] }
+        case '&&':
+        case '||':
+        case '??': { return [operator[0], map(operator[1], 0), map(operator[2], 1)] }
         default: { return [operator[0], map(operator[1], 0), map(operator[2], 1)] }
     }
 }
@@ -234,6 +240,7 @@ export const operatorOperands = operator => {
         case '?.()': { return [operator[1], ...operator[2].map(operand), ...(operator.length === 4 ? continuation(operator[3]) : [])] }
         case 'instanceof': { return [operator[1]] }
         case 'in': { return [operator[2]] }
+        case 'tryFold': { return [operator[1], operator[2], operator[3], operator[4]] }
         case '?:': { return [operator[1], operator[2], operator[3]] }
         case '+':
         case '-': { return operator.length === 2 ? [operator[1]] : [operator[1], operator[2]] }
@@ -259,7 +266,7 @@ export const operatorOperands = operator => {
  * @returns {number}
  */
 export const unskipped = operator => {
-    if (operator[0] === '?:' || operator[0] === '?.' || operator[0] === '?.()') { return 1 }
+    if (operator[0] === '?:' || operator[0] === '&&' || operator[0] === '||' || operator[0] === '??' || operator[0] === '?.' || operator[0] === '?.()') { return 1 }
     if (operator[0] !== '.' || operator.length === 3) { return operatorOperands(operator).length }
     let count = 1 + keyOperands(operator[2]).length
     /** @type {Step<T> | undefined} */
@@ -270,3 +277,43 @@ export const unskipped = operator => {
     }
     return count
 }
+
+/** A nullish test of an established value; `undefined` is the primitive, whatever a source name shadows. @type {(read: Value) => Value} */
+export const nullishTest = read => ['?:', ['===', read, null], true, ['===', read, undefined]]
+
+/** @type {(value: Value) => Block} */
+const yielded = value => ({ statements: [], exit: ['yield', [value]] })
+
+/**
+ * A logical operator as the block of the conditional it selects with, its
+ * left value named `id`: `&&` takes the right operand where that value is
+ * truthy, `||` where it is not, and `??` where it is nullish; the other arm
+ * is the left value itself. For a pass that has to give the right operand a
+ * region of its own, where the operator has only an operand.
+ *
+ * @type {(tag: LogicalId, left: Value, right: Value, id: BindingId) => Block}
+ */
+export const logicalChoice = (tag, left, right, id) => {
+    /** @type {Value} */
+    const read = ['ref', id]
+    return { statements: [['define', id, left, 'required']],
+        exit: ['yield', [['if', tag === '??' ? nullishTest(read) : read, yielded(tag === '||' ? read : right), yielded(tag === '||' ? right : read)]]] }
+}
+
+/**
+ * Shared spelling of the internal fold. The parser recognizes this exact
+ * function and the marked printer tags its keywords and array indices.
+ * @type {(keyword: (word: string) => string, number: (index: string) => string) => string}
+ */
+export const tryFoldSourceWith = (keyword, number) => [
+    '(step,complete,source,initial)=>{',
+    `${keyword('let')} state=initial;`,
+    `${keyword('for')}(${keyword('const')} item of (source ${keyword('instanceof')} Array?source:[...source])){`,
+    `${keyword('const')} iteration=step(item,state);`,
+    `${keyword('if')}(iteration[${number('0')}]){${keyword('return')} iteration[${number('1')}];}`,
+    `state=iteration[${number('1')}];`,
+    `}${keyword('return')} complete(state);}`,
+].join('')
+
+/** JavaScript template recognized by the parser. */
+export const tryFoldSource = tryFoldSourceWith(identity, identity)

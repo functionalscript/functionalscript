@@ -12,7 +12,7 @@ VM, before the program does anything.
 
 Most of those values do not depend on a function's arguments. With the
 modules evaluated at compile time
-([host values](../../../fjs/edag/todo/host-values.md) names that evaluation),
+([host values](../../../fjs/edag/host/README.md) names that evaluation),
 a module's whole value is known when its Rust is written.
 
 One measurement, of an experiment and not of a commit: the compiler
@@ -164,7 +164,7 @@ and the same data is a data segment in WebAssembly.
 
 ### Related
 
-- [Host values](../../../fjs/edag/todo/host-values.md) — what an evaluated
+- [Host values](../../../fjs/edag/host/README.md) — what an evaluated
   module's value is, which is what would be written.
 - [Reduce `Rc` clones](./087-reduce-rc-clone.md).
 - [Allocation-free calls](./allocation-free-calls.md) — what still

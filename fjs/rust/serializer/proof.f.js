@@ -10,7 +10,7 @@ import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f
 import { unwrap } from '../../types/result/module.f.js'
 import { fromTagged, toText, untagged } from '../../text/marked/module.f.js'
 import { unmarkedWords } from '../../edag/rust/unmarked/module.f.js'
-import { bindingTagged, braced, op1Rust, scope, scopeTagged, useLines, useLinesTagged, valueTagged } from './module.f.js'
+import { bindingTagged, braced, op1Rust, plainPrinter, scope, scopeTagged, useLines, useLinesTagged, valueTagged } from './module.f.js'
 import { generate } from '../../types/array/module.f.js'
 import { toJson } from '../../media/json/module.f.js'
 
@@ -39,12 +39,29 @@ const captureReader = (values, first = 0x100) => {
 }
 
 /** @type {(statements: Block['statements'], end: Value) => string} */
-const print = (statements, end) => unwrap(scopeTagged({ statements, exit: ['yield', [end]] }, options, [], true)).lines.map(untagged).join('\n')
+const print = (statements, end) => {
+    /** @type {Block} */
+    const body = { statements, exit: ['yield', [end]] }
+    const plain = unwrap(scope(body, options, [], true))
+    const tagged = unwrap(scopeTagged(body, options, [], true))
+    assertStructurallySame(plain.lines, tagged.lines.map(untagged))
+    assertStructurallySame(plain.uses, tagged.uses)
+    return plain.lines.join('\n')
+}
 
 /** Whether code outside the literal descriptors spells a string literal. @type {(lines: readonly string[]) => boolean} */
 const quoted = lines => lines.filter(line => !line.startsWith('static LITERAL_')).join('').includes('\"')
 
 export const proof = {
+    plainFragments: () => {
+        /** @type {Value} */
+        const v = ['array', ['\u0001\u0002', '\ud800', 2n ** 64n, true, 1, ['ref', x]]]
+        const external = /** @type {const} */ ([{ binding: x, text: 'supplied()' }])
+        const [text, uses] = unwrap(valueTagged(v, options, external, true))
+        assertStructurallySame(unwrap(plainPrinter.value(v, options, external, true)), [untagged(text), uses])
+        const [decl, imports] = unwrap(bindingTagged('value', v, options, external))
+        assertStructurallySame(unwrap(plainPrinter.binding('value', v, options, external)), [untagged(decl), imports])
+    },
     groupedClosures: () => {
         const group = [x, y]
         /** @type {(peer: BindingId) => Value} */
@@ -114,7 +131,7 @@ export const proof = {
         const arrow = v => ['function', { ...fn, body: yielding([v]) }]
         /** @type {readonly Value[]} */
         const reads = [
-            ['Object.is'], ['structEq'], ['Boolean', 1], ['in', 'x', 1], ['memberPresent', 1, 'x'],
+            ['Object.is'], ['structEq'], ['Boolean', 1], ['in', 'x', 1], ['memberPresent', 1, 'x'], ['tryFold', 0, 1, 2, 3],
             ['.', 1, 'a', ['|.', 'b', ['|()', []]]],
         ]
         for (const value of reads) {
@@ -194,7 +211,7 @@ export const proof = {
         const values = [
             ['.', ['object', []], 'a', ['|.', 'b']],
             ['?.', ['object', []], '\ud800'], ['memberPresent', ['object', []], 'a'],
-            ['Boolean', 1], ['in', 'b', ['object', []]], ['slice'], ['refMap'], ['structEq'], ['Object.is'],
+            ['Boolean', 1], ['tryFold', 0, 1, 2, 3], ['in', 'b', ['object', []]], ['slice'], ['refMap'], ['structEq'], ['Object.is'],
         ]
         const printed = unwrap(scopeTagged(yielding([['array', values]]), options, [], true))
         assert(printed.uses.unstable.includes('static_read_keys'))
@@ -315,7 +332,7 @@ export const proof = {
             ['+', 1, 2], ['-', 1, 2], ['*', 1, 2], ['/', 1, 2], ['%', 1, 2], ['**', 1, 2],
             ['&', 1, 2], ['|', 1, 2], ['^', 1, 2], ['<<', 1, 2], ['>>', 1, 2], ['>>>', 1, 2],
             ['===', 1, 2], ['!==', 1, 2], ['<', 1, 2], ['<=', 1, 2], ['>', 1, 2], ['>=', 1, 2],
-            ['?:', true, 1, 2],
+            ['?:', true, 1, 2], ['&&', true, 1], ['||', true, 1], ['??', true, 1],
             ['instanceof', ['array', []], 'Array'],
             ['in', 'x', ['object', []]],
         ]
@@ -328,8 +345,24 @@ export const proof = {
         // runtime in scope it is refused, as a member call is
         assert(text(['in', 'x', 1], true).startsWith('Any::call((Any::dot(runtime.clone(), string_any("in")).end())?, [string_any("x"), '))
         assertEq(valueTagged(['in', 'x', 1], { ...options, runtime: null }, [], false)[0], 'error')
+        // a logical operator is its VM method, the right operand a thunk
+        assertEq(text(['||', 0, 1], true), 'Any::logical_or(f64_any(0x0), || Ok(f64_any(0x3ff0000000000000)))')
+        assert(text(['&&', 0, 1], true).startsWith('Any::logical_and('))
+        assert(text(['??', 0, 1], true).startsWith('Any::nullish_coalescing('))
         assertEq(op1Rust['+']?.('v'), 'Any::unary_plus(v)')
         assertEq(op1Rust.throw?.('v'), 'Err(v)')
+    },
+    tryFoldRuntime: () => {
+        /** @type {Value} */
+        const fold = ['tryFold', ['ref', x], ['ref', y], ['ref', rest], 0]
+        const [tagged, uses] = unwrap(valueTagged(fold, options, [], true))
+        const marked = unwrap(fromTagged(tagged))
+        assert(marked.some(([word, kind]) => word === 'let' && kind === 'keyword'))
+        assertEq(toText(marked),
+            '{ let (fold_args, fold_body) = ([_b0.clone(), _b1.clone(), _b2.clone(), f64_any(0x0)].to_array().to_any(), (Any::dot(runtime.clone(), string_any("tryFold")).end())?); Any::call(fold_body, fold_args) }')
+        assertStructurallySame(unwrap(plainPrinter.value(fold, options, [], true)), [toText(marked), uses])
+        assertStructurallySame(valueTagged(fold, { ...options, runtime: null }),
+            ['error', ['a tryFold operator with no runtime in scope', fold]])
     },
     /** Boolean dispatches through the shared body and retains its operand once. */
     booleanRuntime: () => {
@@ -779,6 +812,9 @@ export const proof = {
         // `undefined`.
         unknownPrimitive: () => valueTagged(/** @type {never} */ ({}), options),
         unknownStatement: () => scope({ statements: [/** @type {never} */ (['bogus'])], exit: ['yield', []] }, options),
+        // Source preparation alone makes a `for…of` statement; one that
+        // strays here has no Rust spelling.
+        forOfStatement: () => scope({ statements: [['for-of', { target: { kind: 'loop', index: 0 }, item: x, source: ['array', []], body: yielding([]) }]], exit: ['yield', []] }, options),
         unsupportedStaticWithoutRuntime: () => unwrap(valueTagged(['Object.is'], { ...options, runtime: null })),
         memberWithoutRuntime: () => unwrap(valueTagged(['.', ['array', []], 'slice', ['|()', []]], { ...options, runtime: null })),
     },
