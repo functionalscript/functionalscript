@@ -5,7 +5,7 @@ use nanvm_lib::vm::{Any, Array, IVm, StaticString, String, ToAny, ToObject, asci
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+pub fn module<A: IVm>() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("default");
     Ok([(String::from_static(&LITERAL_0), (Any::call(f64_any(0x3ff0000000000000), Array::default().to_any()))?)].to_object().to_any())
 }

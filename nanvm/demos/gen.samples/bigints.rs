@@ -8,7 +8,7 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] };
     static LITERAL_2: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000022] };

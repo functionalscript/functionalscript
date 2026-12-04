@@ -364,7 +364,7 @@ native implementation for a name without one, the `TypeError`.
 ## How NaNVM finds it
 
 A compiled module carries its runtime. Its function,
-`pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>>`,
+`pub fn module<A: IVm>() -> Result<Any<A>, Any<A>>`,
 builds the runtime value first, under the local name `runtime`: this
 module's `runtime` export printed by the ordinary backend as any module
 is, pruned to what the compiled module uses — the operators it spells,
@@ -432,8 +432,8 @@ of the value.
 scope around it, so a function body that reaches a built-in — a member
 call, a static read, in it or in a function it makes — holds the runtime
 in its frame, one slot after its own, and reads it as `A::frame(self_)[k]`
-as it reads any slot; a module whose scope reaches none takes its
-parameter as `_runtime`, so every module has the one signature.
+as it reads any slot; a module whose scope reaches none builds no
+runtime. Every module has the one signature, with no parameter.
 
 **The runtime module itself is printed with no runtime in scope.** The
 runtime printer, [`fjs/compiler/rust/runtime`](../../compiler/rust/runtime/module.f.js),

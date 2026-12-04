@@ -5,7 +5,7 @@ use nanvm_lib::vm::{Any, IStaticFunction, StaticString, String, ToAny, ToArray, 
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("if");
     static LITERAL_1: StaticString = ascii("default");
     let _b0: Any<A> = [(String::from_static(&LITERAL_0), f64_any(0x4008000000000000)), (String::from_static(&LITERAL_1), f64_any(0x4010000000000000))].to_object().to_any();

@@ -12,8 +12,8 @@
  * [`fjs/nanvm/rust`](../../nanvm/rust/module.f.js) for the operator corpus.
  * What is specific to this module:
  * laying a module's scope out as the body of the
- * `pub fn module<A: IVm>(runtime: Any<A>) -> Result<Any<A>, Any<A>>` a
- * harness can call with the runtime value it built once
+ * `pub fn module<A: IVm>() -> Result<Any<A>, Any<A>>` a
+ * harness can call, building the runtime value it needs itself
  * (`fjs/js/runtime/README.md`, "How NaNVM finds it") —
  * `A: IStaticFunction` once the module holds a function, the capability its
  * closures bind through — and importing exactly the `nanvm_lib` names the
@@ -108,21 +108,21 @@ const noBundle = { scope: { statics: [], lines: [], uses: { vm: [], unstable: []
  * A module's scope as one Rust function item with the names it
  * spells and the bound on its VM parameter, under `#[rustfmt::skip]`:
  * a compiled `module`,
- * `pub fn module<A: bound>(runtime: Any<A>) -> Result<Any<A>, Any<A>>`,
- * of the runtime value every compiled module takes — named `_runtime`
- * where the module reaches no built-in, so the parameter is the same and
- * `-D warnings` is kept — and the runtime module's own `runtime`
- * ([`./runtime`](./runtime/module.f.js)), `pub fn runtime<A: bound>()`,
- * with no parameter, since it is the value, and with the texts `text`
- * gives its built-ins. `runtime` is the parameter's name, or `null` for
- * none. A supplied node reads its local value, initialized once before the scope.
+ * `pub fn module<A: bound>() -> Result<Any<A>, Any<A>>`, and the runtime
+ * module's own `runtime` ([`./runtime`](./runtime/module.f.js)),
+ * `pub fn runtime<A: bound>()`, with the texts `text` gives its
+ * built-ins. Neither takes a parameter. `runtime` is the name the scope
+ * reads the runtime value under, or `null` for the runtime itself, which
+ * reads none. A supplied node reads its local value, initialized once
+ * before the scope.
  *
- * With a `bundle`, the module carries its runtime: the function builds the
- * runtime value first, under the parameter's name, and the module's scope
- * reads that one, so the parameter is `_runtime` and unread. The two
- * scopes are one function and share one set of literal statics: the
- * bundle's are declared first, and the module's scope declares only what
- * the bundle did not. A throw of the runtime's is the module's.
+ * A module that reaches a built-in carries its runtime, the `bundle`: the
+ * function builds the runtime value first, under that name, and the
+ * module's scope reads it. The two scopes are one function and share one
+ * set of literal statics: the bundle's are declared first, and the
+ * module's scope declares only what the bundle did not. A throw of the
+ * runtime's is the module's. With no bundle such a module is refused: it
+ * has no runtime to read.
  *
  * @type {(printer: Printer) => (name: string, text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, native?: boolean, supplied?: readonly SuppliedValue[], bundle?: Bundle) => (root: Exp) => Result<FunctionItem, readonly unknown[]>}
  */
@@ -142,10 +142,12 @@ export const itemWith = printer => {
     ]
     return (name, text, runtime, native = false, supplied = [], bundle = undefined) => root => {
         const ahead = bundle ?? noBundle
+        if (runtime !== null && bundle === undefined && needsRuntime(root)) {
+            return error(['no runtime for a module that reads a built-in: bundle one'])
+        }
         return mapOk((/** @type {Scope} */ { statics, lines, uses }) => {
             const own = vmBound(root)
             const bound = own === 'IVm' ? ahead.bound : own
-            const parameter = runtime === null ? '' : `${needsRuntime(root) && bundle === undefined ? runtime : `_${runtime}`}: Any<A>`
             return {
                 scope: {
                     lines: [
@@ -153,7 +155,7 @@ export const itemWith = printer => {
                         // Preparation preserves the condition even when both results agree.
                         // Folding those arms here would introduce a target-specific pass.
                         '#[allow(clippy::if_same_then_else)]',
-                        `${keyword('pub')} ${keyword('fn')} ${name}${native ? '' : `<A: ${bound}>`}(${parameter}) -> Result<Any<A>, Any<A>> {`,
+                        `${keyword('pub')} ${keyword('fn')} ${name}${native ? '' : `<A: ${bound}>`}() -> Result<Any<A>, Any<A>> {`,
                         ...supplied.map(([, local, initializer]) => bind(local, initializer)),
                         ...(bundle === undefined ? [] : built(runtime, bundle)),
                         ...statics,

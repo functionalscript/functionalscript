@@ -166,22 +166,22 @@ mod tests {
 
     #[test]
     fn outcomes_follow_the_independent_throw_marker() {
-        fn throws(_runtime: V) -> Result<V, V> {
+        fn throws() -> Result<V, V> {
             Err(Any::undefined())
         }
-        fn value(_runtime: V) -> Result<V, V> {
+        fn value() -> Result<V, V> {
             Ok(object([
                 ("actual", object([("default", Any::undefined())])),
                 ("expected", Any::undefined()),
             ]))
         }
-        fn differs(_runtime: V) -> Result<V, V> {
+        fn differs() -> Result<V, V> {
             Ok(object([
                 ("actual", object([("default", num(1.0))])),
                 ("expected", num(2.0)),
             ]))
         }
-        fn no_exports(_runtime: V) -> Result<V, V> {
+        fn no_exports() -> Result<V, V> {
             Ok(object([("actual", num(1.0))]))
         }
         for json in [Some(&b"1"[..]), None] {

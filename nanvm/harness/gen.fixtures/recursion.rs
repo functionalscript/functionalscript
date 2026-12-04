@@ -8,7 +8,7 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("default");
     let _b7: Any<A> = A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(Any::lt(_args.argument(0), f64_any(0x4000000000000000)))?) { Ok(f64_any(0x3ff0000000000000)) } else { _args.argument(0) * (Any::call(Function::new(_self.clone()).to_any(), [(_args.argument(0) - f64_any(0x3ff0000000000000))?].to_array().to_any()))? } }, 1, Array::default(), Some("(function $0($1){return $1<2?1:$1*$0($1-1);})")).to_any();
     let _b11: Any<A> = A::static_function(|_self, _args| { strict_eq(Function::new(_self.clone()).to_any(), Function::new(_self.clone()).to_any()) }, 0, Array::default(), Some("(function $0(){return $0===$0;})")).to_any();

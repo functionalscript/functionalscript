@@ -26,9 +26,8 @@ use crate::{
 ///
 /// A VM is `'static`: a type with no lifetime, which a function's text
 /// names behind a `'static` reference. The runtime is not the VM's to
-/// bind: it is a value, [`runtime`](crate::vm::runtime), built once by
-/// whoever runs compiled modules and handed to each as its parameter, for
-/// any VM.
+/// bind: it is a value, [`runtime`](crate::vm::runtime), which a compiled
+/// module builds for itself, for any VM.
 pub trait IVm: Sized + Clone + From<Unpacked<Self>> + 'static {
     // types
     type InternalString: IContainer<Self, Header = (), Item = u16>;

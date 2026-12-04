@@ -7,7 +7,7 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+pub fn module<A: IVm>() -> Result<Any<A>, Any<A>> {
     let runtime: Result<Any<A>, Any<A>> = {
         Ok(Object::default().to_any())
     };

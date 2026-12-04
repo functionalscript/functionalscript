@@ -16,7 +16,7 @@ import { assert, assertEq, assertStructurallySame } from '../asserts/module.f.js
 
 export const proof = {
     // Property access on an object literal, the same source the EDAG
-    // and value outputs above compile, to a `pub fn module<A: IVm>(_runtime: Any<A>)`.
+    // and value outputs above compile, to a `pub fn module<A: IVm>()`.
     graph: () => {
         assertEq(
             graphSource('const a = { b: 1 }; export default a.b;')('output.rs'),
@@ -27,7 +27,7 @@ use nanvm_lib::vm::{Any, IVm, StaticString, String, ToAny, ToObject, ascii};
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+pub fn module<A: IVm>() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("b");
     Ok([(String::from_static(&LITERAL_0), (Any::dot([(String::from_static(&LITERAL_1), f64_any(0x3ff0000000000000))].to_object().to_any(), String::from_static(&LITERAL_1).to_any()).end())?)].to_object().to_any())
@@ -46,7 +46,7 @@ use nanvm_lib::vm::{Any, IVm, StaticString, String, ToAny, ToArray, ToObject, as
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+pub fn module<A: IVm>() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("default");
     Ok([(String::from_static(&LITERAL_0), (Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), f64_any(0x0)).end())?)].to_object().to_any())
 }
