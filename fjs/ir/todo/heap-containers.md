@@ -33,3 +33,19 @@ The first implementation slice should construct an array, read an owned
 element, and release both owners through the existing Heap and Any interfaces.
 Compare the result and live references on the counted arena before enabling
 the linked path for benchmark programs.
+
+### Ownership at an element slot
+
+A prototype on the existing arena exposed a checker dependency. An allocation
+can produce an array owner by sealing the tagged result of Heap.alloc. Reading
+a slot produces raw bits from Memory.load64. Calling the Any dup hook directly
+on those bits is refused: the lifetime pass only duplicates an existing owner.
+Likewise a store of unsealed bits alone cannot consume the value passed to push.
+
+Proposed next increment: give the runtime a checked transfer for an initialized
+array slot. A successful push moves one owner into the next slot, item duplicates
+an initialized slot while borrowing the array, and final release consumes each
+initialized slot once. Prove the count transitions with a heap string that stays
+live after the array is released. The H4 root transfer in
+[the heap design](../../../doc/sasha-gil/ir/h4.md) describes the related
+ownership boundary for a root handle.
