@@ -291,6 +291,14 @@ zero and fractional operands. L1's `numberIndex` tests `n % 1 === 0`, which is
 runtime imports no row, so it refuses `%`, and `%` of integers is refused
 as their division is.
 
+`>>` and `&` of two floats take the IR's own `shr` and `and` where
+JavaScript's `ToInt32` keeps both operands as they are and an operator of
+unsigned integers answers the same: a left operand that is an integer in
+`[0, 2^31 - 1]`, and a right one in `[0, 31]` for `>>` or in
+`[0, 2^31 - 1]` for `&`. A `-0` passes as `0`, whose answer `+0` is
+JavaScript's too. Every other pair, a negative, a fraction, NaN or a larger
+integer, takes the row `numberShiftRight` or `numberAnd`.
+
 ## Constants
 
 Each definition of the module that is not a function is a constant, named

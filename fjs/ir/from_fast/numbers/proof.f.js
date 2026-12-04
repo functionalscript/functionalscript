@@ -13,7 +13,7 @@ import { any, l0, string } from '../../l0/module.f.js'
 import { native as rows } from '../../native/module.f.js'
 import { add, bool, call, constant, f64, f64c, false_, get, int, let_, lit, loop, lt, match, n, only, sealed, sub, trap, true_, u } from '../../module.f.js'
 import {
-    asAny, boolean, depthAfter, floats, inOrder, isAny, isFloat, nativeRow, numberOps, numbered, numberPath, numberRow, numeric, primitive, remainderRow,
+    asAny, boolean, depthAfter, floats, inOrder, isAny, isFloat, numberOps, numbered, numberPath, numberRow, numeric, primitive, remainderRow, shiftRightRow, andRow,
 } from './module.f.js'
 
 /** A scope of the lowering at a depth, with locals of these types. @type {(depth: number, locals: readonly Param[]) => _Scope} */
@@ -87,8 +87,16 @@ export const proof = {
         assertEq(boolean([bool, f64]), false)
         assertEq(floats([f64, f64c]), true)
         assertEq(floats([u(8)]), false)
-        assertStructurallySame(assertOk(nativeRow('numberAnd')([get('a'), get('b')])), call('Native', 'numberAnd', [get('a'), get('b')]))
         assertStructurallySame(assertOk(inOrder(sub)([get('a'), get('b')])), sub(get('a'), get('b')))
+    },
+    // `>>` and `&` test both operands against their ranges, and take the IR's operator or the native row.
+    bitRows: () => {
+        /** @type {(t: unknown) => readonly string[]} */
+        const words = t => t instanceof Array ? t.flatMap(words) : typeof t === 'string' ? [t] : []
+        const shift = words(assertOk(shiftRightRow([get('a'), get('b')])))
+        assertEq(shift.includes('shr') && shift.includes('numberShiftRight'), true)
+        const both = words(assertOk(andRow([get('a'), get('b')])))
+        assertEq(both.includes('and') && both.includes('numberAnd'), true)
     },
     remainderRow: () => {
         const term = assertOk(remainderRow([get('left'), get('right')]))

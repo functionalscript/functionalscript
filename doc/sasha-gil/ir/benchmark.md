@@ -13,9 +13,12 @@ itself, and where the time goes. This is a measurement, not a decision.
 The levers at the end are proposals, re-ranked from the second profile;
 numeric-loop import costs after linkAny supersede the earlier headline.
 
-The code is in this folder: [benchmark.programs.mjs](./benchmark.programs.mjs)
-holds the untyped programs, [benchmark.typed.mjs](./benchmark.typed.mjs) two
-typed twins, and [benchmark.run.mjs](./benchmark.run.mjs) the runner. See
+The untyped programs are in
+[`fjs/ir/benchmark/programs.f.js`](../../../fjs/ir/benchmark/programs.f.js),
+whose [import budget](../../../fjs/ir/benchmark/proof.mjs) records which
+functions of NaNVM each one still calls. This folder holds
+[benchmark.typed.mjs](./benchmark.typed.mjs), two typed twins, and
+[benchmark.run.mjs](./benchmark.run.mjs), the runner. See
 [Running it](#running-it).
 
 ## Summary

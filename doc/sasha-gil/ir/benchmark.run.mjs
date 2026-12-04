@@ -1,5 +1,5 @@
 // @ts-nocheck
-// The benchmark of benchmark.md: lowers benchmark.programs.mjs with no
+// The benchmark of benchmark.md: lowers fjs/ir/benchmark/programs.f.js with no
 // signature table, links the bodies of L1 that they reach, and times each
 // program as WASM on NaNVM's .wasm and on the counting host, beside the
 // program itself as JavaScript runs it. benchmark.typed.mjs is lowered with
@@ -34,7 +34,7 @@ import { host as nativeHost } from '../../../fjs/ir/native/host/module.mjs'
 import { emitA, emitB, v1EnabledTags } from '../../../fjs/ir/runtime/string/short.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
 import { layoutOf } from '../../../fjs/ir/wasm/testlib.mjs'
-import * as programs from './benchmark.programs.mjs'
+import * as programs from '../../../fjs/ir/benchmark/programs.f.js'
 import * as typed from './benchmark.typed.mjs'
 
 const here = path => new URL(path, import.meta.url)
@@ -56,7 +56,7 @@ const l1Text = here('../../../fjs/wasm/runtime/l1/module.f.js')
 const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../fjs/wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
 // `paged` anywhere in the arguments links the paged heap in place of the release arena (H4d)
 const runtime = { ...l1Runtime(errors), l1: fromText(l1Text, l1Whole, l1Runtime(errors)), paged: process.argv.includes('paged') }
-const untyped = compile(assertOk(lifetime(fromText(here('./benchmark.programs.mjs'), {}, runtime))))
+const untyped = compile(assertOk(lifetime(fromText(here('../../../fjs/ir/benchmark/programs.f.js'), {}, runtime))))
 const { data, entries } = layoutOf(untyped)
 const plain = compile(fromText(here('./benchmark.typed.mjs'), { sumTo: signature([['n', f64]], f64), fib: signature([['n', f64]], f64) }, null))
 
