@@ -312,8 +312,8 @@ body, and no other pair is.
   `nanvm/lib/tests/test/gen.runtime.rs` through the compiler's runtime
   printer, the compiler being the generator: the `runtime` export as a
   value, `runtime::<A>()`, printed by the ordinary backend as any module
-  is, which whoever runs compiled modules builds once and hands each as
-  its parameter, and through which a compiled module reads a static and a
+  is, which a compiled module that uses a built-in carries, pruned to
+  what it uses, and through which it reads a static and a
   call step asks the body of a name ("How NaNVM finds it" below). No VM
   holds a runtime. The native tables in `vm/lambda` keep every name
   without a body.
@@ -374,10 +374,10 @@ module that uses no built-in builds none. `fjs compile` bundles the
 runtime it ships with, and each generator the one it links from this
 source.
 
-The parameter remains and is not read: `runtime::<A>()` in `nanvm-lib`,
-the whole runtime as a value, is what a module compiled with no runtime
-graph reads, and what the harness still hands every module. The module
-reaches every built-in through the value. For `[1].map(() => 5)`, the output is
+A module takes no runtime parameter: compiled with no runtime graph, one
+that reads a built-in is refused. `runtime::<A>()` in `nanvm-lib` is the
+whole runtime as a value. The module
+reaches every built-in through the value it carries. For `[1].map(() => 5)`, the output is
 `Any::dot(c0, String::from_static(&LITERAL_0).to_any()).end_call(&runtime, c1)`,
 over the static that holds `"map"`, and the library
 takes it from there:

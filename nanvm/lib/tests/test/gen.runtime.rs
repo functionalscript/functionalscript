@@ -17,7 +17,7 @@ const fn ascii(text: &'static str) -> StaticString {
 /// The runtime as a value: the `runtime` export of `fjs/js/runtime`, its `static`, `dot`, `in` and `Boolean`
 /// functions, the first two over the tables they close over, as the ordinary backend prints any module — every
 /// static body a closure carrying the NativeFunction text of its id, `Object.entries` the built-in
-/// itself. Built once by whoever runs compiled modules and handed to each as its parameter
+/// itself. A compiled module that uses a built-in carries it, pruned to what the module uses
 /// (`fjs/js/runtime/README.md`).
 /// The common map, reduce and reduceRight wrappers capture native Rust array helpers.
 #[rustfmt::skip]

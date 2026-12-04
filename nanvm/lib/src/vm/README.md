@@ -27,7 +27,7 @@ or both — is each VM's own choice, and nothing in the core depends on it:
 it, read its `length`, and compare it by identity. A VM that binds static
 functions says so through `IStaticFunction`; `naive` does, and no more. A
 built-in is no kind apart: it is a closure of the runtime value,
-`vm::runtime`, which a compiled module receives as its parameter and reads
+`vm::runtime`, which a compiled module carries its pruned copy of and reads
 its statics from ([the runtime README](../../../../fjs/js/runtime/README.md),
 "How NaNVM finds it").
 
