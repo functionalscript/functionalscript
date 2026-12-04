@@ -33,7 +33,7 @@ import * as programs from './programs.f.js'
 
 /**
  * The imports that the module may call before any program runs, while its
- * start function and `init` build its literals and constants, in order.
+ * start function and `init` build its literals and constants, sorted by name.
  * `l0.<name>` is a function of `fjs:l0`, and `native.<name>` one of
  * `fjs:l1-native`.
  *
@@ -43,7 +43,7 @@ const initBudget = ['l0.make_string']
 
 /**
  * Each program, its arguments, and its budget: the imports that a call of
- * it may make, in order. An empty budget is a program that runs with no
+ * it may make, sorted by name. An empty budget is a program that runs with no
  * Rust.
  *
  * @type {readonly (readonly [keyof typeof programs, readonly unknown[], readonly string[]])[]}
@@ -84,7 +84,7 @@ const recorded = (prefix, imports, into) => Object.fromEntries(Object.entries(im
 
 /**
  * The imports that the module calls before the program `name` runs, and
- * those that a call of it on `args` makes up to its result, each in order,
+ * those that a call of it on `args` makes up to its result, each sorted by name,
  * after it answers what JavaScript answers.
  *
  * @type {(name: keyof typeof programs, args: readonly unknown[]) => { readonly init: readonly string[], readonly run: readonly string[] }}
