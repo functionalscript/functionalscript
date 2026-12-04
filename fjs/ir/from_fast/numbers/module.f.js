@@ -201,6 +201,9 @@ export const floats = ts => ts.every(isFloat)
 /** A call of L1's native row of numbers `name`, of floats lowered in their order. @type {(name: string) => (xs: readonly Term[]) => Result<Term, string>} */
 export const nativeRow = name => xs => ok(call('Native', name, xs))
 
+/** @type {(x: Term) => Term} */
+const positiveWord = x => eq(float(trunc_sat(int(1n, 0xffff_ffffn), x)), x)
+
 /**
  * Positive u32 operands have an exact product q*b <= a. Their rounded f64
  * quotient cannot cross an integer boundary: its rounding error is smaller
@@ -213,8 +216,6 @@ export const remainderRow = xs => ok(let_('#remainder.args', make([['a', xs[0]],
     const a = field(args, 'a')
     const b = field(args, 'b')
     const slow = call('Native', 'numberRemainder', [a, b])
-    /** @type {(x: Term) => Term} */
-    const positiveWord = x => eq(float(trunc_sat(int(1n, 0xffff_ffffn), x)), x)
     const rest = sub(a, mul(float(trunc_sat(u(32), div(a, b))), b))
     return if_(if_(positiveWord(a), positiveWord(b), false_), rest, slow)
 }))
