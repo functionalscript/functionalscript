@@ -6,56 +6,46 @@
  * revokes `mark+1..=at` from that snapshot (or admits-now on a misuse trap).
  *
  * @import { Counting } from '../../l0/host/types.ts'
- * @import { IrHeapBracket } from './types.ts'
+ * @import { IrHeapBracket, IrHeapSlot } from './types.ts'
  */
 
-/**
- * A mutable no-op bracket filled later by {@link bindIrHeap} after the
- * program instance exposes `heap.enter` / … (or bare `enter` on a heap-only
- * instance).
- *
- * @type {() => {
- *     enter: () => unknown
- *     leave: () => unknown
- *     note_throw: () => unknown
- *     recover: () => unknown
- * }}
- */
-export const emptyIrHeap = () => ({
+/** The bracket's exports, as the arena names them. */
+const names = /** @type {const} */ (['enter', 'leave', 'note_throw', 'recover'])
+
+/** A bracket of no-ops. @type {IrHeapBracket} */
+const noop = {
     enter: () => {},
     leave: () => {},
     note_throw: () => {},
     recover: () => {},
-})
+}
 
 /**
- * Point `slot` at the instance's Heap bracket exports. Accepts linked
- * `heap.*` names or a bare arena instance's `enter` / `leave` / ….
+ * A slot whose bracket forwards to no-ops until `bind` points it at the
+ * instance's Heap exports: a program that links the Heap exports them as
+ * `linkedHeapName` names them, `heap.enter`, and an arena compiled alone
+ * under its own names, `enter`. The bracket's members stay readonly; only
+ * the slot's own cell changes, once the instance is made.
  *
- * @type {(
- *     slot: {
- *         enter: () => unknown
- *         leave: () => unknown
- *         note_throw: () => unknown
- *         recover: () => unknown
- *     },
- *     exports: WebAssembly.Exports,
- * ) => boolean}
+ * @type {() => IrHeapSlot}
  */
-export const bindIrHeap = (slot, exports) => {
-    const enter = exports['heap.enter'] ?? exports.enter
-    const leave = exports['heap.leave'] ?? exports.leave
-    const noteThrow = exports['heap.note_throw'] ?? exports.note_throw
-    const recover = exports['heap.recover'] ?? exports.recover
-    if (typeof enter !== 'function' || typeof leave !== 'function'
-        || typeof noteThrow !== 'function' || typeof recover !== 'function') {
-        return false
+export const irHeapSlot = () => {
+    let to = noop
+    return {
+        bracket: {
+            enter: () => to.enter(),
+            leave: () => to.leave(),
+            note_throw: () => to.note_throw(),
+            recover: () => to.recover(),
+        },
+        bind: (exports, name) => {
+            const found = names.map(k => exports[name(k)])
+            if (!found.every(f => typeof f === 'function')) { return false }
+            const [enter, leave, note_throw, recover] = /** @type {readonly (() => unknown)[]} */ (/** @type {unknown} */ (found))
+            to = { enter, leave, note_throw, recover }
+            return true
+        },
     }
-    slot.enter = /** @type {() => unknown} */ (enter)
-    slot.leave = /** @type {() => unknown} */ (leave)
-    slot.note_throw = /** @type {() => unknown} */ (noteThrow)
-    slot.recover = /** @type {() => unknown} */ (recover)
-    return true
 }
 
 /**

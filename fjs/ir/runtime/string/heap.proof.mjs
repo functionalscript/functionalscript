@@ -31,7 +31,7 @@ import { emit } from '../../wasm/module.f.js'
 import { hostOf } from '../../wasm/testlib.mjs'
 import { withHeap as anyWithHeap } from '../any/module.f.js'
 import { BLOCK, IR_STRING, isIrStringBits } from '../box/module.f.js'
-import { bindIrHeap, emptyIrHeap, withIrHeap } from '../heap/bracket.mjs'
+import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
 import { counted, module as release } from '../heap/module.f.js'
 import { most, withHeap } from './heap.f.js'
 import { concat, substring, unit } from './model/module.f.js'
@@ -109,9 +109,9 @@ const load = arena => {
     const heap = new WebAssembly.Instance(arena, { 'fjs:l0': { memory } }).exports
     const init = /** @type {() => void} */ (heap.init)
     init()
-    const irHeap = emptyIrHeap()
-    bindIrHeap(irHeap, heap)
-    const h = withIrHeap(raw, irHeap)
+    const irHeap = irHeapSlot()
+    irHeap.bind(heap, k => k)
+    const h = withIrHeap(raw, irHeap.bracket)
     const imports = { 'fjs:l0': h.imports, 'fjs:ir/heap': heap }
     const s = new WebAssembly.Instance(strings, imports).exports
     const any = new WebAssembly.Instance(anyHeap, imports).exports

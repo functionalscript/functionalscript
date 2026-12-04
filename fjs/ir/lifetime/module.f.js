@@ -70,7 +70,7 @@ import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { error, ok, okList } from '../../types/result/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { checkPlain } from '../check/module.f.js'
-import { definedBy, equal, interfacesOf, isCopy, isOwn, leaves, never } from '../module.f.js'
+import { definedBy, equal, freshName, interfacesOf, isCopy, isOwn, leaves, never } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 
 // sets of names, as lists
@@ -159,7 +159,7 @@ const bound = ([, t]) => {
 // new names
 
 /** The first name `$k`, from `k = n`, that the function does not take, and the number after it. @type {(taken: readonly string[], n: number) => readonly [string, number]} */
-const fresh = (taken, n) => taken.includes(`$${n}`) ? fresh(taken, n + 1) : [`$${n}`, n + 1]
+const fresh = (taken, n) => freshName(x => !taken.includes(x), k => `$${k}`, n)
 
 /** `count` new names, and the number after the last. @type {(taken: readonly string[], count: number, n: number) => readonly [readonly string[], number]} */
 const freshMany = (taken, count, n) => {
