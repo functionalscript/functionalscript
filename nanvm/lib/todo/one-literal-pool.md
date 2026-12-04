@@ -96,7 +96,7 @@ Each a pull request, in this order:
 - [x] A fixture and its expectation in one file.
 - [x] The writer: statics apart from lines, and literals carried from one
       scope to the next.
-- [ ] The runtime pruned to a program's keys.
+- [x] The runtime pruned to a program's keys.
 - [ ] The runtime bundled into the module that needs it.
 - [ ] Remove the marker. Time the compiler compiled by itself before and
       after.

@@ -1,4 +1,7 @@
-/** @import { Exp, Group } from '../../../edag/types.ts' */
+/**
+ * @import { Exp, Group } from '../../../edag/types.ts'
+ * @import { RuntimeUses } from '../../../edag/rust/types.ts'
+ */
 import { assert, assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
 import { fromTagged, toText } from '../../../text/marked/module.f.js'
 import { occurrences } from '../../../types/string/module.f.js'
@@ -216,6 +219,54 @@ export const proof = {
         assert(!rust.includes('static_read') && !rust.includes('end_call(&') && !rust.includes('IVm'))
         assertEq(occurrences('pub fn ')(rust), 1)
         assertEq(rust, toText(assertOk(fromTagged(assertOk(generateRuntimeTagged(graph))))))
+    },
+    /**
+     * A runtime pruned to what a program uses: the operators it spells,
+     * `static` over the ids it reads, a static body still under the
+     * NativeFunction text of its id, and `dot` over the names the `member`
+     * table holds, absent where the program calls none of them. A property
+     * that is no function is selected as any other. Without a `member`
+     * table that is an object literal, `dot` stays as it is for any name.
+     * A `runtime` export that is no object literal is printed whole.
+     */
+    pruned: () => {
+        const statics = object([['Object.a', fn(0, [], 1)], ['Object.b', fn(0, [], 2)]])
+        const member = object([['x', fn(1, [], 3)], ['y', fn(1, [], 4)]])
+        /** @type {(table: Exp) => Exp} */
+        const dot = table => fn(2, [table], ['()', ['entry'], [['frame', 0], ['arg', 1]]])
+        /** @type {(table: Exp) => Exp} */
+        const value = table => object([['Boolean', fn(1, [], ['!', ['!', ['arg', 0]]])], ['in', fn(2, [], true)], ['static', over(statics)], ['dot', dot(table)], ['Number', 7]])
+        /** @type {(table: Exp | undefined) => Exp} */
+        const graph = table => ['{}', [...(table === undefined ? [] : [/** @type {const} */ ([':', 'member', table])]), [':', 'statics', statics], [':', 'runtime', value(table ?? member)]]]
+        /** @type {(root: Exp, uses: Partial<RuntimeUses>) => string} */
+        const rust = (root, uses) => item(assertOk(generateRuntime(root, false, false, { statics: [], members: [], operators: [], ...uses })))
+        /** @type {(text: string, present: readonly string[], absent: readonly string[]) => void} */
+        const holds = (text, present, absent) => assert(present.every(p => text.includes(`ascii("${p}")`)) && absent.every(a => !text.includes(`ascii("${a}")`)), text)
+        const all = ['Boolean', 'in', 'static', 'dot', 'Number', 'Object.a', 'Object.b', 'x', 'y']
+        /** @type {(present: readonly string[]) => readonly string[]} */
+        const rest = present => all.filter(name => !present.includes(name))
+        /** @type {(root: Exp, uses: Partial<RuntimeUses>, present: readonly string[]) => string} */
+        const check = (root, uses, present) => {
+            const text = rust(root, uses)
+            holds(text, present, rest(present))
+            return text
+        }
+        const whole = graph(member)
+        assert(check(whole, {}, []).endsWith('{\n    Ok(Object::default().to_any())\n}\n'))
+        const read = check(whole, { operators: ['Boolean'], statics: ['Object.b', 'Object.absent'] }, ['Boolean', 'static', 'Object.b'])
+        assert(read.includes('Some("function b() { [native code] }")') && !read.includes('function a()'))
+        check(whole, { operators: ['in'], members: ['x', 'toString'] }, ['in', 'dot', 'x'])
+        check(whole, { members: ['toString'] }, [])
+        // The table `dot` closes over is not known: any name may be its.
+        check(graph(undefined), { members: ['toString'] }, ['dot', 'x', 'y'])
+        check(['{}', [[':', 'member', 7], [':', 'statics', statics], [':', 'runtime', object([['dot', dot(7)]])]]], { members: ['toString'] }, ['dot'])
+        const unshaped = module(statics, 7)
+        assertEq(rust(unshaped, { operators: ['Boolean'] }), item(assertOk(generateRuntime(unshaped))))
+        // A typed array body is bound only where the pruned runtime reaches it.
+        const stock = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
+        const mapped = assertOk(generateRuntime(stock, false, true, { statics: [], members: ['map'], operators: [] }))
+        assert(mapped.includes('array_map_body::<A>()') && !mapped.includes('array_reduce_body') && !mapped.includes('ascii("static")'))
+        assert(mapped.length * 4 < assertOk(generateRuntime(stock, false, true)).length)
     },
     /**
      * A small module, whole: a helper a static body captures, the body a
