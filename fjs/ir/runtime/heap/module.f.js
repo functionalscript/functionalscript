@@ -2,7 +2,8 @@
  * Heap written in the IR, the bump arena
  * ([heap.md](../../../../doc/sasha-gil/ir/heap.md#the-bump-arena)): the
  * Heap interface, {@link iface}, and two variants of it, which a runtime
- * picks when it links. {@link module}, for release builds, keeps no
+ * picks when it links, and {@link paged}, the paged size classes that
+ * reuse a freed block (H4b), which no build links yet. {@link module}, for release builds, keeps no
  * header, counts nothing and frees nothing, so that a block costs a bump
  * of a pointer; {@link counted}, for debug builds, counts in a header
  * before each block and traps on misuse. Both read and write L0's
@@ -621,7 +622,7 @@ const countedRegion = (g, c, last, then) =>
  * pages from `g` to `last` of a new region: page `q`'s is at
  * `last * 0xFC00 + q * 0x400`.
  */
-const paged = /** @type {const} */ (['paged', fn([['g', int(0n, lastPage - 1n)], ['last', int(0n, lastPage)]], unit, (g, last) =>
+const directoryPaged = /** @type {const} */ (['paged', fn([['g', int(0n, lastPage - 1n)], ['last', int(0n, lastPage)]], unit, (g, last) =>
     loop('page', [['q', int(0n, lastPage), g]], q =>
         if_(lt(q, last),
             let_('set', memoryOf('store32', [add(directory, shl(q, n(2n))), add(mul(last, n(0xFC00n)), shl(q, n(10n)))]), () =>
@@ -671,7 +672,7 @@ export const counted = {
                                 call('self', 'grown', [t, k]))),
                         misuse('a pointer past the arena')))))],
         ['alloc', fn([['t', type], ['n', size]], address, (t, k) => call('self', 'place', [t, k]))],
-        ...growth(countedNeed, countedRegion, [paged]),
+        ...growth(countedNeed, countedRegion, [directoryPaged]),
         ['dup', fn([['p', address]], unit, p => headerOf(p, at =>
             let_('count', memoryOf('load32', [at]), count =>
                 if_(eq(count, n(0n)), misuse('count of 0'),
@@ -695,4 +696,317 @@ export const counted = {
             if_(eq(memoryOf('load32', [at]), n(0n)), misuse('count of 0'), memoryOf('load8', [add(at, n(5n))]))))],
     ],
     exports: ['alloc', 'dup', 'drop', 'free', 'root', 'park', 'unroot', 'enter', 'leave', 'note_throw', 'recover', 'live', 'type_of'],
+}
+
+/** A size class of the paged heap: 0 to 15 for 8 to 128 bytes in steps of 8, then 4 for each doubling to 8 KiB. */
+const sizeClass = int(0n, 39n)
+
+/** The most bytes that a size class holds; a block above takes whole pages. */
+const largest = /** @type {const} */ (0x2000n)
+
+/** The class byte of the first page of a run that holds one large block. */
+const largeClass = /** @type {const} */ (0x40n)
+
+/** The class byte of a run's first page, and the class byte of a freed block. */
+const none = /** @type {const} */ (0xFFn)
+
+/** The bytes at the start of each page of the paged heap that hold its record; its first block's header follows. */
+const pageHeader = /** @type {const} */ (0x30n)
+
+/** `x` as an address, where it is one: its low 32 bits. @type {(x: Term) => Term} */
+const word = x => and(x, n(0xFFFF_FFFFn))
+
+/** Field `offset` of the page or state at the page-aligned `base`. @type {(base: Term, offset: bigint) => Term} */
+const field = (base, offset) => or(base, n(offset))
+
+/** The paged heap's words in its state's page: the next page that no class has had, the end of its region, the first of the runs of pages that hold no block, the first and current regions. */
+const bumpAt = field(state, 0n)
+const regionEndAt = field(state, 4n)
+const runsAt = field(state, 8n)
+const firstRegionAt = field(state, 0x10n)
+const currentRegionAt = field(state, 0x14n)
+
+/** Where the state keeps the first page of class `c`'s list of pages with a free block. @type {(c: Term) => Term} */
+const headAt = c => or(state, add(n(0x40n), shl(c, n(2n))))
+
+/** The paged heap's meta page: the root table and the marks, after the state's. */
+const pagedMeta = add(state, n(0x1_0000n))
+
+/** L0's `Memory`'s `store32` of `v` at `a`, then `then`. @type {(name: string, a: Term, v: Term, then: Term) => Term} */
+const stored = (name, a, v, then) => let_(name, memoryOf('store32', [a, v]), () => then)
+
+/**
+ * Puts the page at `page` first in class `c`'s list of pages with a free
+ * block.
+ *
+ * @type {(c: Term, page: Term) => Term}
+ */
+const listed = (c, page) =>
+    let_('list.old', memoryOf('load32', [headAt(c)]), old =>
+        stored('list.prev', field(page, 0x10n), n(0n),
+            stored('list.next', field(page, 0x14n), old,
+                let_('list.back', if_(eq(old, n(0n)), make([]), memoryOf('store32', [field(old, 0x10n), page])), () =>
+                    stored('list.head', headAt(c), page,
+                        memoryOf('store32', [field(page, 0x1Cn), n(1n)]))))))
+
+/**
+ * Takes the page at `page` out of class `c`'s list.
+ *
+ * @type {(c: Term, page: Term) => Term}
+ */
+const unlisted = (c, page) =>
+    let_('unlist.prev', memoryOf('load32', [field(page, 0x10n)]), prev =>
+        let_('unlist.next', memoryOf('load32', [field(page, 0x14n)]), next =>
+            let_('unlist.forward', if_(eq(prev, n(0n)), memoryOf('store32', [headAt(c), next]), memoryOf('store32', [field(prev, 0x14n), next])), () =>
+                let_('unlist.backward', if_(eq(next, n(0n)), make([]), memoryOf('store32', [field(next, 0x10n), prev])), () =>
+                    memoryOf('store32', [field(page, 0x1Cn), n(0n)])))))
+
+/**
+ * A new region from `at` to `stop`, after the current region, `current`,
+ * which ends at `end`, or the first: the pages left in the current region become
+ * a run, the current region's first page links the new one, or the
+ * state does where it is the first, and the next page that no class has
+ * had is the new region's first.
+ *
+ * @type {(at: Term, stop: Term, end: Term, current: Term) => Term}
+ */
+const newRegion = (at, stop, end, current) =>
+    let_('region.bump', memoryOf('load32', [bumpAt]), bump =>
+    let_('region.gap', sub(end, bump), gap =>
+    let_('region.left', if_(lt(gap, n(0x1_0000n)), make([]),
+        let_('region.pages', shr(gap, n(16n)), k => if_(le(k, n(lastPage)), call('self', 'insert_run', [bump, k]), outOfMemory))), () =>
+        stored('region.linked', if_(eq(current, n(0n)), firstRegionAt, field(current, 0x20n)), at,
+            stored('region.next', field(at, 0x20n), n(0n),
+                stored('region.stop', field(at, 0x24n), stop,
+                    stored('region.current', currentRegionAt, at,
+                        stored('region.bumped', bumpAt, at,
+                            memoryOf('store32', [regionEndAt, stop])))))))))
+
+/**
+ * The paged heap's functions besides the root table and the call brackets:
+ * `place` and `alloc`, the size classes, the pages and their growth, and
+ * the counts.
+ *
+ * @type {readonly (readonly [string, Fn])[]}
+ */
+const pagedFunctions = [
+    ['place', fn([['t', type], ['n', size]], address, (t, k) =>
+        let_('size', rounded(k), s =>
+            if_(le(s, n(largest)),
+                call('self', 'small', [t, call('self', 'class_of', [s])]),
+                call('self', 'large', [t, s]))))],
+    ['alloc', fn([['t', type], ['n', size]], address, (t, k) => call('self', 'place', [t, k]))],
+    // 8 to 128 bytes in steps of 8, then 4 classes for each doubling, each the doubling's start and a quarter more each
+    ['class_of', fn([['s', int(0n, largest)]], sizeClass, s =>
+        if_(le(s, n(0x80n)), if_(le(s, n(8n)), n(0n), sub(shr(s, n(3n)), n(1n))),
+            if_(le(s, n(0x100n)), add(n(16n), shr(sub(s, n(0x81n)), n(5n))),
+                if_(le(s, n(0x200n)), add(n(20n), shr(sub(s, n(0x101n)), n(6n))),
+                    if_(le(s, n(0x400n)), add(n(24n), shr(sub(s, n(0x201n)), n(7n))),
+                        if_(le(s, n(0x800n)), add(n(28n), shr(sub(s, n(0x401n)), n(8n))),
+                            if_(le(s, n(0x1000n)), add(n(32n), shr(sub(s, n(0x801n)), n(9n))),
+                                add(n(36n), shr(sub(s, n(0x1001n)), n(10n))))))))))],
+    ['class_size', fn([['c', sizeClass]], int(8n, largest), c =>
+        if_(lt(c, n(16n)), mul(add(c, n(1n)), n(8n)),
+            let_('k', sub(c, n(16n)), k =>
+                let_('base', shl(n(0x80n), shr(k, n(2n))), base =>
+                    add(base, mul(add(and(k, n(3n)), n(1n)), shr(base, n(2n))))))))],
+    // the first page of class `c`'s list, or a new one from the runs or the pages that no class has had
+    ['small', fn([['t', type], ['c', sizeClass]], address, (t, c) =>
+        let_('head', memoryOf('load32', [headAt(c)]), head =>
+            call('self', 'take', [t, c, if_(eq(head, n(0n)), call('self', 'fresh', [c]), head)])))],
+    ['fresh', fn([['c', sizeClass]], address, c =>
+        let_('run', call('self', 'take_run', [n(1n)]), run =>
+            let_('page', if_(eq(run, n(0n)), call('self', 'pages', [n(1n)]), run), page =>
+                stored('free', page, n(0n),
+                    stored('bump', field(page, 4n), field(page, pageHeader),
+                        stored('used', field(page, 8n), n(0n),
+                            stored('cls', field(page, 0xCn), c,
+                                let_('listed', listed(c, page), () => page))))))))],
+    // a block of class `c` from `page`, which has one free: its free list's first, or the next that no block has had
+    ['take', fn([['t', type], ['c', sizeClass], ['page', address]], address, (t, c, page) =>
+        let_('slot', add(call('self', 'class_size', [c]), n(8n)), slot =>
+            let_('free', memoryOf('load32', [page]), free =>
+                let_('at', if_(eq(free, n(0n)), memoryOf('load32', [field(page, 4n)]), free), at =>
+                    let_('moved', if_(eq(free, n(0n)),
+                        memoryOf('store32', [field(page, 4n), word(add(at, slot))]),
+                        memoryOf('store32', [page, memoryOf('load32', [word(add(at, n(8n)))])])), () =>
+                        let_('used', memoryOf('load32', [field(page, 8n)]), used =>
+                            stored('counted', field(page, 8n), word(add(used, n(1n))),
+                                let_('full', if_(eq(memoryOf('load32', [page]), n(0n)),
+                                    if_(lt(add(page, n(0x1_0000n)), add(memoryOf('load32', [field(page, 4n)]), slot)), unlisted(c, page), make([])),
+                                    make([])), () =>
+                                    let_('headed', memoryOf('store64', [at, or(n(1n), or(shl(c, n(32n)), shl(t, n(40n))))]), () =>
+                                        word(add(at, n(8n))))))))))))],
+    // a block above the largest class: whole pages, a run whose first page's record says how many
+    ['large', fn([['t', type], ['s', int(largest + 1n, 0xFFFF_FFF8n)]], address, (t, s) =>
+        let_('k', shr(add(s, n(pageHeader + 8n + 0xFFFFn)), n(16n)), k =>
+            if_(le(k, n(lastPage)),
+                let_('run', call('self', 'take_run', [k]), run =>
+                let_('page', if_(eq(run, n(0n)), call('self', 'pages', [k]), run), page =>
+                    stored('free', page, n(0n),
+                        stored('bump', field(page, 4n), n(0n),
+                            stored('used', field(page, 8n), n(1n),
+                                stored('cls', field(page, 0xCn), n(largeClass),
+                                    stored('length', field(page, 0x18n), k,
+                                        stored('listed', field(page, 0x1Cn), n(0n),
+                                            let_('headed', memoryOf('store64', [field(page, pageHeader), or(n((largeClass << 32n) | 1n), shl(t, n(40n)))]), () =>
+                                                field(page, pageHeader + 8n)))))))))),
+                outOfMemory)))],
+    // `k` pages that no class has had, in a row
+    ['pages', fn([['k', int(1n, lastPage)]], address, k =>
+        let_('bump', memoryOf('load32', [bumpAt]), bump =>
+            let_('after', add(bump, mul(k, n(0x1_0000n))), after =>
+                if_(le(after, memoryOf('load32', [regionEndAt])),
+                    let_('moved', memoryOf('store32', [bumpAt, word(after)]), () => bump),
+                    let_('grown', call('self', 'grown', [k]), () => call('self', 'pages', [k]))))))],
+    // the memory grown by a chunk, or by `k` pages where the request is more, a chunk would end past the last page,
+    // or the host refuses a chunk
+    ['grown', fn([['k', int(1n, lastPage)]], unit, k =>
+        let_('chunk', if_(lt(k, n(chunk)), if_(le(add(memoryOf('size', []), n(chunk)), n(lastPage)), n(chunk), k), k), c =>
+            let_('before', memoryOf('grow', [c]), g =>
+                if_(eq(g, n(-1n)),
+                    let_('exact', memoryOf('grow', [k]), h =>
+                        if_(eq(h, n(-1n)), outOfMemory, call('self', 'region', [h, k]))),
+                    call('self', 'region', [g, c])))))],
+    // the `c` new pages from page `g` on: they extend the current region where they follow it, and start a new one
+    // elsewhere, whose first page's record links it from the region before; the pages left in the region before
+    // become a run
+    ['region', fn([['g', pages], ['c', pages]], unit, (g, c) =>
+        let_('last', add(g, c), last =>
+            if_(lt(g, n(lastPage)),
+                if_(le(last, n(lastPage)),
+                    let_('at', word(mul(g, n(0x1_0000n))), at =>
+                        let_('stop', word(mul(last, n(0x1_0000n))), stop =>
+                            let_('end', memoryOf('load32', [regionEndAt]), end =>
+                                let_('current', memoryOf('load32', [currentRegionAt]), current =>
+                                    if_(if_(eq(current, n(0n)), false_, eq(at, end)),
+                                        stored('extended', regionEndAt, stop, memoryOf('store32', [field(current, 0x24n), stop])),
+                                        newRegion(at, stop, end, current)))))),
+                    outOfMemory),
+                outOfMemory)))],
+    // the run of `k` pages from `at` among the runs of pages that hold no block, which are in address order, joined
+    // with the run before it and the run after it where they touch
+    ['insert_run', fn([['at', address], ['k', int(1n, lastPage)]], unit, (at, k) =>
+        stored('cls', field(at, 0xCn), n(none),
+            stored('used', field(at, 8n), n(0n),
+                stored('listed', field(at, 0x1Cn), n(0n),
+                    loop('find', [['prev', address, n(0n)], ['cur', address, memoryOf('load32', [runsAt])]], (prev, cur) =>
+                        if_(if_(eq(cur, n(0n)), false_, lt(cur, at)),
+                            next('find', [['prev', cur], ['cur', memoryOf('load32', [field(cur, 0x14n)])]]),
+                            call('self', 'linked_run', [prev, at, k, cur])))))))],
+    ['linked_run', fn([['prev', address], ['at', address], ['k', int(1n, lastPage)], ['cur', address]], unit, (prev, at, k, cur) =>
+        let_('joins', if_(eq(cur, n(0n)), false_, eq(add(at, mul(k, n(0x1_0000n))), cur)), joins =>
+            let_('len', if_(joins, add(k, memoryOf('load32', [field(cur, 0x18n)])), k), len =>
+                let_('after', if_(joins, memoryOf('load32', [field(cur, 0x14n)]), cur), after =>
+                    let_('before', if_(eq(prev, n(0n)), n(0n), memoryOf('load32', [field(prev, 0x18n)])), before =>
+                        if_(if_(eq(prev, n(0n)), false_, eq(add(prev, mul(before, n(0x1_0000n))), at)),
+                            stored('grown', field(prev, 0x18n), word(add(before, len)),
+                                memoryOf('store32', [field(prev, 0x14n), after])),
+                            stored('length', field(at, 0x18n), word(len),
+                                stored('next', field(at, 0x14n), after,
+                                    memoryOf('store32', [if_(eq(prev, n(0n)), runsAt, field(prev, 0x14n)), at])))))))))],
+    // the last `k` pages of the first run of pages that hold no block that has as many, or 0 where none has
+    ['take_run', fn([['k', int(1n, lastPage)]], address, k =>
+        loop('take', [['prev', address, n(0n)], ['cur', address, memoryOf('load32', [runsAt])]], (prev, cur) =>
+            if_(eq(cur, n(0n)), n(0n),
+                let_('len', memoryOf('load32', [field(cur, 0x18n)]), len =>
+                    if_(lt(len, k),
+                        next('take', [['prev', cur], ['cur', memoryOf('load32', [field(cur, 0x14n)])]]),
+                        if_(eq(len, k),
+                            let_('unlinked', memoryOf('store32', [if_(eq(prev, n(0n)), runsAt, field(prev, 0x14n)), memoryOf('load32', [field(cur, 0x14n)])]), () => cur),
+                            // `len` is above `k` here, which a range cannot say, so the difference is taken past 2^32 and masked
+                            let_('left', word(sub(add(len, n(0x1_0000_0000n)), k)), left =>
+                                stored('shrunk', field(cur, 0x18n), left,
+                                    word(add(cur, mul(left, n(0x1_0000n))))))))))))],
+    ['dup', fn([['p', address]], unit, p =>
+        if_(lt(p, n(8n)), misuse('not a block'),
+            let_('at', sub(p, n(8n)), at =>
+                let_('count', memoryOf('load32', [at]), count =>
+                    if_(eq(count, n(0n)), misuse('count of 0'),
+                        if_(eq(count, n(0xFFFF_FFFFn)), misuse('a count past 32 bits'),
+                            memoryOf('store32', [at, add(count, n(1n))])))))))],
+    ['drop', fn([['p', address]], bool, p =>
+        if_(lt(p, n(8n)), misuse('not a block'),
+            let_('at', sub(p, n(8n)), at =>
+                let_('count', memoryOf('load32', [at]), count =>
+                    if_(eq(count, n(0n)), misuse('count of 0'),
+                        let_('dropped', memoryOf('store32', [at, sub(count, n(1n))]), () =>
+                            if_(eq(count, n(1n)), true_, false_)))))))],
+    // a released block back to its page's free list, or a large block's pages to the runs; a page with no block left
+    // becomes a run, and one that was full goes back to its class's list
+    ['free', fn([['p', address]], unit, p =>
+        if_(lt(p, n(8n)), misuse('not a block'),
+            let_('at', sub(p, n(8n)), at =>
+                if_(eq(memoryOf('load32', [at]), n(0n)),
+                    let_('c', memoryOf('load8', [add(at, n(4n))]), c =>
+                        if_(eq(c, n(none)), misuse('a second free'),
+                            let_('freed', memoryOf('store8', [add(at, n(4n)), n(none)]), () =>
+                                let_('page', and(p, n(0xFFFF_0000n)), page =>
+                                    if_(eq(c, n(largeClass)), call('self', 'free_run', [page]),
+                                        if_(lt(c, n(40n)), call('self', 'free_small', [c, page, at, p]), misuse('not a block'))))))),
+                    misuse('free of a live block')))))],
+    ['free_small', fn([['c', sizeClass], ['page', address], ['at', address], ['p', address]], unit, (c, page, at, p) =>
+        stored('link', p, memoryOf('load32', [page]),
+            stored('free', page, at,
+                let_('used', memoryOf('load32', [field(page, 8n)]), used =>
+                    if_(eq(used, n(0n)), misuse('no live block'),
+                        let_('left', sub(used, n(1n)), left =>
+                            stored('counted', field(page, 8n), left,
+                                if_(eq(left, n(0n)),
+                                    // a page holds 7 blocks or more, so the free of one of them listed it again before the last
+                                    let_('out', unlisted(c, page), () => call('self', 'insert_run', [page, n(1n)])),
+                                    if_(eq(memoryOf('load32', [field(page, 0x1Cn)]), n(0n)), listed(c, page), make([]))))))))))],
+    ['free_run', fn([['page', address]], unit, page =>
+        let_('k', memoryOf('load32', [field(page, 0x18n)]), k =>
+            if_(lt(k, n(1n)), misuse('not a block'), if_(le(k, n(lastPage)), call('self', 'insert_run', [page, k]), misuse('not a block')))))],
+]
+
+/**
+ * The paged heap, the production heap of release builds
+ * ([heap.md, Paged size classes](../../../../doc/sasha-gil/ir/heap.md#paged-size-classes-the-production-heap),
+ * [h4.md](../../../../doc/sasha-gil/ir/h4.md), H4b): memory in pages of
+ * 64 KiB, each page of one size class with its own free list, and a block
+ * above the largest class in a run of whole pages. It counts in the
+ * 8-byte header before each block, as the debug arena does, and a block
+ * whose count reached 0 and that `free` took is reused by its class.
+ *
+ * - **The state's page** holds the next page that no class has had, the
+ *   end of the region it is in, the first run of pages that hold no block,
+ *   call depth, the first and current regions, and from `0x40` the first
+ *   page of each class's list of pages that have a free block. The meta
+ *   page after it holds the root table and the marks, as in the arenas.
+ * - **A page's record is its first 48 bytes**, found from an address by
+ *   clearing its low 16 bits: its free list, the next slot that no block
+ *   has had, how many blocks it holds, its class, its links in its
+ *   class's list, the pages of a large run, whether it is in the list, and
+ *   on a region's first page the next region and the region's end. A
+ *   slot is the class's bytes and its header; the first starts at `0x30`.
+ * - **A header** holds the count in bits 0 to 31, the class in 32 to 39,
+ *   and the type in 40 to 47; `free` sets the class byte to `0xFF`, so a
+ *   second `free` traps. A free block's first word links its page's free
+ *   list.
+ * - **Pages that hold no block are runs** in one list in address order,
+ *   each joined with the run before and after it where they touch. A page
+ *   with no block left and a freed large block's pages become a run; a
+ *   class or a large block takes the last pages of the first run that has
+ *   as many, before pages that no class has had.
+ * - **The memory grows** by a chunk of 16 pages, or by the request where it
+ *   is more, as the arenas do. New pages that follow the current region
+ *   extend it; elsewhere they start a new region, and the pages left in
+ *   the one before become a run.
+ * - **No tags yet** (H4d), and no recount (H4c): `recover` is the arenas',
+ *   and no debug build links this heap until tags gate the reuse.
+ *
+ * @type {Module}
+ */
+export const paged = {
+    imports: [memory],
+    constants: [['state', { type: stateAt, value: startedWith(2n, 0x2_0000n, at =>
+        stored('bump', at, add(at, n(0x2_0000n)), metaStarted(add(at, n(0x1_0000n)), at))) }]],
+    functions: [
+        ...pagedFunctions,
+        ...rootFns(pagedMeta),
+        ...enterLeaveRecover(pagedMeta),
+    ],
+    exports: module.exports,
 }

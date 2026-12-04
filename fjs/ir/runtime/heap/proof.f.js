@@ -1,13 +1,15 @@
 /**
- * Proofs of the Heap module's arenas: each imports L0's `Memory` alone,
+ * Proofs of the Heap module's arenas and its paged heap: each imports L0's
+ * `Memory` alone,
  * its exports are the Heap interface's functions with their signatures,
  * and in debug those of the debug interface, `live` and `type_of`, none
  * may fail, since running out of memory and
  * every misuse trap as a misuse, the fast path of the release `alloc` is a
  * bump of the pointer, and the debug `dup` checks that a block starts at
  * the address, in its page's bitmap, and the count before it adds 1. The
- * [host proof](./proof.mjs) runs both against the
- * [model](./model/module.f.js).
+ * [host proof](./proof.mjs) runs both arenas against the
+ * [model](./model/module.f.js), and [another](./paged.proof.mjs) the paged
+ * heap against [its model](./model/paged/module.f.js).
  *
  * @import { Module } from '../../types.ts'
  */
@@ -17,7 +19,7 @@ import { functions } from '../../../media/wasm/wat/module.f.js'
 import { check } from '../../check/module.f.js'
 import { equal, u } from '../../module.f.js'
 import { emit } from '../../wasm/module.f.js'
-import { counted, debugIface, iface, module } from './module.f.js'
+import { counted, debugIface, iface, module, paged } from './module.f.js'
 
 /** The interface's functions by name. */
 const names = iface.functions.map(([k]) => k)
@@ -36,11 +38,12 @@ export const proof = {
     // Each arena imports Memory alone, keeps its state in one constant, and exports the interface's functions, and
     // debug those of the debug interface, which are the interface's, `live` and `type_of`.
     shape: () => {
-        for (const m of [module, counted]) {
+        for (const m of [module, counted, paged]) {
             assertEq(m.imports.map(([k]) => k).join(), 'Memory')
             assertEq(m.constants?.map(([k]) => k).join(), 'state')
         }
         assertEq(module.exports.join(), names.join())
+        assertEq(paged.exports.join(), names.join())
         assertEq(counted.exports.join(), debugNames.join())
         assertEq(debugNames.join(), [...names, 'live', 'type_of'].join())
         assertEq(debugIface.abi, iface.abi)
@@ -50,7 +53,7 @@ export const proof = {
     signatures: () => {
         /** How each function of an interface counts on bits, `-` for nothing. @type {(i: typeof iface) => string} */
         const countsOf = i => i.functions.map(([k, { counts }]) => `${k}: ${counts ?? '-'}`).join(', ')
-        for (const [m, face] of /** @type {const} */ ([[module, iface], [counted, debugIface]])) {
+        for (const [m, face] of /** @type {const} */ ([[module, iface], [counted, debugIface], [paged, iface]])) {
             for (const [name, { params, result }] of face.functions) {
                 const [, f] = assertNotNullish(m.functions.find(([k]) => k === name))
                 assertEq(equal(f.params, params) && equal(f.result, result), true)
@@ -69,6 +72,7 @@ export const proof = {
         /** @type {(m: Module) => string} */
         const fails = m => assertOk(check(m)).functions.map(([k, { fails }]) => `${k}: ${fails}`).join(', ')
         assertEq(fails(module), 'place: false, alloc: false, grown: false, taken: false, dup: false, drop: false, free: false, root: false, park: false, unroot: false, enter: false, leave: false, note_throw: false, recover: false')
+        assertEq(fails(paged), 'place: false, alloc: false, class_of: false, class_size: false, small: false, fresh: false, take: false, large: false, pages: false, grown: false, region: false, insert_run: false, linked_run: false, take_run: false, dup: false, drop: false, free: false, free_small: false, free_run: false, root: false, park: false, unroot: false, enter: false, leave: false, note_throw: false, recover: false')
         assertEq(fails(counted), 'place: false, alloc: false, grown: false, taken: false, paged: false, dup: false, drop: false, free: false, root: false, park: false, unroot: false, enter: false, leave: false, note_throw: false, recover: false, live: false, type_of: false')
     },
     // The release fast path lives in `place`: it loads the pointer, moves it past the rounded size where the region

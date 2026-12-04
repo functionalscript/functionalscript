@@ -20,7 +20,8 @@ Containers, functions, and NaNVM-backed strings still live in NaNVM.
 Remaining work is H4: roots, tags, `recover` recount, and paged size
 classes ([h4.md](../../../doc/sasha-gil/ir/h4.md)); H4a, the arena's
 roots, `park` and host brackets, is on `main`
-([#4200](https://github.com/functionalscript/functionalscript/pull/4200)).
+([#4200](https://github.com/functionalscript/functionalscript/pull/4200)),
+and H4b adds the paged heap, not linked yet.
 
 ### Proposal
 
@@ -108,8 +109,19 @@ it counts in a header and traps on misuse. Memory enters the IR as a
       [h4.md](../../../doc/sasha-gil/ir/h4.md)
       ([#4200](https://github.com/functionalscript/functionalscript/pull/4200),
       2026-12-02)
-- [ ] **H4b–H4d** — Implement per [h4.md](../../../doc/sasha-gil/ir/h4.md):
-      paged module, recount, tags+measure
+- [x] **H4b** — `paged` in [`runtime/heap`](../runtime/heap/module.f.js),
+      with its [model](../runtime/heap/model/paged/module.f.js) and
+      [host proof](../runtime/heap/paged.proof.mjs): 64 KiB pages of 40 size
+      classes, each page's record in its own first 48 bytes (found by
+      clearing an address's low 16 bits, so no side table), a block above
+      8 KiB in a run of whole pages, and every page that holds no block in
+      one list of runs in address order, first fit from a run's end, joined
+      with its neighbours, which both classes and large blocks take from;
+      the memory grows by a chunk of 16 pages as the arenas' does, not by
+      half the heap. Counts in release, reuses freed blocks; no build links
+      it yet (release default waits for H4d's measure, debug for tags)
+- [ ] **H4c–H4d** — Implement per [h4.md](../../../doc/sasha-gil/ir/h4.md):
+      recount, tags+measure
       ([long-strings.md, choice 3](../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap))
 
 ### Related
