@@ -36,10 +36,11 @@
  *   module does not export has no call left, and the module has no use
  *   for it. One that it exports stays, for its importers.
  *
- * - **A hook is copied by the emitter.** A `kind`, `dup` or `drop` of a
- *   type that the module defines keeps its calls here, since the lifetime
- *   pass writes more of them later: {@link inlineHooks}, which the emitter
- *   runs on the checked module, copies a hook hinted `always` into each.
+ * - **A hook is copied by the emitter.** A `dup` or `drop` of a type that
+ *   the module defines keeps its calls here, since the lifetime pass writes
+ *   more of them later: {@link inlineHooks}, which the emitter runs on the
+ *   checked module, copies one hinted `always` into each. A `kind` stays a
+ *   call: the checker refuses `always` on it.
  *
  * Which calls are inlined is one function's answer, `inlined`, which reads
  * the hints alone. A function hinted `never`, or not at all, keeps its
@@ -56,7 +57,7 @@
 import { assertNotNullish } from '../../asserts/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
 import { checkPlain } from '../check/module.f.js'
-import { block, equal, get, inside, interfacesOf, isCopy, isOwn, leaves } from '../module.f.js'
+import { block, equal, freshName, get, inside, interfacesOf, isCopy, isOwn, leaves } from '../module.f.js'
 
 // names
 
@@ -76,10 +77,7 @@ const bound = ([, t]) => [
  *
  * @type {(taken: readonly string[], n: number) => readonly [string, number]}
  */
-const fresh = (taken, n) => {
-    const p = `#i${n}.`
-    return taken.some(x => x.slice(0, p.length) === p) ? fresh(taken, n + 1) : [p, n + 1]
-}
+const fresh = (taken, n) => freshName(p => !taken.some(x => x.slice(0, p.length) === p), k => `#i${k}.`, n)
 
 /** Each name as it is. @type {_Names} */
 const asIs = { local: get, rename: x => x, loops: [] }
