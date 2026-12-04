@@ -50,6 +50,13 @@ const loadedValue = (rust, text) => `${loaded(rust, text)}.to_any()`
 /** The string literal `text` loaded as the key of an object entry. @type {(rust: string, text: string) => string} */
 const loadedKey = (rust, text) => `(${loaded(rust, text)}, `
 
+/** @type {(table: Exp) => Exp} */
+const dot = table => fn(2, [table], ['()', ['entry'], [['frame', 0], ['arg', 1]]])
+/** @type {(root: Exp, uses: Partial<RuntimeUses>) => string} */
+const prunedRust = (root, uses) => item(assertOk(generateRuntime(root, false, false, { statics: [], members: [], operators: [], ...uses })))
+/** @type {(text: string, present: readonly string[], absent: readonly string[]) => void} */
+const holds = (text, present, absent) => assert(present.every(p => text.includes(`ascii("${p}")`)) && absent.every(a => !text.includes(`ascii("${a}")`)), text)
+
 export const proof = {
     groupedBuiltIns: () => {
         /** @type {Group} */
@@ -233,21 +240,15 @@ export const proof = {
         const statics = object([['Object.a', fn(0, [], 1)], ['Object.b', fn(0, [], 2)]])
         const member = object([['x', fn(1, [], 3)], ['y', fn(1, [], 4)]])
         /** @type {(table: Exp) => Exp} */
-        const dot = table => fn(2, [table], ['()', ['entry'], [['frame', 0], ['arg', 1]]])
-        /** @type {(table: Exp) => Exp} */
         const value = table => object([['Boolean', fn(1, [], ['!', ['!', ['arg', 0]]])], ['in', fn(2, [], true)], ['static', over(statics)], ['dot', dot(table)], ['Number', 7]])
         /** @type {(table: Exp | undefined) => Exp} */
         const graph = table => ['{}', [...(table === undefined ? [] : [/** @type {const} */ ([':', 'member', table])]), [':', 'statics', statics], [':', 'runtime', value(table ?? member)]]]
-        /** @type {(root: Exp, uses: Partial<RuntimeUses>) => string} */
-        const rust = (root, uses) => item(assertOk(generateRuntime(root, false, false, { statics: [], members: [], operators: [], ...uses })))
-        /** @type {(text: string, present: readonly string[], absent: readonly string[]) => void} */
-        const holds = (text, present, absent) => assert(present.every(p => text.includes(`ascii("${p}")`)) && absent.every(a => !text.includes(`ascii("${a}")`)), text)
-        const all = ['Boolean', 'in', 'static', 'dot', 'Number', 'Object.a', 'Object.b', 'x', 'y']
+        const all = /** @type {const} */ (['Boolean', 'in', 'static', 'dot', 'Number', 'Object.a', 'Object.b', 'x', 'y'])
         /** @type {(present: readonly string[]) => readonly string[]} */
         const rest = present => all.filter(name => !present.includes(name))
         /** @type {(root: Exp, uses: Partial<RuntimeUses>, present: readonly string[]) => string} */
         const check = (root, uses, present) => {
-            const text = rust(root, uses)
+            const text = prunedRust(root, uses)
             holds(text, present, rest(present))
             return text
         }
@@ -261,7 +262,7 @@ export const proof = {
         check(graph(undefined), { members: ['toString'] }, ['dot', 'x', 'y'])
         check(['{}', [[':', 'member', 7], [':', 'statics', statics], [':', 'runtime', object([['dot', dot(7)]])]]], { members: ['toString'] }, ['dot'])
         const unshaped = module(statics, 7)
-        assertEq(rust(unshaped, { operators: ['Boolean'] }), item(assertOk(generateRuntime(unshaped))))
+        assertEq(prunedRust(unshaped, { operators: ['Boolean'] }), item(assertOk(generateRuntime(unshaped))))
         // A typed array body is bound only where the pruned runtime reaches it.
         const stock = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
         const mapped = assertOk(generateRuntime(stock, false, true, { statics: [], members: ['map'], operators: [] }))
@@ -270,7 +271,7 @@ export const proof = {
         // Each is bound exactly where the runtime's own scope reads it: `reduce`
         // and `reduceRight` are built one after the other, and one alone
         // does not bind the other.
-        const bodies = ['array_map_body', 'array_reduce_body', 'array_reduce_right_body']
+        const bodies = /** @type {const} */ (['array_map_body', 'array_reduce_body', 'array_reduce_right_body'])
         for (const [name, body] of /** @type {const} */ ([['map', bodies[0]], ['reduce', bodies[1]], ['reduceRight', bodies[2]]])) {
             const text = assertOk(generateRuntime(stock, false, true, { statics: [], members: [name], operators: [] }))
             assert(bodies.every(b => text.includes(`let ${b}:`) === (b === body) && text.includes(`${b}.clone()`) === (b === body)), name)
