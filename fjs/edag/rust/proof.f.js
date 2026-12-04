@@ -1021,6 +1021,17 @@ export const proof = {
          * function's body counts: its closure holds the value in its frame.
          */
         /**
+     * A scope given the literals of an earlier scope of its function reads
+     * them by their statics and declares only its own.
+     */
+    knownLiterals: () => {
+        const scope = scopeWith(plainPrinter)
+        const first = unwrap(scope('a'))
+        assertStructurallySame(first.statics, ['static LITERAL_POOL: u8 = 0;', 'static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);'])
+        const second = unwrap(scope(['[]', ['a', 'b']], undefined, null, false, [], first.literals))
+        assertStructurallySame(second.statics, ['static LITERAL_1: StaticString = ascii("b").in_pool(&LITERAL_POOL);'])
+    },
+    /**
          * What a graph asks of the runtime, by key: each static id, each
          * member name called or asked the presence of, each operator with
          * a body there, once and in the order reached, bodies included. A

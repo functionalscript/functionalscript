@@ -35,7 +35,7 @@ export type Options = {
      * The literals an earlier scope of the same function declared, which a
      * scope reads by their statics and does not declare again.
      */
-    readonly known?: Literals
+    readonly known?: Literals | undefined
 }
 
 /** A prepared binding rendered as a target expression, for corpus adapters. */

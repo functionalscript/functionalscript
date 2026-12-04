@@ -10,7 +10,7 @@
  * @import { Analysis } from '../analysis/types.ts'
  * @import { Exp, ExpOp, Index, StepOver } from '../types.ts'
  * @import { Block } from '../../js/ast/prepare/types.ts'
- * @import { External, Options, Printer, Scope } from '../../rust/serializer/types.ts'
+ * @import { External, Literals, Options, Printer, Scope } from '../../rust/serializer/types.ts'
  * @import { RuntimeUses } from './types.ts'
  * @import { Result } from '../../types/result/types.ts'
  */
@@ -106,9 +106,9 @@ export const runtimeUses = root => {
 
 /**
  * Bindings supplied to a fragment are not rediscovered by target serialization.
- * @type {(mark: Printer['mark'], root: Exp, shared: readonly (readonly [Exp, string])[], text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null) => Result<{readonly block: Block, readonly external: readonly External[], readonly options: Options}, readonly unknown[]>}
+ * @type {(mark: Printer['mark'], root: Exp, shared: readonly (readonly [Exp, string])[], text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, known: Literals | undefined) => Result<{readonly block: Block, readonly external: readonly External[], readonly options: Options}, readonly unknown[]>}
  */
-const converted = (mark, root, shared, text, runtime) => {
+const converted = (mark, root, shared, text, runtime, known) => {
     const analyzed = identityAnalysis(root)
     if (analyzed[0] === 'error') { return error([analyzed[1], root]) }
     const a = analyzed[1]
@@ -144,7 +144,7 @@ const converted = (mark, root, shared, text, runtime) => {
     ]
     const block = prepare(fromAnalysis(a, supplied.map(e => [e.index, e.binding]), { parameters, captures, args, rest, self }))
     /** @type {Options} */
-    const options = { runtime: runtime !== null && needsRuntime(root) ? runtime : null, text: text === undefined ? functionStringify : fn => {
+    const options = { known, runtime: runtime !== null && needsRuntime(root) ? runtime : null, text: text === undefined ? functionStringify : fn => {
         const owner = a.exps[Number(fn.target.index)]
         const member = fn.target.member
         const source = member === undefined ? owner : a.exps.find(n => n[0] === 'fn' && n[1] === owner && n[2] === member)
@@ -164,7 +164,7 @@ const resultRoot = root => root instanceof Array && !isStatic(root) && !isIntrin
  * @type {(printer: Printer) => (shared: readonly (readonly [Exp, string])[], runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>}
  */
 const expressionWith = ({ mark, value }) => (shared, runtime = null) => root => okThen(({ block, external, options }) =>
-    mapOk(([text]) => text)(value(['block', block], options, external, resultRoot(root))))(converted(mark, root, shared, undefined, runtime))
+    mapOk(([text]) => text)(value(['block', block], options, external, resultRoot(root))))(converted(mark, root, shared, undefined, runtime, undefined))
 
 /** A corpus expression with its token kinds. @type {ReturnType<typeof expressionWith>} */
 export const expExprTagged = expressionWith(taggedPrinter)
@@ -173,10 +173,10 @@ export const expExprTagged = expressionWith(taggedPrinter)
 export const expExpr = expressionWith(plainPrinter)
 
 /** A graph scope through the common conversion and preparation passes, with any root-scope values the caller has already bound.
- * @type {(printer: Printer) => (root: Exp, text?: (e: ExpOp) => string | undefined, runtime?: string | null, native?: boolean, shared?: readonly (readonly [Exp, string])[]) => Result<Scope, readonly unknown[]>}
+ * @type {(printer: Printer) => (root: Exp, text?: (e: ExpOp) => string | undefined, runtime?: string | null, native?: boolean, shared?: readonly (readonly [Exp, string])[], known?: Literals) => Result<Scope, readonly unknown[]>}
  */
-export const scopeWith = ({ mark, scope }) => (root, text = undefined, runtime = null, native = false, shared = []) => okThen(({ block, external, options }) =>
-    scope(block, options, external, native))(converted(mark, root, shared, text, runtime))
+export const scopeWith = ({ mark, scope }) => (root, text = undefined, runtime = null, native = false, shared = [], known = undefined) => okThen(({ block, external, options }) =>
+    scope(block, options, external, native))(converted(mark, root, shared, text, runtime, known))
 
 /** A graph scope with its token kinds. @type {ReturnType<typeof scopeWith>} */
 export const scopeTagged = scopeWith(taggedPrinter)
@@ -188,7 +188,7 @@ export const statementsOf = (shared, runtime = null) => root => mapOk((/** @type
 
 /** A corpus-supplied name uses the target's ordinary prepared binding spelling. @type {(shared: readonly (readonly [Exp, string])[], name: string, runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>} */
 export const bindingLine = (shared, name, runtime = null) => root => okThen(({ block, external, options }) =>
-    mapOk(([text]) => text)(plainPrinter.binding(name, ['block', block], options, external)))(converted(plainPrinter.mark, root, shared, undefined, runtime))
+    mapOk(([text]) => text)(plainPrinter.binding(name, ['block', block], options, external)))(converted(plainPrinter.mark, root, shared, undefined, runtime, undefined))
 
 /** A graph's own-scope read metadata. @type {(tag: string) => (root: Exp) => boolean} */
 const reads = tag => root => visit(operandsOf)(root).some(([node]) => node instanceof Array && node[0] === tag)

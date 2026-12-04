@@ -9,7 +9,8 @@ import { assert, assertEq, assertError, assertOk, assertNotNullish as assertDefi
 import { analysis } from '../../edag/analysis/module.f.js'
 import { memo } from '../../edag/host/memo/module.f.js'
 import { toEdag } from '../../edag/host/module.f.js'
-import { generate, itemTagged, toRust, toRustMarked } from './module.f.js'
+import { bundleWith, generate, itemTagged, itemWith, toRust, toRustMarked } from './module.f.js'
+import { plainPrinter } from '../../rust/serializer/module.f.js'
 import { toText, untagged } from '../../text/marked/module.f.js'
 import { unmarkedWords, wordsOf } from '../../edag/rust/unmarked/module.f.js'
 import { unwrap } from '../../types/result/module.f.js'
@@ -63,6 +64,28 @@ export const proof = {
         // static read, a member call — and takes it unnamed otherwise
         assertEq(unwrap(itemTagged('module', undefined, 'runtime')(1)).scope.lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    Ok(f64_any(0x3ff0000000000000))\n}")
         assertEq(unwrap(itemTagged('module', undefined, 'runtime')(['Object.is'])).scope.lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IVm>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    static_read(&runtime, \"Object.is\")\n}")
+    },
+    /**
+     * A module that carries its runtime: the runtime value is built first,
+     * under the parameter's name, which the module's scope reads, and the
+     * parameter itself is unread. The module's scope declares no literal
+     * the runtime's declared, and the item spells the names and takes the
+     * bound of both.
+     */
+    bundle: () => {
+        const bundle = bundleWith(plainPrinter)
+        const item = itemWith(plainPrinter)
+        /** @type {Exp} */
+        const given = ['=>', 0, [], 'a']
+        const runtime = unwrap(bundle(undefined, false, [[given, 'provided', 'make()']])(['{}', [[':', 'k', given], [':', 'a', 'a']]]))
+        const { scope, bound } = unwrap(item('module', undefined, 'runtime', false, [], runtime)(['[]', ['a', 'k', ['Object.is']]]))
+        assertEq(scope.lines.join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {\n    let provided: Any<A> = make();\n    static LITERAL_POOL: u8 = 0;\n    static LITERAL_0: StaticString = ascii(\"k\").in_pool(&LITERAL_POOL);\n    static LITERAL_1: StaticString = ascii(\"a\").in_pool(&LITERAL_POOL);\n    let runtime: Result<Any<A>, Any<A>> = {\n        Ok([(String::from_static(&LITERAL_0), provided.clone()), (String::from_static(&LITERAL_1), String::from_static(&LITERAL_1).to_any())].to_object().to_any())\n    };\n    let runtime: Any<A> = runtime?;\n    Ok([String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_0).to_any(), (static_read(&runtime, \"Object.is\"))?].to_array().to_any())\n}")
+        assertEq(bound, 'IStaticFunction')
+        assertStructurallySame(scope.uses, { vm: ['StaticString', 'String', 'ToAny', 'ToArray', 'ToObject', 'ascii'], unstable: ['static_read'] })
+        // The bound a function of the module's own requires stands over a runtime that requires none.
+        const none = unwrap(bundle(undefined, false, [])(['{}', []]))
+        assertEq(none.bound, 'IVm')
+        assertEq(unwrap(item('module', undefined, 'runtime', false, [], none)(['=>', 0, [], ['Object.is']])).bound, 'IStaticFunction')
     },
     suppliedValueIdentity: () => {
         const first = /** @type {Exp} */ (['=>', 0, [], 7])
