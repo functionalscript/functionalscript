@@ -14,7 +14,7 @@
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
 import { mapOk, ok, unwrap } from '../../types/result/module.f.js'
-import { bindingLine, expExpr, expExprTagged, holdsFunction, needsRuntime, readsArgs, scopeTagged as scopePartsTagged, scopeWith, statementsOf } from './module.f.js'
+import { bindingLine, expExpr, expExprTagged, holdsFunction, needsRuntime, readsArgs, runtimeUses, scopeTagged as scopePartsTagged, scopeWith, statementsOf } from './module.f.js'
 import { plainPrinter } from '../../rust/serializer/module.f.js'
 import { fromTagged, untagged } from '../../text/marked/module.f.js'
 import { unmarkedWords } from './unmarked/module.f.js'
@@ -1020,6 +1020,31 @@ export const proof = {
          * value, the state a call or a `?.()` left, asks nothing of it. A
          * function's body counts: its closure holds the value in its frame.
          */
+        /**
+         * What a graph asks of the runtime, by key: each static id, each
+         * member name called or asked the presence of, each operator with
+         * a body there, once and in the order reached, bodies included. A
+         * read with no call names no member, and neither does a number.
+         */
+        runtimeUses: () => {
+            assertStructurallySame(runtimeUses(['[]', [1, 'a']]), { statics: [], members: [], operators: [] })
+            assertStructurallySame(runtimeUses(['[]', [['Object.is'], ['Math.trunc'], ['=>', 0, [], ['Object.is']]]]), { statics: ['Object.is', 'Math.trunc'], members: [], operators: [] })
+            assertStructurallySame(runtimeUses(['[]', [['in', 'x', ['{}', []]], ['Boolean', 0], ['structEq'], ['Boolean', 1]]]).operators, ['in', 'Boolean', 'structEq'])
+            /** @type {Exp} */
+            const object = ['{}', []]
+            assertStructurallySame(runtimeUses(['[]', [
+                ['memberPresent', object, 'at'],
+                ['.', object, 'a'],
+                ['.', object, 'b', ['|()', []]],
+                ['?.', object, 'c', ['|.', 'd', ['|()', [], ['|()', []]]]],
+                ['?.', object, 'f', ['|?.()', []]],
+                ['?.()', object, []],
+                ['.', object, 0, ['|()', []]],
+                ['.', object, 'b', ['|()', []]],
+            ]]).members, ['at', 'b', 'd', 'f'])
+            // The call under a number is spelled with the runtime all the same.
+            assertEq(needsRuntime(['.', object, 0, ['|()', []]]), true)
+        },
         needsRuntime: () => {
             assertEq(needsRuntime(['memberPresent', ['[]', []], 'at']), true)
             assertEq(needsRuntime(['=>', 0, [], ['memberPresent', ['[]', []], 'at']]), true)

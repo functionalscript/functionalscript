@@ -11,6 +11,7 @@
  * @import { Exp, ExpOp, Index, StepOver } from '../types.ts'
  * @import { Block } from '../../js/ast/prepare/types.ts'
  * @import { External, Options, Printer, Scope } from '../../rust/serializer/types.ts'
+ * @import { RuntimeUses } from './types.ts'
  * @import { Result } from '../../types/result/types.ts'
  */
 
@@ -55,6 +56,53 @@ export const needsRuntime = root => visit(withBodies)(root).some(([node]) => {
         default: { return false }
     }
 })
+
+/**
+ * The names a step chain calls as members: the key each call follows.
+ * @type {(step: StepOver<Exp, Index> | undefined, key: Index | null) => readonly Index[]}
+ */
+const calledKeys = (step, key) => step === undefined ? []
+    : step[0] === '|.' ? calledKeys(step[2], step[1])
+    : [...(key === null ? [] : [key]), ...calledKeys(step[2], null)]
+
+/** The first of each value, in order. @type {<T>(values: readonly T[]) => readonly T[]} */
+const distinct = values => values.filter((value, index) => values.indexOf(value) === index)
+
+/**
+ * What the graph asks of the runtime value, {@link RuntimeUses}. A member
+ * key that is a number names no body: the member table's keys are names.
+ * A graph that calls a member under a number alone uses nothing here and
+ * still {@link needsRuntime}, since the call is spelled with the value.
+ *
+ * @type {(root: Exp) => RuntimeUses}
+ */
+export const runtimeUses = root => {
+    /** @type {readonly string[]} */
+    let statics = []
+    /** @type {readonly Index[]} */
+    let keys = []
+    /** @type {RuntimeUses['operators']} */
+    let operators = []
+    for (const [node] of visit(withBodies)(root)) {
+        if (isStatic(node)) {
+            statics = [...statics, node[0]]
+            continue
+        }
+        const operation = /** @type {ExpOp} */ (node)
+        switch (operation[0]) {
+            case 'memberPresent': { keys = [...keys, operation[2]]; break }
+            case 'in': case 'tryFold': case 'structEq': case 'Boolean': { operators = [...operators, operation[0]]; break }
+            case '.': case '?.': { keys = [...keys, ...calledKeys(operation[3], operation[2])]; break }
+            case '?.()': { keys = [...keys, ...calledKeys(operation[3], null)]; break }
+            default: { break }
+        }
+    }
+    return {
+        statics: distinct(statics),
+        members: distinct(keys.flatMap(key => typeof key === 'string' ? [key] : [])),
+        operators: distinct(operators),
+    }
+}
 
 /**
  * Bindings supplied to a fragment are not rediscovered by target serialization.

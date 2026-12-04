@@ -49,7 +49,8 @@
  * @import { Printer } from '../../../rust/serializer/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
  * @import { FunctionItem, SuppliedValue } from '../types.ts'
- * @import { _BuiltIn, _Resolved, _Sequenced, _Table } from './private.ts'
+ * @import { RuntimeUses } from '../../../edag/rust/types.ts'
+ * @import { _BuiltIn, _Resolved, _Sequenced, _Selection, _Table } from './private.ts'
  */
 
 import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
@@ -58,6 +59,7 @@ import { generatedHeader } from '../../../media/rust/item/module.f.js'
 import { isNative } from '../../../js/static/module.f.js'
 import { isStatic, nativeFunctionText, staticPath } from '../../../edag/module.f.js'
 import { itemWith, moduleText } from '../module.f.js'
+import { visit, withBodies } from '../../../edag/sharing/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { assertNotNullish } from '../../../asserts/module.f.js'
 
@@ -194,9 +196,50 @@ const table = (root, stockArrays) => {
         const value = [',', [...sequence.prefix, ...initializers, runtime[2]]]
         if (twice !== undefined) { return error(['a function two built-ins name; JavaScript keeps them apart', entry(twice, 'name')]) }
         const bodies = exports.findLast(p => p[1] === 'arrayBodies')
-        return mapOk((/** @type {readonly SuppliedValue[]} */ supplied) => ({ builtIns: all, value, supplied }))(
+        const member = exports.findLast(p => p[1] === 'member')
+        return mapOk((/** @type {readonly SuppliedValue[]} */ supplied) => ({
+            builtIns: all, value, supplied, runtime: runtime[2], statics: statics[2], member: member?.[2],
+        }))(
             stockArrays && bodies !== undefined ? arrayBindings(bodies[2]) : ok([]))
     })(builtIns(statics[2]))
+}
+
+/** The properties of the keys alone, as an object literal. @type {(properties: readonly (readonly any[])[], keys: readonly string[]) => Exp} */
+const only = (properties, keys) => ['{}', /** @type {any} */ (properties.filter(p => keys.includes(p[1])))]
+
+/** A function closing over `to` where it closed over `from`; any other node as it is. @type {(node: Exp, from: Exp | undefined, to: Exp | undefined) => Exp} */
+const rebound = (node, from, to) => node instanceof Array && node[0] === '=>'
+    ? ['=>', node[1], node[2].map(slot => slot === from && to !== undefined ? to : slot), node[3]]
+    : node
+
+/**
+ * The runtime a program that uses `uses` needs, and no more: of the
+ * `runtime` object, the operators the program spells, `static` if it reads
+ * a static, over a table of the ids it reads, and `dot` if it calls a name
+ * the `member` table holds, over a table of those names. A call of any
+ * other name finds no body with or without `dot`, so its absence changes
+ * no answer (`nanvm/lib/src/vm/lambda/member.rs`). A `member` table the
+ * module does not export is not known, and `dot` stays whole for any name.
+ *
+ * A pruned runtime is definitions selected by key. What the whole runtime
+ * evaluates besides them — the module's initialization, an entry no
+ * program reads — is not evaluated, and neither is its throw: the whole
+ * runtime, {@link valueLines} of the table as it is, keeps that work.
+ * A runtime whose `runtime` export is no object literal is not pruned.
+ *
+ * @type {(uses: RuntimeUses) => (table: _Table) => _Table}
+ */
+const pruned = uses => table => {
+    const properties = literalProperties(table.runtime)
+    if (properties === null) { return table }
+    const members = table.member === undefined ? null : literalProperties(table.member)
+    const named = members === null ? uses.members : uses.members.filter(name => members.some(p => p[1] === name))
+    const keys = [...uses.operators, ...(uses.statics.length === 0 ? [] : ['static']), ...(named.length === 0 ? [] : ['dot'])]
+    const statics = only(assertNotNullish(literalProperties(table.statics)), uses.statics)
+    const member = members === null ? undefined : only(members, named)
+    const value = only(properties.map(([tag, key, node]) => [tag, key, rebound(rebound(node, table.statics, statics), table.member, member)]), keys)
+    const reached = visit(withBodies)(value)
+    return { ...table, value, supplied: table.supplied.filter(([node]) => reached.some(([r]) => r === node)) }
 }
 
 /**
@@ -233,14 +276,15 @@ const valueLines = (printer, { builtIns, value, supplied }, native) => {
 /**
  * The runtime of the module `root` as Rust, or the refusal: the
  * generated header, the `use` lines for every name the value spells, and
- * the value, {@link valueLines}.
+ * the value, {@link valueLines}; of a runtime {@link pruned} to `uses`, if
+ * given.
  *
- * @type {(printer: Printer) => (root: Exp, native?: boolean, stockArrays?: boolean) => Result<string, readonly unknown[]>}
+ * @type {(printer: Printer) => (root: Exp, native?: boolean, stockArrays?: boolean, uses?: _Selection) => Result<string, readonly unknown[]>}
  */
 const generateWith = printer => {
     const header = generatedHeader('`npm run gen` from `fjs/js/runtime/module.f.js`', 'change the runtime and regenerate')
-    return (root, native = false, stockArrays = false) => okThen((/** @type {_Table} */ sections) =>
-        mapOk(moduleText(printer, header, native))(valueLines(printer, sections, native)))(table(root, stockArrays))
+    return (root, native = false, stockArrays = false, uses = undefined) => okThen((/** @type {_Table} */ sections) =>
+        mapOk(moduleText(printer, header, native))(valueLines(printer, uses === undefined ? sections : pruned(uses)(sections), native)))(table(root, stockArrays))
 }
 
 /** The runtime module with its token kinds. @type {ReturnType<typeof generateWith>} */
@@ -252,9 +296,9 @@ const plainRuntime = generateWith(plainPrinter)
  * The runtime as plain Rust, with a refusal as text: `[reason, detail]`
  * pairs joined as `../module.f.js` joins its own.
  *
- * @type {(root: Exp, native?: boolean, stockArrays?: boolean) => Result<string, string>}
+ * @type {(root: Exp, native?: boolean, stockArrays?: boolean, uses?: _Selection) => Result<string, string>}
  */
-export const generateRuntime = (root, native = false, stockArrays = false) => {
-    const result = plainRuntime(root, native, stockArrays)
+export const generateRuntime = (root, native = false, stockArrays = false, uses = undefined) => {
+    const result = plainRuntime(root, native, stockArrays, uses)
     return result[0] === 'ok' ? result : error(result[1].map(value => String(value)).join(': '))
 }
