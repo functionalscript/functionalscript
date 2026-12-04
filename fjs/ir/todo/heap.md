@@ -143,11 +143,16 @@ it counts in a header and traps on misuse. Memory enters the IR as a
       seals and a `u(64)` new owner's rule is unchanged. String reads go
       through `check`; Any's hooks hand the Heap the box; checked Any's
       canonical-box test admits bits 32 to 47. Every heap keeps tag 0
-- [ ] **H4d, part 2: tags** — A debug paged heap whose `free` (and so the
-      recount's sweep) advances a block's tag, retiring it at the last;
-      `dup`, `drop`, `free`, `check`, `type_of` and `root` trap on a stale
-      tag; `live`; debug links it. The crossing copy (`copyIr` in
-      `from_fast/link`) still masks the address with no `check`
+- [x] **H4d, part 2: tags** — `checkedPaged`, the debug paged heap: a
+      16-bit tag in each header's bits 48 to 63, in `alloc`'s token, moved
+      on by every `free` (the recount's sweep included) and retired at the
+      last; `dup`, `drop`, `free`, `check`, `type_of`, `root` and the
+      recount's `mark` trap on a stale tag or an address where no block
+      starts; an empty page stays with its class and a freed large
+      block's pages are never reused; `live` and `type_of` as the debug
+      arena's. The crossing copy reads through the linked `heap.check`,
+      which `linkHeap` now always keeps. No pipeline links it yet: the
+      debug default moves with part 3, after constants are rooted
 - [ ] **H4d, part 3: measure** — size classes against the arena on the
       benchmark, and pick the release default
       ([long-strings.md, choice 3](../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap))
