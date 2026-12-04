@@ -38,7 +38,7 @@ therefore use the runtime's statics for the values they share.
    `PooledBigInt`, `load_pooled_bigint` and the `Pooled*` variants are
    removed, and two static literals compare by pointer.
 
-### Open question: several programs in one executable
+### Several programs in one executable
 
 Step 3 is sound only where every static literal that can meet another was
 deduplicated against it. These link many separately generated modules:
@@ -50,31 +50,38 @@ deduplicated against it. These link many separately generated modules:
 | `nanvm/harness/gen.expected` | 76 |
 | `nanvm/demos/gen.samples` | 42 |
 
-One pair does exchange values today: `nanvm/harness/src/compare.rs` compares
-a fixture's result with its expectation module, generated apart from it.
+**The rule, decided:** a value of one generated program never meets a value
+of another. Nothing enforces it; a violation is a wrong `===`.
+
+One pair breaks it today: `nanvm/harness/src/compare.rs` compares a
+fixture's result with its expectation module, generated apart from it.
 Without the marker an equal string of each would compare as different.
+**Decided:** a fixture and its expectation are printed into one generated
+file and share one set of statics. For two functions of a file to share
+them, a module's literal statics are declared at file scope, not inside
+`fn module`.
 
-The choices:
+The corpus of `nanvm/lib/tests/test/gen.corpus` needs nothing: its expected
+values are built by `string_any` and `bigint_any`, as copies, which compare
+by content.
 
-- **State the rule.** A value of one generated program never meets a value
-  of another. The expectation printers (`fjs/nanvm/expected`, the corpus)
-  then build their strings and bigints as copies, not statics, which the
-  content comparison handles. The rule is unenforced: a violation is a wrong
-  `===`, silently, which
-  [DESIGN.md §10](../../../doc/DESIGN.md#10-refuse-what-you-cannot-handle)
-  speaks against.
-- **Keep a marker where programs are mixed.** Steps 1 and 2 land; the marker
-  stays, shared by a program and its runtime.
+### Runtime static names
 
-Steps 1 and 2 do not depend on the answer.
+Undecided: the name a program reaches a runtime literal by. A name derived
+from the value (`S_length`, and code units for a string that is no
+identifier) fails to build against another revision of `nanvm-lib`; a
+number (`LITERAL_7`) is shorter and would load another string.
 
 ### Tasks
 
-- [ ] Runtime literals as public statics of `nanvm-lib`.
-- [ ] The Rust writer prints a runtime literal as a path to its static.
-- [ ] Decide the question above.
-- [ ] Remove the marker, or narrow it, as decided.
-- [ ] Time the compiler compiled by itself before and after.
+Each a pull request, in this order:
+
+- [ ] Literal statics at file scope; a fixture and its expectation in one
+      file.
+- [ ] Runtime literals as public statics of `nanvm-lib`, and the Rust writer
+      printing a runtime literal as a path to its static.
+- [ ] Remove the marker. Time the compiler compiled by itself before and
+      after.
 
 ### Related
 
