@@ -57,6 +57,7 @@ programs faster, and a program's module functions may call themselves.
 |[`l0/host`](./l0/host/module.f.js)        |the `fjs:l0` imports as the L0 view's functions, over handles          |
 |[`l0/host/count`](./l0/host/count/module.mjs)|a host of the `fjs:l0` imports that counts every value, for host proofs|
 |[`l0/host/nanvm`](./l0/host/nanvm/module.mjs)|NaNVM's `.wasm` as the host of the `fjs:l0` imports, for host proofs|
+|[`benchmark`](./benchmark/proof.mjs)     |the benchmark's programs, and the budget of NaNVM's imports that each calls|
 |[`native`](./native/module.f.js)         |the interface of L1's native rows as data, `Native`                    |
 |[`native/host`](./native/host/module.mjs)|a JavaScript host for the `fjs:l1-native` imports, over L1's rows      |
 

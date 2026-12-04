@@ -1,8 +1,15 @@
-// @ts-nocheck
-// The untyped programs that benchmark.run.mjs times: FunctionalScript text, which the
-// lowering reads with no signature table, so every value is of `any`. Companion of
-// benchmark.md. A loop whose state mixes `f64` and `any` is refused today, so each
-// loop that holds a value of `any` starts its whole state from one (`n - n`).
+/**
+ * The untyped programs of the IR's benchmark
+ * ([benchmark.md](../../../doc/sasha-gil/ir/benchmark.md)): FunctionalScript
+ * text, which the lowering reads with no signature table, so every value is
+ * of `any`. The benchmark's runner times them, and the
+ * [import budget](./proof.mjs) records which functions of NaNVM each one
+ * still calls. A loop whose state mixes `f64` and `any` is refused today, so
+ * each loop that holds a value of `any` starts its whole state from one
+ * (`n - n`).
+ *
+ * @module
+ */
 
 /** @type {(n: any) => any} */
 export const sumTo = n => {
@@ -91,6 +98,7 @@ export const longArray = (n, e) => {
     const zero = n - n
     // three units or more: no short box holds it
     const long = e + e + e
+    /** @type {{ readonly i: any, readonly a: readonly any[] }} */
     let s = { i: zero, a: [] }
     while (s.i < n) {
         s = { i: s.i + 1, a: [...s.a, long + long] }
