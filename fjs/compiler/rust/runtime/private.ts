@@ -5,7 +5,6 @@
  */
 
 import type { Exp } from '../../../edag/types.ts'
-import type { RuntimeUses } from '../../../edag/rust/types.ts'
 import type { SuppliedValue } from '../types.ts'
 
 /** Required module initialization followed by its namespace/value. */
@@ -44,6 +43,3 @@ export type _Table = {
     readonly statics: Exp
     readonly member: Exp | undefined
 }
-
-/** What to print of the runtime: all of it, or what a program uses. */
-export type _Selection = RuntimeUses | undefined

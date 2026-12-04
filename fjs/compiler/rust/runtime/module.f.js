@@ -51,7 +51,7 @@
  * @import { Marked } from '../../../text/marked/types.ts'
  * @import { Bundle, FunctionItem, SuppliedValue } from '../types.ts'
  * @import { RuntimeUses } from '../../../edag/rust/types.ts'
- * @import { _BuiltIn, _Resolved, _Sequenced, _Selection, _Table } from './private.ts'
+ * @import { _BuiltIn, _Resolved, _Sequenced, _Table } from './private.ts'
  */
 
 import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
@@ -293,7 +293,7 @@ const valueLines = (printer, { builtIns, value, supplied }, native) => {
  * the value, {@link valueLines}; of a runtime {@link pruned} to `uses`, if
  * given.
  *
- * @type {(printer: Printer) => (root: Exp, native?: boolean, stockArrays?: boolean, uses?: _Selection) => Result<string, readonly unknown[]>}
+ * @type {(printer: Printer) => (root: Exp, native?: boolean, stockArrays?: boolean, uses?: RuntimeUses) => Result<string, readonly unknown[]>}
  */
 const generateWith = printer => {
     const header = generatedHeader('`npm run gen` from `fjs/js/runtime/module.f.js`', 'change the runtime and regenerate')
@@ -358,7 +358,7 @@ const plainRuntime = generateWith(plainPrinter)
  * The runtime as plain Rust, with a refusal as text: `[reason, detail]`
  * pairs joined as `../module.f.js` joins its own.
  *
- * @type {(root: Exp, native?: boolean, stockArrays?: boolean, uses?: _Selection) => Result<string, string>}
+ * @type {(root: Exp, native?: boolean, stockArrays?: boolean, uses?: RuntimeUses) => Result<string, string>}
  */
 export const generateRuntime = (root, native = false, stockArrays = false, uses = undefined) => {
     const result = plainRuntime(root, native, stockArrays, uses)
