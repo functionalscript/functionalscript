@@ -266,6 +266,15 @@ export const proof = {
             assert(ran < 1_500, [seed, ran])
         }
     },
+    // A request of pages that would end past the last page traps before the memory grows, so the next small one
+    // still takes a block.
+    pastLastPage: () => {
+        const { heap, memory } = load(0x1_0000)
+        const pages = memory.buffer.byteLength
+        assert(traps(() => heap.alloc(1, 0xFFFC_0000)))
+        assertEq(memory.buffer.byteLength, pages)
+        assert((heap.alloc(1, 8) >>> 0) > 0)
+    },
     // A program that frees what it allocates stops growing the memory after its first round.
     bounded: () => {
         const { heap, memory } = load(0x1_0000)
