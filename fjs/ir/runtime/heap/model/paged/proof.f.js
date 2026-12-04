@@ -8,7 +8,7 @@
  */
 
 import { assertEq, assertNotNullish } from '../../../../../asserts/module.f.js'
-import { alloc, block, classOf, classSize, drop, dup, free, largeClass, none, other, record, start } from './module.f.js'
+import { alloc, block, classOf, classSize, drop, dup, free, largeClass, none, other, recount, record, start } from './module.f.js'
 
 /** The heap and the address of a block that fits. @type {(h: Paged, n: number) => readonly [Paged, number]} */
 const allocated = (h, n) => assertNotNullish(alloc(h, 1, n))
@@ -136,6 +136,27 @@ export const proof = {
         assertEq(alloc(assertNotNullish(start(0xFFE0, 0x1_0000)), 1, 0x1D_0001), null)
         assertEq(other(started(3), 1).pages, 3)
         assertEq(other(started(5), 1).pages, 4)
+    },
+    // the recount gives each block a count of the roots that name it and frees the rest in address order, so the
+    // later of two freed blocks of a page is its free list's first
+    recount: () => {
+        const [h, p] = allocated(started(0x1_0000), 10)
+        const [h1, q] = allocated(h, 10)
+        const [h2, r] = allocated(h1, 10)
+        const [h3, s] = allocated(h2, 0x2001)
+        const h4 = assertNotNullish(dup(assertNotNullish(dup(h3, q)), q))
+        const h5 = assertNotNullish(recount(h4, [q, q]))
+        assertEq(`${assertNotNullish(block(h5, q)).count} ${[p, r, s].map(x => assertNotNullish(block(h5, x)).freed).join()}`, '2 true,true,true')
+        assertEq(`${assertNotNullish(record(h5, 0x3_0000)).free.join()} ${h5.runs.join(' ')}`, `${r - 8},${p - 8} 262144,1`)
+        const h6 = assertNotNullish(recount(h5, []))
+        assertEq(`${h6.runs.join(' ')} ${h6.lists[1].length}`, '196608,2 0')
+        assertEq(recount(h5, [p]), null)
+        assertEq(recount(h5, [8, q]), null)
+        // a block past 1 MB is still after one below it
+        const [g, x] = allocated(started(0x1_0000), 0x10_0000 - 0x40)
+        const [g1, y] = allocated(g, 8)
+        const g2 = assertNotNullish(recount(g1, [x, y]))
+        assertEq(`${y} ${assertNotNullish(block(g2, y)).count} ${assertNotNullish(recount(g2, [])).runs.join(' ')}`, '1245240 1 196608,17')
     },
     counts: () => {
         const [h, p] = allocated(started(0x1_0000), 8)

@@ -21,7 +21,7 @@ Remaining work is H4: roots, tags, `recover` recount, and paged size
 classes ([h4.md](../../../doc/sasha-gil/ir/h4.md)); H4a, the arena's
 roots, `park` and host brackets, is on `main`
 ([#4200](https://github.com/functionalscript/functionalscript/pull/4200)),
-and H4b adds the paged heap, not linked yet.
+H4b adds the paged heap, not linked yet, and H4c its recount.
 
 ### Proposal
 
@@ -120,8 +120,22 @@ it counts in a header and traps on misuse. Memory enters the IR as a
       the memory grows by a chunk of 16 pages as the arenas' does, not by
       half the heap. Counts in release, reuses freed blocks; no build links
       it yet (release default waits for H4d's measure, debug for tags)
-- [ ] **H4c–H4d** — Implement per [h4.md](../../../doc/sasha-gil/ir/h4.md):
-      recount, tags+measure
+- [x] **H4c** — The paged heap's recount from the roots: `recover` once no
+      call is left, and a `leave` where a nested `recover` left the mark
+      pending, zero every count, add 1 for each slot that `root` filled
+      (a flag in the slot's generation word tells `root` from `park`), and
+      free each block still at 0 in address order through `free`, so pages
+      and runs end as a program's own `free`s leave them. Model `recount`
+      and the host proof's seeded runs agree, with caught throws among the
+      steps. No kind of block holds a reference yet, so the recount follows
+      no field; the arenas' `recover` is unchanged, and the debug arena gets
+      no recount-as-checker yet
+- [ ] **Roots for constants** — Before a program links `paged`, every
+      constant that holds an IR object must be a root, or the recount frees
+      it ([heap.md](../../../doc/sasha-gil/ir/heap.md#a-caught-throw));
+      today's literals are NaNVM strings, so none does
+- [ ] **H4d** — Implement per [h4.md](../../../doc/sasha-gil/ir/h4.md):
+      tags+measure
       ([long-strings.md, choice 3](../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap))
 
 ### Related
