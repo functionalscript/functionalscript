@@ -32,7 +32,7 @@
 import { compileFile, noRuntime } from '../../compiler/module.f.js'
 import { interpret } from '../../compiler/transpiler/module.f.js'
 import { resolve } from '../../compiler/edag/module.f.js'
-import { forEachStep, history, historyStep, ioError, mapStep, pureError, pureOk, resultStep, step } from '../../effects/module.f.js'
+import { attemptStep, forEachStep, history, historyStep, ioError, mapStep, pureError, pureOk, step } from '../../effects/module.f.js'
 import { exitStep, mkdir, readdir, writeFiles, writeUtf8File } from '../../effects/node/module.f.js'
 import { cmp } from '../../types/string/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
@@ -170,14 +170,15 @@ export const expectedModulesPath = `${expectedDirectory}/mod.rs`
  */
 const writeExpectation = (runtime, write) => name => {
     const path = `${fixturesDirectory}/${name}`
-    return resultStep(resolve(path), linked => resultStep(
-        interpret(pureOk(runtime))(path),
-        result => {
-            const text = linked[0] === 'ok' ? expectation(name, linked[1], write)(result) : error(`${name}: ${linked[1].message}`)
-            return text[0] === 'ok'
-                ? writeUtf8File(`${expectedDirectory}/${rustName(name)}.rs`, text[1])
-                : pureError(ioError({ message: text[1] }))
-        }))
+    // Each outcome is carried as a value: a fixture that fails to link or load still gets its reason written.
+    const linked = history(attemptStep(resolve(path)))
+    const interpreted = historyStep(linked, () => attemptStep(interpret(pureOk(runtime))(path)))
+    return step(interpreted, ([result, graph]) => {
+        const text = graph[0] === 'ok' ? expectation(name, graph[1], write)(result) : error(`${name}: ${graph[1].message}`)
+        return text[0] === 'ok'
+            ? writeUtf8File(`${expectedDirectory}/${rustName(name)}.rs`, text[1])
+            : pureError(ioError({ message: text[1] }))
+    })
 }
 
 /**
