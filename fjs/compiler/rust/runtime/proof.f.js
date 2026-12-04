@@ -267,6 +267,14 @@ export const proof = {
         const mapped = assertOk(generateRuntime(stock, false, true, { statics: [], members: ['map'], operators: [] }))
         assert(mapped.includes('array_map_body::<A>()') && !mapped.includes('array_reduce_body') && !mapped.includes('ascii("static")'))
         assert(mapped.length * 4 < assertOk(generateRuntime(stock, false, true)).length)
+        // Each is bound exactly where the runtime's own scope reads it: `reduce`
+        // and `reduceRight` are built one after the other, and one alone
+        // does not bind the other.
+        const bodies = ['array_map_body', 'array_reduce_body', 'array_reduce_right_body']
+        for (const [name, body] of /** @type {const} */ ([['map', bodies[0]], ['reduce', bodies[1]], ['reduceRight', bodies[2]]])) {
+            const text = assertOk(generateRuntime(stock, false, true, { statics: [], members: [name], operators: [] }))
+            assert(bodies.every(b => text.includes(`let ${b}:`) === (b === body) && text.includes(`${b}.clone()`) === (b === body)), name)
+        }
     },
     /**
      * A small module, whole: a helper a static body captures, the body a
