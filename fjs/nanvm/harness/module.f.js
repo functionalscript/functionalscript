@@ -141,13 +141,17 @@ export const expectedModules = names => unwrap(expectedText(names))
  *
  * @type {() => Effect<_CompileOp, void, IoChannel>}
  */
-export const generateFixtures = () => step(fixtures(), names => step(linkedRuntime(), runtime => {
-    const compile = compileFile(noRuntime, true, runtime)
-    const compiled = forEachStep(
-        pureOk(names),
-        name => compile(`${fixturesDirectory}/${name}`, `${directory}/${rustName(name)}.rs`))
-    return step(compiled, () => writeFiles([[modulesPath, modules(names.map(rustName))]]))
-}))
+export const generateFixtures = () => {
+    const listed = history(fixtures())
+    const linked = historyStep(listed, () => linkedRuntime())
+    const compiled = historyStep(linked, (runtime, names) => {
+        const compile = compileFile(noRuntime, true, runtime)
+        return forEachStep(
+            pureOk(names),
+            name => compile(`${fixturesDirectory}/${name}`, `${directory}/${rustName(name)}.rs`))
+    })
+    return step(compiled, ([, , names]) => writeFiles([[modulesPath, modules(names.map(rustName))]]))
+}
 
 /** Where the corpus fixtures are with their expectations: one `.rs` each, a `gen.` name `gen:clean` empties. */
 export const expectedDirectory = 'nanvm/harness/gen.expected'
@@ -199,9 +203,10 @@ export const generateExpected = () => {
     const selected = history(mapStep(fixtures(), corpus))
     const directoryReady = historyStep(selected, () => mkdir(expectedDirectory, { recursive: true }))
     const runtimeReady = historyStep(directoryReady, () => loadRuntime())
-    const written = historyStep(runtimeReady, (runtime, _, names) => step(linkedRuntime(), graph =>
-        forEachStep(pureOk(names), writeExpectation(runtime, toRustOver(graph)))))
-    return step(written, ([, , , names]) => {
+    const linked = historyStep(runtimeReady, () => linkedRuntime())
+    const written = historyStep(linked, (graph, runtime, _, names) =>
+        forEachStep(pureOk(names), writeExpectation(runtime, toRustOver(graph))))
+    return step(written, ([, , , , names]) => {
         const text = expectedText(names.map(rustName))
         return text[0] === 'ok'
             ? writeUtf8File(expectedModulesPath, text[1])
