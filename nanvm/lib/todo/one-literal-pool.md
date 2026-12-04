@@ -15,7 +15,7 @@ The marker exists because one executable links several generated files, and
 each declares its own static for a value the others also hold:
 
 - the runtime, `nanvm/lib/src/vm/gen.runtime.rs`, holds `"length"`, `"value"`,
-  `"a"` and thirty more, private to `fn runtime`;
+  `"a"` and tens more, private to `fn runtime`;
 - the program holds its own, and repeats many of the runtime's.
 
 So the shortcut never applies between a program's literal and the runtime's,
@@ -41,7 +41,8 @@ therefore use the runtime's statics for the values they share.
 ### Several programs in one executable
 
 Step 3 is sound only where every static literal that can meet another was
-deduplicated against it. These link many separately generated modules:
+deduplicated against it. These link many separately generated modules, by
+the count of files declaring a pool at `505a679`:
 
 | Location | Generated files |
 | --- | --- |
