@@ -4,7 +4,8 @@
  * the host's WebAssembly engine: the module, an arena and Any that knows
  * the IR heap, each compiled from the IR, share the host's memory and meet
  * through the Heap's imports. The engine is the effect: the IR runs no
- * WebAssembly, and the modules meet only there. On either arena, seeded
+ * WebAssembly, and the modules meet only there. On either arena, and on
+ * the paged heap, which frees a block whose count reaches 0, seeded
  * runs of `concat`, `substring`, `length` and `unit`, with copies and drops
  * through Any, over short boxes of every tag, strings of the IR heap and
  * the host's, answer the model's form and units, an operand's very bits
@@ -32,7 +33,7 @@ import { hostOf } from '../../wasm/testlib.mjs'
 import { withHeap as anyWithHeap } from '../any/module.f.js'
 import { BLOCK, IR_STRING, isIrStringBits } from '../box/module.f.js'
 import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
-import { counted, module as release } from '../heap/module.f.js'
+import { counted, module as release, paged } from '../heap/module.f.js'
 import { most, withHeap } from './heap.f.js'
 import { concat, substring, unit } from './model/module.f.js'
 import { isShort, maxEnabledLen, pack, v1EnabledTags } from './short.f.js'
@@ -40,9 +41,10 @@ import { isShort, maxEnabledLen, pack, v1EnabledTags } from './short.f.js'
 /** A module's WebAssembly module, after the lifetime pass, compiled once. @type {(m: Module) => WebAssembly.Module} */
 const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(m))))))))
 
-/** The release arena's, the debug arena's, String's and Any's WebAssembly modules. */
+/** The release arena's, the debug arena's, the paged heap's, String's and Any's WebAssembly modules. */
 const releaseArena = compile(release)
 const debugArena = compile(counted)
+const pagedHeap = compile(paged)
 const strings = compile(withHeap)
 const anyHeap = compile(anyWithHeap)
 
@@ -296,7 +298,7 @@ export const proof = {
     // Two short boxes of 3 units join in a block, which holds its length and its units; a block's join with a block,
     // a short box and the host's string keeps each form's units, and the host's operand leaves the join to the host.
     concat: () => {
-        for (const arena of [releaseArena, debugArena]) {
+        for (const arena of [releaseArena, debugArena, pagedHeap]) {
             const loaded = load(arena)
             const { s, any, h, hostShort } = loaded
             const j = concat(hostShort)
@@ -328,7 +330,7 @@ export const proof = {
     // which gains an owner; a part of a short box of 3 units or more is a block that its units' stores write; and a
     // part outside the string, or a unit past its end, fails.
     substring: () => {
-        for (const arena of [releaseArena, debugArena]) {
+        for (const arena of [releaseArena, debugArena, pagedHeap]) {
             const loaded = load(arena)
             const { s, any, memory, heap } = loaded
             const s8 = BigInt.asIntN(64, assertOk(pack(unitsOf('$0A_az12'))))
@@ -349,7 +351,7 @@ export const proof = {
     },
     // Seeded runs over every form answer as the model does, on both arenas, and leave nothing over.
     seeded: () => {
-        for (const arena of [releaseArena, debugArena]) {
+        for (const arena of [releaseArena, debugArena, pagedHeap]) {
             for (const seed of [1, 2, 3, 4, 5]) {
                 const loaded = load(arena)
                 assert(runOf(loaded, seed, 400) > 0)
@@ -362,14 +364,14 @@ export const proof = {
     most: () => {
         assertEq(most, 0x1FFF_FFE8n)
         const half = Number(most / 2n) + 1
-        for (const arena of [releaseArena, debugArena]) {
+        for (const arena of [releaseArena, debugArena, pagedHeap]) {
             const loaded = load(arena)
             const { s, any, heap, memory } = loaded
-            const view = new DataView(memory.buffer)
             /** @type {(len: number) => bigint} */
             const forged = len => {
                 const p = heap.alloc(stringType, 8)
-                view.setUint32(p, len, true)
+                // the alloc may grow the memory, so the view is made after it
+                new DataView(memory.buffer).setUint32(p, len, true)
                 return BigInt.asIntN(64, IR_STRING | BigInt(p))
             }
             const a = forged(half)
