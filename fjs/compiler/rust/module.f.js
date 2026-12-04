@@ -18,8 +18,9 @@
  * `A: IStaticFunction` once the module holds a function, the capability its
  * closures bind through — and importing exactly the `nanvm_lib` names the
  * printer reports its text spells (`scope`'s `uses`, `useLines`) — the
- * crate is the output's one dependency, so the functions a literal becomes
- * are `vm::unstable`'s, never copied here.
+ * crate is the output's one dependency, so the descriptors a string or
+ * bigint literal is held in and the functions a number becomes are its own,
+ * `vm`'s and `vm::unstable`'s, never copied here.
  *
  * The printer spells keywords, literals and the generated comment through
  * a token writer. For plain Rust the writer returns each token as given.

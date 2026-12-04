@@ -5,10 +5,45 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("dots", scope(|| { Any::dot(string_any("a"), string_any("padEnd")).end_call(&rt, || Ok([f64_any(0x4010000000000000), string_any(".")].to_array().to_any())) }), string_any("a..."));
-    check::<A>("cut", scope(|| { Any::dot(string_any("abc"), string_any("padEnd")).end_call(&rt, || Ok([f64_any(0x4020000000000000), string_any("xy")].to_array().to_any())) }), string_any("abcxyxyx"));
-    check::<A>("spaces", scope(|| { Any::dot(string_any("a"), string_any("padEnd")).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any())) }), string_any("a  "));
-    check::<A>("emptyFill", scope(|| { Any::dot(string_any("a"), string_any("padEnd")).end_call(&rt, || Ok([f64_any(0x4014000000000000), string_any("")].to_array().to_any())) }), string_any("a"));
-    check::<A>("shorter", scope(|| { Any::dot(string_any("abc"), string_any("padEnd")).end_call(&rt, || Ok([f64_any(0x4000000000000000), string_any("x")].to_array().to_any())) }), string_any("abc"));
-    check_throws::<A>("bigintLength", scope(|| { Any::dot(string_any("a"), string_any("padEnd")).end_call(&rt, || Ok([bigint_any(3)].to_array().to_any())) }));
+    check::<A>("dots", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("padEnd").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii(".").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4010000000000000), String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
+    }), string_any("a..."));
+    check::<A>("cut", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("padEnd").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii("xy").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4020000000000000), String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
+    }), string_any("abcxyxyx"));
+    check::<A>("spaces", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("padEnd").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any()))
+    }), string_any("a  "));
+    check::<A>("emptyFill", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("padEnd").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii("").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4014000000000000), String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
+    }), string_any("a"));
+    check::<A>("shorter", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("padEnd").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii("x").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000), String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
+    }), string_any("abc"));
+    check_throws::<A>("bigintLength", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("padEnd").in_pool(&LITERAL_POOL);
+        static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000003] }.in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([BigInt::from_pooled_static(&LITERAL_2).to_any()].to_array().to_any()))
+    }));
 }

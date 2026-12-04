@@ -5,24 +5,106 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("digits", scope(|| { Any::dot(f64_any(0x40fe240000000000), string_any("toExponential")).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("1.23e+5"));
-    check::<A>("noArgument", scope(|| { Any::dot(f64_any(0x40fe240000000000), string_any("toExponential")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("1.23456e+5"));
-    check::<A>("passedUndefined", scope(|| { Any::dot(f64_any(0x3ff8000000000000), string_any("toExponential")).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any())) }), string_any("1.5e+0"));
-    check::<A>("zero", scope(|| { Any::dot(f64_any(0x0), string_any("toExponential")).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("0.00e+0"));
-    check::<A>("zeroNoArgument", scope(|| { Any::dot(f64_any(0x0), string_any("toExponential")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("0e+0"));
-    check::<A>("negativeZero", scope(|| { Any::dot(f64_any(0x8000000000000000), string_any("toExponential")).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("0.00e+0"));
-    check::<A>("tie", scope(|| { Any::dot(f64_any(0x3ff4000000000000), string_any("toExponential")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any("1.3e+0"));
-    check::<A>("negativeTie", scope(|| { Any::dot(f64_any(0xc004000000000000), string_any("toExponential")).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), string_any("-3e+0"));
-    check::<A>("negativeSmall", scope(|| { Any::dot(f64_any(0xbf23a92a30553261), string_any("toExponential")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any("-1.5e-4"));
-    check::<A>("roundsUp", scope(|| { Any::dot(f64_any(0x4023fae147ae147b), string_any("toExponential")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any("1.0e+1"));
-    check::<A>("belowAPower", scope(|| { Any::dot(f64_any(0x44b52d02c7e14af6), string_any("toExponential")).end_call(&rt, || Ok([f64_any(0x4034000000000000)].to_array().to_any())) }), string_any("9.99999999999999916114e+22"));
-    check::<A>("belowAPowerRounded", scope(|| { Any::dot(f64_any(0x44b52d02c7e14af6), string_any("toExponential")).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), string_any("1e+23"));
-    check::<A>("subnormal", scope(|| { Any::dot(f64_any(0x1), string_any("toExponential")).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("4.94e-324"));
-    check::<A>("subnormalNoArgument", scope(|| { Any::dot(f64_any(0x1), string_any("toExponential")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("5e-324"));
-    check::<A>("largest", scope(|| { Any::dot(f64_any(0x7fefffffffffffff), string_any("toExponential")).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any())) }), string_any("1.798e+308"));
-    check::<A>("infinityTooManyDigits", scope(|| { Any::dot(f64_any(0x7ff0000000000000), string_any("toExponential")).end_call(&rt, || Ok([f64_any(0x4059400000000000)].to_array().to_any())) }), string_any("Infinity"));
-    check::<A>("nanDigits", scope(|| { Any::dot(f64_any(0x3ff0000000000000), string_any("toExponential")).end_call(&rt, || Ok([f64_any(0x7ff8000000000000)].to_array().to_any())) }), string_any("1e+0"));
-    check_throws::<A>("bigintOnInfinity", scope(|| { Any::dot(f64_any(0x7ff0000000000000), string_any("toExponential")).end_call(&rt, || Ok([bigint_any(1)].to_array().to_any())) }));
-    check_throws::<A>("tooManyDigits", scope(|| { Any::dot(f64_any(0x3ff0000000000000), string_any("toExponential")).end_call(&rt, || Ok([f64_any(0x4059400000000000)].to_array().to_any())) }));
-    check_throws::<A>("bigint", scope(|| { Any::dot(f64_any(0x3ff0000000000000), string_any("toExponential")).end_call(&rt, || Ok([bigint_any(1)].to_array().to_any())) }));
+    check::<A>("digits", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x40fe240000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any()))
+    }), string_any("1.23e+5"));
+    check::<A>("noArgument", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x40fe240000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
+    }), string_any("1.23456e+5"));
+    check::<A>("passedUndefined", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x3ff8000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any()))
+    }), string_any("1.5e+0"));
+    check::<A>("zero", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x0), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any()))
+    }), string_any("0.00e+0"));
+    check::<A>("zeroNoArgument", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x0), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
+    }), string_any("0e+0"));
+    check::<A>("negativeZero", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x8000000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any()))
+    }), string_any("0.00e+0"));
+    check::<A>("tie", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x3ff4000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
+    }), string_any("1.3e+0"));
+    check::<A>("negativeTie", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0xc004000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any()))
+    }), string_any("-3e+0"));
+    check::<A>("negativeSmall", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0xbf23a92a30553261), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
+    }), string_any("-1.5e-4"));
+    check::<A>("roundsUp", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x4023fae147ae147b), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
+    }), string_any("1.0e+1"));
+    check::<A>("belowAPower", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x44b52d02c7e14af6), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4034000000000000)].to_array().to_any()))
+    }), string_any("9.99999999999999916114e+22"));
+    check::<A>("belowAPowerRounded", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x44b52d02c7e14af6), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any()))
+    }), string_any("1e+23"));
+    check::<A>("subnormal", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x1), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any()))
+    }), string_any("4.94e-324"));
+    check::<A>("subnormalNoArgument", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x1), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
+    }), string_any("5e-324"));
+    check::<A>("largest", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x7fefffffffffffff), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any()))
+    }), string_any("1.798e+308"));
+    check::<A>("infinityTooManyDigits", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x7ff0000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4059400000000000)].to_array().to_any()))
+    }), string_any("Infinity"));
+    check::<A>("nanDigits", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x3ff0000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x7ff8000000000000)].to_array().to_any()))
+    }), string_any("1e+0"));
+    check_throws::<A>("bigintOnInfinity", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x7ff0000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([BigInt::from_pooled_static(&LITERAL_1).to_any()].to_array().to_any()))
+    }));
+    check_throws::<A>("tooManyDigits", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x3ff0000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4059400000000000)].to_array().to_any()))
+    }));
+    check_throws::<A>("bigint", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toExponential").in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x3ff0000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([BigInt::from_pooled_static(&LITERAL_1).to_any()].to_array().to_any()))
+    }));
 }

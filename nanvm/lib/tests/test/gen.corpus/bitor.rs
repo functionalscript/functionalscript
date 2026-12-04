@@ -12,16 +12,40 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("trueBitOrSixSwapped", scope(|| { f64_any(0x4018000000000000) | true.to_any() }), f64_any(0x401c000000000000));
     check::<A>("falseBitOrSix", scope(|| { false.to_any() | f64_any(0x4018000000000000) }), f64_any(0x4018000000000000));
     check::<A>("falseBitOrSixSwapped", scope(|| { f64_any(0x4018000000000000) | false.to_any() }), f64_any(0x4018000000000000));
-    check::<A>("stringTenBitOrSix", scope(|| { string_any("10") | f64_any(0x4018000000000000) }), f64_any(0x402c000000000000));
-    check::<A>("stringTenBitOrSixSwapped", scope(|| { f64_any(0x4018000000000000) | string_any("10") }), f64_any(0x402c000000000000));
-    check::<A>("stringLetterBitOrSix", scope(|| { string_any("a") | f64_any(0x4018000000000000) }), f64_any(0x4018000000000000));
-    check::<A>("stringLetterBitOrSixSwapped", scope(|| { f64_any(0x4018000000000000) | string_any("a") }), f64_any(0x4018000000000000));
+    check::<A>("stringTenBitOrSix", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("10").in_pool(&LITERAL_POOL);
+        String::from_static(&LITERAL_0).to_any() | f64_any(0x4018000000000000)
+    }), f64_any(0x402c000000000000));
+    check::<A>("stringTenBitOrSixSwapped", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("10").in_pool(&LITERAL_POOL);
+        f64_any(0x4018000000000000) | String::from_static(&LITERAL_0).to_any()
+    }), f64_any(0x402c000000000000));
+    check::<A>("stringLetterBitOrSix", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        String::from_static(&LITERAL_0).to_any() | f64_any(0x4018000000000000)
+    }), f64_any(0x4018000000000000));
+    check::<A>("stringLetterBitOrSixSwapped", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        f64_any(0x4018000000000000) | String::from_static(&LITERAL_0).to_any()
+    }), f64_any(0x4018000000000000));
     check::<A>("emptyArrayBitOrSix", scope(|| { Array::default().to_any() | f64_any(0x4018000000000000) }), f64_any(0x4018000000000000));
     check::<A>("emptyArrayBitOrSixSwapped", scope(|| { f64_any(0x4018000000000000) | Array::default().to_any() }), f64_any(0x4018000000000000));
     check::<A>("arrayTenBitOrSix", scope(|| { [f64_any(0x4024000000000000)].to_array().to_any() | f64_any(0x4018000000000000) }), f64_any(0x402c000000000000));
     check::<A>("arrayTenBitOrSixSwapped", scope(|| { f64_any(0x4018000000000000) | [f64_any(0x4024000000000000)].to_array().to_any() }), f64_any(0x402c000000000000));
-    check::<A>("arrayStringTenBitOrSix", scope(|| { [string_any("10")].to_array().to_any() | f64_any(0x4018000000000000) }), f64_any(0x402c000000000000));
-    check::<A>("arrayStringTenBitOrSixSwapped", scope(|| { f64_any(0x4018000000000000) | [string_any("10")].to_array().to_any() }), f64_any(0x402c000000000000));
+    check::<A>("arrayStringTenBitOrSix", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("10").in_pool(&LITERAL_POOL);
+        [String::from_static(&LITERAL_0).to_any()].to_array().to_any() | f64_any(0x4018000000000000)
+    }), f64_any(0x402c000000000000));
+    check::<A>("arrayStringTenBitOrSixSwapped", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("10").in_pool(&LITERAL_POOL);
+        f64_any(0x4018000000000000) | [String::from_static(&LITERAL_0).to_any()].to_array().to_any()
+    }), f64_any(0x402c000000000000));
     check::<A>("arrayPairBitOrSix", scope(|| { [f64_any(0x0), f64_any(0x0)].to_array().to_any() | f64_any(0x4018000000000000) }), f64_any(0x4018000000000000));
     check::<A>("arrayPairBitOrSixSwapped", scope(|| { f64_any(0x4018000000000000) | [f64_any(0x0), f64_any(0x0)].to_array().to_any() }), f64_any(0x4018000000000000));
     check::<A>("emptyObjectBitOrSix", scope(|| { Object::default().to_any() | f64_any(0x4018000000000000) }), f64_any(0x4018000000000000));
@@ -42,20 +66,96 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("wrapsAt32BitsSwapped", scope(|| { f64_any(0x4018000000000000) | f64_any(0x41f0000000500000) }), f64_any(0x401c000000000000));
     check::<A>("negativeOneBitOrSix", scope(|| { f64_any(0xbff0000000000000) | f64_any(0x4018000000000000) }), f64_any(0xbff0000000000000));
     check::<A>("negativeOneBitOrSixSwapped", scope(|| { f64_any(0x4018000000000000) | f64_any(0xbff0000000000000) }), f64_any(0xbff0000000000000));
-    check::<A>("bigTwelveBitOrTen", scope(|| { bigint_any(12) | bigint_any(10) }), bigint_any(14));
-    check::<A>("bigTwelveBitOrTenSwapped", scope(|| { bigint_any(10) | bigint_any(12) }), bigint_any(14));
-    check::<A>("bigNegativeTwoBitOrNegativeThree", scope(|| { bigint_any(-2) | bigint_any(-3) }), bigint_any(-1));
-    check::<A>("bigNegativeTwoBitOrNegativeThreeSwapped", scope(|| { bigint_any(-3) | bigint_any(-2) }), bigint_any(-1));
-    check::<A>("bigFiveBitOrNegativeOne", scope(|| { bigint_any(5) | bigint_any(-1) }), bigint_any(-1));
-    check::<A>("bigFiveBitOrNegativeOneSwapped", scope(|| { bigint_any(-1) | bigint_any(5) }), bigint_any(-1));
-    check::<A>("bigZeroBitOrZero", scope(|| { bigint_any(0) | bigint_any(0) }), bigint_any(0));
-    check::<A>("bigZeroBitOrZeroSwapped", scope(|| { bigint_any(0) | bigint_any(0) }), bigint_any(0));
-    check::<A>("bigPositiveBitOrZero", scope(|| { bigint_any(12345) | bigint_any(0) }), bigint_any(12345));
-    check::<A>("bigPositiveBitOrZeroSwapped", scope(|| { bigint_any(0) | bigint_any(12345) }), bigint_any(12345));
-    check::<A>("bigNegativeBitOrZero", scope(|| { bigint_any(-12345) | bigint_any(0) }), bigint_any(-12345));
-    check::<A>("bigNegativeBitOrZeroSwapped", scope(|| { bigint_any(0) | bigint_any(-12345) }), bigint_any(-12345));
-    check::<A>("bigLargeMagnitude", scope(|| { bigint_any(-4611686018427387904) | bigint_any(-1) }), bigint_any(-1));
-    check::<A>("bigLargeMagnitudeSwapped", scope(|| { bigint_any(-1) | bigint_any(-4611686018427387904) }), bigint_any(-1));
-    check_throws::<A>("numberBitOrBigint", scope(|| { f64_any(0x3ff0000000000000) | bigint_any(1) }));
-    check_throws::<A>("numberBitOrBigintSwapped", scope(|| { bigint_any(1) | f64_any(0x3ff0000000000000) }));
+    check::<A>("bigTwelveBitOrTen", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000c] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000a] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() | BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(14));
+    check::<A>("bigTwelveBitOrTenSwapped", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000a] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000c] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() | BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(14));
+    check::<A>("bigNegativeTwoBitOrNegativeThree", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000002] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000003] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() | BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(-1));
+    check::<A>("bigNegativeTwoBitOrNegativeThreeSwapped", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000003] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000002] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() | BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(-1));
+    check::<A>("bigFiveBitOrNegativeOne", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() | BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(-1));
+    check::<A>("bigFiveBitOrNegativeOneSwapped", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() | BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(-1));
+    check::<A>("bigZeroBitOrZero", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() | BigInt::from_pooled_static(&LITERAL_0).to_any()
+    }), bigint_any(0));
+    check::<A>("bigZeroBitOrZeroSwapped", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() | BigInt::from_pooled_static(&LITERAL_0).to_any()
+    }), bigint_any(0));
+    check::<A>("bigPositiveBitOrZero", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000003039] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() | BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(12345));
+    check::<A>("bigPositiveBitOrZeroSwapped", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000003039] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() | BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(12345));
+    check::<A>("bigNegativeBitOrZero", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000003039] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() | BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(-12345));
+    check::<A>("bigNegativeBitOrZeroSwapped", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000003039] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() | BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(-12345));
+    check::<A>("bigLargeMagnitude", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x4000000000000000] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() | BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(-1));
+    check::<A>("bigLargeMagnitudeSwapped", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x4000000000000000] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() | BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(-1));
+    check_throws::<A>("numberBitOrBigint", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        f64_any(0x3ff0000000000000) | BigInt::from_pooled_static(&LITERAL_0).to_any()
+    }));
+    check_throws::<A>("numberBitOrBigintSwapped", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() | f64_any(0x3ff0000000000000)
+    }));
 }

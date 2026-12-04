@@ -8,11 +8,23 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("undefinedModThree", scope(|| { Nullish::Undefined.to_any() % f64_any(0x4008000000000000) }), f64_any(0x7ff8000000000000));
     check::<A>("trueModThree", scope(|| { true.to_any() % f64_any(0x4008000000000000) }), f64_any(0x3ff0000000000000));
     check::<A>("falseModThree", scope(|| { false.to_any() % f64_any(0x4008000000000000) }), f64_any(0x0));
-    check::<A>("stringTenModThree", scope(|| { string_any("10") % f64_any(0x4008000000000000) }), f64_any(0x3ff0000000000000));
-    check::<A>("stringLetterModThree", scope(|| { string_any("a") % f64_any(0x4008000000000000) }), f64_any(0x7ff8000000000000));
+    check::<A>("stringTenModThree", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("10").in_pool(&LITERAL_POOL);
+        String::from_static(&LITERAL_0).to_any() % f64_any(0x4008000000000000)
+    }), f64_any(0x3ff0000000000000));
+    check::<A>("stringLetterModThree", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        String::from_static(&LITERAL_0).to_any() % f64_any(0x4008000000000000)
+    }), f64_any(0x7ff8000000000000));
     check::<A>("emptyArrayModThree", scope(|| { Array::default().to_any() % f64_any(0x4008000000000000) }), f64_any(0x0));
     check::<A>("arrayTenModThree", scope(|| { [f64_any(0x4024000000000000)].to_array().to_any() % f64_any(0x4008000000000000) }), f64_any(0x3ff0000000000000));
-    check::<A>("arrayStringTenModThree", scope(|| { [string_any("10")].to_array().to_any() % f64_any(0x4008000000000000) }), f64_any(0x3ff0000000000000));
+    check::<A>("arrayStringTenModThree", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("10").in_pool(&LITERAL_POOL);
+        [String::from_static(&LITERAL_0).to_any()].to_array().to_any() % f64_any(0x4008000000000000)
+    }), f64_any(0x3ff0000000000000));
     check::<A>("arrayPairModThree", scope(|| { [f64_any(0x0), f64_any(0x0)].to_array().to_any() % f64_any(0x4008000000000000) }), f64_any(0x7ff8000000000000));
     check::<A>("emptyObjectModThree", scope(|| { Object::default().to_any() % f64_any(0x4008000000000000) }), f64_any(0x7ff8000000000000));
     check::<A>("functionModThree", scope(|| { A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any() % f64_any(0x4008000000000000) }), f64_any(0x7ff8000000000000));
@@ -34,12 +46,50 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("oneModNan", scope(|| { f64_any(0x3ff0000000000000) % f64_any(0x7ff8000000000000) }), f64_any(0x7ff8000000000000));
     check::<A>("fractionModTwo", scope(|| { f64_any(0x4016000000000000) % f64_any(0x4000000000000000) }), f64_any(0x3ff8000000000000));
     check::<A>("negativeFractionModTwo", scope(|| { f64_any(0xc016000000000000) % f64_any(0x4000000000000000) }), f64_any(0xbff8000000000000));
-    check::<A>("bigTenModThree", scope(|| { bigint_any(10) % bigint_any(3) }), bigint_any(1));
-    check::<A>("bigNegativeTenModThree", scope(|| { bigint_any(-10) % bigint_any(3) }), bigint_any(-1));
-    check::<A>("bigTenModNegativeThree", scope(|| { bigint_any(10) % bigint_any(-3) }), bigint_any(1));
-    check::<A>("bigNegativeTenModNegativeThree", scope(|| { bigint_any(-10) % bigint_any(-3) }), bigint_any(-1));
-    check::<A>("bigZeroModOne", scope(|| { bigint_any(0) % bigint_any(1) }), bigint_any(0));
-    check_throws::<A>("bigTenModZero", scope(|| { bigint_any(10) % bigint_any(0) }));
-    check_throws::<A>("numberModBigint", scope(|| { f64_any(0x3ff0000000000000) % bigint_any(1) }));
-    check_throws::<A>("bigintModNumber", scope(|| { bigint_any(1) % f64_any(0x3ff0000000000000) }));
+    check::<A>("bigTenModThree", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000a] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000003] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() % BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(1));
+    check::<A>("bigNegativeTenModThree", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x000000000000000a] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000003] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() % BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(-1));
+    check::<A>("bigTenModNegativeThree", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000a] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000003] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() % BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(1));
+    check::<A>("bigNegativeTenModNegativeThree", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x000000000000000a] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000003] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() % BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(-1));
+    check::<A>("bigZeroModOne", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() % BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(0));
+    check_throws::<A>("bigTenModZero", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000a] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() % BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }));
+    check_throws::<A>("numberModBigint", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        f64_any(0x3ff0000000000000) % BigInt::from_pooled_static(&LITERAL_0).to_any()
+    }));
+    check_throws::<A>("bigintModNumber", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() % f64_any(0x3ff0000000000000)
+    }));
 }

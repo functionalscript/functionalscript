@@ -175,7 +175,7 @@ fn magnitude_from_twos_complement(mut words: Vec<u64>) -> Vec<u64> {
 #[derive(Clone)]
 pub struct BigInt<A: IVm>(A::InternalBigInt);
 
-impl<A: crate::vm::IStaticVm> BigInt<A> {
+impl<A: IVm> BigInt<A> {
     pub fn from_static(value: &'static crate::vm::StaticBigInt) -> Self {
         Self(A::load_bigint(value))
     }

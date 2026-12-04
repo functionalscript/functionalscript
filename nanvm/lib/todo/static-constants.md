@@ -31,7 +31,9 @@ Write a constant as a Rust `static`, and let a value be a reference to one.
   arity and optional source text. Its code reads captured constants directly.
   Strings and big integers contain only primitive data and are
   shared across VM types. A hand-written module can declare named statics
-  for a concrete VM. Emitting them for generic modules is still open.
+  for a concrete VM. A generic module holds its string and big integer
+  literals as statics; emitting the VM-typed descriptors for one is still
+  open.
 - Turning a static into a value is the VM's. The VM's trait converts each
   static container into its own: a `StaticString` to a `String<A>`, and the
   same for a big integer, an array, an object and a function, as
@@ -145,6 +147,8 @@ and the same data is a data segment in WebAssembly.
   statics.
 - [x] Share native string descriptors across literal values, property keys and runtime lookups.
 - [x] Emit big integer literals in native application output.
+- [x] Emit string and big integer literals of a generic module as statics:
+  `load_string` and `load_bigint` are `IVm`'s, with defaults that copy.
 - [x] Emit native module-level arrays of primitive literals, preserving a distinct
   descriptor per array literal site.
 - [x] Emit native module-level objects with literal string keys and primitive values.

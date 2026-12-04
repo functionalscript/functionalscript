@@ -5,10 +5,40 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("ascii", scope(|| { Any::dot(string_any("abc"), string_any("isWellFormed")).end_call(&rt, || Ok(Array::default().to_any())) }), true.to_any());
-    check::<A>("pair", scope(|| { Any::dot(string_any("a😀b"), string_any("isWellFormed")).end_call(&rt, || Ok(Array::default().to_any())) }), true.to_any());
-    check::<A>("loneHigh", scope(|| { Any::dot(string_any_utf16(&[97, 55357]), string_any("isWellFormed")).end_call(&rt, || Ok(Array::default().to_any())) }), false.to_any());
-    check::<A>("loneLow", scope(|| { Any::dot(string_any_utf16(&[56832, 97]), string_any("isWellFormed")).end_call(&rt, || Ok(Array::default().to_any())) }), false.to_any());
-    check::<A>("reversedPair", scope(|| { Any::dot(string_any_utf16(&[56832, 55357]), string_any("isWellFormed")).end_call(&rt, || Ok(Array::default().to_any())) }), false.to_any());
-    check::<A>("empty", scope(|| { Any::dot(string_any(""), string_any("isWellFormed")).end_call(&rt, || Ok(Array::default().to_any())) }), true.to_any());
+    check::<A>("ascii", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("isWellFormed").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
+    }), true.to_any());
+    check::<A>("pair", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = utf16(&[97, 55357, 56832, 98]).in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("isWellFormed").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
+    }), true.to_any());
+    check::<A>("loneHigh", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = utf16(&[97, 55357]).in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("isWellFormed").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
+    }), false.to_any());
+    check::<A>("loneLow", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = utf16(&[56832, 97]).in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("isWellFormed").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
+    }), false.to_any());
+    check::<A>("reversedPair", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = utf16(&[56832, 55357]).in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("isWellFormed").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
+    }), false.to_any());
+    check::<A>("empty", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("isWellFormed").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
+    }), true.to_any());
 }

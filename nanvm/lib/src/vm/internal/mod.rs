@@ -11,8 +11,9 @@ pub use iobject::IObject;
 pub use istatic_function::{GroupEntry, IStaticFunction, StaticCode};
 
 use crate::{
+    common::sized_index::SizedIndex,
     sign::Sign,
-    vm::{Any, Array, Function, Unpacked},
+    vm::{Any, Array, Function, PooledBigInt, StaticBigInt, StaticString, Unpacked},
 };
 
 /// A VM's value representation.
@@ -94,4 +95,24 @@ pub trait IVm: Sized + Clone + From<Unpacked<Self>> + 'static {
     /// A function loaded from a static descriptor reads its captures directly
     /// and returns an empty slice here.
     fn frame(self_: &Self::InternalFunction) -> &[Any<Self>];
+
+    /// A string constant as the VM's string. Its descriptor names no VM, so
+    /// every VM loads one, and a compiled module holds its string literals
+    /// as statics whichever VM it is called with. The default copies the
+    /// code units into a container of the VM's own; a VM that keeps the
+    /// reference allocates nothing.
+    fn load_string(value: &'static StaticString) -> Self::InternalString {
+        Self::InternalString::new_ok((), (0..value.length()).map(|i| value.item(i)))
+    }
+    /// A bigint constant as the VM's bigint, as [`load_string`](Self::load_string)
+    /// is for a string.
+    fn load_bigint(value: &'static StaticBigInt) -> Self::InternalBigInt {
+        Self::InternalBigInt::new_ok(value.sign, value.words.iter().copied())
+    }
+    /// A bigint constant of a generated literal pool. A VM that keeps the
+    /// reference also keeps the pool, for
+    /// [`literal_eq`](IContainer::literal_eq); a copy has none.
+    fn load_pooled_bigint(value: &'static PooledBigInt) -> Self::InternalBigInt {
+        Self::load_bigint(&value.value)
+    }
 }

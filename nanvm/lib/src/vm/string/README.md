@@ -63,7 +63,8 @@ surrogate pair is two positions, `"😀".split("")` is two lone surrogates. Only
 `isWellFormed` and `toWellFormed` look at pairs here; `codePointAt` does in its
 body in the runtime, over the intrinsic `charCodeAt`. A lone surrogate
 has no Rust `&str` spelling, so the corpus and `fjs compile` write such a string
-as its code units, `string_any_utf16(&[…])`.
+as its code units: a `utf16(&[…])` descriptor, or `string_any_utf16(&[…])` where
+an expression is printed alone.
 
 ## Case conversion
 

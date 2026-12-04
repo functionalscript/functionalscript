@@ -6,48 +6,81 @@ use crate::harness::*;
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
     check::<A>("truthy", scope(|| {
-        Any::dot([f64_any(0x0), f64_any(0x3ff0000000000000), string_any(""), string_any("a"), Nullish::Null.to_any(), f64_any(0x4000000000000000)].to_array().to_any(), string_any("filter")).end_call(&rt, || Ok([A::static_function(|_self, _args| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii("filter").in_pool(&LITERAL_POOL);
+        Any::dot([f64_any(0x0), f64_any(0x3ff0000000000000), String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any(), Nullish::Null.to_any(), f64_any(0x4000000000000000)].to_array().to_any(), String::from_static(&LITERAL_2).to_any()).end_call(&rt, || Ok([A::static_function(|_self, _args| {
             let _b132: Any<A> = _args.rest(0).to_any();
             Any::dot(_b132.clone(), f64_any(0x0)).end()
         }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0]")).to_any()].to_array().to_any()))
     }), [f64_any(0x3ff0000000000000), string_any("a"), f64_any(0x4000000000000000)].to_array().to_any());
     check::<A>("none", scope(|| {
-        Any::dot([f64_any(0x0), string_any("")].to_array().to_any(), string_any("filter")).end_call(&rt, || Ok([A::static_function(|_self, _args| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("filter").in_pool(&LITERAL_POOL);
+        Any::dot([f64_any(0x0), String::from_static(&LITERAL_0).to_any()].to_array().to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([A::static_function(|_self, _args| {
             let _b132: Any<A> = _args.rest(0).to_any();
             Any::dot(_b132.clone(), f64_any(0x0)).end()
         }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0]")).to_any()].to_array().to_any()))
     }), Array::default().to_any());
     check::<A>("empty", scope(|| {
-        Any::dot(Array::default().to_any(), string_any("filter")).end_call(&rt, || Ok([A::static_function(|_self, _args| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("filter").in_pool(&LITERAL_POOL);
+        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([A::static_function(|_self, _args| {
             let _b132: Any<A> = _args.rest(0).to_any();
             Any::dot(_b132.clone(), f64_any(0x0)).end()
         }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0]")).to_any()].to_array().to_any()))
     }), Array::default().to_any());
     check::<A>("elementsNotAnswers", scope(|| {
-        Any::dot([[(string_key("x"), f64_any(0x3ff0000000000000))].to_object().to_any(), [(string_key("x"), f64_any(0x0))].to_object().to_any()].to_array().to_any(), string_any("filter")).end_call(&rt, || Ok([A::static_function(|_self, _args| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("x").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("filter").in_pool(&LITERAL_POOL);
+        Any::dot([[(String::from_static(&LITERAL_0), f64_any(0x3ff0000000000000))].to_object().to_any(), [(String::from_static(&LITERAL_0), f64_any(0x0))].to_object().to_any()].to_array().to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([A::static_function(|_self, _args| {
             let _b264: Any<A> = _args.rest(0).to_any();
-            Any::dot((Any::dot(_b264.clone(), f64_any(0x0)).end())?, string_any("x")).end()
+            Any::dot((Any::dot(_b264.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_0).to_any()).end()
         }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0].x")).to_any()].to_array().to_any()))
     }), [[(string_key("x"), f64_any(0x3ff0000000000000))].to_object().to_any()].to_array().to_any());
     check_throws::<A>("throw", scope(|| {
-        Any::dot([Object::default().to_any(), Nullish::Null.to_any()].to_array().to_any(), string_any("filter")).end_call(&rt, || Ok([A::static_function(|_self, _args| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("filter").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("x").in_pool(&LITERAL_POOL);
+        Any::dot([Object::default().to_any(), Nullish::Null.to_any()].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([A::static_function(|_self, _args| {
             let _b218: Any<A> = _args.rest(0).to_any();
-            Any::dot((Any::dot(_b218.clone(), f64_any(0x0)).end())?, string_any("x")).end()
+            Any::dot((Any::dot(_b218.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_1).to_any()).end()
         }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0].x")).to_any()].to_array().to_any()))
     }));
-    check_throws::<A>("filterNotAFunction", scope(|| { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("filter")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }));
-    check_throws::<A>("filterEmptyNotAFunction", scope(|| { Any::dot(Array::default().to_any(), string_any("filter")).end_call(&rt, || Ok([Nullish::Null.to_any()].to_array().to_any())) }));
-    check_throws::<A>("filterNoCallback", scope(|| { Any::dot(Array::default().to_any(), string_any("filter")).end_call(&rt, || Ok(Array::default().to_any())) }));
+    check_throws::<A>("filterNotAFunction", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("filter").in_pool(&LITERAL_POOL);
+        Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
+    }));
+    check_throws::<A>("filterEmptyNotAFunction", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("filter").in_pool(&LITERAL_POOL);
+        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([Nullish::Null.to_any()].to_array().to_any()))
+    }));
+    check_throws::<A>("filterNoCallback", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("filter").in_pool(&LITERAL_POOL);
+        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
+    }));
     check::<A>("filterThisArg", scope(|| {
-        Any::dot([[(string_key("x"), f64_any(0x3ff0000000000000))].to_object().to_any()].to_array().to_any(), string_any("filter")).end_call(&rt, || Ok([A::static_function(|_self, _args| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("x").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("filter").in_pool(&LITERAL_POOL);
+        Any::dot([[(String::from_static(&LITERAL_0), f64_any(0x3ff0000000000000))].to_object().to_any()].to_array().to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([A::static_function(|_self, _args| {
             let _b224: Any<A> = _args.rest(0).to_any();
-            Any::dot((Any::dot(_b224.clone(), f64_any(0x0)).end())?, string_any("x")).end()
-        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0].x")).to_any(), [(string_key("x"), f64_any(0x0))].to_object().to_any()].to_array().to_any()))
+            Any::dot((Any::dot(_b224.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_0).to_any()).end()
+        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0].x")).to_any(), [(String::from_static(&LITERAL_0), f64_any(0x0))].to_object().to_any()].to_array().to_any()))
     }), [[(string_key("x"), f64_any(0x3ff0000000000000))].to_object().to_any()].to_array().to_any());
     check_throws::<A>("filterObject", scope(|| {
-        Any::dot(Object::default().to_any(), string_any("filter")).end_call(&rt, || Ok([A::static_function(|_self, _args| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("filter").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("x").in_pool(&LITERAL_POOL);
+        Any::dot(Object::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([A::static_function(|_self, _args| {
             let _b174: Any<A> = _args.rest(0).to_any();
-            Any::dot((Any::dot(_b174.clone(), f64_any(0x0)).end())?, string_any("x")).end()
+            Any::dot((Any::dot(_b174.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_1).to_any()).end()
         }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0].x")).to_any()].to_array().to_any()))
     }));
 }

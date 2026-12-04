@@ -5,12 +5,53 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("ascii", scope(|| { Any::dot(string_any("abc"), string_any("codePointAt")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), f64_any(0x4058800000000000));
-    check::<A>("pair", scope(|| { Any::dot(string_any("😀"), string_any("codePointAt")).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), f64_any(0x40ff600000000000));
-    check::<A>("lowHalf", scope(|| { Any::dot(string_any("😀"), string_any("codePointAt")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), f64_any(0x40ebc00000000000));
-    check::<A>("loneHigh", scope(|| { Any::dot(string_any_utf16(&[55357, 97]), string_any("codePointAt")).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), f64_any(0x40eb07a000000000));
-    check::<A>("pastTheEnd", scope(|| { Any::dot(string_any("abc"), string_any("codePointAt")).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any())) }), Nullish::Undefined.to_any());
-    check::<A>("negative", scope(|| { Any::dot(string_any("abc"), string_any("codePointAt")).end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())) }), Nullish::Undefined.to_any());
-    check::<A>("noArgument", scope(|| { Any::dot(string_any("😀"), string_any("codePointAt")).end_call(&rt, || Ok(Array::default().to_any())) }), f64_any(0x40ff600000000000));
-    check_throws::<A>("bigint", scope(|| { Any::dot(string_any("abc"), string_any("codePointAt")).end_call(&rt, || Ok([bigint_any(0)].to_array().to_any())) }));
+    check::<A>("ascii", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("codePointAt").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
+    }), f64_any(0x4058800000000000));
+    check::<A>("pair", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = utf16(&[55357, 56832]).in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("codePointAt").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any()))
+    }), f64_any(0x40ff600000000000));
+    check::<A>("lowHalf", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = utf16(&[55357, 56832]).in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("codePointAt").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
+    }), f64_any(0x40ebc00000000000));
+    check::<A>("loneHigh", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = utf16(&[55357, 97]).in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("codePointAt").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any()))
+    }), f64_any(0x40eb07a000000000));
+    check::<A>("pastTheEnd", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("codePointAt").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any()))
+    }), Nullish::Undefined.to_any());
+    check::<A>("negative", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("codePointAt").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any()))
+    }), Nullish::Undefined.to_any());
+    check::<A>("noArgument", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = utf16(&[55357, 56832]).in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("codePointAt").in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
+    }), f64_any(0x40ff600000000000));
+    check_throws::<A>("bigint", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("codePointAt").in_pool(&LITERAL_POOL);
+        static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([BigInt::from_pooled_static(&LITERAL_2).to_any()].to_array().to_any()))
+    }));
 }

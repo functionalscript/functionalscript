@@ -286,3 +286,39 @@ fn debug_borrows_the_vm_value() {
     let obj = [("key".into(), n(7.0))].to_object().to_any();
     assert_eq!(format!("{obj:?}"), "{(\"key\", 7.0)}");
 }
+
+/// This VM names no loader of its own, so a string or bigint constant is
+/// copied into its container: the items the descriptor holds, in either
+/// spelling, and no literal pool, since a copy is not one of a pool's
+/// descriptors.
+#[test]
+fn a_constant_loads_as_a_copy_by_default() {
+    use crate::vm::{ContainerWrapper, PooledBigInt, StaticBigInt, StaticString, ascii, utf16};
+
+    static POOL: u8 = 0;
+    static ASCII: StaticString = ascii("ab").in_pool(&POOL);
+    static WIDE: StaticString = utf16(&[0xd800, 0x61]);
+    static WORDS: StaticBigInt = StaticBigInt {
+        sign: Sign::Negative,
+        words: &[5, 1],
+    };
+    static POOLED: PooledBigInt = StaticBigInt {
+        sign: Sign::Positive,
+        words: &[7],
+    }
+    .in_pool(&POOL);
+
+    let ascii = crate::vm::String::<InspectVm>::from_static(&ASCII);
+    assert_eq!(ascii.internal().items(), [0x61, 0x62]);
+    assert_eq!(ascii.internal().literal_pool(), None);
+    let wide = crate::vm::String::<InspectVm>::from_static(&WIDE);
+    assert_eq!(wide.internal().items(), [0xd800, 0x61]);
+
+    let words = BigInt::<InspectVm>::from_static(&WORDS);
+    assert_eq!(*words.internal().header(), Sign::Negative);
+    assert_eq!(words.internal().items(), [5, 1]);
+    let pooled = BigInt::<InspectVm>::from_pooled_static(&POOLED);
+    assert_eq!(*pooled.internal().header(), Sign::Positive);
+    assert_eq!(pooled.internal().items(), [7]);
+    assert_eq!(pooled.internal().literal_pool(), None);
+}

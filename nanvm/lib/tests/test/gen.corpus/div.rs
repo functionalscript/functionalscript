@@ -8,11 +8,23 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("undefinedDividedByFour", scope(|| { Nullish::Undefined.to_any() / f64_any(0x4010000000000000) }), f64_any(0x7ff8000000000000));
     check::<A>("trueDividedByFour", scope(|| { true.to_any() / f64_any(0x4010000000000000) }), f64_any(0x3fd0000000000000));
     check::<A>("falseDividedByFour", scope(|| { false.to_any() / f64_any(0x4010000000000000) }), f64_any(0x0));
-    check::<A>("stringTenDividedByFour", scope(|| { string_any("10") / f64_any(0x4010000000000000) }), f64_any(0x4004000000000000));
-    check::<A>("stringLetterDividedByFour", scope(|| { string_any("a") / f64_any(0x4010000000000000) }), f64_any(0x7ff8000000000000));
+    check::<A>("stringTenDividedByFour", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("10").in_pool(&LITERAL_POOL);
+        String::from_static(&LITERAL_0).to_any() / f64_any(0x4010000000000000)
+    }), f64_any(0x4004000000000000));
+    check::<A>("stringLetterDividedByFour", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        String::from_static(&LITERAL_0).to_any() / f64_any(0x4010000000000000)
+    }), f64_any(0x7ff8000000000000));
     check::<A>("emptyArrayDividedByFour", scope(|| { Array::default().to_any() / f64_any(0x4010000000000000) }), f64_any(0x0));
     check::<A>("arrayTenDividedByFour", scope(|| { [f64_any(0x4024000000000000)].to_array().to_any() / f64_any(0x4010000000000000) }), f64_any(0x4004000000000000));
-    check::<A>("arrayStringTenDividedByFour", scope(|| { [string_any("10")].to_array().to_any() / f64_any(0x4010000000000000) }), f64_any(0x4004000000000000));
+    check::<A>("arrayStringTenDividedByFour", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("10").in_pool(&LITERAL_POOL);
+        [String::from_static(&LITERAL_0).to_any()].to_array().to_any() / f64_any(0x4010000000000000)
+    }), f64_any(0x4004000000000000));
     check::<A>("arrayPairDividedByFour", scope(|| { [f64_any(0x0), f64_any(0x0)].to_array().to_any() / f64_any(0x4010000000000000) }), f64_any(0x7ff8000000000000));
     check::<A>("emptyObjectDividedByFour", scope(|| { Object::default().to_any() / f64_any(0x4010000000000000) }), f64_any(0x7ff8000000000000));
     check::<A>("functionDividedByFour", scope(|| { A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any() / f64_any(0x4010000000000000) }), f64_any(0x7ff8000000000000));
@@ -42,14 +54,62 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("oneDividedByNan", scope(|| { f64_any(0x3ff0000000000000) / f64_any(0x7ff8000000000000) }), f64_any(0x7ff8000000000000));
     check::<A>("sevenDividedByTwo", scope(|| { f64_any(0x401c000000000000) / f64_any(0x4000000000000000) }), f64_any(0x400c000000000000));
     check::<A>("oneDividedByThree", scope(|| { f64_any(0x3ff0000000000000) / f64_any(0x4008000000000000) }), f64_any(0x3fd5555555555555));
-    check::<A>("bigTenDividedByThree", scope(|| { bigint_any(10) / bigint_any(3) }), bigint_any(3));
-    check::<A>("bigNegativeTenDividedByThree", scope(|| { bigint_any(-10) / bigint_any(3) }), bigint_any(-3));
-    check::<A>("bigTenDividedByNegativeThree", scope(|| { bigint_any(10) / bigint_any(-3) }), bigint_any(-3));
-    check::<A>("bigNegativeTenDividedByNegativeThree", scope(|| { bigint_any(-10) / bigint_any(-3) }), bigint_any(3));
-    check::<A>("bigSevenDividedByTwo", scope(|| { bigint_any(7) / bigint_any(2) }), bigint_any(3));
-    check::<A>("bigNegativeSevenDividedByTwo", scope(|| { bigint_any(-7) / bigint_any(2) }), bigint_any(-3));
-    check::<A>("bigZeroDividedByFive", scope(|| { bigint_any(0) / bigint_any(5) }), bigint_any(0));
-    check_throws::<A>("bigTenDividedByZero", scope(|| { bigint_any(10) / bigint_any(0) }));
-    check_throws::<A>("numberDividedByBigint", scope(|| { f64_any(0x3ff0000000000000) / bigint_any(1) }));
-    check_throws::<A>("bigintDividedByNumber", scope(|| { bigint_any(1) / f64_any(0x3ff0000000000000) }));
+    check::<A>("bigTenDividedByThree", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000a] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000003] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(3));
+    check::<A>("bigNegativeTenDividedByThree", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x000000000000000a] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000003] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(-3));
+    check::<A>("bigTenDividedByNegativeThree", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000a] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000003] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(-3));
+    check::<A>("bigNegativeTenDividedByNegativeThree", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x000000000000000a] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000003] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(3));
+    check::<A>("bigSevenDividedByTwo", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000007] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000002] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(3));
+    check::<A>("bigNegativeSevenDividedByTwo", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000007] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000002] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(-3));
+    check::<A>("bigZeroDividedByFive", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }), bigint_any(0));
+    check_throws::<A>("bigTenDividedByZero", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000a] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any()
+    }));
+    check_throws::<A>("numberDividedByBigint", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        f64_any(0x3ff0000000000000) / BigInt::from_pooled_static(&LITERAL_0).to_any()
+    }));
+    check_throws::<A>("bigintDividedByNumber", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        BigInt::from_pooled_static(&LITERAL_0).to_any() / f64_any(0x3ff0000000000000)
+    }));
 }

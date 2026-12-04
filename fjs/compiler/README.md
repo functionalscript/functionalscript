@@ -79,11 +79,12 @@ mod program {
 ```
 
 Call `nanvm_lib::vm::exports(program::module)` to supply the common runtime.
-The native serializer shares one UTF-16 descriptor across uses of the same string
-as a value, an export or property key, a member name, a runtime lookup key, or function source text.
-Each distinct BigInt literal has a static sign and little-endian magnitude, shared across reads.
-The ordinary `.rs` target emits a generic `module<A>` for callers that
-choose their VM at the call site.
+Both Rust targets share one UTF-16 descriptor, a `static`, across uses of the same string
+as a value, an export or property key, a member name or a runtime lookup key; the native one
+also across function source text. Each distinct BigInt literal has a static sign and
+little-endian magnitude, shared across reads. These descriptors name no VM, so the ordinary
+`.rs` target declares them inside its generic `module<A>`, which callers instantiate with
+the VM they choose at the call site.
 
 ## Marked output
 
