@@ -85,7 +85,7 @@ const programRuntime = { ...runtime, l1: standIn }
 /**
  * A linked program as the program goldens read it: without Any's defines
  * and `any.*` / `string.*` / `heap.*` / `cross.*` bodies, and with each
- * linked `any.X` / `string.length` / `string.unit` / `cross.push` written as
+ * linked `any.X` / `string.length` / `string.unit` / `cross.Containers.push` written as
  * `Any.X` / `String.*` / `Containers.push` again so the golden still shows
  * the import form. Heap linking, short-path / heap String, and the crossing
  * are proved in [`link/proof.f.js`](./link/proof.f.js) and the string IR
@@ -116,7 +116,7 @@ const withoutLinkedAny = (m, keepCrossing = false) => {
         if (!name.startsWith('cross.') || name.startsWith('cross.body.') || name.startsWith('cross.code.')) {
             return null
         }
-        const hit = crossing.find(([k]) => k === name.slice(6))
+        const hit = crossing.find(([, iface, op]) => `${iface}.${op}` === name.slice(6))
         return hit === undefined ? null : /** @type {const} */ ([hit[1], hit[2]])
     }
     /** Structural equality for small Term fragments (variant lists, gets). @type {(a: unknown, b: unknown) => boolean} */
