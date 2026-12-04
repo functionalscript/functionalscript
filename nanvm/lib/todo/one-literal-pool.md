@@ -63,7 +63,7 @@ one revision of the library and removes nothing from the runtime.
 
 ### Several programs in one executable
 
-Step 3 is sound only where every static literal that can meet another was
+Step 4 is sound only where every static literal that can meet another was
 deduplicated against it. These link many separately generated modules, by
 the count of files declaring a pool at `505a679`:
 
