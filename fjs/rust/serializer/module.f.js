@@ -298,10 +298,8 @@ const literalId = (s, v) => mapGet(/** @type {Literals} */ (s.literals), v)
  *
  * @type {(s: _Context, v: string | bigint) => Printed<string>}
  */
-const loadLiteral = (s, v) => {
-    const load = [vm(typeof v === 'string' ? 'String' : 'BigInt'), '::from_static']
-    return cat([...load, `(&LITERAL_${literalId(s, v)})`])
-}
+const loadLiteral = (s, v) =>
+    cat([vm(typeof v === 'string' ? 'String' : 'BigInt'), '::from_static', `(&LITERAL_${literalId(s, v)})`])
 
 /**
  * A string as an object key: its descriptor where a scope declares its
