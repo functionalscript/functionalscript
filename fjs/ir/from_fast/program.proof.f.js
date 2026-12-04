@@ -470,8 +470,8 @@ export const proof = {
         // A bigint wider than ±2^53 is L1's to convert, which rounds it.
         assertEq(program('export const f = () => Number(9007199254740993n)'), [
             'fn f() -> any =',
-            '    let #i1.x = l1.number(Native.stringToBigInt("9007199254740993"))',
-            '    seal(any.only(number), to_bits(canon(#i1.x)))',
+            '    let #i2.x = l1.number(Native.stringToBigInt("9007199254740993"))',
+            '    seal(any.only(number), to_bits(canon(#i2.x)))',
             '',
             'fn l1.number(v: any) -> f64 =',
             '    0.0',
@@ -1382,7 +1382,9 @@ export const proof = {
             '                let #i0.bits = unseal(#i0.v)',
             '                if eq(and(#i0.bits, 18446462598732840963), 9221401712017801218)',
             '                then',
-            '                    let #i0.p = and(#i0.bits, 4294967288)',
+            '                    let #i0.p =',
+            '                        block #i1.return: u(32)',
+            '                            and(#i0.bits, 4294967288)',
             '                    let #i0.len = Memory.load32(#i0.p)',
             '                    if le(#i0.len, 536870888) then Units.make_string(or(#i0.p, 4), #i0.len) else misuse(\'not a value\')',
             '                else',
