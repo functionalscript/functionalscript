@@ -310,7 +310,8 @@ export const linkedHeapHostNames = heapHostNames.map(linkedHeapName)
  * own name collides with a reached linked name, or whose reached `Heap`
  * calls/reads the arena does not define as the same kind of member
  * (checked Any needs a `type_of` function; a constant named `alloc` does
- * not satisfy a `Heap.alloc` call), is refused.
+ * not satisfy a `Heap.alloc` call), or whose arena lacks a function that
+ * every link keeps (the host names and `check`), is refused.
  *
  * @type {(heapModule: Module) => (program: Module) => Result<Module, string>}
  */
@@ -343,6 +344,10 @@ export const linkHeap = heapModule => program => {
             ? `the Heap arena has no constant ${name}`
             : `the Heap arena has no ${name}`)
     }
+    // The host brackets and every crossing's copy rely on these, whether or not the program names them: an arena
+    // without one would link with no error, and its crossings would copy unchecked.
+    const absent = [...heapHostNames, 'check'].find(name => !arenaFns.includes(name))
+    if (absent !== undefined) { return error(`the Heap arena has no ${absent}`) }
     const withoutHeap = program.imports.filter(([k]) => k !== 'Heap')
     // Arena imports the program lacks (Memory, Metrics, …): keep the
     // program's entry when present, otherwise take the arena's.

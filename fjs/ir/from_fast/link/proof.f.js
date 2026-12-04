@@ -523,6 +523,10 @@ export const proof = {
             ],
         }
         assertEq(assertError(linkHeap(allocConstOnly)(withString)), 'the Heap arena has no alloc')
+        // An arena without `check`, which every link keeps for the crossing's copies, is refused even where the
+        // program never calls Heap.check.
+        const withoutCheck = { ...releaseHeap, functions: releaseHeap.functions.filter(([k]) => k !== 'check') }
+        assertEq(assertError(linkHeap(withoutCheck)(withHeapAny)), 'the Heap arena has no check')
         // A Heap constant read is collected; the arena must define it.
         const readsState = assertOk(linkHeap(releaseHeap)({
             ...withHeapAny,
