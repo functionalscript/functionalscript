@@ -394,6 +394,7 @@ export const proof = {
     // marked output is the same text. Without the graph the module reads
     // the runtime it is handed.
     rustCarriesItsRuntime: () => {
+        /** @type {typeof emptyState.root} */
         const root = { 'input.f.js': [utf8('export default s => Object.is(s, 1);')] }
         const carrying = compileWithRuntime(embeddedRuntime, runtimeGraph)
         const [state, code] = virtualAt(root)(carrying(nodeProgramOptions(['input.f.js', 'output.rs'])))
