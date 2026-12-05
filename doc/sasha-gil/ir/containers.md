@@ -15,7 +15,7 @@ heap. Each choice below names the option the owner took. The task list is [heap-
 | 4 | An IR array that crosses into NaNVM | A: the crossing copies it, as it copies a long string, and keeps the copy so `===` still holds | the same rule as [long-strings.md, choice 1](./long-strings.md#1-whether-nanvm-holds-references-into-the-ir-heap); no Rust change |
 | 5 | Ownership at an element slot | A: typed slot functions on the Containers module, with a checker allowlist | the same pattern as `String.root` in [h4.md](./h4.md#ownership-safe-transfer-required) |
 | 6 | Capacity and growth | A: `n` is a hint; grow by doubling | `push_all` adds an unknown number of items to a builder |
-| 7 | An array's block | A: one block for the builder and the array | `seal` changes only the box, and copies nothing |
+| 7 | An array's block | A: the array's block grows behind a small builder record, and `seal` keeps it | `seal` copies nothing, and an item read touches one block |
 | 8 | When the default switches | A: arrays and objects behind one opt-in flag, which flips once both are in | an array inside a NaNVM object would otherwise be copied |
 
 ## Where things stand
@@ -129,7 +129,8 @@ of an array that is known only at run time. Chosen: A.
 
 ## 7. An array's block
 
-Chosen: A, one block from `begin_array` to the last drop.
+Chosen: A. The array is one block, which the builder grows and `seal`
+keeps.
 
 | Word | What it holds |
 | --- | --- |
@@ -138,10 +139,19 @@ Chosen: A, one block from `begin_array` to the last drop.
 | `+8` | the NaNVM copy's handle after the first crossing, or 0 (choice 4) |
 | `+16` | the slots, one 64-bit box each |
 
-The builder's `i32` handle is the block's address. `seal` answers a
-nibble-11 box of the same address. Only `length` slots are initialized,
-so `release_slots` visits exactly the slots that the builder owns. An
-abandoned builder is dropped the same way.
+**The builder is a record of its own.** `push` and `push_all` give back
+the very builder they own (their signatures in
+[l0/module.f.js](../../../fjs/ir/l0/module.f.js) answer the parameter
+`b`), so the builder's handle cannot change when the array grows. The
+builder's `i32` handle is therefore the address of a small record that
+holds the address of the array's block. Growth moves the slots to a
+larger block and writes its address into the record. `seal`, which
+answers a new value, frees the record and answers a nibble-11 box of the
+array's block, so the sealed array is one block, and reading an item
+touches only that block. Only `length` slots are initialized, so
+`release_slots` visits exactly the slots that the builder owns. An
+abandoned builder drops its array's block the same way, then frees the
+record.
 
 ## 8. When the default switches
 
@@ -178,9 +188,6 @@ rows for `longArray`.
    host, so its reads stay NaNVM reads unless the loader copies the object
    at entry. Is a copy at entry worth it for a program that reads each
    field once?
-2. **Identity.** `===` on two IR arrays compares addresses. An IR array
-   and its NaNVM copy are different objects. Does any current program
-   compare an array with its own copy across the crossing?
 
 ## Sources
 

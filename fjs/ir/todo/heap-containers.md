@@ -15,8 +15,9 @@ those options.
   release default and `checkedPaged` the debug default
   ([heap.md](./heap.md)). Containers build on the paged heap, not on the
   arena (choice 1).
-- [ ] **The array block and its slot functions** (choices 5 to 7): one
-  block from `begin_array` to the last drop, with the length and capacity
+- [ ] **The array block and its slot functions** (choices 5 to 7): the
+  builder is a small record that holds the address of the array's block,
+  which growth moves and `seal` keeps, with the length and capacity
   at `+0`, the word for the NaNVM copy at `+8`, and 64-bit slots from `+16`. `store_owned`, `load_dup` and
   `release_slots` move, copy and drop an element's owner, and the checker
   allowlists exactly these three, each with a refusal proof. Growth past
