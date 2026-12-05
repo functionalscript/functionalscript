@@ -18,8 +18,8 @@ and every one can still change before its PR merges.
 | 3 | A long bigint's block | A: kind nibble 10, type `0x50`; a header of count and sign, then the magnitude's limbs, lowest first, no top zero limb | NaNVM's own form (sign and magnitude words), so the crossing copies limbs |
 | 4 | Limb width | A: 32 bits, with 64-bit products | WASM multiplies 64 bits at most, and the IR emits no 128-bit product |
 | 5 | The size limit | A: NaNVM's, `2^14` words of 64 bits (`2^15` limbs) | the same programs fail the same way on both runtimes |
-| 6 | Where the rows live | A: a BigInt module of the IR, linked by redirecting `Native.bigint*` | as String's IR path redirects `String.*`, with no lowering change |
-| 7 | Order of PRs | A: short bigints first, each row falling back to NaNVM's on a long operand or result | `bigSum` stays in the short range, so its budget empties in the first PR |
+| 6 | Where the rows live | A: Any's IR module, linked by redirecting `Native.bigint*` | as containers' functions are, with no lowering change |
+| 7 | Order of PRs | A: short bigints first, each row falling back to NaNVM's on a long operand or result | `bigSum` stays in the short range, so its budget shrinks to the crossing of its result in the first PR |
 
 ## Where things stand
 
@@ -41,10 +41,13 @@ and every one can still change before its PR merges.
 
 | Option | For | Against |
 | --- | --- | --- |
-| A. Sign and magnitude: bit 63 the sign, bits 1 to 51 the magnitude, bit 0 set (the README's `s…vvv1`) | the README's pattern; negation flips bit 63; the sign and the magnitude are what NaNVM's `make_bigint` takes | adding two of opposite signs compares magnitudes first |
-| B. Two's complement in bits 1 to 52 | addition is one `add` and a range check | not the README's pattern, and a crossing converts to sign and magnitude |
+| A. Sign and magnitude: bit 63 the sign, bits 1 to 51 the magnitude, bit 0 set, in the README's `s…vvv1` | negation flips bit 63; the sign and the magnitude are what NaNVM's `make_bigint` takes | adding two of opposite signs compares magnitudes first |
+| B. One signed field, `i(52)`, of bit 63 and bits 1 to 51: [nan-box-in-ir.md](./nan-box-in-ir.md)'s draft reading of the same pattern | addition is one `add` and a range check; the range reaches `-2^51` | a crossing converts to sign and magnitude |
 
-The range is `-(2^51 - 1)` to `2^51 - 1`. Zero is positive.
+The README reserves the pattern and says no more. Under A the range is
+`-(2^51 - 1)` to `2^51 - 1`, zero is positive, and `-2^51n` is long; A
+supersedes nan-box-in-ir.md's `i(52)` field, which that note marks as a
+draft's reading.
 
 ## 2. When a bigint is short
 
@@ -57,7 +60,7 @@ The range is `-(2^51 - 1)` to `2^51 - 1`. Zero is positive.
 
 | Option | For | Against |
 | --- | --- | --- |
-| A. Type `0x50`, box `0x7FFA_0000_0000_0002 \| p` (nibble 10); the first word holds the limb count (low 32 bits) and the sign (high), then the magnitude's limbs, lowest first, normalized | NaNVM's own form, so a crossing is a copy of words; the recount needs no field, since a bigint holds no reference | a subtraction of magnitudes needs a comparison first |
+| A. Type `0x50`, box `0x7FFA_0000_0000_0002 \| p` (nibble 10); the first word holds the limb count (low 32 bits) and the sign (high), then the magnitude's limbs, lowest first, normalized, and where the count is odd the upper half of the last 64-bit word is written 0 | NaNVM's own form, so a crossing is a copy of whole words, which `make_bigint` reads, with no stale half word from a reused block; the recount needs no field, since a bigint holds no reference | a subtraction of magnitudes needs a comparison first |
 | B. Two's complement limbs | addition without a sign case | a crossing converts, and `-x` rewrites every limb |
 
 ## 4. Limb width
@@ -78,19 +81,25 @@ The range is `-(2^51 - 1)` to `2^51 - 1`. Zero is positive.
 
 | Option | For | Against |
 | --- | --- | --- |
-| A. A BigInt module of the IR (`fjs/ir/runtime/bigint`) that defines Any, as String's heap module does, and exports the rows by their `Native` names; `linkAny` redirects `Native.bigint*`, `stringToBigInt` and `bigintToString`, and `BigInt.length` | no lowering change; a row reaches NaNVM's only through its own fallback | the module needs Any's hooks for nibble 10 |
+| A. Rows written in `fjs/ir/runtime/bigint` and defined by Any's module that holds containers, beside them, under their `Native` names; `linkAny` redirects each `Native.*` call that Any exports | no lowering change; a row reaches NaNVM's only through its own fallback; Any's module already holds the hooks that nibble 10 will need | Any's module grows |
 | B. The lowering calls a new `BigInts` interface | the lowering says what it calls | every lowering of a bigint operator changes |
 
 ## 7. Order of PRs
 
 1. **This note.**
-2. **Short bigints**: the box, `kind` and `same`; literals that fit are
-   short boxes at compile time; `bigintAdd`, `bigintSubtract`,
+2. **Short bigints**: the box; `bigintAdd`, `bigintSubtract`,
    `bigintMultiply`, `bigintNegate`, `bigintEquals`, `bigintLess` and
    `bigintToNumber` on two short operands, each falling back to NaNVM's
    row (with a short operand made into a NaNVM bigint by a new
-   `Units.make_bigint`) where an operand or the result is long; the
-   crossing of a short bigint into NaNVM. Budget: `bigSum` empty.
+   `Units.make_bigint`) where an operand or the result is long, and
+   NaNVM's result read back short where it fits (by new `BigInt.sign`
+   and `read_words`); the crossing of a short bigint into NaNVM; and the
+   counting host, which makes a bigint that fits short where it enters,
+   as it makes a short string. NaNVM's `.wasm` knows no short bigint, so
+   a program's short result crosses as a NaNVM one. Budget: `bigSum`
+   calls `make_bigint` alone, for its result. Literals stay NaNVM's,
+   made by `stringToBigInt` at start-up, until PR 5; a row reads one
+   back short.
 3. **Long bigints**: the block, the recount's type, add, subtract,
    negate and multiply, comparisons, and the crossing as a copy of limbs.
 4. **Divide, remainder, shift and `and`.**
