@@ -55,7 +55,7 @@
 
 import { builder, container, l0, memory, units } from '../../l0/module.f.js'
 import {
-    add, and, call, cast, eq, fn, if_, int, le, let_, loop, lt, make, mayFail, misuse, n, next, only, or, own, seal, shl, shr,
+    add, and, call, cast, eq, false_, fn, if_, int, le, let_, loop, lt, make, mayFail, misuse, n, next, only, or, own, seal, shl, shr,
     signature, slot, trap, u, unit, unseal,
 } from '../../module.f.js'
 import { any, heapModules, stringNibbles } from '../any/module.f.js'
@@ -213,7 +213,8 @@ const functionsOf = block => [
     ['release_items', slot('drop', fn([['p', address], ['head', u(64)]], u(64), (p, head) => sizes(p, len =>
         loop('slot', [['j', items, n(0n)], ['top', u(64), head]], (j, h) => if_(lt(j, len),
             let_('item', memoryOf('load64', [slotOf(p, j)]), x =>
-                if_(isIrArrayTerm(x),
+                // a number's bits may carry any nibble, so only a reference is an array's box
+                if_(if_(call('self', 'isRef', [x]), isIrArrayTerm(x), false_),
                     let_('q', block(x), q =>
                         let_('rest', if_(call('Heap', 'drop', [q]),
                             // the copy's root first, whose handle the `+8` word holds until the link takes it
