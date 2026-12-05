@@ -18,7 +18,8 @@ those options.
 - [ ] **The array block and its slot functions** (choices 5 to 7): the
   builder is a small record that holds the address of the array's block,
   which growth moves and `seal` keeps, with the length and capacity
-  at `+0`, the word for the NaNVM copy at `+8`, and 64-bit slots from `+16`. `store_owned`, `load_dup` and
+  at `+0`, the NaNVM copy at `+8` and its admit-id stamp at `+16`, and 64-bit
+  slots from `+24`. `store_owned`, `load_dup` and
   `release_slots` move, copy and drop an element's owner, and the checker
   allowlists exactly these three, each with a refusal proof. Growth past
   capacity takes the largest of twice the capacity, the length needed and
@@ -27,7 +28,9 @@ those options.
   repeated reference, a long IR string, an index out of bounds, an
   abandoned builder, growth through `push_all`, and a string that outlives
   its array.
-- [ ] **The recount with edges** (choice 2): count every element that is a
+- [ ] **The recount with edges** (choices 2 and 9): a freed block leaves
+  its NaNVM elements alone, and a kept copy stamped in the abandoned range
+  is cleared, not dropped. count every element that is a
   reference into the IR heap, in every block that holds references, then free each block at 0, dropping its
   elements. Prove that a caught throw frees an abandoned array and keeps a
   string that a rooted array holds.
