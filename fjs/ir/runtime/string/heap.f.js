@@ -102,8 +102,17 @@ const short = (c0, c1) => boxed(c1 === undefined ? or(n(one), shl(c0, n(8n))) : 
 /** The form of a string's bits: a short box is tested first, since an `s7x7` box may hold any nibble. @type {(b: Term) => Term} */
 const formOf = b => if_(isShortBits(b), n(0n), if_(isIrStringTerm(b), n(1n), n(2n)))
 
+/**
+ * The address of the block that the box `b` of a long string names, for a
+ * read, which the Heap's `check` answers after it checks the box's tag
+ * against its block's (H4d).
+ *
+ * @type {(b: Term) => Term}
+ */
+const checked = b => call('Heap', 'check', [b])
+
 /** The length of a string of form 0 or 1 by its bits. @type {(b: Term, f: Term) => Term} */
-const lengthOf = (b, f) => if_(eq(f, n(0n)), call('self', 'short_length', [b]), call('self', 'block_length', [blockTerm(b)]))
+const lengthOf = (b, f) => if_(eq(f, n(0n)), call('self', 'short_length', [b]), call('self', 'block_length', [checked(b)]))
 
 /**
  * The first unit of a string of one unit, of form 0 or 1, by its bits: a
@@ -111,14 +120,14 @@ const lengthOf = (b, f) => if_(eq(f, n(0n)), call('self', 'short_length', [b]), 
  *
  * @type {(b: Term, f: Term) => Term}
  */
-const firstUnit = (b, f) => if_(eq(f, n(0n)), and(shr(b, n(8n)), n(0xFFFFn)), memoryOf('load16', [unitsOf(blockTerm(b))]))
+const firstUnit = (b, f) => if_(eq(f, n(0n)), and(shr(b, n(8n)), n(0xFFFFn)), memoryOf('load16', [unitsOf(checked(b))]))
 
 /** The unit `i` of a string of form `f`, 0 or 1, by its bits, where `i` is below its length. @type {(b: Term, f: 0n | 1n, i: Term) => Term} */
 const unitFrom = (b, f, i) => f === 0n ? call('self', 'short_unit', [b, i])
-    : memoryOf('load16', [past(unitsOf(blockTerm(b)), shl(i, n(1n)))])
+    : memoryOf('load16', [past(unitsOf(checked(b)), shl(i, n(1n)))])
 
 /** The NaNVM string of the units of a long string in the IR heap, by its bits, which the caller owns. @type {(b: Term) => Term} */
-const copied = b => let_('p', blockTerm(b), p =>
+const copied = b => let_('p', checked(b), p =>
     call('Units', 'make_string', [unitsOf(p), call('self', 'block_length', [p])]))
 
 /**
@@ -194,7 +203,7 @@ const sliced = (s, x, f, len, start, end) =>
                             if_(eq(k, n(1n)), short(unitFrom(x, f, start)),
                                 short(unitFrom(x, f, start), unitFrom(x, f, add(start, n(1n)))))),
                         block(k, to => f === 1n
-                            ? memoryOf('copy', [to, past(unitsOf(blockTerm(x)), shl(start, n(1n))), shl(k, n(1n))])
+                            ? memoryOf('copy', [to, past(unitsOf(checked(x)), shl(start, n(1n))), shl(k, n(1n))])
                             : loop('unit', [['j', shortLength, n(0n)]], j => if_(lt(j, k),
                                 let_('stored', memoryOf('store16', [past(to, shl(j, n(1n))), call('self', 'short_unit', [x, add(start, j)])]), () =>
                                     next('unit', [['j', add(j, n(1n))]])),
@@ -234,14 +243,14 @@ export const withHeap = {
             byTag(b, tag => stores(to, b, tag), misuse('not a value')))],
         // The units of a string of form 0 or 1 at `to`: a block's by one `copy`, a short box's by their stores.
         ['put', fn([['to', address], ['b', u(64)], ['f', form], ['len', blockLength]], unit, (to, b, f, len) =>
-            if_(eq(f, n(1n)), memoryOf('copy', [to, unitsOf(blockTerm(b)), shl(len, n(1n))]), call('self', 'short_store', [to, b])))],
+            if_(eq(f, n(1n)), memoryOf('copy', [to, unitsOf(checked(b)), shl(len, n(1n))]), call('self', 'short_store', [to, b])))],
         ['length', fn([['s', string]], index, s => let_('b', unseal(s), b =>
             if_(isShortBits(b), byTag(b, tag => n(BigInt(allTags.indexOf(tag))), call('String', 'length', [s])),
-                if_(isIrStringTerm(b), call('self', 'block_length', [blockTerm(b)]), call('String', 'length', [s])))))],
+                if_(isIrStringTerm(b), call('self', 'block_length', [checked(b)]), call('String', 'length', [s])))))],
         ['unit', fn([['s', string], ['i', index]], codeUnit, (s, i) => let_('b', unseal(s), b =>
             if_(isShortBits(b), byTag(b, tag => unitOfTag(tag, b, i), call('String', 'unit', [s, i])),
                 if_(isIrStringTerm(b),
-                    let_('p', blockTerm(b), p => if_(lt(i, call('self', 'block_length', [p])),
+                    let_('p', checked(b), p => if_(lt(i, call('self', 'block_length', [p])),
                         memoryOf('load16', [past(unitsOf(p), shl(i, n(1n)))]),
                         call('self', 'oob', []))),
                     call('String', 'unit', [s, i])))))],
@@ -250,7 +259,7 @@ export const withHeap = {
                 if_(if_(eq(fa, n(2n)), true_, eq(fb, n(2n))), hosted(a, b, x, y, fa, fb), joined(a, b, x, y, fa, fb)))))))],
         ['substring', fn([['s', string], ['start', index], ['end', index]], string, (s, start, end) => let_('x', unseal(s), x =>
             if_(isShortBits(x), let_('len', call('self', 'short_length', [x]), len => sliced(s, x, 0n, len, start, end)),
-                if_(isIrStringTerm(x), let_('len', call('self', 'block_length', [blockTerm(x)]), len => sliced(s, x, 1n, len, start, end)),
+                if_(isIrStringTerm(x), let_('len', call('self', 'block_length', [checked(x)]), len => sliced(s, x, 1n, len, start, end)),
                     call('String', 'substring', [s, start, end])))))],
     ],
     exports: ['length', 'unit', 'concat', 'substring'],

@@ -9,7 +9,7 @@
  * @import { Module, Term } from '../../types.ts'
  */
 
-import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { checkPlain } from '../../check/module.f.js'
 import {
     add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, own, trap, true_, trunc_sat, u, variant,
@@ -444,6 +444,10 @@ export const proof = {
         assert(linked.imports.find(([k]) => k === 'Memory') !== undefined)
         assert(linked.functions.find(([k]) => k === 'heap.alloc') !== undefined)
         assertEq(linked.functions.find(([k]) => k === 'heap.alloc')?.[1].counts, 'new')
+        // `check` is linked whether or not the program reads a string, since a crossing's copy reads through it
+        assert(linked.functions.find(([k]) => k === 'heap.check') !== undefined)
+        const crossed = assertOk(linkCrossing(linked))
+        assert(uses(assertNotNullish(crossed.functions.find(([k]) => k === 'join'))[1].body).includes('heap.check'))
         // taken retries through place, so counts:`new` on alloc does not break growth.
         assert(linked.functions.find(([k]) => k === 'heap.place') !== undefined)
         // Host `irHeap` needs enter/leave/note_throw/recover (and root ops) as WASM exports.
@@ -519,6 +523,10 @@ export const proof = {
             ],
         }
         assertEq(assertError(linkHeap(allocConstOnly)(withString)), 'the Heap arena has no alloc')
+        // An arena without `check`, which every link keeps for the crossing's copies, is refused even where the
+        // program never calls Heap.check.
+        const withoutCheck = { ...releaseHeap, functions: releaseHeap.functions.filter(([k]) => k !== 'check') }
+        assertEq(assertError(linkHeap(withoutCheck)(withHeapAny)), 'the Heap arena has no check')
         // A Heap constant read is collected; the arena must define it.
         const readsState = assertOk(linkHeap(releaseHeap)({
             ...withHeapAny,
@@ -711,6 +719,11 @@ export const proof = {
             imports: [...withAny.imports, ['body', { abi: 'test:body', types: [], functions: [['text', { params: [own('s', string)], result: f64 }]] }]],
             functions: [...withAny.functions, ['viaText', fn([own('s', string)], f64, s => call('body', 'text', [s]))]],
         })), 'cross.body.text names two crossing wrappers')
+        // A function of the program named as the linked Heap's `check`, with no Heap linked: refused.
+        assertEq(assertError(linkCrossing({
+            ...withAny,
+            functions: [...withAny.functions, ['heap.check', fn([['b', u(64)]], u(64), b => b)]],
+        })), 'heap.check is a function of the program, but no Heap is linked')
         // Nothing to wrap leaves the program alone.
         const { constants: _dropped, ...noConst } = withAny
         assertStructurallySame(assertOk(linkCrossing({

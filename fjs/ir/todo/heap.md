@@ -20,7 +20,8 @@ Containers, functions, and NaNVM-backed strings still live in NaNVM.
 Remaining work is H4: roots, tags, `recover` recount, and paged size
 classes ([h4.md](../../../doc/sasha-gil/ir/h4.md)); H4a, the arena's
 roots, `park` and host brackets, is on `main`
-([#4200](https://github.com/functionalscript/functionalscript/pull/4200)).
+([#4200](https://github.com/functionalscript/functionalscript/pull/4200)),
+H4b adds the paged heap, not linked yet, and H4c its recount.
 
 ### Proposal
 
@@ -108,8 +109,52 @@ it counts in a header and traps on misuse. Memory enters the IR as a
       [h4.md](../../../doc/sasha-gil/ir/h4.md)
       ([#4200](https://github.com/functionalscript/functionalscript/pull/4200),
       2026-12-02)
-- [ ] **H4b–H4d** — Implement per [h4.md](../../../doc/sasha-gil/ir/h4.md):
-      paged module, recount, tags+measure
+- [x] **H4b** — `paged` in [`runtime/heap`](../runtime/heap/module.f.js),
+      with its [model](../runtime/heap/model/paged/module.f.js) and
+      [host proof](../runtime/heap/paged.proof.mjs): 64 KiB pages of 40 size
+      classes, each page's record in its own first 48 bytes (found by
+      clearing an address's low 16 bits, so no side table), a block above
+      8 KiB in a run of whole pages, and every page that holds no block in
+      one list of runs in address order, first fit from a run's end, joined
+      with its neighbours, which both classes and large blocks take from;
+      the memory grows by a chunk of 16 pages as the arenas' does, not by
+      half the heap. Counts in release, reuses freed blocks; no build links
+      it yet (release default waits for H4d's measure, debug for tags)
+- [x] **H4c** — The paged heap's recount from the roots: `recover` once no
+      call is left, and a `leave` where a nested `recover` left the mark
+      pending, zero every count, add 1 for each slot that `root` filled
+      (a flag in the slot's generation word tells `root` from `park`), and
+      free each block still at 0 in address order through `free`, so pages
+      and runs end as a program's own `free`s leave them. Model `recount`
+      and the host proof's seeded runs agree, with caught throws among the
+      steps. No kind of block holds a reference yet, so the recount follows
+      no field; the arenas' `recover` is unchanged, and the debug arena gets
+      no recount-as-checker yet
+- [ ] **Roots for constants** — Before a program links `paged`, every
+      constant that holds an IR object must be a root, or the recount frees
+      it ([heap.md](../../../doc/sasha-gil/ir/heap.md#a-caught-throw));
+      today's literals are NaNVM strings, so none does
+- [x] **H4d, part 1: boxes and tokens** — `alloc` answers a `u(48)`
+      token, address and tag; `dup`, `drop`, `free`, `type_of` and the new
+      `check` take the box, kind bits and all, and `check` answers the
+      address for a read (release: a mask, inlined; debug arena: tag 0 and
+      a live block). The checker lets a `u(48)` new owner take a tag in
+      bits 48 to 63 (`ownerBits`), so `or(IR_STRING, Heap.alloc(…))` still
+      seals and a `u(64)` new owner's rule is unchanged. String reads go
+      through `check`; Any's hooks hand the Heap the box; checked Any's
+      canonical-box test admits bits 32 to 47. Every heap keeps tag 0
+- [x] **H4d, part 2: tags** — `checkedPaged`, the debug paged heap: a
+      16-bit tag in each header's bits 48 to 63, in `alloc`'s token, moved
+      on by every `free` (the recount's sweep included) and retired at the
+      last; `dup`, `drop`, `free`, `check`, `type_of`, `root` and the
+      recount's `mark` trap on a stale tag or an address where no block
+      starts; an empty page stays with its class and a freed large
+      block's pages are never reused; `live` and `type_of` as the debug
+      arena's. The crossing copy reads through the linked `heap.check`,
+      which `linkHeap` now always keeps. No pipeline links it yet: the
+      debug default moves with part 3, after constants are rooted
+- [ ] **H4d, part 3: measure** — size classes against the arena on the
+      benchmark, and pick the release default
       ([long-strings.md, choice 3](../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap))
 
 ### Related
