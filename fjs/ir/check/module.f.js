@@ -564,12 +564,22 @@ const newOwner = (env, x) => {
 }
 
 /**
- * Whether `t` reads a word of memory, `Memory.load64(a)`, which a slot
- * function reads an owner from.
+ * Whether the module's `Memory` is the target's, whose functions the
+ * emitter writes as instructions: one that says `instructions`, which
+ * the checker holds to L0's. A host's interface of that name is a call
+ * whose bits no slot holds.
  *
- * @type {(t: Term) => boolean}
+ * @type {(env: _Env) => boolean}
  */
-const isSlotRead = t => t[0] === 'call' && t[1] === 'Memory' && t[2] === 'load64' && t[3].length === 1
+const targetMemory = env => at('Memory')(env.imports)?.instructions === true
+
+/**
+ * Whether `t` reads a word of memory, `Memory.load64(a)` of the target's
+ * Memory, which a slot function reads an owner from.
+ *
+ * @type {(env: _Env, t: Term) => boolean}
+ */
+const isSlotRead = (env, t) => t[0] === 'call' && t[1] === 'Memory' && t[2] === 'load64' && t[3].length === 1 && targetMemory(env)
 
 /**
  * `Memory.store64(a, release(v))` in a slot function that stores, typed:
@@ -588,6 +598,7 @@ const storeSlot = (checkTerm, env, xs) => {
     // the instruction that the module imports, which the store is a call of
     const f = callee(env, 'Memory', 'store64')
     if (f[0] === 'error') { return no(f[1]) }
+    if (!targetMemory(env)) { return no('Memory says no instructions, so its store64 is a call of the host, which keeps no owner in a slot') }
     const address = value(checkTerm, env, a)
     if (address[0] === 'error') { return address }
     const v = value(checkTerm, env, x[2][0])
@@ -648,7 +659,7 @@ const callTerm = (checkTerm, env, module, name, xs, made) => {
     if (stored !== null) { return stored }
     // Only the lifetime pass calls the dup and the drop of a counted type that the module defines.
     const hook = module === 'self' ? hooked(env).find(([, { dup, drop }]) => dup === name || drop === name) : undefined
-    if (hook !== undefined && env.slot === 'drop' && hook[1].drop === name && xs.length === 1 && isSlotRead(xs[0])) {
+    if (hook !== undefined && env.slot === 'drop' && hook[1].drop === name && xs.length === 1 && isSlotRead(env, xs[0])) {
         const v = value(checkTerm, env, xs[0])
         if (v[0] === 'error') { return v }
         // the word that the slot holds is the carrier's bits, of its width
@@ -735,7 +746,7 @@ const sealCounted = (checkTerm, env, target, dup, xs) => {
     // the pass's copy
     const inner = x[0] === 'call' && x[1] === 'self' && x[2] === dup && x[3].length === 1 ? x[3][0] : undefined
     // a slot function's load: a new owner of the value that a slot holds
-    if (inner !== undefined && env.slot === 'load' && isSlotRead(inner)) {
+    if (inner !== undefined && env.slot === 'load' && isSlotRead(env, inner)) {
         const v = value(checkTerm, env, inner)
         if (v[0] === 'error') { return v }
         // the word that the slot holds is the carrier's bits, of its width
