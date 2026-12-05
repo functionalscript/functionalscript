@@ -134,7 +134,9 @@ export const proof = {
         assertEq(JSON.stringify(run('inObjectRead')), '{"a":[1,2]}')
         assertEq(run('viaValue', 1), 3)
         // a caught throw's recover revokes the root that parks a copy, and the next crossing makes a new one
-        try { /** @type {(x: bigint) => bigint} */ (exports.fail)(h.own(undefined)) } catch { threw = true }
+        let again = false
+        try { /** @type {(x: bigint) => bigint} */ (exports.fail)(h.own(undefined)) } catch { again = true }
+        assert(again)
         h.imports.drop(h.thrown())
         h.recover()
         assertEq(JSON.stringify(run('keptList')), '[1,"abcdefgh",[2,3]]')
