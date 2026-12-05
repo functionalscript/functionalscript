@@ -38,6 +38,11 @@ has the figure measured on 2026-12-04).
   `bigintToString`. `stringToBigInt` and `bigintToString` share their
   digit loops with the [number rows](./number-rows-in-ir.md), whichever
   step lands second.
-- [ ] Crossing: a long IR bigint that reaches NaNVM is copied, as a long
-  string is.
+- [ ] Crossing: every IR bigint that reaches NaNVM becomes a NaNVM bigint
+  while NaNVM still holds values (until step 7). A long one is copied, as a
+  long string is, and a short one (tag bit 0) is made into a NaNVM bigint,
+  since NaNVM's `unbox` in `nanvm/lib/src/l0/abi.rs` knows no short-bigint
+  box and traps on it with `not a value`. The crossing covers each path by
+  which a value reaches NaNVM: an exported result, an element pushed into
+  a NaNVM container, and an argument of a NaNVM function.
 - [ ] The import budget: `bigSum` calls nothing.
