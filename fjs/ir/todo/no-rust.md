@@ -28,3 +28,7 @@ program no longer calls, so the budget only shrinks.
 - [x] The import budget and its proof
 - [ ] The steps of the note's [order](../../../doc/sasha-gil/ir/no-rust.md#the-order),
       each its own stack of PRs, once the owner picks
+      - step 2: `heap-containers.md`, in #4286
+      - step 4: [literals-in-ir.md](./literals-in-ir.md)
+      - step 5: [number-rows-in-ir.md](./number-rows-in-ir.md)
+      - step 6: [bigint-in-ir.md](./bigint-in-ir.md)
