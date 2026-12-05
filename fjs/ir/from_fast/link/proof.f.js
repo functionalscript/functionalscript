@@ -107,6 +107,8 @@ export const proof = {
             ['#c4', lit(f64c, 3)],
         ])
         assertEq(assertError(rootConstants({ ...program, imports: [] })), 'the program imports no Any')
+        // a program with no constants gets none
+        assertStructurallySame(assertOk(rootConstants({ imports: program.imports, functions: [], exports: [] })).constants, [])
     },
     linkAny: () => {
         /** @type {Module} */
