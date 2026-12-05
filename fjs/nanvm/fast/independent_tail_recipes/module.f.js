@@ -14,5 +14,5 @@ export const path = /** @type {const} */ ('nanvm/harness/gen.fast/independent_ta
 export const generate = () => [
     '// Fixture source: `fjs/nanvm/fast/independent_tail_recipes/module.f.js`; regenerate with `npm run gen`.',
     generateRust(['{}', Object.entries(_independentTailRecipes())
-        .map(([name, fn]) => /** @type {const} */ ([':', name, fn]))]),
+        .map(([name, fn]) => /** @type {const} */ ([':', name, fn]))], true),
 ].join('\n').split('\n').map(line => line.trimEnd()).join('\n')

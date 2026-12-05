@@ -242,9 +242,9 @@ const generateResult = generateWith(plainPrinter)
  * recovers from it, so it propagates uncaught exactly as a thrown value with
  * no `try`/`catch` does.
  *
- * @type {(root: Exp) => string}
+ * @type {(root: Exp, native?: boolean) => string}
  */
-export const generate = root => unwrap(generateResult(root))
+export const generate = (root, native = false) => unwrap(generateResult(root, native))
 
 /**
  * The reason {@link generateResult} refused, as text. Every refusal

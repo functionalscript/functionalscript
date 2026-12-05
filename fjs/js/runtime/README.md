@@ -311,7 +311,7 @@ body, and no other pair is.
 - **NaNVM** — `npm run gen` compiles this module to
   `nanvm/lib/tests/test/gen.runtime.rs` through the compiler's runtime
   printer, the compiler being the generator: the `runtime` export as a
-  value, `runtime::<A>()`, printed by the ordinary backend as any module
+  value, `runtime()`, printed by the ordinary backend as any module
   is, which a compiled module that uses a built-in carries, pruned to
   what it uses, and through which it reads a static and a
   call step asks the body of a name ("How NaNVM finds it" below). No VM
@@ -452,18 +452,19 @@ the core may not use what it defines. A body reaches a native through an
 intrinsic, `slice`, whose call step asks no runtime, `end_call_native`,
 and another body by reading it as a value. `nanvm-lib` ships no compiled
 runtime: `gen.runtime.rs` is the whole one, under the crate's `tests/`,
-read through a `#[path]` under `#[cfg(test)]` by the crate's own tests,
-which is why it says `use nanvm_lib::…` and the crate declares
+included under `#[cfg(test)]` by the crate's own tests for the VM they run
+on, which is why it says `use nanvm_lib::…` and the crate declares
 `extern crate self as nanvm_lib` for them. A file of the operator corpus
 carries its own runtime, pruned, as a compiled module does.
 
-The same generator writes `nanvm/fjsrs/tests/generated/gen.runtime.native.rs`
-for the tests of `fjsrs`. Its `runtime()` uses the application’s concrete VM alias. Eligible
+The tests of `fjsrs` include the same file under the application's VM: it
+is in the native form, whose `runtime()` is over the VM the including
+module names `A`. Eligible
 module-level functions use static descriptors. A body that captures another
 static function loads that function by its descriptor. A member factory
 creates a closure with a frame for each receiver when called.
 
-When generating either Rust runtime, the printer recognizes the private
+When generating the Rust runtime, the printer recognizes the private
 FunctionalScript helpers for array `map`, `reduce` and `reduceRight` by
 function identity and emits their NaNVM implementations. The shared member
 wrappers check the receiver, bind it and supply the observable function text.

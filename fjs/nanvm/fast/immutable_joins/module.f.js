@@ -55,11 +55,15 @@ const factory = early => {
 const failing = () => ({ target: { kind: 'function', index: 0 }, parameters: [], rest: null, self: null, captures: [],
     body: { statements: [], exit: ['throw', 'selected callback'] } })
 
-/** Graph construction and placement leave callable bodies unevaluated.
- * @type {(fn: FastFunction) => Value}
+/**
+ * The functions through the graph route, as one object. Graph construction
+ * and placement leave callable bodies unevaluated. They are converted
+ * together: a binding is its number, and each conversion numbers from the
+ * start, so two converted apart would declare one binding twice.
+ * @type {(functions: readonly (readonly [string, FastFunction])[]) => Value}
  */
-const graphFunction = fn => ['block', fromAnalysis(unwrap(identityAnalysis(fromFast({
-    statements: [], exit: ['yield', [['function', fn]]],
+const graphFunctions = functions => ['block', fromAnalysis(unwrap(identityAnalysis(fromFast({
+    statements: [], exit: ['yield', [['object', functions.map(([name, fn]) => /** @type {const} */ ([':', name, ['function', fn]]))]]],
 }))))]
 
 /** A genuine backedge must remain bounded rather than become a one-pass join.
@@ -82,18 +86,20 @@ const tailSum = () => {
 const exports = iterations => ['object', [
     [':', 'parameterizedJoin', ['function', _controlFlowFunctions.parameterizedJoin]],
     [':', 'nested', ['function', _controlFlowFunctions.nested]],
-    [':', 'graphParameterizedJoin', graphFunction(_controlFlowFunctions.parameterizedJoin)],
-    [':', 'graphNested', graphFunction(_controlFlowFunctions.nested)],
+    [':', 'graph', graphFunctions([
+        ['parameterizedJoin', _controlFlowFunctions.parameterizedJoin],
+        ['nested', _controlFlowFunctions.nested],
+        ...iterations ? [/** @type {const} */ (['tailSum', tailSum()])] : [],
+    ])],
     [':', 'operation', ['function', operation()]],
     [':', 'factoryNormal', ['function', factory(false)]],
     [':', 'factoryEarly', ['function', factory(true)]],
     [':', 'failing', ['function', failing()]],
-    ...iterations ? [/** @type {const} */ ([':', 'graphTailSum', graphFunction(tailSum())])] : [],
 ]]
 
 /** @type {(iterations: boolean) => Scope} */
 const rendered = iterations => unwrap(scope(prepare({ statements: [], exit: ['yield', [exports(iterations)]] }),
-    { runtime: null, text: functionStringify }))
+    { runtime: null, text: functionStringify }, [], true))
 
 /** Inspect only noniterative witnesses when asserting immutable storage.
  * @type {() => string}
@@ -108,11 +114,11 @@ export const generate = () => {
     return [
         '// Fixture source: `fjs/nanvm/fast/immutable_joins/module.f.js`; regenerate with `npm run gen`.',
         '',
-        ...useLines(uses, 'IStaticFunction'),
+        ...useLines(uses, null),
         '',
         '#[rustfmt::skip]',
         '#[allow(clippy::if_same_then_else)]',
-        'pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {',
+        'pub fn module() -> Result<Any<A>, Any<A>> {',
         ...[...statics, ...lines].map(line => `${indent}${line}`.trimEnd()),
         '}',
         '',

@@ -11,7 +11,7 @@ type A = Naive;
 
 /// The runtime value a call step takes.
 pub(crate) fn rt() -> Any<A> {
-    crate::vm::runtime::<A>().unwrap()
+    crate::vm::runtime().unwrap()
 }
 
 /// An empty arguments array, for a call that takes none.

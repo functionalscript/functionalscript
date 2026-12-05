@@ -34,13 +34,13 @@ import { unwrap } from '../../types/result/module.f.js'
 export const source = runtimeSource('.')
 
 /**
- * Where its Rust goes: under `nanvm/lib/tests/test/`, outside what the
- * library ships. The library's own tests reach it through a `#[path]` in
- * `vm/runtime.rs`, since a `gen.` name is not a Rust identifier. The
- * operator corpus does not read it: each of its files carries its own.
+ * Where its Rust goes, in the native form: under `nanvm/lib/tests/test/`,
+ * outside what the library ships. The library's own tests include it in
+ * `vm/runtime.rs` under the VM they run on, and the tests of `nanvm/fjsrs`
+ * under the program's. The operator corpus does not read it: each of its
+ * files carries its own.
  */
 export const rustPath = 'nanvm/lib/tests/test/gen.runtime.rs'
-export const nativeRustPath = /** @type {const} */ ('nanvm/fjsrs/tests/generated/gen.runtime.native.rs')
 
 /**
  * Where the CLI, demos and corpus proofs import the common runtime as data.
@@ -83,15 +83,10 @@ export const linked = () => resultStep(resolve(source), result => {
  * @type {() => Effect<_CompileOp, void, IoChannel>}
  */
 export const generate = () => step(linked(), value => {
-    /** @type {(readonly [string, string])[]} */
-    let files = []
-    for (const path of [rustPath, nativeRustPath]) {
-        const [tag, rust] = generateRuntime(value, path === nativeRustPath, true)
-        if (tag === 'error') { return pureError(ioError({ message: `${path}: ${rust}` })) }
-        files = [...files, [path, `${rust}\n${numericalNotice}`]]
-    }
+    const [tag, rust] = generateRuntime(value, true, true)
+    if (tag === 'error') { return pureError(ioError({ message: `${rustPath}: ${rust}` })) }
     return writeFiles([
-        ...files,
+        [rustPath, `${rust}\n${numericalNotice}`],
         [edagPath, `${numericalNotice}${unwrap(_tryUnknownStringify(value))}\n`],
     ])
 })

@@ -16,5 +16,5 @@ export const path = /** @type {const} */ ('nanvm/harness/gen.fast/deferred_ownin
 export const generate = () => [
     '// Fixture source: `fjs/nanvm/fast/deferred_owning_tail_calls/module.f.js`; regenerate with `npm run gen`.',
     generateRust(fromFast({ statements: [], exit: ['yield', [['object', Object.entries(_fixtures())
-        .map(([name, fn]) => /** @type {const} */ ([':', name, ['function', fn]]))]]] })),
+        .map(([name, fn]) => /** @type {const} */ ([':', name, ['function', fn]]))]]] }), true),
 ].join('\n').split('\n').map(line => line.trimEnd()).join('\n')
