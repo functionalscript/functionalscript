@@ -60,6 +60,42 @@ are historical for numeric loops once Any is linked — see
   and `repeat` about **197×**, with **no L0 calls** during either
   program; about 4× / 1.6× vs the prior B rows. See
   [After H3d](#after-h3d-linked-ir-heap).
+- **After H4d (paged heap, opt-in),** `repeat` is about **9–12×**
+  faster than on the arena and no program is slower. See
+  [After H4d](#after-h4d-paged-heap-opt-in).
+
+## After H4d (paged heap, opt-in)
+
+2026-12-04, Node 26.14.0, emit B, on this container, at `df56fba` (H4d
+part 2) plus part 3's `paged` runtime flag. Each column pair is the same
+build with the release arena (`table B`) and with the paged heap
+(`table B paged`). Two runs of each table, NaNVM column; the counting
+host and JavaScript columns swing up to 2× between runs on this
+container, so only the NaNVM column is compared.
+
+| Program | Arena, run 1 | Arena, run 2 | Paged, run 1 | Paged, run 2 |
+| --- | --- | --- | --- | --- |
+| `sumTo` | 21.7 µs | 21.3 µs | 21.4 µs | 34.4 µs |
+| `sumToAny` | 119.4 µs | 120.8 µs | 122.2 µs | 125.7 µs |
+| `fib` | 222 ns | 370 ns | 291 ns | 222 ns |
+| `readFields` | 4.46 ms | 4.47 ms | 7.09 ms | 4.71 ms |
+| `callMany` | 1.78 ms | 1.42 ms | 1.34 ms | 1.39 ms |
+| `shortOps` | 679.6 µs | 936.1 µs | 681.1 µs | 689.0 µs |
+| `repeat` | 1.14 ms | 957.0 µs | 121.1 µs | 81.2 µs |
+| `longArray` | 332.3 µs | 322.1 µs | 321.1 µs | 335.8 µs |
+| `bigSum` | 2.08 ms | 2.07 ms | 2.08 ms | 2.10 ms |
+
+The rows that differ by more than run-to-run noise were run again alone,
+3 s each (`nanvm <program> B [paged]`): `readFields` 5.04 ms arena,
+4.57 ms paged; `fib` 196 ns / 195 ns; `sumTo` 20.9 µs / 20.8 µs. So:
+
+- **`repeat` is about 9–12× faster** on the paged heap (not profiled
+  yet, so the cause is not pinned down).
+- **Everything else is level** within noise; no program is slower.
+
+The paged heap is not the default yet. Before it is, the program's
+constants must be rooted: a recount frees any IR block that no root
+reaches ([h4.md, Open questions](./h4.md#open-questions)).
 
 ## After H3d (linked IR heap)
 
