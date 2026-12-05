@@ -25,6 +25,7 @@ import { lower } from './module.f.js'
 import {
     apply as applyP, both as bothP, called as calledP, differ as differP, either as eitherP, first as firstP, kind as kindP, maybe as maybeP, method as methodP, mixed as mixedP, nested as nestedP, not as notP, opposite as oppositeP, order as orderP, otherwise as otherwiseP, pair as pairP, record as recordP, sign as signP, size as sizeP, sum3 as sum3P, twice as twiceP,
 } from './programs.f.js'
+import { programRuntime, standIn } from './stand_in.f.js'
 import { runtime, sourceOf } from './testlib.f.js'
 import {
     adder as adderC, applied as appliedC, callTwice as callTwiceC, viaCallback as viaCallbackC, given as givenC, constant as constantC, pair as pairC, methods as methodsC, nested as nestedC, usesModule as usesModuleC, local as localC, returned as returnedC, compose as composeC, doubler as doublerC, sameModule as sameModuleC, sameLocal as sameLocalC, listed as listedC,
@@ -49,38 +50,6 @@ const over = (signatures, text, r = runtime) => {
 
 const anyOne = /** @type {const} */ ([['v', any]])
 const anyTwo = /** @type {const} */ ([['a', any], ['b', any]])
-
-/**
- * A stand-in for L1, which a program links: each function that the
- * lowering of a program calls, of the signature that L1's has, with a body
- * that only shows what links, and a function and a constant that nothing
- * calls or reads until a function does.
- *
- * @type {Module}
- */
-const standIn = {
-    imports: [...l0, ['Native', native]],
-    constants: [['#c0', { type: any, value: constant('Any', 'undefined') }]],
-    functions: [
-        ...['add', 'subtract', 'multiply', 'divide', 'remainder', 'shiftRight', 'bitwiseAnd', 'get'].map(k => /** @type {const} */ ([k, fn(anyTwo, any, get('a'))])),
-        ['negate', fn(anyOne, any, get('v'))],
-        ['typeOf', fn(anyOne, any, constant('self', '#c0'))],
-        ['number', fn(anyOne, f64, lit(f64c, 0))],
-        ['toString', fn(anyOne, any, get('v'))],
-        ...['lessThan', 'lessThanOrEqual', 'greaterThan', 'greaterThanOrEqual', 'strictEquals'].map(k => /** @type {const} */ ([k, fn(anyTwo, bool, false_)])),
-        ['toBoolean', fn(anyOne, bool, call('self', 'strictEquals', [get('v'), get('v')]))],
-        ['call', fn([['f', any], ['args', any]], any, get('f'))],
-        ['toIterable', fn(anyOne, array, cast(array, get('v'), 'v.array', x => x))],
-        ['objectSpread', fn(anyOne, container, cast(container, get('v'), 'v.container', x => x))],
-        ...['charCodeAt', 'at', 'every', 'filter'].map(k => /** @type {const} */ ([k, fn(anyTwo, any, get('a'))])),
-        ['requireObjectCoercible', fn(anyOne, any, get('v'))],
-        ['unused', fn([], any, constant('Any', 'null'))],
-    ],
-    exports: [],
-}
-
-/** The runtime of a program, which links the stand-in for L1. */
-const programRuntime = { ...runtime, l1: standIn }
 
 /**
  * A linked program as the program goldens read it: without Any's defines
