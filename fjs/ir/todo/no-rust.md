@@ -29,6 +29,6 @@ program no longer calls, so the budget only shrinks.
 - [ ] The steps of the note's [order](../../../doc/sasha-gil/ir/no-rust.md#the-order),
       each its own stack of PRs, once the owner picks
       - step 2: `heap-containers.md`, in #4286
-      - step 4: [literals-in-ir.md](./literals-in-ir.md)
+      - step 4: literals use short boxes and static IR string blocks
       - step 5: [number-rows-in-ir.md](./number-rows-in-ir.md)
       - step 6: [bigint-in-ir.md](./bigint-in-ir.md)

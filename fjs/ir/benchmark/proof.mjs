@@ -39,7 +39,7 @@ import * as programs from './programs.f.js'
  *
  * @type {readonly string[]}
  */
-const initBudget = ['l0.make_string']
+const initBudget = []
 
 /**
  * Each program, its arguments, and its budget: the imports that a call of

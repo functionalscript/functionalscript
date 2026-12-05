@@ -24,7 +24,7 @@
  */
 
 import { kinds, ref } from '../../l0/module.f.js'
-import { FALSE, IR_STRING, NULL, TRUE, UNDEFINED, blockTerm, isIrStringTerm, isNumberTerm, isRefTerm } from '../box/module.f.js'
+import { FALSE, IR_STRING, NULL, TRUE, UNDEFINED, blockTerm, isStaticStringTerm, isIrStringTerm, isNumberTerm, isRefTerm } from '../box/module.f.js'
 import { debugIface as debugHeap, iface as heap } from '../heap/module.f.js'
 import {
     and, bool, call, canon, constant, eq, f64, f64c, fn, from_bits, hint, if_, int, let_,
@@ -108,6 +108,12 @@ export const iface = {
  * @type {NonNullable<Module['defines']>}
  */
 export const defines = { name: 'Any', types }
+
+/** Any with module-data string literals. @type {NonNullable<Module['defines']>} */
+export const heapDefines = {
+    ...defines,
+    types: [['any', { ...types[0][1], literal: { ...stringLiteral, irString: true } }]],
+}
 
 /**
  * The kind of a reference's bits read from its `tttt` nibble by `pairs`
@@ -257,7 +263,7 @@ const rootConstantOf = block => block === null ? [] : [
  */
 const moduleOf = (refKind, heap, block) => ({
     imports: heap === null ? [ref] : [ref, ['Heap', heap]],
-    defines,
+    defines: heap === null ? defines : heapDefines,
     constants: [
         ['undefined', { type: only(any, 'undefined'), value: seal(only(any, 'undefined'), n(UNDEFINED)) }],
         ['null', { type: only(any, 'null'), value: seal(only(any, 'null'), n(NULL)) }],
@@ -276,7 +282,7 @@ const moduleOf = (refKind, heap, block) => ({
                 if_(eq(and(b, n(1n)), n(1n)), n(5n),
                     if_(call('self', 'isRef', [b]), refKind(b),
                         if_(ne(and(b, n(0xCn)), n(0n)), n(4n),
-                            scalarKind(b)))))))],
+                            block === null ? scalarKind(b) : if_(isStaticStringTerm(b), n(4n), scalarKind(b))))))))],
         // A number's bits as an f64c; a float as a number's bits.
         ['to_f64', hint({ inline: 'always' }, fn([['v', number]], f64c, v => canon(from_bits(unseal(v)))))],
         ['from_f64', hint({ inline: 'always' }, fn([['x', f64]], number, x => seal(number, to_bits(canon(x)))))],

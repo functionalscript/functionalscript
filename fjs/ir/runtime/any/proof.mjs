@@ -27,7 +27,7 @@ import { check } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { hostOf } from '../../wasm/testlib.mjs'
-import { IR_STRING } from '../box/module.f.js'
+import { IR_STRING, STATIC_STRING } from '../box/module.f.js'
 import { counted, module as release } from '../heap/module.f.js'
 import { checkedWithHeap, withHeap } from './module.f.js'
 import { byAddress } from '../heap/testlib.mjs'
@@ -127,6 +127,16 @@ const agrees = ({ any, h }) => {
 }
 
 export const proof = {
+    staticKind: () => {
+        for (const compiled of [plainAny, checkedAny]) {
+            const { any, heap } = load(compiled, debugArena)
+            const value = BigInt.asIntN(64, STATIC_STRING | 0x100n)
+            assertEq(any.kind(value), 4)
+            assertEq(any.keep(value), value)
+            assertEq(any.forget(value), 1)
+            assertEq(heap.live(), 0)
+        }
+    },
     // On the release arena an IR string is of kind 4, and the hooks pass it: `dup` does nothing, and `drop`
     // answers that no `free` follows, which the release arena would refuse.
     release: () => {

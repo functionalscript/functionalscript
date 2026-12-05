@@ -324,7 +324,7 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         throw 'fjs:l0 nanvm: a throw that did not trap'
     }
     const first = values.map(own)
-    const dataBase = n.reserve(data)
+    const dataBase = Math.ceil((n.reserve(data + 7) >>> 0) / 8) * 8
     /** @type {(h: bigint) => WebAssembly.Global} */
     const constant = h => new WebAssembly.Global({ value: 'i64', mutable: false }, h)
     /** The handles NaNVM holds that the host does not. */
