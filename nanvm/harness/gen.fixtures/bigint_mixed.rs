@@ -2,7 +2,7 @@
 
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::f64_any;
-use nanvm_lib::vm::{Any, BigInt, IVm, StaticBigInt, StaticString, String, ToAny, ToObject};
+use nanvm_lib::vm::{Any, BigInt, StaticBigInt, StaticString, String, ToAny, ToObject};
 
 const fn ascii(text: &'static str) -> StaticString {
     // SAFETY: this generated program declares one descriptor for each literal value.
@@ -16,7 +16,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>() -> Result<Any<A>, Any<A>> {
+pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
     static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000003]);

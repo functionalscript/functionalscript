@@ -814,7 +814,7 @@ mod tests {
     #[test]
     fn static_completeness() {
         use super::super::methods_table::STATICS;
-        let rt = crate::vm::runtime::<A>().unwrap();
+        let rt = crate::vm::runtime().unwrap();
         for path in STATICS {
             let value =
                 crate::vm::unstable::static_read(&rt, &path.join(".")).unwrap_or_else(|_| {

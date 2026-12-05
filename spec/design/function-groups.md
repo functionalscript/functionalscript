@@ -57,7 +57,7 @@ An offset in the entry would locate the group's reference count. A wider
 value can hold the group pointer and index side by side. Both layouts support
 the same identity rule.
 
-Native Rust output (`.native.rs`) emits a separate `StaticFunction` descriptor
+Rust output (`.rs`) emits a separate `StaticFunction` descriptor
 for each module-constant function. Mutually recursive static functions name
 each other's descriptors and their captured constants directly, in any declaration
 order. Each descriptor supplies the function's identity. Static functions need

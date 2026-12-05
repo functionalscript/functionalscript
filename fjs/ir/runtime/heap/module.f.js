@@ -1077,6 +1077,35 @@ const eachItem = (p, body) => let_('len', memoryOf('load32', [p]), len =>
         misuse('not a block')))
 
 /**
+ * The worklist after the items of the block at `p`, which holds references,
+ * are given up onto `head`, the box at the top of a list of blocks whose
+ * count reached 0 and whose items are still to give up, each linked to the
+ * next through its word at `+8`, 0 at the end: a block of the IR heap that
+ * an item names loses 1 from its count, and where it reaches 0, it is freed
+ * at once where it holds no references, or gives back the root of its
+ * NaNVM copy, whose handle the word at `+8` held, and goes on top of the
+ * list. The
+ * list lets a release go as deep as the arrays nest with no call per level
+ * ([containers.md, choice 2](../../../../doc/sasha-gil/ir/containers.md#2-how-the-recount-sees-an-element)).
+ *
+ * @type {(p: Term, head: Term) => Term}
+ */
+const releaseItems = (p, head) => let_('len', memoryOf('load32', [p]), len =>
+    if_(le(len, memoryOf('load32', [or(p, n(4n))])),
+        loop('items', [['j', u(32), n(0n)], ['top', box, head]], (j, h) => if_(lt(j, len),
+            let_('item', memoryOf('load64', [word(add(add(p, n(16n)), shl(j, n(3n))))]), x =>
+                let_('rest', if_(isIrRef(x),
+                    if_(call('self', 'drop', [x]),
+                        if_(holdsRefs(memoryOf('load8', [word(add(addressOf(x), n(0xFFFF_FFFDn)))])),
+                            let_('gone', call('self', 'release_copy', [addressOf(x)]), () =>
+                                let_('linked', memoryOf('store64', [word(add(addressOf(x), n(8n))), h]), () => x)),
+                            let_('freed', call('self', 'free', [x]), () => h)),
+                        h),
+                    h), rest => next('items', [['j', word(add(j, n(1n)))], ['top', rest]]))),
+            h)),
+        misuse('not a block')))
+
+/**
  * The paged heap's recount from the roots (H4c,
  * [heap.md, A caught throw](../../../../doc/sasha-gil/ir/heap.md#a-caught-throw)),
  * which `recover` runs, and `leave` where a nested `recover` marked it,
@@ -1111,12 +1140,17 @@ const recountFunctions = [
     // 1 more on the count of the block that each item of the block at `p` names, where it is the IR heap's
     ['mark_items', fn([['p', address]], unit, p => eachItem(p, b => if_(isIrRef(b), call('self', 'mark', [b]), make([]))))],
     // the block of box `b`, whose count is 0: each item of the IR heap that it holds given up first, which may free
-    // more, and the root that parks its NaNVM copy, then the block itself, as `free` does
+    // more, and the root that parks its NaNVM copy, then the block itself, as `free` does; a block whose count the
+    // items take to 0 gives back its copy's root and waits on a worklist, linked through its `+8` word, so the release
+    // takes no call per level of nesting
     ['release_block', fn([['b', box]], unit, b => let_('p', addressOf(b), p => if_(lt(p, n(8n)), misuse('not a block'),
-        let_('released', if_(holdsRefs(memoryOf('load8', [add(sub(p, n(8n)), n(5n))])),
-            let_('items', eachItem(p, x => if_(isIrRef(x), if_(call('self', 'drop', [x]), call('self', 'release_block', [x]), make([])), make([]))), () =>
-                call('self', 'release_copy', [p])),
-            make([])), () => call('self', 'free', [b])))))],
+        let_('copied', if_(holdsRefs(memoryOf('load8', [add(sub(p, n(8n)), n(5n))])), call('self', 'release_copy', [p]), make([])), () =>
+            loop('release', [['cur', box, b], ['head', box, n(0n)]], (cur, head) =>
+                let_('q', addressOf(cur), q =>
+                    let_('rest', if_(holdsRefs(memoryOf('load8', [word(add(q, n(0xFFFF_FFFDn)))])), releaseItems(q, head), head), rest =>
+                        let_('freed', call('self', 'free', [cur]), () =>
+                            if_(eq(rest, n(0n)), make([]),
+                                next('release', [['cur', rest], ['head', memoryOf('load64', [word(add(addressOf(rest), n(8n)))])]]))))))))))],
     // the root that parks the NaNVM copy of the container at `p`, whose word at `+8` holds its handle plus one, or 0,
     // given back where `recover` has not revoked it: NaNVM's count of the copy is not dropped, as the heap reaches no
     // NaNVM (containers.md, choice 9)

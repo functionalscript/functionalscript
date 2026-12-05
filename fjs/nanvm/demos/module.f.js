@@ -2,7 +2,7 @@
  * Writes the Rust of the WASM demo pages' samples
  * ([`todo/wasm-demos.md`](../../../todo/wasm-demos.md)): each sample's
  * `sample.f.js` compiled through the compiler's Rust output into
- * `nanvm/demos/gen.samples/<name>.native.rs`, the native form, with literal
+ * `nanvm/demos/gen.samples/<name>.rs`, with literal
  * values as statics, and `gen.samples/mod.rs` including each under the VM
  * the pages run.
  * The `nanvm-demos` crate reaches the set through one `#[path]` to that
@@ -41,6 +41,7 @@
 
 import { rust } from '../../ci/config/module.f.js'
 import { compileFile, noRuntime } from '../../compiler/module.f.js'
+import { includedModule } from '../../compiler/rust/module.f.js'
 import { linked as linkedRuntime } from '../runtime/module.f.js'
 import { forEachStep, pureOk, step } from '../../effects/module.f.js'
 import { exitStep, writeFiles } from '../../effects/node/module.f.js'
@@ -106,19 +107,6 @@ export const callStatement = ([input, [kind, text]]) => {
 }
 
 /**
- * A sample's module: its native Rust, which names the VM `A` instead of
- * taking it as a parameter, included under the VM the pages run.
- *
- * @type {(name: string) => readonly string[]}
- */
-const sampleModule = name => [
-    `pub mod ${name} {`,
-    '    use nanvm_lib::naive::Naive as A;',
-    `    include!("${name}.native.rs");`,
-    '}',
-]
-
-/**
  * The text of `mod.rs`: one `pub mod` per sample, then the export a page
  * loads it by, then a test per function sample, under the header every
  * generated file carries. Sorted with `string.cmp`, the order `rustfmt` puts
@@ -140,7 +128,7 @@ export const modules = places => {
     return [
         generatedHeader('`fjs run ./fjs/nanvm/demos/module.f.js`', 'add or remove a sample instead'),
         '',
-        ...sorted.flatMap(place => sampleModule(placeName(place))),
+        ...sorted.flatMap(place => includedModule(placeName(place))),
         ...sorted.flatMap(place => {
             const name = placeName(place)
             return [

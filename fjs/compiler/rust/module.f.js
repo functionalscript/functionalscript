@@ -12,11 +12,10 @@
  * [`fjs/nanvm/rust`](../../nanvm/rust/module.f.js) for the operator corpus.
  * What is specific to this module:
  * laying a module's scope out as the body of the
- * `pub fn module<A: IVm>() -> Result<Any<A>, Any<A>>` a
- * harness can call, building the runtime value it needs itself
- * (`fjs/js/runtime/README.md`, "How NaNVM finds it") —
- * `A: IStaticFunction` once the module holds a function, the capability its
- * closures bind through — and importing exactly the `nanvm_lib` names the
+ * `pub fn module() -> Result<Any<A>, Any<A>>` a
+ * harness can call, over the VM the including module names `A`, building
+ * the runtime value it needs itself
+ * (`fjs/js/runtime/README.md`, "How NaNVM finds it") — and importing exactly the `nanvm_lib` names the
  * printer reports its text spells (`scope`'s `uses`, `useLines`) — the
  * crate is the output's one dependency, so the descriptors a string or
  * bigint literal is held in and the functions a number becomes are its own,
@@ -31,7 +30,7 @@
  *
  * @import { Exp, ExpOp } from '../../edag/types.ts'
  * @import { Scope } from '../../edag/rust/types.ts'
- * @import { Literals, Printer } from '../../rust/serializer/types.ts'
+ * @import { Literals, Printer, Uses } from '../../rust/serializer/types.ts'
  * @import { Bundle, FunctionItem, SuppliedValue } from './types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { Marked } from '../../text/marked/types.ts'
@@ -39,22 +38,12 @@
 
 import { error, mapOk, okThen, unwrap } from '../../types/result/module.f.js'
 import { analysis, checked } from '../../edag/analysis/module.f.js'
-import { holdsFunction, needsRuntime, readsArgs, scopeWith } from '../../edag/rust/module.f.js'
+import { needsRuntime, readsArgs, scopeWith } from '../../edag/rust/module.f.js'
 import { plainPrinter, taggedPrinter } from '../../rust/serializer/module.f.js'
 import { generatedHeader, indent } from '../../media/rust/item/module.f.js'
 import { fromTagged, withNames } from '../../text/marked/module.f.js'
 import { fromValues, values as setValues } from '../../types/set/module.f.js'
 import { empty as noLiterals } from '../../types/map/module.f.js'
-
-/**
- * The bound on the module's VM parameter: `IVm`, or `IStaticFunction` —
- * which is `IVm` and the capability to bind a Rust static function — once
- * the module holds a function, read off the EDAG (`holdsFunction`) and not
- * the text: the bound is the output's public API, and no data may change it.
- *
- * @type {(root: Exp) => string}
- */
-const vmBound = root => holdsFunction(root) ? 'IStaticFunction' : 'IVm'
 
 /**
  * The prepared module scope, indented into the module's function, with the
@@ -75,14 +64,14 @@ const vmBound = root => holdsFunction(root) ? 'IStaticFunction' : 'IVm'
  * module's parameter, or is `null` for the runtime module itself, which
  * has none and may use nothing it defines.
  *
- * @type {(scope: ReturnType<typeof scopeWith>, root: Exp, text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, native: boolean, supplied: readonly SuppliedValue[], known?: Literals) => Result<Scope, readonly unknown[]>}
+ * @type {(scope: ReturnType<typeof scopeWith>, root: Exp, text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, supplied: readonly SuppliedValue[], known?: Literals) => Result<Scope, readonly unknown[]>}
  */
-const body = (scope, root, text, runtime, native, supplied, known = undefined) => {
+const body = (scope, root, text, runtime, supplied, known = undefined) => {
     const [kind, a] = okThen(checked)(analysis(root))
     if (kind === 'error') { return error([a, root]) }
     return readsArgs(root)
     ? error(['no Rust for `args` in a module\'s own scope; a module has no arguments', root])
-    : mapOk((/** @type {Scope} */ { statics, lines, uses, literals }) => ({ statics: statics.map(l => `${indent}${l}`), lines: lines.map(l => `${indent}${l}`), uses, literals }))(scope(root, text, runtime, native, supplied.map(([node, name]) => [node, `${name}.clone()`]), known))
+    : mapOk((/** @type {Scope} */ { statics, lines, uses, literals }) => ({ statics: statics.map(l => `${indent}${l}`), lines: lines.map(l => `${indent}${l}`), uses, literals }))(scope(root, text, runtime, supplied.map(([node, name]) => [node, `${name}.clone()`]), known))
 }
 
 /**
@@ -90,27 +79,30 @@ const body = (scope, root, text, runtime, native, supplied, known = undefined) =
  * the scope `itemWith` puts ahead of the module's own. The runtime has no
  * runtime in its scope, as its own item has none.
  *
- * @type {(printer: Printer) => (text: ((e: ExpOp) => string | undefined) | undefined, native: boolean, supplied: readonly SuppliedValue[]) => (root: Exp) => Result<Bundle, readonly unknown[]>}
+ * @type {(printer: Printer) => (text: ((e: ExpOp) => string | undefined) | undefined, supplied: readonly SuppliedValue[]) => (root: Exp) => Result<Bundle, readonly unknown[]>}
  */
 export const bundleWith = printer => {
     const scope = scopeWith(printer)
-    return (text, native, supplied) => root =>
-        mapOk((/** @type {Scope} */ printed) => ({ scope: printed, bound: vmBound(root), supplied }))(body(scope, root, text, null, native, supplied))
+    return (text, supplied) => root =>
+        mapOk((/** @type {Scope} */ printed) => ({ scope: printed, supplied }))(body(scope, root, text, null, supplied))
 }
 
 /** The names of both, each once, in order. @type {(a: readonly string[], b: readonly string[]) => readonly string[]} */
 const names = (a, b) => setValues(fromValues([...a, ...b])).toSorted()
 
+/** What both scopes import, each name once, in order. @type {(a: Uses, b: Uses) => Uses} */
+export const bothUses = (a, b) => ({ vm: names(a.vm, b.vm), unstable: names(a.unstable, b.unstable) })
+
 /** No runtime in the function: nothing ahead of the module's scope. @type {Bundle} */
-const noBundle = { scope: { statics: [], lines: [], uses: { vm: [], unstable: [] }, literals: noLiterals }, bound: 'IVm', supplied: [] }
+const noBundle = { scope: { statics: [], lines: [], uses: { vm: [], unstable: [] }, literals: noLiterals }, supplied: [] }
 
 /**
  * A module's scope as one Rust function item with the names it
- * spells and the bound on its VM parameter, under `#[rustfmt::skip]`:
+ * spells, under `#[rustfmt::skip]`:
  * a compiled `module`,
- * `pub fn module<A: bound>() -> Result<Any<A>, Any<A>>`, and the runtime
+ * `pub fn module() -> Result<Any<A>, Any<A>>`, and the runtime
  * module's own `runtime` ([`./runtime`](./runtime/module.f.js)),
- * `pub fn runtime<A: bound>()`, with the texts `text` gives its
+ * `pub fn runtime()`, with the texts `text` gives its
  * built-ins. Neither takes a parameter. `runtime` is the name the scope
  * reads the runtime value under, or `null` for the runtime itself, which
  * reads none. A supplied node reads its local value, initialized once
@@ -124,7 +116,7 @@ const noBundle = { scope: { statics: [], lines: [], uses: { vm: [], unstable: []
  * runtime's is the module's. With no bundle such a module is refused: it
  * has no runtime to read.
  *
- * @type {(printer: Printer) => (name: string, text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, native?: boolean, supplied?: readonly SuppliedValue[], bundle?: Bundle) => (root: Exp) => Result<FunctionItem, readonly unknown[]>}
+ * @type {(printer: Printer) => (name: string, text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, supplied?: readonly SuppliedValue[], bundle?: Bundle) => (root: Exp) => Result<FunctionItem, readonly unknown[]>}
  */
 export const itemWith = printer => {
     const keyword = printer.mark('keyword')
@@ -140,50 +132,57 @@ export const itemWith = printer => {
         `${indent}};`,
         bind(`${name}`, `${name}?`),
     ]
-    return (name, text, runtime, native = false, supplied = [], bundle = undefined) => root => {
+    return (name, text, runtime, supplied = [], bundle = undefined) => root => {
         const ahead = bundle ?? noBundle
         if (runtime !== null && bundle === undefined && needsRuntime(root)) {
             return error(['no runtime for a module that reads a built-in: bundle one'])
         }
-        return mapOk((/** @type {Scope} */ { statics, lines, uses }) => {
-            const own = vmBound(root)
-            const bound = own === 'IVm' ? ahead.bound : own
-            return {
-                scope: {
-                    lines: [
-                        '#[rustfmt::skip]',
-                        // Preparation preserves the condition even when both results agree.
-                        // Folding those arms here would introduce a target-specific pass.
-                        '#[allow(clippy::if_same_then_else)]',
-                        // A native body reaches a member of its own static object without the runtime.
-                        ...(native && bundle !== undefined ? ['#[allow(unused_variables)]'] : []),
-                        `${keyword('pub')} ${keyword('fn')} ${name}${native ? '' : `<A: ${bound}>`}() -> Result<Any<A>, Any<A>> {`,
-                        ...supplied.map(([, local, initializer]) => bind(local, initializer)),
-                        ...(bundle === undefined ? [] : built(runtime, bundle)),
-                        ...statics,
-                        ...lines,
-                        '}',
-                    ],
-                    uses: { vm: names(uses.vm, ahead.scope.uses.vm), unstable: names(uses.unstable, ahead.scope.uses.unstable) },
-                },
-                bound,
-            }
-        })(body(scope, root, text, runtime, native, supplied, bundle?.scope.literals))
+        return mapOk((/** @type {Scope} */ { statics, lines, uses }) => ({
+            lines: [
+                '#[rustfmt::skip]',
+                // Preparation preserves the condition even when both results agree.
+                // Folding those arms here would introduce a target-specific pass.
+                '#[allow(clippy::if_same_then_else)]',
+                // A body reaches a member of its own static object without the runtime.
+                ...(bundle !== undefined ? ['#[allow(unused_variables)]'] : []),
+                `${keyword('pub')} ${keyword('fn')} ${name}() -> Result<Any<A>, Any<A>> {`,
+                ...supplied.map(([, local, initializer]) => bind(local, initializer)),
+                ...(bundle === undefined ? [] : built(runtime, bundle)),
+                ...statics,
+                ...lines,
+                '}',
+            ],
+            uses: bothUses(uses, ahead.scope.uses),
+        }))(body(scope, root, text, runtime, supplied, bundle?.scope.literals))
     }
 }
 
 /** One function item with its token kinds. @type {ReturnType<typeof itemWith>} */
 export const itemTagged = itemWith(taggedPrinter)
 
-/** A Rust file containing one function item, with the imports required by its body.
- * @type {(printer: Printer, header: string, native: boolean) => (item: FunctionItem) => string}
+/**
+ * The Rust module of a generated file, `<name>.rs` beside the file this
+ * is written in: the file names its VM `A` and takes none as a parameter,
+ * so it is included under the VM it runs on, `vm`.
+ *
+ * @type {(name: string, vm?: string) => readonly string[]}
  */
-export const moduleText = ({ mark, useLines }, header, native) => ({ scope, bound }) => [
+export const includedModule = (name, vm = 'nanvm_lib::naive::Naive') => [
+    `pub mod ${name} {`,
+    `${indent}use ${vm} as A;`,
+    `${indent}include!("${name}.rs");`,
+    '}',
+]
+
+/** A Rust file containing one function item, with the imports required by its body.
+ * @type {(printer: Printer, header: string) => (item: FunctionItem) => string}
+ */
+export const moduleText = ({ mark, useLines }, header) => ({ lines, uses }) => [
     mark('comment')(header),
     '',
-    ...useLines(scope.uses, native ? null : bound),
+    ...useLines(uses),
     '',
-    ...scope.lines,
+    ...lines,
     '',
 ].join('\n')
 
@@ -208,12 +207,12 @@ export const moduleText = ({ mark, useLines }, header, native) => ({ scope, boun
  * With a `bundle`, the module carries its runtime, as {@link itemWith}
  * prints it.
  *
- * @type {(printer: Printer) => (root: Exp, native?: boolean, bundle?: Bundle) => Result<string, readonly unknown[]>}
+ * @type {(printer: Printer) => (root: Exp, bundle?: Bundle) => Result<string, readonly unknown[]>}
  */
 export const generateWith = printer => {
     const item = itemWith(printer)
     const header = generatedHeader('`fjs compile`', 'recompile the source module instead')
-    return (root, native = false, bundle = undefined) => mapOk(moduleText(printer, header, native))(item('module', undefined, 'runtime', native, [], bundle)(root))
+    return (root, bundle = undefined) => mapOk(moduleText(printer, header))(item('module', undefined, 'runtime', [], bundle)(root))
 }
 
 const generateResult = generateWith(plainPrinter)
@@ -242,10 +241,10 @@ const reasonText = reason => reason.map(value => String(value)).join(': ')
 
 /**
  * Report an unsupported Rust module against the requested output.
- * @type {(generate: ReturnType<typeof generateWith>) => (root: Exp, native?: boolean) => Result<string, string>}
+ * @type {(generate: (root: Exp) => Result<string, readonly unknown[]>) => (root: Exp) => Result<string, string>}
  */
-export const report = generate => (root, native = false) => {
-    const result = generate(root, native)
+export const report = generate => root => {
+    const result = generate(root)
     return result[0] === 'ok'
         ? result
         : error(`no Rust spelling for this module: ${reasonText(result[1])}`)
@@ -261,15 +260,15 @@ const toRustTagged = report(generateWith(taggedPrinter))
  * `Result`, including structural graph diagnostics from analysis.
  * No `try`/`catch` or host adapter is needed to report unsupported output.
  *
- * @type {(root: Exp, native?: boolean) => Result<string, string>}
+ * @type {(root: Exp) => Result<string, string>}
  */
 export const toRust = report(generateResult)
 
 /**
  * A tagged writer's text as marked runs, resolved at the module boundary.
- * @type {(tagged: (root: Exp, native?: boolean) => Result<string, string>) => (root: Exp, native?: boolean) => Result<Marked, string>}
+ * @type {(tagged: (root: Exp) => Result<string, string>) => (root: Exp) => Result<Marked, string>}
  */
-export const marked = tagged => (root, native = false) => mapOk((/** @type {string} */ text) => withNames(unwrap(fromTagged(text))))(tagged(root, native))
+export const marked = tagged => root => mapOk((/** @type {string} */ text) => withNames(unwrap(fromTagged(text))))(tagged(root))
 
 /**
  * {@link toRust} as marked text: the generated module's comment, keywords,
@@ -278,6 +277,6 @@ export const marked = tagged => (root, native = false) => mapOk((/** @type {stri
  * `identifier`: all the data the printer writes is inside a string literal,
  * so what stays plain is its own code. The text is {@link toRust}'s.
  *
- * @type {(root: Exp, native?: boolean) => Result<Marked, string>}
+ * @type {(root: Exp) => Result<Marked, string>}
  */
 export const toRustMarked = marked(toRustTagged)

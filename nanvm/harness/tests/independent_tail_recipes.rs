@@ -1,8 +1,10 @@
 //! Independent shared terminal recipes use the common tail planner.
 //! Native execution checks bounded depth, selected work, and invocation frames.
 
-#[path = "../gen.fast/independent_tail_recipes.rs"]
-mod independent;
+mod independent {
+    use nanvm_lib::naive::Naive as A;
+    include!("../gen.fast/independent_tail_recipes.rs");
+}
 
 use nanvm_lib::{
     naive::Naive,
@@ -10,7 +12,7 @@ use nanvm_lib::{
 };
 
 fn exports() -> Object<Naive> {
-    nanvm_lib::vm::exports(independent::module::<Naive>).unwrap()
+    nanvm_lib::vm::exports(independent::module).unwrap()
 }
 
 fn function(exports: &Object<Naive>, name: &str) -> Function<Naive> {

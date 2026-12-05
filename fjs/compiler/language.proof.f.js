@@ -862,7 +862,7 @@ export const proof = {
         outputs: () => {
             assertEq(compileSource('const o = { a: 1 }; export default { ...o };')('output.edag.data.js'), 'export default ["{}",[[":","default",["{}",[["...",["{}",[[":","a",1]]]]]]]]];')
             assertEq(compileSource('const o = { a: 1 }; export default { x: 0, ...o, ...{ y: 1 }, };')('output.js'), 'export default {"x":0,"a":1,"y":1};')
-            assert(graphSource('const o = { a: 1 }; export default { x: 1, ...o, y: 2 };')('output.rs').includes("    static LITERAL_1: StaticString = ascii(\"x\");\n    static LITERAL_2: StaticString = ascii(\"a\");\n    static LITERAL_3: StaticString = ascii(\"y\");\n    Ok([(String::from_static(&LITERAL_0), spread_object([property_item(String::from_static(&LITERAL_1), f64_any(0x3ff0000000000000)), spread_entries([(String::from_static(&LITERAL_2), f64_any(0x3ff0000000000000))].to_object().to_any()), property_item(String::from_static(&LITERAL_3), f64_any(0x4000000000000000))]))]"))
+            assert(graphSource('const o = { a: 1 }; export default { x: 1, ...o, y: 2 };')('output.rs').includes("    static LITERAL_1: StaticString = ascii(\"x\");\n    static LITERAL_2: StaticString = ascii(\"a\");\n    static LITERAL_3: StaticString = ascii(\"y\");\n    Ok([(String::from_static(&LITERAL_0), spread_object([property_item(String::from_static(&LITERAL_1), f64_any(0x3ff0000000000000)), spread_entries({ static VALUE: StaticObject<A> = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }), property_item(String::from_static(&LITERAL_3), f64_any(0x4000000000000000))]))]"))
         },
         // a call whose function reads its rest array through a spread stays
         // a call

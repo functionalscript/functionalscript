@@ -26,8 +26,11 @@
  *   else; `array_seal` answers its builder as it is.
  * - **An item's owner moves through slot functions** (choice 5):
  *   `store_owned` takes a value into a slot, `load_dup` answers a new
- *   owner of what a slot holds, and `release_slots` drops each owner that
- *   a block holds. The checker takes their forms in them alone.
+ *   owner of what a slot holds, and `release_items` drops each owner that
+ *   a block holds. The checker takes their forms in them alone. An array
+ *   whose count that drop takes to 0 waits on a worklist linked through
+ *   its `+8` word, which `release_slots` drains, so the last drop of an
+ *   array nested however deep takes no call per level.
  * - **An array crosses into NaNVM as a copy that it keeps** (choices 4 and
  *   9): `nanvm_copy` answers the copy that the root of `+8` parks, or
  *   makes one, each item crossed (an array as its own copy, a long string
@@ -203,11 +206,28 @@ const functionsOf = block => [
     ['store_owned', slot('store', fn([['a', address], own('v', any)], unit, (a, v) => call('Memory', 'store64', [a, ['op', 'release', [v]]])))],
     // A new owner of the item in the slot at `a`.
     ['load_dup', slot('load', fn([['a', address]], any, a => seal(any, call('self', 'dup', [memoryOf('load64', [a])]))))],
-    // Each owner that the block at `p` holds, given up.
-    ['release_slots', slot('drop', fn([['p', address]], unit, p => sizes(p, len =>
-        loop('slot', [['j', items, n(0n)]], j => if_(lt(j, len),
-            let_('dropped', call('self', 'drop', [memoryOf('load64', [slotOf(p, j)])]), () => next('slot', [['j', add(j, n(1n))]])),
-            make([]))))))],
+    // Each owner that the block at `p` holds, given up onto the worklist `head`: an array of the IR heap whose count
+    // that takes to 0 gives up its NaNVM copy and goes on top of the list, linked through its `+8` word, and any other owner is dropped.
+    ['release_items', slot('drop', fn([['p', address], ['head', u(64)]], u(64), (p, head) => sizes(p, len =>
+        loop('slot', [['j', items, n(0n)], ['top', u(64), head]], (j, h) => if_(lt(j, len),
+            let_('item', memoryOf('load64', [slotOf(p, j)]), x =>
+                if_(isIrArrayTerm(x),
+                    let_('q', block(x), q =>
+                        let_('rest', if_(call('Heap', 'drop', [q]),
+                            // the copy's root first, whose handle the `+8` word holds until the link takes it
+                            let_('copied', call('self', 'release_copy', [blockTerm(q)]), () =>
+                                let_('linked', memoryOf('store64', [past(blockTerm(q), n(8n)), h]), () => q)),
+                            h), rest =>
+                            next('slot', [['j', add(j, n(1n))], ['top', rest]]))),
+                    let_('dropped', call('self', 'drop', [memoryOf('load64', [slotOf(p, j)])]), () => next('slot', [['j', add(j, n(1n))], ['top', h]])))),
+            h)))))],
+    // Each owner that the block at `p` holds, given up, and each array that only these held, freed in turn
+    // through the worklist, so a release takes no call per level of nesting.
+    ['release_slots', fn([['p', address]], unit, p =>
+        loop('tree', [['head', u(64), call('self', 'release_items', [p, n(0n)])]], h => if_(eq(h, n(0n)), make([]),
+            let_('next', memoryOf('load64', [past(blockTerm(h), n(8n))]), nx =>
+                let_('rest', call('self', 'release_items', [blockTerm(h), nx]), rest =>
+                    let_('freed', call('Heap', 'free', [h]), () => next('tree', [['head', rest]])))))))],
     // The NaNVM copy of the array at `p`, whose owner a root of the Heap's table keeps from then on, its handle plus one
     // at `+8`.
     ['keep_copy', slot('store', fn([['p', address], own('c', any)], unit, (p, c) =>

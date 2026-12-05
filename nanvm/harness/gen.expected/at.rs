@@ -2,7 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, Array, IVm, Nullish, Object, StaticString, String, ToAny, ToArray, ToObject,
+    Any, Array, Nullish, Object, StaticAny, StaticArray, StaticObject, StaticString, String, ToAny,
+    ToArray, ToObject,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -12,9 +13,10 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>() -> Result<Any<A>, Any<A>> {
+#[allow(unused_variables)]
+pub fn module() -> Result<Any<A>, Any<A>> {
     let runtime: Result<Any<A>, Any<A>> = {
-        Ok(Object::default().to_any())
+        Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
     };
     let runtime: Any<A> = runtime?;
     static LITERAL_0: StaticString = ascii("actual");
@@ -23,9 +25,10 @@ pub fn module<A: IVm>() -> Result<Any<A>, Any<A>> {
     static LITERAL_3: StaticString = ascii("1");
     static LITERAL_4: StaticString = ascii("expected");
     Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), {
-        let _b0: Any<A> = [f64_any(0x4024000000000000), f64_any(0x4034000000000000), f64_any(0x403e000000000000)].to_array().to_any();
+        static ARRAY_0: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x4024000000000000)), StaticAny::Number(f64::from_bits(0x4034000000000000)), StaticAny::Number(f64::from_bits(0x403e000000000000))]);
+        let _b0: Any<A> = Array::from_static(&ARRAY_0).to_any();
         [(Any::dot(_b0.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x0)].to_array().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())))?, (strict_eq((Any::dot(_b0.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x4008000000000000)].to_array().to_any())))?, Nullish::Undefined.to_any()))?, (strict_eq((Any::dot(_b0.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0xc010000000000000)].to_array().to_any())))?, Nullish::Undefined.to_any()))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x3ffb333333333333)].to_array().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([String::from_static(&LITERAL_3).to_any()].to_array().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?].to_array().to_any()
-    })].to_object().to_any()), (String::from_static(&LITERAL_4), [f64_any(0x4024000000000000), f64_any(0x403e000000000000), true.to_any(), true.to_any(), f64_any(0x4034000000000000), f64_any(0x4034000000000000), f64_any(0x4024000000000000)].to_array().to_any())].to_object().to_any())
+    })].to_object().to_any()), (String::from_static(&LITERAL_4), { static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x4024000000000000)), StaticAny::Number(f64::from_bits(0x403e000000000000)), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Number(f64::from_bits(0x4034000000000000)), StaticAny::Number(f64::from_bits(0x4034000000000000)), StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() })].to_object().to_any())
 }
 
 #[rustfmt::skip]

@@ -1,8 +1,10 @@
 //! One public function retains tail, ordinary and returned self uses.
 //! Closed capture identity is distinct from per-invocation result allocations.
 
-#[path = "../gen.fast/mixed_self_uses.rs"]
-mod mixed_self_uses;
+mod mixed_self_uses {
+    use nanvm_lib::naive::Naive as A;
+    include!("../gen.fast/mixed_self_uses.rs");
+}
 
 use nanvm_lib::{
     common::sized_index::SizedIndex,
@@ -11,7 +13,7 @@ use nanvm_lib::{
 };
 
 fn function() -> Function<Naive> {
-    let call = Function::try_from(mixed_self_uses::module::<Naive>().unwrap()).unwrap();
+    let call = Function::try_from(mixed_self_uses::module().unwrap()).unwrap();
     assert_eq!(call.length(), 1);
     call
 }
