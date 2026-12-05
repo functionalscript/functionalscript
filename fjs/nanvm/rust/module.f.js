@@ -262,6 +262,7 @@ const groupFile = (shared, bundle) => g => {
     const binding = ([k, node]) => [node, `${snakeCase(k)}.clone()`]
     const bindings = used.map(binding)
     const cases = casesOf(g).flatMap(c => orders(g)(c).map(([name, args]) => /** @type {const} */ ([c, name, caseExp(shared)(g)(args)])))
+    /** @type {readonly Exp[]} */
     const roots = [...used.map(([, node]) => node), ...cases.map(([, , e]) => e)]
     const runtime = roots.some(needsRuntime) ? bundle(runtimeUsesOf(roots)) : undefined
     // An initializer is printed against the bindings established before
