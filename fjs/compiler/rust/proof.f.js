@@ -26,6 +26,9 @@ import { toJson } from '../../media/json/module.f.js'
 /** The shared examples the Rust output refuses: the two the front end does, and the imports it has no file set for. */
 const refusedByRust = ['An import', 'A named import and a call', 'A module imported twice', 'A cyclic import', 'Hex escape', 'Non-breaking space', 'Non-ASCII identifier', 'Parse error']
 
+/** The writer over the linked runtime, built once for every example. */
+const toRustWithRuntime = toRustOver(runtimeGraph)
+
 export const proof = {
     nativeStrings: () => {
         const value = /** @type {const} */ ('x\ud800')
@@ -426,7 +429,7 @@ export const proof = {
                 const result = _rustOf(source)
                 if (result[0] === 'error') { continue }
                 const text = toText(result[1])
-                assertEq(text, unwrap(toRustOver(runtimeGraph)(unresolved(unwrap(parse('')(source))).edag)), name)
+                assertEq(text, unwrap(toRustWithRuntime(unresolved(unwrap(parse('')(source))).edag)), name)
                 // and the converse: nothing the printer marks is left plain, which
                 // an allowed-list of forms cannot see, since a mark that goes
                 // missing changes no text
