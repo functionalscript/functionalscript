@@ -30,7 +30,7 @@ import { memory, units } from '../../l0/module.f.js'
 import {
     and, call, collect, definedBy, eq, fn, freshName, get, hint, if_, isOwn, le, let_, misuse, n, or, unseal,
 } from '../../module.f.js'
-import { BLOCK, IR_STRING, KIND, REF_TAG } from '../../runtime/box/module.f.js'
+import { BLOCK, IR_STRING, KIND, REF_TAG, isStaticStringTerm } from '../../runtime/box/module.f.js'
 import { most } from '../../runtime/string/heap.f.js'
 
 /**
@@ -447,7 +447,7 @@ const holdsString = t => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any'
     && (t[3] === null || t[3].includes('string'))
 
 /** The mask-and-compare that a wrapper uses: reference tag with kind nibble 9. @type {(b: Term) => Term} */
-const isIrStringBox = b => eq(and(b, n(REF_TAG | KIND)), n(IR_STRING))
+const isIrStringBox = b => eq(and(b, n((REF_TAG | KIND) & 0x7FFF_FFFF_FFFF_FFFFn)), n(IR_STRING))
 
 /**
  * A local name not among `taken`. Check binds every local of a function in
@@ -469,7 +469,7 @@ const freshOf = (base, taken) => freshName(x => !taken.includes(x), k => k === 0
 const copyIr = (bits, taken, checked) => {
     const p = freshOf('p', taken)
     const len = freshOf('len', [...taken, p])
-    return let_(p, checked ? call('self', linkedHeapName('check'), [bits]) : and(bits, n(BLOCK)), pRef =>
+    return let_(p, checked ? if_(isStaticStringTerm(bits), and(bits, n(BLOCK)), call('self', linkedHeapName('check'), [bits])) : and(bits, n(BLOCK)), pRef =>
         let_(len, call('Memory', 'load32', [pRef]), lenRef =>
             // load32 is u(32); make_string takes u(31). A length past most is forged.
             if_(le(lenRef, n(most)),

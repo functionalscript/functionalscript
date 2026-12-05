@@ -125,6 +125,8 @@
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { bitsOf } from '../../types/number/module.f.js'
+import { STATIC_STRING } from '../runtime/box/module.f.js'
+import { packEnabled, v1EnabledTags } from '../runtime/string/short.f.js'
 import { stringToList } from '../../text/utf16/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
@@ -794,9 +796,12 @@ export const emit = checked => {
         return { abi: assertNotNullish(at(module)(interfaces)).abi, module, member, type: { params: ['i32', 'i32'], results: [c] } }
     }
     const made = literals.map(([t]) => makerOf(t))
-    const makers = made.filter((x, k) => made.findIndex(y => y.abi === x.abi && y.member === x.member) === k)
+    const forms = literals.map(([t, s]) => definition(interfaces, t).literal?.irString === true
+        ? packEnabled(toArray(stringToList(s)), v1EnabledTags) : null)
+    const hostedMakers = made.filter((_, j) => forms[Number(j)] === null)
+    const makers = hostedMakers.filter((x, k) => hostedMakers.findIndex(y => y.abi === x.abi && y.member === x.member) === k)
     // `data_base` comes from the ABI of the first function that makes a literal: L0's, `fjs:l0`, for a string.
-    const dataAbi = makers.length === 0 ? null : makers[0].abi
+    const dataAbi = made.length === 0 ? null : made[0].abi
     // The memory comes from there, or from the ABI of the instructions, which the checker takes as one: a module imports one memory.
     const memoryAbi = dataAbi ?? (targets.length === 0 ? null : targets[0][1].abi)
     assert(targets.every(([, { abi }]) => abi === memoryAbi), memoryAbi)
@@ -872,16 +877,29 @@ export const emit = checked => {
     }
     const initCode = constants.reduce(evaluate, just([]))
     const startIndex = initIndex + init.length
-    /** The byte at which each literal's units start in the data segment. @type {readonly number[]} */
-    const offsets = literals.reduce((done, [, s]) => [...done, assertNotNullish(done.at(-1)) + 2 * s.length], [0])
-    /** @type {(maker: { readonly abi: string, readonly member: string }) => number} */
-    const makerIndex = x => imported.length + makers.findIndex(y => y.abi === x.abi && y.member === x.member)
+    const payloads = literals.map(([, s], j) => {
+        const form = forms[Number(j)]
+        if (form === null) { return unitsOf(s) }
+        if (form[0] === 'ok') { return [] }
+        return [...[0, 8, 16, 24].map(shift => (s.length >>> shift) & 0xff), ...unitsOf(s)]
+    })
+    const offsets = payloads.reduce(/** @type {(done: readonly number[], bytes: readonly number[], j: number) => readonly number[]} */ ((done, bytes, j) => {
+        const end = assertNotNullish(done.at(-1)) + bytes.length
+        return [...done, forms[Number(j + 1)]?.[0] === 'error' ? Math.ceil(end / 8) * 8 : end]
+    }), [0])
     /** @type {Expr} */
-    const startCode = literals.flatMap(([, s], j) => [
-        ['global.get', dataBase], ['i32.const', offsets[Number(j)]], ['i32.add'], ['i32.const', s.length],
-        ['call', makerIndex(made[Number(j)])], ['global.set', literalBase + j],
-    ])
-    const bytes = literals.flatMap(([, s]) => unitsOf(s))
+    const startCode = literals.flatMap(([, s], j) => {
+        const form = forms[Number(j)]
+        /** @type {Expr} */
+        const address = [['global.get', dataBase], ['i32.const', offsets[Number(j)]], ['i32.add']]
+        /** @type {Expr} */
+        const value = form === null
+            ? [...address, ['i32.const', s.length], ['call', imported.length + makers.findIndex(x => x.abi === made[Number(j)].abi && x.member === made[Number(j)].member)]]
+            : form[0] === 'ok' ? [['i64.const', immediate(64)(form[1])]]
+            : [...address, ['i64.extend_i32_u'], ['i64.const', immediate(64)(STATIC_STRING)], ['i64.or']]
+        return [...value, ['global.set', literalBase + j]]
+    })
+    const bytes = payloads.flatMap((payload, j) => [...payload, ...[0, 0, 0, 0, 0, 0, 0].slice(0, offsets[Number(j + 1)] - offsets[Number(j)] - payload.length)])
     /** The names of locals, from those of their functions' parameters on. @type {(names: readonly string[]) => NameMap} */
     const named = names => names.map((name, j) => [j, name])
     /** @type {IndirectNameMap} */

@@ -46,8 +46,8 @@ import {
     add, and, call, eq, false_, fn, hint, if_, int, le, let_, loop, lt, make, misuse, n, next, or, seal, shl, shr, sub,
     trap, true_, u, unit, unseal,
 } from '../../module.f.js'
-import { defines, withHeap as anyWithHeap } from '../any/module.f.js'
-import { EMPTY, IR_STRING, blockTerm, isIrStringTerm } from '../box/module.f.js'
+import { heapDefines, withHeap as anyWithHeap } from '../any/module.f.js'
+import { EMPTY, IR_STRING, blockTerm, isStaticStringTerm, isIrStringTerm } from '../box/module.f.js'
 import { iface as heap } from '../heap/module.f.js'
 import { byTag, fields, isShortBits, shortUnits, stringImport, unitOfTag } from './ir.f.js'
 import { allTags, pack } from './short.f.js'
@@ -109,7 +109,7 @@ const formOf = b => if_(isShortBits(b), n(0n), if_(isIrStringTerm(b), n(1n), n(2
  *
  * @type {(b: Term) => Term}
  */
-const checked = b => call('Heap', 'check', [b])
+const checked = b => if_(isStaticStringTerm(b), blockTerm(b), call('Heap', 'check', [b]))
 
 /** The length of a string of form 0 or 1 by its bits. @type {(b: Term, f: Term) => Term} */
 const lengthOf = (b, f) => if_(eq(f, n(0n)), call('self', 'short_length', [b]), call('self', 'block_length', [checked(b)]))
@@ -227,7 +227,7 @@ const hooks = anyWithHeap.functions.filter(([k]) => k === 'isRef' || k === 'dup'
  */
 export const withHeap = {
     imports: [ref, ['Heap', heap], memory, stringImport, units],
-    defines,
+    defines: heapDefines,
     functions: [
         ...hooks,
         ...shortUnits,

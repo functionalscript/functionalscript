@@ -281,6 +281,7 @@ export type SealedDef = {
  * length, are no values of the IR.
  */
 export type Maker = {
+    readonly irString?: true
     readonly variant: string
     readonly module: string
     readonly member: string
