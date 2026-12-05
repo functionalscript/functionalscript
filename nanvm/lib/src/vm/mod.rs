@@ -47,20 +47,21 @@ pub use crate::vm::{
     object::{Object, property::Property, to_object::ToObject},
     object_spread::ObjectSpread,
     static_value::{
-        IStaticVm, PooledBigInt, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-        StaticObject, StaticString, ascii, utf16,
+        IStaticVm, StaticAny, StaticArray, StaticBigInt, StaticFunction, StaticObject,
+        StaticString, ascii, bigint, utf16,
     },
     string::{String, to_string::ToString},
     unpacked::Unpacked,
 };
 
-/// The runtime as a value, `runtime::<A>()`: what whoever runs compiled
-/// modules builds once and hands each as its parameter
+/// The whole runtime as a value, for this crate's tests: a compiled module
+/// builds its own, pruned to its uses
 /// (`fjs/js/runtime/README.md`, "How NaNVM finds it").
+#[cfg(test)]
 pub use crate::vm::runtime::compiled::runtime;
 
 /// A compiled module, and its export object read through the runtime value.
-pub use crate::vm::runtime::{Module, exports, exports_with_runtime};
+pub use crate::vm::runtime::{Module, exports};
 
 pub(crate) use crate::vm::impls::ContainerWrapper;
 

@@ -1136,6 +1136,13 @@ export const proof = {
         assertEq(plainWhy(plus(slot('store', fn([['a', u(64)], own('v', cell)], unit, storeBody)))), 'f: Memory.store64 takes u(32), u(64), and a slot\'s store writes u(64) at u(64)')
         // the store is a call of the Memory that the module imports
         assertEq(plainWhy({ ...plus(slot('store', fn(sp, unit, storeBody))), imports: [] }), 'f: no interface Memory')
+        // a host's Memory, which says no instructions, is a call whose bits no slot holds: the target's alone takes the forms
+        const [, { instructions: _bound, ...hostMemory }] = memory
+        /** `plus`, importing a host's interface named Memory of L0's functions. @type {(f: Fn) => Module} */
+        const hosted = f => ({ ...plus(f), imports: [['Memory', hostMemory]] })
+        assertEq(plainWhy(hosted(slot('store', fn(sp, unit, storeBody)))), 'f: Memory says no instructions, so its store64 is a call of the host, which keeps no owner in a slot')
+        assertEq(plainWhy(hosted(slot('load', fn(lp, cell, loadBody)))), copied)
+        assertEq(plainWhy(hosted(slot('drop', fn(lp, unit, dropBody)))), dropped)
         // a store of any other form is an ordinary call, and a form's operand is checked as any other term
         const nope = get('nope')
         assertEq(plainWhy(plus(slot('store', fn(sp, unit, (a, v) => call('Memory', 'store64', [a, release(v), a]))))), 'f: Memory.store64 takes 2 arguments, not 3')

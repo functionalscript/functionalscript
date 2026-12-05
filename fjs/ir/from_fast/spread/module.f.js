@@ -81,8 +81,14 @@ const builtOf = (label, parts, begin, one, many, seal) => {
  * }} ArrayBuilder
  */
 
-/** NaNVM's arrays, through L0's Containers' builder, which is linear. @type {ArrayBuilder} */
-const nanvmArrays = {
+/**
+ * NaNVM's arrays, through L0's Containers' builder, which is linear: a
+ * call's arguments, which `Functions.call` takes as NaNVM's (containers.md,
+ * choice 3), and a program's own arrays without `Arrays`.
+ *
+ * @type {ArrayBuilder}
+ */
+export const nanvmArrays = {
     type: builder,
     begin: k => call('Containers', 'begin_array', [k]),
     put: (b, x) => call('Containers', 'push', [b, x]),

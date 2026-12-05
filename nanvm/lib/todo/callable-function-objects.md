@@ -746,8 +746,7 @@ interpreter's value of its default, and a `CASES` row names that one module.
 A fixture that throws throws there, with `undefined` for a value no one
 reads. A string or bigint literal is one static per value in a program, so
 an expectation printed apart from its fixture would be a second program
-whose statics meet the first's
-([one literal pool](./one-literal-pool.md)).
+whose statics meet the first's.
 
 *What 2b deletes.* The hand-written JSON assertion of each fixture whose
 expectation has the JSON layer in `src/lib.rs` (the `read_default(…) ==

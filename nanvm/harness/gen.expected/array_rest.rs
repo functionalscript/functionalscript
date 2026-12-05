@@ -2,31 +2,44 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item, strict_eq, strict_ne};
 use nanvm_lib::vm::{
-    Any, Array, Constructor, IStaticFunction, Nullish, StaticString, String, ToAny, ToArray,
-    ToObject, ascii, utf16,
+    Any, Array, Constructor, IStaticFunction, Nullish, Object, StaticString, String, ToAny,
+    ToArray, ToObject,
 };
+
+const fn ascii(text: &'static str) -> StaticString {
+    // SAFETY: this generated program declares one descriptor for each literal value.
+    unsafe { nanvm_lib::vm::ascii(text) }
+}
+
+const fn utf16(units: &'static [u16]) -> StaticString {
+    // SAFETY: this generated program declares one descriptor for each literal value.
+    unsafe { nanvm_lib::vm::utf16(units) }
+}
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("value").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("must not use array default").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = utf16(&[55357, 56832, 97, 55348, 56606, 55296, 98, 56320]).in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = utf16(&[55296, 120, 56320]).in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = utf16(&[55357, 56832, 97, 98]).in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
-    static LITERAL_10: StaticString = utf16(&[55357, 56832]).in_pool(&LITERAL_POOL);
-    static LITERAL_11: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-    static LITERAL_12: StaticString = utf16(&[55348, 56606]).in_pool(&LITERAL_POOL);
-    static LITERAL_13: StaticString = utf16(&[55296]).in_pool(&LITERAL_POOL);
-    static LITERAL_14: StaticString = ascii("b").in_pool(&LITERAL_POOL);
-    static LITERAL_15: StaticString = utf16(&[56320]).in_pool(&LITERAL_POOL);
-    static LITERAL_16: StaticString = ascii("x").in_pool(&LITERAL_POOL);
+pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
+    let runtime: Result<Any<A>, Any<A>> = {
+        Ok(Object::default().to_any())
+    };
+    let runtime: Any<A> = runtime?;
+    static LITERAL_0: StaticString = ascii("value");
+    static LITERAL_1: StaticString = ascii("actual");
+    static LITERAL_2: StaticString = ascii("slice");
+    static LITERAL_3: StaticString = ascii("length");
+    static LITERAL_4: StaticString = ascii("must not use array default");
+    static LITERAL_5: StaticString = utf16(&[55357, 56832, 97, 55348, 56606, 55296, 98, 56320]);
+    static LITERAL_6: StaticString = utf16(&[55296, 120, 56320]);
+    static LITERAL_7: StaticString = utf16(&[55357, 56832, 97, 98]);
+    static LITERAL_8: StaticString = ascii("default");
+    static LITERAL_9: StaticString = ascii("expected");
+    static LITERAL_10: StaticString = utf16(&[55357, 56832]);
+    static LITERAL_11: StaticString = ascii("a");
+    static LITERAL_12: StaticString = utf16(&[55348, 56606]);
+    static LITERAL_13: StaticString = utf16(&[55296]);
+    static LITERAL_14: StaticString = ascii("b");
+    static LITERAL_15: StaticString = utf16(&[56320]);
+    static LITERAL_16: StaticString = ascii("x");
     let _b101: Any<A> = A::static_function(|_self, _args| {
         let _b99: Any<A> = [(String::from_static(&LITERAL_0), f64_any(0x4037000000000000))].to_object().to_any();
         Ok([_b99.clone(), _b99.clone()].to_array().to_any())

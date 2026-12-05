@@ -2,21 +2,25 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, Array, IStaticFunction, Nullish, StaticString, String, ToAny, ToArray, ToObject, ascii,
+    Any, Array, IStaticFunction, Nullish, StaticString, String, ToAny, ToArray, ToObject,
 };
+
+const fn ascii(text: &'static str) -> StaticString {
+    // SAFETY: this generated program declares one descriptor for each literal value.
+    unsafe { nanvm_lib::vm::ascii(text) }
+}
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("break").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("continue").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("normal").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("ordinaryLocals").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("swapped").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("terminal").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("terminalLocals").in_pool(&LITERAL_POOL);
+pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
+    static LITERAL_0: StaticString = ascii("break");
+    static LITERAL_1: StaticString = ascii("continue");
+    static LITERAL_2: StaticString = ascii("normal");
+    static LITERAL_3: StaticString = ascii("default");
+    static LITERAL_4: StaticString = ascii("ordinaryLocals");
+    static LITERAL_5: StaticString = ascii("swapped");
+    static LITERAL_6: StaticString = ascii("terminal");
+    static LITERAL_7: StaticString = ascii("terminalLocals");
     let _b27: Any<A> = A::static_function(|_self, _args| {
         let _b35179: Any<A> = _args.argument(0);
         let mut _b35180: Any<A> = _b35179.clone();

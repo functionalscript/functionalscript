@@ -2,23 +2,41 @@
 
 use nanvm_lib::vm::unstable::static_read;
 use nanvm_lib::vm::{
-    Any, IStaticFunction, Nullish, StaticString, String, ToAny, ToArray, ToObject, ascii,
+    Any, Array, IStaticFunction, Nullish, StaticString, String, ToAny, ToArray, ToObject,
 };
+
+const fn ascii(text: &'static str) -> StaticString {
+    // SAFETY: this generated program declares one descriptor for each literal value.
+    unsafe { nanvm_lib::vm::ascii(text) }
+}
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("imul first conversion").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("3").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("must not convert right").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
+pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
+    static LITERAL_0: StaticString = ascii("static");
+    static LITERAL_1: StaticString = ascii("Math.imul");
+    let runtime: Result<Any<A>, Any<A>> = {
+        Ok([(String::from_static(&LITERAL_0), {
+            let _b2: Any<A> = {
+                let _b0: Any<A> = A::static_function(|_self, _args| Any::entry(_args.argument(0), _args.argument(1)), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}")).to_any();
+                let _b491: Any<A> = A::static_function(|_self, _args| Any::has_entry(_args.argument(0), _args.argument(1)).map(|v| v.to_any()), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}")).to_any();
+                _b0.clone()
+            };
+            let _b4: Any<A> = [(String::from_static(&LITERAL_1), A::static_function(|_self, _args| _args.argument(0).to_number().and_then(|a| _args.argument(1).to_number().map(|b| a.imul(b).to_any())), 2, Array::default(), Some("function imul() { [native code] }")).to_any())].to_object().to_any();
+            A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone(), _args.argument(0)].to_array().to_any()) }, 1, [_b2.clone(), _b4.clone()].to_array(), Some("($2)=>$0($1,$2)")).to_any()
+        })].to_object().to_any())
+    };
+    let runtime: Any<A> = runtime?;
+    static LITERAL_2: StaticString = ascii("actual");
+    static LITERAL_3: StaticString = ascii("default");
+    static LITERAL_4: StaticString = ascii("valueOf");
+    static LITERAL_5: StaticString = ascii("imul first conversion");
+    static LITERAL_6: StaticString = ascii("toString");
+    static LITERAL_7: StaticString = ascii("3");
+    static LITERAL_8: StaticString = ascii("must not convert right");
+    static LITERAL_9: StaticString = ascii("expected");
     let _b0: Any<A> = (static_read(&runtime, "Math.imul"))?;
-    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), (Any::call(_b0.clone(), [[(String::from_static(&LITERAL_2), A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_3).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"imul first conversion\";}")).to_any()), (String::from_static(&LITERAL_4), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_5).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>\"3\"")).to_any())].to_object().to_any(), [(String::from_static(&LITERAL_2), A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_6).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"must not convert right\";}")).to_any())].to_object().to_any()].to_array().to_any()))?)].to_object().to_any()), (String::from_static(&LITERAL_7), Nullish::Undefined.to_any())].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_2), [(String::from_static(&LITERAL_3), (Any::call(_b0.clone(), [[(String::from_static(&LITERAL_4), A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_5).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"imul first conversion\";}")).to_any()), (String::from_static(&LITERAL_6), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_7).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>\"3\"")).to_any())].to_object().to_any(), [(String::from_static(&LITERAL_4), A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_8).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"must not convert right\";}")).to_any())].to_object().to_any()].to_array().to_any()))?)].to_object().to_any()), (String::from_static(&LITERAL_9), Nullish::Undefined.to_any())].to_object().to_any())
 }
 
 #[rustfmt::skip]

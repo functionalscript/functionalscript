@@ -2,17 +2,21 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item, strict_eq, strict_ne};
 use nanvm_lib::vm::{
-    Any, Array, IStaticFunction, Nullish, StaticString, String, ToAny, ToArray, ToObject, ascii,
+    Any, Array, IStaticFunction, Nullish, StaticString, String, ToAny, ToArray, ToObject,
 };
+
+const fn ascii(text: &'static str) -> StaticString {
+    // SAFETY: this generated program declares one descriptor for each literal value.
+    unsafe { nanvm_lib::vm::ascii(text) }
+}
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
+pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
+    static LITERAL_0: StaticString = ascii("actual");
+    static LITERAL_1: StaticString = ascii("default");
+    static LITERAL_2: StaticString = ascii("length");
+    static LITERAL_3: StaticString = ascii("expected");
     let _b1: Any<A> = A::static_function(|_self, _args| {
         let _b162: Any<A> = _args.rest(0).to_any();
         Ok(_b162.clone())

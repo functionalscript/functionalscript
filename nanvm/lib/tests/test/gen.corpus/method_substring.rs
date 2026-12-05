@@ -5,59 +5,13 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("range", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abcdef").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("substring").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x4010000000000000)].to_array().to_any()))
-    }), string_any("bcd"));
-    check::<A>("swapped", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abcdef").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("substring").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4010000000000000), f64_any(0x3ff0000000000000)].to_array().to_any()))
-    }), string_any("bcd"));
-    check::<A>("negativeIsZero", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("substring").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0xbff0000000000000), f64_any(0x4000000000000000)].to_array().to_any()))
-    }), string_any("ab"));
-    check::<A>("nanIsZero", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("substring").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x7ff8000000000000), f64_any(0x4000000000000000)].to_array().to_any()))
-    }), string_any("ab"));
-    check::<A>("undefinedEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("substring").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), Nullish::Undefined.to_any()].to_array().to_any()))
-    }), string_any("bc"));
-    check::<A>("nullEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("substring").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000), Nullish::Null.to_any()].to_array().to_any()))
-    }), string_any("ab"));
-    check::<A>("pastTheEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("substring").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x4022000000000000)].to_array().to_any()))
-    }), string_any("bc"));
-    check::<A>("noArgument", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("substring").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("abc"));
-    check_throws::<A>("bigint", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("substring").in_pool(&LITERAL_POOL);
-        static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([BigInt::from_pooled_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }));
+    check::<A>("range", scope(|| { Any::dot(string_any("abcdef"), string_any("substring")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x4010000000000000)].to_array().to_any())) }), string_any("bcd"));
+    check::<A>("swapped", scope(|| { Any::dot(string_any("abcdef"), string_any("substring")).end_call(&rt, || Ok([f64_any(0x4010000000000000), f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any("bcd"));
+    check::<A>("negativeIsZero", scope(|| { Any::dot(string_any("abc"), string_any("substring")).end_call(&rt, || Ok([f64_any(0xbff0000000000000), f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("ab"));
+    check::<A>("nanIsZero", scope(|| { Any::dot(string_any("abc"), string_any("substring")).end_call(&rt, || Ok([f64_any(0x7ff8000000000000), f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("ab"));
+    check::<A>("undefinedEnd", scope(|| { Any::dot(string_any("abc"), string_any("substring")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), Nullish::Undefined.to_any()].to_array().to_any())) }), string_any("bc"));
+    check::<A>("nullEnd", scope(|| { Any::dot(string_any("abc"), string_any("substring")).end_call(&rt, || Ok([f64_any(0x4000000000000000), Nullish::Null.to_any()].to_array().to_any())) }), string_any("ab"));
+    check::<A>("pastTheEnd", scope(|| { Any::dot(string_any("abc"), string_any("substring")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x4022000000000000)].to_array().to_any())) }), string_any("bc"));
+    check::<A>("noArgument", scope(|| { Any::dot(string_any("abc"), string_any("substring")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("abc"));
+    check_throws::<A>("bigint", scope(|| { Any::dot(string_any("abc"), string_any("substring")).end_call(&rt, || Ok([bigint_any(0)].to_array().to_any())) }));
 }

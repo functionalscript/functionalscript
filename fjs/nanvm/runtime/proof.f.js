@@ -9,7 +9,7 @@ import { parseFromTokens } from '../../compiler/parser/module.f.js'
 import { tokenize } from '../../compiler/tokenizer/module.f.js'
 import { stringToList } from '../../text/utf16/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
-import { edagPath, generate, load, nativeRustPath, rustPath, source } from './module.f.js'
+import { edagPath, generate, linked, load, nativeRustPath, rustPath, source } from './module.f.js'
 import { toJson } from '../../media/json/module.f.js'
 
 /** A root holding `text` at the runtime's path. @type {(text: string) => Dir} */
@@ -18,7 +18,7 @@ const withRuntime = text => ({ 'fjs': { 'js': { 'runtime': { 'module.f.js': [utf
 export const proof = {
     paths: () => {
         assertEq(source, './fjs/js/runtime/module.f.js')
-        assertEq(rustPath, 'nanvm/lib/src/vm/gen.runtime.rs')
+        assertEq(rustPath, 'nanvm/lib/tests/test/gen.runtime.rs')
         assertEq(edagPath, 'fjs/js/runtime/gen.edag.js')
     },
     // Both compiles, in order: the static runtime, a module holding one
@@ -31,7 +31,7 @@ export const proof = {
         const [state, result] = virtualAt(withRuntime(text))(generate())
         assertOk(result)
         const [, rust] = virtual(state)(readUtf8File(rustPath))
-        assert(assertOk(rust).includes('static LITERAL_0: StaticString = ascii("Object.x").in_pool(&LITERAL_POOL);') && assertOk(rust).includes('(String::from_static(&LITERAL_0), A::static_function(') && assertOk(rust).includes('Some("function x() { [native code] }")'))
+        assert(assertOk(rust).includes('static LITERAL_0: StaticString = ascii("Object.x");') && assertOk(rust).includes('(String::from_static(&LITERAL_0), A::static_function(') && assertOk(rust).includes('Some("function x() { [native code] }")'))
         const [, native] = virtual(state)(readUtf8File(nativeRustPath))
         assert(assertOk(native).includes('pub fn runtime()'))
         assert(assertOk(native).includes('StaticAny::Function(&ITEM_0)'))
@@ -50,6 +50,13 @@ export const proof = {
         assertEq(Object.keys(broken.root).join(','), 'fjs')
         const [, refused] = virtualAt(withRuntime('export const statics = { "Object.x": 1 }; export const runtime = {};'))(generate())
         assert(toJson(assertError(refused)).includes('a built-in that is no function: Object.x'))
+    },
+    // The runtime module as one graph, or the linker's refusal of its source.
+    linked: () => {
+        const [, graph] = virtualAt(withRuntime('export const runtime = {};'))(linked())
+        assertStructurallySame(assertOk(graph), ['{}', [[':', 'runtime', ['{}', []]]]])
+        const [, refused] = virtualAt(withRuntime('export default ('))(linked())
+        assert(toJson(assertError(refused)).includes(source))
     },
     // The `runtime` export as a value, or the reason there is none: a source
     // the interpreter cannot load, or an export that is no object.

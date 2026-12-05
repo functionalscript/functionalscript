@@ -37,9 +37,10 @@ are on the [Undecided](../../../spec/undecided/README.md) page.
 
 - [`samples`](./samples/module.f.js) lists every sample, with the calls a
   feature page makes and the answers JavaScript gives.
-- `npm run gen` compiles each sample to `nanvm/demos/gen.samples/<name>.rs`,
-  committed, with a Rust test per listed call, so the two runs a page
-  compares are tested before it is deployed.
+- `npm run gen` compiles each sample to
+  `nanvm/demos/gen.samples/<name>.native.rs`, the native form, committed,
+  with a Rust test per listed call, so the two runs a page compares are
+  tested before it is deployed.
 - `nanvm/demos/gen.build.sh`, which `npm run gen` writes, builds the
   `nanvm-demos` crate for `wasm32` into `nanvm/demos/wasm/`, writes
   each sample's WAT and its Rust, both marked for colouring, beside it,

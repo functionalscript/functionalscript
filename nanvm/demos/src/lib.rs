@@ -21,7 +21,7 @@ use std::cell::RefCell;
 #[path = "../gen.samples/mod.rs"]
 pub mod samples;
 
-/// Loads a sample: initializes its module with the runtime value, and answers
+/// Loads a sample: initializes its module, which carries its runtime, and answers
 /// its `default` export, or what it threw.
 pub fn load(module: Module<Naive>) -> Result<Function<Naive>, Any<Naive>> {
     exports(module)?
@@ -180,7 +180,7 @@ mod tests {
     #[test]
     fn hello_writes_its_greeting() {
         assert_eq!(
-            perform(&load(samples::hello::module::<Naive>).unwrap()).unwrap(),
+            perform(&load(samples::hello::module).unwrap()).unwrap(),
             b"hello, world\n"
         );
     }
@@ -191,7 +191,7 @@ mod tests {
     #[cfg_attr(debug_assertions, ignore = "slow unoptimized; runs under --release")]
     fn sort_reports_what_it_sorted() {
         assert_eq!(
-            perform(&load(samples::sort::module::<Naive>).unwrap()).unwrap(),
+            perform(&load(samples::sort::module).unwrap()).unwrap(),
             b"sorted 100000 integers: smallest 1, largest 2147477497\n"
         );
     }
@@ -202,14 +202,14 @@ mod tests {
     #[cfg_attr(debug_assertions, ignore = "slow unoptimized; runs under --release")]
     fn collatz_reports_the_longest_chain() {
         assert_eq!(
-            perform(&load(samples::collatz::module::<Naive>).unwrap()).unwrap(),
+            perform(&load(samples::collatz::module).unwrap()).unwrap(),
             b"the longest Collatz chain below 30000 starts at 26623 and takes 307 steps\n"
         );
     }
 
     #[test]
     fn comma_answers_or_fails_its_assertion() {
-        let entry = load(samples::comma::module::<Naive>).unwrap();
+        let entry = load(samples::comma::module).unwrap();
         assert_eq!(call(&entry, 1.0), Ok("3".into()));
         assert_eq!(call(&entry, -1.0), Err("\"negative\"".into()));
     }

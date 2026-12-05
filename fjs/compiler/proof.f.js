@@ -9,7 +9,7 @@
  */
 
 import { exitCode, readUtf8File, nodeCommands } from '../effects/node/module.f.js'
-import { runtime as embeddedRuntime } from './embedded_runtime/module.f.js'
+import { runtime as embeddedRuntime, runtimeGraph } from './embedded_runtime/module.f.js'
 import { compileWithRuntime, compileFile, packageRuntime, outputText, noRuntime, runtimeSource, _compileMarked, _stringifyTree } from './module.f.js'
 import { transpile } from './transpiler/module.f.js'
 import { parse } from './source/module.f.js'
@@ -33,7 +33,7 @@ import { assert, assertEq, assertError, assertOk, assertNotNullish, assertStruct
 import { _writtenProgram, demo, outputs } from './demo.f.js'
 import { compiled, compiledProgram, runtime as compiledRuntime } from './compiled/module.f.js'
 import { disagreement } from '../js/marked/module.f.js'
-import { textOfResult } from '../text/marked/module.f.js'
+import { textOfResult, toText } from '../text/marked/module.f.js'
 import { examples } from './examples/module.f.js'
 import { htmlToString } from '../media/html/module.f.js'
 import { encodeQuery } from '../website/demo/sharing/module.f.js'
@@ -149,7 +149,7 @@ export const compileSource = source => outputFileName => {
  * @type {(source: string) => (outputFileName: string) => string}
  */
 export const graphSource = source => outputFileName => {
-    const [state, result] = virtualAt({ 'input.f.js': [utf8(source)] })(compileFile(noRuntime, true)('input.f.js', outputFileName))
+    const [state, result] = virtualAt({ 'input.f.js': [utf8(source)] })(compileFile(noRuntime, true, runtimeGraph)('input.f.js', outputFileName))
     assertOk(result)
     return readOutput(state.root, outputFileName)
 }
@@ -346,16 +346,13 @@ const roundTripCorpus = [
     { a: protoValue },
 ]
 
-/** The pool marker a `.rs` scope holding a literal declares first, as a line of a module's body. */
-export const literalPool = '    static LITERAL_POOL: u8 = 0;'
-
 /**
  * The declaration of the ASCII string literal `index` of a module's body,
  * as a line of it: a key or a string value is loaded from this static.
  *
  * @type {(index: number, text: string) => string}
  */
-export const staticString = (index, text) => `    static LITERAL_${index}: StaticString = ascii("${text}").in_pool(&LITERAL_POOL);`
+export const staticString = (index, text) => `    static LITERAL_${index}: StaticString = ascii("${text}");`
 
 /**
  * The lines of a `.rs` module's body: the indented lines after its `pub fn`,
@@ -391,6 +388,30 @@ export const proof = {
         assertEq(exitCode(codeCode), 0, codeState.stderr)
         const [jsonState, jsonCode] = virtualAt({ 'input.json': [utf8('1')] })(compile(nodeProgramOptions(['input.json', 'output.data.js'])))
         assertEq(exitCode(jsonCode), 0, jsonState.stderr)
+    },
+    // A `.rs` output carries the runtime it is compiled over, pruned to what
+    // the module uses, where the command is given the runtime's graph; the
+    // marked output is the same text. Without the graph a module that reads
+    // a built-in is refused, and one that reads none is written alone.
+    rustCarriesItsRuntime: () => {
+        /** @type {typeof emptyState.root} */
+        const root = { 'input.f.js': [utf8('export default s => Object.is(s, 1);')] }
+        const carrying = compileWithRuntime(embeddedRuntime, runtimeGraph)
+        const [state, code] = virtualAt(root)(carrying(nodeProgramOptions(['input.f.js', 'output.rs'])))
+        assertEq(exitCode(code), 0, state.stderr)
+        const rust = readOutput(state.root, 'output.rs')
+        assert(rust.includes('pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {\n') && rust.includes('    let runtime: Any<A> = runtime?;\n') && rust.includes('"function is() { [native code] }"'))
+        assert(!rust.includes('Math.fround'))
+        const [, marked] = virtualAt(root)(_compileMarked(embeddedRuntime, false, runtimeGraph)('input.f.js', 'output.rs'))
+        assertEq(toText(assertOk(assertOk(marked))), rust)
+        const [refused, refusedCode] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.rs'])))
+        assertEq(exitCode(refusedCode), 1)
+        assert(refused.stderr.includes('no runtime for a module that reads a built-in'))
+        /** @type {typeof emptyState.root} */
+        const plain = { 'input.f.js': [utf8('export default s => s;')] }
+        const [alone, aloneCode] = virtualAt(plain)(compile(nodeProgramOptions(['input.f.js', 'output.rs'])))
+        assertEq(exitCode(aloneCode), 0, alone.stderr)
+        assert(!readOutput(alone.root, 'output.rs').includes('let runtime'))
     },
     packageRuntime: () => {
         const root = /** @type {const} */ ({ 'input.f.js': [utf8('export default 1;')] })
@@ -438,7 +459,7 @@ export const proof = {
             const source = 'export const z=5; export const a=z; export default 7;'
             assertEq(compileSource(source)('output.f.js'), 'export const a=5;export const z=5;export default 7;')
             const rust = compileSource(source)('output.rs')
-            assert(rust.includes([literalPool, staticString(0, 'a'), staticString(1, 'default'), staticString(2, 'z')].join('\n')))
+            assert(rust.includes([staticString(0, 'a'), staticString(1, 'default'), staticString(2, 'z')].join('\n')))
             assert(rust.includes('(String::from_static(&LITERAL_0), f64_any(0x4014000000000000))'))
             assert(rust.includes('(String::from_static(&LITERAL_2), f64_any(0x4014000000000000))'))
             assert(rust.includes('(String::from_static(&LITERAL_1), f64_any(0x401c000000000000))'))
@@ -1456,7 +1477,7 @@ export const proof = {
                     const shown = compiledProgram(program)(file)
                     const [shownTag, shownValue] = shown
                     const [writtenTag, writtenValue] = _writtenProgram(program)(file)
-                    const route = assertNotNullish(outputText(compiledRuntime)(file))
+                    const route = assertNotNullish(outputText(compiledRuntime, false, runtimeGraph)(file))
                     const [, routed] = virtualAt(dirOf(program))(route('input.f.js'))
                     const [routedTag, routedValue] = routed
                     if (routedTag === 'ok') {

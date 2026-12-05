@@ -2,23 +2,27 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, Array, IStaticFunction, Nullish, StaticString, String, ToAny, ToArray, ToObject, ascii,
+    Any, Array, IStaticFunction, Nullish, StaticString, String, ToAny, ToArray, ToObject,
 };
+
+const fn ascii(text: &'static str) -> StaticString {
+    // SAFETY: this generated program declares one descriptor for each literal value.
+    unsafe { nanvm_lib::vm::ascii(text) }
+}
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("z").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("absent").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("add").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("captured").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("checks").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("main").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
+pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
+    static LITERAL_0: StaticString = ascii("actual");
+    static LITERAL_1: StaticString = ascii("a");
+    static LITERAL_2: StaticString = ascii("default");
+    static LITERAL_3: StaticString = ascii("z");
+    static LITERAL_4: StaticString = ascii("absent");
+    static LITERAL_5: StaticString = ascii("add");
+    static LITERAL_6: StaticString = ascii("captured");
+    static LITERAL_7: StaticString = ascii("checks");
+    static LITERAL_8: StaticString = ascii("main");
+    static LITERAL_9: StaticString = ascii("expected");
     Ok([(String::from_static(&LITERAL_0), {
         let _b5: Any<A> = A::static_function(|_self, _args| {
             let _b386: Any<A> = _args.rest(0).to_any();

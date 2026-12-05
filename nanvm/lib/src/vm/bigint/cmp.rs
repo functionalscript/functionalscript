@@ -7,8 +7,8 @@ impl<A: IVm> PartialOrd for BigInt<A> {
     }
 }
 
-/// Numeric ordering, also used for equality when the operands do not share
-/// a literal pool.
+/// Numeric ordering, also used for equality unless both operands are static
+/// literals.
 ///
 /// Invariant: both operands are normalized — no leading (most-significant)
 /// zero words, and zero is always `Sign::Positive` with no words (no negative

@@ -105,7 +105,7 @@ so the parser keeps the rule and the proof checks the body against the
 host's own `in` on admitted keys alone, and its throw on every primitive.
 The Memo and Amnesia interpreters answer the node by calling the body;
 `nanvm-lib` substitutes `Any::in_`, and the generated runtime
-(`nanvm/lib/src/vm/gen.runtime.rs`) carries the body as it carries the
+(`nanvm/lib/tests/test/gen.runtime.rs`) carries the body as it carries the
 statics.
 
 **Why not desugar.** The compiler could expand `"k" in o` into nodes that

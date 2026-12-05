@@ -126,7 +126,7 @@ export const runtime = { static: id => entry(statics, id), dot }
   pair `hasEntry` and `entry`, the presence and the value
   ([why two helpers](../../../spec/property-access/entries/README.md#why-two-helpers)).
   Every executor asks it first and its natives after, NaNVM through the
-  runtime value every compiled module takes as its parameter
+  runtime value every compiled module that uses a built-in carries
   ([`../runtime/README.md`](../runtime/README.md), "How NaNVM finds it"),
   so a body answers its name on every executor at once. With bodies written over the
   intrinsics for the names the native table answers, `Member::call`
@@ -186,7 +186,7 @@ export const runtime = { static: id => entry(statics, id), dot }
       what the guard asks without running a native); the printer accepting
       the `dot` section and leaving it out, named, until it compiles it.
 - [x] `dot` compiled: printed as any function of a module the backend
-      evaluates, in the runtime value every compiled module takes;
+      evaluates, in the runtime value every compiled module carries;
       `Member::call` asks it before the native table, as the interpreter
       does. The native scan and the two-step guard go with the last body
       (below).

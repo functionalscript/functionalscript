@@ -5,70 +5,15 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("ascii", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("aBc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toLowerCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("abc"));
-    check::<A>("latin1", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[196, 214]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toLowerCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("äö"));
-    check::<A>("finalSigma", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[927, 916, 927, 931]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toLowerCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("οδος"));
-    check::<A>("sigmaAlone", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[931]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toLowerCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("σ"));
-    check::<A>("dottedI", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[304]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toLowerCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("i̇"));
-    check::<A>("kelvinSign", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[8490]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toLowerCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("k"));
-    check::<A>("titlecase", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[453]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toLowerCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("ǆ"));
-    check::<A>("pair", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[55297, 56320]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toLowerCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("𐐨"));
-    check::<A>("loneSurrogate", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[65, 55296, 66, 56320]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toLowerCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any_utf16(&[97, 55296, 98, 56320]));
-    check::<A>("empty", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toLowerCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any(""));
-    check::<A>("argumentIgnored", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("A").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toLowerCase").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
-    }), string_any("a"));
+    check::<A>("ascii", scope(|| { Any::dot(string_any("aBc"), string_any("toLowerCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("abc"));
+    check::<A>("latin1", scope(|| { Any::dot(string_any("ÄÖ"), string_any("toLowerCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("äö"));
+    check::<A>("finalSigma", scope(|| { Any::dot(string_any("ΟΔΟΣ"), string_any("toLowerCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("οδος"));
+    check::<A>("sigmaAlone", scope(|| { Any::dot(string_any("Σ"), string_any("toLowerCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("σ"));
+    check::<A>("dottedI", scope(|| { Any::dot(string_any("İ"), string_any("toLowerCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("i̇"));
+    check::<A>("kelvinSign", scope(|| { Any::dot(string_any("K"), string_any("toLowerCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("k"));
+    check::<A>("titlecase", scope(|| { Any::dot(string_any("ǅ"), string_any("toLowerCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("ǆ"));
+    check::<A>("pair", scope(|| { Any::dot(string_any("𐐀"), string_any("toLowerCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("𐐨"));
+    check::<A>("loneSurrogate", scope(|| { Any::dot(string_any_utf16(&[65, 55296, 66, 56320]), string_any("toLowerCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any_utf16(&[97, 55296, 98, 56320]));
+    check::<A>("empty", scope(|| { Any::dot(string_any(""), string_any("toLowerCase")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
+    check::<A>("argumentIgnored", scope(|| { Any::dot(string_any("A"), string_any("toLowerCase")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any("a"));
 }

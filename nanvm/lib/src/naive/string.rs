@@ -69,10 +69,7 @@ impl IContainer<Naive> for String {
     fn items(&self) -> &Self {
         self
     }
-    fn literal_pool(&self) -> Option<&'static u8> {
-        match self {
-            Self::Owned(_) => None,
-            Self::Static(value) => value.literal_pool(),
-        }
+    fn is_literal(&self) -> bool {
+        matches!(self, Self::Static(_))
     }
 }

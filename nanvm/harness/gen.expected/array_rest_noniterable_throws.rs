@@ -2,18 +2,26 @@
 
 use nanvm_lib::vm::unstable::{f64_any, property_item, spread_array, spread_item, spread_object};
 use nanvm_lib::vm::{
-    Any, Constructor, IVm, Nullish, StaticString, String, ToAny, ToArray, ToObject, ascii,
+    Any, Constructor, IVm, Nullish, Object, StaticString, String, ToAny, ToArray, ToObject,
 };
+
+const fn ascii(text: &'static str) -> StaticString {
+    // SAFETY: this generated program declares one descriptor for each literal value.
+    unsafe { nanvm_lib::vm::ascii(text) }
+}
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
+pub fn module<A: IVm>() -> Result<Any<A>, Any<A>> {
+    let runtime: Result<Any<A>, Any<A>> = {
+        Ok(Object::default().to_any())
+    };
+    let runtime: Any<A> = runtime?;
+    static LITERAL_0: StaticString = ascii("actual");
+    static LITERAL_1: StaticString = ascii("length");
+    static LITERAL_2: StaticString = ascii("slice");
+    static LITERAL_3: StaticString = ascii("default");
+    static LITERAL_4: StaticString = ascii("expected");
     Ok([(String::from_static(&LITERAL_0), {
         let _b0: Any<A> = spread_object([property_item((f64_any(0x0)).to_string()?, f64_any(0x3ff0000000000000)), property_item(String::from_static(&LITERAL_1), f64_any(0x3ff0000000000000))]);
         let _b390: Any<A> = (Any::dot(if Any::<A>::to_boolean(&(Any::instanceof_(&_b0, Constructor::Array))?) { _b0.clone() } else { (spread_array([spread_item(_b0.clone())?]))? }, String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?;

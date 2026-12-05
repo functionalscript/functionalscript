@@ -1,8 +1,8 @@
 use crate::vm::{BigInt, IContainer, IVm};
 use std::cmp::Ordering;
 
-/// Equality uses descriptor identity for literals from the same pool. All
-/// other pairs use the numeric ordering of their normalized sign and words.
+/// Equality of two static literals is descriptor identity. All other pairs
+/// use the numeric ordering of their normalized sign and words.
 impl<A: IVm> PartialEq for BigInt<A> {
     fn eq(&self, other: &Self) -> bool {
         self.0

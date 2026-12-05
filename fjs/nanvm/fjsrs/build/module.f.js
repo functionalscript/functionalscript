@@ -12,7 +12,8 @@
  */
 
 import { compileFile, noRuntime, packageRuntime } from '../../../compiler/module.f.js'
-import { step } from '../../../effects/module.f.js'
+import { history, historyStep, step } from '../../../effects/module.f.js'
+import { linked as linkedRuntime } from '../../runtime/module.f.js'
 import { exitStep } from '../../../effects/node/module.f.js'
 
 /** The program's source. */
@@ -22,7 +23,12 @@ export const source = /** @type {const} */ ('fjs/nanvm/fjsrs/module.f.js')
 export const output = /** @type {const} */ ('nanvm/fjsrs/src/gen.program.native.rs')
 
 /** @type {NodeProgram} */
-export const main = ({ packageRoot }) => exitStep(step(compileFile(packageRuntime(packageRoot))(source, output), () =>
+export const main = ({ packageRoot }) => {
+    const linked = history(linkedRuntime())
+    const program = historyStep(linked, runtime =>
+        compileFile(packageRuntime(packageRoot), false, runtime)(source, output))
     // the strings fixture is about what the Rust writer spells, so it is
     // written from the graph
-    compileFile(noRuntime, true)('nanvm/fjsrs/tests/static-strings.f.js', 'nanvm/fjsrs/tests/generated/gen.strings.native.rs')))
+    return exitStep(step(program, ([, runtime]) =>
+        compileFile(noRuntime, true, runtime)('nanvm/fjsrs/tests/static-strings.f.js', 'nanvm/fjsrs/tests/generated/gen.strings.native.rs')))
+}

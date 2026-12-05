@@ -31,6 +31,7 @@
  */
 
 import { _compileMarked, noRuntime } from '../../../compiler/module.f.js'
+import { linked as linkedRuntime } from '../../runtime/module.f.js'
 import { foldStep, ioError, pureError, pureOk, step } from '../../../effects/module.f.js'
 import { exitStep, writeFiles } from '../../../effects/node/module.f.js'
 import { toTagged } from '../../../text/marked/module.f.js'
@@ -44,12 +45,15 @@ import { removeStale } from '../publish/module.f.js'
  *
  * @type {(places: readonly (Place | FunctionPlace)[]) => Effect<_CompileOp, readonly (readonly [string, Marked])[], IoChannel>}
  */
-const compiled = places => foldStep(
-    pureOk(places),
-    /** @type {readonly (readonly [string, Marked])[]} */ ([]),
-    place => done => step(
-        _compileMarked(noRuntime, true)(samplePath(place.directory), rustPath(placeName(place))),
-        ([tag, value]) => tag === 'error' ? pureError(ioError({ message: value })) : pureOk([...done, [placeName(place), value]])))
+const compiled = places => step(linkedRuntime(), runtime => {
+    const compile = _compileMarked(noRuntime, true, runtime)
+    return foldStep(
+        pureOk(places),
+        /** @type {readonly (readonly [string, Marked])[]} */ ([]),
+        place => done => step(
+            compile(samplePath(place.directory), rustPath(placeName(place))),
+            ([tag, value]) => tag === 'error' ? pureError(ioError({ message: value })) : pureOk([...done, [placeName(place), value]])))
+})
 
 /**
  * Compiles every one of `places`, then writes each one's marked Rust, then

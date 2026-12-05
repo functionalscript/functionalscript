@@ -580,15 +580,25 @@ const rootOf = (env, module, name) => {
 }
 
 /**
+ * Whether the module's `Memory` is the target's, whose functions the
+ * emitter writes as instructions: one that says `instructions`, which
+ * the checker holds to L0's. A host's interface of that name is a call
+ * whose bits no slot holds.
+ *
+ * @type {(env: _Env) => boolean}
+ */
+const targetMemory = env => at('Memory')(env.imports)?.instructions === true
+
+/**
  * Whether `t` reads the bits of an owner that a slot function of the form
- * `form` reads: a word of memory, `Memory.load64(a)`, or a root of the
- * Heap's table, which a `load` reads in place, as `Heap.parked(h)`, and a
+ * `form` reads: a word of memory, `Memory.load64(a)` of the target's
+ * Memory, or a root of the Heap's table, which a `load` reads in place, as `Heap.parked(h)`, and a
  * `drop` takes back, as `Heap.unroot(h)`, each known by its mark.
  *
  * @type {(env: _Env, t: Term, form: 'load' | 'drop') => boolean}
  */
 const isSlotRead = (env, t, form) => t[0] === 'call' && t[3].length === 1
-    && (t[1] === 'Memory' && t[2] === 'load64' || rootOf(env, t[1], t[2]) === (form === 'load' ? 'parked' : 'unroot'))
+    && (t[1] === 'Memory' && t[2] === 'load64' && targetMemory(env) || rootOf(env, t[1], t[2]) === (form === 'load' ? 'parked' : 'unroot'))
 
 /**
  * A store of a slot function that stores, typed: `Memory.store64(a,
@@ -610,6 +620,7 @@ const storeSlot = (checkTerm, env, module, name, xs) => {
     // the function that the module imports, which the store is a call of
     const f = callee(env, module, name)
     if (f[0] === 'error') { return no(f[1]) }
+    if (!park && !targetMemory(env)) { return no('Memory says no instructions, so its store64 is a call of the host, which keeps no owner in a slot') }
     // a word of memory's address; a root has none
     const address = park ? null : value(checkTerm, env, xs[0])
     if (address !== null && address[0] === 'error') { return address }

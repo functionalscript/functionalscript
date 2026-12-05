@@ -3,7 +3,8 @@
  * module, read the `nanvm-lib` calls that build its value.
  *
  * **It is the `.rs` output, not a lookalike.** The text is parsed and lowered
- * exactly as the compiler does, then printed by [`toRust`](./module.f.js); a
+ * exactly as the compiler does, then printed with its runtime by
+ * [`toRustMarkedOver`](./runtime/module.f.js); a
  * refusal — parsing, AST-to-FAST conversion, or a shape Rust has no spelling for — is shown in
  * the compiler's own words rather than as an empty box, since what a stage
  * will not accept is half of what it is.
@@ -28,7 +29,10 @@
 import { tryUnresolved } from '../edag/module.f.js'
 import { codeOutput } from '../../website/demo/highlight/module.f.js'
 import { parsed, stageDemo } from '../stage_demo/module.f.js'
-import { toRustMarked } from './module.f.js'
+import { runtimeGraph } from '../embedded_runtime/module.f.js'
+import { toRustMarkedOver } from './runtime/module.f.js'
+
+const toRustMarked = toRustMarkedOver(runtimeGraph)
 
 /**
  * `text` as Rust, or why it is not: the parser's message, or the printer's

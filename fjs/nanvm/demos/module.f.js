@@ -2,7 +2,9 @@
  * Writes the Rust of the WASM demo pages' samples
  * ([`todo/wasm-demos.md`](../../../todo/wasm-demos.md)): each sample's
  * `sample.f.js` compiled through the compiler's Rust output into
- * `nanvm/demos/gen.samples/<name>.rs`, and `gen.samples/mod.rs` naming each.
+ * `nanvm/demos/gen.samples/<name>.native.rs`, the native form, with literal
+ * values as statics, and `gen.samples/mod.rs` including each under the VM
+ * the pages run.
  * The `nanvm-demos` crate reaches the set through one `#[path]` to that
  * `mod.rs`.
  *
@@ -30,6 +32,7 @@
  *
  * @module
  *
+ * @import { Exp } from '../../edag/types.ts'
  * @import { IoChannel, NodeProgram } from '../../effects/node/types.ts'
  * @import { Effect } from '../../effects/types.ts'
  * @import { _CompileOp } from '../../compiler/types.ts'
@@ -38,6 +41,7 @@
 
 import { rust } from '../../ci/config/module.f.js'
 import { compileFile, noRuntime } from '../../compiler/module.f.js'
+import { linked as linkedRuntime } from '../runtime/module.f.js'
 import { forEachStep, pureOk, step } from '../../effects/module.f.js'
 import { exitStep, writeFiles } from '../../effects/node/module.f.js'
 import { generatedHeader } from '../../media/rust/item/module.f.js'
@@ -102,6 +106,19 @@ export const callStatement = ([input, [kind, text]]) => {
 }
 
 /**
+ * A sample's module: its native Rust, which names the VM `A` instead of
+ * taking it as a parameter, included under the VM the pages run.
+ *
+ * @type {(name: string) => readonly string[]}
+ */
+const sampleModule = name => [
+    `pub mod ${name} {`,
+    '    use nanvm_lib::naive::Naive as A;',
+    `    include!("${name}.native.rs");`,
+    '}',
+]
+
+/**
  * The text of `mod.rs`: one `pub mod` per sample, then the export a page
  * loads it by, then a test per function sample, under the header every
  * generated file carries. Sorted with `string.cmp`, the order `rustfmt` puts
@@ -123,7 +140,7 @@ export const modules = places => {
     return [
         generatedHeader('`fjs run ./fjs/nanvm/demos/module.f.js`', 'add or remove a sample instead'),
         '',
-        ...sorted.map(place => `pub mod ${placeName(place)};`),
+        ...sorted.flatMap(place => sampleModule(placeName(place))),
         ...sorted.flatMap(place => {
             const name = placeName(place)
             return [
@@ -131,7 +148,7 @@ export const modules = places => {
             `/// Loads the \`${name}\` sample.`,
             '#[unsafe(no_mangle)]',
             `pub extern "C" fn ${name}() -> i32 {`,
-            `    crate::export(${name}::module::<nanvm_lib::naive::Naive>)`,
+            `    crate::export(${name}::module)`,
             '}',
         ]}),
         ...(functions.length === 0 ? [] : [
@@ -139,14 +156,13 @@ export const modules = places => {
             '/// The calls each function sample lists, each answered as JavaScript answers it.',
             '#[cfg(test)]',
             'mod tests {',
-            '    use nanvm_lib::naive::Naive;',
-            ...functions.flatMap(place => {
+            ...functions.flatMap((place, i) => {
                 const name = placeName(place)
                 return [
-                '',
+                ...(i === 0 ? [] : ['']),
                 '    #[test]',
                 `    fn ${name}() {`,
-                `        let entry = crate::load(super::${name}::module::<Naive>).unwrap();`,
+                `        let entry = crate::load(super::${name}::module).unwrap();`,
                 ...place.calls.flatMap(callStatement),
                 '    }',
             ]}),
@@ -207,9 +223,12 @@ node ./${irEmitPath}
  * Compiles one sample into the Rust `cargo` builds, as `fjs compile` does,
  * or reports the compiler's refusal and writes nothing.
  *
- * @type {(place: Place | FunctionPlace) => Effect<_CompileOp, void, IoChannel>}
+ * @type {(runtime: Exp) => (place: Place | FunctionPlace) => Effect<_CompileOp, void, IoChannel>}
  */
-const compileSample = place => compileFile(noRuntime, true)(samplePath(place.directory), rustPath(placeName(place)))
+const compileSample = runtime => {
+    const compile = compileFile(noRuntime, true, runtime)
+    return place => compile(samplePath(place.directory), rustPath(placeName(place)))
+}
 
 /**
  * Compiles every sample into its `.rs`, in order, stopping at the first the
@@ -218,9 +237,10 @@ const compileSample = place => compileFile(noRuntime, true)(samplePath(place.dir
  *
  * @type {(places: readonly (Place | FunctionPlace)[]) => Effect<_CompileOp, void, IoChannel>}
  */
-export const generate = places => step(
-    forEachStep(pureOk(places), compileSample),
-    () => writeFiles([[modulesPath, modules(places)], [buildScriptPath, buildScript(places)]]))
+export const generate = places => {
+    const compiled = step(linkedRuntime(), runtime => forEachStep(pureOk(places), compileSample(runtime)))
+    return step(compiled, () => writeFiles([[modulesPath, modules(places)], [buildScriptPath, buildScript(places)]]))
+}
 
 /** @type {NodeProgram} */
 export const main = _options => exitStep(generate(samples))

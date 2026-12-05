@@ -13,7 +13,7 @@ pub use istatic_function::{GroupEntry, IStaticFunction, StaticCode};
 use crate::{
     common::sized_index::SizedIndex,
     sign::Sign,
-    vm::{Any, Array, Function, PooledBigInt, StaticBigInt, StaticString, Unpacked},
+    vm::{Any, Array, Function, StaticBigInt, StaticString, Unpacked},
 };
 
 /// A VM's value representation.
@@ -26,8 +26,7 @@ use crate::{
 ///
 /// A VM is `'static`: a type with no lifetime, which a function's text
 /// names behind a `'static` reference. The runtime is not the VM's to
-/// bind: it is a value, [`runtime`](crate::vm::runtime), built once by
-/// whoever runs compiled modules and handed to each as its parameter, for
+/// bind: it is a value, which a compiled module builds for itself, for
 /// any VM.
 pub trait IVm: Sized + Clone + From<Unpacked<Self>> + 'static {
     // types
@@ -107,12 +106,6 @@ pub trait IVm: Sized + Clone + From<Unpacked<Self>> + 'static {
     /// A bigint constant as the VM's bigint, as [`load_string`](Self::load_string)
     /// is for a string.
     fn load_bigint(value: &'static StaticBigInt) -> Self::InternalBigInt {
-        Self::InternalBigInt::new_ok(value.sign, value.words.iter().copied())
-    }
-    /// A bigint constant of a generated literal pool. A VM that keeps the
-    /// reference also keeps the pool, for
-    /// [`literal_eq`](IContainer::literal_eq); a copy has none.
-    fn load_pooled_bigint(value: &'static PooledBigInt) -> Self::InternalBigInt {
-        Self::load_bigint(&value.value)
+        Self::InternalBigInt::new_ok(value.sign(), value.words().iter().copied())
     }
 }

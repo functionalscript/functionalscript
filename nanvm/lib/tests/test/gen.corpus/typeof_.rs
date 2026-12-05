@@ -10,33 +10,13 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("booleanFalse", scope(|| { Any::typeof_(&false.to_any()) }), string_any("boolean"));
     check::<A>("number", scope(|| { Any::typeof_(&f64_any(0x4002666666666666)) }), string_any("number"));
     check::<A>("numberNan", scope(|| { Any::typeof_(&f64_any(0x7ff8000000000000)) }), string_any("number"));
-    check::<A>("string", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        Any::typeof_(&String::from_static(&LITERAL_0).to_any())
-    }), string_any("string"));
-    check::<A>("stringEmpty", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
-        Any::typeof_(&String::from_static(&LITERAL_0).to_any())
-    }), string_any("string"));
-    check::<A>("bigint", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
-        Any::typeof_(&BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), string_any("bigint"));
-    check::<A>("bigintZero", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::typeof_(&BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), string_any("bigint"));
+    check::<A>("string", scope(|| { Any::typeof_(&string_any("a")) }), string_any("string"));
+    check::<A>("stringEmpty", scope(|| { Any::typeof_(&string_any("")) }), string_any("string"));
+    check::<A>("bigint", scope(|| { Any::typeof_(&bigint_any(5)) }), string_any("bigint"));
+    check::<A>("bigintZero", scope(|| { Any::typeof_(&bigint_any(0)) }), string_any("bigint"));
     check::<A>("emptyArray", scope(|| { Any::typeof_(&Array::default().to_any()) }), string_any("object"));
     check::<A>("array", scope(|| { Any::typeof_(&[f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any()) }), string_any("object"));
     check::<A>("emptyObject", scope(|| { Any::typeof_(&Object::default().to_any()) }), string_any("object"));
-    check::<A>("object", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        Any::typeof_(&[(String::from_static(&LITERAL_0), f64_any(0x3ff0000000000000))].to_object().to_any())
-    }), string_any("object"));
+    check::<A>("object", scope(|| { Any::typeof_(&[(string_key("a"), f64_any(0x3ff0000000000000))].to_object().to_any()) }), string_any("object"));
     check::<A>("function", scope(|| { Any::typeof_(&A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any()) }), string_any("function"));
 }

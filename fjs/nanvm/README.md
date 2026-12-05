@@ -79,9 +79,8 @@ an operation that throws when established, so `false && unreached` answers
 establishes a lazy operand only when the operator selects it, and the Rust
 printer prints one as the thunk `nanvm-lib`'s four methods take — an `impl
 FnOnce() -> Result<Any<A>, Any<A>>` they call at most once, here `||
-BigInt::from_pooled_static(&LITERAL_0).to_any() /
-BigInt::from_pooled_static(&LITERAL_1).to_any()` over the statics that hold
-`1n` and `0n`, the operation's own `Result`
+bigint_any(1) / bigint_any(0)` over `1n` and `0n`, the operation's own
+`Result`
 ([`fjs/edag/rust`](../edag/rust/module.f.js), `lazy`).
 
 A **method group** is the one kind that is not an operator: `{ method: 'at',

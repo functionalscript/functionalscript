@@ -17,7 +17,7 @@
 //!
 //! The two sides are one module, `{ actual, expected }`, because a string or
 //! bigint literal is one static per value in a program and two statics of one
-//! value compare as different (`nanvm/lib/todo/one-literal-pool.md`).
+//! value compare as different.
 //!
 //! Neither layer runs the program's logic in Rust; the program reached Rust by
 //! compiling its source. The leaves the shared emitter could spell wrongly
@@ -35,7 +35,7 @@ use nanvm_lib::{
 pub struct Case {
     /// The fixture's Rust module name.
     pub name: &'static str,
-    /// The `module` holding both sides, of the runtime value it is given:
+    /// The `module` holding both sides, over the runtime it carries:
     /// `actual`, the compiled fixture's export object, and `expected`, the
     /// interpreter's value of its default as a graph. A fixture that throws
     /// throws here.
@@ -166,22 +166,22 @@ mod tests {
 
     #[test]
     fn outcomes_follow_the_independent_throw_marker() {
-        fn throws(_runtime: V) -> Result<V, V> {
+        fn throws() -> Result<V, V> {
             Err(Any::undefined())
         }
-        fn value(_runtime: V) -> Result<V, V> {
+        fn value() -> Result<V, V> {
             Ok(object([
                 ("actual", object([("default", Any::undefined())])),
                 ("expected", Any::undefined()),
             ]))
         }
-        fn differs(_runtime: V) -> Result<V, V> {
+        fn differs() -> Result<V, V> {
             Ok(object([
                 ("actual", object([("default", num(1.0))])),
                 ("expected", num(2.0)),
             ]))
         }
-        fn no_exports(_runtime: V) -> Result<V, V> {
+        fn no_exports() -> Result<V, V> {
             Ok(object([("actual", num(1.0))]))
         }
         for json in [Some(&b"1"[..]), None] {

@@ -2,23 +2,31 @@
 
 use nanvm_lib::vm::unstable::{f64_any, ref_map, spread_array, spread_item, strict_eq};
 use nanvm_lib::vm::{
-    Any, Constructor, IStaticFunction, Nullish, StaticString, String, ToAny, ToArray, ToObject,
-    ascii,
+    Any, Constructor, IStaticFunction, Nullish, Object, StaticString, String, ToAny, ToArray,
+    ToObject,
 };
+
+const fn ascii(text: &'static str) -> StaticString {
+    // SAFETY: this generated program declares one descriptor for each literal value.
+    unsafe { nanvm_lib::vm::ascii(text) }
+}
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("x").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("list").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("f").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("again").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("other").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("k").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("length").in_pool(&LITERAL_POOL);
+pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
+    let runtime: Result<Any<A>, Any<A>> = {
+        Ok(Object::default().to_any())
+    };
+    let runtime: Any<A> = runtime?;
+    static LITERAL_0: StaticString = ascii("x");
+    static LITERAL_1: StaticString = ascii("a");
+    static LITERAL_2: StaticString = ascii("list");
+    static LITERAL_3: StaticString = ascii("f");
+    static LITERAL_4: StaticString = ascii("again");
+    static LITERAL_5: StaticString = ascii("other");
+    static LITERAL_6: StaticString = ascii("default");
+    static LITERAL_7: StaticString = ascii("k");
+    static LITERAL_8: StaticString = ascii("length");
     let _b0: Any<A> = ref_map(Some("(()=>{const $0=($1,$2)=>{const $3=new WeakMap();let $4=1n;const $5=($6,$7)=>{while(true){if($6===undefined){return undefined;}if($7===1n){return $6.value;}$6=$7&1n?$6.one:$6.zero;$7>>=1n;}};const $8=($9,$10,$11)=>{const {value:$12,zero:$13,one:$14}=$9??{};return $10===1n?{value:$11,zero:$13,one:$14}:$10&1n?{value:$12,zero:$13,one:$8($14,$10>>1n,$11)}:{value:$12,zero:$8($13,$10>>1n,$11),one:$14};};const $15=$16=>{const $17=($18,$19)=>{const $20=$3.get($18);const $21=$20===undefined?undefined:$5($16,$20);if($19===undefined){return [$21,$17];}const $22=$20??$4;if($20===undefined){$4+=1n;}$3.set($18,$22);return [$21,$15($8($16,$22,$19))];};return $17;};return $2===undefined?[undefined,$0]:$15(undefined)($1,$2);};return $0;})()"));
     let _b1: Any<A> = [(String::from_static(&LITERAL_0), f64_any(0x3ff0000000000000))].to_object().to_any();
     let _b2: Any<A> = (Any::call(_b0.clone(), [_b1.clone()].to_array().to_any()))?;

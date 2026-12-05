@@ -2,16 +2,24 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item};
 use nanvm_lib::vm::{
-    Any, Constructor, IStaticFunction, Nullish, StaticString, String, ToAny, ToArray, ToObject,
-    ascii,
+    Any, Constructor, IStaticFunction, Nullish, Object, StaticString, String, ToAny, ToArray,
+    ToObject,
 };
+
+const fn ascii(text: &'static str) -> StaticString {
+    // SAFETY: this generated program declares one descriptor for each literal value.
+    unsafe { nanvm_lib::vm::ascii(text) }
+}
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("default").in_pool(&LITERAL_POOL);
+pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
+    let runtime: Result<Any<A>, Any<A>> = {
+        Ok(Object::default().to_any())
+    };
+    let runtime: Any<A> = runtime?;
+    static LITERAL_0: StaticString = ascii("slice");
+    static LITERAL_1: StaticString = ascii("default");
     let _b6: Any<A> = A::static_function(|_self, _args| {
         let _b440: Any<A> = (Any::dot(if Any::<A>::to_boolean(&(Any::instanceof_(&_args.argument(0), Constructor::Array))?) { _args.argument(0) } else { (spread_array([spread_item(_args.argument(0))?]))? }, String::from_static(&LITERAL_0).to_any()).end_call(&A::frame(_self)[0], || Ok([f64_any(0x0)].to_array().to_any())))?;
         Ok(f64_any(0x401c000000000000))

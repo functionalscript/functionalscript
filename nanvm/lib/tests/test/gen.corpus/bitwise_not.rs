@@ -8,23 +8,11 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("undefined", scope(|| { Any::bitwise_not(Nullish::Undefined.to_any()) }), f64_any(0xbff0000000000000));
     check::<A>("booleanFalse", scope(|| { Any::bitwise_not(false.to_any()) }), f64_any(0xbff0000000000000));
     check::<A>("booleanTrue", scope(|| { Any::bitwise_not(true.to_any()) }), f64_any(0xc000000000000000));
-    check::<A>("stringTen", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("10").in_pool(&LITERAL_POOL);
-        Any::bitwise_not(String::from_static(&LITERAL_0).to_any())
-    }), f64_any(0xc026000000000000));
-    check::<A>("stringLetter", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        Any::bitwise_not(String::from_static(&LITERAL_0).to_any())
-    }), f64_any(0xbff0000000000000));
+    check::<A>("stringTen", scope(|| { Any::bitwise_not(string_any("10")) }), f64_any(0xc026000000000000));
+    check::<A>("stringLetter", scope(|| { Any::bitwise_not(string_any("a")) }), f64_any(0xbff0000000000000));
     check::<A>("emptyArray", scope(|| { Any::bitwise_not(Array::default().to_any()) }), f64_any(0xbff0000000000000));
     check::<A>("arrayTen", scope(|| { Any::bitwise_not([f64_any(0x4024000000000000)].to_array().to_any()) }), f64_any(0xc026000000000000));
-    check::<A>("arrayStringTen", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("10").in_pool(&LITERAL_POOL);
-        Any::bitwise_not([String::from_static(&LITERAL_0).to_any()].to_array().to_any())
-    }), f64_any(0xc026000000000000));
+    check::<A>("arrayStringTen", scope(|| { Any::bitwise_not([string_any("10")].to_array().to_any()) }), f64_any(0xc026000000000000));
     check::<A>("arrayPair", scope(|| { Any::bitwise_not([f64_any(0x0), f64_any(0x0)].to_array().to_any()) }), f64_any(0xbff0000000000000));
     check::<A>("emptyObject", scope(|| { Any::bitwise_not(Object::default().to_any()) }), f64_any(0xbff0000000000000));
     check::<A>("function", scope(|| { Any::bitwise_not(A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any()) }), f64_any(0xbff0000000000000));
@@ -35,29 +23,9 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("negativeInfinity", scope(|| { Any::bitwise_not(f64_any(0xfff0000000000000)) }), f64_any(0xbff0000000000000));
     check::<A>("wrapsAt32Bits", scope(|| { Any::bitwise_not(f64_any(0x41f0000000500000)) }), f64_any(0xc018000000000000));
     check::<A>("negativeOne", scope(|| { Any::bitwise_not(f64_any(0xbff0000000000000)) }), f64_any(0x0));
-    check::<A>("bigZero", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::bitwise_not(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), bigint_any(-1));
-    check::<A>("bigPositive", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
-        Any::bitwise_not(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), bigint_any(-6));
-    check::<A>("bigNegative", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
-        Any::bitwise_not(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), bigint_any(4));
-    check::<A>("bigOne", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::bitwise_not(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), bigint_any(-2));
-    check::<A>("bigNegativeOne", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::bitwise_not(BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), bigint_any(0));
+    check::<A>("bigZero", scope(|| { Any::bitwise_not(bigint_any(0)) }), bigint_any(-1));
+    check::<A>("bigPositive", scope(|| { Any::bitwise_not(bigint_any(5)) }), bigint_any(-6));
+    check::<A>("bigNegative", scope(|| { Any::bitwise_not(bigint_any(-5)) }), bigint_any(4));
+    check::<A>("bigOne", scope(|| { Any::bitwise_not(bigint_any(1)) }), bigint_any(-2));
+    check::<A>("bigNegativeOne", scope(|| { Any::bitwise_not(bigint_any(-1)) }), bigint_any(0));
 }

@@ -7,8 +7,8 @@
  * module is ([`../module.f.js`](../module.f.js)'s `itemWith`), a scope
  * that evaluates, into `pub fn runtime<A: IStaticFunction>() ->
  * Result<Any<A>, Any<A>>`: the object of `static`, `dot`, `in`, `Boolean`,
- * `structEq` and `tryFold`, which whoever runs compiled modules builds once and hands
- * each as its parameter. Every static body —
+ * `structEq` and `tryFold`, which each compiled module that uses a built-in
+ * carries, pruned to what it uses. Every static body —
  * the function the module's `statics` export holds at an id, `Object.is`
  * — carries the NativeFunction text of its id in place of its body's,
  * since a static function is the built-in, not its body, and `String(f)`
@@ -48,7 +48,8 @@
  * @import { Exp, ExpOp } from '../../../edag/types.ts'
  * @import { Printer } from '../../../rust/serializer/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
- * @import { FunctionItem, SuppliedValue } from '../types.ts'
+ * @import { Marked } from '../../../text/marked/types.ts'
+ * @import { Bundle, FunctionItem, SuppliedValue } from '../types.ts'
  * @import { RuntimeUses } from '../../../edag/rust/types.ts'
  * @import { _BuiltIn, _Resolved, _Sequenced, _Table } from './private.ts'
  */
@@ -58,7 +59,8 @@ import { plainPrinter, taggedPrinter } from '../../../rust/serializer/module.f.j
 import { generatedHeader } from '../../../media/rust/item/module.f.js'
 import { isNative } from '../../../js/static/module.f.js'
 import { isStatic, nativeFunctionText, staticPath } from '../../../edag/module.f.js'
-import { itemWith, moduleText } from '../module.f.js'
+import { bundleWith, generateWith as generateModule, itemWith, marked, moduleText, report, toRust, toRustMarked } from '../module.f.js'
+import { needsRuntime, runtimeUses } from '../../../edag/rust/module.f.js'
 import { operandsOf, visit } from '../../../edag/sharing/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { assertNotNullish } from '../../../asserts/module.f.js'
@@ -253,6 +255,12 @@ const pruned = uses => table => {
     return { ...table, value, supplied: table.supplied.filter(([node]) => reached.some(([r]) => r === node)) }
 }
 
+/** The NativeFunction text of a built-in's id, for the node of one. @type {(builtIns: readonly _BuiltIn[]) => (node: ExpOp) => string | undefined} */
+const textOf = builtIns => node => {
+    const named = builtIns.find(b => sameFunction(b.node, node))
+    return named === undefined ? undefined : nativeFunctionText(`${assertNotNullish(entry(named, 'name')).split('.').at(-1)}`)
+}
+
 /**
  * The runtime as a value, with the names it spells: the `runtime`
  * export object printed by the ordinary backend with no runtime in its
@@ -262,18 +270,14 @@ const pruned = uses => table => {
  */
 const valueLines = (printer, { builtIns, value, supplied }, native) => {
     const comment = printer.mark('comment')
-    /** @type {(node: ExpOp) => string | undefined} */
-    const text = node => {
-        const named = builtIns.find(b => sameFunction(b.node, node))
-        return named === undefined ? undefined : nativeFunctionText(`${assertNotNullish(entry(named, 'name')).split('.').at(-1)}`)
-    }
+    const text = textOf(builtIns)
     return mapOk((/** @type {FunctionItem} */ { scope, bound }) => ({
         scope: {
             lines: [
                 comment('/// The runtime as a value: the `runtime` export of `fjs/js/runtime`, its `static`, `dot`, `in` and `Boolean`'),
                 comment('/// functions, the first two over the tables they close over, as the ordinary backend prints any module — every'),
                 comment('/// static body a closure carrying the NativeFunction text of its id, `Object.entries` the built-in'),
-                comment('/// itself. Built once by whoever runs compiled modules and handed to each as its parameter'),
+                comment('/// itself. A compiled module that uses a built-in carries it, pruned to what the module uses'),
                 comment('/// (`fjs/js/runtime/README.md`).'),
                 ...(supplied.length === 0 ? [] : [comment('/// The common map, reduce and reduceRight wrappers capture native Rust array helpers.')]),
                 ...scope.lines,
@@ -297,6 +301,51 @@ const generateWith = printer => {
     return (root, native = false, stockArrays = false, uses = undefined) => okThen((/** @type {_Table} */ sections) =>
         mapOk(moduleText(printer, header, native))(valueLines(printer, uses === undefined ? sections : pruned(uses)(sections), native)))(table(root, stockArrays))
 }
+
+/**
+ * A compiled module that carries its runtime: the module `root` as Rust,
+ * `pub fn module`, with the runtime of the module `runtime` built in the
+ * same function, {@link pruned} to what `root` uses, and the two sharing
+ * one set of literal statics (`../module.f.js`'s `itemWith`). A module
+ * that needs no runtime is printed as it is without one. `stockArrays`
+ * binds the typed array bodies of the stock runtime, as it does for the
+ * runtime's own item.
+ *
+ * @type {(printer: Printer) => (runtime: Exp, stockArrays?: boolean) => (root: Exp, native?: boolean) => Result<string, readonly unknown[]>}
+ */
+export const bundledWith = printer => {
+    const generate = generateModule(printer)
+    const bundle = bundleWith(printer)
+    return (runtime, stockArrays = false) => {
+        const whole = table(runtime, stockArrays)
+        return (root, native = false) => needsRuntime(root)
+            ? okThen((/** @type {_Table} */ sections) => {
+                const { builtIns, value, supplied } = pruned(runtimeUses(root))(sections)
+                return okThen((/** @type {Bundle} */ b) => generate(root, native, b))(bundle(textOf(builtIns), native, supplied)(value))
+            })(whole)
+            : generate(root, native)
+    }
+}
+
+/** A module with its runtime, as plain Rust. @type {ReturnType<typeof bundledWith>} */
+export const bundled = bundledWith(plainPrinter)
+
+/**
+ * The writer of `.rs` modules over a runtime: each module carries the
+ * runtime `runtime`, {@link bundled}, with the typed array bodies the
+ * runtime registers bound natively; or, with no runtime, the module alone,
+ * `toRust`, which refuses a module that reads a built-in. A refusal is reported
+ * as `toRust` reports its own.
+ *
+ * @type {(runtime: Exp | undefined) => (root: Exp, native?: boolean) => Result<string, string>}
+ */
+export const toRustOver = runtime => runtime === undefined ? toRust : report(bundled(runtime, true))
+
+/**
+ * {@link toRustOver} as marked text, as `toRustMarked` is `toRust`'s.
+ * @type {(runtime: Exp | undefined) => (root: Exp, native?: boolean) => Result<Marked, string>}
+ */
+export const toRustMarkedOver = runtime => runtime === undefined ? toRustMarked : marked(report(bundledWith(taggedPrinter)(runtime, true)))
 
 /** The runtime module with its token kinds. @type {ReturnType<typeof generateWith>} */
 export const generateRuntimeTagged = generateWith(taggedPrinter)

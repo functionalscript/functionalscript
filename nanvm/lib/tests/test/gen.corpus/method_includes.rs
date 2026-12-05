@@ -5,198 +5,36 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("found", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("notFound", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4010000000000000)].to_array().to_any()))
-    }), false.to_any());
-    check::<A>("nan", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x7ff8000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x7ff8000000000000)].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("negativeZero", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x0)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x8000000000000000)].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("noCoercion", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("1").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_1).to_any()].to_array().to_any()))
-    }), false.to_any());
-    check::<A>("nullIsNotUndefined", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        Any::dot([Nullish::Null.to_any()].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any()))
-    }), false.to_any());
-    check::<A>("noArgument", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        Any::dot([Nullish::Undefined.to_any()].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), true.to_any());
-    check::<A>("empty", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any()))
-    }), false.to_any());
-    check::<A>("from", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x3ff0000000000000)].to_array().to_any()))
-    }), false.to_any());
-    check::<A>("fromTheEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000), f64_any(0xbff0000000000000)].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("fromBeforeTheStart", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0xc022000000000000)].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("fromPastTheEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000), f64_any(0x4008000000000000)].to_array().to_any()))
-    }), false.to_any());
-    check::<A>("fromInfinity", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x7ff0000000000000)].to_array().to_any()))
-    }), false.to_any());
-    check::<A>("fromString", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("1").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), String::from_static(&LITERAL_1).to_any()].to_array().to_any()))
-    }), false.to_any());
-    check::<A>("emptyBigintFrom", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), BigInt::from_pooled_static(&LITERAL_1).to_any()].to_array().to_any()))
-    }), false.to_any());
-    check::<A>("emptyOwnValueOfFrom", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-        static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_3: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), [(String::from_static(&LITERAL_1), A::static_function(|_self, _args| { BigInt::from_pooled_static(&LITERAL_2).to_any() / BigInt::from_pooled_static(&LITERAL_3).to_any() }, 0, [rt.clone()].to_array(), Some("()=>1n/0n")).to_any())].to_object().to_any()].to_array().to_any()))
-    }), false.to_any());
-    check::<A>("ownValueOfFrom", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), [(String::from_static(&LITERAL_1), A::static_function(|_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, 0, [rt.clone()].to_array(), Some("()=>1")).to_any())].to_object().to_any()].to_array().to_any()))
-    }), false.to_any());
-    check_throws::<A>("bigintFrom", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), BigInt::from_pooled_static(&LITERAL_1).to_any()].to_array().to_any()))
-    }));
-    check_throws::<A>("object", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        Any::dot(Object::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
-    }));
-    check::<A>("stringFound", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("bc").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("stringNotFound", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("cb").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }), false.to_any());
-    check::<A>("stringEmpty", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("stringFrom", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x3ff0000000000000)].to_array().to_any()))
-    }), false.to_any());
-    check::<A>("stringFromNegative", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0xc014000000000000)].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("stringNoArgument", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("undefined").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), true.to_any());
-    check::<A>("stringNumber", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a1b").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("stringObject", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("[object Object]").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Object::default().to_any()].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("stringOwnToString", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("xundefinedx").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([[(String::from_static(&LITERAL_2), A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any())].to_object().to_any()].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("stringOwnToStringNeedle", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("xbx").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        static LITERAL_3: StaticString = ascii("b").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([[(String::from_static(&LITERAL_2), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_3).to_any()) }, 0, [rt.clone()].to_array(), Some("()=>\"b\"")).to_any())].to_object().to_any()].to_array().to_any()))
-    }), true.to_any());
-    check_throws::<A>("stringToStringNotAFunction", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        static LITERAL_3: StaticString = ascii("h").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([[(String::from_static(&LITERAL_2), String::from_static(&LITERAL_3).to_any())].to_object().to_any()].to_array().to_any()))
-    }));
-    check::<A>("stringOwnValueOf", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("x[object Object]").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([[(String::from_static(&LITERAL_2), A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any())].to_object().to_any()].to_array().to_any()))
-    }), true.to_any());
-    check_throws::<A>("stringBigintFrom", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("includes").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        static LITERAL_3: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), BigInt::from_pooled_static(&LITERAL_3).to_any()].to_array().to_any()))
-    }));
+    check::<A>("found", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("includes")).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), true.to_any());
+    check::<A>("notFound", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("includes")).end_call(&rt, || Ok([f64_any(0x4010000000000000)].to_array().to_any())) }), false.to_any());
+    check::<A>("nan", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x7ff8000000000000)].to_array().to_any(), string_any("includes")).end_call(&rt, || Ok([f64_any(0x7ff8000000000000)].to_array().to_any())) }), true.to_any());
+    check::<A>("negativeZero", scope(|| { Any::dot([f64_any(0x0)].to_array().to_any(), string_any("includes")).end_call(&rt, || Ok([f64_any(0x8000000000000000)].to_array().to_any())) }), true.to_any());
+    check::<A>("noCoercion", scope(|| { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("includes")).end_call(&rt, || Ok([string_any("1")].to_array().to_any())) }), false.to_any());
+    check::<A>("nullIsNotUndefined", scope(|| { Any::dot([Nullish::Null.to_any()].to_array().to_any(), string_any("includes")).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any())) }), false.to_any());
+    check::<A>("noArgument", scope(|| { Any::dot([Nullish::Undefined.to_any()].to_array().to_any(), string_any("includes")).end_call(&rt, || Ok(Array::default().to_any())) }), true.to_any());
+    check::<A>("empty", scope(|| { Any::dot(Array::default().to_any(), string_any("includes")).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any())) }), false.to_any());
+    check::<A>("from", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("includes")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x3ff0000000000000)].to_array().to_any())) }), false.to_any());
+    check::<A>("fromTheEnd", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("includes")).end_call(&rt, || Ok([f64_any(0x4008000000000000), f64_any(0xbff0000000000000)].to_array().to_any())) }), true.to_any());
+    check::<A>("fromBeforeTheStart", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("includes")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0xc022000000000000)].to_array().to_any())) }), true.to_any());
+    check::<A>("fromPastTheEnd", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("includes")).end_call(&rt, || Ok([f64_any(0x4008000000000000), f64_any(0x4008000000000000)].to_array().to_any())) }), false.to_any());
+    check::<A>("fromInfinity", scope(|| { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("includes")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x7ff0000000000000)].to_array().to_any())) }), false.to_any());
+    check::<A>("fromString", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("includes")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), string_any("1")].to_array().to_any())) }), false.to_any());
+    check::<A>("emptyBigintFrom", scope(|| { Any::dot(Array::default().to_any(), string_any("includes")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), bigint_any(1)].to_array().to_any())) }), false.to_any());
+    check::<A>("emptyOwnValueOfFrom", scope(|| { Any::dot(Array::default().to_any(), string_any("includes")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), [(string_key("valueOf"), A::static_function(|_self, _args| { bigint_any(1) / bigint_any(0) }, 0, [rt.clone()].to_array(), Some("()=>1n/0n")).to_any())].to_object().to_any()].to_array().to_any())) }), false.to_any());
+    check::<A>("ownValueOfFrom", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("includes")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), [(string_key("valueOf"), A::static_function(|_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, 0, [rt.clone()].to_array(), Some("()=>1")).to_any())].to_object().to_any()].to_array().to_any())) }), false.to_any());
+    check_throws::<A>("bigintFrom", scope(|| { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("includes")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), bigint_any(1)].to_array().to_any())) }));
+    check_throws::<A>("object", scope(|| { Any::dot(Object::default().to_any(), string_any("includes")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }));
+    check::<A>("stringFound", scope(|| { Any::dot(string_any("abc"), string_any("includes")).end_call(&rt, || Ok([string_any("bc")].to_array().to_any())) }), true.to_any());
+    check::<A>("stringNotFound", scope(|| { Any::dot(string_any("abc"), string_any("includes")).end_call(&rt, || Ok([string_any("cb")].to_array().to_any())) }), false.to_any());
+    check::<A>("stringEmpty", scope(|| { Any::dot(string_any("abc"), string_any("includes")).end_call(&rt, || Ok([string_any("")].to_array().to_any())) }), true.to_any());
+    check::<A>("stringFrom", scope(|| { Any::dot(string_any("abc"), string_any("includes")).end_call(&rt, || Ok([string_any("a"), f64_any(0x3ff0000000000000)].to_array().to_any())) }), false.to_any());
+    check::<A>("stringFromNegative", scope(|| { Any::dot(string_any("abc"), string_any("includes")).end_call(&rt, || Ok([string_any("a"), f64_any(0xc014000000000000)].to_array().to_any())) }), true.to_any());
+    check::<A>("stringNoArgument", scope(|| { Any::dot(string_any("undefined"), string_any("includes")).end_call(&rt, || Ok(Array::default().to_any())) }), true.to_any());
+    check::<A>("stringNumber", scope(|| { Any::dot(string_any("a1b"), string_any("includes")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), true.to_any());
+    check::<A>("stringObject", scope(|| { Any::dot(string_any("[object Object]"), string_any("includes")).end_call(&rt, || Ok([Object::default().to_any()].to_array().to_any())) }), true.to_any());
+    check::<A>("stringOwnToString", scope(|| { Any::dot(string_any("xundefinedx"), string_any("includes")).end_call(&rt, || Ok([[(string_key("toString"), A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any())].to_object().to_any()].to_array().to_any())) }), true.to_any());
+    check::<A>("stringOwnToStringNeedle", scope(|| { Any::dot(string_any("xbx"), string_any("includes")).end_call(&rt, || Ok([[(string_key("toString"), A::static_function(|_self, _args| { Ok(string_any("b")) }, 0, [rt.clone()].to_array(), Some("()=>\"b\"")).to_any())].to_object().to_any()].to_array().to_any())) }), true.to_any());
+    check_throws::<A>("stringToStringNotAFunction", scope(|| { Any::dot(string_any("a"), string_any("includes")).end_call(&rt, || Ok([[(string_key("toString"), string_any("h"))].to_object().to_any()].to_array().to_any())) }));
+    check::<A>("stringOwnValueOf", scope(|| { Any::dot(string_any("x[object Object]"), string_any("includes")).end_call(&rt, || Ok([[(string_key("valueOf"), A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, [rt.clone()].to_array(), Some("()=>undefined")).to_any())].to_object().to_any()].to_array().to_any())) }), true.to_any());
+    check_throws::<A>("stringBigintFrom", scope(|| { Any::dot(string_any("abc"), string_any("includes")).end_call(&rt, || Ok([string_any("a"), bigint_any(0)].to_array().to_any())) }));
 }

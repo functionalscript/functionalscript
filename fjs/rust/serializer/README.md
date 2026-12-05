@@ -53,8 +53,15 @@ The statics come back apart from the scope's lines, for the caller to place,
 with every literal in reach of the scope. A later scope of the same function
 is given those as `known`: it reads them by their statics, declares only its
 own, numbered after them, and answers the whole set again. Two scopes of one
-function then hold one static per value
-([one literal pool](../../../nanvm/lib/todo/one-literal-pool.md)).
+function then hold one static per value.
+
+A descriptor is made by `ascii`, `utf16` or `bigint` of `nanvm_lib::vm`,
+which are `unsafe`: two descriptors of one value compare as different
+values, and only a program that declares each literal once can promise
+there is no second. `useLines` answers, after the imports, a safe `const
+fn` of the same name for each one the file uses, so the promise is written
+once per generated file and its declarations read as before. Hand-written
+code has no such wrapper and builds its strings and bigints as copies.
 
 A binding's number and a loop target's object identity determine names.
 Indices provide readable stems, with distinct suffixes when different targets

@@ -309,11 +309,11 @@ body, and no other pair is.
   executor given no runtime answers a body's name with the `TypeError` of a
   VM that binds nothing, never with a host built-in.
 - **NaNVM** — `npm run gen` compiles this module to
-  `nanvm/lib/src/vm/gen.runtime.rs` through the compiler's runtime
+  `nanvm/lib/tests/test/gen.runtime.rs` through the compiler's runtime
   printer, the compiler being the generator: the `runtime` export as a
   value, `runtime::<A>()`, printed by the ordinary backend as any module
-  is, which whoever runs compiled modules builds once and hands each as
-  its parameter, and through which a compiled module reads a static and a
+  is, which a compiled module that uses a built-in carries, pruned to
+  what it uses, and through which it reads a static and a
   call step asks the body of a name ("How NaNVM finds it" below). No VM
   holds a runtime. The native tables in `vm/lambda` keep every name
   without a body.
@@ -336,7 +336,7 @@ flowchart LR
     compiler["runtime generator<br/>link the authored source"]
     host["host function<br/>import"]
     edag["gen.edag.js<br/>EDAG"]
-    rust["nanvm/lib/src/vm/gen.runtime.rs<br/>Rust"]
+    rust["nanvm/lib/tests/test/gen.runtime.rs<br/>Rust"]
     proof["runtime proof<br/>the body on host values"]
     corpus["CLI, demos and proofs<br/>evaluate once, pass as the context's runtime"]
     harness["harness<br/>interpret(pureOk(runtime)), compiled live"]
@@ -363,13 +363,21 @@ native implementation for a name without one, the `TypeError`.
 
 ## How NaNVM finds it
 
-A compiled module takes the runtime as its parameter,
-`pub fn module<A: IVm>(runtime: Any<A>) -> Result<Any<A>, Any<A>>`: the
-value `runtime::<A>()` in `nanvm-lib` answers, this module's `runtime`
-export printed by the ordinary backend as any module is, which whoever
-runs compiled modules — the harness, a program embedding a VM — builds
-once and hands to each; two VMs in one process build two. The module
-reaches every built-in through it. For `[1].map(() => 5)`, the output is
+A compiled module carries its runtime. Its function,
+`pub fn module<A: IVm>() -> Result<Any<A>, Any<A>>`,
+builds the runtime value first, under the local name `runtime`: this
+module's `runtime` export printed by the ordinary backend as any module
+is, pruned to what the compiled module uses — the operators it spells,
+`static` over the ids it reads, `dot` over the member bodies of the names
+it calls — so the two are one program and declare each literal once. A
+module that uses no built-in builds none. `fjs compile` bundles the
+runtime it ships with, and each generator the one it links from this
+source.
+
+A module takes no runtime parameter: compiled with no runtime graph, one
+that reads a built-in is refused. `runtime::<A>()` in `nanvm-lib` is the
+whole runtime as a value. The module
+reaches every built-in through the value it carries. For `[1].map(() => 5)`, the output is
 `Any::dot(c0, String::from_static(&LITERAL_0).to_any()).end_call(&runtime, c1)`,
 over the static that holds `"map"`, and the library
 takes it from there:
@@ -423,8 +431,8 @@ of the value.
 scope around it, so a function body that reaches a built-in — a member
 call, a static read, in it or in a function it makes — holds the runtime
 in its frame, one slot after its own, and reads it as `A::frame(self_)[k]`
-as it reads any slot; a module whose scope reaches none takes its
-parameter as `_runtime`, so every module has the one signature.
+as it reads any slot; a module whose scope reaches none builds no
+runtime. Every module has the one signature, with no parameter.
 
 **The runtime module itself is printed with no runtime in scope.** The
 runtime printer, [`fjs/compiler/rust/runtime`](../../compiler/rust/runtime/module.f.js),
@@ -442,12 +450,14 @@ call or a read of a static function this module defines, anywhere in it,
 is refused by name, since the scope has no runtime to dispatch through:
 the core may not use what it defines. A body reaches a native through an
 intrinsic, `slice`, whose call step asks no runtime, `end_call_native`,
-and another body by reading it as a value. `gen.runtime.rs` is included
-into the crate by `#[path]`, which is why it says `use nanvm_lib::…` and
-the crate declares `extern crate self as nanvm_lib`.
+and another body by reading it as a value. `nanvm-lib` ships no compiled
+runtime: `gen.runtime.rs` is the whole one, under the crate's `tests/`,
+read by the operator corpus and, through a `#[path]` under `#[cfg(test)]`,
+by the crate's own tests, which is why it says `use nanvm_lib::…` and the
+crate declares `extern crate self as nanvm_lib` for them.
 
-The same generator writes `nanvm/fjsrs/src/gen.runtime.native.rs` for
-`fjsrs`. Its `runtime()` uses the application’s concrete VM alias. Eligible
+The same generator writes `nanvm/fjsrs/tests/generated/gen.runtime.native.rs`
+for the tests of `fjsrs`. Its `runtime()` uses the application’s concrete VM alias. Eligible
 module-level functions use static descriptors. A body that captures another
 static function loads that function by its descriptor. A member factory
 creates a closure with a frame for each receiver when called.

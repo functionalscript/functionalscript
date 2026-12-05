@@ -2,26 +2,30 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Array, IStaticFunction, Nullish, StaticString, String, ToAny, ToArray, ToObject, ascii,
+    Any, Array, IStaticFunction, Nullish, StaticString, String, ToAny, ToArray, ToObject,
 };
+
+const fn ascii(text: &'static str) -> StaticString {
+    // SAFETY: this generated program declares one descriptor for each literal value.
+    unsafe { nanvm_lib::vm::ascii(text) }
+}
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("parameterizedJoin").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("nested").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("b").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("c").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("graphParameterizedJoin").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("graphNested").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("operation").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("factoryNormal").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("factoryEarly").in_pool(&LITERAL_POOL);
-    static LITERAL_10: StaticString = ascii("failing").in_pool(&LITERAL_POOL);
-    static LITERAL_11: StaticString = ascii("selected callback").in_pool(&LITERAL_POOL);
-    static LITERAL_12: StaticString = ascii("graphTailSum").in_pool(&LITERAL_POOL);
+pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
+    static LITERAL_0: StaticString = ascii("parameterizedJoin");
+    static LITERAL_1: StaticString = ascii("nested");
+    static LITERAL_2: StaticString = ascii("a");
+    static LITERAL_3: StaticString = ascii("b");
+    static LITERAL_4: StaticString = ascii("c");
+    static LITERAL_5: StaticString = ascii("graphParameterizedJoin");
+    static LITERAL_6: StaticString = ascii("graphNested");
+    static LITERAL_7: StaticString = ascii("operation");
+    static LITERAL_8: StaticString = ascii("factoryNormal");
+    static LITERAL_9: StaticString = ascii("factoryEarly");
+    static LITERAL_10: StaticString = ascii("failing");
+    static LITERAL_11: StaticString = ascii("selected callback");
+    static LITERAL_12: StaticString = ascii("graphTailSum");
     Ok([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| {
         let _b761: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [(_args.argument(0) + f64_any(0x4014000000000000))?].to_array().to_any()) }, 1, [_args.argument(2)].to_array(), Some("($1)=>$0($1+5)")).to_any();
         if Any::<A>::to_boolean(&_args.argument(0)) {

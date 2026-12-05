@@ -1,11 +1,12 @@
 //! The runtime, `fjs/js/runtime`, as a value: `npm run gen` compiles the
-//! module into `gen.runtime.rs` beside this file, through the runtime
+//! module into `tests/test/gen.runtime.rs`, through the runtime
 //! printer (`fjs/compiler/rust/runtime`) and the ordinary backend, as any
 //! module is compiled. [`runtime`] answers the `runtime` export object —
 //! four functions: `static` and `dot` over the module's tables, `in`,
-//! the body of the `in` operator, and `Boolean`, the shared `!!value` body — built
-//! once by whoever runs compiled modules and handed to each as its
-//! parameter: a compiled module reads a static function from it,
+//! the body of the `in` operator, and `Boolean`, the shared `!!value` body. A
+//! compiled module builds its own, pruned to what it uses; this one is the
+//! whole runtime, which the operator corpus and this crate's tests read.
+//! A compiled module reads a static function from its runtime value,
 //! `static_read(&runtime, "Object.is")?`, which calls `static` with the id
 //! ([`unstable::static_read`](crate::vm::unstable::static_read)), a
 //! call step asks its `dot` for the function a member's body answers for
@@ -22,34 +23,27 @@
 //! the library asks nothing of it but through the value it is given. The
 //! design: `fjs/js/runtime/README.md`, "How NaNVM finds it".
 
-/// The compiled runtime: a `#[path]`, since a `gen.` name is not a Rust
-/// identifier. Its one item, `runtime`, is re-exported from `vm`.
-#[path = "gen.runtime.rs"]
+/// The whole runtime, compiled for this crate's tests only: the library
+/// ships none. A `#[path]` into `tests/`, where the operator corpus reads
+/// the same file.
+#[cfg(test)]
+#[path = "../../tests/test/gen.runtime.rs"]
 pub(super) mod compiled;
 
 use crate::vm::{Any, IVm, Object, error};
 
 /// A compiled module: what `fjs compile` prints as
-/// `pub fn module<A: IVm>(runtime: Any<A>) -> Result<Any<A>, Any<A>>`, a
-/// function of the runtime value answering its export object or the value
-/// its initialization threw.
-pub type Module<A> = fn(Any<A>) -> Result<Any<A>, Any<A>>;
+/// `pub fn module<A: IVm>() -> Result<Any<A>, Any<A>>`, a function
+/// answering its export object or the value its initialization threw. A
+/// module that reads a built-in builds its own runtime value.
+pub type Module<A> = fn() -> Result<Any<A>, Any<A>>;
 
-/// `module` instantiated with the runtime value: its export object, or
-/// what it threw. A value that is not an object is refused with a
+/// `module` evaluated: its export object, or what it threw. A value that is not an object is refused with a
 /// `TypeError`, since no compiled module answers one; every consumer that
 /// runs a module reads its exports through this, so the refusal is said
 /// once.
 pub fn exports<A: IVm>(module: Module<A>) -> Result<Object<A>, Any<A>> {
-    exports_with_runtime(module, compiled::runtime::<A>()?)
-}
-
-/// Evaluate a module with the runtime selected by its host.
-pub fn exports_with_runtime<A: IVm>(
-    module: Module<A>,
-    runtime: Any<A>,
-) -> Result<Object<A>, Any<A>> {
-    Object::try_from(module(runtime)?).map_err(|_| error::not_an_export_object())
+    Object::try_from(module()?).map_err(|_| error::not_an_export_object())
 }
 
 #[cfg(test)]
@@ -65,13 +59,13 @@ mod tests {
 
     /// A module answering a fixed object, its throw, or a value that is no
     /// export object.
-    fn object(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+    fn object() -> Result<Any<A>, Any<A>> {
         Ok([("a".into(), 1.0.to_any())].to_object().to_any())
     }
-    fn throwing(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+    fn throwing() -> Result<Any<A>, Any<A>> {
         Err("boom".into())
     }
-    fn number(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+    fn number() -> Result<Any<A>, Any<A>> {
         Ok(42.0.to_any())
     }
 
