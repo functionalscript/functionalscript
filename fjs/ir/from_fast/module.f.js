@@ -183,7 +183,7 @@ import { inline as inlineHinted } from '../inline/module.f.js'
 import { literals } from './literals/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
-import { arrayBuilderOf, arrayBuilt, objectBuilt } from './spread/module.f.js'
+import { arrayBuilderOf, arrayBuilt, nanvmArrays, objectBuilt } from './spread/module.f.js'
 import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standIn, standsFor, values } from './scope/module.f.js'
 import { link, linkAny, linkCrossing, linkHeap, linkString, linkedName, rootConstants, uses } from './link/module.f.js'
 import { show } from '../print/module.f.js'
@@ -865,15 +865,17 @@ const boxedParts = (s, parts, what) => okList(parts.map(([many, x], k) => {
 
 /**
  * An array of parts, one or more of them spread, as a program builds one:
- * L1's `toIterable` of each spread, then Containers' builder of each
- * part, in their order, an item by `push` and a spread by one `push_all`,
- * labelled `S` and the depth.
+ * L1's `toIterable` of each spread, then the builder of each part, in
+ * their order, an item by `push` and a spread by one `push_all`, labelled
+ * `S` and the depth. The program's own array is the IR heap's where it
+ * imports `Arrays`; a call's arguments, which `Functions.call` takes, are
+ * NaNVM's always (containers.md, choice 3).
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[], what: string) => Result<Term, string>}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[], what: string, args?: boolean) => Result<Term, string>}
  */
-const spreadArray = (lowerValue, scope, items, what) => settledParts(lowerValue, scope, items, spreadBy('toIterable'), (s, parts) => {
+const spreadArray = (lowerValue, scope, items, what, args = false) => settledParts(lowerValue, scope, items, spreadBy('toIterable'), (s, parts) => {
     const boxed = boxedParts(s, parts, what)
-    return boxed[0] === 'error' ? boxed : ok(arrayBuilt(arrayBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1]))
+    return boxed[0] === 'error' ? boxed : ok(arrayBuilt(args ? nanvmArrays : arrayBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1]))
 })
 
 /**
@@ -1133,7 +1135,7 @@ const callOf = (lowerValue, scope, lowered, callee, items) => {
             if (ft[0] === 'error') { return ft }
             const c = calling(t, f, ft[1])
             if (c[0] === 'error') { return c }
-            const args = spreadArray(lowerValue, t, items, 'an argument of a call')
+            const args = spreadArray(lowerValue, t, items, 'an argument of a call', true)
             return args[0] === 'error' ? args : ok(c[1](args[1]))
         })
     }

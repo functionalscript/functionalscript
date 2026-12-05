@@ -1,0 +1,56 @@
+/**
+ * The proofs of `containers: true` ([containers.md](../../../doc/sasha-gil/ir/containers.md)):
+ * a program builds its own arrays in the IR heap through Any's module that
+ * holds them. They stand apart from
+ * [`program.proof.f.js`](./program.proof.f.js), which is near the size
+ * that a file of the website may have.
+ *
+ * @module
+ */
+
+import { assert, assertOk } from '../../asserts/module.f.js'
+import { any } from '../l0/module.f.js'
+import { signature } from '../module.f.js'
+import { print } from '../print/module.f.js'
+import { lower } from './module.f.js'
+import { programRuntime } from './stand_in.f.js'
+import { runtime, sourceOf } from './testlib.f.js'
+
+/** What the lowering makes of a module's text over the runtime `r`, with the signatures `signatures`. @type {(signatures: Parameters<typeof lower>[0], text: string, r: Parameters<typeof lower>[1]) => ReturnType<ReturnType<typeof lower>>} */
+const over = (signatures, text, r) => {
+    const { fast, imports } = assertOk(sourceOf(text))
+    return lower(signatures, r)(fast, imports)
+}
+
+export const proof = {
+    // `containers: true` builds a program's own arrays in the IR heap through Any's module that holds them, and its
+    // reads of an array take one of either heap; without the flag, Containers builds them as before.
+    containers: () => {
+        const text = 'export const f = v => [v, ...v][0]'
+        /** The names of the functions of the program `text` over the runtime `r`. @type {(r: Parameters<typeof lower>[1]) => readonly string[]} */
+        const names = r => assertOk(over({}, text, r)).functions.map(([k]) => k)
+        /** Whether `f`'s body, which the crossing moves aside, calls `module.name`. @type {(r: Parameters<typeof lower>[1], module: string, name: string) => boolean} */
+        const calls = (r, module, name) => {
+            const m = assertOk(over({}, text, r))
+            const f = m.functions.find(([k]) => k === 'cross.body.f')
+            return f !== undefined && print({ imports: [], functions: [f], exports: [] }).includes(`${module}.${name}(`)
+        }
+        const on = { ...programRuntime, containers: true }
+        assert(names(on).includes('any.array_begin'))
+        assert(names(on).includes('any.array_append'))
+        assert(names(on).includes('any.release_slots'))
+        assert(!calls(on, 'Containers', 'begin_array'))
+        assert(!names(programRuntime).includes('any.array_begin'))
+        assert(calls(programRuntime, 'Containers', 'begin_array'))
+        assert(assertOk(over({}, text, on)).imports.every(([k]) => k !== 'Arrays'))
+        // the debug build's Any that holds arrays checks each IR block's type
+        assert(names({ ...on, debug: true }).includes('heap.type_of'))
+        // a call's arguments, which Functions.call takes, stay NaNVM's
+        const spreadCall = assertOk(over({}, 'export const f = (g, a) => g(...a, 2)', on))
+        const body = spreadCall.functions.find(([k]) => k === 'cross.body.f' || k === 'f')
+        assert(body !== undefined && print({ imports: [], functions: [body], exports: [] }).includes('Containers.begin_array('))
+        // a module that is no program builds no IR arrays, whatever the flag
+        const plain = assertOk(over({ f: signature([['v', any]], any) }, 'export const f = v => [v]', { ...runtime, containers: true }))
+        assert(print(plain).includes('Containers.begin_array('))
+    },
+}
