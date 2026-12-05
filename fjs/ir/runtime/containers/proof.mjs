@@ -152,6 +152,14 @@ const steps = (heapModule, arrayModule) => {
         assert(fails(() => a.item(g, 10)))
         a.forget(g)
     })
+    // a number whose bits carry an array's nibble, 11, or an object's, 12, is no reference: its drop drops nothing
+    clean(() => {
+        assertEq(num(3.375) >> 48n & 0xFn, 11n)
+        assertEq(num(3.5) >> 48n & 0xFn, 12n)
+        const n = arrayOf(2, [num(3.375), num(3.5)])
+        assertEq(a.item(n, 0), num(3.375))
+        a.forget(n)
+    })
     // a long string held twice, read back, and outliving its array
     clean(() => {
         const s = long()
