@@ -2165,7 +2165,8 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     if (l1 === null) { return ok(literals(m)) }
     // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then each constant that may hold a long IR string rooted at init (H4e), then Any's withHeap so scalar ops and IR-heap strings are local, then String's heap path (length/unit/concat/substring), then the Heap (paged, or the arenas under `paged: false`; the debug variant under debug / checkedKind), then each crossing into NaNVM wrapped (wrappers hinted always so the next step inlines them), then the calls that a hint asks for inlined
     // `debug` links every debug variant; `checkedKind` is the Any part's name and also
-    // selects the counted arena, since checkedWithHeap asks Heap.type_of.
+    // selects the debug heap (checkedPaged, or the counted arena under `paged: false`),
+    // since checkedWithHeap asks Heap.type_of.
     const checkedKind = runtime !== null && (runtime.debug === true || runtime.checkedKind === true)
     const heap = runtime !== null && runtime.paged === false ? (checkedKind ? countedHeap : releaseHeap) : (checkedKind ? checkedPaged : paged)
     const linked = okThen(inlineHinted)(okThen(linkCrossing)(okThen(linkHeap(heap))(okThen(linkString(stringWithHeap))(okThen(linkAny(checkedKind ? checkedWithHeap : anyWithHeap))(okThen(rootConstants)(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))

@@ -2539,7 +2539,7 @@ export const proof = {
     },
     // A program reads a reference's kind from its bits; `checkedKind` / `debug`
     // link checkedWithHeap (kind_ref for NaNVM refs, type_of for IR-heap refs)
-    // and the counted arena.
+    // and the debug heap: checkedPaged, or the counted arena under `paged: false`.
     checkedKind: () => {
         /** @type {(r: Parameters<typeof lower>[1]) => string} */
         const kindOf = r => {

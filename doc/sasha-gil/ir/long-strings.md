@@ -63,8 +63,9 @@ string wherever it crosses ([crossing.md](./crossing.md)).
   references to the Heap's `dup`, `drop` and `free`, and every other
   reference to `Ref` as before
   ([any/module.f.js](../../../fjs/ir/runtime/any/module.f.js)). Either
-  flag selects the checked Any + counted arena path in
-  `from_fast/module.f.js`.
+  flag selects the checked Any and the debug heap in
+  `from_fast/module.f.js`: `checkedPaged`, or the counted arena under
+  `paged: false`.
 - **The heap is linked by default**: since H4e the release paged heap
   `paged`, or `checkedPaged` under `debug` **or** `checkedKind` (either
   flag → `checkedWithHeap` + the debug heap); `paged: false` links the

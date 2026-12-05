@@ -1881,7 +1881,7 @@ export const proof = {
         const text = print({ ...m, imports: [] })
         assert(text.includes('fn sum3(p0: any, p1: any, p2: any) -> any ='))
         assert(text.includes('any.kind(') && !text.includes('Any.kind('))
-        // debug / counted arena links type_of.
+        // debug links the debug heap (checkedPaged), which answers type_of.
         assert(fromPrograms(true).functions.find(([k]) => k === 'heap.type_of') !== undefined)
     },
     // Each program answers what JavaScript answers on the values of the
@@ -1900,7 +1900,7 @@ export const proof = {
             bits: edges.flatMap(a => edges.map(b => [{ any: a }, { any: b }])),
         })
     },
-    // The same programs on the counted arena (`debug: true`).
+    // The same programs on the debug paged heap (`debug: true`).
     programsRunDebug: () => runPrograms(fromPrograms(true), programs, ['allBelow', 'apply', 'below', 'bits', 'called', 'countDown', 'first', 'method', 'mixed', 'pair', 'sum3', 'twice']),
     // The records pass: the objects that a program only reads back by keys
     // that they have are split, so no function that reads one back builds
