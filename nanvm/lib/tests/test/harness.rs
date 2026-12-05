@@ -1,9 +1,10 @@
 //! Hand-written support for the generated operator tests.
 //!
-//! A file of `gen.corpus/` is one program: where its cases reach the
-//! runtime it builds its own, pruned to what they use, and one set of
-//! literal statics serves the runtime and every case, as in a compiled
-//! module. An expected value is built apart from the program, its strings
+//! A file of `gen.corpus/` is one program in the native form: it names its
+//! VM `A`, which `gen.corpus/mod.rs` fixes where it includes the file.
+//! Where its cases reach the runtime it builds its own, pruned to what
+//! they use, and one set of literal statics serves the runtime and every
+//! case, as in a compiled module. An expected value is built apart from the program, its strings
 //! and bigints as copies. A file imports the `nanvm_lib` names it spells;
 //! every assertion, and the one value constructor no literal spells, lives
 //! here, so the printer in `fjs/nanvm/rust/module.f.js` only has to name

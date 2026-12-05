@@ -68,7 +68,7 @@ Each a pull request, in this order:
       operand of an operator or the receiver of a method: `{ static VALUE:
       …; … } + x` is no expression at the head of a statement.
 - [x] The harness fixtures and their expectations in the native form.
-- [ ] The operator corpus in the native form.
+- [x] The operator corpus in the native form.
 - [ ] The remaining generic outputs: `nanvm/harness/gen.fast`,
       `gen.values`, and the whole runtime the library's tests read.
 - [ ] `fjs compile` writes the native form for every `.rs` output; the
