@@ -400,7 +400,7 @@ export const proof = {
         const [state, code] = virtualAt(root)(carrying(nodeProgramOptions(['input.f.js', 'output.rs'])))
         assertEq(exitCode(code), 0, state.stderr)
         const rust = readOutput(state.root, 'output.rs')
-        assert(rust.includes('pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {\n') && rust.includes('    let runtime: Any<A> = runtime?;\n') && rust.includes('"function is() { [native code] }"'))
+        assert(rust.includes('pub fn module() -> Result<Any<A>, Any<A>> {\n') && rust.includes('    let runtime: Any<A> = runtime?;\n') && rust.includes('"function is() { [native code] }"'))
         assert(!rust.includes('Math.fround'))
         const [, marked] = virtualAt(root)(_compileMarked(embeddedRuntime, false, runtimeGraph)('input.f.js', 'output.rs'))
         assertEq(toText(assertOk(assertOk(marked))), rust)
@@ -460,9 +460,7 @@ export const proof = {
             assertEq(compileSource(source)('output.f.js'), 'export const a=5;export const z=5;export default 7;')
             const rust = compileSource(source)('output.rs')
             assert(rust.includes([staticString(0, 'a'), staticString(1, 'default'), staticString(2, 'z')].join('\n')))
-            assert(rust.includes('(String::from_static(&LITERAL_0), f64_any(0x4014000000000000))'))
-            assert(rust.includes('(String::from_static(&LITERAL_2), f64_any(0x4014000000000000))'))
-            assert(rust.includes('(String::from_static(&LITERAL_1), f64_any(0x401c000000000000))'))
+            assert(rust.includes('StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x4014000000000000))), (&LITERAL_1, StaticAny::Number(f64::from_bits(0x401c000000000000))), (&LITERAL_2, StaticAny::Number(f64::from_bits(0x4014000000000000)))])'))
         },
     },
     moduleBoundary: {
