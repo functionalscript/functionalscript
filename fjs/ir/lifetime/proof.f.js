@@ -6,12 +6,12 @@
  * @import { Fn, Interface, Module, Param, Sealed, Term, Type } from '../types.ts'
  */
 
-import { assertEq, assertError, assertOk } from '../../asserts/module.f.js'
+import { assertEq, assertError, assertNotNullish, assertOk } from '../../asserts/module.f.js'
 import { check } from '../check/module.f.js'
-import { any, builder, l0 } from '../l0/module.f.js'
+import { any, builder, l0, memory } from '../l0/module.f.js'
 import {
     add, block, bool, br, call, call_ref, code, codeOf, constant, countsBits, f64, field, float, fn, get, hint, if_, int, let_, lit, loop, lt, make, match, n, never, next, only, or,
-    own, return_, seal as sealOf, sealed, signature, throw_, trap, true_, trunc_sat, u, unit, variant,
+    own, release, return_, seal as sealOf, sealed, signature, slot, throw_, trap, true_, trunc_sat, u, unit, variant,
 } from '../module.f.js'
 import { print } from '../print/module.f.js'
 import { counting, sealing } from '../testlib.f.js'
@@ -133,6 +133,26 @@ export const proof = {
     hint: () => {
         const m = assertOk(lifetime({ imports: [], functions: [['f', hint({ inline: 'never' }, fn([['x', f64]], f64, x => x))], ['g', fn([['x', f64]], f64, x => x)]], exports: ['f', 'g'] }))
         assertEq(m.functions.map(([k, f]) => `${k}:${f.inline}`).join(' '), 'f:never g:undefined')
+    },
+    // A slot function's mark stays, and its store takes the value that it releases over: an owned `v` moves into the
+    // word, and a borrowed one is copied there, so the caller keeps its own.
+    slot: () => {
+        const cell = sealed('C', 'cell')
+        /** `counting`, importing L0's Memory, with one more function, `f`, a slot function that stores `v`. @type {(v: Param) => Module} */
+        const storing = v => ({
+            ...counting,
+            imports: [memory],
+            functions: [...counting.functions, ['f', slot('store', fn([['a', u(32)], v], unit, (a, x) => call('Memory', 'store64', [a, release(x)])))]],
+        })
+        /** `f` after the pass: its mark and its body. @type {(m: Module) => string} */
+        const after = m => {
+            const r = assertOk(lifetime(m))
+            assertOk(check(r))
+            const f = assertNotNullish(r.functions.at(-1))[1]
+            return `${f.slot} ${print({ imports: [], functions: [['f', f]], exports: [] })}`
+        }
+        assertEq(after(storing(own('v', cell))), 'store fn f(a: u(32), own v: cell) -> unit =\n    Memory.store64(a, release(v))\n')
+        assertEq(after(storing(['v', cell])), 'store fn f(a: u(32), v: cell) -> unit =\n    Memory.store64(a, release(seal(cell, dup(unseal(v)))))\n')
     },
     // What the pass writes, which the checker takes.
     accept: {
