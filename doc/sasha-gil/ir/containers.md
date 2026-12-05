@@ -16,7 +16,7 @@ after review, on the same day). The task list is [heap-containers.md](../../../f
 | 4 | An IR array that crosses into NaNVM | A: the crossing copies it, as it copies a long string, and keeps the copy so `===` still holds | the same rule as [long-strings.md, choice 1](./long-strings.md#1-whether-nanvm-holds-references-into-the-ir-heap); no Rust change |
 | 5 | Ownership at an element slot | A: typed slot functions on the Containers module, with a checker allowlist | the same pattern as `String.root` in [h4.md](./h4.md#ownership-safe-transfer-required) |
 | 6 | Capacity and growth | A: `n` is a hint; grow by doubling | `push_all` adds an unknown number of items to a builder |
-| 7 | An array's block | A: the array's block grows behind a small builder record, and `seal` keeps it | `seal` copies nothing, and an item read touches one block |
+| 7 | An array's block | A: one block, which the builder grows and `seal` keeps; the builder is an owned `any` of that block, threaded through `push` (revised 2026-12-05) | `seal` copies nothing, an item read touches one block, and no record is allocated per array |
 | 8 | When the default switches | A: arrays and objects behind one opt-in flag, which flips once both are in | an array inside a NaNVM object would otherwise be copied |
 | 9 | NaNVM handles that the IR heap holds after a caught throw | A: the kept copy is parked in the root table, and the recount leaves NaNVM elements alone | never touches a freed handle, with no Rust change |
 
@@ -144,19 +144,30 @@ keeps.
 | `+8` | the root-table handle that parks the NaNVM copy after the first crossing, or 0 (choices 4 and 9) |
 | `+16` | the slots, one 64-bit box each |
 
-**The builder is a record of its own.** `push` and `push_all` give back
-the very builder they own (their signatures in
+**The builder is an owned `any`, threaded** (revised 2026-12-05, the
+owner's choice A on a card). The first draft made the builder a record of
+its own, because L0's `push` and `push_all` give back the very builder
+they own (their signatures in
 [l0/module.f.js](../../../fjs/ir/l0/module.f.js) answer the parameter
-`b`), so the builder's handle cannot change when the array grows. The
-builder's `i32` handle is therefore the address of a small record that
-holds the address of the array's block. Growth moves the slots to a
-larger block and writes its address into the record. `seal`, which
-answers a new value, frees the record and answers a nibble-11 box of the
-array's block, so the sealed array is one block, and reading an item
-touches only that block. Only `length` slots are initialized, so
-`release_slots` visits exactly the slots that the builder owns. An
-abandoned builder drops its array's block the same way, then frees the
-record.
+`b`). A record would need a module that defines two types, Any and
+`Containers.builder`, which the checker cannot express, and it costs one
+more block and one indirection per push. The lowering already uses each
+`push`'s result, so the IR's container functions take and answer an owned
+`any` instead, through an interface of their own whose `push` names no
+`returns`:
+
+- `begin_array(n)` answers a nibble-11 box of a new block of capacity
+  `n` and length 0.
+- `push(own b, own v)` answers `b` where the block has room, and a box of
+  a larger block where it grows: growth moves the slots, which moves
+  their owners, and frees the old block.
+- `seal(own b)` answers `b` itself: the builder already is the array's
+  box, so `seal` copies nothing and the sealed array is one block.
+
+The functions live in the module that defines Any, as String's heap
+functions do, so they may `unseal`. Only `length` slots are initialized,
+so `release_slots` visits exactly the slots that the builder owns, and
+an abandoned builder is dropped as an array is.
 
 ## 8. When the default switches
 
