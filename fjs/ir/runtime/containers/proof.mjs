@@ -93,7 +93,10 @@ const load = heapModule => {
     const length = /** @type {(x: bigint) => number} */ (s.length)
     const live = /** @type {(() => number) | undefined} */ (heap.live)
     h.keep()
-    return { a, concat, length, live, memory: /** @type {WebAssembly.Memory} */ (memory) }
+    /** The root table's and the call brackets' functions of the heap. @type {(name: string) => (...args: readonly bigint[]) => bigint} */
+    const of = name => /** @type {(...args: readonly bigint[]) => bigint} */ (heap[name])
+    const brackets = { root: of('root'), unroot: of('unroot'), enter: of('enter'), leave: of('leave'), note_throw: of('note_throw'), recover: of('recover') }
+    return { a, concat, length, live, brackets, memory: /** @type {WebAssembly.Memory} */ (memory) }
 }
 
 /**
@@ -104,7 +107,7 @@ const load = heapModule => {
  * @type {(heapModule: WebAssembly.Module) => void}
  */
 const steps = heapModule => {
-    const { a, concat, length, live, memory } = load(heapModule)
+    const { a, concat, length, live, brackets, memory } = load(heapModule)
     /** `step`, and then as many blocks live as before it. @type {(step: () => void) => void} */
     const clean = step => {
         const before = live?.()
@@ -183,6 +186,26 @@ const steps = heapModule => {
         assertEq(length(z), 7)
         a.forget(z)
         a.forget(both)
+    })
+    // a caught throw: the recount, which the outer `leave` runs after a nested `recover` (the host's own call is
+    // the outer one), counts each item of the IR heap that an array holds, so it frees the arrays that the abandoned
+    // call made and what only they held, and keeps a string that a rooted array holds
+    clean(() => {
+        const s = long()
+        const kept = arrayOf(2, [s, num(1)])
+        const handle = brackets.root(kept)
+        brackets.enter()
+        const t = long()
+        const abandoned = arrayOf(1, [a.keep(s), t, arrayOf(1, [long(), a.keep(t)])])
+        assertEq(a.length(abandoned), 3)
+        brackets.note_throw()
+        brackets.recover()
+        brackets.leave()
+        brackets.enter()
+        const x = a.item(kept, 0)
+        assertEq(length(x), 7)
+        a.forget(x)
+        a.forget(brackets.unroot(handle))
     })
     // a forged header is a misuse: a length past the capacity
     clean(() => {
