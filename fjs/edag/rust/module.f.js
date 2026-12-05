@@ -136,7 +136,7 @@ export const scopeTagged = scopeWith(taggedPrinter)
 const plainScope = scopeWith(plainPrinter)
 
 /** A corpus scope over its supplied names, through the same prepared serializer. @type {(shared: readonly (readonly [Exp, string])[], runtime?: string | null) => (root: Exp) => Result<readonly string[], readonly unknown[]>} */
-export const statementsOf = (shared, runtime = null) => root => mapOk((/** @type {Scope} */ { lines }) => lines)(plainScope(root, undefined, runtime, false, shared))
+export const statementsOf = (shared, runtime = null) => root => mapOk((/** @type {Scope} */ { statics, lines }) => [...statics, ...lines])(plainScope(root, undefined, runtime, false, shared))
 
 /** A corpus-supplied name uses the target's ordinary prepared binding spelling. @type {(shared: readonly (readonly [Exp, string])[], name: string, runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>} */
 export const bindingLine = (shared, name, runtime = null) => root => okThen(({ block, external, options }) =>

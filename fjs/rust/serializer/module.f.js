@@ -6,8 +6,8 @@
  * @module
  * @import { Block, Function as PreparedFunction, Memo, Statement, Value, While } from '../../js/ast/prepare/types.ts'
  * @import { BindingId, FunctionTarget, LoopTarget, Entry, Item, Key, Step, Operator } from '../../js/ast/types.ts'
- * @import { Printed, Printer, Use, Uses } from './types.ts'
- * @import { _Context, _Tokens, _Descriptor, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Frame, _Literals, _Names, _Output, _Task } from './private.ts'
+ * @import { Literals, Printed, Printer, Use, Uses } from './types.ts'
+ * @import { _Context, _Tokens, _Descriptor, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Frame, _Names, _Output, _Task } from './private.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { Stack } from '../../types/stack_walk/types.ts'
@@ -289,7 +289,7 @@ const bigintExpr = (s, v) => {
 const numberExpr = (s, v) => cat([unstable('f64_any'), `(${s.tokens.number(f64Bits(v))})`])
 
 /** @type {(s: _Context, v: string | bigint) => number | undefined} */
-const literalId = (s, v) => mapGet(/** @type {_Literals} */ (s.literals), v)
+const literalId = (s, v) => mapGet(/** @type {Literals} */ (s.literals), v)
 
 /**
  * A string or bigint literal loaded from its descriptor, `LITERAL_n`: a
@@ -1197,8 +1197,8 @@ const namesOf = root => {
     let bindings = null
     /** @type {List<readonly LoopTarget[]>} */
     let loops = null
-    /** @type {PersistentMap<string | bigint, number>} */
-    let literals = empty
+    /** @type {Literals} */
+    let literals = root.context.known ?? empty
     /** @type {PersistentMap<PreparedFunction, _StaticBindings>} */
     let staticFunctions = empty
     /** @type {_StaticBindings} */
@@ -1333,7 +1333,8 @@ const moduleOwnership = root => {
 const renderScope = tokens => (b, options, external = [], native = false) => {
     const task = blockTask({ ...options, tokens, native, moduleInit: native, bindings: external.map(e => [e.binding, [e.text, e.uses ?? []]]) }, b, true)
     const ids = namesOf(task)
-    const declarations = mapEntries(ids.literals).map(([value, id]) => {
+    const known = size(options.known ?? empty)
+    const declarations = mapEntries(ids.literals).filter(([, id]) => id >= known).map(([value, id]) => {
         const prefix = `${tokens.keyword('static')} LITERAL_${id}: `
         const pooled = /** @type {const} */ ('.in_pool(&LITERAL_POOL);')
         if (typeof value === 'string') {
@@ -1344,12 +1345,15 @@ const renderScope = tokens => (b, options, external = [], native = false) => {
         return cat([prefix, vm('PooledBigInt'), ' = ', vm('StaticBigInt'), ` { sign: nanvm_lib::sign::Sign::${value < 0n ? 'Negative' : 'Positive'}, words: ${slice(tokens, u64WordItems(value))} }`, pooled])
     })
     // A nonzero-sized static has its own address, even in another copy of this module.
-    const pool = declarations.length === 0 ? [] : [`${tokens.keyword('static')} LITERAL_POOL: u8 = ${tokens.number('0')};`]
+    // The scope that declares the first literal of a function declares its pool.
+    const pool = known !== 0 || declarations.length === 0 ? [] : [`${tokens.keyword('static')} LITERAL_POOL: u8 = ${tokens.number('0')};`]
     const rendered = /** @type {Result<Printed<readonly string[]>, readonly unknown[]>} */ (
         spellingWalk({ ...task, context: { ...task.context, names: ids, literals: ids.literals, ownership: native ? moduleOwnership(task) : undefined } }))
     return mapOk((/** @type {Printed<readonly string[]>} */ [parts, uses]) => ({
-        lines: [...pool, ...declarations.map(([text]) => text), ...parts.flatMap(p => p.split('\n'))],
+        statics: [...pool, ...declarations.map(([text]) => text)],
+        lines: parts.flatMap(p => p.split('\n')),
         uses: names([...uses, ...declarations.flatMap(([, imports]) => imports)]),
+        literals: ids.literals,
     }))(rendered)
 }
 

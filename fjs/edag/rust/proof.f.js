@@ -13,8 +13,8 @@
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { ok, unwrap } from '../../types/result/module.f.js'
-import { bindingLine, expExpr, expExprTagged, holdsFunction, needsRuntime, readsArgs, scopeTagged, scopeWith, statementsOf } from './module.f.js'
+import { mapOk, ok, unwrap } from '../../types/result/module.f.js'
+import { bindingLine, expExpr, expExprTagged, holdsFunction, needsRuntime, readsArgs, scopeTagged as scopePartsTagged, scopeWith, statementsOf } from './module.f.js'
 import { plainPrinter } from '../../rust/serializer/module.f.js'
 import { fromTagged, untagged } from '../../text/marked/module.f.js'
 import { unmarkedWords } from './unmarked/module.f.js'
@@ -23,7 +23,15 @@ import { toJson } from '../../media/json/module.f.js'
 /** A fragment with no externally supplied bindings and no runtime. */
 const nodeExpr = expExpr([])
 
-const plainScope = scopeWith(plainPrinter)
+/**
+ * A scope as one run of lines, its statics first, as a function holds them.
+ *
+ * @type {(scope: ReturnType<typeof scopeWith>) => ReturnType<typeof scopeWith>}
+ */
+const whole = scope => (...args) => mapOk((/** @type {Scope} */ s) => ({ ...s, lines: [...s.statics, ...s.lines] }))(scope(...args))
+
+const plainScope = whole(scopeWith(plainPrinter))
+const scopeTagged = whole(scopePartsTagged)
 
 /** Plain Rust for a graph scope. @type {(root: Exp, runtime?: string | null) => Result<Scope, readonly unknown[]>} */
 const scope = (root, runtime = null) => plainScope(root, undefined, runtime)
