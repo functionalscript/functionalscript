@@ -1,19 +1,23 @@
 //! Hand-written support for the generated operator tests.
 //!
-//! A file of `gen.corpus/` is one program: where its cases reach the
-//! runtime it builds its own, pruned to what they use, and one set of
-//! literal statics serves the runtime and every case, as in a compiled
-//! module. An expected value is built apart from the program, its strings
-//! and bigints as copies. A file imports the `nanvm_lib` names it spells;
+//! A file of `gen.corpus/` is one program in the native form: it names its
+//! VM `A`, which `gen.corpus/mod.rs` fixes where it includes the file.
+//! Where its cases reach the runtime it builds its own, pruned to what
+//! they use, and one set of literal statics serves the runtime and every
+//! case, as in a compiled module. An expected value is built apart from
+//! the program, its strings and bigints as copies. A file imports the `nanvm_lib` names it spells;
 //! every assertion, and the one value constructor no literal spells, lives
 //! here, so the printer in `fjs/nanvm/rust/module.f.js` only has to name
 //! them. The re-exports at the top are what a generated file's
 //! `use crate::harness::*;` pulls in beside them: the names the file's
 //! own frame spells, whichever cases it holds.
 
-pub use nanvm_lib::vm::{Any, IStaticFunction, IVm, Nullish, ToAny, ToArray};
+pub use nanvm_lib::vm::{Any, IVm, Nullish, ToAny, ToArray};
 
-use nanvm_lib::{common::sized_index::SizedIndex, vm::Unpacked};
+use nanvm_lib::{
+    common::sized_index::SizedIndex,
+    vm::{IStaticFunction, Unpacked},
+};
 
 /// An `Any` holding the corpus's `() => undefined`, with the text the
 /// compiler renders for it: an operator that converts a function reads its
