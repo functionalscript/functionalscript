@@ -48,7 +48,7 @@ export const proof = {
                 const text = toText(runs)
                 assert(runs.some(([, kind]) => kind === 'keyword'))
                 assertEq(text.includes(' + '), graph)
-                assertEq(text.includes('pub fn module<A: IVm>'), path === 'output.rs')
+                assert(text.includes('pub fn module() -> Result<Any<A>, Any<A>>'))
                 const [written, result] = run(file)
                 assertOk(result)
                 assertStructurallySame(entry(written.root, path), [utf8(text)])
@@ -65,7 +65,7 @@ export const proof = {
         // the access is read, as the data output reads it
         assertEq(compileSource('const a = { b: 1 }; export default a.b;')('output.js'), 'export default 1;')
         const rust = compileSource('const a = { b: 1 }; export default a.b;')('output.rs')
-        assert(rust.includes('f64_any(0x3ff0000000000000)'), rust)
+        assert(rust.includes('StaticAny::Number(f64::from_bits(0x3ff0000000000000))'), rust)
         assert(!rust.includes('Any::dot'), rust)
         // the same program from its graph keeps the access
         assertEq(graphSource('const a = { b: 1 }; export default a.b;')('output.js'), 'export default {"b":1}.b;')

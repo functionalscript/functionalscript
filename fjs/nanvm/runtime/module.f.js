@@ -83,7 +83,7 @@ export const linked = () => resultStep(resolve(source), result => {
  * @type {() => Effect<_CompileOp, void, IoChannel>}
  */
 export const generate = () => step(linked(), value => {
-    const [tag, rust] = generateRuntime(value, true, true)
+    const [tag, rust] = generateRuntime(value, true)
     if (tag === 'error') { return pureError(ioError({ message: `${rustPath}: ${rust}` })) }
     return writeFiles([
         [rustPath, `${rust}\n${numericalNotice}`],

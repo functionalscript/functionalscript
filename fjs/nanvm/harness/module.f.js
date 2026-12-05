@@ -210,7 +210,7 @@ export const generateExpected = () => {
     const runtimeReady = historyStep(directoryReady, () => loadRuntime())
     const linked = historyStep(runtimeReady, () => linkedRuntime())
     const written = historyStep(linked, (graph, runtime, _, names) =>
-        forEachStep(pureOk(names), writeExpectation(runtime, root => toRustOver(graph)(root, true))))
+        forEachStep(pureOk(names), writeExpectation(runtime, toRustOver(graph))))
     return step(written, ([, , , , names]) => {
         const text = expectedText(names.map(rustName))
         return text[0] === 'ok'

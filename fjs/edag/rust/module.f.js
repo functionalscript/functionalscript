@@ -19,7 +19,7 @@ import { identityAnalysis, checked } from '../analysis/module.f.js'
 import { fromAnalysis } from '../to_fast/module.f.js'
 import { prepare } from '../../js/ast/prepare/module.f.js'
 import { functionStringify } from '../../js/ast/serializer/module.f.js'
-import { isFunctionNode, isIntrinsic, isStatic } from '../module.f.js'
+import { isIntrinsic, isStatic } from '../module.f.js'
 import { operandsOf, visit, withBodies } from '../sharing/module.f.js'
 import { error, mapOk, ok, okThen } from '../../types/result/module.f.js'
 import { plainPrinter, taggedPrinter } from '../../rust/serializer/module.f.js'
@@ -186,10 +186,10 @@ export const expExprTagged = expressionWith(taggedPrinter)
 export const expExpr = expressionWith(plainPrinter)
 
 /** A graph scope through the common conversion and preparation passes, with any root-scope values the caller has already bound.
- * @type {(printer: Printer) => (root: Exp, text?: (e: ExpOp) => string | undefined, runtime?: string | null, native?: boolean, shared?: readonly (readonly [Exp, string])[], known?: Literals) => Result<Scope, readonly unknown[]>}
+ * @type {(printer: Printer) => (root: Exp, text?: (e: ExpOp) => string | undefined, runtime?: string | null, shared?: readonly (readonly [Exp, string])[], known?: Literals) => Result<Scope, readonly unknown[]>}
  */
-export const scopeWith = ({ mark, scope }) => (root, text = undefined, runtime = null, native = false, shared = [], known = undefined) => okThen(({ block, external, options }) =>
-    scope(block, options, external, native))(converted(mark, root, shared, text, runtime, known))
+export const scopeWith = ({ mark, scope }) => (root, text = undefined, runtime = null, shared = [], known = undefined) => okThen(({ block, external, options }) =>
+    scope(block, options, external))(converted(mark, root, shared, text, runtime, known))
 
 /** A graph scope with its token kinds. @type {ReturnType<typeof scopeWith>} */
 export const scopeTagged = scopeWith(taggedPrinter)
@@ -207,5 +207,3 @@ const reads = tag => root => visit(operandsOf)(root).some(([node]) => node insta
 /** Whether a fragment reads invocation inputs. @type {(root: Exp) => boolean} */
 export const readsArgs = root => reads('args')(root) || reads('arg')(root) || reads('rest')(root)
 
-/** The public Rust VM capability required by a graph. @type {(root: Exp) => boolean} */
-export const holdsFunction = root => visit(withBodies)(root).some(([node]) => isFunctionNode(node))
