@@ -48,17 +48,27 @@ pub mod name {
 What is given up: one compiled function generic over several VMs in one
 binary. `Naive` is the only VM a generated program runs on today.
 
+This decides the question
+[static constants](../../../nanvm/lib/todo/static-constants.md) left open
+under **Functions**, which of three ways a static reaches a function's
+code: it is "one VM for the generated code", the VM being the one the
+includer names.
+
 A value built outside a scope stays built by calls: an expected value of
 the operator corpus has no scope to declare a static in, and an array or
 object that is not constant is built at run time in either form.
 
+Decided by the owner: the generated files are renamed to `.rs` in the last
+step, and `fjs compile` stops reading a `.native.rs` suffix, which then
+means nothing.
+
 Open, for the owner:
 
-- Whether `fjs compile` keeps accepting the `.native.rs` suffix once every
-  `.rs` output is native, or the generated files are renamed to `.rs` in
-  the last step. Proposed: renamed, the suffix then meaning nothing.
 - Whether the operator corpus keeps a way to run on a second VM. It would
   be a second inclusion of each file; nothing needs it today.
+  [A should-panic set](../../nanvm/todo/should-panic-per-vm.md) plans the
+  same shape for its own reason, the corpus generated once per VM, and
+  waits on a second VM too.
 
 ### Tasks
 
@@ -72,9 +82,12 @@ Each a pull request, in this order:
 - [ ] The remaining generic outputs: `nanvm/harness/gen.fast`,
       `gen.values`, and the whole runtime the library's tests read.
 - [ ] `fjs compile` writes the native form for every `.rs` output; the
-      flag and the generic branches of the writer are deleted.
+      flag and the generic branches of the writer are deleted, and every
+      generated `*.native.rs` is renamed to `*.rs`.
 
 ### Related
 
 - [static constants](../../../nanvm/lib/todo/static-constants.md) — the
   descriptors the native form declares.
+- [a should-panic set](../../nanvm/todo/should-panic-per-vm.md) — the
+  corpus once per VM, the second open question above.

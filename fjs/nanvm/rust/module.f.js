@@ -64,7 +64,7 @@ import { generatedHeader, indent } from '../../media/rust/item/module.f.js'
 import { bindingPrinted, needsRuntime, printedExpWith, runtimeUsesOf, scopeWith } from '../../edag/rust/module.f.js'
 import { braced, plainPrinter, usesOf } from '../../rust/serializer/module.f.js'
 import { empty as noLiterals } from '../../types/map/module.f.js'
-import { includedModule, names } from '../../compiler/rust/module.f.js'
+import { bothUses, includedModule } from '../../compiler/rust/module.f.js'
 import { bundleOf } from '../../compiler/rust/runtime/module.f.js'
 import { entry, hasEntry } from '../../types/object/entry/module.f.js'
 
@@ -235,9 +235,6 @@ const header = [
     generatedHeader('`npm run gen` from `fjs/nanvm/module.f.js`', 'change the shared test data and regenerate'),
     '',
 ]
-
-/** The names of both, each once. @type {(a: Uses, b: Uses) => Uses} */
-const bothUses = (a, b) => ({ vm: names(a.vm, b.vm), unstable: names(a.unstable, b.unstable) })
 
 /** @type {Uses} */
 const noUses = { vm: [], unstable: [] }
