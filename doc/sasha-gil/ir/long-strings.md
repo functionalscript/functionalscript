@@ -65,10 +65,11 @@ string wherever it crosses ([crossing.md](./crossing.md)).
   ([any/module.f.js](../../../fjs/ir/runtime/any/module.f.js)). Either
   flag selects the checked Any + counted arena path in
   `from_fast/module.f.js`.
-- **The heap is linked by default**: release arena `module`, or `counted`
-  under `debug` **or** `checkedKind` (either flag → `checkedWithHeap` +
-  `countedHeap`), behind one interface in `fjs/ir/runtime/heap` (H2c and
-  H2d, #4151 and #4155). from_fast passes the heap Any and String into
+- **The heap is linked by default**: since H4e the release paged heap
+  `paged`, or `checkedPaged` under `debug` **or** `checkedKind` (either
+  flag → `checkedWithHeap` + the debug heap); `paged: false` links the
+  arenas instead, release `module` or `counted` (H2c and H2d, #4151 and
+  #4155), all behind one interface in `fjs/ir/runtime/heap`. from_fast passes the heap Any and String into
   `linkAny` / `linkString`, then `linkHeap` merges the selected arena
   ([crossing.md](./crossing.md)).
 - **A value crosses into NaNVM in three places**, wrapped by
