@@ -22,6 +22,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
+#[allow(unused_variables)]
 pub fn module() -> Result<Any<A>, Any<A>> {
     let array_map_body: Any<A> = nanvm_lib::vm::unstable::array_map_body::<A>();
     let array_reduce_body: Any<A> = nanvm_lib::vm::unstable::array_reduce_body::<A>();

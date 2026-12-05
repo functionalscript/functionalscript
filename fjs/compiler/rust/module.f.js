@@ -155,6 +155,8 @@ export const itemWith = printer => {
                         // Preparation preserves the condition even when both results agree.
                         // Folding those arms here would introduce a target-specific pass.
                         '#[allow(clippy::if_same_then_else)]',
+                        // A native body reaches a member of its own static object without the runtime.
+                        ...(native && bundle !== undefined ? ['#[allow(unused_variables)]'] : []),
                         `${keyword('pub')} ${keyword('fn')} ${name}${native ? '' : `<A: ${bound}>`}() -> Result<Any<A>, Any<A>> {`,
                         ...supplied.map(([, local, initializer]) => bind(local, initializer)),
                         ...(bundle === undefined ? [] : built(runtime, bundle)),
