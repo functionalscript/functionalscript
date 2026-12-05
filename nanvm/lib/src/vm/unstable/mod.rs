@@ -438,7 +438,7 @@ mod test {
     fn spread_calls() {
         use crate::vm::IVm;
         let identity: Any<Naive> =
-            Naive::static_function(|_, args| Ok(args.to_any()), 0, [].to_array(), None).to_any();
+            Naive::host_function(|_, args| Ok(args.to_any()), 0, [].to_array(), None).to_any();
         assert_eq!(
             elements(spread_call(
                 identity,

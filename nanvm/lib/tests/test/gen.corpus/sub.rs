@@ -18,7 +18,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     check::<A>("nullMinusOne", scope(|| { Nullish::Null.to_any() - f64_any(0x3ff0000000000000) }), f64_any(0xbff0000000000000));
     check::<A>("undefinedMinusOne", scope(|| { Nullish::Undefined.to_any() - f64_any(0x3ff0000000000000) }), f64_any(0x7ff8000000000000));

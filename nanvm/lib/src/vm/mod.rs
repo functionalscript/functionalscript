@@ -38,7 +38,8 @@ pub use crate::vm::{
     bigint::BigInt,
     function::Function,
     internal::{
-        GroupEntry, IComplex, IContainer, IFunction, IObject, IStaticFunction, IVm, StaticCode,
+        GroupEntry, HostCode, IComplex, IContainer, IFunction, IObject, IStaticFunction, IVm,
+        StaticCode,
     },
     iterator_record::IteratorRecord,
     lambda::{OptionLambda, OptionPropertyLambda, PropertyLambda},

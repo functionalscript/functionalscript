@@ -9,7 +9,7 @@ const fn ascii(text: &'static str) -> StaticString {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("actual");
     static LITERAL_1: StaticString = ascii("default");
@@ -17,7 +17,7 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_3: StaticString = ascii("length");
     static LITERAL_4: StaticString = ascii("expected");
     Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), (Any::dot({ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-        let _b58: Any<A> = _args.rest(0).to_any();
+        let _b58: Any<A> = Any::rest(_args, 0).to_any();
         Ok(_b58.clone())
     }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_3).to_any()).end())?)].to_object().to_any()), (String::from_static(&LITERAL_4), f64_any(0x0))].to_object().to_any())
 }

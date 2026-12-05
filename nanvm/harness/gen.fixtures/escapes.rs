@@ -13,7 +13,7 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("\u{0}");

@@ -11,13 +11,13 @@ const fn ascii(text: &'static str) -> StaticString {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("absent");
     static LITERAL_1: StaticString = ascii("add");
     static LITERAL_2: StaticString = ascii("(...$0)=>$0[0]+$0[1]");
     Ok({ static VALUE: StaticObject<A> = { static ITEM_0: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-        let _b218: Any<A> = _args.rest(0).to_any();
+        let _b218: Any<A> = Any::rest(_args, 0).to_any();
         (Any::dot(_b218.clone(), f64_any(0x0)).end())? + (Any::dot(_b218.clone(), f64_any(0x3ff0000000000000)).end())?
     }, length: 0, text: Some(&LITERAL_2) }; StaticObject(&[(&LITERAL_0, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
 }

@@ -11,7 +11,7 @@ const fn ascii(text: &'static str) -> StaticString {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Result<Any<A>, Any<A>> {
     let runtime: Result<Any<A>, Any<A>> = {
@@ -24,14 +24,14 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_3: StaticString = ascii("default");
     static LITERAL_4: StaticString = ascii("(...$1)=>[$0($1[0]),$0($1[0],$1[0]*2,7,8)]");
     let _b9: Any<A> = A::function_with_text(|_self, _args| {
-        let _b514: Any<A> = _args.rest(1).to_any();
-        Ok([_args.argument(0), {
+        let _b514: Any<A> = Any::rest(_args, 1).to_any();
+        Ok([Any::argument(_args, 0), {
             let _b2: Any<A> = (Any::dot(_b514.clone(), f64_any(0x0)).end())?;
             if Any::<A>::to_boolean(&(strict_eq(_b2.clone(), Nullish::Undefined.to_any()))?) { f64_any(0x4024000000000000) } else { _b2.clone() }
         }, (Any::dot((Any::dot(_b514.clone(), String::from_static(&LITERAL_1).to_any()).end_call(&A::frame(_self)[0], || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?, String::from_static(&LITERAL_2).to_any()).end())?].to_array().to_any())
     }, 1, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_0))).to_any();
     Ok([(String::from_static(&LITERAL_3), A::function_with_text(|_self, _args| {
-        let _b1044: Any<A> = _args.rest(0).to_any();
-        Ok([(Any::call(A::frame(_self)[0].clone(), [(Any::dot(_b1044.clone(), f64_any(0x0)).end())?].to_array().to_any()))?, (Any::call(A::frame(_self)[0].clone(), [(Any::dot(_b1044.clone(), f64_any(0x0)).end())?, ((Any::dot(_b1044.clone(), f64_any(0x0)).end())? * f64_any(0x4000000000000000))?, f64_any(0x401c000000000000), f64_any(0x4020000000000000)].to_array().to_any()))?].to_array().to_any())
+        let _b1044: Any<A> = Any::rest(_args, 0).to_any();
+        Ok([(Any::call_slice(A::frame(_self)[0].clone(), &[(Any::dot(_b1044.clone(), f64_any(0x0)).end())?]))?, (Any::call_slice(A::frame(_self)[0].clone(), &[(Any::dot(_b1044.clone(), f64_any(0x0)).end())?, ((Any::dot(_b1044.clone(), f64_any(0x0)).end())? * f64_any(0x4000000000000000))?, f64_any(0x401c000000000000), f64_any(0x4020000000000000)]))?].to_array().to_any())
     }, 0, [_b9.clone(), runtime.clone()].to_array(), Some(String::from_static(&LITERAL_4))).to_any())].to_object().to_any())
 }

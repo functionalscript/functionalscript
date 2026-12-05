@@ -17,7 +17,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("()=>{return {\"command\":\"write\",\"payload\":[\"stdout\",-18412322765356148968355179291658n],\"continuation\":()=>()=>[\"ok\",undefined]};}");

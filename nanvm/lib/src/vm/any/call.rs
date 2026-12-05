@@ -1,6 +1,20 @@
 use crate::vm::{Any, Array, Function, IVm};
 
 impl<A: IVm> Any<A> {
+    /// Call a function with argument slots borrowed from the caller.
+    pub fn call_slice(self, args: &[Self]) -> Result<Self, Self> {
+        Function::try_from(self)?.call_slice(args)
+    }
+
+    pub fn argument(args: &[Self], index: usize) -> Self {
+        args.get(index).cloned().unwrap_or_else(Self::undefined)
+    }
+
+    /// A rest binding owns a fresh array, including when the tail is empty.
+    pub fn rest(args: &[Self], start: usize) -> Array<A> {
+        Array::from_slice(args.get(start..).unwrap_or_default())
+    }
+
     /// The EDAG's `()` (`['()', callee, args]`): `callee(...args)`, the
     /// second operand spread. Both operands are values, as every EDAG
     /// operand is: the callee a function and the arguments an array, and
@@ -23,6 +37,18 @@ mod tests {
     };
 
     type A = Naive;
+
+    #[test]
+    fn missing_slots_and_escaping_rest() {
+        let source = [1.0.to_any(), 2.0.to_any()].to_array();
+        let slots = source.as_slice();
+        assert_eq!(Any::argument(slots, 2), Any::<A>::undefined());
+        assert!(Any::rest(slots, 3).as_slice().is_empty());
+        let rest = Any::rest(slots, 0);
+        assert_ne!(rest, source);
+        drop(source);
+        assert_eq!(rest.as_slice(), &[1.0.to_any(), 2.0.to_any()]);
+    }
 
     #[test]
     fn calls_with_the_arguments() {

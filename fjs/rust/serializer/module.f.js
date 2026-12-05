@@ -269,7 +269,7 @@ const stringCall = (s, name, v) => {
  *
  * @type {(s: _Context, k: number) => Printed<string>}
  */
-const argRead = (s, k) => cat(['_args.argument(', s.tokens.number(`${k}`), ')'])
+const argRead = (s, k) => cat(['Any::argument(_args, ', s.tokens.number(`${k}`), ')'])
 
 /**
  * A bigint through an i64 literal where it fits, or its sign and words.
@@ -451,7 +451,7 @@ const namedDescriptor = (s, st) => {
 const functionBody = (s, fn, descriptor) => {
     // A shared prepared body can belong to distinct inline statics. Bind this occurrence's address.
     const self = descriptor === undefined || fn.self === null ? [] : [`${s.tokens.keyword('let')} _descriptor = &${descriptor};`]
-    const rest = fn.rest === null ? [] : [`${s.tokens.keyword('let')} ${binding(s, fn.rest)}: Any<A> = _args.rest(${s.tokens.number(`${fn.parameters.length}`)}).to_any();`]
+    const rest = fn.rest === null ? [] : [`${s.tokens.keyword('let')} ${binding(s, fn.rest)}: Any<A> = Any::rest(_args, ${s.tokens.number(`${fn.parameters.length}`)}).to_any();`]
     const [lines, uses] = completedBlock(s, fn, true, true)
     return [braced([...self, ...rest, ...lines]), uses]
 }
@@ -658,7 +658,7 @@ const operation = (s, n, result) => {
         if (tag === 'Math.max' || tag === 'Math.min') {
             const method = tag.slice(5)
             const initial = tag === 'Math.min' ? 'INFINITY' : 'NEG_INFINITY'
-            return map1(pure(result))(ok(cat([staticFunction(s), '(|_self, _args| _args.into_iter().try_fold(', vm('Number'), `::from(f64::${initial}), |current, value| value.to_number().map(|value| current.${method}(value))).map(|value| value.to_any()), 2, `, vm('Array'), '::default(), ', represented(s, staticText(tag)), ')', toAny])))
+            return map1(pure(result))(ok(cat([staticFunction(s), '(|_self, _args| _args.iter().cloned().try_fold(', vm('Number'), `::from(f64::${initial}), |current, value| value.to_number().map(|value| current.${method}(value))).map(|value| value.to_any()), 2, `, vm('Array'), '::default(), ', represented(s, staticText(tag)), ')', toAny])))
         }
         return map1(pure(result))(ok(cat([staticFunction(s), '(|_self, _args| Any::entries(', argRead(s, 0), '), ', s.tokens.number('1'), ', ', vm('Array'), '::default(), ', represented(s, staticText('Object.entries')), ')', toAny])))
     }
@@ -675,7 +675,7 @@ const operation = (s, n, result) => {
             if (s.runtime === null) { return error(['structEq requires the common runtime', tag]) }
             // Each helper has its own identity and source text, and captures the shared body.
             return map1(pure(result))(ok(cat([
-                staticFunction(s), '(|_self, _args| Any::call(A::frame(_self)[0].clone(), _args', toAny,
+                staticFunction(s), '(|_self, _args| Any::call_slice(A::frame(_self)[0].clone(), _args',
                 '), ', s.tokens.number('2'), `, [(Any::dot(${s.runtime}.clone(), `, stringAny(s, id), ').end())?]', toArray,
                 ', ', represented(s, helperText(_helperText(id)('helper'))), ')', toAny,
             ])))
@@ -690,7 +690,13 @@ const operation = (s, n, result) => {
     switch (tag) {
         case 'array': { return array(s, n[1], result) }
         case 'object': { return map1(pure(result))(object(s, n[1])) }
-        case '()': { return map1(fallible(result))(map2((fn, args) => `Any::call(${fn}, ${args})`)(expression(s, n[1], false), array(s, n[2]))) }
+        case '()': {
+            if (!n[2].some(v => v instanceof Array && v[0] === '...')) {
+                const args = all(n[2].map(v => expression(s, /** @type {Value} */ (v), false)))
+                return map1(fallible(result))(map2((fn, items) => `Any::call_slice(${fn}, &[${items.join(', ')}])`)(expression(s, n[1], false), args))
+            }
+            return map1(fallible(result))(map2((fn, args) => `Any::call(${fn}, ${args})`)(expression(s, n[1], false), array(s, n[2])))
+        }
         case 'memberPresent': {
             if (s.runtime === null) { return error(['a member presence query with no runtime in scope; the core may not use what it defines', n]) }
             return map1(fallible(result))(map2((v, k) => `Any::member_present(${v}, ${k}, &${s.runtime})`)(expression(s, n[1], false), key(s, n[2])))

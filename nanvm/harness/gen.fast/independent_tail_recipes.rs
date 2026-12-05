@@ -3,8 +3,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, Array, Function, IVm, Nullish, Object, StaticAny, StaticFunction, StaticObject,
-    StaticString, String, ToAny, ToArray,
+    Any, Function, IVm, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString,
+    String, ToAny, ToArray,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -13,7 +13,7 @@ const fn ascii(text: &'static str) -> StaticString {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("($0,$1)=>{const $2=$0;const $3=$1;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($7>0){let $9=undefined;if($8){let $10=undefined;if($7%2){const $11=0;$10=$11;}else{const $12=1;$10=$12;}const $13=$10;const $14=$13;$9=$14;}else{let $15=undefined;if($7%3){const $16=0;$15=$16;}else{const $17=1;$15=$17;}const $18=$15;const $19=$18;$9=$19;}const $20=$9;if($20===0){const $21=$7-1;const $22=false;$4=$21;$5=$22;continue L0;}else{const $23=$7-1;const $24=true;$4=$23;$5=$24;continue L0;}}else{const $25=0;$6=$25;break L0;}}const $26=$6;return $26;}");
     static LITERAL_1: StaticString = ascii("($0,$1,$2,$3)=>{const $4=$0;const $5=$1;const $6=$2;const $7=$3;let $8=$4;let $9=$5;let $10=$6;let $11=$7;let $12=undefined;L0:while(true){const $13=$8;const $14=$9;const $15=$10;const $16=$11;if($13>0){let $17=undefined;if($14){let $18=undefined;if($13%2){const $19=0;$18=$19;}else{const $20=1;$18=$20;}const $21=$18;const $22=$21;$17=$22;}else{let $23=undefined;if($13%3){const $24=0;$23=$24;}else{const $25=1;$23=$25;}const $26=$23;const $27=$26;$17=$27;}const $28=$17;if($28===0){const $29=$13-1;const $30=false;const $31=$16;const $32=$15;$8=$29;$9=$30;$10=$31;$11=$32;continue L0;}else{const $33=$13-1;const $34=true;const $35=$15;const $36=$16;$8=$33;$9=$34;$10=$35;$11=$36;continue L0;}}else{const $37=[$15,$16];$12=$37;break L0;}}const $38=$12;return $38;}");
@@ -25,8 +25,8 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_7: StaticString = ascii("selectedFailure");
     static LITERAL_8: StaticString = ascii("snapshots");
     static FUNCTION_15: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-        let _b9734: Any<A> = _args.argument(0);
-        let _b9735: Any<A> = _args.argument(1);
+        let _b9734: Any<A> = Any::argument(_args, 0);
+        let _b9735: Any<A> = Any::argument(_args, 1);
         let mut _b9736: Any<A> = _b9734.clone();
         let mut _b9737: Any<A> = _b9735.clone();
         let mut _b9738: Any<A> = Nullish::Undefined.to_any();
@@ -85,10 +85,10 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     }, length: 2, text: Some(&LITERAL_0) };
     let _b15: Any<A> = Function::from_static(&FUNCTION_15).to_any();
     static FUNCTION_34: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-        let _b9755: Any<A> = _args.argument(0);
-        let _b9756: Any<A> = _args.argument(1);
-        let _b9757: Any<A> = _args.argument(2);
-        let _b9758: Any<A> = _args.argument(3);
+        let _b9755: Any<A> = Any::argument(_args, 0);
+        let _b9756: Any<A> = Any::argument(_args, 1);
+        let _b9757: Any<A> = Any::argument(_args, 2);
+        let _b9758: Any<A> = Any::argument(_args, 3);
         let mut _b9759: Any<A> = _b9755.clone();
         let mut _b9760: Any<A> = _b9756.clone();
         let mut _b9761: Any<A> = _b9757.clone();
@@ -159,9 +159,9 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     }, length: 4, text: Some(&LITERAL_1) };
     let _b34: Any<A> = Function::from_static(&FUNCTION_34).to_any();
     static FUNCTION_54: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-        let _b9784: Any<A> = _args.argument(0);
-        let _b9785: Any<A> = _args.argument(1);
-        let _b9786: Any<A> = _args.argument(2);
+        let _b9784: Any<A> = Any::argument(_args, 0);
+        let _b9785: Any<A> = Any::argument(_args, 1);
+        let _b9786: Any<A> = Any::argument(_args, 2);
         let mut _b9787: Any<A> = _b9784.clone();
         let mut _b9788: Any<A> = _b9785.clone();
         let mut _b9789: Any<A> = _b9786.clone();
@@ -227,9 +227,9 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     }, length: 3, text: Some(&LITERAL_2) };
     let _b54: Any<A> = Function::from_static(&FUNCTION_54).to_any();
     static FUNCTION_76: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-        let _b9809: Any<A> = _args.argument(0);
-        let _b9810: Any<A> = _args.argument(1);
-        let _b9811: Any<A> = _args.argument(2);
+        let _b9809: Any<A> = Any::argument(_args, 0);
+        let _b9810: Any<A> = Any::argument(_args, 1);
+        let _b9811: Any<A> = Any::argument(_args, 2);
         let mut _b9812: Any<A> = _b9809.clone();
         let mut _b9813: Any<A> = _b9810.clone();
         let mut _b9814: Any<A> = _b9811.clone();
@@ -286,7 +286,7 @@ pub fn module() -> Result<Any<A>, Any<A>> {
                     continue '_loop76;
                 }
             } else {
-                let _b9833: Any<A> = [_b61.clone(), _b61.clone(), _b63.clone(), (Any::call(_b8440.clone(), Array::default().to_any()))?].to_array().to_any();
+                let _b9833: Any<A> = [_b61.clone(), _b61.clone(), _b63.clone(), (Any::call_slice(_b8440.clone(), &[]))?].to_array().to_any();
                 _b9815 = _b9833.clone();
                 break '_loop76;
             }

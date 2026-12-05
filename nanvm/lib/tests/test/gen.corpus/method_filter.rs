@@ -12,7 +12,7 @@ const fn ascii(text: &'static str) -> StaticString {
     unsafe { nanvm_lib::vm::ascii(text) }
 }
 
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     let rt: Any<A> = scope(|| {
         Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
@@ -23,19 +23,19 @@ pub fn run() {
     static LITERAL_3: StaticString = ascii("(...$0)=>$0[0]");
     check::<A>("truthy", scope(|| {
         Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::String(&LITERAL_0), StaticAny::String(&LITERAL_1), StaticAny::Nullish(Nullish::Null), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b132: Any<A> = _args.rest(0).to_any();
+            let _b132: Any<A> = Any::rest(_args, 0).to_any();
             Any::dot(_b132.clone(), f64_any(0x0)).end()
         }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), [f64_any(0x3ff0000000000000), string_any("a"), f64_any(0x4000000000000000)].to_array().to_any());
     check::<A>("none", scope(|| {
         Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b132: Any<A> = _args.rest(0).to_any();
+            let _b132: Any<A> = Any::rest(_args, 0).to_any();
             Any::dot(_b132.clone(), f64_any(0x0)).end()
         }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), Array::default().to_any());
     check::<A>("empty", scope(|| {
         Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b132: Any<A> = _args.rest(0).to_any();
+            let _b132: Any<A> = Any::rest(_args, 0).to_any();
             Any::dot(_b132.clone(), f64_any(0x0)).end()
         }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), Array::default().to_any());
@@ -43,13 +43,13 @@ pub fn run() {
     static LITERAL_5: StaticString = ascii("(...$0)=>$0[0].x");
     check::<A>("elementsNotAnswers", scope(|| {
         Any::dot({ static VALUE: StaticArray<A> = { static ITEM_0: StaticObject<A> = StaticObject(&[(&LITERAL_4, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); static ITEM_1: StaticObject<A> = StaticObject(&[(&LITERAL_4, StaticAny::Number(f64::from_bits(0x0)))]); StaticArray(&[StaticAny::Object(&ITEM_0), StaticAny::Object(&ITEM_1)]) }; Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b264: Any<A> = _args.rest(0).to_any();
+            let _b264: Any<A> = Any::rest(_args, 0).to_any();
             Any::dot((Any::dot(_b264.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_4).to_any()).end()
         }, length: 0, text: Some(&LITERAL_5) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), [[(string_key("x"), f64_any(0x3ff0000000000000))].to_object().to_any()].to_array().to_any());
     check_throws::<A>("throw", scope(|| {
         Any::dot({ static VALUE: StaticArray<A> = { static ITEM_0: StaticObject<A> = StaticObject(&[]); StaticArray(&[StaticAny::Object(&ITEM_0), StaticAny::Nullish(Nullish::Null)]) }; Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b218: Any<A> = _args.rest(0).to_any();
+            let _b218: Any<A> = Any::rest(_args, 0).to_any();
             Any::dot((Any::dot(_b218.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_4).to_any()).end()
         }, length: 0, text: Some(&LITERAL_5) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }));
@@ -58,13 +58,13 @@ pub fn run() {
     check_throws::<A>("filterNoCallback", scope(|| { Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }));
     check::<A>("filterThisArg", scope(|| {
         Any::dot({ static VALUE: StaticArray<A> = { static ITEM_0: StaticObject<A> = StaticObject(&[(&LITERAL_4, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); StaticArray(&[StaticAny::Object(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b224: Any<A> = _args.rest(0).to_any();
+            let _b224: Any<A> = Any::rest(_args, 0).to_any();
             Any::dot((Any::dot(_b224.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_4).to_any()).end()
         }, length: 0, text: Some(&LITERAL_5) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticObject<A> = StaticObject(&[(&LITERAL_4, StaticAny::Number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), [[(string_key("x"), f64_any(0x3ff0000000000000))].to_object().to_any()].to_array().to_any());
     check_throws::<A>("filterObject", scope(|| {
         Any::dot({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b174: Any<A> = _args.rest(0).to_any();
+            let _b174: Any<A> = Any::rest(_args, 0).to_any();
             Any::dot((Any::dot(_b174.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_4).to_any()).end()
         }, length: 0, text: Some(&LITERAL_5) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }));

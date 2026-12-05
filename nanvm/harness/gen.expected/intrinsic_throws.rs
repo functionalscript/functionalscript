@@ -9,7 +9,7 @@ const fn ascii(text: &'static str) -> StaticString {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("slice");
     static LITERAL_1: StaticString = ascii("($0,$1,$2)=>$0.slice($1,$2)");
@@ -17,8 +17,8 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_3: StaticString = ascii("default");
     static LITERAL_4: StaticString = ascii("ab");
     static LITERAL_5: StaticString = ascii("expected");
-    let _b0: Any<A> = A::function_with_text(|_self, _args| Any::dot(_args.argument(0), String::from_static(&LITERAL_0).to_any()).end_call_native(|| Ok([_args.argument(1), _args.argument(2)].to_array().to_any())), 3, Array::default(), Some(String::from_static(&LITERAL_1))).to_any();
-    Ok([(String::from_static(&LITERAL_2), [(String::from_static(&LITERAL_3), [(Any::call(_b0.clone(), [String::from_static(&LITERAL_4).to_any(), f64_any(0x0), f64_any(0x3ff0000000000000)].to_array().to_any()))?, (Any::call(_b0.clone(), [f64_any(0x4014000000000000), f64_any(0x0), f64_any(0x3ff0000000000000)].to_array().to_any()))?].to_array().to_any())].to_object().to_any()), (String::from_static(&LITERAL_5), Nullish::Undefined.to_any())].to_object().to_any())
+    let _b0: Any<A> = A::function_with_text(|_self, _args| Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_0).to_any()).end_call_native(|| Ok([Any::argument(_args, 1), Any::argument(_args, 2)].to_array().to_any())), 3, Array::default(), Some(String::from_static(&LITERAL_1))).to_any();
+    Ok([(String::from_static(&LITERAL_2), [(String::from_static(&LITERAL_3), [(Any::call_slice(_b0.clone(), &[String::from_static(&LITERAL_4).to_any(), f64_any(0x0), f64_any(0x3ff0000000000000)]))?, (Any::call_slice(_b0.clone(), &[f64_any(0x4014000000000000), f64_any(0x0), f64_any(0x3ff0000000000000)]))?].to_array().to_any())].to_object().to_any()), (String::from_static(&LITERAL_5), Nullish::Undefined.to_any())].to_object().to_any())
 }
 
 #[rustfmt::skip]

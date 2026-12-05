@@ -22,7 +22,7 @@ const fn utf16(units: &'static [u16]) -> StaticString {
     unsafe { nanvm_lib::vm::utf16(units) }
 }
 
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     let rt: Any<A> = scope(|| {
         Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })

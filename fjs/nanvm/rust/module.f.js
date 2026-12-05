@@ -292,7 +292,7 @@ const groupFile = (shared, bundle) => g => {
         '',
         // Identical prepared arms still evaluate their condition; preserve that
         // program rather than adding a corpus-specific simplification pass.
-        '#[allow(clippy::if_same_then_else)]',
+        '#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]',
         'pub fn run() {',
         ...(runtime === undefined ? [] : [
             ...runtime.supplied.map(([, local, initializer]) => `${indent}let ${local}: Any<A> = ${initializer};`),

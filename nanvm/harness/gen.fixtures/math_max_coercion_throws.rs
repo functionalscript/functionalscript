@@ -12,7 +12,7 @@ const fn ascii(text: &'static str) -> StaticString {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("static");
@@ -24,12 +24,12 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     let runtime: Result<Any<A>, Any<A>> = {
         Ok([(String::from_static(&LITERAL_0), {
             let _b2: Any<A> = {
-                let _b0: Any<A> = A::function_with_text(|_self, _args| Any::entry(_args.argument(0), _args.argument(1)), 2, Array::default(), Some(String::from_static(&LITERAL_1))).to_any();
-                let _b491: Any<A> = A::function_with_text(|_self, _args| Any::has_entry(_args.argument(0), _args.argument(1)).map(|v| v.to_any()), 2, Array::default(), Some(String::from_static(&LITERAL_2))).to_any();
+                let _b0: Any<A> = A::function_with_text(|_self, _args| Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)), 2, Array::default(), Some(String::from_static(&LITERAL_1))).to_any();
+                let _b491: Any<A> = A::function_with_text(|_self, _args| Any::has_entry(Any::argument(_args, 0), Any::argument(_args, 1)).map(|v| v.to_any()), 2, Array::default(), Some(String::from_static(&LITERAL_2))).to_any();
                 _b0.clone()
             };
-            let _b4: Any<A> = [(String::from_static(&LITERAL_3), A::function_with_text(|_self, _args| _args.into_iter().try_fold(Number::from(f64::NEG_INFINITY), |current, value| value.to_number().map(|value| current.max(value))).map(|value| value.to_any()), 2, Array::default(), Some(String::from_static(&LITERAL_4))).to_any())].to_object().to_any();
-            A::function_with_text(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [A::frame(_self)[1].clone(), _args.argument(0)].to_array().to_any()) }, 1, [_b2.clone(), _b4.clone()].to_array(), Some(String::from_static(&LITERAL_5))).to_any()
+            let _b4: Any<A> = [(String::from_static(&LITERAL_3), A::function_with_text(|_self, _args| _args.iter().cloned().try_fold(Number::from(f64::NEG_INFINITY), |current, value| value.to_number().map(|value| current.max(value))).map(|value| value.to_any()), 2, Array::default(), Some(String::from_static(&LITERAL_4))).to_any())].to_object().to_any();
+            A::function_with_text(|_self, _args| { Any::call_slice(A::frame(_self)[0].clone(), &[A::frame(_self)[1].clone(), Any::argument(_args, 0)]) }, 1, [_b2.clone(), _b4.clone()].to_array(), Some(String::from_static(&LITERAL_5))).to_any()
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
@@ -43,5 +43,5 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_13: StaticString = ascii("()=>{throw \"must not convert second\";}");
     static LITERAL_14: StaticString = ascii("must not convert second");
     let _b0: Any<A> = (static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_3)))?;
-    Ok([(String::from_static(&LITERAL_6), (Any::call(_b0.clone(), [{ static VALUE: StaticObject<A> = { static ITEM_1: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(String::from_static(&LITERAL_12).to_any()) }, length: 0, text: Some(&LITERAL_11) }; static ITEM_0: StaticFunction<A> = StaticFunction { code: |_self, _args| { Err(String::from_static(&LITERAL_9).to_any()) }, length: 0, text: Some(&LITERAL_8) }; StaticObject(&[(&LITERAL_7, StaticAny::Function(&ITEM_0)), (&LITERAL_10, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }, { static VALUE: StaticObject<A> = { static ITEM_0: StaticFunction<A> = StaticFunction { code: |_self, _args| { Err(String::from_static(&LITERAL_14).to_any()) }, length: 0, text: Some(&LITERAL_13) }; StaticObject(&[(&LITERAL_7, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }].to_array().to_any()))?)].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_6), (Any::call_slice(_b0.clone(), &[{ static VALUE: StaticObject<A> = { static ITEM_1: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(String::from_static(&LITERAL_12).to_any()) }, length: 0, text: Some(&LITERAL_11) }; static ITEM_0: StaticFunction<A> = StaticFunction { code: |_self, _args| { Err(String::from_static(&LITERAL_9).to_any()) }, length: 0, text: Some(&LITERAL_8) }; StaticObject(&[(&LITERAL_7, StaticAny::Function(&ITEM_0)), (&LITERAL_10, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }, { static VALUE: StaticObject<A> = { static ITEM_0: StaticFunction<A> = StaticFunction { code: |_self, _args| { Err(String::from_static(&LITERAL_14).to_any()) }, length: 0, text: Some(&LITERAL_13) }; StaticObject(&[(&LITERAL_7, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))?)].to_object().to_any())
 }

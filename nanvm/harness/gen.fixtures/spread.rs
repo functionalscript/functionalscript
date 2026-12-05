@@ -17,7 +17,7 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Result<Any<A>, Any<A>> {
     let runtime: Result<Any<A>, Any<A>> = {
@@ -30,7 +30,7 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_3: StaticString = ascii("length");
     static LITERAL_4: StaticString = ascii("at");
     static FUNCTION_4: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-        let _b204: Any<A> = _args.rest(0).to_any();
+        let _b204: Any<A> = Any::rest(_args, 0).to_any();
         Ok(_b204.clone())
     }, length: 0, text: Some(&LITERAL_0) };
     let _b4: Any<A> = Function::from_static(&FUNCTION_4).to_any();

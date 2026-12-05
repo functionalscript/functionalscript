@@ -24,6 +24,10 @@ impl<A: IVm> Function<A> {
     /// Call the function with an arguments array. No user function reads
     /// `this`, so there is no receiver to pass.
     pub fn call(&self, args: Array<A>) -> Result<Any<A>, Any<A>> {
+        self.0.call_array(args)
+    }
+
+    pub fn call_slice(&self, args: &[Any<A>]) -> Result<Any<A>, Any<A>> {
         self.0.call(args)
     }
     /// `f.length`.

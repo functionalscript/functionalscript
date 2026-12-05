@@ -11,12 +11,12 @@ const fn ascii(text: &'static str) -> StaticString {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("(...$0)=>{const $1=[0,0];const $2=$1 instanceof Array?$1:[...$1];const $3=$2[1];const $4=$2[0];const $5=$0[0];const $6=$4+$5;const $7=$3+1;return $5<0?[-$6,$7]:[$6,$7,$5*2];}");
     Ok({ static VALUE: StaticObject<A> = { static ITEM_0: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-        let _b902: Any<A> = _args.rest(0).to_any();
+        let _b902: Any<A> = Any::rest(_args, 0).to_any();
         let _b0: Any<A> = [f64_any(0x0), f64_any(0x0)].to_array().to_any();
         let _b3: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_b0, Constructor::Array))?) { _b0.clone() } else { (spread_array([spread_item(_b0.clone())?]))? };
         let _b4: Any<A> = (Any::dot(_b3.clone(), f64_any(0x3ff0000000000000)).end())?;
