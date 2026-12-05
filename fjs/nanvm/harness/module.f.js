@@ -30,7 +30,8 @@
 
 import { compileFile, noRuntime } from '../../compiler/module.f.js'
 import { interpret } from '../../compiler/transpiler/module.f.js'
-import { forEachStep, history, historyStep, ioError, mapStep, pureError, pureOk, resultStep, step } from '../../effects/module.f.js'
+import { resolve } from '../../compiler/edag/module.f.js'
+import { attemptStep, forEachStep, history, historyStep, ioError, mapStep, pureError, pureOk, step } from '../../effects/module.f.js'
 import { exitStep, mkdir, readdir, writeFiles, writeUtf8File } from '../../effects/node/module.f.js'
 import { cmp } from '../../types/string/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
@@ -94,7 +95,7 @@ export const modules = names => [
 
 /**
  * One row of `CASES`: the fixture's name as a Rust string literal, and the
- * modules of that name as code. Or the name itself, refused, when Rust
+ * module of that name as code. Or the name itself, refused, when Rust
  * cannot spell it as a string.
  *
  * @type {(name: string) => Result<string, string>}
@@ -102,7 +103,7 @@ export const modules = names => [
 const caseRow = name => {
     const [kind, quoted] = stringLiteral(name)
     return kind === 'ok'
-        ? ok(`crate::Case { name: ${quoted}, fixture: crate::fixtures::${name}::module::<Naive>, expected: ${name}::module::<Naive>, json: ${name}::JSON, throws: ${name}::THROWS }`)
+        ? ok(`crate::Case { name: ${quoted}, module: ${name}::module::<Naive>, json: ${name}::JSON, throws: ${name}::THROWS }`)
         : error(name)
 }
 
@@ -120,8 +121,8 @@ const expectedText = names => {
 
 /**
  * The text of `gen.expected/mod.rs`: the `pub mod` of every expectation, as
- * {@link modules} writes them, and `CASES`, one row per expectation pairing
- * the compiled fixture of the same name with it, so one Rust test walks the
+ * {@link modules} writes them, and `CASES`, one row per expectation, a
+ * fixture and what it is expected to be in one module, so one Rust test walks the
  * whole corpus without naming a fixture. The rows are on the VM every
  * `nanvm-harness` test runs at; `crate::Case` is `src/lib.rs`'s. A name Rust
  * cannot spell as a string is thrown.
@@ -145,28 +146,34 @@ export const generateFixtures = () => step(fixtures(), names => {
     return step(compiled, () => writeFiles([[modulesPath, modules(names.map(rustName))]]))
 })
 
-/** Where the corpus fixtures' expectations are: one `.rs` each, a `gen.` name `gen:clean` empties. */
+/** Where the corpus fixtures are with their expectations: one `.rs` each, a `gen.` name `gen:clean` empties. */
 export const expectedDirectory = 'nanvm/harness/gen.expected'
 
 /** The module file naming every expectation, which `src/lib.rs` includes by path. */
 export const expectedModulesPath = `${expectedDirectory}/mod.rs`
 
 /**
- * Interprets one fixture under the runtime and writes its expectation, or
- * fails with the reason it has none: a fixture the interpreter cannot load,
- * or a value the Rust backend has no spelling for. A fixture whose
- * initialization throws has an expectation too, a module that throws.
+ * Links one fixture, interprets it under the runtime and writes the two as
+ * one program, or fails with the reason there is none: a fixture that
+ * cannot be linked or loaded, or a graph or value the Rust backend has no
+ * spelling for. A fixture whose initialization throws has an expectation
+ * too, that it throws.
  *
  * @type {(runtime: HostObject) => (name: string) => Effect<_CompileOp, void, IoChannel>}
  */
-const writeExpectation = runtime => name => resultStep(
-    interpret(pureOk(runtime))(`${fixturesDirectory}/${name}`),
-    result => {
-        const text = expectation(name)(result)
-        return text[0] === 'ok'
-            ? writeUtf8File(`${expectedDirectory}/${rustName(name)}.rs`, text[1])
-            : pureError(ioError({ message: text[1] }))
+const writeExpectation = runtime => name => {
+    const path = `${fixturesDirectory}/${name}`
+    // Each outcome is carried as a value: a fixture that fails to link or load still gets its reason written.
+    const linked = history(attemptStep(resolve(path)))
+    const interpreted = historyStep(linked, () => attemptStep(interpret(pureOk(runtime))(path)))
+    return step(interpreted, ([result, linking]) => {
+        const [tag, graph] = linking
+        const [written, text] = tag === 'ok' ? expectation(name, graph)(result) : error(`${name}: ${graph.message}`)
+        return written === 'ok'
+            ? writeUtf8File(`${expectedDirectory}/${rustName(name)}.rs`, text)
+            : pureError(ioError({ message: text }))
     })
+}
 
 /**
  * Writes the expectation of every corpus fixture (see

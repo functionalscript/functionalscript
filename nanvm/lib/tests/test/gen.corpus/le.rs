@@ -8,11 +8,23 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("undefinedLessOrEqualFive", scope(|| { Any::le(Nullish::Undefined.to_any(), f64_any(0x4014000000000000)) }), false.to_any());
     check::<A>("trueLessOrEqualFive", scope(|| { Any::le(true.to_any(), f64_any(0x4014000000000000)) }), true.to_any());
     check::<A>("falseLessOrEqualFive", scope(|| { Any::le(false.to_any(), f64_any(0x4014000000000000)) }), true.to_any());
-    check::<A>("stringThreeLessOrEqualFive", scope(|| { Any::le(string_any("3"), f64_any(0x4014000000000000)) }), true.to_any());
-    check::<A>("stringLetterLessOrEqualFive", scope(|| { Any::le(string_any("a"), f64_any(0x4014000000000000)) }), false.to_any());
+    check::<A>("stringThreeLessOrEqualFive", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("3").in_pool(&LITERAL_POOL);
+        Any::le(String::from_static(&LITERAL_0).to_any(), f64_any(0x4014000000000000))
+    }), true.to_any());
+    check::<A>("stringLetterLessOrEqualFive", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        Any::le(String::from_static(&LITERAL_0).to_any(), f64_any(0x4014000000000000))
+    }), false.to_any());
     check::<A>("emptyArrayLessOrEqualFive", scope(|| { Any::le(Array::default().to_any(), f64_any(0x4014000000000000)) }), true.to_any());
     check::<A>("arrayThreeLessOrEqualFive", scope(|| { Any::le([f64_any(0x4008000000000000)].to_array().to_any(), f64_any(0x4014000000000000)) }), true.to_any());
-    check::<A>("arrayStringThreeLessOrEqualFive", scope(|| { Any::le([string_any("3")].to_array().to_any(), f64_any(0x4014000000000000)) }), true.to_any());
+    check::<A>("arrayStringThreeLessOrEqualFive", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("3").in_pool(&LITERAL_POOL);
+        Any::le([String::from_static(&LITERAL_0).to_any()].to_array().to_any(), f64_any(0x4014000000000000))
+    }), true.to_any());
     check::<A>("arrayPairLessOrEqualFive", scope(|| { Any::le([f64_any(0x0), f64_any(0x0)].to_array().to_any(), f64_any(0x4014000000000000)) }), false.to_any());
     check::<A>("emptyObjectLessOrEqualFive", scope(|| { Any::le(Object::default().to_any(), f64_any(0x4014000000000000)) }), false.to_any());
     check::<A>("functionLessOrEqualFive", scope(|| { Any::le(A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any(), f64_any(0x4014000000000000)) }), false.to_any());
@@ -28,30 +40,147 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("oneLessOrEqualInfinity", scope(|| { Any::le(f64_any(0x3ff0000000000000), f64_any(0x7ff0000000000000)) }), true.to_any());
     check::<A>("negativeInfinityLessOrEqualInfinity", scope(|| { Any::le(f64_any(0xfff0000000000000), f64_any(0x7ff0000000000000)) }), true.to_any());
     check::<A>("infinityLessOrEqualInfinity", scope(|| { Any::le(f64_any(0x7ff0000000000000), f64_any(0x7ff0000000000000)) }), true.to_any());
-    check::<A>("stringTenLessOrEqualStringNine", scope(|| { Any::le(string_any("10"), string_any("9")) }), true.to_any());
-    check::<A>("stringNineLessOrEqualStringTen", scope(|| { Any::le(string_any("9"), string_any("10")) }), false.to_any());
-    check::<A>("stringALessOrEqualStringB", scope(|| { Any::le(string_any("a"), string_any("b")) }), true.to_any());
-    check::<A>("emptyStringLessOrEqualStringA", scope(|| { Any::le(string_any(""), string_any("a")) }), true.to_any());
-    check::<A>("stringAbLessOrEqualStringAbc", scope(|| { Any::le(string_any("ab"), string_any("abc")) }), true.to_any());
-    check::<A>("stringAbcLessOrEqualStringAb", scope(|| { Any::le(string_any("abc"), string_any("ab")) }), false.to_any());
-    check::<A>("stringUppercaseBLessOrEqualStringA", scope(|| { Any::le(string_any("B"), string_any("a")) }), true.to_any());
-    check::<A>("stringTenLessOrEqualNine", scope(|| { Any::le(string_any("10"), f64_any(0x4022000000000000)) }), false.to_any());
-    check::<A>("nineLessOrEqualStringTen", scope(|| { Any::le(f64_any(0x4022000000000000), string_any("10")) }), true.to_any());
-    check::<A>("stringAbcLessOrEqualFive", scope(|| { Any::le(string_any("abc"), f64_any(0x4014000000000000)) }), false.to_any());
-    check::<A>("fiveLessOrEqualStringAbc", scope(|| { Any::le(f64_any(0x4014000000000000), string_any("abc")) }), false.to_any());
-    check::<A>("negativeFiveBigLessOrEqualThreeBig", scope(|| { Any::le(bigint_any(-5), bigint_any(3)) }), true.to_any());
-    check::<A>("threeBigLessOrEqualThreeBig", scope(|| { Any::le(bigint_any(3), bigint_any(3)) }), true.to_any());
-    check::<A>("threeBigLessOrEqualNegativeFiveBig", scope(|| { Any::le(bigint_any(3), bigint_any(-5)) }), false.to_any());
-    check::<A>("fiveBigLessOrEqualFiveHalf", scope(|| { Any::le(bigint_any(5), f64_any(0x4016000000000000)) }), true.to_any());
-    check::<A>("fiveBigLessOrEqualFive", scope(|| { Any::le(bigint_any(5), f64_any(0x4014000000000000)) }), true.to_any());
-    check::<A>("fiveLessOrEqualFiveBig", scope(|| { Any::le(f64_any(0x4014000000000000), bigint_any(5)) }), true.to_any());
-    check::<A>("fiveBigLessOrEqualNan", scope(|| { Any::le(bigint_any(5), f64_any(0x7ff8000000000000)) }), false.to_any());
-    check::<A>("nanLessOrEqualFiveBig", scope(|| { Any::le(f64_any(0x7ff8000000000000), bigint_any(5)) }), false.to_any());
-    check::<A>("fiveBigLessOrEqualInfinity", scope(|| { Any::le(bigint_any(5), f64_any(0x7ff0000000000000)) }), true.to_any());
-    check::<A>("negativeInfinityLessOrEqualFiveBig", scope(|| { Any::le(f64_any(0xfff0000000000000), bigint_any(5)) }), true.to_any());
-    check::<A>("infinityLessOrEqualFiveBig", scope(|| { Any::le(f64_any(0x7ff0000000000000), bigint_any(5)) }), false.to_any());
-    check::<A>("stringTenLessOrEqualTwentyBig", scope(|| { Any::le(string_any("10"), bigint_any(20)) }), true.to_any());
-    check::<A>("twentyBigLessOrEqualStringThirty", scope(|| { Any::le(bigint_any(20), string_any("30")) }), true.to_any());
-    check::<A>("stringAbcLessOrEqualTwentyBig", scope(|| { Any::le(string_any("abc"), bigint_any(20)) }), false.to_any());
-    check::<A>("twentyBigLessOrEqualStringAbc", scope(|| { Any::le(bigint_any(20), string_any("abc")) }), false.to_any());
+    check::<A>("stringTenLessOrEqualStringNine", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("10").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("9").in_pool(&LITERAL_POOL);
+        Any::le(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any())
+    }), true.to_any());
+    check::<A>("stringNineLessOrEqualStringTen", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("9").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("10").in_pool(&LITERAL_POOL);
+        Any::le(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any())
+    }), false.to_any());
+    check::<A>("stringALessOrEqualStringB", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("b").in_pool(&LITERAL_POOL);
+        Any::le(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any())
+    }), true.to_any());
+    check::<A>("emptyStringLessOrEqualStringA", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        Any::le(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any())
+    }), true.to_any());
+    check::<A>("stringAbLessOrEqualStringAbc", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("ab").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
+        Any::le(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any())
+    }), true.to_any());
+    check::<A>("stringAbcLessOrEqualStringAb", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("ab").in_pool(&LITERAL_POOL);
+        Any::le(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any())
+    }), false.to_any());
+    check::<A>("stringUppercaseBLessOrEqualStringA", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("B").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        Any::le(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any())
+    }), true.to_any());
+    check::<A>("stringTenLessOrEqualNine", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("10").in_pool(&LITERAL_POOL);
+        Any::le(String::from_static(&LITERAL_0).to_any(), f64_any(0x4022000000000000))
+    }), false.to_any());
+    check::<A>("nineLessOrEqualStringTen", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("10").in_pool(&LITERAL_POOL);
+        Any::le(f64_any(0x4022000000000000), String::from_static(&LITERAL_0).to_any())
+    }), true.to_any());
+    check::<A>("stringAbcLessOrEqualFive", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
+        Any::le(String::from_static(&LITERAL_0).to_any(), f64_any(0x4014000000000000))
+    }), false.to_any());
+    check::<A>("fiveLessOrEqualStringAbc", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
+        Any::le(f64_any(0x4014000000000000), String::from_static(&LITERAL_0).to_any())
+    }), false.to_any());
+    check::<A>("negativeFiveBigLessOrEqualThreeBig", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000003] }.in_pool(&LITERAL_POOL);
+        Any::le(BigInt::from_pooled_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_1).to_any())
+    }), true.to_any());
+    check::<A>("threeBigLessOrEqualThreeBig", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000003] }.in_pool(&LITERAL_POOL);
+        Any::le(BigInt::from_pooled_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_0).to_any())
+    }), true.to_any());
+    check::<A>("threeBigLessOrEqualNegativeFiveBig", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000003] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
+        Any::le(BigInt::from_pooled_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_1).to_any())
+    }), false.to_any());
+    check::<A>("fiveBigLessOrEqualFiveHalf", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
+        Any::le(BigInt::from_pooled_static(&LITERAL_0).to_any(), f64_any(0x4016000000000000))
+    }), true.to_any());
+    check::<A>("fiveBigLessOrEqualFive", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
+        Any::le(BigInt::from_pooled_static(&LITERAL_0).to_any(), f64_any(0x4014000000000000))
+    }), true.to_any());
+    check::<A>("fiveLessOrEqualFiveBig", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
+        Any::le(f64_any(0x4014000000000000), BigInt::from_pooled_static(&LITERAL_0).to_any())
+    }), true.to_any());
+    check::<A>("fiveBigLessOrEqualNan", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
+        Any::le(BigInt::from_pooled_static(&LITERAL_0).to_any(), f64_any(0x7ff8000000000000))
+    }), false.to_any());
+    check::<A>("nanLessOrEqualFiveBig", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
+        Any::le(f64_any(0x7ff8000000000000), BigInt::from_pooled_static(&LITERAL_0).to_any())
+    }), false.to_any());
+    check::<A>("fiveBigLessOrEqualInfinity", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
+        Any::le(BigInt::from_pooled_static(&LITERAL_0).to_any(), f64_any(0x7ff0000000000000))
+    }), true.to_any());
+    check::<A>("negativeInfinityLessOrEqualFiveBig", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
+        Any::le(f64_any(0xfff0000000000000), BigInt::from_pooled_static(&LITERAL_0).to_any())
+    }), true.to_any());
+    check::<A>("infinityLessOrEqualFiveBig", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
+        Any::le(f64_any(0x7ff0000000000000), BigInt::from_pooled_static(&LITERAL_0).to_any())
+    }), false.to_any());
+    check::<A>("stringTenLessOrEqualTwentyBig", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("10").in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000014] }.in_pool(&LITERAL_POOL);
+        Any::le(String::from_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_1).to_any())
+    }), true.to_any());
+    check::<A>("twentyBigLessOrEqualStringThirty", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000014] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("30").in_pool(&LITERAL_POOL);
+        Any::le(BigInt::from_pooled_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any())
+    }), true.to_any());
+    check::<A>("stringAbcLessOrEqualTwentyBig", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000014] }.in_pool(&LITERAL_POOL);
+        Any::le(String::from_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_1).to_any())
+    }), false.to_any());
+    check::<A>("twentyBigLessOrEqualStringAbc", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000014] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
+        Any::le(BigInt::from_pooled_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any())
+    }), false.to_any());
 }

@@ -528,6 +528,19 @@ const addressless = ([type, t]) => (type[0] === 'int' && 0n <= type[1] && type[2
     || (t[0] === 'op' && (t[1] === 'or' || t[1] === 'shl') && t[2].every(addressless))
 
 /**
+ * The bits that a new owner's result may hold, from bit 0: 64 for
+ * `u(64)`, 48 for `u(48)`, a heap's token of address and tag
+ * ([h4.md, choice 4](../../../doc/sasha-gil/ir/h4.md#4-how-the-debug-tag-reaches-the-box)),
+ * and 32 for any other type.
+ *
+ * @type {(t: Type) => bigint}
+ */
+const ownerBits = t => equal(t, u(64)) ? 64n : equal(t, u(48)) ? 48n : 32n
+
+/** Whether a function that counts new may answer `t`: a word of bits, or a heap's token of address and tag. @type {(t: Type) => boolean} */
+const newWord = t => equal(t, u(64)) || equal(t, u(48)) || equal(t, u(32))
+
+/**
  * The call that the operand of a seal takes a new owner from, and the
  * literal that tags its bits, or `null` where the operand is neither
  * `f(…)` nor `or(c, f(…))` for a literal `c` and a function `f` that
@@ -653,8 +666,8 @@ const sealCounted = (checkTerm, env, target, dup, xs) => {
         if (l[0] === 'error') { return l }
         const type = opType('or', [l[1][0], c[1][0]])
         if (type[0] === 'error') { return no(type[1]) }
-        // a new owner's bits are an 8-aligned address, so a tag keeps to their 3 low bits and those above the word
-        const w = equal(c[1][0], u(64)) ? 64n : 32n
+        // a new owner's bits are an 8-aligned address, so a tag keeps to their 3 low bits and those above them
+        const w = ownerBits(c[1][0])
         const v = l[1][1][2]
         return typeof v === 'bigint' && (v & ((1n << w) - 8n)) !== 0n
             ? no(`seal of ${show(target)}: the tag ${v} of a new owner sets bits from 3 to ${w - 1n}, which hold its address`)
@@ -1032,7 +1045,7 @@ const checkInterface = imports => ([name, iface]) => {
         return !(params.length === 1 && word && answers && fails !== true)
     })
     // A function that counts new answers one word of bits, which a seal takes, and does not fail, since the seal's value would be lost.
-    const wordless = functions.find(([, { result, fails, counts }]) => counts === 'new' && !((equal(result, u(64)) || equal(result, u(32))) && fails !== true))
+    const wordless = functions.find(([, { result, fails, counts }]) => counts === 'new' && !(newWord(result) && fails !== true))
     const target = instructions === true ? unbound(name, iface) : null
     return typeof target === 'string' ? target
         : type !== undefined ? `${name}: two types are named ${type}`
@@ -1050,7 +1063,7 @@ const checkInterface = imports => ([name, iface]) => {
         : unreturned !== undefined ? `${name}: ${unreturned[0]} gives back ${unreturned[1].returns}, which is no parameter that it owns of the type of its result`
         : silent !== undefined ? `${name}: ${silent[0]} answers never, so it fails, and it does not say that it may`
         : miscounting !== undefined ? `${name}: ${miscounting[0]} counts on bits, so it is dup as (b: u(64)) -> u(64) or drop as (b: u(64)) -> unit, over u(64) or u(32), and does not fail`
-        : wordless !== undefined ? `${name}: ${wordless[0]} counts new, so it answers one word of bits, u(64) or u(32), and does not fail`
+        : wordless !== undefined ? `${name}: ${wordless[0]} counts new, so it answers one word of bits, u(64), u(48) or u(32), and does not fail`
         : null
 }
 
@@ -1563,7 +1576,7 @@ const checkStage = (m, owned) => {
         if (counts === undefined) { return false }
         if (counts !== 'new') { return true }
         if (name !== 'heap.alloc') { return true }
-        return !((equal(result, u(64)) || equal(result, u(32))) && mayFail !== true)
+        return !(newWord(result) && mayFail !== true)
     })
     if (miscounted !== undefined) {
         const [name, { counts }] = miscounted
@@ -1571,7 +1584,7 @@ const checkStage = (m, owned) => {
             ? `${name} counts ${counts}, so only an interface function does`
             : name !== 'heap.alloc'
                 ? `${name} counts new, so only heap.alloc does`
-                : `${name} counts new, so it answers one word of bits, u(64) or u(32), and does not fail`)
+                : `${name} counts new, so it answers one word of bits, u(64), u(48) or u(32), and does not fail`)
     }
     return ok({ imports: m.imports, ...(m.defines === undefined ? {} : { defines: m.defines }), constants: values[1], functions: checked, exports: m.exports })
 }

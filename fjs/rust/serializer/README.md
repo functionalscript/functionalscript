@@ -42,6 +42,20 @@ preserves their identities and dependencies. `External` entries associate
 already established binding identities with Rust expressions and optional
 import uses; the target does not rediscover those bindings.
 
+A scope declares each distinct string and bigint literal once, as a
+`LITERAL_n` static, and loads it wherever the literal is a value, a property
+key or a runtime lookup key. The descriptors name no VM, so a generic scope
+declares them as a native one does, and every VM loads them (`IVm`'s
+`load_string` and `load_bigint`). A value or a binding printed alone has
+nowhere to declare a static and builds its literals by `vm::unstable` call.
+
+The statics come back apart from the scope's lines, for the caller to place,
+with every literal in reach of the scope. A later scope of the same function
+is given those as `known`: it reads them by their statics, declares only its
+own, numbered after them, and answers the whole set again. Two scopes of one
+function then hold one static per value
+([one literal pool](../../../nanvm/lib/todo/one-literal-pool.md)).
+
 A binding's number and a loop target's object identity determine names.
 Indices provide readable stems, with distinct suffixes when different targets
 have equal indices. Parameters use their argument positions. In native output a

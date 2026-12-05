@@ -6,7 +6,7 @@
  * @module
  * @import { Block, Function as PreparedFunction, Memo, Statement, Value, While } from '../../js/ast/prepare/types.ts'
  * @import { BindingId, FunctionTarget, LoopTarget, Entry, Item, Key, Step, Operator } from '../../js/ast/types.ts'
- * @import { Printed, Printer, Use, Uses } from './types.ts'
+ * @import { Literals, Printed, Printer, Use, Uses } from './types.ts'
  * @import { _Context, _Tokens, _Descriptor, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Frame, _Names, _Output, _Task } from './private.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { List } from '../../types/list/types.ts'
@@ -288,18 +288,35 @@ const bigintExpr = (s, v) => {
  */
 const numberExpr = (s, v) => cat([unstable('f64_any'), `(${s.tokens.number(f64Bits(v))})`])
 
-/** Load a native literal by its module-local descriptor. @type {(s: _Context, v: string | bigint) => Printed<string>} */
+/** @type {(s: _Context, v: string | bigint) => number | undefined} */
+const literalId = (s, v) => mapGet(/** @type {Literals} */ (s.literals), v)
+
+/**
+ * A string or bigint literal loaded from its descriptor, `LITERAL_n`: a
+ * static the scope declares once, in the native form and the generic one
+ * alike, since the descriptor names no VM.
+ *
+ * @type {(s: _Context, v: string | bigint) => Printed<string>}
+ */
 const loadLiteral = (s, v) => {
-    const id = mapGet(/** @type {_Names} */ (s.names).literals, v)
     const load = typeof v === 'string' ? [vm('String'), '::from_static'] : [vm('BigInt'), '::from_pooled_static']
-    return cat([...load, `(&LITERAL_${id})`])
+    return cat([...load, `(&LITERAL_${literalId(s, v)})`])
 }
 
-/** @type {(s: _Context, v: string) => Printed<string>} */
-const stringKey = (s, v) => s.native ? loadLiteral(s, v) : stringCall(s, 'string_key', v)
+/**
+ * A string as an object key: its descriptor where a scope declares its
+ * literals, and the `vm::unstable` call that builds it for a bare
+ * expression or binding, which has nowhere to declare a static.
+ *
+ * @type {(s: _Context, v: string) => Printed<string>}
+ */
+const stringKey = (s, v) => s.literals === undefined ? stringCall(s, 'string_key', v) : loadLiteral(s, v)
 
-/** @type {(s: _Context, v: string) => Printed<string>} */
-const stringAny = (s, v) => s.native ? cat([loadLiteral(s, v), toAny]) : stringCall(s, 'string_any', v)
+/** A string as a value, as {@link stringKey} is as a key. @type {(s: _Context, v: string) => Printed<string>} */
+const stringAny = (s, v) => s.literals === undefined ? stringCall(s, 'string_any', v) : cat([loadLiteral(s, v), toAny])
+
+/** A bigint as a value, as {@link stringAny} is for a string. @type {(s: _Context, v: bigint) => Printed<string>} */
+const bigintAny = (s, v) => s.literals === undefined ? bigintExpr(s, v) : cat([loadLiteral(s, v), toAny])
 
 /** @type {(s: _Context, v: null | boolean | number | string | bigint | undefined) => Printed<string>} */
 const primitiveExpr = (s, v) => {
@@ -309,7 +326,7 @@ const primitiveExpr = (s, v) => {
         case 'boolean': { return cat([s.tokens.literal(`${v}`), toAny]) }
         case 'number': { return numberExpr(s, v) }
         case 'string': { return stringAny(s, v) }
-        case 'bigint': { return s.native ? cat([loadLiteral(s, v), toAny]) : bigintExpr(s, v) }
+        case 'bigint': { return bigintAny(s, v) }
         default: { throw ['not a primitive', v] }
     }
 }
@@ -423,8 +440,7 @@ const staticItem = (s, v) => {
     }
     if (typeof v === 'boolean') { return cat([item, `::Boolean(${s.tokens.literal(`${v}`)})`]) }
     if (typeof v === 'number') { return cat([item, `::Number(f64::from_bits(${s.tokens.number(f64Bits(v))}))`]) }
-    const id = mapGet(/** @type {_Names} */ (s.names).literals, v)
-    return cat([item, `::${typeof v === 'string' ? 'String' : 'PooledBigInt'}(&LITERAL_${id})`])
+    return cat([item, `::${typeof v === 'string' ? 'String' : 'PooledBigInt'}(&LITERAL_${literalId(s, v)})`])
 }
 
 /** @type {(s: _Context, st: Statement) => _Descriptor | undefined} */
@@ -445,8 +461,7 @@ const functionBody = (s, fn, descriptor) => {
 
 /** @type {(s: _Context, fn: PreparedFunction, name: string) => Printed<string>} */
 const functionDeclaration = (s, fn, name) => {
-    const names = /** @type {_Names} */ (s.names)
-    const id = mapGet(names.literals, s.text(fn))
+    const id = literalId(s, s.text(fn))
     return cat([`${s.tokens.keyword('static')} ${name}: `, vm('StaticFunction'),
         '<A> = StaticFunction { code: |_self, _args| ', functionBody(s, fn, name),
         `, length: ${s.tokens.number(`${fn.parameters.length}`)}, text: Some(&LITERAL_${id}) };`])
@@ -542,7 +557,7 @@ const containerDeclaration = (s, name, root) => {
                 } else { pending = { top: [child, value.definition], rest: pending } }
                 item = cat([vm('StaticAny'), `::${value.definition.kind}(&${child})`])
             } else { item = staticItem(s, value) }
-            const field = key === null ? item : cat([`(&LITERAL_${mapGet(/** @type {_Names} */ (s.names).literals, key)}, `, item, ')'])
+            const field = key === null ? item : cat([`(&LITERAL_${literalId(s, key)}, `, item, ')'])
             items = { first: cat([items === null ? '' : ', ', field]), tail: items }
         }
         const ty = vm(`Static${container.kind}`)
@@ -1121,19 +1136,25 @@ const bindingIndex = id => id
 /** @type {(target: LoopTarget) => number} */
 const targetIndex = ({ index }) => index
 
-/** VM literals read by one instruction, including names introduced by the Rust backend.
- * @type {(task: _Task) => readonly (string | bigint)[]} */
+/**
+ * VM literals one instruction loads from a descriptor, including names
+ * introduced by the Rust backend. A callable's text and a static's name are
+ * descriptors in the native form only: the generic one passes them as `&str`.
+ *
+ * @type {(task: _Task) => readonly (string | bigint)[]}
+ */
 const instructionLiterals = task => {
     if (task.kind !== 'value') { return [] }
     const v = task.value
     if (typeof v === 'string' || typeof v === 'bigint') { return [v] }
     if (!(v instanceof Array)) { return [] }
     const tag = v[0]
-    if (tag === 'function') { return [task.context.text(v[1])] }
-    if (isStatic(v)) { return task.context.runtime === null ? [staticText(v[0])] : ['static', tag] }
+    const { native, runtime, text } = task.context
+    if (tag === 'function') { return native ? [text(v[1])] : [] }
+    if (isStatic(v)) { return !native ? [] : runtime === null ? [staticText(v[0])] : ['static', tag] }
     if (isHelper(v)) {
-        const text = helperText(_helperText(v[0])('helper'))
-        return tag === 'structEq' || isIntrinsic([tag]) ? [tag, text] : [text]
+        const represented = native ? [helperText(_helperText(v[0])('helper'))] : []
+        return tag === 'structEq' || isIntrinsic([tag]) ? [tag, ...represented] : represented
     }
     if (tag === 'Boolean' || tag === 'tryFold') { return [tag] }
     return tag === 'in' ? [tag, v[1]] : []
@@ -1176,8 +1197,8 @@ const namesOf = root => {
     let bindings = null
     /** @type {List<readonly LoopTarget[]>} */
     let loops = null
-    /** @type {PersistentMap<string | bigint, number>} */
-    let literals = empty
+    /** @type {Literals} */
+    let literals = root.context.known ?? empty
     /** @type {PersistentMap<PreparedFunction, _StaticBindings>} */
     let staticFunctions = empty
     /** @type {_StaticBindings} */
@@ -1234,9 +1255,9 @@ const namesOf = root => {
                     tail = { top: { kind: 'container', value: v, id: def }, rest }
                 }
             }
-            for (const value of instructionLiterals(top)) {
-                if (!mapHas(literals, value)) { literals = mapSet(literals, value, size(literals)) }
-            }
+        }
+        for (const value of instructionLiterals(top)) {
+            if (!mapHas(literals, value)) { literals = mapSet(literals, value, size(literals)) }
         }
         bindings = { first: instructionBindings(top), tail: bindings }
         loops = { first: instructionLoops(top), tail: loops }
@@ -1312,7 +1333,8 @@ const moduleOwnership = root => {
 const renderScope = tokens => (b, options, external = [], native = false) => {
     const task = blockTask({ ...options, tokens, native, moduleInit: native, bindings: external.map(e => [e.binding, [e.text, e.uses ?? []]]) }, b, true)
     const ids = namesOf(task)
-    const declarations = mapEntries(ids.literals).map(([value, id]) => {
+    const known = size(options.known ?? empty)
+    const declarations = mapEntries(ids.literals).filter(([, id]) => id >= known).map(([value, id]) => {
         const prefix = `${tokens.keyword('static')} LITERAL_${id}: `
         const pooled = /** @type {const} */ ('.in_pool(&LITERAL_POOL);')
         if (typeof value === 'string') {
@@ -1323,12 +1345,15 @@ const renderScope = tokens => (b, options, external = [], native = false) => {
         return cat([prefix, vm('PooledBigInt'), ' = ', vm('StaticBigInt'), ` { sign: nanvm_lib::sign::Sign::${value < 0n ? 'Negative' : 'Positive'}, words: ${slice(tokens, u64WordItems(value))} }`, pooled])
     })
     // A nonzero-sized static has its own address, even in another copy of this module.
-    const pool = declarations.length === 0 ? [] : [`${tokens.keyword('static')} LITERAL_POOL: u8 = ${tokens.number('0')};`]
+    // The scope that declares the first literal of a function declares its pool.
+    const pool = known !== 0 || declarations.length === 0 ? [] : [`${tokens.keyword('static')} LITERAL_POOL: u8 = ${tokens.number('0')};`]
     const rendered = /** @type {Result<Printed<readonly string[]>, readonly unknown[]>} */ (
-        spellingWalk({ ...task, context: { ...task.context, names: ids, ownership: native ? moduleOwnership(task) : undefined } }))
+        spellingWalk({ ...task, context: { ...task.context, names: ids, literals: ids.literals, ownership: native ? moduleOwnership(task) : undefined } }))
     return mapOk((/** @type {Printed<readonly string[]>} */ [parts, uses]) => ({
-        lines: [...pool, ...declarations.map(([text]) => text), ...parts.flatMap(p => p.split('\n'))],
+        statics: [...pool, ...declarations.map(([text]) => text)],
+        lines: parts.flatMap(p => p.split('\n')),
         uses: names([...uses, ...declarations.flatMap(([, imports]) => imports)]),
+        literals: ids.literals,
     }))(rendered)
 }
 
@@ -1345,20 +1370,24 @@ const maxWidth = 100
  * `};`, and a continuation line one short, which `cargo fmt --check` on
  * generated modules at the boundary showed — a 99-column `use` wrapped, a
  * 98-column one kept, a 100-column continuation line wrapped, a 99-column
- * one kept.
+ * one kept. The list's last name is the exception: its comma is the
+ * trailing one, which rustfmt adds after it has fitted the name, so the
+ * last line may reach the width — a 100-column last line kept.
  */
 const oneLineUseWidth = maxWidth - 2
 
 /**
- * The lines of a wrapped `use` list with one more name: on the last line
- * where it still fits the width, and on a line of its own otherwise.
+ * The lines of a wrapped `use` list of `count` names with one more name:
+ * on the last line where it still fits the width, and on a line of its own
+ * otherwise.
  *
- * @type {(rows: readonly string[], name: string) => readonly string[]}
+ * @type {(count: number) => (rows: readonly string[], name: string, index: number) => readonly string[]}
  */
-const filled = (rows, name) => {
+const filled = count => (rows, name, index) => {
     const last = rows.at(-1)
     const joined = `${last} ${name},`
-    return last !== undefined && joined.length < maxWidth ? [...rows.slice(0, -1), joined] : [...rows, `    ${name},`]
+    const width = index === count - 1 ? maxWidth : maxWidth - 1
+    return last !== undefined && joined.length <= width ? [...rows.slice(0, -1), joined] : [...rows, `    ${name},`]
 }
 
 /**
@@ -1375,7 +1404,7 @@ const filled = (rows, name) => {
 const useLine = (tokens, path, names) => {
     if (names.length === 1) { return [`${tokens.keyword('use')} ${path}::${names[0]};`] }
     const line = `use ${path}::{${names.join(', ')}};`
-    return line.length <= oneLineUseWidth ? [`${tokens.keyword('use')}${line.slice(3)}`] : [`${tokens.keyword('use')} ${path}::{`, ...names.reduce(filled, []), '};']
+    return line.length <= oneLineUseWidth ? [`${tokens.keyword('use')}${line.slice(3)}`] : [`${tokens.keyword('use')} ${path}::{`, ...names.reduce(filled(names.length), /** @type {readonly string[]} */ ([])), '};']
 }
 
 /** The prepared Rust body, literals, imports and declarations use the same token spelling.

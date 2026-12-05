@@ -5,7 +5,16 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     check_throws::<A>("number", scope(|| { Err(f64_any(0x3ff0000000000000)) }));
-    check_throws::<A>("string", scope(|| { Err(string_any("a")) }));
+    check_throws::<A>("string", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
+        Err(String::from_static(&LITERAL_0).to_any())
+    }));
     check_throws::<A>("null", scope(|| { Err(Nullish::Null.to_any()) }));
-    check_throws::<A>("unreachedOperand", scope(|| { Err((bigint_any(1) / bigint_any(0))?) }));
+    check_throws::<A>("unreachedOperand", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
+        Err((BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any())?)
+    }));
 }

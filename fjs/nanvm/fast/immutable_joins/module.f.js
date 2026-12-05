@@ -104,7 +104,7 @@ export const _joinBody = () => rendered(false).lines.join('\n')
  * @type {() => string}
  */
 export const generate = () => {
-    const { lines, uses } = rendered(true)
+    const { statics, lines, uses } = rendered(true)
     return [
         '// Fixture source: `fjs/nanvm/fast/immutable_joins/module.f.js`; regenerate with `npm run gen`.',
         '',
@@ -113,7 +113,7 @@ export const generate = () => {
         '#[rustfmt::skip]',
         '#[allow(clippy::if_same_then_else)]',
         'pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {',
-        ...lines.map(line => `${indent}${line}`.trimEnd()),
+        ...[...statics, ...lines].map(line => `${indent}${line}`.trimEnd()),
         '}',
         '',
     ].join('\n')

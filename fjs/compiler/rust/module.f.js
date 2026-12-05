@@ -18,8 +18,9 @@
  * `A: IStaticFunction` once the module holds a function, the capability its
  * closures bind through — and importing exactly the `nanvm_lib` names the
  * printer reports its text spells (`scope`'s `uses`, `useLines`) — the
- * crate is the output's one dependency, so the functions a literal becomes
- * are `vm::unstable`'s, never copied here.
+ * crate is the output's one dependency, so the descriptors a string or
+ * bigint literal is held in and the functions a number becomes are its own,
+ * `vm`'s and `vm::unstable`'s, never copied here.
  *
  * The printer spells keywords, literals and the generated comment through
  * a token writer. For plain Rust the writer returns each token as given.
@@ -79,7 +80,7 @@ const body = (scope, root, text, runtime, native, supplied) => {
     if (kind === 'error') { return error([a, root]) }
     return readsArgs(root)
     ? error(['no Rust for `args` in a module\'s own scope; a module has no arguments', root])
-    : mapOk((/** @type {Scope} */ { lines, uses }) => ({ lines: lines.map(l => `${indent}${l}`), uses }))(scope(root, text, runtime, native, supplied.map(([node, name]) => [node, `${name}.clone()`])))
+    : mapOk((/** @type {Scope} */ { statics, lines, uses, literals }) => ({ statics: statics.map(l => `${indent}${l}`), lines: lines.map(l => `${indent}${l}`), uses, literals }))(scope(root, text, runtime, native, supplied.map(([node, name]) => [node, `${name}.clone()`])))
 }
 
 /**
@@ -100,7 +101,7 @@ const body = (scope, root, text, runtime, native, supplied) => {
 export const itemWith = printer => {
     const keyword = printer.mark('keyword')
     const scope = scopeWith(printer)
-    return (name, text, runtime, native = false, supplied = []) => root => mapOk((/** @type {Scope} */ { lines, uses }) => {
+    return (name, text, runtime, native = false, supplied = []) => root => mapOk((/** @type {Scope} */ { statics, lines, uses, literals }) => {
         const bound = vmBound(root)
         const parameter = runtime === null ? '' : `${needsRuntime(root) ? runtime : `_${runtime}`}: Any<A>`
         return {
@@ -112,6 +113,7 @@ export const itemWith = printer => {
                     '#[allow(clippy::if_same_then_else)]',
                     `${keyword('pub')} ${keyword('fn')} ${name}${native ? '' : `<A: ${bound}>`}(${parameter}) -> Result<Any<A>, Any<A>> {`,
                     ...supplied.map(([, local, initializer]) => `${indent}${keyword('let')} ${local}: Any<A> = ${initializer};`),
+                    ...statics,
                     ...lines,
                     '}',
                 ],

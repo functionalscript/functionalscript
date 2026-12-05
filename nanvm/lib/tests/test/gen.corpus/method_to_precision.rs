@@ -5,25 +5,112 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("plain", scope(|| { Any::dot(f64_any(0x405edd2f1a9fbe77), string_any("toPrecision")).end_call(&rt, || Ok([f64_any(0x4010000000000000)].to_array().to_any())) }), string_any("123.5"));
-    check::<A>("small", scope(|| { Any::dot(f64_any(0x3f201f31f46ed246), string_any("toPrecision")).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("0.00012"));
-    check::<A>("exponent", scope(|| { Any::dot(f64_any(0x40fe240000000000), string_any("toPrecision")).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("1.2e+5"));
-    check::<A>("noArgument", scope(|| { Any::dot(f64_any(0x3ff8000000000000), string_any("toPrecision")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("1.5"));
-    check::<A>("zero", scope(|| { Any::dot(f64_any(0x0), string_any("toPrecision")).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any())) }), string_any("0.00"));
-    check::<A>("negativeZero", scope(|| { Any::dot(f64_any(0x8000000000000000), string_any("toPrecision")).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("0.0"));
-    check::<A>("negativeTie", scope(|| { Any::dot(f64_any(0xc004000000000000), string_any("toPrecision")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any("-3"));
-    check::<A>("tiny", scope(|| { Any::dot(f64_any(0x3e7ad7f29abcaf48), string_any("toPrecision")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any("1e-7"));
-    check::<A>("smallestPlain", scope(|| { Any::dot(f64_any(0x3eb0c6f7a0b5ed8d), string_any("toPrecision")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any("0.000001"));
-    check::<A>("roundsUp", scope(|| { Any::dot(f64_any(0x4058ff5c28f5c28f), string_any("toPrecision")).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any())) }), string_any("100"));
-    check::<A>("tie", scope(|| { Any::dot(f64_any(0x4004000000000000), string_any("toPrecision")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any("3"));
-    check::<A>("tieExponent", scope(|| { Any::dot(f64_any(0x4039000000000000), string_any("toPrecision")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any("3e+1"));
-    check::<A>("large", scope(|| { Any::dot(f64_any(0x444b1ae4d6e2ef50), string_any("toPrecision")).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any())) }), string_any("1.00e+21"));
-    check::<A>("largest", scope(|| { Any::dot(f64_any(0x7fefffffffffffff), string_any("toPrecision")).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("1.8e+308"));
-    check::<A>("exact", scope(|| { Any::dot(f64_any(0x405ec00000000000), string_any("toPrecision")).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any())) }), string_any("123"));
-    check::<A>("nanZero", scope(|| { Any::dot(f64_any(0x7ff8000000000000), string_any("toPrecision")).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), string_any("NaN"));
-    check::<A>("stringPrecision", scope(|| { Any::dot(f64_any(0x3ff0000000000000), string_any("toPrecision")).end_call(&rt, || Ok([string_any("2.9")].to_array().to_any())) }), string_any("1.0"));
-    check_throws::<A>("bigintOnInfinity", scope(|| { Any::dot(f64_any(0x7ff0000000000000), string_any("toPrecision")).end_call(&rt, || Ok([bigint_any(1)].to_array().to_any())) }));
-    check_throws::<A>("zeroPrecision", scope(|| { Any::dot(f64_any(0x3ff0000000000000), string_any("toPrecision")).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }));
-    check_throws::<A>("tooMany", scope(|| { Any::dot(f64_any(0x3ff0000000000000), string_any("toPrecision")).end_call(&rt, || Ok([f64_any(0x4059400000000000)].to_array().to_any())) }));
-    check_throws::<A>("bigint", scope(|| { Any::dot(f64_any(0x3ff0000000000000), string_any("toPrecision")).end_call(&rt, || Ok([bigint_any(1)].to_array().to_any())) }));
+    check::<A>("plain", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x405edd2f1a9fbe77), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4010000000000000)].to_array().to_any()))
+    }), string_any("123.5"));
+    check::<A>("small", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x3f201f31f46ed246), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any()))
+    }), string_any("0.00012"));
+    check::<A>("exponent", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x40fe240000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any()))
+    }), string_any("1.2e+5"));
+    check::<A>("noArgument", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x3ff8000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
+    }), string_any("1.5"));
+    check::<A>("zero", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x0), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any()))
+    }), string_any("0.00"));
+    check::<A>("negativeZero", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x8000000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any()))
+    }), string_any("0.0"));
+    check::<A>("negativeTie", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0xc004000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
+    }), string_any("-3"));
+    check::<A>("tiny", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x3e7ad7f29abcaf48), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
+    }), string_any("1e-7"));
+    check::<A>("smallestPlain", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x3eb0c6f7a0b5ed8d), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
+    }), string_any("0.000001"));
+    check::<A>("roundsUp", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x4058ff5c28f5c28f), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any()))
+    }), string_any("100"));
+    check::<A>("tie", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x4004000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
+    }), string_any("3"));
+    check::<A>("tieExponent", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x4039000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
+    }), string_any("3e+1"));
+    check::<A>("large", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x444b1ae4d6e2ef50), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any()))
+    }), string_any("1.00e+21"));
+    check::<A>("largest", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x7fefffffffffffff), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any()))
+    }), string_any("1.8e+308"));
+    check::<A>("exact", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x405ec00000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any()))
+    }), string_any("123"));
+    check::<A>("nanZero", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x7ff8000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any()))
+    }), string_any("NaN"));
+    check::<A>("stringPrecision", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("2.9").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x3ff0000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_1).to_any()].to_array().to_any()))
+    }), string_any("1.0"));
+    check_throws::<A>("bigintOnInfinity", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x7ff0000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([BigInt::from_pooled_static(&LITERAL_1).to_any()].to_array().to_any()))
+    }));
+    check_throws::<A>("zeroPrecision", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x3ff0000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any()))
+    }));
+    check_throws::<A>("tooMany", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x3ff0000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4059400000000000)].to_array().to_any()))
+    }));
+    check_throws::<A>("bigint", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("toPrecision").in_pool(&LITERAL_POOL);
+        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
+        Any::dot(f64_any(0x3ff0000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([BigInt::from_pooled_static(&LITERAL_1).to_any()].to_array().to_any()))
+    }));
 }

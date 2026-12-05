@@ -3,7 +3,7 @@
 import type { Primitive } from '../../media/datajs/types.ts'
 import type { BindingId, LoopTarget, Step } from '../../js/ast/types.ts'
 import type { Block, Function, Statement, Value } from '../../js/ast/prepare/types.ts'
-import type { Options, Printed } from './types.ts'
+import type { Literals, Options, Printed } from './types.ts'
 import type { List } from '../../types/list/types.ts'
 import type { PersistentMap } from '../../types/map/types.ts'
 import type { RequiredMap } from '../../types/object/types.ts'
@@ -33,6 +33,8 @@ export type _Context = Options & {
     }
     readonly owner?: Statement
     readonly names?: _Names
+    /** The literals the enclosing scope declares as statics; absent where nothing declares them. */
+    readonly literals?: Literals
     readonly ready?: readonly PersistentMap<unknown, _Output>[]
 }
 
@@ -40,7 +42,7 @@ export type _Names = {
     readonly containers: PersistentMap<Value, _Container>
     readonly staticBindings: _StaticBindings
     readonly staticFunctions: PersistentMap<Function, _StaticBindings>
-    readonly literals: PersistentMap<string | bigint, number>
+    readonly literals: Literals
     readonly bindings: PersistentMap<BindingId, string>
     readonly loops: PersistentMap<LoopTarget, string>
 }

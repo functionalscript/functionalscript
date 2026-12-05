@@ -68,13 +68,6 @@ impl IVm for Naive {
     fn frame(self_: &Function) -> &[Any<Naive>] {
         self_.frame()
     }
-}
-
-use crate::vm::{
-    IStaticVm, PooledBigInt, StaticArray, StaticBigInt, StaticFunction, StaticObject, StaticString,
-};
-
-impl IStaticVm for Naive {
     fn load_string(value: &'static StaticString) -> Self::InternalString {
         string::String::Static(value)
     }
@@ -84,6 +77,13 @@ impl IStaticVm for Naive {
     fn load_pooled_bigint(value: &'static PooledBigInt) -> Self::InternalBigInt {
         Container::pooled_bigint(value)
     }
+}
+
+use crate::vm::{
+    IStaticVm, PooledBigInt, StaticArray, StaticBigInt, StaticFunction, StaticObject, StaticString,
+};
+
+impl IStaticVm for Naive {
     fn load_array(value: &'static StaticArray<Self>) -> Self::InternalArray {
         Container::array(value)
     }

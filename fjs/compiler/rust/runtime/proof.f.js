@@ -29,6 +29,24 @@ const inOrder = (rust, fragments) => {
     assert(positions.every((position, index) => position >= 0 && (index === 0 || position > positions[Number(index - 1)])))
 }
 
+/**
+ * The load of the string literal `text`: the static that declares it,
+ * exactly once in the item, read where the string is used.
+ * @type {(rust: string, text: string) => string}
+ */
+const loaded = (rust, text) => {
+    const declaration = `: StaticString = ascii("${text}").in_pool(&LITERAL_POOL);`
+    assertEq(occurrences(declaration)(rust), 1)
+    const before = rust.slice(0, rust.indexOf(declaration))
+    return `String::from_static(&${before.slice(before.lastIndexOf('LITERAL_'))})`
+}
+
+/** The string literal `text` loaded as a value. @type {(rust: string, text: string) => string} */
+const loadedValue = (rust, text) => `${loaded(rust, text)}.to_any()`
+
+/** The string literal `text` loaded as the key of an object entry. @type {(rust: string, text: string) => string} */
+const loadedKey = (rust, text) => `(${loaded(rust, text)}, `
+
 export const proof = {
     groupedBuiltIns: () => {
         /** @type {Group} */
@@ -59,7 +77,7 @@ export const proof = {
         /** @type {Exp} */
         const statics = [',', [['.', null, 'outer'], [',', [['.', null, 'inner'], object([['Object.f', entry]])]]]]
         const rust = assertOk(generateRuntime(module(statics, object([]))))
-        inOrder(rust, ['string_any("outer")', 'string_any("inner")', 'string_any("entry")', 'string_any("imported")', 'Some("function f() { [native code] }")', '\n    Ok('])
+        inOrder(rust, [loadedValue(rust, 'outer'), loadedValue(rust, 'inner'), loadedValue(rust, 'entry'), loadedValue(rust, 'imported'), 'Some("function f() { [native code] }")', '\n    Ok('])
     },
     exportInitializationKeepsRawOrder: () => {
         /** @type {Exp} */
@@ -69,7 +87,7 @@ export const proof = {
         /** @type {Exp} */
         const source = [',', [['.', null, 'module'], object([['runtime', runtimeFirst], ['statics', staticsSecond]])]]
         const rust = assertOk(generateRuntime(source))
-        inOrder(rust, ['string_any("module")', 'Err::<Any<A>, Any<A>>(f64_any(0x401c000000000000))', 'Err::<Any<A>, Any<A>>(f64_any(0x405ec00000000000))', '\n    Ok('])
+        inOrder(rust, [loadedValue(rust, 'module'), 'Err::<Any<A>, Any<A>>(f64_any(0x401c000000000000))', 'Err::<Any<A>, Any<A>>(f64_any(0x405ec00000000000))', '\n    Ok('])
     },
     duplicateExportsKeepEarlierInitializationAndLastMetadata: () => {
         /** @type {Exp} */
@@ -79,7 +97,7 @@ export const proof = {
         const statics = object([['Object.last', fn(0, [], 2)]])
         const source = object([['statics', earlierStatics], ['runtime', earlierRuntime], ['statics', statics], ['runtime', object([['last', 3]])]])
         const rust = assertOk(generateRuntime(source))
-        inOrder(rust, ['Err::<Any<A>, Any<A>>(f64_any(0x401c000000000000))', 'Err::<Any<A>, Any<A>>(f64_any(0x405ec00000000000))', 'Some("function last() { [native code] }")', 'string_key("last")', '\n    Ok('])
+        inOrder(rust, ['Err::<Any<A>, Any<A>>(f64_any(0x401c000000000000))', 'Err::<Any<A>, Any<A>>(f64_any(0x405ec00000000000))', 'Some("function last() { [native code] }")', loadedKey(rust, 'last'), '\n    Ok('])
     },
     sharedInitializersAndNativeFunctionIdentity: () => {
         const body = fn(0, [], 7)
@@ -88,9 +106,9 @@ export const proof = {
         /** @type {Exp} */
         const value = ['[]', [statics, body, body]]
         const rust = assertOk(generateRuntime(module(statics, value)))
-        assertEq(occurrences('string_any("once")')(rust), 1)
+        assertEq(occurrences(loadedValue(rust, 'once'))(rust), 1)
         assertEq(occurrences('Some("function f() { [native code] }")')(rust), 1)
-        assertEq(occurrences('string_key("Object.f")')(rust), 1)
+        assertEq(occurrences(loadedKey(rust, 'Object.f'))(rust), 1)
         assert(!rust.includes('Some("()=>7")'))
     },
     initializationPrefixesRemainBeforeTheRuntimeValue: () => {
@@ -98,8 +116,8 @@ export const proof = {
         const second = /** @type {Exp} */ (['.', null, 'second'])
         const source = /** @type {Exp} */ ([',', [first, [',', [second, module(object([]), object([]))]]]])
         const rust = assertOk(generateRuntime(source))
-        const firstAt = rust.indexOf('string_any("first")')
-        const secondAt = rust.indexOf('string_any("second")')
+        const firstAt = rust.indexOf(loadedValue(rust, 'first'))
+        const secondAt = rust.indexOf(loadedValue(rust, 'second'))
         const resultAt = rust.indexOf('\n    Ok(')
         assert(firstAt >= 0 && secondAt > firstAt && resultAt > secondAt)
         assert(refusal([',', []]).startsWith('the runtime module is no object of exports: '))
@@ -110,13 +128,13 @@ export const proof = {
         const statics = /** @type {Exp} */ ([',', [['.', null, 'table'], object([['Object.f', ['.', imported, 'f']]])]])
         const rust = assertOk(generateRuntime(module(statics)))
         assert(rust.includes('Some("function f() { [native code] }")'))
-        assert(rust.includes('string_any("imported")') && rust.includes('string_any("table")'))
+        assert(rust.includes(loadedValue(rust, 'imported')) && rust.includes(loadedValue(rust, 'table')))
         const direct = /** @type {Exp} */ ([',', [['.', null, 'direct'], body]])
         const directRust = assertOk(generateRuntime(module(object([['Object.f', direct]]))))
-        assert(directRust.includes('Some("function f() { [native code] }")') && directRust.includes('string_any("direct")'))
+        assert(directRust.includes('Some("function f() { [native code] }")') && directRust.includes(loadedValue(directRust, 'direct')))
         const native = /** @type {Exp} */ ([',', [['.', null, 'native'], ['Object.entries']]])
         const nativeRust = assertOk(generateRuntime(module(object([['Object.entries', native]]))))
-        assert(nativeRust.includes('Any::entries(') && nativeRust.includes('string_any("native")'))
+        assert(nativeRust.includes('Any::entries(') && nativeRust.includes(loadedValue(nativeRust, 'native')))
         assertEq(refusal(module(object([['Object.f', [',', []]]]))), 'a built-in that is no function: Object.f')
     },
     nativeRuntime: () => {
@@ -182,19 +200,19 @@ export const proof = {
             'Some("function fround() { [native code] }")',
             'A::static_function(|_self, _args| Any::entries(_args.argument(0)), 1, Array::default(), Some("function entries() { [native code] }")).to_any()',
             'Some("($0)=>$0===0&&1/$0<0")',
-            'string_any("slice")).end_call_native(|| Ok([_args.argument(1), _args.argument(2)].to_array().to_any()))',
-            'string_any("charCodeAt")).end_call_native(|| Ok([_args.argument(1)].to_array().to_any()))',
-            '(string_key("Object.is"), ',
-            '(string_key("Math.fround"), ',
-            '(string_key("startsWith"), ',
-            '(string_key("static"), ',
-            '(string_key("dot"), ',
-            '(string_key("Boolean"), ',
+            `${loadedValue(rust, 'slice')}).end_call_native(|| Ok([_args.argument(1), _args.argument(2)].to_array().to_any()))`,
+            `${loadedValue(rust, 'charCodeAt')}).end_call_native(|| Ok([_args.argument(1)].to_array().to_any()))`,
+            loadedKey(rust, 'Object.is'),
+            loadedKey(rust, 'Math.fround'),
+            loadedKey(rust, 'startsWith'),
+            loadedKey(rust, 'static'),
+            loadedKey(rust, 'dot'),
+            loadedKey(rust, 'Boolean'),
             'Some("($0)=>!!$0")',
         ]) {
             assert(rust.includes(line), line)
         }
-        assert(!rust.includes('function startsWith()') && !rust.includes('function codePointAt()') && !rust.includes('string_key("member")'))
+        assert(!rust.includes('function startsWith()') && !rust.includes('function codePointAt()') && !rust.includes('ascii("member")'))
         assert(!rust.includes('static_read') && !rust.includes('end_call(&') && !rust.includes('IVm'))
         assertEq(occurrences('pub fn ')(rust), 1)
         assertEq(rust, toText(assertOk(fromTagged(assertOk(generateRuntimeTagged(graph))))))
@@ -208,7 +226,7 @@ export const proof = {
     small: () => {
         const helper = fn(1, [], ['+', ['arg', 0], 1])
         const inc = fn(1, [helper, 2, ['undefined'], 's'], ['[]', [['()', ['frame', 0], [['arg', 0]]], ['frame', 1], ['frame', 2], ['frame', 3], ['self']]])
-        assertEq(assertOk(generateRuntime(module(object([['Object.inc', inc]])))), "// @generated by `npm run gen` from `fjs/js/runtime/module.f.js`. Do not edit: change the runtime and regenerate.\n\nuse nanvm_lib::vm::unstable::{f64_any, string_any, string_key};\nuse nanvm_lib::vm::{Any, Array, Function, IStaticFunction, Nullish, ToAny, ToArray, ToObject};\n\n/// The runtime as a value: the `runtime` export of `fjs/js/runtime`, its `static`, `dot`, `in` and `Boolean`\n/// functions, the first two over the tables they close over, as the ordinary backend prints any module — every\n/// static body a closure carrying the NativeFunction text of its id, `Object.entries` the built-in\n/// itself. Built once by whoever runs compiled modules and handed to each as its parameter\n/// (`fjs/js/runtime/README.md`).\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn runtime<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {\n    let _b2: Any<A> = A::static_function(|_self, _args| { _args.argument(0) + f64_any(0x3ff0000000000000) }, 1, Array::default(), Some(\"($0)=>$0+1\")).to_any();\n    let _b12: Any<A> = A::static_function(|_self, _args| { Ok([(Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?, A::frame(_self)[1].clone(), A::frame(_self)[2].clone(), A::frame(_self)[3].clone(), Function::new(_self.clone()).to_any()].to_array().to_any()) }, 1, [_b2.clone(), f64_any(0x4000000000000000), Nullish::Undefined.to_any(), string_any(\"s\")].to_array(), Some(\"function inc() { [native code] }\")).to_any();\n    let _b13: Any<A> = [(string_key(\"Object.inc\"), _b12.clone())].to_object().to_any();\n    let _b19: Any<A> = [(string_key(\"static\"), A::static_function(|_self, _args| {\n        let _b14: Any<A> = A::static_function(|_self, _args| Any::entry(_args.argument(0), _args.argument(1)), 2, Array::default(), Some(\"($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}\")).to_any();\n        Any::call(_b14.clone(), [A::frame(_self)[0].clone(), _args.argument(0)].to_array().to_any())\n    }, 1, [_b13.clone()].to_array(), Some(\"($1)=>{const $2=($3,$4)=>{const $5=Object.getOwnPropertyDescriptor($3,$4);return $5?.enumerable?$5.value:undefined;};return $2($0,$1);}\")).to_any())].to_object().to_any();\n    Ok(_b19.clone())\n}\n")
+        assertEq(assertOk(generateRuntime(module(object([['Object.inc', inc]])))), "// @generated by `npm run gen` from `fjs/js/runtime/module.f.js`. Do not edit: change the runtime and regenerate.\n\nuse nanvm_lib::vm::unstable::f64_any;\nuse nanvm_lib::vm::{\n    Any, Array, Function, IStaticFunction, Nullish, StaticString, String, ToAny, ToArray, ToObject,\n    ascii,\n};\n\n/// The runtime as a value: the `runtime` export of `fjs/js/runtime`, its `static`, `dot`, `in` and `Boolean`\n/// functions, the first two over the tables they close over, as the ordinary backend prints any module — every\n/// static body a closure carrying the NativeFunction text of its id, `Object.entries` the built-in\n/// itself. Built once by whoever runs compiled modules and handed to each as its parameter\n/// (`fjs/js/runtime/README.md`).\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn runtime<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {\n    static LITERAL_POOL: u8 = 0;\n    static LITERAL_0: StaticString = ascii(\"s\").in_pool(&LITERAL_POOL);\n    static LITERAL_1: StaticString = ascii(\"Object.inc\").in_pool(&LITERAL_POOL);\n    static LITERAL_2: StaticString = ascii(\"static\").in_pool(&LITERAL_POOL);\n    let _b2: Any<A> = A::static_function(|_self, _args| { _args.argument(0) + f64_any(0x3ff0000000000000) }, 1, Array::default(), Some(\"($0)=>$0+1\")).to_any();\n    let _b12: Any<A> = A::static_function(|_self, _args| { Ok([(Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?, A::frame(_self)[1].clone(), A::frame(_self)[2].clone(), A::frame(_self)[3].clone(), Function::new(_self.clone()).to_any()].to_array().to_any()) }, 1, [_b2.clone(), f64_any(0x4000000000000000), Nullish::Undefined.to_any(), String::from_static(&LITERAL_0).to_any()].to_array(), Some(\"function inc() { [native code] }\")).to_any();\n    let _b13: Any<A> = [(String::from_static(&LITERAL_1), _b12.clone())].to_object().to_any();\n    let _b19: Any<A> = [(String::from_static(&LITERAL_2), A::static_function(|_self, _args| {\n        let _b14: Any<A> = A::static_function(|_self, _args| Any::entry(_args.argument(0), _args.argument(1)), 2, Array::default(), Some(\"($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}\")).to_any();\n        Any::call(_b14.clone(), [A::frame(_self)[0].clone(), _args.argument(0)].to_array().to_any())\n    }, 1, [_b13.clone()].to_array(), Some(\"($1)=>{const $2=($3,$4)=>{const $5=Object.getOwnPropertyDescriptor($3,$4);return $5?.enumerable?$5.value:undefined;};return $2($0,$1);}\")).to_any())].to_object().to_any();\n    Ok(_b19.clone())\n}\n")
     },
     /**
      * The `runtime` export is printed whatever it holds: the empty object,
@@ -224,7 +242,7 @@ export const proof = {
         assert(item(none).includes('pub fn runtime<A: IVm>() -> Result<Any<A>, Any<A>> {\n'))
         assert(none.endsWith('    let _b1: Any<A> = Object::default().to_any();\n    Ok(_b1.clone())\n}\n'))
         const withDot = assertOk(generateRuntime(module(object([]), object([['dot', fn(2, [], ['undefined'])]]))))
-        assert(withDot.includes('(string_key("dot"), A::static_function(') && withDot.includes('Some("($0,$1)=>undefined")') && !withDot.includes('"static"'))
+        assert(withDot.includes(`${loadedKey(withDot, 'dot')}A::static_function(`) && withDot.includes('Some("($0,$1)=>undefined")') && !withDot.includes('"static"'))
         const imported = assertOk(generateRuntime(module(object([['Object.f', ['.', object([['f', one]]), 'f']]]))))
         assert(imported.includes('Some("function f() { [native code] }")'))
         const data = assertOk(generateRuntime(module(object([['Object.f', fn(0, [['[]', [1, 2]]], ['frame', 0])]]))))

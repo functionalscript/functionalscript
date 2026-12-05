@@ -7,29 +7,91 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("number", scope(|| { Any::bigint(f64_any(0x4045000000000000)) }), bigint_any(42));
     check::<A>("negativeZero", scope(|| { Any::bigint(f64_any(0x8000000000000000)) }), bigint_any(0));
     check::<A>("largeNumber", scope(|| { Any::bigint(f64_any(0x4630000000000000)) }), bigint_any_words(false, &[0x0000000000000000, 0x0000001000000000]));
-    check::<A>("bigint", scope(|| { Any::bigint(bigint_any(9007199254740993)) }), bigint_any(9007199254740993));
+    check::<A>("bigint", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0020000000000001] }.in_pool(&LITERAL_POOL);
+        Any::bigint(BigInt::from_pooled_static(&LITERAL_0).to_any())
+    }), bigint_any(9007199254740993));
     check::<A>("true", scope(|| { Any::bigint(true.to_any()) }), bigint_any(1));
     check::<A>("false", scope(|| { Any::bigint(false.to_any()) }), bigint_any(0));
-    check::<A>("string", scope(|| { Any::bigint(string_any("9007199254740993")) }), bigint_any(9007199254740993));
-    check::<A>("empty", scope(|| { Any::bigint(string_any("")) }), bigint_any(0));
-    check::<A>("whitespace", scope(|| { Any::bigint(string_any(" \t﻿")) }), bigint_any(0));
-    check::<A>("signedDecimal", scope(|| { Any::bigint(string_any(" -0012 ")) }), bigint_any(-12));
-    check::<A>("hex", scope(|| { Any::bigint(string_any("0xFF")) }), bigint_any(255));
-    check::<A>("octal", scope(|| { Any::bigint(string_any("0O17")) }), bigint_any(15));
-    check::<A>("binary", scope(|| { Any::bigint(string_any("0b101")) }), bigint_any(5));
+    check::<A>("string", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("9007199254740993").in_pool(&LITERAL_POOL);
+        Any::bigint(String::from_static(&LITERAL_0).to_any())
+    }), bigint_any(9007199254740993));
+    check::<A>("empty", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
+        Any::bigint(String::from_static(&LITERAL_0).to_any())
+    }), bigint_any(0));
+    check::<A>("whitespace", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = utf16(&[32, 9, 65279]).in_pool(&LITERAL_POOL);
+        Any::bigint(String::from_static(&LITERAL_0).to_any())
+    }), bigint_any(0));
+    check::<A>("signedDecimal", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii(" -0012 ").in_pool(&LITERAL_POOL);
+        Any::bigint(String::from_static(&LITERAL_0).to_any())
+    }), bigint_any(-12));
+    check::<A>("hex", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("0xFF").in_pool(&LITERAL_POOL);
+        Any::bigint(String::from_static(&LITERAL_0).to_any())
+    }), bigint_any(255));
+    check::<A>("octal", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("0O17").in_pool(&LITERAL_POOL);
+        Any::bigint(String::from_static(&LITERAL_0).to_any())
+    }), bigint_any(15));
+    check::<A>("binary", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("0b101").in_pool(&LITERAL_POOL);
+        Any::bigint(String::from_static(&LITERAL_0).to_any())
+    }), bigint_any(5));
     check::<A>("array", scope(|| { Any::bigint([f64_any(0x401c000000000000)].to_array().to_any()) }), bigint_any(7));
     check::<A>("emptyArray", scope(|| { Any::bigint(Array::default().to_any()) }), bigint_any(0));
-    check::<A>("object", scope(|| { Any::bigint([(string_key("valueOf"), A::static_function(|_self, _args| { Ok(f64_any(0x4028000000000000)) }, 0, Array::default(), Some("()=>12")).to_any())].to_object().to_any()) }), bigint_any(12));
-    check::<A>("fallback", scope(|| { Any::bigint([(string_key("valueOf"), A::static_function(|_self, _args| { Ok(Object::default().to_any()) }, 0, Array::default(), Some("()=>{return {};}")).to_any()), (string_key("toString"), A::static_function(|_self, _args| { Ok(string_any("13")) }, 0, Array::default(), Some("()=>\"13\"")).to_any())].to_object().to_any()) }), bigint_any(13));
+    check::<A>("object", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
+        Any::bigint([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(f64_any(0x4028000000000000)) }, 0, Array::default(), Some("()=>12")).to_any())].to_object().to_any())
+    }), bigint_any(12));
+    check::<A>("fallback", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
+        static LITERAL_1: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
+        static LITERAL_2: StaticString = ascii("13").in_pool(&LITERAL_POOL);
+        Any::bigint([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(Object::default().to_any()) }, 0, Array::default(), Some("()=>{return {};}")).to_any()), (String::from_static(&LITERAL_1), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_2).to_any()) }, 0, Array::default(), Some("()=>\"13\"")).to_any())].to_object().to_any())
+    }), bigint_any(13));
     check_throws::<A>("fraction", scope(|| { Any::bigint(f64_any(0x3ff8000000000000)) }));
     check_throws::<A>("nan", scope(|| { Any::bigint(f64_any(0x7ff8000000000000)) }));
     check_throws::<A>("infinity", scope(|| { Any::bigint(f64_any(0x7ff0000000000000)) }));
     check_throws::<A>("null", scope(|| { Any::bigint(Nullish::Null.to_any()) }));
     check_throws::<A>("undefined", scope(|| { Any::bigint(Nullish::Undefined.to_any()) }));
-    check_throws::<A>("invalidString", scope(|| { Any::bigint(string_any("1.5")) }));
-    check_throws::<A>("exponent", scope(|| { Any::bigint(string_any("1e3")) }));
-    check_throws::<A>("suffix", scope(|| { Any::bigint(string_any("1n")) }));
-    check_throws::<A>("signedHex", scope(|| { Any::bigint(string_any("-0x1")) }));
-    check_throws::<A>("separator", scope(|| { Any::bigint(string_any("1_000")) }));
+    check_throws::<A>("invalidString", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("1.5").in_pool(&LITERAL_POOL);
+        Any::bigint(String::from_static(&LITERAL_0).to_any())
+    }));
+    check_throws::<A>("exponent", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("1e3").in_pool(&LITERAL_POOL);
+        Any::bigint(String::from_static(&LITERAL_0).to_any())
+    }));
+    check_throws::<A>("suffix", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("1n").in_pool(&LITERAL_POOL);
+        Any::bigint(String::from_static(&LITERAL_0).to_any())
+    }));
+    check_throws::<A>("signedHex", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("-0x1").in_pool(&LITERAL_POOL);
+        Any::bigint(String::from_static(&LITERAL_0).to_any())
+    }));
+    check_throws::<A>("separator", scope(|| {
+        static LITERAL_POOL: u8 = 0;
+        static LITERAL_0: StaticString = ascii("1_000").in_pool(&LITERAL_POOL);
+        Any::bigint(String::from_static(&LITERAL_0).to_any())
+    }));
     check_throws::<A>("plainObject", scope(|| { Any::bigint(Object::default().to_any()) }));
 }

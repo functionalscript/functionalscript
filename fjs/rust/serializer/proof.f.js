@@ -3,16 +3,25 @@
  * These fixtures use that public IR directly, including source-free loops.
  * @import { Value, Block, Function as PreparedFunction } from '../../js/ast/prepare/types.ts'
  * @import { BindingId, LoopTarget, Step } from '../../js/ast/types.ts'
- * @import { Options, Uses } from './types.ts'
+ * @import { Options, Printer, Scope, Uses } from './types.ts'
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { unwrap } from '../../types/result/module.f.js'
+import { mapOk, unwrap } from '../../types/result/module.f.js'
 import { fromTagged, toText, untagged } from '../../text/marked/module.f.js'
 import { unmarkedWords } from '../../edag/rust/unmarked/module.f.js'
-import { bindingTagged, braced, op1Rust, plainPrinter, scope, scopeTagged, useLines, useLinesTagged, valueTagged } from './module.f.js'
+import { bindingTagged, braced, op1Rust, plainPrinter, scope as scopeParts, scopeTagged as scopePartsTagged, useLines, useLinesTagged, valueTagged } from './module.f.js'
 import { generate } from '../../types/array/module.f.js'
 import { toJson } from '../../media/json/module.f.js'
+
+/**
+ * A scope as one run of lines, its statics first, as a function holds them.
+ *
+ * @type {(scope: Printer['scope']) => Printer['scope']}
+ */
+const whole = scope => (...args) => mapOk((/** @type {Scope} */ s) => ({ ...s, lines: [...s.statics, ...s.lines] }))(scope(...args))
+const scope = whole(scopeParts)
+const scopeTagged = whole(scopePartsTagged)
 
 /** @type {Options} */
 const options = { runtime: 'runtime', text: fn => `function${fn.target.index}` }
@@ -125,6 +134,81 @@ export const proof = {
         assert(output.uses.vm.includes('StaticFunction'))
         assert(output.uses.vm.includes('StaticString'))
         assertEq(useLines(output.uses, null).join('\n').includes('null'), false)
+    },
+    /**
+     * A scope given the literals of an earlier one reads those by their
+     * statics, declares only its own, numbered after them, and answers
+     * all of them for the next. The pool is declared with the first
+     * literal of the function and not again.
+     */
+    sharedLiterals: () => {
+        const first = unwrap(scopeParts(yielding([['array', ['a', 1n]]]), options))
+        assertStructurallySame(first.statics.map(line => line.split(':')[0]), ['static LITERAL_POOL', 'static LITERAL_0', 'static LITERAL_1'])
+        const second = unwrap(scopeParts(yielding([['array', ['b', 'a', 1n]]]), { ...options, known: first.literals }))
+        assertStructurallySame(second.statics, ['static LITERAL_2: StaticString = ascii("b").in_pool(&LITERAL_POOL);'])
+        assertStructurallySame(second.lines, ['Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_1).to_any()].to_array().to_any())'])
+        // Nothing of its own: nothing declared, and the same literals on.
+        const third = unwrap(scopeParts(yielding(['b']), { ...options, known: second.literals }))
+        assertStructurallySame(third.statics, [])
+        assertStructurallySame(third.lines, ['Ok(String::from_static(&LITERAL_2).to_any())'])
+        // An earlier scope with no literal leaves the pool to the next.
+        const none = unwrap(scopeParts(yielding([1]), options))
+        assertStructurallySame(none.statics, [])
+        assertEq(unwrap(scopeParts(yielding(['a']), { ...options, known: none.literals })).statics[0], 'static LITERAL_POOL: u8 = 0;')
+        // A bare value declares nothing, whatever it is given.
+        assertEq(untagged(unwrap(valueTagged('a', { ...options, known: first.literals }))[0]), 'string_any("a")')
+    },
+    /**
+     * A generic scope declares its string and bigint literals as statics,
+     * as the native one does: the descriptors name no VM. A callable's text
+     * stays a `&str` argument there, and a bare value, which has nowhere to
+     * declare a static, builds its literals by call.
+     */
+    genericLiterals: () => {
+        /** @type {Value} */
+        const v = ['array', [['object', [[':', 'a', 'a']]], '\ud800', 5n, -(2n ** 64n), ['function', { ...fn, parameters: [], rest: null, self: null, body: yielding(['a']) }]]]
+        const plain = unwrap(scope(yielding([v]), options))
+        const tagged = unwrap(scopeTagged(yielding([v]), options))
+        assertStructurallySame(plain.lines, tagged.lines.map(untagged))
+        assertStructurallySame(plain.lines, [
+            'static LITERAL_POOL: u8 = 0;',
+            'static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);',
+            'static LITERAL_1: StaticString = utf16(&[55296]).in_pool(&LITERAL_POOL);',
+            'static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);',
+            'static LITERAL_3: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000000, 0x0000000000000001] }.in_pool(&LITERAL_POOL);',
+            'Ok([[(String::from_static(&LITERAL_0), String::from_static(&LITERAL_0).to_any())].to_object().to_any(), String::from_static(&LITERAL_1).to_any(), BigInt::from_pooled_static(&LITERAL_2).to_any(), BigInt::from_pooled_static(&LITERAL_3).to_any(), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_0).to_any()) }, 0, [runtime.clone()].to_array(), Some("function0")).to_any()].to_array().to_any())',
+        ])
+        assertStructurallySame(plain.uses, {
+            vm: ['BigInt', 'PooledBigInt', 'StaticBigInt', 'StaticString', 'String', 'ToAny', 'ToArray', 'ToObject', 'ascii', 'utf16'],
+            unstable: [],
+        })
+        assert(!unwrap(scope(yielding([1]), options)).lines.join('\n').includes('LITERAL_POOL'))
+        // The statics are apart from the lines, for a caller to place.
+        const parts = unwrap(scopeParts(yielding([v]), options))
+        assertStructurallySame([...parts.statics, ...parts.lines], plain.lines)
+        assertEq(parts.statics.length, 5)
+        assertEq(parts.lines.length, 1)
+        assertEq(text(v), '[[(string_key("a"), string_any("a"))].to_object().to_any(), string_any_utf16(&[55296]), bigint_any(5), bigint_any_words(true, &[0x0000000000000000, 0x0000000000000001]), A::static_function(|_self, _args| { Ok(string_any("a")) }, 0, [runtime.clone()].to_array(), Some("function0")).to_any()].to_array().to_any()')
+    },
+    /**
+     * A wrapped `use` fills each line to 99 columns, and its last to 100:
+     * the last name's comma is the trailing one, which rustfmt adds after
+     * the name has fitted.
+     */
+    useLastLine: () => {
+        const long = 'a'.repeat(90)
+        assertStructurallySame(useLines({ vm: [], unstable: [long, 'bcd'] }, null).slice(0, 3), [
+            'use nanvm_lib::vm::unstable::{',
+            `    ${long}, bcd,`,
+            '};',
+        ])
+        assertEq(`    ${long}, bcd,`.length, 100)
+        assertStructurallySame(useLines({ vm: [], unstable: [long, 'bcd', 'e'] }, null).slice(0, 4), [
+            'use nanvm_lib::vm::unstable::{',
+            `    ${long},`,
+            '    bcd, e,',
+            '};',
+        ])
     },
     nativeFunctions: () => {
         /** @type {(v: Value) => Value} */

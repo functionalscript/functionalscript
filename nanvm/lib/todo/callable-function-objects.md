@@ -739,6 +739,16 @@ error, so the `None` side is checked too. Every expectation records
 `THROWS`, and whether the fixture throws is compared with it, so two modules
 that both throw because of a regression they share do not pass for a value.
 
+*As changed: one program.* A `gen.expected/<name>.rs` now holds the fixture
+and its expectation together: its `module` answers `{ actual, expected }`,
+`actual` the compiled fixture's export object and `expected` the
+interpreter's value of its default, and a `CASES` row names that one module.
+A fixture that throws throws there, with `undefined` for a value no one
+reads. A string or bigint literal is one static per value in a program, so
+an expectation printed apart from its fixture would be a second program
+whose statics meet the first's
+([one literal pool](./one-literal-pool.md)).
+
 *What 2b deletes.* The hand-written JSON assertion of each fixture whose
 expectation has the JSON layer in `src/lib.rs` (the `read_default(…) ==
 Ok("…")` strings), since it is the same fact Node's text now supplies and

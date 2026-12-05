@@ -95,13 +95,13 @@ export const proof = {
         const text = expectedModules(['at', 'rest_function'])
         assert(text.startsWith(modules(['at', 'rest_function'])))
         assert(text.includes(
-            '    crate::Case { name: "at", fixture: crate::fixtures::at::module::<Naive>, expected: at::module::<Naive>, json: at::JSON, throws: at::THROWS },\n'))
+            '    crate::Case { name: "at", module: at::module::<Naive>, json: at::JSON, throws: at::THROWS },\n'))
         assert(text.endsWith('];\n'))
         assert(expectedModules([]).endsWith('&[crate::Case] = &[\n];\n'))
         // The name is a string literal, escaped; the modules of that name are
         // code, never quoted.
         assert(expectedModules(['a\u202a']).includes(
-            '    crate::Case { name: "a\\u{202a}", fixture: crate::fixtures::a\u202a::module::<Naive>, expected: a\u202a::module::<Naive>, json: a\u202a::JSON, throws: a\u202a::THROWS },\n'))
+            '    crate::Case { name: "a\\u{202a}", module: a\u202a::module::<Naive>, json: a\u202a::JSON, throws: a\u202a::THROWS },\n'))
     },
     generateFixtures: () => {
         const [state, result] = virtualAt(root)(generateFixtures())
@@ -162,9 +162,9 @@ export const proof = {
         const [state, result] = virtualAt(throwing)(generateExpected())
         assertOk(result)
         const [, tRs] = virtual(state)(readUtf8File(`${expectedDirectory}/t.rs`))
-        assert(assertOk(tRs).includes('Err(Nullish::Undefined.to_any())'))
+        assert(assertOk(tRs).includes('pub const THROWS: bool = true;'))
     },
-    // A fixture the interpreter cannot load stops the sequence before `mod.rs`
+    // A fixture that cannot be linked stops the sequence before `mod.rs`
     // is written, as for the compiled fixtures.
     generateExpectedStopsAtAFixtureItCannotLoad: () => {
         const broken = withRuntime({ 'a.mjs': [utf8('export default 1;')], 'b.mjs': [utf8('export default (')] })
