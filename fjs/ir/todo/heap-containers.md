@@ -11,7 +11,7 @@ those options.
 
 ### Tasks
 
-- [ ] **H4e first**: root the program's constants, then make `paged` the
+- [x] **H4e first** (#4316, #4318): root the program's constants, then make `paged` the
   release default and `checkedPaged` the debug default
   ([heap.md](./heap.md)). Containers build on the paged heap, not on the
   arena (choice 1).
@@ -30,10 +30,10 @@ those options.
   repeated reference, a long IR string, an index out of bounds, an
   abandoned builder, growth through `push_all`, and a string that outlives
   its array.
-- [ ] **The recount with edges** (choices 2 and 9): a freed block leaves
-  its NaNVM elements alone. count every element that is a
-  reference into the IR heap, in every block that holds references, then free each block at 0, dropping its
-  elements. Prove that a caught throw frees an abandoned array and keeps a
+- [ ] **The recount with edges** (choices 2 and 9): count every element
+  that is a reference into the IR heap, in every block that holds
+  references, then free each block at 0, dropping its IR elements and
+  leaving its NaNVM elements alone. Prove that a caught throw frees an abandoned array and keeps a
   string that a rooted array holds.
 - [ ] **Lowering and linking behind `containers: true`** (choices 3, 4 and
   8): an array that only feeds `call` or `make_function` keeps a NaNVM

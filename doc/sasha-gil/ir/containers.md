@@ -27,10 +27,11 @@ after review, on the same day). The task list is [heap-containers.md](../../../f
   imports of NaNVM's `.wasm` ([l0/module.f.js](../../../fjs/ir/l0/module.f.js)).
   The builder is an `i32` handle, and a sealed container is a NaNVM
   reference.
-- **The paged heap is merged, but it is not the default.** H4b to H4d
-  (#4288 to #4292) give size classes, the recount and debug tags behind
-  `paged: true`. H4e roots the program's constants and makes paged the
-  default ([heap.md](../../../fjs/ir/todo/heap.md)).
+- **The paged heap is the default.** H4b to H4d (#4288 to #4292) give
+  size classes, the recount and debug tags, and H4e (#4316, #4318) roots
+  the program's constants and makes paged the release default and
+  `checkedPaged` the debug one; `paged: false` links the arenas
+  ([heap.md](../../../fjs/ir/todo/heap.md)).
 - **The recount follows no field.** It sets every count to 0, adds 1 for
   each rooted slot, and frees each block that is still at 0. That is right
   today only because an IR string holds units and no references.
