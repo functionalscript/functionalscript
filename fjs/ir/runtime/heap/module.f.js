@@ -1019,8 +1019,51 @@ const pagedFunctions = [
             if_(lt(k, n(1n)), misuse('not a block'), if_(le(k, n(lastPage)), call('self', 'insert_run', [page, k]), misuse('not a block')))))],
 ]
 
-/** Which pass of the recount a walk takes: 0 sets each count to 0, 1 frees each block that no root reached. */
-const pass = int(0n, 1n)
+/**
+ * Which pass of the recount a walk takes: 0 sets each count to 0, 2 adds
+ * 1 to each block that an item of a block that holds references names, 1
+ * frees each block whose count is still 0.
+ */
+const pass = int(0n, 2n)
+
+/**
+ * Whether the type `t` of a block is one whose blocks hold references: an
+ * array's, L0's kind 6
+ * ([containers.md, choice 2](../../../../doc/sasha-gil/ir/containers.md#2-how-the-recount-sees-an-element)).
+ * Objects, kind 7, are not in the IR heap yet: the objects step adds them
+ * with the layout it picks.
+ *
+ * @type {(t: Term) => Term}
+ */
+const holdsRefs = t => eq(shr(t, n(4n)), n(6n))
+
+/**
+ * Whether the box `b` names a block of the IR heap: a dynamic reference
+ * whose kind nibble is 9 to 13. A number, a scalar, a short string and a
+ * reference of NaNVM's name none, and the recount leaves them alone
+ * (containers.md, choice 9).
+ *
+ * @type {(b: Term) => Term}
+ */
+const isIrRef = b => if_(eq(and(b, n(0xFFF0_0000_0000_0003n)), n(0x7FF0_0000_0000_0002n)),
+    let_('nibble', and(shr(b, n(48n)), n(0xFn)), t => if_(le(n(9n), t), le(t, n(13n)), false_)),
+    false_)
+
+/**
+ * `body` of each item of the block at `p` that holds references, as an
+ * array's block does: its length in the low 32 bits at `+0`, its capacity
+ * in the high 32, and from `+16` one box per item; a length past the
+ * capacity is forged.
+ *
+ * @type {(p: Term, body: (b: Term) => Term) => Term}
+ */
+const eachItem = (p, body) => let_('len', memoryOf('load32', [p]), len =>
+    if_(le(len, memoryOf('load32', [or(p, n(4n))])),
+        loop('items', [['j', u(32), n(0n)]], j => if_(lt(j, len),
+            let_('item', memoryOf('load64', [word(add(add(p, n(16n)), shl(j, n(3n))))]), b =>
+                let_('visited', body(b), () => next('items', [['j', word(add(j, n(1n)))]]))),
+            make([]))),
+        misuse('not a block')))
 
 /**
  * The paged heap's recount from the roots (H4c,
@@ -1033,10 +1076,18 @@ const pass = int(0n, 1n)
  * walk goes through the regions in the order they were made, which is
  * address order, and through each region's pages: a class's page slot by
  * slot up to the next slot that no block has had, a large block's run as
- * its one block, and a run of pages that hold no block passed over. No
- * type of block holds a reference yet (an IR string holds units alone), so
- * the recount follows no field; a kind whose blocks hold references adds
- * its walk here.
+ * its one block, and a run of pages that hold no block passed over.
+ * Between the roots and the sweep a third walk counts edges: each item of
+ * a block that holds references (an array's, type `0x6X`) that names a
+ * block of the IR heap adds 1 to that block's count,
+ * live or not, so the sweep frees a block that only abandoned blocks hold,
+ * and a block that a rooted array holds keeps its count. The sweep
+ * releases a block at 0 as the hooks' last drop would: each item of the IR
+ * heap that it holds is dropped, and freed in turn where its count reaches
+ * 0, before the block is freed. FJS values make no cycle, so no edge keeps
+ * a dead block alive, and a block that the sweep frees ahead of the walk
+ * is passed over there as free. NaNVM's items are left alone
+ * (containers.md, choice 9).
  *
  * @type {readonly (readonly [string, Fn])[]}
  */
@@ -1044,7 +1095,16 @@ const recountFunctions = [
     ['recount', fn([], unit, () =>
         let_('zeroed', call('self', 'walk', [n(0n)]), () =>
             let_('marked', call('self', 'mark_roots', []), () =>
-                call('self', 'walk', [n(1n)]))))],
+                let_('edges', call('self', 'walk', [n(2n)]), () =>
+                    call('self', 'walk', [n(1n)])))))],
+    // 1 more on the count of the block that each item of the block at `p` names, where it is the IR heap's
+    ['mark_items', fn([['p', address]], unit, p => eachItem(p, b => if_(isIrRef(b), call('self', 'mark', [b]), make([]))))],
+    // the block of box `b`, whose count is 0: each item of the IR heap that it holds given up first, which may free
+    // more, then the block itself, as `free` does
+    ['release_block', fn([['b', box]], unit, b => let_('p', addressOf(b), p => if_(lt(p, n(8n)), misuse('not a block'),
+        let_('released', if_(holdsRefs(memoryOf('load8', [add(sub(p, n(8n)), n(5n))])),
+            eachItem(p, x => if_(isIrRef(x), if_(call('self', 'drop', [x]), call('self', 'release_block', [x]), make([])), make([]))),
+            make([])), () => call('self', 'free', [b])))))],
     // the regions from the first, each up to its end, or the current one up to the next page that no class has had
     ['walk', fn([['pass', pass]], unit, phase =>
         loop('regions', [['r', address, memoryOf('load32', [firstRegionAt])]], r =>
@@ -1079,13 +1139,15 @@ const recountFunctions = [
                         let_('visited', call('self', 'visit', [phase, word(add(at, n(8n)))]), () =>
                             next('slots', [['at', word(add(at, slot))]])),
                         make([]))))))],
-    // the block at `p`, where no `free` took it: its count set to 0, or freed where its count is 0
+    // the block at `p`, where no `free` took it: its count set to 0, its items counted, or released where its count is 0
     ['visit', fn([['pass', pass], ['p', address]], unit, (phase, p) =>
         if_(lt(p, n(8n)), misuse('not a block'),
             let_('at', sub(p, n(8n)), at =>
                 if_(eq(memoryOf('load8', [add(at, n(4n))]), n(none)), make([]),
                     if_(eq(phase, n(0n)), memoryOf('store32', [at, n(0n)]),
-                        if_(eq(memoryOf('load32', [at]), n(0n)), call('self', 'free', [p]), make([])))))))],
+                        if_(eq(phase, n(2n)),
+                            if_(holdsRefs(memoryOf('load8', [add(at, n(5n))])), call('self', 'mark_items', [p]), make([])),
+                            if_(eq(memoryOf('load32', [at]), n(0n)), call('self', 'release_block', [p]), make([]))))))))],
     // 1 more on the count of the block of each box that `root` keeps
     ['mark_roots', fn([], unit, () =>
         loop('roots', [['i', int(0n, rootsCapacity), n(0n)]], i =>
@@ -1225,20 +1287,23 @@ const taggedFunctions = [
                     if_(eq(used, n(0n)), misuse('no live block'),
                         stored('counted', field(page, 8n), sub(used, n(1n)),
                             if_(eq(memoryOf('load32', [field(page, 0x1Cn)]), n(0n)), listed(c, page), make([]))))))))],
-    // the sweep frees a block by its box, with its tag
+    // the sweep releases a block by its box, with its tag
     ['visit', fn([['pass', pass], ['p', address]], unit, (phase, p) =>
         if_(lt(p, n(8n)), misuse('not a block'),
             let_('at', sub(p, n(8n)), at =>
                 if_(eq(memoryOf('load8', [add(at, n(4n))]), n(none)), make([]),
                     if_(eq(phase, n(0n)), memoryOf('store32', [at, n(0n)]),
-                        if_(eq(memoryOf('load32', [at]), n(0n)),
-                            call('self', 'free', [or(p, shl(memoryOf('load16', [or(at, n(6n))]), n(32n)))]),
-                            make([])))))))],
+                        if_(eq(phase, n(2n)),
+                            if_(holdsRefs(memoryOf('load8', [add(at, n(5n))])), call('self', 'mark_items', [p]), make([])),
+                            if_(eq(memoryOf('load32', [at]), n(0n)),
+                                call('self', 'release_block', [or(p, shl(memoryOf('load16', [or(at, n(6n))]), n(32n)))]),
+                                make([]))))))))],
     ['recount', fn([], unit, () =>
         stored('unlived', pagedLiveAt, n(0n),
             let_('zeroed', call('self', 'walk', [n(0n)]), () =>
                 let_('marked', call('self', 'mark_roots', []), () =>
-                    call('self', 'walk', [n(1n)])))))],
+                    let_('edges', call('self', 'walk', [n(2n)]), () =>
+                        call('self', 'walk', [n(1n)]))))))],
     ['mark', fn([['b', box]], unit, b => taggedBlock(b, (_, at) =>
         if_(eq(memoryOf('load8', [add(at, n(4n))]), n(none)), misuse('a root of a free block'),
             let_('count', memoryOf('load32', [at]), count =>
