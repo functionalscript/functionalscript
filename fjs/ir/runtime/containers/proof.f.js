@@ -19,7 +19,7 @@ export const proof = {
         assertEq(withArrays.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,Units,String,Containers')
         assertEq(definedBy(withArrays), 'Any')
         assertEq(withArrays.exports.slice(16).join(),
-            'root_constant,nanvm_copy,nanvm_object,array_begin,array_push,array_append,array_seal,object_begin,object_push,object_seal,length,item,push_all,find,key')
+            'root_constant,nanvm_copy,nanvm_object,array_begin,array_push,array_append,array_seal,object_begin,object_push,object_seal,length,item,push_all,find,key,join')
         // The builders' interface names the module's own functions.
         assertEq(iface.functions.map(([k]) => k).filter(k => withArrays.exports.includes(k)).length, 7)
         // Nibble 11 is an array's, L0's kind 6 its block's type, and a block of `most` items is the Heap's largest.
@@ -46,7 +46,7 @@ export const proof = {
         // `object_push` and `find` compare a long key's units through L0's `unit`, which may fail; `key` fails past
         // the end
         const want = 'root_constant: false, nanvm_copy: true, nanvm_object: true, array_begin: false, array_push: false, array_append: true, array_seal: false, '
-            + 'object_begin: false, object_push: true, object_seal: false, find: true, key: true, length: false, item: true, push_all: true'
+            + 'object_begin: false, object_push: true, object_seal: false, find: true, key: true, join: true, length: false, item: true, push_all: true'
         assertEq(failing(withArrays), want)
         assertEq(failing(checkedWithArrays), want)
     },

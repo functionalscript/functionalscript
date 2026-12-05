@@ -10,8 +10,9 @@
  * the same as another where their boxes are one, or where one is the NaNVM
  * copy that the other keeps. A program links it behind `containers: true`,
  * calling the builder's functions through {@link iface}, and L0's
- * Containers' `length`, `item` and `push_all` through functions of the
- * same names that take an array of either heap.
+ * Containers' `length`, `item`, `push_all`, `find`, `key` and `join`
+ * through functions of the same names that take a container of either
+ * heap.
  *
  * - **A block** holds the length in its low 32 bits at `+0` and the
  *   capacity in the high 32, the handle plus one of the root that parks
@@ -56,6 +57,17 @@
  *   object crosses into NaNVM as a copy that it keeps, as an array does,
  *   through `nanvm_object`. No hash index: a header word can take one
  *   later without a new layout.
+ * - **`join` of an array of the IR heap joins in the IR heap** (the
+ *   roadmap's `join` step): a first walk checks that each item is a
+ *   string and sums the units, and a result of more than 2 units is one
+ *   new long-string block, of type `0x40`, that a second walk writes each
+ *   part and separator into once, a long string's units by one `copy` and
+ *   a short box's or a NaNVM string's unit by unit. A result of 2 units at
+ *   most is the `concat` of the parts, a short box or empty, as NaNVM's
+ *   emit policy B makes it. The result is the IR's even where a part is
+ *   NaNVM's, since its units are copied either way. An array of NaNVM's
+ *   goes to NaNVM's `join`, its separator crossed. L1's bodies still build
+ *   NaNVM arrays, so an array's `toString` still joins in NaNVM.
  * - **Misuse traps, and L0's failures fail.** A capacity past what a
  *   block holds is out of memory, a header whose length is past its
  *   capacity is no value, and `item` at or past the end fails as L0's does,
@@ -72,7 +84,7 @@ import {
     shr, signature, slot, trap, true_, u, unit, unseal,
 } from '../../module.f.js'
 import { any, heapModules, stringNibbles } from '../any/module.f.js'
-import { blockTerm, isIrStringTerm } from '../box/module.f.js'
+import { EMPTY, IR_STRING, blockTerm, isIrStringTerm } from '../box/module.f.js'
 import { most as unitsMost } from '../string/heap.f.js'
 import { isShortBits, stringImport } from '../string/ir.f.js'
 
@@ -124,6 +136,12 @@ const items = int(0n, most)
 
 /** A slot of a key in an object's block, as a walk two slots at a time takes it: one past the last item at most. */
 const keySlot = int(0n, most + 1n)
+
+/** A string's length in units, which a block of the IR heap holds at most {@link unitsMost} of. */
+const textLength = int(0n, unitsMost)
+
+/** The type of a long string's block: L0's kind 4 in the high nibble. */
+const stringType = /** @type {const} */ (0x40n)
 
 /** L0's Memory's function `name` of `args`, which the emitter writes as an instruction. @type {(name: string, args: readonly Term[]) => Term} */
 const memoryOf = (name, args) => call('Memory', name, args)
@@ -412,6 +430,48 @@ const functionsOf = block => [
         let_('p', call('Heap', 'check', [block(unseal(o))]), p => sizes(p, len =>
             if_(lt(shl(i_, n(1n)), len), call('self', 'load_key', [slotOf(p, shl(i_, n(1n)))]), trap('not an index')))),
         call('Containers', 'key', [o, i_])))],
+    // The units of the string `t`, of `len` units, written at `to`: a block's by one `copy`, and a short box's or
+    // NaNVM's string's one by one.
+    ['put_text', fn([['to', address], ['t', string], ['len', index]], unit, (to, t, len) => let_('tb', unseal(t), tb =>
+        if_(isIrStringTerm(tb), memoryOf('copy', [to, or(call('Heap', 'check', [tb]), n(4n)), shl(len, n(1n))]),
+            loop('put', [['u', index, n(0n)]], u_ => if_(lt(u_, len),
+                let_('put_unit', memoryOf('store16', [past(to, shl(u_, n(1n))), call('String', 'unit', [t, u_])]), () =>
+                    next('put', [['u', add(u_, n(1n))]])),
+                make([]))))))],
+    // The units that `join` makes of the `len` items of the array's block at `p` and a separator of `gap` units: each
+    // item is a string, and more than a block holds is out of memory.
+    ['join_length', fn([['p', address], ['len', items], ['gap', index]], textLength, (p, len, gap) =>
+        loop('measure', [['j', items, n(0n)], ['total', textLength, n(0n)]], (j, total) => if_(lt(j, len),
+            let_('part', call('self', 'load_dup', [slotOf(p, j)]), x => cast(string, x, 'text', t =>
+                let_('sum', add(add(total, call('String', 'length', [t])), if_(eq(j, n(0n)), n(0n), gap)), sum =>
+                    if_(le(sum, n(unitsMost)), next('measure', [['j', add(j, n(1n))], ['total', sum]]), misuse('out of memory'))))),
+            total)))],
+    // The `concat` of the `len` items of the array's block at `p`, with the separator `s` between two: a string of
+    // 2 units at most, which `concat` makes a short box, or empty.
+    ['join_few', fn([['p', address], ['len', items], ['s', string]], string, (p, len, s) =>
+        loop('few', [['j', items, n(0n)], ['acc', string, seal(string, n(EMPTY))]], (j, acc) => if_(lt(j, len),
+            let_('few_part', call('self', 'load_dup', [slotOf(p, j)]), x => cast(string, x, 'few_text', t =>
+                let_('spaced', if_(eq(j, n(0n)), acc, call('String', 'concat', [acc, s])), sp =>
+                    let_('joined', call('String', 'concat', [sp, t]), jn => next('few', [['j', add(j, n(1n))], ['acc', jn]]))))),
+            acc)))],
+    // The same in a new block of `total` units, of 3 or more, that each item and separator is written into once.
+    ['join_block', fn([['p', address], ['len', items], ['s', string], ['gap', index], ['total', textLength]], string, (p, len, s, gap, total) =>
+        let_('made', seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(stringType), add(shl(total, n(1n)), n(4n))]))), r =>
+            let_('q', blockTerm(unseal(r)), q => let_('sized', memoryOf('store32', [q, total]), () =>
+                let_('written', loop('write', [['j', items, n(0n)], ['at', address, or(q, n(4n))]], (j, at) => if_(lt(j, len),
+                    let_('gapped', if_(eq(j, n(0n)), at, let_('sep', call('self', 'put_text', [at, s, gap]), () => past(at, shl(gap, n(1n))))), g =>
+                        let_('write_part', call('self', 'load_dup', [slotOf(p, j)]), x => cast(string, x, 'write_text', t =>
+                            let_('plen', call('String', 'length', [t]), plen =>
+                                let_('wrote', call('self', 'put_text', [g, t, plen]), () =>
+                                    next('write', [['j', add(j, n(1n))], ['at', past(g, shl(plen, n(1n)))]])))))),
+                    make([]))), () => r)))))],
+    // L0's `join` over an array of either heap: of the IR heap, a string of 2 units at most is `join_few`'s and a
+    // longer one `join_block`'s; of NaNVM's, NaNVM's `join`, with the separator crossed.
+    ['join', fn([['parts', array], ['separator', string]], string, (a, s) => if_(isIrArrayTerm(unseal(a)),
+        let_('jp', call('Heap', 'check', [block(unseal(a))]), p => sizes(p, len =>
+            let_('gap', call('String', 'length', [s]), gap => let_('total', call('self', 'join_length', [p, len, gap]), total =>
+                if_(le(total, n(2n)), call('self', 'join_few', [p, len, s]), call('self', 'join_block', [p, len, s, gap, total])))))),
+        let_('crossed_separator', call('self', 'nanvm_key', [s]), sc => call('Containers', 'join', [a, sc]))))],
     // L0's Containers' `length`, `item` and `push_all`, over an array of either heap.
     ['length', fn([['c', container]], index, c => if_(isIrArrayTerm(unseal(c)),
         let_('p', call('Heap', 'check', [block(unseal(c))]), p => sizes(p, len => len)),
@@ -454,7 +514,7 @@ const holds = {
     functions: functionsOf,
     exports: [
         'root_constant', 'nanvm_copy', 'nanvm_object', 'array_begin', 'array_push', 'array_append', 'array_seal',
-        'object_begin', 'object_push', 'object_seal', 'length', 'item', 'push_all', 'find', 'key',
+        'object_begin', 'object_push', 'object_seal', 'length', 'item', 'push_all', 'find', 'key', 'join',
     ],
 }
 
