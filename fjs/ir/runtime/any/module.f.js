@@ -50,7 +50,7 @@ const reference = only(any, 'array', 'object', 'function')
  *
  * @type {(b: Term) => Term}
  */
-const scalarKind = b => let_('tag', and(shr(b, n(4n)), n(3n)), tag =>
+export const scalarKind = b => let_('tag', and(shr(b, n(4n)), n(3n)), tag =>
     if_(eq(tag, n(1n)), n(2n), if_(eq(tag, n(2n)), n(0n), n(1n))))
 
 /** String literals of `any`, as L0's Any makes them. */
@@ -117,11 +117,11 @@ export const defines = { name: 'Any', types }
  *
  * @type {(pairs: readonly (readonly [bigint, bigint])[]) => (b: Term) => Term}
  */
-const nibbleKind = pairs => b => let_('t', and(shr(b, n(48n)), n(0xFn)), t =>
+export const nibbleKind = pairs => b => let_('t', and(shr(b, n(48n)), n(0xFn)), t =>
     pairs.reduceRight((rest, [nibble, k]) => if_(eq(t, n(nibble)), n(k), rest), misuse('not a value')))
 
 /** NaNVM's nibbles, each L0's own kind, 4 string to 8 function. */
-const nanvmKinds = /** @type {const} */ ([[4n, 4n], [5n, 5n], [6n, 6n], [7n, 7n], [8n, 8n]])
+export const nanvmKinds = /** @type {const} */ ([[4n, 4n], [5n, 5n], [6n, 6n], [7n, 7n], [8n, 8n]])
 
 /**
  * The kind of a reference's bits read from its `tttt` nibble, which holds
