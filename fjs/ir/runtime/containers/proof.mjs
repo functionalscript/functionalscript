@@ -261,6 +261,20 @@ const steps = (heapModule, arrayModule) => {
         a.forget(inner)
         a.forget(outer)
     })
+    // on the debug heap, `same` of a dropped array traps, as `kind` of it does, whichever side it is on
+    clean(() => {
+        const d = arrayOf(0, [])
+        const other = arrayOf(0, [])
+        a.forget(d)
+        if (live !== undefined) {
+            assert(fails(() => a.same(d, other)))
+            assert(fails(() => a.same(other, d)))
+            const host = h.own([])
+            assert(fails(() => a.same(host, d)))
+            a.forget(host)
+        }
+        a.forget(other)
+    })
     // a forged header is a misuse: a length past the capacity
     clean(() => {
         const f = arrayOf(1, [num(1)])
