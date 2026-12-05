@@ -7,8 +7,8 @@
  * module is ([`../module.f.js`](../module.f.js)'s `itemWith`), a scope
  * that evaluates, into `pub fn runtime<A: IStaticFunction>() ->
  * Result<Any<A>, Any<A>>`: the object of `static`, `dot`, `in`, `Boolean`,
- * `structEq` and `tryFold`, which whoever runs compiled modules builds once and hands
- * each as its parameter. Every static body —
+ * `structEq` and `tryFold`, which each compiled module that uses a built-in
+ * carries, pruned to what it uses. Every static body —
  * the function the module's `statics` export holds at an id, `Object.is`
  * — carries the NativeFunction text of its id in place of its body's,
  * since a static function is the built-in, not its body, and `String(f)`
@@ -277,7 +277,7 @@ const valueLines = (printer, { builtIns, value, supplied }, native) => {
                 comment('/// The runtime as a value: the `runtime` export of `fjs/js/runtime`, its `static`, `dot`, `in` and `Boolean`'),
                 comment('/// functions, the first two over the tables they close over, as the ordinary backend prints any module — every'),
                 comment('/// static body a closure carrying the NativeFunction text of its id, `Object.entries` the built-in'),
-                comment('/// itself. Built once by whoever runs compiled modules and handed to each as its parameter'),
+                comment('/// itself. A compiled module that uses a built-in carries it, pruned to what the module uses'),
                 comment('/// (`fjs/js/runtime/README.md`).'),
                 ...(supplied.length === 0 ? [] : [comment('/// The common map, reduce and reduceRight wrappers capture native Rust array helpers.')]),
                 ...scope.lines,
@@ -311,9 +311,6 @@ const generateWith = printer => {
  * binds the typed array bodies of the stock runtime, as it does for the
  * runtime's own item.
  *
- * The function still takes the `runtime` parameter every compiled module
- * takes, and does not read it.
- *
  * @type {(printer: Printer) => (runtime: Exp, stockArrays?: boolean) => (root: Exp, native?: boolean) => Result<string, readonly unknown[]>}
  */
 export const bundledWith = printer => {
@@ -337,7 +334,7 @@ export const bundled = bundledWith(plainPrinter)
  * The writer of `.rs` modules over a runtime: each module carries the
  * runtime `runtime`, {@link bundled}, with the typed array bodies the
  * runtime registers bound natively; or, with no runtime, the module alone,
- * `toRust`, which reads the parameter it is given. A refusal is reported
+ * `toRust`, which refuses a module that reads a built-in. A refusal is reported
  * as `toRust` reports its own.
  *
  * @type {(runtime: Exp | undefined) => (root: Exp, native?: boolean) => Result<string, string>}

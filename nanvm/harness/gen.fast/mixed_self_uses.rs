@@ -6,7 +6,7 @@ use nanvm_lib::vm::{Any, Array, Function, IStaticFunction, Nullish, ToAny, ToArr
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
     let _b0: Any<A> = Array::default().to_any();
     let _b19: Any<A> = A::static_function(|_self, _args| {
         let _b1103: Any<A> = _args.argument(0);

@@ -312,8 +312,8 @@ body, and no other pair is.
   `nanvm/lib/src/vm/gen.runtime.rs` through the compiler's runtime
   printer, the compiler being the generator: the `runtime` export as a
   value, `runtime::<A>()`, printed by the ordinary backend as any module
-  is, which whoever runs compiled modules builds once and hands each as
-  its parameter, and through which a compiled module reads a static and a
+  is, which a compiled module that uses a built-in carries, pruned to
+  what it uses, and through which it reads a static and a
   call step asks the body of a name ("How NaNVM finds it" below). No VM
   holds a runtime. The native tables in `vm/lambda` keep every name
   without a body.
@@ -364,7 +364,7 @@ native implementation for a name without one, the `TypeError`.
 ## How NaNVM finds it
 
 A compiled module carries its runtime. Its function,
-`pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>>`,
+`pub fn module<A: IVm>() -> Result<Any<A>, Any<A>>`,
 builds the runtime value first, under the local name `runtime`: this
 module's `runtime` export printed by the ordinary backend as any module
 is, pruned to what the compiled module uses — the operators it spells,
@@ -375,10 +375,10 @@ module that uses no built-in builds none. `fjs compile` bundles the
 runtime it ships with, and each generator the one it links from this
 source.
 
-The parameter remains and is not read: `runtime::<A>()` in `nanvm-lib`,
-the whole runtime as a value, is what a module compiled with no runtime
-graph reads, and what the harness still hands every module. The module
-reaches every built-in through the value. For `[1].map(() => 5)`, the output is
+A module takes no runtime parameter: compiled with no runtime graph, one
+that reads a built-in is refused. `runtime::<A>()` in `nanvm-lib` is the
+whole runtime as a value. The module
+reaches every built-in through the value it carries. For `[1].map(() => 5)`, the output is
 `Any::dot(c0, String::from_static(&LITERAL_0).to_any()).end_call(&runtime, c1)`,
 over the static that holds `"map"`, and the library
 takes it from there:
@@ -432,8 +432,8 @@ of the value.
 scope around it, so a function body that reaches a built-in — a member
 call, a static read, in it or in a function it makes — holds the runtime
 in its frame, one slot after its own, and reads it as `A::frame(self_)[k]`
-as it reads any slot; a module whose scope reaches none takes its
-parameter as `_runtime`, so every module has the one signature.
+as it reads any slot; a module whose scope reaches none builds no
+runtime. Every module has the one signature, with no parameter.
 
 **The runtime module itself is printed with no runtime in scope.** The
 runtime printer, [`fjs/compiler/rust/runtime`](../../compiler/rust/runtime/module.f.js),

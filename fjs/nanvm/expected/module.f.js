@@ -126,8 +126,8 @@ const withHeader = fixture => text => [header(fixture), ...text.split('\n').slic
  * `thrown` an initialization failure carries and a parse or loader failure
  * does not.
  *
- * `write` is the writer of the program: `toRust`, under which the program
- * reads the runtime it is given, or one over a runtime the program carries
+ * `write` is the writer of the program: `toRust`, which refuses a program
+ * that reads a built-in, or one over a runtime the program carries
  * (`toRustOver` in [`../../compiler/rust/runtime`](../../compiler/rust/runtime/module.f.js)).
  *
  * @type {(fixture: string, root: Exp, write?: (root: Exp) => Result<string, string>) => (interpreted: Result<EdagValue, SourceError>) => Result<string, string>}
