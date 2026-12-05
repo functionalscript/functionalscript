@@ -70,7 +70,9 @@ const builtOf = (label, parts, begin, one, many, seal) => {
  * How a module builds an array: the type of its builder, `begin` of a
  * count, `put` of an item, `putAll` of an array's items, and `seal` of the
  * builder, given a label for a narrowing. `put` and `putAll` are
- * `push` and `push_all`, or `array_push` and `array_append`.
+ * `push` and `push_all`, or `array_push` and `array_append`. `sealIn`
+ * seals and binds the array to `label` for `then`, which reads it, with
+ * no copy of the array.
  *
  * @typedef {{
  *     readonly type: Type
@@ -78,6 +80,7 @@ const builtOf = (label, parts, begin, one, many, seal) => {
  *     readonly put: (b: Term, x: Term) => Term
  *     readonly putAll: (b: Term, a: Term) => Term
  *     readonly seal: (b: Term, label: string) => Term
+ *     readonly sealIn: (b: Term, label: string, then: (a: Term) => Term) => Term
  * }} ArrayBuilder
  */
 
@@ -95,6 +98,7 @@ export const nanvmArrays = {
     putAll: (b, a) => call('Containers', 'push_all', [b, a]),
     // `seal` answers array|object; `begin_array` makes an array alone, so narrow.
     seal: (b, label) => cast(array, call('Containers', 'seal', [b]), label, a => a),
+    sealIn: (b, label, then) => cast(array, call('Containers', 'seal', [b]), label, then),
 }
 
 /**
@@ -110,6 +114,7 @@ const irArrays = {
     put: (b, x) => call('Arrays', 'array_push', [b, x]),
     putAll: (b, a) => call('Arrays', 'array_append', [b, a]),
     seal: b => call('Arrays', 'array_seal', [b]),
+    sealIn: (b, label, then) => let_(label, call('Arrays', 'array_seal', [b]), then(get(label))),
 }
 
 /**
