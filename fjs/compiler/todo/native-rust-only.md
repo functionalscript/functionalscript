@@ -58,11 +58,12 @@ A value built outside a scope stays built by calls: an expected value of
 the operator corpus has no scope to declare a static in, and an array or
 object that is not constant is built at run time in either form.
 
+Decided by the owner: the generated files are renamed to `.rs` in the last
+step, and `fjs compile` stops reading a `.native.rs` suffix, which then
+means nothing.
+
 Open, for the owner:
 
-- Whether `fjs compile` keeps accepting the `.native.rs` suffix once every
-  `.rs` output is native, or the generated files are renamed to `.rs` in
-  the last step. Proposed: renamed, the suffix then meaning nothing.
 - Whether the operator corpus keeps a way to run on a second VM. It would
   be a second inclusion of each file; nothing needs it today.
   [A should-panic set](../../nanvm/todo/should-panic-per-vm.md) plans the
@@ -81,7 +82,8 @@ Each a pull request, in this order:
 - [ ] The remaining generic outputs: `nanvm/harness/gen.fast`,
       `gen.values`, and the whole runtime the library's tests read.
 - [ ] `fjs compile` writes the native form for every `.rs` output; the
-      flag and the generic branches of the writer are deleted.
+      flag and the generic branches of the writer are deleted, and every
+      generated `*.native.rs` is renamed to `*.rs`.
 
 ### Related
 
