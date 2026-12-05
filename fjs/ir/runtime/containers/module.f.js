@@ -2,24 +2,28 @@
  * Arrays in the IR heap
  * ([containers.md](../../../../doc/sasha-gil/ir/containers.md), choices 5
  * to 7, step 2 of the no-Rust roadmap): an array is one block of the
- * Heap, whose box is `0x7FFB_0000_0000_0002 | p`, kind nibble 11. The
- * module defines Any, as String's heap module does, so that its bodies may
- * `unseal`, and its hooks know arrays: a reference of nibble 11 counts
- * through the Heap, and the last drop of one drops each of its items
- * first. No program links it yet; the lowering does behind
- * `containers: true`, a later step.
+ * Heap, whose box is `0x7FFB_0000_0000_0002 | p`, kind nibble 11. Its
+ * functions live in Any's module that holds arrays, {@link withArrays}
+ * and {@link checkedWithArrays} for a debug build, since the last drop of
+ * an array, which Any's hook makes, drops each of its items first: a
+ * reference of nibble 11 counts through the Heap, is L0's kind 6, and is
+ * the same as another only where their boxes are one. A program links it
+ * behind `containers: true`, calling the builder's functions through
+ * {@link iface}, and L0's Containers' `length`, `item` and `push_all`
+ * through functions of the same names that take an array of either heap.
+ * An array that crosses into NaNVM is not copied yet (a later step).
  *
  * - **A block** holds the length in its low 32 bits at `+0` and the
  *   capacity in the high 32, the park handle of a NaNVM copy at `+8` (0
  *   until the crossing makes one, a later step), and from `+16` one 64-bit
  *   box per item, of which only the first `length` are owners.
  * - **The builder is the array's own owned box** (choice 7, revised
- *   2026-12-05), threaded through `push`: `begin_array(n)` answers a block
- *   of capacity `n` and length 0; `push` answers its builder where the
- *   block has room, and otherwise a box of a block of the largest of twice
+ *   2026-12-05), threaded through `array_push`: `array_begin(n)` answers
+ *   a block of capacity `n` and length 0; `array_push` answers its builder
+ *   where the block has room, and otherwise a box of a block of the largest of twice
  *   the capacity, the length needed and 4, into which the items move, with
  *   the old block left at length 0, so that its drop frees it and nothing
- *   else; `seal` answers its builder as it is.
+ *   else; `array_seal` answers its builder as it is.
  * - **An item's owner moves through slot functions** (choice 5):
  *   `store_owned` takes a value into a slot, `load_dup` answers a new
  *   owner of what a slot holds, and `release_items` drops each owner that
@@ -36,17 +40,16 @@
  *
  * @module
  *
- * @import { Module, Term } from '../../types.ts'
+ * @import { Fn, Interface, Module, Term } from '../../types.ts'
  */
 
-import { memory, ref } from '../../l0/module.f.js'
+import { builder, container, l0, memory } from '../../l0/module.f.js'
 import {
-    add, and, bool, call, eq, fn, if_, int, le, let_, loop, lt, make, misuse, n, next, only, or, own, seal, shl, shr,
-    slot, trap, u, unit, unseal,
+    add, and, call, eq, fn, if_, int, le, let_, loop, lt, make, mayFail, misuse, n, next, only, or, own, seal, shl, shr,
+    signature, slot, trap, u, unit, unseal,
 } from '../../module.f.js'
-import { any, defines, nanvmKinds, nibbleKind, scalarKind } from '../any/module.f.js'
-import { blockTerm, isIrStringTerm, isNumberTerm, isRefTerm } from '../box/module.f.js'
-import { iface as heapIface } from '../heap/module.f.js'
+import { any, heapModules, stringNibbles } from '../any/module.f.js'
+import { blockTerm } from '../box/module.f.js'
 
 /**
  * The box of an array in the IR heap whose block is at address 0: a
@@ -121,85 +124,144 @@ const sizes = (p, body) => let_('word', memoryOf('load64', [p]), w =>
 const grown = (cap, need) => let_('twice', shl(cap, n(1n)), d => let_('wide', if_(lt(d, need), need, d), m =>
     if_(lt(m, n(4n)), n(4n), m)))
 
-/** The kind of a reference's bits: NaNVM's nibbles, 9 a string of the IR heap, 11 an array of it. */
-const refKind = nibbleKind([...nanvmKinds, /** @type {const} */ ([9n, 4n]), /** @type {const} */ ([11n, 6n])])
+
+/** L0's Containers, which the functions call for an array of NaNVM's. */
+const nanvm = /** @type {readonly [string, Interface]} */ (l0.find(([k]) => k === 'Containers'))
 
 /**
- * Arrays in the IR heap, over the Heap interface and L0's Memory, and
- * NaNVM's `Ref` for the references that stay NaNVM's.
+ * The functions that a program's arrays of the IR heap call, which the
+ * lowering writes behind `containers: true`, and which Any's module that
+ * holds arrays defines, so that its bodies may `unseal` a value and its
+ * hooks may drop an array's items: `array_begin(n)`, a builder of
+ * capacity `n`; `array_push`, which takes the builder and an item and
+ * answers the builder, a new box once the block grows; `array_append`,
+ * which takes the builder and borrows an array, of either heap, and
+ * answers the builder with its items pushed; and `array_seal`, which
+ * answers the builder as the array. A builder is the array's own owned
+ * box (choice 7), so nothing is linear, and a builder that a failure
+ * leaves behind is dropped as any value is.
+ *
+ * @type {Interface}
+ */
+export const iface = {
+    abi: 'fjs:ir/arrays',
+    types: [],
+    functions: [
+        ['array_begin', signature([['n', index]], array)],
+        ['array_push', signature([own('b', array), own('v', any)], array)],
+        ['array_append', mayFail(signature([own('b', array), ['a', array]], array))],
+        ['array_seal', signature([own('b', array)], array)],
+    ],
+}
+
+/**
+ * The functions of the arrays of the IR heap, of the box check `block`
+ * that the hooks take, in Any's module that holds them: the slot
+ * functions; the builder's, {@link iface}; and in place of L0's
+ * Containers' `length`, `item` and `push_all`, which a program and L1's
+ * bodies call, functions of the same names that take an array of either
+ * heap, and answer NaNVM's for an array, or an object, of NaNVM's.
+ *
+ * @type {(block: (b: Term) => Term) => readonly (readonly [string, Fn])[]}
+ */
+const functionsOf = block => [
+    // An item's owner, moved into the slot at `a`.
+    ['store_owned', slot('store', fn([['a', address], own('v', any)], unit, (a, v) => call('Memory', 'store64', [a, ['op', 'release', [v]]])))],
+    // A new owner of the item in the slot at `a`.
+    ['load_dup', slot('load', fn([['a', address]], any, a => seal(any, call('self', 'dup', [memoryOf('load64', [a])]))))],
+    // Each owner that the block at `p` holds, given up onto the worklist `head`: an array of the IR heap whose count
+    // that takes to 0 goes on top of the list, linked through its `+8` word, and any other owner is dropped.
+    ['release_items', slot('drop', fn([['p', address], ['head', u(64)]], u(64), (p, head) => sizes(p, len =>
+        loop('slot', [['j', items, n(0n)], ['top', u(64), head]], (j, h) => if_(lt(j, len),
+            let_('item', memoryOf('load64', [slotOf(p, j)]), x =>
+                if_(isIrArrayTerm(x),
+                    let_('q', block(x), q =>
+                        let_('rest', if_(call('Heap', 'drop', [q]), let_('linked', memoryOf('store64', [past(blockTerm(q), n(8n)), h]), () => q), h), rest =>
+                            next('slot', [['j', add(j, n(1n))], ['top', rest]]))),
+                    let_('dropped', call('self', 'drop', [memoryOf('load64', [slotOf(p, j)])]), () => next('slot', [['j', add(j, n(1n))], ['top', h]])))),
+            h)))))],
+    // Each owner that the block at `p` holds, given up, and each array that only these held, freed in turn
+    // through the worklist, so a release takes no call per level of nesting.
+    ['release_slots', fn([['p', address]], unit, p =>
+        loop('tree', [['head', u(64), call('self', 'release_items', [p, n(0n)])]], h => if_(eq(h, n(0n)), make([]),
+            let_('next', memoryOf('load64', [past(blockTerm(h), n(8n))]), nx =>
+                let_('rest', call('self', 'release_items', [blockTerm(h), nx]), rest =>
+                    let_('freed', call('Heap', 'free', [h]), () => next('tree', [['head', rest]])))))))],
+    ['array_begin', fn([['n', index]], array, k => if_(le(k, n(most)), fresh(k, n(0n), a => a), misuse('out of memory')))],
+    ['array_push', fn([own('b', array), own('v', any)], array, (b, v) => let_('p', call('Heap', 'check', [block(unseal(b))]), p => sizes(p, (len, cap) =>
+        if_(lt(len, cap),
+            let_('stored', call('self', 'store_owned', [slotOf(p, len), v]), () =>
+                let_('counted', memoryOf('store32', [p, add(len, n(1n))]), () => b)),
+            let_('need', add(len, n(1n)), need => let_('cap2', grown(cap, need), cap2 =>
+                if_(le(cap2, n(most)),
+                    fresh(cap2, need, (c, q) =>
+                        let_('moved', memoryOf('copy', [past(q, n(16n)), past(p, n(16n)), shl(len, n(3n))]), () =>
+                            let_('stored', call('self', 'store_owned', [slotOf(q, len), v]), () =>
+                                // the old block keeps no owner: its drop frees it alone
+                                let_('emptied', memoryOf('store32', [p, n(0n)]), () => c)))),
+                    misuse('out of memory'))))))))],
+    // The items of `a`, of either heap, each pushed in its order.
+    ['array_append', fn([own('b', array), ['a', array]], array, (b, a) => if_(isIrArrayTerm(unseal(a)),
+        let_('pa', call('Heap', 'check', [block(unseal(a))]), pa => sizes(pa, alen =>
+            loop('item', [['j', items, n(0n)], ['acc', array, b]], (j, acc) => if_(lt(j, alen),
+                let_('loaded', call('self', 'load_dup', [slotOf(pa, j)]), x =>
+                    let_('pushed', call('self', 'array_push', [acc, x]), next_ => next('item', [['j', add(j, n(1n))], ['acc', next_]]))),
+                acc)))),
+        let_('alen', call('Containers', 'length', [a]), alen =>
+            loop('nanvm', [['j', index, n(0n)], ['acc', array, b]], (j, acc) => if_(lt(j, alen),
+                let_('loaded', call('Containers', 'item', [a, j]), x =>
+                    let_('pushed', call('self', 'array_push', [acc, x]), next_ => next('nanvm', [['j', add(j, n(1n))], ['acc', next_]]))),
+                acc)))))],
+    ['array_seal', fn([own('b', array)], array, b => b)],
+    // L0's Containers' `length`, `item` and `push_all`, over an array of either heap.
+    ['length', fn([['c', container]], index, c => if_(isIrArrayTerm(unseal(c)),
+        let_('p', call('Heap', 'check', [block(unseal(c))]), p => sizes(p, len => len)),
+        call('Containers', 'length', [c])))],
+    ['item', fn([['c', container], ['i', index]], any, (c, i) => if_(isIrArrayTerm(unseal(c)),
+        let_('p', call('Heap', 'check', [block(unseal(c))]), p => sizes(p, len =>
+            if_(lt(i, len), call('self', 'load_dup', [slotOf(p, i)]), trap('not an index')))),
+        call('Containers', 'item', [c, i])))],
+    // A builder of NaNVM's, with the items of `a`, of either heap, pushed in their order.
+    ['push_all', fn([own('b', builder), ['a', array]], builder, (b, a) => if_(isIrArrayTerm(unseal(a)),
+        let_('pa', call('Heap', 'check', [block(unseal(a))]), pa => sizes(pa, alen =>
+            loop('item', [['j', items, n(0n)], ['acc', builder, b]], (j, acc) => if_(lt(j, alen),
+                let_('loaded', call('self', 'load_dup', [slotOf(pa, j)]), x =>
+                    let_('pushed', call('Containers', 'push', [acc, x]), next_ => next('item', [['j', add(j, n(1n))], ['acc', next_]]))),
+                acc)))),
+        call('Containers', 'push_all', [b, a])))],
+]
+
+/**
+ * What the IR heap holds where it holds arrays: long strings, of nibble 9,
+ * and arrays, of nibble 11, whose last drop gives up each item first, and
+ * whose identity is their box.
+ *
+ * @type {import('../any/module.f.js').HeapHolds}
+ */
+const holds = {
+    pairs: [...stringNibbles, [11n, 6n]],
+    released: (b, p) => if_(isIrArrayTerm(b), call('self', 'release_slots', [blockTerm(p)]), make([])),
+    same: true,
+    imports: [memory, nanvm],
+    functions: functionsOf,
+    exports: ['root_constant', 'array_begin', 'array_push', 'array_append', 'array_seal', 'length', 'item', 'push_all'],
+}
+
+/** Any's modules where the IR heap holds arrays: release and debug. */
+const modules = heapModules(holds)
+
+/**
+ * Any's IR module where the IR heap holds long strings and arrays, which a
+ * program links behind `containers: true`.
  *
  * @type {Module}
  */
-export const arrays = {
-    imports: [ref, ['Heap', heapIface], memory],
-    defines,
-    functions: [
-        ['isRef', fn([['b', u(64)]], bool, b => isRefTerm(b))],
-        // Hooks over bits: a string or an array of the IR heap counts through the Heap, every other reference through Ref.
-        ['dup', fn([['b', u(64)]], u(64), b => if_(call('self', 'isRef', [b]),
-            if_(isIrStringTerm(b), let_('counted', call('Heap', 'dup', [b]), () => b),
-                if_(isIrArrayTerm(b), let_('counted', call('Heap', 'dup', [b]), () => b), call('Ref', 'dup_ref', [b]))),
-            b))],
-        // The last drop of an array drops each of its items, then frees its block.
-        ['drop', fn([['b', u(64)]], unit, b => if_(call('self', 'isRef', [b]),
-            if_(isIrStringTerm(b), if_(call('Heap', 'drop', [b]), call('Heap', 'free', [b]), make([])),
-                if_(isIrArrayTerm(b),
-                    if_(call('Heap', 'drop', [b]),
-                        let_('released', call('self', 'release_slots', [blockTerm(b)]), () => call('Heap', 'free', [b])),
-                        make([])),
-                    call('Ref', 'drop_ref', [b]))),
-            make([])))],
-        ['kind', fn([['v', any]], int(0n, 8n), v => let_('b', unseal(v), b =>
-            if_(isNumberTerm(b), n(3n),
-                if_(eq(and(b, n(1n)), n(1n)), n(5n),
-                    if_(call('self', 'isRef', [b]), refKind(b),
-                        if_(eq(and(b, n(0xCn)), n(0n)), scalarKind(b), n(4n)))))))],
-        // An item's owner, moved into the slot at `a`.
-        ['store_owned', slot('store', fn([['a', address], own('v', any)], unit, (a, v) => call('Memory', 'store64', [a, ['op', 'release', [v]]])))],
-        // A new owner of the item in the slot at `a`.
-        ['load_dup', slot('load', fn([['a', address]], any, a => seal(any, call('self', 'dup', [memoryOf('load64', [a])]))))],
-        // Each owner that the block at `p` holds, given up onto the worklist `head`: an array whose count that takes
-        // to 0 goes on top of the list, linked through its `+8` word, and any other owner is dropped.
-        ['release_items', slot('drop', fn([['p', address], ['head', u(64)]], u(64), (p, head) => sizes(p, len =>
-            loop('slot', [['j', items, n(0n)], ['top', u(64), head]], (j, h) => if_(lt(j, len),
-                let_('item', memoryOf('load64', [slotOf(p, j)]), x =>
-                    if_(isIrArrayTerm(x),
-                        let_('rest', if_(call('Heap', 'drop', [x]), let_('linked', memoryOf('store64', [past(blockTerm(x), n(8n)), h]), () => x), h), rest =>
-                            next('slot', [['j', add(j, n(1n))], ['top', rest]])),
-                        let_('dropped', call('self', 'drop', [memoryOf('load64', [slotOf(p, j)])]), () => next('slot', [['j', add(j, n(1n))], ['top', h]])))),
-                h)))))],
-        // Each owner that the block at `p` holds, given up, and each array that only these held, freed in turn
-        // through the worklist, so a release takes no call per level of nesting.
-        ['release_slots', fn([['p', address]], unit, p =>
-            loop('tree', [['head', u(64), call('self', 'release_items', [p, n(0n)])]], h => if_(eq(h, n(0n)), make([]),
-                let_('next', memoryOf('load64', [past(blockTerm(h), n(8n))]), nx =>
-                    let_('rest', call('self', 'release_items', [blockTerm(h), nx]), rest =>
-                        let_('freed', call('Heap', 'free', [h]), () => next('tree', [['head', rest]])))))))],
-        ['begin_array', fn([['n', index]], array, k => if_(le(k, n(most)), fresh(k, n(0n), a => a), misuse('out of memory')))],
-        ['push', fn([own('b', array), own('v', any)], array, (b, v) => let_('p', call('Heap', 'check', [unseal(b)]), p => sizes(p, (len, cap) =>
-            if_(lt(len, cap),
-                let_('stored', call('self', 'store_owned', [slotOf(p, len), v]), () =>
-                    let_('counted', memoryOf('store32', [p, add(len, n(1n))]), () => b)),
-                let_('need', add(len, n(1n)), need => let_('cap2', grown(cap, need), cap2 =>
-                    if_(le(cap2, n(most)),
-                        fresh(cap2, need, (c, q) =>
-                            let_('moved', memoryOf('copy', [past(q, n(16n)), past(p, n(16n)), shl(len, n(3n))]), () =>
-                                let_('stored', call('self', 'store_owned', [slotOf(q, len), v]), () =>
-                                    // the old block keeps no owner: its drop frees it alone
-                                    let_('emptied', memoryOf('store32', [p, n(0n)]), () => c)))),
-                        misuse('out of memory'))))))))],
-        ['push_all', fn([own('b', array), ['a', array]], array, (b, a) => let_('pa', call('Heap', 'check', [unseal(a)]), pa => sizes(pa, alen =>
-            loop('item', [['j', items, n(0n)], ['acc', array, b]], (j, acc) => if_(lt(j, alen),
-                let_('loaded', call('self', 'load_dup', [slotOf(pa, j)]), x =>
-                    let_('pushed', call('self', 'push', [acc, x]), next_ => next('item', [['j', add(j, n(1n))], ['acc', next_]]))),
-                acc)))))],
-        ['seal', fn([own('b', array)], array, b => b)],
-        ['length', fn([['a', array]], index, a => let_('p', call('Heap', 'check', [unseal(a)]), p => sizes(p, len => len)))],
-        ['item', fn([['a', array], ['i', index]], any, (a, i) => let_('p', call('Heap', 'check', [unseal(a)]), p => sizes(p, len =>
-            if_(lt(i, len), call('self', 'load_dup', [slotOf(p, i)]), trap('not an index')))))],
-        // Owned-stage helpers for proofs: a copy of a borrowed value, and the drop of an owned one.
-        ['keep', fn([['v', any]], any, v => v)],
-        ['forget', fn([own('v', any)], u(8), () => n(1n))],
-    ],
-    exports: ['kind', 'begin_array', 'push', 'push_all', 'seal', 'length', 'item', 'keep', 'forget'],
-}
+export const withArrays = modules.plain
+
+/**
+ * {@link withArrays} for a debug build: the debug heap's `type_of` checks
+ * the block of each reference into the IR heap before the hooks count it.
+ *
+ * @type {Module}
+ */
+export const checkedWithArrays = modules.checked

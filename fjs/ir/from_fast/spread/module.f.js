@@ -1,6 +1,7 @@
 /**
  * The terms that build an array or an object of parts, one or more of them
- * spread, as a program builds one: Containers' builder begun with the count
+ * spread, as a program builds one: a builder, Containers' or for an array
+ * the IR heap's where the module imports `Arrays`, begun with the count
  * of all items, each part pushed in its order, an item that stands alone by
  * one push and a spread array or object item by item or in one call, then
  * the builder sealed. [The lowering](../module.f.js) settles the parts and
@@ -8,7 +9,7 @@
  *
  * @module
  *
- * @import { Term } from '../../types.ts'
+ * @import { Interface, Term, Type } from '../../types.ts'
  */
 
 import { array, builder, object, string } from '../../l0/module.f.js'
@@ -66,20 +67,72 @@ const builtOf = (label, parts, begin, one, many, seal) => {
 }
 
 /**
- * An array of parts, labelled `label`: an item by `push` and a spread
- * array by one `push_all`.
+ * How a module builds an array: the type of its builder, `begin` of a
+ * count, `put` of an item, `putAll` of an array's items, and `seal` of the
+ * builder, given a label for a narrowing. `put` and `putAll` are
+ * `push` and `push_all`, or `array_push` and `array_append`. `sealIn`
+ * seals and binds the array to `label` for `then`, which reads it, with
+ * no copy of the array.
  *
- * @type {(label: string, parts: readonly Part[]) => Term}
+ * @typedef {{
+ *     readonly type: Type
+ *     readonly begin: (k: Term) => Term
+ *     readonly put: (b: Term, x: Term) => Term
+ *     readonly putAll: (b: Term, a: Term) => Term
+ *     readonly seal: (b: Term, label: string) => Term
+ *     readonly sealIn: (b: Term, label: string, then: (a: Term) => Term) => Term
+ * }} ArrayBuilder
  */
-export const arrayBuilt = (label, parts) => builtOf(
-    label,
-    parts,
-    k => call('Containers', 'begin_array', [k]),
-    (b, x) => call('Containers', 'push', [b, x]),
-    (b, x) => call('Containers', 'push_all', [b, x]),
+
+/**
+ * NaNVM's arrays, through L0's Containers' builder, which is linear: a
+ * call's arguments, which `Functions.call` takes as NaNVM's (containers.md,
+ * choice 3), and a program's own arrays without `Arrays`.
+ *
+ * @type {ArrayBuilder}
+ */
+export const nanvmArrays = {
+    type: builder,
+    begin: k => call('Containers', 'begin_array', [k]),
+    put: (b, x) => call('Containers', 'push', [b, x]),
+    putAll: (b, a) => call('Containers', 'push_all', [b, a]),
     // `seal` answers array|object; `begin_array` makes an array alone, so narrow.
-    b => cast(array, call('Containers', 'seal', [b]), 'array', a => a),
-)
+    seal: (b, label) => cast(array, call('Containers', 'seal', [b]), label, a => a),
+    sealIn: (b, label, then) => cast(array, call('Containers', 'seal', [b]), label, then),
+}
+
+/**
+ * Arrays of the IR heap, through `Arrays`, whose builder is the array's
+ * own owned box, threaded through each push
+ * ([containers.md](../../../../doc/sasha-gil/ir/containers.md), choice 7).
+ *
+ * @type {ArrayBuilder}
+ */
+const irArrays = {
+    type: array,
+    begin: k => call('Arrays', 'array_begin', [k]),
+    put: (b, x) => call('Arrays', 'array_push', [b, x]),
+    putAll: (b, a) => call('Arrays', 'array_append', [b, a]),
+    seal: b => call('Arrays', 'array_seal', [b]),
+    sealIn: (b, label, then) => let_(label, call('Arrays', 'array_seal', [b]), then(get(label))),
+}
+
+/**
+ * How a module of `imports` builds an array: in the IR heap where it
+ * imports `Arrays`, which a program lowered behind `containers: true`
+ * does, and in NaNVM's otherwise.
+ *
+ * @type {(imports: readonly (readonly [string, Interface])[]) => ArrayBuilder}
+ */
+export const arrayBuilderOf = imports => imports.some(([k]) => k === 'Arrays') ? irArrays : nanvmArrays
+
+/**
+ * An array of parts, labelled `label`, built as `how` says: an item by
+ * `put` and a spread array by one `putAll`.
+ *
+ * @type {(how: ArrayBuilder, label: string, parts: readonly Part[]) => Term}
+ */
+export const arrayBuilt = (how, label, parts) => builtOf(label, parts, how.begin, how.put, how.putAll, b => how.seal(b, 'array'))
 
 /** Each key and value of a spread object, pushed one by one. */
 const pushEntries = itemByItem((b, x, k) => call('Containers', 'push_property', [b, call('Containers', 'key', [x, k]), call('Containers', 'item', [x, k])]))

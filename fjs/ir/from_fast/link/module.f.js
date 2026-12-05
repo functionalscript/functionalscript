@@ -5,8 +5,10 @@
  * merges a program with the bodies of L1 that it reaches, `linkAny`, which
  * merges Any's IR module the same way so scalar ops become the program's
  * own functions ([checkpoint 4e](../../../../doc/sasha-gil/ir/runtime-in-ir.md)),
- * `rootConstants`, which roots each constant that may hold a long IR
- * string before Any is linked (H4e),
+ * and where it holds arrays of the IR heap, the builder's `Arrays` and
+ * Containers' reads of an array too ([containers.md](../../../../doc/sasha-gil/ir/containers.md)),
+ * `rootConstants`, which roots each constant that may hold a block of the
+ * IR heap before Any is linked (H4e),
  * `linkString`, which merges String's IR path after Any
  * ([short-strings.md](../../../../doc/sasha-gil/ir/short-strings.md) S3;
  * [long-strings.md](../../../../doc/sasha-gil/ir/long-strings.md) H3d),
@@ -166,17 +168,27 @@ export const linkedName = name => `l1.${name}`
  * constant of the program may call L1. The program already names L1's by
  * their linked names, so nothing of its own is redirected. The program
  * exports what it exports, and L1 nothing. Both import the runtime's
- * interfaces, and a program that imports others than L1 does, or that has
+ * interfaces, beside the program's `Arrays` where it builds arrays of the
+ * IR heap, and a program that imports others than L1 does, or that has
  * its own function or constant of a reached linked name, is refused.
  *
  * @type {(l1: Module) => (program: Module) => Result<Module, string>}
  */
 export const link = l1 => program => {
-    const names = program.imports.map(([k]) => k).join(' ')
+    // `Arrays` is a program's own, behind `containers: true`; L1 builds NaNVM's arrays.
+    const names = program.imports.flatMap(([k]) => k === 'Arrays' ? [] : [k]).join(' ')
     if (l1.imports.map(([k]) => k).join(' ') !== names) { return error(`L1 imports ${l1.imports.map(([k]) => k).join(' ')}, and the program ${names}`) }
     const m = merged({ prefix: linkedName, redirect: () => false, roots: [] })(l1, program)
     return m[0] === 'error' ? m : ok({ imports: program.imports, ...m[1], exports: program.exports })
 }
+
+/**
+ * L0's Containers' functions that take an array, which Any's module that
+ * holds arrays of the IR heap answers for an array of either heap.
+ *
+ * @type {readonly string[]}
+ */
+const containerReads = ['length', 'item', 'push_all']
 
 /** The name of a function or a constant of Any in a program that links it: `any.kind`, `any.undefined`. @type {(name: string) => string} */
 export const linkedAnyName = name => `any.${name}`
@@ -186,12 +198,18 @@ export const linkedAnyName = name => `any.${name}`
  * ([checkpoint 4e](../../../../doc/sasha-gil/ir/runtime-in-ir.md)): drops the `Any`
  * import, keeps `Ref` (and the rest of L0), defines `any`, rewrites every
  * `Any.*` call and constant to a linked name `any.kind` (as L1 uses
- * `l1.add`), and merges the bodies of Any that the program reaches —
+ * `l1.add`), and where Any holds arrays of the IR heap, drops the `Arrays`
+ * import and rewrites each `Arrays.*` call, and each call of Containers'
+ * `length`, `item` and `push_all`, which then take an array of either
+ * heap, the same way, and merges the bodies of Any that the program reaches —
  * always including the hooks that `defines` names and whatever they call.
  * Linked names leave the program's own exports free, so a program may
  * still export `kind`. Any exports nothing into the program's export
- * list. A program that already defines a type, that imports no `Any`, or
- * whose own name collides with a reached linked name, is refused.
+ * list. A program that already defines a type, that imports no `Any`, that
+ * imports `Arrays` where Any holds no arrays, or whose own name collides
+ * with a reached linked name, is refused; so is one whose own function or
+ * constant is named as Any's linked ones are, where Any holds arrays,
+ * since `linkCrossing` takes each such name for Any's own.
  *
  * @type {(any: Module) => (program: Module) => Result<Module, string>}
  */
@@ -200,7 +218,13 @@ export const linkAny = any => program => {
     if (own !== null) { return error(`the program already defines ${own}`) }
     if (any.defines === undefined) { return error('Any has no defines') }
     if (program.imports.find(([k]) => k === 'Any') === undefined) { return error('the program imports no Any') }
-    const withoutAny = program.imports.filter(([k]) => k !== 'Any')
+    // A program that builds arrays of the IR heap calls them through `Arrays`, which only an Any that holds them has.
+    const holdsArrays = any.exports.includes('array_begin')
+    if (!holdsArrays && program.imports.find(([k]) => k === 'Arrays') !== undefined) { return error('the program imports Arrays, and Any holds no arrays') }
+    // `linkCrossing` leaves Any's own functions as they are where Any holds arrays, and knows them by their prefix.
+    const prefixed = holdsArrays ? [...program.functions, ...(program.constants ?? [])].find(([k]) => k.startsWith(linkedAnyName(''))) : undefined
+    if (prefixed !== undefined) { return error(`${prefixed[0]} is named as Any's linked functions are, which a program may not be where Any holds arrays`) }
+    const withoutAny = program.imports.filter(([k]) => k !== 'Any' && k !== 'Arrays')
     const refImport = any.imports.find(([k]) => k === 'Ref')
     if (refImport === undefined) { return error('Any imports no Ref') }
     // Imports that Any needs and the program does not yet have: Ref, and Heap
@@ -210,7 +234,11 @@ export const linkAny = any => program => {
     const imports = [...needed, ...withoutAny]
     /** The hooks that a module which defines `any` must hold. */
     const hooks = any.defines.types.flatMap(([, d]) => [d.kind, d.dup, d.drop].flatMap(x => x === undefined ? [] : [x]))
-    const m = merged({ prefix: linkedAnyName, redirect: module => module === 'Any', roots: hooks })(any, program)
+    // Where Any holds arrays, Containers' functions that take an array of either heap are Any's too.
+    /** @type {(module: string, name: string) => boolean} */
+    const redirect = (module, name) => module === 'Any'
+        || holdsArrays && (module === 'Arrays' || module === 'Containers' && containerReads.includes(name))
+    const m = merged({ prefix: linkedAnyName, redirect, roots: hooks })(any, program)
     if (m[0] === 'error') { return m }
     /** @type {NonNullable<Module['defines']>} */
     const defines = {
@@ -226,20 +254,23 @@ export const linkAny = any => program => {
 }
 
 /**
- * Whether a constant's type may hold a long string of the IR heap: a value
- * of `any` whose variants include `string`, or are all of them.
+ * Whether a constant's type may hold a block of the IR heap, a long string,
+ * or where `arrays` says the program builds its arrays there, an array: a
+ * value of `any` whose variants include one of those, or are all of them.
  *
- * @type {(t: Type) => boolean}
+ * @type {(arrays: boolean) => (t: Type) => boolean}
  */
-const mayHoldString = t => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any' && (t[3] === null || t[3].includes('string'))
+const mayHoldBlock = arrays => t => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any'
+    && (t[3] === null || t[3].includes('string') || arrays && t[3].includes('array'))
 
 /**
- * A program whose constants that may hold a long IR string each take a
+ * A program whose constants that may hold a block of the IR heap, a long
+ * string, or an array where the program imports `Arrays`, each take a
  * root of the Heap's table as `init` makes them (H4e,
  * [h4.md, choice 3](../../../../doc/sasha-gil/ir/h4.md#3-root-table)):
  * the value of each such constant, other than a read of one of Any's own
  * constants, is bound, handed to `Any.root_constant`,
- * which roots it where it is a long IR string, and answered. The recount
+ * which roots it where it names a block of the IR heap, and answered. The recount
  * after a caught throw frees each block that no root holds, and a global
  * is not one, so a constant that `concat` makes at `init` would otherwise
  * be freed under it. Runs before {@link linkAny}, which merges
@@ -250,9 +281,11 @@ const mayHoldString = t => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any'
  */
 export const rootConstants = program => {
     if (program.imports.find(([k]) => k === 'Any') === undefined) { return error('the program imports no Any') }
+    // A program that imports `Arrays` builds its arrays in the IR heap.
+    const mayHold = mayHoldBlock(program.imports.some(([k]) => k === 'Arrays'))
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
-    // A read of one of Any's own constants (`undefined`, `null`, `true`, `false`) holds no string, whatever its type.
-    const constants = (program.constants ?? []).map(([k, c]) => mayHoldString(c.type) && !(c.value[0] === 'constant' && c.value[1] === 'Any')
+    // A read of one of Any's own constants (`undefined`, `null`, `true`, `false`) holds no block, whatever its type.
+    const constants = (program.constants ?? []).map(([k, c]) => mayHold(c.type) && !(c.value[0] === 'constant' && c.value[1] === 'Any')
         ? /** @type {const} */ ([k, {
             type: c.type,
             value: let_(`root.${k}`, c.value, v => let_(`rooted.${k}`, call('Any', 'root_constant', [v]), () => v)),
