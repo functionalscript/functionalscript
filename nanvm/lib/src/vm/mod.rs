@@ -54,9 +54,10 @@ pub use crate::vm::{
     unpacked::Unpacked,
 };
 
-/// The whole runtime as a value, `runtime::<A>()`: what a compiled module
-/// builds for itself, pruned to its uses
+/// The whole runtime as a value, for this crate's tests: a compiled module
+/// builds its own, pruned to its uses
 /// (`fjs/js/runtime/README.md`, "How NaNVM finds it").
+#[cfg(test)]
 pub use crate::vm::runtime::compiled::runtime;
 
 /// A compiled module, and its export object read through the runtime value.

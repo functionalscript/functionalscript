@@ -12,12 +12,17 @@
 
 pub use nanvm_lib::vm::{
     Any, Array, Constructor, IStaticFunction, IVm, Nullish, Object, ToAny, ToArray, ToObject,
-    runtime,
     unstable::{
         bigint_any, bigint_any_words, f64_any, strict_eq, strict_ne, string_any, string_any_utf16,
         string_key,
     },
 };
+
+/// The whole runtime, compiled beside the corpus: its cases are fragments
+/// run on one runtime value, and the library ships none.
+#[path = "gen.runtime.rs"]
+mod compiled;
+pub use compiled::runtime;
 
 use nanvm_lib::{common::sized_index::SizedIndex, vm::Unpacked};
 

@@ -20,13 +20,6 @@ use std::io::{Read, Write};
 /// VM chosen for this native artifact and its compiled modules.
 pub type Vm = nanvm_lib::naive::Naive;
 
-mod native_runtime {
-    use super::Vm as A;
-    include!("gen.runtime.native.rs");
-}
-
-pub use native_runtime::runtime;
-
 /// The compiled program. Its block and conditional layout follows the source graph.
 #[allow(clippy::never_loop, clippy::collapsible_if)]
 pub mod program {

@@ -34,11 +34,12 @@ import { unwrap } from '../../types/result/module.f.js'
 export const source = runtimeSource('.')
 
 /**
- * Where its Rust goes: beside the binder `vm/runtime.rs`, which includes
- * it by `#[path]`, since a `gen.` name is not a Rust identifier.
+ * Where its Rust goes: under `nanvm/lib/tests/test/`, where the operator
+ * corpus includes it. The library's own tests reach it through a `#[path]`
+ * in `vm/runtime.rs`, since a `gen.` name is not a Rust identifier.
  */
-export const rustPath = 'nanvm/lib/src/vm/gen.runtime.rs'
-export const nativeRustPath = /** @type {const} */ ('nanvm/fjsrs/src/gen.runtime.native.rs')
+export const rustPath = 'nanvm/lib/tests/test/gen.runtime.rs'
+export const nativeRustPath = /** @type {const} */ ('nanvm/fjsrs/tests/generated/gen.runtime.native.rs')
 
 /**
  * Where the CLI, demos and corpus proofs import the common runtime as data.

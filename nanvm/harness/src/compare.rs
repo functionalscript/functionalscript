@@ -17,7 +17,7 @@
 //!
 //! The two sides are one module, `{ actual, expected }`, because a string or
 //! bigint literal is one static per value in a program and two statics of one
-//! value compare as different (`nanvm/lib/todo/one-literal-pool.md`).
+//! value compare as different.
 //!
 //! Neither layer runs the program's logic in Rust; the program reached Rust by
 //! compiling its source. The leaves the shared emitter could spell wrongly

@@ -16,7 +16,7 @@ body calls — as a static function held in a slot, and the body that calls
 it captures the slot in its frame and calls it as user code calls any
 value, `Any::call(A::frame(self_)[0].clone(), args)`, through
 `Function::try_from` and the array of arguments
-(`nanvm/lib/src/vm/gen.runtime.rs`). The callee is known when the module
+(`nanvm/lib/tests/test/gen.runtime.rs`). The callee is known when the module
 is printed: the slot is filled by one function literal and nothing else.
 The printer could print that literal's closure called directly; it does
 not yet, since the design principles rank simplicity above an
