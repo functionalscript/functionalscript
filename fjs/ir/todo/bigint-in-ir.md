@@ -29,8 +29,8 @@ has the figure measured on 2026-12-04).
   NaNVM enforces today.
 - [ ] Short bigints: the arithmetic rows without the heap, falling back
   to limbs on overflow.
-- [ ] Long bigints: add, subtract, multiply, then divide and remainder,
-  then shift and `and`.
+- [ ] Long bigints: add, subtract, negate, multiply, then divide and
+  remainder, then shift and `and`.
 - [ ] Comparisons and length: `bigintEquals`, `bigintLess` (whose operands
   may be of mixed kinds, as L1 calls it) and BigInt's `length` in
   `fjs:l0`.
