@@ -1133,7 +1133,33 @@ export const proof = {
         assertEq(plainWhy(plus(slot('store', fn(sp, unit, (a, v) => call('Memory', 'store64', [release(v), a]))))), released)
         // a store takes a value of the counted type, at an address
         assertEq(plainWhy(plus(slot('store', fn([['a', u(32)], ['v', f64]], unit, storeBody)))), 'f: release of f64: a slot stores a value of a counted type that the module defines')
-        assertEq(plainWhy(plus(slot('store', fn([['a', u(64)], own('v', cell)], unit, storeBody)))), "f: Memory.store64's address is u(64), not u(32)")
+        assertEq(plainWhy(plus(slot('store', fn([['a', u(64)], own('v', cell)], unit, storeBody)))), 'f: Memory.store64 takes u(32), u(64), and a slot\'s store writes u(64) at u(64)')
+        // the store is a call of the Memory that the module imports
+        assertEq(plainWhy({ ...plus(slot('store', fn(sp, unit, storeBody))), imports: [] }), 'f: no interface Memory')
+        // a store of any other form is an ordinary call, and a form's operand is checked as any other term
+        const nope = get('nope')
+        assertEq(plainWhy(plus(slot('store', fn(sp, unit, (a, v) => call('Memory', 'store64', [a, release(v), a]))))), 'f: Memory.store64 takes 2 arguments, not 3')
+        assertEq(plainWhy(plus(slot('store', fn(sp, unit, (_, v) => storeBody(nope, v))))), 'f: no local nope')
+        assertEq(plainWhy(plus(slot('store', fn(sp, unit, a => storeBody(a, nope))))), 'f: no local nope')
+        assertEq(plainWhy(plus(slot('load', fn(lp, cell, () => loadBody(nope))))), 'f: no local nope')
+        assertEq(plainWhy(plus(slot('drop', fn(lp, unit, () => dropBody(nope))))), 'f: no local nope')
+        // a slot holds a 64-bit word, so a carrier of 32 bits takes none of the forms
+        const [[, def]] = assertNotNullish(counting.defines).types
+        /** A module of `f` that defines its cell on an `i32` carrier, with hooks over 32 bits, and imports L0's Memory. @type {(f: Fn) => Module} */
+        const narrow = f => ({
+            imports: [memory],
+            defines: { name: 'C', types: [['cell', { ...def, carrier: 'i32' }]] },
+            functions: [
+                ['tag', fn([['v', cell]], int(0n, 1n), v => and(unseal(v), n(1n)))],
+                ['dup', fn([['b', u(32)]], u(32), b => b)],
+                ['drop', fn([['b', u(32)]], unit, () => make([]))],
+                ['f', f],
+            ],
+            exports: [],
+        })
+        assertEq(plainWhy(narrow(slot('store', fn(sp, unit, storeBody)))), 'f: Memory.store64 takes u(32), u(64), and a slot\'s store writes u(32) at u(32)')
+        assertEq(plainWhy(narrow(slot('load', fn(lp, cell, loadBody)))), "f: seal of cell: a slot holds u(64), not the carrier's u(32)")
+        assertEq(plainWhy(narrow(slot('drop', fn(lp, unit, dropBody)))), "f: self.drop: a slot holds u(64), not the carrier's u(32)")
         // a load and a drop take the bits of a word of memory, and no other bits
         assertEq(plainWhy(plus(slot('load', fn([['b', u(64)]], cell, b => seal(cell, call('self', 'dup', [b])))))), copied)
         assertEq(plainWhy(plus(slot('drop', fn([['b', u(64)]], unit, b => call('self', 'drop', [b]))))), dropped)
