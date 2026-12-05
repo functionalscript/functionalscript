@@ -1227,10 +1227,11 @@ const inlinedCallback = (lowerValue, s, name, f, o, held, slow) => {
     const label = `${building ? 'F' : 'E'}${s.depth}`
     const [a, other] = /** @type {const} */ ([`${label}.array`, `${label}.other`])
     const v = callbackNames(label)
+    const how = arrayBuilderOf(s.ir.imports)
     /** @type {_Scope} */
     const inner = {
         ...s,
-        ir: { ...s.ir, locals: [...s.ir.locals, [a, only(any, 'array')], ...callbackLocals(label, building)] },
+        ir: { ...s.ir, locals: [...s.ir.locals, [a, only(any, 'array')], ...callbackLocals(label, building ? how.type : null)] },
         depth: s.depth + 1,
         building: building ? [label, ...s.building] : s.building,
     }
@@ -1239,7 +1240,7 @@ const inlinedCallback = (lowerValue, s, name, f, o, held, slow) => {
     const test = condition(inner, body[1])
     const tested = typeOf(inner.ir)(test)
     if (tested[0] === 'error' || !equal(tested[1], bool)) { return null }
-    const arm = building ? filterLoops(label, get(a), test) : call('Any', 'from_bool', [everyLoop(label, get(a), test)])
+    const arm = building ? filterLoops(how, label, get(a), test) : call('Any', 'from_bool', [everyLoop(label, get(a), test)])
     const rest = held.filter(k => k !== 'array')
     if (rest.length === 0) { return ok(match(o, [[['array'], a, arm]])) }
     const r = slow({ ...s, ir: { ...s.ir, locals: [...s.ir.locals, [other, only(any, ...rest)]] } }, get(other))
