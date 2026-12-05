@@ -1,7 +1,7 @@
 # Literals in the IR
 
 **Priority:** P2
-**Status:** open
+**Status:** wip
 
 Step 4 of [the no-Rust roadmap](../../../doc/sasha-gil/ir/no-rust.md#the-order).
 It is independent of steps 2 and 3, and small.
