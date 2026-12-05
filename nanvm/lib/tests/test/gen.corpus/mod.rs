@@ -2,327 +2,327 @@
 
 pub mod add {
     use nanvm_lib::naive::Naive as A;
-    include!("add.native.rs");
+    include!("add.rs");
 }
 pub mod bigint_cast {
     use nanvm_lib::naive::Naive as A;
-    include!("bigint_cast.native.rs");
+    include!("bigint_cast.rs");
 }
 pub mod bitand {
     use nanvm_lib::naive::Naive as A;
-    include!("bitand.native.rs");
+    include!("bitand.rs");
 }
 pub mod bitor {
     use nanvm_lib::naive::Naive as A;
-    include!("bitor.native.rs");
+    include!("bitor.rs");
 }
 pub mod bitwise_not {
     use nanvm_lib::naive::Naive as A;
-    include!("bitwise_not.native.rs");
+    include!("bitwise_not.rs");
 }
 pub mod bitxor {
     use nanvm_lib::naive::Naive as A;
-    include!("bitxor.native.rs");
+    include!("bitxor.rs");
 }
 pub mod conditional {
     use nanvm_lib::naive::Naive as A;
-    include!("conditional.native.rs");
+    include!("conditional.rs");
 }
 pub mod div {
     use nanvm_lib::naive::Naive as A;
-    include!("div.native.rs");
+    include!("div.rs");
 }
 pub mod eq {
     use nanvm_lib::naive::Naive as A;
-    include!("eq.native.rs");
+    include!("eq.rs");
 }
 pub mod ge {
     use nanvm_lib::naive::Naive as A;
-    include!("ge.native.rs");
+    include!("ge.rs");
 }
 pub mod gt {
     use nanvm_lib::naive::Naive as A;
-    include!("gt.native.rs");
+    include!("gt.rs");
 }
 pub mod in_0 {
     use nanvm_lib::naive::Naive as A;
-    include!("in_0.native.rs");
+    include!("in_0.rs");
 }
 pub mod in_length {
     use nanvm_lib::naive::Naive as A;
-    include!("in_length.native.rs");
+    include!("in_length.rs");
 }
 pub mod in_x {
     use nanvm_lib::naive::Naive as A;
-    include!("in_x.native.rs");
+    include!("in_x.rs");
 }
 pub mod instanceof_array {
     use nanvm_lib::naive::Naive as A;
-    include!("instanceof_array.native.rs");
+    include!("instanceof_array.rs");
 }
 pub mod le {
     use nanvm_lib::naive::Naive as A;
-    include!("le.native.rs");
+    include!("le.rs");
 }
 pub mod logical_and {
     use nanvm_lib::naive::Naive as A;
-    include!("logical_and.native.rs");
+    include!("logical_and.rs");
 }
 pub mod logical_or {
     use nanvm_lib::naive::Naive as A;
-    include!("logical_or.native.rs");
+    include!("logical_or.rs");
 }
 pub mod lt {
     use nanvm_lib::naive::Naive as A;
-    include!("lt.native.rs");
+    include!("lt.rs");
 }
 pub mod method_at {
     use nanvm_lib::naive::Naive as A;
-    include!("method_at.native.rs");
+    include!("method_at.rs");
 }
 pub mod method_char_at {
     use nanvm_lib::naive::Naive as A;
-    include!("method_char_at.native.rs");
+    include!("method_char_at.rs");
 }
 pub mod method_char_code_at {
     use nanvm_lib::naive::Naive as A;
-    include!("method_char_code_at.native.rs");
+    include!("method_char_code_at.rs");
 }
 pub mod method_code_point_at {
     use nanvm_lib::naive::Naive as A;
-    include!("method_code_point_at.native.rs");
+    include!("method_code_point_at.rs");
 }
 pub mod method_concat {
     use nanvm_lib::naive::Naive as A;
-    include!("method_concat.native.rs");
+    include!("method_concat.rs");
 }
 pub mod method_ends_with {
     use nanvm_lib::naive::Naive as A;
-    include!("method_ends_with.native.rs");
+    include!("method_ends_with.rs");
 }
 pub mod method_every {
     use nanvm_lib::naive::Naive as A;
-    include!("method_every.native.rs");
+    include!("method_every.rs");
 }
 pub mod method_filter {
     use nanvm_lib::naive::Naive as A;
-    include!("method_filter.native.rs");
+    include!("method_filter.rs");
 }
 pub mod method_find {
     use nanvm_lib::naive::Naive as A;
-    include!("method_find.native.rs");
+    include!("method_find.rs");
 }
 pub mod method_find_index {
     use nanvm_lib::naive::Naive as A;
-    include!("method_find_index.native.rs");
+    include!("method_find_index.rs");
 }
 pub mod method_find_last {
     use nanvm_lib::naive::Naive as A;
-    include!("method_find_last.native.rs");
+    include!("method_find_last.rs");
 }
 pub mod method_find_last_index {
     use nanvm_lib::naive::Naive as A;
-    include!("method_find_last_index.native.rs");
+    include!("method_find_last_index.rs");
 }
 pub mod method_flat {
     use nanvm_lib::naive::Naive as A;
-    include!("method_flat.native.rs");
+    include!("method_flat.rs");
 }
 pub mod method_flat_map {
     use nanvm_lib::naive::Naive as A;
-    include!("method_flat_map.native.rs");
+    include!("method_flat_map.rs");
 }
 pub mod method_includes {
     use nanvm_lib::naive::Naive as A;
-    include!("method_includes.native.rs");
+    include!("method_includes.rs");
 }
 pub mod method_index_of {
     use nanvm_lib::naive::Naive as A;
-    include!("method_index_of.native.rs");
+    include!("method_index_of.rs");
 }
 pub mod method_is_well_formed {
     use nanvm_lib::naive::Naive as A;
-    include!("method_is_well_formed.native.rs");
+    include!("method_is_well_formed.rs");
 }
 pub mod method_join {
     use nanvm_lib::naive::Naive as A;
-    include!("method_join.native.rs");
+    include!("method_join.rs");
 }
 pub mod method_last_index_of {
     use nanvm_lib::naive::Naive as A;
-    include!("method_last_index_of.native.rs");
+    include!("method_last_index_of.rs");
 }
 pub mod method_map {
     use nanvm_lib::naive::Naive as A;
-    include!("method_map.native.rs");
+    include!("method_map.rs");
 }
 pub mod method_pad_end {
     use nanvm_lib::naive::Naive as A;
-    include!("method_pad_end.native.rs");
+    include!("method_pad_end.rs");
 }
 pub mod method_pad_start {
     use nanvm_lib::naive::Naive as A;
-    include!("method_pad_start.native.rs");
+    include!("method_pad_start.rs");
 }
 pub mod method_reduce {
     use nanvm_lib::naive::Naive as A;
-    include!("method_reduce.native.rs");
+    include!("method_reduce.rs");
 }
 pub mod method_reduce_right {
     use nanvm_lib::naive::Naive as A;
-    include!("method_reduce_right.native.rs");
+    include!("method_reduce_right.rs");
 }
 pub mod method_repeat {
     use nanvm_lib::naive::Naive as A;
-    include!("method_repeat.native.rs");
+    include!("method_repeat.rs");
 }
 pub mod method_replace {
     use nanvm_lib::naive::Naive as A;
-    include!("method_replace.native.rs");
+    include!("method_replace.rs");
 }
 pub mod method_replace_all {
     use nanvm_lib::naive::Naive as A;
-    include!("method_replace_all.native.rs");
+    include!("method_replace_all.rs");
 }
 pub mod method_slice {
     use nanvm_lib::naive::Naive as A;
-    include!("method_slice.native.rs");
+    include!("method_slice.rs");
 }
 pub mod method_some {
     use nanvm_lib::naive::Naive as A;
-    include!("method_some.native.rs");
+    include!("method_some.rs");
 }
 pub mod method_split {
     use nanvm_lib::naive::Naive as A;
-    include!("method_split.native.rs");
+    include!("method_split.rs");
 }
 pub mod method_starts_with {
     use nanvm_lib::naive::Naive as A;
-    include!("method_starts_with.native.rs");
+    include!("method_starts_with.rs");
 }
 pub mod method_substring {
     use nanvm_lib::naive::Naive as A;
-    include!("method_substring.native.rs");
+    include!("method_substring.rs");
 }
 pub mod method_to_exponential {
     use nanvm_lib::naive::Naive as A;
-    include!("method_to_exponential.native.rs");
+    include!("method_to_exponential.rs");
 }
 pub mod method_to_fixed {
     use nanvm_lib::naive::Naive as A;
-    include!("method_to_fixed.native.rs");
+    include!("method_to_fixed.rs");
 }
 pub mod method_to_lower_case {
     use nanvm_lib::naive::Naive as A;
-    include!("method_to_lower_case.native.rs");
+    include!("method_to_lower_case.rs");
 }
 pub mod method_to_precision {
     use nanvm_lib::naive::Naive as A;
-    include!("method_to_precision.native.rs");
+    include!("method_to_precision.rs");
 }
 pub mod method_to_reversed {
     use nanvm_lib::naive::Naive as A;
-    include!("method_to_reversed.native.rs");
+    include!("method_to_reversed.rs");
 }
 pub mod method_to_sorted {
     use nanvm_lib::naive::Naive as A;
-    include!("method_to_sorted.native.rs");
+    include!("method_to_sorted.rs");
 }
 pub mod method_to_spliced {
     use nanvm_lib::naive::Naive as A;
-    include!("method_to_spliced.native.rs");
+    include!("method_to_spliced.rs");
 }
 pub mod method_to_string {
     use nanvm_lib::naive::Naive as A;
-    include!("method_to_string.native.rs");
+    include!("method_to_string.rs");
 }
 pub mod method_to_upper_case {
     use nanvm_lib::naive::Naive as A;
-    include!("method_to_upper_case.native.rs");
+    include!("method_to_upper_case.rs");
 }
 pub mod method_to_well_formed {
     use nanvm_lib::naive::Naive as A;
-    include!("method_to_well_formed.native.rs");
+    include!("method_to_well_formed.rs");
 }
 pub mod method_trim {
     use nanvm_lib::naive::Naive as A;
-    include!("method_trim.native.rs");
+    include!("method_trim.rs");
 }
 pub mod method_trim_end {
     use nanvm_lib::naive::Naive as A;
-    include!("method_trim_end.native.rs");
+    include!("method_trim_end.rs");
 }
 pub mod method_trim_start {
     use nanvm_lib::naive::Naive as A;
-    include!("method_trim_start.native.rs");
+    include!("method_trim_start.rs");
 }
 pub mod method_with {
     use nanvm_lib::naive::Naive as A;
-    include!("method_with.native.rs");
+    include!("method_with.rs");
 }
 pub mod mul {
     use nanvm_lib::naive::Naive as A;
-    include!("mul.native.rs");
+    include!("mul.rs");
 }
 pub mod ne {
     use nanvm_lib::naive::Naive as A;
-    include!("ne.native.rs");
+    include!("ne.rs");
 }
 pub mod neg {
     use nanvm_lib::naive::Naive as A;
-    include!("neg.native.rs");
+    include!("neg.rs");
 }
 pub mod not {
     use nanvm_lib::naive::Naive as A;
-    include!("not.native.rs");
+    include!("not.rs");
 }
 pub mod nullish_coalescing {
     use nanvm_lib::naive::Naive as A;
-    include!("nullish_coalescing.native.rs");
+    include!("nullish_coalescing.rs");
 }
 pub mod number_cast {
     use nanvm_lib::naive::Naive as A;
-    include!("number_cast.native.rs");
+    include!("number_cast.rs");
 }
 pub mod pow {
     use nanvm_lib::naive::Naive as A;
-    include!("pow.native.rs");
+    include!("pow.rs");
 }
 pub mod rem {
     use nanvm_lib::naive::Naive as A;
-    include!("rem.native.rs");
+    include!("rem.rs");
 }
 pub mod shl {
     use nanvm_lib::naive::Naive as A;
-    include!("shl.native.rs");
+    include!("shl.rs");
 }
 pub mod shr {
     use nanvm_lib::naive::Naive as A;
-    include!("shr.native.rs");
+    include!("shr.rs");
 }
 pub mod string_coercion {
     use nanvm_lib::naive::Naive as A;
-    include!("string_coercion.native.rs");
+    include!("string_coercion.rs");
 }
 pub mod sub {
     use nanvm_lib::naive::Naive as A;
-    include!("sub.native.rs");
+    include!("sub.rs");
 }
 pub mod throw {
     use nanvm_lib::naive::Naive as A;
-    include!("throw.native.rs");
+    include!("throw.rs");
 }
 pub mod typeof_ {
     use nanvm_lib::naive::Naive as A;
-    include!("typeof_.native.rs");
+    include!("typeof_.rs");
 }
 pub mod unary_plus {
     use nanvm_lib::naive::Naive as A;
-    include!("unary_plus.native.rs");
+    include!("unary_plus.rs");
 }
 pub mod unsigned_right_shift {
     use nanvm_lib::naive::Naive as A;
-    include!("unsigned_right_shift.native.rs");
+    include!("unsigned_right_shift.rs");
 }
 
 pub fn all() {
