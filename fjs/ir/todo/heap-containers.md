@@ -1,0 +1,64 @@
+# Containers in the IR heap
+
+**Priority:** P1
+**Status:** wip
+
+Step 2 of [the no-Rust roadmap](../../../doc/sasha-gil/ir/no-rust.md#the-order),
+which the owner picked on 2026-12-04. The design and its eight choices are
+in [containers.md](../../../doc/sasha-gil/ir/containers.md). The owner
+took option A on each choice on 2026-12-05, and the tasks below follow
+those options.
+
+### Tasks
+
+- [x] **H4e first** (#4316, #4318): root the program's constants, then make `paged` the
+  release default and `checkedPaged` the debug default
+  ([heap.md](./heap.md)). Containers build on the paged heap, not on the
+  arena (choice 1).
+- [ ] **The array block and its slot functions** (choices 5 to 7): the
+  builder is the owned `any` of the array's block itself, threaded
+  through `push`, which answers a box of a larger block after growth, and
+  `seal` answers it as it is (choice 7, revised 2026-12-05). The block
+  holds the length and capacity at `+0`, the park handle plus one (0: none) of the NaNVM
+  copy at `+8`, and 64-bit slots from `+16`. `store_owned`, `load_dup` and
+  `release_slots` move, copy and drop an element's owner, as functions
+  that the checker's `slot` mark (`store`, `load`, `drop`) names, each
+  form with a refusal proof. Growth past
+  capacity takes the largest of twice the capacity, the length needed and
+  4, and moves the slots, and a size check traps
+  before the size wraps. Prove on `checkedPaged`: an empty array, a
+  repeated reference, a long IR string, an index out of bounds, an
+  abandoned builder, growth through `push_all`, and a string that outlives
+  its array.
+- [ ] **The recount with edges** (choices 2 and 9): count every element
+  that is a reference into the IR heap, in every block that holds
+  references, then free each block at 0, dropping its IR elements and
+  leaving its NaNVM elements alone. Prove that a caught throw frees an abandoned array and keeps a
+  string that a rooted array holds.
+- [ ] **Lowering and linking behind `containers: true`** (choices 3, 4 and
+  8): an array that only feeds `call` or `make_function` keeps a NaNVM
+  builder. Any's kind, identity and lifetime hooks learn nibble 11.
+  `item`, `length` and `push_all` dispatch between IR and NaNVM arrays.
+  `linkCrossing` copies an IR array that crosses into NaNVM, each element
+  included, and parks the copy in the root table, its handle in the array's block,
+  so that `===` still holds after the crossing; a new Heap `parked(h)`
+  answers the box, or 0 once `recover` revoked it.
+- [ ] **Objects**: the block, `find`, `key` and `push_property`, plus
+  host objects at entry, with the kept copy, identity and recount rules
+  that arrays follow (`readFields` gets its object from the host).
+  Choose the key layout in that PR.
+- [ ] **`join`**, then measure paged with IR containers against paged
+  with NaNVM containers, then switch the default.
+- [ ] Run the import-budget proof at each PR and remove rows as their
+  calls disappear. Targets: `readFields` has an empty budget, and
+  `longArray` has no container rows.
+
+### What the first draft found
+
+A prototype on the arena showed that the checker refuses the plain
+moves. Sealing `Heap.alloc`'s result gives an array owner. Reading a slot
+gives raw bits from `Memory.load64`, and `Any.dup` refuses them because
+the lifetime pass only duplicates an existing owner. A store of raw bits
+does not consume the value that `push` owns. Choice 5 of containers.md
+answers this with typed slot functions, the same pattern as the root
+transfer in [h4.md](../../../doc/sasha-gil/ir/h4.md#ownership-safe-transfer-required).
