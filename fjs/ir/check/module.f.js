@@ -47,6 +47,14 @@
  * - **A tag is its interface's too.** A `match` of a sealed type asks the
  *   function that the type names as its `kind`, so a type that names none,
  *   as Containers' builder, has no `match`.
+ * - **A slot function keeps an owner in memory.** A function that a module
+ *   which defines a counted type marks `slot` has one more form than the
+ *   lifetime pass's: `store` writes `Memory.store64(a, release(v))`, which
+ *   takes `v` over; `load` answers `seal(t, self.dup(Memory.load64(a)))`;
+ *   `drop` writes `self.drop(Memory.load64(a))`. Bits carry no ownership,
+ *   so the module keeps each slot's owner once, and these forms stand in
+ *   no other function, nor in one inline always, which would copy them out
+ *   (containers.md, choice 5).
  * - **A function of an interface may give back a parameter that it owns**,
  *   whose type is the function's result: Containers' `push` gives back its
  *   builder, which its import takes once and does not answer.
@@ -556,6 +564,39 @@ const newOwner = (env, x) => {
 }
 
 /**
+ * Whether `t` reads a word of memory, `Memory.load64(a)`, which a slot
+ * function reads an owner from.
+ *
+ * @type {(t: Term) => boolean}
+ */
+const isSlotRead = t => t[0] === 'call' && t[1] === 'Memory' && t[2] === 'load64' && t[3].length === 1
+
+/**
+ * `Memory.store64(a, release(v))` in a slot function that stores, typed:
+ * the store takes over `v`, a value of a counted type that the module
+ * defines, whose owner the slot holds from then on. `null` where the store
+ * is of any other form, which the call's own rules check.
+ *
+ * @type {(checkTerm: _CheckTerm, env: _Env, xs: readonly Term[]) => Result<Typed, string> | null}
+ */
+const storeSlot = (checkTerm, env, xs) => {
+    if (xs.length !== 2) { return null }
+    const [a, x] = xs
+    if (x[0] !== 'op' || x[1] !== 'release' || x[2].length !== 1) { return null }
+    /** @type {(message: string) => Result<Typed, string>} */
+    const no = message => error(`${assertNotNullish(entry(env, 'name'))}: ${message}`)
+    const address = value(checkTerm, env, a)
+    if (address[0] === 'error') { return address }
+    if (!sub(env, address[1][0], u(32))) { return no(`Memory.store64's address is ${show(address[1][0])}, not ${show(u(32))}`) }
+    const v = value(checkTerm, env, x[2][0])
+    if (v[0] === 'error') { return v }
+    const [of] = v[1]
+    if (of[0] !== 'sealed' || of[1] !== env.own || dupHook(env, of) === null) { return no(`release of ${show(of)}: a slot stores a value of a counted type that the module defines`) }
+    const bits = carrierBits(env, of)
+    return ok([unit, ['call', 'Memory', 'store64', [address[1], [bits, ['op', 'release', [v[1]]]]]]])
+}
+
+/**
  * `self.drop(release(x))`, the drop of an owned `x` that the lifetime pass
  * writes for a counted type that the module defines, typed, or why the
  * module may not write the call: only the owned stage has it, and only in
@@ -594,8 +635,15 @@ const callTerm = (checkTerm, env, module, name, xs, made) => {
     const functionName = assertNotNullish(entry(env, 'name'))
     /** @type {(message: string) => Result<Typed, string>} */
     const no = message => error(`${functionName}: ${message}`)
+    // A slot function's own forms: a store of a value that it gives up, and a drop of the owner that a slot holds.
+    const stored = env.slot === 'store' && module === 'Memory' && name === 'store64' ? storeSlot(checkTerm, env, xs) : null
+    if (stored !== null) { return stored }
     // Only the lifetime pass calls the dup and the drop of a counted type that the module defines.
     const hook = module === 'self' ? hooked(env).find(([, { dup, drop }]) => dup === name || drop === name) : undefined
+    if (hook !== undefined && env.slot === 'drop' && hook[1].drop === name && xs.length === 1 && isSlotRead(xs[0])) {
+        const v = value(checkTerm, env, xs[0])
+        return v[0] === 'error' ? v : ok([unit, ['call', 'self', name, [v[1]]]])
+    }
     if (hook !== undefined) {
         const [type, { drop }] = hook
         return drop === name ? releaseDrop(checkTerm, env, type, name, xs)
@@ -675,6 +723,12 @@ const sealCounted = (checkTerm, env, target, dup, xs) => {
     }
     // the pass's copy
     const inner = x[0] === 'call' && x[1] === 'self' && x[2] === dup && x[3].length === 1 ? x[3][0] : undefined
+    // a slot function's load: a new owner of the value that a slot holds
+    if (inner !== undefined && env.slot === 'load' && isSlotRead(inner)) {
+        const v = value(checkTerm, env, inner)
+        if (v[0] === 'error') { return v }
+        return sealOf([bits, ['call', 'self', dup, [v[1]]]])
+    }
     if (inner !== undefined) {
         if (!env.owned) { return no(`seal of ${show(target)}: only the lifetime pass copies a counted ${show(target)}, as seal(t, self.${dup}(unseal(e)))`) }
         if (inner[0] !== 'op' || inner[1] !== 'unseal' || inner[2].length !== 1) {
@@ -1013,7 +1067,7 @@ const unkept = (env, t) => isNever(t) ? 'a constant of never holds no value' : u
 const checkInterface = imports => ([name, iface]) => {
     const { instructions, types, constants = [], functions } = iface
     /** @type {_Env} */
-    const env = { name, locals: empty, labels: empty, functions: empty, imports, constants: empty, own: null, owned: false, body: false }
+    const env = { name, locals: empty, labels: empty, functions: empty, imports, constants: empty, own: null, owned: false, body: false, slot: null }
     const type = twiceIn(types.map(([k]) => k))
     const constant = twiceIn(constants.map(([k]) => k))
     const named = twiceIn(functions.map(([k]) => k))
@@ -1199,9 +1253,9 @@ const unscoped = (env, imports, functions, locals, results, loaded = imports) =>
 }
 
 /** A function whose signature the checker took: a body of its result's type, with its inline hint, which the passes after the checker read. @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, FunctionOf<Term>]) => Result<readonly [string, FunctionOf<Typed>], string>} */
-const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts }]) => {
+const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts, slot }]) => {
     /** @type {_Env} */
-    const env = { name, locals: localsOf(params), labels: label_('return', ['block', result])(empty), functions, imports, constants, own, owned, body: true }
+    const env = { name, locals: localsOf(params), labels: label_('return', ['block', result])(empty), functions, imports, constants, own, owned, body: true, slot: slot ?? null }
     const b = term(env, body)
     if (b[0] === 'error') { return b }
     // `counts` stays with the typed function: a linked Heap.alloc that counts
@@ -1212,6 +1266,7 @@ const checkFn = (functions, imports, constants, own, owned) => ([name, { params,
         body: b[1],
         ...(inline === undefined ? {} : { inline }),
         ...(counts === undefined ? {} : { counts }),
+        ...(slot === undefined ? {} : { slot }),
     }])
         : error(`${name}: the body is ${show(b[1][0])}, not ${show(result)}`)
 }
@@ -1225,7 +1280,7 @@ const checkFn = (functions, imports, constants, own, owned) => ([name, { params,
  */
 const checkConstant = (functions, imports, constants, own, owned) => ([name, { type, value: e }]) => {
     /** @type {_Env} */
-    const env = { name, locals: empty, labels: empty, functions, imports, constants, own, owned, body: false }
+    const env = { name, locals: empty, labels: empty, functions, imports, constants, own, owned, body: false, slot: null }
     const v = value(term, env, e)
     if (v[0] === 'error') { return v }
     return sub(env, v[1][0], type) ? ok([name, { type, value: v[1] }])
@@ -1506,6 +1561,26 @@ const misinlined = m => {
 }
 
 /**
+ * Why a module's slot marks are wrong, or `null`: a slot function is
+ * `store`, `load` or `drop`, of a module that defines a counted type, whose
+ * forms the checker takes only in it, and it is not inline always, since
+ * the inline pass would write those forms into a function that no mark
+ * names.
+ *
+ * @type {(m: Module, own: string | null) => string | null}
+ */
+const misslotted = (m, own) => {
+    const marked = m.functions.filter(([, f]) => f.slot !== undefined)
+    const strange = marked.find(([, { slot }]) => slot !== 'store' && slot !== 'load' && slot !== 'drop')
+    const counted = (m.defines?.types ?? []).some(([, { dup, drop }]) => dup !== undefined && drop !== undefined)
+    const always = marked.find(([, { inline }]) => inline === 'always')
+    return strange !== undefined ? `${strange[0]}: a slot function is store, load or drop, not ${/** @type {unknown} */ (strange[1].slot)}`
+        : marked.length > 0 && (own === null || !counted) ? `${marked[0][0]}: a slot function is of a module that defines a counted type`
+        : always !== undefined ? `${always[0]} is inline always and a slot function, whose forms no other function may hold`
+        : null
+}
+
+/**
  * A module's stage, checked: the plain stage, or the owned one, which the
  * lifetime pass writes and where alone the pass's forms for a counted type
  * that the module defines stand. See `checkPlain`.
@@ -1520,14 +1595,14 @@ const checkStage = (m, owned) => {
     const constants = fromEntries(declared.map(([k, { type }]) => /** @type {const} */ ([k, type])))
     const own = definedBy(m)
     /** @type {_Env} */
-    const env = { name: '', locals: empty, labels: empty, functions, imports, constants, own, owned, body: false }
+    const env = { name: '', locals: empty, labels: empty, functions, imports, constants, own, owned, body: false, slot: null }
     const mine = own === null ? null : misdefined(m, own)
     // The types that the module defines, as an interface's checks see them: their hooks are the module's own, over bits, which `misdefined` checks.
     const plainTypes = own === null ? [] : assertNotNullish(m.defines).types.map(([k, { variants, kind, carrier, literal }]) => /** @type {const} */ ([k, { variants, carrier, ...(kind === undefined ? {} : { kind }), ...(literal === undefined ? {} : { literal }) }]))
     const scoped = own === null ? interfaces : interfaces.map(([k, i]) => /** @type {const} */ ([k, k === own ? { ...i, types: plainTypes } : i]))
     // The loader links what the module imports, and the makers of the literals of the types that it defines, but none of its own functions.
     const loaded = own === null ? m.imports : [...m.imports, /** @type {const} */ ([own, { abi: own, types: plainTypes, functions: [] }])]
-    const why = mine ?? unscoped(env, scoped, m.functions, [], [], loaded) ?? misinlined(m)
+    const why = mine ?? unscoped(env, scoped, m.functions, [], [], loaded) ?? misinlined(m) ?? misslotted(m, own)
     const names = m.functions.map(([name]) => name)
     const missing = m.exports.find(k => !names.includes(k))
     const again = twiceIn(m.exports)
@@ -1643,6 +1718,7 @@ export const typeOf = scope => {
         own: null,
         owned: false,
         body: false,
+        slot: null,
     }
     const why = unscoped(env, imports, functions, locals.map(([, x]) => x), [...results, ...constants.map(([, x]) => x)])
     return t => {

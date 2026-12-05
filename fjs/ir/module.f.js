@@ -7,7 +7,7 @@
  *
  * @module
  *
- * @import { ArmOf, Code, CodeParam, Defines, F64, F64c, Fn, Hints, Int, Interface, LoopParamOf, OpName, Param, Parts, Product, Sealed, SealedDef, Signature, Sum, Term, Type, Typed, TypedTerm } from './types.ts'
+ * @import { ArmOf, Code, CodeParam, Defines, F64, F64c, Fn, Hints, Int, Interface, LoopParamOf, OpName, Param, Parts, Product, Sealed, SealedDef, Signature, Slot, Sum, Term, Type, Typed, TypedTerm } from './types.ts'
  */
 
 import { assertNotNullish } from '../asserts/module.f.js'
@@ -349,6 +349,16 @@ export const fn = (params, result, body) => ({
  * @type {(hints: Hints, f: Fn) => Fn}
  */
 export const hint = ({ inline }, f) => ({ ...f, inline })
+
+/**
+ * A slot function of a module that defines a counted type
+ * ([types.ts, `Slot`](./types.ts)): `slot('store', fn(...))` may move an
+ * owned value into a word of memory, `slot('load', fn(...))` answer a new
+ * owner of one, and `slot('drop', fn(...))` give one up.
+ *
+ * @type {(kind: Slot, f: Fn) => Fn}
+ */
+export const slot = (kind, f) => ({ ...f, slot: kind })
 
 /**
  * What a call of a function needs, written apart from its body, and for a

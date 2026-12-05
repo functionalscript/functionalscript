@@ -2,14 +2,15 @@
  * @import { Fn, Interface, Module, Param, Signature, Term, Type } from '../types.ts'
  */
 
-import { assert, assertEq, assertError, assertNotNullish, assertOk } from '../../asserts/module.f.js'
+import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { any, builder, l0, memory, ref, string } from '../l0/module.f.js'
 import {
     add, and, block, bool, br, call, call_ref, canon, cast, code, codeOf, constant, countsBits, definedBy, div, eq, f64, f64c, field, float, fn, from_bits, get, hint, i, if_, int,
-    le, let_, lit, loop, lt, make, match, mayFail, misuse, mul, n, ne, neg, never, next, not, only, or, own, product, release, return_, seal, sealed, shl, shr, signature, sub,
+    le, let_, lit, loop, lt, make, match, mayFail, misuse, mul, n, ne, neg, never, next, not, only, or, own, product, release, return_, seal, sealed, shl, shr, signature, slot, sub,
     throw_, to_bits, trap, true_, trunc_sat, u, unit, unseal, variant, xor,
 } from '../module.f.js'
 import { show } from '../print/module.f.js'
+import { lifetime } from '../lifetime/module.f.js'
 import { bits, constants, corners, counting, loops, records, referencing, samples, sealing, tagging, throws, unknown } from '../testlib.f.js'
 import { module as anyModule } from '../runtime/any/module.f.js'
 import { check, checkPlain, typeOf } from './module.f.js'
@@ -1078,6 +1079,68 @@ export const proof = {
             functions: [...hooks, ['heap.alloc', /** @type {Fn} */ ({ ...fn([], f64, () => lit(f64c, 0)), counts: /** @type {const} */ ('new') })]],
             exports: [],
         })), 'heap.alloc counts new, so it answers one word of bits, u(64), u(48) or u(32), and does not fail')
+    },
+    // A slot function of a module that defines a counted type keeps an owner in a word of memory: `store` moves an owned
+    // value into one, `load` answers a new owner of what one holds, and `drop` gives it up. No other function has
+    // these forms, and the lifetime pass moves the value that a store releases.
+    slots: () => {
+        const cell = sealed('C', 'cell')
+        const v = get('v')
+        /** A read of the word at `a`. @type {(a: Term) => Term} */
+        const load = a => call('Memory', 'load64', [a])
+        /** `counting`, importing L0's Memory, with one more function, `f`. @type {(f: Fn) => Module} */
+        const plus = f => ({ ...counting, imports: [memory], functions: [...counting.functions, ['f', f]] })
+        /** @type {(a: Term, v: Term) => Term} */
+        const storeBody = (a, v) => call('Memory', 'store64', [a, release(v)])
+        /** @type {(a: Term) => Term} */
+        const loadBody = a => seal(cell, call('self', 'dup', [load(a)]))
+        /** @type {(a: Term) => Term} */
+        const dropBody = a => call('self', 'drop', [load(a)])
+        const sp = /** @type {const} */ ([['a', u(32)], own('v', cell)])
+        const lp = /** @type {const} */ ([['a', u(32)]])
+        /** `f`'s owned stage, as the lifetime pass writes it and the checker takes in both stages: its body, which `want` is. @type {(f: Fn, type: string, want: Term) => void} */
+        const owned = (f, type, want) => {
+            assertEq(show(assertOk(checkPlain(plus(f))).functions.at(-1)?.[1].body[0] ?? unit), type)
+            const m = assertOk(lifetime(plus(f)))
+            assertOk(check(m))
+            assertStructurallySame(m.functions.at(-1)?.[1].body, want)
+        }
+        const a = get('a')
+        // the three forms, through both stages; the store moves `v`, which nothing drops after
+        owned(slot('store', fn(sp, unit, storeBody)), 'unit', storeBody(a, v))
+        owned(slot('load', fn(lp, cell, loadBody)), 'cell', ['op', 'seal', [call('self', 'dup', [load(a)])], cell])
+        owned(slot('drop', fn(lp, unit, dropBody)), 'unit', dropBody(a))
+        // a borrowed value is copied into the slot, so the slot owns a copy and the caller keeps its own
+        owned(slot('store', fn([['a', u(32)], ['v', cell]], unit, storeBody)), 'unit',
+            call('Memory', 'store64', [a, release(['op', 'seal', [call('self', 'dup', [unseal(v)])], cell])]))
+        /** Why the plain stage of a module is refused. @type {(m: Module) => string} */
+        const plainWhy = m => assertError(checkPlain(m))
+        const released = "f: release: only the lifetime pass releases a value, as the argument of its type's drop"
+        const copied = 'f: seal of cell: only the lifetime pass copies a counted cell, as seal(t, self.dup(unseal(e)))'
+        const dropped = "f: self.drop: only the lifetime pass calls cell's drop"
+        // only the mark of its form takes it
+        assertEq(plainWhy(plus(fn(sp, unit, storeBody))), released)
+        assertEq(plainWhy(plus(fn(lp, cell, loadBody))), copied)
+        assertEq(plainWhy(plus(fn(lp, unit, dropBody))), dropped)
+        assertEq(plainWhy(plus(slot('load', fn(sp, unit, storeBody)))), released)
+        assertEq(plainWhy(plus(slot('drop', fn(sp, unit, storeBody)))), released)
+        assertEq(plainWhy(plus(slot('store', fn(lp, cell, loadBody)))), copied)
+        assertEq(plainWhy(plus(slot('drop', fn(lp, cell, loadBody)))), copied)
+        assertEq(plainWhy(plus(slot('store', fn(lp, unit, dropBody)))), dropped)
+        assertEq(plainWhy(plus(slot('load', fn(lp, unit, dropBody)))), dropped)
+        // a release goes nowhere but into the stored word
+        assertEq(plainWhy(plus(slot('store', fn(sp, u(64), (a, v) => release(v))))), released)
+        assertEq(plainWhy(plus(slot('store', fn(sp, unit, (a, v) => call('Memory', 'store64', [release(v), a]))))), released)
+        // a store takes a value of the counted type, at an address
+        assertEq(plainWhy(plus(slot('store', fn([['a', u(32)], ['v', f64]], unit, storeBody)))), 'f: release of f64: a slot stores a value of a counted type that the module defines')
+        assertEq(plainWhy(plus(slot('store', fn([['a', u(64)], own('v', cell)], unit, storeBody)))), "f: Memory.store64's address is u(64), not u(32)")
+        // a load and a drop take the bits of a word of memory, and no other bits
+        assertEq(plainWhy(plus(slot('load', fn([['b', u(64)]], cell, b => seal(cell, call('self', 'dup', [b])))))), copied)
+        assertEq(plainWhy(plus(slot('drop', fn([['b', u(64)]], unit, b => call('self', 'drop', [b]))))), dropped)
+        // the mark itself
+        assertEq(plainWhy({ imports: [memory], functions: [['f', slot('drop', fn(lp, unit, () => make([])))]], exports: [] }), 'f: a slot function is of a module that defines a counted type')
+        assertEq(plainWhy(plus(hint({ inline: 'always' }, slot('drop', fn(lp, unit, dropBody))))), 'f is inline always and a slot function, whose forms no other function may hold')
+        assertEq(plainWhy(plus(/** @type {Fn} */ ({ ...fn(lp, unit, dropBody), slot: /** @type {'drop'} */ (/** @type {unknown} */ ('bogus')) }))), 'f: a slot function is store, load or drop, not bogus')
     },
     // A module seals a counted type that it defines from bits that hold no address: literals, and integers of 16 bits
     // at most, joined by or and shl, as a short box's tag and units are.
