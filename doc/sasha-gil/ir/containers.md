@@ -12,7 +12,7 @@ heap. Each choice below names the option the owner took. The task list is [heap-
 | 1 | The heap under containers | A: the paged heap, with H4e first | the release arena never frees, so a loop that builds arrays only grows |
 | 2 | How the recount sees an element | A: count every edge, then free from zero | FJS values form no cycle, so no mark stack is needed |
 | 3 | Which builders go to the IR | A: by destination; an array that only feeds Functions stays in NaNVM until step 3 | a call's argument array or a closure's frame would otherwise be copied at each call |
-| 4 | An IR array that crosses into NaNVM | A: the crossing copies it, as it copies a long string | the same rule as [long-strings.md, choice 1](./long-strings.md#1-whether-nanvm-holds-references-into-the-ir-heap); no Rust change |
+| 4 | An IR array that crosses into NaNVM | A: the crossing copies it, as it copies a long string, and keeps the copy so `===` still holds | the same rule as [long-strings.md, choice 1](./long-strings.md#1-whether-nanvm-holds-references-into-the-ir-heap); no Rust change |
 | 5 | Ownership at an element slot | A: typed slot functions on the Containers module, with a checker allowlist | the same pattern as `String.root` in [h4.md](./h4.md#ownership-safe-transfer-required) |
 | 6 | Capacity and growth | A: `n` is a hint; grow by doubling | `push_all` adds an unknown number of items to a builder |
 | 7 | An array's block | A: one block for the builder and the array | `seal` changes only the box, and copies nothing |
@@ -57,12 +57,15 @@ free an array that only an abandoned frame held. Chosen: A.
 
 | Option | How | For | Against |
 | --- | --- | --- | --- |
-| A. Count every edge, then free from zero | pass 0 sets counts to 0; the roots add 1; a walk of every block that holds references adds 1 to each element's block; pass 1 frees each block at 0, and a freed array drops its elements, which may free more | no mark stack; `free` and `drop` already cascade; FJS values are immutable, so no cycle keeps a dead block alive | each recount walks every array's slots, live or dead |
+| A. Count every edge, then free from zero | pass 0 sets counts to 0; the roots add 1; a walk of every block that holds references adds 1 to the block of each element that is a reference into the IR heap; pass 1 frees each block at 0, and a freed array drops its elements, which may free more | no mark stack; `free` and `drop` already cascade; FJS values are immutable, so no cycle keeps a dead block alive | each recount walks every array's slots, live or dead |
 | B. Mark from the roots | trace from each root through elements with a mark stack, then free what is not marked | touches only live data | a mark stack of its own on the full meta page, and a second walk order to prove |
 
 Each block already records its type, because `alloc` takes `t`. The walk
 reads the type to tell a block with references (arrays, objects) from one
-without (strings).
+without (strings). Within a block, it counts only an element whose box is
+a reference into the IR heap (nibbles 9 to 12). A number, a short string,
+a scalar and a NaNVM reference name no IR block, so the walk passes them
+by and never hands their bits to the heap.
 
 ## 3. Which builders go to the IR
 
@@ -89,6 +92,15 @@ argument of a native row. Chosen: A.
 | A. The crossing copies it | the rule that long strings already follow; `linkCrossing` gains a case and NaNVM changes nothing | the copy is deep: each element crosses too, an IR string or a nested IR array included |
 | B. NaNVM keeps the reference | no copy | Rust learns the IR array's layout and counts IR references, and that Rust goes again at step 7 |
 
+**Identity across the crossing.** `===` compares arrays by identity, so a
+plain copy would make `id(a) === a` false when `id` is a closure that
+NaNVM calls. The crossing therefore keeps its copy: the IR array's block
+holds the NaNVM copy's handle in one word, made at the first crossing and
+dropped with the array. Each later crossing hands over the same NaNVM
+array, and `same` of an IR array and a NaNVM array answers true where that
+word holds that NaNVM array. Nested IR arrays keep their copies the same
+way. Strings need no such word, since `===` compares strings by value.
+
 A NaNVM array that reaches the IR, such as an argument from the host,
 stays a NaNVM array. `item`, `length` and `push_all` take either kind and
 dispatch on the box's nibble, as String's functions do on `formOf`.
@@ -112,7 +124,7 @@ of an array that is known only at run time. Chosen: A.
 
 | Option | For | Against |
 | --- | --- | --- |
-| A. `n` is a hint; past capacity, grow to twice the size | one rule for `push` and `push_all`; moving a slot to the new block moves its owner, so a slot is never counted twice; a size check traps before the size wraps | an array can keep up to half its block unused; `seal` does not shrink it, and the size classes take up part of that |
+| A. `n` is a hint; past capacity, grow to the largest of twice the capacity, the length that the push needs, and 4 | one rule for `push` and `push_all`; moving a slot to the new block moves its owner, so a slot is never counted twice; a size check traps before the size wraps | an array can keep up to half its block unused; `seal` does not shrink it, and the size classes take up part of that |
 | B. Exact capacity: the lowering sums the lengths before it builds | no unused space | a second pass over each spread, and a spread's source is read twice |
 
 ## 7. An array's block
@@ -123,7 +135,8 @@ Chosen: A, one block from `begin_array` to the last drop.
 | --- | --- |
 | the heap's own header | the count, and the tag in debug |
 | `+0` | the length, a `u32`, and the capacity, a `u32` |
-| `+8` | the slots, one 64-bit box each |
+| `+8` | the NaNVM copy's handle after the first crossing, or 0 (choice 4) |
+| `+16` | the slots, one 64-bit box each |
 
 The builder's `i32` handle is the block's address. `seal` answers a
 nibble-11 box of the same address. Only `length` slots are initialized,

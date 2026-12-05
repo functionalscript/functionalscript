@@ -17,16 +17,17 @@ those options.
   arena (choice 1).
 - [ ] **The array block and its slot functions** (choices 5 to 7): one
   block from `begin_array` to the last drop, with the length and capacity
-  at `+0` and 64-bit slots from `+8`. `store_owned`, `load_dup` and
+  at `+0`, the word for the NaNVM copy at `+8`, and 64-bit slots from `+16`. `store_owned`, `load_dup` and
   `release_slots` move, copy and drop an element's owner, and the checker
   allowlists exactly these three, each with a refusal proof. Growth past
-  capacity doubles the block and moves its slots, and a size check traps
+  capacity takes the largest of twice the capacity, the length needed and
+  4, and moves the slots, and a size check traps
   before the size wraps. Prove on `checkedPaged`: an empty array, a
   repeated reference, a long IR string, an index out of bounds, an
   abandoned builder, growth through `push_all`, and a string that outlives
   its array.
-- [ ] **The recount with edges** (choice 2): count every element of every
-  block that holds references, then free each block at 0, dropping its
+- [ ] **The recount with edges** (choice 2): count every element that is a
+  reference into the IR heap, in every block that holds references, then free each block at 0, dropping its
   elements. Prove that a caught throw frees an abandoned array and keeps a
   string that a rooted array holds.
 - [ ] **Lowering and linking behind `containers: true`** (choices 3, 4 and
@@ -34,7 +35,8 @@ those options.
   builder. Any's kind, identity and lifetime hooks learn nibble 11.
   `item`, `length` and `push_all` dispatch between IR and NaNVM arrays.
   `linkCrossing` copies an IR array that crosses into NaNVM, each element
-  included.
+  included, and keeps the copy in the array's block so that `===` still
+  holds after the crossing.
 - [ ] **Objects**: the block, `find`, `key` and `push_property`, plus
   host objects at entry (`readFields` gets its object from the host).
   Choose the key layout in that PR.
