@@ -1,14 +1,15 @@
 /**
  * Host proof of arrays in the IR heap ([module.f.js](./module.f.js)) on
- * the host's WebAssembly engine: the module, String's heap module and a
+ * the host's WebAssembly engine: Any's module that holds them, String's heap module and a
  * heap, each compiled from the IR, share the host's memory and meet
  * through the Heap's imports. The engine is the effect: the IR runs no
  * WebAssembly, and the modules meet only there. On the debug paged heap,
  * which counts its live blocks and traps on a freed one, and on the
  * release paged heap: an empty array, growth past the capacity by `push`
- * and by `push_all`, a long string of the IR heap held twice, an item past
- * the end, a string that outlives its array, an array in an array, and a
- * builder dropped before its `seal` each leave no block behind.
+ * and by `array_append`, a long string of the IR heap held twice, an item
+ * past the end, a string that outlives its array, an array in an array, a
+ * builder dropped before its `array_seal`, a caught throw, and an array of
+ * NaNVM's, read and appended, each leave no block behind.
  *
  * Prefer `node --test` for this file
  * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
@@ -27,14 +28,15 @@ import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
 import { checkedPaged, paged } from '../heap/module.f.js'
 import { withHeap as strings } from '../string/heap.f.js'
 import { pack } from '../string/short.f.js'
-import { IR_ARRAY, arrays } from './module.f.js'
+import { IR_ARRAY, checkedWithArrays, withArrays } from './module.f.js'
 
 /** A module's WebAssembly module, after the lifetime pass, compiled once. @type {(m: Module) => WebAssembly.Module} */
 const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(m))))))))
 
 const debugHeap = compile(checkedPaged)
 const releaseHeap = compile(paged)
-const arrayModule = compile(arrays)
+const debugArrays = compile(checkedWithArrays)
+const releaseArrays = compile(withArrays)
 const stringModule = compile(strings)
 
 /** Whether `f` throws: a trap, or a failure of the host's. @type {(f: () => unknown) => boolean} */
@@ -59,11 +61,13 @@ const short = text => BigInt.asIntN(64, assertOk(pack(Array.from({ length: text.
 
 /**
  * The arrays, String's `concat` and `length`, and the heap's `live` where
- * it counts its blocks, on a new host's memory with the heap `heapModule`.
+ * it counts its blocks, on a new host's memory with the heap `heapModule`
+ * and Any's module that holds arrays `arrayModule`.
  *
  * @param {WebAssembly.Module} heapModule
+ * @param {WebAssembly.Module} arrayModule
  */
-const load = heapModule => {
+const load = (heapModule, arrayModule) => {
     const raw = hostOf([])
     const { memory } = raw.imports
     const heap = new WebAssembly.Instance(heapModule, { 'fjs:l0': { memory } }).exports
@@ -74,15 +78,17 @@ const load = heapModule => {
     const h = withIrHeap(raw, irHeap.bracket)
     const imports = { 'fjs:l0': h.imports, 'fjs:ir/heap': heap }
     /**
-     * The array functions, and the ones of Any's that the proof calls: a
-     * copy of a borrowed value and the drop of an owned one.
+     * The array functions, and the ones of Any's that the proof calls:
+     * the kind, identity, a copy of a borrowed value and the drop of an
+     * owned one.
      */
     const a = /** @type {{
         readonly kind: (v: bigint) => number
-        readonly begin_array: (n: number) => bigint
-        readonly push: (b: bigint, v: bigint) => bigint
-        readonly push_all: (b: bigint, a: bigint) => bigint
-        readonly seal: (b: bigint) => bigint
+        readonly same: (a: bigint, b: bigint) => number
+        readonly array_begin: (n: number) => bigint
+        readonly array_push: (b: bigint, v: bigint) => bigint
+        readonly array_append: (b: bigint, a: bigint) => bigint
+        readonly array_seal: (b: bigint) => bigint
         readonly length: (a: bigint) => number
         readonly item: (a: bigint, i: number) => bigint
         readonly keep: (v: bigint) => bigint
@@ -96,18 +102,18 @@ const load = heapModule => {
     /** The root table's and the call brackets' functions of the heap. @type {(name: string) => (...args: readonly bigint[]) => bigint} */
     const of = name => /** @type {(...args: readonly bigint[]) => bigint} */ (heap[name])
     const brackets = { root: of('root'), unroot: of('unroot'), enter: of('enter'), leave: of('leave'), note_throw: of('note_throw'), recover: of('recover') }
-    return { a, concat, length, live, brackets, memory: /** @type {WebAssembly.Memory} */ (memory) }
+    return { a, h, concat, length, live, brackets, memory: /** @type {WebAssembly.Memory} */ (memory) }
 }
 
 /**
- * Each step on the heap `heapModule`: every array that a step makes is
- * dropped by its end, and on a heap that counts its blocks the count is
- * back where the step began.
+ * Each step on the heap `heapModule` with Any's module `arrayModule`:
+ * every array that a step makes is dropped by its end, and on a heap that
+ * counts its blocks the count is back where the step began.
  *
- * @type {(heapModule: WebAssembly.Module) => void}
+ * @type {(heapModule: WebAssembly.Module, arrayModule: WebAssembly.Module) => void}
  */
-const steps = heapModule => {
-    const { a, concat, length, live, brackets, memory } = load(heapModule)
+const steps = (heapModule, arrayModule) => {
+    const { a, h, concat, length, live, brackets, memory } = load(heapModule, arrayModule)
     /** `step`, and then as many blocks live as before it. @type {(step: () => void) => void} */
     const clean = step => {
         const before = live?.()
@@ -115,7 +121,7 @@ const steps = heapModule => {
         assertEq(live?.(), before)
     }
     /** The array of `values`, which the caller owns, each pushed onto a builder of capacity `n`. @type {(n: number, values: readonly bigint[]) => bigint} */
-    const arrayOf = (n, values) => a.seal(values.reduce((b, v) => a.push(b, v), a.begin_array(n)))
+    const arrayOf = (n, values) => a.array_seal(values.reduce((b, v) => a.array_push(b, v), a.array_begin(n)))
     /** A long string of the IR heap, of `abcdefg`, which the caller owns: `concat` borrows its operands, so the first is dropped. @type {() => bigint} */
     const long = () => {
         const first = concat(short('ab'), short('cde'))
@@ -165,16 +171,16 @@ const steps = heapModule => {
     // a builder dropped before its seal drops what it holds
     clean(() => {
         const s = long()
-        const b = a.push(a.push(a.begin_array(1), a.keep(s)), num(2))
+        const b = a.array_push(a.array_push(a.array_begin(1), a.keep(s)), num(2))
         a.forget(b)
         assertEq(length(s), 7)
         a.forget(s)
     })
-    // growth by push_all, which copies each item once more
+    // growth by array_append, which copies each item once more
     clean(() => {
         const s = long()
         const src = arrayOf(2, [s, num(3)])
-        const both = a.seal(a.push_all(a.push_all(a.begin_array(0), src), src))
+        const both = a.array_seal(a.array_append(a.array_append(a.array_begin(0), src), src))
         assertEq(a.length(both), 4)
         const [x, y] = [a.item(both, 2), a.item(src, 0)]
         assertEq(x, y)
@@ -207,6 +213,28 @@ const steps = heapModule => {
         a.forget(x)
         a.forget(brackets.unroot(handle))
     })
+    // an array of NaNVM's, which the host makes: its length, its items and an append of it go to NaNVM, and an IR
+    // array is the same as itself and as no other array
+    clean(() => {
+        const host = h.own([1.5, 'ab'])
+        assertEq(a.length(host), 2)
+        assertEq(a.item(host, 0), num(1.5))
+        assert(fails(() => a.item(host, 2)))
+        const mixed = a.array_seal(a.array_append(a.array_append(a.array_begin(1), host), host))
+        assertEq(a.length(mixed), 4)
+        assertEq(a.item(mixed, 2), num(1.5))
+        const t = a.item(mixed, 3)
+        assertEq(h.read(t), 'ab')
+        a.forget(t)
+        const other = arrayOf(0, [])
+        assertEq(a.same(mixed, mixed), 1)
+        assertEq(a.same(mixed, other), 0)
+        assertEq(a.same(host, mixed), 0)
+        assertEq(a.same(host, host), 1)
+        a.forget(other)
+        a.forget(mixed)
+        a.forget(host)
+    })
     // a forged header is a misuse: a length past the capacity
     clean(() => {
         const f = arrayOf(1, [num(1)])
@@ -220,6 +248,6 @@ const steps = heapModule => {
 }
 
 export const proof = {
-    debug: () => steps(debugHeap),
-    release: () => steps(releaseHeap),
+    debug: () => steps(debugHeap, debugArrays),
+    release: () => steps(releaseHeap, releaseArrays),
 }

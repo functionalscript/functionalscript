@@ -92,6 +92,13 @@
  *   array or in the arguments of a call is L1's `toIterable` of its value,
  *   and Containers' `push_all` pushes its items, as `spreadArray` builds it
  *   ([slice 11c](../todo/slices.md#decisions-for-slice-11-2026-11-20)).
+ *   A program lowered behind `containers: true` builds its arrays in the
+ *   IR heap instead, through `Arrays`: `array_begin`, `array_push`,
+ *   `array_append` and `array_seal`, whose builder is the array's own
+ *   owned box, threaded through each push
+ *   ([containers.md](../../../doc/sasha-gil/ir/containers.md), choices 3
+ *   and 7); the arrays that the lowering makes itself, a call's arguments
+ *   and a closure's frame, stay NaNVM's (choice 3), and so do L1's.
  * - **`buildArray(n, s, next, at)` of the L0 view is one loop of
  *   Containers' builder**
  *   ([L0 design §22](../../../doc/sasha-gil/wasm/l0-design.md#22-building-in-one-pass)):
@@ -176,13 +183,14 @@ import { inline as inlineHinted } from '../inline/module.f.js'
 import { literals } from './literals/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
-import { arrayBuilt, objectBuilt } from './spread/module.f.js'
+import { arrayBuilderOf, arrayBuilt, objectBuilt } from './spread/module.f.js'
 import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standIn, standsFor, values } from './scope/module.f.js'
 import { link, linkAny, linkCrossing, linkHeap, linkString, linkedName, rootConstants, uses } from './link/module.f.js'
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { logicalChoice } from '../../js/ast/module.f.js'
 import { checkedWithHeap, withHeap as anyWithHeap } from '../runtime/any/module.f.js'
+import { checkedWithArrays, iface as arraysIface, withArrays } from '../runtime/containers/module.f.js'
 import { checkedPaged, counted as countedHeap, module as releaseHeap, paged } from '../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../runtime/string/heap.f.js'
 
@@ -630,8 +638,8 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
             return y === null ? no(`an item of a rest parameter is a value of any, and item ${k} is ${show(t)}`) : ok(y)
         }))
         if (boxed[0] === 'error') { return boxed }
-        const begun = call('Containers', 'begin_array', [n(BigInt(boxed[1].length))])
-        const rest = cast(array, call('Containers', 'seal', [boxed[1].reduce((b, x) => call('Containers', 'push', [b, x]), begun)]), 'array', a => a)
+        const how = arrayBuilderOf(s.ir.imports)
+        const rest = how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array')
         return pure(s, rest, (t, r) => inlineTerms(lowerValue, t, f, [...xs.slice(0, p), r], resolve))
     })
 }
@@ -731,10 +739,11 @@ const buildArrayOf = (lowerValue, scope, vs) => {
         if (state === null) { return no(`a state of buildArray of ${show(firstType)} is not in this slice`) }
         const label = `B${s.depth}`
         const [b, st, i, item, pushed, later, stepped] = ['b', 's', 'i', 'item', 'pushed', 'i.next', 's.next'].map(k => `${label}.${k}`)
+        const how = arrayBuilderOf(s.ir.imports)
         /** @type {_Scope} */
         const inner = {
             ...s,
-            ir: { ...s.ir, locals: [...s.ir.locals, [b, builder], [st, state], [i, f64]] },
+            ir: { ...s.ir, locals: [...s.ir.locals, [b, how.type], [st, state], [i, f64]] },
             depth: s.depth + 1,
             building: [label, ...s.building],
         }
@@ -745,15 +754,14 @@ const buildArrayOf = (lowerValue, scope, vs) => {
         const boxed = asAny(t[1], x[1])
         if (boxed === null) { return no(`an item of buildArray is a value of any, and this one is ${show(t[1])}`) }
         const y = inlineTerms(lowerValue, inner, step, [get(st)].slice(0, step.parameters.length), local(inner))
-        // `seal` answers array|object; `begin_array` makes an array alone, so narrow.
         return y[0] === 'error' ? y : ok(exact(u(31), size, `${label}.n`, k => loop(
             label,
-            [[b, builder, call('Containers', 'begin_array', [k])], [st, state, first], [i, f64, lit(f64c, 0)]],
+            [[b, how.type, how.begin(k)], [st, state, first], [i, f64, lit(f64c, 0)]],
             if_(
                 lt(get(i), float(k)),
-                let_(item, boxed, let_(pushed, call('Containers', 'push', [get(b), get(item)]), let_(later, add(get(i), lit(f64c, 1)),
+                let_(item, boxed, let_(pushed, how.put(get(b), get(item)), let_(later, add(get(i), lit(f64c, 1)),
                     let_(stepped, if_(lt(get(later), float(k)), y[1], get(st)), next(label, [[b, get(pushed)], [st, get(stepped)], [i, get(later)]]))))),
-                cast(array, call('Containers', 'seal', [get(b)]), `${label}.array`, a => a),
+                how.seal(get(b), `${label}.array`),
             ),
         )))
     })
@@ -865,7 +873,7 @@ const boxedParts = (s, parts, what) => okList(parts.map(([many, x], k) => {
  */
 const spreadArray = (lowerValue, scope, items, what) => settledParts(lowerValue, scope, items, spreadBy('toIterable'), (s, parts) => {
     const boxed = boxedParts(s, parts, what)
-    return boxed[0] === 'error' ? boxed : ok(arrayBuilt(`S${s.depth}`, boxed[1]))
+    return boxed[0] === 'error' ? boxed : ok(arrayBuilt(arrayBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1]))
 })
 
 /**
@@ -1035,9 +1043,8 @@ const arrayOf = (lowerValue, scope, items) => {
             return y === null ? no(`an item of an array is a value of any, and item ${i} is ${show(t)}`) : ok(y)
         }))
         if (boxed[0] === 'error') { return boxed }
-        const begun = call('Containers', 'begin_array', [n(BigInt(boxed[1].length))])
-        // `seal` answers array|object; `begin_array` makes an array alone, so narrow.
-        return ok(cast(array, call('Containers', 'seal', [boxed[1].reduce((b, x) => call('Containers', 'push', [b, x]), begun)]), 'array', a => a))
+        const how = arrayBuilderOf(s.ir.imports)
+        return ok(how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array'))
     })
 }
 
@@ -2012,14 +2019,18 @@ const withoutCrossBody = s => {
  * `debug` links every debug variant (Any's `checkedWithHeap` and the
  * Heap's); `checkedKind` remains the name of the Any part and `debug` sets
  * it; `paged: false` links the arenas in its place, the release arena or
- * the debug `counted`, as before H4e. Then the normalized FAST of the module's text and its
+ * the debug `counted`, as before H4e. `containers: true` has a program
+ * build its own arrays in the IR heap and links Any's module that holds
+ * them, `withArrays` or `checkedWithArrays`, in place of `withHeap`; an
+ * array of the IR heap that crosses into NaNVM is not copied yet, so it
+ * traps there. Then the normalized FAST of the module's text and its
  * imports. The functions keep the order of the exports. Each other
  * definition of the module is a constant, named for its place among them,
  * `#c0` first, whose term reads the constants before it; the module keeps
  * those that the functions read, themselves or through the constants that
  * they read, in their order.
  *
- * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: { readonly l0: string, readonly native: string, readonly errors?: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }, readonly l1?: Module, readonly checkedKind?: boolean, readonly debug?: boolean, readonly paged?: boolean } | null) => (fast: Block, imports?: readonly AstImport[]) => Result<Module, string>}
+ * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: { readonly l0: string, readonly native: string, readonly errors?: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }, readonly l1?: Module, readonly checkedKind?: boolean, readonly debug?: boolean, readonly paged?: boolean, readonly containers?: boolean } | null) => (fast: Block, imports?: readonly AstImport[]) => Result<Module, string>}
  */
 export const lower = (signatures, runtime = null) => ({ statements, exit }, imports = []) => {
     const table = Object.entries(signatures)
@@ -2097,7 +2108,9 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
             : exported !== undefined ? error(`${exported[0]} has no signature`)
             : ok(['module', g[1]])
     }
-    const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native])]
+    // A program behind `containers: true` builds its own arrays in the IR heap, through `Arrays`.
+    const irArrays = l1 !== null && runtime !== null && runtime.containers === true
+    const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), ...(irArrays ? [/** @type {const} */ (['Arrays', arraysIface])] : [])]
     const unexported = defined.flatMap(([, g]) => g[0] === 'function' ? [g[1]] : [])
     const tops = [...lowered.map(([, f]) => f), ...unexported]
     /** @type {(done: readonly _Lowered[]) => (v: Value) => Result<_Meaning, string>} */
@@ -2169,7 +2182,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     // since checkedWithHeap asks Heap.type_of.
     const checkedKind = runtime !== null && (runtime.debug === true || runtime.checkedKind === true)
     const heap = runtime !== null && runtime.paged === false ? (checkedKind ? countedHeap : releaseHeap) : (checkedKind ? checkedPaged : paged)
-    const linked = okThen(inlineHinted)(okThen(linkCrossing)(okThen(linkHeap(heap))(okThen(linkString(stringWithHeap))(okThen(linkAny(checkedKind ? checkedWithHeap : anyWithHeap))(okThen(rootConstants)(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))
+    const linked = okThen(inlineHinted)(okThen(linkCrossing)(okThen(linkHeap(heap))(okThen(linkString(stringWithHeap))(okThen(linkAny(irArrays ? (checkedKind ? checkedWithArrays : withArrays) : checkedKind ? checkedWithHeap : anyWithHeap))(okThen(rootConstants)(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))
     // linkCrossing moves export bodies to `cross.body.*`; refuse under the export's own name.
     return linked[0] === 'error' ? error(withoutCrossBody(linked[1])) : linked
 }
