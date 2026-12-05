@@ -407,6 +407,7 @@ export const proof = {
         const [refused, refusedCode] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', 'output.rs'])))
         assertEq(exitCode(refusedCode), 1)
         assert(refused.stderr.includes('no runtime for a module that reads a built-in'))
+        /** @type {typeof emptyState.root} */
         const plain = { 'input.f.js': [utf8('export default s => s;')] }
         const [alone, aloneCode] = virtualAt(plain)(compile(nodeProgramOptions(['input.f.js', 'output.rs'])))
         assertEq(exitCode(aloneCode), 0, alone.stderr)
