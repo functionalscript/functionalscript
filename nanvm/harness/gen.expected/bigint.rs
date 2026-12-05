@@ -9,14 +9,16 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x7fffffffffffffff] }.in_pool(&LITERAL_POOL);
-    static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x8000000000000000] }.in_pool(&LITERAL_POOL);
-    static LITERAL_3: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x8000000000000000] }.in_pool(&LITERAL_POOL);
-    static LITERAL_4: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x8000000000000001] }.in_pool(&LITERAL_POOL);
-    static LITERAL_5: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0xffffffffffffffff, 0x000000000000000f] }.in_pool(&LITERAL_POOL);
-    static LITERAL_6: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0xc373e0ee4e3f0ad2, 0x000000018ee90ff6] }.in_pool(&LITERAL_POOL);
-    Ok([(String::from_static(&LITERAL_0), [BigInt::from_pooled_static(&LITERAL_1).to_any(), BigInt::from_pooled_static(&LITERAL_2).to_any(), BigInt::from_pooled_static(&LITERAL_3).to_any(), BigInt::from_pooled_static(&LITERAL_4).to_any(), BigInt::from_pooled_static(&LITERAL_5).to_any(), BigInt::from_pooled_static(&LITERAL_6).to_any()].to_array().to_any())].to_object().to_any())
+    static LITERAL_0: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
+    static LITERAL_1: StaticString = ascii("default").in_pool(&LITERAL_POOL);
+    static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x7fffffffffffffff] }.in_pool(&LITERAL_POOL);
+    static LITERAL_3: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x8000000000000000] }.in_pool(&LITERAL_POOL);
+    static LITERAL_4: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x8000000000000000] }.in_pool(&LITERAL_POOL);
+    static LITERAL_5: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x8000000000000001] }.in_pool(&LITERAL_POOL);
+    static LITERAL_6: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0xffffffffffffffff, 0x000000000000000f] }.in_pool(&LITERAL_POOL);
+    static LITERAL_7: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0xc373e0ee4e3f0ad2, 0x000000018ee90ff6] }.in_pool(&LITERAL_POOL);
+    static LITERAL_8: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
+    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), [BigInt::from_pooled_static(&LITERAL_2).to_any(), BigInt::from_pooled_static(&LITERAL_3).to_any(), BigInt::from_pooled_static(&LITERAL_4).to_any(), BigInt::from_pooled_static(&LITERAL_5).to_any(), BigInt::from_pooled_static(&LITERAL_6).to_any(), BigInt::from_pooled_static(&LITERAL_7).to_any()].to_array().to_any())].to_object().to_any()), (String::from_static(&LITERAL_8), [BigInt::from_pooled_static(&LITERAL_2).to_any(), BigInt::from_pooled_static(&LITERAL_3).to_any(), BigInt::from_pooled_static(&LITERAL_4).to_any(), BigInt::from_pooled_static(&LITERAL_5).to_any(), BigInt::from_pooled_static(&LITERAL_6).to_any(), BigInt::from_pooled_static(&LITERAL_7).to_any()].to_array().to_any())].to_object().to_any())
 }
 
 #[rustfmt::skip]

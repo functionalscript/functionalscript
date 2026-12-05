@@ -16,10 +16,10 @@
 #[path = "../gen.fixtures/mod.rs"]
 pub mod fixtures;
 
-/// The expectation of each corpus fixture, `gen.expected/*.rs`, named by the
-/// generated `gen.expected/mod.rs`: the value of its default as a graph, and
-/// its JSON text where it has one, and `CASES` pairing each with its compiled
-/// fixture for [`check`].
+/// Each corpus fixture with its expectation, `gen.expected/*.rs`, named by
+/// the generated `gen.expected/mod.rs`: one module of the compiled fixture
+/// and the value of its default as a graph, its JSON text where it has one,
+/// and `CASES` listing them for [`check`].
 #[path = "../gen.expected/mod.rs"]
 pub mod expected;
 

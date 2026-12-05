@@ -1,4 +1,5 @@
-//! A compiled fixture against its generated expectation (`gen.expected/`),
+//! A compiled fixture against its expectation, generated with it as one
+//! program (`gen.expected/`),
 //! the comparison of Stage 8 step 2 in
 //! `nanvm/lib/todo/callable-function-objects.md`.
 //!
@@ -11,8 +12,12 @@
 //!    shares nothing with the Rust literal emitter that spelled the compiled
 //!    fixture, and JSON text is ordered, so a wrong property order fails
 //!    here.
-//! 2. *The content.* The compiled result against the expectation module the
-//!    interpreter's value was printed into: [`same_content`].
+//! 2. *The content.* The compiled result against the interpreter's value,
+//!    which the same module holds beside it: [`same_content`].
+//!
+//! The two sides are one module, `{ actual, expected }`, because a string or
+//! bigint literal is one static per value in a program and two statics of one
+//! value compare as different (`nanvm/lib/todo/one-literal-pool.md`).
 //!
 //! Neither layer runs the program's logic in Rust; the program reached Rust by
 //! compiling its source. The leaves the shared emitter could spell wrongly
@@ -30,11 +35,11 @@ use nanvm_lib::{
 pub struct Case {
     /// The fixture's Rust module name.
     pub name: &'static str,
-    /// The compiled fixture's `module`, of the runtime value it is given.
-    pub fixture: nanvm_lib::vm::Module<Naive>,
-    /// The expectation's `module`: the interpreter's value as a graph, or the
-    /// throw it ended in, of the runtime value it is given and never reads.
-    pub expected: nanvm_lib::vm::Module<Naive>,
+    /// The `module` holding both sides, of the runtime value it is given:
+    /// `actual`, the compiled fixture's export object, and `expected`, the
+    /// interpreter's value of its default as a graph. A fixture that throws
+    /// throws here.
+    pub module: nanvm_lib::vm::Module<Naive>,
     /// The UTF-8 bytes of the default's JSON text, where it has a JSON form.
     pub json: Option<&'static [u8]>,
     /// Whether the fixture is expected to throw while it initializes.
@@ -90,12 +95,12 @@ fn walk<A: IVm>(path: &str, actual: &Any<A>, expected: &Any<A>) -> Result<(), St
     }
 }
 
-/// The `default` export of a module's export object, `undefined` for a
-/// module without one: the expectation is the interpreter's `read 'default'`,
-/// which answers `undefined` for it.
-fn default_of<A: IVm>(exports: Object<A>) -> Any<A> {
-    exports
-        .own_property(&"default".into())
+/// An own property of an object, `undefined` where it has none: the
+/// expectation is the interpreter's `read 'default'`, which answers
+/// `undefined` for a module without a default.
+fn property<A: IVm>(object: &Object<A>, name: &str) -> Any<A> {
+    object
+        .own_property(&name.into())
         .unwrap_or(Nullish::Undefined.to_any())
 }
 
@@ -107,16 +112,16 @@ fn default_of<A: IVm>(exports: Object<A>) -> Any<A> {
 /// share could make both throw. The thrown value, which is engine-specific,
 /// is not compared.
 pub fn check(case: &Case) -> Result<(), String> {
-    match (exports(case.fixture), case.throws) {
+    match (exports(case.module), case.throws) {
         (Err(_), true) => Ok(()),
         (Err(thrown), false) => Err(format!("threw {thrown:?}, expected a value")),
         (Ok(value), true) => Err(format!("expected a throw, got {value:?}")),
-        (Ok(actual), false) => {
-            let expected =
-                exports(case.expected).map_err(|e| format!("the expectation threw {e:?}"))?;
-            let (actual, expected) = (default_of(actual), default_of(expected));
+        (Ok(sides), false) => {
+            let actual = Object::try_from(property(&sides, "actual"))
+                .map_err(|_| "the fixture answered no export object".to_string())?;
+            let actual = property(&actual, "default");
             check_json(case.json, &actual)?;
-            same_content(&actual, &expected)
+            same_content(&actual, &property(&sides, "expected"))
         }
     }
 }
@@ -165,13 +170,24 @@ mod tests {
             Err(Any::undefined())
         }
         fn value(_runtime: V) -> Result<V, V> {
-            Ok(object([("default", Any::undefined())]))
+            Ok(object([
+                ("actual", object([("default", Any::undefined())])),
+                ("expected", Any::undefined()),
+            ]))
+        }
+        fn differs(_runtime: V) -> Result<V, V> {
+            Ok(object([
+                ("actual", object([("default", num(1.0))])),
+                ("expected", num(2.0)),
+            ]))
+        }
+        fn no_exports(_runtime: V) -> Result<V, V> {
+            Ok(object([("actual", num(1.0))]))
         }
         for json in [Some(&b"1"[..]), None] {
             let case = Case {
                 name: "regression",
-                fixture: throws,
-                expected: throws,
+                module: throws,
                 throws: false,
                 json,
             };
@@ -179,8 +195,7 @@ mod tests {
         }
         let case = Case {
             name: "throw",
-            fixture: value,
-            expected: value,
+            module: value,
             throws: true,
             json: None,
         };
@@ -194,27 +209,27 @@ mod tests {
         );
         assert_eq!(
             check(&Case {
-                fixture: throws,
-                expected: throws,
+                module: throws,
                 ..case
             }),
             Ok(())
         );
-        assert!(
+        assert_eq!(
             check(&Case {
-                fixture: throws,
+                module: differs,
                 throws: false,
+                json: Some(b"1"),
                 ..case
-            })
-            .is_err()
+            }),
+            Err("$: 1.0 is not 2.0".into())
         );
-        assert!(
+        assert_eq!(
             check(&Case {
-                expected: throws,
+                module: no_exports,
                 throws: false,
                 ..case
-            })
-            .is_err()
+            }),
+            Err("the fixture answered no export object".into())
         );
     }
 

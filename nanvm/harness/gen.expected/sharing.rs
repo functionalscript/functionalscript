@@ -7,11 +7,16 @@ use nanvm_lib::vm::{Any, IVm, StaticString, String, ToAny, ToArray, ToObject, as
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("x").in_pool(&LITERAL_POOL);
-    Ok([(String::from_static(&LITERAL_0), {
-        let _b0: Any<A> = [(String::from_static(&LITERAL_1), f64_any(0x3ff0000000000000))].to_object().to_any();
+    static LITERAL_0: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
+    static LITERAL_1: StaticString = ascii("default").in_pool(&LITERAL_POOL);
+    static LITERAL_2: StaticString = ascii("x").in_pool(&LITERAL_POOL);
+    static LITERAL_3: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
+    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), {
+        let _b0: Any<A> = [(String::from_static(&LITERAL_2), f64_any(0x3ff0000000000000))].to_object().to_any();
         [_b0.clone(), _b0.clone()].to_array().to_any()
+    })].to_object().to_any()), (String::from_static(&LITERAL_3), {
+        let _b3: Any<A> = [(String::from_static(&LITERAL_2), f64_any(0x3ff0000000000000))].to_object().to_any();
+        [_b3.clone(), _b3.clone()].to_array().to_any()
     })].to_object().to_any())
 }
 
