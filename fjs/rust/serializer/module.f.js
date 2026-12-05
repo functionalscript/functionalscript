@@ -599,10 +599,20 @@ const thunk = (s, v) => {
     return value instanceof Array && value[0] === 'demand' ? plain(binding(s, value[1])) : map1(text => `|| ${text}`)(expression(s, value, true))
 }
 
+/**
+ * Whether a value is printed as a block that declares its static and reads
+ * it, `{ static VALUE: …; … }`: a module's literal container, or a function
+ * whose captures are static, where the writer names no static for it.
+ * @type {(s: _Context, value: Value) => boolean}
+ */
+const inlineStatic = (s, value) => value instanceof Array && (
+    (s.moduleInit === true && s.names !== undefined && mapHas(s.names.containers, value))
+    || (value[0] === 'function' && staticCaptures(s, value[1]) !== undefined))
+
 /** Rust requires grouping a block or conditional on an infix left operand or method receiver. @type {(s: _Context, v: Value) => Result<Printed<string>, readonly unknown[]>} */
 const grouped = (s, v) => {
     const value = thunkValue(v)
-    const needsGroup = value instanceof Array && (value[0] === 'if' || value[0] === 'block' || value[0] === ',')
+    const needsGroup = (value instanceof Array && (value[0] === 'if' || value[0] === 'block' || value[0] === ',')) || inlineStatic(s, value)
     return map1(text => needsGroup ? `(${text})` : text)(expression(s, v, false))
 }
 
