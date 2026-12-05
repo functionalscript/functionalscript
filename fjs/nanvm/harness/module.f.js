@@ -166,11 +166,12 @@ const writeExpectation = runtime => name => {
     // Each outcome is carried as a value: a fixture that fails to link or load still gets its reason written.
     const linked = history(attemptStep(resolve(path)))
     const interpreted = historyStep(linked, () => attemptStep(interpret(pureOk(runtime))(path)))
-    return step(interpreted, ([result, graph]) => {
-        const text = graph[0] === 'ok' ? expectation(name, graph[1])(result) : error(`${name}: ${graph[1].message}`)
-        return text[0] === 'ok'
-            ? writeUtf8File(`${expectedDirectory}/${rustName(name)}.rs`, text[1])
-            : pureError(ioError({ message: text[1] }))
+    return step(interpreted, ([result, linking]) => {
+        const [tag, graph] = linking
+        const [written, text] = tag === 'ok' ? expectation(name, graph)(result) : error(`${name}: ${graph.message}`)
+        return written === 'ok'
+            ? writeUtf8File(`${expectedDirectory}/${rustName(name)}.rs`, text)
+            : pureError(ioError({ message: text }))
     })
 }
 
