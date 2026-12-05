@@ -1,5 +1,5 @@
 /**
- * Host proof of arrays in the IR heap ([module.f.js](./module.f.js)) on
+ * Host proof of arrays and objects in the IR heap ([module.f.js](./module.f.js)) on
  * the host's WebAssembly engine: Any's module that holds them, String's heap module and a
  * heap, each compiled from the IR, share the host's memory and meet
  * through the Heap's imports. The engine is the effect: the IR runs no
@@ -9,8 +9,12 @@
  * and by `array_append`, a long string of the IR heap held twice, an item
  * past the end, a string that outlives its array, an array in an array, a
  * builder dropped before its `array_seal`, a caught throw, and an array of
- * NaNVM's, read and appended, and the NaNVM copy that an array keeps, each
- * leave no block behind.
+ * NaNVM's, read and appended, and the NaNVM copy that an array keeps; an
+ * object's repeated key, a long key found by its units, objects nested in
+ * arrays and past the host's stack, a caught throw, the NaNVM copy that an
+ * object keeps, and an object of NaNVM's found by a long key, each leave
+ * no block behind. String's `length` and `unit` of a long string of the IR
+ * heap go to String's IR path, as `linkString` sends them.
  *
  * Prefer `node --test` for this file
  * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
@@ -77,7 +81,13 @@ const load = (heapModule, arrayModule) => {
     const irHeap = irHeapSlot()
     irHeap.bind(heap, k => k)
     const h = withIrHeap(raw, irHeap.bracket)
-    const imports = { 'fjs:l0': h.imports, 'fjs:ir/heap': heap }
+    const strings = new WebAssembly.Instance(stringModule, { 'fjs:l0': h.imports, 'fjs:ir/heap': heap }).exports
+    // String's `length` and `unit` of a string of the IR heap go to String's IR path, as `linkString` sends them
+    // once a program links Any's module; every other value goes to the host
+    const host = /** @type {Record<string, (...args: readonly bigint[]) => unknown>} */ (/** @type {unknown} */ (h.imports))
+    /** The host's import `name`, or String's IR path's where its first argument is a long string of the IR heap. @type {(name: string) => (...args: readonly bigint[]) => unknown} */
+    const viaStrings = name => (...args) => isIrStringBits(args[0]) ? /** @type {(...args: readonly bigint[]) => unknown} */ (strings[name])(...args) : host[name](...args)
+    const imports = { 'fjs:l0': { ...h.imports, length: viaStrings('length'), unit: viaStrings('unit') }, 'fjs:ir/heap': heap }
     /**
      * The array functions, and the ones of Any's that the proof calls:
      * the kind, identity, a copy of a borrowed value and the drop of an
@@ -95,10 +105,15 @@ const load = (heapModule, arrayModule) => {
         readonly keep: (v: bigint) => bigint
         readonly forget: (v: bigint) => number
         readonly nanvm_copy: (b: bigint) => bigint
+        readonly object_begin: (n: number) => bigint
+        readonly object_push: (b: bigint, k: bigint, v: bigint) => bigint
+        readonly object_seal: (b: bigint) => bigint
+        readonly find: (o: bigint, k: bigint) => number
+        readonly key: (o: bigint, i: number) => bigint
+        readonly nanvm_object: (b: bigint) => bigint
     }} */ (/** @type {unknown} */ (new WebAssembly.Instance(arrayModule, imports).exports))
-    const s = new WebAssembly.Instance(stringModule, imports).exports
-    const concat = /** @type {(x: bigint, y: bigint) => bigint} */ (s.concat)
-    const length = /** @type {(x: bigint) => number} */ (s.length)
+    const concat = /** @type {(x: bigint, y: bigint) => bigint} */ (strings.concat)
+    const length = /** @type {(x: bigint) => number} */ (strings.length)
     const live = /** @type {(() => number) | undefined} */ (heap.live)
     h.keep()
     /** The root table's and the call brackets' functions of the heap. @type {(name: string) => (...args: readonly bigint[]) => bigint} */
@@ -127,6 +142,13 @@ const steps = (heapModule, arrayModule) => {
     }
     /** The array of `values`, which the caller owns, each pushed onto a builder of capacity `n`. @type {(n: number, values: readonly bigint[]) => bigint} */
     const arrayOf = (n, values) => a.array_seal(values.reduce((b, v) => a.array_push(b, v), a.array_begin(n)))
+    /**
+     * The object of `entries`, which the caller owns, each key a short box of its text, or a value as it is, pushed
+     * onto a builder of `n` properties.
+     *
+     * @type {(n: number, entries: readonly (readonly [string | bigint, bigint])[]) => bigint}
+     */
+    const objectOf = (n, entries) => a.object_seal(entries.reduce((b, [k, v]) => a.object_push(b, typeof k === 'string' ? short(k) : k, v), a.object_begin(n)))
     /** A long string of the IR heap, of `abcdefg`, which the caller owns: `concat` borrows its operands, so the first is dropped. @type {() => bigint} */
     const long = () => {
         const first = concat(short('ab'), short('cde'))
@@ -302,6 +324,90 @@ const steps = (heapModule, arrayModule) => {
         brackets.recover()
         brackets.leave()
         brackets.enter()
+    })
+    // objects: a key list in insertion order, a repeated key keeping its first place and taking its last value, and
+    // `find`, `key`, `length` and `item` over it; a key past the end fails, as L0's does
+    clean(() => {
+        const o = objectOf(1, [['a', num(1)], ['b', num(2)], ['a', num(3)]])
+        assertEq(a.kind(o), 7)
+        assertEq(a.length(o), 2)
+        assertEq(a.find(o, short('a')), 0)
+        assertEq(a.find(o, short('b')), 1)
+        assertEq(a.find(o, short('c')), -1)
+        assertEq(a.item(o, 0), num(3))
+        assertEq(a.key(o, 1), short('b'))
+        assert(fails(() => a.key(o, 2)))
+        assert(fails(() => a.item(o, 2)))
+        a.forget(o)
+    })
+    // a long key is found by its units: another block of the same units names the same property, and replaces its
+    // value; a short key is never the same as a long one of other units
+    clean(() => {
+        const o = a.object_seal(a.object_push(a.object_push(a.object_begin(2), long(), num(1)), short('ab'), num(5)))
+        const k = long()
+        assertEq(a.find(o, k), 0)
+        const o2 = a.object_push(o, k, num(2))
+        assertEq(a.length(o2), 2)
+        assertEq(a.item(o2, 0), num(2))
+        const named = a.key(o2, 0)
+        assertEq(length(named), 7)
+        a.forget(named)
+        a.forget(o2)
+    })
+    // an object holds arrays and objects, and an array holds an object: every block goes with the last drop, and
+    // nesting deeper than the host's stack goes through the worklist
+    clean(() => {
+        const inner = objectOf(0, [['s', long()]])
+        const list = arrayOf(1, [inner])
+        const outer = objectOf(1, [['list', list], ['again', a.keep(inner)], [long(), num(1)]])
+        a.forget(outer)
+        let x = objectOf(1, [['s', long()]])
+        for (let k = 0; k < deep; k = k + 1) { x = objectOf(1, [['o', x]]) }
+        a.forget(x)
+    })
+    // the recount after a caught throw frees an abandoned object and what it holds, and keeps a rooted object's
+    clean(() => {
+        const kept = objectOf(1, [['s', long()]])
+        const handle = brackets.root(kept)
+        brackets.enter()
+        objectOf(1, [['s', long()], ['list', arrayOf(1, [long()])]])
+        brackets.note_throw()
+        brackets.recover()
+        brackets.leave()
+        brackets.enter()
+        const s = a.item(kept, 0)
+        assertEq(length(s), 7)
+        a.forget(s)
+        a.forget(brackets.unroot(handle))
+    })
+    // the NaNVM copy of an object, each key and value crossed, which the object keeps: a second crossing answers the
+    // same copy, and the object is the same as its copy
+    clean(() => {
+        const o = objectOf(1, [['n', num(2)], [long(), arrayOf(1, [long()])]])
+        const copy = a.nanvm_object(o)
+        assertEq(JSON.stringify(h.read(copy)), '{"n":2,"abcdefg":["abcdefg"]}')
+        const again = a.nanvm_object(o)
+        assertEq(again, copy)
+        assertEq(a.same(o, copy), 1)
+        assertEq(a.same(copy, o), 1)
+        a.forget(again)
+        a.forget(copy)
+        a.forget(o)
+    })
+    // an object of NaNVM's, which the host makes: `find`, `key`, `length` and `item` go to NaNVM, and a long key of
+    // the IR heap crosses to be found there
+    clean(() => {
+        const host = h.own({ x: 1.5, abcdefg: 'y' })
+        assertEq(a.length(host), 2)
+        assertEq(a.find(host, short('x')), 0)
+        const k = long()
+        assertEq(a.find(host, k), 1)
+        a.forget(k)
+        assertEq(a.item(host, 0), num(1.5))
+        const named = a.key(host, 1)
+        assertEq(h.read(named), 'abcdefg')
+        a.forget(named)
+        a.forget(host)
     })
     // a forged header is a misuse: a length past the capacity
     clean(() => {

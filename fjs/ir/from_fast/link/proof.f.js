@@ -118,6 +118,10 @@ export const proof = {
         assertStructurallySame(assertOk(rootConstants(arrays)).constants?.map(([, c]) => c.value), [get('a')])
         assertStructurallySame(assertOk(rootConstants({ ...arrays, imports: [...program.imports, ['Arrays', arraysIface]] })).constants?.map(([, c]) => c.value),
             [wrapped('#a', get('a'))])
+        // so does an object constant
+        const objectConstant = /** @type {const} */ (['#o', { type: only(any, 'object'), value: get('o') }])
+        const objects = { ...arrays, imports: [...program.imports, /** @type {const} */ (['Arrays', arraysIface])], constants: [objectConstant] }
+        assertStructurallySame(assertOk(rootConstants(objects)).constants?.map(([, c]) => c.value), [wrapped('#o', get('o'))])
     },
     linkAny: () => {
         /** @type {Module} */
@@ -170,13 +174,14 @@ export const proof = {
         assertEq(assertError(linkAny(any)({ imports: [...l0, arraysImport], functions: [], exports: [] })), 'the program imports Arrays, and Any holds no arrays')
         const holding = {
             ...any,
-            functions: [...any.functions, ...['array_begin', 'length', 'item', 'push_all'].map(k => /** @type {const} */ ([k, fn([], f64, lit(f64c, 3))]))],
-            exports: [...any.exports, 'array_begin', 'length', 'item', 'push_all'],
+            functions: [...any.functions, ...['array_begin', 'length', 'item', 'push_all', 'find', 'key'].map(k => /** @type {const} */ ([k, fn([], f64, lit(f64c, 3))]))],
+            exports: [...any.exports, 'array_begin', 'length', 'item', 'push_all', 'find', 'key'],
         }
-        const reads = fn([], f64, add(call('Arrays', 'array_begin', []), add(call('Containers', 'length', []), call('Containers', 'find', []))))
+        const reads = fn([], f64, add(call('Arrays', 'array_begin', []), add(call('Containers', 'length', []), add(call('Containers', 'find', []), call('Containers', 'join', [])))))
         const redirected = assertOk(linkAny(holding)({ imports: [...l0, arraysImport], functions: [['f', reads]], exports: ['f'] }))
         assertEq(redirected.imports.map(([k]) => k).includes('Arrays'), false)
-        assertStructurallySame(redirected.functions[0][1].body, add(call('self', 'any.array_begin', []), add(call('self', 'any.length', []), call('Containers', 'find', []))))
+        assertStructurallySame(redirected.functions[0][1].body,
+            add(call('self', 'any.array_begin', []), add(call('self', 'any.length', []), add(call('self', 'any.find', []), call('Containers', 'join', [])))))
         // where Any holds arrays, a name of the program's own that looks like a linked one of Any's is refused
         assertEq(assertError(linkAny(holding)({ imports: [...l0, arraysImport], functions: [['f', reads], ['any.foo', reads]], exports: ['f'] })),
             "any.foo is named as Any's linked functions are, which a program may not be where Any holds arrays")
