@@ -37,23 +37,6 @@ const releaseHeap = compile(paged)
 const arrayModule = compile(arrays)
 const stringModule = compile(strings)
 
-/**
- * The array functions, and the ones of Any's that the proof calls: a
- * copy of a borrowed value and the drop of an owned one.
- *
- * @typedef {{
- *     readonly kind: (v: bigint) => number
- *     readonly begin_array: (n: number) => bigint
- *     readonly push: (b: bigint, v: bigint) => bigint
- *     readonly push_all: (b: bigint, a: bigint) => bigint
- *     readonly seal: (b: bigint) => bigint
- *     readonly length: (a: bigint) => number
- *     readonly item: (a: bigint, i: number) => bigint
- *     readonly keep: (v: bigint) => bigint
- *     readonly forget: (v: bigint) => number
- * }} Arrays
- */
-
 /** Whether `f` throws: a trap, or a failure of the host's. @type {(f: () => unknown) => boolean} */
 const fails = f => {
     try {
@@ -90,7 +73,21 @@ const load = heapModule => {
     irHeap.bind(heap, k => k)
     const h = withIrHeap(raw, irHeap.bracket)
     const imports = { 'fjs:l0': h.imports, 'fjs:ir/heap': heap }
-    const a = /** @type {Arrays} */ (/** @type {unknown} */ (new WebAssembly.Instance(arrayModule, imports).exports))
+    /**
+     * The array functions, and the ones of Any's that the proof calls: a
+     * copy of a borrowed value and the drop of an owned one.
+     */
+    const a = /** @type {{
+        readonly kind: (v: bigint) => number
+        readonly begin_array: (n: number) => bigint
+        readonly push: (b: bigint, v: bigint) => bigint
+        readonly push_all: (b: bigint, a: bigint) => bigint
+        readonly seal: (b: bigint) => bigint
+        readonly length: (a: bigint) => number
+        readonly item: (a: bigint, i: number) => bigint
+        readonly keep: (v: bigint) => bigint
+        readonly forget: (v: bigint) => number
+    }} */ (/** @type {unknown} */ (new WebAssembly.Instance(arrayModule, imports).exports))
     const s = new WebAssembly.Instance(stringModule, imports).exports
     const concat = /** @type {(x: bigint, y: bigint) => bigint} */ (s.concat)
     const length = /** @type {(x: bigint) => number} */ (s.length)
