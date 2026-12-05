@@ -1,51 +1,55 @@
 # Containers in the IR heap
 
-**Priority:** P2
-**Status:** wip
+**Priority:** P1
+**Status:** design, awaiting the owner's choices
 
-The owner picked step 2 of [the no-Rust roadmap](../../../doc/sasha-gil/ir/no-rust.md#the-order).
-Start with arrays on the existing arena. The release arena grows monotonically,
-so measure repeated construction before enabling it by default.
+Step 2 of [the no-Rust roadmap](../../../doc/sasha-gil/ir/no-rust.md#the-order),
+which the owner picked on 2026-12-04. The design and its eight choices are
+in [containers.md](../../../doc/sasha-gil/ir/containers.md). The tasks
+below follow its recommended options. They change if the owner picks
+others.
 
 ### Tasks
 
-- [ ] Build and prove a fixed-capacity array builder, sealed array, indexed
-  read and length against the existing Containers contract. Use the IR array
-  kind nibble 11 from the [box design](../../../doc/sasha-gil/ir/long-strings.md).
-  Track initialized slots separately from capacity so cleanup visits exactly
-  the elements the builder owns. Check allocation-size arithmetic before growth.
-- [ ] Transfer the owned element on push. An indexed read returns an owner,
-  and spreading a borrowed array retains each copied element. Exercise empty
-  arrays, repeated references, long IR strings, bounds failures and abandoned
-  builders on the counted arena. Final release must drop each owned slot once.
-- [ ] Link the array operations together with Any kind, identity and lifetime
-  hooks. Specify how a builder is distinguished from a host builder while
-  object construction still uses the host. Exercise calls that pass arrays to
-  host-backed functions before switching the default. A long IR string stored
-  and read entirely within an IR array should keep its IR representation.
-- [ ] Move objects, including find and key, then join. Cover host-supplied
-  objects at entry: readFields receives its object as an argument.
-- [ ] Run the existing import-budget proof after each integration step.
-  Remove entries as their calls disappear. The final targets are an empty
-  readFields call budget and no container calls in longArray.
+- [ ] **H4e first**: root the program's constants, then make `paged` the
+  release default and `checkedPaged` the debug default
+  ([heap.md](./heap.md)). Containers build on the paged heap, not on the
+  arena (choice 1).
+- [ ] **The array block and its slot functions** (choices 5 to 7): one
+  block from `begin_array` to the last drop, with the length and capacity
+  at `+0` and 64-bit slots from `+8`. `store_owned`, `load_dup` and
+  `release_slots` move, copy and drop an element's owner, and the checker
+  allowlists exactly these three, each with a refusal proof. Growth past
+  capacity doubles the block and moves its slots, and a size check traps
+  before the size wraps. Prove on `checkedPaged`: an empty array, a
+  repeated reference, a long IR string, an index out of bounds, an
+  abandoned builder, growth through `push_all`, and a string that outlives
+  its array.
+- [ ] **The recount with edges** (choice 2): count every element of every
+  block that holds references, then free each block at 0, dropping its
+  elements. Prove that a caught throw frees an abandoned array and keeps a
+  string that a rooted array holds.
+- [ ] **Lowering and linking behind `containers: true`** (choices 3, 4 and
+  8): an array that only feeds `call` or `make_function` keeps a NaNVM
+  builder. Any's kind, identity and lifetime hooks learn nibble 11.
+  `item`, `length` and `push_all` dispatch between IR and NaNVM arrays.
+  `linkCrossing` copies an IR array that crosses into NaNVM, each element
+  included.
+- [ ] **Objects**: the block, `find`, `key` and `push_property`, plus
+  host objects at entry (`readFields` gets its object from the host).
+  Choose the key layout in that PR.
+- [ ] **`join`**, then measure paged with IR containers against paged
+  with NaNVM containers, then switch the default.
+- [ ] Run the import-budget proof at each PR and remove rows as their
+  calls disappear. Targets: `readFields` has an empty budget, and
+  `longArray` has no container rows.
 
-The first implementation slice should construct an array, read an owned
-element, and release both owners through the existing Heap and Any interfaces.
-Compare the result and live references on the counted arena before enabling
-the linked path for benchmark programs.
+### What the first draft found
 
-### Ownership at an element slot
-
-A prototype on the existing arena exposed a checker dependency. An allocation
-can produce an array owner by sealing the tagged result of Heap.alloc. Reading
-a slot produces raw bits from Memory.load64. Calling the Any dup hook directly
-on those bits is refused: the lifetime pass only duplicates an existing owner.
-Likewise a store of unsealed bits alone cannot consume the value passed to push.
-
-Proposed next increment: give the runtime a checked transfer for an initialized
-array slot. A successful push moves one owner into the next slot, item duplicates
-an initialized slot while borrowing the array, and final release consumes each
-initialized slot once. Prove the count transitions with a heap string that stays
-live after the array is released. The H4 root transfer in
-[the heap design](../../../doc/sasha-gil/ir/h4.md) describes the related
-ownership boundary for a root handle.
+A prototype on the arena showed that the checker refuses the plain
+moves. Sealing `Heap.alloc`'s result gives an array owner. Reading a slot
+gives raw bits from `Memory.load64`, and `Any.dup` refuses them because
+the lifetime pass only duplicates an existing owner. A store of raw bits
+does not consume the value that `push` owns. Choice 5 of containers.md
+answers this with typed slot functions, the same pattern as the root
+transfer in [h4.md](../../../doc/sasha-gil/ir/h4.md#ownership-safe-transfer-required).
