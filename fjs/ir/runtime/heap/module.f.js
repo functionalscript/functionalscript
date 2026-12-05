@@ -72,7 +72,7 @@
  */
 
 import { memory } from '../../l0/module.f.js'
-import { add, and, bool, call, constant, countsBits, div, eq, false_, float, fn, hint, if_, int, le, let_, loop, lt, make, misuse, mul, n, next, or, shl, shr, signature, sub, true_, trunc_sat, u, unit } from '../../module.f.js'
+import { add, and, bool, call, constant, countsBits, rootMark, div, eq, false_, float, fn, hint, if_, int, le, let_, loop, lt, make, misuse, mul, n, next, or, shl, shr, signature, sub, true_, trunc_sat, u, unit } from '../../module.f.js'
 
 /** An address in the memory, of a block or of the state. */
 const address = u(32)
@@ -157,7 +157,10 @@ const freeSentinel = /** @type {const} */ (0xFFFF_FFFFn)
  * block's address for a read, after a check that the box names the block
  * that lives there; `root(b)` / `park(b)` / `unroot(h)` for
  * the root table (`root` keeps IR boxes whose tag bits 32–47 are 0 until
- * H4d; `park` stores opaque short/NaNVM bits with no IR check); and
+ * H4d; `park` stores opaque short/NaNVM bits with no IR check), and
+ * `parked(h)`, the box that a handle's slot holds, which stays in it, or 0
+ * where `recover` revoked the slot or a later one took it
+ * ([containers.md, choice 9](../../../../doc/sasha-gil/ir/containers.md)); and
  * `enter` / `leave` / `note_throw` / `recover` for call depth, throw-time
  * admit snapshot, and the pending-recount mark
  * ([h4.md](../../../../doc/sasha-gil/ir/h4.md)).
@@ -174,8 +177,9 @@ export const iface = {
         ['free', signature([['b', box]], unit)],
         ['check', signature([['b', box]], address)],
         ['root', signature([['b', box]], handle)],
-        ['park', signature([['b', box]], handle)],
-        ['unroot', signature([['h', handle]], box)],
+        ['park', rootMark('park', signature([['b', box]], handle))],
+        ['unroot', rootMark('unroot', signature([['h', handle]], box))],
+        ['parked', rootMark('parked', signature([['h', handle]], box))],
         ['enter', signature([], unit)],
         ['leave', signature([], unit)],
         ['note_throw', signature([], unit)],
@@ -448,7 +452,7 @@ const enterLeaveRecover = (meta, recount) => {
 const untaggedRoot = (b, then) => if_(eq(and(shr(b, n(32n)), n(0xFFFFn)), n(0n)), then, misuse('not a box'))
 
 /**
- * `root` / `park` / `unroot` for the root table on `meta`: one slot table;
+ * `root` / `park` / `unroot` / `parked` for the root table on `meta`: one slot table;
  * `root` admits IR boxes whose tag bits 32–47 are 0 (until H4d); `park`
  * admits any non-zero opaque box; a handle packs index and generation.
  *
@@ -501,10 +505,17 @@ const rootFns = (meta, irBox = untaggedRoot) => {
     return [
         ['root', fn([['b', box]], handle, b =>
             if_(eq(b, n(0n)), misuse('not a box'), irBox(b, admit(b, irRoot))))],
-        ['park', fn([['b', box]], handle, b =>
-            if_(eq(b, n(0n)), misuse('not a box'), admit(b, 0n)))],
-        ['unroot', fn([['h', handle]], box, h =>
-            let_('index', and(h, n(0xFFFFn)), index => afterIndex(index, h)))],
+        ['park', rootMark('park', fn([['b', box]], handle, b =>
+            if_(eq(b, n(0n)), misuse('not a box'), admit(b, 0n))))],
+        ['unroot', rootMark('unroot', fn([['h', handle]], box, h =>
+            let_('index', and(h, n(0xFFFFn)), index => afterIndex(index, h))))],
+        // the box that the slot of `h` holds, or 0 where its slot is empty or of a later generation
+        ['parked', rootMark('parked', fn([['h', handle]], box, h =>
+            let_('index', and(h, n(0xFFFFn)), index => if_(lt(index, n(rootsCapacity)),
+                let_('slot', and(add(rootsBase(meta), shl(index, n(4n))), n(0xFFFF_FFFFn)), slot =>
+                    let_('b', memoryOf('load64', [slot]), b => if_(eq(b, n(0n)), n(0n),
+                        if_(eq(and(memoryOf('load32', [or(slot, n(8n))]), n(0xFFFFn)), shr(h, n(16n))), b, n(0n))))),
+                misuse('a stale handle')))))],
     ]
 }
 
@@ -575,7 +586,7 @@ export const module = {
         ...rootFns(releaseMeta),
         ...enterLeaveRecover(releaseMeta, make([])),
     ],
-    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'enter', 'leave', 'note_throw', 'recover'],
+    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover'],
 }
 
 /** An address that no block of the debug arena has. */
@@ -748,7 +759,7 @@ export const counted = {
         ['type_of', fn([['b', box]], type, b => boxedHeaderOf(b, at =>
             if_(eq(memoryOf('load32', [at]), n(0n)), misuse('count of 0'), memoryOf('load8', [add(at, n(5n))]))))],
     ],
-    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'enter', 'leave', 'note_throw', 'recover', 'live', 'type_of'],
+    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover', 'live', 'type_of'],
 }
 
 /** A size class of the paged heap: 0 to 15 for 8 to 128 bytes in steps of 8, then 4 for each doubling to 8 KiB. */
@@ -1100,11 +1111,19 @@ const recountFunctions = [
     // 1 more on the count of the block that each item of the block at `p` names, where it is the IR heap's
     ['mark_items', fn([['p', address]], unit, p => eachItem(p, b => if_(isIrRef(b), call('self', 'mark', [b]), make([]))))],
     // the block of box `b`, whose count is 0: each item of the IR heap that it holds given up first, which may free
-    // more, then the block itself, as `free` does
+    // more, and the root that parks its NaNVM copy, then the block itself, as `free` does
     ['release_block', fn([['b', box]], unit, b => let_('p', addressOf(b), p => if_(lt(p, n(8n)), misuse('not a block'),
         let_('released', if_(holdsRefs(memoryOf('load8', [add(sub(p, n(8n)), n(5n))])),
-            eachItem(p, x => if_(isIrRef(x), if_(call('self', 'drop', [x]), call('self', 'release_block', [x]), make([])), make([]))),
+            let_('items', eachItem(p, x => if_(isIrRef(x), if_(call('self', 'drop', [x]), call('self', 'release_block', [x]), make([])), make([]))), () =>
+                call('self', 'release_copy', [p])),
             make([])), () => call('self', 'free', [b])))))],
+    // the root that parks the NaNVM copy of the container at `p`, whose word at `+8` holds its handle plus one, or 0,
+    // given back where `recover` has not revoked it: NaNVM's count of the copy is not dropped, as the heap reaches no
+    // NaNVM (containers.md, choice 9)
+    ['release_copy', fn([['p', address]], unit, p => let_('word', memoryOf('load64', [word(add(p, n(8n)))]), w => if_(eq(w, n(0n)), make([]),
+        // the handle is the low word less one, which the mask keeps a handle where the word is 0 past bit 31
+        let_('h', and(add(and(w, n(0xFFFF_FFFFn)), n(0xFFFF_FFFFn)), n(0xFFFF_FFFFn)), h => if_(eq(call('self', 'parked', [h]), n(0n)), make([]),
+            let_('unrooted', call('self', 'unroot', [h]), () => make([])))))))],
     // the regions from the first, each up to its end, or the current one up to the next page that no class has had
     ['walk', fn([['pass', pass]], unit, phase =>
         loop('regions', [['r', address, memoryOf('load32', [firstRegionAt])]], r =>

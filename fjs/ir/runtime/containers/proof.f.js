@@ -15,9 +15,9 @@ export const proof = {
     // Any's module that holds arrays imports NaNVM's references, the Heap, the memory and L0's Containers, defines
     // Any, and exports Any's functions, `root_constant`, the builder's and those that take an array of either heap.
     surface: () => {
-        assertEq(withArrays.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,Containers')
+        assertEq(withArrays.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,Units,Containers')
         assertEq(definedBy(withArrays), 'Any')
-        assertEq(withArrays.exports.slice(16).join(), 'root_constant,array_begin,array_push,array_append,array_seal,length,item,push_all')
+        assertEq(withArrays.exports.slice(16).join(), 'root_constant,nanvm_copy,array_begin,array_push,array_append,array_seal,length,item,push_all')
         // The builder's interface names the module's own functions.
         assertEq(iface.functions.map(([k]) => k).filter(k => withArrays.exports.includes(k)).length, 4)
         // Nibble 11 is an array's, L0's kind 6 its block's type, and a block of `most` items is the Heap's largest.
@@ -26,7 +26,7 @@ export const proof = {
         assertEq(16n + 8n * most, 0xFFFF_FFF8n)
         // The three slot functions, each of its own form.
         assertEq(withArrays.functions.flatMap(([k, f]) => f.slot === undefined ? [] : [`${k}: ${f.slot}`]).join(', '),
-            'store_owned: store, load_dup: load, release_slots: drop')
+            'store_owned: store, load_dup: load, release_slots: drop, keep_copy: store, kept_copy: load, release_copy: drop')
     },
     // Both stages type every function. `item` fails past the end, as L0's does, and `array_append` and `push_all`
     // where NaNVM's `item` or `push` does: a forged header and a capacity past what a block holds are misuses.
@@ -38,7 +38,7 @@ export const proof = {
             assertEq(owned.functions.map(([k]) => k).join(), plain.join())
             return owned.functions.filter(([k]) => m.exports.slice(16).includes(k)).map(([k, { fails }]) => `${k}: ${fails}`).join(', ')
         }
-        const want = 'root_constant: false, array_begin: false, array_push: false, array_append: true, array_seal: false, length: false, item: true, push_all: true'
+        const want = 'root_constant: false, nanvm_copy: true, array_begin: false, array_push: false, array_append: true, array_seal: false, length: false, item: true, push_all: true'
         assertEq(failing(withArrays), want)
         assertEq(failing(checkedWithArrays), want)
     },

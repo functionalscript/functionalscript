@@ -5,7 +5,7 @@
 import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { any, builder, l0, memory, ref, string } from '../l0/module.f.js'
 import {
-    add, and, block, bool, br, call, call_ref, canon, cast, code, codeOf, constant, countsBits, definedBy, div, eq, f64, f64c, field, float, fn, from_bits, get, hint, i, if_, int,
+    add, and, block, bool, br, call, call_ref, canon, cast, code, codeOf, constant, countsBits, definedBy, rootMark, div, eq, f64, f64c, field, float, fn, from_bits, get, hint, i, if_, int,
     le, let_, lit, loop, lt, make, match, mayFail, misuse, mul, n, ne, neg, never, next, not, only, or, own, product, release, return_, seal, sealed, shl, shr, signature, slot, sub,
     throw_, to_bits, trap, true_, trunc_sat, u, unit, unseal, variant, xor,
 } from '../module.f.js'
@@ -1150,6 +1150,73 @@ export const proof = {
         assertEq(plainWhy(plus(slot('store', fn(sp, unit, a => storeBody(a, nope))))), 'f: no local nope')
         assertEq(plainWhy(plus(slot('load', fn(lp, cell, () => loadBody(nope))))), 'f: no local nope')
         assertEq(plainWhy(plus(slot('drop', fn(lp, unit, () => dropBody(nope))))), 'f: no local nope')
+        // a root of the Heap's table is a slot too: a store parks the owner, a load reads it in place, and a drop
+        // takes it back, each in its own form alone
+        /** A Heap of `park` of `word`, `parked` and `unroot`, over handles of 32 bits, each marked where `marked`. @type {(word: Type, arity?: number, marked?: boolean) => Interface} */
+        const heapOf = (word, arity = 1, marked = true) => {
+            /** @type {(root: 'park' | 'parked' | 'unroot', s: Signature) => Signature} */
+            const mark = (root, s) => marked ? rootMark(root, s) : s
+            return {
+                abi: 'test:heap',
+                types: [],
+                functions: [
+                    ['park', mark('park', signature(/** @type {readonly Param[]} */ ([['b', word], ['c', word]]).slice(0, arity), u(32)))],
+                    ['parked', mark('parked', signature([['h', u(32)]], u(64)))],
+                    ['unroot', mark('unroot', signature([['h', u(32)]], u(64)))],
+                ],
+            }
+        }
+        /** `plus`, importing a Heap of `park` of `word` too. @type {(f: Fn, word?: Type, arity?: number) => Module} */
+        const rooted = (f, word = u(64), arity = 1) => ({ ...plus(f), imports: [memory, ['Heap', heapOf(word, arity)]] })
+        const hp = /** @type {const} */ ([['h', u(32)]])
+        /** @type {(v: Term) => Term} */
+        const parkBody = v => call('Heap', 'park', [release(v)])
+        /** @type {(h: Term) => Term} */
+        const parkedBody = h => seal(cell, call('self', 'dup', [call('Heap', 'parked', [h])]))
+        /** @type {(h: Term) => Term} */
+        const unrootBody = h => call('self', 'drop', [call('Heap', 'unroot', [h])])
+        /** `f`'s owned stage under `rooted`, which the checker takes: its body. @type {(f: Fn) => Term} */
+        const rootedOwned = f => {
+            assertOk(checkPlain(rooted(f)))
+            const m = assertOk(lifetime(rooted(f)))
+            assertOk(check(m))
+            return assertNotNullish(m.functions.at(-1))[1].body
+        }
+        const h = get('h')
+        assertStructurallySame(rootedOwned(slot('store', fn([own('v', cell)], u(32), parkBody))), parkBody(v))
+        assertStructurallySame(rootedOwned(slot('load', fn(hp, cell, parkedBody))), ['op', 'seal', [call('self', 'dup', [call('Heap', 'parked', [h])])], cell])
+        assertStructurallySame(rootedOwned(slot('drop', fn(hp, unit, unrootBody))), unrootBody(h))
+        // a load reads a root in place, and a drop takes one back
+        assertEq(assertError(checkPlain(rooted(slot('load', fn(hp, cell, h => seal(cell, call('self', 'dup', [call('Heap', 'unroot', [h])]))))))), copied)
+        assertEq(assertError(checkPlain(rooted(slot('drop', fn(hp, unit, h => call('self', 'drop', [call('Heap', 'parked', [h])])))))), dropped)
+        // a park of another form is an ordinary call, and the Heap's park takes the carrier's word
+        assertEq(assertError(checkPlain(rooted(slot('store', fn([own('v', cell)], u(32), v => call('Heap', 'park', [release(v), release(v)])))))), 'f: Heap.park takes one argument, not 2')
+        assertEq(assertError(checkPlain(rooted(slot('store', fn([own('v', cell)], u(32), parkBody)), u(32)))), "f: Heap.park takes u(32), and a slot's store writes u(64)")
+        assertEq(assertError(checkPlain(rooted(slot('store', fn([own('v', cell)], u(32), parkBody)), u(64), 2))), "f: Heap.park takes u(64), u(64), and a slot's store writes u(64)")
+        assertEq(assertError(checkPlain(rooted(slot('store', fn([own('v', cell)], u(32), parkBody)), int(-1n, 5n)))), "f: Heap.park takes int(-1, 5), and a slot's store writes u(64)")
+        // the forms know the root table's functions by their marks, not by their names: unmarked, a park is an
+        // ordinary call, which may not release; and the module's own marked functions, as a linked Heap's are, take
+        // the forms too
+        assertEq(assertError(checkPlain({ ...plus(slot('store', fn([own('v', cell)], u(32), parkBody))), imports: [memory, ['Heap', heapOf(u(64), 1, false)]] })),
+            "f: release: only the lifetime pass releases a value, as the argument of its type's drop")
+        // a store's call of a function that no interface has is no form, and the call's own rules say so
+        assertEq(assertError(checkPlain(rooted(slot('store', fn([own('v', cell)], u(32), v => call('Nope', 'park', [release(v)])))))), 'f: no interface Nope')
+        const linkedRoots = /** @type {readonly (readonly [string, Fn])[]} */ ([
+            ['heap.park', rootMark('park', fn([['b', u(64)]], u(32), () => n(1n)))],
+            ['heap.unroot', rootMark('unroot', fn(hp, u(64), () => n(0n)))],
+        ])
+        /** `f` in a module whose own functions are a linked Heap's root table. @type {(f: Fn) => Module} */
+        const linkedOf = f => {
+            const m = plus(f)
+            return { ...m, functions: [...linkedRoots, ...m.functions] }
+        }
+        for (const f of [
+            slot('store', fn([own('v', cell)], u(32), v => call('self', 'heap.park', [release(v)]))),
+            slot('drop', fn(hp, unit, h => call('self', 'drop', [call('self', 'heap.unroot', [h])]))),
+        ]) {
+            assertOk(checkPlain(linkedOf(f)))
+            assertOk(check(assertOk(lifetime(linkedOf(f)))))
+        }
         // a slot holds a 64-bit word, so a carrier of 32 bits takes none of the forms
         const [[, def]] = assertNotNullish(counting.defines).types
         /** A module of `f` that defines its cell on an `i32` carrier, with hooks over 32 bits, and imports L0's Memory. @type {(f: Fn) => Module} */

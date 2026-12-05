@@ -207,6 +207,9 @@ export type Param = readonly [name: string, type: Type, mode?: 'own']
  * answers a new block, so only a `seal` of a counted type that the module
  * defines takes them, straight from the call, and the owned check follows
  * the value from there.
+ *
+ * `root` marks a function of the Heap's root table that a slot function
+ * may hold an owner in ({@link Root}).
  */
 export type Signature = {
     readonly params: readonly Param[]
@@ -214,7 +217,17 @@ export type Signature = {
     readonly returns?: string
     readonly fails?: boolean
     readonly counts?: 'dup' | 'drop' | 'new'
+    readonly root?: Root
 }
+
+/**
+ * What a function of the Heap's root table does with the bits of an owner
+ * that a root holds, which a slot function's forms take in place of a word
+ * of memory (containers.md, choice 9): `park` keeps them in a new root and
+ * answers its handle, `parked` reads them in place, and `unroot` gives the
+ * root back and answers them.
+ */
+export type Root = 'park' | 'parked' | 'unroot'
 
 /**
  * Whether the [inline pass](./inline/module.f.js) writes a function's body
@@ -251,7 +264,8 @@ export type Slot = 'store' | 'load' | 'drop'
  * leaves, and, if it has one, its inline hint. `counts` is the same mark as
  * on a {@link Signature}: a linked body that answers a new owner (Heap's
  * `alloc`) keeps it so only a `seal` takes its bits. `slot` marks a slot
- * function ({@link Slot}).
+ * function ({@link Slot}), and `root` a function of the Heap's root table
+ * ({@link Root}).
  */
 export type FunctionOf<T> = {
     readonly params: readonly Param[]
@@ -260,6 +274,7 @@ export type FunctionOf<T> = {
     readonly inline?: Inline
     readonly counts?: 'dup' | 'drop' | 'new'
     readonly slot?: Slot
+    readonly root?: Root
 }
 
 /**

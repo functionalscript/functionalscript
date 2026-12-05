@@ -9,7 +9,8 @@
  * and by `array_append`, a long string of the IR heap held twice, an item
  * past the end, a string that outlives its array, an array in an array, a
  * builder dropped before its `array_seal`, a caught throw, and an array of
- * NaNVM's, read and appended, each leave no block behind.
+ * NaNVM's, read and appended, and the NaNVM copy that an array keeps, each
+ * leave no block behind.
  *
  * Prefer `node --test` for this file
  * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
@@ -93,6 +94,7 @@ const load = (heapModule, arrayModule) => {
         readonly item: (a: bigint, i: number) => bigint
         readonly keep: (v: bigint) => bigint
         readonly forget: (v: bigint) => number
+        readonly nanvm_copy: (b: bigint) => bigint
     }} */ (/** @type {unknown} */ (new WebAssembly.Instance(arrayModule, imports).exports))
     const s = new WebAssembly.Instance(stringModule, imports).exports
     const concat = /** @type {(x: bigint, y: bigint) => bigint} */ (s.concat)
@@ -234,6 +236,30 @@ const steps = (heapModule, arrayModule) => {
         a.forget(other)
         a.forget(mixed)
         a.forget(host)
+    })
+    // the NaNVM copy of an array, each item crossed, which the array keeps: a second crossing answers the same copy,
+    // the array is the same as its copy both ways, and the last drop of the array gives the copy up
+    clean(() => {
+        const inner = arrayOf(1, [long()])
+        const outer = arrayOf(3, [num(2), a.keep(inner), long()])
+        const copy = a.nanvm_copy(outer)
+        assertEq(JSON.stringify(h.read(copy)), '[2,["abcdefg"],"abcdefg"]')
+        const again = a.nanvm_copy(outer)
+        assertEq(again, copy)
+        assertEq(a.same(outer, copy), 1)
+        assertEq(a.same(copy, outer), 1)
+        assertEq(a.same(inner, copy), 0)
+        assertEq(a.same(copy, inner), 0)
+        // the inner array crossed once: its copy is the item of the outer copy
+        const innerCopy = a.nanvm_copy(inner)
+        const item = a.item(copy, 1)
+        assertEq(a.same(item, innerCopy), 1)
+        a.forget(item)
+        a.forget(innerCopy)
+        a.forget(again)
+        a.forget(copy)
+        a.forget(inner)
+        a.forget(outer)
     })
     // on the debug heap, `same` of a dropped array traps, as `kind` of it does, whichever side it is on
     clean(() => {
