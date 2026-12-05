@@ -6,43 +6,83 @@ use crate::{
 
 /// A string constant, in the form its descriptor was written in. A VM reads
 /// either through [`SizedIndex`] and need not widen the ASCII form.
-pub enum StaticString {
+///
+/// Two literals a VM loaded from descriptors are equal exactly when they are
+/// one descriptor: their content is not compared. That is why a descriptor
+/// is made only by [`ascii`] and [`utf16`], which are `unsafe`.
+pub struct StaticString(Units);
+
+enum Units {
     Utf16(&'static [u16]),
-    /// One code unit per byte. Every byte is below `0x80`, which nothing checks
-    /// when it is read: [`ascii`] is the checked way to write one.
+    /// One code unit per byte, every byte below `0x80`.
     Ascii(&'static [u8]),
 }
 
-pub const fn utf16(units: &'static [u16]) -> StaticString {
-    StaticString::Utf16(units)
+/// A string descriptor of UTF-16 code units.
+///
+/// # Safety
+///
+/// The executable holds no other descriptor of the same string that a value
+/// of this one can meet: two descriptors of one string compare as different
+/// strings. A compiled program declares each literal once, and wraps this
+/// function for itself; hand-written code builds its strings as copies.
+pub const unsafe fn utf16(units: &'static [u16]) -> StaticString {
+    StaticString(Units::Utf16(units))
 }
 
-/// Refuses a non-ASCII character, when the `static` it initializes is compiled.
-pub const fn ascii(text: &'static str) -> StaticString {
+/// A string descriptor of ASCII text. Refuses a non-ASCII character, when
+/// the `static` it initializes is compiled.
+///
+/// # Safety
+///
+/// As [`utf16`]: no other descriptor of the same string that a value of
+/// this one can meet.
+pub const unsafe fn ascii(text: &'static str) -> StaticString {
     assert!(text.is_ascii());
-    StaticString::Ascii(text.as_bytes())
+    StaticString(Units::Ascii(text.as_bytes()))
 }
 
 impl SizedIndex<usize> for StaticString {
     type Output = u16;
     fn length(&self) -> usize {
-        match self {
-            Self::Utf16(units) => units.len(),
-            Self::Ascii(bytes) => bytes.len(),
+        match self.0 {
+            Units::Utf16(units) => units.len(),
+            Units::Ascii(bytes) => bytes.len(),
         }
     }
     fn item(&self, i: usize) -> u16 {
-        match self {
-            Self::Utf16(units) => units[i],
-            Self::Ascii(bytes) => bytes[i].into(),
+        match self.0 {
+            Units::Utf16(units) => units[i],
+            Units::Ascii(bytes) => bytes[i].into(),
         }
     }
 }
 
-/// Canonical little-endian magnitude with no high zero word. Zero has no words and a positive sign.
+/// Canonical little-endian magnitude with no high zero word. Zero has no
+/// words and a positive sign. Made only by [`bigint`], for the reason a
+/// [`StaticString`] is made only by its two functions.
 pub struct StaticBigInt {
-    pub sign: Sign,
-    pub words: &'static [u64],
+    sign: Sign,
+    words: &'static [u64],
+}
+
+impl StaticBigInt {
+    pub const fn sign(&self) -> Sign {
+        self.sign
+    }
+    pub const fn words(&self) -> &'static [u64] {
+        self.words
+    }
+}
+
+/// A bigint descriptor of a sign and a canonical magnitude.
+///
+/// # Safety
+///
+/// As [`utf16`]: the executable holds no other descriptor of the same
+/// bigint that a value of this one can meet.
+pub const unsafe fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
+    StaticBigInt { sign, words }
 }
 
 pub struct StaticArray<A: IVm>(pub &'static [StaticAny<A>]);
@@ -104,10 +144,10 @@ mod tests {
     static FUNCTION: StaticFunction<Naive> = StaticFunction {
         code: |_, _| Ok(Array::from_static(&CAPTURED).to_any()),
         length: 1,
-        text: Some(&ascii("x => captured")),
+        text: Some(&unsafe { ascii("x => captured") }),
     };
     static MODULE: StaticObject<Naive> =
-        StaticObject(&[(&utf16(&[0x66]), StaticAny::Function(&FUNCTION))]);
+        StaticObject(&[(&unsafe { utf16(&[0x66]) }, StaticAny::Function(&FUNCTION))]);
     static EMPTY: StaticObject<Naive> = StaticObject(&[]);
     static OTHER_EMPTY: StaticObject<Naive> = StaticObject(&[]);
 
@@ -185,7 +225,8 @@ mod tests {
             Object::from_static(&MODULE).own_property(&"missing".into()),
             None
         );
-        static ASCII: StaticObject<Naive> = StaticObject(&[(&ascii("ab"), StaticAny::Number(1.0))]);
+        static ASCII: StaticObject<Naive> =
+            StaticObject(&[(&unsafe { ascii("ab") }, StaticAny::Number(1.0))]);
         let ascii = Object::from_static(&ASCII);
         assert_eq!(ascii.property_at(0).0, "ab".into());
         assert_eq!(ascii.own_property(&"ab".into()), Some(1.0.to_any()));
@@ -201,18 +242,21 @@ mod tests {
 
     #[test]
     fn primitive_constants_use_runtime_value_semantics() {
-        static BIG: StaticBigInt = StaticBigInt {
-            sign: Sign::Negative,
-            words: &[42],
-        };
+        static BIG: StaticBigInt = unsafe { bigint(Sign::Negative, &[42]) };
         let fixtures: [(StaticAny<Naive>, Any<Naive>); 7] = [
             (StaticAny::BigInt(&BIG), BigInt::from(-42_i64).to_any()),
             (
-                StaticAny::String(const { &utf16(&[0x61, 0xd800]) }),
+                StaticAny::String(const { &unsafe { utf16(&[0x61, 0xd800]) } }),
                 [0x61, 0xd800].to_string().to_any(),
             ),
-            (StaticAny::String(const { &ascii("a\x7f") }), "a\x7f".into()),
-            (StaticAny::String(const { &ascii("") }), "".into()),
+            (
+                StaticAny::String(const { &unsafe { ascii("a\x7f") } }),
+                "a\x7f".into(),
+            ),
+            (
+                StaticAny::String(const { &unsafe { ascii("") } }),
+                "".into(),
+            ),
             (StaticAny::Number(-0.0), (-0.0).to_any()),
             (StaticAny::Boolean(false), false.to_any()),
             (StaticAny::Nullish(Nullish::Undefined), Any::undefined()),
@@ -240,9 +284,9 @@ mod tests {
     /// literal and compares by content.
     #[test]
     fn literal_string_equality() {
-        static AB: StaticString = ascii("ab");
-        static AC: StaticString = ascii("ac");
-        static SURROGATE: StaticString = utf16(&[0xd800]);
+        static AB: StaticString = unsafe { ascii("ab") };
+        static AC: StaticString = unsafe { ascii("ac") };
+        static SURROGATE: StaticString = unsafe { utf16(&[0xd800]) };
         let load = String::<Naive>::from_static;
         let ab = load(&AB);
         check_equality(&ab, &load(&AB), Some(true), true);
@@ -259,10 +303,7 @@ mod tests {
             sign: Sign::Positive,
             words: MAGNITUDE,
         };
-        static NEXT: StaticBigInt = StaticBigInt {
-            sign: Sign::Positive,
-            words: &[6, 1],
-        };
+        static NEXT: StaticBigInt = unsafe { bigint(Sign::Positive, &[6, 1]) };
         static NEG: StaticBigInt = StaticBigInt {
             sign: Sign::Negative,
             words: MAGNITUDE,

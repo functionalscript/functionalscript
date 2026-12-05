@@ -74,7 +74,7 @@ export const proof = {
             assert(text.includes('pub const JSON: Option<&[u8]> = None;'), String(value))
         }
         assert(of(['undefined']).includes('Nullish::Undefined.to_any()'))
-        assert(of(1n).includes('static LITERAL_4: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };'))
+        assert(of(1n).includes('static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);'))
         assert(of(1n).includes('BigInt::from_static(&LITERAL_4).to_any()'))
     },
     // A lone surrogate is escaped in the JSON text and spelled in UTF-16 in the graph.

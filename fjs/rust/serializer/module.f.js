@@ -1344,7 +1344,7 @@ const renderScope = tokens => (b, options, external = [], native = false) => {
             const units = tag === 'ok' ? [vm('ascii'), `(${tokens.string(text)})`] : [vm('utf16'), `(${slice(tokens, utf16Units(value))})`]
             return cat([prefix, vm('StaticString'), ' = ', ...units, ';'])
         }
-        return cat([prefix, vm('StaticBigInt'), ' = ', vm('StaticBigInt'), ` { sign: nanvm_lib::sign::Sign::${value < 0n ? 'Negative' : 'Positive'}, words: ${slice(tokens, u64WordItems(value))} };`])
+        return cat([prefix, vm('StaticBigInt'), ' = ', vm('bigint'), `(Sign::${value < 0n ? 'Negative' : 'Positive'}, ${slice(tokens, u64WordItems(value))});`])
     })
     const rendered = /** @type {Result<Printed<readonly string[]>, readonly unknown[]>} */ (
         spellingWalk({ ...task, context: { ...task.context, names: ids, literals: copies ? undefined : ids.literals, ownership: native ? moduleOwnership(task) : undefined } }))
@@ -1406,6 +1406,22 @@ const useLine = (tokens, path, names) => {
     return line.length <= oneLineUseWidth ? [`${tokens.keyword('use')}${line.slice(3)}`] : [`${tokens.keyword('use')} ${path}::{`, ...names.reduce(filled(names.length), /** @type {readonly string[]} */ ([])), '};']
 }
 
+/**
+ * The functions of `nanvm_lib::vm` that make a literal's descriptor, each
+ * with the parameters, type and arguments of the wrapper a generated file
+ * declares for it. They are `unsafe`: two descriptors of one value compare
+ * as different values, and only the program that declares each literal
+ * once can promise there is no second. A file states that once, in a
+ * wrapper of the same name, and its declarations call the wrapper.
+ *
+ * @type {readonly (readonly [name: string, parameters: (lifetime: string) => string, type: string, call: string])[]}
+ */
+const descriptors = [
+    ['ascii', lifetime => `text: &'${lifetime} str`, 'StaticString', 'text'],
+    ['bigint', lifetime => `sign: Sign, words: &'${lifetime} [u64]`, 'StaticBigInt', 'sign, words'],
+    ['utf16', lifetime => `units: &'${lifetime} [u16]`, 'StaticString', 'units'],
+]
+
 /** The prepared Rust body, literals, imports and declarations use the same token spelling.
  * @type {(mark: Printer['mark']) => Printer} */
 const printer = mark => {
@@ -1417,10 +1433,21 @@ const printer = mark => {
         scope: renderScope(tokens),
         value,
         binding: (name, v, options, external = []) => declaration(tokens, name, false, value(v, options, external)),
-        useLines: ({ vm, unstable }, bound) => [
-            ...(unstable.length === 0 ? [] : useLine(tokens, 'nanvm_lib::vm::unstable', unstable)),
-            ...useLine(tokens, 'nanvm_lib::vm', setValues(fromValues(['Any', ...(bound === null ? [] : [bound]), ...vm])).toSorted()),
-        ],
+        useLines: ({ vm, unstable }, bound) => {
+            const made = descriptors.filter(([name]) => vm.includes(name))
+            return [
+                ...(made.some(([name]) => name === 'bigint') ? [`${tokens.keyword('use')} nanvm_lib::sign::Sign;`] : []),
+                ...(unstable.length === 0 ? [] : useLine(tokens, 'nanvm_lib::vm::unstable', unstable)),
+                ...useLine(tokens, 'nanvm_lib::vm', setValues(fromValues(['Any', ...(bound === null ? [] : [bound]), ...vm.filter(name => !made.some(([m]) => m === name))])).toSorted()),
+                ...made.flatMap(([name, parameters, type, call]) => [
+                    '',
+                    `${tokens.keyword('const')} ${tokens.keyword('fn')} ${name}(${parameters(tokens.keyword('static'))}) -> ${type} {`,
+                    `${indent}${mark('comment')('// SAFETY: this generated program declares one descriptor for each literal value.')}`,
+                    `${indent}${tokens.keyword('unsafe')} { nanvm_lib::vm::${name}(${call}) }`,
+                    '}',
+                ]),
+            ]
+        },
     }
 }
 

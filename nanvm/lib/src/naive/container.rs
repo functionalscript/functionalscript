@@ -67,9 +67,9 @@ impl<H, I> Container<H, I> {
 impl Container<Sign, u64> {
     pub(super) fn literal(descriptor: &'static StaticBigInt) -> Self {
         Self {
-            header: descriptor.sign,
+            header: descriptor.sign(),
             items: Items::Literal {
-                items: descriptor.words,
+                items: descriptor.words(),
                 address: core::ptr::from_ref(descriptor) as usize,
             },
         }

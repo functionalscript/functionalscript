@@ -62,6 +62,33 @@ const print = (statements, end) => {
 const quoted = lines => lines.filter(line => !line.startsWith('static LITERAL_')).join('').includes('\"')
 
 export const proof = {
+    /**
+     * A file that declares a literal's descriptor wraps the `unsafe`
+     * function that makes it, once, under the same name, and does not
+     * import it: `Sign` is imported for a bigint's.
+     */
+    descriptorWrappers: () => {
+        assertStructurallySame(useLines({ vm: ['StaticBigInt', 'StaticString', 'ascii', 'bigint', 'utf16'], unstable: [] }, 'IVm'), [
+            'use nanvm_lib::sign::Sign;',
+            'use nanvm_lib::vm::{Any, IVm, StaticBigInt, StaticString};',
+            '',
+            "const fn ascii(text: &'static str) -> StaticString {",
+            '    // SAFETY: this generated program declares one descriptor for each literal value.',
+            '    unsafe { nanvm_lib::vm::ascii(text) }',
+            '}',
+            '',
+            "const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {",
+            '    // SAFETY: this generated program declares one descriptor for each literal value.',
+            '    unsafe { nanvm_lib::vm::bigint(sign, words) }',
+            '}',
+            '',
+            "const fn utf16(units: &'static [u16]) -> StaticString {",
+            '    // SAFETY: this generated program declares one descriptor for each literal value.',
+            '    unsafe { nanvm_lib::vm::utf16(units) }',
+            '}',
+        ])
+        assertStructurallySame(useLines({ vm: ['String'], unstable: [] }, null), ['use nanvm_lib::vm::{Any, String};'])
+    },
     plainFragments: () => {
         /** @type {Value} */
         const v = ['array', ['\u0001\u0002', '\ud800', 2n ** 64n, true, 1, ['ref', x]]]
@@ -177,12 +204,12 @@ export const proof = {
             
             'static LITERAL_0: StaticString = ascii("a");',
             'static LITERAL_1: StaticString = utf16(&[55296]);',
-            'static LITERAL_2: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] };',
-            'static LITERAL_3: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000000, 0x0000000000000001] };',
+            'static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);',
+            'static LITERAL_3: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000000, 0x0000000000000001]);',
             'Ok([[(String::from_static(&LITERAL_0), String::from_static(&LITERAL_0).to_any())].to_object().to_any(), String::from_static(&LITERAL_1).to_any(), BigInt::from_static(&LITERAL_2).to_any(), BigInt::from_static(&LITERAL_3).to_any(), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_0).to_any()) }, 0, [runtime.clone()].to_array(), Some("function0")).to_any()].to_array().to_any())',
         ])
         assertStructurallySame(plain.uses, {
-            vm: ['BigInt', 'StaticBigInt', 'StaticString', 'String', 'ToAny', 'ToArray', 'ToObject', 'ascii', 'utf16'],
+            vm: ['BigInt', 'StaticBigInt', 'StaticString', 'String', 'ToAny', 'ToArray', 'ToObject', 'ascii', 'bigint', 'utf16'],
             unstable: [],
         })
         // The statics are apart from the lines, for a caller to place.
@@ -400,9 +427,9 @@ export const proof = {
         const output = unwrap(scopeTagged(body, options, [], true))
         const lines = output.lines.map(untagged)
         assertEq(lines.filter(line => line.endsWith(';')).length, 3)
-        assert(lines.some(line => line.includes('Sign::Positive, words: &[]')))
-        assert(lines.some(line => line.includes('Sign::Negative, words: &[0x0000000000000001]')))
-        assert(lines.some(line => line.includes('Sign::Positive, words: &[0x0000000000000002, 0x0000000000000001]')))
+        assert(lines.some(line => line.includes('bigint(Sign::Positive, &[])')))
+        assert(lines.some(line => line.includes('bigint(Sign::Negative, &[0x0000000000000001])')))
+        assert(lines.some(line => line.includes('bigint(Sign::Positive, &[0x0000000000000002, 0x0000000000000001])')))
         assertEq(lines.join('\n').split('StaticAny::BigInt(&LITERAL_2)').length, 3)
     },
     primitives: () => {
