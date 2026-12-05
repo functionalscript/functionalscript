@@ -67,5 +67,5 @@ export const value = () => toEdag(computed())
 /** Emit the interpreted value through the existing Rust backend. @type {() => string} */
 export const generate = () => [
     '// Fixture source: `fjs/nanvm/values/module.f.js`; regenerate with `npm run gen`.',
-    generateRust(value()),
+    generateRust(value(), true),
 ].join('\n')

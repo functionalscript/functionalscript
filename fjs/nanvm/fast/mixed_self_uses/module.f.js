@@ -13,5 +13,5 @@ export const path = /** @type {const} */ ('nanvm/harness/gen.fast/mixed_self_use
 /** Preserve one public self and the shared ordinary call through the backend. @type {() => string} */
 export const generate = () => [
     '// Fixture source: `fjs/nanvm/fast/mixed_self_uses/module.f.js`; regenerate with `npm run gen`.',
-    generateRust(_mixedSelfUses()),
+    generateRust(_mixedSelfUses(), true),
 ].join('\n').split('\n').map(line => line.trimEnd()).join('\n')

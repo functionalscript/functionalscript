@@ -4,8 +4,10 @@
 // Raw structured empty branches and one-pass transfer regions remain intact;
 // these semantic fixtures require no optimizer to remove that structure.
 #[allow(clippy::needless_else, clippy::never_loop)]
-#[path = "../gen.fast/deferred_owning_tail_calls.rs"]
-mod deferred;
+mod deferred {
+    use nanvm_lib::naive::Naive as A;
+    include!("../gen.fast/deferred_owning_tail_calls.rs");
+}
 
 use nanvm_lib::{
     common::sized_index::SizedIndex,
@@ -14,7 +16,7 @@ use nanvm_lib::{
 };
 
 fn exports() -> Object<Naive> {
-    nanvm_lib::vm::exports(deferred::module::<Naive>).unwrap()
+    nanvm_lib::vm::exports(deferred::module).unwrap()
 }
 
 fn function(exports: &Object<Naive>, name: &str) -> Function<Naive> {

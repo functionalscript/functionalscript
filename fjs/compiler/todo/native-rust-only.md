@@ -79,8 +79,18 @@ Each a pull request, in this order:
       …; … } + x` is no expression at the head of a statement.
 - [x] The harness fixtures and their expectations in the native form.
 - [x] The operator corpus in the native form.
-- [ ] The remaining generic outputs: `nanvm/harness/gen.fast`,
-      `gen.values`, and the whole runtime the library's tests read.
+- [x] The remaining generic outputs: `nanvm/harness/gen.fast`,
+      `gen.values`, and the whole runtime the library's tests read. The
+      files keep their `.rs` names, which the last step gives every other.
+      Two things the generic form had let pass:
+      - `immutable_joins` converted each graph function apart, so two
+        blocks of one tree declared a binding of the same number. The
+        native form keeps a module's statics by binding and wrote one
+        function for both. The fixture now converts them together, under
+        one `graph` member.
+      - `gen.values/captures.rs` is all constants, so a second
+        construction of the module answers the same values where the
+        generic form built fresh ones; its test says so.
 - [ ] `fjs compile` writes the native form for every `.rs` output; the
       flag and the generic branches of the writer are deleted, and every
       generated `*.native.rs` is renamed to `*.rs`.

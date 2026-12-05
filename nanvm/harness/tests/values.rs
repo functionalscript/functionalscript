@@ -2,8 +2,10 @@
 //! its ordinary NaNVM callables. The fixture is generated from memo's result
 //! by `fjs/nanvm/values`; no source module is reinterpreted by these tests.
 
-#[path = "../gen.values/captures.rs"]
-mod captures;
+mod captures {
+    use nanvm_lib::naive::Naive as A;
+    include!("../gen.values/captures.rs");
+}
 
 use nanvm_lib::{
     naive::Naive,
@@ -12,7 +14,7 @@ use nanvm_lib::{
 
 #[test]
 fn evaluated_captures_keep_their_values_and_identity() {
-    let exports: Object<Naive> = nanvm_lib::vm::exports(captures::module::<Naive>).unwrap();
+    let exports: Object<Naive> = nanvm_lib::vm::exports(captures::module).unwrap();
     let shared = exports.own_property(&"shared".into()).unwrap();
     assert_eq!(shared.clone().to_json(), Ok("[3]".into()));
     assert_eq!(shared, exports.own_property(&"alias".into()).unwrap());
@@ -47,7 +49,7 @@ fn evaluated_captures_keep_their_values_and_identity() {
 
 #[test]
 fn nested_closures_preserve_captures_through_lazy_results_and_throws() {
-    let exports: Object<Naive> = nanvm_lib::vm::exports(captures::module::<Naive>).unwrap();
+    let exports: Object<Naive> = nanvm_lib::vm::exports(captures::module).unwrap();
     let shared = exports.own_property(&"shared".into()).unwrap();
     let make = Function::try_from(exports.own_property(&"make".into()).unwrap()).unwrap();
     assert_eq!(make.length(), 1);
@@ -86,13 +88,15 @@ fn nested_closures_preserve_captures_through_lazy_results_and_throws() {
     }
 }
 
+/// The module's values are constants, which the native form declares as
+/// statics: a second construction answers the same ones.
 #[test]
-fn each_module_construction_makes_fresh_values() {
-    let first: Object<Naive> = nanvm_lib::vm::exports(captures::module::<Naive>).unwrap();
-    let second: Object<Naive> = nanvm_lib::vm::exports(captures::module::<Naive>).unwrap();
-    assert_ne!(first, second);
+fn each_module_construction_answers_the_same_constants() {
+    let first: Object<Naive> = nanvm_lib::vm::exports(captures::module).unwrap();
+    let second: Object<Naive> = nanvm_lib::vm::exports(captures::module).unwrap();
+    assert_eq!(first, second);
     for name in ["shared", "call", "other", "make"] {
-        assert_ne!(
+        assert_eq!(
             first.own_property(&name.into()).unwrap(),
             second.own_property(&name.into()).unwrap()
         );
