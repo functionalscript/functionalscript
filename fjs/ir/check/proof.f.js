@@ -1192,7 +1192,19 @@ export const proof = {
         // a park of another form is an ordinary call, and the Heap's park takes the carrier's word
         assertEq(assertError(checkPlain(rooted(slot('store', fn([own('v', cell)], u(32), v => call('Heap', 'park', [release(v), release(v)])))))), 'f: Heap.park takes one argument, not 2')
         assertEq(assertError(checkPlain(rooted(slot('store', fn([own('v', cell)], u(32), parkBody)), u(32)))), "f: Heap.park takes u(32), and a slot's store writes u(64)")
-        assertEq(assertError(checkPlain(rooted(slot('store', fn([own('v', cell)], u(32), parkBody)), u(64), 2))), "f: Heap.park takes u(64), u(64), and a slot's store writes u(64)")
+        // a root mark is one of the three, on a function of one borrowed word that does not fail, since a park gives
+        // its value up whether or not the call answers
+        const misroot = "Heap: park: it is a root of the Heap's table, park, so it takes one borrowed word and does not fail"
+        assertEq(assertError(checkPlain(rooted(slot('store', fn([own('v', cell)], u(32), parkBody)), u(64), 2))), misroot)
+        /** `rooted`'s module, whose Heap's `park` is `s`. @type {(s: Signature) => Module} */
+        const parkAs = s => ({ ...plus(slot('store', fn([own('v', cell)], u(32), parkBody))), imports: [memory, ['Heap', { ...heapOf(u(64)), functions: [['park', s], ...heapOf(u(64)).functions.slice(1)] }]] })
+        assertEq(assertError(checkPlain(parkAs({ ...rootMark('park', signature([['b', u(64)]], u(32))), fails: true }))), misroot)
+        assertEq(assertError(checkPlain(parkAs({ ...rootMark('park', signature([['b', u(64)]], never)), fails: true }))), misroot)
+        assertEq(assertError(checkPlain(parkAs(rootMark('park', signature([own('b', cell)], u(32)))))), misroot)
+        assertEq(assertError(checkPlain(parkAs(rootMark(/** @type {'park'} */ (/** @type {unknown} */ ('keep')), signature([['b', u(64)]], u(32)))))),
+            'Heap: park: its root mark keep is none of park, parked and unroot')
+        assertEq(assertError(checkPlain({ ...plus(fn([], unit, () => make([]))), functions: [['heap.park', rootMark('park', fn([['a', u(64)], ['b', u(64)]], u(32), () => n(1n)))], ...plus(fn([], unit, () => make([]))).functions] })),
+            "heap.park: it is a root of the Heap's table, park, so it takes one borrowed word and does not fail")
         assertEq(assertError(checkPlain(rooted(slot('store', fn([own('v', cell)], u(32), parkBody)), int(-1n, 5n)))), "f: Heap.park takes int(-1, 5), and a slot's store writes u(64)")
         // the forms know the root table's functions by their marks, not by their names: unmarked, a park is an
         // ordinary call, which may not release; and the module's own marked functions, as a linked Heap's are, take

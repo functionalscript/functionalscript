@@ -568,6 +568,20 @@ const newOwner = (env, x) => {
 }
 
 /**
+ * Why the `root` mark of a function of signature `s` is no mark that the
+ * slot forms may trust, or `null`: a mark is `park`, `parked` or `unroot`,
+ * on a function of one borrowed word that does not fail, since a store
+ * that parks gives its value up whether or not the call answers.
+ *
+ * @type {(s: Signature) => string | null}
+ */
+const misrooted = ({ params, result, fails, root }) =>
+    root === undefined ? null
+    : !['park', 'parked', 'unroot'].includes(root) ? `its root mark ${root} is none of park, parked and unroot`
+    : params.length !== 1 || isOwn(params[0]) || fails === true || isNever(result) ? `it is a root of the Heap's table, ${root}, so it takes one borrowed word and does not fail`
+    : null
+
+/**
  * The mark of the function that `module.name` names, of the Heap's root
  * table ([types.ts, `Root`](../types.ts)), or `undefined`: an import's, or
  * the module's own where a Heap is linked into it.
@@ -630,10 +644,9 @@ const storeSlot = (checkTerm, env, module, name, xs) => {
     if (of[0] !== 'sealed' || of[1] !== env.own || dupHook(env, of) === null) { return no(`release of ${show(of)}: a slot stores a value of a counted type that the module defines`) }
     const bits = carrierBits(env, of)
     // the word that the store writes is the carrier's bits, of its width, with no widening, and a store64's address is
-    // its first parameter's
+    // its first parameter's; the arity is the call's already, as a root mark takes one word and L0's store64 two
     const { params, result } = f[1]
     const wrong = no(`${module}.${name} takes ${params.map(([, t]) => show(t)).join(', ')}, and a slot's store writes ${show(bits)}${address === null ? '' : ` at ${show(address[1][0])}`}`)
-    if (params.length !== xs.length) { return wrong }
     const word = params[Number(xs.length - 1)][1]
     if (address !== null && !sub(env, address[1][0], params[0][1]) || !sub(env, word, bits) || !sub(env, bits, word)) { return wrong }
     const stored = /** @type {Typed} */ ([bits, ['op', 'release', [v[1]]]])
@@ -1149,6 +1162,7 @@ const checkInterface = imports => ([name, iface]) => {
     })
     // A function that counts new answers one word of bits, which a seal takes, and does not fail, since the seal's value would be lost.
     const wordless = functions.find(([, { result, fails, counts }]) => counts === 'new' && !(newWord(result) && fails !== true))
+    const rooted = functions.map(([k, f]) => { const why = misrooted(f); return why === null ? null : `${k}: ${why}` }).find(x => x !== null)
     const target = instructions === true ? unbound(name, iface) : null
     return typeof target === 'string' ? target
         : type !== undefined ? `${name}: two types are named ${type}`
@@ -1167,6 +1181,7 @@ const checkInterface = imports => ([name, iface]) => {
         : silent !== undefined ? `${name}: ${silent[0]} answers never, so it fails, and it does not say that it may`
         : miscounting !== undefined ? `${name}: ${miscounting[0]} counts on bits, so it is dup as (b: u(64)) -> u(64) or drop as (b: u(64)) -> unit, over u(64) or u(32), and does not fail`
         : wordless !== undefined ? `${name}: ${wordless[0]} counts new, so it answers one word of bits, u(64), u(48) or u(32), and does not fail`
+        : typeof rooted === 'string' ? `${name}: ${rooted}`
         : null
 }
 
@@ -1303,6 +1318,8 @@ const unscoped = (env, imports, functions, locals, results, loaded = imports) =>
 
 /** A function whose signature the checker took: a body of its result's type, with its inline hint, which the passes after the checker read. @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, FunctionOf<Term>]) => Result<readonly [string, FunctionOf<Typed>], string>} */
 const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts, slot, root }]) => {
+    const rootWhy = misrooted({ params, result, ...(root === undefined ? {} : { root }) })
+    if (rootWhy !== null) { return error(`${name}: ${rootWhy}`) }
     /** @type {_Env} */
     const env = { name, locals: localsOf(params), labels: label_('return', ['block', result])(empty), functions, imports, constants, own, owned, body: true, slot: slot ?? null }
     const b = term(env, body)
