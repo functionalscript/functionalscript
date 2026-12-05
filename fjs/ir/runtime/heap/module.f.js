@@ -913,14 +913,17 @@ const pagedFunctions = [
                     let_('moved', memoryOf('store32', [bumpAt, word(after)]), () => bump),
                     let_('grown', call('self', 'grown', [k]), () => call('self', 'pages', [k]))))))],
     // the memory grown by a chunk, or by `k` pages where the request is more, a chunk would end past the last page,
-    // or the host refuses a chunk
+    // or the host refuses a chunk; out of memory, with the memory as it was, where `k` pages would end past the last
     ['grown', fn([['k', int(1n, lastPage)]], unit, k =>
-        let_('chunk', if_(lt(k, n(chunk)), if_(le(add(memoryOf('size', []), n(chunk)), n(lastPage)), n(chunk), k), k), c =>
-            let_('before', memoryOf('grow', [c]), g =>
-                if_(eq(g, n(-1n)),
-                    let_('exact', memoryOf('grow', [k]), h =>
-                        if_(eq(h, n(-1n)), outOfMemory, call('self', 'region', [h, k]))),
-                    call('self', 'region', [g, c])))))],
+        // `k` pages that would end past the last page are out of memory before the memory grows at all
+        if_(le(add(memoryOf('size', []), k), n(lastPage)),
+            let_('chunk', if_(lt(k, n(chunk)), if_(le(add(memoryOf('size', []), n(chunk)), n(lastPage)), n(chunk), k), k), c =>
+                let_('before', memoryOf('grow', [c]), g =>
+                    if_(eq(g, n(-1n)),
+                        let_('exact', memoryOf('grow', [k]), h =>
+                            if_(eq(h, n(-1n)), outOfMemory, call('self', 'region', [h, k]))),
+                        call('self', 'region', [g, c])))),
+            outOfMemory))],
     // the `c` new pages from page `g` on: they extend the current region where they follow it, and start a new one
     // elsewhere, whose first page's record links it from the region before; the pages left in the region before
     // become a run
