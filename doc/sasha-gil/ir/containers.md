@@ -3,7 +3,8 @@
 Decided (2026-12-05): the owner took option A on each of the eight
 choices. Step 2 of [no-rust.md](./no-rust.md#the-order):
 arrays, then objects and `join`, move from NaNVM's Rust heap into the IR
-heap. Each choice below names the option the owner took. The task list is [heap-containers.md](../../../fjs/ir/todo/heap-containers.md).
+heap. Each of choices 1 to 8 names the option the owner took; choice 9,
+added after review, awaits the owner. The task list is [heap-containers.md](../../../fjs/ir/todo/heap-containers.md).
 
 ## Summary
 
@@ -17,6 +18,7 @@ heap. Each choice below names the option the owner took. The task list is [heap-
 | 6 | Capacity and growth | A: `n` is a hint; grow by doubling | `push_all` adds an unknown number of items to a builder |
 | 7 | An array's block | A: the array's block grows behind a small builder record, and `seal` keeps it | `seal` copies nothing, and an item read touches one block |
 | 8 | When the default switches | A: arrays and objects behind one opt-in flag, which flips once both are in | an array inside a NaNVM object would otherwise be copied |
+| 9 | NaNVM handles that the IR heap holds after a caught throw | awaiting the owner; A recommended: stamp the kept copy, and the recount leaves NaNVM elements alone | never touches a freed handle, with no Rust change |
 
 ## Where things stand
 
@@ -63,7 +65,8 @@ free an array that only an abandoned frame held. Chosen: A.
 Each block already records its type, because `alloc` takes `t`. The walk
 reads the type to tell a block with references (arrays, objects) from one
 without (strings). Within a block, it counts only an element whose box is
-a reference into the IR heap (nibbles 9 to 12). A number, a short string,
+a reference into the IR heap, of any IR kind (nibbles 9 to 13, a
+function's included once step 3 moves functions). A number, a short string,
 a scalar and a NaNVM reference name no IR block, so the walk passes them
 by and never hands their bits to the heap.
 
@@ -161,6 +164,29 @@ Chosen: A.
 | --- | --- | --- |
 | A. One opt-in flag, `containers: true`, for arrays and objects; it becomes the default once both are in and measured | an IR array is never stored in a new NaNVM object, so the only crossings are the ones that choice 3 keeps rare | the gain on `longArray` is not on by default until objects are done |
 | B. Arrays on by default first, objects later | `longArray` gains sooner | every array stored in an object is copied, so `readFields` can get slower before it gets faster |
+
+## 9. NaNVM references held by the IR heap after a caught throw
+
+Proposed, awaiting the owner's choice. An IR array holds NaNVM handles in
+two places: its elements (a NaNVM string, bigint, function or a host
+array), and its kept copy from choice 4. NaNVM's `recover` frees every
+handle born in the abandoned range (`mark+1..=at`, see
+[h4.md, choice 3](./h4.md#3-root-table)) whatever its count, and the IR
+recount then frees the IR blocks that no root holds. Two hazards follow:
+
+- **A kept copy made during the abandoned call** on an array that
+  survives (one rooted as a constant, say) names a freed handle, and the
+  next crossing would hand it out.
+- **An element of an abandoned IR array** may be a NaNVM handle born in
+  the range, which NaNVM already freed, or one born before it, whose
+  count the IR array still holds. Dropping the first is a double free;
+  not dropping the second leaks a count.
+
+| Option | How | For | Against |
+| --- | --- | --- | --- |
+| A. Stamp the copy, never drop elements in the recount (recommended) | the kept copy's word gets a second word with a fresh admit id from the Heap's counter; the recount clears a copy stamped in the abandoned range (NaNVM freed it) and drops one stamped before it; a block that the recount frees releases its IR elements but leaves its NaNVM elements alone | no Rust change; never touches a freed handle | a NaNVM object born before the abandoned call and held only by an abandoned IR array keeps one extra count, so it is never freed: a leak after a caught throw, which ends when steps 3 and 6 move functions and bigints into the IR |
+| B. Ask NaNVM | one new Rust export answers whether a handle was born in the abandoned range; the recount drops a NaNVM element only where it was not | no leak | Rust that step 7 deletes again, and NaNVM reuses handles, so the answer needs the handle's birth stored beside it in each slot, which doubles the slot |
+| C. Park each NaNVM element and kept copy in the root table | the existing `park` and `recover` revoke the right ones | the rule h4.md already uses for strings | one root slot per element, and the table has about 4,000 slots in all |
 
 ## Order of PRs
 
