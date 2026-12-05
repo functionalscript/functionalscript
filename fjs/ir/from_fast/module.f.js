@@ -2007,12 +2007,12 @@ const withoutCrossBody = s => {
  * reads from its text, and, for a program, L1's plain stage, which
  * [`link`](./link/module.f.js#link) merges into it, and for a program the
  * IR heap path ([crossing.md](../../../doc/sasha-gil/ir/crossing.md) H3d):
- * Any's `withHeap`, String's heap module, and the release arena by default.
+ * Any's `withHeap`, String's heap module, and the paged heap by default
+ * (H4e), its debug variant `checkedPaged` where `checkedKind` is set.
  * `debug` links every debug variant (Any's `checkedWithHeap` and the
- * Heap's `counted`); `checkedKind` remains the name of the Any part and
- * `debug` sets it; `paged` links the paged heap in place of the arena, its
- * debug variant `checkedPaged` where `checkedKind` is set (H4d, opt-in
- * until constants are rooted). Then the normalized FAST of the module's text and its
+ * Heap's); `checkedKind` remains the name of the Any part and `debug` sets
+ * it; `paged: false` links the arenas in its place, the release arena or
+ * the debug `counted`, as before H4e. Then the normalized FAST of the module's text and its
  * imports. The functions keep the order of the exports. Each other
  * definition of the module is a constant, named for its place among them,
  * `#c0` first, whose term reads the constants before it; the module keeps
@@ -2163,11 +2163,11 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     /** @type {Module} */
     const m = { imports: interfaces, constants, functions: everything, exports: lowered.map(([key]) => key) }
     if (l1 === null) { return ok(literals(m)) }
-    // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then each constant that may hold a long IR string rooted at init (H4e), then Any's withHeap so scalar ops and IR-heap strings are local, then String's heap path (length/unit/concat/substring), then the Heap arena (release, or counted under debug / checkedKind), then each crossing into NaNVM wrapped (wrappers hinted always so the next step inlines them), then the calls that a hint asks for inlined
+    // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then each constant that may hold a long IR string rooted at init (H4e), then Any's withHeap so scalar ops and IR-heap strings are local, then String's heap path (length/unit/concat/substring), then the Heap (paged, or the arenas under `paged: false`; the debug variant under debug / checkedKind), then each crossing into NaNVM wrapped (wrappers hinted always so the next step inlines them), then the calls that a hint asks for inlined
     // `debug` links every debug variant; `checkedKind` is the Any part's name and also
     // selects the counted arena, since checkedWithHeap asks Heap.type_of.
     const checkedKind = runtime !== null && (runtime.debug === true || runtime.checkedKind === true)
-    const heap = runtime !== null && runtime.paged === true ? (checkedKind ? checkedPaged : paged) : (checkedKind ? countedHeap : releaseHeap)
+    const heap = runtime !== null && runtime.paged === false ? (checkedKind ? countedHeap : releaseHeap) : (checkedKind ? checkedPaged : paged)
     const linked = okThen(inlineHinted)(okThen(linkCrossing)(okThen(linkHeap(heap))(okThen(linkString(stringWithHeap))(okThen(linkAny(checkedKind ? checkedWithHeap : anyWithHeap))(okThen(rootConstants)(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))
     // linkCrossing moves export bodies to `cross.body.*`; refuse under the export's own name.
     return linked[0] === 'error' ? error(withoutCrossBody(linked[1])) : linked

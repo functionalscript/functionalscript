@@ -93,9 +93,11 @@ The rows that differ by more than run-to-run noise were run again alone,
   yet, so the cause is not pinned down).
 - **Everything else is level** within noise; no program is slower.
 
-The paged heap is not the default yet. Before it is, the program's
-constants must be rooted: a recount frees any IR block that no root
-reaches ([h4.md, Open questions](./h4.md#open-questions)).
+Since H4e the paged heap is the default: the program's constants are
+rooted first (a recount frees any IR block that no root reaches,
+[h4.md, Open questions](./h4.md#open-questions)), and the runner's
+`arena` argument links the release arena instead, so these columns are
+now `table B arena` and `table B`.
 
 ## After H3d (linked IR heap)
 
