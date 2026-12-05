@@ -99,7 +99,7 @@ export const bundleWith = printer => {
 }
 
 /** The names of both, each once, in order. @type {(a: readonly string[], b: readonly string[]) => readonly string[]} */
-const names = (a, b) => setValues(fromValues([...a, ...b])).toSorted()
+export const names = (a, b) => setValues(fromValues([...a, ...b])).toSorted()
 
 /** No runtime in the function: nothing ahead of the module's scope. @type {Bundle} */
 const noBundle = { scope: { statics: [], lines: [], uses: { vm: [], unstable: [] }, literals: noLiterals }, bound: 'IVm', supplied: [] }

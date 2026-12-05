@@ -10,7 +10,7 @@
  * @import { Analysis } from '../analysis/types.ts'
  * @import { Exp, ExpOp, Index, StepOver } from '../types.ts'
  * @import { Block } from '../../js/ast/prepare/types.ts'
- * @import { External, Literals, Options, Printer, Scope } from '../../rust/serializer/types.ts'
+ * @import { External, Literals, Options, Printed, Printer, Scope } from '../../rust/serializer/types.ts'
  * @import { RuntimeUses } from './types.ts'
  * @import { Result } from '../../types/result/types.ts'
  */
@@ -74,16 +74,18 @@ const distinct = values => values.filter((value, index) => values.indexOf(value)
  * A graph that calls a member under a number alone uses nothing here and
  * still {@link needsRuntime}, since the call is spelled with the value.
  *
- * @type {(root: Exp) => RuntimeUses}
+ * Several graphs of one program, a file of scopes, ask it together.
+ *
+ * @type {(roots: readonly Exp[]) => RuntimeUses}
  */
-export const runtimeUses = root => {
+export const runtimeUsesOf = roots => {
     /** @type {readonly string[]} */
     let statics = []
     /** @type {readonly Index[]} */
     let keys = []
     /** @type {RuntimeUses['operators']} */
     let operators = []
-    for (const [node] of visit(withBodies)(root)) {
+    for (const [node] of roots.flatMap(visit(withBodies))) {
         if (isStatic(node)) {
             statics = [...statics, node[0]]
             continue
@@ -103,6 +105,9 @@ export const runtimeUses = root => {
         operators: distinct(operators),
     }
 }
+
+/** What one graph asks of the runtime value, {@link runtimeUsesOf}. @type {(root: Exp) => RuntimeUses} */
+export const runtimeUses = root => runtimeUsesOf([root])
 
 /**
  * Bindings supplied to a fragment are not rediscovered by target serialization.
@@ -159,12 +164,20 @@ const resultRoot = root => root instanceof Array && !isStatic(root) && !isIntrin
     && (root[0] !== '[]' || root[1].some(v => v instanceof Array && v[0] === '...'))
 
 /**
- * One corpus expression, with named shared operands preserved by identity.
- * Eager nested operations use the corpus's Result-returning scope wrapper.
+ * One corpus expression with the names it spells, named shared operands
+ * preserved by identity. Eager nested operations use the corpus's
+ * Result-returning scope wrapper. Its literals are built by calls, copies:
+ * an expression is no scope and declares no static.
+ * @type {(printer: Printer) => (shared: readonly (readonly [Exp, string])[], runtime?: string | null) => (root: Exp) => Result<Printed<string>, readonly unknown[]>}
+ */
+export const printedExpWith = ({ mark, value }) => (shared, runtime = null) => root => okThen(({ block, external, options }) =>
+    value(['block', block], options, external, resultRoot(root)))(converted(mark, root, shared, undefined, runtime, undefined))
+
+/**
+ * {@link printedExpWith}'s text alone.
  * @type {(printer: Printer) => (shared: readonly (readonly [Exp, string])[], runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>}
  */
-const expressionWith = ({ mark, value }) => (shared, runtime = null) => root => okThen(({ block, external, options }) =>
-    mapOk(([text]) => text)(value(['block', block], options, external, resultRoot(root))))(converted(mark, root, shared, undefined, runtime, undefined))
+const expressionWith = printer => (shared, runtime = null) => root => mapOk((/** @type {Printed<string>} */ [text]) => text)(printedExpWith(printer)(shared, runtime)(root))
 
 /** A corpus expression with its token kinds. @type {ReturnType<typeof expressionWith>} */
 export const expExprTagged = expressionWith(taggedPrinter)
@@ -181,17 +194,12 @@ export const scopeWith = ({ mark, scope }) => (root, text = undefined, runtime =
 /** A graph scope with its token kinds. @type {ReturnType<typeof scopeWith>} */
 export const scopeTagged = scopeWith(taggedPrinter)
 
-/**
- * A corpus scope over its supplied names, through the same prepared
- * serializer. Its literals are copies: a corpus scope is no program of its
- * own and its values meet the runtime's, whose literals are statics.
- * @type {(shared: readonly (readonly [Exp, string])[], runtime?: string | null) => (root: Exp) => Result<readonly string[], readonly unknown[]>} */
-export const statementsOf = (shared, runtime = null) => root => okThen(({ block, external, options }) =>
-    mapOk((/** @type {Scope} */ { lines }) => lines)(plainPrinter.scope(block, { ...options, copies: true }, external)))(converted(plainPrinter.mark, root, shared, undefined, runtime, undefined))
+/** A corpus-supplied name uses the target's ordinary prepared binding spelling, with the names it spells. @type {(shared: readonly (readonly [Exp, string])[], name: string, runtime?: string | null) => (root: Exp) => Result<Printed<string>, readonly unknown[]>} */
+export const bindingPrinted = (shared, name, runtime = null) => root => okThen(({ block, external, options }) =>
+    plainPrinter.binding(name, ['block', block], options, external))(converted(plainPrinter.mark, root, shared, undefined, runtime, undefined))
 
-/** A corpus-supplied name uses the target's ordinary prepared binding spelling. @type {(shared: readonly (readonly [Exp, string])[], name: string, runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>} */
-export const bindingLine = (shared, name, runtime = null) => root => okThen(({ block, external, options }) =>
-    mapOk(([text]) => text)(plainPrinter.binding(name, ['block', block], options, external)))(converted(plainPrinter.mark, root, shared, undefined, runtime, undefined))
+/** {@link bindingPrinted}'s text alone. @type {(shared: readonly (readonly [Exp, string])[], name: string, runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>} */
+export const bindingLine = (shared, name, runtime = null) => root => mapOk((/** @type {Printed<string>} */ [text]) => text)(bindingPrinted(shared, name, runtime)(root))
 
 /** A graph's own-scope read metadata. @type {(tag: string) => (root: Exp) => boolean} */
 const reads = tag => root => visit(operandsOf)(root).some(([node]) => node instanceof Array && node[0] === tag)

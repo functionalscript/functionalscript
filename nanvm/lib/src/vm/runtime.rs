@@ -5,7 +5,7 @@
 //! four functions: `static` and `dot` over the module's tables, `in`,
 //! the body of the `in` operator, and `Boolean`, the shared `!!value` body. A
 //! compiled module builds its own, pruned to what it uses; this one is the
-//! whole runtime, which the operator corpus and this crate's tests read.
+//! whole runtime, which this crate's tests read.
 //! A compiled module reads a static function from its runtime value,
 //! `static_read(&runtime, "Object.is")?`, which calls `static` with the id
 //! ([`unstable::static_read`](crate::vm::unstable::static_read)), a
@@ -24,8 +24,7 @@
 //! design: `fjs/js/runtime/README.md`, "How NaNVM finds it".
 
 /// The whole runtime, compiled for this crate's tests only: the library
-/// ships none. A `#[path]` into `tests/`, where the operator corpus reads
-/// the same file.
+/// ships none. A `#[path]` into `tests/`, outside what the library ships.
 #[cfg(test)]
 #[path = "../../tests/test/gen.runtime.rs"]
 pub(super) mod compiled;

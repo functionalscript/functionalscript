@@ -14,7 +14,7 @@
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
 import { mapOk, ok, unwrap } from '../../types/result/module.f.js'
-import { bindingLine, expExpr, expExprTagged, holdsFunction, needsRuntime, readsArgs, runtimeUses, scopeTagged as scopePartsTagged, scopeWith, statementsOf } from './module.f.js'
+import { bindingLine, bindingPrinted, expExpr, expExprTagged, holdsFunction, needsRuntime, printedExpWith, readsArgs, runtimeUses, runtimeUsesOf, scopeTagged as scopePartsTagged, scopeWith } from './module.f.js'
 import { plainPrinter } from '../../rust/serializer/module.f.js'
 import { fromTagged, untagged } from '../../text/marked/module.f.js'
 import { unmarkedWords } from './unmarked/module.f.js'
@@ -400,8 +400,9 @@ export const proof = {
     preparedScopes: () => {
         /** @type {Exp} */
         const inner = ['*', 2, 3]
-        assertStructurallySame(unwrap(statementsOf([])(['+', inner, 1])), ["(f64_any(0x4000000000000000) * f64_any(0x4008000000000000))? + f64_any(0x3ff0000000000000)"])
-        assertStructurallySame(unwrap(statementsOf([[inner, 'x.clone()']])(['+', inner, 1])), [
+        const scope = scopeWith(plainPrinter)
+        assertStructurallySame(unwrap(scope(['+', inner, 1])).lines, ["(f64_any(0x4000000000000000) * f64_any(0x4008000000000000))? + f64_any(0x3ff0000000000000)"])
+        assertStructurallySame(unwrap(scope(['+', inner, 1], undefined, null, false, [[inner, 'x.clone()']])).lines, [
             'x.clone() + f64_any(0x3ff0000000000000)',
         ])
     },
@@ -1037,6 +1038,18 @@ export const proof = {
          * a body there, once and in the order reached, bodies included. A
          * read with no call names no member, and neither does a number.
          */
+        /** Several graphs of one program ask together, each name once, in the order first reached. */
+        runtimeUsesOf: () => {
+            assertStructurallySame(runtimeUsesOf([]), { statics: [], members: [], operators: [] })
+            assertStructurallySame(runtimeUsesOf([['Object.is'], ['Boolean', 0], ['[]', [['Math.trunc'], ['Object.is']]], ['Boolean', 1]]), { statics: ['Object.is', 'Math.trunc'], members: [], operators: ['Boolean'] })
+        },
+        /** An expression and a binding with the names they spell: what a file of them imports. */
+        printedNames: () => {
+            assertStructurallySame(unwrap(printedExpWith(plainPrinter)([])(['[]', [1]])), ['[f64_any(0x3ff0000000000000)].to_array().to_any()', [['unstable', 'f64_any'], ['vm', 'ToArray'], ['vm', 'ToAny']]])
+            const [line, names] = unwrap(bindingPrinted([], 'value')(['[]', []]))
+            assertEq(line, unwrap(bindingLine([], 'value')(['[]', []])))
+            assertStructurallySame(names, [['vm', 'Array'], ['vm', 'ToAny']])
+        },
         runtimeUses: () => {
             assertStructurallySame(runtimeUses(['[]', [1, 'a']]), { statics: [], members: [], operators: [] })
             assertStructurallySame(runtimeUses(['[]', [['Object.is'], ['Math.trunc'], ['=>', 0, [], ['Object.is']]]]), { statics: ['Object.is', 'Math.trunc'], members: [], operators: [] })

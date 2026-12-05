@@ -12,7 +12,11 @@
 import { assert, assertEq } from '../../asserts/module.f.js'
 import { callback, casesOf, data, functionValue, lambdaExp, ref, returns, throws, unreached, valueExp } from '../module.f.js'
 import { directory, fnName, generate, nodeExpr, rustName } from './module.f.js'
+import { runtimeGraph } from '../../compiler/embedded_runtime/module.f.js'
 import { nameOf } from '../../types/object/name/module.f.js'
+
+/** The corpus's files over the runtime the compiler ships. @type {(d: Data) => ReturnType<typeof generate>} */
+const generated = d => generate(d, runtimeGraph)
 
 /** A value as the printer meets it: its lowering, printed. @type {(v: Value) => string} */
 const valueExpr = v => nodeExpr(valueExp(v))
@@ -87,6 +91,8 @@ pub fn all<A: IStaticFunction>() {
 }
 `],
     ['eq.rs', `${header}use crate::harness::*;
+use nanvm_lib::vm::unstable::strict_eq;
+use nanvm_lib::vm::{Array, ToAny};
 
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
@@ -98,22 +104,41 @@ pub fn run<A: IStaticFunction>() {
 }
 `],
     ['unary_plus.rs', `${header}use crate::harness::*;
+use nanvm_lib::sign::Sign;
+use nanvm_lib::vm::{BigInt, StaticBigInt, ToAny};
+
+const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
+    // SAFETY: this generated program declares one descriptor for each literal value.
+    unsafe { nanvm_lib::vm::bigint(sign, words) }
+}
 
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
-    check_throws::<A>("bigint", scope(|| { Any::unary_plus(bigint_any(0)) }));
+    static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[]);
+    check_throws::<A>("bigint", scope(|| { Any::unary_plus(BigInt::from_static(&LITERAL_0).to_any()) }));
 }
 `],
     ['conditional.rs', `${header}use crate::harness::*;
+use nanvm_lib::sign::Sign;
+use nanvm_lib::vm::unstable::f64_any;
+use nanvm_lib::vm::{BigInt, StaticBigInt, ToAny};
+
+const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
+    // SAFETY: this generated program declares one descriptor for each literal value.
+    unsafe { nanvm_lib::vm::bigint(sign, words) }
+}
 
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     check::<A>("pick", scope(|| { if Any::<A>::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x3ff0000000000000));
-    check::<A>("skip", scope(|| { if Any::<A>::to_boolean(&false.to_any()) { bigint_any(1) / bigint_any(0) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
-    // TODO: not yet: check::<A>("skipNested", scope(|| { if Any::<A>::to_boolean(&false.to_any()) { Ok([(bigint_any(1) / bigint_any(0))?].to_array().to_any()) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
+    static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[]);
+    check::<A>("skip", scope(|| { if Any::<A>::to_boolean(&false.to_any()) { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
+    // TODO: not yet: check::<A>("skipNested", scope(|| { if Any::<A>::to_boolean(&false.to_any()) { Ok([(BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any())?].to_array().to_any()) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
 }
 `],
     ['mul.rs', `${header}use crate::harness::*;
+use nanvm_lib::vm::unstable::f64_any;
 
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
@@ -122,12 +147,22 @@ pub fn run<A: IStaticFunction>() {
 }
 `],
     ['method_at.rs', `${header}use crate::harness::*;
+use nanvm_lib::vm::unstable::f64_any;
+use nanvm_lib::vm::{Array, Nullish, Object, StaticString, String, ToAny, ToArray};
+
+const fn ascii(text: &'static str) -> StaticString {
+    // SAFETY: this generated program declares one descriptor for each literal value.
+    unsafe { nanvm_lib::vm::ascii(text) }
+}
 
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
-    let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("last", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("at")).end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())) }), f64_any(0x4000000000000000));
-    check::<A>("noArgument", scope(|| { Any::dot(Array::default().to_any(), string_any("at")).end_call(&rt, || Ok(Array::default().to_any())) }), Nullish::Undefined.to_any());
+    let rt: Any<A> = scope(|| {
+        Ok(Object::default().to_any())
+    }).unwrap();
+    static LITERAL_0: StaticString = ascii("at");
+    check::<A>("last", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())) }), f64_any(0x4000000000000000));
+    check::<A>("noArgument", scope(|| { Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), Nullish::Undefined.to_any());
 }
 `],
 ]
@@ -247,14 +282,14 @@ export const proof = {
         assertEq(fnName({ op: '*', cases: [] }), 'mul')
     },
     generate: () => {
-        const files = generate(sample)
+        const files = generated(sample)
         assertEq(files.length, expected.length)
         for (const [name, content] of expected) { assertEq(file(name)(files), content) }
         assertEq(files[0][0], 'mod.rs')
     },
     /** Commenting out a prepared block comments each continuation line too. */
     commentedPreparedBlock: () => {
-        const rust = file('eq.rs')(generate({
+        const rust = file('eq.rs')(generated({
             shared: {},
             groups: [{ op: '===', cases: [{
                 name: 'commentedBlock', args: [callback('args'), null], expected: false,
@@ -273,7 +308,7 @@ export const proof = {
      * the graph the nodes describe — with `base` left unread besides.
      */
     nestedSharing: () => {
-        const rust = file('eq.rs')(generate({
+        const rust = file('eq.rs')(generated({
             shared: { base: [], wrapper: [ref('base')] },
             groups: [{
                 op: '===',
@@ -295,7 +330,7 @@ export const proof = {
      * scope and returns the root operation's Result.
      */
     nestedOperationCase: () => {
-        const rust = file('add.rs')(generate({
+        const rust = file('add.rs')(generated({
             shared: {},
             groups: [{
                 op: '+',
@@ -306,13 +341,39 @@ export const proof = {
                 ],
             }],
         }))
-        assert(rust.includes('check_throws::<A>("nested", scope(|| { (bigint_any(1) / bigint_any(0))? + f64_any(0x3ff0000000000000) }));'), rust)
+        assert(rust.includes('check_throws::<A>("nested", scope(|| { (BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any())? + f64_any(0x3ff0000000000000) }));'), rust)
         assert(rust.includes('check::<A>("flat", scope(|| { f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000) }), f64_any(0x4008000000000000));'), rust)
+    },
+    /**
+     * A file is one program: a group whose cases call a member the runtime
+     * holds builds that part of the runtime first, over the native bodies
+     * it captures, and the cases read the runtime's statics for the
+     * literals they share with it, declaring only their own.
+     */
+    ownRuntime: () => {
+        const rust = file('method_map.rs')(generated({
+            shared: {},
+            groups: [{ method: 'map', cases: [
+                { name: 'first', args: [['a'], callback('args')], expected: [['a', 0, ['a']]] },
+                { name: 'second', args: [['a', 'b'], callback('args')], expected: [['a', 0, ['a', 'b']], ['b', 1, ['a', 'b']]] },
+            ] }],
+        }))
+        assert(rust.includes('\n    let array_map_body: Any<A> = nanvm_lib::vm::unstable::array_map_body::<A>();\n'), rust)
+        assert(rust.includes('\n    let rt: Any<A> = scope(|| {\n'), rust)
+        assert(rust.includes('\n    }).unwrap();\n'), rust)
+        // `map` is the runtime's literal and the cases', `a` and `b` a case's own.
+        for (const text of ['map', 'a', 'b']) { assertEq(rust.split(`= ascii("${text}");`).length, 2, text) }
+        assert(rust.indexOf('= ascii("map");') < rust.indexOf('let rt: Any<A>'), rust)
+        assert(rust.indexOf('let rt: Any<A>') < rust.indexOf('= ascii("a");'), rust)
+        assert(rust.indexOf('check::<A>("first"') < rust.indexOf('= ascii("b");'), rust)
+        // An expected value is no part of the program: its strings are copies.
+        assert(rust.includes('string_any("a")'), rust)
+        assert(rust.includes('use nanvm_lib::vm::unstable::{'), rust)
     },
     generateData: () => {
         // The real corpus, which is what `gen` writes. Only its shape is
         // asserted here: its contents are checked by `cargo test`.
-        const files = generate(data)
+        const files = generated(data)
         const mod = file('mod.rs')(files)
         assert(mod.includes('pub fn all<A: IStaticFunction>() {'), mod)
         assertEq(files.length, data.groups.length + 1)
@@ -341,6 +402,6 @@ export const proof = {
          * function name to print, so `generate` refuses before printing a
          * single case.
          */
-        noRustNameForGroup: () => generate({ shared: {}, groups: [{ op: /** @type {'==='} */ (/** @type {unknown} */ ('==')), cases: [] }] }),
+        noRustNameForGroup: () => generated({ shared: {}, groups: [{ op: /** @type {'==='} */ (/** @type {unknown} */ ('==')), cases: [] }] }),
     },
 }
