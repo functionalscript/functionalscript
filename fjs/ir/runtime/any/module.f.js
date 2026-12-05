@@ -20,7 +20,7 @@
  *
  * @module
  *
- * @import { Interface, Module, Term } from '../../types.ts'
+ * @import { Fn, Interface, Module, Term } from '../../types.ts'
  */
 
 import { kinds, ref } from '../../l0/module.f.js'
@@ -226,12 +226,32 @@ const dropOf = block => b => if_(call('self', 'isRef', [b]),
     make([]))
 
 /**
+ * The function `root_constant` where `block` is given: a constant of the
+ * program that holds a long string of the IR heap takes a root of the
+ * Heap's table once, as `init` makes it, so the recount after a caught
+ * throw counts the global that holds it and does not free its block
+ * ([h4.md, choice 3](../../../../doc/sasha-gil/ir/h4.md#3-root-table),
+ * H4e). The constant keeps its owner, and the root is never taken back, as
+ * the constant is never dropped. Every other value needs no root. `block`
+ * checks the box first in a debug build.
+ *
+ * @type {(block: BlockOf) => readonly (readonly [string, Fn])[]}
+ */
+const rootConstantOf = block => block === null ? [] : [
+    ['root_constant', fn([['v', any]], unit, v => let_('b', unseal(v), b =>
+        if_(call('self', 'isRef', [b]),
+            if_(isIrStringTerm(b), boxOf(block, b, p => let_('handle', call('Heap', 'root', [p]), () => make([]))), make([])),
+            make([]))))],
+]
+
+/**
  * Any's IR module with the kind of a reference given by `refKind`, whose
  * hooks count references into the IR heap through `heap`, the Heap
  * interface that it imports, on the block that `block` answers, or that
  * knows no IR heap where `heap` is `null`: it defines `any`, imports `Ref`,
  * and exports the functions and constants of {@link iface}, plus `isRef`
- * for proofs.
+ * for proofs; with the IR heap, `root_constant` too, which a program's
+ * `init` calls on its constants.
  *
  * @type {(refKind: (b: Term) => Term, heap: Interface | null, block: BlockOf) => Module}
  */
@@ -273,6 +293,7 @@ const moduleOf = (refKind, heap, block) => ({
         ['nullOf', fn([], only(any, 'null'), () => constant('self', 'null'))],
         ['falseOf', fn([], boolean, () => constant('self', 'false'))],
         ['trueOf', fn([], boolean, () => constant('self', 'true'))],
+        ...rootConstantOf(block),
     ],
     exports: [
         'isRef', 'kind', 'to_f64', 'from_f64', 'to_bool', 'from_bool', 'same', 'dup', 'drop',

@@ -130,10 +130,15 @@ it counts in a header and traps on misuse. Memory enters the IR as a
       steps. No kind of block holds a reference yet, so the recount follows
       no field; the arenas' `recover` is unchanged, and the debug arena gets
       no recount-as-checker yet
-- [ ] **Roots for constants** — Before a program links `paged`, every
+- [x] **Roots for constants** — Before a program links `paged`, every
       constant that holds an IR object must be a root, or the recount frees
-      it ([heap.md](../../../doc/sasha-gil/ir/heap.md#a-caught-throw));
-      today's literals are NaNVM strings, so none does
+      it ([heap.md](../../../doc/sasha-gil/ir/heap.md#a-caught-throw)).
+      H4e, part 1: `rootConstants` wraps each program constant of `any`
+      that may hold a string, so that `init` hands its value to Any's
+      `root_constant`, which roots a long IR string in the Heap's table
+      once and leaves every other value alone; a host proof
+      (`from_fast/link/roots.proof.mjs`) reads such a constant back after
+      a caught throw on the debug paged heap, which traps without the root
 - [x] **H4d, part 1: boxes and tokens** — `alloc` answers a `u(48)`
       token, address and tag; `dup`, `drop`, `free`, `type_of` and the new
       `check` take the box, kind bits and all, and `check` answers the
@@ -159,8 +164,9 @@ it counts in a header and traps on misuse. Memory enters the IR as a
       `repeat` about 9–12× faster and no program slower
       ([benchmark.md, After H4d](../../../doc/sasha-gil/ir/benchmark.md#after-h4d-paged-heap-opt-in))
 - [ ] **H4e: paged by default** — root the program's constants first
-      (a recount frees unrooted IR blocks), then make `paged` the release
-      default and `checkedPaged` the debug default
+      (a recount frees unrooted IR blocks; part 1, done), then make
+      `paged` the release default and `checkedPaged` the debug default
+      (part 2)
       ([long-strings.md, choice 3](../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap))
 
 ### Related
