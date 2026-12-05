@@ -1,13 +1,13 @@
 # Containers in the IR heap
 
-Proposed (2026-12-05). Step 2 of [no-rust.md](./no-rust.md#the-order):
+Decided (2026-12-05): the owner took option A on each of the eight
+choices. Step 2 of [no-rust.md](./no-rust.md#the-order):
 arrays, then objects and `join`, move from NaNVM's Rust heap into the IR
-heap. This note asks for eight choices. Each one names the option it
-recommends. The task list is [heap-containers.md](../../../fjs/ir/todo/heap-containers.md).
+heap. Each choice below names the option the owner took. The task list is [heap-containers.md](../../../fjs/ir/todo/heap-containers.md).
 
 ## Summary
 
-| # | Choice | Recommended | Why |
+| # | Choice | Chosen | Why |
 | --- | --- | --- | --- |
 | 1 | The heap under containers | A: the paged heap, with H4e first | the release arena never frees, so a loop that builds arrays only grows |
 | 2 | How the recount sees an element | A: count every edge, then free from zero | FJS values form no cycle, so no mark stack is needed |
@@ -39,7 +39,7 @@ recommends. The task list is [heap-containers.md](../../../fjs/ir/todo/heap-cont
 
 ## 1. The heap under containers
 
-Recommended: A.
+Chosen: A.
 
 | Option | For | Against |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ NaNVM containers. Both sides of that comparison exist once H4e is in.
 ## 2. How the recount sees an element
 
 The recount must not free a string that only an array holds, and it must
-free an array that only an abandoned frame held. Recommended: A.
+free an array that only an abandoned frame held. Chosen: A.
 
 | Option | How | For | Against |
 | --- | --- | --- | --- |
@@ -66,7 +66,7 @@ without (strings).
 
 ## 3. Which builders go to the IR
 
-Recommended: A.
+Chosen: A.
 
 | Option | For | Against |
 | --- | --- | --- |
@@ -82,7 +82,7 @@ It is then copied as choice 4 says.
 
 Until step 3, an IR array can cross into NaNVM in three ways: as an
 element of a call's arguments, as a value in a closure's frame, or as an
-argument of a native row. Recommended: A.
+argument of a native row. Chosen: A.
 
 | Option | For | Against |
 | --- | --- | --- |
@@ -98,7 +98,7 @@ dispatch on the box's nibble, as String's functions do on `formOf`.
 #4286's prototype found that the checker refuses the plain moves. A slot
 read is a raw `u64` from `load64`. `Any.dup` takes only an existing owner.
 A store of raw bits does not consume the value that `push` owns.
-Recommended: A.
+Chosen: A.
 
 | Option | For | Against |
 | --- | --- | --- |
@@ -108,7 +108,7 @@ Recommended: A.
 ## 6. Capacity and growth
 
 `begin_array(n)` gets `n` from the lowering, and `push_all` adds the length
-of an array that is known only at run time. Recommended: A.
+of an array that is known only at run time. Chosen: A.
 
 | Option | For | Against |
 | --- | --- | --- |
@@ -117,7 +117,7 @@ of an array that is known only at run time. Recommended: A.
 
 ## 7. An array's block
 
-Recommended: A, one block from `begin_array` to the last drop.
+Chosen: A, one block from `begin_array` to the last drop.
 
 | Word | What it holds |
 | --- | --- |
@@ -132,7 +132,7 @@ abandoned builder is dropped the same way.
 
 ## 8. When the default switches
 
-Recommended: A.
+Chosen: A.
 
 | Option | For | Against |
 | --- | --- | --- |

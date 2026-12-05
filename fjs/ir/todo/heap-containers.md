@@ -1,13 +1,13 @@
 # Containers in the IR heap
 
 **Priority:** P1
-**Status:** blocked
+**Status:** wip
 
-The design awaits the owner's choices. Step 2 of [the no-Rust roadmap](../../../doc/sasha-gil/ir/no-rust.md#the-order),
+Step 2 of [the no-Rust roadmap](../../../doc/sasha-gil/ir/no-rust.md#the-order),
 which the owner picked on 2026-12-04. The design and its eight choices are
-in [containers.md](../../../doc/sasha-gil/ir/containers.md). The tasks
-below follow its recommended options. They change if the owner picks
-others.
+in [containers.md](../../../doc/sasha-gil/ir/containers.md). The owner
+took option A on each choice on 2026-12-05, and the tasks below follow
+those options.
 
 ### Tasks
 
