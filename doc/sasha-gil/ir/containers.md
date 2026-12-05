@@ -141,7 +141,7 @@ keeps.
 | --- | --- |
 | the heap's own header | the count, and the tag in debug |
 | `+0` | the length, a `u32`, and the capacity, a `u32` |
-| `+8` | the root-table handle that parks the NaNVM copy after the first crossing, or 0 (choices 4 and 9) |
+| `+8` | one more than the root-table handle that parks the NaNVM copy after the first crossing, or 0 before it (choices 4 and 9) |
 | `+16` | the slots, one 64-bit box each |
 
 **The builder is an owned `any`, threaded** (revised 2026-12-05, the
@@ -209,7 +209,10 @@ hand out the freed handle first. The kept copy therefore goes through the
 root table's `park`, whose admit ids and `recover` already revoke exactly
 NaNVM's abandoned range, nested calls included
 ([h4.md, choice 3](./h4.md#3-root-table)). The word at `+8` holds the park
-handle. A crossing reads it through a new Heap function, `parked(h)`,
+handle plus one, so that 0 means no copy yet: `park` answers
+`(generation << 16) | index`, and the first one on a new heap is 0, a
+valid handle. A crossing that finds a word other than 0 subtracts the one
+and reads the slot through a new Heap function, `parked(h)`,
 which answers the box, or 0 where `recover` revoked the slot; on 0 it
 makes a new copy. `parked` answers raw bits, so the crossing does not use
 them directly: a typed function of the module that defines `any`,
@@ -224,7 +227,8 @@ and `keep_copy` takes the other into the park slot as
 function that stores, so the checker's `store` form widens to take
 `Heap.park` beside `Memory.store64`, with a refusal proof; `park` holds
 the owner from then on, and `unroot` or `recover` gives it up.
-Dropping the array reads `parked(h)` first: where it answers 0, `recover`
+Dropping the array does nothing more where the word at `+8` is 0, as no
+copy was made; otherwise it reads `parked(h)` first: where that answers 0, `recover`
 already revoked the slot and NaNVM freed the copy, so nothing is unrooted
 or dropped; otherwise it unroots the slot and drops the copy. The same
 holds where the recount frees an abandoned array, so no stale handle

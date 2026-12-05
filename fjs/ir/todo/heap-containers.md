@@ -19,7 +19,7 @@ those options.
   builder is the owned `any` of the array's block itself, threaded
   through `push`, which answers a box of a larger block after growth, and
   `seal` answers it as it is (choice 7, revised 2026-12-05). The block
-  holds the length and capacity at `+0`, the park handle of the NaNVM
+  holds the length and capacity at `+0`, the park handle plus one (0: none) of the NaNVM
   copy at `+8`, and 64-bit slots from `+16`. `store_owned`, `load_dup` and
   `release_slots` move, copy and drop an element's owner, as functions
   that the checker's `slot` mark (`store`, `load`, `drop`) names, each
