@@ -47,6 +47,16 @@ export const proof = {
         const spreadCall = assertOk(over({}, 'export const f = (g, a) => g(...a, 2)', on))
         const body = spreadCall.functions.find(([k]) => k === 'cross.body.f' || k === 'f')
         assert(body !== undefined && print({ imports: [], functions: [body], exports: [] }).includes('Containers.begin_array('))
+        // a closure's frame, which Functions.make_function takes, stays NaNVM's, and a lifted rest parameter is built
+        // as the program's other arrays are
+        const lifted = assertOk(over({}, 'export const f = y => (...xs) => [y, xs]', on))
+        /** The text of each function of `lifted` that includes `part`. @type {(part: string) => readonly string[]} */
+        const fnsWith = part => lifted.functions
+            .map(f => print({ imports: [], functions: [f], exports: [] }))
+            .filter(t => t.includes(part))
+        const makers = fnsWith('Functions.make_function(code(')
+        assert(makers.length > 0 && makers.every(t => t.includes('Containers.begin_array(') && !t.includes('array_begin(')))
+        assert(fnsWith('item(#args, R.k)').some(t => t.includes('let R.pushed = any.array_push(')))
         // a module that is no program builds no IR arrays, whatever the flag
         const plain = assertOk(over({ f: signature([['v', any]], any) }, 'export const f = v => [v]', { ...runtime, containers: true }))
         assert(print(plain).includes('Containers.begin_array('))

@@ -164,6 +164,7 @@
  * @import { BindingId, Block, Entry, Exit, Function as FastFunction, Item, Key, Loop, Statement, Step, Value } from '../../js/ast/types.ts'
  * @import { Primitive } from '../../media/datajs/types.ts'
  * @import { ConstantOf, Fn, LoopParamOf, Module, OpName, Param, Signature, Term, Type } from '../types.ts'
+ * @import { ArrayBuilder } from './spread/module.f.js'
  * @import { _Closure, _Context, _Errors, _FirstCast, _Global, _Import, _Lowered, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from './private.ts'
  */
 
@@ -1024,16 +1025,18 @@ const same = (lowerValue, scope, a, b, negated) => {
  * `begin_array` of their count. Nothing between `begin_array` and `seal`
  * traps or leaves, so the builder, which is linear, is never left behind.
  * An item is a value of `any`, or a float or boolean boxed as one. A
- * spread is `spreadArray`'s in a program, and refused elsewhere.
+ * spread is `spreadArray`'s in a program, and refused elsewhere. With
+ * `nanvm`, the array is NaNVM's whatever the module imports, as a frame
+ * that `Functions.make_function` takes must be.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[]) => Result<Term, string>}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[], nanvm?: boolean) => Result<Term, string>}
  */
-const arrayOf = (lowerValue, scope, items) => {
+const arrayOf = (lowerValue, scope, items, nanvm = false) => {
     const no = refuse(scope)
     if (!scope.ir.imports.some(([k]) => k === 'Containers')) { return no('an array is a value that Containers builds, which a module lowered without the runtime does not import') }
     const vs = items.flatMap(item => isSpread(item) ? [] : [item])
     if (vs.length !== items.length) {
-        return linking(scope) ? spreadArray(lowerValue, scope, items, 'an item of an array') : no('a spread in an array literal is not in this slice')
+        return linking(scope) ? spreadArray(lowerValue, scope, items, 'an item of an array', nanvm) : no('a spread in an array literal is not in this slice')
     }
     return settled(lowerValue, scope, vs, (s, xs) => {
         // Each item is a term that does nothing, but a pure one, such as a read
@@ -1045,7 +1048,7 @@ const arrayOf = (lowerValue, scope, items) => {
             return y === null ? no(`an item of an array is a value of any, and item ${i} is ${show(t)}`) : ok(y)
         }))
         if (boxed[0] === 'error') { return boxed }
-        const how = arrayBuilderOf(s.ir.imports)
+        const how = nanvm ? nanvmArrays : arrayBuilderOf(s.ir.imports)
         return ok(how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array'))
     })
 }
@@ -1374,7 +1377,8 @@ const lift = (lowerValue, scope, f) => {
     // of its slots would recursively build the same group.
     if (f.group !== undefined) { return no('a function group as a value is not in this slice') }
     if (f.self !== null) { return no('a function that calls itself is not in this slice') }
-    const frame = arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v))
+    // `make_function` takes a NaNVM array as its frame.
+    const frame = arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v), true)
     if (frame[0] === 'error') { return frame }
     return ok(call('Functions', 'make_function', [codeOf(c.code), frame[1], n(BigInt(f.parameters.length)), constant('Any', 'undefined')]))
 }
@@ -1686,22 +1690,21 @@ const lowerFn = ({ functions, imports, constants, closureOf }, capture) => ([nam
 /**
  * The rest parameter of lifted code: an array of the items of `args` from
  * `p` on, none where it has no more than `p`, labelled `R`, as its loop
- * pushes each.
+ * pushes each onto a builder of `how`, as the module's other arrays are.
  *
- * @type {(args: Term, p: number) => Term}
+ * @type {(how: ArrayBuilder, args: Term, p: number) => Term}
  */
-const restOf = (args, p) => {
+const restOf = (how, args, p) => {
     const length = float(call('Containers', 'length', [args]))
     const from = lit(f64c, p)
     const total = if_(lt(from, length), sub(length, from), lit(f64c, 0))
     return exact(u(31), total, 'R.n', k => loop(
         'R',
-        [['R.b', builder, call('Containers', 'begin_array', [k])], ['R.i', f64, lit(f64c, 0)]],
+        [['R.b', how.type, how.begin(k)], ['R.i', f64, lit(f64c, 0)]],
         if_(
             lt(get('R.i'), float(k)),
-            exact(u(31), add(get('R.i'), from), 'R.k', j => let_('R.pushed', call('Containers', 'push', [get('R.b'), call('Containers', 'item', [args, j])]), next('R', [['R.b', get('R.pushed')], ['R.i', add(get('R.i'), lit(f64c, 1))]]))),
-            // `seal` answers array|object; `begin_array` makes an array alone, so narrow.
-            cast(array, call('Containers', 'seal', [get('R.b')]), 'array', a => a),
+            exact(u(31), add(get('R.i'), from), 'R.k', j => let_('R.pushed', how.put(get('R.b'), call('Containers', 'item', [args, j])), next('R', [['R.b', get('R.pushed')], ['R.i', add(get('R.i'), lit(f64c, 1))]]))),
+            how.seal(get('R.b'), 'array'),
         ),
     ))
 }
@@ -1751,7 +1754,7 @@ const lowerClosure = ({ functions, imports, constants, closureOf }, module) => (
     const depth = locals.length - params.length
     const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf }, f.body, ['return'])
     if (body[0] === 'error') { return body }
-    const inner = f.rest === null ? body[1] : let_(restName, restOf(args, f.parameters.length), body[1])
+    const inner = f.rest === null ? body[1] : let_(restName, restOf(arrayBuilderOf(imports), args, f.parameters.length), body[1])
     return ok([c.code, fn(params, any, items.reduceRight((x, t, k) => let_(names[Number(k)], t, x), inner))])
 }
 
