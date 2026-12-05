@@ -216,6 +216,14 @@ them directly: a typed function of the module that defines `any`,
 `kept_copy(a)`, borrows the IR array, reads `parked`, and answers an
 owned `any` through Any's `dup` hook, and the checker allowlists it as
 h4.md's transfer allowlists `heap.unroot`, with a refusal proof.
+The first crossing stores the copy with a second typed function,
+`keep_copy(a, own c)`: the crossing makes the NaNVM copy, the lifetime
+pass copies its owner once (it is used twice), one owner goes to NaNVM
+and `keep_copy` takes the other into the park slot as
+`Heap.park(release(c))` and writes the handle at `+8`. It is a slot
+function that stores, so the checker's `store` form widens to take
+`Heap.park` beside `Memory.store64`, with a refusal proof; `park` holds
+the owner from then on, and `unroot` or `recover` gives it up.
 Dropping the array reads `parked(h)` first: where it answers 0, `recover`
 already revoked the slot and NaNVM freed the copy, so nothing is unrooted
 or dropped; otherwise it unroots the slot and drops the copy. The same
