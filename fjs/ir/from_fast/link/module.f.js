@@ -5,6 +5,8 @@
  * merges a program with the bodies of L1 that it reaches, `linkAny`, which
  * merges Any's IR module the same way so scalar ops become the program's
  * own functions ([checkpoint 4e](../../../../doc/sasha-gil/ir/runtime-in-ir.md)),
+ * `rootConstants`, which roots each constant that may hold a long IR
+ * string before Any is linked (H4e),
  * `linkString`, which merges String's IR path after Any
  * ([short-strings.md](../../../../doc/sasha-gil/ir/short-strings.md) S3;
  * [long-strings.md](../../../../doc/sasha-gil/ir/long-strings.md) H3d),
@@ -221,6 +223,42 @@ export const linkAny = any => program => {
         }])),
     }
     return ok({ imports, defines, ...m[1], exports: program.exports })
+}
+
+/**
+ * Whether a constant's type may hold a long string of the IR heap: a value
+ * of `any` whose variants include `string`, or are all of them.
+ *
+ * @type {(t: Type) => boolean}
+ */
+const mayHoldString = t => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any' && (t[3] === null || t[3].includes('string'))
+
+/**
+ * A program whose constants that may hold a long IR string each take a
+ * root of the Heap's table as `init` makes them (H4e,
+ * [h4.md, choice 3](../../../../doc/sasha-gil/ir/h4.md#3-root-table)):
+ * the value of each such constant, other than a read of one of Any's own
+ * constants, is bound, handed to `Any.root_constant`,
+ * which roots it where it is a long IR string, and answered. The recount
+ * after a caught throw frees each block that no root holds, and a global
+ * is not one, so a constant that `concat` makes at `init` would otherwise
+ * be freed under it. Runs before {@link linkAny}, which merges
+ * `root_constant` from a withHeap Any; a program that imports no `Any` is
+ * refused.
+ *
+ * @type {(program: Module) => Result<Module, string>}
+ */
+export const rootConstants = program => {
+    if (program.imports.find(([k]) => k === 'Any') === undefined) { return error('the program imports no Any') }
+    /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
+    // A read of one of Any's own constants (`undefined`, `null`, `true`, `false`) holds no string, whatever its type.
+    const constants = (program.constants ?? []).map(([k, c]) => mayHoldString(c.type) && !(c.value[0] === 'constant' && c.value[1] === 'Any')
+        ? /** @type {const} */ ([k, {
+            type: c.type,
+            value: let_(`root.${k}`, c.value, v => let_(`rooted.${k}`, call('Any', 'root_constant', [v]), () => v)),
+        }])
+        : /** @type {const} */ ([k, c]))
+    return ok({ ...program, constants })
 }
 
 /** The name of a String short-path function in a program that links it: `string.length`. @type {(name: string) => string} */

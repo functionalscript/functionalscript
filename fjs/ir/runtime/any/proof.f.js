@@ -143,8 +143,8 @@ export const proof = {
     // The plain stage and the owned stage type every function of the variants that know the IR heap too.
     heapChecked: () => {
         for (const m of [withHeap, checkedWithHeap]) {
-            assertEq(assertOk(checkPlain(m)).functions.map(([k]) => k).join(), names)
-            assertEq(assertOk(check(assertOk(lifetime(m)))).functions.map(([k]) => k).join(), names)
+            assertEq(assertOk(checkPlain(m)).functions.map(([k]) => k).join(), `${names},root_constant`)
+            assertEq(assertOk(check(assertOk(lifetime(m)))).functions.map(([k]) => k).join(), `${names},root_constant`)
         }
     },
     // The hooks send a reference whose kind nibble is 9 to the Heap, with its box, which names its block, and free its block

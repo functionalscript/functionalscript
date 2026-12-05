@@ -12,7 +12,7 @@
 import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { checkPlain } from '../../check/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, own, trap, true_, trunc_sat, u, variant,
+    add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, only, own, trap, true_, trunc_sat, u, variant,
 } from '../../module.f.js'
 import { any, builder, l0, memory, object, ref, string, units } from '../../l0/module.f.js'
 import { checkedWithHeap, module as anyModule, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
@@ -22,7 +22,7 @@ import { module as stringModule } from '../../runtime/string/ir.f.js'
 import { native } from '../../native/module.f.js'
 import { sourceOf } from '../testlib.f.js'
 import {
-    crossImports, errorTable, link, linkAny, linkCrossing, linkHeap, linkString, linkedAnyName, linkedCrossingName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, uses,
+    crossImports, errorTable, link, linkAny, linkCrossing, linkHeap, linkString, linkedAnyName, linkedCrossingName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, rootConstants, uses,
 } from './module.f.js'
 
 /**
@@ -79,6 +79,34 @@ export const proof = {
             functions: [['f', fn([], f64, call('self', 'l1.add', []))], ['l1.add', fn([], f64, lit(f64c, 3))]],
             exports: ['f'],
         })), 'l1.add is already a function or constant of the program')
+    },
+    // Each constant that may hold a long IR string, and is no read of Any's own constant, is rooted as init makes it;
+    // the rest stay as they are, and a program that imports no Any is refused.
+    rootConstants: () => {
+        /** @type {Module} */
+        const program = {
+            imports: [l0[0]],
+            constants: [
+                ['#c0', { type: any, value: call('Any', 'from_f64', [lit(f64c, 1)]) }],
+                ['#c1', { type: only(any, 'string'), value: call('String', 'concat', [constant('self', '#c0'), constant('self', '#c0')]) }],
+                ['#c2', { type: only(any, 'number'), value: call('Any', 'from_f64', [lit(f64c, 2)]) }],
+                ['#c3', { type: any, value: constant('Any', 'undefined') }],
+                ['#c4', { type: f64, value: lit(f64c, 3) }],
+            ],
+            functions: [],
+            exports: [],
+        }
+        const rooted = assertOk(rootConstants(program))
+        /** @type {(k: string, v: Term) => Term} */
+        const wrapped = (k, v) => let_(`root.${k}`, v, x => let_(`rooted.${k}`, call('Any', 'root_constant', [x]), () => x))
+        assertStructurallySame(rooted.constants?.map(([k, c]) => [k, c.value]), [
+            ['#c0', wrapped('#c0', call('Any', 'from_f64', [lit(f64c, 1)]))],
+            ['#c1', wrapped('#c1', call('String', 'concat', [constant('self', '#c0'), constant('self', '#c0')]))],
+            ['#c2', call('Any', 'from_f64', [lit(f64c, 2)])],
+            ['#c3', constant('Any', 'undefined')],
+            ['#c4', lit(f64c, 3)],
+        ])
+        assertEq(assertError(rootConstants({ ...program, imports: [] })), 'the program imports no Any')
     },
     linkAny: () => {
         /** @type {Module} */
