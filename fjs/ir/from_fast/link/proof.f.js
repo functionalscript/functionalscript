@@ -177,6 +177,11 @@ export const proof = {
         const redirected = assertOk(linkAny(holding)({ imports: [...l0, arraysImport], functions: [['f', reads]], exports: ['f'] }))
         assertEq(redirected.imports.map(([k]) => k).includes('Arrays'), false)
         assertStructurallySame(redirected.functions[0][1].body, add(call('self', 'any.array_begin', []), add(call('self', 'any.length', []), call('Containers', 'find', []))))
+        // where Any holds arrays, a name of the program's own that looks like a linked one of Any's is refused
+        assertEq(assertError(linkAny(holding)({ imports: [...l0, arraysImport], functions: [['f', reads], ['any.foo', reads]], exports: ['f'] })),
+            "any.foo is named as Any's linked functions are, which a program may not be where Any holds arrays")
+        assertEq(assertError(linkAny(holding)({ imports: l0, constants: [['any.c', { type: f64, value: lit(f64c, 1) }]], functions: [], exports: [] })),
+            "any.c is named as Any's linked functions are, which a program may not be where Any holds arrays")
         const nanvmReads = fn([], f64, add(call('Containers', 'length', []), call('Containers', 'find', [])))
         const kept = assertOk(linkAny(any)({ imports: l0, functions: [['f', nanvmReads]], exports: ['f'] }))
         assertStructurallySame(kept.functions[0][1].body, nanvmReads.body)

@@ -207,7 +207,9 @@ export const linkedAnyName = name => `any.${name}`
  * still export `kind`. Any exports nothing into the program's export
  * list. A program that already defines a type, that imports no `Any`, that
  * imports `Arrays` where Any holds no arrays, or whose own name collides
- * with a reached linked name, is refused.
+ * with a reached linked name, is refused; so is one whose own function or
+ * constant is named as Any's linked ones are, where Any holds arrays,
+ * since `linkCrossing` takes each such name for Any's own.
  *
  * @type {(any: Module) => (program: Module) => Result<Module, string>}
  */
@@ -219,6 +221,9 @@ export const linkAny = any => program => {
     // A program that builds arrays of the IR heap calls them through `Arrays`, which only an Any that holds them has.
     const holdsArrays = any.exports.includes('array_begin')
     if (!holdsArrays && program.imports.find(([k]) => k === 'Arrays') !== undefined) { return error('the program imports Arrays, and Any holds no arrays') }
+    // `linkCrossing` leaves Any's own functions as they are where Any holds arrays, and knows them by their prefix.
+    const prefixed = holdsArrays ? [...program.functions, ...(program.constants ?? [])].find(([k]) => k.startsWith(linkedAnyName(''))) : undefined
+    if (prefixed !== undefined) { return error(`${prefixed[0]} is named as Any's linked functions are, which a program may not be where Any holds arrays`) }
     const withoutAny = program.imports.filter(([k]) => k !== 'Any' && k !== 'Arrays')
     const refImport = any.imports.find(([k]) => k === 'Ref')
     if (refImport === undefined) { return error('Any imports no Ref') }
