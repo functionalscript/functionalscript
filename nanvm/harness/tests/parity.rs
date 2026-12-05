@@ -12,16 +12,13 @@ mod host {
     use super::common::{member, names, perform_case};
     use nanvm_effects_node::{Native, Scratch};
     use nanvm_harness::fixtures::parity;
-    use nanvm_lib::{
-        naive::Naive,
-        vm::{Object, ToArray, unstable::string_any},
-    };
+    use nanvm_lib::vm::{Object, ToArray, unstable::string_any};
 
     /// Every case answers what it expects. A WebAssembly host has no
     /// directory to give a test.
     #[test]
     fn the_native_host_answers_what_the_cases_expect() {
-        let exports = nanvm_lib::vm::exports(parity::module::<Naive>).unwrap();
+        let exports = nanvm_lib::vm::exports(parity::module).unwrap();
         let cases = names(&exports);
         assert!(!cases.is_empty());
         for case in cases {
