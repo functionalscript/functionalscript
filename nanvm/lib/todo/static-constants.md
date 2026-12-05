@@ -81,7 +81,8 @@ and the same data is a data segment in WebAssembly.
 - **Functions.** A compiled function is generic over its VM, since its
   body calls the VM's operations, and its code is `StaticCode<A>`. A
   `static` cannot name `A`, so it cannot hold a reference to that code.
-  Ways through, none chosen:
+  Ways through, the second chosen
+  ([one Rust form](../../../fjs/compiler/todo/native-rust-only.md)):
   - **An id and a table.** The static holds the function's number in its
     module. The module's code is a table that is generic over the VM,
     which a `static` cannot be and an associated constant can:
@@ -113,10 +114,12 @@ and the same data is a data segment in WebAssembly.
     types and `Sized` bound: the change is to the trait, not only to what
     is generated.
 
-  **To decide:** which of the three. The first keeps a module generic and
-  costs a table read where a function value is made; the second is the
-  least work and ties a compiled module to one VM; the third costs a
-  virtual call at every operation.
+  **Decided:** the second, as the native form writes it. The module's
+  source names its VM `A` and the including module says which VM that is,
+  so a module wanted on another VM is included again, not generated
+  again. The first would have kept a module generic at the cost of a
+  table read where a function value is made; the third costs a virtual
+  call at every operation.
 - **Identity.** A value's identity is its address
   (`IComplex::address`). Two different constants must not share one, which
   zero-sized statics, two empty arrays, may.
