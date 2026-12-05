@@ -34,6 +34,9 @@
  * @module
  *
  * @import { Exp } from '../../edag/types.ts'
+ * @import { RuntimeUses } from '../../edag/rust/types.ts'
+ * @import { Bundle } from '../../compiler/rust/types.ts'
+ * @import { Printed, Uses } from '../../rust/serializer/types.ts'
  * @import { Data, Expectation, Group, SharedNode, Value } from '../types.ts'
  *
  * @example
@@ -42,7 +45,7 @@
  * import { generate } from './module.f.js'
  * import { data } from '../module.f.js'
  *
- * generate(data) // the files of `nanvm/lib/tests/test/gen.corpus/`
+ * generate(data, runtimeGraph) // the files of `nanvm/lib/tests/test/gen.corpus/`
  * ```
  */
 
@@ -58,25 +61,23 @@ import {
 import { snakeCase, stringLiteral } from '../../media/rust/module.f.js'
 import { unwrap } from '../../types/result/module.f.js'
 import { generatedHeader, indent } from '../../media/rust/item/module.f.js'
-import { bindingLine, expExpr as sharedExpExpr, needsRuntime, statementsOf } from '../../edag/rust/module.f.js'
-import { braced } from '../../rust/serializer/module.f.js'
+import { bindingPrinted, needsRuntime, printedExpWith, runtimeUsesOf, scopeWith } from '../../edag/rust/module.f.js'
+import { braced, plainPrinter, usesOf } from '../../rust/serializer/module.f.js'
+import { empty as noLiterals } from '../../types/map/module.f.js'
+import { bothUses } from '../../compiler/rust/module.f.js'
+import { bundleOf } from '../../compiler/rust/runtime/module.f.js'
 import { entry, hasEntry } from '../../types/object/entry/module.f.js'
 
 /** The name a group's `run` binds the runtime value to, {@link groupFile}. */
 const runtimeName = 'rt'
 
-/** @type {(e: Exp) => string} */
-export const nodeExpr = e => unwrap(sharedExpExpr([], runtimeName)(e))
+const scopeOf = scopeWith(plainPrinter)
 
-/**
- * Every case uses the common prepared Result scope. The corpus selects no
- * graph-specific placement policy: preparation supplies its declarations and
- * expression regions, and `scope` provides the failure-propagation boundary
- * whose result `check` consumes.
- *
- * @type {(shared: readonly (readonly[Exp, string])[]) => (e: Exp) => string}
- */
-const caseText = shared => e => `scope(|| ${braced(unwrap(statementsOf(shared, runtimeName)(e)))})`
+/** An expression with the names it spells. @type {(e: Exp) => Printed<string>} */
+const printedNode = e => unwrap(printedExpWith(plainPrinter)([], runtimeName)(e))
+
+/** @type {(e: Exp) => string} */
+export const nodeExpr = e => printedNode(e)[0]
 
 /**
  * Where this printer's output goes, relative to the repository root: a
@@ -196,10 +197,12 @@ const emit = reason => statement => statement.split('\n').map((line, i) =>
  */
 const nameLiteral = name => unwrap(stringLiteral(name))
 
-/** @type {(expected: Expectation) => (name: string) => (result: string) => string} */
-const assertion = expected => name => result => isThrows(expected)
-    ? `check_throws::<A>(${nameLiteral(name)}, ${result});`
-    : `check::<A>(${nameLiteral(name)}, ${result}, ${nodeExpr(valueExp(expected))});`
+/** A case's assertion with the names its expected value spells. @type {(expected: Expectation) => (name: string) => (result: string) => Printed<string>} */
+const assertion = expected => name => result => {
+    if (isThrows(expected)) { return [`check_throws::<A>(${nameLiteral(name)}, ${result});`, []] }
+    const [value, uses] = printedNode(valueExp(expected))
+    return [`check::<A>(${nameLiteral(name)}, ${result}, ${value});`, uses]
+}
 
 /**
  * `true` when `e` reaches `n` — the arrays are the graph, so this is the
@@ -233,41 +236,71 @@ const header = [
     '',
 ]
 
+/** @type {Uses} */
+const noUses = { vm: [], unstable: [] }
+
 /**
  * One group's file: its cases as the statements of one function, `run`,
- * named by the module the file is rather than by itself. Everything a
- * statement names comes from the harness's glob, so no file lists what it
- * happens to use and none warns of what it does not. Where a case or a
- * shared value reaches the runtime — a member call, a static read — `run`
- * binds the runtime value first, `rt`, as a compiled module receives it;
- * a group that reaches none binds nothing, since an unused binding is a
- * warning.
+ * named by the module the file is rather than by itself. The harness's
+ * glob supplies the assertions and what an expected value names; the
+ * `use` lines are the names the file's scopes spell.
  *
- * @type {(shared: readonly SharedNode[]) => (g: Group) => string}
+ * A file is one program, as a compiled module is. Where a case or a
+ * shared value reaches the runtime — a member call, a static read — `run`
+ * builds the runtime value first, `rt`, pruned to what the group's cases
+ * use together (`bundle`); a group that reaches none builds nothing. The
+ * runtime and the cases share one set of literal statics: each case reads
+ * those declared before it and declares only its own, at the level of
+ * `run`, ahead of its statement. A case commented out declares nothing a
+ * later case reads.
+ *
+ * @type {(shared: readonly SharedNode[], bundle: (uses: RuntimeUses) => Bundle) => (g: Group) => string}
  */
-const groupFile = shared => g => {
+const groupFile = (shared, bundle) => g => {
     const used = usedShared(shared)(g)
     /** @type {(s: SharedNode) => readonly[Exp, string]} */
     const binding = ([k, node]) => [node, `${snakeCase(k)}.clone()`]
-    const reaches = [...used.map(([, node]) => node), ...casesOf(g).flatMap(c => orders(g)(c).map(([, args]) => caseExp(shared)(g)(args)))].some(needsRuntime)
+    const bindings = used.map(binding)
+    const cases = casesOf(g).flatMap(c => orders(g)(c).map(([name, args]) => /** @type {const} */ ([c, name, caseExp(shared)(g)(args)])))
+    /** @type {readonly Exp[]} */
+    const roots = [...used.map(([, node]) => node), ...cases.map(([, , e]) => e)]
+    const runtime = roots.some(needsRuntime) ? bundle(runtimeUsesOf(roots)) : undefined
+    // An initializer is printed against the bindings established before
+    // it, so a `ref` to an earlier shared value clones that binding
+    // rather than constructing a second object. Printed without them the
+    // Rust heap graph would not be the graph the nodes describe.
+    const lets = used.map(([k, node], i) => unwrap(bindingPrinted(bindings.slice(0, i), snakeCase(k), runtimeName)(node)))
+    let known = runtime?.scope.literals ?? noLiterals
+    let uses = bothUses(runtime?.scope.uses ?? noUses, usesOf(lets.flatMap(([, names]) => names)))
+    /** @type {readonly string[]} */
+    let statements = []
+    for (const [c, name, e] of cases) {
+        const scope = unwrap(scopeOf(e, undefined, runtimeName, false, bindings, known))
+        const [check, expected] = assertion(c.expected)(name)(`scope(|| ${braced(scope.lines)})`)
+        statements = [...statements, ...emit(c.rust)([...scope.statics, check].join('\n'))]
+        if (c.rust === undefined) {
+            known = scope.literals
+            uses = bothUses(bothUses(uses, scope.uses), usesOf(expected))
+        }
+    }
     return [
         ...header,
         'use crate::harness::*;',
+        ...plainPrinter.imports(uses),
         '',
         // Identical prepared arms still evaluate their condition; preserve that
         // program rather than adding a corpus-specific simplification pass.
         '#[allow(clippy::if_same_then_else)]',
         'pub fn run<A: IStaticFunction>() {',
-        ...(reaches ? [`${indent}let ${runtimeName}: Any<A> = runtime::<A>().unwrap();`] : []),
-        // An initializer is printed against the bindings established before
-        // it, so a `ref` to an earlier shared value clones that binding
-        // rather than constructing a second object. Printed without them the
-        // Rust heap graph would not be the graph the nodes describe.
-        ...used.flatMap(([k, node], i) => unwrap(bindingLine(used.slice(0, i).map(binding), snakeCase(k), runtimeName)(node))
-            .split('\n').map(line => `${indent}${line}`)),
-        ...casesOf(g).flatMap(c => orders(g)(c).flatMap(([name, args]) =>
-            emit(c.rust)(assertion(c.expected)(name)(
-                caseText(used.map(binding))(caseExp(shared)(g)(args)))))),
+        ...(runtime === undefined ? [] : [
+            ...runtime.supplied.map(([, local, initializer]) => `${indent}let ${local}: Any<A> = ${initializer};`),
+            ...runtime.scope.statics,
+            `${indent}let ${runtimeName}: Any<A> = scope(|| {`,
+            ...runtime.scope.lines.map(line => `${indent}${line}`),
+            `${indent}}).unwrap();`,
+        ]),
+        ...lets.flatMap(([text]) => text.split('\n').map(line => `${indent}${line}`)),
+        ...statements,
         '}',
         '',
     ].join('\n')
@@ -298,14 +331,17 @@ const modFile = data => {
 
 /**
  * Every file of the corpus's Rust, named relative to {@link directory}:
- * `mod.rs`, then one `.rs` per group, named by its function name.
+ * `mod.rs`, then one `.rs` per group, named by its function name, each
+ * carrying what its cases use of the runtime module `runtime`.
  *
- * @type {(data: Data) => readonly (readonly[string, string])[]}
+ * @type {(data: Data, runtime: Exp) => readonly (readonly[string, string])[]}
  */
-export const generate = data => {
+export const generate = (data, runtime) => {
     const shared = sharedExp(data.shared)
+    const pruned = bundleOf(plainPrinter)(runtime, true)
+    const file = groupFile(shared, uses => unwrap(pruned(uses)))
     return [
         ['mod.rs', modFile(data)],
-        ...data.groups.map(g => /** @type {const} */ ([`${fnName(g)}.rs`, groupFile(shared)(g)])),
+        ...data.groups.map(g => /** @type {const} */ ([`${fnName(g)}.rs`, file(g)])),
     ]
 }

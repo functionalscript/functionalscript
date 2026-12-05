@@ -303,6 +303,25 @@ const generateWith = printer => {
 }
 
 /**
+ * The runtime of the module `runtime`, {@link pruned} to `uses` and printed
+ * for the function that carries it: what a compiled module puts ahead of
+ * its own scope ({@link bundledWith}), and a file of several scopes ahead
+ * of them all (`fjs/nanvm/rust`).
+ *
+ * @type {(printer: Printer) => (runtime: Exp, stockArrays?: boolean) => (uses: RuntimeUses, native?: boolean) => Result<Bundle, readonly unknown[]>}
+ */
+export const bundleOf = printer => {
+    const bundle = bundleWith(printer)
+    return (runtime, stockArrays = false) => {
+        const whole = table(runtime, stockArrays)
+        return (uses, native = false) => okThen((/** @type {_Table} */ sections) => {
+            const { builtIns, value, supplied } = pruned(uses)(sections)
+            return bundle(textOf(builtIns), native, supplied)(value)
+        })(whole)
+    }
+}
+
+/**
  * A compiled module that carries its runtime: the module `root` as Rust,
  * `pub fn module`, with the runtime of the module `runtime` built in the
  * same function, {@link pruned} to what `root` uses, and the two sharing
@@ -315,14 +334,11 @@ const generateWith = printer => {
  */
 export const bundledWith = printer => {
     const generate = generateModule(printer)
-    const bundle = bundleWith(printer)
+    const bundle = bundleOf(printer)
     return (runtime, stockArrays = false) => {
-        const whole = table(runtime, stockArrays)
+        const carried = bundle(runtime, stockArrays)
         return (root, native = false) => needsRuntime(root)
-            ? okThen((/** @type {_Table} */ sections) => {
-                const { builtIns, value, supplied } = pruned(runtimeUses(root))(sections)
-                return okThen((/** @type {Bundle} */ b) => generate(root, native, b))(bundle(textOf(builtIns), native, supplied)(value))
-            })(whole)
+            ? okThen((/** @type {Bundle} */ b) => generate(root, native, b))(carried(runtimeUses(root), native))
             : generate(root, native)
     }
 }

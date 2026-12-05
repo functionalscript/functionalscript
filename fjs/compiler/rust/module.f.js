@@ -31,7 +31,7 @@
  *
  * @import { Exp, ExpOp } from '../../edag/types.ts'
  * @import { Scope } from '../../edag/rust/types.ts'
- * @import { Literals, Printer } from '../../rust/serializer/types.ts'
+ * @import { Literals, Printer, Uses } from '../../rust/serializer/types.ts'
  * @import { Bundle, FunctionItem, SuppliedValue } from './types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { Marked } from '../../text/marked/types.ts'
@@ -101,6 +101,9 @@ export const bundleWith = printer => {
 /** The names of both, each once, in order. @type {(a: readonly string[], b: readonly string[]) => readonly string[]} */
 const names = (a, b) => setValues(fromValues([...a, ...b])).toSorted()
 
+/** What both scopes import, each name once, in order. @type {(a: Uses, b: Uses) => Uses} */
+export const bothUses = (a, b) => ({ vm: names(a.vm, b.vm), unstable: names(a.unstable, b.unstable) })
+
 /** No runtime in the function: nothing ahead of the module's scope. @type {Bundle} */
 const noBundle = { scope: { statics: [], lines: [], uses: { vm: [], unstable: [] }, literals: noLiterals }, bound: 'IVm', supplied: [] }
 
@@ -164,7 +167,7 @@ export const itemWith = printer => {
                         ...lines,
                         '}',
                     ],
-                    uses: { vm: names(uses.vm, ahead.scope.uses.vm), unstable: names(uses.unstable, ahead.scope.uses.unstable) },
+                    uses: bothUses(uses, ahead.scope.uses),
                 },
                 bound,
             }

@@ -1,28 +1,17 @@
 //! Hand-written support for the generated operator tests.
 //!
-//! A file of `gen.corpus/` contains one statement per case and nothing
-//! else. A string or bigint literal of a case is a static its scope
-//! declares, as in a compiled module; the functions an expected value's
-//! literal becomes, and `===`/`!==` as operator results, are
-//! `nanvm_lib::vm::unstable`'s; every assertion, and the one value constructor no literal spells,
-//! lives here, so the printer in `fjs/nanvm/rust/module.f.js` only has to
-//! name them. Re-exports at the top are what a generated file's
-//! `use crate::harness::*;` pulls in, a glob so that no file lists what it
-//! happens to use.
+//! A file of `gen.corpus/` is one program: where its cases reach the
+//! runtime it builds its own, pruned to what they use, and one set of
+//! literal statics serves the runtime and every case, as in a compiled
+//! module. An expected value is built apart from the program, its strings
+//! and bigints as copies. A file imports the `nanvm_lib` names it spells;
+//! every assertion, and the one value constructor no literal spells, lives
+//! here, so the printer in `fjs/nanvm/rust/module.f.js` only has to name
+//! them. The re-exports at the top are what a generated file's
+//! `use crate::harness::*;` pulls in beside them: the names the file's
+//! own frame spells, whichever cases it holds.
 
-pub use nanvm_lib::vm::{
-    Any, Array, Constructor, IStaticFunction, IVm, Nullish, Object, ToAny, ToArray, ToObject,
-    unstable::{
-        bigint_any, bigint_any_words, f64_any, strict_eq, strict_ne, string_any, string_any_utf16,
-        string_key,
-    },
-};
-
-/// The whole runtime, compiled beside the corpus: its cases are fragments
-/// run on one runtime value, and the library ships none.
-#[path = "gen.runtime.rs"]
-mod compiled;
-pub use compiled::runtime;
+pub use nanvm_lib::vm::{Any, IStaticFunction, IVm, Nullish, ToAny, ToArray};
 
 use nanvm_lib::{common::sized_index::SizedIndex, vm::Unpacked};
 

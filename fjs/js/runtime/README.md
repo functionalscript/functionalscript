@@ -452,9 +452,10 @@ the core may not use what it defines. A body reaches a native through an
 intrinsic, `slice`, whose call step asks no runtime, `end_call_native`,
 and another body by reading it as a value. `nanvm-lib` ships no compiled
 runtime: `gen.runtime.rs` is the whole one, under the crate's `tests/`,
-read by the operator corpus and, through a `#[path]` under `#[cfg(test)]`,
-by the crate's own tests, which is why it says `use nanvm_lib::…` and the
-crate declares `extern crate self as nanvm_lib` for them.
+read through a `#[path]` under `#[cfg(test)]` by the crate's own tests,
+which is why it says `use nanvm_lib::…` and the crate declares
+`extern crate self as nanvm_lib` for them. A file of the operator corpus
+carries its own runtime, pruned, as a compiled module does.
 
 The same generator writes `nanvm/fjsrs/tests/generated/gen.runtime.native.rs`
 for the tests of `fjsrs`. Its `runtime()` uses the application’s concrete VM alias. Eligible
