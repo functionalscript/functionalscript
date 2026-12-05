@@ -11,8 +11,8 @@ It is independent of steps 2 and 3, and small.
 A program builds each string literal at start-up through NaNVM's
 `String.make_string` ([l0/module.f.js](../l0/module.f.js), `literal` on
 `any`), so every literal is a NaNVM string. Each use then counts a NaNVM
-reference through `dup_ref` and `drop_ref`. In the Collatz demo that
-accounts for 17 `make_string` calls at start-up and 56 counts.
+reference through `dup_ref` and `drop_ref`. In the Collatz demo these
+are most of the calls that still reach Rust.
 
 ### Proposal
 
@@ -27,9 +27,11 @@ accounts for 17 `make_string` calls at start-up and 56 counts.
 
 ### Tasks
 
-- [ ] Choose the `s` bit's place and its rule in Any's `dup`, `drop` and
-  `same`, and in the debug heap's `check` (a static box names no heap
-  block). Write the choice into runtime-in-ir.md.
+- [ ] Choose the `s` bit's place and its rule in Any's `isRef`, `kind`,
+  `dup`, `drop` and `same`, and in the debug heap's `check` (a static box
+  names no heap block). Today `isRef`'s mask leaves the `s` bit out, so
+  `kind` would read a static box as a scalar. Write the choice into
+  runtime-in-ir.md.
 - [ ] Emit short literals as constant boxes.
 - [ ] Emit long literals as static blocks, and prove `concat`,
   `substring`, `unit` and the crossing on them.

@@ -9,14 +9,15 @@ steps 2 to 5.
 
 ### Problem
 
-Every bigint is a NaNVM object. Thirteen of the eighteen
-`fjs:l1-native` rows are bigint rows ([native/module.f.js](../native/module.f.js)):
+Every bigint is a NaNVM object, and these `fjs:l1-native` rows
+([native/module.f.js](../native/module.f.js)) are NaNVM's:
 `bigintEquals`, `bigintLess`, `bigintAdd`, `bigintSubtract`,
 `bigintMultiply`, `bigintDivide`, `bigintRemainder`, `bigintShiftRight`,
 `bigintAnd`, `bigintNegate`, `bigintToNumber`, `stringToBigInt` (which
 also makes each bigint literal) and `bigintToString`. BigInt's `length`
-in `fjs:l0` is NaNVM's too. The `bigSum` benchmark runs about 247 times
-slower than JavaScript.
+in `fjs:l0` is NaNVM's too. The `bigSum` benchmark is many times slower
+than JavaScript ([no-rust.md](../../../doc/sasha-gil/ir/no-rust.md#the-order)
+has the figure measured on 2026-12-04).
 
 ### Tasks
 
@@ -30,6 +31,9 @@ slower than JavaScript.
   to limbs on overflow.
 - [ ] Long bigints: add, subtract, multiply, then divide and remainder,
   then shift and `and`.
+- [ ] Comparisons and length: `bigintEquals`, `bigintLess` (whose operands
+  may be of mixed kinds, as L1 calls it) and BigInt's `length` in
+  `fjs:l0`.
 - [ ] Conversions: `bigintToNumber`, `stringToBigInt` and
   `bigintToString`. `stringToBigInt` and `bigintToString` share their
   digit loops with the [number rows](./number-rows-in-ir.md), whichever
