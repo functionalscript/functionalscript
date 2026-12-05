@@ -32,9 +32,9 @@ per case, with the should-panic cases carrying their attribute on the
 concrete function, and for a second VM a second inclusion of each file
 under it.
 
-Open, for the owner: whether the corpus keeps a way to run on a second VM
-at all. The Rust writer has had one form since the generic one was
-removed, and nothing needs a second inclusion today.
+Decided by the owner: the corpus keeps no way to run on a second VM. It
+is included under `Naive` alone, and the project may settle on one VM
+altogether; a second inclusion is added when a second VM needs it.
 
 ### Proposal
 
