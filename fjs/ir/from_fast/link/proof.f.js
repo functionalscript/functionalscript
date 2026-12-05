@@ -16,6 +16,7 @@ import {
 } from '../../module.f.js'
 import { any, builder, l0, memory, object, ref, string, units } from '../../l0/module.f.js'
 import { checkedWithHeap, module as anyModule, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
+import { iface as arraysIface } from '../../runtime/containers/module.f.js'
 import { counted as countedHeap, iface as heapIface, module as releaseHeap } from '../../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 import { module as stringModule } from '../../runtime/string/ir.f.js'
@@ -49,6 +50,8 @@ export const proof = {
     uses: () => assertEq(uses(everyKind(k => k)).join(), 'add,add,#c0'),
     link: () => {
         assertEq(assertError(link({ imports: l0, functions: [], exports: [] })({ imports: l0.slice(0, 1), functions: [], exports: [] })), 'L1 imports Any String BigInt Containers Functions, and the program Any')
+        // a program's own `Arrays` is no import of L1's
+        assertEq(assertOk(link({ imports: l0, functions: [], exports: [] })({ imports: [...l0, ['Arrays', arraysIface]], functions: [], exports: [] })).imports.length, l0.length + 1)
         /** @type {Module} */
         const l1 = {
             imports: [],
@@ -109,6 +112,12 @@ export const proof = {
         assertEq(assertError(rootConstants({ ...program, imports: [] })), 'the program imports no Any')
         // a program with no constants gets none
         assertStructurallySame(assertOk(rootConstants({ imports: program.imports, functions: [], exports: [] })).constants, [])
+        // an array constant takes a root only where the program builds its arrays in the IR heap
+        const arrayConstant = /** @type {const} */ (['#a', { type: only(any, 'array'), value: get('a') }])
+        const arrays = { imports: program.imports, constants: [arrayConstant], functions: [], exports: [] }
+        assertStructurallySame(assertOk(rootConstants(arrays)).constants?.map(([, c]) => c.value), [get('a')])
+        assertStructurallySame(assertOk(rootConstants({ ...arrays, imports: [...program.imports, ['Arrays', arraysIface]] })).constants?.map(([, c]) => c.value),
+            [wrapped('#a', get('a'))])
     },
     linkAny: () => {
         /** @type {Module} */
@@ -155,6 +164,22 @@ export const proof = {
         assertEq(assertError(linkAny({ ...any, imports: [] })({
             imports: l0, functions: [], exports: [],
         })), 'Any imports no Ref')
+        // only an Any that holds arrays takes a program that builds them, whose Arrays and Containers' reads of an
+        // array it answers; an Any that holds none leaves Containers' calls as they are
+        const arraysImport = /** @type {const} */ (['Arrays', arraysIface])
+        assertEq(assertError(linkAny(any)({ imports: [...l0, arraysImport], functions: [], exports: [] })), 'the program imports Arrays, and Any holds no arrays')
+        const holding = {
+            ...any,
+            functions: [...any.functions, ...['array_begin', 'length', 'item', 'push_all'].map(k => /** @type {const} */ ([k, fn([], f64, lit(f64c, 3))]))],
+            exports: [...any.exports, 'array_begin', 'length', 'item', 'push_all'],
+        }
+        const reads = fn([], f64, add(call('Arrays', 'array_begin', []), add(call('Containers', 'length', []), call('Containers', 'find', []))))
+        const redirected = assertOk(linkAny(holding)({ imports: [...l0, arraysImport], functions: [['f', reads]], exports: ['f'] }))
+        assertEq(redirected.imports.map(([k]) => k).includes('Arrays'), false)
+        assertStructurallySame(redirected.functions[0][1].body, add(call('self', 'any.array_begin', []), add(call('self', 'any.length', []), call('Containers', 'find', []))))
+        const nanvmReads = fn([], f64, add(call('Containers', 'length', []), call('Containers', 'find', [])))
+        const kept = assertOk(linkAny(any)({ imports: l0, functions: [['f', nanvmReads]], exports: ['f'] }))
+        assertStructurallySame(kept.functions[0][1].body, nanvmReads.body)
         // A type with no hooks covers the undefined branches of kind/dup/drop.
         assertOk(linkAny({
             ...any,

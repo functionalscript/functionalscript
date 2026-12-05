@@ -13,10 +13,10 @@ import { functions, wat } from '../../../media/wasm/wat/module.f.js'
 import { check, checkPlain } from '../../check/module.f.js'
 import { l0, string } from '../../l0/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
-import { definedBy, fn, lit } from '../../module.f.js'
+import { call, definedBy, fn, let_, lit, make, u, unit } from '../../module.f.js'
 import { print } from '../../print/module.f.js'
 import { emit } from '../../wasm/module.f.js'
-import { checked, checkedWithHeap, iface, module, withHeap } from './module.f.js'
+import { checked, checkedWithHeap, heapModules, iface, irRefOf, module, withHeap } from './module.f.js'
 
 /** @type {(m: import('../../types.ts').Module) => string} */
 const emittedWat = m => wat(emit(assertOk(check(assertOk(lifetime(m))))))
@@ -38,6 +38,29 @@ const names = 'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,keep,t
 const failing = m => assertOk(checkPlain(m)).functions.flatMap(([k, { fails }]) => fails ? [k] : []).join()
 
 export const proof = {
+    // A variant whose IR heap holds more than strings: its nibbles tested by one mask where they agree on their other
+    // bits, or one by one; its blocks' last drop gives up what they hold; identity by bits; its own functions, of the
+    // box check that it takes; and both stages type it, release and debug.
+    heapHolds: () => {
+        assertEq(print({ imports: [], functions: [['f', fn([['b', u(64)]], u(64), b => irRefOf([[9n, 4n], [11n, 6n]])(b))]], exports: [] }).includes('eq(and(b, 3659174697238528), 2533274790395904)'), true)
+        assertEq(print({ imports: [], functions: [['f', fn([['b', u(64)]], u(64), b => irRefOf([[9n, 4n], [10n, 5n], [12n, 7n]])(b))]], exports: [] }).split('eq(and(b, 4222124650659840)').length, 4)
+        const { plain, checked: debug } = heapModules({
+            pairs: [[9n, 4n], [11n, 6n]],
+            released: (_, p) => call('self', 'gone', [p]),
+            same: true,
+            imports: [],
+            functions: block => [['gone', fn([['p', u(64)]], unit, p => let_('checked', block(p), () => make([])))]],
+            exports: ['gone'],
+        })
+        for (const m of [plain, debug]) {
+            const owned = assertOk(lifetime(m))
+            assertOk(check(owned))
+            const text = print(owned)
+            assert(text.includes('let released = gone('))
+            assert(text.includes('eq(x, y)'))
+            assertEq(m.exports.at(-1), 'gone')
+        }
+    },
     // The module defines Any with number among the copy variants, and imports only Ref.
     shape: () => {
         assertEq(module.imports.map(([k]) => k).join(), 'Ref')
