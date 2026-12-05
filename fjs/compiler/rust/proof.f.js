@@ -9,7 +9,7 @@ import { assert, assertEq, assertError, assertOk, assertNotNullish as assertDefi
 import { analysis } from '../../edag/analysis/module.f.js'
 import { memo } from '../../edag/host/memo/module.f.js'
 import { toEdag } from '../../edag/host/module.f.js'
-import { bundleWith, generate, itemTagged, itemWith, names, toRust, toRustMarked } from './module.f.js'
+import { bundleWith, bothUses, generate, itemTagged, itemWith, toRust, toRustMarked } from './module.f.js'
 import { plainPrinter } from '../../rust/serializer/module.f.js'
 import { toText, untagged } from '../../text/marked/module.f.js'
 import { unmarkedWords, wordsOf } from '../../edag/rust/unmarked/module.f.js'
@@ -70,8 +70,8 @@ export const proof = {
         assertEq(unwrap(itemTagged('module', undefined, 'runtime')(1)).scope.lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module<A: IVm>() -> Result<Any<A>, Any<A>> {\n    Ok(f64_any(0x3ff0000000000000))\n}")
         assertEq(assertError(itemTagged('module', undefined, 'runtime')(['Object.is']))[0], 'no runtime for a module that reads a built-in: bundle one')
     },
-    names: () => {
-        assertStructurallySame(names(['b', 'a'], ['c', 'a']), ['a', 'b', 'c'])
+    bothUses: () => {
+        assertStructurallySame(bothUses({ vm: ['b', 'a'], unstable: ['x'] }, { vm: ['c', 'a'], unstable: [] }), { vm: ['a', 'b', 'c'], unstable: ['x'] })
     },
     /**
      * A module that carries its runtime: the runtime value is built first,
