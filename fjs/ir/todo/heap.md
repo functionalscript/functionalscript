@@ -153,8 +153,14 @@ it counts in a header and traps on misuse. Memory enters the IR as a
       arena's. The crossing copy reads through the linked `heap.check`,
       which `linkHeap` now always keeps. No pipeline links it yet: the
       debug default moves with part 3, after constants are rooted
-- [ ] **H4d, part 3: measure** — size classes against the arena on the
-      benchmark, and pick the release default
+- [x] **H4d, part 3: measure** — `lower`'s runtime takes `paged: true`
+      to link `paged` (release) or `checkedPaged` (debug) in place of
+      the arenas; the benchmark runner takes `paged`. Paged makes
+      `repeat` about 9–12× faster and no program slower
+      ([benchmark.md, After H4d](../../../doc/sasha-gil/ir/benchmark.md#after-h4d-paged-heap-opt-in))
+- [ ] **H4e: paged by default** — root the program's constants first
+      (a recount frees unrooted IR blocks), then make `paged` the release
+      default and `checkedPaged` the debug default
       ([long-strings.md, choice 3](../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap))
 
 ### Related
