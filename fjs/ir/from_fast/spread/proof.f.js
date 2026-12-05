@@ -18,6 +18,26 @@ const length = x => float(call('Containers', 'length', [x]))
 /** The count of an item `a` that stands alone and a spread `s`, and the builder that `module.begin` begins. @type {(begin: string, k: (b: Term) => Term, module?: string) => Term} */
 const counted = (begin, k, module = 'Containers') => exact(u(31), add(lit(f64c, 1), length(get('s'))), 'S.n', n => k(call(module, begin, [n])))
 
+/**
+ * The object of a named value `a` and a spread `s`, built by the builder
+ * `module` of the type `type`, with `begin`, `put` and its narrowing `seal`.
+ *
+ * @type {(module: string, type: import('../../types.ts').Type, begin: string, put: string, seal: (b: Term) => Term) => Term}
+ */
+const want = (module, type, begin, put, seal) => counted(begin, b =>
+    let_('S.b0', call(module, put, [b, lit(string, 'x'), get('a')]),
+        let_('S.b1', loop(
+            'S.1',
+            [['S.1.b', type, get('S.b0')], ['S.1.i', f64, lit(f64c, 0)]],
+            if_(
+                lt(get('S.1.i'), length(get('s'))),
+                exact(u(31), get('S.1.i'), 'S.1.k', k => let_('S.1.pushed',
+                    call(module, put, [get('S.1.b'), call('Containers', 'key', [get('s'), k]), call('Containers', 'item', [get('s'), k])]),
+                    next('S.1', [['S.1.b', get('S.1.pushed')], ['S.1.i', add(get('S.1.i'), lit(f64c, 1))]]))),
+                get('S.1.b'),
+            ),
+        ), seal(get('S.b1')))), module)
+
 export const proof = {
     // An item by `push`, a spread by one `push_all`, sealed as an array.
     array: () => assertStructurallySame(arrayBuilt(arrayBuilderOf([]), 'S', [[false, get('a')], [true, get('s')]]), counted('begin_array', b =>
@@ -37,22 +57,8 @@ export const proof = {
         assertStructurallySame(arrayBuilderOf([['Arrays', arraysIface]]).sealIn(get('b'), 'm', m => m),
             let_('m', call('Arrays', 'array_seal', [get('b')]), get('m')))
     },
-    /** The object of a named value `a` and a spread `s`, of the builder `module` of a type `type`, `begin`, `put` and its narrowing `seal`. */
+    // The object of a named value `a` and a spread `s`, of either builder.
     object: () => {
-        /** @type {(module: string, type: import('../../types.ts').Type, begin: string, put: string, seal: (b: Term) => Term) => Term} */
-        const want = (module, type, begin, put, seal) => counted(begin, b =>
-            let_('S.b0', call(module, put, [b, lit(string, 'x'), get('a')]),
-                let_('S.b1', loop(
-                    'S.1',
-                    [['S.1.b', type, get('S.b0')], ['S.1.i', f64, lit(f64c, 0)]],
-                    if_(
-                        lt(get('S.1.i'), length(get('s'))),
-                        exact(u(31), get('S.1.i'), 'S.1.k', k => let_('S.1.pushed',
-                            call(module, put, [get('S.1.b'), call('Containers', 'key', [get('s'), k]), call('Containers', 'item', [get('s'), k])]),
-                            next('S.1', [['S.1.b', get('S.1.pushed')], ['S.1.i', add(get('S.1.i'), lit(f64c, 1))]]))),
-                        get('S.1.b'),
-                    ),
-                ), seal(get('S.b1')))), module)
         const parts = /** @type {const} */ ([[false, get('a')], [true, get('s')]])
         // A named value as its property, a spread object key by key, sealed as an object.
         assertStructurallySame(objectBuilt(objectBuilderOf([]), 'S', parts, ['x', '']),
