@@ -14,8 +14,8 @@ import { rustMarkedPath } from './page/module.f.js'
 import { rust } from '../../ci/config/module.f.js'
 import { nameOf } from '../../types/object/name/module.f.js'
 
-/** @type {(samples: Dir) => Dir} */
-const at = samples => ({ 'fjs': { 'nanvm': { 'demos': samples } } })
+/** The samples, and the runtime each compiled sample carries what it uses of. @type {(samples: Dir) => Dir} */
+const at = samples => ({ 'fjs': { 'nanvm': { 'demos': samples }, 'js': { 'runtime': { 'module.f.js': [utf8('export const statics = {}; export const runtime = {};')] } } } })
 
 /** Two samples, and a directory that is not one. @type {Dir} */
 const root = at({

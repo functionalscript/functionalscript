@@ -35,7 +35,7 @@ import { _transpileDefault, interpret, noRuntime as transpilerNoRuntime, runtime
 import { ownBodies } from '../edag/value/function/module.f.js'
 import { errorLocation } from './parser/module.f.js'
 import { _origin, resolve, resolveOver } from './edag/module.f.js'
-import { toRust, toRustMarked } from './rust/module.f.js'
+import { toRustMarkedOver, toRustOver } from './rust/runtime/module.f.js'
 import { _numberSerialize, tryJsonMarked, tryMarked } from '../media/datajs/serializer/module.f.js'
 import { tryMarked as fjsMarked, tryModuleLocated, tryModuleMarked, tryModuleStringify, tryModuleStringifyLocated, tryStringify as fjsStringify, unlocated } from './serializer/module.f.js'
 import { arrayWrap, boolSerialize, colon, nullSerialize, objectWrap, stringSerialize } from '../media/json/serializer/module.f.js'
@@ -200,32 +200,39 @@ const dataText = write => load => path => mapStep(_transpileDefault(load)(path),
  * for a caller whose subject is the writer or the VM that runs what it
  * writes, where a module computed ahead would leave nothing to look at.
  *
+ * A `.rs` output carries the runtime whose graph is `runtime`, pruned to
+ * what the module uses ([`./rust/runtime`](./rust/runtime/module.f.js));
+ * with none it is the module alone, reading the runtime it is given.
+ *
  * @template T
- * @param {(root: Exp, native: boolean) => Result<T, string>} rust
+ * @param {(runtime: Exp | undefined) => (root: Exp, native: boolean) => Result<T, string>} rust
  * @param {(load: RuntimeLoad, graph: boolean) => _OutputWriter<T>} js
  * @param {(write: _OutputWriter<Marked>) => _OutputWriter<T>} fromMarked
- * @returns {(load: RuntimeLoad, graph?: boolean) => (outputFileName: string) => _OutputWriter<T> | null}
+ * @returns {(load: RuntimeLoad, graph?: boolean, runtime?: Exp) => (outputFileName: string) => _OutputWriter<T> | null}
  */
-const output = (rust, js, fromMarked) => (load, graph = false) => outputFileName => {
-    if (outputFileName.endsWith('.json')) { return fromMarked(dataText(tryJsonMarked)(load)) }
-    if (isEdag(outputFileName)) { return fromMarked(edagText) }
-    if (isDataJs(outputFileName)) { return fromMarked(dataText(tryMarked)(load)) }
-    if (isFjs(outputFileName)) { return js(load, graph) }
-    if (outputFileName.endsWith('.rs')) {
-        const native = outputFileName.endsWith('.native.rs')
-        /** @type {(root: Exp) => Result<T, string>} */
-        const write = root => rust(root, native)
-        return graph ? path => mapStep(resolve(path), write) : valueText(load, write)
+const output = (rust, js, fromMarked) => (load, graph = false, runtime = undefined) => {
+    const module = rust(runtime)
+    return outputFileName => {
+        if (outputFileName.endsWith('.json')) { return fromMarked(dataText(tryJsonMarked)(load)) }
+        if (isEdag(outputFileName)) { return fromMarked(edagText) }
+        if (isDataJs(outputFileName)) { return fromMarked(dataText(tryMarked)(load)) }
+        if (isFjs(outputFileName)) { return js(load, graph) }
+        if (outputFileName.endsWith('.rs')) {
+            const native = outputFileName.endsWith('.native.rs')
+            /** @type {(root: Exp) => Result<T, string>} */
+            const write = root => module(root, native)
+            return graph ? path => mapStep(resolve(path), write) : valueText(load, write)
+        }
+        return null
     }
-    return null
 }
 
-const outputMarked = output(toRustMarked, fjsWriter(fjsMarked, tryModuleMarked, tryModuleLocated), identity)
+const outputMarked = output(toRustMarkedOver, fjsWriter(fjsMarked, tryModuleMarked, tryModuleLocated), identity)
 const textResult = mapOk(toText)
 
 /** Plain output for files, including the caller's choice of Rust target.
- * @type {(load: RuntimeLoad, graph?: boolean) => (outputFileName: string) => _OutputWriter<string> | null} */
-export const outputText = output(toRust, fjsWriter(fjsStringify, tryModuleStringify, tryModuleStringifyLocated),
+ * @type {(load: RuntimeLoad, graph?: boolean, runtime?: Exp) => (outputFileName: string) => _OutputWriter<string> | null} */
+export const outputText = output(toRustOver, fjsWriter(fjsStringify, tryModuleStringify, tryModuleStringifyLocated),
     write => path => mapStep(write(path), textResult))
 
 /**
@@ -399,8 +406,13 @@ const outputAt = route => (inputFileName, outputFileName) => {
         })
 }
 
-/** The highlighted output used by the compiler demos. @param {RuntimeLoad} load */
-export const _outputMarked = (load, graph = false) => outputAt(outputMarked(load, graph))
+/**
+ * The highlighted output used by the compiler demos.
+ * @param {RuntimeLoad} load
+ * @param {boolean} [graph]
+ * @param {Exp} [runtime]
+ */
+export const _outputMarked = (load, graph = false, runtime = undefined) => outputAt(outputMarked(load, graph, runtime))
 
 /** Keep the CLI diagnostic when compilation is refused.
  * @type {<T>(result: Result<T, OutputRefusal>) => Result<T, string>}
@@ -417,10 +429,12 @@ const compileResult = result => {
 /**
  * {@link _outputMarked} with a refusal as the line the command prints.
  *
- * @type {(load: RuntimeLoad, graph: boolean) => (inputFileName: string, outputFileName: string) => Effect<ReadWhole | ResolveFileModule, Result<Marked, string>, never>}
+ * @type {(load: RuntimeLoad, graph: boolean, runtime?: Exp) => (inputFileName: string, outputFileName: string) => Effect<ReadWhole | ResolveFileModule, Result<Marked, string>, never>}
  */
-export const _compileMarked = (load, graph) => (inputFileName, outputFileName) => mapStep(
-    _outputMarked(load, graph)(inputFileName, outputFileName), compileResult)
+export const _compileMarked = (load, graph, runtime = undefined) => {
+    const write = _outputMarked(load, graph, runtime)
+    return (inputFileName, outputFileName) => mapStep(write(inputFileName, outputFileName), compileResult)
+}
 
 /**
  * The path to the authored common runtime in the package at `packageRoot`.
@@ -447,15 +461,22 @@ export const noRuntime = transpilerNoRuntime
  * `graph` asks for a code output of the program as written, not of its
  * value ({@link _outputMarked}).
  *
- * @type {(load: RuntimeLoad, graph?: boolean) => (inputFileName: string, outputFileName: string) => Effect<_CompileOp, void, IoChannel>}
+ * `runtime` is the graph of the runtime a `.rs` output carries, pruned to
+ * what the module uses; with none the module reads the runtime it is
+ * given. It is prepared once, for every file compiled after.
+ *
+ * @type {(load: RuntimeLoad, graph?: boolean, runtime?: Exp) => (inputFileName: string, outputFileName: string) => Effect<_CompileOp, void, IoChannel>}
  */
-export const compileFile = (load, graph = false) => (inputFileName, outputFileName) => step(
-    outputAt(outputText(load, graph))(inputFileName, outputFileName),
-    /** @type {(result: Result<string, OutputRefusal>) => Effect<_CompileOp, void, IoChannel>} */
-    (result) => {
-        const [tag, value] = compileResult(result)
-        return tag === 'error' ? refused(value) : writeFiles([[outputFileName, value]])
-    })
+export const compileFile = (load, graph = false, runtime = undefined) => {
+    const write = outputAt(outputText(load, graph, runtime))
+    return (inputFileName, outputFileName) => step(
+        write(inputFileName, outputFileName),
+        /** @type {(result: Result<string, OutputRefusal>) => Effect<_CompileOp, void, IoChannel>} */
+        (result) => {
+            const [tag, value] = compileResult(result)
+            return tag === 'error' ? refused(value) : writeFiles([[outputFileName, value]])
+        })
+}
 
 /**
  * Compiles the FunctionalScript module `args[0]` into `args[1]`, in the
@@ -498,9 +519,12 @@ export const compileFile = (load, graph = false) => (inputFileName, outputFileNa
  * since the module itself is sound; a refused program is reported against
  * the input, as a parse error is.
  *
- * @type {(load: RuntimeLoad) => Program<_CompileOp>}
+ * `runtime` is the graph of the runtime `load` answers, which a `.rs`
+ * output carries ({@link compileFile}).
+ *
+ * @type {(load: RuntimeLoad, runtime?: Exp) => Program<_CompileOp>}
  */
-export const compileWithRuntime = load => ({ args, env }) => {
+export const compileWithRuntime = (load, runtime = undefined) => ({ args, env }) => {
     if (args.length === 0) {
         return check(env)
     }
@@ -510,5 +534,5 @@ export const compileWithRuntime = load => ({ args, env }) => {
     if (args.length > 2) {
         return errorExit(`Error: unexpected argument ${args[2]}: fjs compile <input> <output>`)
     }
-    return exitStep(compileFile(load)(args[0], args[1]))
+    return exitStep(compileFile(load, false, runtime)(args[0], args[1]))
 }

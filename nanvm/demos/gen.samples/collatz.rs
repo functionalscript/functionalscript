@@ -2,13 +2,17 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, BigInt, Function, IStaticFunction, Nullish, PooledBigInt, StaticBigInt, StaticString,
-    String, ToAny, ToArray, ToObject, ascii,
+    Any, BigInt, Function, IStaticFunction, Nullish, Object, PooledBigInt, StaticBigInt,
+    StaticString, String, ToAny, ToArray, ToObject, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+    let runtime: Result<Any<A>, Any<A>> = {
+        Ok(Object::default().to_any())
+    };
+    let runtime: Any<A> = runtime?;
     static LITERAL_POOL: u8 = 0;
     static LITERAL_0: StaticString = ascii("length").in_pool(&LITERAL_POOL);
     static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000002] }.in_pool(&LITERAL_POOL);

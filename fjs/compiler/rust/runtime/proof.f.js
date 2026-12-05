@@ -6,8 +6,8 @@ import { assert, assertEq, assertError, assertOk } from '../../../asserts/module
 import { fromTagged, toText } from '../../../text/marked/module.f.js'
 import { occurrences } from '../../../types/string/module.f.js'
 import runtime from '../../../js/runtime/gen.edag.js'
-import { bundled, bundledWith, generateRuntime, generateRuntimeTagged } from './module.f.js'
-import { toRust } from '../module.f.js'
+import { bundled, bundledWith, generateRuntime, generateRuntimeTagged, toRustMarkedOver, toRustOver } from './module.f.js'
+import { toRust, toRustMarked } from '../module.f.js'
 import { taggedPrinter } from '../../../rust/serializer/module.f.js'
 
 /** A function node: its length, slots and body. @type {(length: number, slots: readonly Exp[], body: Exp) => Exp} */
@@ -313,6 +313,22 @@ export const proof = {
         assertEq(assertOk(bundled(stock)(['[]', [1]])), assertOk(toRust(['[]', [1]])))
         assertEq(`${assertError(bundled(7)(graph))[0]}`, 'the runtime module is no object of exports')
         assertOk(bundled(7)(['[]', [1]]))
+    },
+    /**
+     * The writers over a runtime: each module with the runtime it uses,
+     * as text and as marked text, a refusal reported against the output;
+     * and with no runtime, the module alone.
+     */
+    writers: () => {
+        const stock = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
+        /** @type {Exp} */
+        const graph = ['()', ['Object.is'], [1, 1]]
+        const rust = assertOk(toRustOver(stock)(graph))
+        assertEq(rust, assertOk(bundled(stock, true)(graph)))
+        assertEq(toText(assertOk(toRustMarkedOver(stock)(graph))), rust)
+        assertEq(assertError(toRustOver(7)(graph)), 'no Rust spelling for this module: the runtime module is no object of exports: 7')
+        assertEq(assertOk(toRustOver(undefined)(graph)), assertOk(toRust(graph)))
+        assertEq(toText(assertOk(toRustMarkedOver(undefined)(graph))), toText(assertOk(toRustMarked(graph))))
     },
     /**
      * A small module, whole: a helper a static body captures, the body a

@@ -2,12 +2,16 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item, value_item};
 use nanvm_lib::vm::{
-    Any, IStaticFunction, StaticString, String, ToAny, ToArray, ToObject, ascii, utf16,
+    Any, IStaticFunction, Object, StaticString, String, ToAny, ToArray, ToObject, ascii, utf16,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+    let runtime: Result<Any<A>, Any<A>> = {
+        Ok(Object::default().to_any())
+    };
+    let runtime: Any<A> = runtime?;
     static LITERAL_POOL: u8 = 0;
     static LITERAL_0: StaticString = ascii("default").in_pool(&LITERAL_POOL);
     static LITERAL_1: StaticString = utf16(&[97, 55357, 56832]).in_pool(&LITERAL_POOL);

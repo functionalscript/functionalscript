@@ -27,7 +27,7 @@ import { entry } from '../../types/object/entry/module.f.js'
  */
 const withRuntime = fixtures => ({
     'nanvm': { 'harness': { 'fixtures': fixtures } },
-    'fjs': { 'js': { 'runtime': { 'module.f.js': [utf8('const startsWith = () => () => 7; export const runtime = { member: { startsWith }, dot: (self, key) => key === \'startsWith\' ? startsWith(self) : undefined };')] } } },
+    'fjs': { 'js': { 'runtime': { 'module.f.js': [utf8('const startsWith = () => () => 7; export const statics = {}; export const runtime = { member: { startsWith }, dot: (self, key) => key === \'startsWith\' ? startsWith(self) : undefined };')] } } },
 })
 
 /**

@@ -48,6 +48,7 @@
  * @import { Exp, ExpOp } from '../../../edag/types.ts'
  * @import { Printer } from '../../../rust/serializer/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
+ * @import { Marked } from '../../../text/marked/types.ts'
  * @import { Bundle, FunctionItem, SuppliedValue } from '../types.ts'
  * @import { RuntimeUses } from '../../../edag/rust/types.ts'
  * @import { _BuiltIn, _Resolved, _Sequenced, _Table } from './private.ts'
@@ -58,7 +59,7 @@ import { plainPrinter, taggedPrinter } from '../../../rust/serializer/module.f.j
 import { generatedHeader } from '../../../media/rust/item/module.f.js'
 import { isNative } from '../../../js/static/module.f.js'
 import { isStatic, nativeFunctionText, staticPath } from '../../../edag/module.f.js'
-import { bundleWith, generateWith as generateModule, itemWith, moduleText } from '../module.f.js'
+import { bundleWith, generateWith as generateModule, itemWith, marked, moduleText, report, toRust, toRustMarked } from '../module.f.js'
 import { needsRuntime, runtimeUses } from '../../../edag/rust/module.f.js'
 import { operandsOf, visit } from '../../../edag/sharing/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
@@ -331,6 +332,23 @@ export const bundledWith = printer => {
 
 /** A module with its runtime, as plain Rust. @type {ReturnType<typeof bundledWith>} */
 export const bundled = bundledWith(plainPrinter)
+
+/**
+ * The writer of `.rs` modules over a runtime: each module carries the
+ * runtime `runtime`, {@link bundled}, with the typed array bodies the
+ * runtime registers bound natively; or, with no runtime, the module alone,
+ * `toRust`, which reads the parameter it is given. A refusal is reported
+ * as `toRust` reports its own.
+ *
+ * @type {(runtime: Exp | undefined) => (root: Exp, native?: boolean) => Result<string, string>}
+ */
+export const toRustOver = runtime => runtime === undefined ? toRust : report(bundled(runtime, true))
+
+/**
+ * {@link toRustOver} as marked text, as `toRustMarked` is `toRust`'s.
+ * @type {(runtime: Exp | undefined) => (root: Exp, native?: boolean) => Result<Marked, string>}
+ */
+export const toRustMarkedOver = runtime => runtime === undefined ? toRustMarked : marked(report(bundledWith(taggedPrinter)(runtime, true)))
 
 /** The runtime module with its token kinds. @type {ReturnType<typeof generateWith>} */
 export const generateRuntimeTagged = generateWith(taggedPrinter)

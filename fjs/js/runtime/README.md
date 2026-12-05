@@ -363,13 +363,22 @@ native implementation for a name without one, the `TypeError`.
 
 ## How NaNVM finds it
 
-A compiled module takes the runtime as its parameter,
-`pub fn module<A: IVm>(runtime: Any<A>) -> Result<Any<A>, Any<A>>`: the
-value `runtime::<A>()` in `nanvm-lib` answers, this module's `runtime`
-export printed by the ordinary backend as any module is, which whoever
-runs compiled modules — the harness, a program embedding a VM — builds
-once and hands to each; two VMs in one process build two. The module
-reaches every built-in through it. For `[1].map(() => 5)`, the output is
+A compiled module carries its runtime. Its function,
+`pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>>`,
+builds the runtime value first, under the local name `runtime`: this
+module's `runtime` export printed by the ordinary backend as any module
+is, pruned to what the compiled module uses — the operators it spells,
+`static` over the ids it reads, `dot` over the member bodies of the names
+it calls — so the two are one program and declare each literal once
+([one literal pool](../../../nanvm/lib/todo/one-literal-pool.md)). A
+module that uses no built-in builds none. `fjs compile` bundles the
+runtime it ships with, and each generator the one it links from this
+source.
+
+The parameter remains and is not read: `runtime::<A>()` in `nanvm-lib`,
+the whole runtime as a value, is what a module compiled with no runtime
+graph reads, and what the harness still hands every module. The module
+reaches every built-in through the value. For `[1].map(() => 5)`, the output is
 `Any::dot(c0, String::from_static(&LITERAL_0).to_any()).end_call(&runtime, c1)`,
 over the static that holds `"map"`, and the library
 takes it from there:

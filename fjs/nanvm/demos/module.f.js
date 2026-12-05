@@ -30,6 +30,7 @@
  *
  * @module
  *
+ * @import { Exp } from '../../edag/types.ts'
  * @import { IoChannel, NodeProgram } from '../../effects/node/types.ts'
  * @import { Effect } from '../../effects/types.ts'
  * @import { _CompileOp } from '../../compiler/types.ts'
@@ -38,6 +39,7 @@
 
 import { rust } from '../../ci/config/module.f.js'
 import { compileFile, noRuntime } from '../../compiler/module.f.js'
+import { linked as linkedRuntime } from '../runtime/module.f.js'
 import { forEachStep, pureOk, step } from '../../effects/module.f.js'
 import { exitStep, writeFiles } from '../../effects/node/module.f.js'
 import { generatedHeader } from '../../media/rust/item/module.f.js'
@@ -207,9 +209,12 @@ node ./${irEmitPath}
  * Compiles one sample into the Rust `cargo` builds, as `fjs compile` does,
  * or reports the compiler's refusal and writes nothing.
  *
- * @type {(place: Place | FunctionPlace) => Effect<_CompileOp, void, IoChannel>}
+ * @type {(runtime: Exp) => (place: Place | FunctionPlace) => Effect<_CompileOp, void, IoChannel>}
  */
-const compileSample = place => compileFile(noRuntime, true)(samplePath(place.directory), rustPath(placeName(place)))
+const compileSample = runtime => {
+    const compile = compileFile(noRuntime, true, runtime)
+    return place => compile(samplePath(place.directory), rustPath(placeName(place)))
+}
 
 /**
  * Compiles every sample into its `.rs`, in order, stopping at the first the
@@ -218,9 +223,10 @@ const compileSample = place => compileFile(noRuntime, true)(samplePath(place.dir
  *
  * @type {(places: readonly (Place | FunctionPlace)[]) => Effect<_CompileOp, void, IoChannel>}
  */
-export const generate = places => step(
-    forEachStep(pureOk(places), compileSample),
-    () => writeFiles([[modulesPath, modules(places)], [buildScriptPath, buildScript(places)]]))
+export const generate = places => {
+    const compiled = step(linkedRuntime(), runtime => forEachStep(pureOk(places), compileSample(runtime)))
+    return step(compiled, () => writeFiles([[modulesPath, modules(places)], [buildScriptPath, buildScript(places)]]))
+}
 
 /** @type {NodeProgram} */
 export const main = _options => exitStep(generate(samples))
