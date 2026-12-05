@@ -99,6 +99,9 @@ const load = heapModule => {
     return { a, concat, length, live, brackets, memory: /** @type {WebAssembly.Memory} */ (memory) }
 }
 
+/** A depth of nesting past what a call per level would take on the host's stack. */
+const deep = 30_000
+
 /**
  * Each step on the heap `heapModule`: every array that a step makes is
  * dropped by its end, and on a heap that counts its blocks the count is
@@ -206,6 +209,23 @@ const steps = heapModule => {
         assertEq(length(x), 7)
         a.forget(x)
         a.forget(brackets.unroot(handle))
+    })
+    // an array nested deeper than the host's stack goes: its last drop, and the recount after a caught throw that
+    // abandons it, each free every level through the worklist, with no call per level
+    clean(() => {
+        /** An array of arrays, `depth` deep, the innermost holding a long string. @type {(depth: number) => bigint} */
+        const nested = depth => {
+            let x = arrayOf(1, [long()])
+            for (let k = 0; k < depth; k = k + 1) { x = arrayOf(1, [x]) }
+            return x
+        }
+        a.forget(nested(deep))
+        brackets.enter()
+        nested(deep)
+        brackets.note_throw()
+        brackets.recover()
+        brackets.leave()
+        brackets.enter()
     })
     // a forged header is a misuse: a length past the capacity
     clean(() => {
