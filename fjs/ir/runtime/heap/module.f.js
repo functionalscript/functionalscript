@@ -1028,12 +1028,14 @@ const pass = int(0n, 2n)
 
 /**
  * Whether the type `t` of a block is one whose blocks hold references: an
- * array, L0's kind 6, or an object, kind 7
+ * array's, L0's kind 6
  * ([containers.md, choice 2](../../../../doc/sasha-gil/ir/containers.md#2-how-the-recount-sees-an-element)).
+ * Objects, kind 7, are not in the IR heap yet: the objects step adds them
+ * with the layout it picks.
  *
  * @type {(t: Term) => Term}
  */
-const holdsRefs = t => let_('kind', shr(t, n(4n)), k => if_(eq(k, n(6n)), true_, eq(k, n(7n))))
+const holdsRefs = t => eq(shr(t, n(4n)), n(6n))
 
 /**
  * Whether the box `b` names a block of the IR heap: a dynamic reference
@@ -1076,8 +1078,8 @@ const eachItem = (p, body) => let_('len', memoryOf('load32', [p]), len =>
  * slot up to the next slot that no block has had, a large block's run as
  * its one block, and a run of pages that hold no block passed over.
  * Between the roots and the sweep a third walk counts edges: each item of
- * a block that holds references (an array's, type `0x6X`, or an object's,
- * `0x7X`) that names a block of the IR heap adds 1 to that block's count,
+ * a block that holds references (an array's, type `0x6X`) that names a
+ * block of the IR heap adds 1 to that block's count,
  * live or not, so the sweep frees a block that only abandoned blocks hold,
  * and a block that a rooted array holds keeps its count. The sweep
  * releases a block at 0 as the hooks' last drop would: each item of the IR
