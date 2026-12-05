@@ -60,7 +60,8 @@ which are `unsafe`: two descriptors of one value compare as different
 values, and only a program that declares each literal once can promise
 there is no second. `useLines` answers, after the imports, a safe `const
 fn` of the same name for each one the file uses, so the promise is written
-once per generated file and its declarations read as before. Hand-written
+once per generated file and its declarations read as before; `imports` is
+the same for a file of several scopes, with exactly the names given. Hand-written
 code has no such wrapper and builds its strings and bigints as copies.
 
 A binding's number and a loop target's object identity determine names.

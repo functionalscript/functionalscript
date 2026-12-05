@@ -36,13 +36,6 @@ export type Options = {
      * scope reads by their statics and does not declare again.
      */
     readonly known?: Literals | undefined
-    /**
-     * Build each string and bigint literal by a call, a copy, and declare
-     * no static: for a scope whose values meet those of another generated
-     * program, where two statics of one value would compare as different.
-     * A native scope names its literals in its descriptors and is refused.
-     */
-    readonly copies?: boolean
 }
 
 /** A prepared binding rendered as a target expression, for corpus adapters. */
@@ -55,4 +48,6 @@ export type Printer = {
     readonly value: (v: Value, options: Options, external?: readonly External[], result?: boolean) => Result<Printed<string>, readonly unknown[]>
     readonly binding: (name: string, value: Value, options: Options, external?: readonly External[]) => Result<Printed<string>, readonly unknown[]>
     readonly useLines: (uses: Uses, bound: string | null) => readonly string[]
+    /** The import lines of exactly the names given, with the descriptor functions among them. */
+    readonly imports: (uses: Uses) => readonly string[]
 }

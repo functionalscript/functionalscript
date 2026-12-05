@@ -6,9 +6,9 @@ import { assert, assertEq, assertError, assertOk } from '../../../asserts/module
 import { fromTagged, toText } from '../../../text/marked/module.f.js'
 import { occurrences } from '../../../types/string/module.f.js'
 import runtime from '../../../js/runtime/gen.edag.js'
-import { bundled, bundledWith, generateRuntime, generateRuntimeTagged, toRustMarkedOver, toRustOver } from './module.f.js'
+import { bundled, bundledWith, bundleOf, generateRuntime, generateRuntimeTagged, toRustMarkedOver, toRustOver } from './module.f.js'
 import { toRust, toRustMarked } from '../module.f.js'
-import { taggedPrinter } from '../../../rust/serializer/module.f.js'
+import { plainPrinter, taggedPrinter } from '../../../rust/serializer/module.f.js'
 
 /** A function node: its length, slots and body. @type {(length: number, slots: readonly Exp[], body: Exp) => Exp} */
 const fn = (length, slots, body) => ['=>', length, slots, body]
@@ -278,6 +278,20 @@ export const proof = {
             const text = assertOk(generateRuntime(stock, false, true, { statics: [], members: [name], operators: [] }))
             assert(bodies.every(b => text.includes(`let ${b}:`) === (b === body) && text.includes(`${b}.clone()`) === (b === body)), name)
         }
+    },
+    /**
+     * The runtime pruned to what it is asked for, as the scope a function
+     * puts ahead of its own: the literals it declares are the ones a later
+     * scope reads, and a runtime that is refused is the refusal.
+     */
+    bundleOf: () => {
+        const of = bundleOf(plainPrinter)(/** @type {Exp} */ (/** @type {unknown} */ (runtime)), true)
+        const { scope, supplied } = assertOk(of({ statics: [], members: ['map'], operators: [] }))
+        assertEq(supplied.map(([, name]) => name).join(), 'array_map_body')
+        assert(scope.statics.some(line => line.includes('ascii("map")')), scope.statics)
+        assert(scope.lines.length > 0)
+        assertEq(assertOk(of({ statics: [], members: [], operators: [] })).supplied.length, 0)
+        assertEq(`${assertError(bundleOf(plainPrinter)(7)({ statics: [], members: [], operators: [] }))[0]}`, 'the runtime module is no object of exports')
     },
     /**
      * A module with its runtime in one function: the stock runtime pruned

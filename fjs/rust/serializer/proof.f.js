@@ -10,7 +10,7 @@ import { assert, assertEq, assertError, assertStructurallySame } from '../../ass
 import { mapOk, unwrap } from '../../types/result/module.f.js'
 import { fromTagged, toText, untagged } from '../../text/marked/module.f.js'
 import { unmarkedWords } from '../../edag/rust/unmarked/module.f.js'
-import { bindingTagged, braced, op1Rust, plainPrinter, scope as scopeParts, scopeTagged as scopePartsTagged, useLines, useLinesTagged, valueTagged } from './module.f.js'
+import { bindingTagged, braced, op1Rust, plainPrinter, scope as scopeParts, scopeTagged as scopePartsTagged, useLines, useLinesTagged, usesOf, valueTagged } from './module.f.js'
 import { generate } from '../../types/array/module.f.js'
 import { toJson } from '../../media/json/module.f.js'
 
@@ -179,12 +179,6 @@ export const proof = {
         const none = unwrap(scopeParts(yielding([1]), options))
         assertStructurallySame(none.statics, [])
         assertStructurallySame(unwrap(scopeParts(yielding(['a']), { ...options, known: none.literals })).statics, ['static LITERAL_0: StaticString = ascii("a");'])
-        // Asked for copies, a scope builds each literal by a call and declares
-        // none; a native scope, whose descriptors name them, is refused.
-        const copies = unwrap(scopeParts(yielding([['array', ['a', 1n]]]), { ...options, copies: true }))
-        assertStructurallySame(copies.statics, [])
-        assertStructurallySame(copies.lines, ['Ok([string_any("a"), bigint_any(1)].to_array().to_any())'])
-        assertEq(`${assertError(scopeParts(yielding(['a']), { ...options, copies: true }, [], true))[0]}`, 'no native scope of literal copies: its descriptors name their literals')
         // A bare value declares nothing, whatever it is given.
         assertEq(untagged(unwrap(valueTagged('a', { ...options, known: first.literals }))[0]), 'string_any("a")')
     },
@@ -835,6 +829,24 @@ export const proof = {
         assert(useLines({ vm: [], unstable: [] }, 'IVm').length > 0)
         const long = generate(30, i => `LongName${i}`)
         assert(useLines({ vm: long, unstable: ['single'] }, 'IVm').length > 3)
+    },
+    /** Exactly the names given: no `Any` and no bound, which a file that holds several scopes imports once. */
+    imports: () => {
+        assertStructurallySame(plainPrinter.imports({ vm: [], unstable: [] }), [])
+        assertStructurallySame(plainPrinter.imports({ vm: [], unstable: ['f64_any'] }), ['use nanvm_lib::vm::unstable::f64_any;'])
+        assertStructurallySame(plainPrinter.imports({ vm: ['ToAny', 'ascii', 'StaticString'], unstable: [] }), [
+            'use nanvm_lib::vm::{StaticString, ToAny};',
+            '',
+            "const fn ascii(text: &'static str) -> StaticString {",
+            '    // SAFETY: this generated program declares one descriptor for each literal value.',
+            '    unsafe { nanvm_lib::vm::ascii(text) }',
+            '}',
+        ])
+        // A descriptor function alone names nothing to import.
+        assertEq(plainPrinter.imports({ vm: ['ascii'], unstable: [] })[0], '')
+    },
+    usesOf: () => {
+        assertStructurallySame(usesOf([['vm', 'ToAny'], ['unstable', 'f64_any'], ['vm', 'Array'], ['vm', 'ToAny']]), { vm: ['Array', 'ToAny'], unstable: ['f64_any'] })
     },
     useLines: () => {
         assertStructurallySame(useLines({ vm: [], unstable: [] }, 'IVm'), ['use nanvm_lib::vm::{Any, IVm};'])
