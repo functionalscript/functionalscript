@@ -234,10 +234,24 @@ export type Hints = {
 }
 
 /**
+ * What a slot function of a module that defines a counted type does with
+ * an owner that a word of memory holds
+ * (containers.md, choice 5, in PR #4286):
+ * `store` moves an owned value into a slot, as `Memory.store64(a,
+ * release(v))`; `load` answers a new owner of the value that a slot holds,
+ * as `seal(t, self.dup(Memory.load64(a)))`; `drop` gives up the owner that a
+ * slot holds, as `self.drop(Memory.load64(a))`. Bits carry no ownership, so
+ * the checker takes these forms only in a function that the mark names,
+ * and the module keeps each slot's owner once.
+ */
+export type Slot = 'store' | 'load' | 'drop'
+
+/**
  * A function: its parameters, its result, a body that the label `return`
  * leaves, and, if it has one, its inline hint. `counts` is the same mark as
  * on a {@link Signature}: a linked body that answers a new owner (Heap's
- * `alloc`) keeps it so only a `seal` takes its bits.
+ * `alloc`) keeps it so only a `seal` takes its bits. `slot` marks a slot
+ * function ({@link Slot}).
  */
 export type FunctionOf<T> = {
     readonly params: readonly Param[]
@@ -245,6 +259,7 @@ export type FunctionOf<T> = {
     readonly body: T
     readonly inline?: Inline
     readonly counts?: 'dup' | 'drop' | 'new'
+    readonly slot?: Slot
 }
 
 /**
