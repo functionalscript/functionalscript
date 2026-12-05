@@ -16,11 +16,14 @@ those options.
   ([heap.md](./heap.md)). Containers build on the paged heap, not on the
   arena (choice 1).
 - [ ] **The array block and its slot functions** (choices 5 to 7): the
-  builder is a small record that holds the address of the array's block,
-  which growth moves and `seal` keeps, with the length and capacity
-  at `+0`, the park handle of the NaNVM copy at `+8`, and 64-bit slots from `+16`. `store_owned`, `load_dup` and
-  `release_slots` move, copy and drop an element's owner, and the checker
-  allowlists exactly these three, each with a refusal proof. Growth past
+  builder is the owned `any` of the array's block itself, threaded
+  through `push`, which answers a box of a larger block after growth, and
+  `seal` answers it as it is (choice 7, revised 2026-12-05). The block
+  holds the length and capacity at `+0`, the park handle of the NaNVM
+  copy at `+8`, and 64-bit slots from `+16`. `store_owned`, `load_dup` and
+  `release_slots` move, copy and drop an element's owner, as functions
+  that the checker's `slot` mark (`store`, `load`, `drop`) names, each
+  form with a refusal proof. Growth past
   capacity takes the largest of twice the capacity, the length needed and
   4, and moves the slots, and a size check traps
   before the size wraps. Prove on `checkedPaged`: an empty array, a

@@ -215,7 +215,12 @@ makes a new copy. `parked` answers raw bits, so the crossing does not use
 them directly: a typed function of the module that defines `any`,
 `kept_copy(a)`, borrows the IR array, reads `parked`, and answers an
 owned `any` through Any's `dup` hook, and the checker allowlists it as
-h4.md's transfer allowlists `heap.unroot`, with a refusal proof. Dropping the array unroots the slot and drops the copy.
+h4.md's transfer allowlists `heap.unroot`, with a refusal proof.
+Dropping the array reads `parked(h)` first: where it answers 0, `recover`
+already revoked the slot and NaNVM freed the copy, so nothing is unrooted
+or dropped; otherwise it unroots the slot and drops the copy. The same
+holds where the recount frees an abandoned array, so no stale handle
+reaches `unroot`.
 This takes one root slot for each live array or object that has crossed
 into NaNVM, out of about 4,000; a program past that traps, as `park`
 does today. The NaNVM elements keep the rule above.
