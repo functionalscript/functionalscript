@@ -2560,4 +2560,14 @@ export const proof = {
         assert(assertOk(over({}, 'export const f = v => typeof v', programRuntime))
             .functions.find(([k]) => k === 'heap.type_of') === undefined)
     },
+    // `paged` links the paged heap, whose `recover` recounts, in place of the arena, and its tagged debug variant
+    // under `checkedKind`, which answers `type_of` and `live`.
+    paged: () => {
+        /** @type {(r: Parameters<typeof lower>[1]) => string} */
+        const heapOf = r => assertOk(over({}, 'export const f = v => typeof v', r)).functions
+            .map(([k]) => k).filter(k => ['heap.recount', 'heap.type_of', 'heap.live'].includes(k)).join()
+        assertEq(heapOf(programRuntime), '')
+        assertEq(heapOf({ ...programRuntime, paged: true }), 'heap.recount')
+        assertEq(heapOf({ ...programRuntime, paged: true, debug: true }), 'heap.recount,heap.type_of')
+    },
 }
