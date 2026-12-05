@@ -57,6 +57,11 @@ export const proof = {
         const makers = fnsWith('Functions.make_function(code(')
         assert(makers.length > 0 && makers.every(t => t.includes('Containers.begin_array(') && !t.includes('array_begin(')))
         assert(fnsWith('item(#args, R.k)').some(t => t.includes('let R.pushed = any.array_push(')))
+        // an inlined filter builds its mask and its answer as the program's other arrays are
+        const filtered = assertOk(over({}, 'export const f = a => a.filter(x => x === 1)', on)).functions
+            .map(f => print({ imports: [], functions: [f], exports: [] }))
+            .filter(t => t.includes('F0.pushed'))
+        assert(filtered.length > 0 && filtered.every(t => t.includes('let F0.kp = any.array_push(') && !t.includes('Containers.push(')))
         // a module that is no program builds no IR arrays, whatever the flag
         const plain = assertOk(over({ f: signature([['v', any]], any) }, 'export const f = v => [v]', { ...runtime, containers: true }))
         assert(print(plain).includes('Containers.begin_array('))
