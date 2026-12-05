@@ -56,7 +56,8 @@ const budgets = [
     ['callMany', [(/** @type {number} */ a, /** @type {number} */ b) => a + b, 1_000], ['l0.begin_array', 'l0.call', 'l0.drop_ref', 'l0.dup_ref', 'l0.push', 'l0.seal']],
     ['shortOps', ['a', 10_000], []],
     ['repeat', [1_000, ''], []],
-    ['longArray', [64, 'ab'], ['l0.begin_array', 'l0.begin_object', 'l0.concat', 'l0.drop_ref', 'l0.dup_ref', 'l0.find', 'l0.item', 'l0.length', 'l0.make_string', 'l0.push', 'l0.push_all', 'l0.push_property', 'l0.seal']],
+    // containers in the IR heap by default: its arrays, objects and long strings call no Rust
+    ['longArray', [64, 'ab'], []],
     ['bigSum', [1_000n, 1n], ['l0.drop_ref', 'l0.dup_ref', 'native.bigintAdd', 'native.bigintLess', 'native.bigintMultiply', 'native.bigintSubtract']],
 ]
 

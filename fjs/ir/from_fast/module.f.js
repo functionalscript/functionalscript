@@ -92,8 +92,8 @@
  *   array or in the arguments of a call is L1's `toIterable` of its value,
  *   and Containers' `push_all` pushes its items, as `spreadArray` builds it
  *   ([slice 11c](../todo/slices.md#decisions-for-slice-11-2026-11-20)).
- *   A program lowered behind `containers: true` builds its arrays in the
- *   IR heap instead, through `Arrays`: `array_begin`, `array_push`,
+ *   A program, by default (`containers: false` turns it off), builds its
+ *   arrays in the IR heap instead, through `Arrays`: `array_begin`, `array_push`,
  *   `array_append` and `array_seal`, whose builder is the array's own
  *   owned box, threaded through each push
  *   ([containers.md](../../../doc/sasha-gil/ir/containers.md), choices 3
@@ -112,8 +112,8 @@
  *   `begin_object` / `push_property` / `seal`; arrow callbacks of
  *   `buildObject` inline as `buildArray`'s do; `asObject` is a cast.
  *   Float records stay products. A `{ ...v }` literal of a program copies
- *   what `objectSpread` makes, key by key, with Containers' `key`. Behind
- *   `containers: true` they build an object of the IR heap through
+ *   what `objectSpread` makes, key by key, with Containers' `key`. By
+ *   default (`containers: false` turns it off) they build an object of the IR heap through
  *   `Arrays`' `object_begin`, `object_push` and `object_seal`, as arrays
  *   are built there.
  * - **A read of an array at a number key is L1's `get` for that case**:
@@ -2029,11 +2029,12 @@ const withoutCrossBody = s => {
  * `debug` links every debug variant (Any's `checkedWithHeap` and the
  * Heap's); `checkedKind` remains the name of the Any part and `debug` sets
  * it; `paged: false` links the arenas in its place, the release arena or
- * the debug `counted`, as before H4e. `containers: true` has a program
- * build its own arrays and objects in the IR heap and links Any's module
+ * the debug `counted`, as before H4e. A program, by default, builds its
+ * own arrays and objects in the IR heap and links Any's module
  * that holds them, `withArrays` or `checkedWithArrays`, in place of
  * `withHeap`; an array or an object of the IR heap that crosses into
- * NaNVM crosses as the NaNVM copy that it keeps. Then the normalized FAST of the module's text and its
+ * NaNVM crosses as the NaNVM copy that it keeps; `containers: false` keeps
+ * them in NaNVM, as before. Then the normalized FAST of the module's text and its
  * imports. The functions keep the order of the exports. Each other
  * definition of the module is a constant, named for its place among them,
  * `#c0` first, whose term reads the constants before it; the module keeps
@@ -2118,8 +2119,8 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
             : exported !== undefined ? error(`${exported[0]} has no signature`)
             : ok(['module', g[1]])
     }
-    // A program behind `containers: true` builds its own arrays in the IR heap, through `Arrays`.
-    const irArrays = l1 !== null && runtime !== null && runtime.containers === true
+    // A program builds its own arrays and objects in the IR heap, through `Arrays`, unless `containers: false`.
+    const irArrays = l1 !== null && runtime !== null && runtime.containers !== false
     const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), ...(irArrays ? [/** @type {const} */ (['Arrays', arraysIface])] : [])]
     const unexported = defined.flatMap(([, g]) => g[0] === 'function' ? [g[1]] : [])
     const tops = [...lowered.map(([, f]) => f), ...unexported]

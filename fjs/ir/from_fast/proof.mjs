@@ -1914,8 +1914,9 @@ export const proof = {
             const src = body !== undefined ? body : m.functions.find(([k]) => k === name)
             return print({ ...m, imports: [], functions: src !== undefined ? [src] : [] })
         }
-        for (const name of ['pair', 'counted', 'both', 'nested', 'chosen']) { assert(!text(name).includes('begin_object'), name) }
-        for (const name of ['whole', 'missing', 'twice', 'given', 'reordered', 'kept']) { assert(text(name).includes('begin_object'), name) }
+        // an object of the IR heap, which programs build by default, begins with `object_begin`
+        for (const name of ['pair', 'counted', 'both', 'nested', 'chosen']) { assert(!text(name).includes('object_begin'), name) }
+        for (const name of ['whole', 'missing', 'twice', 'given', 'reordered', 'kept']) { assert(text(name).includes('object_begin'), name) }
     },
     // Each answers what JavaScript answers, split or not.
     recordsRun: () => runPrograms(fromRecords(), records, ['both', 'counted', 'given', 'kept', 'reordered']),

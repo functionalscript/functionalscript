@@ -21,8 +21,9 @@ const over = (signatures, text, r) => {
 }
 
 export const proof = {
-    // `containers: true` builds a program's own arrays in the IR heap through Any's module that holds them, and its
-    // reads of an array take one of either heap; without the flag, Containers builds them as before.
+    // `containers: true`, the default, builds a program's own arrays in the IR heap through Any's module that holds
+    // them, and its reads of an array take one of either heap; with `containers: false`, Containers builds them as
+    // before.
     containers: () => {
         const text = 'export const f = v => [v, ...v][0]'
         /** The names of the functions of the program `text` over the runtime `r`. @type {(r: Parameters<typeof lower>[1]) => readonly string[]} */
@@ -38,6 +39,7 @@ export const proof = {
         assert(names(on).includes('any.array_append'))
         assert(names(on).includes('any.release_slots'))
         assert(!calls(on, 'Containers', 'begin_array'))
+        assert(names({ l0: programRuntime.l0, native: programRuntime.native, l1: programRuntime.l1 }).includes('any.array_begin'))
         assert(!names(programRuntime).includes('any.array_begin'))
         assert(calls(programRuntime, 'Containers', 'begin_array'))
         assert(assertOk(over({}, text, on)).imports.every(([k]) => k !== 'Arrays'))
