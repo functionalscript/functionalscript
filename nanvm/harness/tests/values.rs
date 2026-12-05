@@ -88,7 +88,7 @@ fn nested_closures_preserve_captures_through_lazy_results_and_throws() {
     }
 }
 
-/// The module's values are constants, which the native form declares as
+/// The module's values are constants, which the writer declares as
 /// statics: a second construction answers the same ones.
 #[test]
 fn each_module_construction_answers_the_same_constants() {

@@ -1,6 +1,6 @@
 //! Hand-written support for the generated operator tests.
 //!
-//! A file of `gen.corpus/` is one program in the native form: it names its
+//! A file of `gen.corpus/` is one program: it names its
 //! VM `A`, which `gen.corpus/mod.rs` fixes where it includes the file.
 //! Where its cases reach the runtime it builds its own, pruned to what
 //! they use, and one set of literal statics serves the runtime and every

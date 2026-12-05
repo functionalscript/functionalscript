@@ -12,7 +12,7 @@ cargo run -p nanvm-fjsrs -- help
 
 | Part | What it is |
 | --- | --- |
-| [`src/gen.program.native.rs`](./src/gen.program.native.rs) | The program, [`fjs/nanvm/fjsrs/module.f.js`](../../fjs/nanvm/fjsrs/module.f.js), compiled by `fjs compile` to Rust. `npm run gen` writes it; CI fails on a stale copy. |
+| [`src/gen.program.rs`](./src/gen.program.rs) | The program, [`fjs/nanvm/fjsrs/module.f.js`](../../fjs/nanvm/fjsrs/module.f.js), compiled by `fjs compile` to Rust. `npm run gen` writes it; CI fails on a stale copy. |
 | [`../lib/tests/test/gen.runtime.rs`](../lib/tests/test/gen.runtime.rs) | The whole runtime, which only the tests read (the program bundles its own), included for the program's VM, with native Rust helpers for array `map`, `reduce` and `reduceRight`. |
 | [`nanvm-lib`](../lib/) | The VM the program's values live in. |
 | [`nanvm-effects-node`](../effects-node/) | The loop and the host that perform the effects the program answers. |

@@ -68,9 +68,9 @@ export const proof = {
         assertEq(unwrap(itemTagged('module', undefined, 'runtime')(1)).lines.map(untagged).join('\n'), '#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn module() -> Result<Any<A>, Any<A>> {\n    Ok(f64_any(0x3ff0000000000000))\n}')
         assertEq(assertError(itemTagged('module', undefined, 'runtime')(['Object.is']))[0], 'no runtime for a module that reads a built-in: bundle one')
     },
-    /** A native file is included under the VM it runs on, `Naive` unless another is named. */
+    /** A generated file is included under the VM it runs on, `Naive` unless another is named. */
     includedModule: () => {
-        assertStructurallySame(includedModule('at'), ['pub mod at {', '    use nanvm_lib::naive::Naive as A;', '    include!("at.native.rs");', '}'])
+        assertStructurallySame(includedModule('at'), ['pub mod at {', '    use nanvm_lib::naive::Naive as A;', '    include!("at.rs");', '}'])
         assertEq(includedModule('at', 'crate::Vm')[1], '    use crate::Vm as A;')
     },
     bothUses: () => {

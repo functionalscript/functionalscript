@@ -1,7 +1,7 @@
 /**
  * Writes the Rust the `nanvm-fjsrs` crate links: the `fjsrs` program,
  * [`../module.f.js`](../module.f.js), compiled through the compiler's Rust
- * output into `nanvm/fjsrs/src/gen.program.native.rs`, from the module's
+ * output into `nanvm/fjsrs/src/gen.program.rs`, from the module's
  * value: the program starts with its initialization already done. Invoked from `gen`, so the CI
  * drift check regenerates the file on every pull request and fails when the
  * committed copy is stale.
@@ -20,7 +20,7 @@ import { exitStep } from '../../../effects/node/module.f.js'
 export const source = /** @type {const} */ ('fjs/nanvm/fjsrs/module.f.js')
 
 /** Where the crate reads it, a `gen.` name `gen:clean` empties. */
-export const output = /** @type {const} */ ('nanvm/fjsrs/src/gen.program.native.rs')
+export const output = /** @type {const} */ ('nanvm/fjsrs/src/gen.program.rs')
 
 /** @type {NodeProgram} */
 export const main = ({ packageRoot }) => {
@@ -30,5 +30,5 @@ export const main = ({ packageRoot }) => {
     // the strings fixture is about what the Rust writer spells, so it is
     // written from the graph
     return exitStep(step(program, ([, runtime]) =>
-        compileFile(noRuntime, true, runtime)('nanvm/fjsrs/tests/static-strings.f.js', 'nanvm/fjsrs/tests/generated/gen.strings.native.rs')))
+        compileFile(noRuntime, true, runtime)('nanvm/fjsrs/tests/static-strings.f.js', 'nanvm/fjsrs/tests/generated/gen.strings.rs')))
 }

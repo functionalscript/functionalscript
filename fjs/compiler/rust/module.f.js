@@ -161,7 +161,7 @@ export const itemWith = printer => {
 export const itemTagged = itemWith(taggedPrinter)
 
 /**
- * The Rust module of a native file, `<name>.native.rs` beside the file this
+ * The Rust module of a generated file, `<name>.rs` beside the file this
  * is written in: the file names its VM `A` and takes none as a parameter,
  * so it is included under the VM it runs on, `vm`.
  *
@@ -170,7 +170,7 @@ export const itemTagged = itemWith(taggedPrinter)
 export const includedModule = (name, vm = 'nanvm_lib::naive::Naive') => [
     `pub mod ${name} {`,
     `${indent}use ${vm} as A;`,
-    `${indent}include!("${name}.native.rs");`,
+    `${indent}include!("${name}.rs");`,
     '}',
 ]
 
