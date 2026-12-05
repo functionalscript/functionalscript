@@ -30,6 +30,7 @@ import { hostOf } from '../../wasm/testlib.mjs'
 import { IR_STRING } from '../box/module.f.js'
 import { counted, module as release } from '../heap/module.f.js'
 import { checkedWithHeap, withHeap } from './module.f.js'
+import { byAddress } from '../heap/testlib.mjs'
 
 /** A module's WebAssembly module, after the lifetime pass, compiled once. @type {(m: Module) => WebAssembly.Module} */
 const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(m))))))))
@@ -97,7 +98,7 @@ const load = (any, arena) => {
     h.keep()
     return {
         any: /** @type {Any} */ (/** @type {unknown} */ (exports)),
-        heap: /** @type {Heap} */ (/** @type {unknown} */ (heap)),
+        heap: /** @type {Heap} */ (/** @type {unknown} */ (byAddress(heap))),
         memory,
         h,
     }
@@ -191,7 +192,8 @@ export const proof = {
             const kept = forged.map(s => traps(() => any.keep(s)) ? 'trap' : 'kept').join()
             assertEq(`${kept}; ${counts()}`, expected)
         }
-        counted(plainAny, 'kept,kept,kept; 2 3 2')
+        // the plain hooks take any box of kind 9, and the debug arena itself refuses a tag in bits 32 to 47 (H4d)
+        counted(plainAny, 'kept,trap,kept; 2 2 2')
         counted(checkedAny, 'trap,trap,trap; 1 1 2')
         // a drop of each refuses too, and so does either hook on an address inside a block
         const { any, heap, memory } = load(checkedAny, debugArena)
