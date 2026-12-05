@@ -1,0 +1,115 @@
+# BigInt in the IR heap
+
+Proposed (2026-12-05): step 6 of [no-rust.md](./no-rust.md#the-order).
+Every bigint moves out of NaNVM's Rust heap: short ones into the box,
+long ones into blocks of the IR heap, and the thirteen bigint rows of
+`fjs:l1-native` into an IR module. The task list is
+[bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md). The owner was
+away when this was written and asked for the recommended option of each
+choice that is easy to change later, recorded here; each choice names it,
+and every one can still change before its PR merges.
+
+## Summary
+
+| # | Choice | Recommended | Why |
+| --- | --- | --- | --- |
+| 1 | A short bigint's box | A: the README's `s…vvv1`, sign and 51-bit magnitude | the bits that the box already reserves, and `-x` flips one bit |
+| 2 | When a bigint is short | A: always, where it fits; a long bigint never holds a value that fits | `same` and `===` compare bits for short ones, and a row's fast path is one test |
+| 3 | A long bigint's block | A: kind nibble 10, type `0x50`; a header of count and sign, then the magnitude's limbs, lowest first, no top zero limb | NaNVM's own form (sign and magnitude words), so the crossing copies limbs |
+| 4 | Limb width | A: 32 bits, with 64-bit products | WASM multiplies 64 bits at most, and the IR emits no 128-bit product |
+| 5 | The size limit | A: NaNVM's, `2^14` words of 64 bits (`2^15` limbs) | the same programs fail the same way on both runtimes |
+| 6 | Where the rows live | A: a BigInt module of the IR, linked by redirecting `Native.bigint*` | as String's IR path redirects `String.*`, with no lowering change |
+| 7 | Order of PRs | A: short bigints first, each row falling back to NaNVM's on a long operand or result | `bigSum` stays in the short range, so its budget empties in the first PR |
+
+## Where things stand
+
+- **Every bigint is NaNVM's.** A bigint literal is made by
+  `Native.stringToBigInt` at start-up, and every row of
+  [native/module.f.js](../../../fjs/ir/native/module.f.js) that takes or
+  answers a bigint is an import of NaNVM's `.wasm`.
+- **The box reserves short bigints.** Any's `kind` already answers 5 for
+  a box whose bit 0 is set (runtime-in-ir.md's `kind` table), and the
+  README's patterns give it `s111_1111_1111_…_vvv1`.
+- **NaNVM's `.wasm` makes and reads bigints by words.** It exports
+  `make_bigint(sign, ptr, len)` and `read_words`, which the NaNVM host
+  already calls; the IR's `Units` interface has only `make_string`.
+- **`bigSum` is the benchmark.** Its values stay below `2^29`, and it calls
+  `bigintAdd`, `bigintMultiply`, `bigintSubtract`, `bigintLess`,
+  `dup_ref` and `drop_ref` ([benchmark/proof.mjs](../../../fjs/ir/benchmark/proof.mjs)).
+
+## 1. A short bigint's box
+
+| Option | For | Against |
+| --- | --- | --- |
+| A. Sign and magnitude: bit 63 the sign, bits 1 to 51 the magnitude, bit 0 set (the README's `s…vvv1`) | the README's pattern; negation flips bit 63; the sign and the magnitude are what NaNVM's `make_bigint` takes | adding two of opposite signs compares magnitudes first |
+| B. Two's complement in bits 1 to 52 | addition is one `add` and a range check | not the README's pattern, and a crossing converts to sign and magnitude |
+
+The range is `-(2^51 - 1)` to `2^51 - 1`. Zero is positive.
+
+## 2. When a bigint is short
+
+| Option | For | Against |
+| --- | --- | --- |
+| A. Canonical: a value that fits is always short, and a block never holds one | `===` of two short ones is `==` of their bits, and a short and a long one are never equal; every row's fast path tests two bits | every long result is checked and shortened where it fits |
+| B. Either form | no shortening | `===` and `same` compare values; a long `0n` could appear |
+
+## 3. A long bigint's block
+
+| Option | For | Against |
+| --- | --- | --- |
+| A. Type `0x50`, box `0x7FFA_0000_0000_0002 \| p` (nibble 10); the first word holds the limb count (low 32 bits) and the sign (high), then the magnitude's limbs, lowest first, normalized | NaNVM's own form, so a crossing is a copy of words; the recount needs no field, since a bigint holds no reference | a subtraction of magnitudes needs a comparison first |
+| B. Two's complement limbs | addition without a sign case | a crossing converts, and `-x` rewrites every limb |
+
+## 4. Limb width
+
+| Option | For | Against |
+| --- | --- | --- |
+| A. 32-bit limbs, each product a 64-bit `mul` | every operation is a WASM instruction; two limbs make one NaNVM word | twice the loop rounds of 64-bit limbs |
+| B. 64-bit limbs | half the rounds, and NaNVM's word | a product needs 128 bits, which the IR's emitter does not make |
+
+## 5. The size limit
+
+| Option | For | Against |
+| --- | --- | --- |
+| A. NaNVM's: a magnitude of at most `2^14` 64-bit words; a larger result fails as NaNVM's rows do | one behaviour on both runtimes; the proofs that test the limit keep passing | the limit is NaNVM's choice, not JavaScript's |
+| B. The heap's limit only | no artificial limit | a row that NaNVM refuses would succeed in the IR, so the two hosts differ |
+
+## 6. Where the rows live
+
+| Option | For | Against |
+| --- | --- | --- |
+| A. A BigInt module of the IR (`fjs/ir/runtime/bigint`) that defines Any, as String's heap module does, and exports the rows by their `Native` names; `linkAny` redirects `Native.bigint*`, `stringToBigInt` and `bigintToString`, and `BigInt.length` | no lowering change; a row reaches NaNVM's only through its own fallback | the module needs Any's hooks for nibble 10 |
+| B. The lowering calls a new `BigInts` interface | the lowering says what it calls | every lowering of a bigint operator changes |
+
+## 7. Order of PRs
+
+1. **This note.**
+2. **Short bigints**: the box, `kind` and `same`; literals that fit are
+   short boxes at compile time; `bigintAdd`, `bigintSubtract`,
+   `bigintMultiply`, `bigintNegate`, `bigintEquals`, `bigintLess` and
+   `bigintToNumber` on two short operands, each falling back to NaNVM's
+   row (with a short operand made into a NaNVM bigint by a new
+   `Units.make_bigint`) where an operand or the result is long; the
+   crossing of a short bigint into NaNVM. Budget: `bigSum` empty.
+3. **Long bigints**: the block, the recount's type, add, subtract,
+   negate and multiply, comparisons, and the crossing as a copy of limbs.
+4. **Divide, remainder, shift and `and`.**
+5. **Conversions**: `bigintToString` and `stringToBigInt`, sharing digit
+   loops with the number rows (#4317) where they land second.
+
+The import-budget proof runs at each PR.
+
+## Open questions
+
+1. **`bigintLess` of mixed kinds.** L1 calls it with a number or a string
+   operand. The first PR answers two short bigints in the IR and leaves
+   every other pair to NaNVM's row; a string operand needs
+   `stringToBigInt` in the IR first.
+
+## Sources
+
+- [no-rust.md](./no-rust.md), the roadmap
+- [doc/sergey-shandar/nanvm/README.md](../../sergey-shandar/nanvm/README.md), the box's patterns
+- [runtime-in-ir.md](./runtime-in-ir.md), the `kind` table
+- [long-strings.md](./long-strings.md), the kind nibbles and the crossing
+- NaNVM's `MAX_WORDS` (`nanvm/lib/src/l0/abi/native/test.rs`)

@@ -131,7 +131,7 @@ the kinds by how much of the benchmark's time they hold
 6. **BigInt in the IR**: short bigints in the box (tag bit 0, as
    runtime-in-ir.md's `kind` table reserves), then long ones as limbs in
    the IR heap, with the eleven arithmetic rows. `bigSum` runs 247×
-   JavaScript. Budget: `bigSum` empty.
+   JavaScript. Budget: `bigSum` empty. Design: [bigint.md](./bigint.md).
 7. **NaNVM retired from programs**: with no NaNVM object left, Ref, the
    crossing and nibbles 9 to 13 go, and a loader written in JavaScript
    makes the memory and the table and keeps a trap's text, which also

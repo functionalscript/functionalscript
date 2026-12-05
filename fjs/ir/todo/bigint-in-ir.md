@@ -21,7 +21,7 @@ has the figure measured on 2026-12-04).
 
 ### Tasks
 
-- [ ] Design note: a short bigint in the box (tag bit 0, as
+- [x] Design note ([bigint.md](../../../doc/sasha-gil/ir/bigint.md)): a short bigint in the box (tag bit 0, as
   runtime-in-ir.md's `kind` table reserves) and a long one as limbs in a
   block of kind nibble 10
   ([long-strings.md, choice 3](../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap)).
