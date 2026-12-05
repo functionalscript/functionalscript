@@ -18,8 +18,7 @@ those options.
 - [ ] **The array block and its slot functions** (choices 5 to 7): the
   builder is a small record that holds the address of the array's block,
   which growth moves and `seal` keeps, with the length and capacity
-  at `+0`, the NaNVM copy at `+8` and its admit-id stamp at `+16`, and 64-bit
-  slots from `+24`. `store_owned`, `load_dup` and
+  at `+0`, the park handle of the NaNVM copy at `+8`, and 64-bit slots from `+16`. `store_owned`, `load_dup` and
   `release_slots` move, copy and drop an element's owner, and the checker
   allowlists exactly these three, each with a refusal proof. Growth past
   capacity takes the largest of twice the capacity, the length needed and
@@ -29,8 +28,7 @@ those options.
   abandoned builder, growth through `push_all`, and a string that outlives
   its array.
 - [ ] **The recount with edges** (choices 2 and 9): a freed block leaves
-  its NaNVM elements alone, and a kept copy stamped in the abandoned range
-  is cleared, not dropped. count every element that is a
+  its NaNVM elements alone. count every element that is a
   reference into the IR heap, in every block that holds references, then free each block at 0, dropping its
   elements. Prove that a caught throw frees an abandoned array and keeps a
   string that a rooted array holds.
@@ -39,10 +37,12 @@ those options.
   builder. Any's kind, identity and lifetime hooks learn nibble 11.
   `item`, `length` and `push_all` dispatch between IR and NaNVM arrays.
   `linkCrossing` copies an IR array that crosses into NaNVM, each element
-  included, and keeps the copy in the array's block so that `===` still
-  holds after the crossing.
+  included, and parks the copy in the root table, its handle in the array's block,
+  so that `===` still holds after the crossing; a new Heap `parked(h)`
+  answers the box, or 0 once `recover` revoked it.
 - [ ] **Objects**: the block, `find`, `key` and `push_property`, plus
-  host objects at entry (`readFields` gets its object from the host).
+  host objects at entry, with the kept copy, identity and recount rules
+  that arrays follow (`readFields` gets its object from the host).
   Choose the key layout in that PR.
 - [ ] **`join`**, then measure paged with IR containers against paged
   with NaNVM containers, then switch the default.

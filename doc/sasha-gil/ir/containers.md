@@ -18,7 +18,7 @@ after review, on the same day). The task list is [heap-containers.md](../../../f
 | 6 | Capacity and growth | A: `n` is a hint; grow by doubling | `push_all` adds an unknown number of items to a builder |
 | 7 | An array's block | A: the array's block grows behind a small builder record, and `seal` keeps it | `seal` copies nothing, and an item read touches one block |
 | 8 | When the default switches | A: arrays and objects behind one opt-in flag, which flips once both are in | an array inside a NaNVM object would otherwise be copied |
-| 9 | NaNVM handles that the IR heap holds after a caught throw | A: stamp the kept copy, and the recount leaves NaNVM elements alone | never touches a freed handle, with no Rust change |
+| 9 | NaNVM handles that the IR heap holds after a caught throw | A: the kept copy is parked in the root table, and the recount leaves NaNVM elements alone | never touches a freed handle, with no Rust change |
 
 ## Where things stand
 
@@ -102,7 +102,9 @@ holds the NaNVM copy's handle in one word, made at the first crossing and
 dropped with the array. Each later crossing hands over the same NaNVM
 array, and `same` of an IR array and a NaNVM array answers true where that
 word holds that NaNVM array. Nested IR arrays keep their copies the same
-way. Strings need no such word, since `===` compares strings by value.
+way, and so do IR objects (nibble 12) once objects move: the same word,
+the same `same` rule. Strings need no such word, since `===` compares
+strings by value.
 
 A NaNVM array that reaches the IR, such as an argument from the host,
 stays a NaNVM array. `item`, `length` and `push_all` take either kind and
@@ -139,9 +141,8 @@ keeps.
 | --- | --- |
 | the heap's own header | the count, and the tag in debug |
 | `+0` | the length, a `u32`, and the capacity, a `u32` |
-| `+8` | the NaNVM copy's handle after the first crossing, or 0 (choice 4) |
-| `+16` | the admit id that stamps that copy (choice 9) |
-| `+24` | the slots, one 64-bit box each |
+| `+8` | the root-table handle that parks the NaNVM copy after the first crossing, or 0 (choices 4 and 9) |
+| `+16` | the slots, one 64-bit box each |
 
 **The builder is a record of its own.** `push` and `push_all` give back
 the very builder they own (their signatures in
@@ -185,9 +186,24 @@ recount then frees the IR blocks that no root holds. Two hazards follow:
 
 | Option | How | For | Against |
 | --- | --- | --- | --- |
-| A. Stamp the copy, never drop elements in the recount (chosen) | the kept copy's word gets a second word with a fresh admit id from the Heap's counter; the recount clears a copy stamped in the abandoned range (NaNVM freed it) and drops one stamped before it; a block that the recount frees releases its IR elements but leaves its NaNVM elements alone | no Rust change; never touches a freed handle | a NaNVM object born before the abandoned call and held only by an abandoned IR array keeps one extra count, so it is never freed: a leak after a caught throw, which ends when steps 3 and 6 move functions and bigints into the IR |
+| A. Keep the copy safe, never drop elements in the recount (chosen) | see "As built" below for the kept copy; a block that the recount frees releases its IR elements but leaves its NaNVM elements alone | no Rust change; never touches a freed handle | a NaNVM object born before the abandoned call and held only by an abandoned IR array keeps one extra count, so it is never freed: a leak after a caught throw, which ends when steps 3 and 6 move functions and bigints into the IR |
 | B. Ask NaNVM | one new Rust export answers whether a handle was born in the abandoned range; the recount drops a NaNVM element only where it was not | no leak | Rust that step 7 deletes again, and NaNVM reuses handles, so the answer needs the handle's birth stored beside it in each slot, which doubles the slot |
-| C. Park each NaNVM element and kept copy in the root table | the existing `park` and `recover` revoke the right ones | the rule h4.md already uses for strings | one root slot per element, and the table has about 4,000 slots in all |
+| C. Park each NaNVM element in the root table | the existing `park` and `recover` revoke the right ones | the rule h4.md already uses for strings | one root slot per element, and the table has about 4,000 slots in all |
+
+**As built: the kept copy is parked.** Review found that a stamp read
+only by the recount is not enough: a nested call that crosses an array
+and then throws has NaNVM free the copy at once, while the IR heap
+defers its recount until the outer call leaves, so the outer call could
+hand out the freed handle first. The kept copy therefore goes through the
+root table's `park`, whose admit ids and `recover` already revoke exactly
+NaNVM's abandoned range, nested calls included
+([h4.md, choice 3](./h4.md#3-root-table)). The word at `+8` holds the park
+handle. A crossing reads it through a new Heap function, `parked(h)`,
+which answers the box, or 0 where `recover` revoked the slot; on 0 it
+makes a new copy. Dropping the array unroots the slot and drops the copy.
+This takes one root slot for each live array or object that has crossed
+into NaNVM, out of about 4,000; a program past that traps, as `park`
+does today. The NaNVM elements keep the rule above.
 
 ## Order of PRs
 
@@ -201,7 +217,8 @@ recount then frees the IR blocks that no root holds. Two hazards follow:
    with Any's kind, identity and lifetime hooks for nibble 11, and the
    array crossing (choice 4).
 5. **Objects**: the block, `find`, `key`, `push_property`, and host
-   objects at entry. This PR asks its own layout choice: a key list in
+   objects at entry, with the kept copy, identity and recount rules of
+   choices 4 and 9 carried over from arrays. This PR asks its own layout choice: a key list in
    insertion order, searched by `find`, or a hashed index.
 6. **`join`**, then the measurement, then the default switch.
 
