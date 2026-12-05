@@ -186,7 +186,7 @@ recount then frees the IR blocks that no root holds. Two hazards follow:
 
 | Option | How | For | Against |
 | --- | --- | --- | --- |
-| A. Keep the copy safe, never drop elements in the recount (chosen) | see "As built" below for the kept copy; a block that the recount frees releases its IR elements but leaves its NaNVM elements alone | no Rust change; never touches a freed handle | a NaNVM object born before the abandoned call and held only by an abandoned IR array keeps one extra count, so it is never freed: a leak after a caught throw, which ends when steps 3 and 6 move functions and bigints into the IR |
+| A. Keep the copy safe, never drop elements in the recount (chosen) | see "As built" below for the kept copy; a block that the recount frees releases its IR elements but leaves its NaNVM elements alone | no Rust change; never touches a freed handle | a NaNVM object born before the abandoned call and held only by an abandoned IR array keeps one extra count, so it is never freed: a leak after a caught throw; steps 3 and 6 end it for functions and bigints, and step 7 for strings and the host's arrays and objects |
 | B. Ask NaNVM | one new Rust export answers whether a handle was born in the abandoned range; the recount drops a NaNVM element only where it was not | no leak | Rust that step 7 deletes again, and NaNVM reuses handles, so the answer needs the handle's birth stored beside it in each slot, which doubles the slot |
 | C. Park each NaNVM element in the root table | the existing `park` and `recover` revoke the right ones | the rule h4.md already uses for strings | one root slot per element, and the table has about 4,000 slots in all |
 
@@ -200,7 +200,11 @@ NaNVM's abandoned range, nested calls included
 ([h4.md, choice 3](./h4.md#3-root-table)). The word at `+8` holds the park
 handle. A crossing reads it through a new Heap function, `parked(h)`,
 which answers the box, or 0 where `recover` revoked the slot; on 0 it
-makes a new copy. Dropping the array unroots the slot and drops the copy.
+makes a new copy. `parked` answers raw bits, so the crossing does not use
+them directly: a typed function of the module that defines `any`,
+`kept_copy(a)`, borrows the IR array, reads `parked`, and answers an
+owned `any` through Any's `dup` hook, and the checker allowlists it as
+h4.md's transfer allowlists `heap.unroot`, with a refusal proof. Dropping the array unroots the slot and drops the copy.
 This takes one root slot for each live array or object that has crossed
 into NaNVM, out of about 4,000; a program past that traps, as `park`
 does today. The NaNVM elements keep the rule above.
