@@ -1,0 +1,33 @@
+# Number rows in the IR
+
+**Priority:** P2
+**Status:** open
+
+Step 5 of [the no-Rust roadmap](../../../doc/sasha-gil/ir/no-rust.md#the-order).
+It is independent of steps 2 to 4.
+
+### Problem
+
+These `fjs:l1-native` rows, which NaNVM's Rust answers
+([native/module.f.js](../native/module.f.js),
+`nanvm/lib/src/l0/abi/native.rs`), take or answer numbers:
+`numberRemainder`, `numberShiftRight`, `numberAnd`, `numberToString` and
+`stringToNumber`. #4242 and #4281 already answer `%`, `>>` and `&` of small
+integers in the IR. Every other case still calls Rust.
+
+### Tasks
+
+- [ ] `%` of any two floats, exactly as JavaScript does. This needs a loop
+  of its own; `a - trunc(a / b) * b` is not exact.
+- [ ] `>>` and `&` of any number, through ToInt32 in the IR.
+- [ ] `numberToString` of an integer, which is all the Collatz demo needs.
+- [ ] `numberToString` of any float: the shortest digits that read back to
+  the same float, as JavaScript prints them. This is the largest piece.
+  Choose an algorithm first (for example Ryu or Grisu with a fallback).
+- [ ] `stringToNumber`, as `Number(s)` reads it.
+- [ ] Prove each row against the JavaScript host on edge cases (negative
+  zero, NaN, infinities, subnormals, 2^53 and above), and remove its rows
+  from the import budget.
+
+`bigintToNumber` and `stringToBigInt` belong to the
+[BigInt step](./bigint-in-ir.md).
