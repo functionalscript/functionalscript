@@ -70,7 +70,7 @@ them, and so do the kind nibbles 9 to 13 of
 [`fjs/ir/benchmark/proof.mjs`](../../../fjs/ir/benchmark/proof.mjs) lowers
 the [benchmark programs](../../../fjs/ir/benchmark/programs.f.js) as
 [benchmark.md](./benchmark.md) does, links them as a program is linked by
-default (Any and String in the IR, the release arena, short strings of
+default (Any and String in the IR, the release paged heap, short strings of
 emit B), and runs each on the counting host, whose imports carry NaNVM's
 names. It records the imports called while the module starts and those a
 call of each program makes, and compares both with a budget written in the

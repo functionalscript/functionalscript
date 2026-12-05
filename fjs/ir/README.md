@@ -1090,14 +1090,16 @@ after the Heap is linked and before the inline pass.
 H3d ([benchmark.md, After H3d](../../doc/sasha-gil/ir/benchmark.md#after-h3d-linked-ir-heap)):
 a program links the IR heap by default.
 
-- **The default is the release arena**, Any's `withHeap` and String's heap
-  path, in that order: `linkAny`, `linkString`, `linkHeap`, then the
+- **The default is the release paged heap** (since H4e; the release
+  arena until then), Any's `withHeap` and String's heap path, in that
+  order: `rootConstants`, `linkAny`, `linkString`, `linkHeap`, then the
   crossing. `debug` (or `checkedKind`, which `debug` sets) links Any's
-  `checkedWithHeap` and the counted arena, since the checked Any asks the
-  Heap's `type_of`.
-- **`linkHeap`** drops the `Heap` import, merges the arena's functions that
-  the program reaches as `heap.<name>`, adds the imports the arena needs,
-  and marks the linked `alloc` as counting new. It refuses an arena that
+  `checkedWithHeap` and the debug paged heap `checkedPaged`, since the
+  checked Any asks the Heap's `type_of`. `paged: false` links the arenas
+  instead, release `module` or `counted`.
+- **`linkHeap`** drops the `Heap` import, merges the heap's functions that
+  the program reaches as `heap.<name>`, adds the imports the heap needs,
+  and marks the linked `alloc` as counting new. It refuses a heap that
   lacks a function or constant that the program uses.
 - **The host's brackets are exported.** `heap.enter`, `heap.leave`,
   `heap.note_throw`, `heap.recover`, `heap.root`, `heap.park` and

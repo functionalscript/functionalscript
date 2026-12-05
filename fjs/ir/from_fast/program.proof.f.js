@@ -2539,7 +2539,7 @@ export const proof = {
     },
     // A program reads a reference's kind from its bits; `checkedKind` / `debug`
     // link checkedWithHeap (kind_ref for NaNVM refs, type_of for IR-heap refs)
-    // and the counted arena.
+    // and the debug heap: checkedPaged, or the counted arena under `paged: false`.
     checkedKind: () => {
         /** @type {(r: Parameters<typeof lower>[1]) => string} */
         const kindOf = r => {
@@ -2552,7 +2552,7 @@ export const proof = {
         assert(kindOf({ ...programRuntime, checkedKind: true }).includes('Ref.kind_ref('))
         assert(kindOf({ ...programRuntime, debug: true }).includes('Ref.kind_ref('))
         assert(!kindOf({ ...programRuntime, checkedKind: false }).includes('Ref.kind_ref('))
-        // counted arena (type_of); release has no type_of.
+        // debug heap (type_of); release has no type_of.
         assert(assertOk(over({}, 'export const f = v => typeof v', { ...programRuntime, checkedKind: true }))
             .functions.find(([k]) => k === 'heap.type_of') !== undefined)
         assert(assertOk(over({}, 'export const f = v => typeof v', { ...programRuntime, debug: true }))
@@ -2560,14 +2560,17 @@ export const proof = {
         assert(assertOk(over({}, 'export const f = v => typeof v', programRuntime))
             .functions.find(([k]) => k === 'heap.type_of') === undefined)
     },
-    // `paged` links the paged heap, whose `recover` recounts, in place of the arena, and its tagged debug variant
-    // under `checkedKind`, which answers `type_of` and `live`.
+    // The paged heap, whose `recover` recounts, is the default, and its tagged debug variant under `checkedKind`,
+    // which answers `type_of` and `live`; `paged: false` links the arenas, which do not recount.
     paged: () => {
         /** @type {(r: Parameters<typeof lower>[1]) => string} */
         const heapOf = r => assertOk(over({}, 'export const f = v => typeof v', r)).functions
             .map(([k]) => k).filter(k => ['heap.recount', 'heap.type_of', 'heap.live'].includes(k)).join()
-        assertEq(heapOf(programRuntime), '')
+        assertEq(heapOf(programRuntime), 'heap.recount')
         assertEq(heapOf({ ...programRuntime, paged: true }), 'heap.recount')
+        assertEq(heapOf({ ...programRuntime, debug: true }), 'heap.recount,heap.type_of')
+        assertEq(heapOf({ ...programRuntime, paged: false }), '')
+        assertEq(heapOf({ ...programRuntime, paged: false, debug: true }), 'heap.type_of')
         assertEq(heapOf({ ...programRuntime, paged: true, debug: true }), 'heap.recount,heap.type_of')
     },
 }

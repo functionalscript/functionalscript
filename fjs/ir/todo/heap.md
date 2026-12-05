@@ -11,17 +11,16 @@ every reference still cost import calls: `dup_ref`, `drop_ref` and the
 container imports
 ([benchmark.md](../../../doc/sasha-gil/ir/benchmark.md#after-the-inline-reference-kind-d1)).
 
-**Now (after H3d / H3e):** the heap is linked by default (release arena;
-`counted` under `debug` / `checkedKind`). Long IR-string references use
+**Now (after H4e):** the heap is linked by default (release `paged`;
+`checkedPaged` under `debug` / `checkedKind`; `paged: false` keeps the
+arenas). Long IR-string references use
 Heap `dup` / `drop` / `free` and no longer pay those L0 ref calls on the
 IR path
 ([benchmark.md, After H3d](../../../doc/sasha-gil/ir/benchmark.md#after-h3d-linked-ir-heap)).
 Containers, functions, and NaNVM-backed strings still live in NaNVM.
-Remaining work is H4: roots, tags, `recover` recount, and paged size
-classes ([h4.md](../../../doc/sasha-gil/ir/h4.md)); H4a, the arena's
-roots, `park` and host brackets, is on `main`
-([#4200](https://github.com/functionalscript/functionalscript/pull/4200)),
-H4b adds the paged heap, not linked yet, and H4c its recount.
+H4 (roots, tags, `recover` recount, and paged size classes,
+[h4.md](../../../doc/sasha-gil/ir/h4.md)) is done through H4e, which
+roots the program's constants and makes the paged heap the default.
 
 ### Proposal
 
@@ -163,10 +162,11 @@ it counts in a header and traps on misuse. Memory enters the IR as a
       the arenas; the benchmark runner takes `paged`. Paged makes
       `repeat` about 9–12× faster and no program slower
       ([benchmark.md, After H4d](../../../doc/sasha-gil/ir/benchmark.md#after-h4d-paged-heap-opt-in))
-- [ ] **H4e: paged by default** — root the program's constants first
-      (a recount frees unrooted IR blocks; part 1, done), then make
-      `paged` the release default and `checkedPaged` the debug default
-      (part 2)
+- [x] **H4e: paged by default** — root the program's constants first
+      (a recount frees unrooted IR blocks; part 1), then `paged` is the
+      release default and `checkedPaged` the debug default (part 2);
+      `paged: false` links the arenas, and the benchmark runner's
+      `arena` argument does so
       ([long-strings.md, choice 3](../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap))
 
 ### Related
