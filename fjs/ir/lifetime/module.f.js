@@ -50,6 +50,10 @@
  *   copy of `e` is `seal(t, self.dup(unseal(e)))`, `t` the type of `e`,
  *   and a drop of `x` is `self.drop(release(x))`
  *   ([defined-hooks.md](../../../doc/sasha-gil/ir/defined-hooks.md)).
+ * - **A store of a `release` takes its operand over.** A slot function
+ *   that stores writes `Memory.store64(a, release(v))`, so `v` moves at its
+ *   last use there, as into an `own` parameter, and is copied before it
+ *   where it is borrowed or used again.
  * - **A copy type needs neither.** A sealed type whose every variant its
  *   interface names as copy, as Any names `undefined`, `null` and
  *   `boolean`, is used as a float is: the pass writes no `dup` and no
@@ -204,6 +208,9 @@ const modeOf = (env, t) => counted(env, t) ? 'take' : 'read'
 
 /** Terms that their context borrows. @type {(ts: readonly Typed[]) => readonly (readonly [Typed, _Mode])[]} */
 const reading = ts => ts.map(x => [x, 'read'])
+
+/** Terms that their context takes over. @type {(ts: readonly Typed[]) => readonly (readonly [Typed, _Mode])[]} */
+const taking = ts => ts.map(x => [x, 'take'])
 
 /** A copy of a value of a sealed type, which its context owns, or why there is none. @type {(env: _Env, t: Sealed, e: Term, what: string) => Result<Term, string>} */
 const dupOf = (env, t, e, what) => {
@@ -586,7 +593,8 @@ const go = (env, typed, mode, owned, live, n) => {
         case 'get': { return getStep(env, type, t[1], mode, owned, live, n) }
         case 'let': { return letStep(go, env, t[1], t[2], t[3], mode, owned, live, n) }
         case 'op': {
-            const r = sequence(go, env, reading(t[2]), owned, live, n)
+            // `release` takes its operand over, as a slot function's store writes it; every other operation reads.
+            const r = sequence(go, env, t[1] === 'release' ? taking(t[2]) : reading(t[2]), owned, live, n)
             if (r[0] === 'error') { return r }
             const { terms, owned: o, n: n1 } = r[1]
             /** @type {Term} */
@@ -596,9 +604,12 @@ const go = (env, typed, mode, owned, live, n) => {
         case 'call': {
             const [, module, name, args] = t
             const { params } = signatureOf(env, module, name)
+            // An `own` parameter takes its argument over, and so does a store of a `release`, which a slot function writes.
+            /** @type {(x: Typed, k: number) => boolean} */
+            const takes = (x, k) => isOwn(params[Number(k)]) || (x[1][0] === 'op' && x[1][1] === 'release')
             /** @type {readonly (readonly [Typed, _Mode])[]} */
-            const items = args.map((x, k) => [x, isOwn(params[Number(k)]) ? 'take' : 'read'])
-            const lent = args.reduce((r, x, k) => isOwn(params[Number(k)]) ? r : union(r, free(x)), nothing)
+            const items = args.map((x, k) => [x, takes(x, k) ? 'take' : 'read'])
+            const lent = args.reduce((r, x, k) => takes(x, k) ? r : union(r, free(x)), nothing)
             const r = sequence(go, env, items, owned, union(live, lent), n)
             if (r[0] === 'error') { return r }
             const { terms, owned: o, n: n1 } = r[1]
@@ -694,7 +705,7 @@ const go = (env, typed, mode, owned, live, n) => {
  *
  * @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, own: string | null) => (entry: readonly [string, FunctionOf<Typed>]) => Result<readonly [string, FunctionOf<Term>], string>}
  */
-const lifetimeFn = (functions, imports, own) => ([fn, { params, result, body, inline, counts }]) => {
+const lifetimeFn = (functions, imports, own) => ([fn, { params, result, body, inline, counts, slot }]) => {
     /** @type {readonly (readonly [string, _Local])[]} */
     const locals = params.map(p => {
         const [k, t] = p
@@ -718,6 +729,7 @@ const lifetimeFn = (functions, imports, own) => ([fn, { params, result, body, in
         body: d[1][0],
         ...(inline === undefined ? {} : { inline }),
         ...(kept === undefined ? {} : { counts: kept }),
+        ...(slot === undefined ? {} : { slot }),
     }])
 }
 
