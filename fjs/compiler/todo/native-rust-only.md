@@ -74,7 +74,7 @@ Open, for the owner:
 
 Each a pull request, in this order:
 
-- [ ] The writer parenthesizes an inline static block that is the left
+- [x] The writer parenthesizes an inline static block that is the left
       operand of an operator or the receiver of a method: `{ static VALUE:
       …; … } + x` is no expression at the head of a statement.
 - [ ] The harness fixtures and their expectations in the native form.

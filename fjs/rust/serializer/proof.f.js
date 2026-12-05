@@ -830,6 +830,21 @@ export const proof = {
         const long = generate(30, i => `LongName${i}`)
         assert(useLines({ vm: long, unstable: ['single'] }, 'IVm').length > 3)
     },
+    /**
+     * A block that declares its static is parenthesized as an operand: a
+     * module's literal container, and a function of static captures.
+     */
+    inlineStaticOperand: () => {
+        /** @type {PreparedFunction} */
+        const constant = { ...fn, parameters: [], rest: null, self: null, body: { statements: [], exit: ['return', fn.target, 1] } }
+        /** @type {(v: Value) => string} */
+        const line = v => unwrap(scopeParts(yielding([v]), options, [], true)).lines.join('\n')
+        assertEq(line(['+', ['array', [1]], 1]),
+            '({ static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000)')
+        assertEq(line(['+', ['function', constant], 1]),
+            '({ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000)')
+        assertEq(line(['+', 1, 2]), 'f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000)')
+    },
     /** Exactly the names given: no `Any` and no bound, which a file that holds several scopes imports once. */
     imports: () => {
         assertStructurallySame(plainPrinter.imports({ vm: [], unstable: [] }), [])
