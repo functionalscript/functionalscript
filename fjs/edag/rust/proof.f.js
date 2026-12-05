@@ -406,6 +406,27 @@ export const proof = {
             'x.clone() + f64_any(0x3ff0000000000000)',
         ])
     },
+    /**
+     * A native scope prints a literal container, and a function of static
+     * captures, as a block that declares its static. As the left operand of
+     * an operator or the receiver of a method the block is parenthesized:
+     * at the head of a statement Rust reads a bare block as a statement of
+     * its own. The generic form builds the same values by calls.
+     */
+    inlineStaticOperand: () => {
+        const scope = scopeWith(plainPrinter)
+        /** @type {(root: Exp, native: boolean) => string} */
+        const line = (root, native) => unwrap(scope(root, undefined, null, native)).lines.join('\n')
+        assertEq(line(['+', ['[]', [1]], 1], true),
+            '({ static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000)')
+        assertEq(line(['+', ['{}', []], 1], true),
+            '({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000)')
+        assertEq(line(['+', ['=>', 0, [], 1], 1], true),
+            '({ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000)')
+        assertEq(line(['String', ['[]', [1]]], true),
+            '({ static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any())')
+        assertEq(line(['+', ['[]', [1]], 1], false), '[f64_any(0x3ff0000000000000)].to_array().to_any() + f64_any(0x3ff0000000000000)')
+    },
     /** Every primitive kind, as {@link printed} prints it standalone. */
     primitives: () => {
         assertEq(printed(null), 'Nullish::Null.to_any()')
