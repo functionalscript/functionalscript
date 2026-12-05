@@ -10,7 +10,7 @@ import { assertStructurallySame } from '../../../asserts/module.f.js'
 import { array, builder, object, string } from '../../l0/module.f.js'
 import { add, call, cast, exact, f64, f64c, float, get, if_, let_, lit, loop, lt, next, u } from '../../module.f.js'
 import { iface as arraysIface } from '../../runtime/containers/module.f.js'
-import { arrayBuilderOf, arrayBuilt, objectBuilt } from './module.f.js'
+import { arrayBuilderOf, arrayBuilt, objectBuilderOf, objectBuilt } from './module.f.js'
 
 /** The length of a spread, as a float. @type {(x: Term) => Term} */
 const length = x => float(call('Containers', 'length', [x]))
@@ -37,17 +37,28 @@ export const proof = {
         assertStructurallySame(arrayBuilderOf([['Arrays', arraysIface]]).sealIn(get('b'), 'm', m => m),
             let_('m', call('Arrays', 'array_seal', [get('b')]), get('m')))
     },
-    object: () => assertStructurallySame(objectBuilt('S', [[false, get('a')], [true, get('s')]], ['x', '']), counted('begin_object', b =>
-        let_('S.b0', call('Containers', 'push_property', [b, lit(string, 'x'), get('a')]),
-            let_('S.b1', loop(
-                'S.1',
-                [['S.1.b', builder, get('S.b0')], ['S.1.i', f64, lit(f64c, 0)]],
-                if_(
-                    lt(get('S.1.i'), length(get('s'))),
-                    exact(u(31), get('S.1.i'), 'S.1.k', k => let_('S.1.pushed',
-                        call('Containers', 'push_property', [get('S.1.b'), call('Containers', 'key', [get('s'), k]), call('Containers', 'item', [get('s'), k])]),
-                        next('S.1', [['S.1.b', get('S.1.pushed')], ['S.1.i', add(get('S.1.i'), lit(f64c, 1))]]))),
-                    get('S.1.b'),
-                ),
-            ), cast(object, call('Containers', 'seal', [get('S.b1')]), 'object', x => x))))),
+    /** The object of a named value `a` and a spread `s`, of the builder `module` of a type `type`, `begin`, `put` and its narrowing `seal`. */
+    object: () => {
+        /** @type {(module: string, type: import('../../types.ts').Type, begin: string, put: string, seal: (b: Term) => Term) => Term} */
+        const want = (module, type, begin, put, seal) => counted(begin, b =>
+            let_('S.b0', call(module, put, [b, lit(string, 'x'), get('a')]),
+                let_('S.b1', loop(
+                    'S.1',
+                    [['S.1.b', type, get('S.b0')], ['S.1.i', f64, lit(f64c, 0)]],
+                    if_(
+                        lt(get('S.1.i'), length(get('s'))),
+                        exact(u(31), get('S.1.i'), 'S.1.k', k => let_('S.1.pushed',
+                            call(module, put, [get('S.1.b'), call('Containers', 'key', [get('s'), k]), call('Containers', 'item', [get('s'), k])]),
+                            next('S.1', [['S.1.b', get('S.1.pushed')], ['S.1.i', add(get('S.1.i'), lit(f64c, 1))]]))),
+                        get('S.1.b'),
+                    ),
+                ), seal(get('S.b1')))), module)
+        const parts = /** @type {const} */ ([[false, get('a')], [true, get('s')]])
+        // A named value as its property, a spread object key by key, sealed as an object.
+        assertStructurallySame(objectBuilt(objectBuilderOf([]), 'S', parts, ['x', '']),
+            want('Containers', builder, 'begin_object', 'push_property', b => cast(object, call('Containers', 'seal', [b]), 'object', x => x)))
+        // Where the module imports `Arrays`, onto an object of the IR heap, whose builder is the object, unnarrowed.
+        assertStructurallySame(objectBuilt(objectBuilderOf([['Arrays', arraysIface]]), 'S', parts, ['x', '']),
+            want('Arrays', object, 'object_begin', 'object_push', b => call('Arrays', 'object_seal', [b])))
+    },
 }

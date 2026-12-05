@@ -27,16 +27,17 @@ import { add, call, cast, exact, f64, f64c, float, get, if_, let_, lit, loop, lt
 const spreadLength = x => float(call('Containers', 'length', [x]))
 
 /**
- * A spread array or object pushed item by item, to the builder `b`: a
- * loop, labelled `at`, which pushes each of its items by `each`.
+ * A spread array or object pushed item by item, to the builder `b` of the
+ * type `type`: a loop, labelled `at`, which pushes each of its items by
+ * `each`.
  *
- * @type {(each: (b: Term, x: Term, k: Term) => Term) => (b: Term, x: Term, at: string) => Term}
+ * @type {(type: Type, each: (b: Term, x: Term, k: Term) => Term) => (b: Term, x: Term, at: string) => Term}
  */
-const itemByItem = each => (b, x, at) => {
+const itemByItem = (type, each) => (b, x, at) => {
     const [lb, li, pushed] = ['b', 'i', 'pushed'].map(k => `${at}.${k}`)
     return loop(
         at,
-        [[lb, builder, b], [li, f64, lit(f64c, 0)]],
+        [[lb, type, b], [li, f64, lit(f64c, 0)]],
         if_(
             lt(get(li), spreadLength(x)),
             exact(u(31), get(li), `${at}.k`, k => let_(pushed, each(get(lb), x, k), next(at, [[lb, get(pushed)], [li, add(get(li), lit(f64c, 1))]]))),
@@ -134,23 +135,70 @@ export const arrayBuilderOf = imports => imports.some(([k]) => k === 'Arrays') ?
  */
 export const arrayBuilt = (how, label, parts) => builtOf(label, parts, how.begin, how.put, how.putAll, b => how.seal(b, 'array'))
 
-/** Each key and value of a spread object, pushed one by one. */
-const pushEntries = itemByItem((b, x, k) => call('Containers', 'push_property', [b, call('Containers', 'key', [x, k]), call('Containers', 'item', [x, k])]))
+/**
+ * How a module builds an object: the type of its builder, `begin` of a
+ * count of properties, `put` of a key and its value, and `seal` of the
+ * builder, given a label for a narrowing. `put` is `push_property` or
+ * `object_push`; a repeated key keeps its first place and its last value
+ * either way, at `seal` or at the push.
+ *
+ * @typedef {{
+ *     readonly type: Type
+ *     readonly begin: (k: Term) => Term
+ *     readonly put: (b: Term, key: Term, x: Term) => Term
+ *     readonly seal: (b: Term, label: string) => Term
+ * }} ObjectBuilder
+ */
 
 /**
- * An object of parts, labelled `label`: a value that stands alone pushed
- * as the property that `names` names at its place, and each key and value
- * of a spread object pushed one by one. A repeated key keeps its first
- * place and its last value, as `seal` does.
+ * NaNVM's objects, through L0's Containers' builder, which is linear: a
+ * program's own objects without `Arrays`.
  *
- * @type {(label: string, parts: readonly Part[], names: readonly string[]) => Term}
+ * @type {ObjectBuilder}
  */
-export const objectBuilt = (label, parts, names) => builtOf(
+export const nanvmObjects = {
+    type: builder,
+    begin: k => call('Containers', 'begin_object', [k]),
+    put: (b, key, x) => call('Containers', 'push_property', [b, key, x]),
+    // `seal` answers array|object; `begin_object` makes an object alone, so narrow.
+    seal: (b, label) => cast(object, call('Containers', 'seal', [b]), label, o => o),
+}
+
+/**
+ * Objects of the IR heap, through `Arrays`, whose builder is the object's
+ * own owned box, threaded through each push, as an array's is
+ * ([containers.md](../../../../doc/sasha-gil/ir/containers.md), choice 7).
+ *
+ * @type {ObjectBuilder}
+ */
+const irObjects = {
+    type: object,
+    begin: k => call('Arrays', 'object_begin', [k]),
+    put: (b, key, x) => call('Arrays', 'object_push', [b, key, x]),
+    seal: b => call('Arrays', 'object_seal', [b]),
+}
+
+/**
+ * How a module of `imports` builds an object: in the IR heap where it
+ * imports `Arrays`, as for an array, and in NaNVM's otherwise.
+ *
+ * @type {(imports: readonly (readonly [string, Interface])[]) => ObjectBuilder}
+ */
+export const objectBuilderOf = imports => imports.some(([k]) => k === 'Arrays') ? irObjects : nanvmObjects
+
+/**
+ * An object of parts, labelled `label`, built as `how` says: a value that
+ * stands alone pushed as the property that `names` names at its place, and
+ * each key and value of a spread object pushed one by one. A repeated key
+ * keeps its first place and its last value.
+ *
+ * @type {(how: ObjectBuilder, label: string, parts: readonly Part[], names: readonly string[]) => Term}
+ */
+export const objectBuilt = (how, label, parts, names) => builtOf(
     label,
     parts,
-    k => call('Containers', 'begin_object', [k]),
-    (b, x, j) => call('Containers', 'push_property', [b, lit(string, names[Number(j)]), x]),
-    pushEntries,
-    // `seal` answers array|object; `begin_object` makes an object alone, so narrow.
-    b => cast(object, call('Containers', 'seal', [b]), 'object', o => o),
+    how.begin,
+    (b, x, j) => how.put(b, lit(string, names[Number(j)]), x),
+    itemByItem(how.type, (b, x, k) => how.put(b, call('Containers', 'key', [x, k]), call('Containers', 'item', [x, k]))),
+    b => how.seal(b, 'object'),
 )
