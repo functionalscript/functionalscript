@@ -81,7 +81,7 @@
 import { builder, container, l0, memory, object, string, units } from '../../l0/module.f.js'
 import {
     add, and, bool, call, cast, eq, false_, fn, i, if_, int, le, let_, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
-    shr, signature, slot, trap, true_, u, unit, unseal,
+    shr, signature, slot, sub, trap, true_, u, unit, unseal,
 } from '../../module.f.js'
 import { any, heapModules, stringNibbles } from '../any/module.f.js'
 import { EMPTY, IR_STRING, blockTerm, isIrStringTerm } from '../box/module.f.js'
@@ -443,8 +443,14 @@ const functionsOf = block => [
     ['join_length', fn([['p', address], ['len', items], ['gap', index]], textLength, (p, len, gap) =>
         loop('measure', [['j', items, n(0n)], ['total', textLength, n(0n)]], (j, total) => if_(lt(j, len),
             let_('part', call('self', 'load_dup', [slotOf(p, j)]), x => cast(string, x, 'text', t =>
-                let_('sum', add(add(total, call('String', 'length', [t])), if_(eq(j, n(0n)), n(0n), gap)), sum =>
-                    if_(le(sum, n(unitsMost)), next('measure', [['j', add(j, n(1n))], ['total', sum]]), misuse('out of memory'))))),
+                // each length is checked against the room left before it is added, so no sum passes 32 bits
+                let_('room', sub(n(unitsMost), total), room => let_('spacing', if_(eq(j, n(0n)), n(0n), gap), sp =>
+                    if_(le(sp, room), let_('plen', call('String', 'length', [t]), l => if_(le(l, sub(room, sp)),
+                        // the sum is within `unitsMost` now, and the test only narrows its type
+                        let_('sum', add(add(total, sp), l), sum => if_(le(sum, n(unitsMost)), next('measure', [['j', add(j, n(1n))], ['total', sum]]),
+                            misuse('out of memory'))),
+                        misuse('out of memory'))),
+                        misuse('out of memory')))))),
             total)))],
     // The `concat` of the `len` items of the array's block at `p`, with the separator `s` between two: a string of
     // 2 units at most, which `concat` makes a short box, or empty.

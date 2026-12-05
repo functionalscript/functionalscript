@@ -452,6 +452,27 @@ const steps = (heapModule, arrayModule) => {
         assert(fails(() => a.join(badLong, short(','))))
         a.forget(badLong)
     })
+    // a sum of lengths past what a block holds is out of memory before anything is written, even where two
+    // lengths of 32 bits would wrap: a long string whose header claims the most units, twice, with a separator
+    clean(() => {
+        const s = long()
+        const view = new DataView(memory.buffer)
+        const p = Number(s & BLOCK)
+        view.setUint32(p, 0x1FFF_FFE8, true)
+        // the trap leaves the count of the item that it read raised, which the recount after a caught throw
+        // settles, so the array is rooted and the joins fail inside a call
+        const parts = arrayOf(1, [a.keep(s), s])
+        const handle = brackets.root(parts)
+        brackets.enter()
+        assert(fails(() => a.join(parts, short(','))))
+        assert(fails(() => a.join(parts, short(''))))
+        brackets.note_throw()
+        brackets.recover()
+        brackets.leave()
+        brackets.enter()
+        view.setUint32(p, 7, true)
+        a.forget(brackets.unroot(handle))
+    })
     // an array of NaNVM's goes to NaNVM's `join`, and a long separator of the IR heap crosses into NaNVM
     clean(() => {
         const host = h.own(['a', 'b'])
