@@ -4,8 +4,6 @@
  * holds them. They stand apart from
  * [`program.proof.f.js`](./program.proof.f.js), which is near the size
  * that a file of the website may have.
- *
- * @module
  */
 
 import { assert, assertOk } from '../../asserts/module.f.js'
