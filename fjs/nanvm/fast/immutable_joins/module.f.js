@@ -99,7 +99,7 @@ const exports = iterations => ['object', [
 
 /** @type {(iterations: boolean) => Scope} */
 const rendered = iterations => unwrap(scope(prepare({ statements: [], exit: ['yield', [exports(iterations)]] }),
-    { runtime: null, text: functionStringify }, [], true))
+    { runtime: null, text: functionStringify }))
 
 /** Inspect only noniterative witnesses when asserting immutable storage.
  * @type {() => string}
@@ -114,7 +114,7 @@ export const generate = () => {
     return [
         '// Fixture source: `fjs/nanvm/fast/immutable_joins/module.f.js`; regenerate with `npm run gen`.',
         '',
-        ...useLines(uses, null),
+        ...useLines(uses),
         '',
         '#[rustfmt::skip]',
         '#[allow(clippy::if_same_then_else)]',

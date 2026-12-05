@@ -293,8 +293,7 @@ const literalId = (s, v) => mapGet(/** @type {Literals} */ (s.literals), v)
 
 /**
  * A string or bigint literal loaded from its descriptor, `LITERAL_n`: a
- * static the scope declares once, in the native form and the generic one
- * alike, since the descriptor names no VM.
+ * static the scope declares once, since the descriptor names no VM.
  *
  * @type {(s: _Context, v: string | bigint) => Printed<string>}
  */
@@ -1146,8 +1145,8 @@ const targetIndex = ({ index }) => index
 
 /**
  * VM literals one instruction loads from a descriptor, including names
- * introduced by the Rust backend. A callable's text and a static's name are
- * descriptors in the native form only: the generic one passes them as `&str`.
+ * introduced by the Rust backend. In a scope a callable's text and a static's
+ * name are descriptors; a value printed outside one passes them as `&str`.
  *
  * @type {(task: _Task) => readonly (string | bigint)[]}
  */
@@ -1338,8 +1337,8 @@ const moduleOwnership = root => {
 }
 
 /** A prepared body and the imports used by its spelling. @type {(tokens: _Tokens) => Printer['scope']} */
-const renderScope = tokens => (b, options, external = [], native = false) => {
-    const task = blockTask({ ...options, tokens, native, moduleInit: native, bindings: external.map(e => [e.binding, [e.text, e.uses ?? []]]) }, b, true)
+const renderScope = tokens => (b, options, external = []) => {
+    const task = blockTask({ ...options, tokens, native: true, moduleInit: true, bindings: external.map(e => [e.binding, [e.text, e.uses ?? []]]) }, b, true)
     const ids = namesOf(task)
     const known = size(options.known ?? empty)
     // A nonzero-sized static has its own address, which is the literal's
@@ -1355,7 +1354,7 @@ const renderScope = tokens => (b, options, external = [], native = false) => {
         return cat([prefix, vm('StaticBigInt'), ' = ', vm('bigint'), `(Sign::${value < 0n ? 'Negative' : 'Positive'}, ${slice(tokens, u64WordItems(value))});`])
     })
     const rendered = /** @type {Result<Printed<readonly string[]>, readonly unknown[]>} */ (
-        spellingWalk({ ...task, context: { ...task.context, names: ids, literals: ids.literals, ownership: native ? moduleOwnership(task) : undefined } }))
+        spellingWalk({ ...task, context: { ...task.context, names: ids, literals: ids.literals, ownership: moduleOwnership(task) } }))
     return mapOk((/** @type {Printed<readonly string[]>} */ [parts, uses]) => ({
         statics: declarations.map(([text]) => text),
         lines: parts.flatMap(p => p.split('\n')),
@@ -1458,7 +1457,7 @@ const printer = mark => {
         scope: renderScope(tokens),
         value,
         binding: (name, v, options, external = []) => declaration(tokens, name, false, value(v, options, external)),
-        useLines: (uses, bound) => imports({ vm: ['Any', ...(bound === null ? [] : [bound]), ...uses.vm], unstable: uses.unstable }),
+        useLines: uses => imports({ vm: ['Any', ...uses.vm], unstable: uses.unstable }),
         imports,
     }
 }

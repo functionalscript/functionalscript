@@ -91,9 +91,13 @@ Each a pull request, in this order:
       - `gen.values/captures.rs` is all constants, so a second
         construction of the module answers the same values where the
         generic form built fresh ones; its test says so.
-- [ ] `fjs compile` writes the native form for every `.rs` output; the
-      flag and the generic branches of the writer are deleted, and every
-      generated `*.native.rs` is renamed to `*.rs`.
+- [x] `fjs compile` writes the native form for every `.rs` output, and the
+      flag is deleted with the `<A: bound>` function it chose. What stays
+      is not a second form of a module: a value or a binding printed
+      outside a scope, as the corpus prints an expected value, has nowhere
+      to declare a static and still builds by call.
+- [ ] Every generated `*.native.rs` is renamed to `*.rs`, and `fjs
+      compile` stops reading the suffix.
 
 ### Related
 

@@ -41,7 +41,7 @@ this one. The name a published crate's binary takes is an
 decide.
 
 
-The `.native.rs` compiler output takes its concrete VM from the enclosing
+The compiler's Rust output takes its concrete VM from the enclosing
 Rust module. The executable chooses `Vm = Naive` once and includes the
 generated application with `use super::Vm as A;`. The module builds the
 runtime it reads itself; the separate runtime file is read by the crate's

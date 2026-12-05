@@ -44,9 +44,8 @@ import uses; the target does not rediscover those bindings.
 
 A scope declares each distinct string and bigint literal once, as a
 `LITERAL_n` static, and loads it wherever the literal is a value, a property
-key or a runtime lookup key. The descriptors name no VM, so a generic scope
-declares them as a native one does, and every VM loads them (`IVm`'s
-`load_string` and `load_bigint`). A value or a binding printed alone has
+key or a runtime lookup key. The descriptors name no VM, and every VM loads
+them (`IVm`'s `load_string` and `load_bigint`). A value or a binding printed alone has
 nowhere to declare a static and builds its literals by `vm::unstable` call.
 
 The statics come back apart from the scope's lines, for the caller to place,
@@ -66,7 +65,7 @@ code has no such wrapper and builds its strings and bigints as copies.
 
 A binding's number and a loop target's object identity determine names.
 Indices provide readable stems, with distinct suffixes when different targets
-have equal indices. Parameters use their argument positions. In native output a
+have equal indices. Parameters use their argument positions. In a scope a
 module-level function whose captures are all static and whose body needs no
 runtime can have a `StaticFunction` descriptor. Its body reads captured
 constants directly and loads its own descriptor for a self-reference.
@@ -77,11 +76,12 @@ text.
 
 A group created at run time shares one capture frame across its members.
 The serializer emits one `A::function_group` call. Each body uses `A::group_member`
-to reach a sibling, including siblings returned as values. When the native
-backend can resolve the captures and every member at compile time, it emits a
+to reach a sibling, including siblings returned as values. When a scope's
+captures and every member resolve at compile time, it emits a
 `StaticFunction` descriptor per member. Those bodies name the descriptors
-and their captured constants directly. Portable `.rs` modules use the group
-constructor for both cases. Their `IStaticFunction` bound includes VMs whose
+and their captured constants directly. A value printed outside a scope has
+nowhere to declare one and uses the group constructor for both cases. Its
+`IStaticFunction` bound includes VMs whose
 function values can only be constructed at run time. Loading a named Rust
 descriptor requires the concrete backend's `IStaticVm` capability.
 

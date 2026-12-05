@@ -276,7 +276,7 @@ const groupFile = (shared, bundle) => g => {
     /** @type {readonly string[]} */
     let statements = []
     for (const [c, name, e] of cases) {
-        const scope = unwrap(scopeOf(e, undefined, runtimeName, true, bindings, known))
+        const scope = unwrap(scopeOf(e, undefined, runtimeName, bindings, known))
         const [check, expected] = assertion(c.expected)(name)(`scope(|| ${braced(scope.lines)})`)
         statements = [...statements, ...emit(c.rust)([...scope.statics, check].join('\n'))]
         if (c.rust === undefined) {
@@ -339,7 +339,7 @@ const modFile = data => {
 export const generate = (data, runtime) => {
     const shared = sharedExp(data.shared)
     const pruned = bundleOf(plainPrinter)(runtime, true)
-    const file = groupFile(shared, uses => unwrap(pruned(uses, true)))
+    const file = groupFile(shared, uses => unwrap(pruned(uses)))
     return [
         ['mod.rs', modFile(data)],
         ...data.groups.map(g => /** @type {const} */ ([`${fnName(g)}.native.rs`, file(g)])),
