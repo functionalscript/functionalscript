@@ -23,7 +23,7 @@ export const proof = {
         assertEq(16n + 8n * most, 0xFFFF_FFF8n)
         // The three slot functions, each of its own form.
         assertEq(arrays.functions.flatMap(([k, f]) => f.slot === undefined ? [] : [`${k}: ${f.slot}`]).join(', '),
-            'store_owned: store, load_dup: load, release_slots: drop')
+            'store_owned: store, load_dup: load, release_items: drop')
     },
     // Both stages type every function. Only `item` fails, past the end, as L0's does: a forged header and a
     // capacity past what a block holds are misuses.
