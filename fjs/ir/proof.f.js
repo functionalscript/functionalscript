@@ -6,7 +6,7 @@ import { assert, assertEq } from '../asserts/module.f.js'
 import {
     abs, add, block, collect, bool, br, call, call_ref, cast, code, codeOf, compareIn, constant, div, eq, equal, exact, f64, f64c, false_, field, fits, float, fn,
     freshName, get, hint, i, if_, inside, int, isCopy, isOwn, le, leaves, let_, lit, loop, lt, make, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, return_,
-    definedBy, interfacesOf, release, seal, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unseal, variant,
+    definedBy, interfacesOf, release, seal, rootMark, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unseal, variant,
 } from './module.f.js'
 
 export const proof = {
@@ -31,6 +31,13 @@ export const proof = {
         const f = fn([['x', f64]], f64, x => x)
         assertEq(slot('load', f).slot, 'load')
         assert(equal(slot('drop', f).body, f.body))
+    },
+    // A root mark is one more part of a function or a signature.
+    rootMark: () => {
+        const f = fn([['h', u(32)]], u(64), h => h)
+        assertEq(rootMark('parked', f).root, 'parked')
+        assert(equal(rootMark('unroot', f).body, f.body))
+        assertEq(rootMark('park', signature([['b', u(64)]], u(32))).root, 'park')
     },
     equal: () => {
         assert(equal([1, [2n, 'a']], [1, [2n, 'a']]))

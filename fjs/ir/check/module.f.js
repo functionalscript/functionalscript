@@ -51,7 +51,11 @@
  *   which defines a counted type marks `slot` has one more form than the
  *   lifetime pass's: `store` writes `Memory.store64(a, release(v))`, which
  *   takes `v` over; `load` answers `seal(t, self.dup(Memory.load64(a)))`;
- *   `drop` writes `self.drop(Memory.load64(a))`. Bits carry no ownership,
+ *   `drop` writes `self.drop(Memory.load64(a))`. A slot may be a root of
+ *   the Heap's table as well: `store` writes `Heap.park(release(v))`,
+ *   `load` reads `Heap.parked(h)` and `drop` takes `Heap.unroot(h)`, as
+ *   an array keeps its NaNVM copy (containers.md, choice 9), each function
+ *   known by its `root` mark, which a linked Heap's keep. Bits carry no ownership,
  *   so the module keeps each slot's owner once, and these forms stand in
  *   no other function, nor in one inline always, which would copy them out
  *   (containers.md, choice 5).
@@ -564,6 +568,32 @@ const newOwner = (env, x) => {
 }
 
 /**
+ * Why the `root` mark of a function of signature `s` is no mark that the
+ * slot forms may trust, or `null`: a mark is `park`, `parked` or `unroot`,
+ * on a function of one borrowed word that does not fail, since a store
+ * that parks gives its value up whether or not the call answers.
+ *
+ * @type {(s: Signature) => string | null}
+ */
+const misrooted = ({ params, result, fails, root }) =>
+    root === undefined ? null
+    : !['park', 'parked', 'unroot'].includes(root) ? `its root mark ${root} is none of park, parked and unroot`
+    : params.length !== 1 || isOwn(params[0]) || fails === true || isNever(result) ? `it is a root of the Heap's table, ${root}, so it takes one borrowed word and does not fail`
+    : null
+
+/**
+ * The mark of the function that `module.name` names, of the Heap's root
+ * table ([types.ts, `Root`](../types.ts)), or `undefined`: an import's, or
+ * the module's own where a Heap is linked into it.
+ *
+ * @type {(env: _Env, module: string, name: string) => Signature['root']}
+ */
+const rootOf = (env, module, name) => {
+    const f = callee(env, module, name)
+    return f[0] === 'ok' ? f[1].root : undefined
+}
+
+/**
  * Whether the module's `Memory` is the target's, whose functions the
  * emitter writes as instructions: one that says `instructions`, which
  * the checker holds to L0's. A host's interface of that name is a call
@@ -574,45 +604,53 @@ const newOwner = (env, x) => {
 const targetMemory = env => at('Memory')(env.imports)?.instructions === true
 
 /**
- * Whether `t` reads a word of memory, `Memory.load64(a)` of the target's
- * Memory, which a slot function reads an owner from.
+ * Whether `t` reads the bits of an owner that a slot function of the form
+ * `form` reads: a word of memory, `Memory.load64(a)` of the target's
+ * Memory, or a root of the Heap's table, which a `load` reads in place, as `Heap.parked(h)`, and a
+ * `drop` takes back, as `Heap.unroot(h)`, each known by its mark.
  *
- * @type {(env: _Env, t: Term) => boolean}
+ * @type {(env: _Env, t: Term, form: 'load' | 'drop') => boolean}
  */
-const isSlotRead = (env, t) => t[0] === 'call' && t[1] === 'Memory' && t[2] === 'load64' && t[3].length === 1 && targetMemory(env)
+const isSlotRead = (env, t, form) => t[0] === 'call' && t[3].length === 1
+    && (t[1] === 'Memory' && t[2] === 'load64' && targetMemory(env) || rootOf(env, t[1], t[2]) === (form === 'load' ? 'parked' : 'unroot'))
 
 /**
- * `Memory.store64(a, release(v))` in a slot function that stores, typed:
- * the store takes over `v`, a value of a counted type that the module
- * defines, whose owner the slot holds from then on. `null` where the store
- * is of any other form, which the call's own rules check.
+ * A store of a slot function that stores, typed: `Memory.store64(a,
+ * release(v))`, or `Heap.park(release(v))`, which keeps the owner in a
+ * root of the Heap's table and answers its handle. The store takes over
+ * `v`, a value of a counted type that the module defines, whose owner the
+ * slot holds from then on. `null` where the store is of any other form,
+ * which the call's own rules check.
  *
- * @type {(checkTerm: _CheckTerm, env: _Env, xs: readonly Term[]) => Result<Typed, string> | null}
+ * @type {(checkTerm: _CheckTerm, env: _Env, module: string, name: string, xs: readonly Term[]) => Result<Typed, string> | null}
  */
-const storeSlot = (checkTerm, env, xs) => {
-    if (xs.length !== 2) { return null }
-    const [a, x] = xs
+const storeSlot = (checkTerm, env, module, name, xs) => {
+    const park = module !== 'Memory'
+    if (xs.length !== (park ? 1 : 2)) { return null }
+    const x = xs[Number(xs.length - 1)]
     if (x[0] !== 'op' || x[1] !== 'release' || x[2].length !== 1) { return null }
     /** @type {(message: string) => Result<Typed, string>} */
     const no = message => error(`${assertNotNullish(entry(env, 'name'))}: ${message}`)
-    // the instruction that the module imports, which the store is a call of
-    const f = callee(env, 'Memory', 'store64')
+    // the function that the module imports, which the store is a call of
+    const f = callee(env, module, name)
     if (f[0] === 'error') { return no(f[1]) }
-    if (!targetMemory(env)) { return no('Memory says no instructions, so its store64 is a call of the host, which keeps no owner in a slot') }
-    const address = value(checkTerm, env, a)
-    if (address[0] === 'error') { return address }
+    if (!park && !targetMemory(env)) { return no('Memory says no instructions, so its store64 is a call of the host, which keeps no owner in a slot') }
+    // a word of memory's address; a root has none
+    const address = park ? null : value(checkTerm, env, xs[0])
+    if (address !== null && address[0] === 'error') { return address }
     const v = value(checkTerm, env, x[2][0])
     if (v[0] === 'error') { return v }
     const [of] = v[1]
     if (of[0] !== 'sealed' || of[1] !== env.own || dupHook(env, of) === null) { return no(`release of ${show(of)}: a slot stores a value of a counted type that the module defines`) }
     const bits = carrierBits(env, of)
-    // L0's Memory is the only one that a module imports, so its store64 is (a: u(32), v: u(64)) -> unit; the word that the
-    // store writes is the carrier's bits, of its width, with no widening
-    const { params } = f[1]
-    if (!sub(env, address[1][0], params[0][1]) || !sub(env, params[1][1], bits)) {
-        return no(`Memory.store64 takes ${params.map(([, t]) => show(t)).join(', ')}, and a slot's store writes ${show(bits)} at ${show(address[1][0])}`)
-    }
-    return ok([unit, ['call', 'Memory', 'store64', [address[1], [bits, ['op', 'release', [v[1]]]]]]])
+    // the word that the store writes is the carrier's bits, of its width, with no widening, and a store64's address is
+    // its first parameter's; the arity is the call's already, as a root mark takes one word and L0's store64 two
+    const { params, result } = f[1]
+    const wrong = no(`${module}.${name} takes ${params.map(([, t]) => show(t)).join(', ')}, and a slot's store writes ${show(bits)}${address === null ? '' : ` at ${show(address[1][0])}`}`)
+    const word = params[Number(xs.length - 1)][1]
+    if (address !== null && !sub(env, address[1][0], params[0][1]) || !sub(env, word, bits) || !sub(env, bits, word)) { return wrong }
+    const stored = /** @type {Typed} */ ([bits, ['op', 'release', [v[1]]]])
+    return ok([result, ['call', module, name, address === null ? [stored] : [address[1], stored]]])
 }
 
 /**
@@ -655,11 +693,11 @@ const callTerm = (checkTerm, env, module, name, xs, made) => {
     /** @type {(message: string) => Result<Typed, string>} */
     const no = message => error(`${functionName}: ${message}`)
     // A slot function's own forms: a store of a value that it gives up, and a drop of the owner that a slot holds.
-    const stored = env.slot === 'store' && module === 'Memory' && name === 'store64' ? storeSlot(checkTerm, env, xs) : null
+    const stored = env.slot === 'store' && (module === 'Memory' && name === 'store64' || rootOf(env, module, name) === 'park') ? storeSlot(checkTerm, env, module, name, xs) : null
     if (stored !== null) { return stored }
     // Only the lifetime pass calls the dup and the drop of a counted type that the module defines.
     const hook = module === 'self' ? hooked(env).find(([, { dup, drop }]) => dup === name || drop === name) : undefined
-    if (hook !== undefined && env.slot === 'drop' && hook[1].drop === name && xs.length === 1 && isSlotRead(env, xs[0])) {
+    if (hook !== undefined && env.slot === 'drop' && hook[1].drop === name && xs.length === 1 && isSlotRead(env, xs[0], 'drop')) {
         const v = value(checkTerm, env, xs[0])
         if (v[0] === 'error') { return v }
         // the word that the slot holds is the carrier's bits, of its width
@@ -746,7 +784,7 @@ const sealCounted = (checkTerm, env, target, dup, xs) => {
     // the pass's copy
     const inner = x[0] === 'call' && x[1] === 'self' && x[2] === dup && x[3].length === 1 ? x[3][0] : undefined
     // a slot function's load: a new owner of the value that a slot holds
-    if (inner !== undefined && env.slot === 'load' && isSlotRead(env, inner)) {
+    if (inner !== undefined && env.slot === 'load' && isSlotRead(env, inner, 'load')) {
         const v = value(checkTerm, env, inner)
         if (v[0] === 'error') { return v }
         // the word that the slot holds is the carrier's bits, of its width
@@ -1124,6 +1162,7 @@ const checkInterface = imports => ([name, iface]) => {
     })
     // A function that counts new answers one word of bits, which a seal takes, and does not fail, since the seal's value would be lost.
     const wordless = functions.find(([, { result, fails, counts }]) => counts === 'new' && !(newWord(result) && fails !== true))
+    const rooted = functions.map(([k, f]) => { const why = misrooted(f); return why === null ? null : `${k}: ${why}` }).find(x => x !== null)
     const target = instructions === true ? unbound(name, iface) : null
     return typeof target === 'string' ? target
         : type !== undefined ? `${name}: two types are named ${type}`
@@ -1142,6 +1181,7 @@ const checkInterface = imports => ([name, iface]) => {
         : silent !== undefined ? `${name}: ${silent[0]} answers never, so it fails, and it does not say that it may`
         : miscounting !== undefined ? `${name}: ${miscounting[0]} counts on bits, so it is dup as (b: u(64)) -> u(64) or drop as (b: u(64)) -> unit, over u(64) or u(32), and does not fail`
         : wordless !== undefined ? `${name}: ${wordless[0]} counts new, so it answers one word of bits, u(64), u(48) or u(32), and does not fail`
+        : typeof rooted === 'string' ? `${name}: ${rooted}`
         : null
 }
 
@@ -1277,7 +1317,9 @@ const unscoped = (env, imports, functions, locals, results, loaded = imports) =>
 }
 
 /** A function whose signature the checker took: a body of its result's type, with its inline hint, which the passes after the checker read. @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, FunctionOf<Term>]) => Result<readonly [string, FunctionOf<Typed>], string>} */
-const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts, slot }]) => {
+const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts, slot, root }]) => {
+    const rootWhy = misrooted({ params, result, ...(root === undefined ? {} : { root }) })
+    if (rootWhy !== null) { return error(`${name}: ${rootWhy}`) }
     /** @type {_Env} */
     const env = { name, locals: localsOf(params), labels: label_('return', ['block', result])(empty), functions, imports, constants, own, owned, body: true, slot: slot ?? null }
     const b = term(env, body)
@@ -1291,6 +1333,7 @@ const checkFn = (functions, imports, constants, own, owned) => ([name, { params,
         ...(inline === undefined ? {} : { inline }),
         ...(counts === undefined ? {} : { counts }),
         ...(slot === undefined ? {} : { slot }),
+        ...(root === undefined ? {} : { root }),
     }])
         : error(`${name}: the body is ${show(b[1][0])}, not ${show(result)}`)
 }
