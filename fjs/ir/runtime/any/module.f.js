@@ -153,16 +153,17 @@ const heapTagKind = nibbleKind([...nanvmKinds, /** @type {const} */ ([9n, 4n])])
 const checkedKind = b => call('Ref', 'kind_ref', [b])
 
 /**
- * The block of the box `b` of a reference into the IR heap, for a debug
- * build: the box must have no bit but its tag's and its block's, and the
- * kind of its block, the high nibble of the debug arena's `type_of`, which
- * traps where the block's count is 0 or no block is there, must be a
+ * The box `b` of a reference into the IR heap, for a debug build: the box
+ * must have no bit but its kind's, its heap tag's (bits 32 to 47, which
+ * the heap compares) and its block's, and the kind of its block, the high
+ * nibble of the debug heap's `type_of`, which traps where the box's tag is
+ * not its block's, its count is 0 or no block is there, must be a
  * string's. Any other box is a misuse.
  *
  * @type {(b: Term) => Term}
  */
-const checkedBlock = b => if_(eq(b, or(n(IR_STRING), blockTerm(b))),
-    let_('type', call('Heap', 'type_of', [blockTerm(b)]), t => if_(eq(shr(t, n(4n)), n(4n)), blockTerm(b), misuse('not a value'))),
+const checkedBlock = b => if_(eq(and(b, n(0xFFFF_0000_FFFF_FFFFn)), or(n(IR_STRING), blockTerm(b))),
+    let_('type', call('Heap', 'type_of', [b]), t => if_(eq(shr(t, n(4n)), n(4n)), b, misuse('not a value'))),
     misuse('not a value'))
 
 /**
@@ -175,16 +176,25 @@ const checkedBlock = b => if_(eq(b, or(n(IR_STRING), blockTerm(b))),
 const checkedHeapKind = b => if_(isIrStringTerm(b), let_('block', checkedBlock(b), () => n(4n)), checkedKind(b))
 
 /**
- * The block that the hooks count for the box `b` of a reference into the
- * IR heap: its address, or in a debug build the block that
- * {@link checkedBlock} takes, so that a forged box traps before any count
- * changes. `null` where the module knows no IR heap.
+ * The box that the hooks hand the Heap for the box `b` of a reference into
+ * the IR heap, which names its block whatever kind it carries: `b`
+ * itself, or in a debug build `b` after {@link checkedBlock} takes it, so
+ * that a forged box traps before any count changes. `null` where the
+ * module knows no IR heap.
  *
  * @typedef {((b: Term) => Term) | null} BlockOf
  */
 
-/** The hooks' block where no check is asked for: the address bits. @type {(b: Term) => Term} */
-const plainBlock = blockTerm
+/** The hooks' box where no check is asked for: the box itself. @type {(b: Term) => Term} */
+const plainBlock = b => b
+
+/**
+ * `body` of the box that `block` answers for `b`: `b` itself, with no
+ * local, where no check is asked for.
+ *
+ * @type {(block: (b: Term) => Term, b: Term, body: (p: Term) => Term) => Term}
+ */
+const boxOf = (block, b, body) => block === plainBlock ? body(b) : let_('p', block(b), body)
 
 /**
  * The hook `dup` over bits: a reference counts through `Ref`, or where
@@ -210,7 +220,7 @@ const dupOf = block => b => if_(call('self', 'isRef', [b]),
  */
 const dropOf = block => b => if_(call('self', 'isRef', [b]),
     block !== null ? if_(isIrStringTerm(b),
-        let_('p', block(b), p => if_(call('Heap', 'drop', [p]), call('Heap', 'free', [p]), make([]))),
+        boxOf(block, b, p => if_(call('Heap', 'drop', [p]), call('Heap', 'free', [p]), make([]))),
         call('Ref', 'drop_ref', [b]))
         : call('Ref', 'drop_ref', [b]),
     make([]))

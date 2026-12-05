@@ -133,9 +133,10 @@ each variant does:
 | `note_throw()` | snapshot admit counter as throw-time `at` | the same | the same |
 | `recover()` | revoke `mark+1..=at` (noted `at`, else admits now); marks pending (or outermost recounts) | the same | recounts from the roots when outermost |
 
-H3 still links address-only `alloc` / `dup(p)` / `drop(p)` / `free(p)`;
-the widenings above are H4's contract
-([h4.md](./h4.md#1-page-size-and-size-classes)). `t` is the header's type
+Since H4d's first part every variant links this contract, with `alloc`'s
+token a `u(48)` and every tag 0; tags that advance come with the debug
+paged heap ([h4.md](./h4.md#1-page-size-and-size-classes),
+[todo](../../../fjs/ir/todo/heap.md)). `t` is the header's type
 byte, the kind included, which `release` and the recount read:
 `alloc(O, fields, capacity)` lowers to `alloc` with `O`'s type and size,
 both of which the data lowering knows

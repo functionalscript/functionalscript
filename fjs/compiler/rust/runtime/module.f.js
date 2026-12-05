@@ -236,6 +236,7 @@ const pruned = uses => table => {
     if (properties === null) { return table }
     const members = table.member === undefined ? null : literalProperties(table.member)
     const named = members === null ? uses.members : uses.members.filter(name => members.some(p => p[1] === name))
+    /** @type {readonly string[]} */
     const keys = [...uses.operators, ...(uses.statics.length === 0 ? [] : ['static']), ...(named.length === 0 ? [] : ['dot'])]
     const statics = only(assertNotNullish(literalProperties(table.statics)), uses.statics)
     const member = members === null ? undefined : only(members, named)

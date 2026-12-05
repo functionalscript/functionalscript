@@ -68,3 +68,53 @@ export type Counted = {
     readonly live: number
     readonly blocks: OrderedMap<Block>
 }
+
+/**
+ * A page of the paged heap ([paged](./paged/module.f.js)), as its record
+ * says: its class, `0x40` for a large run's first page and `0xFF` for the
+ * first page of a run of pages that hold no block, the free slots of its free list, first first, the next slot that no
+ * block has had, how many blocks it holds, and the pages of a large run.
+ */
+export type PagedPage = {
+    readonly cls: number
+    readonly free: readonly number[]
+    readonly bump: number
+    readonly used: number
+    readonly run: number
+}
+
+/**
+ * A block of the paged heap: its type, its count, whether a `free` took
+ * it, its tag (0 but in the debug paged heap), and whether it retired at
+ * its last tag.
+ */
+export type PagedBlock = {
+    readonly t: number
+    readonly count: number
+    readonly freed: boolean
+    readonly tag: number
+    readonly retired?: boolean
+}
+
+/**
+ * What the paged heap keeps: the memory's size in pages and the most that
+ * the host lets it grow to, where its state is, the next page that no
+ * class has had and the end of its region, the current and first regions,
+ * the runs of pages that hold no block, in address order, each class's list of pages with a free block,
+ * first first, each page's record by its address, each block by its
+ * address, in decimal, and whether it is the debug paged heap, which tags.
+ */
+export type Paged = {
+    readonly pages: number
+    readonly most: number
+    readonly state: number
+    readonly bump: number
+    readonly end: number
+    readonly current: number
+    readonly first: number
+    readonly runs: readonly (readonly [start: number, pages: number])[]
+    readonly lists: readonly (readonly number[])[]
+    readonly records: OrderedMap<PagedPage>
+    readonly blocks: OrderedMap<PagedBlock>
+    readonly tagged: boolean
+}

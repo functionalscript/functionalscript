@@ -1026,6 +1026,10 @@ export const proof = {
         const wide = /** @type {(body: Term) => Module} */ (body => ({ ...plus(cell, body), imports: [['Cells', { ...cells[1], functions: [['fresh', countsBits('new', signature([['n', u(8)]], u(64)))]] }]] }))
         assertEq(show(assertOk(checkPlain(wide(seal(cell, or(n(7n), fresh))))).functions.at(-1)?.[1].body[0] ?? unit), 'cell')
         assertEq(assertError(checkPlain(wide(seal(cell, or(tag, fresh))))), 'f: seal of cell: the tag 9221401712017801218 of a new owner sets bits from 3 to 63, which hold its address')
+        // a heap's token, u(48), keeps its address and tag in bits 3 to 47, so a box's kind takes the bits above
+        const token = /** @type {(body: Term) => Module} */ (body => ({ ...plus(cell, body), imports: [['Cells', { ...cells[1], functions: [['fresh', countsBits('new', signature([['n', u(8)]], u(48)))]] }]] }))
+        assertEq(show(assertOk(checkPlain(token(seal(cell, or(tag, fresh))))).functions.at(-1)?.[1].body[0] ?? unit), 'cell')
+        assertEq(assertError(checkPlain(token(seal(cell, or(n(0x8000_0000_0000n), fresh))))), 'f: seal of cell: the tag 140737488355328 of a new owner sets bits from 3 to 47, which hold its address')
         // bits alone are no new owner
         assertEq(why(cell, seal(cell, call('Cells', 'plain', [n(8n)]))), 'f: seal of cell: a counted cell is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from bits that hold no address, of literals and integers of 16 bits at most joined by or and shl: seal its copy variants, or let the pass copy')
         // a seal takes one operand
@@ -1033,7 +1037,7 @@ export const proof = {
         // a function that counts new answers one word of bits and does not fail, and its names count alike
         /** `plus(cell, seal(cell, fresh))` with `fresh` of signature `s`. @type {(s: Signature) => Module} */
         const signed = s => ({ ...plus(cell, seal(cell, fresh)), imports: [['Cells', { ...cells[1], functions: [['fresh', s]] }]] })
-        const answers = 'Cells: fresh counts new, so it answers one word of bits, u(64) or u(32), and does not fail'
+        const answers = 'Cells: fresh counts new, so it answers one word of bits, u(64), u(48) or u(32), and does not fail'
         assertEq(show(assertOk(checkPlain(signed(countsBits('new', signature([['n', u(8)]], u(64)))))).functions.at(-1)?.[1].body[0] ?? unit), 'cell')
         assertEq(assertError(checkPlain(signed(countsBits('new', signature([['n', u(8)]], f64))))), answers)
         assertEq(assertError(checkPlain(signed(countsBits('new', signature([['n', u(8)]], u(16)))))), answers)
@@ -1068,12 +1072,12 @@ export const proof = {
             ...counting,
             functions: [...hooks, ['heap.alloc', /** @type {Fn} */ ({ ...fn([], u(32), () => trap('x')), counts: /** @type {const} */ ('new') })]],
             exports: [],
-        })), 'heap.alloc counts new, so it answers one word of bits, u(64) or u(32), and does not fail')
+        })), 'heap.alloc counts new, so it answers one word of bits, u(64), u(48) or u(32), and does not fail')
         assertEq(assertError(checkPlain({
             ...counting,
             functions: [...hooks, ['heap.alloc', /** @type {Fn} */ ({ ...fn([], f64, () => lit(f64c, 0)), counts: /** @type {const} */ ('new') })]],
             exports: [],
-        })), 'heap.alloc counts new, so it answers one word of bits, u(64) or u(32), and does not fail')
+        })), 'heap.alloc counts new, so it answers one word of bits, u(64), u(48) or u(32), and does not fail')
     },
     // A module seals a counted type that it defines from bits that hold no address: literals, and integers of 16 bits
     // at most, joined by or and shl, as a short box's tag and units are.
