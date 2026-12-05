@@ -30,7 +30,9 @@
  *   a block holds. The checker takes their forms in them alone. An array
  *   whose count that drop takes to 0 waits on a worklist linked through
  *   its `+8` word, which `release_slots` drains, so the last drop of an
- *   array nested however deep takes no call per level.
+ *   array nested however deep takes no call per level. The link writes
+ *   over `+8` only once the count is 0, so a block that parks a NaNVM
+ *   copy there gives back the copy's root before it is linked.
  * - **An array crosses into NaNVM as a copy that it keeps** (choices 4 and
  *   9): `nanvm_copy` answers the copy that the root of `+8` parks, or
  *   makes one, each item crossed (an array as its own copy, a long string
