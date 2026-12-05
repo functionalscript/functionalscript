@@ -175,6 +175,20 @@ export const itemWith = printer => {
 /** One function item with its token kinds. @type {ReturnType<typeof itemWith>} */
 export const itemTagged = itemWith(taggedPrinter)
 
+/**
+ * The Rust module of a native file, `<name>.native.rs` beside the file this
+ * is written in: the file names its VM `A` and takes none as a parameter,
+ * so it is included under the VM it runs on, `vm`.
+ *
+ * @type {(name: string, vm?: string) => readonly string[]}
+ */
+export const includedModule = (name, vm = 'nanvm_lib::naive::Naive') => [
+    `pub mod ${name} {`,
+    `${indent}use ${vm} as A;`,
+    `${indent}include!("${name}.native.rs");`,
+    '}',
+]
+
 /** A Rust file containing one function item, with the imports required by its body.
  * @type {(printer: Printer, header: string, native: boolean) => (item: FunctionItem) => string}
  */

@@ -1,8 +1,9 @@
 /**
  * Writes the compiled `nanvm-harness` fixtures: every `.mjs` directly in
  * `nanvm/harness/fixtures/` compiled through the compiler's Rust output into
- * `nanvm/harness/gen.fixtures/<name>.rs`, named after its Rust module, and
- * `gen.fixtures/mod.rs` naming each — so the directory is the list of
+ * `nanvm/harness/gen.fixtures/<name>.native.rs`, named after its Rust
+ * module, in the native form, and `gen.fixtures/mod.rs` including each
+ * under the VM the harness runs — so the directory is the list of
  * fixtures, and a new one is one file. `src/lib.rs` reaches the whole set
  * through one `#[path]` to that `mod.rs`.
  *
@@ -44,6 +45,7 @@ import { corpus, fixturesDirectory as corpusFixturesDirectory } from '../corpus/
 import { expectation } from '../expected/module.f.js'
 import { linked as linkedRuntime, load as loadRuntime } from '../runtime/module.f.js'
 import { toRustOver } from '../../compiler/rust/runtime/module.f.js'
+import { includedModule } from '../../compiler/rust/module.f.js'
 
 export const fixturesDirectory = corpusFixturesDirectory
 
@@ -84,14 +86,15 @@ export const fixtures = () => mapStep(
 
 /**
  * The text of `mod.rs`: one `pub mod` per Rust module name, in the order
- * given, under the header every generated file carries.
+ * given, each including its native file under the VM the harness runs
+ * (`includedModule`), under the header every generated file carries.
  *
  * @type {(names: readonly string[]) => string}
  */
 export const modules = names => [
     generatedHeader('`fjs run ./fjs/nanvm/harness/module.f.js`', 'add or remove a fixture instead'),
     '',
-    ...names.map(name => `pub mod ${name};`),
+    ...names.flatMap(name => includedModule(name)),
     '',
 ].join('\n')
 
@@ -105,7 +108,7 @@ export const modules = names => [
 const caseRow = name => {
     const [kind, quoted] = stringLiteral(name)
     return kind === 'ok'
-        ? ok(`crate::Case { name: ${quoted}, module: ${name}::module::<Naive>, json: ${name}::JSON, throws: ${name}::THROWS }`)
+        ? ok(`crate::Case { name: ${quoted}, module: ${name}::module, json: ${name}::JSON, throws: ${name}::THROWS }`)
         : error(name)
 }
 
@@ -117,7 +120,7 @@ const caseRow = name => {
 const expectedText = names => {
     const cases = constSlice('Every corpus fixture with its expectation.', 'CASES', 'crate::Case', names, caseRow)
     return cases[0] === 'ok'
-        ? ok([modules(names), 'use nanvm_lib::naive::Naive;', '', cases[1], ''].join('\n'))
+        ? ok([modules(names), cases[1], ''].join('\n'))
         : cases
 }
 
@@ -148,7 +151,7 @@ export const generateFixtures = () => {
         const compile = compileFile(noRuntime, true, runtime)
         return forEachStep(
             pureOk(names),
-            name => compile(`${fixturesDirectory}/${name}`, `${directory}/${rustName(name)}.rs`))
+            name => compile(`${fixturesDirectory}/${name}`, `${directory}/${rustName(name)}.native.rs`))
     })
     return step(compiled, ([, , names]) => writeFiles([[modulesPath, modules(names.map(rustName))]]))
 }
@@ -177,7 +180,7 @@ const writeExpectation = (runtime, write) => name => {
         const [tag, graph] = linking
         const [written, text] = tag === 'ok' ? expectation(name, graph, write)(result) : error(`${name}: ${graph.message}`)
         return written === 'ok'
-            ? writeUtf8File(`${expectedDirectory}/${rustName(name)}.rs`, text)
+            ? writeUtf8File(`${expectedDirectory}/${rustName(name)}.native.rs`, text)
             : pureError(ioError({ message: text }))
     })
 }
@@ -207,7 +210,7 @@ export const generateExpected = () => {
     const runtimeReady = historyStep(directoryReady, () => loadRuntime())
     const linked = historyStep(runtimeReady, () => linkedRuntime())
     const written = historyStep(linked, (graph, runtime, _, names) =>
-        forEachStep(pureOk(names), writeExpectation(runtime, toRustOver(graph))))
+        forEachStep(pureOk(names), writeExpectation(runtime, root => toRustOver(graph)(root, true))))
     return step(written, ([, , , , names]) => {
         const text = expectedText(names.map(rustName))
         return text[0] === 'ok'
