@@ -1,8 +1,8 @@
 /**
  * Writes the compiled `nanvm-harness` fixtures: every `.mjs` directly in
  * `nanvm/harness/fixtures/` compiled through the compiler's Rust output into
- * `nanvm/harness/gen.fixtures/<name>.native.rs`, named after its Rust
- * module, in the native form, and `gen.fixtures/mod.rs` including each
+ * `nanvm/harness/gen.fixtures/<name>.rs`, named after its Rust
+ * module, and `gen.fixtures/mod.rs` including each
  * under the VM the harness runs — so the directory is the list of
  * fixtures, and a new one is one file. `src/lib.rs` reaches the whole set
  * through one `#[path]` to that `mod.rs`.
@@ -86,7 +86,7 @@ export const fixtures = () => mapStep(
 
 /**
  * The text of `mod.rs`: one `pub mod` per Rust module name, in the order
- * given, each including its native file under the VM the harness runs
+ * given, each including its file under the VM the harness runs
  * (`includedModule`), under the header every generated file carries.
  *
  * @type {(names: readonly string[]) => string}
@@ -151,7 +151,7 @@ export const generateFixtures = () => {
         const compile = compileFile(noRuntime, true, runtime)
         return forEachStep(
             pureOk(names),
-            name => compile(`${fixturesDirectory}/${name}`, `${directory}/${rustName(name)}.native.rs`))
+            name => compile(`${fixturesDirectory}/${name}`, `${directory}/${rustName(name)}.rs`))
     })
     return step(compiled, ([, , names]) => writeFiles([[modulesPath, modules(names.map(rustName))]]))
 }
@@ -180,7 +180,7 @@ const writeExpectation = (runtime, write) => name => {
         const [tag, graph] = linking
         const [written, text] = tag === 'ok' ? expectation(name, graph, write)(result) : error(`${name}: ${graph.message}`)
         return written === 'ok'
-            ? writeUtf8File(`${expectedDirectory}/${rustName(name)}.native.rs`, text)
+            ? writeUtf8File(`${expectedDirectory}/${rustName(name)}.rs`, text)
             : pureError(ioError({ message: text }))
     })
 }

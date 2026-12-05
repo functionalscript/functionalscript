@@ -2,643 +2,643 @@
 
 pub mod arguments {
     use nanvm_lib::naive::Naive as A;
-    include!("arguments.native.rs");
+    include!("arguments.rs");
 }
 pub mod arity {
     use nanvm_lib::naive::Naive as A;
-    include!("arity.native.rs");
+    include!("arity.rs");
 }
 pub mod array {
     use nanvm_lib::naive::Naive as A;
-    include!("array.native.rs");
+    include!("array.rs");
 }
 pub mod array_methods {
     use nanvm_lib::naive::Naive as A;
-    include!("array_methods.native.rs");
+    include!("array_methods.rs");
 }
 pub mod array_rest {
     use nanvm_lib::naive::Naive as A;
-    include!("array_rest.native.rs");
+    include!("array_rest.rs");
 }
 pub mod array_rest_default_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("array_rest_default_throws.native.rs");
+    include!("array_rest_default_throws.rs");
 }
 pub mod array_rest_nested_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("array_rest_nested_throws.native.rs");
+    include!("array_rest_nested_throws.rs");
 }
 pub mod array_rest_noniterable_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("array_rest_noniterable_throws.native.rs");
+    include!("array_rest_noniterable_throws.rs");
 }
 pub mod array_rest_null_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("array_rest_null_throws.native.rs");
+    include!("array_rest_null_throws.rs");
 }
 pub mod array_rest_scopes {
     use nanvm_lib::naive::Naive as A;
-    include!("array_rest_scopes.native.rs");
+    include!("array_rest_scopes.rs");
 }
 pub mod array_rest_undefined_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("array_rest_undefined_throws.native.rs");
+    include!("array_rest_undefined_throws.rs");
 }
 pub mod at {
     use nanvm_lib::naive::Naive as A;
-    include!("at.native.rs");
+    include!("at.rs");
 }
 pub mod bigint {
     use nanvm_lib::naive::Naive as A;
-    include!("bigint.native.rs");
+    include!("bigint.rs");
 }
 pub mod bigint_mixed {
     use nanvm_lib::naive::Naive as A;
-    include!("bigint_mixed.native.rs");
+    include!("bigint_mixed.rs");
 }
 pub mod bigint_operators {
     use nanvm_lib::naive::Naive as A;
-    include!("bigint_operators.native.rs");
+    include!("bigint_operators.rs");
 }
 pub mod boolean {
     use nanvm_lib::naive::Naive as A;
-    include!("boolean.native.rs");
+    include!("boolean.rs");
 }
 pub mod boolean_conversion {
     use nanvm_lib::naive::Naive as A;
-    include!("boolean_conversion.native.rs");
+    include!("boolean_conversion.rs");
 }
 pub mod boolean_evaluation {
     use nanvm_lib::naive::Naive as A;
-    include!("boolean_evaluation.native.rs");
+    include!("boolean_evaluation.rs");
 }
 pub mod boolean_no_coercion {
     use nanvm_lib::naive::Naive as A;
-    include!("boolean_no_coercion.native.rs");
+    include!("boolean_no_coercion.rs");
 }
 pub mod boolean_operand_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("boolean_operand_throws.native.rs");
+    include!("boolean_operand_throws.rs");
 }
 pub mod call {
     use nanvm_lib::naive::Naive as A;
-    include!("call.native.rs");
+    include!("call.rs");
 }
 pub mod callbacks {
     use nanvm_lib::naive::Naive as A;
-    include!("callbacks.native.rs");
+    include!("callbacks.rs");
 }
 pub mod calls {
     use nanvm_lib::naive::Naive as A;
-    include!("calls.native.rs");
+    include!("calls.rs");
 }
 pub mod closure {
     use nanvm_lib::naive::Naive as A;
-    include!("closure.native.rs");
+    include!("closure.rs");
 }
 pub mod closure_identity {
     use nanvm_lib::naive::Naive as A;
-    include!("closure_identity.native.rs");
+    include!("closure_identity.rs");
 }
 pub mod closure_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("closure_throws.native.rs");
+    include!("closure_throws.rs");
 }
 pub mod concat {
     use nanvm_lib::naive::Naive as A;
-    include!("concat.native.rs");
+    include!("concat.rs");
 }
 pub mod concat_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("concat_coercion_throws.native.rs");
+    include!("concat_coercion_throws.rs");
 }
 pub mod encode_uri_component {
     use nanvm_lib::naive::Naive as A;
-    include!("encode_uri_component.native.rs");
+    include!("encode_uri_component.rs");
 }
 pub mod encode_uri_component_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("encode_uri_component_coercion_throws.native.rs");
+    include!("encode_uri_component_coercion_throws.rs");
 }
 pub mod encode_uri_component_extra_argument_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("encode_uri_component_extra_argument_throws.native.rs");
+    include!("encode_uri_component_extra_argument_throws.rs");
 }
 pub mod encode_uri_component_high_surrogate_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("encode_uri_component_high_surrogate_throws.native.rs");
+    include!("encode_uri_component_high_surrogate_throws.rs");
 }
 pub mod encode_uri_component_low_surrogate_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("encode_uri_component_low_surrogate_throws.native.rs");
+    include!("encode_uri_component_low_surrogate_throws.rs");
 }
 pub mod encode_uri_component_surrogate_pair_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("encode_uri_component_surrogate_pair_throws.native.rs");
+    include!("encode_uri_component_surrogate_pair_throws.rs");
 }
 pub mod entry {
     use nanvm_lib::naive::Naive as A;
-    include!("entry.native.rs");
+    include!("entry.rs");
 }
 pub mod escapes {
     use nanvm_lib::naive::Naive as A;
-    include!("escapes.native.rs");
+    include!("escapes.rs");
 }
 pub mod function_scope {
     use nanvm_lib::naive::Naive as A;
-    include!("function_scope.native.rs");
+    include!("function_scope.rs");
 }
 pub mod guarded_calls {
     use nanvm_lib::naive::Naive as A;
-    include!("guarded_calls.native.rs");
+    include!("guarded_calls.rs");
 }
 pub mod intrinsic {
     use nanvm_lib::naive::Naive as A;
-    include!("intrinsic.native.rs");
+    include!("intrinsic.rs");
 }
 pub mod intrinsic_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("intrinsic_throws.native.rs");
+    include!("intrinsic_throws.rs");
 }
 pub mod lazy {
     use nanvm_lib::naive::Naive as A;
-    include!("lazy.native.rs");
+    include!("lazy.rs");
 }
 pub mod length {
     use nanvm_lib::naive::Naive as A;
-    include!("length.native.rs");
+    include!("length.rs");
 }
 pub mod math_abs {
     use nanvm_lib::naive::Naive as A;
-    include!("math_abs.native.rs");
+    include!("math_abs.rs");
 }
 pub mod math_abs_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_abs_bigint_throws.native.rs");
+    include!("math_abs_bigint_throws.rs");
 }
 pub mod math_abs_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_abs_coercion_throws.native.rs");
+    include!("math_abs_coercion_throws.rs");
 }
 pub mod math_abs_converted_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_abs_converted_bigint_throws.native.rs");
+    include!("math_abs_converted_bigint_throws.rs");
 }
 pub mod math_abs_extra_argument_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_abs_extra_argument_throws.native.rs");
+    include!("math_abs_extra_argument_throws.rs");
 }
 pub mod math_ceil {
     use nanvm_lib::naive::Naive as A;
-    include!("math_ceil.native.rs");
+    include!("math_ceil.rs");
 }
 pub mod math_ceil_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_ceil_bigint_throws.native.rs");
+    include!("math_ceil_bigint_throws.rs");
 }
 pub mod math_ceil_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_ceil_coercion_throws.native.rs");
+    include!("math_ceil_coercion_throws.rs");
 }
 pub mod math_ceil_converted_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_ceil_converted_bigint_throws.native.rs");
+    include!("math_ceil_converted_bigint_throws.rs");
 }
 pub mod math_ceil_extra_argument_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_ceil_extra_argument_throws.native.rs");
+    include!("math_ceil_extra_argument_throws.rs");
 }
 pub mod math_clz32 {
     use nanvm_lib::naive::Naive as A;
-    include!("math_clz32.native.rs");
+    include!("math_clz32.rs");
 }
 pub mod math_clz32_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_clz32_bigint_throws.native.rs");
+    include!("math_clz32_bigint_throws.rs");
 }
 pub mod math_clz32_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_clz32_coercion_throws.native.rs");
+    include!("math_clz32_coercion_throws.rs");
 }
 pub mod math_clz32_converted_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_clz32_converted_bigint_throws.native.rs");
+    include!("math_clz32_converted_bigint_throws.rs");
 }
 pub mod math_clz32_extra_argument_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_clz32_extra_argument_throws.native.rs");
+    include!("math_clz32_extra_argument_throws.rs");
 }
 pub mod math_floor {
     use nanvm_lib::naive::Naive as A;
-    include!("math_floor.native.rs");
+    include!("math_floor.rs");
 }
 pub mod math_floor_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_floor_bigint_throws.native.rs");
+    include!("math_floor_bigint_throws.rs");
 }
 pub mod math_floor_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_floor_coercion_throws.native.rs");
+    include!("math_floor_coercion_throws.rs");
 }
 pub mod math_floor_converted_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_floor_converted_bigint_throws.native.rs");
+    include!("math_floor_converted_bigint_throws.rs");
 }
 pub mod math_floor_extra_argument_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_floor_extra_argument_throws.native.rs");
+    include!("math_floor_extra_argument_throws.rs");
 }
 pub mod math_imul {
     use nanvm_lib::naive::Naive as A;
-    include!("math_imul.native.rs");
+    include!("math_imul.rs");
 }
 pub mod math_imul_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_imul_bigint_throws.native.rs");
+    include!("math_imul_bigint_throws.rs");
 }
 pub mod math_imul_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_imul_coercion_throws.native.rs");
+    include!("math_imul_coercion_throws.rs");
 }
 pub mod math_imul_converted_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_imul_converted_bigint_throws.native.rs");
+    include!("math_imul_converted_bigint_throws.rs");
 }
 pub mod math_imul_extra_argument_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_imul_extra_argument_throws.native.rs");
+    include!("math_imul_extra_argument_throws.rs");
 }
 pub mod math_imul_second_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_imul_second_bigint_throws.native.rs");
+    include!("math_imul_second_bigint_throws.rs");
 }
 pub mod math_imul_second_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_imul_second_coercion_throws.native.rs");
+    include!("math_imul_second_coercion_throws.rs");
 }
 pub mod math_imul_second_converted_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_imul_second_converted_bigint_throws.native.rs");
+    include!("math_imul_second_converted_bigint_throws.rs");
 }
 pub mod math_log2 {
     use nanvm_lib::naive::Naive as A;
-    include!("math_log2.native.rs");
+    include!("math_log2.rs");
 }
 pub mod math_log2_bigint_boundaries {
     use nanvm_lib::naive::Naive as A;
-    include!("math_log2_bigint_boundaries.native.rs");
+    include!("math_log2_bigint_boundaries.rs");
 }
 pub mod math_log2_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_log2_bigint_throws.native.rs");
+    include!("math_log2_bigint_throws.rs");
 }
 pub mod math_log2_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_log2_coercion_throws.native.rs");
+    include!("math_log2_coercion_throws.rs");
 }
 pub mod math_log2_converted_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_log2_converted_bigint_throws.native.rs");
+    include!("math_log2_converted_bigint_throws.rs");
 }
 pub mod math_max {
     use nanvm_lib::naive::Naive as A;
-    include!("math_max.native.rs");
+    include!("math_max.rs");
 }
 pub mod math_max_argument_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_max_argument_throws.native.rs");
+    include!("math_max_argument_throws.rs");
 }
 pub mod math_max_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_max_bigint_throws.native.rs");
+    include!("math_max_bigint_throws.rs");
 }
 pub mod math_max_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_max_coercion_throws.native.rs");
+    include!("math_max_coercion_throws.rs");
 }
 pub mod math_max_converted_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_max_converted_bigint_throws.native.rs");
+    include!("math_max_converted_bigint_throws.rs");
 }
 pub mod math_max_infinity_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_max_infinity_coercion_throws.native.rs");
+    include!("math_max_infinity_coercion_throws.rs");
 }
 pub mod math_max_nan_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_max_nan_coercion_throws.native.rs");
+    include!("math_max_nan_coercion_throws.rs");
 }
 pub mod math_min {
     use nanvm_lib::naive::Naive as A;
-    include!("math_min.native.rs");
+    include!("math_min.rs");
 }
 pub mod math_min_argument_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_min_argument_throws.native.rs");
+    include!("math_min_argument_throws.rs");
 }
 pub mod math_min_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_min_bigint_throws.native.rs");
+    include!("math_min_bigint_throws.rs");
 }
 pub mod math_min_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_min_coercion_throws.native.rs");
+    include!("math_min_coercion_throws.rs");
 }
 pub mod math_min_converted_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_min_converted_bigint_throws.native.rs");
+    include!("math_min_converted_bigint_throws.rs");
 }
 pub mod math_min_infinity_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_min_infinity_coercion_throws.native.rs");
+    include!("math_min_infinity_coercion_throws.rs");
 }
 pub mod math_min_nan_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_min_nan_coercion_throws.native.rs");
+    include!("math_min_nan_coercion_throws.rs");
 }
 pub mod math_round {
     use nanvm_lib::naive::Naive as A;
-    include!("math_round.native.rs");
+    include!("math_round.rs");
 }
 pub mod math_round_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_round_bigint_throws.native.rs");
+    include!("math_round_bigint_throws.rs");
 }
 pub mod math_round_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_round_coercion_throws.native.rs");
+    include!("math_round_coercion_throws.rs");
 }
 pub mod math_round_converted_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_round_converted_bigint_throws.native.rs");
+    include!("math_round_converted_bigint_throws.rs");
 }
 pub mod math_sqrt {
     use nanvm_lib::naive::Naive as A;
-    include!("math_sqrt.native.rs");
+    include!("math_sqrt.rs");
 }
 pub mod math_sqrt_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_sqrt_bigint_throws.native.rs");
+    include!("math_sqrt_bigint_throws.rs");
 }
 pub mod math_sqrt_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_sqrt_coercion_throws.native.rs");
+    include!("math_sqrt_coercion_throws.rs");
 }
 pub mod math_sqrt_converted_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_sqrt_converted_bigint_throws.native.rs");
+    include!("math_sqrt_converted_bigint_throws.rs");
 }
 pub mod math_sqrt_extra_argument_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_sqrt_extra_argument_throws.native.rs");
+    include!("math_sqrt_extra_argument_throws.rs");
 }
 pub mod math_trunc {
     use nanvm_lib::naive::Naive as A;
-    include!("math_trunc.native.rs");
+    include!("math_trunc.rs");
 }
 pub mod math_trunc_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_trunc_bigint_throws.native.rs");
+    include!("math_trunc_bigint_throws.rs");
 }
 pub mod math_trunc_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_trunc_coercion_throws.native.rs");
+    include!("math_trunc_coercion_throws.rs");
 }
 pub mod math_trunc_converted_bigint_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_trunc_converted_bigint_throws.native.rs");
+    include!("math_trunc_converted_bigint_throws.rs");
 }
 pub mod math_trunc_extra_argument_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("math_trunc_extra_argument_throws.native.rs");
+    include!("math_trunc_extra_argument_throws.rs");
 }
 pub mod method {
     use nanvm_lib::naive::Naive as A;
-    include!("method.native.rs");
+    include!("method.rs");
 }
 pub mod missing {
     use nanvm_lib::naive::Naive as A;
-    include!("missing.native.rs");
+    include!("missing.rs");
 }
 pub mod mixed_if {
     use nanvm_lib::naive::Naive as A;
-    include!("mixed_if.native.rs");
+    include!("mixed_if.rs");
 }
 pub mod named {
     use nanvm_lib::naive::Naive as A;
-    include!("named.native.rs");
+    include!("named.rs");
 }
 pub mod named_imports {
     use nanvm_lib::naive::Naive as A;
-    include!("named_imports.native.rs");
+    include!("named_imports.rs");
 }
 pub mod named_imports_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("named_imports_throws.native.rs");
+    include!("named_imports_throws.rs");
 }
 pub mod nested {
     use nanvm_lib::naive::Naive as A;
-    include!("nested.native.rs");
+    include!("nested.rs");
 }
 pub mod normal_if {
     use nanvm_lib::naive::Naive as A;
-    include!("normal_if.native.rs");
+    include!("normal_if.rs");
 }
 pub mod not_a_function {
     use nanvm_lib::naive::Naive as A;
-    include!("not_a_function.native.rs");
+    include!("not_a_function.rs");
 }
 pub mod nullish {
     use nanvm_lib::naive::Naive as A;
-    include!("nullish.native.rs");
+    include!("nullish.rs");
 }
 pub mod number {
     use nanvm_lib::naive::Naive as A;
-    include!("number.native.rs");
+    include!("number.rs");
 }
 pub mod number_limits {
     use nanvm_lib::naive::Naive as A;
-    include!("number_limits.native.rs");
+    include!("number_limits.rs");
 }
 pub mod number_methods {
     use nanvm_lib::naive::Naive as A;
-    include!("number_methods.native.rs");
+    include!("number_methods.rs");
 }
 pub mod number_predicates {
     use nanvm_lib::naive::Naive as A;
-    include!("number_predicates.native.rs");
+    include!("number_predicates.rs");
 }
 pub mod object {
     use nanvm_lib::naive::Naive as A;
-    include!("object.native.rs");
+    include!("object.rs");
 }
 pub mod object_entries {
     use nanvm_lib::naive::Naive as A;
-    include!("object_entries.native.rs");
+    include!("object_entries.rs");
 }
 pub mod object_entries_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("object_entries_throws.native.rs");
+    include!("object_entries_throws.rs");
 }
 pub mod object_from_entries {
     use nanvm_lib::naive::Naive as A;
-    include!("object_from_entries.native.rs");
+    include!("object_from_entries.rs");
 }
 pub mod object_from_entries_not_array_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("object_from_entries_not_array_throws.native.rs");
+    include!("object_from_entries_not_array_throws.rs");
 }
 pub mod object_from_entries_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("object_from_entries_throws.native.rs");
+    include!("object_from_entries_throws.rs");
 }
 pub mod object_is {
     use nanvm_lib::naive::Naive as A;
-    include!("object_is.native.rs");
+    include!("object_is.rs");
 }
 pub mod object_keys {
     use nanvm_lib::naive::Naive as A;
-    include!("object_keys.native.rs");
+    include!("object_keys.rs");
 }
 pub mod object_keys_missing_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("object_keys_missing_throws.native.rs");
+    include!("object_keys_missing_throws.rs");
 }
 pub mod object_keys_null_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("object_keys_null_throws.native.rs");
+    include!("object_keys_null_throws.rs");
 }
 pub mod object_keys_undefined_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("object_keys_undefined_throws.native.rs");
+    include!("object_keys_undefined_throws.rs");
 }
 pub mod object_rest {
     use nanvm_lib::naive::Naive as A;
-    include!("object_rest.native.rs");
+    include!("object_rest.rs");
 }
 pub mod object_rest_default_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("object_rest_default_throws.native.rs");
+    include!("object_rest_default_throws.rs");
 }
 pub mod object_rest_null_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("object_rest_null_throws.native.rs");
+    include!("object_rest_null_throws.rs");
 }
 pub mod object_rest_scopes {
     use nanvm_lib::naive::Naive as A;
-    include!("object_rest_scopes.native.rs");
+    include!("object_rest_scopes.rs");
 }
 pub mod object_rest_undefined_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("object_rest_undefined_throws.native.rs");
+    include!("object_rest_undefined_throws.rs");
 }
 pub mod object_spread {
     use nanvm_lib::naive::Naive as A;
-    include!("object_spread.native.rs");
+    include!("object_spread.rs");
 }
 pub mod object_values {
     use nanvm_lib::naive::Naive as A;
-    include!("object_values.native.rs");
+    include!("object_values.rs");
 }
 pub mod object_values_extra_argument_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("object_values_extra_argument_throws.native.rs");
+    include!("object_values_extra_argument_throws.rs");
 }
 pub mod object_values_missing_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("object_values_missing_throws.native.rs");
+    include!("object_values_missing_throws.rs");
 }
 pub mod object_values_null_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("object_values_null_throws.native.rs");
+    include!("object_values_null_throws.rs");
 }
 pub mod object_values_undefined_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("object_values_undefined_throws.native.rs");
+    include!("object_values_undefined_throws.rs");
 }
 pub mod operators {
     use nanvm_lib::naive::Naive as A;
-    include!("operators.native.rs");
+    include!("operators.rs");
 }
 pub mod optional {
     use nanvm_lib::naive::Naive as A;
-    include!("optional.native.rs");
+    include!("optional.rs");
 }
 pub mod owning_self_tail_calls {
     use nanvm_lib::naive::Naive as A;
-    include!("owning_self_tail_calls.native.rs");
+    include!("owning_self_tail_calls.rs");
 }
 pub mod parameters {
     use nanvm_lib::naive::Naive as A;
-    include!("parameters.native.rs");
+    include!("parameters.rs");
 }
 pub mod property {
     use nanvm_lib::naive::Naive as A;
-    include!("property.native.rs");
+    include!("property.rs");
 }
 pub mod recursion {
     use nanvm_lib::naive::Naive as A;
-    include!("recursion.native.rs");
+    include!("recursion.rs");
 }
 pub mod reference_map {
     use nanvm_lib::naive::Naive as A;
-    include!("reference_map.native.rs");
+    include!("reference_map.rs");
 }
 pub mod rest {
     use nanvm_lib::naive::Naive as A;
-    include!("rest.native.rs");
+    include!("rest.rs");
 }
 pub mod sharing {
     use nanvm_lib::naive::Naive as A;
-    include!("sharing.native.rs");
+    include!("sharing.rs");
 }
 pub mod special_numbers {
     use nanvm_lib::naive::Naive as A;
-    include!("special_numbers.native.rs");
+    include!("special_numbers.rs");
 }
 pub mod spread {
     use nanvm_lib::naive::Naive as A;
-    include!("spread.native.rs");
+    include!("spread.rs");
 }
 pub mod string {
     use nanvm_lib::naive::Naive as A;
-    include!("string.native.rs");
+    include!("string.rs");
 }
 pub mod string_from_char_code {
     use nanvm_lib::naive::Naive as A;
-    include!("string_from_char_code.native.rs");
+    include!("string_from_char_code.rs");
 }
 pub mod string_from_char_code_coercion_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("string_from_char_code_coercion_throws.native.rs");
+    include!("string_from_char_code_coercion_throws.rs");
 }
 pub mod string_from_char_code_throws {
     use nanvm_lib::naive::Naive as A;
-    include!("string_from_char_code_throws.native.rs");
+    include!("string_from_char_code_throws.rs");
 }
 pub mod string_methods {
     use nanvm_lib::naive::Naive as A;
-    include!("string_methods.native.rs");
+    include!("string_methods.rs");
 }
 pub mod struct_eq {
     use nanvm_lib::naive::Naive as A;
-    include!("struct_eq.native.rs");
+    include!("struct_eq.rs");
 }
 pub mod throw {
     use nanvm_lib::naive::Naive as A;
-    include!("throw.native.rs");
+    include!("throw.rs");
 }
 pub mod throws {
     use nanvm_lib::naive::Naive as A;
-    include!("throws.native.rs");
+    include!("throws.rs");
 }
 pub mod to_string {
     use nanvm_lib::naive::Naive as A;
-    include!("to_string.native.rs");
+    include!("to_string.rs");
 }
 pub mod while_loop {
     use nanvm_lib::naive::Naive as A;
-    include!("while_loop.native.rs");
+    include!("while_loop.rs");
 }
 
 /// Every corpus fixture with its expectation.

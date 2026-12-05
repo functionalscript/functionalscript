@@ -2,7 +2,7 @@ use nanvm_lib::vm::{Any, Array, BigInt, Function, ToAny, ToArray, exports};
 
 mod fixture {
     use nanvm_fjsrs::Vm as A;
-    include!("generated/gen.strings.native.rs");
+    include!("generated/gen.strings.rs");
 }
 
 /// The whole runtime, the library's test copy, which the program does not link:

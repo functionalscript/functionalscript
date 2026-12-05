@@ -24,7 +24,7 @@ pub type Vm = nanvm_lib::naive::Naive;
 #[allow(clippy::never_loop, clippy::collapsible_if)]
 pub mod program {
     use super::Vm as A;
-    include!("gen.program.native.rs");
+    include!("gen.program.rs");
 }
 
 /// What a program is started with, as the Node host's `options` are

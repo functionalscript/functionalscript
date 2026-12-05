@@ -34,7 +34,7 @@ import { unwrap } from '../../types/result/module.f.js'
 export const source = runtimeSource('.')
 
 /**
- * Where its Rust goes, in the native form: under `nanvm/lib/tests/test/`,
+ * Where its Rust goes: under `nanvm/lib/tests/test/`,
  * outside what the library ships. The library's own tests include it in
  * `vm/runtime.rs` under the VM they run on, and the tests of `nanvm/fjsrs`
  * under the program's. The operator corpus does not read it: each of its

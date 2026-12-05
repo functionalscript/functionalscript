@@ -2,171 +2,171 @@
 
 pub mod arrays {
     use nanvm_lib::naive::Naive as A;
-    include!("arrays.native.rs");
+    include!("arrays.rs");
 }
 pub mod bigints {
     use nanvm_lib::naive::Naive as A;
-    include!("bigints.native.rs");
+    include!("bigints.rs");
 }
 pub mod boolean_conversion {
     use nanvm_lib::naive::Naive as A;
-    include!("boolean_conversion.native.rs");
+    include!("boolean_conversion.rs");
 }
 pub mod call_statements {
     use nanvm_lib::naive::Naive as A;
-    include!("call_statements.native.rs");
+    include!("call_statements.rs");
 }
 pub mod calls {
     use nanvm_lib::naive::Naive as A;
-    include!("calls.native.rs");
+    include!("calls.rs");
 }
 pub mod captures {
     use nanvm_lib::naive::Naive as A;
-    include!("captures.native.rs");
+    include!("captures.rs");
 }
 pub mod collatz {
     use nanvm_lib::naive::Naive as A;
-    include!("collatz.native.rs");
+    include!("collatz.rs");
 }
 pub mod comma {
     use nanvm_lib::naive::Naive as A;
-    include!("comma.native.rs");
+    include!("comma.rs");
 }
 pub mod comments {
     use nanvm_lib::naive::Naive as A;
-    include!("comments.native.rs");
+    include!("comments.rs");
 }
 pub mod constants {
     use nanvm_lib::naive::Naive as A;
-    include!("constants.native.rs");
+    include!("constants.rs");
 }
 pub mod destructuring {
     use nanvm_lib::naive::Naive as A;
-    include!("destructuring.native.rs");
+    include!("destructuring.rs");
 }
 pub mod entries {
     use nanvm_lib::naive::Naive as A;
-    include!("entries.native.rs");
+    include!("entries.rs");
 }
 pub mod exports {
     use nanvm_lib::naive::Naive as A;
-    include!("exports.native.rs");
+    include!("exports.rs");
 }
 pub mod function_outputs {
     use nanvm_lib::naive::Naive as A;
-    include!("function_outputs.native.rs");
+    include!("function_outputs.rs");
 }
 pub mod functions {
     use nanvm_lib::naive::Naive as A;
-    include!("functions.native.rs");
+    include!("functions.rs");
 }
 pub mod grouping {
     use nanvm_lib::naive::Naive as A;
-    include!("grouping.native.rs");
+    include!("grouping.rs");
 }
 pub mod guards {
     use nanvm_lib::naive::Naive as A;
-    include!("guards.native.rs");
+    include!("guards.rs");
 }
 pub mod hello {
     use nanvm_lib::naive::Naive as A;
-    include!("hello.native.rs");
+    include!("hello.rs");
 }
 pub mod identifiers {
     use nanvm_lib::naive::Naive as A;
-    include!("identifiers.native.rs");
+    include!("identifiers.rs");
 }
 pub mod in_operator {
     use nanvm_lib::naive::Naive as A;
-    include!("in_operator.native.rs");
+    include!("in_operator.rs");
 }
 pub mod instanceof {
     use nanvm_lib::naive::Naive as A;
-    include!("instanceof.native.rs");
+    include!("instanceof.rs");
 }
 pub mod loops {
     use nanvm_lib::naive::Naive as A;
-    include!("loops.native.rs");
+    include!("loops.rs");
 }
 pub mod member_functions {
     use nanvm_lib::naive::Naive as A;
-    include!("member_functions.native.rs");
+    include!("member_functions.rs");
 }
 pub mod names_and_identity {
     use nanvm_lib::naive::Naive as A;
-    include!("names_and_identity.native.rs");
+    include!("names_and_identity.rs");
 }
 pub mod number_conversion {
     use nanvm_lib::naive::Naive as A;
-    include!("number_conversion.native.rs");
+    include!("number_conversion.rs");
 }
 pub mod numbers {
     use nanvm_lib::naive::Naive as A;
-    include!("numbers.native.rs");
+    include!("numbers.rs");
 }
 pub mod objects {
     use nanvm_lib::naive::Naive as A;
-    include!("objects.native.rs");
+    include!("objects.rs");
 }
 pub mod operators {
     use nanvm_lib::naive::Naive as A;
-    include!("operators.native.rs");
+    include!("operators.rs");
 }
 pub mod optional_chaining {
     use nanvm_lib::naive::Naive as A;
-    include!("optional_chaining.native.rs");
+    include!("optional_chaining.rs");
 }
 pub mod parameters {
     use nanvm_lib::naive::Naive as A;
-    include!("parameters.native.rs");
+    include!("parameters.rs");
 }
 pub mod property_access {
     use nanvm_lib::naive::Naive as A;
-    include!("property_access.native.rs");
+    include!("property_access.rs");
 }
 pub mod reference_map {
     use nanvm_lib::naive::Naive as A;
-    include!("reference_map.native.rs");
+    include!("reference_map.rs");
 }
 pub mod sort {
     use nanvm_lib::naive::Naive as A;
-    include!("sort.native.rs");
+    include!("sort.rs");
 }
 pub mod static_functions {
     use nanvm_lib::naive::Naive as A;
-    include!("static_functions.native.rs");
+    include!("static_functions.rs");
 }
 pub mod string_conversion {
     use nanvm_lib::naive::Naive as A;
-    include!("string_conversion.native.rs");
+    include!("string_conversion.rs");
 }
 pub mod string_escapes {
     use nanvm_lib::naive::Naive as A;
-    include!("string_escapes.native.rs");
+    include!("string_escapes.rs");
 }
 pub mod strings {
     use nanvm_lib::naive::Naive as A;
-    include!("strings.native.rs");
+    include!("strings.rs");
 }
 pub mod switch_statement {
     use nanvm_lib::naive::Naive as A;
-    include!("switch_statement.native.rs");
+    include!("switch_statement.rs");
 }
 pub mod template_literals {
     use nanvm_lib::naive::Naive as A;
-    include!("template_literals.native.rs");
+    include!("template_literals.rs");
 }
 pub mod values {
     use nanvm_lib::naive::Naive as A;
-    include!("values.native.rs");
+    include!("values.rs");
 }
 pub mod variables {
     use nanvm_lib::naive::Naive as A;
-    include!("variables.native.rs");
+    include!("variables.rs");
 }
 pub mod whitespace {
     use nanvm_lib::naive::Naive as A;
-    include!("whitespace.native.rs");
+    include!("whitespace.rs");
 }
 
 /// Loads the `arrays` sample.

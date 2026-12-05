@@ -377,7 +377,7 @@ fn gen_test<A: IStaticFunction>() {
 
 #[test]
 fn test() {
-    // The generated corpus is in the native form: its `mod.rs` includes
+    // The generated corpus names its VM `A`: its `mod.rs` includes
     // each file under the VM it runs on.
     generated::all();
     gen_test::<naive::Naive>();

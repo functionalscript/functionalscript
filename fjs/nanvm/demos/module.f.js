@@ -2,7 +2,7 @@
  * Writes the Rust of the WASM demo pages' samples
  * ([`todo/wasm-demos.md`](../../../todo/wasm-demos.md)): each sample's
  * `sample.f.js` compiled through the compiler's Rust output into
- * `nanvm/demos/gen.samples/<name>.native.rs`, the native form, with literal
+ * `nanvm/demos/gen.samples/<name>.rs`, with literal
  * values as statics, and `gen.samples/mod.rs` including each under the VM
  * the pages run.
  * The `nanvm-demos` crate reaches the set through one `#[path]` to that

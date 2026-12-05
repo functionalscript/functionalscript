@@ -245,7 +245,7 @@ const noUses = { vm: [], unstable: [] }
  * glob supplies the assertions and what an expected value names; the
  * `use` lines are the names the file's scopes spell.
  *
- * A file is one program, as a compiled module is, in the native form: it
+ * A file is one program, as a compiled module is: it
  * names its VM `A`, which `mod.rs` fixes where it includes the file, and a
  * literal array, object or function of a case is a static. Where a case or a
  * shared value reaches the runtime — a member call, a static read — `run`
@@ -309,7 +309,7 @@ const groupFile = (shared, bundle) => g => {
 }
 
 /**
- * The directory's `mod.rs`: a module per group, its native file included
+ * The directory's `mod.rs`: a module per group, its file included
  * under the VM the corpus runs on, then `all`, which runs them in the
  * corpus's order. The declarations are sorted, the order `rustfmt`
  * would keep them in, though the module-wide skip leaves this file as
@@ -332,7 +332,7 @@ const modFile = data => {
 
 /**
  * Every file of the corpus's Rust, named relative to {@link directory}:
- * `mod.rs`, then one `.native.rs` per group, named by its function name, each
+ * `mod.rs`, then one `.rs` per group, named by its function name, each
  * carrying what its cases use of the runtime module `runtime`.
  *
  * @type {(data: Data, runtime: Exp) => readonly (readonly[string, string])[]}
@@ -343,6 +343,6 @@ export const generate = (data, runtime) => {
     const file = groupFile(shared, uses => unwrap(pruned(uses)))
     return [
         ['mod.rs', modFile(data)],
-        ...data.groups.map(g => /** @type {const} */ ([`${fnName(g)}.native.rs`, file(g)])),
+        ...data.groups.map(g => /** @type {const} */ ([`${fnName(g)}.rs`, file(g)])),
     ]
 }

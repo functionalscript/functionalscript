@@ -82,9 +82,7 @@ Call `nanvm_lib::vm::exports(program::module)` to supply the common runtime.
 A module shares one UTF-16 descriptor, a `static`, across uses of the same string
 as a value, an export or property key, a member name, a runtime lookup key or function
 source text. Each distinct BigInt literal has a static sign and
-little-endian magnitude, shared across reads. A file name ending in `.native.rs` is read
-as `.rs` is; the generated files that carry it are renamed in the last step of
-[native Rust only](./todo/native-rust-only.md).
+little-endian magnitude, shared across reads.
 
 ## Marked output
 

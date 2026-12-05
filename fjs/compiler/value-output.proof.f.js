@@ -41,7 +41,7 @@ export const proof = {
         const run = virtualAt({ 'input.f.js': [utf8('export default [1 + 2, "雪"];')] })
         const refused = virtualAt({ 'input.f.js': [utf8('export default 1 == 1;')] })
         for (const graph of [false, true]) {
-            for (const path of ['output.rs', 'output.native.rs']) {
+            for (const path of ['output.rs']) {
                 const marked = _compileMarked(noRuntime, graph)('input.f.js', path)
                 const file = compileFile(noRuntime, graph)('input.f.js', path)
                 const runs = assertOk(assertOk(run(marked)[1]))

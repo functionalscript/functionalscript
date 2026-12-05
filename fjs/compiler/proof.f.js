@@ -367,7 +367,7 @@ export const rustBody = rust => {
 
 export const proof = {
     nativeExportKeySharesValue: () => {
-        const rust = compileSource('export default "default";')('output.native.rs')
+        const rust = compileSource('export default "default";')('output.rs')
         assertEq(rust.split(' = ascii("').length, 2)
         assert(rust.includes('StaticObject(&[(&LITERAL_0, StaticAny::String(&LITERAL_0))])'))
     },
