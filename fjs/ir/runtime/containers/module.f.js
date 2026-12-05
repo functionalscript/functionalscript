@@ -30,7 +30,9 @@
  *   a block holds. The checker takes their forms in them alone. An array
  *   whose count that drop takes to 0 waits on a worklist linked through
  *   its `+8` word, which `release_slots` drains, so the last drop of an
- *   array nested however deep takes no call per level.
+ *   array nested however deep takes no call per level. The link writes
+ *   over `+8` only once the count is 0, so a block that parks a NaNVM
+ *   copy there gives back the copy's root before it is linked.
  * - **Misuse traps, and L0's failures fail.** A capacity past what a
  *   block holds is out of memory, a header whose length is past its
  *   capacity is no value, and `item` at or past the end fails as L0's does,
