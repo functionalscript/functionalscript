@@ -358,8 +358,6 @@ fn unselected_operand_not_established<A: IVm>() {
 }
 
 fn gen_test<A: IStaticFunction>() {
-    generated::all::<A>();
-    //
     conversions::<A>();
     debug_format::<A>();
     bigint_debug_format::<A>();
@@ -379,5 +377,8 @@ fn gen_test<A: IStaticFunction>() {
 
 #[test]
 fn test() {
+    // The generated corpus names its VM `A`: its `mod.rs` includes
+    // each file under the VM it runs on.
+    generated::all();
     gen_test::<naive::Naive>();
 }

@@ -2,7 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, Array, IStaticFunction, Nullish, StaticString, String, ToAny, ToArray, ToObject,
+    Any, Array, Function, IVm, Nullish, Object, StaticAny, StaticArray, StaticFunction,
+    StaticObject, StaticString, String, ToAny, ToArray, ToObject,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -12,19 +13,24 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
-    static LITERAL_0: StaticString = ascii("a");
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticString = ascii("z");
-    static LITERAL_3: StaticString = ascii("absent");
-    static LITERAL_4: StaticString = ascii("add");
-    static LITERAL_5: StaticString = ascii("captured");
-    static LITERAL_6: StaticString = ascii("checks");
-    static LITERAL_7: StaticString = ascii("main");
-    let _b5: Any<A> = A::static_function(|_self, _args| {
+pub fn module() -> Result<Any<A>, Any<A>> {
+    static LITERAL_0: StaticString = ascii("(...$0)=>$0[0]+$0[1]");
+    static LITERAL_1: StaticString = ascii("a");
+    static LITERAL_2: StaticString = ascii("default");
+    static LITERAL_3: StaticString = ascii("z");
+    static LITERAL_4: StaticString = ascii("absent");
+    static LITERAL_5: StaticString = ascii("add");
+    static LITERAL_6: StaticString = ascii("()=>$0(20,22)");
+    static LITERAL_7: StaticString = ascii("()=>()=>$0");
+    static LITERAL_8: StaticString = ascii("()=>$0");
+    static LITERAL_9: StaticString = ascii("captured");
+    static LITERAL_10: StaticString = ascii("checks");
+    static LITERAL_11: StaticString = ascii("main");
+    static FUNCTION_5: StaticFunction<A> = StaticFunction { code: |_self, _args| {
         let _b374: Any<A> = _args.rest(0).to_any();
         (Any::dot(_b374.clone(), f64_any(0x0)).end())? + (Any::dot(_b374.clone(), f64_any(0x3ff0000000000000)).end())?
-    }, 0, Array::default(), Some("(...$0)=>$0[0]+$0[1]")).to_any();
+    }, length: 0, text: Some(&LITERAL_0) };
+    let _b5: Any<A> = Function::from_static(&FUNCTION_5).to_any();
     let _b6: Any<A> = {
         let _b2226: Any<A> = Nullish::Undefined.to_any();
         _b5.clone()
@@ -33,16 +39,17 @@ pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
         let _b2234: Any<A> = Nullish::Undefined.to_any();
         Nullish::Undefined.to_any()
     };
-    let _b8: Any<A> = [f64_any(0x4014000000000000)].to_array().to_any();
-    let _b10: Any<A> = (Any::dot([(String::from_static(&LITERAL_0), _b8.clone()), (String::from_static(&LITERAL_1), _b8.clone()), (String::from_static(&LITERAL_2), _b8.clone())].to_object().to_any(), String::from_static(&LITERAL_1).to_any()).end())?;
-    let _b11: Any<A> = _b8.clone();
-    let _b12: Any<A> = _b8.clone();
-    let _b2439: Any<A> = [(String::from_static(&LITERAL_3), Nullish::Undefined.to_any()), (String::from_static(&LITERAL_4), _b5.clone())].to_object().to_any();
-    let _b16: Any<A> = A::static_function(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [f64_any(0x4034000000000000), f64_any(0x4036000000000000)].to_array().to_any()) }, 0, [_b6.clone()].to_array(), Some("()=>$0(20,22)")).to_any();
-    let _b20: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::frame(_self)[0].clone()) }, 0, [A::frame(_self)[0].clone()].to_array(), Some("()=>$0")).to_any()) }, 0, [_b11.clone()].to_array(), Some("()=>()=>$0")).to_any();
-    let _b30: Any<A> = [(strict_eq(_b10.clone(), _b11.clone()))?, (strict_eq(_b11.clone(), _b12.clone()))?, (strict_eq(_b10.clone(), _b10.clone()))?, (strict_eq(_b11.clone(), _b11.clone()))?, (strict_eq({
+    static ARRAY_8: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x4014000000000000))]);
+    let _b8: Any<A> = Array::from_static(&ARRAY_8).to_any();
+    let _b10: Any<A> = (Any::dot({ static VALUE: StaticObject<A> = StaticObject(&[(&LITERAL_1, StaticAny::Array(&ARRAY_8)), (&LITERAL_2, StaticAny::Array(&ARRAY_8)), (&LITERAL_3, StaticAny::Array(&ARRAY_8))]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end())?;
+    static OBJECT_2439: StaticObject<A> = StaticObject(&[(&LITERAL_4, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_5, StaticAny::Function(&FUNCTION_5))]);
+    let _b2439: Any<A> = Object::from_static(&OBJECT_2439).to_any();
+    let _b16: Any<A> = A::function_with_text(|_self, _args| { Any::call(A::frame(_self)[0].clone(), [f64_any(0x4034000000000000), f64_any(0x4036000000000000)].to_array().to_any()) }, 0, [_b6].to_array(), Some(String::from_static(&LITERAL_6))).to_any();
+    static FUNCTION_20: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(A::function_with_text(|_self, _args| { Ok(A::frame(_self)[0].clone()) }, 0, [Array::from_static(&ARRAY_8).to_any()].to_array(), Some(String::from_static(&LITERAL_8))).to_any()) }, length: 0, text: Some(&LITERAL_7) };
+    let _b20: Any<A> = Function::from_static(&FUNCTION_20).to_any();
+    let _b30: Any<A> = [(strict_eq(_b10.clone(), _b8.clone()))?, (strict_eq(_b8.clone(), _b8.clone()))?, (strict_eq(_b10.clone(), _b10.clone()))?, (strict_eq(_b8.clone(), _b8.clone()))?, (strict_eq({
         let _b25: Any<A> = (Any::call(_b20.clone(), Array::default().to_any()))?;
         (Any::call(_b25.clone(), Array::default().to_any()))?
-    }, _b11.clone()))?, (strict_eq(_b7.clone(), Nullish::Undefined.to_any()))?].to_array().to_any();
-    Ok([(String::from_static(&LITERAL_5), _b20.clone()), (String::from_static(&LITERAL_6), _b30.clone()), (String::from_static(&LITERAL_1), _b30.clone()), (String::from_static(&LITERAL_7), _b16.clone())].to_object().to_any())
+    }, _b8.clone()))?, (strict_eq(_b7.clone(), Nullish::Undefined.to_any()))?].to_array().to_any();
+    Ok([(String::from_static(&LITERAL_9), _b20.clone()), (String::from_static(&LITERAL_10), _b30.clone()), (String::from_static(&LITERAL_2), _b30.clone()), (String::from_static(&LITERAL_11), _b16.clone())].to_object().to_any())
 }

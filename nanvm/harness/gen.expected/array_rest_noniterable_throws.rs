@@ -2,7 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, property_item, spread_array, spread_item, spread_object};
 use nanvm_lib::vm::{
-    Any, Constructor, IVm, Nullish, Object, StaticString, String, ToAny, ToArray, ToObject,
+    Any, Constructor, Nullish, Object, StaticAny, StaticObject, StaticString, String, ToAny,
+    ToArray, ToObject,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -12,9 +13,10 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>() -> Result<Any<A>, Any<A>> {
+#[allow(unused_variables)]
+pub fn module() -> Result<Any<A>, Any<A>> {
     let runtime: Result<Any<A>, Any<A>> = {
-        Ok(Object::default().to_any())
+        Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
     };
     let runtime: Any<A> = runtime?;
     static LITERAL_0: StaticString = ascii("actual");
@@ -25,7 +27,7 @@ pub fn module<A: IVm>() -> Result<Any<A>, Any<A>> {
     Ok([(String::from_static(&LITERAL_0), {
         let _b0: Any<A> = spread_object([property_item((f64_any(0x0)).to_string()?, f64_any(0x3ff0000000000000)), property_item(String::from_static(&LITERAL_1), f64_any(0x3ff0000000000000))]);
         let _b390: Any<A> = (Any::dot(if Any::<A>::to_boolean(&(Any::instanceof_(&_b0, Constructor::Array))?) { _b0.clone() } else { (spread_array([spread_item(_b0.clone())?]))? }, String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?;
-        [(String::from_static(&LITERAL_3), f64_any(0x401c000000000000))].to_object().to_any()
+        { static VALUE: StaticObject<A> = StaticObject(&[(&LITERAL_3, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
     }), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any())
 }
 

@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item, strict_eq};
 use nanvm_lib::vm::{
-    Any, Array, Constructor, IStaticFunction, Nullish, Object, StaticString, String, ToAny,
-    ToArray, ToObject,
+    Any, Array, Constructor, Function, Nullish, Object, StaticAny, StaticArray, StaticFunction,
+    StaticObject, StaticString, String, ToAny, ToArray, ToObject,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -13,25 +13,29 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
+#[allow(unused_variables)]
+pub fn module() -> Result<Any<A>, Any<A>> {
     let runtime: Result<Any<A>, Any<A>> = {
-        Ok(Object::default().to_any())
+        Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
     };
     let runtime: Any<A> = runtime?;
     static LITERAL_0: StaticString = ascii("actual");
-    static LITERAL_1: StaticString = ascii("array rest default");
-    static LITERAL_2: StaticString = ascii("slice");
-    static LITERAL_3: StaticString = ascii("default");
-    static LITERAL_4: StaticString = ascii("expected");
+    static LITERAL_1: StaticString = ascii("()=>{throw \"array rest default\";}");
+    static LITERAL_2: StaticString = ascii("array rest default");
+    static LITERAL_3: StaticString = ascii("slice");
+    static LITERAL_4: StaticString = ascii("default");
+    static LITERAL_5: StaticString = ascii("expected");
     Ok([(String::from_static(&LITERAL_0), {
-        let _b1: Any<A> = A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_1).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"array rest default\";}")).to_any();
-        let _b3: Any<A> = [Nullish::Undefined.to_any(), f64_any(0x3ff0000000000000)].to_array().to_any();
+        static FUNCTION_1: StaticFunction<A> = StaticFunction { code: |_self, _args| { Err(String::from_static(&LITERAL_2).to_any()) }, length: 0, text: Some(&LITERAL_1) };
+        let _b1: Any<A> = Function::from_static(&FUNCTION_1).to_any();
+        static ARRAY_3: StaticArray<A> = StaticArray(&[StaticAny::Nullish(Nullish::Undefined), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]);
+        let _b3: Any<A> = Array::from_static(&ARRAY_3).to_any();
         let _b6: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_b3, Constructor::Array))?) { _b3.clone() } else { (spread_array([spread_item(_b3.clone())?]))? };
         let _b7: Any<A> = (Any::dot(_b6.clone(), f64_any(0x0)).end())?;
         let _b907: Any<A> = if Any::<A>::to_boolean(&(strict_eq(_b7.clone(), Nullish::Undefined.to_any()))?) { (Any::call(_b1.clone(), Array::default().to_any()))? } else { _b7.clone() };
-        let _b908: Any<A> = (Any::dot(_b6.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?;
-        [(String::from_static(&LITERAL_3), f64_any(0x401c000000000000))].to_object().to_any()
-    }), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any())
+        let _b908: Any<A> = (Any::dot(_b6.clone(), String::from_static(&LITERAL_3).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?;
+        { static VALUE: StaticObject<A> = StaticObject(&[(&LITERAL_4, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
+    }), (String::from_static(&LITERAL_5), Nullish::Undefined.to_any())].to_object().to_any())
 }
 
 #[rustfmt::skip]

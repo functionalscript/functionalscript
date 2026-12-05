@@ -2,7 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Array, IStaticFunction, Nullish, StaticString, String, ToAny, ToArray, ToObject,
+    Any, Array, Function, IVm, Nullish, Object, StaticAny, StaticArray, StaticFunction,
+    StaticObject, StaticString, String, ToAny, ToArray, ToObject,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -12,25 +13,30 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
+#[allow(unused_variables)]
+pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("Boolean");
+    static LITERAL_1: StaticString = ascii("($0)=>!!$0");
     let runtime: Result<Any<A>, Any<A>> = {
-        Ok([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { <&Any<A> as core::ops::Not>::not(&(<&Any<A> as core::ops::Not>::not(&_args.argument(0)))?) }, 1, Array::default(), Some("($0)=>!!$0")).to_any())].to_object().to_any())
+        Ok({ static VALUE: StaticObject<A> = { static ITEM_0: StaticFunction<A> = StaticFunction { code: |_self, _args| { <&Any<A> as core::ops::Not>::not(&(<&Any<A> as core::ops::Not>::not(&_args.argument(0)))?) }, length: 1, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_1: StaticString = ascii("actual");
-    static LITERAL_2: StaticString = ascii("unreached Boolean operand");
-    static LITERAL_3: StaticString = ascii("default");
-    static LITERAL_4: StaticString = ascii("");
-    static LITERAL_5: StaticString = ascii("expected");
-    let _b9: Any<A> = A::static_function(|_self, _args| {
+    static LITERAL_2: StaticString = ascii("($0)=>{const $1=[$0,0+1];return [Boolean($1[0]),$1[1]];}");
+    static LITERAL_3: StaticString = ascii("actual");
+    static LITERAL_4: StaticString = ascii("()=>{throw \"unreached Boolean operand\";}");
+    static LITERAL_5: StaticString = ascii("unreached Boolean operand");
+    static LITERAL_6: StaticString = ascii("default");
+    static LITERAL_7: StaticString = ascii("");
+    static LITERAL_8: StaticString = ascii("expected");
+    let _b9: Any<A> = A::function_with_text(|_self, _args| {
         let _b4: Any<A> = [_args.argument(0), (f64_any(0x0) + f64_any(0x3ff0000000000000))?].to_array().to_any();
         Ok([({ let (boolean_value, boolean_body) = ((Any::dot(_b4.clone(), f64_any(0x0)).end())?, (Any::dot(A::frame(_self)[0].clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?, (Any::dot(_b4.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any())
-    }, 1, [runtime.clone()].to_array(), Some("($0)=>{const $1=[$0,0+1];return [Boolean($1[0]),$1[1]];}")).to_any();
-    Ok([(String::from_static(&LITERAL_1), {
-        let _b1: Any<A> = A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_2).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"unreached Boolean operand\";}")).to_any();
-        [(String::from_static(&LITERAL_3), [(Any::call(_b9.clone(), [Nullish::Undefined.to_any()].to_array().to_any()))?, (Any::call(_b9.clone(), [f64_any(0x0)].to_array().to_any()))?, (Any::call(_b9.clone(), [String::from_static(&LITERAL_4).to_any()].to_array().to_any()))?, (Any::call(_b9.clone(), [f64_any(0x3ff0000000000000)].to_array().to_any()))?, (Any::call(_b9.clone(), [Array::default().to_any()].to_array().to_any()))?, (Any::logical_or(true.to_any(), || { let (boolean_value, boolean_body) = ((Any::call(_b1.clone(), Array::default().to_any()))?, (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) }))?, (Any::logical_and(false.to_any(), || { let (boolean_value, boolean_body) = ((Any::call(_b1.clone(), Array::default().to_any()))?, (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) }))?, if Any::<A>::to_boolean(&false.to_any()) { ({ let (boolean_value, boolean_body) = ((Any::call(_b1.clone(), Array::default().to_any()))?, (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })? } else { true.to_any() }, if Any::<A>::to_boolean(&({ let (boolean_value, boolean_body) = (f64_any(0x0), (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?) { (Any::call(_b1.clone(), Array::default().to_any()))? } else { f64_any(0x401c000000000000) }, (Any::logical_and(({ let (boolean_value, boolean_body) = (Array::default().to_any(), (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?, || { let (boolean_value, boolean_body) = (String::from_static(&LITERAL_4).to_any(), (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) }))?].to_array().to_any())].to_object().to_any()
-    }), (String::from_static(&LITERAL_5), [[false.to_any(), f64_any(0x3ff0000000000000)].to_array().to_any(), [false.to_any(), f64_any(0x3ff0000000000000)].to_array().to_any(), [false.to_any(), f64_any(0x3ff0000000000000)].to_array().to_any(), [true.to_any(), f64_any(0x3ff0000000000000)].to_array().to_any(), [true.to_any(), f64_any(0x3ff0000000000000)].to_array().to_any(), true.to_any(), false.to_any(), true.to_any(), f64_any(0x401c000000000000), false.to_any()].to_array().to_any())].to_object().to_any())
+    }, 1, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_2))).to_any();
+    Ok([(String::from_static(&LITERAL_3), {
+        static FUNCTION_1: StaticFunction<A> = StaticFunction { code: |_self, _args| { Err(String::from_static(&LITERAL_5).to_any()) }, length: 0, text: Some(&LITERAL_4) };
+        let _b1: Any<A> = Function::from_static(&FUNCTION_1).to_any();
+        [(String::from_static(&LITERAL_6), [(Any::call(_b9.clone(), [Nullish::Undefined.to_any()].to_array().to_any()))?, (Any::call(_b9.clone(), [f64_any(0x0)].to_array().to_any()))?, (Any::call(_b9.clone(), [String::from_static(&LITERAL_7).to_any()].to_array().to_any()))?, (Any::call(_b9.clone(), [f64_any(0x3ff0000000000000)].to_array().to_any()))?, (Any::call(_b9.clone(), [{ static VALUE: StaticArray<A> = StaticArray(&[]); Array::from_static(&VALUE).to_any() }].to_array().to_any()))?, (Any::logical_or(true.to_any(), || { let (boolean_value, boolean_body) = ((Any::call(_b1.clone(), Array::default().to_any()))?, (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) }))?, (Any::logical_and(false.to_any(), || { let (boolean_value, boolean_body) = ((Any::call(_b1.clone(), Array::default().to_any()))?, (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) }))?, if Any::<A>::to_boolean(&false.to_any()) { ({ let (boolean_value, boolean_body) = ((Any::call(_b1.clone(), Array::default().to_any()))?, (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })? } else { true.to_any() }, if Any::<A>::to_boolean(&({ let (boolean_value, boolean_body) = (f64_any(0x0), (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?) { (Any::call(_b1.clone(), Array::default().to_any()))? } else { f64_any(0x401c000000000000) }, (Any::logical_and(({ let (boolean_value, boolean_body) = ({ static VALUE: StaticArray<A> = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?, || { let (boolean_value, boolean_body) = (String::from_static(&LITERAL_7).to_any(), (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) }))?].to_array().to_any())].to_object().to_any()
+    }), (String::from_static(&LITERAL_8), { static VALUE: StaticArray<A> = { static ITEM_0: StaticArray<A> = StaticArray(&[StaticAny::Boolean(false), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); static ITEM_1: StaticArray<A> = StaticArray(&[StaticAny::Boolean(false), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); static ITEM_2: StaticArray<A> = StaticArray(&[StaticAny::Boolean(false), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); static ITEM_3: StaticArray<A> = StaticArray(&[StaticAny::Boolean(true), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); static ITEM_4: StaticArray<A> = StaticArray(&[StaticAny::Boolean(true), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticArray(&[StaticAny::Array(&ITEM_0), StaticAny::Array(&ITEM_1), StaticAny::Array(&ITEM_2), StaticAny::Array(&ITEM_3), StaticAny::Array(&ITEM_4), StaticAny::Boolean(true), StaticAny::Boolean(false), StaticAny::Boolean(true), StaticAny::Number(f64::from_bits(0x401c000000000000)), StaticAny::Boolean(false)]) }; Array::from_static(&VALUE).to_any() })].to_object().to_any())
 }
 
 #[rustfmt::skip]

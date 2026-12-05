@@ -3,7 +3,8 @@
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Array, BigInt, IVm, Object, StaticBigInt, StaticString, String, ToAny, ToArray, ToObject,
+    Any, Array, BigInt, Object, StaticBigInt, StaticObject, StaticString, String, ToAny, ToArray,
+    ToObject,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -18,9 +19,10 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>() -> Result<Any<A>, Any<A>> {
+#[allow(unused_variables)]
+pub fn module() -> Result<Any<A>, Any<A>> {
     let runtime: Result<Any<A>, Any<A>> = {
-        Ok(Object::default().to_any())
+        Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
     };
     let runtime: Any<A> = runtime?;
     static LITERAL_0: StaticString = ascii("default");

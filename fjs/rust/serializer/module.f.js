@@ -293,8 +293,7 @@ const literalId = (s, v) => mapGet(/** @type {Literals} */ (s.literals), v)
 
 /**
  * A string or bigint literal loaded from its descriptor, `LITERAL_n`: a
- * static the scope declares once, in the native form and the generic one
- * alike, since the descriptor names no VM.
+ * static the scope declares once, since the descriptor names no VM.
  *
  * @type {(s: _Context, v: string | bigint) => Printed<string>}
  */
@@ -599,10 +598,20 @@ const thunk = (s, v) => {
     return value instanceof Array && value[0] === 'demand' ? plain(binding(s, value[1])) : map1(text => `|| ${text}`)(expression(s, value, true))
 }
 
+/**
+ * Whether a value is printed as a block that declares its static and reads
+ * it, `{ static VALUE: …; … }`: a module's literal container, or a function
+ * whose captures are static, where the writer names no static for it.
+ * @type {(s: _Context, value: Value) => boolean}
+ */
+const inlineStatic = (s, value) => value instanceof Array && (
+    (s.moduleInit === true && s.names !== undefined && mapHas(s.names.containers, value))
+    || (value[0] === 'function' && staticCaptures(s, value[1]) !== undefined))
+
 /** Rust requires grouping a block or conditional on an infix left operand or method receiver. @type {(s: _Context, v: Value) => Result<Printed<string>, readonly unknown[]>} */
 const grouped = (s, v) => {
     const value = thunkValue(v)
-    const needsGroup = value instanceof Array && (value[0] === 'if' || value[0] === 'block' || value[0] === ',')
+    const needsGroup = (value instanceof Array && (value[0] === 'if' || value[0] === 'block' || value[0] === ',')) || inlineStatic(s, value)
     return map1(text => needsGroup ? `(${text})` : text)(expression(s, v, false))
 }
 
@@ -1136,8 +1145,8 @@ const targetIndex = ({ index }) => index
 
 /**
  * VM literals one instruction loads from a descriptor, including names
- * introduced by the Rust backend. A callable's text and a static's name are
- * descriptors in the native form only: the generic one passes them as `&str`.
+ * introduced by the Rust backend. In a scope a callable's text and a static's
+ * name are descriptors; a value printed outside one passes them as `&str`.
  *
  * @type {(task: _Task) => readonly (string | bigint)[]}
  */
@@ -1272,7 +1281,7 @@ const namesOf = root => {
 const run = root => spellingWalk({ ...root, context: { ...root.context, names: namesOf(root) } })
 
 /** Names used by the generated Rust text. @type {(uses: readonly Use[]) => Uses} */
-const names = uses => ({
+export const usesOf = uses => ({
     vm: setValues(fromValues(uses.filter(([m]) => m === 'vm').map(([, n]) => n))).toSorted(),
     unstable: setValues(fromValues(uses.filter(([m]) => m === 'unstable').map(([, n]) => n))).toSorted(),
 })
@@ -1328,16 +1337,14 @@ const moduleOwnership = root => {
 }
 
 /** A prepared body and the imports used by its spelling. @type {(tokens: _Tokens) => Printer['scope']} */
-const renderScope = tokens => (b, options, external = [], native = false) => {
-    const copies = options.copies === true
-    if (copies && native) { return error(['no native scope of literal copies: its descriptors name their literals', b]) }
-    const task = blockTask({ ...options, tokens, native, moduleInit: native, bindings: external.map(e => [e.binding, [e.text, e.uses ?? []]]) }, b, true)
+const renderScope = tokens => (b, options, external = []) => {
+    const task = blockTask({ ...options, tokens, native: true, moduleInit: true, bindings: external.map(e => [e.binding, [e.text, e.uses ?? []]]) }, b, true)
     const ids = namesOf(task)
     const known = size(options.known ?? empty)
     // A nonzero-sized static has its own address, which is the literal's
     // identity: two literals of a program are one value exactly when they
     // are one static.
-    const declarations = copies ? [] : mapEntries(ids.literals).filter(([, id]) => id >= known).map(([value, id]) => {
+    const declarations = mapEntries(ids.literals).filter(([, id]) => id >= known).map(([value, id]) => {
         const prefix = `${tokens.keyword('static')} LITERAL_${id}: `
         if (typeof value === 'string') {
             const [tag, text] = asciiLiteral(value)
@@ -1347,11 +1354,11 @@ const renderScope = tokens => (b, options, external = [], native = false) => {
         return cat([prefix, vm('StaticBigInt'), ' = ', vm('bigint'), `(Sign::${value < 0n ? 'Negative' : 'Positive'}, ${slice(tokens, u64WordItems(value))});`])
     })
     const rendered = /** @type {Result<Printed<readonly string[]>, readonly unknown[]>} */ (
-        spellingWalk({ ...task, context: { ...task.context, names: ids, literals: copies ? undefined : ids.literals, ownership: native ? moduleOwnership(task) : undefined } }))
+        spellingWalk({ ...task, context: { ...task.context, names: ids, literals: ids.literals, ownership: moduleOwnership(task) } }))
     return mapOk((/** @type {Printed<readonly string[]>} */ [parts, uses]) => ({
         statics: declarations.map(([text]) => text),
         lines: parts.flatMap(p => p.split('\n')),
-        uses: names([...uses, ...declarations.flatMap(([, imports]) => imports)]),
+        uses: usesOf([...uses, ...declarations.flatMap(([, imports]) => imports)]),
         literals: ids.literals,
     }))(rendered)
 }
@@ -1428,26 +1435,30 @@ const printer = mark => {
     /** @type {_Tokens} */
     const tokens = { keyword: mark('keyword'), literal: mark('literal'), string: mark('string'), number: mark('number') }
     const value = renderValue(tokens)
+    /** @type {Printer['imports']} */
+    const imports = ({ vm, unstable }) => {
+        const made = descriptors.filter(([name]) => vm.includes(name))
+        const named = setValues(fromValues(vm.filter(name => !made.some(([m]) => m === name)))).toSorted()
+        return [
+            ...(made.some(([name]) => name === 'bigint') ? [`${tokens.keyword('use')} nanvm_lib::sign::Sign;`] : []),
+            ...(unstable.length === 0 ? [] : useLine(tokens, 'nanvm_lib::vm::unstable', unstable)),
+            ...(named.length === 0 ? [] : useLine(tokens, 'nanvm_lib::vm', named)),
+            ...made.flatMap(([name, parameters, type, call]) => [
+                '',
+                `${tokens.keyword('const')} ${tokens.keyword('fn')} ${name}(${parameters(tokens.keyword('static'))}) -> ${type} {`,
+                `${indent}${mark('comment')('// SAFETY: this generated program declares one descriptor for each literal value.')}`,
+                `${indent}${tokens.keyword('unsafe')} { nanvm_lib::vm::${name}(${call}) }`,
+                '}',
+            ]),
+        ]
+    }
     return {
         mark,
         scope: renderScope(tokens),
         value,
         binding: (name, v, options, external = []) => declaration(tokens, name, false, value(v, options, external)),
-        useLines: ({ vm, unstable }, bound) => {
-            const made = descriptors.filter(([name]) => vm.includes(name))
-            return [
-                ...(made.some(([name]) => name === 'bigint') ? [`${tokens.keyword('use')} nanvm_lib::sign::Sign;`] : []),
-                ...(unstable.length === 0 ? [] : useLine(tokens, 'nanvm_lib::vm::unstable', unstable)),
-                ...useLine(tokens, 'nanvm_lib::vm', setValues(fromValues(['Any', ...(bound === null ? [] : [bound]), ...vm.filter(name => !made.some(([m]) => m === name))])).toSorted()),
-                ...made.flatMap(([name, parameters, type, call]) => [
-                    '',
-                    `${tokens.keyword('const')} ${tokens.keyword('fn')} ${name}(${parameters(tokens.keyword('static'))}) -> ${type} {`,
-                    `${indent}${mark('comment')('// SAFETY: this generated program declares one descriptor for each literal value.')}`,
-                    `${indent}${tokens.keyword('unsafe')} { nanvm_lib::vm::${name}(${call}) }`,
-                    '}',
-                ]),
-            ]
-        },
+        useLines: uses => imports({ vm: ['Any', ...uses.vm], unstable: uses.unstable }),
+        imports,
     }
 }
 

@@ -206,7 +206,7 @@ const dataText = write => load => path => mapStep(_transpileDefault(load)(path),
  * refused.
  *
  * @template T
- * @param {(runtime: Exp | undefined) => (root: Exp, native: boolean) => Result<T, string>} rust
+ * @param {(runtime: Exp | undefined) => (root: Exp) => Result<T, string>} rust
  * @param {(load: RuntimeLoad, graph: boolean) => _OutputWriter<T>} js
  * @param {(write: _OutputWriter<Marked>) => _OutputWriter<T>} fromMarked
  * @returns {(load: RuntimeLoad, graph?: boolean, runtime?: Exp) => (outputFileName: string) => _OutputWriter<T> | null}
@@ -219,10 +219,7 @@ const output = (rust, js, fromMarked) => (load, graph = false, runtime = undefin
         if (isDataJs(outputFileName)) { return fromMarked(dataText(tryMarked)(load)) }
         if (isFjs(outputFileName)) { return js(load, graph) }
         if (outputFileName.endsWith('.rs')) {
-            const native = outputFileName.endsWith('.native.rs')
-            /** @type {(root: Exp) => Result<T, string>} */
-            const write = root => module(root, native)
-            return graph ? path => mapStep(resolve(path), write) : valueText(load, write)
+            return graph ? path => mapStep(resolve(path), module) : valueText(load, module)
         }
         return null
     }
@@ -499,8 +496,9 @@ export const compileFile = (load, graph = false, runtime = undefined) => {
  * initialization code; the EDAG output is
  * that graph, including the module's complete export object, as a DataJS
  * document; and the `.rs` output prints it as `let`
- * bindings and a `pub fn module<A: IVm>() -> Result<Any<A>, Any<A>>`
- * that builds the runtime value it reads.
+ * bindings and a `pub fn module() -> Result<Any<A>, Any<A>>`
+ * that builds the runtime value it reads, over the VM the including module
+ * names `A`.
  *
  * The output's directory is created first, so a compile can write into a
  * directory that does not exist yet — a deleted `gen.*` directory, say.

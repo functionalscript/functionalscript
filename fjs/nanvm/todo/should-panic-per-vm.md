@@ -24,13 +24,17 @@ say a future operator that catches; the panic proof cannot.
 
 The corpus cannot generate that set today. A `#[should_panic]` test is a
 concrete `#[test]` function, and [`rust/module.f.js`](../rust/module.f.js)
-prints every group as one function generic over `IVm`, `fn
-logical_and<A: IVm>()`, called once per VM from the hand-written `test`
-in `nanvm/lib/tests/test/main.rs` — a shape that has no place for a
-per-case attribute. Generating the set means generating the corpus once
-per VM instead of once over `IVm`: a `#[test]` per case per VM, or a
-module per VM instantiating a generic body, with the should-panic cases
-carrying their attribute on the concrete function.
+prints every group as one function, `fn logical_and()`, in a file that
+names its VM `A` and is included under `Naive`, called from the
+hand-written `test` in `nanvm/lib/tests/test/main.rs` — a shape that has
+no place for a per-case attribute. Generating the set means a `#[test]`
+per case, with the should-panic cases carrying their attribute on the
+concrete function, and for a second VM a second inclusion of each file
+under it.
+
+Open, for the owner: whether the corpus keeps a way to run on a second VM
+at all. The Rust writer has had one form since the generic one was
+removed, and nothing needs a second inclusion today.
 
 ### Proposal
 

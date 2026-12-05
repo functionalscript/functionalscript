@@ -5,7 +5,7 @@
 //! four functions: `static` and `dot` over the module's tables, `in`,
 //! the body of the `in` operator, and `Boolean`, the shared `!!value` body. A
 //! compiled module builds its own, pruned to what it uses; this one is the
-//! whole runtime, which the operator corpus and this crate's tests read.
+//! whole runtime, which this crate's tests read.
 //! A compiled module reads a static function from its runtime value,
 //! `static_read(&runtime, "Object.is")?`, which calls `static` with the id
 //! ([`unstable::static_read`](crate::vm::unstable::static_read)), a
@@ -24,16 +24,19 @@
 //! design: `fjs/js/runtime/README.md`, "How NaNVM finds it".
 
 /// The whole runtime, compiled for this crate's tests only: the library
-/// ships none. A `#[path]` into `tests/`, where the operator corpus reads
-/// the same file.
+/// ships none. Included from `tests/`, outside what the library ships,
+/// under the VM the tests run on.
 #[cfg(test)]
-#[path = "../../tests/test/gen.runtime.rs"]
-pub(super) mod compiled;
+pub(super) mod compiled {
+    use crate::naive::Naive as A;
+    include!("../../tests/test/gen.runtime.rs");
+}
 
 use crate::vm::{Any, IVm, Object, error};
 
 /// A compiled module: what `fjs compile` prints as
-/// `pub fn module<A: IVm>() -> Result<Any<A>, Any<A>>`, a function
+/// `pub fn module() -> Result<Any<A>, Any<A>>` over the VM its includer
+/// names `A`, a function
 /// answering its export object or the value its initialization threw. A
 /// module that reads a built-in builds its own runtime value.
 pub type Module<A> = fn() -> Result<Any<A>, Any<A>>;
@@ -99,7 +102,7 @@ mod tests {
     /// functions are truthy without calling their primitive-conversion hooks.
     #[test]
     fn boolean_body() {
-        let rt: Any<A> = runtime::<A>().unwrap();
+        let rt: Any<A> = runtime().unwrap();
         let boolean = at(&rt, "Boolean");
         let boom = throws("must not convert".into());
         let hooked: Any<A> = [
@@ -150,7 +153,7 @@ mod tests {
     /// member as a value — or `undefined`.
     #[test]
     fn value() {
-        let rt: Any<A> = runtime::<A>().unwrap();
+        let rt: Any<A> = runtime().unwrap();
         let is = static_at(&rt, "Object.is");
         assert_eq!(
             is.clone().to_string(),
@@ -222,7 +225,7 @@ mod tests {
     /// answer `undefined` — the one refusal whatever the id names.
     #[test]
     fn static_read_by_path() {
-        let rt: Any<A> = runtime::<A>().unwrap();
+        let rt: Any<A> = runtime().unwrap();
         let is = static_read(&rt, "Object.is").unwrap();
         assert_eq!(is, static_at(&rt, "Object.is"));
         assert_eq!(static_read(&rt, "Object.is").unwrap(), is);
@@ -245,7 +248,7 @@ mod tests {
             let record = [("a".into(), true.to_any()), ("b".into(), field.to_any())].to_object();
             [record.to_any(), element.to_any()].to_array().to_any()
         };
-        let compare = at(&runtime::<A>().unwrap(), "structEq");
+        let compare = at(&runtime().unwrap(), "structEq");
         let left = nested(true, true);
         for (field, element) in [(true, true), (false, true), (true, false)] {
             let args = [left.clone(), nested(field, element)].to_array().to_any();
@@ -263,7 +266,7 @@ mod tests {
             }
             levels
         }
-        let compare = at(&runtime::<A>().unwrap(), "structEq");
+        let compare = at(&runtime().unwrap(), "structEq");
         let mut left = nested(0.0);
         for leaf in [0.0, -0.0] {
             let mut right = nested(leaf);
@@ -286,7 +289,7 @@ mod tests {
     /// native fallback when the common runtime omits its binding.
     #[test]
     fn fround_uses_the_common_runtime() {
-        let rt: Any<A> = runtime::<A>().unwrap();
+        let rt: Any<A> = runtime().unwrap();
         let fround = static_read(&rt, "Math.fround").unwrap();
         assert_eq!(fround, static_at(&rt, "Math.fround"));
         assert_eq!(fround, static_read(&rt, "Math.fround").unwrap());
@@ -364,7 +367,7 @@ mod tests {
     /// A runtime without its binding cannot supply a native fallback.
     #[test]
     fn object_keys_uses_the_common_runtime() {
-        let rt: Any<A> = runtime::<A>().unwrap();
+        let rt: Any<A> = runtime().unwrap();
         let keys = static_read(&rt, "Object.keys").unwrap();
         assert_eq!(keys, static_read(&rt, "Object.keys").unwrap());
         assert_eq!(
@@ -407,7 +410,7 @@ mod tests {
     /// Nullish inputs throw, and a missing runtime binding has no native fallback.
     #[test]
     fn object_values_uses_the_common_runtime() {
-        let rt: Any<A> = runtime::<A>().unwrap();
+        let rt: Any<A> = runtime().unwrap();
         let values = static_read(&rt, "Object.values").unwrap();
         assert_eq!(values, static_at(&rt, "Object.values"));
         assert_eq!(values, static_read(&rt, "Object.values").unwrap());
@@ -476,7 +479,7 @@ mod tests {
     /// wins over the bigint position's `TypeError`.
     #[test]
     fn member_call_through_the_value() {
-        let rt: Any<A> = runtime::<A>().unwrap();
+        let rt: Any<A> = runtime().unwrap();
         let key: Any<A> = "startsWith".into();
         assert_eq!(
             1.0.to_any::<A>()
