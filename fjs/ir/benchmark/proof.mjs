@@ -1,0 +1,125 @@
+/**
+ * The import budget of the runtime written in the IR: for each benchmark
+ * program, the functions of NaNVM's ABI, `fjs:l0` and `fjs:l1-native`, that
+ * it still calls, once it is lowered and linked as a program is. The proof
+ * runs each program on the counting host, whose imports have NaNVM's names,
+ * records every import that the program calls, from its `init` to its
+ * result, and refuses both a call that the budget leaves out and a name in
+ * the budget that the program no longer calls. So the budget only moves
+ * when the runtime does, and each step towards a runtime with no Rust
+ * ([no-rust.md](../../../doc/sasha-gil/ir/no-rust.md)) shrinks it here. The
+ * effect is the run on the host's WebAssembly engine, through its imports.
+ *
+ * Prefer `node --test` for this file
+ * ([fjs/AGENTS.md §1.6](../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
+ *
+ * @import { Module } from '../types.ts'
+ */
+
+import { readFileSync } from 'node:fs'
+import { assertEq, assertOk } from '../../asserts/module.f.js'
+import { write } from '../../media/wasm/binary/write/module.f.js'
+import { check } from '../check/module.f.js'
+import { lower } from '../from_fast/module.f.js'
+import { errorTable } from '../from_fast/link/module.f.js'
+import { l1Runtime, l1Whole, sourceOf } from '../from_fast/testlib.f.js'
+import { counting } from '../l0/host/count/module.mjs'
+import { lifetime } from '../lifetime/module.f.js'
+import { emitB } from '../runtime/string/short.f.js'
+import { host as nativeHost } from '../native/host/module.mjs'
+import { emit } from '../wasm/module.f.js'
+import { layoutOf } from '../wasm/testlib.mjs'
+import * as programs from './programs.f.js'
+
+/**
+ * The imports that the module may call before any program runs, while its
+ * start function and `init` build its literals and constants, sorted by name.
+ * `l0.<name>` is a function of `fjs:l0`, and `native.<name>` one of
+ * `fjs:l1-native`.
+ *
+ * @type {readonly string[]}
+ */
+const initBudget = ['l0.make_string']
+
+/**
+ * Each program, its arguments, and its budget: the imports that a call of
+ * it may make, sorted by name. An empty budget is a program that runs with no
+ * Rust.
+ *
+ * @type {readonly (readonly [keyof typeof programs, readonly unknown[], readonly string[]])[]}
+ */
+const budgets = [
+    ['sumTo', [10_000], []],
+    ['sumToAny', [10_000], []],
+    ['fib', [70], []],
+    ['readFields', [{ x: 2, y: 3 }, 10_000], ['l0.find', 'l0.item']],
+    ['callMany', [(/** @type {number} */ a, /** @type {number} */ b) => a + b, 1_000], ['l0.begin_array', 'l0.call', 'l0.drop_ref', 'l0.dup_ref', 'l0.push', 'l0.seal']],
+    ['shortOps', ['a', 10_000], []],
+    ['repeat', [1_000, ''], []],
+    ['longArray', [64, 'ab'], ['l0.begin_array', 'l0.begin_object', 'l0.concat', 'l0.drop_ref', 'l0.dup_ref', 'l0.find', 'l0.item', 'l0.length', 'l0.make_string', 'l0.push', 'l0.push_all', 'l0.push_property', 'l0.seal']],
+    ['bigSum', [1_000n, 1n], ['l0.drop_ref', 'l0.dup_ref', 'native.bigintAdd', 'native.bigintLess', 'native.bigintMultiply', 'native.bigintSubtract']],
+]
+
+/** The module that the lowering makes of a file's text, with the types of `table`. @type {(url: URL, table: Parameters<typeof lower>[0], runtime: Parameters<typeof lower>[1]) => Module} */
+const fromText = (url, table, runtime) => {
+    const { fast, imports } = assertOk(sourceOf(readFileSync(url, 'utf8')))
+    return assertOk(lower(table, runtime)(fast, imports))
+}
+
+const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
+
+/** The programs, lowered, linked with the bodies of L1 that they reach, and compiled. */
+const compiled = (() => {
+    const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
+    const runtime = { ...l1Runtime(errors), l1: fromText(here('../../wasm/runtime/l1/module.f.js'), l1Whole, l1Runtime(errors)) }
+    return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(fromText(here('./programs.f.js'), {}, runtime)))))))))
+})()
+
+/** Each function of `imports` wrapped to add its name, under `prefix`, to the set that `into` gives at the time of the call. @type {(prefix: string, imports: object, into: () => Set<string>) => WebAssembly.ModuleImports} */
+const recorded = (prefix, imports, into) => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
+    typeof f !== 'function' ? f : (/** @type {unknown[]} */ ...xs) => {
+        into().add(`${prefix}.${k}`)
+        return f(...xs)
+    }]))
+
+/**
+ * The imports that the module calls before the program `name` runs, and
+ * those that a call of it on `args` makes up to its result, each sorted by name,
+ * after it answers what JavaScript answers.
+ *
+ * @type {(name: keyof typeof programs, args: readonly unknown[]) => { readonly init: readonly string[], readonly run: readonly string[] }}
+ */
+const calls = (name, args) => {
+    const { data, entries } = layoutOf(compiled)
+    const h = counting(args, data, entries, emitB)
+    const init = new Set()
+    const run = new Set()
+    let phase = init
+    const into = () => phase
+    const { exports } = new WebAssembly.Instance(compiled, {
+        'fjs:l0': recorded('l0', h.imports, into),
+        'fjs:l1-native': recorded('native', nativeHost(h.read, h.own, h.fail), into),
+    })
+    if (typeof exports.init === 'function') { exports.init() }
+    h.keep()
+    phase = run
+    const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...h.first)
+    const got = h.read(r)
+    h.imports.drop(r)
+    assertEq(got, /** @type {(...xs: unknown[]) => unknown} */ (programs[name])(...args))
+    return { init: [...init].sort(), run: [...run].sort() }
+}
+
+/** What `got` calls outside `budget`, and what `budget` lists that `got` no longer calls, as one line. @type {(what: string, got: readonly string[], budget: readonly string[]) => string} */
+const against = (what, got, budget) =>
+    `${what}: calls outside its budget [${got.filter(k => !budget.includes(k))}], no longer calls [${budget.filter(k => !got.includes(k))}]`
+
+export const proof = {
+    budget: () => {
+        for (const [name, args, budget] of budgets) {
+            const { init, run } = calls(name, args)
+            assertEq(against('init', init, initBudget), against('init', initBudget, initBudget))
+            assertEq(against(name, run, budget), against(name, budget, budget))
+        }
+    },
+}

@@ -30,6 +30,7 @@ has its own table.
 | [h4.md](./h4.md) | Decided (2026-11-28, option A on each of six choices): H4 design — paged size classes, region walk record, root table, recount `recover`, debug/test box tag; coding stack H4a–H4d |
 | [comparison-refinement.md](./comparison-refinement.md) | Written (2026-11-28): formal rules for shipped H2b comparison-narrowing — interval lattice, sound transfer for `lt`/`le`/`eq` and negations, conservative joins and loops — checkable by the checker; docs/spec alongside H3, not a redesign |
 | [defined-hooks.md](./defined-hooks.md) | Decided (choice C): how a module counts a type that it defines. Its `dup` and `drop` are functions over the carrier's bits, the lifetime pass wraps them with `unseal`, `release` and `seal`, and Any's hooks call NaNVM only for a reference |
+| [no-rust.md](./no-rust.md) | Proposed (2026-12-04): what still keeps a program on NaNVM's Rust `.wasm`, group by group, the import budget that measures it, and the recommended order of the steps to a runtime with no Rust |
 | [benchmark.md](./benchmark.md) | A measurement of untyped programs lowered to WASM on NaNVM's `.wasm`, beside JavaScript and the counting host: after slice 12, after the first three levers, after linkAny / short strings, and after H3d (linked IR heap: `shortOps` ~4×, `repeat` ~1.6×, `longArray` ~1.2×). Where the time goes, and the levers left |
 
 A note's companion files are named after it: `definition.check.mjs` and
@@ -38,7 +39,8 @@ the other `definition.*.mjs` files belong to
 `nan-box-in-ir.*` files to [nan-box-in-ir.md](./nan-box-in-ir.md),
 `nan-box-patterns.check.py` to
 [nan-box-patterns.md](./nan-box-patterns.md), and the `benchmark.*.mjs`
-files to [benchmark.md](./benchmark.md). They are prototypes,
+files to [benchmark.md](./benchmark.md), whose untyped programs live in
+[`fjs/ir/benchmark`](../../../fjs/ir/benchmark/programs.f.js). They are prototypes,
 not part of the build. Each `.mjs` among them starts with
 `// @ts-nocheck`, because the repository's tsconfig type-checks every
 `.mjs` and these are plain JavaScript without types.
