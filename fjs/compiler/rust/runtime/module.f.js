@@ -48,7 +48,7 @@
  * @import { Exp, ExpOp } from '../../../edag/types.ts'
  * @import { Printer } from '../../../rust/serializer/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
- * @import { FunctionItem, SuppliedValue } from '../types.ts'
+ * @import { Bundle, FunctionItem, SuppliedValue } from '../types.ts'
  * @import { RuntimeUses } from '../../../edag/rust/types.ts'
  * @import { _BuiltIn, _Resolved, _Sequenced, _Table } from './private.ts'
  */
@@ -58,7 +58,8 @@ import { plainPrinter, taggedPrinter } from '../../../rust/serializer/module.f.j
 import { generatedHeader } from '../../../media/rust/item/module.f.js'
 import { isNative } from '../../../js/static/module.f.js'
 import { isStatic, nativeFunctionText, staticPath } from '../../../edag/module.f.js'
-import { itemWith, moduleText } from '../module.f.js'
+import { bundleWith, generateWith as generateModule, itemWith, moduleText } from '../module.f.js'
+import { needsRuntime, runtimeUses } from '../../../edag/rust/module.f.js'
 import { operandsOf, visit } from '../../../edag/sharing/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { assertNotNullish } from '../../../asserts/module.f.js'
@@ -253,6 +254,12 @@ const pruned = uses => table => {
     return { ...table, value, supplied: table.supplied.filter(([node]) => reached.some(([r]) => r === node)) }
 }
 
+/** The NativeFunction text of a built-in's id, for the node of one. @type {(builtIns: readonly _BuiltIn[]) => (node: ExpOp) => string | undefined} */
+const textOf = builtIns => node => {
+    const named = builtIns.find(b => sameFunction(b.node, node))
+    return named === undefined ? undefined : nativeFunctionText(`${assertNotNullish(entry(named, 'name')).split('.').at(-1)}`)
+}
+
 /**
  * The runtime as a value, with the names it spells: the `runtime`
  * export object printed by the ordinary backend with no runtime in its
@@ -262,11 +269,7 @@ const pruned = uses => table => {
  */
 const valueLines = (printer, { builtIns, value, supplied }, native) => {
     const comment = printer.mark('comment')
-    /** @type {(node: ExpOp) => string | undefined} */
-    const text = node => {
-        const named = builtIns.find(b => sameFunction(b.node, node))
-        return named === undefined ? undefined : nativeFunctionText(`${assertNotNullish(entry(named, 'name')).split('.').at(-1)}`)
-    }
+    const text = textOf(builtIns)
     return mapOk((/** @type {FunctionItem} */ { scope, bound }) => ({
         scope: {
             lines: [
@@ -297,6 +300,37 @@ const generateWith = printer => {
     return (root, native = false, stockArrays = false, uses = undefined) => okThen((/** @type {_Table} */ sections) =>
         mapOk(moduleText(printer, header, native))(valueLines(printer, uses === undefined ? sections : pruned(uses)(sections), native)))(table(root, stockArrays))
 }
+
+/**
+ * A compiled module that carries its runtime: the module `root` as Rust,
+ * `pub fn module`, with the runtime of the module `runtime` built in the
+ * same function, {@link pruned} to what `root` uses, and the two sharing
+ * one set of literal statics (`../module.f.js`'s `itemWith`). A module
+ * that needs no runtime is printed as it is without one. `stockArrays`
+ * binds the typed array bodies of the stock runtime, as it does for the
+ * runtime's own item.
+ *
+ * The function still takes the `runtime` parameter every compiled module
+ * takes, and does not read it.
+ *
+ * @type {(printer: Printer) => (runtime: Exp, stockArrays?: boolean) => (root: Exp, native?: boolean) => Result<string, readonly unknown[]>}
+ */
+export const bundledWith = printer => {
+    const generate = generateModule(printer)
+    const bundle = bundleWith(printer)
+    return (runtime, stockArrays = false) => {
+        const whole = table(runtime, stockArrays)
+        return (root, native = false) => needsRuntime(root)
+            ? okThen((/** @type {_Table} */ sections) => {
+                const { builtIns, value, supplied } = pruned(runtimeUses(root))(sections)
+                return okThen((/** @type {Bundle} */ b) => generate(root, native, b))(bundle(textOf(builtIns), native, supplied)(value))
+            })(whole)
+            : generate(root, native)
+    }
+}
+
+/** A module with its runtime, as plain Rust. @type {ReturnType<typeof bundledWith>} */
+export const bundled = bundledWith(plainPrinter)
 
 /** The runtime module with its token kinds. @type {ReturnType<typeof generateWith>} */
 export const generateRuntimeTagged = generateWith(taggedPrinter)

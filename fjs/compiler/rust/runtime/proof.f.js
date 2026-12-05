@@ -6,7 +6,9 @@ import { assert, assertEq, assertError, assertOk } from '../../../asserts/module
 import { fromTagged, toText } from '../../../text/marked/module.f.js'
 import { occurrences } from '../../../types/string/module.f.js'
 import runtime from '../../../js/runtime/gen.edag.js'
-import { generateRuntime, generateRuntimeTagged } from './module.f.js'
+import { bundled, bundledWith, generateRuntime, generateRuntimeTagged } from './module.f.js'
+import { toRust } from '../module.f.js'
+import { taggedPrinter } from '../../../rust/serializer/module.f.js'
 
 /** A function node: its length, slots and body. @type {(length: number, slots: readonly Exp[], body: Exp) => Exp} */
 const fn = (length, slots, body) => ['=>', length, slots, body]
@@ -276,6 +278,41 @@ export const proof = {
             const text = assertOk(generateRuntime(stock, false, true, { statics: [], members: [name], operators: [] }))
             assert(bodies.every(b => text.includes(`let ${b}:`) === (b === body) && text.includes(`${b}.clone()`) === (b === body)), name)
         }
+    },
+    /**
+     * A module with its runtime in one function: the stock runtime pruned
+     * to what the module uses, built under the name the module's scope
+     * reads, each literal of the two declared once. A module that needs no
+     * runtime is the module alone, and a runtime that is refused is the
+     * refusal of a module that needs one.
+     */
+    bundled: () => {
+        const stock = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
+        /** @type {Exp} */
+        const graph = ['[]', [['.', 'ab', 'concat', ['|()', [['[]', ['ab']]]]], ['Boolean', 'x'], ['()', ['Object.is'], [1, 1]], 'concat']]
+        for (const native of [false, true]) {
+            const rust = assertOk(bundled(stock, true)(graph, native))
+            assertEq(rust, toText(assertOk(fromTagged(assertOk(bundledWith(taggedPrinter)(stock, true)(graph, native))))))
+            for (const line of [
+                `pub fn module${native ? '' : '<A: IStaticFunction>'}(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {`,
+                '    let runtime: Result<Any<A>, Any<A>> = {\n',
+                '    };\n    let runtime: Any<A> = runtime?;\n',
+                '"function is() { [native code] }"',
+                native ? `(static_read_keys(&runtime, ${loaded(rust, 'static')}, ${loaded(rust, 'Object.is')}))?` : '(static_read(&runtime, "Object.is"))?',
+                `${loadedValue(rust, 'concat')}).end_call(&runtime, `,
+                `(Any::dot(runtime.clone(), ${loadedValue(rust, 'Boolean')}).end())?`,
+                // A native object is a static of its keys; a generic one loads them.
+                ...(native ? [] : [loadedKey(rust, 'concat'), loadedKey(rust, 'Boolean')]),
+            ]) {
+                assert(rust.includes(line), line)
+            }
+            assertEq(occurrences('static LITERAL_POOL')(rust), 1)
+            assert(!rust.includes('ascii("Math.fround")') && !rust.includes('ascii("tryFold")') && !rust.includes('array_map_body'))
+        }
+        assert(assertOk(bundled(stock, true)(['.', ['[]', []], 'map', ['|()', [['[]', [['=>', 1, [], ['arg', 0]]]]]]])).includes('    let array_map_body: Any<A> = nanvm_lib::vm::unstable::array_map_body::<A>();\n'))
+        assertEq(assertOk(bundled(stock)(['[]', [1]])), assertOk(toRust(['[]', [1]])))
+        assertEq(`${assertError(bundled(7)(graph))[0]}`, 'the runtime module is no object of exports')
+        assertOk(bundled(7)(['[]', [1]]))
     },
     /**
      * A small module, whole: a helper a static body captures, the body a

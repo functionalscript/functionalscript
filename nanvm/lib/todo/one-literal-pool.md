@@ -97,7 +97,10 @@ Each a pull request, in this order:
 - [x] The writer: statics apart from lines, and literals carried from one
       scope to the next.
 - [x] The runtime pruned to a program's keys.
-- [ ] The runtime bundled into the module that needs it.
+- [x] The printer: a module with its runtime in one function, `bundled` of
+      `fjs/compiler/rust/runtime`.
+- [ ] Every writer of a `.rs` module bundles: `fjs compile` and the
+      generators of the harness, the corpus and the demos.
 - [ ] Remove the marker. Time the compiler compiled by itself before and
       after.
 - [ ] Remove the `runtime` parameter and the runtime `nanvm-lib` ships.
