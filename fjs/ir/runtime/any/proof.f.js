@@ -132,8 +132,8 @@ export const proof = {
     heapShape: () => {
         assertEq(withHeap.imports.map(([k]) => k).join(), 'Ref,Heap')
         assertEq(checkedWithHeap.imports.map(([k]) => k).join(), 'Ref,Heap')
-        assertEq(withHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,root,park,unroot,enter,leave,note_throw,recover')
-        assertEq(checkedWithHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,root,park,unroot,enter,leave,note_throw,recover,live,type_of')
+        assertEq(withHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,check,root,park,unroot,enter,leave,note_throw,recover')
+        assertEq(checkedWithHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,check,root,park,unroot,enter,leave,note_throw,recover,live,type_of')
         assertEq(`${definedBy(withHeap)} ${definedBy(checkedWithHeap)}`, 'Any Any')
         assertEq(withHeap.exports.join(), module.exports.join())
         assertEq(checkedWithHeap.exports.join(), module.exports.join())
@@ -147,7 +147,7 @@ export const proof = {
             assertEq(assertOk(check(assertOk(lifetime(m)))).functions.map(([k]) => k).join(), names)
         }
     },
-    // The hooks send a reference whose kind nibble is 9 to the Heap, with its block's address, and free its block
+    // The hooks send a reference whose kind nibble is 9 to the Heap, with its box, which names its block, and free its block
     // where the drop of its last owner answers that it may; every other reference counts through Ref as before.
     heapHooks: () => {
         const text = print(assertOk(lifetime(withHeap)))
@@ -157,7 +157,7 @@ export const proof = {
             '    then',
             '        if eq(and(b, 4222124650659840), 2533274790395904)',
             '        then',
-            '            let counted = Heap.dup(and(b, 4294967288))',
+            '            let counted = Heap.dup(b)',
             '            b',
             '        else',
             '            Ref.dup_ref(b)',
@@ -170,8 +170,7 @@ export const proof = {
             '    then',
             '        if eq(and(b, 4222124650659840), 2533274790395904)',
             '        then',
-            '            let p = and(b, 4294967288)',
-            '            if Heap.drop(p) then Heap.free(p) else {}',
+            '            if Heap.drop(b) then Heap.free(b) else {}',
             '        else',
             '            Ref.drop_ref(b)',
             '    else',
@@ -188,10 +187,10 @@ export const proof = {
             '        then',
             '            let counted =',
             '                Heap.dup(',
-            '                    if eq(b, or(9221401712017801218, and(b, 4294967288)))',
+            '                    if eq(and(b, 18446462603027808255), or(9221401712017801218, and(b, 4294967288)))',
             '                    then',
-            '                        let type = Heap.type_of(and(b, 4294967288))',
-            "                        if eq(shr(type, 4), 4) then and(b, 4294967288) else misuse('not a value')",
+            '                        let type = Heap.type_of(b)',
+            "                        if eq(shr(type, 4), 4) then b else misuse('not a value')",
             '                    else',
             "                        misuse('not a value')",
             '                )',
@@ -208,10 +207,10 @@ export const proof = {
             '        if eq(and(b, 4222124650659840), 2533274790395904)',
             '        then',
             '            let p =',
-            '                if eq(b, or(9221401712017801218, and(b, 4294967288)))',
+            '                if eq(and(b, 18446462603027808255), or(9221401712017801218, and(b, 4294967288)))',
             '                then',
-            '                    let type = Heap.type_of(and(b, 4294967288))',
-            "                    if eq(shr(type, 4), 4) then and(b, 4294967288) else misuse('not a value')",
+            '                    let type = Heap.type_of(b)',
+            "                    if eq(shr(type, 4), 4) then b else misuse('not a value')",
             '                else',
             "                    misuse('not a value')",
             '            if Heap.drop(p) then Heap.free(p) else {}',
@@ -221,9 +220,9 @@ export const proof = {
             '        {}',
         ].join('\n')))
     },
-    // The hooks' WebAssembly: one mask and one compare tell an IR string, and its block's address is a 32-bit word.
+    // The hooks' WebAssembly: one mask and one compare tell an IR string, whose box goes to the Heap as it is.
     heapDupWat: () => assertEq(watOf(withHeap, 'dup'), [
-        "  (func $dup (;16;) (type 1) (param $b i64) (result i64)",
+        "  (func $dup (;17;) (type 1) (param $b i64) (result i64)",
         "    local.get $b",
         "    call $isRef",
         "    if (result i64) ;; label = @1",
@@ -234,9 +233,6 @@ export const proof = {
         "      i64.eq",
         "      if (result i64) ;; label = @2",
         "        local.get $b",
-        "        i64.const 4294967288",
-        "        i64.and",
-        "        i32.wrap_i64",
         "        call $Heap.dup",
         "        local.get $b",
         "      else",
@@ -250,8 +246,7 @@ export const proof = {
         "",
     ].join('\n')),
     heapDropWat: () => assertEq(watOf(withHeap, 'drop'), [
-        "  (func $drop (;17;) (type 2) (param $b i64)",
-        "    (local $p i32)",
+        "  (func $drop (;18;) (type 2) (param $b i64)",
         "    local.get $b",
         "    call $isRef",
         "    if ;; label = @1",
@@ -262,14 +257,9 @@ export const proof = {
         "      i64.eq",
         "      if ;; label = @2",
         "        local.get $b",
-        "        i64.const 4294967288",
-        "        i64.and",
-        "        i32.wrap_i64",
-        "        local.set $p",
-        "        local.get $p",
         "        call $Heap.drop",
         "        if ;; label = @3",
-        "          local.get $p",
+        "          local.get $b",
         "          call $Heap.free",
         "        else",
         "        end",
