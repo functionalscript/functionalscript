@@ -8,9 +8,8 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("Math.round").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("static");
+    static LITERAL_1: StaticString = ascii("Math.round");
     let runtime: Result<Any<A>, Any<A>> = {
         let _b5: Any<A> = A::static_function(|_self, _args| { _args.argument(0) - f64_any(0x0) }, 1, Array::default(), Some("($0)=>$0-0")).to_any();
         let _b6: Any<A> = A::static_function(|_self, _args| _args.argument(0).to_number().map(|v| v.floor().to_any()), 1, Array::default(), Some("function floor() { [native code] }")).to_any();
@@ -30,13 +29,13 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_2: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("round conversion").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("4").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
+    static LITERAL_2: StaticString = ascii("actual");
+    static LITERAL_3: StaticString = ascii("default");
+    static LITERAL_4: StaticString = ascii("valueOf");
+    static LITERAL_5: StaticString = ascii("round conversion");
+    static LITERAL_6: StaticString = ascii("toString");
+    static LITERAL_7: StaticString = ascii("4");
+    static LITERAL_8: StaticString = ascii("expected");
     let _b0: Any<A> = (static_read(&runtime, "Math.round"))?;
     Ok([(String::from_static(&LITERAL_2), [(String::from_static(&LITERAL_3), (Any::call(_b0.clone(), [[(String::from_static(&LITERAL_4), A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_5).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"round conversion\";}")).to_any()), (String::from_static(&LITERAL_6), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_7).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>\"4\"")).to_any())].to_object().to_any()].to_array().to_any()))?)].to_object().to_any()), (String::from_static(&LITERAL_8), Nullish::Undefined.to_any())].to_object().to_any())
 }

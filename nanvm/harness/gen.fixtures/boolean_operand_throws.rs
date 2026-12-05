@@ -8,14 +8,13 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("Boolean").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("Boolean");
     let runtime: Result<Any<A>, Any<A>> = {
         Ok([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { <&Any<A> as core::ops::Not>::not(&(<&Any<A> as core::ops::Not>::not(&_args.argument(0)))?) }, 1, Array::default(), Some("($0)=>!!$0")).to_any())].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_1: StaticString = ascii("Boolean operand").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("default").in_pool(&LITERAL_POOL);
+    static LITERAL_1: StaticString = ascii("Boolean operand");
+    static LITERAL_2: StaticString = ascii("default");
     let _b1: Any<A> = A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_1).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"Boolean operand\";}")).to_any();
     let _b244: Any<A> = ({ let (boolean_value, boolean_body) = ((Any::call(_b1.clone(), Array::default().to_any()))?, (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?;
     Ok([(String::from_static(&LITERAL_2), f64_any(0x3ff0000000000000))].to_object().to_any())

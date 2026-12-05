@@ -8,23 +8,11 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("undefinedToThePowerOfTwo", scope(|| { Any::pow(Nullish::Undefined.to_any(), f64_any(0x4000000000000000)) }), f64_any(0x7ff8000000000000));
     check::<A>("trueToThePowerOfTwo", scope(|| { Any::pow(true.to_any(), f64_any(0x4000000000000000)) }), f64_any(0x3ff0000000000000));
     check::<A>("falseToThePowerOfTwo", scope(|| { Any::pow(false.to_any(), f64_any(0x4000000000000000)) }), f64_any(0x0));
-    check::<A>("stringThreeToThePowerOfTwo", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("3").in_pool(&LITERAL_POOL);
-        Any::pow(String::from_static(&LITERAL_0).to_any(), f64_any(0x4000000000000000))
-    }), f64_any(0x4022000000000000));
-    check::<A>("stringLetterToThePowerOfTwo", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        Any::pow(String::from_static(&LITERAL_0).to_any(), f64_any(0x4000000000000000))
-    }), f64_any(0x7ff8000000000000));
+    check::<A>("stringThreeToThePowerOfTwo", scope(|| { Any::pow(string_any("3"), f64_any(0x4000000000000000)) }), f64_any(0x4022000000000000));
+    check::<A>("stringLetterToThePowerOfTwo", scope(|| { Any::pow(string_any("a"), f64_any(0x4000000000000000)) }), f64_any(0x7ff8000000000000));
     check::<A>("emptyArrayToThePowerOfTwo", scope(|| { Any::pow(Array::default().to_any(), f64_any(0x4000000000000000)) }), f64_any(0x0));
     check::<A>("arrayThreeToThePowerOfTwo", scope(|| { Any::pow([f64_any(0x4008000000000000)].to_array().to_any(), f64_any(0x4000000000000000)) }), f64_any(0x4022000000000000));
-    check::<A>("arrayStringThreeToThePowerOfTwo", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("3").in_pool(&LITERAL_POOL);
-        Any::pow([String::from_static(&LITERAL_0).to_any()].to_array().to_any(), f64_any(0x4000000000000000))
-    }), f64_any(0x4022000000000000));
+    check::<A>("arrayStringThreeToThePowerOfTwo", scope(|| { Any::pow([string_any("3")].to_array().to_any(), f64_any(0x4000000000000000)) }), f64_any(0x4022000000000000));
     check::<A>("arrayPairToThePowerOfTwo", scope(|| { Any::pow([f64_any(0x0), f64_any(0x0)].to_array().to_any(), f64_any(0x4000000000000000)) }), f64_any(0x7ff8000000000000));
     check::<A>("emptyObjectToThePowerOfTwo", scope(|| { Any::pow(Object::default().to_any(), f64_any(0x4000000000000000)) }), f64_any(0x7ff8000000000000));
     check::<A>("functionToThePowerOfTwo", scope(|| { Any::pow(A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any(), f64_any(0x4000000000000000)) }), f64_any(0x7ff8000000000000));
@@ -59,37 +47,10 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("negativeZeroToThePowerOfNegativeThree", scope(|| { Any::pow(f64_any(0x8000000000000000), f64_any(0xc008000000000000)) }), f64_any(0xfff0000000000000));
     check::<A>("negativeZeroToThePowerOfNegativeTwo", scope(|| { Any::pow(f64_any(0x8000000000000000), f64_any(0xc000000000000000)) }), f64_any(0x7ff0000000000000));
     check::<A>("negativeTwoToThePowerOfHalf", scope(|| { Any::pow(f64_any(0xc000000000000000), f64_any(0x3fe0000000000000)) }), f64_any(0x7ff8000000000000));
-    check::<A>("bigTwoToThePowerOfTen", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000002] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000000a] }.in_pool(&LITERAL_POOL);
-        Any::pow(BigInt::from_pooled_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_1).to_any())
-    }), bigint_any(1024));
-    check::<A>("bigZeroToThePowerOfZero", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::pow(BigInt::from_pooled_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }), bigint_any(1));
-    check::<A>("bigNegativeTwoToThePowerOfThree", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000002] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000003] }.in_pool(&LITERAL_POOL);
-        Any::pow(BigInt::from_pooled_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_1).to_any())
-    }), bigint_any(-8));
-    check_throws::<A>("bigTwoToThePowerOfNegativeOne", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000002] }.in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::pow(BigInt::from_pooled_static(&LITERAL_0).to_any(), BigInt::from_pooled_static(&LITERAL_1).to_any())
-    }));
-    check_throws::<A>("numberToThePowerOfBigint", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::pow(f64_any(0x3ff0000000000000), BigInt::from_pooled_static(&LITERAL_0).to_any())
-    }));
-    check_throws::<A>("bigintToThePowerOfNumber", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::pow(BigInt::from_pooled_static(&LITERAL_0).to_any(), f64_any(0x3ff0000000000000))
-    }));
+    check::<A>("bigTwoToThePowerOfTen", scope(|| { Any::pow(bigint_any(2), bigint_any(10)) }), bigint_any(1024));
+    check::<A>("bigZeroToThePowerOfZero", scope(|| { Any::pow(bigint_any(0), bigint_any(0)) }), bigint_any(1));
+    check::<A>("bigNegativeTwoToThePowerOfThree", scope(|| { Any::pow(bigint_any(-2), bigint_any(3)) }), bigint_any(-8));
+    check_throws::<A>("bigTwoToThePowerOfNegativeOne", scope(|| { Any::pow(bigint_any(2), bigint_any(-1)) }));
+    check_throws::<A>("numberToThePowerOfBigint", scope(|| { Any::pow(f64_any(0x3ff0000000000000), bigint_any(1)) }));
+    check_throws::<A>("bigintToThePowerOfNumber", scope(|| { Any::pow(bigint_any(1), f64_any(0x3ff0000000000000)) }));
 }

@@ -81,7 +81,7 @@ pub fn static_read<A: IVm>(runtime: &Any<A>, path: &str) -> Result<Any<A>, Any<A
     static_read_keys(runtime, "static".into(), path.into())
 }
 
-/// The compiled native module supplies both VM strings from its literal pool.
+/// The compiled native module supplies both VM strings from its static literals.
 pub fn static_read_keys<A: IVm>(
     runtime: &Any<A>,
     provider: String<A>,

@@ -36,6 +36,13 @@ export type Options = {
      * scope reads by their statics and does not declare again.
      */
     readonly known?: Literals | undefined
+    /**
+     * Build each string and bigint literal by a call, a copy, and declare
+     * no static: for a scope whose values meet those of another generated
+     * program, where two statics of one value would compare as different.
+     * A native scope names its literals in its descriptors and is refused.
+     */
+    readonly copies?: boolean
 }
 
 /** A prepared binding rendered as a target expression, for corpus adapters. */

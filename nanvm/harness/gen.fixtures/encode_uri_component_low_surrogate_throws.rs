@@ -9,16 +9,15 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("%").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("0123456789ABCDEF").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("encodeURIComponent").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("charCodeAt").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("encodeURIComponent: unpaired surrogate").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("length").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("%");
+    static LITERAL_1: StaticString = ascii("0123456789ABCDEF");
+    static LITERAL_2: StaticString = ascii("");
+    static LITERAL_3: StaticString = ascii("static");
+    static LITERAL_4: StaticString = ascii("encodeURIComponent");
+    static LITERAL_5: StaticString = ascii("charCodeAt");
+    static LITERAL_6: StaticString = ascii("slice");
+    static LITERAL_7: StaticString = ascii("encodeURIComponent: unpaired surrogate");
+    static LITERAL_8: StaticString = ascii("length");
     let runtime: Result<Any<A>, Any<A>> = {
         let _b65: Any<A> = A::static_function(|_self, _args| { Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_and((Any::le(f64_any(0x4050400000000000), _args.argument(0)))?, || Any::le(_args.argument(0), f64_any(0x4056800000000000))))?, || Any::logical_and((Any::le(f64_any(0x4058400000000000), _args.argument(0)))?, || Any::le(_args.argument(0), f64_any(0x405e800000000000)))))?, || Any::logical_and((Any::le(f64_any(0x4048000000000000), _args.argument(0)))?, || Any::le(_args.argument(0), f64_any(0x404c800000000000)))))?, || strict_eq(_args.argument(0), f64_any(0x4046800000000000))))?, || strict_eq(_args.argument(0), f64_any(0x4057c00000000000))))?, || strict_eq(_args.argument(0), f64_any(0x4047000000000000))))?, || strict_eq(_args.argument(0), f64_any(0x4040800000000000))))?, || strict_eq(_args.argument(0), f64_any(0x405f800000000000))))?, || strict_eq(_args.argument(0), f64_any(0x4045000000000000))))?, || strict_eq(_args.argument(0), f64_any(0x4043800000000000))))?, || strict_eq(_args.argument(0), f64_any(0x4044000000000000))))?, || strict_eq(_args.argument(0), f64_any(0x4044800000000000))) }, 1, Array::default(), Some("($0)=>65<=$0&&$0<=90||97<=$0&&$0<=122||48<=$0&&$0<=57||$0===45||$0===95||$0===46||$0===33||$0===126||$0===42||$0===39||$0===40||$0===41")).to_any();
         let _b79: Any<A> = A::static_function(|_self, _args| { (((String::from_static(&LITERAL_0).to_any() + ((Any::dot(String::from_static(&LITERAL_1).to_any(), (Any::number((_args.argument(0) >> f64_any(0x4010000000000000))?))?).end())?.to_string().map(|v| v.to_any()))?)? + String::from_static(&LITERAL_2).to_any())? + ((Any::dot(String::from_static(&LITERAL_1).to_any(), (Any::number((_args.argument(0) & f64_any(0x402e000000000000))?))?).end())?.to_string().map(|v| v.to_any()))?)? + String::from_static(&LITERAL_2).to_any() }, 1, Array::default(), Some("($0)=>\"%\"+String(\"0123456789ABCDEF\"[Number($0>>4)])+\"\"+String(\"0123456789ABCDEF\"[Number($0&15)])+\"\"")).to_any();
@@ -78,8 +77,8 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_9: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_10: StaticString = utf16(&[57343]).in_pool(&LITERAL_POOL);
+    static LITERAL_9: StaticString = ascii("default");
+    static LITERAL_10: StaticString = utf16(&[57343]);
     let _b0: Any<A> = (static_read(&runtime, "encodeURIComponent"))?;
     Ok([(String::from_static(&LITERAL_9), (Any::call(_b0.clone(), [String::from_static(&LITERAL_10).to_any()].to_array().to_any()))?)].to_object().to_any())
 }

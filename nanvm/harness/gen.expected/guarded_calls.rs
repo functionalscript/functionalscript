@@ -10,15 +10,14 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     let array_map_body: Any<A> = nanvm_lib::vm::unstable::array_map_body::<A>();
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("number").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("dot").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("map").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("startsWith").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("charCodeAt").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("string").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("number");
+    static LITERAL_1: StaticString = ascii("dot");
+    static LITERAL_2: StaticString = ascii("map");
+    static LITERAL_3: StaticString = ascii("startsWith");
+    static LITERAL_4: StaticString = ascii("charCodeAt");
+    static LITERAL_5: StaticString = ascii("slice");
+    static LITERAL_6: StaticString = ascii("length");
+    static LITERAL_7: StaticString = ascii("string");
     let runtime: Result<Any<A>, Any<A>> = {
         let _b108: Any<A> = A::static_function(|_self, _args| { _args.argument(0) - f64_any(0x0) }, 1, Array::default(), Some("($0)=>$0-0")).to_any();
         let _b111: Any<A> = A::static_function(|_self, _args| { strict_ne(_args.argument(0), _args.argument(0)) }, 1, Array::default(), Some("function isNaN() { [native code] }")).to_any();
@@ -56,15 +55,15 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_8: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_10: StaticString = ascii("at").in_pool(&LITERAL_POOL);
-    static LITERAL_11: StaticString = ascii("s").in_pool(&LITERAL_POOL);
-    static LITERAL_12: StaticString = ascii("endsWith").in_pool(&LITERAL_POOL);
-    static LITERAL_13: StaticString = ascii("x").in_pool(&LITERAL_POOL);
-    static LITERAL_14: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-    static LITERAL_15: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-    static LITERAL_16: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
+    static LITERAL_8: StaticString = ascii("actual");
+    static LITERAL_9: StaticString = ascii("default");
+    static LITERAL_10: StaticString = ascii("at");
+    static LITERAL_11: StaticString = ascii("s");
+    static LITERAL_12: StaticString = ascii("endsWith");
+    static LITERAL_13: StaticString = ascii("x");
+    static LITERAL_14: StaticString = ascii("abc");
+    static LITERAL_15: StaticString = ascii("a");
+    static LITERAL_16: StaticString = ascii("expected");
     Ok([(String::from_static(&LITERAL_8), [(String::from_static(&LITERAL_9), {
         let _b0: Any<A> = [f64_any(0x4024000000000000), f64_any(0x4034000000000000)].to_array().to_any();
         [(Any::option_dot(_b0.clone(), || Ok(String::from_static(&LITERAL_10).to_any())).call(&runtime, || Ok([f64_any(0x0)].to_array().to_any())).end())?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_10).to_any()).option_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())).end())?, (Any::nullish_coalescing((Any::option_dot(Nullish::Undefined.to_any(), || Ok(String::from_static(&LITERAL_10).to_any())).call(&runtime, || Ok([f64_any(0x0)].to_array().to_any())).end())?, || Ok(f64_any(0x0))))?, (Any::nullish_coalescing((Any::option_dot((Any::option_dot(Nullish::Undefined.to_any(), || Ok(String::from_static(&LITERAL_2).to_any())).call(&runtime, || Ok([A::static_function(|_self, _args| { Ok(_args.argument(0)) }, 1, [runtime.clone()].to_array(), Some("($0)=>$0")).to_any()].to_array().to_any())).end())?, || Ok(String::from_static(&LITERAL_10).to_any())).call(&runtime, || Ok([f64_any(0x0)].to_array().to_any())).end())?, || Ok(f64_any(0x0))))?, (Any::nullish_coalescing((Any::option_dot((Any::dot(Object::default().to_any(), String::from_static(&LITERAL_11).to_any()).end())?, || Ok(String::from_static(&LITERAL_12).to_any())).call(&runtime, || Ok([String::from_static(&LITERAL_13).to_any()].to_array().to_any())).end())?, || Ok(f64_any(0x0))))?, (Any::option_dot(String::from_static(&LITERAL_14).to_any(), || Ok(String::from_static(&LITERAL_3).to_any())).call(&runtime, || Ok([String::from_static(&LITERAL_15).to_any()].to_array().to_any())).end())?].to_array().to_any()

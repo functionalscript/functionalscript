@@ -6,14 +6,13 @@ use nanvm_lib::vm::{Any, IStaticFunction, StaticString, String, ToAny, ToArray, 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("array").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("object").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("string").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("container").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("text").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("unknown").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("array");
+    static LITERAL_1: StaticString = ascii("object");
+    static LITERAL_2: StaticString = ascii("string");
+    static LITERAL_3: StaticString = ascii("default");
+    static LITERAL_4: StaticString = ascii("container");
+    static LITERAL_5: StaticString = ascii("text");
+    static LITERAL_6: StaticString = ascii("unknown");
     let _b0: Any<A> = [String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_2).to_any()].to_array().to_any();
     Ok([(String::from_static(&LITERAL_3), A::static_function(|_self, _args| {
         let _b768: Any<A> = _args.rest(0).to_any();

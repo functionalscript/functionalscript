@@ -5,15 +5,14 @@ use nanvm_lib::vm::{Any, IVm, StaticString, String, ToAny, ToArray, ToObject, as
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("\u{0}").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("\u{1f}").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("\u{7f}").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = utf16(&[8238]).in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = utf16(&[8297]).in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("actual");
+    static LITERAL_1: StaticString = ascii("default");
+    static LITERAL_2: StaticString = ascii("\u{0}");
+    static LITERAL_3: StaticString = ascii("\u{1f}");
+    static LITERAL_4: StaticString = ascii("\u{7f}");
+    static LITERAL_5: StaticString = utf16(&[8238]);
+    static LITERAL_6: StaticString = utf16(&[8297]);
+    static LITERAL_7: StaticString = ascii("expected");
     Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), [String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_6).to_any()].to_array().to_any())].to_object().to_any()), (String::from_static(&LITERAL_7), [String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_6).to_any()].to_array().to_any())].to_object().to_any())
 }
 

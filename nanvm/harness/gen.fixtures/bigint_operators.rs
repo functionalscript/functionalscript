@@ -2,27 +2,25 @@
 
 use nanvm_lib::vm::unstable::{strict_eq, strict_ne};
 use nanvm_lib::vm::{
-    Any, BigInt, IVm, PooledBigInt, StaticBigInt, StaticString, String, ToAny, ToArray, ToObject,
-    ascii,
+    Any, BigInt, IVm, StaticBigInt, StaticString, String, ToAny, ToArray, ToObject, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000003] }.in_pool(&LITERAL_POOL);
-    static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x00000000ee6b2800] }.in_pool(&LITERAL_POOL);
-    static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
-    static LITERAL_3: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000003b9aca07] }.in_pool(&LITERAL_POOL);
-    static LITERAL_4: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x7fffffffffffffff] }.in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_6: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-    static LITERAL_7: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000002] }.in_pool(&LITERAL_POOL);
-    static LITERAL_8: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000046] }.in_pool(&LITERAL_POOL);
-    static LITERAL_9: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x00000002cb417800] }.in_pool(&LITERAL_POOL);
-    static LITERAL_10: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-    let _b0: Any<A> = (BigInt::from_pooled_static(&LITERAL_0).to_any() * BigInt::from_pooled_static(&LITERAL_1).to_any())?;
-    let _b2: Any<A> = (<Any<A> as core::ops::Neg>::neg((BigInt::from_pooled_static(&LITERAL_2).to_any() * BigInt::from_pooled_static(&LITERAL_3).to_any())?))?;
-    let _b3: Any<A> = (BigInt::from_pooled_static(&LITERAL_4).to_any() + _b0.clone())?;
-    Ok([(String::from_static(&LITERAL_5), [(_b0.clone() + _b2.clone())?, (_b0.clone() - _b2.clone())?, (_b0.clone() * _b2.clone())?, (_b0.clone() / _b2.clone())?, (_b0.clone() % _b2.clone())?, (_b2.clone() / _b0.clone())?, (_b2.clone() % _b0.clone())?, (<Any<A> as core::ops::Neg>::neg(_b2.clone()))?, (_b3.clone() + BigInt::from_pooled_static(&LITERAL_6).to_any())?, (_b3.clone() - ((_b3.clone() - _b0.clone())? + _b0.clone())?)?, (_b3.clone() * BigInt::from_pooled_static(&LITERAL_0).to_any())?, (_b3.clone() / _b0.clone())?, (_b3.clone() % _b0.clone())?, (<Any<A> as core::ops::Neg>::neg(_b3.clone()))?, (Any::pow(_b3.clone(), BigInt::from_pooled_static(&LITERAL_7).to_any()))?, (Any::pow(_b0.clone(), BigInt::from_pooled_static(&LITERAL_0).to_any()))?, (_b0.clone() & _b2.clone())?, (_b0.clone() | _b2.clone())?, (_b0.clone() ^ _b2.clone())?, (Any::bitwise_not(_b0.clone()))?, (Any::bitwise_not(_b2.clone()))?, (_b0.clone() << BigInt::from_pooled_static(&LITERAL_8).to_any())?, (_b3.clone() << BigInt::from_pooled_static(&LITERAL_6).to_any())?, (_b3.clone() >> BigInt::from_pooled_static(&LITERAL_0).to_any())?, (_b2.clone() >> BigInt::from_pooled_static(&LITERAL_6).to_any())?, (Any::lt(_b0.clone(), _b2.clone()))?, (Any::le(_b0.clone(), _b0.clone()))?, (Any::gt(_b3.clone(), _b0.clone()))?, (Any::ge(_b2.clone(), _b0.clone()))?, (Any::lt(_b0.clone(), _b3.clone()))?, (Any::lt(_b3.clone(), _b2.clone()))?, (strict_eq(_b0.clone(), BigInt::from_pooled_static(&LITERAL_9).to_any()))?, (strict_ne(_b0.clone(), _b2.clone()))?, (strict_eq(_b3.clone(), (_b3.clone() + BigInt::from_pooled_static(&LITERAL_10).to_any())?))?, (strict_eq(BigInt::from_pooled_static(&LITERAL_10).to_any(), BigInt::from_pooled_static(&LITERAL_10).to_any()))?, (Any::typeof_(&_b0))?].to_array().to_any())].to_object().to_any())
+    static LITERAL_0: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000003] };
+    static LITERAL_1: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x00000000ee6b2800] };
+    static LITERAL_2: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] };
+    static LITERAL_3: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000003b9aca07] };
+    static LITERAL_4: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x7fffffffffffffff] };
+    static LITERAL_5: StaticString = ascii("default");
+    static LITERAL_6: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };
+    static LITERAL_7: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000002] };
+    static LITERAL_8: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000046] };
+    static LITERAL_9: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x00000002cb417800] };
+    static LITERAL_10: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] };
+    let _b0: Any<A> = (BigInt::from_static(&LITERAL_0).to_any() * BigInt::from_static(&LITERAL_1).to_any())?;
+    let _b2: Any<A> = (<Any<A> as core::ops::Neg>::neg((BigInt::from_static(&LITERAL_2).to_any() * BigInt::from_static(&LITERAL_3).to_any())?))?;
+    let _b3: Any<A> = (BigInt::from_static(&LITERAL_4).to_any() + _b0.clone())?;
+    Ok([(String::from_static(&LITERAL_5), [(_b0.clone() + _b2.clone())?, (_b0.clone() - _b2.clone())?, (_b0.clone() * _b2.clone())?, (_b0.clone() / _b2.clone())?, (_b0.clone() % _b2.clone())?, (_b2.clone() / _b0.clone())?, (_b2.clone() % _b0.clone())?, (<Any<A> as core::ops::Neg>::neg(_b2.clone()))?, (_b3.clone() + BigInt::from_static(&LITERAL_6).to_any())?, (_b3.clone() - ((_b3.clone() - _b0.clone())? + _b0.clone())?)?, (_b3.clone() * BigInt::from_static(&LITERAL_0).to_any())?, (_b3.clone() / _b0.clone())?, (_b3.clone() % _b0.clone())?, (<Any<A> as core::ops::Neg>::neg(_b3.clone()))?, (Any::pow(_b3.clone(), BigInt::from_static(&LITERAL_7).to_any()))?, (Any::pow(_b0.clone(), BigInt::from_static(&LITERAL_0).to_any()))?, (_b0.clone() & _b2.clone())?, (_b0.clone() | _b2.clone())?, (_b0.clone() ^ _b2.clone())?, (Any::bitwise_not(_b0.clone()))?, (Any::bitwise_not(_b2.clone()))?, (_b0.clone() << BigInt::from_static(&LITERAL_8).to_any())?, (_b3.clone() << BigInt::from_static(&LITERAL_6).to_any())?, (_b3.clone() >> BigInt::from_static(&LITERAL_0).to_any())?, (_b2.clone() >> BigInt::from_static(&LITERAL_6).to_any())?, (Any::lt(_b0.clone(), _b2.clone()))?, (Any::le(_b0.clone(), _b0.clone()))?, (Any::gt(_b3.clone(), _b0.clone()))?, (Any::ge(_b2.clone(), _b0.clone()))?, (Any::lt(_b0.clone(), _b3.clone()))?, (Any::lt(_b3.clone(), _b2.clone()))?, (strict_eq(_b0.clone(), BigInt::from_static(&LITERAL_9).to_any()))?, (strict_ne(_b0.clone(), _b2.clone()))?, (strict_eq(_b3.clone(), (_b3.clone() + BigInt::from_static(&LITERAL_10).to_any())?))?, (strict_eq(BigInt::from_static(&LITERAL_10).to_any(), BigInt::from_static(&LITERAL_10).to_any()))?, (Any::typeof_(&_b0))?].to_array().to_any())].to_object().to_any())
 }

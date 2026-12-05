@@ -4,18 +4,17 @@ use nanvm_lib::vm::unstable::{
     f64_any, spread_array, spread_item, strict_eq, strict_ne, value_item,
 };
 use nanvm_lib::vm::{
-    Any, Array, BigInt, Constructor, IStaticFunction, Nullish, Object, PooledBigInt, StaticBigInt,
-    StaticString, String, ToAny, ToArray, ToObject, ascii,
+    Any, Array, BigInt, Constructor, IStaticFunction, Nullish, Object, StaticBigInt, StaticString,
+    String, ToAny, ToArray, ToObject, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("dot").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("concat").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("string").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("length");
+    static LITERAL_1: StaticString = ascii("dot");
+    static LITERAL_2: StaticString = ascii("concat");
+    static LITERAL_3: StaticString = ascii("string");
     let runtime: Result<Any<A>, Any<A>> = {
         let _b30: Any<A> = A::static_function(|_self, _args| {
             let _b3828: Any<A> = _args.rest(1).to_any();
@@ -93,24 +92,24 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_4: StaticString = ascii("value").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("optional concat argument").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("own").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-    static LITERAL_10: StaticString = ascii("b").in_pool(&LITERAL_POOL);
-    static LITERAL_11: StaticString = ascii("c").in_pool(&LITERAL_POOL);
-    static LITERAL_12: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000002] }.in_pool(&LITERAL_POOL);
-    static LITERAL_13: StaticString = ascii("x").in_pool(&LITERAL_POOL);
-    static LITERAL_14: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-    static LITERAL_15: StaticString = ascii("text").in_pool(&LITERAL_POOL);
-    static LITERAL_16: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-    static LITERAL_17: StaticString = ascii("string hint must prefer toString").in_pool(&LITERAL_POOL);
+    static LITERAL_4: StaticString = ascii("value");
+    static LITERAL_5: StaticString = ascii("optional concat argument");
+    static LITERAL_6: StaticString = ascii("default");
+    static LITERAL_7: StaticString = ascii("own");
+    static LITERAL_8: StaticString = ascii("");
+    static LITERAL_9: StaticString = ascii("a");
+    static LITERAL_10: StaticString = ascii("b");
+    static LITERAL_11: StaticString = ascii("c");
+    static LITERAL_12: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000002] };
+    static LITERAL_13: StaticString = ascii("x");
+    static LITERAL_14: StaticString = ascii("toString");
+    static LITERAL_15: StaticString = ascii("text");
+    static LITERAL_16: StaticString = ascii("valueOf");
+    static LITERAL_17: StaticString = ascii("string hint must prefer toString");
     let _b0: Any<A> = [(String::from_static(&LITERAL_4), f64_any(0x3ff0000000000000))].to_object().to_any();
     let _b1: Any<A> = [_b0.clone()].to_array().to_any();
     let _b2: Any<A> = [f64_any(0x4000000000000000)].to_array().to_any();
     let _b4: Any<A> = (Any::dot(_b1.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([[_b2.clone()].to_array().to_any(), f64_any(0x4008000000000000)].to_array().to_any())))?;
     let _b6: Any<A> = A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_5).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"optional concat argument\";}")).to_any();
-    Ok([(String::from_static(&LITERAL_6), [(Any::dot(Array::default().to_any(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(_b1.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([Nullish::Undefined.to_any()].to_array().to_any())))?, [(strict_ne((Any::dot(_b1.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, _b1.clone()))?, (strict_eq((Any::dot((Any::dot(_b1.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, f64_any(0x0)).end())?, _b0.clone()))?].to_array().to_any(), [(strict_eq((Any::dot(_b4.clone(), f64_any(0x0)).end())?, _b0.clone()))?, (strict_eq((Any::dot(_b4.clone(), f64_any(0x3ff0000000000000)).end())?, _b2.clone()))?, _b4.clone()].to_array().to_any(), (Any::dot([(String::from_static(&LITERAL_2), A::static_function(|_self, _args| { Ok([String::from_static(&LITERAL_7).to_any(), _args.argument(0), _args.argument(1)].to_array().to_any()) }, 2, [runtime.clone()].to_array(), Some("($0,$1)=>[\"own\",$0,$1]")).to_any())].to_object().to_any(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x4010000000000000), [f64_any(0x4014000000000000)].to_array().to_any()].to_array().to_any())))?, (Any::dot(Object::default().to_any(), String::from_static(&LITERAL_2).to_any()).option_call(&runtime, || Ok([(Any::call(_b6.clone(), Array::default().to_any()))?].to_array().to_any())).end())?, (Any::dot(String::from_static(&LITERAL_8).to_any(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(String::from_static(&LITERAL_9).to_any(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_11).to_any()].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_8).to_any(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000), BigInt::from_pooled_static(&LITERAL_12).to_any(), Nullish::Null.to_any(), Nullish::Undefined.to_any(), true.to_any(), [String::from_static(&LITERAL_13).to_any()].to_array().to_any(), [(String::from_static(&LITERAL_14), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_15).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>\"text\"")).to_any()), (String::from_static(&LITERAL_16), A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_17).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"string hint must prefer toString\";}")).to_any())].to_object().to_any(), [(String::from_static(&LITERAL_14), A::static_function(|_self, _args| { Ok(Object::default().to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{return {};}")).to_any()), (String::from_static(&LITERAL_16), A::static_function(|_self, _args| { Ok(f64_any(0x401c000000000000)) }, 0, [runtime.clone()].to_array(), Some("()=>7")).to_any())].to_object().to_any()].to_array().to_any())))?].to_array().to_any())].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_6), [(Any::dot(Array::default().to_any(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(_b1.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([Nullish::Undefined.to_any()].to_array().to_any())))?, [(strict_ne((Any::dot(_b1.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, _b1.clone()))?, (strict_eq((Any::dot((Any::dot(_b1.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, f64_any(0x0)).end())?, _b0.clone()))?].to_array().to_any(), [(strict_eq((Any::dot(_b4.clone(), f64_any(0x0)).end())?, _b0.clone()))?, (strict_eq((Any::dot(_b4.clone(), f64_any(0x3ff0000000000000)).end())?, _b2.clone()))?, _b4.clone()].to_array().to_any(), (Any::dot([(String::from_static(&LITERAL_2), A::static_function(|_self, _args| { Ok([String::from_static(&LITERAL_7).to_any(), _args.argument(0), _args.argument(1)].to_array().to_any()) }, 2, [runtime.clone()].to_array(), Some("($0,$1)=>[\"own\",$0,$1]")).to_any())].to_object().to_any(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x4010000000000000), [f64_any(0x4014000000000000)].to_array().to_any()].to_array().to_any())))?, (Any::dot(Object::default().to_any(), String::from_static(&LITERAL_2).to_any()).option_call(&runtime, || Ok([(Any::call(_b6.clone(), Array::default().to_any()))?].to_array().to_any())).end())?, (Any::dot(String::from_static(&LITERAL_8).to_any(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(String::from_static(&LITERAL_9).to_any(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_11).to_any()].to_array().to_any())))?, (Any::dot(String::from_static(&LITERAL_8).to_any(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000), BigInt::from_static(&LITERAL_12).to_any(), Nullish::Null.to_any(), Nullish::Undefined.to_any(), true.to_any(), [String::from_static(&LITERAL_13).to_any()].to_array().to_any(), [(String::from_static(&LITERAL_14), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_15).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>\"text\"")).to_any()), (String::from_static(&LITERAL_16), A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_17).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"string hint must prefer toString\";}")).to_any())].to_object().to_any(), [(String::from_static(&LITERAL_14), A::static_function(|_self, _args| { Ok(Object::default().to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{return {};}")).to_any()), (String::from_static(&LITERAL_16), A::static_function(|_self, _args| { Ok(f64_any(0x401c000000000000)) }, 0, [runtime.clone()].to_array(), Some("()=>7")).to_any())].to_object().to_any()].to_array().to_any())))?].to_array().to_any())].to_object().to_any())
 }

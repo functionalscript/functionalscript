@@ -2,18 +2,17 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Array, BigInt, IStaticFunction, PooledBigInt, StaticBigInt, StaticString, String, ToAny,
-    ToArray, ToObject, ascii,
+    Any, Array, BigInt, IStaticFunction, StaticBigInt, StaticString, String, ToAny, ToArray,
+    ToObject, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000002a] }.in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("default");
+    static LITERAL_1: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000002a] };
     Ok([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| {
         let _b468: Any<A> = _args.rest(0).to_any();
-        Ok([((Any::dot(_b468.clone(), f64_any(0x0)).end())?.to_string().map(|v| v.to_any()))?, (BigInt::from_pooled_static(&LITERAL_1).to_any().to_string().map(|v| v.to_any()))?, ([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any().to_string().map(|v| v.to_any()))?, ((Any::gt((Any::dot(_b468.clone(), f64_any(0x0)).end())?, f64_any(0x0)))?.to_string().map(|v| v.to_any()))?].to_array().to_any())
+        Ok([((Any::dot(_b468.clone(), f64_any(0x0)).end())?.to_string().map(|v| v.to_any()))?, (BigInt::from_static(&LITERAL_1).to_any().to_string().map(|v| v.to_any()))?, ([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any().to_string().map(|v| v.to_any()))?, ((Any::gt((Any::dot(_b468.clone(), f64_any(0x0)).end())?, f64_any(0x0)))?.to_string().map(|v| v.to_any()))?].to_array().to_any())
     }, 0, Array::default(), Some("(...$0)=>[String($0[0]),String(42n),String([1,2]),String($0[0]>0)]")).to_any())].to_object().to_any())
 }

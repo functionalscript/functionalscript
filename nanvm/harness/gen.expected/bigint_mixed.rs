@@ -2,20 +2,18 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, BigInt, IVm, Nullish, PooledBigInt, StaticBigInt, StaticString, String, ToAny, ToObject,
-    ascii,
+    Any, BigInt, IVm, Nullish, StaticBigInt, StaticString, String, ToAny, ToObject, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000002] }.in_pool(&LITERAL_POOL);
-    static LITERAL_3: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000003] }.in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
-    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), ((BigInt::from_pooled_static(&LITERAL_2).to_any() * BigInt::from_pooled_static(&LITERAL_3).to_any())? + (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))?)?)].to_object().to_any()), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any())
+    static LITERAL_0: StaticString = ascii("actual");
+    static LITERAL_1: StaticString = ascii("default");
+    static LITERAL_2: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000002] };
+    static LITERAL_3: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000003] };
+    static LITERAL_4: StaticString = ascii("expected");
+    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), ((BigInt::from_static(&LITERAL_2).to_any() * BigInt::from_static(&LITERAL_3).to_any())? + (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))?)?)].to_object().to_any()), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any())
 }
 
 #[rustfmt::skip]

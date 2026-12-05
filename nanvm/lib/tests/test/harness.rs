@@ -11,13 +11,12 @@
 //! happens to use.
 
 pub use nanvm_lib::vm::{
-    Any, Array, BigInt, Constructor, IStaticFunction, IVm, Nullish, Object, PooledBigInt,
-    StaticBigInt, StaticString, String, ToAny, ToArray, ToObject, ascii, runtime,
+    Any, Array, Constructor, IStaticFunction, IVm, Nullish, Object, ToAny, ToArray, ToObject,
+    runtime,
     unstable::{
         bigint_any, bigint_any_words, f64_any, strict_eq, strict_ne, string_any, string_any_utf16,
         string_key,
     },
-    utf16,
 };
 
 use nanvm_lib::{common::sized_index::SizedIndex, vm::Unpacked};

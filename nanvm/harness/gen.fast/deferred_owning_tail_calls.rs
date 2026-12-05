@@ -5,35 +5,34 @@ use nanvm_lib::vm::unstable::{
     f64_any, spread_array, spread_item, strict_eq, strict_ne, value_item,
 };
 use nanvm_lib::vm::{
-    Any, Array, BigInt, Function, IStaticFunction, Nullish, PooledBigInt, StaticBigInt,
-    StaticString, String, ToAny, ToArray, ToObject, ascii,
+    Any, Array, BigInt, Function, IStaticFunction, Nullish, StaticBigInt, StaticString, String,
+    ToAny, ToArray, ToObject, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("return").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("tail").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("break").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("normal").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("continue").in_pool(&LITERAL_POOL);
-    static LITERAL_5: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("terminal").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("ordinary").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("nestedRecipe").in_pool(&LITERAL_POOL);
-    static LITERAL_10: StaticString = ascii("insideAlias").in_pool(&LITERAL_POOL);
-    static LITERAL_11: StaticString = ascii("outsideAlias").in_pool(&LITERAL_POOL);
-    static LITERAL_12: StaticString = ascii("tailValues").in_pool(&LITERAL_POOL);
-    static LITERAL_13: StaticString = ascii("captures").in_pool(&LITERAL_POOL);
-    static LITERAL_14: StaticString = ascii("extraArguments").in_pool(&LITERAL_POOL);
-    static LITERAL_15: StaticString = ascii("failedSpread").in_pool(&LITERAL_POOL);
-    static LITERAL_16: StaticString = ascii("rest").in_pool(&LITERAL_POOL);
-    static LITERAL_17: StaticString = ascii("restOnly").in_pool(&LITERAL_POOL);
-    static LITERAL_18: StaticString = ascii("normalPayload").in_pool(&LITERAL_POOL);
-    static LITERAL_19: StaticString = ascii("nonTail").in_pool(&LITERAL_POOL);
-    static LITERAL_20: StaticString = ascii("localReset").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("return");
+    static LITERAL_1: StaticString = ascii("tail");
+    static LITERAL_2: StaticString = ascii("break");
+    static LITERAL_3: StaticString = ascii("normal");
+    static LITERAL_4: StaticString = ascii("continue");
+    static LITERAL_5: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };
+    static LITERAL_6: StaticString = ascii("slice");
+    static LITERAL_7: StaticString = ascii("terminal");
+    static LITERAL_8: StaticString = ascii("ordinary");
+    static LITERAL_9: StaticString = ascii("nestedRecipe");
+    static LITERAL_10: StaticString = ascii("insideAlias");
+    static LITERAL_11: StaticString = ascii("outsideAlias");
+    static LITERAL_12: StaticString = ascii("tailValues");
+    static LITERAL_13: StaticString = ascii("captures");
+    static LITERAL_14: StaticString = ascii("extraArguments");
+    static LITERAL_15: StaticString = ascii("failedSpread");
+    static LITERAL_16: StaticString = ascii("rest");
+    static LITERAL_17: StaticString = ascii("restOnly");
+    static LITERAL_18: StaticString = ascii("normalPayload");
+    static LITERAL_19: StaticString = ascii("nonTail");
+    static LITERAL_20: StaticString = ascii("localReset");
     let _b67: Any<A> = A::static_function(|_self, _args| {
         let _b1395545: Any<A> = _args.argument(0);
         let mut _b1395546: Any<A> = _b1395545.clone();
@@ -430,7 +429,7 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         '_loop653: loop {
             let _b780844: Any<A> = _b1395686.clone();
             let _b780845: Any<A> = _b1395687.clone();
-            let _b585: Any<A> = A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(strict_eq(A::frame(_self)[0].clone(), f64_any(0x0)))?) { Ok([String::from_static(&LITERAL_0).to_any(), f64_any(0x401c000000000000)].to_array().to_any()) } else { Ok([String::from_static(&LITERAL_1).to_any(), [(A::frame(_self)[0].clone() - f64_any(0x3ff0000000000000))?, A::frame(_self)[1].clone(), if Any::<A>::to_boolean(&A::frame(_self)[1].clone()) { (BigInt::from_pooled_static(&LITERAL_5).to_any() + f64_any(0x3ff0000000000000))? } else { Nullish::Undefined.to_any() }].to_array().to_any()].to_array().to_any()) } }, 1, [_b780844.clone(), _b780845.clone()].to_array(), Some("($2)=>$0===0?[\"return\",7]:[\"tail\",[$0-1,$1,$1?1n+1:undefined]]")).to_any();
+            let _b585: Any<A> = A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(strict_eq(A::frame(_self)[0].clone(), f64_any(0x0)))?) { Ok([String::from_static(&LITERAL_0).to_any(), f64_any(0x401c000000000000)].to_array().to_any()) } else { Ok([String::from_static(&LITERAL_1).to_any(), [(A::frame(_self)[0].clone() - f64_any(0x3ff0000000000000))?, A::frame(_self)[1].clone(), if Any::<A>::to_boolean(&A::frame(_self)[1].clone()) { (BigInt::from_static(&LITERAL_5).to_any() + f64_any(0x3ff0000000000000))? } else { Nullish::Undefined.to_any() }].to_array().to_any()].to_array().to_any()) } }, 1, [_b780844.clone(), _b780845.clone()].to_array(), Some("($2)=>$0===0?[\"return\",7]:[\"tail\",[$0-1,$1,$1?1n+1:undefined]]")).to_any();
             let _b631: Any<A> = A::static_function(|_self, _args| {
                 let _b1395693: Any<A> = _args.argument(0);
                 let _b1395694: Any<A> = _b1395693.clone();

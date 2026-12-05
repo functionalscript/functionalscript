@@ -10,11 +10,10 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     let array_map_body: Any<A> = nanvm_lib::vm::unstable::array_map_body::<A>();
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("String.fromCharCode").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("dot").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("map").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("static");
+    static LITERAL_1: StaticString = ascii("String.fromCharCode");
+    static LITERAL_2: StaticString = ascii("dot");
+    static LITERAL_3: StaticString = ascii("map");
     let runtime: Result<Any<A>, Any<A>> = {
         let _b0: Any<A> = A::static_function(|_self, _args| Any::entry(_args.argument(0), _args.argument(1)), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}")).to_any();
         let _b1: Any<A> = A::static_function(|_self, _args| Any::has_entry(_args.argument(0), _args.argument(1)).map(|v| v.to_any()), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}")).to_any();
@@ -32,13 +31,13 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_4: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("65").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("68").in_pool(&LITERAL_POOL);
-    static LITERAL_10: StaticString = ascii("length").in_pool(&LITERAL_POOL);
+    static LITERAL_4: StaticString = ascii("default");
+    static LITERAL_5: StaticString = ascii("65");
+    static LITERAL_6: StaticString = ascii("");
+    static LITERAL_7: StaticString = ascii("valueOf");
+    static LITERAL_8: StaticString = ascii("toString");
+    static LITERAL_9: StaticString = ascii("68");
+    static LITERAL_10: StaticString = ascii("length");
     let _b2: Any<A> = A::static_function(|_self, _args| {
         let _b0: Any<A> = (static_read(&A::frame(_self)[0], "String.fromCharCode"))?;
         Any::call(_b0.clone(), [f64_any(0x4014000000000000), f64_any(0x4018000000000000)].to_array().to_any())

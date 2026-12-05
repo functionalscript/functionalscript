@@ -5,119 +5,33 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("first", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("aXbX").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("replace").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("X").in_pool(&LITERAL_POOL);
-        static LITERAL_3: StaticString = ascii("-").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any()))
-    }), string_any("a-bX"));
-    check::<A>("none", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("ab").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("replace").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("z").in_pool(&LITERAL_POOL);
-        static LITERAL_3: StaticString = ascii("-").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any()))
-    }), string_any("ab"));
-    check::<A>("emptyPattern", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("ab").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("replace").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("").in_pool(&LITERAL_POOL);
-        static LITERAL_3: StaticString = ascii("-").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any()))
-    }), string_any("-ab"));
-    check::<A>("match", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("aXb").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("replace").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("X").in_pool(&LITERAL_POOL);
-        static LITERAL_3: StaticString = ascii("[$&]").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any()))
-    }), string_any("a[X]b"));
-    check::<A>("dollar", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("aXb").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("replace").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("X").in_pool(&LITERAL_POOL);
-        static LITERAL_3: StaticString = ascii("$$").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any()))
-    }), string_any("a$b"));
-    check::<A>("before", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("aXb").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("replace").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("X").in_pool(&LITERAL_POOL);
-        static LITERAL_3: StaticString = ascii("$`").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any()))
-    }), string_any("aab"));
-    check::<A>("after", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("aXb").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("replace").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("X").in_pool(&LITERAL_POOL);
-        static LITERAL_3: StaticString = ascii("$'").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any()))
-    }), string_any("abb"));
-    check::<A>("noCaptures", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("aXb").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("replace").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("X").in_pool(&LITERAL_POOL);
-        static LITERAL_3: StaticString = ascii("$1$<n>$").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any()))
-    }), string_any("a$1$<n>$b"));
+    check::<A>("first", scope(|| { Any::dot(string_any("aXbX"), string_any("replace")).end_call(&rt, || Ok([string_any("X"), string_any("-")].to_array().to_any())) }), string_any("a-bX"));
+    check::<A>("none", scope(|| { Any::dot(string_any("ab"), string_any("replace")).end_call(&rt, || Ok([string_any("z"), string_any("-")].to_array().to_any())) }), string_any("ab"));
+    check::<A>("emptyPattern", scope(|| { Any::dot(string_any("ab"), string_any("replace")).end_call(&rt, || Ok([string_any(""), string_any("-")].to_array().to_any())) }), string_any("-ab"));
+    check::<A>("match", scope(|| { Any::dot(string_any("aXb"), string_any("replace")).end_call(&rt, || Ok([string_any("X"), string_any("[$&]")].to_array().to_any())) }), string_any("a[X]b"));
+    check::<A>("dollar", scope(|| { Any::dot(string_any("aXb"), string_any("replace")).end_call(&rt, || Ok([string_any("X"), string_any("$$")].to_array().to_any())) }), string_any("a$b"));
+    check::<A>("before", scope(|| { Any::dot(string_any("aXb"), string_any("replace")).end_call(&rt, || Ok([string_any("X"), string_any("$`")].to_array().to_any())) }), string_any("aab"));
+    check::<A>("after", scope(|| { Any::dot(string_any("aXb"), string_any("replace")).end_call(&rt, || Ok([string_any("X"), string_any("$'")].to_array().to_any())) }), string_any("abb"));
+    check::<A>("noCaptures", scope(|| { Any::dot(string_any("aXb"), string_any("replace")).end_call(&rt, || Ok([string_any("X"), string_any("$1$<n>$")].to_array().to_any())) }), string_any("a$1$<n>$b"));
     check::<A>("function", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("aXbX").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("replace").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("X").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), A::static_function(|_self, _args| {
+        Any::dot(string_any("aXbX"), string_any("replace")).end_call(&rt, || Ok([string_any("X"), A::static_function(|_self, _args| {
             let _b54: Any<A> = _args.rest(0).to_any();
             Ok(_b54.clone())
         }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0")).to_any()].to_array().to_any()))
     }), string_any("aX,1,aXbXbX"));
     check::<A>("functionMatch", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("aXb").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("replace").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("X").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), A::static_function(|_self, _args| {
+        Any::dot(string_any("aXb"), string_any("replace")).end_call(&rt, || Ok([string_any("X"), A::static_function(|_self, _args| {
             let _b92: Any<A> = _args.rest(0).to_any();
             Any::dot(_b92.clone(), f64_any(0x0)).end()
         }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0]")).to_any()].to_array().to_any()))
     }), string_any("aXb"));
-    check::<A>("undefinedPattern", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("aundefinedb").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("replace").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("-").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any(), String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }), string_any("a-b"));
-    check::<A>("numberPattern", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a1b").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("replace").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any()))
-    }), string_any("a2b"));
-    check::<A>("noReplacement", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("aXb").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("replace").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("X").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }), string_any("aundefinedb"));
+    check::<A>("undefinedPattern", scope(|| { Any::dot(string_any("aundefinedb"), string_any("replace")).end_call(&rt, || Ok([Nullish::Undefined.to_any(), string_any("-")].to_array().to_any())) }), string_any("a-b"));
+    check::<A>("numberPattern", scope(|| { Any::dot(string_any("a1b"), string_any("replace")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("a2b"));
+    check::<A>("noReplacement", scope(|| { Any::dot(string_any("aXb"), string_any("replace")).end_call(&rt, || Ok([string_any("X")].to_array().to_any())) }), string_any("aundefinedb"));
     check::<A>("undefinedAnswer", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("aXb").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("replace").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("X").in_pool(&LITERAL_POOL);
-        static LITERAL_3: StaticString = ascii("x").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), A::static_function(|_self, _args| {
+        Any::dot(string_any("aXb"), string_any("replace")).end_call(&rt, || Ok([string_any("X"), A::static_function(|_self, _args| {
             let _b132: Any<A> = _args.rest(0).to_any();
-            Any::dot((Any::dot(_b132.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_3).to_any()).end()
+            Any::dot((Any::dot(_b132.clone(), f64_any(0x0)).end())?, string_any("x")).end()
         }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0].x")).to_any()].to_array().to_any()))
     }), string_any("aundefinedb"));
 }

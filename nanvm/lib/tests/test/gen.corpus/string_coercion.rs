@@ -15,101 +15,28 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("booleanFalse", scope(|| { false.to_any().to_string().map(|v| v.to_any()) }), string_any("false"));
     check::<A>("null", scope(|| { Nullish::Null.to_any().to_string().map(|v| v.to_any()) }), string_any("null"));
     check::<A>("undefined", scope(|| { Nullish::Undefined.to_any().to_string().map(|v| v.to_any()) }), string_any("undefined"));
-    check::<A>("string", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("already").in_pool(&LITERAL_POOL);
-        String::from_static(&LITERAL_0).to_any().to_string().map(|v| v.to_any())
-    }), string_any("already"));
-    check::<A>("bigint", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x000000000000007b] }.in_pool(&LITERAL_POOL);
-        BigInt::from_pooled_static(&LITERAL_0).to_any().to_string().map(|v| v.to_any())
-    }), string_any("123"));
-    check::<A>("negativeBigint", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x00000000000001c8] }.in_pool(&LITERAL_POOL);
-        BigInt::from_pooled_static(&LITERAL_0).to_any().to_string().map(|v| v.to_any())
-    }), string_any("-456"));
-    check::<A>("wideBigint", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0xc373e0ee4e3f0ad2, 0x000000018ee90ff6] }.in_pool(&LITERAL_POOL);
-        BigInt::from_pooled_static(&LITERAL_0).to_any().to_string().map(|v| v.to_any())
-    }), string_any("123456789012345678901234567890"));
-    check::<A>("wideNegativeBigint", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000000, 0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        BigInt::from_pooled_static(&LITERAL_0).to_any().to_string().map(|v| v.to_any())
-    }), string_any("-18446744073709551616"));
+    check::<A>("string", scope(|| { string_any("already").to_string().map(|v| v.to_any()) }), string_any("already"));
+    check::<A>("bigint", scope(|| { bigint_any(123).to_string().map(|v| v.to_any()) }), string_any("123"));
+    check::<A>("negativeBigint", scope(|| { bigint_any(-456).to_string().map(|v| v.to_any()) }), string_any("-456"));
+    check::<A>("wideBigint", scope(|| { bigint_any_words(false, &[0xc373e0ee4e3f0ad2, 0x000000018ee90ff6]).to_string().map(|v| v.to_any()) }), string_any("123456789012345678901234567890"));
+    check::<A>("wideNegativeBigint", scope(|| { bigint_any_words(true, &[0x0000000000000000, 0x0000000000000001]).to_string().map(|v| v.to_any()) }), string_any("-18446744073709551616"));
     check::<A>("emptyArray", scope(|| { Array::default().to_any().to_string().map(|v| v.to_any()) }), string_any(""));
     check::<A>("singletonArray", scope(|| { [f64_any(0x3ff0000000000000)].to_array().to_any().to_string().map(|v| v.to_any()) }), string_any("1"));
     check::<A>("array", scope(|| { [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any().to_string().map(|v| v.to_any()) }), string_any("1,2,3"));
     check::<A>("nestedArray", scope(|| { [f64_any(0x3ff0000000000000), [f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), f64_any(0x4010000000000000)].to_array().to_any().to_string().map(|v| v.to_any()) }), string_any("1,2,3,4"));
     check::<A>("arrayWithNullish", scope(|| { [Nullish::Null.to_any(), Nullish::Undefined.to_any(), f64_any(0x3ff0000000000000)].to_array().to_any().to_string().map(|v| v.to_any()) }), string_any(",,1"));
-    check::<A>("arrayWithOwnToString", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("x").in_pool(&LITERAL_POOL);
-        [[(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_1).to_any()) }, 0, Array::default(), Some("()=>\"x\"")).to_any())].to_object().to_any(), f64_any(0x3ff0000000000000)].to_array().to_any().to_string().map(|v| v.to_any())
-    }), string_any("x,1"));
+    check::<A>("arrayWithOwnToString", scope(|| { [[(string_key("toString"), A::static_function(|_self, _args| { Ok(string_any("x")) }, 0, Array::default(), Some("()=>\"x\"")).to_any())].to_object().to_any(), f64_any(0x3ff0000000000000)].to_array().to_any().to_string().map(|v| v.to_any()) }), string_any("x,1"));
     check::<A>("emptyObject", scope(|| { Object::default().to_any().to_string().map(|v| v.to_any()) }), string_any("[object Object]"));
-    check::<A>("object", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        [(String::from_static(&LITERAL_0), f64_any(0x3ff0000000000000))].to_object().to_any().to_string().map(|v| v.to_any())
-    }), string_any("[object Object]"));
-    check::<A>("objectOwnToString", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        [(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any())].to_object().to_any().to_string().map(|v| v.to_any())
-    }), string_any("undefined"));
-    check::<A>("objectOwnToStringMethod", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("custom string").in_pool(&LITERAL_POOL);
-        [(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_1).to_any()) }, 0, Array::default(), Some("()=>\"custom string\"")).to_any())].to_object().to_any().to_string().map(|v| v.to_any())
-    }), string_any("custom string"));
-    check::<A>("objectOwnValueOf", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-        [(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, 0, Array::default(), Some("()=>1")).to_any())].to_object().to_any().to_string().map(|v| v.to_any())
-    }), string_any("[object Object]"));
-    check::<A>("objectOwnBoth", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("t").in_pool(&LITERAL_POOL);
-        [(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, 0, Array::default(), Some("()=>1")).to_any()), (String::from_static(&LITERAL_1), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_2).to_any()) }, 0, Array::default(), Some("()=>\"t\"")).to_any())].to_object().to_any().to_string().map(|v| v.to_any())
-    }), string_any("t"));
-    check_throws::<A>("objectOwnToStringNotAFunction", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("h").in_pool(&LITERAL_POOL);
-        [(String::from_static(&LITERAL_0), String::from_static(&LITERAL_1).to_any())].to_object().to_any().to_string().map(|v| v.to_any())
-    }));
-    check::<A>("objectOwnValueOfNotAFunction", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("x").in_pool(&LITERAL_POOL);
-        [(String::from_static(&LITERAL_0), String::from_static(&LITERAL_1).to_any())].to_object().to_any().to_string().map(|v| v.to_any())
-    }), string_any("[object Object]"));
-    check::<A>("objectOwnToStringNotPrimitive", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-        [(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(Object::default().to_any()) }, 0, Array::default(), Some("()=>{return {};}")).to_any()), (String::from_static(&LITERAL_1), A::static_function(|_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, 0, Array::default(), Some("()=>1")).to_any())].to_object().to_any().to_string().map(|v| v.to_any())
-    }), string_any("1"));
-    check_throws::<A>("objectOwnNoPrimitive", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        [(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { Ok(Array::default().to_any()) }, 0, Array::default(), Some("()=>[]")).to_any())].to_object().to_any().to_string().map(|v| v.to_any())
-    }));
-    check_throws::<A>("objectOwnToStringThrows", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        [(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { BigInt::from_pooled_static(&LITERAL_1).to_any() / BigInt::from_pooled_static(&LITERAL_2).to_any() }, 0, Array::default(), Some("()=>1n/0n")).to_any())].to_object().to_any().to_string().map(|v| v.to_any())
-    }));
+    check::<A>("object", scope(|| { [(string_key("a"), f64_any(0x3ff0000000000000))].to_object().to_any().to_string().map(|v| v.to_any()) }), string_any("[object Object]"));
+    check::<A>("objectOwnToString", scope(|| { [(string_key("toString"), A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any())].to_object().to_any().to_string().map(|v| v.to_any()) }), string_any("undefined"));
+    check::<A>("objectOwnToStringMethod", scope(|| { [(string_key("toString"), A::static_function(|_self, _args| { Ok(string_any("custom string")) }, 0, Array::default(), Some("()=>\"custom string\"")).to_any())].to_object().to_any().to_string().map(|v| v.to_any()) }), string_any("custom string"));
+    check::<A>("objectOwnValueOf", scope(|| { [(string_key("valueOf"), A::static_function(|_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, 0, Array::default(), Some("()=>1")).to_any())].to_object().to_any().to_string().map(|v| v.to_any()) }), string_any("[object Object]"));
+    check::<A>("objectOwnBoth", scope(|| { [(string_key("valueOf"), A::static_function(|_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, 0, Array::default(), Some("()=>1")).to_any()), (string_key("toString"), A::static_function(|_self, _args| { Ok(string_any("t")) }, 0, Array::default(), Some("()=>\"t\"")).to_any())].to_object().to_any().to_string().map(|v| v.to_any()) }), string_any("t"));
+    check_throws::<A>("objectOwnToStringNotAFunction", scope(|| { [(string_key("toString"), string_any("h"))].to_object().to_any().to_string().map(|v| v.to_any()) }));
+    check::<A>("objectOwnValueOfNotAFunction", scope(|| { [(string_key("valueOf"), string_any("x"))].to_object().to_any().to_string().map(|v| v.to_any()) }), string_any("[object Object]"));
+    check::<A>("objectOwnToStringNotPrimitive", scope(|| { [(string_key("toString"), A::static_function(|_self, _args| { Ok(Object::default().to_any()) }, 0, Array::default(), Some("()=>{return {};}")).to_any()), (string_key("valueOf"), A::static_function(|_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, 0, Array::default(), Some("()=>1")).to_any())].to_object().to_any().to_string().map(|v| v.to_any()) }), string_any("1"));
+    check_throws::<A>("objectOwnNoPrimitive", scope(|| { [(string_key("toString"), A::static_function(|_self, _args| { Ok(Array::default().to_any()) }, 0, Array::default(), Some("()=>[]")).to_any())].to_object().to_any().to_string().map(|v| v.to_any()) }));
+    check_throws::<A>("objectOwnToStringThrows", scope(|| { [(string_key("toString"), A::static_function(|_self, _args| { bigint_any(1) / bigint_any(0) }, 0, Array::default(), Some("()=>1n/0n")).to_any())].to_object().to_any().to_string().map(|v| v.to_any()) }));
     check::<A>("function", scope(|| { A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any().to_string().map(|v| v.to_any()) }), string_any("()=>undefined"));
     check::<A>("callback", scope(|| {
         A::static_function(|_self, _args| {

@@ -9,10 +9,9 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("an object").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("an array").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("default");
+    static LITERAL_1: StaticString = ascii("an object");
+    static LITERAL_2: StaticString = ascii("an array");
     let _b0: Any<A> = ref_map(Some("(()=>{const $0=($1,$2)=>{const $3=new WeakMap();let $4=1n;const $5=($6,$7)=>{while(true){if($6===undefined){return undefined;}if($7===1n){return $6.value;}$6=$7&1n?$6.one:$6.zero;$7>>=1n;}};const $8=($9,$10,$11)=>{const {value:$12,zero:$13,one:$14}=$9??{};return $10===1n?{value:$11,zero:$13,one:$14}:$10&1n?{value:$12,zero:$13,one:$8($14,$10>>1n,$11)}:{value:$12,zero:$8($13,$10>>1n,$11),one:$14};};const $15=$16=>{const $17=($18,$19)=>{const $20=$3.get($18);const $21=$20===undefined?undefined:$5($16,$20);if($19===undefined){return [$21,$17];}const $22=$20??$4;if($20===undefined){$4+=1n;}$3.set($18,$22);return [$21,$15($8($16,$22,$19))];};return $17;};return $2===undefined?[undefined,$0]:$15(undefined)($1,$2);};return $0;})()"));
     let _b1: Any<A> = Object::default().to_any();
     let _b7: Any<A> = Array::default().to_any();

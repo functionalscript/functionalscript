@@ -10,9 +10,8 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     let array_map_body: Any<A> = nanvm_lib::vm::unstable::array_map_body::<A>();
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("dot").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("map").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("dot");
+    static LITERAL_1: StaticString = ascii("map");
     let runtime: Result<Any<A>, Any<A>> = {
         Ok([(String::from_static(&LITERAL_0), {
             let _b0: Any<A> = A::static_function(|_self, _args| Any::entry(_args.argument(0), _args.argument(1)), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}")).to_any();
@@ -27,10 +26,10 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_2: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("filter").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("join").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("-").in_pool(&LITERAL_POOL);
+    static LITERAL_2: StaticString = ascii("default");
+    static LITERAL_3: StaticString = ascii("filter");
+    static LITERAL_4: StaticString = ascii("join");
+    static LITERAL_5: StaticString = ascii("-");
     Ok([(String::from_static(&LITERAL_2), A::static_function(|_self, _args| {
         let _b642: Any<A> = _args.rest(0).to_any();
         Any::dot((Any::dot((Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000), f64_any(0x4010000000000000)].to_array().to_any(), String::from_static(&LITERAL_3).to_any()).end_call(&A::frame(_self)[0], || Ok([A::static_function(|_self, _args| { Any::gt(_args.argument(0), (Any::dot(A::frame(_self)[0].clone(), f64_any(0x0)).end())?) }, 1, [_b642.clone(), A::frame(_self)[0].clone()].to_array(), Some("($1)=>$1>$0[0]")).to_any()].to_array().to_any())))?, String::from_static(&LITERAL_1).to_any()).end_call(&A::frame(_self)[0], || Ok([A::static_function(|_self, _args| { _args.argument(0) * f64_any(0x4024000000000000) }, 1, [A::frame(_self)[0].clone()].to_array(), Some("($0)=>$0*10")).to_any()].to_array().to_any())))?, String::from_static(&LITERAL_4).to_any()).end_call(&A::frame(_self)[0], || Ok([String::from_static(&LITERAL_5).to_any()].to_array().to_any()))

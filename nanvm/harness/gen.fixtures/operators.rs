@@ -6,10 +6,9 @@ use nanvm_lib::vm::{Any, Constructor, IVm, StaticString, String, ToAny, ToArray,
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("b").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("default");
+    static LITERAL_1: StaticString = ascii("a");
+    static LITERAL_2: StaticString = ascii("b");
     Ok([(String::from_static(&LITERAL_0), {
         let _b0: Any<A> = (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))?;
         [(_b0.clone() + f64_any(0x3ff0000000000000))?, (_b0.clone() - f64_any(0x3ff0000000000000))?, (_b0.clone() * f64_any(0x4000000000000000))?, (_b0.clone() / f64_any(0x4010000000000000))?, (_b0.clone() % f64_any(0x4010000000000000))?, (Any::pow(_b0.clone(), f64_any(0x4000000000000000)))?, (<Any<A> as core::ops::Neg>::neg(_b0.clone()))?, (Any::bitwise_not(_b0.clone()))?, (<&Any<A> as core::ops::Not>::not(&_b0))?, (Any::typeof_(&_b0))?, (Any::instanceof_(&[_b0.clone()].to_array().to_any(), Constructor::Array))?, (strict_eq(_b0.clone(), f64_any(0x4018000000000000)))?, (strict_ne(_b0.clone(), f64_any(0x4018000000000000)))?, (Any::lt(_b0.clone(), f64_any(0x401c000000000000)))?, (Any::le(_b0.clone(), f64_any(0x4018000000000000)))?, (Any::gt(_b0.clone(), f64_any(0x401c000000000000)))?, (Any::ge(_b0.clone(), f64_any(0x4018000000000000)))?, (_b0.clone() & f64_any(0x4008000000000000))?, (_b0.clone() | f64_any(0x3ff0000000000000))?, (_b0.clone() ^ f64_any(0x3ff0000000000000))?, (_b0.clone() << f64_any(0x3ff0000000000000))?, (_b0.clone() >> f64_any(0x3ff0000000000000))?, (Any::unsigned_right_shift(_b0.clone(), f64_any(0x3ff0000000000000)))?, (String::from_static(&LITERAL_1).to_any() + String::from_static(&LITERAL_2).to_any())?, (f64_any(0x3ff0000000000000) + (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))?)?].to_array().to_any()

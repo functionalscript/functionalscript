@@ -13,23 +13,22 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     let array_map_body: Any<A> = nanvm_lib::vm::unstable::array_map_body::<A>();
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("Object.entries").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("Object.fromEntries").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("Object.fromEntries: not an array").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("rest").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("value").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("size").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("object").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("function").in_pool(&LITERAL_POOL);
-    static LITERAL_10: StaticString = ascii("Object.fromEntries: an entry is not an object").in_pool(&LITERAL_POOL);
-    static LITERAL_11: StaticString = ascii("dot").in_pool(&LITERAL_POOL);
-    static LITERAL_12: StaticString = ascii("map").in_pool(&LITERAL_POOL);
-    static LITERAL_13: StaticString = ascii("tryFold").in_pool(&LITERAL_POOL);
-    static LITERAL_14: StaticString = ascii("return").in_pool(&LITERAL_POOL);
-    static LITERAL_15: StaticString = ascii("normal").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("static");
+    static LITERAL_1: StaticString = ascii("Object.entries");
+    static LITERAL_2: StaticString = ascii("Object.fromEntries");
+    static LITERAL_3: StaticString = ascii("Object.fromEntries: not an array");
+    static LITERAL_4: StaticString = ascii("rest");
+    static LITERAL_5: StaticString = ascii("value");
+    static LITERAL_6: StaticString = ascii("length");
+    static LITERAL_7: StaticString = ascii("size");
+    static LITERAL_8: StaticString = ascii("object");
+    static LITERAL_9: StaticString = ascii("function");
+    static LITERAL_10: StaticString = ascii("Object.fromEntries: an entry is not an object");
+    static LITERAL_11: StaticString = ascii("dot");
+    static LITERAL_12: StaticString = ascii("map");
+    static LITERAL_13: StaticString = ascii("tryFold");
+    static LITERAL_14: StaticString = ascii("return");
+    static LITERAL_15: StaticString = ascii("normal");
     let runtime: Result<Any<A>, Any<A>> = {
         let _b0: Any<A> = A::static_function(|_self, _args| Any::entry(_args.argument(0), _args.argument(1)), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}")).to_any();
         let _b1: Any<A> = A::static_function(|_self, _args| Any::has_entry(_args.argument(0), _args.argument(1)).map(|v| v.to_any()), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}")).to_any();
@@ -173,14 +172,14 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         }, 4, Array::default(), Some("($0,$1,$2,$3)=>{const $4=$2 instanceof Array?$2:[...$2];const $5=($6)=>{const $7=$6;let $8=$7;let $9=undefined;L0:while(true){const $10=$8;const $11=$10[0];const $12=$10[1];if($12<$4.length){const $13=$0($4[Number($12)],$11);if($13[0]){const $14=[[\"return\",$13[1]]];$9=$14;break L0;}else{const $15=[$13[1],$12+1];$8=$15;continue L0;}}else{const $16=[[\"normal\",[$11,$12]]];$9=$16;break L0;}}const $17=$9;return $17;};const $18=$5([$3,0])[0];return $18[0]===\"return\"?$18[1]:$1([$18[1][0],$18[1][1]][0]);}")).to_any())].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_16: StaticString = ascii("drop").in_pool(&LITERAL_POOL);
-    static LITERAL_17: StaticString = ascii("filter").in_pool(&LITERAL_POOL);
-    static LITERAL_18: StaticString = ascii("kept").in_pool(&LITERAL_POOL);
-    static LITERAL_19: StaticString = ascii("chosen").in_pool(&LITERAL_POOL);
-    static LITERAL_20: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-    static LITERAL_21: StaticString = ascii("b").in_pool(&LITERAL_POOL);
-    static LITERAL_22: StaticString = ascii("added").in_pool(&LITERAL_POOL);
-    static LITERAL_23: StaticString = ascii("default").in_pool(&LITERAL_POOL);
+    static LITERAL_16: StaticString = ascii("drop");
+    static LITERAL_17: StaticString = ascii("filter");
+    static LITERAL_18: StaticString = ascii("kept");
+    static LITERAL_19: StaticString = ascii("chosen");
+    static LITERAL_20: StaticString = ascii("a");
+    static LITERAL_21: StaticString = ascii("b");
+    static LITERAL_22: StaticString = ascii("added");
+    static LITERAL_23: StaticString = ascii("default");
     let _b15: Any<A> = A::static_function(|_self, _args| {
         let _b28910: Any<A> = (Any::dot(_args.argument(0), String::from_static(&LITERAL_16).to_any()).end())?;
         let _b2: Any<A> = (static_read(&A::frame(_self)[0], "Object.fromEntries"))?;

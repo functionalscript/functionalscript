@@ -8,9 +8,8 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("Math.trunc").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("static");
+    static LITERAL_1: StaticString = ascii("Math.trunc");
     let runtime: Result<Any<A>, Any<A>> = {
         Ok([(String::from_static(&LITERAL_0), {
             let _b2: Any<A> = {
@@ -23,8 +22,8 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_2: StaticString = ascii("trunc extra argument").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("default").in_pool(&LITERAL_POOL);
+    static LITERAL_2: StaticString = ascii("trunc extra argument");
+    static LITERAL_3: StaticString = ascii("default");
     let _b0: Any<A> = (static_read(&runtime, "Math.trunc"))?;
     let _b2: Any<A> = A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_2).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"trunc extra argument\";}")).to_any();
     Ok([(String::from_static(&LITERAL_3), (Any::call(_b0.clone(), [f64_any(0x3ffe666666666666), (Any::call(_b2.clone(), Array::default().to_any()))?].to_array().to_any()))?)].to_object().to_any())

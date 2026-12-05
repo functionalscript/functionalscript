@@ -5,127 +5,26 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("noArgument", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any());
-    check::<A>("start", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
-    }), [f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any());
-    check::<A>("startAndEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x0), f64_any(0x4000000000000000)].to_array().to_any()))
-    }), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any());
-    check::<A>("fromTheEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0xc000000000000000), f64_any(0xbff0000000000000)].to_array().to_any()))
-    }), [f64_any(0x4000000000000000)].to_array().to_any());
-    check::<A>("undefinedEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), Nullish::Undefined.to_any()].to_array().to_any()))
-    }), [f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any());
-    check::<A>("nullEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x0), Nullish::Null.to_any()].to_array().to_any()))
-    }), Array::default().to_any());
-    check::<A>("emptyRange", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any()))
-    }), Array::default().to_any());
-    check::<A>("clamped", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0xc022000000000000), f64_any(0x4022000000000000)].to_array().to_any()))
-    }), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any());
-    check::<A>("truncated", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3feccccccccccccd), f64_any(0x4007333333333333)].to_array().to_any()))
-    }), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any());
-    check::<A>("string", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("1").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("2").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }), [f64_any(0x4000000000000000)].to_array().to_any());
-    check::<A>("empty", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x0), f64_any(0x3ff0000000000000)].to_array().to_any()))
-    }), Array::default().to_any());
-    check::<A>("nested", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        Any::dot([[f64_any(0x3ff0000000000000)].to_array().to_any(), [f64_any(0x4000000000000000)].to_array().to_any()].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
-    }), [[f64_any(0x4000000000000000)].to_array().to_any()].to_array().to_any());
-    check_throws::<A>("bigintStart", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([BigInt::from_pooled_static(&LITERAL_1).to_any()].to_array().to_any()))
-    }));
-    check_throws::<A>("bigintEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x0), BigInt::from_pooled_static(&LITERAL_1).to_any()].to_array().to_any()))
-    }));
-    check::<A>("ownValueOfStart", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([[(String::from_static(&LITERAL_1), A::static_function(|_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, 0, [rt.clone()].to_array(), Some("()=>1")).to_any())].to_object().to_any()].to_array().to_any()))
-    }), [f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any());
-    check::<A>("stringStart", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abcdef").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any()))
-    }), string_any("cdef"));
-    check::<A>("stringFromTheEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abcdef").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0xc008000000000000), f64_any(0xbff0000000000000)].to_array().to_any()))
-    }), string_any("de"));
-    check::<A>("stringEmptyRange", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any()))
-    }), string_any(""));
-    check::<A>("stringUndefinedEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), Nullish::Undefined.to_any()].to_array().to_any()))
-    }), string_any("bc"));
-    check::<A>("stringNoArgument", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("abc"));
-    check::<A>("stringHalfAPair", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[55357, 56832]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
-    }), string_any_utf16(&[56832]));
-    check_throws::<A>("stringBigint", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-        static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([BigInt::from_pooled_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }));
+    check::<A>("noArgument", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("slice")).end_call(&rt, || Ok(Array::default().to_any())) }), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any());
+    check::<A>("start", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("slice")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), [f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any());
+    check::<A>("startAndEnd", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("slice")).end_call(&rt, || Ok([f64_any(0x0), f64_any(0x4000000000000000)].to_array().to_any())) }), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any());
+    check::<A>("fromTheEnd", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("slice")).end_call(&rt, || Ok([f64_any(0xc000000000000000), f64_any(0xbff0000000000000)].to_array().to_any())) }), [f64_any(0x4000000000000000)].to_array().to_any());
+    check::<A>("undefinedEnd", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("slice")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), Nullish::Undefined.to_any()].to_array().to_any())) }), [f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any());
+    check::<A>("nullEnd", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("slice")).end_call(&rt, || Ok([f64_any(0x0), Nullish::Null.to_any()].to_array().to_any())) }), Array::default().to_any());
+    check::<A>("emptyRange", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("slice")).end_call(&rt, || Ok([f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any())) }), Array::default().to_any());
+    check::<A>("clamped", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("slice")).end_call(&rt, || Ok([f64_any(0xc022000000000000), f64_any(0x4022000000000000)].to_array().to_any())) }), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any());
+    check::<A>("truncated", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("slice")).end_call(&rt, || Ok([f64_any(0x3feccccccccccccd), f64_any(0x4007333333333333)].to_array().to_any())) }), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any());
+    check::<A>("string", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("slice")).end_call(&rt, || Ok([string_any("1"), string_any("2")].to_array().to_any())) }), [f64_any(0x4000000000000000)].to_array().to_any());
+    check::<A>("empty", scope(|| { Any::dot(Array::default().to_any(), string_any("slice")).end_call(&rt, || Ok([f64_any(0x0), f64_any(0x3ff0000000000000)].to_array().to_any())) }), Array::default().to_any());
+    check::<A>("nested", scope(|| { Any::dot([[f64_any(0x3ff0000000000000)].to_array().to_any(), [f64_any(0x4000000000000000)].to_array().to_any()].to_array().to_any(), string_any("slice")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), [[f64_any(0x4000000000000000)].to_array().to_any()].to_array().to_any());
+    check_throws::<A>("bigintStart", scope(|| { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("slice")).end_call(&rt, || Ok([bigint_any(0)].to_array().to_any())) }));
+    check_throws::<A>("bigintEnd", scope(|| { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("slice")).end_call(&rt, || Ok([f64_any(0x0), bigint_any(1)].to_array().to_any())) }));
+    check::<A>("ownValueOfStart", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("slice")).end_call(&rt, || Ok([[(string_key("valueOf"), A::static_function(|_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, 0, [rt.clone()].to_array(), Some("()=>1")).to_any())].to_object().to_any()].to_array().to_any())) }), [f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any());
+    check::<A>("stringStart", scope(|| { Any::dot(string_any("abcdef"), string_any("slice")).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("cdef"));
+    check::<A>("stringFromTheEnd", scope(|| { Any::dot(string_any("abcdef"), string_any("slice")).end_call(&rt, || Ok([f64_any(0xc008000000000000), f64_any(0xbff0000000000000)].to_array().to_any())) }), string_any("de"));
+    check::<A>("stringEmptyRange", scope(|| { Any::dot(string_any("abc"), string_any("slice")).end_call(&rt, || Ok([f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any(""));
+    check::<A>("stringUndefinedEnd", scope(|| { Any::dot(string_any("abc"), string_any("slice")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), Nullish::Undefined.to_any()].to_array().to_any())) }), string_any("bc"));
+    check::<A>("stringNoArgument", scope(|| { Any::dot(string_any("abc"), string_any("slice")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("abc"));
+    check::<A>("stringHalfAPair", scope(|| { Any::dot(string_any("😀"), string_any("slice")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any_utf16(&[56832]));
+    check_throws::<A>("stringBigint", scope(|| { Any::dot(string_any("abc"), string_any("slice")).end_call(&rt, || Ok([bigint_any(0)].to_array().to_any())) }));
 }

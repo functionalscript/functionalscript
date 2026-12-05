@@ -5,23 +5,25 @@
 
 ### Problem
 
-A generated module declares a marker, `LITERAL_POOL`, and tags every string
+A generated module declared a marker, `LITERAL_POOL`, and tagged every string
 and bigint literal with it: `ascii("a").in_pool(&LITERAL_POOL)`. Two literals
 of one pool are one static per value, so `literal_eq` answers both ways from
 the pointers: the same static is equal, two statics are not. Without the
 marker only the first half holds.
 
-The marker exists because one executable links several generated files, and
-each declares its own static for a value the others also hold:
+The marker existed because one executable links several generated files, and
+each declared its own static for a value the others also hold:
 
 - the runtime, `nanvm/lib/src/vm/gen.runtime.rs`, holds `"length"`, `"value"`,
   `"a"` and tens more, private to `fn runtime`;
 - the program holds its own, and repeats many of the runtime's.
 
-So the shortcut never applies between a program's literal and the runtime's,
-every literal carries a second word, the generated text repeats
-`.in_pool(&LITERAL_POOL)` on each line, and the API carries `PooledBigInt`
-and two `Pooled*` variants of `StaticString` for it.
+So the shortcut never applied between a program's literal and the runtime's,
+every literal carried a second word, the generated text repeated
+`.in_pool(&LITERAL_POOL)` on each line, and the API carried `PooledBigInt`
+and two `Pooled*` variants of `StaticString` for it. The marker is gone now;
+what is left of the problem is the runtime `nanvm-lib` still ships, which the
+operator corpus reads.
 
 An executable links one runtime: runtimes are not mixed. A program can
 therefore use the runtime's statics for the values they share.
@@ -103,8 +105,9 @@ Each a pull request, in this order:
       generators of the harness, its expectations, the demos and `fjsrs`.
       The operator corpus of `nanvm/lib/tests/test/gen.corpus` is no module
       and reads the runtime it is handed until the marker goes.
-- [ ] Remove the marker. Time the compiler compiled by itself before and
-      after.
+- [x] Remove the marker: two static literals compare by address, and the
+      operator corpus prints its strings and bigints as copies, since its
+      fragments meet the statics of the runtime `nanvm-lib` ships.
 - [ ] Remove the `runtime` parameter and the runtime `nanvm-lib` ships.
 
 ### Related

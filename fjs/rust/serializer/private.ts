@@ -34,7 +34,7 @@ export type _Context = Options & {
     readonly owner?: Statement
     readonly names?: _Names
     /** The literals the enclosing scope declares as statics; absent where nothing declares them. */
-    readonly literals?: Literals
+    readonly literals?: Literals | undefined
     readonly ready?: readonly PersistentMap<unknown, _Output>[]
 }
 

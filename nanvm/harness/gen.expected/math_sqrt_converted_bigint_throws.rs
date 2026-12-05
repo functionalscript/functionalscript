@@ -2,16 +2,15 @@
 
 use nanvm_lib::vm::unstable::static_read;
 use nanvm_lib::vm::{
-    Any, Array, BigInt, IStaticFunction, Nullish, PooledBigInt, StaticBigInt, StaticString, String,
-    ToAny, ToArray, ToObject, ascii,
+    Any, Array, BigInt, IStaticFunction, Nullish, StaticBigInt, StaticString, String, ToAny,
+    ToArray, ToObject, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("Math.sqrt").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("static");
+    static LITERAL_1: StaticString = ascii("Math.sqrt");
     let runtime: Result<Any<A>, Any<A>> = {
         Ok([(String::from_static(&LITERAL_0), {
             let _b2: Any<A> = {
@@ -24,15 +23,15 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_2: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-    static LITERAL_5: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("4").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
+    static LITERAL_2: StaticString = ascii("actual");
+    static LITERAL_3: StaticString = ascii("default");
+    static LITERAL_4: StaticString = ascii("valueOf");
+    static LITERAL_5: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };
+    static LITERAL_6: StaticString = ascii("toString");
+    static LITERAL_7: StaticString = ascii("4");
+    static LITERAL_8: StaticString = ascii("expected");
     let _b0: Any<A> = (static_read(&runtime, "Math.sqrt"))?;
-    Ok([(String::from_static(&LITERAL_2), [(String::from_static(&LITERAL_3), (Any::call(_b0.clone(), [[(String::from_static(&LITERAL_4), A::static_function(|_self, _args| { Ok(BigInt::from_pooled_static(&LITERAL_5).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>1n")).to_any()), (String::from_static(&LITERAL_6), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_7).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>\"4\"")).to_any())].to_object().to_any()].to_array().to_any()))?)].to_object().to_any()), (String::from_static(&LITERAL_8), Nullish::Undefined.to_any())].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_2), [(String::from_static(&LITERAL_3), (Any::call(_b0.clone(), [[(String::from_static(&LITERAL_4), A::static_function(|_self, _args| { Ok(BigInt::from_static(&LITERAL_5).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>1n")).to_any()), (String::from_static(&LITERAL_6), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_7).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>\"4\"")).to_any())].to_object().to_any()].to_array().to_any()))?)].to_object().to_any()), (String::from_static(&LITERAL_8), Nullish::Undefined.to_any())].to_object().to_any())
 }
 
 #[rustfmt::skip]

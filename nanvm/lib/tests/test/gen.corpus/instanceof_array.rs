@@ -11,26 +11,10 @@ pub fn run<A: IStaticFunction>() {
     check::<A>("null", scope(|| { Any::instanceof_(&Nullish::Null.to_any(), Constructor::Array) }), false.to_any());
     check::<A>("booleanTrue", scope(|| { Any::instanceof_(&true.to_any(), Constructor::Array) }), false.to_any());
     check::<A>("number", scope(|| { Any::instanceof_(&f64_any(0x4002666666666666), Constructor::Array) }), false.to_any());
-    check::<A>("string", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        Any::instanceof_(&String::from_static(&LITERAL_0).to_any(), Constructor::Array)
-    }), false.to_any());
-    check::<A>("bigint", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
-        Any::instanceof_(&BigInt::from_pooled_static(&LITERAL_0).to_any(), Constructor::Array)
-    }), false.to_any());
+    check::<A>("string", scope(|| { Any::instanceof_(&string_any("a"), Constructor::Array) }), false.to_any());
+    check::<A>("bigint", scope(|| { Any::instanceof_(&bigint_any(5), Constructor::Array) }), false.to_any());
     check::<A>("emptyObject", scope(|| { Any::instanceof_(&Object::default().to_any(), Constructor::Array) }), false.to_any());
-    check::<A>("object", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        Any::instanceof_(&[(String::from_static(&LITERAL_0), f64_any(0x3ff0000000000000))].to_object().to_any(), Constructor::Array)
-    }), false.to_any());
-    check::<A>("arrayLikeObject", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-        Any::instanceof_(&[(String::from_static(&LITERAL_0), f64_any(0x0))].to_object().to_any(), Constructor::Array)
-    }), false.to_any());
+    check::<A>("object", scope(|| { Any::instanceof_(&[(string_key("a"), f64_any(0x3ff0000000000000))].to_object().to_any(), Constructor::Array) }), false.to_any());
+    check::<A>("arrayLikeObject", scope(|| { Any::instanceof_(&[(string_key("length"), f64_any(0x0))].to_object().to_any(), Constructor::Array) }), false.to_any());
     check::<A>("function", scope(|| { Any::instanceof_(&A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some("()=>undefined")).to_any(), Constructor::Array) }), false.to_any());
 }

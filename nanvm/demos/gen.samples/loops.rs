@@ -8,8 +8,7 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("default").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("default");
     Ok([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| {
         let _b14: Any<A> = A::static_function(|_self, _args| {
             let mut _b1243: Any<A> = _args.argument(0);

@@ -13,7 +13,7 @@ pub use istatic_function::{GroupEntry, IStaticFunction, StaticCode};
 use crate::{
     common::sized_index::SizedIndex,
     sign::Sign,
-    vm::{Any, Array, Function, PooledBigInt, StaticBigInt, StaticString, Unpacked},
+    vm::{Any, Array, Function, StaticBigInt, StaticString, Unpacked},
 };
 
 /// A VM's value representation.
@@ -108,11 +108,5 @@ pub trait IVm: Sized + Clone + From<Unpacked<Self>> + 'static {
     /// is for a string.
     fn load_bigint(value: &'static StaticBigInt) -> Self::InternalBigInt {
         Self::InternalBigInt::new_ok(value.sign, value.words.iter().copied())
-    }
-    /// A bigint constant of a generated literal pool. A VM that keeps the
-    /// reference also keeps the pool, for
-    /// [`literal_eq`](IContainer::literal_eq); a copy has none.
-    fn load_pooled_bigint(value: &'static PooledBigInt) -> Self::InternalBigInt {
-        Self::load_bigint(&value.value)
     }
 }

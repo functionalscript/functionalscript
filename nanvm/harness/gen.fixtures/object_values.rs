@@ -5,19 +5,18 @@ use nanvm_lib::vm::unstable::{
     strict_eq,
 };
 use nanvm_lib::vm::{
-    Any, Array, BigInt, Constructor, IStaticFunction, Nullish, Object, PooledBigInt, StaticBigInt,
-    StaticString, String, ToAny, ToArray, ToObject, ascii, utf16,
+    Any, Array, BigInt, Constructor, IStaticFunction, Nullish, Object, StaticBigInt, StaticString,
+    String, ToAny, ToArray, ToObject, ascii, utf16,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     let array_map_body: Any<A> = nanvm_lib::vm::unstable::array_map_body::<A>();
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("Object.values").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("dot").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("map").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("static");
+    static LITERAL_1: StaticString = ascii("Object.values");
+    static LITERAL_2: StaticString = ascii("dot");
+    static LITERAL_3: StaticString = ascii("map");
     let runtime: Result<Any<A>, Any<A>> = {
         let _b0: Any<A> = A::static_function(|_self, _args| Any::entry(_args.argument(0), _args.argument(1)), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}")).to_any();
         let _b1: Any<A> = A::static_function(|_self, _args| Any::has_entry(_args.argument(0), _args.argument(1)).map(|v| v.to_any()), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}")).to_any();
@@ -37,32 +36,32 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_4: StaticString = ascii("nested").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("child").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("again").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("fn").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("b").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("10").in_pool(&LITERAL_POOL);
-    static LITERAL_10: StaticString = ascii("2").in_pool(&LITERAL_POOL);
-    static LITERAL_11: StaticString = ascii("u").in_pool(&LITERAL_POOL);
-    static LITERAL_12: StaticString = ascii("__proto__").in_pool(&LITERAL_POOL);
-    static LITERAL_13: StaticString = ascii("01").in_pool(&LITERAL_POOL);
-    static LITERAL_14: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-    static LITERAL_15: StaticString = utf16(&[97, 55357, 56832, 55296]).in_pool(&LITERAL_POOL);
-    static LITERAL_16: StaticString = ascii("").in_pool(&LITERAL_POOL);
-    static LITERAL_17: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-    static LITERAL_18: StaticString = ascii("z").in_pool(&LITERAL_POOL);
-    static LITERAL_19: StaticString = ascii("constructor").in_pool(&LITERAL_POOL);
-    static LITERAL_20: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-    static LITERAL_21: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_22: StaticString = ascii("kept").in_pool(&LITERAL_POOL);
-    static LITERAL_23: StaticString = ascii("default").in_pool(&LITERAL_POOL);
+    static LITERAL_4: StaticString = ascii("nested");
+    static LITERAL_5: StaticString = ascii("child");
+    static LITERAL_6: StaticString = ascii("again");
+    static LITERAL_7: StaticString = ascii("fn");
+    static LITERAL_8: StaticString = ascii("b");
+    static LITERAL_9: StaticString = ascii("10");
+    static LITERAL_10: StaticString = ascii("2");
+    static LITERAL_11: StaticString = ascii("u");
+    static LITERAL_12: StaticString = ascii("__proto__");
+    static LITERAL_13: StaticString = ascii("01");
+    static LITERAL_14: StaticString = ascii("a");
+    static LITERAL_15: StaticString = utf16(&[97, 55357, 56832, 55296]);
+    static LITERAL_16: StaticString = ascii("");
+    static LITERAL_17: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };
+    static LITERAL_18: StaticString = ascii("z");
+    static LITERAL_19: StaticString = ascii("constructor");
+    static LITERAL_20: StaticString = ascii("toString");
+    static LITERAL_21: StaticString = ascii("length");
+    static LITERAL_22: StaticString = ascii("kept");
+    static LITERAL_23: StaticString = ascii("default");
     let _b0: Any<A> = (static_read(&runtime, "Object.values"))?;
     let _b1: Any<A> = [(String::from_static(&LITERAL_4), f64_any(0x401c000000000000))].to_object().to_any();
     let _b3: Any<A> = A::static_function(|_self, _args| { Err(f64_any(0x401c000000000000)) }, 0, [runtime.clone()].to_array(), Some("()=>{throw 7;}")).to_any();
     let _b5: Any<A> = (Any::call(_b0.clone(), [[(String::from_static(&LITERAL_5), _b1.clone()), (String::from_static(&LITERAL_6), _b1.clone()), (String::from_static(&LITERAL_7), _b3.clone())].to_object().to_any()].to_array().to_any()))?;
     let _b7: Any<A> = [(String::from_static(&LITERAL_8), _b1.clone()), (String::from_static(&LITERAL_9), f64_any(0x4000000000000000)), (String::from_static(&LITERAL_10), f64_any(0x4008000000000000)), (String::from_static(&LITERAL_11), Nullish::Undefined.to_any()), (String::from_static(&LITERAL_12), _b1.clone()), (String::from_static(&LITERAL_13), f64_any(0x4014000000000000)), (String::from_static(&LITERAL_14), f64_any(0x4018000000000000))].to_object().to_any();
-    let _b12: Any<A> = [_b7.clone(), [f64_any(0x401c000000000000), _b1.clone()].to_array().to_any(), String::from_static(&LITERAL_15).to_any(), String::from_static(&LITERAL_16).to_any(), f64_any(0x3ff0000000000000), true.to_any(), BigInt::from_pooled_static(&LITERAL_17).to_any(), A::static_function(|_self, _args| { Ok(f64_any(0x0)) }, 0, [runtime.clone()].to_array(), Some("()=>0")).to_any(), Object::default().to_any(), (static_read(&runtime, "Object.values"))?].to_array().to_any();
+    let _b12: Any<A> = [_b7.clone(), [f64_any(0x401c000000000000), _b1.clone()].to_array().to_any(), String::from_static(&LITERAL_15).to_any(), String::from_static(&LITERAL_16).to_any(), f64_any(0x3ff0000000000000), true.to_any(), BigInt::from_static(&LITERAL_17).to_any(), A::static_function(|_self, _args| { Ok(f64_any(0x0)) }, 0, [runtime.clone()].to_array(), Some("()=>0")).to_any(), Object::default().to_any(), (static_read(&runtime, "Object.values"))?].to_array().to_any();
     let _b19: Any<A> = (static_read(&runtime, "Object.values"))?;
     let _b21: Any<A> = (static_read(&runtime, "Object.values"))?;
     let _b29: Any<A> = A::static_function(|_self, _args| { static_read(&A::frame(_self)[0], "Object.values") }, 0, [runtime.clone()].to_array(), Some("()=>Object.values")).to_any();

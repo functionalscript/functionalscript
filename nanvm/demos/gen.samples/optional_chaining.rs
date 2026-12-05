@@ -12,11 +12,10 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         Ok(Object::default().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("b").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("f").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("default");
+    static LITERAL_1: StaticString = ascii("a");
+    static LITERAL_2: StaticString = ascii("b");
+    static LITERAL_3: StaticString = ascii("f");
     Ok([(String::from_static(&LITERAL_0), {
         let _b3: Any<A> = [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), f64_any(0x3ff0000000000000))].to_object().to_any()), (String::from_static(&LITERAL_3), A::static_function(|_self, _args| {
             let _b128: Any<A> = _args.rest(0).to_any();

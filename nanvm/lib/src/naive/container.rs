@@ -4,7 +4,7 @@ use std::rc::Rc;
 use crate::{
     naive::Naive,
     sign::Sign,
-    vm::{Any, IComplex, IContainer, PooledBigInt, StaticArray},
+    vm::{Any, IComplex, IContainer, StaticArray, StaticBigInt},
 };
 
 /// Runtime indexing lends a reference to a VM value. Materialize the immediate
@@ -26,9 +26,10 @@ enum Items<I: 'static> {
         items: &'static [I],
         address: usize,
     },
-    PooledBigInt {
+    /// A literal of the program: its descriptor's items, and its address.
+    Literal {
         items: &'static [I],
-        descriptor: &'static PooledBigInt,
+        address: usize,
     },
     Projected {
         source: &'static dyn Project<I>,
@@ -64,12 +65,12 @@ impl<H, I> Container<H, I> {
 }
 
 impl Container<Sign, u64> {
-    pub(super) fn pooled_bigint(descriptor: &'static PooledBigInt) -> Self {
+    pub(super) fn literal(descriptor: &'static StaticBigInt) -> Self {
         Self {
-            header: descriptor.value.sign,
-            items: Items::PooledBigInt {
-                items: descriptor.value.words,
-                descriptor,
+            header: descriptor.sign,
+            items: Items::Literal {
+                items: descriptor.words,
+                address: core::ptr::from_ref(descriptor) as usize,
             },
         }
     }
@@ -92,8 +93,7 @@ impl<H: Clone + PartialEq, I: Clone + Debug> IComplex<Naive> for Container<H, I>
     fn address(&self) -> usize {
         match &self.items {
             Items::Owned(items) => Rc::as_ptr(items).cast::<()>() as usize,
-            Items::Borrowed { address, .. } => *address,
-            Items::PooledBigInt { descriptor, .. } => core::ptr::from_ref(*descriptor) as usize,
+            Items::Borrowed { address, .. } | Items::Literal { address, .. } => *address,
             Items::Projected { source, .. } => core::ptr::from_ref(*source).cast::<()>() as usize,
         }
     }
@@ -119,16 +119,13 @@ impl<H: Clone + PartialEq, I: Clone + Debug> IContainer<Naive> for Container<H, 
     fn header(&self) -> &H {
         &self.header
     }
-    fn literal_pool(&self) -> Option<&'static u8> {
-        match self.items {
-            Items::PooledBigInt { descriptor, .. } => Some(descriptor.pool),
-            _ => None,
-        }
+    fn is_literal(&self) -> bool {
+        matches!(self.items, Items::Literal { .. })
     }
     fn items(&self) -> &[I] {
         match &self.items {
             Items::Owned(items) => items,
-            Items::Borrowed { items, .. } | Items::PooledBigInt { items, .. } => items,
+            Items::Borrowed { items, .. } | Items::Literal { items, .. } => items,
             Items::Projected { source, items } => items.get_or_init(|| source.project()),
         }
     }

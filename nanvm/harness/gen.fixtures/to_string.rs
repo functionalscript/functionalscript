@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Array, BigInt, IStaticFunction, Object, PooledBigInt, StaticBigInt, StaticString, String,
-    ToAny, ToArray, ToObject, ascii,
+    Any, Array, BigInt, IStaticFunction, Object, StaticBigInt, StaticString, String, ToAny,
+    ToArray, ToObject, ascii,
 };
 
 #[rustfmt::skip]
@@ -13,12 +13,11 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         Ok(Object::default().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("ab").in_pool(&LITERAL_POOL);
-    static LITERAL_3: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] }.in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("b").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("own").in_pool(&LITERAL_POOL);
-    Ok([(String::from_static(&LITERAL_0), [(Any::dot(f64_any(0x3ff8000000000000), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(true.to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(BigInt::from_pooled_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot([f64_any(0x3ff0000000000000), String::from_static(&LITERAL_4).to_any()].to_array().to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(Object::default().to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot([(String::from_static(&LITERAL_1), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_5).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>\"own\"")).to_any())].to_object().to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?].to_array().to_any())].to_object().to_any())
+    static LITERAL_0: StaticString = ascii("default");
+    static LITERAL_1: StaticString = ascii("toString");
+    static LITERAL_2: StaticString = ascii("ab");
+    static LITERAL_3: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000005] };
+    static LITERAL_4: StaticString = ascii("b");
+    static LITERAL_5: StaticString = ascii("own");
+    Ok([(String::from_static(&LITERAL_0), [(Any::dot(f64_any(0x3ff8000000000000), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(true.to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(BigInt::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot([f64_any(0x3ff0000000000000), String::from_static(&LITERAL_4).to_any()].to_array().to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(Object::default().to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot([(String::from_static(&LITERAL_1), A::static_function(|_self, _args| { Ok(String::from_static(&LITERAL_5).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>\"own\"")).to_any())].to_object().to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?].to_array().to_any())].to_object().to_any())
 }

@@ -11,19 +11,18 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("n").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("tag").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("value").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("i").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("array").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("b").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("return").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("object").in_pool(&LITERAL_POOL);
-    static LITERAL_10: StaticString = ascii("normal").in_pool(&LITERAL_POOL);
-    static LITERAL_11: StaticString = ascii("structEq").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("n");
+    static LITERAL_1: StaticString = ascii("tag");
+    static LITERAL_2: StaticString = ascii("value");
+    static LITERAL_3: StaticString = ascii("i");
+    static LITERAL_4: StaticString = ascii("a");
+    static LITERAL_5: StaticString = ascii("length");
+    static LITERAL_6: StaticString = ascii("array");
+    static LITERAL_7: StaticString = ascii("b");
+    static LITERAL_8: StaticString = ascii("return");
+    static LITERAL_9: StaticString = ascii("object");
+    static LITERAL_10: StaticString = ascii("normal");
+    static LITERAL_11: StaticString = ascii("structEq");
     let runtime: Result<Any<A>, Any<A>> = {
         let _b127: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| {
             let _b111: Any<A> = A::static_function(|_self, _args| {
@@ -139,9 +138,9 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         Ok([(String::from_static(&LITERAL_11), (Any::call(_b127.clone(), [A::static_function(|_self, _args| { if Any::<A>::to_boolean(&(strict_eq(_args.argument(0), _args.argument(1)))?) { strict_eq((Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?, (Any::call(A::frame(_self)[0].clone(), [_args.argument(1)].to_array().to_any()))?) } else { Any::logical_and((Any::call(A::frame(_self)[1].clone(), [_args.argument(0)].to_array().to_any()))?, || Any::call(A::frame(_self)[1].clone(), [_args.argument(1)].to_array().to_any())) } }, 2, [_b133.clone(), _b136.clone()].to_array(), Some("function is() { [native code] }")).to_any(), A::static_function(|_self, _args| Any::entries(_args.argument(0)), 1, Array::default(), Some("function entries() { [native code] }")).to_any()].to_array().to_any()))?)].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_12: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_13: StaticString = ascii("x").in_pool(&LITERAL_POOL);
-    static LITERAL_14: StaticString = ascii("2").in_pool(&LITERAL_POOL);
+    static LITERAL_12: StaticString = ascii("default");
+    static LITERAL_13: StaticString = ascii("x");
+    static LITERAL_14: StaticString = ascii("2");
     let _b0: Any<A> = A::static_function(|_self, _args| Any::call(A::frame(_self)[0].clone(), _args.to_any()), 2, [(Any::dot(runtime.clone(), String::from_static(&LITERAL_11).to_any()).end())?].to_array(), Some("(()=>{const structEq = (a, b) => {\n    let pending = { tag: 'value', a, b, n: undefined }\n    while (pending !== undefined) {\n        const frame = pending\n        pending = frame.n\n        if (frame.tag !== 'value') {\n            const i = frame.i\n            if (i === frame.a.length) { continue }\n            const next = i + 1 === frame.a.length ? pending : { ...frame, i: i + 1 }\n            if (frame.tag === 'array') {\n                pending = { tag: 'value', a: frame.a[Number(i)], b: frame.b[Number(i)], n: next }\n            } else {\n                const left = frame.a[Number(i)]\n                const right = frame.b[Number(i)]\n                if (left[0] !== right[0]) { return false }\n                pending = { tag: 'value', a: left[1], b: right[1], n: next }\n            }\n            continue\n        }\n        const x = frame.a\n        const y = frame.b\n        if (Object.is(x, y)) { continue }\n        if (x === null || typeof x !== 'object' || y === null || typeof y !== 'object') { return false }\n        if (x instanceof Array) {\n            if (!(y instanceof Array) || x.length !== y.length) { return false }\n            pending = { tag: 'array', a: x, b: y, i: 0, n: pending }\n        } else {\n            if (y instanceof Array) { return false }\n            const left = Object.entries(x)\n            const right = Object.entries(y)\n            if (left.length !== right.length) { return false }\n            pending = { tag: 'object', a: left, b: right, i: 0, n: pending }\n        }\n    }\n    return true\n};return structEq;})()")).to_any();
     let _b30: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok(A::frame(_self)[0].clone()) }, 0, [_args.argument(0), A::frame(_self)[0].clone()].to_array(), Some("()=>$0")).to_any()) }, 1, [runtime.clone()].to_array(), Some("($0)=>()=>$0")).to_any();
     Ok([(String::from_static(&LITERAL_12), [(Any::dot(_b0.clone(), String::from_static(&LITERAL_5).to_any()).end())?, (Any::call(_b0.clone(), [Nullish::Undefined.to_any(), Nullish::Undefined.to_any()].to_array().to_any()))?, (Any::call(_b0.clone(), [{

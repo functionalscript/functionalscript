@@ -181,10 +181,13 @@ export const scopeWith = ({ mark, scope }) => (root, text = undefined, runtime =
 /** A graph scope with its token kinds. @type {ReturnType<typeof scopeWith>} */
 export const scopeTagged = scopeWith(taggedPrinter)
 
-const plainScope = scopeWith(plainPrinter)
-
-/** A corpus scope over its supplied names, through the same prepared serializer. @type {(shared: readonly (readonly [Exp, string])[], runtime?: string | null) => (root: Exp) => Result<readonly string[], readonly unknown[]>} */
-export const statementsOf = (shared, runtime = null) => root => mapOk((/** @type {Scope} */ { statics, lines }) => [...statics, ...lines])(plainScope(root, undefined, runtime, false, shared))
+/**
+ * A corpus scope over its supplied names, through the same prepared
+ * serializer. Its literals are copies: a corpus scope is no program of its
+ * own and its values meet the runtime's, whose literals are statics.
+ * @type {(shared: readonly (readonly [Exp, string])[], runtime?: string | null) => (root: Exp) => Result<readonly string[], readonly unknown[]>} */
+export const statementsOf = (shared, runtime = null) => root => okThen(({ block, external, options }) =>
+    mapOk((/** @type {Scope} */ { lines }) => lines)(plainPrinter.scope(block, { ...options, copies: true }, external)))(converted(plainPrinter.mark, root, shared, undefined, runtime, undefined))
 
 /** A corpus-supplied name uses the target's ordinary prepared binding spelling. @type {(shared: readonly (readonly [Exp, string])[], name: string, runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>} */
 export const bindingLine = (shared, name, runtime = null) => root => okThen(({ block, external, options }) =>

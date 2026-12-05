@@ -8,19 +8,18 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("Boolean").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("Boolean");
     let runtime: Result<Any<A>, Any<A>> = {
         Ok([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| { <&Any<A> as core::ops::Not>::not(&(<&Any<A> as core::ops::Not>::not(&_args.argument(0)))?) }, 1, Array::default(), Some("($0)=>!!$0")).to_any())].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_1: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("Boolean must not coerce").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("toString").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
+    static LITERAL_1: StaticString = ascii("actual");
+    static LITERAL_2: StaticString = ascii("default");
+    static LITERAL_3: StaticString = ascii("Boolean must not coerce");
+    static LITERAL_4: StaticString = ascii("valueOf");
+    static LITERAL_5: StaticString = ascii("toString");
+    static LITERAL_6: StaticString = ascii("");
+    static LITERAL_7: StaticString = ascii("expected");
     Ok([(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), {
         let _b1: Any<A> = A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_3).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"Boolean must not coerce\";}")).to_any();
         let _b2: Any<A> = [(String::from_static(&LITERAL_4), _b1.clone()), (String::from_static(&LITERAL_5), _b1.clone())].to_object().to_any();

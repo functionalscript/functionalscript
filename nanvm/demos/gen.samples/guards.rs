@@ -6,11 +6,10 @@ use nanvm_lib::vm::{Any, Array, IStaticFunction, StaticString, String, ToAny, To
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("negative").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("positive").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("zero").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("default");
+    static LITERAL_1: StaticString = ascii("negative");
+    static LITERAL_2: StaticString = ascii("positive");
+    static LITERAL_3: StaticString = ascii("zero");
     Ok([(String::from_static(&LITERAL_0), A::static_function(|_self, _args| {
         let _b264: Any<A> = _args.rest(0).to_any();
         let _b1: Any<A> = (Any::dot(_b264.clone(), f64_any(0x0)).end())?;

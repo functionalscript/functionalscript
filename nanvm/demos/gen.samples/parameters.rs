@@ -12,10 +12,9 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         Ok(Object::default().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("slice").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("default").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("slice");
+    static LITERAL_1: StaticString = ascii("length");
+    static LITERAL_2: StaticString = ascii("default");
     let _b9: Any<A> = A::static_function(|_self, _args| {
         let _b514: Any<A> = _args.rest(1).to_any();
         Ok([_args.argument(0), {

@@ -9,9 +9,8 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("Math.max").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("static");
+    static LITERAL_1: StaticString = ascii("Math.max");
     let runtime: Result<Any<A>, Any<A>> = {
         Ok([(String::from_static(&LITERAL_0), {
             let _b2: Any<A> = {
@@ -24,12 +23,12 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_2: StaticString = ascii("max argument expression").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("must not convert").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
+    static LITERAL_2: StaticString = ascii("max argument expression");
+    static LITERAL_3: StaticString = ascii("actual");
+    static LITERAL_4: StaticString = ascii("default");
+    static LITERAL_5: StaticString = ascii("valueOf");
+    static LITERAL_6: StaticString = ascii("must not convert");
+    static LITERAL_7: StaticString = ascii("expected");
     let _b0: Any<A> = (static_read(&runtime, "Math.max"))?;
     let _b5: Any<A> = A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_2).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"max argument expression\";}")).to_any();
     Ok([(String::from_static(&LITERAL_3), [(String::from_static(&LITERAL_4), (Any::call(_b0.clone(), [[(String::from_static(&LITERAL_5), A::static_function(|_self, _args| { Err(String::from_static(&LITERAL_6).to_any()) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"must not convert\";}")).to_any())].to_object().to_any(), (Any::call(_b5.clone(), Array::default().to_any()))?].to_array().to_any()))?)].to_object().to_any()), (String::from_static(&LITERAL_7), Nullish::Undefined.to_any())].to_object().to_any())

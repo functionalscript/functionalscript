@@ -5,75 +5,14 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("suffix", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("endsWith").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("bc").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("notSuffix", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("endsWith").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("ab").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }), false.to_any());
-    check::<A>("at", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("endsWith").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("ab").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x4000000000000000)].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("undefinedEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("endsWith").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("c").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), Nullish::Undefined.to_any()].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("empty", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("endsWith").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("longer", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("bc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("endsWith").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }), false.to_any());
-    check::<A>("pastTheEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("endsWith").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("c").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x4022000000000000)].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("negative", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("endsWith").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0xbff0000000000000)].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("zero", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("endsWith").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x0)].to_array().to_any()))
-    }), false.to_any());
-    check_throws::<A>("bigintEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("endsWith").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        static LITERAL_3: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), BigInt::from_pooled_static(&LITERAL_3).to_any()].to_array().to_any()))
-    }));
+    check::<A>("suffix", scope(|| { Any::dot(string_any("abc"), string_any("endsWith")).end_call(&rt, || Ok([string_any("bc")].to_array().to_any())) }), true.to_any());
+    check::<A>("notSuffix", scope(|| { Any::dot(string_any("abc"), string_any("endsWith")).end_call(&rt, || Ok([string_any("ab")].to_array().to_any())) }), false.to_any());
+    check::<A>("at", scope(|| { Any::dot(string_any("abc"), string_any("endsWith")).end_call(&rt, || Ok([string_any("ab"), f64_any(0x4000000000000000)].to_array().to_any())) }), true.to_any());
+    check::<A>("undefinedEnd", scope(|| { Any::dot(string_any("abc"), string_any("endsWith")).end_call(&rt, || Ok([string_any("c"), Nullish::Undefined.to_any()].to_array().to_any())) }), true.to_any());
+    check::<A>("empty", scope(|| { Any::dot(string_any("abc"), string_any("endsWith")).end_call(&rt, || Ok([string_any("")].to_array().to_any())) }), true.to_any());
+    check::<A>("longer", scope(|| { Any::dot(string_any("bc"), string_any("endsWith")).end_call(&rt, || Ok([string_any("abc")].to_array().to_any())) }), false.to_any());
+    check::<A>("pastTheEnd", scope(|| { Any::dot(string_any("abc"), string_any("endsWith")).end_call(&rt, || Ok([string_any("c"), f64_any(0x4022000000000000)].to_array().to_any())) }), true.to_any());
+    check::<A>("negative", scope(|| { Any::dot(string_any("abc"), string_any("endsWith")).end_call(&rt, || Ok([string_any(""), f64_any(0xbff0000000000000)].to_array().to_any())) }), true.to_any());
+    check::<A>("zero", scope(|| { Any::dot(string_any("abc"), string_any("endsWith")).end_call(&rt, || Ok([string_any("a"), f64_any(0x0)].to_array().to_any())) }), false.to_any());
+    check_throws::<A>("bigintEnd", scope(|| { Any::dot(string_any("abc"), string_any("endsWith")).end_call(&rt, || Ok([string_any("a"), bigint_any(1)].to_array().to_any())) }));
 }

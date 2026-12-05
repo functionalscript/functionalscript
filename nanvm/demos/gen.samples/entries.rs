@@ -8,13 +8,12 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("n").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("newline").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("t").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("tab").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("x").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("n");
+    static LITERAL_1: StaticString = ascii("newline");
+    static LITERAL_2: StaticString = ascii("t");
+    static LITERAL_3: StaticString = ascii("tab");
+    static LITERAL_4: StaticString = ascii("default");
+    static LITERAL_5: StaticString = ascii("x");
     let _b0: Any<A> = A::static_function(|_self, _args| Any::entry(_args.argument(0), _args.argument(1)), 2, Array::default(), Some("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}")).to_any();
     let _b1: Any<A> = [(String::from_static(&LITERAL_0), String::from_static(&LITERAL_1).to_any()), (String::from_static(&LITERAL_2), String::from_static(&LITERAL_3).to_any())].to_object().to_any();
     Ok([(String::from_static(&LITERAL_4), A::static_function(|_self, _args| {

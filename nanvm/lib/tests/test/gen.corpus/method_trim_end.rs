@@ -5,40 +5,10 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("padded", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[32, 9, 10, 65279, 97, 32, 98, 12288, 13, 10]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("trimEnd").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any(" \t\n﻿a b"));
-    check::<A>("inner", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("a  b").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("trimEnd").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("a  b"));
-    check::<A>("blank", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii(" \t ").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("trimEnd").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any(""));
-    check::<A>("empty", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("trimEnd").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any(""));
-    check::<A>("nextLineIsNotSpace", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = utf16(&[133, 97, 133]).in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("trimEnd").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), string_any("a"));
-    check::<A>("argumentIgnored", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii(" a ").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("trimEnd").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
-    }), string_any(" a"));
+    check::<A>("padded", scope(|| { Any::dot(string_any(" \t\n﻿a b　\r\n"), string_any("trimEnd")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(" \t\n﻿a b"));
+    check::<A>("inner", scope(|| { Any::dot(string_any("a  b"), string_any("trimEnd")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a  b"));
+    check::<A>("blank", scope(|| { Any::dot(string_any(" \t "), string_any("trimEnd")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
+    check::<A>("empty", scope(|| { Any::dot(string_any(""), string_any("trimEnd")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
+    check::<A>("nextLineIsNotSpace", scope(|| { Any::dot(string_any("a"), string_any("trimEnd")).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a"));
+    check::<A>("argumentIgnored", scope(|| { Any::dot(string_any(" a "), string_any("trimEnd")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any(" a"));
 }

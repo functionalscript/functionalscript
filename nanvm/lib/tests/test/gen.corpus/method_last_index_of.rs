@@ -5,160 +5,30 @@ use crate::harness::*;
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("last", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any()))
-    }), f64_any(0x4000000000000000));
-    check::<A>("notFound", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4010000000000000)].to_array().to_any()))
-    }), f64_any(0xbff0000000000000));
-    check::<A>("nan", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x7ff8000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x7ff8000000000000)].to_array().to_any()))
-    }), f64_any(0xbff0000000000000));
-    check::<A>("negativeZero", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x0), f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x8000000000000000)].to_array().to_any()))
-    }), f64_any(0x0));
-    check::<A>("noArgument", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        Any::dot([Nullish::Undefined.to_any(), f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
-    }), f64_any(0x0));
-    check::<A>("empty", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any()))
-    }), f64_any(0xbff0000000000000));
-    check::<A>("passedUndefined", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), Nullish::Undefined.to_any()].to_array().to_any()))
-    }), f64_any(0x0));
-    check::<A>("from", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x3ff0000000000000)].to_array().to_any()))
-    }), f64_any(0x0));
-    check::<A>("fromTheEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0xc000000000000000)].to_array().to_any()))
-    }), f64_any(0x0));
-    check::<A>("fromBeforeTheStart", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0xc010000000000000)].to_array().to_any()))
-    }), f64_any(0xbff0000000000000));
-    check::<A>("fromPastTheEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x4022000000000000)].to_array().to_any()))
-    }), f64_any(0x4000000000000000));
-    check::<A>("fromNegativeInfinity", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0xfff0000000000000)].to_array().to_any()))
-    }), f64_any(0xbff0000000000000));
-    check::<A>("fromInfinity", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x7ff0000000000000)].to_array().to_any()))
-    }), f64_any(0x0));
-    check::<A>("emptyBigintFrom", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), BigInt::from_pooled_static(&LITERAL_1).to_any()].to_array().to_any()))
-    }), f64_any(0xbff0000000000000));
-    check::<A>("emptyOwnValueOfFrom", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("valueOf").in_pool(&LITERAL_POOL);
-        static LITERAL_2: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        static LITERAL_3: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), [(String::from_static(&LITERAL_1), A::static_function(|_self, _args| { BigInt::from_pooled_static(&LITERAL_2).to_any() / BigInt::from_pooled_static(&LITERAL_3).to_any() }, 0, [rt.clone()].to_array(), Some("()=>1n/0n")).to_any())].to_object().to_any()].to_array().to_any()))
-    }), f64_any(0xbff0000000000000));
-    check_throws::<A>("bigintFrom", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-        Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), BigInt::from_pooled_static(&LITERAL_1).to_any()].to_array().to_any()))
-    }));
-    check::<A>("stringLast", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abcabc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("bc").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }), f64_any(0x4010000000000000));
-    check::<A>("stringFrom", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abcabc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("bc").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x4008000000000000)].to_array().to_any()))
-    }), f64_any(0x3ff0000000000000));
-    check::<A>("stringUndefinedIsTheEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("aa").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), Nullish::Undefined.to_any()].to_array().to_any()))
-    }), f64_any(0x3ff0000000000000));
-    check::<A>("stringNanIsTheEnd", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("aa").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x7ff8000000000000)].to_array().to_any()))
-    }), f64_any(0x3ff0000000000000));
-    check::<A>("stringZero", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("aa").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x0)].to_array().to_any()))
-    }), f64_any(0x0));
-    check::<A>("stringNegative", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("aa").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0xbff0000000000000)].to_array().to_any()))
-    }), f64_any(0x0));
-    check::<A>("stringEmpty", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }), f64_any(0x4008000000000000));
-    check::<A>("stringNotFound", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("z").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }), f64_any(0xbff0000000000000));
-    check::<A>("stringLonger", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("ab").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any()))
-    }), f64_any(0xbff0000000000000));
-    check_throws::<A>("stringBigintFrom", scope(|| {
-        static LITERAL_POOL: u8 = 0;
-        static LITERAL_0: StaticString = ascii("abc").in_pool(&LITERAL_POOL);
-        static LITERAL_1: StaticString = ascii("lastIndexOf").in_pool(&LITERAL_POOL);
-        static LITERAL_2: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-        static LITERAL_3: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), BigInt::from_pooled_static(&LITERAL_3).to_any()].to_array().to_any()))
-    }));
+    check::<A>("last", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("lastIndexOf")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), f64_any(0x4000000000000000));
+    check::<A>("notFound", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), string_any("lastIndexOf")).end_call(&rt, || Ok([f64_any(0x4010000000000000)].to_array().to_any())) }), f64_any(0xbff0000000000000));
+    check::<A>("nan", scope(|| { Any::dot([f64_any(0x7ff8000000000000)].to_array().to_any(), string_any("lastIndexOf")).end_call(&rt, || Ok([f64_any(0x7ff8000000000000)].to_array().to_any())) }), f64_any(0xbff0000000000000));
+    check::<A>("negativeZero", scope(|| { Any::dot([f64_any(0x0), f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("lastIndexOf")).end_call(&rt, || Ok([f64_any(0x8000000000000000)].to_array().to_any())) }), f64_any(0x0));
+    check::<A>("noArgument", scope(|| { Any::dot([Nullish::Undefined.to_any(), f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("lastIndexOf")).end_call(&rt, || Ok(Array::default().to_any())) }), f64_any(0x0));
+    check::<A>("empty", scope(|| { Any::dot(Array::default().to_any(), string_any("lastIndexOf")).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any())) }), f64_any(0xbff0000000000000));
+    check::<A>("passedUndefined", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("lastIndexOf")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), Nullish::Undefined.to_any()].to_array().to_any())) }), f64_any(0x0));
+    check::<A>("from", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("lastIndexOf")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x3ff0000000000000)].to_array().to_any())) }), f64_any(0x0));
+    check::<A>("fromTheEnd", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("lastIndexOf")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0xc000000000000000)].to_array().to_any())) }), f64_any(0x0));
+    check::<A>("fromBeforeTheStart", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("lastIndexOf")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0xc010000000000000)].to_array().to_any())) }), f64_any(0xbff0000000000000));
+    check::<A>("fromPastTheEnd", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("lastIndexOf")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x4022000000000000)].to_array().to_any())) }), f64_any(0x4000000000000000));
+    check::<A>("fromNegativeInfinity", scope(|| { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("lastIndexOf")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0xfff0000000000000)].to_array().to_any())) }), f64_any(0xbff0000000000000));
+    check::<A>("fromInfinity", scope(|| { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("lastIndexOf")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x7ff0000000000000)].to_array().to_any())) }), f64_any(0x0));
+    check::<A>("emptyBigintFrom", scope(|| { Any::dot(Array::default().to_any(), string_any("lastIndexOf")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), bigint_any(1)].to_array().to_any())) }), f64_any(0xbff0000000000000));
+    check::<A>("emptyOwnValueOfFrom", scope(|| { Any::dot(Array::default().to_any(), string_any("lastIndexOf")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), [(string_key("valueOf"), A::static_function(|_self, _args| { bigint_any(1) / bigint_any(0) }, 0, [rt.clone()].to_array(), Some("()=>1n/0n")).to_any())].to_object().to_any()].to_array().to_any())) }), f64_any(0xbff0000000000000));
+    check_throws::<A>("bigintFrom", scope(|| { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("lastIndexOf")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), bigint_any(1)].to_array().to_any())) }));
+    check::<A>("stringLast", scope(|| { Any::dot(string_any("abcabc"), string_any("lastIndexOf")).end_call(&rt, || Ok([string_any("bc")].to_array().to_any())) }), f64_any(0x4010000000000000));
+    check::<A>("stringFrom", scope(|| { Any::dot(string_any("abcabc"), string_any("lastIndexOf")).end_call(&rt, || Ok([string_any("bc"), f64_any(0x4008000000000000)].to_array().to_any())) }), f64_any(0x3ff0000000000000));
+    check::<A>("stringUndefinedIsTheEnd", scope(|| { Any::dot(string_any("aa"), string_any("lastIndexOf")).end_call(&rt, || Ok([string_any("a"), Nullish::Undefined.to_any()].to_array().to_any())) }), f64_any(0x3ff0000000000000));
+    check::<A>("stringNanIsTheEnd", scope(|| { Any::dot(string_any("aa"), string_any("lastIndexOf")).end_call(&rt, || Ok([string_any("a"), f64_any(0x7ff8000000000000)].to_array().to_any())) }), f64_any(0x3ff0000000000000));
+    check::<A>("stringZero", scope(|| { Any::dot(string_any("aa"), string_any("lastIndexOf")).end_call(&rt, || Ok([string_any("a"), f64_any(0x0)].to_array().to_any())) }), f64_any(0x0));
+    check::<A>("stringNegative", scope(|| { Any::dot(string_any("aa"), string_any("lastIndexOf")).end_call(&rt, || Ok([string_any("a"), f64_any(0xbff0000000000000)].to_array().to_any())) }), f64_any(0x0));
+    check::<A>("stringEmpty", scope(|| { Any::dot(string_any("abc"), string_any("lastIndexOf")).end_call(&rt, || Ok([string_any("")].to_array().to_any())) }), f64_any(0x4008000000000000));
+    check::<A>("stringNotFound", scope(|| { Any::dot(string_any("abc"), string_any("lastIndexOf")).end_call(&rt, || Ok([string_any("z")].to_array().to_any())) }), f64_any(0xbff0000000000000));
+    check::<A>("stringLonger", scope(|| { Any::dot(string_any("ab"), string_any("lastIndexOf")).end_call(&rt, || Ok([string_any("abc")].to_array().to_any())) }), f64_any(0xbff0000000000000));
+    check_throws::<A>("stringBigintFrom", scope(|| { Any::dot(string_any("abc"), string_any("lastIndexOf")).end_call(&rt, || Ok([string_any("a"), bigint_any(0)].to_array().to_any())) }));
 }

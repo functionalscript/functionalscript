@@ -12,15 +12,14 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         Ok(Object::default().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = utf16(&[97, 55357, 56832]).in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("length").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("at").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("a").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = utf16(&[55357, 56832]).in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("actual");
+    static LITERAL_1: StaticString = ascii("default");
+    static LITERAL_2: StaticString = utf16(&[97, 55357, 56832]);
+    static LITERAL_3: StaticString = ascii("length");
+    static LITERAL_4: StaticString = ascii("at");
+    static LITERAL_5: StaticString = ascii("expected");
+    static LITERAL_6: StaticString = ascii("a");
+    static LITERAL_7: StaticString = utf16(&[55357, 56832]);
     let _b4: Any<A> = A::static_function(|_self, _args| {
         let _b229: Any<A> = _args.rest(0).to_any();
         Ok(_b229.clone())

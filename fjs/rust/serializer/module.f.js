@@ -298,10 +298,8 @@ const literalId = (s, v) => mapGet(/** @type {Literals} */ (s.literals), v)
  *
  * @type {(s: _Context, v: string | bigint) => Printed<string>}
  */
-const loadLiteral = (s, v) => {
-    const load = typeof v === 'string' ? [vm('String'), '::from_static'] : [vm('BigInt'), '::from_pooled_static']
-    return cat([...load, `(&LITERAL_${literalId(s, v)})`])
-}
+const loadLiteral = (s, v) =>
+    cat([vm(typeof v === 'string' ? 'String' : 'BigInt'), '::from_static', `(&LITERAL_${literalId(s, v)})`])
 
 /**
  * A string as an object key: its descriptor where a scope declares its
@@ -440,7 +438,7 @@ const staticItem = (s, v) => {
     }
     if (typeof v === 'boolean') { return cat([item, `::Boolean(${s.tokens.literal(`${v}`)})`]) }
     if (typeof v === 'number') { return cat([item, `::Number(f64::from_bits(${s.tokens.number(f64Bits(v))}))`]) }
-    return cat([item, `::${typeof v === 'string' ? 'String' : 'PooledBigInt'}(&LITERAL_${literalId(s, v)})`])
+    return cat([item, `::${typeof v === 'string' ? 'String' : 'BigInt'}(&LITERAL_${literalId(s, v)})`])
 }
 
 /** @type {(s: _Context, st: Statement) => _Descriptor | undefined} */
@@ -1331,26 +1329,27 @@ const moduleOwnership = root => {
 
 /** A prepared body and the imports used by its spelling. @type {(tokens: _Tokens) => Printer['scope']} */
 const renderScope = tokens => (b, options, external = [], native = false) => {
+    const copies = options.copies === true
+    if (copies && native) { return error(['no native scope of literal copies: its descriptors name their literals', b]) }
     const task = blockTask({ ...options, tokens, native, moduleInit: native, bindings: external.map(e => [e.binding, [e.text, e.uses ?? []]]) }, b, true)
     const ids = namesOf(task)
     const known = size(options.known ?? empty)
-    const declarations = mapEntries(ids.literals).filter(([, id]) => id >= known).map(([value, id]) => {
+    // A nonzero-sized static has its own address, which is the literal's
+    // identity: two literals of a program are one value exactly when they
+    // are one static.
+    const declarations = copies ? [] : mapEntries(ids.literals).filter(([, id]) => id >= known).map(([value, id]) => {
         const prefix = `${tokens.keyword('static')} LITERAL_${id}: `
-        const pooled = /** @type {const} */ ('.in_pool(&LITERAL_POOL);')
         if (typeof value === 'string') {
             const [tag, text] = asciiLiteral(value)
             const units = tag === 'ok' ? [vm('ascii'), `(${tokens.string(text)})`] : [vm('utf16'), `(${slice(tokens, utf16Units(value))})`]
-            return cat([prefix, vm('StaticString'), ' = ', ...units, pooled])
+            return cat([prefix, vm('StaticString'), ' = ', ...units, ';'])
         }
-        return cat([prefix, vm('PooledBigInt'), ' = ', vm('StaticBigInt'), ` { sign: nanvm_lib::sign::Sign::${value < 0n ? 'Negative' : 'Positive'}, words: ${slice(tokens, u64WordItems(value))} }`, pooled])
+        return cat([prefix, vm('StaticBigInt'), ' = ', vm('StaticBigInt'), ` { sign: nanvm_lib::sign::Sign::${value < 0n ? 'Negative' : 'Positive'}, words: ${slice(tokens, u64WordItems(value))} };`])
     })
-    // A nonzero-sized static has its own address, even in another copy of this module.
-    // The scope that declares the first literal of a function declares its pool.
-    const pool = known !== 0 || declarations.length === 0 ? [] : [`${tokens.keyword('static')} LITERAL_POOL: u8 = ${tokens.number('0')};`]
     const rendered = /** @type {Result<Printed<readonly string[]>, readonly unknown[]>} */ (
-        spellingWalk({ ...task, context: { ...task.context, names: ids, literals: ids.literals, ownership: native ? moduleOwnership(task) : undefined } }))
+        spellingWalk({ ...task, context: { ...task.context, names: ids, literals: copies ? undefined : ids.literals, ownership: native ? moduleOwnership(task) : undefined } }))
     return mapOk((/** @type {Printed<readonly string[]>} */ [parts, uses]) => ({
-        statics: [...pool, ...declarations.map(([text]) => text)],
+        statics: declarations.map(([text]) => text),
         lines: parts.flatMap(p => p.split('\n')),
         uses: names([...uses, ...declarations.flatMap(([, imports]) => imports)]),
         literals: ids.literals,

@@ -8,9 +8,8 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("Object.is").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("static");
+    static LITERAL_1: StaticString = ascii("Object.is");
     let runtime: Result<Any<A>, Any<A>> = {
         let _b8: Any<A> = A::static_function(|_self, _args| { Any::logical_and((strict_eq(_args.argument(0), f64_any(0x0)))?, || Any::lt((f64_any(0x3ff0000000000000) / _args.argument(0))?, f64_any(0x0))) }, 1, Array::default(), Some("($0)=>$0===0&&1/$0<0")).to_any();
         let _b11: Any<A> = A::static_function(|_self, _args| { strict_ne(_args.argument(0), _args.argument(0)) }, 1, Array::default(), Some("function isNaN() { [native code] }")).to_any();
@@ -25,8 +24,8 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_2: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("").in_pool(&LITERAL_POOL);
+    static LITERAL_2: StaticString = ascii("default");
+    static LITERAL_3: StaticString = ascii("");
     let _b1: Any<A> = A::static_function(|_self, _args| { static_read(&A::frame(_self)[0], "Object.is") }, 0, [runtime.clone()].to_array(), Some("()=>Object.is")).to_any();
     let _b9: Any<A> = (static_read(&runtime, "Object.is"))?;
     let _b12: Any<A> = (static_read(&runtime, "Object.is"))?;

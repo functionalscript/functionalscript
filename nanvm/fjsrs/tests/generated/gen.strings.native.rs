@@ -2,24 +2,23 @@
 
 use nanvm_lib::vm::unstable::{f64_any, static_read_keys, strict_eq, strict_ne};
 use nanvm_lib::vm::{
-    Any, Array, BigInt, Function, IVm, Object, PooledBigInt, StaticAny, StaticArray, StaticBigInt,
+    Any, Array, BigInt, Function, IVm, Object, StaticAny, StaticArray, StaticBigInt,
     StaticFunction, StaticObject, StaticString, String, ToAny, ToArray, ToObject, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: StaticString = ascii("($0)=>$0===0&&1/$0<0").in_pool(&LITERAL_POOL);
-    static LITERAL_1: StaticString = ascii("function isNaN() { [native code] }").in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("Boolean").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("($0)=>!!$0").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("static").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("Object.is").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("function is() { [native code] }").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("($2)=>$0($1,$2)").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticString = ascii("($0)=>$0===0&&1/$0<0");
+    static LITERAL_1: StaticString = ascii("function isNaN() { [native code] }");
+    static LITERAL_2: StaticString = ascii("Boolean");
+    static LITERAL_3: StaticString = ascii("($0)=>!!$0");
+    static LITERAL_4: StaticString = ascii("static");
+    static LITERAL_5: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
+    static LITERAL_6: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
+    static LITERAL_7: StaticString = ascii("Object.is");
+    static LITERAL_8: StaticString = ascii("function is() { [native code] }");
+    static LITERAL_9: StaticString = ascii("($2)=>$0($1,$2)");
     let runtime: Result<Any<A>, Any<A>> = {
         static FUNCTION_12: StaticFunction<A> = StaticFunction { code: |_self, _args| { Any::logical_and((strict_eq(_args.argument(0), f64_any(0x0)))?, || Any::lt((f64_any(0x3ff0000000000000) / _args.argument(0))?, f64_any(0x0))) }, length: 1, text: Some(&LITERAL_0) };
         let _b12: Any<A> = Function::from_static(&FUNCTION_12).to_any();
@@ -37,76 +36,76 @@ pub fn module(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         })].to_object().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_10: StaticString = ascii("($0)=>$0").in_pool(&LITERAL_POOL);
-    static LITERAL_11: StaticString = ascii("f").in_pool(&LITERAL_POOL);
-    static LITERAL_12: StaticString = ascii("alias").in_pool(&LITERAL_POOL);
-    static LITERAL_13: StaticString = ascii("()=>$0").in_pool(&LITERAL_POOL);
-    static LITERAL_14: StaticString = ascii("()=>\"very long string\"+\"very long string\"").in_pool(&LITERAL_POOL);
-    static LITERAL_15: StaticString = ascii("very long string").in_pool(&LITERAL_POOL);
-    static LITERAL_16: StaticString = ascii("(function $0(){return $0;})").in_pool(&LITERAL_POOL);
-    static LITERAL_17: StaticString = ascii("name").in_pool(&LITERAL_POOL);
-    static LITERAL_18: StaticString = ascii("count").in_pool(&LITERAL_POOL);
-    static LITERAL_19: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000002, 0x0000000000000001] }.in_pool(&LITERAL_POOL);
-    static LITERAL_20: StaticString = ascii("callTable").in_pool(&LITERAL_POOL);
-    static LITERAL_21: StaticString = ascii("()=>$0.f(7)").in_pool(&LITERAL_POOL);
-    static LITERAL_22: StaticString = ascii("capturedId").in_pool(&LITERAL_POOL);
-    static LITERAL_23: StaticString = ascii("capturedWrapper").in_pool(&LITERAL_POOL);
-    static LITERAL_24: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_25: StaticString = ascii("()=>$0()").in_pool(&LITERAL_POOL);
-    static LITERAL_26: StaticString = ascii("defaultKey").in_pool(&LITERAL_POOL);
-    static LITERAL_27: StaticString = ascii("()=>{return {\"default\":\"default\"}.default;}").in_pool(&LITERAL_POOL);
-    static LITERAL_28: StaticString = ascii("emptyObject").in_pool(&LITERAL_POOL);
-    static LITERAL_29: StaticString = ascii("()=>{return {};}").in_pool(&LITERAL_POOL);
-    static LITERAL_30: StaticString = ascii("first").in_pool(&LITERAL_POOL);
-    static LITERAL_31: StaticString = ascii("fresh").in_pool(&LITERAL_POOL);
-    static LITERAL_32: StaticString = ascii("()=>[]").in_pool(&LITERAL_POOL);
-    static LITERAL_33: StaticString = ascii("freshGrid").in_pool(&LITERAL_POOL);
-    static LITERAL_34: StaticString = ascii("()=>{return {\"rows\":[[1],[1]],\"options\":{\"enabled\":true}};}").in_pool(&LITERAL_POOL);
-    static LITERAL_35: StaticString = ascii("rows").in_pool(&LITERAL_POOL);
-    static LITERAL_36: StaticString = ascii("options").in_pool(&LITERAL_POOL);
-    static LITERAL_37: StaticString = ascii("enabled").in_pool(&LITERAL_POOL);
-    static LITERAL_38: StaticString = ascii("freshHandlers").in_pool(&LITERAL_POOL);
-    static LITERAL_39: StaticString = ascii("()=>[()=>1,()=>1]").in_pool(&LITERAL_POOL);
-    static LITERAL_40: StaticString = ascii("()=>1").in_pool(&LITERAL_POOL);
-    static LITERAL_41: StaticString = ascii("freshItems").in_pool(&LITERAL_POOL);
-    static LITERAL_42: StaticString = ascii("()=>[$0]").in_pool(&LITERAL_POOL);
-    static LITERAL_43: StaticString = ascii("freshNestedItems").in_pool(&LITERAL_POOL);
-    static LITERAL_44: StaticString = ascii("freshTable").in_pool(&LITERAL_POOL);
-    static LITERAL_45: StaticString = ascii("()=>{return {\"f\":$0};}").in_pool(&LITERAL_POOL);
-    static LITERAL_46: StaticString = ascii("freshTables").in_pool(&LITERAL_POOL);
-    static LITERAL_47: StaticString = ascii("()=>{return {\"table\":$0};}").in_pool(&LITERAL_POOL);
-    static LITERAL_48: StaticString = ascii("table").in_pool(&LITERAL_POOL);
-    static LITERAL_49: StaticString = ascii("functionTable").in_pool(&LITERAL_POOL);
-    static LITERAL_50: StaticString = ascii("grid").in_pool(&LITERAL_POOL);
-    static LITERAL_51: StaticString = ascii("handlers").in_pool(&LITERAL_POOL);
-    static LITERAL_52: StaticString = ascii("list").in_pool(&LITERAL_POOL);
-    static LITERAL_53: StaticString = ascii("read").in_pool(&LITERAL_POOL);
-    static LITERAL_54: StaticString = ascii("id").in_pool(&LITERAL_POOL);
-    static LITERAL_55: StaticString = ascii("idAlias").in_pool(&LITERAL_POOL);
-    static LITERAL_56: StaticString = ascii("integers").in_pool(&LITERAL_POOL);
-    static LITERAL_57: StaticString = ascii("()=>[0n,-1n,18446744073709551618n,18446744073709551618n]").in_pool(&LITERAL_POOL);
-    static LITERAL_58: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-    static LITERAL_59: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-    static LITERAL_60: StaticString = ascii("itemRecord").in_pool(&LITERAL_POOL);
-    static LITERAL_61: StaticString = ascii("items").in_pool(&LITERAL_POOL);
-    static LITERAL_62: StaticString = ascii("left").in_pool(&LITERAL_POOL);
-    static LITERAL_63: StaticString = ascii("make").in_pool(&LITERAL_POOL);
-    static LITERAL_64: StaticString = ascii("()=>($0)=>$0").in_pool(&LITERAL_POOL);
-    static LITERAL_65: StaticString = ascii("makeBoolean").in_pool(&LITERAL_POOL);
-    static LITERAL_66: StaticString = ascii("()=>($0)=>Boolean($0)").in_pool(&LITERAL_POOL);
-    static LITERAL_67: StaticString = ascii("($0)=>Boolean($0)").in_pool(&LITERAL_POOL);
-    static LITERAL_68: StaticString = ascii("mixed").in_pool(&LITERAL_POOL);
-    static LITERAL_69: StaticString = ascii("nestedItems").in_pool(&LITERAL_POOL);
-    static LITERAL_70: StaticString = ascii("readItems").in_pool(&LITERAL_POOL);
-    static LITERAL_71: StaticString = ascii("readSelf").in_pool(&LITERAL_POOL);
-    static LITERAL_72: StaticString = ascii("readTable").in_pool(&LITERAL_POOL);
-    static LITERAL_73: StaticString = ascii("record").in_pool(&LITERAL_POOL);
-    static LITERAL_74: StaticString = ascii("recordAlias").in_pool(&LITERAL_POOL);
-    static LITERAL_75: StaticString = ascii("right").in_pool(&LITERAL_POOL);
-    static LITERAL_76: StaticString = ascii("same").in_pool(&LITERAL_POOL);
-    static LITERAL_77: StaticString = ascii("()=>{const $0=Object.is;return $0(\"very long string\",\"very long string\");}").in_pool(&LITERAL_POOL);
-    static LITERAL_78: StaticString = ascii("second").in_pool(&LITERAL_POOL);
-    static LITERAL_79: StaticString = ascii("tables").in_pool(&LITERAL_POOL);
+    static LITERAL_10: StaticString = ascii("($0)=>$0");
+    static LITERAL_11: StaticString = ascii("f");
+    static LITERAL_12: StaticString = ascii("alias");
+    static LITERAL_13: StaticString = ascii("()=>$0");
+    static LITERAL_14: StaticString = ascii("()=>\"very long string\"+\"very long string\"");
+    static LITERAL_15: StaticString = ascii("very long string");
+    static LITERAL_16: StaticString = ascii("(function $0(){return $0;})");
+    static LITERAL_17: StaticString = ascii("name");
+    static LITERAL_18: StaticString = ascii("count");
+    static LITERAL_19: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000002, 0x0000000000000001] };
+    static LITERAL_20: StaticString = ascii("callTable");
+    static LITERAL_21: StaticString = ascii("()=>$0.f(7)");
+    static LITERAL_22: StaticString = ascii("capturedId");
+    static LITERAL_23: StaticString = ascii("capturedWrapper");
+    static LITERAL_24: StaticString = ascii("default");
+    static LITERAL_25: StaticString = ascii("()=>$0()");
+    static LITERAL_26: StaticString = ascii("defaultKey");
+    static LITERAL_27: StaticString = ascii("()=>{return {\"default\":\"default\"}.default;}");
+    static LITERAL_28: StaticString = ascii("emptyObject");
+    static LITERAL_29: StaticString = ascii("()=>{return {};}");
+    static LITERAL_30: StaticString = ascii("first");
+    static LITERAL_31: StaticString = ascii("fresh");
+    static LITERAL_32: StaticString = ascii("()=>[]");
+    static LITERAL_33: StaticString = ascii("freshGrid");
+    static LITERAL_34: StaticString = ascii("()=>{return {\"rows\":[[1],[1]],\"options\":{\"enabled\":true}};}");
+    static LITERAL_35: StaticString = ascii("rows");
+    static LITERAL_36: StaticString = ascii("options");
+    static LITERAL_37: StaticString = ascii("enabled");
+    static LITERAL_38: StaticString = ascii("freshHandlers");
+    static LITERAL_39: StaticString = ascii("()=>[()=>1,()=>1]");
+    static LITERAL_40: StaticString = ascii("()=>1");
+    static LITERAL_41: StaticString = ascii("freshItems");
+    static LITERAL_42: StaticString = ascii("()=>[$0]");
+    static LITERAL_43: StaticString = ascii("freshNestedItems");
+    static LITERAL_44: StaticString = ascii("freshTable");
+    static LITERAL_45: StaticString = ascii("()=>{return {\"f\":$0};}");
+    static LITERAL_46: StaticString = ascii("freshTables");
+    static LITERAL_47: StaticString = ascii("()=>{return {\"table\":$0};}");
+    static LITERAL_48: StaticString = ascii("table");
+    static LITERAL_49: StaticString = ascii("functionTable");
+    static LITERAL_50: StaticString = ascii("grid");
+    static LITERAL_51: StaticString = ascii("handlers");
+    static LITERAL_52: StaticString = ascii("list");
+    static LITERAL_53: StaticString = ascii("read");
+    static LITERAL_54: StaticString = ascii("id");
+    static LITERAL_55: StaticString = ascii("idAlias");
+    static LITERAL_56: StaticString = ascii("integers");
+    static LITERAL_57: StaticString = ascii("()=>[0n,-1n,18446744073709551618n,18446744073709551618n]");
+    static LITERAL_58: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] };
+    static LITERAL_59: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Negative, words: &[0x0000000000000001] };
+    static LITERAL_60: StaticString = ascii("itemRecord");
+    static LITERAL_61: StaticString = ascii("items");
+    static LITERAL_62: StaticString = ascii("left");
+    static LITERAL_63: StaticString = ascii("make");
+    static LITERAL_64: StaticString = ascii("()=>($0)=>$0");
+    static LITERAL_65: StaticString = ascii("makeBoolean");
+    static LITERAL_66: StaticString = ascii("()=>($0)=>Boolean($0)");
+    static LITERAL_67: StaticString = ascii("($0)=>Boolean($0)");
+    static LITERAL_68: StaticString = ascii("mixed");
+    static LITERAL_69: StaticString = ascii("nestedItems");
+    static LITERAL_70: StaticString = ascii("readItems");
+    static LITERAL_71: StaticString = ascii("readSelf");
+    static LITERAL_72: StaticString = ascii("readTable");
+    static LITERAL_73: StaticString = ascii("record");
+    static LITERAL_74: StaticString = ascii("recordAlias");
+    static LITERAL_75: StaticString = ascii("right");
+    static LITERAL_76: StaticString = ascii("same");
+    static LITERAL_77: StaticString = ascii("()=>{const $0=Object.is;return $0(\"very long string\",\"very long string\");}");
+    static LITERAL_78: StaticString = ascii("second");
+    static LITERAL_79: StaticString = ascii("tables");
     static ARRAY_0: StaticArray<A> = StaticArray(&[]);
     let _b0: Any<A> = Array::from_static(&ARRAY_0).to_any();
     static FUNCTION_2: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(_args.argument(0)) }, length: 1, text: Some(&LITERAL_10) };
@@ -124,9 +123,9 @@ pub fn module(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         Ok(Function::from_static(_descriptor).to_any())
     }, length: 0, text: Some(&LITERAL_16) };
     let _b73: Any<A> = Function::from_static(&FUNCTION_73).to_any();
-    static OBJECT_76: StaticObject<A> = StaticObject(&[(&LITERAL_17, StaticAny::String(&LITERAL_15)), (&LITERAL_18, StaticAny::PooledBigInt(&LITERAL_19))]);
+    static OBJECT_76: StaticObject<A> = StaticObject(&[(&LITERAL_17, StaticAny::String(&LITERAL_15)), (&LITERAL_18, StaticAny::BigInt(&LITERAL_19))]);
     let _b76: Any<A> = Object::from_static(&OBJECT_76).to_any();
-    Ok([(String::from_static(&LITERAL_12), _b0.clone()), (String::from_static(&LITERAL_20), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Any::dot(Object::from_static(&OBJECT_3).to_any(), String::from_static(&LITERAL_11).to_any()).end_call_native(|| Ok([f64_any(0x401c000000000000)].to_array().to_any())) }, length: 0, text: Some(&LITERAL_21) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_22), _b8.clone()), (String::from_static(&LITERAL_23), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Function::from_static(&FUNCTION_8).to_any()) }, length: 0, text: Some(&LITERAL_13) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_24), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Any::call(Function::from_static(&FUNCTION_12).to_any(), Array::default().to_any()) }, length: 0, text: Some(&LITERAL_25) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_26), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Any::dot([(String::from_static(&LITERAL_24), String::from_static(&LITERAL_24).to_any())].to_object().to_any(), String::from_static(&LITERAL_24).to_any()).end() }, length: 0, text: Some(&LITERAL_27) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_28), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Object::default().to_any()) }, length: 0, text: Some(&LITERAL_29) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_30), _b0.clone()), (String::from_static(&LITERAL_31), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Array::default().to_any()) }, length: 0, text: Some(&LITERAL_32) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_33), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok([(String::from_static(&LITERAL_35), [[f64_any(0x3ff0000000000000)].to_array().to_any(), [f64_any(0x3ff0000000000000)].to_array().to_any()].to_array().to_any()), (String::from_static(&LITERAL_36), [(String::from_static(&LITERAL_37), true.to_any())].to_object().to_any())].to_object().to_any()) }, length: 0, text: Some(&LITERAL_34) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_38), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok([A::function_with_text(|_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, 0, Array::default(), Some(String::from_static(&LITERAL_40))).to_any(), A::function_with_text(|_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, 0, Array::default(), Some(String::from_static(&LITERAL_40))).to_any()].to_array().to_any()) }, length: 0, text: Some(&LITERAL_39) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_41), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok([Object::from_static(&OBJECT_3).to_any()].to_array().to_any()) }, length: 0, text: Some(&LITERAL_42) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_43), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok([Array::from_static(&ARRAY_36).to_any()].to_array().to_any()) }, length: 0, text: Some(&LITERAL_42) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_44), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok([(String::from_static(&LITERAL_11), Function::from_static(&FUNCTION_2).to_any())].to_object().to_any()) }, length: 0, text: Some(&LITERAL_45) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_46), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok([(String::from_static(&LITERAL_48), Object::from_static(&OBJECT_3).to_any())].to_object().to_any()) }, length: 0, text: Some(&LITERAL_47) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_49), _b3.clone()), (String::from_static(&LITERAL_50), { static VALUE: StaticObject<A> = { static ITEM_2: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); static ITEM_3: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); static ITEM_0: StaticArray<A> = StaticArray(&[StaticAny::Array(&ITEM_2), StaticAny::Array(&ITEM_3)]); static ITEM_1: StaticObject<A> = StaticObject(&[(&LITERAL_37, StaticAny::Boolean(true))]); StaticObject(&[(&LITERAL_35, StaticAny::Array(&ITEM_0)), (&LITERAL_36, StaticAny::Object(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_51), { static VALUE: StaticObject<A> = { static ITEM_0: StaticArray<A> = StaticArray(&[StaticAny::Function(&ITEM_2), StaticAny::Function(&ITEM_3)]); static ITEM_3: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, length: 0, text: Some(&LITERAL_40) }; static ITEM_2: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, length: 0, text: Some(&LITERAL_40) }; static ITEM_1: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Object::from_static(&OBJECT_3).to_any()) }, length: 0, text: Some(&LITERAL_13) }; StaticObject(&[(&LITERAL_52, StaticAny::Array(&ITEM_0)), (&LITERAL_53, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_54), _b2.clone()), (String::from_static(&LITERAL_55), _b2.clone()), (String::from_static(&LITERAL_56), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok([BigInt::from_pooled_static(&LITERAL_58).to_any(), BigInt::from_pooled_static(&LITERAL_59).to_any(), BigInt::from_pooled_static(&LITERAL_19).to_any(), BigInt::from_pooled_static(&LITERAL_19).to_any()].to_array().to_any()) }, length: 0, text: Some(&LITERAL_57) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_60), { static VALUE: StaticObject<A> = StaticObject(&[(&LITERAL_61, StaticAny::Array(&ARRAY_36))]); Object::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_61), _b36.clone()), (String::from_static(&LITERAL_62), { static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_63), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(A::function_with_text(|_self, _args| { Ok(_args.argument(0)) }, 1, Array::default(), Some(String::from_static(&LITERAL_10))).to_any()) }, length: 0, text: Some(&LITERAL_64) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_65), A::function_with_text(|_self, _args| { Ok(A::function_with_text(|_self, _args| { { let (boolean_value, boolean_body) = (_args.argument(0), (Any::dot(A::frame(_self)[0].clone(), String::from_static(&LITERAL_2).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) } }, 1, [A::frame(_self)[0].clone()].to_array(), Some(String::from_static(&LITERAL_67))).to_any()) }, 0, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_66))).to_any()), (String::from_static(&LITERAL_68), { static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::String(&LITERAL_15), StaticAny::PooledBigInt(&LITERAL_19)]); Array::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_69), { static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Array(&ARRAY_36), StaticAny::Array(&ARRAY_36)]); Array::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_70), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Array::from_static(&ARRAY_36).to_any()) }, length: 0, text: Some(&LITERAL_13) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_71), _b73.clone()), (String::from_static(&LITERAL_72), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Object::from_static(&OBJECT_3).to_any()) }, length: 0, text: Some(&LITERAL_13) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_73), _b76.clone()), (String::from_static(&LITERAL_74), _b76.clone()), (String::from_static(&LITERAL_75), { static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_76), A::function_with_text(|_self, _args| {
+    Ok([(String::from_static(&LITERAL_12), _b0.clone()), (String::from_static(&LITERAL_20), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Any::dot(Object::from_static(&OBJECT_3).to_any(), String::from_static(&LITERAL_11).to_any()).end_call_native(|| Ok([f64_any(0x401c000000000000)].to_array().to_any())) }, length: 0, text: Some(&LITERAL_21) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_22), _b8.clone()), (String::from_static(&LITERAL_23), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Function::from_static(&FUNCTION_8).to_any()) }, length: 0, text: Some(&LITERAL_13) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_24), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Any::call(Function::from_static(&FUNCTION_12).to_any(), Array::default().to_any()) }, length: 0, text: Some(&LITERAL_25) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_26), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Any::dot([(String::from_static(&LITERAL_24), String::from_static(&LITERAL_24).to_any())].to_object().to_any(), String::from_static(&LITERAL_24).to_any()).end() }, length: 0, text: Some(&LITERAL_27) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_28), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Object::default().to_any()) }, length: 0, text: Some(&LITERAL_29) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_30), _b0.clone()), (String::from_static(&LITERAL_31), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Array::default().to_any()) }, length: 0, text: Some(&LITERAL_32) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_33), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok([(String::from_static(&LITERAL_35), [[f64_any(0x3ff0000000000000)].to_array().to_any(), [f64_any(0x3ff0000000000000)].to_array().to_any()].to_array().to_any()), (String::from_static(&LITERAL_36), [(String::from_static(&LITERAL_37), true.to_any())].to_object().to_any())].to_object().to_any()) }, length: 0, text: Some(&LITERAL_34) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_38), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok([A::function_with_text(|_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, 0, Array::default(), Some(String::from_static(&LITERAL_40))).to_any(), A::function_with_text(|_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, 0, Array::default(), Some(String::from_static(&LITERAL_40))).to_any()].to_array().to_any()) }, length: 0, text: Some(&LITERAL_39) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_41), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok([Object::from_static(&OBJECT_3).to_any()].to_array().to_any()) }, length: 0, text: Some(&LITERAL_42) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_43), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok([Array::from_static(&ARRAY_36).to_any()].to_array().to_any()) }, length: 0, text: Some(&LITERAL_42) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_44), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok([(String::from_static(&LITERAL_11), Function::from_static(&FUNCTION_2).to_any())].to_object().to_any()) }, length: 0, text: Some(&LITERAL_45) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_46), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok([(String::from_static(&LITERAL_48), Object::from_static(&OBJECT_3).to_any())].to_object().to_any()) }, length: 0, text: Some(&LITERAL_47) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_49), _b3.clone()), (String::from_static(&LITERAL_50), { static VALUE: StaticObject<A> = { static ITEM_2: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); static ITEM_3: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); static ITEM_0: StaticArray<A> = StaticArray(&[StaticAny::Array(&ITEM_2), StaticAny::Array(&ITEM_3)]); static ITEM_1: StaticObject<A> = StaticObject(&[(&LITERAL_37, StaticAny::Boolean(true))]); StaticObject(&[(&LITERAL_35, StaticAny::Array(&ITEM_0)), (&LITERAL_36, StaticAny::Object(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_51), { static VALUE: StaticObject<A> = { static ITEM_0: StaticArray<A> = StaticArray(&[StaticAny::Function(&ITEM_2), StaticAny::Function(&ITEM_3)]); static ITEM_3: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, length: 0, text: Some(&LITERAL_40) }; static ITEM_2: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, length: 0, text: Some(&LITERAL_40) }; static ITEM_1: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Object::from_static(&OBJECT_3).to_any()) }, length: 0, text: Some(&LITERAL_13) }; StaticObject(&[(&LITERAL_52, StaticAny::Array(&ITEM_0)), (&LITERAL_53, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_54), _b2.clone()), (String::from_static(&LITERAL_55), _b2.clone()), (String::from_static(&LITERAL_56), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok([BigInt::from_static(&LITERAL_58).to_any(), BigInt::from_static(&LITERAL_59).to_any(), BigInt::from_static(&LITERAL_19).to_any(), BigInt::from_static(&LITERAL_19).to_any()].to_array().to_any()) }, length: 0, text: Some(&LITERAL_57) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_60), { static VALUE: StaticObject<A> = StaticObject(&[(&LITERAL_61, StaticAny::Array(&ARRAY_36))]); Object::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_61), _b36.clone()), (String::from_static(&LITERAL_62), { static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_63), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(A::function_with_text(|_self, _args| { Ok(_args.argument(0)) }, 1, Array::default(), Some(String::from_static(&LITERAL_10))).to_any()) }, length: 0, text: Some(&LITERAL_64) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_65), A::function_with_text(|_self, _args| { Ok(A::function_with_text(|_self, _args| { { let (boolean_value, boolean_body) = (_args.argument(0), (Any::dot(A::frame(_self)[0].clone(), String::from_static(&LITERAL_2).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) } }, 1, [A::frame(_self)[0].clone()].to_array(), Some(String::from_static(&LITERAL_67))).to_any()) }, 0, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_66))).to_any()), (String::from_static(&LITERAL_68), { static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::String(&LITERAL_15), StaticAny::BigInt(&LITERAL_19)]); Array::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_69), { static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Array(&ARRAY_36), StaticAny::Array(&ARRAY_36)]); Array::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_70), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Array::from_static(&ARRAY_36).to_any()) }, length: 0, text: Some(&LITERAL_13) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_71), _b73.clone()), (String::from_static(&LITERAL_72), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Object::from_static(&OBJECT_3).to_any()) }, length: 0, text: Some(&LITERAL_13) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_73), _b76.clone()), (String::from_static(&LITERAL_74), _b76.clone()), (String::from_static(&LITERAL_75), { static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_76), A::function_with_text(|_self, _args| {
         let _b78: Any<A> = (static_read_keys(&A::frame(_self)[0], String::from_static(&LITERAL_4), String::from_static(&LITERAL_7)))?;
         Any::call(_b78.clone(), [String::from_static(&LITERAL_15).to_any(), String::from_static(&LITERAL_15).to_any()].to_array().to_any())
     }, 0, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_77))).to_any()), (String::from_static(&LITERAL_78), { static VALUE: StaticArray<A> = StaticArray(&[]); Array::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_79), { static VALUE: StaticObject<A> = StaticObject(&[(&LITERAL_48, StaticAny::Object(&OBJECT_3)), (&LITERAL_12, StaticAny::Object(&OBJECT_3))]); Object::from_static(&VALUE).to_any() })].to_object().to_any())

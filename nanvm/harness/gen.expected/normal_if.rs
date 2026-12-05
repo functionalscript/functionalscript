@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq, strict_ne};
 use nanvm_lib::vm::{
-    Any, Array, BigInt, IStaticFunction, Nullish, Object, PooledBigInt, StaticBigInt, StaticString,
-    String, ToAny, ToArray, ToObject, ascii,
+    Any, Array, BigInt, IStaticFunction, Nullish, Object, StaticBigInt, StaticString, String,
+    ToAny, ToArray, ToObject, ascii,
 };
 
 #[rustfmt::skip]
@@ -13,17 +13,16 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         Ok(Object::default().to_any())
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_POOL: u8 = 0;
-    static LITERAL_0: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] }.in_pool(&LITERAL_POOL);
-    static LITERAL_1: PooledBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] }.in_pool(&LITERAL_POOL);
-    static LITERAL_2: StaticString = ascii("actual").in_pool(&LITERAL_POOL);
-    static LITERAL_3: StaticString = ascii("alternate").in_pool(&LITERAL_POOL);
-    static LITERAL_4: StaticString = ascii("default").in_pool(&LITERAL_POOL);
-    static LITERAL_5: StaticString = ascii("normal").in_pool(&LITERAL_POOL);
-    static LITERAL_6: StaticString = ascii("selectedFailure").in_pool(&LITERAL_POOL);
-    static LITERAL_7: StaticString = ascii("snapshotObservation").in_pool(&LITERAL_POOL);
-    static LITERAL_8: StaticString = ascii("tail").in_pool(&LITERAL_POOL);
-    static LITERAL_9: StaticString = ascii("expected").in_pool(&LITERAL_POOL);
+    static LITERAL_0: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[0x0000000000000001] };
+    static LITERAL_1: StaticBigInt = StaticBigInt { sign: nanvm_lib::sign::Sign::Positive, words: &[] };
+    static LITERAL_2: StaticString = ascii("actual");
+    static LITERAL_3: StaticString = ascii("alternate");
+    static LITERAL_4: StaticString = ascii("default");
+    static LITERAL_5: StaticString = ascii("normal");
+    static LITERAL_6: StaticString = ascii("selectedFailure");
+    static LITERAL_7: StaticString = ascii("snapshotObservation");
+    static LITERAL_8: StaticString = ascii("tail");
+    static LITERAL_9: StaticString = ascii("expected");
     let _b6: Any<A> = A::static_function(|_self, _args| {
         let _b10460: Any<A> = f64_any(0x0);
         (if Any::<A>::to_boolean(&_args.argument(0)) { (f64_any(0x0) + f64_any(0x4000000000000000))? } else { (f64_any(0x0) + f64_any(0x4014000000000000))? }) * f64_any(0x4024000000000000)
@@ -39,7 +38,7 @@ pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
     let _b66: Any<A> = A::static_function(|_self, _args| {
         let _b10700: Any<A> = f64_any(0x0);
         if Any::<A>::to_boolean(&_args.argument(0)) {
-            let _b10692: Any<A> = (BigInt::from_pooled_static(&LITERAL_0).to_any() / BigInt::from_pooled_static(&LITERAL_1).to_any())?;
+            let _b10692: Any<A> = (BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any())?;
             Ok(f64_any(0x3ff0000000000000))
         } else { Ok(f64_any(0x0)) }
     }, 1, [runtime.clone()].to_array(), Some("($0)=>{const $1=0;if($0){const $2=1n/0n;return 1;}return 0;}")).to_any();
