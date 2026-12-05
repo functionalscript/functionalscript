@@ -183,7 +183,7 @@ import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { logicalChoice } from '../../js/ast/module.f.js'
 import { checkedWithHeap, withHeap as anyWithHeap } from '../runtime/any/module.f.js'
-import { counted as countedHeap, module as releaseHeap } from '../runtime/heap/module.f.js'
+import { checkedPaged, counted as countedHeap, module as releaseHeap, paged } from '../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../runtime/string/heap.f.js'
 
 /** A count in a message: `one parameter`, `2 values`. @type {(k: number, noun: string) => string} */
@@ -2010,14 +2010,16 @@ const withoutCrossBody = s => {
  * Any's `withHeap`, String's heap module, and the release arena by default.
  * `debug` links every debug variant (Any's `checkedWithHeap` and the
  * Heap's `counted`); `checkedKind` remains the name of the Any part and
- * `debug` sets it. Then the normalized FAST of the module's text and its
+ * `debug` sets it; `paged` links the paged heap in place of the arena, its
+ * debug variant `checkedPaged` where `checkedKind` is set (H4d, opt-in
+ * until constants are rooted). Then the normalized FAST of the module's text and its
  * imports. The functions keep the order of the exports. Each other
  * definition of the module is a constant, named for its place among them,
  * `#c0` first, whose term reads the constants before it; the module keeps
  * those that the functions read, themselves or through the constants that
  * they read, in their order.
  *
- * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: { readonly l0: string, readonly native: string, readonly errors?: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }, readonly l1?: Module, readonly checkedKind?: boolean, readonly debug?: boolean } | null) => (fast: Block, imports?: readonly AstImport[]) => Result<Module, string>}
+ * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: { readonly l0: string, readonly native: string, readonly errors?: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }, readonly l1?: Module, readonly checkedKind?: boolean, readonly debug?: boolean, readonly paged?: boolean } | null) => (fast: Block, imports?: readonly AstImport[]) => Result<Module, string>}
  */
 export const lower = (signatures, runtime = null) => ({ statements, exit }, imports = []) => {
     const table = Object.entries(signatures)
@@ -2165,7 +2167,8 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     // `debug` links every debug variant; `checkedKind` is the Any part's name and also
     // selects the counted arena, since checkedWithHeap asks Heap.type_of.
     const checkedKind = runtime !== null && (runtime.debug === true || runtime.checkedKind === true)
-    const linked = okThen(inlineHinted)(okThen(linkCrossing)(okThen(linkHeap(checkedKind ? countedHeap : releaseHeap))(okThen(linkString(stringWithHeap))(okThen(linkAny(checkedKind ? checkedWithHeap : anyWithHeap))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m)))))))
+    const heap = runtime !== null && runtime.paged === true ? (checkedKind ? checkedPaged : paged) : (checkedKind ? countedHeap : releaseHeap)
+    const linked = okThen(inlineHinted)(okThen(linkCrossing)(okThen(linkHeap(heap))(okThen(linkString(stringWithHeap))(okThen(linkAny(checkedKind ? checkedWithHeap : anyWithHeap))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m)))))))
     // linkCrossing moves export bodies to `cross.body.*`; refuse under the export's own name.
     return linked[0] === 'error' ? error(withoutCrossBody(linked[1])) : linked
 }
