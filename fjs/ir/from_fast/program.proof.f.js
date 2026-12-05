@@ -2560,6 +2560,32 @@ export const proof = {
         assert(assertOk(over({}, 'export const f = v => typeof v', programRuntime))
             .functions.find(([k]) => k === 'heap.type_of') === undefined)
     },
+    // `containers: true` builds a program's own arrays in the IR heap through Any's module that holds them, and its
+    // reads of an array take one of either heap; without the flag, Containers builds them as before.
+    containers: () => {
+        const text = 'export const f = v => [v, ...v][0]'
+        /** The names of the functions of the program `text` over the runtime `r`. @type {(r: Parameters<typeof lower>[1]) => readonly string[]} */
+        const names = r => assertOk(over({}, text, r)).functions.map(([k]) => k)
+        /** Whether `f`'s body, which the crossing moves aside, calls `module.name`. @type {(r: Parameters<typeof lower>[1], module: string, name: string) => boolean} */
+        const calls = (r, module, name) => {
+            const m = assertOk(over({}, text, r))
+            const f = m.functions.find(([k]) => k === 'cross.body.f')
+            return f !== undefined && print({ imports: [], functions: [f], exports: [] }).includes(`${module}.${name}(`)
+        }
+        const on = { ...programRuntime, containers: true }
+        assert(names(on).includes('any.array_begin'))
+        assert(names(on).includes('any.array_append'))
+        assert(names(on).includes('any.release_slots'))
+        assert(!calls(on, 'Containers', 'begin_array'))
+        assert(!names(programRuntime).includes('any.array_begin'))
+        assert(calls(programRuntime, 'Containers', 'begin_array'))
+        assert(assertOk(over({}, text, on)).imports.every(([k]) => k !== 'Arrays'))
+        // the debug build's Any that holds arrays checks each IR block's type
+        assert(names({ ...on, debug: true }).includes('heap.type_of'))
+        // a module that is no program builds no IR arrays, whatever the flag
+        const plain = assertOk(over(only(anyOne, any), 'export const f = v => [v]', { ...runtime, containers: true }))
+        assert(print(plain).includes('Containers.begin_array('))
+    },
     // The paged heap, whose `recover` recounts, is the default, and its tagged debug variant under `checkedKind`,
     // which answers `type_of` and `live`; `paged: false` links the arenas, which do not recount.
     paged: () => {
