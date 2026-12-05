@@ -30,6 +30,13 @@ export const proof = {
             let_('S.b1', call('Arrays', 'array_append', [get('S.b0'), get('s')]),
                 call('Arrays', 'array_seal', [get('S.b1')]))), 'Arrays')),
     // A named value as its property, a spread object key by key, sealed as an object.
+    // `sealIn` binds the sealed array for its continuation: a narrowing of NaNVM's, a `let` of the IR heap's.
+    sealIn: () => {
+        assertStructurallySame(arrayBuilderOf([]).sealIn(get('b'), 'm', m => m),
+            cast(array, call('Containers', 'seal', [get('b')]), 'm', m => m))
+        assertStructurallySame(arrayBuilderOf([['Arrays', arraysIface]]).sealIn(get('b'), 'm', m => m),
+            let_('m', call('Arrays', 'array_seal', [get('b')]), get('m')))
+    },
     object: () => assertStructurallySame(objectBuilt('S', [[false, get('a')], [true, get('s')]], ['x', '']), counted('begin_object', b =>
         let_('S.b0', call('Containers', 'push_property', [b, lit(string, 'x'), get('a')]),
             let_('S.b1', loop(
