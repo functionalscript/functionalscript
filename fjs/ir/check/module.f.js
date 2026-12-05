@@ -585,14 +585,22 @@ const storeSlot = (checkTerm, env, xs) => {
     if (x[0] !== 'op' || x[1] !== 'release' || x[2].length !== 1) { return null }
     /** @type {(message: string) => Result<Typed, string>} */
     const no = message => error(`${assertNotNullish(entry(env, 'name'))}: ${message}`)
+    // the instruction that the module imports, which the store is a call of
+    const f = callee(env, 'Memory', 'store64')
+    if (f[0] === 'error') { return no(f[1]) }
     const address = value(checkTerm, env, a)
     if (address[0] === 'error') { return address }
-    if (!sub(env, address[1][0], u(32))) { return no(`Memory.store64's address is ${show(address[1][0])}, not ${show(u(32))}`) }
     const v = value(checkTerm, env, x[2][0])
     if (v[0] === 'error') { return v }
     const [of] = v[1]
     if (of[0] !== 'sealed' || of[1] !== env.own || dupHook(env, of) === null) { return no(`release of ${show(of)}: a slot stores a value of a counted type that the module defines`) }
     const bits = carrierBits(env, of)
+    // L0's Memory is the only one that a module imports, so its store64 is (a: u(32), v: u(64)) -> unit; the word that the
+    // store writes is the carrier's bits, of its width, with no widening
+    const { params } = f[1]
+    if (!sub(env, address[1][0], params[0][1]) || !sub(env, params[1][1], bits)) {
+        return no(`Memory.store64 takes ${params.map(([, t]) => show(t)).join(', ')}, and a slot's store writes ${show(bits)} at ${show(address[1][0])}`)
+    }
     return ok([unit, ['call', 'Memory', 'store64', [address[1], [bits, ['op', 'release', [v[1]]]]]]])
 }
 
@@ -642,7 +650,10 @@ const callTerm = (checkTerm, env, module, name, xs, made) => {
     const hook = module === 'self' ? hooked(env).find(([, { dup, drop }]) => dup === name || drop === name) : undefined
     if (hook !== undefined && env.slot === 'drop' && hook[1].drop === name && xs.length === 1 && isSlotRead(xs[0])) {
         const v = value(checkTerm, env, xs[0])
-        return v[0] === 'error' ? v : ok([unit, ['call', 'self', name, [v[1]]]])
+        if (v[0] === 'error') { return v }
+        // the word that the slot holds is the carrier's bits, of its width
+        const bits = carrierBits(env, ['sealed', assertNotNullish(env.own), hook[0], null])
+        return sub(env, v[1][0], bits) ? ok([unit, ['call', 'self', name, [v[1]]]]) : no(`self.${name}: a slot holds ${show(v[1][0])}, not the carrier's ${show(bits)}`)
     }
     if (hook !== undefined) {
         const [type, { drop }] = hook
@@ -727,6 +738,8 @@ const sealCounted = (checkTerm, env, target, dup, xs) => {
     if (inner !== undefined && env.slot === 'load' && isSlotRead(inner)) {
         const v = value(checkTerm, env, inner)
         if (v[0] === 'error') { return v }
+        // the word that the slot holds is the carrier's bits, of its width
+        if (!sub(env, v[1][0], bits)) { return no(`seal of ${show(target)}: a slot holds ${show(v[1][0])}, not the carrier's ${show(bits)}`) }
         return sealOf([bits, ['call', 'self', dup, [v[1]]]])
     }
     if (inner !== undefined) {
