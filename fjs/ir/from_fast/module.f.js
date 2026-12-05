@@ -2022,8 +2022,8 @@ const withoutCrossBody = s => {
  * the debug `counted`, as before H4e. `containers: true` has a program
  * build its own arrays in the IR heap and links Any's module that holds
  * them, `withArrays` or `checkedWithArrays`, in place of `withHeap`; an
- * array of the IR heap that crosses into NaNVM is not copied yet, so it
- * traps there. Then the normalized FAST of the module's text and its
+ * array of the IR heap that crosses into NaNVM crosses as the NaNVM copy
+ * that it keeps. Then the normalized FAST of the module's text and its
  * imports. The functions keep the order of the exports. Each other
  * definition of the module is a constant, named for its place among them,
  * `#c0` first, whose term reads the constants before it; the module keeps

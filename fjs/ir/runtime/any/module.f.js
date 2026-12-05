@@ -222,15 +222,18 @@ const boxOf = (block, b, body) => block === plainBlock ? body(b) : let_('p', blo
  * the L0 kind that it holds; `released`, of the box of a block whose count
  * reached 0 and the box that `block` answers for it, what the last drop
  * does before the Heap's `free` takes the block, or `null` where no block
- * holds a reference; `same`, whether `same` compares references into the
- * IR heap, which only arrays and objects are, by their bits; and
+ * holds a reference; `same`, where `same` compares references into the
+ * IR heap, which only arrays and objects are, by their bits, of the bits
+ * of one the bits of the NaNVM copy that it keeps, or 0, so that it is the
+ * same as its copy, which it is where it crossed into NaNVM, or `null`
+ * where no reference is compared; and
  * `functions` and `exports`, of the box check `block`, those of the
  * module that holds them, as Containers' arrays do.
  *
  * @typedef {{
  *     readonly pairs: readonly (readonly [bigint, bigint])[]
  *     readonly released: ((b: Term, p: Term) => Term) | null
- *     readonly same: boolean
+ *     readonly same: ((b: Term) => Term) | null
  *     readonly imports: Module['imports']
  *     readonly functions: (block: (b: Term) => Term) => readonly (readonly [string, Fn])[]
  *     readonly exports: readonly string[]
@@ -238,7 +241,7 @@ const boxOf = (block, b, body) => block === plainBlock ? body(b) : let_('p', blo
  */
 
 /** Long strings alone: an IR string holds units, and no reference. @type {HeapHolds} */
-const stringsAlone = { pairs: stringNibbles, released: null, same: false, imports: [], functions: () => [], exports: [] }
+const stringsAlone = { pairs: stringNibbles, released: null, same: null, imports: [], functions: () => [], exports: [] }
 
 /**
  * The hook `dup` over bits: a reference counts through `Ref`, or where
@@ -296,13 +299,14 @@ const rootConstantOf = (block, irRef) => block === null ? [] : [
  * `same` of two references: NaNVM's `same_ref`, which traps on a dropped
  * or forged box, or where `irRef` is given, the bits of two references of
  * which one names a block of the IR heap, which is the same reference only
- * where the bits are one.
+ * where the bits are one, or where the other is the NaNVM copy that it
+ * keeps, whose bits `kept` answers, or 0.
  *
- * @type {(irRef: ((b: Term) => Term) | null) => (a: Term, b: Term) => Term}
+ * @type {(irRef: ((b: Term) => Term) | null, kept: (b: Term) => Term) => (a: Term, b: Term) => Term}
  */
-const sameOf = irRef => (a, b) => irRef === null ? call('Ref', 'same_ref', [unseal(a), unseal(b)])
+const sameOf = (irRef, kept) => (a, b) => irRef === null ? call('Ref', 'same_ref', [unseal(a), unseal(b)])
     : let_('x', unseal(a), x => let_('y', unseal(b), y =>
-        if_(irRef(x), eq(x, y), if_(irRef(y), false_, call('Ref', 'same_ref', [x, y])))))
+        if_(irRef(x), if_(eq(x, y), true_, eq(kept(x), y)), if_(irRef(y), eq(kept(y), x), call('Ref', 'same_ref', [x, y])))))
 
 /**
  * Any's IR module with the kind of a reference given by `refKind`, whose
@@ -347,7 +351,7 @@ const moduleOf = (refKind, heap, block, holds) => {
             ['to_bool', hint({ inline: 'always' }, fn([['v', boolean]], bool, v => ne(shr(unseal(v), n(63n)), n(0n))))],
             ['from_bool', hint({ inline: 'always' }, fn([['b', bool]], boolean, b => if_(b, seal(boolean, n(TRUE)), seal(boolean, n(FALSE)))))],
             // Reference identity: NaNVM's, which traps on a dropped or forged box, or the bits of a container of the IR heap.
-            ['same', hint({ inline: 'always' }, fn([['a', reference], ['b', reference]], bool, sameOf(heap !== null && holds.same ? irRef : null)))],
+            ['same', hint({ inline: 'always' }, fn([['a', reference], ['b', reference]], bool, heap === null || holds.same === null ? sameOf(null, irRef) : sameOf(irRef, holds.same)))],
             // Owned-stage helpers for proofs on NaNVM: copy, move, drop, and the constants.
             ['keep', fn([['v', any]], any, v => v)],
             ['take', fn([own('v', any)], any, v => v)],

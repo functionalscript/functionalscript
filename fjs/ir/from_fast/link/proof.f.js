@@ -819,6 +819,32 @@ export const proof = {
         }))
         assertEq(withMem.imports[0][0], 'Memory')
         assertEq(withMem.imports[1][0], 'Units')
+        // Where Any holds arrays, which a linked `any.nanvm_copy` says, an array of the IR heap crosses as its NaNVM
+        // copy where the type admits an array, and a string where it admits a string; Any's own functions keep their
+        // calls, since they cross what they hand NaNVM themselves.
+        const array = only(any, 'array')
+        const withArrays = assertOk(linkCrossing({
+            ...withAny,
+            functions: [
+                ...withAny.functions.filter(([k]) => k === 'pushIt' || k.startsWith('any.')),
+                ['lenIt', fn([['c', only(any, 'array', 'object')]], u(31), c => call('Containers', 'length', [c]))],
+                ['arr', fn([], array, () => trap('x'))],
+                ['any.nanvm_copy', fn([['b', u(64)]], array, () => trap('x'))],
+                ['any.pushOwn', fn([['b', builder], own('v', any)], builder, (b, v) => call('Containers', 'push', [b, v]))],
+            ],
+            exports: ['pushIt', 'arr'],
+        }))
+        /** The calls that the body of `k` makes, by their names. @type {(k: string) => readonly string[]} */
+        const callsOf = k => uses(assertNotNullish(withArrays.functions.find(([j]) => j === k))[1].body)
+        assert(callsOf('cross.Containers.push').includes('any.nanvm_copy'))
+        assert(callsOf('cross.Containers.length').includes('any.nanvm_copy'))
+        assert(callsOf('arr').includes('any.nanvm_copy'))
+        assertStructurallySame(assertNotNullish(withArrays.functions.find(([k]) => k === 'any.pushOwn'))[1].body,
+            call('Containers', 'push', [get('b'), get('v')]))
+        // Containers.length takes an array or an object: it crosses where Any holds arrays alone
+        assertStructurallySame(crossImports(l0, true).find(x => x.iface === 'Containers' && x.op === 'length')?.borrowed, [0])
+        assertEq(crossImports(l0).find(x => x.iface === 'Containers' && x.op === 'length'), undefined)
+        assertEq(crossImports([['Arrays', arraysIface]], true).length, 0)
     },
     // The wrapped imports are read from the interfaces: each parameter that can hold a string, owned or borrowed; String's own are not.
     crossImports: () => {

@@ -7,16 +7,16 @@
  * and {@link checkedWithArrays} for a debug build, since the last drop of
  * an array, which Any's hook makes, drops each of its items first: a
  * reference of nibble 11 counts through the Heap, is L0's kind 6, and is
- * the same as another only where their boxes are one. A program links it
- * behind `containers: true`, calling the builder's functions through
- * {@link iface}, and L0's Containers' `length`, `item` and `push_all`
- * through functions of the same names that take an array of either heap.
- * An array that crosses into NaNVM is not copied yet (a later step).
+ * the same as another where their boxes are one, or where one is the NaNVM
+ * copy that the other keeps. A program links it behind `containers: true`,
+ * calling the builder's functions through {@link iface}, and L0's
+ * Containers' `length`, `item` and `push_all` through functions of the
+ * same names that take an array of either heap.
  *
  * - **A block** holds the length in its low 32 bits at `+0` and the
- *   capacity in the high 32, the park handle of a NaNVM copy at `+8` (0
- *   until the crossing makes one, a later step), and from `+16` one 64-bit
- *   box per item, of which only the first `length` are owners.
+ *   capacity in the high 32, the handle plus one of the root that parks
+ *   its NaNVM copy at `+8` (0 until a crossing makes one), and from `+16`
+ *   one 64-bit box per item, of which only the first `length` are owners.
  * - **The builder is the array's own owned box** (choice 7, revised
  *   2026-12-05), threaded through `array_push`: `array_begin(n)` answers
  *   a block of capacity `n` and length 0; `array_push` answers its builder
@@ -28,6 +28,16 @@
  *   `store_owned` takes a value into a slot, `load_dup` answers a new
  *   owner of what a slot holds, and `release_slots` drops each owner that
  *   a block holds. The checker takes their forms in them alone.
+ * - **An array crosses into NaNVM as a copy that it keeps** (choices 4 and
+ *   9): `nanvm_copy` answers the copy that the root of `+8` parks, or
+ *   makes one, each item crossed (an array as its own copy, a long string
+ *   as a NaNVM string of its units), and parks it through the slot
+ *   function `keep_copy`; `kept_copy` answers a new owner of it, and the
+ *   last drop of the array gives it up through `release_copy`, before its
+ *   items. So an array crosses as one copy, and `===` holds across the
+ *   crossing. A `recover` revokes the root, and the next crossing makes a
+ *   new copy; the recount gives back the root of an array that it frees,
+ *   and NaNVM's count of its copy stays, a leak that ends with NaNVM.
  * - **Misuse traps, and L0's failures fail.** A capacity past what a
  *   block holds is out of memory, a header whose length is past its
  *   capacity is no value, and `item` at or past the end fails as L0's does,
@@ -38,13 +48,14 @@
  * @import { Fn, Interface, Module, Term } from '../../types.ts'
  */
 
-import { builder, container, l0, memory } from '../../l0/module.f.js'
+import { builder, container, l0, memory, units } from '../../l0/module.f.js'
 import {
-    add, and, call, eq, fn, if_, int, le, let_, loop, lt, make, mayFail, misuse, n, next, only, or, own, seal, shl, shr,
+    add, and, call, cast, eq, fn, if_, int, le, let_, loop, lt, make, mayFail, misuse, n, next, only, or, own, seal, shl, shr,
     signature, slot, trap, u, unit, unseal,
 } from '../../module.f.js'
 import { any, heapModules, stringNibbles } from '../any/module.f.js'
-import { blockTerm } from '../box/module.f.js'
+import { blockTerm, isIrStringTerm } from '../box/module.f.js'
+import { most as unitsMost } from '../string/heap.f.js'
 
 /**
  * The box of an array in the IR heap whose block is at address 0: a
@@ -73,6 +84,12 @@ const index = u(31)
 
 /** An address in the memory. */
 const address = u(32)
+
+/** A handle of the Heap's root table. */
+const handle = u(32)
+
+/** The low 32 bits of a word. */
+const LOW = 0xFFFF_FFFFn
 
 /** A count of items that a block holds. */
 const items = int(0n, most)
@@ -119,6 +136,28 @@ const sizes = (p, body) => let_('word', memoryOf('load64', [p]), w =>
 const grown = (cap, need) => let_('twice', shl(cap, n(1n)), d => let_('wide', if_(lt(d, need), need, d), m =>
     if_(lt(m, n(4n)), n(4n), m)))
 
+
+/**
+ * `body` of the word at `+8` of the block at `p`, which holds the handle
+ * plus one of the root that parks the array's NaNVM copy, or 0, and of
+ * that handle: the low word less one, which the mask keeps a handle where
+ * the low word is 0 past bit 31
+ * ([containers.md, choice 9](../../../../doc/sasha-gil/ir/containers.md)).
+ *
+ * @type {(p: Term, body: (w: Term, h: Term) => Term) => Term}
+ */
+const keptOf = (p, body) => let_('word', memoryOf('load64', [past(p, n(8n))]), w =>
+    let_('h', and(add(and(w, n(LOW)), n(LOW)), n(LOW)), h => body(w, h)))
+
+/**
+ * `then` of the handle of the root that parks the NaNVM copy of the array
+ * at `p`, or `none` where it parks none: no copy was made, or `recover`
+ * revoked the root.
+ *
+ * @type {(p: Term, then: (h: Term) => Term, none: Term) => Term}
+ */
+const withKept = (p, then, none) => keptOf(p, (w, h) => if_(eq(w, n(0n)), none,
+    if_(eq(call('Heap', 'parked', [h]), n(0n)), none, then(h))))
 
 /** L0's Containers, which the functions call for an array of NaNVM's. */
 const nanvm = /** @type {readonly [string, Interface]} */ (l0.find(([k]) => k === 'Containers'))
@@ -169,6 +208,40 @@ const functionsOf = block => [
         loop('slot', [['j', items, n(0n)]], j => if_(lt(j, len),
             let_('dropped', call('self', 'drop', [memoryOf('load64', [slotOf(p, j)])]), () => next('slot', [['j', add(j, n(1n))]])),
             make([]))))))],
+    // The NaNVM copy of the array at `p`, whose owner a root of the Heap's table keeps from then on, its handle plus one
+    // at `+8`.
+    ['keep_copy', slot('store', fn([['p', address], own('c', any)], unit, (p, c) =>
+        let_('kept', call('Heap', 'park', [['op', 'release', [c]]]), h => memoryOf('store64', [past(p, n(8n)), add(h, n(1n))]))))],
+    // A new owner of the NaNVM copy that the root of `h` parks.
+    ['kept_copy', slot('load', fn([['h', handle]], array, h => seal(array, call('self', 'dup', [call('Heap', 'parked', [h])]))))],
+    // The NaNVM copy of the array at `p`, given up with its root, where `recover` has not revoked it.
+    ['release_copy', slot('drop', fn([['p', address]], unit, p => withKept(p,
+        h => call('self', 'drop', [call('Heap', 'unroot', [h])]), make([]))))],
+    // The bits of the NaNVM copy that the reference into the IR heap `b` keeps, or 0: a string keeps none.
+    ['kept_bits', fn([['b', u(64)]], u(64), b => if_(isIrArrayTerm(b),
+        let_('p', call('Heap', 'check', [block(b)]), p => withKept(p, h => call('Heap', 'parked', [h]), n(0n))),
+        n(0n)))],
+    // The NaNVM copy of the array of the IR heap whose box is `b`, which the caller keeps: the copy that it keeps, or
+    // a new one, which it keeps from then on, so that the array is the same as its copy at each crossing.
+    ['nanvm_copy', fn([['b', u(64)]], array, b => let_('p', call('Heap', 'check', [block(b)]), p =>
+        withKept(p, h => call('self', 'kept_copy', [h]), call('self', 'nanvm_made', [p]))))],
+    // A new NaNVM copy of the array at `p`, each item crossed, kept by the array.
+    ['nanvm_made', fn([['p', address]], array, p => sizes(p, len =>
+        cast(array, call('Containers', 'seal', [loop('item', [['j', items, n(0n)], ['acc', builder, call('Containers', 'begin_array', [len])]], (j, acc) =>
+            if_(lt(j, len),
+                let_('loaded', call('self', 'load_dup', [slotOf(p, j)]), x => let_('crossed', call('self', 'nanvm_item', [x]), c =>
+                    let_('pushed', call('Containers', 'push', [acc, c]), next_ => next('item', [['j', add(j, n(1n))], ['acc', next_]])))),
+                acc))]), 'copy', c => let_('kept', call('self', 'keep_copy', [p, c]), () => c))))],
+    // An owned item after it crosses into NaNVM: an array of the IR heap as its copy, a long string of the IR heap
+    // as a NaNVM string of its units, and any other as itself.
+    ['nanvm_item', fn([own('v', any)], any, v => let_('bits', unseal(v), b => if_(call('self', 'isRef', [b]),
+        if_(isIrArrayTerm(b), call('self', 'nanvm_copy', [b]),
+            if_(isIrStringTerm(b),
+                let_('ps', call('Heap', 'check', [block(b)]), ps => let_('units', memoryOf('load32', [ps]), len =>
+                    // a length past the most units is forged
+                    if_(le(len, n(unitsMost)), call('Units', 'make_string', [or(ps, n(4n)), len]), misuse('not a value')))),
+                v)),
+        v)))],
     ['array_begin', fn([['n', index]], array, k => if_(le(k, n(most)), fresh(k, n(0n), a => a), misuse('out of memory')))],
     ['array_push', fn([own('b', array), own('v', any)], array, (b, v) => let_('p', call('Heap', 'check', [block(unseal(b))]), p => sizes(p, (len, cap) =>
         if_(lt(len, cap),
@@ -203,12 +276,13 @@ const functionsOf = block => [
         let_('p', call('Heap', 'check', [block(unseal(c))]), p => sizes(p, len =>
             if_(lt(i, len), call('self', 'load_dup', [slotOf(p, i)]), trap('not an index')))),
         call('Containers', 'item', [c, i])))],
-    // A builder of NaNVM's, with the items of `a`, of either heap, pushed in their order.
+    // A builder of NaNVM's, with the items of `a`, of either heap, pushed in their order, each crossed into NaNVM.
     ['push_all', fn([own('b', builder), ['a', array]], builder, (b, a) => if_(isIrArrayTerm(unseal(a)),
         let_('pa', call('Heap', 'check', [block(unseal(a))]), pa => sizes(pa, alen =>
             loop('item', [['j', items, n(0n)], ['acc', builder, b]], (j, acc) => if_(lt(j, alen),
                 let_('loaded', call('self', 'load_dup', [slotOf(pa, j)]), x =>
-                    let_('pushed', call('Containers', 'push', [acc, x]), next_ => next('item', [['j', add(j, n(1n))], ['acc', next_]]))),
+                    let_('crossed', call('self', 'nanvm_item', [x]), c =>
+                        let_('pushed', call('Containers', 'push', [acc, c]), next_ => next('item', [['j', add(j, n(1n))], ['acc', next_]])))),
                 acc)))),
         call('Containers', 'push_all', [b, a])))],
 ]
@@ -222,11 +296,13 @@ const functionsOf = block => [
  */
 const holds = {
     pairs: [...stringNibbles, [11n, 6n]],
-    released: (b, p) => if_(isIrArrayTerm(b), call('self', 'release_slots', [blockTerm(p)]), make([])),
-    same: true,
-    imports: [memory, nanvm],
+    released: (b, p) => if_(isIrArrayTerm(b),
+        let_('copied', call('self', 'release_copy', [blockTerm(p)]), () => call('self', 'release_slots', [blockTerm(p)])),
+        make([])),
+    same: b => call('self', 'kept_bits', [b]),
+    imports: [memory, units, nanvm],
     functions: functionsOf,
-    exports: ['root_constant', 'array_begin', 'array_push', 'array_append', 'array_seal', 'length', 'item', 'push_all'],
+    exports: ['root_constant', 'nanvm_copy', 'array_begin', 'array_push', 'array_append', 'array_seal', 'length', 'item', 'push_all'],
 }
 
 /** Any's modules where the IR heap holds arrays: release and debug. */

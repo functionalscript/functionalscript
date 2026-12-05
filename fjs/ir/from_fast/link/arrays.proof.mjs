@@ -6,9 +6,11 @@
  * length and items through L1, which takes an array of either heap, spreads
  * an array of NaNVM's, which the host hands it, into one of its own,
  * compares an array with itself, and keeps a constant array through the
- * recount that the host's `recover` runs after a caught throw. Each result
- * is a number or a boolean, since an array of the IR heap that crosses
- * into NaNVM is not copied yet. The effect is the run on the host's
+ * recount that the host's `recover` runs after a caught throw. An array that
+ * crosses into NaNVM, as a result, a property of an object of NaNVM's or
+ * the argument of a function read as a value, is its NaNVM copy, which it
+ * keeps, so it is the same as the copy, and a constant array crosses as
+ * one copy until a `recover` revokes it. The effect is the run on the host's
  * WebAssembly engine, through its imports.
  *
  * Prefer `node --test` for this file
@@ -22,6 +24,7 @@ import { check } from '../../check/module.f.js'
 import { counting } from '../../l0/host/count/module.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
+import { isRefBits } from '../../runtime/box/module.f.js'
 import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
 import { emitB } from '../../runtime/string/short.f.js'
 import { emit } from '../../wasm/module.f.js'
@@ -53,6 +56,16 @@ const text = [
     'export const readKept = () => kept[2][1]',
     '/** @type {(x: any) => any} */',
     'export const fail = x => x.y',
+    '/** @type {() => any} */',
+    "export const list = () => [1, 'ab' + 'cdefgh', [2, [3]], 'x']",
+    '/** @type {() => any} */',
+    'export const keptList = () => kept',
+    '/** @type {() => any} */',
+    'export const inObject = () => { const a = [1, [2]]; const o = { a, b: a }; return [o.a === a, o.b === o.a, o.a === [1, [2]]] }',
+    '/** @type {() => any} */',
+    'export const inObjectRead = () => ({ a: [1, 2] })',
+    '/** @type {(y: any) => any} */',
+    "export const viaValue = y => { const f = x => x.length + y; return [f][0]([1, 'ab' + 'cdefgh']) }",
 ].join('\n')
 
 /** The program, lowered over L1 with the debug paged heap and its arrays in the IR heap, and compiled. */
@@ -103,6 +116,28 @@ export const proof = {
         assert(h.has_thrown() !== 0)
         h.imports.drop(h.thrown())
         h.recover()
+        assertEq(run('readKept'), 3)
+        // the host's next call: what NaNVM holds now is kept, and the Heap's mark is where its roots are now
+        h.keep()
+        // an array that crosses into NaNVM, as a result, a property or an argument, is its NaNVM copy, which it keeps:
+        // the same as it, so a crossing of the constant twice answers one copy
+        assertEq(JSON.stringify(run('list')), '[1,"abcdefgh",[2,[3]],"x"]')
+        const keptList = /** @type {() => bigint} */ (exports.keptList)
+        const [k1, k2] = [keptList(), keptList()]
+        assertEq(k1, k2)
+        // NaNVM's, not the IR heap's, whose arrays are of kind nibble 11
+        assert(isRefBits(k1) && ((k1 >> 48n) & 0xFn) !== 11n)
+        assertEq(JSON.stringify(h.read(k1)), '[1,"abcdefgh",[2,3]]')
+        h.imports.drop(k1)
+        h.imports.drop(k2)
+        assertEq(JSON.stringify(run('inObject')), '[true,true,false]')
+        assertEq(JSON.stringify(run('inObjectRead')), '{"a":[1,2]}')
+        assertEq(run('viaValue', 1), 3)
+        // a caught throw's recover revokes the root that parks a copy, and the next crossing makes a new one
+        try { /** @type {(x: bigint) => bigint} */ (exports.fail)(h.own(undefined)) } catch { threw = true }
+        h.imports.drop(h.thrown())
+        h.recover()
+        assertEq(JSON.stringify(run('keptList')), '[1,"abcdefgh",[2,3]]')
         assertEq(run('readKept'), 3)
     },
 }

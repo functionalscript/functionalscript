@@ -7,7 +7,7 @@
  *
  * @module
  *
- * @import { ArmOf, Code, CodeParam, Defines, F64, F64c, Fn, Hints, Int, Interface, LoopParamOf, OpName, Param, Parts, Product, Sealed, SealedDef, Signature, Slot, Sum, Term, Type, Typed, TypedTerm } from './types.ts'
+ * @import { ArmOf, Code, CodeParam, Defines, F64, F64c, Fn, Hints, Int, Interface, LoopParamOf, OpName, Param, Parts, Product, Root, Sealed, SealedDef, Signature, Slot, Sum, Term, Type, Typed, TypedTerm } from './types.ts'
  */
 
 import { assertNotNullish } from '../asserts/module.f.js'
@@ -386,6 +386,15 @@ export const mayFail = s => ({ ...s, fails: true })
  * @type {(counts: 'dup' | 'drop' | 'new', s: Signature) => Signature}
  */
 export const countsBits = (counts, s) => ({ ...s, counts })
+
+/**
+ * A signature or a function of the Heap's root table, marked by what it
+ * does with an owner's bits ([types.ts, `Root`](./types.ts)), which a slot
+ * function's forms take in place of a word of memory.
+ *
+ * @type {<T extends Signature | Fn>(root: Root, s: T) => T}
+ */
+export const rootMark = (root, s) => ({ ...s, root })
 
 /**
  * A parameter the callee owns: `own('v', any)`. A plain `[name, type]` still

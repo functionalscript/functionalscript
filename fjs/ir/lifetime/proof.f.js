@@ -11,7 +11,7 @@ import { check } from '../check/module.f.js'
 import { any, builder, l0, memory } from '../l0/module.f.js'
 import {
     add, block, bool, br, call, call_ref, code, codeOf, constant, countsBits, f64, field, float, fn, get, hint, if_, int, let_, lit, loop, lt, make, match, n, never, next, only, or,
-    own, release, return_, seal as sealOf, sealed, signature, slot, throw_, trap, true_, trunc_sat, u, unit, variant,
+    own, release, return_, rootMark, seal as sealOf, sealed, signature, slot, throw_, trap, true_, trunc_sat, u, unit, variant,
 } from '../module.f.js'
 import { print } from '../print/module.f.js'
 import { counting, sealing } from '../testlib.f.js'
@@ -153,6 +153,9 @@ export const proof = {
         }
         assertEq(after(storing(own('v', cell))), 'store fn f(a: u(32), own v: cell) -> unit =\n    Memory.store64(a, release(v))\n')
         assertEq(after(storing(['v', cell])), 'store fn f(a: u(32), v: cell) -> unit =\n    Memory.store64(a, release(seal(cell, dup(unseal(v)))))\n')
+        // a function of the Heap's root table keeps its mark too, which a slot function's forms read
+        const parked = assertOk(lifetime({ imports: [], functions: [['parked', rootMark('parked', fn([['h', u(32)]], u(64), () => lit(u(64), 0n)))]], exports: [] }))
+        assertEq(assertNotNullish(parked.functions[0])[1].root, 'parked')
     },
     // What the pass writes, which the checker takes.
     accept: {
