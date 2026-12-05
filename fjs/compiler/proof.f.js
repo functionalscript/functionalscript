@@ -1476,7 +1476,7 @@ export const proof = {
                     const shown = compiledProgram(program)(file)
                     const [shownTag, shownValue] = shown
                     const [writtenTag, writtenValue] = _writtenProgram(program)(file)
-                    const route = assertNotNullish(outputText(compiledRuntime)(file))
+                    const route = assertNotNullish(outputText(compiledRuntime, false, runtimeGraph)(file))
                     const [, routed] = virtualAt(dirOf(program))(route('input.f.js'))
                     const [routedTag, routedValue] = routed
                     if (routedTag === 'ok') {

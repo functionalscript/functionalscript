@@ -77,6 +77,7 @@ import { dependenciesOf, examples } from './examples/module.f.js'
 import { examplePicker, name as exampleName } from '../website/demo/examples/module.f.js'
 import { compileFile } from './module.f.js'
 import { compiled, compiledProgram, runtime } from './compiled/module.f.js'
+import { runtimeGraph } from './embedded_runtime/module.f.js'
 import { errorMessage, foldStep, mapStep, pureOk, resultMapStep } from '../effects/module.f.js'
 import { catch_ } from '../effects/common/module.f.js'
 import { assert, assertNotNullish } from '../asserts/module.f.js'
@@ -118,7 +119,7 @@ const programOf = files => reached(() => [])(files).map(/** @returns {File} */ n
  */
 export const _writtenProgram = files => outputFileName => {
     const [state, result] = virtualAt(dirOf(files))(
-        compileFile(runtime)(main, outputFileName))
+        compileFile(runtime, false, runtimeGraph)(main, outputFileName))
     if (result[0] === 'error') { return error(errorMessage(result[1])) }
     const file = entry(state.root, outputFileName)
     assert(file instanceof Array && file.length > 0, 'successful compilation wrote no output')
