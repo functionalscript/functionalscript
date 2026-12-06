@@ -65,11 +65,12 @@ Option A's block, beside the array's of
 | Word | What it holds |
 | --- | --- |
 | the heap's own header | the count, and the tag in debug |
-| `+0` | the count of slots, two more than the frame's, as both the length and the capacity of an array's header |
+| `+0` | the count of slots, two more than the frame's (three from the crossing PR on), as both the length and the capacity of an array's header |
 | `+8` | one more than the root-table handle that parks the NaNVM copy after the first crossing, or 0 before it (choice 3) |
 | `+16` | slot 0, the text, one box (`undefined` today) |
 | `+24` | slot 1, the code's index in the table in the low 32 bits and the function's `length` in the next 16, a word whose top bits are 0, so it reads as a number, which nothing counts |
-| `+32` | the frame's slots, one box each |
+| `+32` | from the crossing PR on, slot 2, the index of the `cross.code.*` entry that NaNVM calls (see **Two entries** below), a word that reads as a number |
+| `+32`, or `+40` from the crossing PR on | the frame's slots, one box each |
 
 Since every slot is a box or reads as a number, `release_slots`, the
 recount and its worklist walk a function's block as they walk an array's,
