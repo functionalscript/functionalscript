@@ -83,10 +83,12 @@ export const isIrStringBits = b => isRefBits(b) && (b & U64 & KIND) === (IR_STRI
  * ([bigint.md, choice 1](../../../../doc/sasha-gil/ir/bigint.md#1-a-short-bigints-box)):
  * the exponent all ones and bit 0 set; bit 63 is the sign and bits 1 to 51
  * the magnitude.
+ *
+ * @type {bigint}
  */
 export const SHORT_BIGINT = 0x7FF0_0000_0000_0001n
 
-/** The largest magnitude of a short bigint, `2^51 - 1`. */
+/** The largest magnitude of a short bigint, `2^51 - 1`. @type {bigint} */
 export const SHORT_MOST = 0x7_FFFF_FFFF_FFFFn
 
 /** Whether bits, as an `i64` or as unsigned, are a short bigint. @type {(b: bigint) => boolean} */
