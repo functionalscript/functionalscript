@@ -203,8 +203,12 @@ export const code_bits = c => ['op', 'code_bits', [c]]
 /**
  * The code value of the code type `t` at an index of the module's table,
  * as {@link code_bits} answers it: only in a module that defines a sealed
- * type. An index that holds no code of `t` traps at its call, as WASM's
- * `call_indirect` checks the signature, so no index reads past the table.
+ * type, and only of a type `t` whose code the module keeps as its index
+ * with `code_bits`. The caller passes an index that `code_bits` gave for a
+ * code of `t`: WASM's `call_indirect` checks only the WASM signature, which
+ * two IR code types may share (`f64` and `f64c`, owned and borrowed, two
+ * sealed types of one carrier), so only a wrong WASM signature or an index
+ * past the table traps.
  *
  * @type {(t: Code, x: Term) => Term}
  */

@@ -85,8 +85,11 @@ made, as no function of FunctionalScript has that many parameters.
 The code value becomes its index and back through two new operators of
 the IR, `code_bits` and `code_at`, which only a module that defines a
 sealed type may use, as only it may `unseal`. In WASM both are the same
-`i32` and emit nothing; an index that holds no code of the expected
-type traps at `call_indirect`, so it never reads past the table.
+`i32` and emit nothing. `call_indirect` checks only the WASM signature,
+which two IR code types may share, so `code_at` makes only a type whose
+code the module keeps with `code_bits`, and the module passes it only an
+index that `code_bits` gave for a code of that type; an index past the
+table, or of another WASM signature, traps.
 
 The box is kind nibble 13, as
 [long-strings.md, choice 3](./long-strings.md#3-the-box-of-a-reference-into-the-ir-heap)
