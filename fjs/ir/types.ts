@@ -281,7 +281,14 @@ export type SealedDef = {
  * length, are no values of the IR.
  */
 export type Maker = {
-    readonly irString?: true
+    /** UTF-16 units packed consecutively above unitShift, with a tag by unit count.
+     * Longer literals use staticTag and the aligned address of a length-prefixed block. */
+    readonly encoding?: {
+        readonly carrier: 'i64'
+        readonly staticTag: bigint
+        readonly unitShift: bigint
+        readonly shortTags: readonly bigint[]
+    }
     readonly variant: string
     readonly module: string
     readonly member: string

@@ -125,8 +125,6 @@
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { bitsOf } from '../../types/number/module.f.js'
-import { STATIC_STRING } from '../runtime/box/module.f.js'
-import { packEnabled, v1EnabledTags } from '../runtime/string/short.f.js'
 import { stringToList } from '../../text/utf16/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
@@ -796,8 +794,15 @@ export const emit = checked => {
         return { abi: assertNotNullish(at(module)(interfaces)).abi, module, member, type: { params: ['i32', 'i32'], results: [c] } }
     }
     const made = literals.map(([t]) => makerOf(t))
-    const forms = literals.map(([t, s]) => definition(interfaces, t).literal?.irString === true
-        ? packEnabled(toArray(stringToList(s)), v1EnabledTags) : null)
+    const forms = literals.map(([t, s]) => {
+        const encoding = definition(interfaces, t).literal?.encoding
+        if (encoding === undefined) { return null }
+        const tag = encoding.shortTags[Number(s.length)]
+        if (tag === undefined) { return { block: true, bits: encoding.staticTag } }
+        const bits = toArray(stringToList(s)).reduce((box, unit, i) =>
+            box | (BigInt(unit) << (encoding.unitShift + BigInt(16 * i))), tag)
+        return { block: false, bits }
+    })
     const hostedMakers = made.filter((_, j) => forms[Number(j)] === null)
     const makers = hostedMakers.filter((x, k) => hostedMakers.findIndex(y => y.abi === x.abi && y.member === x.member) === k)
     // `data_base` comes from the ABI of the first function that makes a literal: L0's, `fjs:l0`, for a string.
@@ -880,12 +885,12 @@ export const emit = checked => {
     const payloads = literals.map(([, s], j) => {
         const form = forms[Number(j)]
         if (form === null) { return unitsOf(s) }
-        if (form[0] === 'ok') { return [] }
+        if (!form.block) { return [] }
         return [...[0, 8, 16, 24].map(shift => (s.length >>> shift) & 0xff), ...unitsOf(s)]
     })
     const offsets = payloads.reduce(/** @type {(done: readonly number[], bytes: readonly number[], j: number) => readonly number[]} */ ((done, bytes, j) => {
         const end = assertNotNullish(done.at(-1)) + bytes.length
-        return [...done, forms[Number(j + 1)]?.[0] === 'error' ? Math.ceil(end / 8) * 8 : end]
+        return [...done, forms[Number(j + 1)]?.block === true ? Math.ceil(end / 8) * 8 : end]
     }), [0])
     /** @type {Expr} */
     const startCode = literals.flatMap(([, s], j) => {
@@ -895,8 +900,8 @@ export const emit = checked => {
         /** @type {Expr} */
         const value = form === null
             ? [...address, ['i32.const', s.length], ['call', imported.length + makers.findIndex(x => x.abi === made[Number(j)].abi && x.member === made[Number(j)].member)]]
-            : form[0] === 'ok' ? [['i64.const', immediate(64)(form[1])]]
-            : [...address, ['i64.extend_i32_u'], ['i64.const', immediate(64)(STATIC_STRING)], ['i64.or']]
+            : !form.block ? [['i64.const', immediate(64)(form.bits)]]
+            : [...address, ['i64.extend_i32_u'], ['i64.const', immediate(64)(form.bits)], ['i64.or']]
         return [...value, ['global.set', literalBase + j]]
     })
     const bytes = payloads.flatMap((payload, j) => [...payload, ...[0, 0, 0, 0, 0, 0, 0].slice(0, offsets[Number(j + 1)] - offsets[Number(j)] - payload.length)])

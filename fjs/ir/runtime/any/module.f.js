@@ -24,7 +24,8 @@
  */
 
 import { kinds, ref } from '../../l0/module.f.js'
-import { FALSE, IR_STRING, NULL, TRUE, UNDEFINED, blockTerm, isStaticStringTerm, isIrStringTerm, isNumberTerm, isRefTerm } from '../box/module.f.js'
+import { patterns, v1EnabledTags } from '../string/short.f.js'
+import { FALSE, STATIC_STRING, IR_STRING, NULL, TRUE, UNDEFINED, blockTerm, isStaticStringTerm, isIrStringTerm, isNumberTerm, isRefTerm } from '../box/module.f.js'
 import { debugIface as debugHeap, iface as heap } from '../heap/module.f.js'
 import {
     and, bool, call, canon, constant, eq, f64, f64c, fn, from_bits, hint, if_, int, let_,
@@ -112,7 +113,10 @@ export const defines = { name: 'Any', types }
 /** Any with module-data string literals. @type {NonNullable<Module['defines']>} */
 export const heapDefines = {
     ...defines,
-    types: [['any', { ...types[0][1], literal: { ...stringLiteral, irString: true } }]],
+    types: [['any', { ...types[0][1], literal: { ...stringLiteral, encoding: {
+        carrier: 'i64', staticTag: STATIC_STRING, unitShift: 8n,
+        shortTags: v1EnabledTags.map(tag => patterns.filter(([name]) => name === tag)[0][2]),
+    } } }]],
 }
 
 /**
