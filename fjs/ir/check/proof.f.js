@@ -5,7 +5,7 @@
 import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { any, builder, l0, memory, ref, string } from '../l0/module.f.js'
 import {
-    add, and, block, bool, br, call, call_ref, canon, cast, code, code_at, code_bits, codeOf, constant, countsBits, definedBy, rootMark, div, eq, f64, f64c, field, float, fn, from_bits, get, hint, i, if_, int,
+    add, and, block, bool, br, call, call_ref, canon, cast, code, code_at, code_bits, codeOf, constant, countsBits, definedBy, rootMark, div, eq, rem, f64, f64c, field, float, fn, from_bits, get, hint, i, if_, int,
     le, let_, lit, loop, lt, make, match, mayFail, misuse, mul, n, ne, neg, never, next, not, only, or, own, product, release, return_, seal, sealed, shl, shr, signature, slot, sub,
     throw_, to_bits, trap, true_, trunc_sat, u, unit, unseal, variant, xor,
 } from '../module.f.js'
@@ -246,7 +246,15 @@ export const proof = {
         assertEq(why(one([], f64, neg(n(1n)))), 'f: neg of an integer is not in this slice')
         assertEq(why(one(ints, f64, add(get('a'), get('a')))), 'f: add of u(64) and u(64) is int(0, 36893488147419103230), which needs more than one word')
         assertEq(why(one(ints, bool, lt(get('a'), get('b')))), 'f: lt of u(64) and i(64) needs more than one word')
-        assertEq(why(one([], f64, div(n(1n), n(2n)))), 'f: div of two integers is not in this slice')
+        // An integer `div` and `rem` take an unsigned integer and a divisor whose range holds no 0, so neither traps.
+        assertEq(bodyType(one([['a', u(64)], ['b', int(3n, 10n)]], u(64), div(get('a'), get('b')))), 'int(0, 6148914691236517205)')
+        assertEq(bodyType(one([['a', u(64)], ['b', int(3n, 10n)]], u(64), rem(get('a'), get('b')))), 'int(0, 9)')
+        assertEq(bodyType(one([], u(64), rem(n(2n), n(7n)))), 'int(0, 2)')
+        assertEq(bodyType(one([], u(64), div(n(7n), n(2n)))), 'int(3, 3)')
+        assertEq(why(one([], f64, div(n(1n), n(0n)))), 'f: div of int(1, 1) and int(0, 0): an integer div takes an unsigned integer and a divisor that is never 0')
+        assertEq(why(one(ints, f64, rem(get('a'), n(-1n)))), 'f: rem of u(64) and int(-1, -1): an integer rem takes an unsigned integer and a divisor that is never 0')
+        assertEq(why(one([], f64, div(n(-1n), n(2n)))), 'f: div of int(-1, -1) and int(2, 2): an integer div takes an unsigned integer and a divisor that is never 0')
+        assertEq(why(one([], f64, rem(one_, one_))), 'f: rem of f64c: rem takes integers')
         assertEq(why(one([], f64, float(one_))), 'f: float of f64c: float takes an integer')
         assertEq(why(one([], f64, add(n(1n), one_))), 'f: add of int(1, 1) and f64c: the operands are integers or floats, not both')
         assertEq(why(one([], f64, eq(true_, true_))), 'f: eq of bool and bool: an operator takes integers or floats')

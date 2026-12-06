@@ -309,6 +309,12 @@ const intOp = (name, a, b) => {
             return compareIn(a, b) === null ? error(`${name} of ${show(a)} and ${show(b)} needs more than one word`) : ok(bool)
         }
         case 'and': case 'or': case 'xor': case 'shl': case 'shr': { return bitOp(name, a, b) }
+        // WASM's unsigned division traps on a zero divisor, which the range rules out, so neither operator may fail.
+        case 'div': case 'rem': {
+            return a[1] < 0n || b[1] < 1n ? error(`${name} of ${show(a)} and ${show(b)}: an integer ${name} takes an unsigned integer and a divisor that is never 0`)
+                : name === 'div' ? ok(int(a[1] / b[2], a[2] / b[1]))
+                : ok(int(0n, a[2] < b[2] - 1n ? a[2] : b[2] - 1n))
+        }
         default: { return error(`${name} of two integers is not in this slice`) }
     }
 }
@@ -323,6 +329,7 @@ const floatOp = (name, a) => {
         case 'to_bits': { return a[0] === 'f64c' ? ok(u(64)) : error(`to_bits of ${show(a)}: to_bits takes an f64c, whose one NaN has one bit pattern`) }
         case 'from_bits': { return error(`from_bits of ${show(a)}: from_bits takes an unsigned integer`) }
         case 'and': case 'or': case 'xor': case 'shl': case 'shr': { return error(`${name} of ${show(a)}: a bit operator takes unsigned integers`) }
+        case 'rem': { return error(`rem of ${show(a)}: rem takes integers`) }
         default: { return ok(f64) }
     }
 }
