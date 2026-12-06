@@ -113,6 +113,13 @@ const limbs = (seed, count) => {
 /** The limbs of the random cases of `ops`, eight a case. */
 const random = limbs(12_345n, 960)
 
+/** What `ops` answers in JavaScript. @type {(xs: readonly bigint[]) => readonly bigint[]} */
+const ops = ([a, b, c, d, e, f, g, h, s]) => {
+    const x = mk(a, b, c, d)
+    const y = mk(e, f, g, h)
+    return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y]
+}
+
 export const proof = /** @type {const} */ ({
     // Each export answers what JavaScript answers, of short and of long operands, and leaves nothing behind.
     run: () => {
@@ -224,12 +231,6 @@ export const proof = /** @type {const} */ ({
         // long bigints of the IR heap of up to four limbs, made of short ones (a literal is still NaNVM's, and so is
         // a product of one): edge limbs, an estimate that the next limb corrects, one that it
         // corrects twice, one that the multiply and subtract adds back (2^64 by 2^64 + 1), and pseudo-random limbs
-        /** What `ops` answers in JavaScript. @type {(xs: readonly bigint[]) => readonly bigint[]} */
-        const ops = ([a, b, c, d, e, f, g, h, s]) => {
-            const x = mk(a, b, c, d)
-            const y = mk(e, f, g, h)
-            return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y]
-        }
         /** @type {readonly (readonly bigint[])[]} */
         const cases = [
             [0n, 1n, 0n, 0n, 0n, 1n, 0n, 1n, 5n],

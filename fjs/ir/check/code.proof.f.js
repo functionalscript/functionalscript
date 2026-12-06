@@ -13,7 +13,7 @@ import { check } from './module.f.js'
 /** The reason that the checker gives for refusing `m`. @type {(m: Module) => string} */
 const why = m => assertError(check(m))
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     codeIndex: () => {
         const bin = code([['borrow', f64], ['borrow', f64]], f64)
         /** A module of `functions` beside `sum`, which defines a type where `defining` says so. @type {(defining: boolean, functions: Module['functions']) => Module} */
@@ -64,4 +64,4 @@ export const proof = {
         assertEq(why(of(true, [['back', fn([['k', u(31)]], bin, k => ['op', 'code_at', [k, k], bin])]])), 'back: code_at takes one operand, not 2')
         assertEq(why(of(true, [['back', fn([['k', u(31)]], bin, k => ['op', 'add', [k, k], bin])]])), 'back: add takes no range')
     },
-}
+})
