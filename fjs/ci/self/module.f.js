@@ -133,7 +133,25 @@ export const websiteWorkflow = {
         'cancel-in-progress': "${{ github.event_name != 'push' }}",
     },
     permissions: { contents: 'read' },
-    jobs: { website: websiteJob },
+    jobs: {
+        website: websiteJob,
+        fjs_website: {
+            if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
+            'runs-on': images.ubuntu.intel,
+            'timeout-minutes': jobTimeout,
+            steps: [
+                uses('actions/checkout', { 'persist-credentials': 'false' }),
+                installNode({ 'package-manager-cache': 'false' }),
+                {
+                    run: 'node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site',
+                    env: {
+                        CLOUDFLARE_ACCOUNT_ID: '${{ vars.CLOUDFLARE_ACCOUNT_ID }}',
+                        CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
+                    },
+                },
+            ],
+        },
+    },
 }
 
 /** Generated apart from the tests, since it reviews rather than checks. */

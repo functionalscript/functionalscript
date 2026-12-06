@@ -89,7 +89,17 @@ export const proof = {
         assertEq(websitePath, '.github/workflows/gen.website.yml')
         assertStructurallySame(generated, websiteWorkflow)
         assertStructurallySame(generated.jobs.website, websiteJob)
-        assertEq(Object.keys(generated.jobs).length, 1)
+        assertEq(Object.keys(generated.jobs).length, 2)
+        const secondSite = generated.jobs.fjs_website
+        assertEq(secondSite?.if, "github.event_name == 'push' && github.ref == 'refs/heads/main'")
+        assertEq(secondSite?.needs, undefined)
+        assertStructurallySame(secondSite?.steps[2], {
+            run: 'node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site',
+            env: {
+                CLOUDFLARE_ACCOUNT_ID: '${{ vars.CLOUDFLARE_ACCOUNT_ID }}',
+                CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
+            },
+        })
         assertStructurallySame(generated.on, { pull_request: {}, push: { branches: ['main'] } })
         assert(!workflowOf(main()).includes('sh ./nanvm/demos/gen.build.sh'))
         assertStructurallySame(websiteJob.permissions, { contents: 'read', 'pull-requests': 'write' })
