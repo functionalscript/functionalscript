@@ -21,7 +21,7 @@ has the figure measured on 2026-12-04).
 
 ### Tasks
 
-- [ ] Design note: a short bigint in the box (tag bit 0, as
+- [x] Design note ([bigint.md](../../../doc/sasha-gil/ir/bigint.md)): a short bigint in the box (tag bit 0, as
   runtime-in-ir.md's `kind` table reserves) and a long one as limbs in a
   block of kind nibble 10
   ([long-strings.md, choice 3](../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap)).
@@ -46,3 +46,10 @@ has the figure measured on 2026-12-04).
   which a value reaches NaNVM: an exported result, an element pushed into
   a NaNVM container, and an argument of a NaNVM function.
 - [ ] The import budget: `bigSum` calls nothing.
+- [ ] Later cleanup (Sasha, 2026-12-06): move the bigint rows out of
+  Any's IR module into a sibling module that `linkBigInt` links, as
+  `linkString` links String's, redirecting the same `Native.bigint*`
+  calls; Any keeps only the hooks that know every box (`kind`, `same`,
+  `dup`/`drop`, release, the recount, the crossing), and the moved rows
+  reach Any's helpers through an interface. No lowering change
+  ([bigint.md, choice 6](../../../doc/sasha-gil/ir/bigint.md#6-where-the-rows-live)).
