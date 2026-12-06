@@ -74,6 +74,10 @@ const text = [
     '/** A power of `u` of the IR: `1n` is a literal, which is NaNVM\'s. @type {(u: any, k: any) => any} */',
     'export const lift = (u, k) => k === 0 ? u / u : u * lift(u, k - 1)',
     '/** @type {(u: any, a: any, b: any, c: any, d: any, k: any) => any} */',
+    'export const strs = (u, a, b, c, d, k) => { const x = mk(u, a, b, c, d) * lift(u, k); return [String(x), String(-x), `${x}`] }',
+    '/** @type {(a: any) => any} */',
+    'export const str = a => [String(a), String(a + a - a)]',
+    '/** @type {(u: any, a: any, b: any, c: any, d: any, k: any) => any} */',
     'export const nums = (u, a, b, c, d, k) => { const x = mk(u, a, b, c, d) * lift(u, k); return [Number(x), Number(-x)] }',
     'export const ops = (u, a, b, c, d, e, f, g, h, s) => { const x = mk(u, a, b, c, d); const y = mk(u, e, f, g, h); return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y] }',
 ].join('\n')
@@ -272,6 +276,16 @@ export const proof = /** @type {const} */ ({
         for (const [x, k] of numCases) {
             const xs = limbsOf(x)
             assertEq(String(run('nums', 2n ** 32n, ...xs, k)), String(nums(xs, k)))
+        }
+        // the text of a bigint: of short ones of each length, and long ones of each count of chunks, with zero chunks
+        for (const x of [0n, 7n, -7n, 42n, -42n, 100n, -999n, 123_456_789n, 1_000_000_000n, -1_234_567_890_123n, 2n ** 51n - 1n, -(2n ** 51n - 1n)]) {
+            assertEq(JSON.stringify(run('str', x)), JSON.stringify([String(x), String(x)]))
+        }
+        for (const [x, k] of /** @type {readonly (readonly [bigint, number])[]} */ ([[2n ** 51n, 0], [10n ** 18n, 0], [10n ** 27n + 1n, 0], [2n ** 128n - 1n, 0], [1n, 40], [10n ** 30n, 3],
+            ...Array.from({ length: 30 }, (_, k) => /** @type {const} */ ([mk(limb(), limb(), limb(), limb()) | 1n, k % 7]))])) {
+            const xs = limbsOf(x)
+            const y = mk(...xs) * 2n ** (32n * BigInt(k))
+            assertEq(JSON.stringify(run('strs', 2n ** 32n, ...xs, k)), JSON.stringify([String(y), String(-y), String(y)]))
         }
         assertEq(JSON.stringify(h.live()), '[]')
     },
