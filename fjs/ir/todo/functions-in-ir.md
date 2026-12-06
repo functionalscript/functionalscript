@@ -21,17 +21,22 @@ figure).
 
 - [ ] **`code_bits` and `code_at`**: a code value as its table index and
   back, in a module that defines a sealed type.
-- [ ] **The block, behind `functions: true`** (choices 1 and 6):
-  `make_function`, `frame`, `text` and `length` for kind nibble 13, Any's
-  hooks, `release` and the recount; a host proof on both hosts.
-- [ ] **`call`** (choice 2): dispatch on the callee's nibble, `call_ref`
-  for an IR function, an IR arguments array for an IR callee; add
-  `callLocal` to the benchmark with an empty budget (choice 4).
-- [ ] **The crossing** (choice 3): an IR function that crosses into
-  NaNVM becomes NaNVM's `make_function` of the same code and a crossed
-  frame, kept for `===`; `frame` reads either kind of `self`.
+- [ ] **The block and `call`, behind `functions: true`** (choices 1, 2
+  and 6): `make_function`, `frame`, `text` and `length` for kind nibble
+  13, laid out as an array's block; `call` dispatches on the callee's
+  nibble, a `call_ref` of the local entry for an IR function; the
+  lowering builds frames and arguments in the IR heap; function constants
+  are rooted; a host proof.
+- [ ] **`callLocal`** (choice 4): add it to the benchmark with an empty
+  budget.
+- [ ] **The crossing** (choice 3): the block keeps a second word, the
+  wrapped `cross.code.*` entry, beside the local one; an IR function that
+  crosses into NaNVM becomes NaNVM's `make_function` of that wrapped
+  entry, never the local one, and a crossed frame, kept for `===`;
+  `frame` reads either kind of `self`.
 - [ ] **Measure and switch the default.**
-- [ ] **The thrown value in the Heap** (choice 5): `throw` roots it and
-  traps, and both hosts take it with `heap.take_thrown()`.
+- [ ] **The thrown value in the Heap** (choice 5): `throw` roots it, sets
+  the pending flag and traps; both hosts ask `heap.has_thrown()` and take
+  it with `heap.take_thrown()`.
 - [ ] **Later: a positional entry** (choice 2, option B), measured on
   `callLocal`.
