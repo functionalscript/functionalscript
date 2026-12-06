@@ -1595,17 +1595,18 @@ const coded = ([type, t]) => {
 
 /**
  * Whether a typed term makes a code with `code_at` anywhere but where that
- * code is called with `call_ref` or given to an import, the places where
- * `placed` says it may be. Elsewhere it could reach `code_bits`, which would
- * then keep the very type that it makes as the module's own.
+ * code is called with `call_ref` or given to an import that answers no code,
+ * the places where `placed` says it may be. Elsewhere it could reach
+ * `code_bits`, which would then keep the very type that it makes as the
+ * module's own; an import that answers a code may answer the one it took.
  *
  * @type {(x: Typed, placed: boolean) => boolean}
  */
-const strayCodeAt = ([, t], placed) => {
+const strayCodeAt = ([type, t], placed) => {
     const made = t[0] === 'op' && t[1] === 'code_at'
     return made && !placed
         || (t[0] === 'call_ref' ? strayCodeAt(t[1], true) || t[2].some(x => strayCodeAt(x, false))
-            : t[0] === 'call' && t[1] !== 'self' ? t[3].some(x => strayCodeAt(x, true))
+            : t[0] === 'call' && t[1] !== 'self' ? t[3].some(x => strayCodeAt(x, type[0] !== 'code'))
             : inside(t).some(x => strayCodeAt(x, false)))
 }
 
@@ -1613,8 +1614,8 @@ const strayCodeAt = ([, t], placed) => {
  * Why a module may not make the code types that it makes with `code_at`, or
  * `null` where it may: each is the very type of a code value that the module
  * keeps as its index with `code_bits`, and each code that `code_at` makes is
- * called with `call_ref` or given to an import, so that no `code_bits` keeps
- * it. `call_indirect` checks only the WASM signature, which tells no `f64c`
+ * called with `call_ref` or given to an import that answers no code, so
+ * that no `code_bits` keeps it. `call_indirect` checks only the WASM signature, which tells no `f64c`
  * from an `f64`, no owned parameter from a borrowed one and no sealed type
  * from another of its carrier, so the IR type that an index makes again is
  * the one it was kept as.
@@ -1625,7 +1626,7 @@ const uncoded = terms => {
     const [kept, made] = terms.map(coded).reduce(([ks, ms], [k, m]) => [[...ks, ...k], [...ms, ...m]], [/** @type {readonly Type[]} */ ([]), /** @type {readonly Type[]} */ ([])])
     const stray = made.find(t => !kept.some(k => equal(k, t)))
     return stray !== undefined ? `code_at of ${show(stray)}: the module keeps no code value of that type as its index with code_bits, and code_at makes only such a type`
-        : terms.some(x => strayCodeAt(x, false)) ? 'code_at: a code that code_at makes is only called with call_ref or given to an import, so that no code_bits keeps its type'
+        : terms.some(x => strayCodeAt(x, false)) ? 'code_at: a code that code_at makes is only called with call_ref or given to an import that answers no code, so that no code_bits keeps its type'
         : null
 }
 
