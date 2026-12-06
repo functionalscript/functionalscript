@@ -192,10 +192,10 @@ export const proof = {
         assertStructurallySame(redirected.functions[0][1].body,
             add(call('self', 'any.array_begin', []), add(call('self', 'any.length', []), add(call('self', 'any.find', []), add(call('self', 'any.join', []), call('Containers', 'begin_array', []))))))
         // a native row that Any answers, a bigint row, is Any's, and one that it does not answer stays the import
-        const rows = fn([], f64, add(call('Native', 'bigintAdd', []), call('Native', 'bigintDivide', [])))
+        const rows = fn([], f64, add(call('Native', 'bigintAdd', []), call('Native', 'bigintToString', [])))
         const withRow = /** @type {const} */ ({ ...holding, functions: [...holding.functions, /** @type {const} */ (['bigintAdd', fn([], f64, lit(f64c, 3))])], exports: [...holding.exports, 'bigintAdd'] })
         assertStructurallySame(assertOk(linkAny(withRow)({ imports: l0, functions: [['f', rows]], exports: ['f'] })).functions[0][1].body,
-            add(call('self', 'any.bigintAdd', []), call('Native', 'bigintDivide', [])))
+            add(call('self', 'any.bigintAdd', []), call('Native', 'bigintToString', [])))
         // BigInt's `length` is Any's `bigint_length` where Any answers it, and stays the import where it does not
         const lengths = fn([], f64, add(call('BigInt', 'length', []), call('BigInt', 'other', [])))
         const withLength = /** @type {const} */ ({ ...holding, functions: [...holding.functions, /** @type {const} */ (['bigint_length', fn([], f64, lit(f64c, 3))])], exports: [...holding.exports, 'bigint_length'] })

@@ -118,6 +118,8 @@ const walk = dir => step(readdir(dir, {}), entries => {
         .filter(e => e.isDirectory)
         .map(nameOf)
         .filter(name => !isThirdParty(name) && !(dir === '.' && (name === prsDir || name === cliDir || name === cargoDocDir)))
+        // The fjs Worker publishes this authored page independently.
+        .filter(name => pathConcat(dir)(name) !== 'fjs/website/second-site')
         .toSorted()
     return foldStep(
         pureOk(dirs),

@@ -51,6 +51,11 @@ export const proof = {
         assertEq(op('sub', i(32), u(8), i(64)), 'local.get 0, i64.extend_i32_s, local.get 1, i64.extend_i32_u, i64.sub')
         assertEq(op('mul', i(8), u(8), i(16)), 'local.get 0, local.get 1, i32.mul')
         assertEq(op('mul', u(32), u(8), u(40)), 'local.get 0, i64.extend_i32_u, local.get 1, i64.extend_i32_u, i64.mul')
+        // An integer `div` and `rem` are unsigned, of a divisor that is never 0.
+        assertEq(op('div', u(8), int(1n, 255n), u(8)), 'local.get 0, local.get 1, i32.div_u')
+        assertEq(op('rem', u(64), int(1n, 0xFFFF_FFFFn), u(32)), 'local.get 0, local.get 1, i64.extend_i32_u, i64.rem_u, i32.wrap_i64')
+        assertEq(op('div', u(64), int(1n, 0xFFFF_FFFFn), u(64)), 'local.get 0, local.get 1, i64.extend_i32_u, i64.div_u')
+        assertEq(op('rem', u(8), int(1n, 255n), u(8)), 'local.get 0, local.get 1, i32.rem_u')
         // Arithmetic in 64 bits wraps to a result of 32.
         assertEq(op('sub', u(40), u(40), i(64)), 'local.get 0, local.get 1, i64.sub')
         assertEq(op('sub', int(0x100_0000_0000n, 0x100_0000_0001n), int(0x100_0000_0000n, 0x100_0000_0001n), int(-1n, 1n)),

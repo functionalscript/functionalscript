@@ -31,10 +31,11 @@ has the figure measured on 2026-12-04).
   NaNVM enforces today.
 - [x] Short bigints: the arithmetic rows without the heap, falling back
   to limbs on overflow (#4345).
-- [ ] Long bigints: add, subtract, negate, multiply (done: blocks of type
+- [x] Long bigints: add, subtract, negate, multiply (blocks of type
   `0x50`, kind nibble 10, in
   [runtime/bigint](../runtime/bigint/module.f.js)), then divide and
-  remainder, then shift and `and`.
+  remainder (Knuth's algorithm D over the IR's unsigned `div` and `rem`),
+  then shift and `and`.
 - [x] Comparisons and length: `bigintEquals`, `bigintLess` (whose operands
   may be of mixed kinds, as L1 calls it) and BigInt's `length` in
   `fjs:l0`.

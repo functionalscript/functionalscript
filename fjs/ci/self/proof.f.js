@@ -90,6 +90,30 @@ export const proof = {
         assertStructurallySame(generated, websiteWorkflow)
         assertStructurallySame(generated.jobs.website, websiteJob)
         assertEq(Object.keys(generated.jobs).length, 1)
+        assertStructurallySame(generated.jobs.website?.steps[10], {
+            if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
+            run: 'mise exec -- node ./fjs/website/deploy-second-site.mjs --dry-run',
+            shell: 'bash',
+        })
+        assertStructurallySame(generated.jobs.website?.steps[11], {
+            if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
+            run: 'mise exec -- node ./fjs/website/deploy-second-site.mjs --preview',
+            shell: 'bash',
+            env: {
+                CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
+                WORKERS_CI_BRANCH: 'pr-${{ github.event.pull_request.number }}',
+                WEBSITE_PREVIEW_URL: '${{ steps.website_preview.outputs.url }}',
+                GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}',
+            },
+        })
+        assertStructurallySame(generated.jobs.website?.steps[12], {
+            if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
+            run: 'mise exec -- node ./fjs/website/deploy-second-site.mjs',
+            shell: 'bash',
+            env: {
+                CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
+            },
+        })
         assertStructurallySame(generated.on, { pull_request: {}, push: { branches: ['main'] } })
         assert(!workflowOf(main()).includes('sh ./nanvm/demos/gen.build.sh'))
         assertStructurallySame(websiteJob.permissions, { contents: 'read', 'pull-requests': 'write' })
@@ -128,11 +152,11 @@ export const proof = {
         const preview = websiteJob.steps[8]
         assertEq(preview?.if, "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository")
         assertEq(preview?.run, 'mise exec -- node ./fjs/website/github-deploy.mjs preview')
-        assertEq(websiteJob.steps.length, 10)
+        assertEq(entry(assertNotNullish(preview), 'id'), 'website_preview')
+        assertEq(websiteJob.steps.length, 13)
         assertStructurallySame(preview?.env, {
             CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
             WORKERS_CI_BRANCH: '${{ github.head_ref }}',
-            GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}',
         })
         const generic = unwrap(parseGitHubAction(unwrap(jsonParse(workflowOf(builtIn())))))
         assertEq(entry(generic.on, 'push'), undefined)
