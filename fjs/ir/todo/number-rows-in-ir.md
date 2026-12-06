@@ -1,7 +1,7 @@
 # Number rows in the IR
 
 **Priority:** P2
-**Status:** open
+**Status:** wip
 
 Step 5 of [the no-Rust roadmap](../../../doc/sasha-gil/ir/no-rust.md#the-order).
 It is independent of steps 2 to 4.
