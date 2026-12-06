@@ -1199,6 +1199,19 @@ const checkInterface = imports => ([name, iface]) => {
         return encoding?.shortTags.some((tag, units) => tag < 0n || tag >= (1n << 64n)
             || (units > 0 && (encoding.unitShift < 0n || encoding.unitShift + BigInt(16 * units) > 64n))) === true
     })
+    // The emitter ORs each short tag with its UTF-16 units; a shared bit would rewrite a unit.
+    const clashing = types.find(([, { literal }]) => {
+        const encoding = literal?.encoding
+        return encoding?.shortTags.some((tag, units) => {
+            if (units === 0 || encoding.unitShift < 0n || encoding.unitShift + BigInt(16 * units) > 64n) { return false }
+            const field = ((1n << BigInt(16 * units)) - 1n) << encoding.unitShift
+            return (tag & field) !== 0n
+        }) === true
+    })
+    const wide = types.find(([, { literal }]) => {
+        const tag = literal?.encoding?.staticTag
+        return tag !== undefined && (tag < 0n || tag >= (1n << 64n))
+    })
     // The emitter combines the tag with an eight-aligned memory32 address.
     const overlapping = types.find(([, { literal }]) => ((literal?.encoding?.staticTag ?? 0n) & 0xFFFF_FFF8n) !== 0n)
     const unmaking = types.find(([, { variants, literal }]) => literal !== undefined && !variants.includes(literal.variant))
@@ -1230,6 +1243,8 @@ const checkInterface = imports => ([name, iface]) => {
         : half !== undefined ? `${name}: ${half[0]} names ${half[1].dup === undefined ? 'a drop and no dup' : 'a dup and no drop'}, and a counted type names both`
         : mismatched !== undefined ? `${name}: ${mismatched[0]}'s literal encoding requires an i64 carrier`
         : oversized !== undefined ? `${name}: ${oversized[0]}'s short literal encoding does not fit i64`
+        : clashing !== undefined ? `${name}: ${clashing[0]}'s short literal tag overlaps its packed units`
+        : wide !== undefined ? `${name}: ${wide[0]}'s static literal tag does not fit i64`
         : overlapping !== undefined ? `${name}: ${overlapping[0]}'s static literal tag overlaps the data address`
         : unmaking !== undefined ? `${name}: ${unmaking[0]}'s literals hold ${unmaking[1].literal?.variant}, which is none of its variants`
         : uncounted !== undefined ? `${name}: ${uncounted[0]} names copy variants, and only a counted type has them`

@@ -2276,7 +2276,6 @@ export const proof = {
     ")",
     "",
     ].join('\n')),
-    // `fjs.layout` holds unsigned LEB128 numbers: the 136 bytes of 68 units take two.
     staticLiterals: () => {
         /** @type {Module['imports']} */
         const imports = l0.map(([name, iface]) => [name, name !== 'Any' ? iface : {
@@ -2294,6 +2293,7 @@ export const proof = {
         assertEq(result.functions[3].body.filter(([op]) => op === 'i64.const').map(x => x[1]).join(), [3n | (120n << 4n) | (121n << 20n), 0x1_0000_0007n, 0x1_0000_0007n].join())
         assertEq(result.functions[3].body.filter(([op]) => op === 'call').length, 0)
     },
+    // `fjs.layout` holds unsigned LEB128 numbers: the 136 bytes of 68 units take two.
     layout: () => {
         const text = 'the quick brown fox jumps over the lazy dog, and then the dog sleeps'
         const { customs } = emitted({ imports: l0, functions: [['f', fn([], u(31), call('String', 'length', [lit(string, text)]))]], exports: ['f'] })

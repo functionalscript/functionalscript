@@ -22,10 +22,22 @@ export const proof = {
         const fourUnits = [0n, 0n, 0n, 0n, 0n]
         assertOk(check(packed(fourUnits, 0n)))
         assertOk(check(packed([0xFFFF_FFFF_FFFF_FFFFn], 64n)))
+        assertOk(check(packed([0n, 0x7FF0_0000_0000_0018n], 8n)))
         for (const invalid of [packed(fourUnits, 8n), packed(fourUnits, 1n), packed([0n, 0n], -1n),
             packed([-1n], 0n), packed([0x1_0000_0000_0000_0000n], 0n)]) {
             assertEq(why(invalid), "Bad: label's short literal encoding does not fit i64")
         }
+        assertEq(why(packed([0n, 0x100n], 8n)), "Bad: label's short literal tag overlaps its packed units")
+        for (const staticTag of [-1n, 0x1_0000_0000_0000_0000n]) {
+            assertEq(why(importing({ abi: 'test', functions: [], types: [['label', {
+                variants: ['text'], carrier: 'i64', literal: { variant: 'text', module: 'Maker', member: 'make',
+                    encoding: { carrier: 'i64', staticTag, shortTags: [], unitShift: 0n } },
+            }]] })), "Bad: label's static literal tag does not fit i64")
+        }
+        assertOk(check(importing({ abi: 'test', functions: [], types: [['label', {
+            variants: ['text'], carrier: 'i64', literal: { variant: 'text', module: 'Maker', member: 'make',
+                encoding: { carrier: 'i64', staticTag: 0x1_0000_0000n, shortTags: [], unitShift: 0n } },
+        }]] })))
         for (const staticTag of [0x8n, 0x8000_0000n]) {
             assertEq(why(importing({ abi: 'test', functions: [], types: [['label', {
                 variants: ['text'], carrier: 'i64', literal: { variant: 'text', module: 'Maker', member: 'make',

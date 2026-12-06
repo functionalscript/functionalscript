@@ -97,14 +97,21 @@
  *   ([L0 design §20](../../../doc/sasha-gil/wasm/l0-design.md#20-a-program-is-one-module-with-an-init-export)).
  * - **A string literal is a global too**, one for each type and spelling,
  *   which the module's start function sets once, before `init`
- *   ([L0 design §6](../../../doc/sasha-gil/wasm/l0-design.md#6-literals-built-once-at-start-up)),
- *   by the function that its type names as the maker of its literals:
- *   String's `make_string` for `any`. The maker takes the address and the
- *   length of the literal's UTF-16 units, which a data segment holds, the
- *   low byte of each first. The memory and `data_base`, where the segment
- *   starts, are imports of the loader
+ *   ([L0 design §6](../../../doc/sasha-gil/wasm/l0-design.md#6-literals-built-once-at-start-up)).
+ *   Where the sealed type's `literal.encoding` describes short and static
+ *   forms, a short spelling is an `i64.const` of its tag with its UTF-16
+ *   units packed above `unitShift`, and a longer one is that encoding's
+ *   `staticTag` ORed with the address of a length-prefixed UTF-16 block in
+ *   the data segment — no maker call, and no host string construction.
+ *   The static block is eight-aligned in the segment, so `data_base` must
+ *   be eight-aligned too: both hosts give one (count: `0x100`; NaNVM:
+ *   rounded up). Where the type names no encoding, the start function still
+ *   calls the maker the type names — String's `make_string` for `any` —
+ *   with the address and length of the literal's UTF-16 units, low byte of
+ *   each first. The memory and `data_base`, where the segment starts, are
+ *   imports of the loader
  *   ([L0 design §5](../../../doc/sasha-gil/wasm/l0-design.md#5-memory-and-table-made-by-the-loader-imported-by-both-modules)),
- *   from the maker's `abi`, and the `fjs.layout` section says how many
+ *   from the first literal's ABI, and the `fjs.layout` section says how many
  *   bytes the segment needs.
  *
  * The functions keep their order and their names, which the name section
