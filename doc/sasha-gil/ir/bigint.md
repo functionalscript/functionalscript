@@ -1,6 +1,6 @@
 # BigInt in the IR heap
 
-Proposed (2026-12-05): step 6 of [no-rust.md](./no-rust.md#the-order).
+Decided (2026-12-06; proposed 2026-12-05): step 6 of [no-rust.md](./no-rust.md#the-order).
 Every bigint moves out of NaNVM's Rust heap: short ones into the box,
 long ones into blocks of the IR heap, and the thirteen bigint rows of
 `fjs:l1-native` into an IR module. The task list is
@@ -9,7 +9,7 @@ away when this was written and asked for the recommended option of each
 choice that is easy to change later, recorded here; each choice names it,
 and every one can still change before its PR merges.
 
-Sasha picked choices 1 to 6 as recommended (A) on 2026-12-06, and asked
+Sasha picked every choice as recommended (A) on 2026-12-06, and asked
 that the rows move out of Any's module as a later cleanup (choice 6).
 
 ## Summary
