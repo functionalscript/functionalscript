@@ -14,13 +14,15 @@ import { checkPlain } from '../../check/module.f.js'
 import {
     add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, only, own, trap, true_, trunc_sat, u, variant,
 } from '../../module.f.js'
-import { any, builder, l0, memory, object, ref, string, units } from '../../l0/module.f.js'
+import { any, builder, func, l0, memory, object, ref, string, units } from '../../l0/module.f.js'
 import { checkedWithHeap, module as anyModule, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
 import { iface as arraysIface } from '../../runtime/containers/module.f.js'
+import { withFunctions } from '../../runtime/functions/module.f.js'
 import { counted as countedHeap, iface as heapIface, module as releaseHeap } from '../../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 import { module as stringModule } from '../../runtime/string/ir.f.js'
 import { native } from '../../native/module.f.js'
+import { print } from '../../print/module.f.js'
 import { sourceOf } from '../testlib.f.js'
 import {
     crossImports, errorTable, link, linkAny, linkCrossing, linkHeap, linkString, linkedAnyName, linkedCrossingName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, rootConstants, uses,
@@ -122,6 +124,10 @@ export const proof = {
         const objectConstant = /** @type {const} */ (['#o', { type: only(any, 'object'), value: get('o') }])
         const objects = { ...arrays, imports: [...program.imports, /** @type {const} */ (['Arrays', arraysIface])], constants: [objectConstant] }
         assertStructurallySame(assertOk(rootConstants(objects)).constants?.map(([, c]) => c.value), [wrapped('#o', get('o'))])
+        // a function constant takes a root only where the program makes its functions in the IR heap
+        const functions = /** @type {const} */ ({ ...objects, constants: [/** @type {const} */ (['#f', { type: only(any, 'function'), value: get('f') }])] })
+        assertStructurallySame(assertOk(rootConstants(functions)).constants?.map(([, c]) => c.value), [get('f')])
+        assertStructurallySame(assertOk(rootConstants(functions, true)).constants?.map(([, c]) => c.value), [wrapped('#f', get('f'))])
     },
     linkAny: () => {
         /** @type {Module} */
@@ -187,6 +193,15 @@ export const proof = {
         const withRow = /** @type {const} */ ({ ...holding, functions: [...holding.functions, /** @type {const} */ (['bigintAdd', fn([], f64, lit(f64c, 3))])], exports: [...holding.exports, 'bigintAdd'] })
         assertStructurallySame(assertOk(linkAny(withRow)({ imports: l0, functions: [['f', rows]], exports: ['f'] })).functions[0][1].body,
             add(call('self', 'any.bigintAdd', []), call('Native', 'bigintDivide', [])))
+        // where Any holds function values, Functions' functions but `throw` are Any's, its `length` Any's
+        // `function_length`, and a function that would cross into NaNVM is misuse, so that no code is wrapped
+        const fnUse = fn([['f', func]], func, f => let_('n', call('Functions', 'length', [f]), () => let_('t', call('Functions', 'text', [f]), () => f)))
+        const linkedFns = assertOk(linkAny(withFunctions)({ imports: l0, functions: [['g', fnUse], ['h', fn([], f64, call_ref(codeOf('k'), []))], ['k', fn([], func, () => constant('self', 'c'))]], exports: ['g'] }))
+        assertStructurallySame(linkedFns.functions[0][1].body,
+            let_('n', call('self', 'any.function_length', [get('f')]), () => let_('t', call('self', 'any.text', [get('f')]), () => get('f'))))
+        const crossedFns = assertOk(linkCrossing(linkedFns))
+        assert(print({ imports: [], functions: crossedFns.functions, exports: [] }).includes("misuse('a function of the IR heap does not cross into NaNVM')"))
+        assert(!crossedFns.functions.some(([k]) => k.startsWith('cross.code.')))
         // where Any holds arrays, a name of the program's own that looks like a linked one of Any's is refused
         assertEq(assertError(linkAny(holding)({ imports: [...l0, arraysImport], functions: [['f', reads], ['any.foo', reads]], exports: ['f'] })),
             "any.foo is named as Any's linked functions are, which a program may not be where Any holds arrays")

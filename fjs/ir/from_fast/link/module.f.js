@@ -34,6 +34,7 @@ import {
 } from '../../module.f.js'
 import { BLOCK, IR_STRING, KIND, REF_TAG, isShortBigintTerm } from '../../runtime/box/module.f.js'
 import { IR_ARRAY, IR_OBJECT } from '../../runtime/containers/module.f.js'
+import { IR_FUNCTION } from '../../runtime/functions/module.f.js'
 import { most } from '../../runtime/string/heap.f.js'
 
 /**
@@ -91,11 +92,15 @@ export const uses = collect(t => t[0] === 'call' && t[1] === 'self' ? [t[2]] : t
  *   as String's long miss keeps `String.length`.
  * - `roots` are names of the runtime that are linked whether the program
  *   reaches them or not: the hooks that a defined type names.
+ * - `rename`, where given, names the runtime's function that a redirected
+ *   name becomes, where it is not the same name: `Functions.length`
+ *   becomes Any's `function_length`, since Any's `length` is Containers'.
  *
  * @typedef {{
  *   readonly prefix: (name: string) => string,
  *   readonly redirect: (module: string, name: string, use: NameUse) => boolean,
  *   readonly roots: readonly string[],
+ *   readonly rename?: (module: string, name: string) => string,
  * }} Linker
  */
 
@@ -109,13 +114,13 @@ export const uses = collect(t => t[0] === 'call' && t[1] === 'self' ? [t[2]] : t
  *
  * @type {(linker: Linker) => (runtime: Module, program: Module) => Result<Pick<Module, 'constants' | 'functions'>, string>}
  */
-const merged = ({ prefix, redirect, roots }) => (runtime, program) => {
+const merged = ({ prefix, redirect, roots, rename = (_, name) => name }) => (runtime, program) => {
     const runtimeConstants = runtime.constants ?? []
     const names = [...runtime.functions.map(([k]) => k), ...runtimeConstants.map(([k]) => k)]
     // The runtime's bodies: a call, value or read of its own `self` name.
     const own = renamed((module, name) => module === 'self' && names.includes(name) ? prefix(name) : null)
     // The program's bodies: the imports that the runtime takes over.
-    const taken = renamed((module, name, use) => redirect(module, name, use) ? prefix(name) : null)
+    const taken = renamed((module, name, use) => redirect(module, name, use) ? prefix(rename(module, name)) : null)
     /** @type {readonly (readonly [string, Fn])[]} */
     const linkedFunctions = runtime.functions.map(([k, f]) => [prefix(k), { ...f, body: own(f.body) }])
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
@@ -192,6 +197,9 @@ export const link = l1 => program => {
  */
 const containerReads = ['length', 'item', 'push_all', 'find', 'key', 'join']
 
+/** Functions' functions that Any takes over where it holds function values: all but `throw`. @type {readonly string[]} */
+const functionReads = ['make_function', 'call', 'frame', 'text', 'length']
+
 /** The name of a function or a constant of Any in a program that links it: `any.kind`, `any.undefined`. @type {(name: string) => string} */
 export const linkedAnyName = name => `any.${name}`
 
@@ -238,14 +246,22 @@ export const linkAny = any => program => {
     const imports = [...needed, ...withoutAny]
     /** The hooks that a module which defines `any` must hold. */
     const hooks = any.defines.types.flatMap(([, d]) => [d.kind, d.dup, d.drop].flatMap(x => x === undefined ? [] : [x]))
+    // Where Any holds function values, Functions' functions but `throw` are Any's too, and take a function of either heap.
+    const holdsFunctions = any.exports.includes('make_function')
     // Where Any holds arrays, Containers' functions that take an array of either heap are Any's too.
     /** @type {(module: string, name: string) => boolean} */
     const redirect = (module, name) => module === 'Any'
         || holdsArrays && (module === 'Arrays' || module === 'Containers' && containerReads.includes(name))
+        || holdsFunctions && module === 'Functions' && functionReads.includes(name)
         // a row of L1's natives that Any answers, its bigint rows, takes a short bigint
         || module === 'Native' && any.exports.includes(name)
+    /** Functions' `length` is Any's `function_length`, since Any's `length` is Containers'. @type {(module: string, name: string) => string} */
+    const rename = (module, name) => module === 'Functions' && name === 'length' ? 'function_length' : name
     // `nanvm_copy`, `nanvm_object` and `nanvm_bigint` stay where Any holds arrays: `linkCrossing`, which runs later, writes its calls.
-    const m = merged({ prefix: linkedAnyName, redirect, roots: holdsArrays ? [...hooks, 'nanvm_copy', 'nanvm_object', 'nanvm_bigint'] : hooks })(any, program)
+    // `make_function` stays where Any holds function values, so that `linkCrossing` knows that none crosses.
+    /** @type {readonly string[]} */
+    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint'] : [], ...holdsFunctions ? ['make_function'] : []]
+    const m = merged({ prefix: linkedAnyName, redirect, rename, roots })(any, program)
     if (m[0] === 'error') { return m }
     /** @type {NonNullable<Module['defines']>} */
     const defines = {
@@ -262,17 +278,22 @@ export const linkAny = any => program => {
 
 /**
  * Whether a constant's type may hold a block of the IR heap, a long string,
- * or where `arrays` says the program builds its arrays there, an array: a
- * value of `any` whose variants include one of those, or are all of them.
+ * where `arrays` says the program builds its arrays there, an array or an
+ * object, and where `functions` says it makes its functions there, a
+ * function: a value of `any` whose variants include one of those, or are
+ * all of them.
  *
- * @type {(arrays: boolean) => (t: Type) => boolean}
+ * @type {(arrays: boolean, functions: boolean) => (t: Type) => boolean}
  */
-const mayHoldBlock = arrays => t => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any'
-    && (t[3] === null || t[3].includes('string') || arrays && (t[3].includes('array') || t[3].includes('object')))
+const mayHoldBlock = (arrays, functions) => t => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any'
+    && (t[3] === null || t[3].includes('string') || arrays && (t[3].includes('array') || t[3].includes('object'))
+        || functions && t[3].includes('function'))
 
 /**
  * A program whose constants that may hold a block of the IR heap, a long
- * string, or an array where the program imports `Arrays`, each take a
+ * string, an array or an object where the program imports `Arrays`, or
+ * a function where `functions` says the program makes its functions in the
+ * IR heap (`functions: true`), each take a
  * root of the Heap's table as `init` makes them (H4e,
  * [h4.md, choice 3](../../../../doc/sasha-gil/ir/h4.md#3-root-table)):
  * the value of each such constant, other than a read of one of Any's own
@@ -284,12 +305,12 @@ const mayHoldBlock = arrays => t => t[0] === 'sealed' && t[1] === 'Any' && t[2] 
  * `root_constant` from a withHeap Any; a program that imports no `Any` is
  * refused.
  *
- * @type {(program: Module) => Result<Module, string>}
+ * @type {(program: Module, functions?: boolean) => Result<Module, string>}
  */
-export const rootConstants = program => {
+export const rootConstants = (program, functions = false) => {
     if (program.imports.find(([k]) => k === 'Any') === undefined) { return error('the program imports no Any') }
     // A program that imports `Arrays` builds its arrays in the IR heap.
-    const mayHold = mayHoldBlock(program.imports.some(([k]) => k === 'Arrays'))
+    const mayHold = mayHoldBlock(program.imports.some(([k]) => k === 'Arrays'), functions)
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
     // A read of one of Any's own constants (`undefined`, `null`, `true`, `false`) holds no block, whatever its type.
     const constants = (program.constants ?? []).map(([k, c]) => mayHold(c.type) && !(c.value[0] === 'constant' && c.value[1] === 'Any')
@@ -484,12 +505,13 @@ const admits = (t, kind) => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any
  * Whether a type can hold a value that crosses, in a signature today's
  * checker admits: `any`, or an `any` whose kinds include `string`, or
  * `array`, `object` or `bigint` where the IR heap holds containers
- * (`arrays`), whose Any makes short bigints too.
- * Products are out.
+ * (`arrays`), whose Any makes short bigints too, and `function` where it
+ * holds function values (`functions`). Products are out.
  *
- * @type {(arrays: boolean) => (t: Type) => boolean}
+ * @type {(arrays: boolean, functions?: boolean) => (t: Type) => boolean}
  */
-const crossesOf = arrays => t => admits(t, 'string') || arrays && (admits(t, 'array') || admits(t, 'object') || admits(t, 'bigint'))
+const crossesOf = (arrays, functions = false) => t => admits(t, 'string') || arrays && (admits(t, 'array') || admits(t, 'object') || admits(t, 'bigint'))
+    || functions && admits(t, 'function')
 
 /** The mask-and-compare that a wrapper uses: reference tag with kind nibble 9. @type {(b: Term) => Term} */
 const isIrStringBox = b => eq(and(b, n(REF_TAG | KIND)), n(IR_STRING))
@@ -500,12 +522,16 @@ const isIrArrayBox = b => eq(and(b, n(REF_TAG | KIND)), n(IR_ARRAY))
 /** The same of an object of the IR heap: kind nibble 12. @type {(b: Term) => Term} */
 const isIrObjectBox = b => eq(and(b, n(REF_TAG | KIND)), n(IR_OBJECT))
 
+/** The same of a function of the IR heap: kind nibble 13. @type {(b: Term) => Term} */
+const isIrFunctionBox = b => eq(and(b, n(REF_TAG | KIND)), n(IR_FUNCTION))
+
 /**
  * How a wrapper crosses: `checked`, whether a linked Heap's `check` reads a
- * block, and `arrays`, whether the IR heap holds arrays, whose NaNVM copy
- * Any's `nanvm_copy` answers.
+ * block, `arrays`, whether the IR heap holds arrays, whose NaNVM copy
+ * Any's `nanvm_copy` answers, and `functions`, whether it holds function
+ * values, which do not cross yet.
  *
- * @typedef {{ readonly checked: boolean, readonly arrays: boolean }} How
+ * @typedef {{ readonly checked: boolean, readonly arrays: boolean, readonly functions?: boolean }} How
  */
 
 /**
@@ -552,7 +578,9 @@ const crossed = (bits, taken, how, t, copied, other) => {
     const strings = admits(t, 'string') ? if_(isIrStringBox(bits), copied(copyIr(bits, taken, how.checked)), other) : other
     const arrays = how.arrays && admits(t, 'array') ? if_(isIrArrayBox(bits), copied(call('self', linkedAnyName('nanvm_copy'), [bits])), strings) : strings
     const objects = how.arrays && admits(t, 'object') ? if_(isIrObjectBox(bits), copied(call('self', linkedAnyName('nanvm_object'), [bits])), arrays) : arrays
-    return how.arrays && admits(t, 'bigint') ? if_(isShortBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])), objects) : objects
+    const bigints = how.arrays && admits(t, 'bigint') ? if_(isShortBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])), objects) : objects
+    // A function of the IR heap does not cross yet (functions.md, choice 3): NaNVM never gets a reference it cannot read.
+    return how.functions === true && admits(t, 'function') ? if_(isIrFunctionBox(bits), misuse('a function of the IR heap does not cross into NaNVM'), bigints) : bigints
 }
 
 /**
@@ -658,11 +686,11 @@ const nestsOf = crosses => {
  * `linkString` sends an IR string to String's IR path, and only a NaNVM
  * string to the import.
  *
- * @type {(imports: Module['imports'], arrays?: boolean) => readonly CrossImport[]}
+ * @type {(imports: Module['imports'], arrays?: boolean, functions?: boolean) => readonly CrossImport[]}
  */
-export const crossImports = (imports, arrays = false) => imports.flatMap(([iface, i]) => iface === 'Any' || iface === 'String' || iface === 'Arrays' ? [] : i.functions.flatMap(([op, { params, result }]) => {
+export const crossImports = (imports, arrays = false, functions = false) => imports.flatMap(([iface, i]) => iface === 'Any' || iface === 'String' || iface === 'Arrays' ? [] : i.functions.flatMap(([op, { params, result }]) => {
     /** @type {(owning: boolean) => readonly number[]} */
-    const where = owning => params.flatMap((p, k) => crossesOf(arrays)(p[1]) && isOwn(p) === owning ? [k] : [])
+    const where = owning => params.flatMap((p, k) => crossesOf(arrays, functions)(p[1]) && isOwn(p) === owning ? [k] : [])
     const owned = where(true)
     const borrowed = where(false)
     return owned.length + borrowed.length === 0 ? [] : [{ iface, op, params, result, owned, borrowed }]
@@ -711,9 +739,11 @@ export const linkCrossing = program => {
     }
     // an IR array crosses where Any's module that holds arrays is linked
     const arrays = has(linkedAnyName('nanvm_copy'))
+    // a function of the IR heap stays one where Any's module that holds function values is linked
+    const functions = has(linkedAnyName('make_function'))
     /** @type {How} */
-    const how = { checked, arrays }
-    const crosses = crossesOf(arrays)
+    const how = { checked, arrays, functions }
+    const crosses = crossesOf(arrays, functions)
     /** @type {(t: Term) => readonly string[]} */
     const callKeys = collect(t => t[0] === 'call' ? [`${t[1]}.${t[2]}`] : [])
     const constantsOf = program.constants ?? []
@@ -727,7 +757,7 @@ export const linkCrossing = program => {
     ]
     const usedCalls = unique(bodies.flatMap(callKeys))
     const usedCodes = unique(bodies.flatMap(codesOf))
-    const neededImports = crossImports(program.imports, arrays).filter(x => usedCalls.includes(`${x.iface}.${x.op}`))
+    const neededImports = crossImports(program.imports, arrays, functions).filter(x => usedCalls.includes(`${x.iface}.${x.op}`))
     /** @type {readonly (readonly [string, string])[]} */
     const importNames = neededImports.map(x => /** @type {const} */ ([`${x.iface}.${x.op}`, linkedCrossingName(x.iface, x.op)]))
     /** Export names whose result can hold a string. */
@@ -737,8 +767,8 @@ export const linkCrossing = program => {
     })
     /** @type {readonly (readonly [string, string])[]} */
     const bodyNames = exportWrap.map(exportName => /** @type {const} */ ([exportName, `cross.body.${exportName}`]))
-    /** Code names whose result can hold a string, including exports that also wrap. */
-    const codeWrap = usedCodes.filter(codeName => {
+    /** Code names whose result can hold a string, including exports that also wrap: none where every function value is the IR heap's, whose code only Any's `call` calls. */
+    const codeWrap = functions ? [] : usedCodes.filter(codeName => {
         const f = program.functions.find(([k]) => k === codeName)
         return f !== undefined && crosses(f[1].result)
     })
