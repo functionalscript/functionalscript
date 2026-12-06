@@ -1471,13 +1471,14 @@ const unordered = (imports, own, constants, functions) => {
     // An unresolved code value may run any function whose code the module
     // takes, `code(f)`, since only such a code reaches the table's index of
     // `code_bits` and back through `code_at`: in an initializer and in any
-    // function body, take each of them as a callee so readings grow.
+    // function body, take each of them as a callee, beside the ones that it
+    // calls itself, so readings grow.
     const all = [...constants.map(([, { value }]) => value), ...functions.map(([, { body }]) => body)]
         .reduce((/** @type {readonly string[]} */ r, x) => union(r, codesTaken(x)), [])
     /** @type {(x: Typed) => readonly [readonly string[], readonly string[]]} */
     const deps = x => {
         const [cs, fs] = uses(imports, own)(x)
-        return [cs, unresolvedCallRef(x) ? all : fs]
+        return [cs, unresolvedCallRef(x) ? union(fs, all) : fs]
     }
     const reading = readings(functions.map(([f, { body }]) => /** @type {const} */ ([f, deps(body)])))
     const names = constants.map(([k]) => k)

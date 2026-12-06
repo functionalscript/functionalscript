@@ -154,6 +154,11 @@ export const proof = {
             [['c', { type: code([], f64), value: codeOf('g') }], ['j', { type: f64, value: call_ref(self('c'), []) }], ['k', { type: f64, value: one_ }]],
             [['g', fn([], f64, one_)], ['h', fn([], f64, self('k'))]],
         )))
+        // A direct call beside an unresolved `call_ref` still runs its callee: `h` reads `k`, so `j` may not precede it.
+        assertEq(why(withConstants(
+            [['c', { type: code([], f64), value: codeOf('g') }], ['j', { type: f64, value: add(call('self', 'h', []), call_ref(self('c'), [])) }], ['k', { type: f64, value: one_ }]],
+            [['g', fn([], f64, one_)], ['h', fn([], f64, self('k'))]],
+        )), 'j: k is read before init evaluates it')
         // An unresolved `call_ref` inside a called helper is the same: readings take every function whose code is taken.
         assertEq(why(withConstants(
             [
