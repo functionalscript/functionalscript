@@ -1,7 +1,7 @@
 # Containers in the IR heap
 
 **Priority:** P1
-**Status:** done, but one follow-up remains (below)
+**Status:** wip
 
 Step 2 of [the no-Rust roadmap](../../../doc/sasha-gil/ir/no-rust.md#the-order),
 which the owner picked on 2026-12-04. The design and its eight choices are
