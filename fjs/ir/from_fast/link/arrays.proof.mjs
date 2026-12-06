@@ -1,5 +1,5 @@
 /**
- * Host proof of a program that builds its arrays in the IR heap
+ * Host proof of a program that builds its arrays and objects in the IR heap
  * ([containers.md](../../../../doc/sasha-gil/ir/containers.md), the
  * lowering behind `containers: true`): a program lowered over L1 with the
  * debug paged heap, whose arrays are blocks of the IR heap, reads their
@@ -10,8 +10,11 @@
  * crosses into NaNVM, as a result, a property of an object of NaNVM's or
  * the argument of a function read as a value, is its NaNVM copy, which it
  * keeps, so it is the same as the copy, and a constant array crosses as
- * one copy until a `recover` revokes it. The effect is the run on the host's
- * WebAssembly engine, through its imports.
+ * one copy until a `recover` revokes it. Its objects are the IR heap's too:
+ * a property read, a key that a spread repeats, which keeps its first place
+ * and takes its last value, a spread of an object of NaNVM's, a long key, a
+ * missing key, identity, and a constant object through the recount. The
+ * effect is the run on the host's WebAssembly engine, through its imports.
  *
  * Prefer `node --test` for this file
  * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
@@ -38,6 +41,7 @@ const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
 /** A program of arrays of its own: literals, nested, spread, compared, and a constant one, and a call that throws. */
 const text = [
     "const kept = [1, 'ab' + 'cdefgh', [2, 3]]",
+    "const keptObject = { s: 'ab' + 'cdefgh', list: [1, 2] }",
     '/** @type {() => any} */',
     'export const second = () => [1, 2, 3][1]',
     '/** @type {() => any} */',
@@ -66,6 +70,22 @@ const text = [
     'export const inObjectRead = () => ({ a: [1, 2] })',
     '/** @type {(y: any) => any} */',
     "export const viaValue = y => { const f = x => x.length + y; return [f][0]([1, 'ab' + 'cdefgh']) }",
+    '/** @type {(x: any) => any} */',
+    'export const field = x => ({ a: x, b: { c: x } }).b.c',
+    '/** @type {(x: any) => any} */',
+    'export const lastValue = x => ({ ...x, a: 3 })',
+    '/** @type {(x: any) => any} */',
+    'export const spreadHost = x => ({ ...x, c: 3 })',
+    '/** @type {(x: any) => any} */',
+    'export const readHost = x => x.a + x.b',
+    '/** @type {(x: any) => any} */',
+    'export const longKey = x => ({ a: [x], abcdefghijklmnop: x }).abcdefghijklmnop',
+    '/** @type {(x: any) => any} */',
+    'export const missing = x => ({ a: x }).b',
+    '/** @type {() => any} */',
+    'export const readKeptObject = () => keptObject.s.length + keptObject.list[1]',
+    '/** @type {(x: any) => any} */',
+    'export const sameObject = x => { const o = { a: x }; return [o === o, o === { a: x }] }',
 ].join('\n')
 
 /** The program, lowered over L1 with the debug paged heap and its arrays in the IR heap, and compiled. */
@@ -133,6 +153,17 @@ export const proof = {
         assertEq(JSON.stringify(run('inObject')), '[true,true,false]')
         assertEq(JSON.stringify(run('inObjectRead')), '{"a":[1,2]}')
         assertEq(run('viaValue', 1), 3)
+        // objects of the IR heap: a property read, a repeated key's first place and last value, a spread of NaNVM's
+        // object into one of the IR heap, a long key, a missing key, identity, and a constant
+        // object that a caught throw's recount keeps
+        assertEq(run('field', 7), 7)
+        assertEq(JSON.stringify(run('lastValue', { a: 1, b: 2 })), '{"a":3,"b":2}')
+        assertEq(JSON.stringify(run('spreadHost', { a: 1 })), '{"a":1,"c":3}')
+        assertEq(run('readHost', { a: 1, b: 2 }), 3)
+        assertEq(run('longKey', 5), 5)
+        assertEq(run('missing', 1), undefined)
+        assertEq(JSON.stringify(run('sameObject', 1)), '[true,false]')
+        assertEq(run('readKeptObject'), 10)
         // a caught throw's recover revokes the root that parks a copy, and the next crossing makes a new one
         let again = false
         try { /** @type {(x: bigint) => bigint} */ (exports.fail)(h.own(undefined)) } catch { again = true }
@@ -141,5 +172,6 @@ export const proof = {
         h.recover()
         assertEq(JSON.stringify(run('keptList')), '[1,"abcdefgh",[2,3]]')
         assertEq(run('readKept'), 3)
+        assertEq(run('readKeptObject'), 10)
     },
 }

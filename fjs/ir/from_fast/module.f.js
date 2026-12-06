@@ -112,7 +112,10 @@
  *   `begin_object` / `push_property` / `seal`; arrow callbacks of
  *   `buildObject` inline as `buildArray`'s do; `asObject` is a cast.
  *   Float records stay products. A `{ ...v }` literal of a program copies
- *   what `objectSpread` makes, key by key, with Containers' `key`.
+ *   what `objectSpread` makes, key by key, with Containers' `key`. Behind
+ *   `containers: true` they build an object of the IR heap through
+ *   `Arrays`' `object_begin`, `object_push` and `object_seal`, as arrays
+ *   are built there.
  * - **A read of an array at a number key is L1's `get` for that case**:
  *   the item where the key is an index of the array, an integer from `0`
  *   up to its length, and `undefined` where it is anything else. A member
@@ -184,7 +187,7 @@ import { inline as inlineHinted } from '../inline/module.f.js'
 import { literals } from './literals/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
-import { arrayBuilderOf, arrayBuilt, nanvmArrays, objectBuilt } from './spread/module.f.js'
+import { arrayBuilderOf, arrayBuilt, nanvmArrays, objectBuilderOf, objectBuilt } from './spread/module.f.js'
 import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standIn, standsFor, values } from './scope/module.f.js'
 import { link, linkAny, linkCrossing, linkHeap, linkString, linkedName, rootConstants, uses } from './link/module.f.js'
 import { show } from '../print/module.f.js'
@@ -678,10 +681,11 @@ const buildObjectOf = (lowerValue, scope, vs) => {
         if (state === null) { return no(`a state of buildObject of ${show(firstType)} is not in this slice`) }
         const label = `B${s.depth}`
         const [b, st, i, key, item, pushed, later, stepped] = ['b', 's', 'i', 'key', 'item', 'pushed', 'i.next', 's.next'].map(k => `${label}.${k}`)
+        const how = objectBuilderOf(s.ir.imports)
         /** @type {_Scope} */
         const inner = {
             ...s,
-            ir: { ...s.ir, locals: [...s.ir.locals, [b, builder], [st, state], [i, f64]] },
+            ir: { ...s.ir, locals: [...s.ir.locals, [b, how.type], [st, state], [i, f64]] },
             depth: s.depth + 1,
             building: [label, ...s.building],
         }
@@ -699,12 +703,12 @@ const buildObjectOf = (lowerValue, scope, vs) => {
         const y = inlineTerms(lowerValue, inner, step, [get(st)].slice(0, step.parameters.length), local(inner))
         return y[0] === 'error' ? y : ok(exact(u(31), size, `${label}.n`, n => loop(
             label,
-            [[b, builder, call('Containers', 'begin_object', [n])], [st, state, first], [i, f64, lit(f64c, 0)]],
+            [[b, how.type, how.begin(n)], [st, state, first], [i, f64, lit(f64c, 0)]],
             if_(
                 lt(get(i), float(n)),
-                let_(key, kTerm[1], let_(item, boxed, let_(pushed, call('Containers', 'push_property', [get(b), get(key), get(item)]), let_(later, add(get(i), lit(f64c, 1)),
+                let_(key, kTerm[1], let_(item, boxed, let_(pushed, how.put(get(b), get(key), get(item)), let_(later, add(get(i), lit(f64c, 1)),
                     let_(stepped, if_(lt(get(later), float(n)), y[1], get(st)), next(label, [[b, get(pushed)], [st, get(stepped)], [i, get(later)]])))))),
-                cast(object, call('Containers', 'seal', [get(b)]), `${label}.object`, o => o),
+                how.seal(get(b), `${label}.object`),
             ),
         )))
     })
@@ -897,7 +901,7 @@ const spreadObject = (lowerValue, scope, entries) => {
     const names = entries.map(e => typeof e[1] === 'string' ? e[1] : '')
     return settledParts(lowerValue, scope, items, spreadBy('objectSpread'), (s, parts) => {
         const boxed = boxedParts(s, parts, 'a value of an object')
-        return boxed[0] === 'error' ? boxed : ok(objectBuilt(`S${s.depth}`, boxed[1], names))
+        return boxed[0] === 'error' ? boxed : ok(objectBuilt(objectBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1], names))
     })
 }
 
@@ -934,11 +938,11 @@ const objectOf = (lowerValue, scope, entries) => {
     // so the builder stays linear between those calls. `seal` answers
     // array|object; `begin_object` makes an object alone, so narrow.
     return settled(lowerValue, scope, named.map(([, v]) => v), (s, xs) => {
-        const begun = call('Containers', 'begin_object', [n(BigInt(xs.length))])
-        return ok(cast(object, call('Containers', 'seal', [xs.reduce(
-            (b, x, i) => call('Containers', 'push_property', [b, lit(string, named[Number(i)][0]), x]),
-            begun,
-        )]), 'object', o => o))
+        const how = objectBuilderOf(s.ir.imports)
+        return ok(how.seal(xs.reduce(
+            (b, x, i) => how.put(b, lit(string, named[Number(i)][0]), x),
+            how.begin(n(BigInt(xs.length))),
+        ), 'object'))
     })
 }
 
@@ -2026,10 +2030,10 @@ const withoutCrossBody = s => {
  * Heap's); `checkedKind` remains the name of the Any part and `debug` sets
  * it; `paged: false` links the arenas in its place, the release arena or
  * the debug `counted`, as before H4e. `containers: true` has a program
- * build its own arrays in the IR heap and links Any's module that holds
- * them, `withArrays` or `checkedWithArrays`, in place of `withHeap`; an
- * array of the IR heap that crosses into NaNVM crosses as the NaNVM copy
- * that it keeps. Then the normalized FAST of the module's text and its
+ * build its own arrays and objects in the IR heap and links Any's module
+ * that holds them, `withArrays` or `checkedWithArrays`, in place of
+ * `withHeap`; an array or an object of the IR heap that crosses into
+ * NaNVM crosses as the NaNVM copy that it keeps. Then the normalized FAST of the module's text and its
  * imports. The functions keep the order of the exports. Each other
  * definition of the module is a constant, named for its place among them,
  * `#c0` first, whose term reads the constants before it; the module keeps
