@@ -15,8 +15,8 @@
  *   mask, an array as long as the array, and counting those it keeps; a
  *   copy value is neither copied nor dropped. Then a second loop pushes
  *   each kept item, read again, onto an array of that count. Both arrays
- *   are built as the module builds its other arrays: in the IR heap behind
- *   `containers: true`, in NaNVM's otherwise.
+ *   are built as the module builds its other arrays: in the IR heap with
+ *   `containers: true`, the default, and in NaNVM's otherwise.
  *
  * @module
  *

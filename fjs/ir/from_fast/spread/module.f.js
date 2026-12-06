@@ -120,8 +120,8 @@ const irArrays = {
 
 /**
  * How a module of `imports` builds an array: in the IR heap where it
- * imports `Arrays`, which a program lowered behind `containers: true`
- * does, and in NaNVM's otherwise.
+ * imports `Arrays`, as a program lowered with `containers: true`, the
+ * default, does, and in NaNVM's otherwise.
  *
  * @type {(imports: readonly (readonly [string, Interface])[]) => ArrayBuilder}
  */

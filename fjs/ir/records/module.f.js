@@ -12,7 +12,7 @@
  *   `match` of Containers' `seal` of a `push_property` of each of its keys,
  *   string literals, onto `begin_object` of their count, whose arm for an
  *   object names it and whose other arm traps, as the lowering writes one;
- *   or, behind `containers: true`, Arrays' `object_seal` of an
+ *   or, with `containers: true`, the default, Arrays' `object_seal` of an
  *   `object_push` of each key onto `object_begin` of their count, which
  *   needs no `match`, since it answers an object.
  *   It is split where every value that it may become is read only by L1's
@@ -119,7 +119,7 @@ const peelWiden = (widens, t) => isWidenBlock(widens, t)
 /**
  * The two ways the lowering builds an object: NaNVM's, through
  * Containers' `begin_object`, `push_property` and `seal`, narrowed by a
- * `match`; and the IR heap's behind `containers: true`, through Arrays'
+ * `match`; and the IR heap's with `containers: true`, the default, through Arrays'
  * `object_begin`, `object_push` and `object_seal`, whose result is an
  * object already.
  *

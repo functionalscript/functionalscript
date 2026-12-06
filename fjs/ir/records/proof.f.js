@@ -23,7 +23,7 @@ const pushes = pairs => pairs.reduce((b, [k, x]) => call('Containers', 'push_pro
 /** An object of these keys and values, as the lowering builds one. @type {(pairs: readonly (readonly [string, Term])[]) => Term} */
 const object = pairs => match(call('Containers', 'seal', [pushes(pairs)]), [[['object'], 'o', get('o')], [null, null, trap('not object')]])
 
-/** The object of `pairs` as the lowering builds one in the IR heap behind `containers: true`. @type {(pairs: readonly (readonly [string, Term])[]) => Term} */
+/** The object of `pairs` as the lowering builds one in the IR heap with `containers: true`, the default. @type {(pairs: readonly (readonly [string, Term])[]) => Term} */
 const irObject = pairs => call('Arrays', 'object_seal', [pairs.reduce((o, [k, x]) => call('Arrays', 'object_push', [o, s(k), x]), call('Arrays', 'object_begin', [n(BigInt(pairs.length))]))])
 
 /** A read of a key by the module's own `get`. @type {(x: Term, key: string) => Term} */

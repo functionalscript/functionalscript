@@ -8,7 +8,7 @@
  * an array, which Any's hook makes, drops each of its items first: a
  * reference of nibble 11 counts through the Heap, is L0's kind 6, and is
  * the same as another where their boxes are one, or where one is the NaNVM
- * copy that the other keeps. A program links it behind `containers: true`,
+ * copy that the other keeps. A program links it with `containers: true`, the default,
  * calling the builder's functions through {@link iface}, and L0's
  * Containers' `length`, `item`, `push_all`, `find`, `key` and `join`
  * through functions of the same names that take a container of either
@@ -239,7 +239,7 @@ const nanvm = /** @type {readonly [string, Interface]} */ (l0.find(([k]) => k ==
 
 /**
  * The functions that a program's arrays of the IR heap call, which the
- * lowering writes behind `containers: true`, and which Any's module that
+ * lowering writes with `containers: true`, the default, and which Any's module that
  * holds arrays defines, so that its bodies may `unseal` a value and its
  * hooks may drop an array's items: `array_begin(n)`, a builder of
  * capacity `n`; `array_push`, which takes the builder and an item and
@@ -529,7 +529,7 @@ const modules = heapModules(holds)
 
 /**
  * Any's IR module where the IR heap holds long strings and arrays, which a
- * program links behind `containers: true`.
+ * program links with `containers: true`, the default.
  *
  * @type {Module}
  */
