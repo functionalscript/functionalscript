@@ -8,7 +8,7 @@
 import { assertEq } from '../../asserts/module.f.js'
 import { callLocal, callMany } from './programs.f.js'
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     // `callLocal` sums `0 + 1 + ... + (n - 1)` through a function that it makes, and answers 0 for no step.
     callLocal: () => {
         assertEq(callLocal(1_000), 499_500)
@@ -20,4 +20,4 @@ export const proof = {
         assertEq(callMany((/** @type {number} */ a, /** @type {number} */ b) => a + b, 1_000), 499_500)
         assertEq(callMany((/** @type {number} */ a, /** @type {number} */ b) => a + b * 2, 3), 6)
     },
-}
+})

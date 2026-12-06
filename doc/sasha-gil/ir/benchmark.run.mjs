@@ -59,7 +59,7 @@ const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../..
 // The paged heap is the default (H4e); `arena` anywhere in the arguments links the release arena instead
 // Programs build their arrays and objects in the IR heap by default; `nanvm-containers` keeps them in NaNVM
 // Function values stay NaNVM's by default; `ir-functions` makes them blocks of the IR heap
-const runtime = { ...l1Runtime(errors), l1: fromText(l1Text, l1Whole, l1Runtime(errors)), paged: !process.argv.includes('arena'), containers: !process.argv.includes('nanvm-containers'), functions: process.argv.includes('ir-functions') }
+const runtime = /** @type {const} */ ({ ...l1Runtime(errors), l1: fromText(l1Text, l1Whole, l1Runtime(errors)), paged: !process.argv.includes('arena'), containers: !process.argv.includes('nanvm-containers'), functions: process.argv.includes('ir-functions') })
 const untyped = compile(assertOk(lifetime(fromText(here('../../../fjs/ir/benchmark/programs.f.js'), {}, runtime))))
 const { data, entries } = layoutOf(untyped)
 const plain = compile(fromText(here('./benchmark.typed.mjs'), { sumTo: signature([['n', f64]], f64), fib: signature([['n', f64]], f64) }, null))

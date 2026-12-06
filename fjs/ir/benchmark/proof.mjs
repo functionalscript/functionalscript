@@ -89,7 +89,7 @@ const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
 /** The programs, lowered with the runtime's options `more`, linked with the bodies of L1 that they reach, and compiled. @type {(more: { readonly functions?: boolean }) => WebAssembly.Module} */
 const compiledWith = more => {
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
-    const runtime = { ...l1Runtime(errors), l1: fromText(here('../../wasm/runtime/l1/module.f.js'), l1Whole, l1Runtime(errors)), ...more }
+    const runtime = /** @type {const} */ ({ ...l1Runtime(errors), l1: fromText(here('../../wasm/runtime/l1/module.f.js'), l1Whole, l1Runtime(errors)), ...more })
     return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(fromText(here('./programs.f.js'), {}, runtime)))))))))
 }
 

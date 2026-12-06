@@ -68,6 +68,7 @@ export const callMany = (f, n) => {
  */
 export const callLocal = n => {
     const zero = n - n
+    /** @type {readonly ((a: any, b: any) => any)[]} */
     const fs = [(/** @type {any} */ a, /** @type {any} */ b) => a + b]
     const f = fs[0]
     let s = { i: zero, acc: zero }
