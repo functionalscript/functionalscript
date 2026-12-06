@@ -9,8 +9,10 @@ steps 2 to 5.
 
 ### Problem
 
-Every bigint is a NaNVM object, and these `fjs:l1-native` rows
-([native/module.f.js](../native/module.f.js)) are NaNVM's:
+A short bigint is held in the box, and Any's IR module answers its rows
+([runtime/bigint](../runtime/bigint/module.f.js), #4345). Every other
+bigint is a NaNVM object, and these `fjs:l1-native` rows
+([native/module.f.js](../native/module.f.js)) are NaNVM's for it:
 `bigintEquals`, `bigintLess`, `bigintAdd`, `bigintSubtract`,
 `bigintMultiply`, `bigintDivide`, `bigintRemainder`, `bigintShiftRight`,
 `bigintAnd`, `bigintNegate`, `bigintToNumber`, `stringToBigInt` (which
@@ -27,8 +29,8 @@ has the figure measured on 2026-12-04).
   ([long-strings.md, choice 3](../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap)).
   It should cover limb width, sign, normal form, and the size limit that
   NaNVM enforces today.
-- [ ] Short bigints: the arithmetic rows without the heap, falling back
-  to limbs on overflow.
+- [x] Short bigints: the arithmetic rows without the heap, falling back
+  to limbs on overflow (#4345).
 - [ ] Long bigints: add, subtract, negate, multiply, then divide and
   remainder, then shift and `and`.
 - [ ] Comparisons and length: `bigintEquals`, `bigintLess` (whose operands
