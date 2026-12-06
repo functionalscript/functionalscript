@@ -14,7 +14,7 @@ import { functions, imports, rows } from './module.f.js'
 export const proof = /** @type {const} */ ({
     // Every row is defined, and is a row of L1's natives.
     rows: () => {
-        const names = functions.map(([k]) => k)
+        const names = functions(b => b).map(([k]) => k)
         assertEq(rows.filter(k => !names.includes(k)).join(), '')
         assertEq(rows.filter(k => native.functions.find(([j]) => j === k) === undefined).join(), '')
     },

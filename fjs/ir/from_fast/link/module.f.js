@@ -35,6 +35,7 @@ import {
 import { BLOCK, IR_STRING, KIND, REF_TAG, isShortBigintTerm } from '../../runtime/box/module.f.js'
 import { IR_ARRAY, IR_OBJECT } from '../../runtime/containers/module.f.js'
 import { IR_FUNCTION } from '../../runtime/functions/module.f.js'
+import { isIrBigintTerm } from '../../runtime/bigint/module.f.js'
 import { most } from '../../runtime/string/heap.f.js'
 
 /**
@@ -265,8 +266,17 @@ export const linkAny = any => program => {
         || holdsFunctions && module === 'Functions' && functionReads.includes(name)
         // a row of L1's natives that Any answers, its bigint rows, takes a short bigint
         || module === 'Native' && any.exports.includes(name)
-    /** Functions' `length` is Any's `function_length`, since Any's `length` is Containers'. @type {(module: string, name: string) => string} */
-    const rename = (module, name) => module === 'Functions' && name === 'length' ? 'function_length' : name
+        // BigInt's `length` takes a bigint of the IR where Any answers it
+        || module === 'BigInt' && name === 'length' && any.exports.includes('bigint_length')
+    /** The redirected functions that Any names otherwise, as its own `length` is Containers'. */
+    const lengths = /** @type {const} */ ([['Functions.length', 'function_length'], ['BigInt.length', 'bigint_length']])
+    /**
+     * Functions' `length` is Any's `function_length`, and BigInt's its `bigint_length`, since Any's `length` is
+     * Containers'; any other name is Any's own.
+     *
+     * @type {(module: string, name: string) => string}
+     */
+    const rename = (module, name) => lengths.find(([k]) => k === `${module}.${name}`)?.[1] ?? name
     // `nanvm_copy`, `nanvm_object` and `nanvm_bigint` stay where Any holds arrays: `linkCrossing`, which runs later, writes its calls.
     // `make_function` stays where Any holds function values, so that `linkCrossing` knows it, and `make_crossable` and
     // `nanvm_function`, which its rewrite and its wrappers call.
@@ -288,8 +298,8 @@ export const linkAny = any => program => {
 }
 
 /**
- * Whether a constant's type may hold a block of the IR heap, a long string,
- * where `arrays` says the program builds its arrays there, an array or an
+ * Whether a constant's type may hold a block of the IR heap, a long string
+ * or a long bigint, where `arrays` says the program builds its arrays there, an array or an
  * object, and where `functions` says it makes its functions there, a
  * function: a value of `any` whose variants include one of those, or are
  * all of them.
@@ -297,12 +307,12 @@ export const linkAny = any => program => {
  * @type {(arrays: boolean, functions: boolean) => (t: Type) => boolean}
  */
 const mayHoldBlock = (arrays, functions) => t => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any'
-    && (t[3] === null || t[3].includes('string') || arrays && (t[3].includes('array') || t[3].includes('object'))
+    && (t[3] === null || t[3].includes('string') || t[3].includes('bigint') || arrays && (t[3].includes('array') || t[3].includes('object'))
         || functions && t[3].includes('function'))
 
 /**
  * A program whose constants that may hold a block of the IR heap, a long
- * string, an array or an object where the program imports `Arrays`, or
+ * string or bigint, an array or an object where the program imports `Arrays`, or
  * a function where `functions` says the program makes its functions in the
  * IR heap (`functions`, `false` unless given; the lowering passes whether
  * it makes them there, by default unless `functions: false`), each take a
@@ -590,7 +600,8 @@ const crossed = (bits, taken, how, t, copied, other) => {
     const strings = admits(t, 'string') ? if_(isIrStringBox(bits), copied(copyIr(bits, taken, how.checked)), other) : other
     const arrays = how.arrays && admits(t, 'array') ? if_(isIrArrayBox(bits), copied(call('self', linkedAnyName('nanvm_copy'), [bits])), strings) : strings
     const objects = how.arrays && admits(t, 'object') ? if_(isIrObjectBox(bits), copied(call('self', linkedAnyName('nanvm_object'), [bits])), arrays) : arrays
-    const bigints = how.arrays && admits(t, 'bigint') ? if_(isShortBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])), objects) : objects
+    const bigints = how.arrays && admits(t, 'bigint') ? if_(isShortBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])),
+        if_(isIrBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])), objects)) : objects
     // A function of the IR heap crosses as its NaNVM copy (functions.md, choice 3), which Any's `nanvm_function` answers.
     return how.functions === true && admits(t, 'function') ? if_(isIrFunctionBox(bits), copied(call('self', linkedAnyName('nanvm_function'), [bits])), bigints) : bigints
 }

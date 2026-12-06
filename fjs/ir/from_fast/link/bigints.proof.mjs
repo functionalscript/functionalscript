@@ -56,6 +56,12 @@ const text = [
     'export const wrap = a => [a, a + a]',
     '/** @type {(a: any) => any} */',
     'export const zero = a => a - a',
+    '/** @type {(a: any, b: any, c: any) => any} */',
+    'export const mul3 = (a, b, c) => a * b * c',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const squares = (a, b) => { const x = a * a; const y = b * b; return [x === y, x < y, y < x, -x, x - y, y - x, x + -y, x * y, x / y, x ? 1 : 0] }',
+    '/** @type {(a: any, k: any) => any} */',
+    'export const power = (a, k) => k === 0 ? 1n : a * power(a, k - 1)',
 ].join('\n')
 
 /** The program, lowered over L1 with the debug paged heap and its containers in the IR heap, and compiled. */
@@ -153,6 +159,19 @@ export const proof = /** @type {const} */ ({
         assertEq(w[0], -3n)
         assertEq(w[1], -6n)
         assertEq(run('zero', -most), 0n)
+        // long bigints of the IR heap: a product of short ones past the range, then of a long one and a short one
+        assertEq(run('mul3', most, most, -most), -(most ** 3n))
+        assertEq(run('mul3', 2n ** 40n, 2n ** 40n, 2n ** 40n), 2n ** 120n)
+        assertEq(run('mul3', 2n ** 40n, 2n ** 40n, 0n), 0n)
+        /** What `squares` answers in JavaScript. @type {(a: bigint, b: bigint) => readonly unknown[]} */
+        const squares = (a, b) => { const x = a * a; const y = b * b; return [x === y, x < y, y < x, -x, x - y, y - x, x + -y, x * y, x / y, x ? 1 : 0] }
+        for (const [a, b] of [[most, most], [most, -most + 1n], [2n ** 40n, 2n ** 41n], [-(2n ** 50n), 2n ** 33n], [2n ** 32n - 1n, 2n ** 32n], [0n, 2n ** 33n]]) {
+            assertEq(JSON.stringify(run('squares', a, b), (_, v) => typeof v === 'bigint' ? `${v}n` : v), JSON.stringify(squares(a, b), (_, v) => typeof v === 'bigint' ? `${v}n` : v))
+        }
+        // many limbs, each with a carry: a power of a number of all ones in each limb
+        for (const [a, k] of /** @type {readonly (readonly [bigint, number])[]} */ ([[2n ** 32n - 1n, 20], [-(2n ** 51n - 1n), 13], [3n, 200]])) {
+            assertEq(run('power', a, k), a ** BigInt(k))
+        }
         assertEq(JSON.stringify(h.live()), '[]')
     },
 })
