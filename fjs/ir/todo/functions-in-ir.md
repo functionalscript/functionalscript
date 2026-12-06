@@ -35,9 +35,9 @@ figure).
   entry, never the local one, and a crossed frame, kept for `===`;
   `frame` reads either kind of `self`.
 - [ ] **Measure and switch the default.**
-- [ ] **The thrown value in the Heap** (choice 5): `throw` roots it, sets
-  the pending flag and traps; both hosts ask `heap.has_thrown()` and take
-  it with `heap.take_thrown()`, and fall back to NaNVM's `has_thrown` and
-  `thrown` for a bigint row's throw until step 6.
 - [ ] **Later: a positional entry** (choice 2, option B), measured on
   `callLocal`.
+
+The thrown value stays NaNVM's until no-Rust step 7 (choice 5): then
+`throw` roots it in the Heap, sets a pending flag and traps, and both hosts
+ask `heap.has_thrown()` and take it with `heap.take_thrown()`.

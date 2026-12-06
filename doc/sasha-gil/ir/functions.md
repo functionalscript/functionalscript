@@ -3,8 +3,8 @@
 Proposed (2026-12-06): step 3 of [no-rust.md](./no-rust.md#the-order).
 A function value that a program makes moves out of NaNVM's Rust heap into
 a block of the IR heap, its call becomes a `call_indirect` into the table
-that the loader already makes, and a thrown value is kept by the Heap
-module. The task list is
+that the loader already makes. A thrown value stays NaNVM's until step 7
+(choice 5). The task list is
 [functions-in-ir.md](../../../fjs/ir/todo/functions-in-ir.md). The owner
 was away when this was written and asked for the recommended option of
 each choice that is easy to change later, recorded here; each choice
@@ -18,8 +18,8 @@ names it, and every one can still change before its PR merges.
 | 2 | The ABI of a function's code | A: keep `(self, args)`, with `args` an IR array; a positional entry is a later lever, measured | every caller and every crossing works with one entry; the lever is easy to add once the block exists |
 | 3 | An IR function that crosses into NaNVM | A: the crossing makes a NaNVM function of the same code and a crossed frame, kept for identity, and `frame` reads either kind of `self` | the rule that arrays and objects follow; no Rust change, and no IR block that a NaNVM value depends on |
 | 4 | The benchmark | A: a new `callLocal`, whose function the program makes, with an empty budget; `callMany` keeps NaNVM's `call` for its JavaScript function | a host function's call is the host's until step 7, so `callMany` cannot empty in this step |
-| 5 | The thrown value | A: the Heap keeps it in a root slot; `throw` stores it and traps; the host takes it through an export | the recount sees it as a root, and NaNVM's `throw`, `has_thrown` and `thrown` leave the budget |
-| 6 | Order of PRs | A: the block and `make_function` behind a flag, then `call`, then the crossing, then the switch, then the thrown value | each PR is proved on its own, and the flag keeps `main` on NaNVM's functions until the measurement |
+| 5 | The thrown value | B: NaNVM's `throw` keeps it, crossed, until step 7; then A, the Heap keeps it | NaNVM's `recover` frees every handle born in the call, so an IR value that holds one cannot outlive it; the Heap can keep a thrown value only once no NaNVM handle is left |
+| 6 | Order of PRs | A: the code operators, then the block and `call` behind a flag, then `callLocal`, then the crossing, then the switch | each PR is proved on its own, and the flag keeps `main` on NaNVM's functions until the measurement |
 
 ## Where things stand
 
@@ -166,12 +166,12 @@ Chosen: A.
 
 ## 5. The thrown value
 
-Chosen: A.
+Chosen: B until step 7, then A.
 
 | Option | For | Against |
 | --- | --- | --- |
-| A. The Heap keeps it: `throw(own v)` roots `v` in a slot of the root table that the Heap reserves for it, sets a pending flag beside it, and traps; the host asks `heap.has_thrown()`, since any value, `undefined` too, may be thrown and a misuse trap throws none, then takes the value with `heap.take_thrown()`, which answers it (crossed, as an export's result is) and clears both (recommended) | the recount sees the thrown value as a root, so a caught throw keeps it and frees the rest; NaNVM's `throw` leaves the budget. Its `has_thrown` and `thrown` stay as the hosts' fallback, asked when `heap.has_thrown()` is false, while a native bigint row still throws NaNVM's value, until step 6 | both hosts change how they read a throw: the NaNVM host and the counting host each call the export |
-| B. Keep NaNVM's `throw`, crossing the value into NaNVM first | no host change | the budget keeps `throw`, and an IR value that is thrown is copied |
+| A. The Heap keeps it: `throw(own v)` roots `v` in a slot of the root table that the Heap reserves for it, sets a pending flag beside it, and traps; the host asks `heap.has_thrown()`, since any value, `undefined` too, may be thrown and a misuse trap throws none, then takes the value with `heap.take_thrown()`, which answers it (crossed, as an export's result is) and clears both | the recount sees the thrown value as a root, so a caught throw keeps it and frees the rest; NaNVM's `throw`, `has_thrown` and `thrown` leave the budget | unsafe while NaNVM objects live: NaNVM's `recover` frees every handle born since `enter` (`abi.rs`, `recover`), so a thrown IR container or function that holds one would keep it dangling, and a crossing taken before `recover` makes handles that it frees too; both hosts change how they read a throw |
+| B. Keep NaNVM's `throw`, crossing the value into NaNVM first, until step 7 retires NaNVM's objects, then A (recommended) | safe today: the crossed value is NaNVM's own, which `recover` keeps; no host change | the budget keeps `throw`, `has_thrown` and `thrown` until step 7, and an IR value that is thrown is copied |
 
 The trap itself stays: WASM exceptions are an experiment of their own
 ([recover-by-exceptions.md](../../../fjs/ir/todo/recover-by-exceptions.md)).
@@ -197,8 +197,9 @@ Chosen: A.
 4. **The crossing** of choice 3, with `===` kept across it, and a proof
    that a function returned to the host is callable there.
 5. **Measure and switch the default**, as containers did in #4343.
-6. **The thrown value** in the Heap (choice 5).
-7. **Later, the positional entry** of choice 2, measured on `callLocal`.
+6. **Later, the positional entry** of choice 2, measured on `callLocal`.
+
+The thrown value moves into the Heap (choice 5, option A) with step 7.
 
 ## Open questions
 
