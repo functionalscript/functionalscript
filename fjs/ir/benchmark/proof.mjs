@@ -100,7 +100,7 @@ const calls = (name, args) => {
     const into = () => phase
     const { exports } = new WebAssembly.Instance(compiled, {
         'fjs:l0': recorded('l0', h.imports, into),
-        'fjs:l1-native': recorded('native', nativeHost(h.read, h.own, h.fail), into),
+        'fjs:l1-native': recorded('native', nativeHost(h.read, h.made ?? h.own, h.fail), into),
     })
     if (typeof exports.init === 'function') { exports.init() }
     h.keep()

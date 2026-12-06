@@ -154,6 +154,12 @@ export type Counting = {
     /** A cell of `value`, counted once, which the caller owns; for a copy value, its constant's handle. */
     readonly own: (value: unknown) => bigint
     /**
+     * The box of `value` as NaNVM's own rows answer it, where it differs
+     * from {@link own}'s: the counting host makes a bigint that enters the
+     * program short where it fits, and one that NaNVM answers a cell.
+     */
+    readonly made?: (value: unknown) => bigint
+    /**
      * Keep a FunctionalScript throw the way `Functions.call` does when a
      * JavaScript function throws: the host then answers `1` from
      * `has_thrown` after the import traps.

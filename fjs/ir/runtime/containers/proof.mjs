@@ -92,7 +92,7 @@ const load = (heapModule, arrayModule) => {
         'fjs:l0': { ...h.imports, length: viaStrings('length'), unit: viaStrings('unit'), concat: strings.concat },
         'fjs:ir/heap': heap,
         // the bigint rows fall back to L1's native rows
-        'fjs:l1-native': nativeHost(h.read, h.own, h.fail),
+        'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
     }
     /**
      * The array functions, and the ones of Any's that the proof calls:
