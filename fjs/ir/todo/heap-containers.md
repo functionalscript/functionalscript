@@ -15,7 +15,7 @@ those options.
   release default and `checkedPaged` the debug default
   ([heap.md](./heap.md)). Containers build on the paged heap, not on the
   arena (choice 1).
-- [ ] **The array block and its slot functions** (choices 5 to 7): the
+- [x] **The array block and its slot functions** (#4323) (choices 5 to 7): the
   builder is the owned `any` of the array's block itself, threaded
   through `push`, which answers a box of a larger block after growth, and
   `seal` answers it as it is (choice 7, revised 2026-12-05). The block
@@ -30,12 +30,12 @@ those options.
   repeated reference, a long IR string, an index out of bounds, an
   abandoned builder, growth through `push_all`, and a string that outlives
   its array.
-- [ ] **The recount with edges** (choices 2 and 9): count every element
+- [x] **The recount with edges** (#4326) (choices 2 and 9): count every element
   that is a reference into the IR heap, in every block that holds
   references, then free each block at 0, dropping its IR elements and
   leaving its NaNVM elements alone. Prove that a caught throw frees an abandoned array and keeps a
   string that a rooted array holds.
-- [ ] **Lowering and linking behind `containers: true`** (choices 3, 4 and
+- [x] **Lowering and linking behind `containers: true`** (#4328, #4329) (choices 3, 4 and
   8): an array that only feeds `call` or `make_function` keeps a NaNVM
   builder. Any's kind, identity and lifetime hooks learn nibble 11.
   `item`, `length` and `push_all` dispatch between IR and NaNVM arrays.
@@ -43,15 +43,22 @@ those options.
   included, and parks the copy in the root table, its handle in the array's block,
   so that `===` still holds after the crossing; a new Heap `parked(h)`
   answers the box, or 0 once `recover` revoked it.
-- [ ] **Objects**: the block, `find`, `key` and `push_property`, plus
-  host objects at entry, with the kept copy, identity and recount rules
-  that arrays follow (`readFields` gets its object from the host).
-  Choose the key layout in that PR.
-- [ ] **`join`**, then measure paged with IR containers against paged
-  with NaNVM containers, then switch the default.
-- [ ] Run the import-budget proof at each PR and remove rows as their
-  calls disappear. Targets: `readFields` has an empty budget, and
-  `longArray` has no container rows.
+- [x] **Objects**: the block, `find`, `key` and `push_property`, with
+  the kept copy, identity and recount rules that arrays follow (#4338,
+  #4339; the key layout is a list in insertion order). Host objects at
+  entry stay NaNVM's: see the follow-up.
+- [x] **`join`**, then measure paged with IR containers against paged
+  with NaNVM containers, then switch the default (#4341, #4342, #4343).
+- [x] Run the import-budget proof at each PR and remove rows as their
+  calls disappear. `longArray`'s budget is empty.
+
+### Follow-up
+
+- [ ] **Host objects at entry**: `readFields` gets its object from the
+  host, which makes it in NaNVM, so it still calls `find` and `item`
+  ([containers.md, open question 1](../../../doc/sasha-gil/ir/containers.md#open-questions)).
+  Its budget empties once a host value is copied into the IR heap where
+  it enters, or the host makes it there.
 
 ### What the first draft found
 

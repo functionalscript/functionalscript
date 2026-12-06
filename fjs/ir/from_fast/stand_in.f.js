@@ -46,5 +46,10 @@ export const standIn = {
     exports: [],
 }
 
-/** The runtime of a program, which links the stand-in for L1. */
-export const programRuntime = { ...runtime, l1: standIn }
+/**
+ * The runtime of a program, which links the stand-in for L1. Its prints
+ * keep NaNVM's containers (`containers: false`), so that they show the
+ * lowering's shapes alone; `containers.proof.f.js` proves the IR heap's,
+ * which programs build by default.
+ */
+export const programRuntime = { ...runtime, l1: standIn, containers: false }

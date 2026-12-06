@@ -255,6 +255,17 @@ does today. The NaNVM elements keep the rule above.
    insertion order, searched by `find`, or a hashed index.
 6. **`join`**, then the measurement, then the default switch.
 
+Status, 2026-12-05: all six are in (#4316 to #4342 and the default
+switch). Programs build their arrays and objects in the IR heap by
+default; `containers: false` keeps them in NaNVM. The measurement found
+that the records pass did not split an object of the IR heap, which #4342
+fixed; after it, every benchmark program runs as fast with containers in
+the IR heap as without, `longArray` about 6 times faster (324 to 52 µs on
+NaNVM's `.wasm`), and `longArray`'s budget is empty. `readFields` still
+reads a host object through NaNVM (`find`, `item`): open question 1.
+L1's own bodies still build NaNVM arrays, so an array's `toString` still
+joins in NaNVM.
+
 The import-budget proof runs at each PR. Its rows fall as calls move out
 of NaNVM. The goal is an empty budget for `readFields`, and no container
 rows for `longArray`.
