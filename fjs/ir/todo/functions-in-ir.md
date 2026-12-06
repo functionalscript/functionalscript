@@ -1,7 +1,7 @@
 # Function values and throws in the IR
 
 **Priority:** P1
-**Status:** open
+**Status:** wip
 
 Step 3 of [the no-Rust roadmap](../../../doc/sasha-gil/ir/no-rust.md#the-order).
 The design and its six choices are in
@@ -19,9 +19,9 @@ figure).
 
 ### Tasks
 
-- [ ] **`code_bits` and `code_at`**: a code value as its table index and
+- [x] **`code_bits` and `code_at`**: a code value as its table index and
   back, in a module that defines a sealed type.
-- [ ] **The block and `call`, behind `functions: true`** (choices 1, 2
+- [x] **The block and `call`, behind `functions: true`** (choices 1, 2
   and 6): `make_function`, `frame`, `text` and `length` for kind nibble
   13, laid out as an array's block; `call` dispatches on the callee's
   nibble, a `call_ref` of the local entry for an IR function; the

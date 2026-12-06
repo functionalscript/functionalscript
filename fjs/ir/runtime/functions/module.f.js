@@ -1,0 +1,173 @@
+/**
+ * Function values in the IR heap (no-Rust step 3,
+ * [functions.md](../../../../doc/sasha-gil/ir/functions.md), choices 1
+ * and 2): a function that a program makes is one block of the Heap, whose
+ * box is `0x7FFD_0000_0000_0002 | p`, kind nibble 13, and L0's kind 8. Its
+ * functions live in Any's module that holds arrays, {@link withFunctions}
+ * and {@link checkedWithFunctions} for a debug build, beside those of
+ * [containers](../containers/module.f.js), whose block it shares.
+ *
+ * - **A block is laid out as an array's**: a header of its count of
+ *   slots, as both the length and the capacity, the kept NaNVM copy's
+ *   handle plus one at `+8`, then the slots: slot 0 the text, slot 1 a
+ *   word of the code's index in the table in its low 32 bits and the
+ *   function's `length` in the next 16, which reads as a number, and from
+ *   slot 2 the frame. So the release, its worklist and the recount walk a
+ *   function's block as they walk an array's.
+ * - **`make_function` copies its frame**: it takes an array of either
+ *   heap, an owner of each of its items goes into a slot, and the frame
+ *   itself is dropped as an owned parameter is. A `length` past
+ *   `2^16 - 1` is misuse.
+ * - **`call` dispatches on the callee**: a function of the IR heap is a
+ *   `call_ref` of its code, `(self, args)`, which reads its arguments
+ *   through Containers' `length` and `item`, so `args` is an array of
+ *   either heap; any other function is NaNVM's, called through NaNVM's
+ *   `call`, with an array of the IR heap crossed as its NaNVM copy.
+ *   `frame`, `text` and Functions' `length` read a function of either heap
+ *   the same way.
+ * - **A function of the IR heap does not cross into NaNVM yet**
+ *   (functions.md, choice 3, a later PR): where one would, the crossing is
+ *   misuse, so a program that lets one escape traps rather than handing
+ *   NaNVM a reference that it cannot read.
+ *
+ * @module
+ *
+ * @import { Fn, Interface, Term } from '../../types.ts'
+ */
+
+import { array, func, l0 } from '../../l0/module.f.js'
+import {
+    add, and, call, call_ref, code, code_at, code_bits, eq, fn, if_, le, let_, loop, lt, make, misuse, n, next, only, or, own, seal, shl, shr, slot, true_,
+    u, unseal,
+} from '../../module.f.js'
+import { any, heapModules } from '../any/module.f.js'
+import { blockTerm } from '../box/module.f.js'
+import { header, holdsOf, isIrArrayTerm, isIrContainerTerm, memoryOf, most, past, sizes, slotOf } from '../containers/module.f.js'
+
+/**
+ * The box of a function in the IR heap whose block is at address 0: a
+ * reference whose kind nibble is 13
+ * ([long-strings.md, choice 3](../../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap)).
+ */
+export const IR_FUNCTION = /** @type {const} */ (0x7FFD_0000_0000_0002n)
+
+/** The type of a function's block, which `alloc` takes: L0's kind 8 in the high nibble. */
+export const functionType = /** @type {const} */ (0x80n)
+
+/** The kind nibble of a reference, in bits 48 to 51. */
+const KIND = 0x000F_0000_0000_0000n
+
+/** The most parameters that a function's `length` counts: 16 bits, so its word reads as a number. */
+export const mostLength = /** @type {const} */ (0xFFFFn)
+
+/** The slots of a function's block before its frame: the text and the word of its code. */
+const before = 2n
+
+/** L0's index. */
+const index = u(31)
+
+/** An address in the memory. */
+const address = u(32)
+
+/** A function's text: a string or `undefined`. */
+const text = only(any, 'string', 'undefined')
+
+/** The code of a function value: it borrows the function itself and its arguments array. */
+const functionCode = code([['borrow', func], ['borrow', array]], any)
+
+/** Whether the bits of a reference are a function of the IR heap: its kind nibble is 13. @type {(b: Term) => Term} */
+export const isIrFunctionTerm = b => eq(and(b, n(KIND)), n(IR_FUNCTION & KIND))
+
+/** Whether the bits of a reference name a block that holds slots: an array's, an object's or a function's. @type {(b: Term) => Term} */
+const isHolder = b => if_(isIrContainerTerm(b), true_, isIrFunctionTerm(b))
+
+/** L0's Functions, which the functions call for a function of NaNVM's. */
+const nanvm = /** @type {readonly [string, Interface]} */ (l0.find(([k]) => k === 'Functions'))
+
+/**
+ * `body` of the word of the function's block at `p` that holds its code's
+ * index and its `length`.
+ *
+ * @type {(p: Term, body: (w: Term) => Term) => Term}
+ */
+const codeWord = (p, body) => let_('code_word', memoryOf('load64', [slotOf(p, n(1n))]), body)
+
+/**
+ * The functions of the function values of the IR heap, of the box check
+ * `block` that the hooks take: `make_function`, and in place of L0's
+ * Functions' `call`, `frame`, `text` and `length`, functions of the same
+ * names that take a function of either heap.
+ *
+ * @type {(block: (b: Term) => Term) => readonly (readonly [string, Fn])[]}
+ */
+const functionsOf = block => [
+    // A new owner of the text in the slot at `a` of a function's block.
+    ['load_text', slot('load', fn([['a', address]], text, a => seal(text, call('self', 'dup', [memoryOf('load64', [a])]))))],
+    // A new function of the code `c`, an owner of each item of `frame`, of either heap, in its slots, its `length` and
+    // its text.
+    ['make_function', fn([['c', functionCode], own('frame', array), ['length', index], own('text', text)], func, (c, frame, length, t) =>
+        if_(le(length, n(mostLength)),
+            let_('slots', call('self', 'length', [frame]), k => if_(le(k, n(most - before)), let_('count', add(k, n(before)), count =>
+                let_('made', seal(func, or(n(IR_FUNCTION), call('Heap', 'alloc', [n(functionType), add(n(16n), shl(count, n(3n)))]))), f =>
+                    let_('q', blockTerm(unseal(f)), q =>
+                        let_('header', memoryOf('store64', [q, header(count, count)]), () =>
+                            let_('parked', memoryOf('store64', [past(q, n(8n)), n(0n)]), () =>
+                                let_('texted', call('self', 'store_owned', [slotOf(q, n(0n)), t]), () =>
+                                    let_('coded', memoryOf('store64', [slotOf(q, n(1n)), or(shl(length, n(32n)), code_bits(c))]), () =>
+                                        let_('framed', loop('capture', [['j', index, n(0n)]], j => if_(lt(j, k),
+                                            let_('captured', call('self', 'item', [frame, j]), x =>
+                                                let_('stored', call('self', 'store_owned', [slotOf(q, add(j, n(before))), x]), () =>
+                                                    next('capture', [['j', add(j, n(1n))]]))),
+                                            make([]))), () => f)))))))), misuse('out of memory'))),
+            misuse('not a value')))],
+    // The item `i` of the frame of `self`, of either heap: past its frame is misuse, as L0's is.
+    ['frame', fn([['self', func], ['i', index]], any, (f, i_) => if_(isIrFunctionTerm(unseal(f)),
+        let_('p', call('Heap', 'check', [block(unseal(f))]), p => sizes(p, count =>
+            let_('at', add(i_, n(before)), at => if_(lt(at, count), call('self', 'load_dup', [slotOf(p, at)]), misuse('not an index'))))),
+        call('Functions', 'frame', [f, i_])))],
+    ['text', fn([['f', func]], text, f => if_(isIrFunctionTerm(unseal(f)),
+        let_('p', call('Heap', 'check', [block(unseal(f))]), p => call('self', 'load_text', [slotOf(p, n(0n))])),
+        call('Functions', 'text', [f])))],
+    // Functions' `length`, the count of a function's parameters.
+    ['function_length', fn([['f', func]], index, f => if_(isIrFunctionTerm(unseal(f)),
+        let_('p', call('Heap', 'check', [block(unseal(f))]), p => codeWord(p, w => and(shr(w, n(32n)), n(mostLength)))),
+        call('Functions', 'length', [f])))],
+    // A call of `f` on `args`: its code's for a function of the IR heap, and NaNVM's `call` for one of NaNVM's, an
+    // array of the IR heap crossed as its NaNVM copy.
+    ['call', fn([['f', func], ['args', array]], any, (f, args) => if_(isIrFunctionTerm(unseal(f)),
+        let_('p', call('Heap', 'check', [block(unseal(f))]), p => codeWord(p, w =>
+            call_ref(code_at(functionCode, and(w, n(0x7FFF_FFFFn))), [f, args]))),
+        if_(isIrArrayTerm(unseal(args)),
+            let_('crossed', call('self', 'nanvm_copy', [unseal(args)]), a => call('Functions', 'call', [f, a])),
+            call('Functions', 'call', [f, args]))))],
+]
+
+/**
+ * What the IR heap holds where it holds function values: what it holds
+ * where it holds arrays, and functions of nibble 13, whose blocks hold
+ * slots as arrays' do.
+ */
+const holds = holdsOf(isHolder, {
+    pairs: [[13n, 8n]],
+    released: null,
+    same: null,
+    imports: [nanvm],
+    functions: functionsOf,
+    exports: ['make_function', 'frame', 'text', 'function_length', 'call'],
+})
+
+/** Any's modules where the IR heap holds function values: release and debug. */
+const modules = heapModules(holds)
+
+/**
+ * Any's IR module where the IR heap holds long strings, arrays, objects
+ * and function values, which a program links behind `functions: true`.
+ */
+export const withFunctions = modules.plain
+
+/**
+ * {@link withFunctions} for a debug build: the debug heap's `type_of`
+ * checks the block of each reference into the IR heap before the hooks
+ * count it.
+ */
+export const checkedWithFunctions = modules.checked

@@ -68,4 +68,22 @@ export const proof = {
         const plain = assertOk(over({ f: signature([['v', any]], any) }, 'export const f = v => [v]', { ...runtime, containers: true }))
         assert(print(plain).includes('Containers.begin_array('))
     },
+    // `functions: true` makes a program's function values in the IR heap through Any's module that holds them: a
+    // closure's frame is the IR heap's array, which its code reads through Any's `frame`. A function that crosses into
+    // NaNVM is misuse, so no code is wrapped for NaNVM to call. Without `containers`, the flag does nothing.
+    functions: () => {
+        const on = { ...programRuntime, containers: true, functions: true }
+        const text = 'export const f = (y, g) => { const h = [x => x + y][0]; return [h(1), g(2, ...[3]), h.length, (() => 0).length] }'
+        const m = assertOk(over({}, text, on))
+        const all = print({ imports: [], functions: m.functions, exports: [] })
+        assert(m.functions.some(([k]) => k === 'any.make_function'))
+        assert(all.includes('any.make_function(code(') && !all.includes('Functions.make_function('))
+        assert(all.includes('any.frame(#self, 0)'))
+        assert(!m.functions.some(([k]) => k.startsWith('cross.code.')))
+        assert(all.includes("misuse('a function of the IR heap does not cross into NaNVM')"))
+        // the debug build's Any that holds function values checks each IR block's type
+        assert(assertOk(over({}, text, { ...on, debug: true })).functions.some(([k]) => k === 'heap.type_of'))
+        const off = assertOk(over({}, text, { ...programRuntime, containers: false, functions: true }))
+        assert(!off.functions.some(([k]) => k === 'any.make_function'))
+    },
 }

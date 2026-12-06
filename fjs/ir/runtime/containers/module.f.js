@@ -145,28 +145,28 @@ const textLength = int(0n, unitsMost)
 const stringType = /** @type {const} */ (0x40n)
 
 /** L0's Memory's function `name` of `args`, which the emitter writes as an instruction. @type {(name: string, args: readonly Term[]) => Term} */
-const memoryOf = (name, args) => call('Memory', name, args)
+export const memoryOf = (name, args) => call('Memory', name, args)
 
 /** The address `offset` bytes past `base`, which the mask keeps a `u(32)`. @type {(base: Term, offset: Term) => Term} */
-const past = (base, offset) => and(add(base, offset), n(0xFFFF_FFFFn))
+export const past = (base, offset) => and(add(base, offset), n(0xFFFF_FFFFn))
 
 /** The address of slot `i` of the block at `p`. @type {(p: Term, i: Term) => Term} */
-const slotOf = (p, i) => past(p, add(n(16n), shl(i, n(3n))))
+export const slotOf = (p, i) => past(p, add(n(16n), shl(i, n(3n))))
 
 /** Whether the bits of a reference are an array of the IR heap: its kind nibble is 11. @type {(b: Term) => Term} */
-const isIrArrayTerm = b => eq(and(b, n(KIND)), n(IR_ARRAY & KIND))
+export const isIrArrayTerm = b => eq(and(b, n(KIND)), n(IR_ARRAY & KIND))
 
 /** Whether the bits of a reference are an object of the IR heap: its kind nibble is 12. @type {(b: Term) => Term} */
 const isIrObjectTerm = b => eq(and(b, n(KIND)), n(IR_OBJECT & KIND))
 
 /** Whether the bits of a reference are a container of the IR heap, an array or an object. @type {(b: Term) => Term} */
-const isIrContainerTerm = b => if_(isIrArrayTerm(b), true_, isIrObjectTerm(b))
+export const isIrContainerTerm = b => if_(isIrArrayTerm(b), true_, isIrObjectTerm(b))
 
 /** The most properties that an object's block holds: two slots each, a key and its value. */
 const mostProperties = /** @type {const} */ (0x0FFF_FFFEn)
 
 /** The block's header word: its capacity in the high 32 bits, its length in the low. @type {(cap: Term, len: Term) => Term} */
-const header = (cap, len) => or(shl(cap, n(32n)), len)
+export const header = (cap, len) => or(shl(cap, n(32n)), len)
 
 /**
  * A new container of the sealed type `t`, whose box is `box |
@@ -204,7 +204,7 @@ const freshObject = (cap, len, body) => freshOf(object, IR_OBJECT, objectType)(c
  *
  * @type {(p: Term, body: (len: Term, cap: Term) => Term) => Term}
  */
-const sizes = (p, body) => let_('word', memoryOf('load64', [p]), w =>
+export const sizes = (p, body) => let_('word', memoryOf('load64', [p]), w =>
     let_('cap', shr(w, n(32n)), cap => let_('len', and(w, n(0xFFFF_FFFFn)), len =>
         if_(le(cap, n(most)), if_(le(len, cap), body(len, cap), misuse('not a value')), misuse('not a value')))))
 
@@ -269,15 +269,16 @@ export const iface = {
 
 /**
  * The functions of the arrays of the IR heap, of the box check `block`
- * that the hooks take, in Any's module that holds them: the slot
+ * that the hooks take and the test `holder` of the bits of a reference
+ * whose block holds slots, in Any's module that holds them: the slot
  * functions; the builder's, {@link iface}; and in place of L0's
  * Containers' `length`, `item` and `push_all`, which a program and L1's
  * bodies call, functions of the same names that take an array of either
  * heap, and answer NaNVM's for an array, or an object, of NaNVM's.
  *
- * @type {(block: (b: Term) => Term) => readonly (readonly [string, Fn])[]}
+ * @type {(block: (b: Term) => Term, holder: (b: Term) => Term) => readonly (readonly [string, Fn])[]}
  */
-const functionsOf = block => [
+const functionsOf = (block, holder) => [
     // An item's owner, moved into the slot at `a`.
     ['store_owned', slot('store', fn([['a', address], own('v', any)], unit, (a, v) => call('Memory', 'store64', [a, ['op', 'release', [v]]])))],
     // A new owner of the item in the slot at `a`.
@@ -292,7 +293,7 @@ const functionsOf = block => [
         loop('slot', [['j', items, n(0n)], ['top', u(64), head]], (j, h) => if_(lt(j, len),
             let_('item', memoryOf('load64', [slotOf(p, j)]), x =>
                 // a number's bits may carry any nibble, so only a reference is a container's box
-                if_(if_(call('self', 'isRef', [x]), isIrContainerTerm(x), false_),
+                if_(if_(call('self', 'isRef', [x]), holder(x), false_),
                     let_('q', block(x), q =>
                         let_('rest', if_(call('Heap', 'drop', [q]),
                             // the copy's root first, whose handle the `+8` word holds until the link takes it
@@ -321,7 +322,7 @@ const functionsOf = block => [
     // A new owner of the NaNVM copy of an object that the root of `h` parks.
     ['kept_object', slot('load', fn([['h', handle]], object, h => seal(object, call('self', 'dup', [call('Heap', 'parked', [h])]))))],
     // The bits of the NaNVM copy that the reference into the IR heap `b` keeps, or 0: a string keeps none.
-    ['kept_bits', fn([['b', u(64)]], u(64), b => if_(isIrContainerTerm(b),
+    ['kept_bits', fn([['b', u(64)]], u(64), b => if_(holder(b),
         let_('p', call('Heap', 'check', [block(b)]), p => withKept(p, h => call('Heap', 'parked', [h]), n(0n))),
         n(0n)))],
     // The NaNVM copy of the array of the IR heap whose box is `b`, which the caller keeps: the copy that it keeps, or
@@ -350,7 +351,8 @@ const functionsOf = block => [
     // An owned key after it crosses into NaNVM: a long string of the IR heap as a NaNVM string of its units.
     ['nanvm_key', fn([own('k', string)], string, k => cast(string, call('self', 'nanvm_item', [k]), 'nanvm_string', x => x))],
     // An owned item after it crosses into NaNVM: a short bigint as a NaNVM bigint, an array or an object of the IR
-    // heap as its copy, a long string of the IR heap as a NaNVM string of its units, and any other as itself.
+    // heap as its copy, a long string of the IR heap as a NaNVM string of its units, and any other as itself, but a
+    // function of the IR heap, which does not cross yet, so that NaNVM never holds a reference it cannot read.
     ['nanvm_item', fn([own('v', any)], any, v => let_('bits', unseal(v), b => if_(isShortBigintTerm(b), call('self', 'nanvm_bigint', [b]), if_(call('self', 'isRef', [b]),
         if_(isIrArrayTerm(b), call('self', 'nanvm_copy', [b]),
         if_(isIrObjectTerm(b), call('self', 'nanvm_object', [b]),
@@ -358,7 +360,7 @@ const functionsOf = block => [
                 let_('ps', call('Heap', 'check', [block(b)]), ps => let_('units', memoryOf('load32', [ps]), len =>
                     // a length past the most units is forged
                     if_(le(len, n(unitsMost)), call('Units', 'make_string', [or(ps, n(4n)), len]), misuse('not a value')))),
-                v))),
+                if_(holder(b), misuse('a function of the IR heap does not cross into NaNVM'), v)))),
         v))))],
     ['array_begin', fn([['n', index]], array, k => if_(le(k, n(most)), fresh(k, n(0n), a => a), misuse('out of memory')))],
     ['array_push', fn([own('b', array), own('v', any)], array, (b, v) => let_('p', call('Heap', 'check', [block(unseal(b))]), p => sizes(p, (len, cap) =>
@@ -505,25 +507,31 @@ const functionsOf = block => [
 ]
 
 /**
- * What the IR heap holds where it holds arrays: long strings, of nibble 9,
- * and arrays, of nibble 11, whose last drop gives up each item first, and
- * whose identity is their box.
+ * What the IR heap holds where it holds arrays, and `more`: long strings,
+ * of nibble 9, and arrays and objects, of nibbles 11 and 12, whose last
+ * drop gives up each item first, and whose identity is their box, then
+ * `more`'s nibbles, interfaces, functions and exports. `holder` tests the
+ * bits of a reference whose block holds slots, as an array's does.
  *
- * @type {import('../any/module.f.js').HeapHolds}
+ * @type {(holder: (b: Term) => Term, more: import('../any/module.f.js').HeapHolds) => import('../any/module.f.js').HeapHolds}
  */
-const holds = {
-    pairs: [...stringNibbles, [11n, 6n], [12n, 7n]],
-    released: (b, p) => if_(isIrContainerTerm(b),
+export const holdsOf = (holder, more) => ({
+    pairs: [...stringNibbles, [11n, 6n], [12n, 7n], ...more.pairs],
+    released: (b, p) => if_(holder(b),
         let_('copied', call('self', 'release_copy', [blockTerm(p)]), () => call('self', 'release_slots', [blockTerm(p)])),
         make([])),
     same: b => call('self', 'kept_bits', [b]),
-    imports: [memory, units, stringImport, nanvm, ...bigintImports],
-    functions: block => [...functionsOf(block), ...bigintFunctions],
+    imports: [memory, units, stringImport, nanvm, ...bigintImports, ...more.imports],
+    functions: block => [...functionsOf(block, holder), ...bigintFunctions, ...more.functions(block)],
     exports: [
         'root_constant', 'nanvm_copy', 'nanvm_object', 'array_begin', 'array_push', 'array_append', 'array_seal',
         'object_begin', 'object_push', 'object_seal', 'length', 'item', 'push_all', 'find', 'key', 'join', ...bigintRows,
+        ...more.exports,
     ],
-}
+})
+
+/** What the IR heap holds where it holds arrays and nothing more. */
+const holds = holdsOf(isIrContainerTerm, { pairs: [], released: null, same: null, imports: [], functions: () => [], exports: [] })
 
 /** Any's modules where the IR heap holds arrays: release and debug. */
 const modules = heapModules(holds)

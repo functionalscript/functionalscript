@@ -27,7 +27,7 @@ const scopeOf = (depth, locals) => ({
     inlining: [],
     building: [],
     module: () => error('no module'),
-    closureOf: () => null,
+    closureOf: () => null, irFunctions: false,
 })
 
 /** Each operand as it stands, as an operand that does nothing would be. @type {(scope: _Scope, x: Term, rest: (scope: _Scope, y: Term) => Result<Term, string>) => Result<Term, string>} */

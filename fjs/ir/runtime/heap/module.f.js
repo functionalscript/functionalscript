@@ -1042,11 +1042,14 @@ const pass = int(0n, 2n)
  * array's, L0's kind 6, or an object's, kind 7, whose key list holds a key
  * and then its value in each pair of slots, so its items are walked as an
  * array's are
- * ([containers.md, choice 2](../../../../doc/sasha-gil/ir/containers.md#2-how-the-recount-sees-an-element)).
+ * ([containers.md, choice 2](../../../../doc/sasha-gil/ir/containers.md#2-how-the-recount-sees-an-element)),
+ * or a function's, kind 8, whose text, word of code and frame are slots as
+ * an array's items are
+ * ([functions.md, choice 1](../../../../doc/sasha-gil/ir/functions.md#1-a-functions-block)).
  *
  * @type {(t: Term) => Term}
  */
-const holdsRefs = t => eq(shr(t, n(5n)), n(3n))
+const holdsRefs = t => if_(eq(shr(t, n(5n)), n(3n)), true_, eq(shr(t, n(4n)), n(8n)))
 
 /**
  * Whether the box `b` names a block of the IR heap: a dynamic reference
