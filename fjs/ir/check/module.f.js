@@ -354,6 +354,44 @@ const opType = (name, args) => {
         : error(`${name} of ${texts}: an operator takes integers or floats`)
 }
 
+/** The index of a code value in the module's table: an `i32` that is never negative. */
+const codeIndex = u(31)
+
+/** Why a module may not turn code values and table indices into each other, or `null` where it defines a sealed type. @type {(env: _Env, name: string) => string | null} */
+const uncodable = (env, name) => {
+    const i = env.own === null ? null : at(env.own)(env.imports)
+    return i !== null && i.types.length !== 0 ? null : `${name}: only a module that defines a sealed type keeps a code value as its index`
+}
+
+/**
+ * `code_bits`' type: the index of one code value in the module's table,
+ * in a module that defines a sealed type.
+ *
+ * @type {(env: _Env, args: readonly Type[]) => Result<Type, string>}
+ */
+const codeBitsType = (env, args) => {
+    if (args.length !== 1) { return error(`code_bits takes one operand, not ${args.length}`) }
+    const [a] = args
+    const why = uncodable(env, 'code_bits')
+    return why !== null ? error(why) : a[0] !== 'code' ? error(`code_bits of ${show(a)}: code_bits takes a code value`) : ok(codeIndex)
+}
+
+/**
+ * `code_at`'s type: the code type that it makes, which a module may write,
+ * of one index within the table's, in a module that defines a sealed type.
+ *
+ * @type {(env: _Env, target: Code | undefined, args: readonly Type[]) => Result<Type, string>}
+ */
+const codeAtType = (env, target, args) => {
+    if (target === undefined) { return error('code_at makes a code type') }
+    if (args.length !== 1) { return error(`code_at takes one operand, not ${args.length}`) }
+    const [a] = args
+    const why = uncodable(env, 'code_at') ?? unsupported(env, target)
+    return why !== null ? error(why)
+        : a[0] !== 'int' || a[1] < 0n || a[2] > codeIndex[2] ? error(`code_at of ${show(a)}: code_at takes an index of the table, ${show(codeIndex)}`)
+        : ok(target)
+}
+
 /** Why a module may not see the carrier of `t`, or `null` where it defines `t`. @type {(env: _Env, name: string, t: Sealed) => string | null} */
 const unsealable = (env, name, t) => env.own === t[1] ? null : `${name} of ${show(t)}: only the module that defines ${t[1]} sees its carrier`
 
@@ -909,7 +947,9 @@ const term = (env, t) => {
             const types = args[1].map(([x]) => x)
             const type = name === 'trunc_sat' ? truncType(env, target?.[0] === 'int' ? target : undefined, types)
                 : name === 'seal' ? sealType(env, target?.[0] === 'sealed' ? target : undefined, types)
+                : name === 'code_at' ? codeAtType(env, target?.[0] === 'code' ? target : undefined, types)
                 : target !== undefined ? error(`${name} takes no range`)
+                : name === 'code_bits' ? codeBitsType(env, types)
                 : name === 'unseal' ? unsealType(env, types)
                 : opType(name, types)
             return type[0] === 'error' ? no(type[1]) : ok([type[1], ['op', name, args[1]]])
@@ -1536,6 +1576,65 @@ const misplaced = imports => {
     return walk
 }
 
+/**
+ * The code types that a typed term keeps as an index with `code_bits`, and
+ * those that it makes again with `code_at`, each as often as it does.
+ *
+ * @type {(x: Typed) => readonly [readonly Type[], readonly Type[]]}
+ */
+const coded = ([type, t]) => {
+    /** @type {readonly [readonly Type[], readonly Type[]]} */
+    const start = t[0] === 'op' && t[1] === 'code_bits' ? [[t[2][0][0]], []]
+        : t[0] === 'op' && t[1] === 'code_at' ? [[], [type]]
+        : [[], []]
+    return inside(t).reduce(([ks, ms], x) => {
+        const [k, m] = coded(x)
+        return [[...ks, ...k], [...ms, ...m]]
+    }, start)
+}
+
+/**
+ * Whether a typed term makes a code with `code_at` anywhere but as the callee
+ * of `call_ref` or an argument of an import, the places where `placed` says
+ * it may be, and an import only while `kept` is false: while no import that
+ * the module calls answers a code. Elsewhere it could reach `code_bits`,
+ * which would then keep the very type that it makes as the module's own:
+ * directly, through a function of the module, or through an import, which
+ * may keep what it takes and answer it later.
+ *
+ * @type {(kept: boolean) => (x: Typed, placed: boolean) => boolean}
+ */
+const strayCodeAt = kept => {
+    /** @type {(x: Typed, placed: boolean) => boolean} */
+    const stray = ([, t], placed) =>
+        t[0] === 'op' && t[1] === 'code_at' && !placed
+        || (t[0] === 'call_ref' ? stray(t[1], true) || t[2].some(x => stray(x, false))
+            : t[0] === 'call' && t[1] !== 'self' ? t[3].some(x => stray(x, !kept))
+            : inside(t).some(x => stray(x, false)))
+    return stray
+}
+
+/**
+ * Why a module may not make the code types that it makes with `code_at`, or
+ * `null` where it may: each is the very type of a code value that the module
+ * keeps as its index with `code_bits`, and each code that `code_at` makes is
+ * called with `call_ref` or, while no import answers a code, given to an
+ * import, so that no `code_bits` keeps it. `call_indirect` checks only the WASM signature, which tells no `f64c`
+ * from an `f64`, no owned parameter from a borrowed one and no sealed type
+ * from another of its carrier, so the IR type that an index makes again is
+ * the one it was kept as.
+ *
+ * @type {(imports: readonly (readonly [string, Interface])[], terms: readonly Typed[]) => string | null}
+ */
+const uncoded = (imports, terms) => {
+    const answers = imports.some(([, { functions }]) => functions.some(([, { result }]) => result[0] === 'code'))
+    const [kept, made] = terms.map(coded).reduce(([ks, ms], [k, m]) => [[...ks, ...k], [...ms, ...m]], [/** @type {readonly Type[]} */ ([]), /** @type {readonly Type[]} */ ([])])
+    const stray = made.find(t => !kept.some(k => equal(k, t)))
+    return stray !== undefined ? `code_at of ${show(stray)}: the module keeps no code value of that type as its index with code_bits, and code_at makes only such a type`
+        : terms.some(x => strayCodeAt(answers)(x, false)) ? 'code_at: a code that code_at makes is only called with call_ref or given to an import while no import answers a code, so that no code_bits keeps its type'
+        : null
+}
+
 /** A function's effect, written beside it. @type {(fails: readonly string[]) => (entry: readonly [string, FunctionOf<Typed>]) => readonly [string, CheckedFn]} */
 const withEffect = fails => ([name, f]) => [name, { ...f, fails: fails.includes(name) }]
 
@@ -1690,6 +1789,8 @@ const checkStage = (m, owned) => {
     if (values[0] === 'error') { return values }
     const late = unordered(imports, own, values[1], typed[1])
     if (late !== null) { return error(late) }
+    const forged = uncoded(m.imports, [...values[1].map(([, { value }]) => value), ...typed[1].map(([, { body }]) => body)])
+    if (forged !== null) { return error(forged) }
     const fails = failing(imports, own, typed[1])
     // The pass writes the hooks after the effects are inferred, so a hook that may fail would be a failure that no function declares.
     const failingHook = own === null ? undefined : assertNotNullish(m.defines).types

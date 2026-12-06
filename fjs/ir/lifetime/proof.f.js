@@ -10,7 +10,7 @@ import { assertEq, assertError, assertNotNullish, assertOk } from '../../asserts
 import { check } from '../check/module.f.js'
 import { any, builder, l0, memory } from '../l0/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, code, codeOf, constant, countsBits, f64, field, float, fn, get, hint, if_, int, let_, lit, loop, lt, make, match, n, never, next, only, or,
+    add, block, bool, br, call, call_ref, code, code_at, code_bits, codeOf, constant, countsBits, f64, field, float, fn, get, hint, if_, int, let_, lit, loop, lt, make, match, n, never, next, only, or,
     own, release, return_, rootMark, seal as sealOf, sealed, signature, slot, throw_, trap, true_, trunc_sat, u, unit, variant,
 } from '../module.f.js'
 import { print } from '../print/module.f.js'
@@ -129,6 +129,68 @@ const left = name => let_(name, open, r => peek(r))
 const leftOver = name => `f: ${name} is left over, and res is linear: nothing drops it`
 
 export const proof = {
+    // `code_at` keeps the code type that it makes, so the owned stage checks as the plain one does.
+    codeAt: () => {
+        const unary = code([], f64)
+        const m = assertOk(lifetime({
+            imports: [],
+            defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
+            functions: [
+                ['f', fn([], f64, call_ref(code_at(unary, code_bits(codeOf('g'))), []))],
+                ['g', fn([], f64, lit(f64, 1))],
+            ],
+            exports: ['f'],
+        }))
+        assertOk(check(m))
+        assertEq(print(m).includes('code_at(code([], f64), code_bits(code(g)))'), true)
+    },
+    // A never `call_ref` of a code that `code_at` makes holds the index before the drops,
+    // and makes the code again in the call, so the owned stage still checks.
+    codeAtNever: () => {
+        const m = assertOk(lifetime({
+            imports: l0,
+            defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
+            functions: [
+                ['f', fn([own('v', any)], never, () => call_ref(code_at(code([], never), code_bits(codeOf('g'))), []))],
+                ['g', fn([], never, trap('g'))],
+            ],
+            exports: ['f'],
+        }))
+        assertOk(check(m))
+        assertEq(print(m).includes('call_ref(code_at(code([], never), $'), true)
+    },
+    // The same for a code that `code_at` makes and gives to an import that answers never.
+    codeAtToImport: () => {
+        const unary = code([], f64)
+        const die = /** @type {const} */ (['Die', { abi: 'test:die', types: [], constants: [], functions: [['die', { ...signature([['borrow', unary]], never), fails: true }]] }])
+        const m = assertOk(lifetime({
+            imports: [...l0, die],
+            defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
+            functions: [
+                ['f', fn([own('v', any)], never, () => call('Die', 'die', [code_at(unary, code_bits(codeOf('g')))]))],
+                ['g', fn([], f64, lit(f64, 1))],
+            ],
+            exports: ['f'],
+        }))
+        assertOk(check(m))
+        assertEq(print(m).includes('Die.die(code_at(code([], f64), $'), true)
+    },
+    // A `call_ref` of a code that `code_at` makes, whose argument may leave the function, binds the index
+    // before the argument, not the code, so the owned stage still checks.
+    codeAtSettled: () => {
+        const unary = code([['borrow', f64]], f64)
+        const m = assertOk(lifetime({
+            imports: [],
+            defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
+            functions: [
+                ['f', fn([['b', bool]], f64, b => call_ref(code_at(unary, code_bits(codeOf('g'))), [if_(b, return_(lit(f64, 0)), lit(f64, 1))]))],
+                ['g', fn([['x', f64]], f64, x => x)],
+            ],
+            exports: ['f'],
+        }))
+        assertOk(check(m))
+        assertEq(print(m).includes('call_ref(code_at(code([f64], f64), $0), $1)'), true)
+    },
     // A function's inline hint stays, for the emitter, which copies a hook hinted `always`.
     hint: () => {
         const m = assertOk(lifetime({ imports: [], functions: [['f', hint({ inline: 'never' }, fn([['x', f64]], f64, x => x))], ['g', fn([['x', f64]], f64, x => x)]], exports: ['f', 'g'] }))

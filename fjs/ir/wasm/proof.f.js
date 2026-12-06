@@ -10,7 +10,7 @@
 import { assertEq, assertOk } from '../../asserts/module.f.js'
 import { functions, wat } from '../../media/wasm/wat/module.f.js'
 import { assert } from '../../asserts/module.f.js'
-import { add, bool, call, call_ref, code, codeOf, f64, f64c, fn, get, hint, i, if_, int, let_, lit, n, never, only, own, seal, sealed, signature, throw_, trap, true_, u, unseal } from '../module.f.js'
+import { add, bool, call, call_ref, code, code_at, code_bits, codeOf, f64, f64c, fn, get, hint, i, if_, int, let_, lit, n, never, only, own, seal, sealed, signature, throw_, trap, true_, u, unseal } from '../module.f.js'
 import { check } from '../check/module.f.js'
 import { any, l0, memory, string } from '../l0/module.f.js'
 import { addressing, arrays, bits, constants, corners, counting, literals, loops, narrowing, records, samples, sealing, tagging, unknown } from '../testlib.f.js'
@@ -2635,6 +2635,16 @@ export const proof = {
     // A literal of a type of one variant is made once whether its type is written in full or as that variant.
     // A throw is a call of Functions' import, which answers nothing, then an `unreachable`, since the call answers never.
     throws: () => assertEq(body({ imports: l0, functions: [['f', fn([own('v', any)], never, v => throw_(v))]], exports: [] }), 'local.get 0, call 29, unreachable'),
+    // A code value and its index in the table are one `i32`, so `code_bits` and `code_at` emit nothing.
+    codeIndex: () => assertEq(body({
+        imports: [],
+        defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
+        functions: [
+            ['f', fn([], f64, call_ref(code_at(code([], f64), code_bits(codeOf('g'))), []))],
+            ['g', fn([], f64, lit(f64, 1))],
+        ],
+        exports: [],
+    }), 'i32.const 0, local.set 0, local.get 0, call_indirect 0 0'),
     // A `code` value is a table index; `call_ref` is `call_indirect` of the module's table.
     code: () => {
         const bin = code([['borrow', f64], ['borrow', f64]], f64)

@@ -192,6 +192,29 @@ export const unseal = x => ['op', 'unseal', [x]]
 export const seal = (t, x) => ['op', 'seal', [x], t]
 
 /**
+ * The index of a code value in the module's table, a `u(31)`: only in a
+ * module that defines a sealed type, which keeps it in its own memory, as
+ * a function value of the IR heap keeps its code (no-Rust step 3).
+ *
+ * @type {(c: Term) => Term}
+ */
+export const code_bits = c => ['op', 'code_bits', [c]]
+
+/**
+ * The code value of the code type `t` at an index of the module's table,
+ * as {@link code_bits} answers it: only in a module that defines a sealed
+ * type, and only of a type `t` whose code the module keeps as its index
+ * with `code_bits`. The caller passes an index that `code_bits` gave for a
+ * code of `t`: WASM's `call_indirect` checks only the WASM signature, which
+ * two IR code types may share (`f64` and `f64c`, owned and borrowed, two
+ * sealed types of one carrier), so only a wrong WASM signature or an index
+ * past the table traps.
+ *
+ * @type {(t: Code, x: Term) => Term}
+ */
+export const code_at = (t, x) => ['op', 'code_at', [x], t]
+
+/**
  * The bits that carry an owned value of a sealed type, which the term takes
  * over: only in the module that defines the type, and only as the argument
  * of the type's `drop`, as the lifetime pass writes it.

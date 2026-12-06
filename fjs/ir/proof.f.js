@@ -4,7 +4,7 @@
 
 import { assert, assertEq } from '../asserts/module.f.js'
 import {
-    abs, add, block, collect, bool, br, call, call_ref, cast, code, codeOf, compareIn, constant, div, eq, equal, exact, f64, f64c, false_, field, fits, float, fn,
+    abs, add, block, collect, bool, br, call, call_ref, cast, code, code_at, code_bits, codeOf, compareIn, constant, div, eq, equal, exact, f64, f64c, false_, field, fits, float, fn,
     freshName, get, hint, i, if_, inside, int, isCopy, isOwn, le, leaves, let_, lit, loop, lt, make, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, return_,
     definedBy, interfacesOf, release, seal, rootMark, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unseal, variant,
 } from './module.f.js'
@@ -92,6 +92,9 @@ export const proof = {
         assert(equal(constant('Any', 'null'), ['constant', 'Any', 'null']))
         assert(equal([unseal(get('v')), release(get('v'))], [['op', 'unseal', [get('v')]], ['op', 'release', [get('v')]]]))
         assert(equal(seal(sealed('C', 'cell'), get('b')), ['op', 'seal', [get('b')], sealed('C', 'cell')]))
+        const unary = code([['borrow', f64]], f64)
+        assert(equal(code_bits(codeOf('f')), ['op', 'code_bits', [codeOf('f')]]))
+        assert(equal(code_at(unary, get('i')), ['op', 'code_at', [get('i')], unary]))
     },
     // Every answer of a term and of the terms inside it, depth first, and the first free name.
     collect: () => {
