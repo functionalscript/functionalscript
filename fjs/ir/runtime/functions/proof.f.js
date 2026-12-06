@@ -15,9 +15,9 @@ import { withArrays } from '../containers/module.f.js'
 import { checkedWithFunctions, functionType, IR_FUNCTION, mostLength, withFunctions } from './module.f.js'
 
 /** The exports that Any's module adds where it holds function values. */
-const added = 'make_function,frame,text,function_length,call'
+const added = /** @type {const} */ ('make_function,frame,text,function_length,call')
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     // Any's module that holds function values imports L0's Functions too, for a function of NaNVM's, and exports the
     // functions that take a function of either heap after those of the module that holds arrays.
     surface: () => {
@@ -44,4 +44,4 @@ export const proof = {
         assertEq(failing(withFunctions), want)
         assertEq(failing(checkedWithFunctions), want)
     },
-}
+})

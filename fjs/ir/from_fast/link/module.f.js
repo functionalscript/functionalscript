@@ -197,7 +197,7 @@ export const link = l1 => program => {
  */
 const containerReads = ['length', 'item', 'push_all', 'find', 'key', 'join']
 
-/** Functions' functions that Any takes over where it holds function values: all but `throw`. */
+/** Functions' functions that Any takes over where it holds function values: all but `throw`. @type {readonly string[]} */
 const functionReads = ['make_function', 'call', 'frame', 'text', 'length']
 
 /** The name of a function or a constant of Any in a program that links it: `any.kind`, `any.undefined`. @type {(name: string) => string} */

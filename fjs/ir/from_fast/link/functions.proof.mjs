@@ -80,7 +80,7 @@ const compiled = (() => {
     return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(program))))))))
 })()
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     // Each export answers what JavaScript answers and leaves nothing behind, and one that lets a function escape traps.
     run: () => {
         const { data, entries } = layoutOf(compiled)
@@ -129,4 +129,4 @@ export const proof = {
         try { run('escape', 1) } catch (e) { trapped = e }
         assert(trapped instanceof WebAssembly.RuntimeError, trapped)
     },
-}
+})
