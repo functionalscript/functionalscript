@@ -90,6 +90,29 @@ const most = 2n ** 51n - 1n
 /** A bigint past the short range. @type {bigint} */
 const long = 2n ** 60n
 
+/** A long bigint of four 32-bit limbs, the most significant first. @type {(a: bigint, b: bigint, c: bigint, d: bigint) => bigint} */
+const mk = (a, b, c, d) => ((a * 2n ** 32n + b) * 2n ** 32n + c) * 2n ** 32n + d
+
+/** Limbs where a division or a shift turns: zero, one, the halves' edges and all ones. */
+const edge = /** @type {const} */ ([0n, 1n, 3n, 0x7FFF_FFFFn, 0x8000_0000n, 0x8000_0001n, 0xFFFF_FFFEn, 0xFFFF_FFFFn])
+
+/**
+ * `count` limbs of a fixed sequence after `seed`, a linear congruence modulo
+ * 2^31 in exact integers, each an edge limb where a middle bit of its state is
+ * clear; the low bits of such a state repeat in a short cycle, so they choose nothing.
+ *
+ * @type {(seed: bigint, count: number) => readonly bigint[]}
+ */
+const limbs = (seed, count) => {
+    const next = (seed * 1_103_515_245n + 12_345n) % 0x8000_0000n
+    const mid = next >> 16n
+    const limb = mid % 2n === 0n ? edge[Number((mid >> 1n) % 8n)] : next * 2n + (mid >> 1n) % 2n
+    return count === 0 ? [] : [limb, ...limbs(next, count - 1)]
+}
+
+/** The limbs of the random cases of `ops`, eight a case. */
+const random = limbs(12_345n, 960)
+
 export const proof = /** @type {const} */ ({
     // Each export answers what JavaScript answers, of short and of long operands, and leaves nothing behind.
     run: () => {
@@ -201,21 +224,13 @@ export const proof = /** @type {const} */ ({
         // long bigints of the IR heap of up to four limbs, made of short ones (a literal is still NaNVM's, and so is
         // a product of one): edge limbs, an estimate that the next limb corrects, one that it
         // corrects twice, one that the multiply and subtract adds back (2^64 by 2^64 + 1), and pseudo-random limbs
-        /** @type {(a: bigint, b: bigint, c: bigint, d: bigint) => bigint} */
-        const mk = (a, b, c, d) => ((a * 2n ** 32n + b) * 2n ** 32n + c) * 2n ** 32n + d
         /** What `ops` answers in JavaScript. @type {(xs: readonly bigint[]) => readonly bigint[]} */
         const ops = ([a, b, c, d, e, f, g, h, s]) => {
             const x = mk(a, b, c, d)
             const y = mk(e, f, g, h)
             return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y]
         }
-        const edge = [0n, 1n, 3n, 0x7FFF_FFFFn, 0x8000_0000n, 0x8000_0001n, 0xFFFF_FFFEn, 0xFFFF_FFFFn]
-        let seed = 12345
-        /** The next of a fixed sequence of limbs, an edge limb one time in two. @type {() => bigint} */
-        const limb = () => {
-            seed = (seed * 1_103_515_245 + 12_345) % 0x8000_0000
-            return seed % 2 === 0 ? edge[seed % edge.length] : BigInt(seed) * 2n + BigInt(seed % 2)
-        }
+        /** @type {readonly (readonly bigint[])[]} */
         const cases = [
             [0n, 1n, 0n, 0n, 0n, 1n, 0n, 1n, 5n],
             [0xFFFF_FFFFn, 0xFFFF_FFFFn, 0xFFFF_FFFFn, 0xFFFF_FFFFn, 0n, 0xFFFF_FFFFn, 0xFFFF_FFFFn, 0xFFFF_FFFFn, 64n],
@@ -226,7 +241,7 @@ export const proof = /** @type {const} */ ({
             [1n, 0n, 0n, 0n, 0n, 0n, 0n, 7n, 3n],
             [0x863D_D200n, 0x313E_1A00n, 0xE377_0000n, 0x719A_D600n, 0n, 0n, 0x4BAC_B400n, 0x73C3_1B00n, 40n],
             ...Array.from({ length: 120 }, (_, k) => {
-                const xs = [limb(), limb(), limb(), limb(), k % 3 === 0 ? 0n : limb(), limb(), limb(), limb()]
+                const xs = random.slice(k * 8, k * 8 + 8).map((x, i) => i === 4 && k % 3 === 0 ? 0n : x)
                 // each of no limb is replaced by 1, since each divides the other: a zero divisor throws NaNVM's RangeError
                 const x = xs[0] + xs[1] + xs[2] + xs[3] === 0n ? [0n, 0n, 0n, 1n] : xs.slice(0, 4)
                 const y = xs[4] + xs[5] + xs[6] + xs[7] === 0n ? [0n, 0n, 0n, 1n] : xs.slice(4)
