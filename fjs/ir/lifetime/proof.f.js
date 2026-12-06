@@ -10,7 +10,7 @@ import { assertEq, assertError, assertNotNullish, assertOk } from '../../asserts
 import { check } from '../check/module.f.js'
 import { any, builder, l0, memory } from '../l0/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, code, codeOf, constant, countsBits, f64, field, float, fn, get, hint, if_, int, let_, lit, loop, lt, make, match, n, never, next, only, or,
+    add, block, bool, br, call, call_ref, code, code_at, code_bits, codeOf, constant, countsBits, f64, field, float, fn, get, hint, if_, int, let_, lit, loop, lt, make, match, n, never, next, only, or,
     own, release, return_, rootMark, seal as sealOf, sealed, signature, slot, throw_, trap, true_, trunc_sat, u, unit, variant,
 } from '../module.f.js'
 import { print } from '../print/module.f.js'
@@ -129,6 +129,21 @@ const left = name => let_(name, open, r => peek(r))
 const leftOver = name => `f: ${name} is left over, and res is linear: nothing drops it`
 
 export const proof = {
+    // `code_at` keeps the code type that it makes, so the owned stage checks as the plain one does.
+    codeAt: () => {
+        const unary = code([], f64)
+        const m = assertOk(lifetime({
+            imports: [],
+            defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
+            functions: [
+                ['f', fn([], f64, call_ref(code_at(unary, code_bits(codeOf('g'))), []))],
+                ['g', fn([], f64, lit(f64, 1))],
+            ],
+            exports: ['f'],
+        }))
+        assertOk(check(m))
+        assertEq(print(m).includes('code_at(code([], f64), code_bits(code(g)))'), true)
+    },
     // A function's inline hint stays, for the emitter, which copies a hook hinted `always`.
     hint: () => {
         const m = assertOk(lifetime({ imports: [], functions: [['f', hint({ inline: 'never' }, fn([['x', f64]], f64, x => x))], ['g', fn([['x', f64]], f64, x => x)]], exports: ['f', 'g'] }))

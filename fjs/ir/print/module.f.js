@@ -43,7 +43,7 @@
  *
  * @module
  *
- * @import { ArmOf, ConstantOf, Fn, Int, Interface, Module, Parts, Sealed, SealedDef, Signature, Term, Trap, Type } from '../types.ts'
+ * @import { ArmOf, Code, ConstantOf, Fn, Int, Interface, Module, Parts, Sealed, SealedDef, Signature, Term, Trap, Type } from '../types.ts'
  */
 
 import { encodeScalar } from '../../basen/base16/module.f.js'
@@ -156,7 +156,7 @@ const showTrap = ([, reason, mark]) => {
     return `${mark ?? 'trap'}('${quoted}')`
 }
 
-/** The range that `trunc_sat` saturates to or the type that `seal` makes, as the first of its parts, and nothing for any other operator. @type {(t: Int | Sealed | undefined) => readonly string[]} */
+/** The range that `trunc_sat` saturates to or the type that `seal` or `code_at` makes, as the first of its parts, and nothing for any other operator. @type {(t: Int | Sealed | Code | undefined) => readonly string[]} */
 const target = t => t === undefined ? [] : [show(t)]
 
 /**

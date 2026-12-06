@@ -354,6 +354,41 @@ const opType = (name, args) => {
         : error(`${name} of ${texts}: an operator takes integers or floats`)
 }
 
+/** The index of a code value in the module's table: an `i32` that is never negative. */
+const codeIndex = u(31)
+
+/** Why a module may not turn code values and table indices into each other, or `null` where it defines a sealed type. @type {(env: _Env, name: string) => string | null} */
+const uncodable = (env, name) => env.own !== null ? null : `${name}: only a module that defines a sealed type keeps a code value as its index`
+
+/**
+ * `code_bits`' type: the index of one code value in the module's table,
+ * in a module that defines a sealed type.
+ *
+ * @type {(env: _Env, args: readonly Type[]) => Result<Type, string>}
+ */
+const codeBitsType = (env, args) => {
+    if (args.length !== 1) { return error(`code_bits takes one operand, not ${args.length}`) }
+    const [a] = args
+    const why = uncodable(env, 'code_bits')
+    return why !== null ? error(why) : a[0] !== 'code' ? error(`code_bits of ${show(a)}: code_bits takes a code value`) : ok(codeIndex)
+}
+
+/**
+ * `code_at`'s type: the code type that it makes, which a module may write,
+ * of one index within the table's, in a module that defines a sealed type.
+ *
+ * @type {(env: _Env, target: Code | undefined, args: readonly Type[]) => Result<Type, string>}
+ */
+const codeAtType = (env, target, args) => {
+    if (target === undefined) { return error('code_at makes a code type') }
+    if (args.length !== 1) { return error(`code_at takes one operand, not ${args.length}`) }
+    const [a] = args
+    const why = uncodable(env, 'code_at') ?? unsupported(env, target)
+    return why !== null ? error(why)
+        : a[0] !== 'int' || a[1] < 0n || a[2] > codeIndex[2] ? error(`code_at of ${show(a)}: code_at takes an index of the table, ${show(codeIndex)}`)
+        : ok(target)
+}
+
 /** Why a module may not see the carrier of `t`, or `null` where it defines `t`. @type {(env: _Env, name: string, t: Sealed) => string | null} */
 const unsealable = (env, name, t) => env.own === t[1] ? null : `${name} of ${show(t)}: only the module that defines ${t[1]} sees its carrier`
 
@@ -909,6 +944,8 @@ const term = (env, t) => {
             const types = args[1].map(([x]) => x)
             const type = name === 'trunc_sat' ? truncType(env, target?.[0] === 'int' ? target : undefined, types)
                 : name === 'seal' ? sealType(env, target?.[0] === 'sealed' ? target : undefined, types)
+                : name === 'code_at' ? codeAtType(env, target?.[0] === 'code' ? target : undefined, types)
+                : name === 'code_bits' ? codeBitsType(env, types)
                 : target !== undefined ? error(`${name} takes no range`)
                 : name === 'unseal' ? unsealType(env, types)
                 : opType(name, types)

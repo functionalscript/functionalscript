@@ -63,6 +63,7 @@ export type OpName =
     | 'and' | 'or' | 'xor' | 'shl' | 'shr'
     | 'float' | 'trunc_sat' | 'canon' | 'to_bits' | 'from_bits'
     | 'seal' | 'unseal' | 'release'
+    | 'code_bits' | 'code_at'
 
 /** A `match` arm: the variants it takes, `null` for the rest; a name for the operand there; its body. */
 export type ArmOf<T> = readonly [variants: readonly string[] | null, binder: string | null, body: T]
@@ -83,9 +84,10 @@ export type Let = readonly ['let', string, Term, Term]
 
 /**
  * An operator and its operands, and for `trunc_sat` the range that it
- * saturates to, for `seal` the sealed type that it makes.
+ * saturates to, for `seal` the sealed type that it makes, for `code_at`
+ * the code type that it makes.
  */
-export type Op = readonly ['op', OpName, readonly Term[], target?: Int | Sealed]
+export type Op = readonly ['op', OpName, readonly Term[], target?: Int | Sealed | Code]
 
 /** A function of a module, `self` for the module itself. */
 export type Call = readonly ['call', module: string, name: string, args: readonly Term[]]
