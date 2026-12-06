@@ -73,6 +73,10 @@ const text = [
     '/** @type {(u: any, a: any, b: any, c: any, d: any, e: any, f: any, g: any, h: any, s: any) => any} */',
     '/** A power of `u` of the IR: `1n` is a literal, which is NaNVM\'s. @type {(u: any, k: any) => any} */',
     'export const lift = (u, k) => k === 0 ? u / u : u * lift(u, k - 1)',
+    '/** Literals of each size, each made in the IR of its decimal text. @type {() => any} */',
+    'export const lits = () => [0n, 7n, -12n, 999999999999999n, -1000000000000000n, 2251799813685247n, -2251799813685248n, 18446744073709551616n, 123456789012345678901234567890n, -1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001n, 340282366920938463463374607431768211455n]',
+    '/** @type {() => any} */',
+    'export const litOps = () => { const x = lits(); return [x[8] * x[9] - x[10], x[7] / x[3], String(x[9]), Number(x[8])] }',
     '/** @type {(u: any, a: any, b: any, c: any, d: any, k: any) => any} */',
     'export const strs = (u, a, b, c, d, k) => { const x = mk(u, a, b, c, d) * lift(u, k); return [String(x), String(-x), `${x}`] }',
     '/** @type {(a: any) => any} */',
@@ -284,9 +288,14 @@ export const proof = /** @type {const} */ ({
         for (const [x, k] of /** @type {readonly (readonly [bigint, number])[]} */ ([[2n ** 51n, 0], [10n ** 18n, 0], [10n ** 27n + 1n, 0], [2n ** 128n - 1n, 0], [1n, 40], [10n ** 30n, 3],
             ...Array.from({ length: 30 }, (_, k) => /** @type {const} */ ([mk(limb(), limb(), limb(), limb()) | 1n, k % 7]))])) {
             const xs = limbsOf(x)
-            const y = mk(...xs) * 2n ** (32n * BigInt(k))
+            const y = x * 2n ** (32n * BigInt(k))
             assertEq(JSON.stringify(run('strs', 2n ** 32n, ...xs, k)), JSON.stringify([String(y), String(-y), String(y)]))
         }
+        // literals, made of their text: short ones, the edges of the short range, and long ones
+        const lits = [0n, 7n, -12n, 999999999999999n, -1000000000000000n, 2251799813685247n, -2251799813685248n, 18446744073709551616n, 123456789012345678901234567890n, -1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001n, 340282366920938463463374607431768211455n]
+        assertEq(JSON.stringify(run('lits'), (_, v) => typeof v === 'bigint' ? `${v}n` : v), JSON.stringify(lits, (_, v) => typeof v === 'bigint' ? `${v}n` : v))
+        assertEq(JSON.stringify(run('litOps'), (_, v) => typeof v === 'bigint' ? `${v}n` : v),
+            JSON.stringify([lits[8] * lits[9] - lits[10], lits[7] / lits[3], String(lits[9]), Number(lits[8])], (_, v) => typeof v === 'bigint' ? `${v}n` : v))
         assertEq(JSON.stringify(h.live()), '[]')
     },
 })
