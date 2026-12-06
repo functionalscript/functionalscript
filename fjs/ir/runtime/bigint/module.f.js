@@ -35,7 +35,7 @@
 import { l0, string, words } from '../../l0/module.f.js'
 import { native } from '../../native/module.f.js'
 import {
-    abs, add, and, bool, call, cast, eq, f64, false_, float, fn, if_, int, let_, lit, lt, le, mul, n, neg, only, or, own, seal, shl, shr, sub, trunc_sat, u, unseal, xor,
+    abs, add, and, bool, call, eq, f64, false_, float, fn, if_, int, let_, lit, lt, le, mul, n, neg, only, or, own, seal, shl, shr, sub, trunc_sat, u, unseal, xor,
 } from '../../module.f.js'
 import { any } from '../any/module.f.js'
 import { IR_STRING, SHORT_BIGINT, SHORT_MOST, blockTerm, isShortBigintTerm } from '../box/module.f.js'
