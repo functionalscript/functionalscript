@@ -425,8 +425,9 @@ export const run = (m, twins, inputs, abandons = []) => {
             // A call may leave a new cell that a constant keeps from then on: the NaNVM copy of an IR function or
             // container that the constant holds, made at its first crossing and the same at each later one
             // (functions.md, choice 3). The same call again must then leave every cell as it found it, so a cell
-            // that each call leaves still shows.
+            // that each call leaves still shows, and a module with no constant, no `init`, keeps no such cell.
             if (first !== '') {
+                assert(typeof init === 'function', [name, xs, 'leaves cells and has no constant to keep them', first])
                 h.keep()
                 assert(once() === '', [name, xs, first])
             }
