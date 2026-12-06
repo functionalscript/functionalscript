@@ -137,9 +137,13 @@ Chosen: A.
 cannot read, so `linkCrossing` wraps the code that NaNVM calls in a
 `cross.code.f` entry that crosses its result. An IR caller must not pay
 for that copy, so the IR block keeps the code's own entry for `call_ref`,
-and the crossing hands NaNVM the wrapped one: the crossing PR has
-`make_function` take both entries and keeps the wrapped one's index in
-one more word before the frame. Until that PR a function of the IR heap
+and the crossing hands NaNVM the wrapped one. `make_function` keeps its
+four-parameter L0 signature, so the crossing PR adds Any's own maker
+`make_crossable(code, entry, frame, length, text)`: where it wraps a
+code, `linkCrossing` rewrites that code's `make_function` call into a
+call of `make_crossable` with the code and its `cross.code.*` wrapper,
+and the block keeps the wrapper's index in one more word before the
+frame. Until that PR a function of the IR heap
 does not cross at all, so no code is wrapped where function values are
 the IR heap's, and a crossing traps as misuse.
 
