@@ -70,7 +70,6 @@ const text = [
     'export const band = (a, b) => a & b',
     '/** @type {(u: any, a: any, b: any, c: any, d: any) => any} */',
     'export const mk = (u, a, b, c, d) => ((a * u + b) * u + c) * u + d',
-    '/** @type {(u: any, a: any, b: any, c: any, d: any, e: any, f: any, g: any, h: any, s: any) => any} */',
     '/** A power of `u` of the IR: `1n` is a literal, which is NaNVM\'s. @type {(u: any, k: any) => any} */',
     'export const lift = (u, k) => k === 0 ? u / u : u * lift(u, k - 1)',
     '/** Literals of each size, each made in the IR of its decimal text. @type {() => any} */',
@@ -83,6 +82,7 @@ const text = [
     'export const str = a => [String(a), String(a + a - a)]',
     '/** @type {(u: any, a: any, b: any, c: any, d: any, k: any) => any} */',
     'export const nums = (u, a, b, c, d, k) => { const x = mk(u, a, b, c, d) * lift(u, k); return [Number(x), Number(-x)] }',
+    '/** @type {(u: any, a: any, b: any, c: any, d: any, e: any, f: any, g: any, h: any, s: any) => any} */',
     'export const ops = (u, a, b, c, d, e, f, g, h, s) => { const x = mk(u, a, b, c, d); const y = mk(u, e, f, g, h); return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y] }',
 ].join('\n')
 
