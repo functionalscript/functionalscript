@@ -31,22 +31,25 @@ has the figure measured on 2026-12-04).
   NaNVM enforces today.
 - [x] Short bigints: the arithmetic rows without the heap, falling back
   to limbs on overflow (#4345).
-- [ ] Long bigints: add, subtract, negate, multiply, then divide and
+- [ ] Long bigints: add, subtract, negate, multiply (done: blocks of type
+  `0x50`, kind nibble 10, in
+  [runtime/bigint](../runtime/bigint/module.f.js)), then divide and
   remainder, then shift and `and`.
-- [ ] Comparisons and length: `bigintEquals`, `bigintLess` (whose operands
+- [x] Comparisons and length: `bigintEquals`, `bigintLess` (whose operands
   may be of mixed kinds, as L1 calls it) and BigInt's `length` in
   `fjs:l0`.
 - [ ] Conversions: `bigintToNumber`, `stringToBigInt` and
   `bigintToString`. `stringToBigInt` and `bigintToString` share their
   digit loops with the [number rows](./number-rows-in-ir.md), whichever
   step lands second.
-- [ ] Crossing: every IR bigint that reaches NaNVM becomes a NaNVM bigint
+- [x] Crossing: every IR bigint that reaches NaNVM becomes a NaNVM bigint
   while NaNVM still holds values (until step 7). A long one is copied, as a
   long string is, and a short one (tag bit 0) is made into a NaNVM bigint,
   since NaNVM's `unbox` in `nanvm/lib/src/l0/abi.rs` knows no short-bigint
   box and traps on it with `not a value`. The crossing covers each path by
   which a value reaches NaNVM: an exported result, an element pushed into
-  a NaNVM container, and an argument of a NaNVM function.
+  a NaNVM container, and an argument of a NaNVM function. A long one's
+  limbs are read in place by `Words.make_bigint`.
 - [ ] The import budget: `bigSum` calls nothing.
 - [ ] Later cleanup (Sasha, 2026-12-06): move the bigint rows out of
   Any's IR module into a sibling module that `linkBigInt` links, as

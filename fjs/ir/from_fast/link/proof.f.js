@@ -193,6 +193,12 @@ export const proof = {
         const withRow = /** @type {const} */ ({ ...holding, functions: [...holding.functions, /** @type {const} */ (['bigintAdd', fn([], f64, lit(f64c, 3))])], exports: [...holding.exports, 'bigintAdd'] })
         assertStructurallySame(assertOk(linkAny(withRow)({ imports: l0, functions: [['f', rows]], exports: ['f'] })).functions[0][1].body,
             add(call('self', 'any.bigintAdd', []), call('Native', 'bigintDivide', [])))
+        // BigInt's `length` is Any's `bigint_length` where Any answers it, and stays the import where it does not
+        const lengths = fn([], f64, add(call('BigInt', 'length', []), call('BigInt', 'other', [])))
+        const withLength = { ...holding, functions: [...holding.functions, /** @type {const} */ (['bigint_length', fn([], f64, lit(f64c, 3))])], exports: [...holding.exports, 'bigint_length'] }
+        assertStructurallySame(assertOk(linkAny(withLength)({ imports: l0, functions: [['f', lengths]], exports: ['f'] })).functions[0][1].body,
+            add(call('self', 'any.bigint_length', []), call('BigInt', 'other', [])))
+        assertStructurallySame(assertOk(linkAny(holding)({ imports: l0, functions: [['f', lengths]], exports: ['f'] })).functions[0][1].body, lengths.body)
         // where Any holds function values, Functions' functions but `throw` are Any's, its `length` Any's
         // `function_length`, and a function that crosses into NaNVM is the copy that Any's `nanvm_function` answers
         const fnUse = fn([['f', func]], func, f => let_('n', call('Functions', 'length', [f]), () => let_('t', call('Functions', 'text', [f]), () => f)))
