@@ -198,7 +198,7 @@ export const proof = {
             add(call('self', 'any.bigintAdd', []), call('Native', 'bigintDivide', [])))
         // BigInt's `length` is Any's `bigint_length` where Any answers it, and stays the import where it does not
         const lengths = fn([], f64, add(call('BigInt', 'length', []), call('BigInt', 'other', [])))
-        const withLength = { ...holding, functions: [...holding.functions, /** @type {const} */ (['bigint_length', fn([], f64, lit(f64c, 3))])], exports: [...holding.exports, 'bigint_length'] }
+        const withLength = /** @type {const} */ ({ ...holding, functions: [...holding.functions, /** @type {const} */ (['bigint_length', fn([], f64, lit(f64c, 3))])], exports: [...holding.exports, 'bigint_length'] })
         assertStructurallySame(assertOk(linkAny(withLength)({ imports: l0, functions: [['f', lengths]], exports: ['f'] })).functions[0][1].body,
             add(call('self', 'any.bigint_length', []), call('BigInt', 'other', [])))
         assertStructurallySame(assertOk(linkAny(holding)({ imports: l0, functions: [['f', lengths]], exports: ['f'] })).functions[0][1].body, lengths.body)
