@@ -66,13 +66,13 @@ export const websiteJob = {
         // The card images the pages name, screenshot by the runner's Chrome.
         { run: miseDevelop('node ./fjs/website/cards.mjs'), shell: 'bash' },
         {
+            id: 'website_preview',
             if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
             run: miseDevelop('node ./fjs/website/github-deploy.mjs preview'),
             shell: 'bash',
             env: {
                 CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
                 WORKERS_CI_BRANCH: '${{ github.head_ref }}',
-                GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}',
             },
         },
         {
@@ -93,6 +93,8 @@ export const websiteJob = {
             env: {
                 CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
                 WORKERS_CI_BRANCH: 'pr-${{ github.event.pull_request.number }}',
+                WEBSITE_PREVIEW_URL: '${{ steps.website_preview.outputs.url }}',
+                GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}',
             },
         },
         {

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { uploadArgs } from './cloudflare/module.f.js'
 import { runWrangler } from './github-preview.mjs'
+import { commentPreview, uploadPreview } from './github-preview-comment.mjs'
 
 try {
     const [name, directory, ...extra] = process.argv.slice(2)
@@ -37,11 +38,19 @@ try {
             workers_dev: true,
             assets: { directory: assetsDirectory },
         }))
-        process.exitCode = await runWrangler([
+        const args = [
             ...uploadArgs(preview ? 'preview' : 'production', process.env.WORKERS_CI_BRANCH ?? ''),
             '--config', config,
             ...(dryRun ? ['--dry-run'] : []),
-        ])
+        ]
+        const websitePreviewUrl = process.env.WEBSITE_PREVIEW_URL
+        process.exitCode = preview && process.env.GITHUB_ACTIONS === 'true'
+            ? await uploadPreview(args, fjsPreviewUrl => commentPreview(websitePreviewUrl ?? '', {
+                fjsPreviewUrl,
+                token: process.env.GITHUB_TOKEN ?? '',
+                eventPath: process.env.GITHUB_EVENT_PATH ?? '',
+            }))
+            : await runWrangler(args)
     } finally {
         await rm(temporaryDirectory, { recursive: true, force: true })
     }
