@@ -48,7 +48,7 @@ export const proof = {
         // the end
         const want = 'root_constant: false, nanvm_copy: true, nanvm_object: true, array_begin: false, array_push: false, array_append: true, array_seal: false, '
             + 'object_begin: false, object_push: true, object_seal: false, find: true, key: true, join: true, length: false, item: true, push_all: true, '
-            + 'bigintAdd: true, bigintSubtract: true, bigintMultiply: true, bigintNegate: false, bigintEquals: false, bigintLess: false, bigintToNumber: false'
+            + 'bigintAdd: true, bigintSubtract: true, bigintMultiply: true, bigintNegate: false, bigintEquals: false, bigintLess: true, bigintToNumber: false'
         assertEq(failing(withArrays), want)
         assertEq(failing(checkedWithArrays), want)
     },

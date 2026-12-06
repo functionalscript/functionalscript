@@ -46,6 +46,8 @@ const text = [
     'export const eq = (a, b) => a === b',
     '/** @type {(a: any, b: any) => any} */',
     'export const less = (a, b) => a < b',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const lessText = (a, b) => [a < b + b, b + b < a]',
     '/** @type {(a: any) => any} */',
     'export const num = a => Number(a)',
     '/** @type {(a: any, b: any) => any} */',
@@ -117,6 +119,9 @@ export const proof = {
         assertEq(run('less', -2n, 1n), true)
         assertEq(run('less', 1n, -2n), false)
         assertEq(run('less', 1n, 2n), true)
+        // a string operand of the IR heap, made by a concatenation, crosses into NaNVM's row
+        assertEq(JSON.stringify(run('lessText', 1n, '12')), '[true,false]')
+        assertEq(JSON.stringify(run('lessText', 2000n, '12')), '[false,true]')
         assertEq(run('less', -1n, -2n), false)
         assertEq(run('less', -2n, -1n), true)
         assertEq(run('num', -9n), -9)

@@ -5,8 +5,6 @@
  * module that holds containers checks and runs them
  * ([containers' proofs](../containers/proof.f.js),
  * [the host proof](../../from_fast/link/bigints.proof.mjs)).
- *
- * @module
  */
 
 import { assertEq } from '../../../asserts/module.f.js'

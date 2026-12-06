@@ -167,8 +167,8 @@ export const functions = [
                 ]))))))],
     // A bigint as NaNVM's row takes it, owned: a short one as a NaNVM bigint, and a NaNVM one as itself.
     ['nanvm_arg', fn([['v', bigint]], bigint, v => let_('ab', unseal(v), b => if_(isShortBigintTerm(b), call('self', 'nanvm_bigint', [b]), v)))],
-    // The same of a value of any kind, as `bigintLess` takes one.
-    ['nanvm_any', fn([['v', any]], any, v => let_('vb', unseal(v), b => if_(isShortBigintTerm(b), call('self', 'nanvm_bigint', [b]), v)))],
+    // The same of a value of any kind, as `bigintLess` takes one, crossed as Any's `nanvm_item` crosses it.
+    ['nanvm_any', fn([['v', any]], any, v => call('self', 'nanvm_item', [v]))],
     // An owned bigint, short where it fits: a NaNVM one of no word is zero, and one of one word whose magnitude is
     // {@link SHORT_MOST} at most is read as NaNVM's `bigintToNumber` answers it, which is exact below `2^53`.
     ['bigint_short', fn([own('r', bigint)], bigint, r => let_('rb', unseal(r), rb => if_(isShortBigintTerm(rb), r,
