@@ -265,10 +265,14 @@ const after = (env, term, names, n) => {
  * @type {(env: _Env, type: Type, parts: readonly Typed[], last: number, n: number, make: (parts: readonly Typed[]) => TypedTerm) => readonly [Typed, number]}
  */
 const settle = (env, type, parts, last, n, make) => {
+    // A part that `code_at` makes is bound as its index, and the code made again in place, so that it stays
+    // where the checker lets it be.
+    /** @type {(x: Typed) => Typed} */
+    const inner = x => x[1][0] === 'op' && x[1][1] === 'code_at' ? x[1][2][0] : x
     const [names, n1] = parts.reduce(
         /** @type {(acc: readonly [readonly (string | null)[], number], x: Typed, k: number) => readonly [readonly (string | null)[], number]} */
         ([done, m], x, k) => {
-            if (k > last || isSimple(x)) { return [[...done, null], m] }
+            if (k > last || isSimple(inner(x))) { return [[...done, null], m] }
             const [y, m1] = fresh(env.taken, m)
             return [[...done, y], m1]
         },
@@ -276,10 +280,12 @@ const settle = (env, type, parts, last, n, make) => {
     /** @type {Typed} */
     const term = [type, make(parts.map((x, k) => {
         const y = names[Number(k)]
-        return y === null ? x : [x[0], ['get', y]]
+        if (y === null) { return x }
+        const i = inner(x)
+        return i === x ? [x[0], ['get', y]] : [x[0], ['op', 'code_at', [[i[0], ['get', y]]]]]
     }))]
     /** @type {(body: Typed, y: string | null, k: number) => Typed} */
-    const wrap = (body, y, k) => y === null ? body : [type, ['let', y, parts[Number(k)], body]]
+    const wrap = (body, y, k) => y === null ? body : [type, ['let', y, inner(parts[Number(k)]), body]]
     return [names.reduceRight(wrap, term), n1]
 }
 

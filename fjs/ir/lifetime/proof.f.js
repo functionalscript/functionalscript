@@ -175,6 +175,22 @@ export const proof = {
         assertOk(check(m))
         assertEq(print(m).includes('Die.die(code_at(code([], f64), $'), true)
     },
+    // A `call_ref` of a code that `code_at` makes, whose argument may leave the function, binds the index
+    // before the argument, not the code, so the owned stage still checks.
+    codeAtSettled: () => {
+        const unary = code([['borrow', f64]], f64)
+        const m = assertOk(lifetime({
+            imports: [],
+            defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
+            functions: [
+                ['f', fn([['b', bool]], f64, b => call_ref(code_at(unary, code_bits(codeOf('g'))), [if_(b, return_(lit(f64, 0)), lit(f64, 1))]))],
+                ['g', fn([['x', f64]], f64, x => x)],
+            ],
+            exports: ['f'],
+        }))
+        assertOk(check(m))
+        assertEq(print(m).includes('call_ref(code_at(code([f64], f64), $0), $1)'), true)
+    },
     // A function's inline hint stays, for the emitter, which copies a hook hinted `always`.
     hint: () => {
         const m = assertOk(lifetime({ imports: [], functions: [['f', hint({ inline: 'never' }, fn([['x', f64]], f64, x => x))], ['g', fn([['x', f64]], f64, x => x)]], exports: ['f', 'g'] }))
