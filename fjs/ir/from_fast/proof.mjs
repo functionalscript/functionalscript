@@ -1868,8 +1868,9 @@ export const proof = {
         assertEq(programExports.join(' '), Object.keys(programs).toSorted().join(' '))
         assertEq(heapExports.join(' '),
             linkedHeapHostNames.toSorted().join(' '))
-        // linkHeap drops Heap; linkCrossing adds Memory and Units where a wrapper copies an IR string.
-        assertEq(m.imports.map(([k]) => k).join(' '), 'Memory Units Ref String BigInt Containers Functions Native')
+        // linkHeap drops Heap; linkCrossing adds Memory and Units where a wrapper copies an IR string; Any adds Words,
+        // which crosses a short bigint into NaNVM and reads one back.
+        assertEq(m.imports.map(([k]) => k).join(' '), 'Memory Units Ref Words String BigInt Containers Functions Native')
         assert(m.defines !== undefined && m.defines.name === 'Any')
         const names = m.functions.map(([k]) => k)
         assert(names.includes('l1.add') && names.includes('l1.toPrimitive'))

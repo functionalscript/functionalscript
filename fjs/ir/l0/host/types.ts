@@ -67,6 +67,7 @@ export type Imports = {
     readonly table: WebAssembly.Table
     readonly table_base: WebAssembly.Global
     readonly make_string: (ptr: number, len: number) => bigint
+    readonly make_bigint: (sign: number, ptr: number, len: number) => bigint
     readonly undefined: WebAssembly.Global
     readonly null: WebAssembly.Global
     readonly true: WebAssembly.Global

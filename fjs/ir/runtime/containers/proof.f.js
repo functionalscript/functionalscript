@@ -13,13 +13,14 @@ import { arrayType, checkedWithArrays, IR_ARRAY, IR_OBJECT, iface, most, objectT
 
 export const proof = {
     // Any's module that holds arrays and objects imports NaNVM's references, the Heap, the memory, L0's String, whose
-    // `length` and `unit` compare a long key's units, and L0's Containers, defines Any, and exports Any's functions,
-    // `root_constant`, the crossings, the builders' and those that take a container of either heap.
+    // `length` and `unit` compare a long key's units, L0's Containers, and L0's BigInt and L1's native rows, which its bigint rows fall back to, defines Any, and exports Any's functions,
+    // `root_constant`, the crossings, the builders' and those that take a container of either heap, and the bigint rows.
     surface: () => {
-        assertEq(withArrays.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,Units,String,Containers')
+        assertEq(withArrays.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,Units,String,Containers,BigInt,Words,Native')
         assertEq(definedBy(withArrays), 'Any')
         assertEq(withArrays.exports.slice(16).join(),
-            'root_constant,nanvm_copy,nanvm_object,array_begin,array_push,array_append,array_seal,object_begin,object_push,object_seal,length,item,push_all,find,key,join')
+            'root_constant,nanvm_copy,nanvm_object,array_begin,array_push,array_append,array_seal,object_begin,object_push,object_seal,length,item,push_all,find,key,join,'
+            + 'bigintAdd,bigintSubtract,bigintMultiply,bigintNegate,bigintEquals,bigintLess,bigintToNumber')
         // The builders' interface names the module's own functions.
         assertEq(iface.functions.map(([k]) => k).filter(k => withArrays.exports.includes(k)).length, 7)
         // Nibble 11 is an array's, L0's kind 6 its block's type, and a block of `most` items is the Heap's largest.
@@ -46,7 +47,8 @@ export const proof = {
         // `object_push` and `find` compare a long key's units through L0's `unit`, which may fail; `key` fails past
         // the end
         const want = 'root_constant: false, nanvm_copy: true, nanvm_object: true, array_begin: false, array_push: false, array_append: true, array_seal: false, '
-            + 'object_begin: false, object_push: true, object_seal: false, find: true, key: true, join: true, length: false, item: true, push_all: true'
+            + 'object_begin: false, object_push: true, object_seal: false, find: true, key: true, join: true, length: false, item: true, push_all: true, '
+            + 'bigintAdd: true, bigintSubtract: true, bigintMultiply: true, bigintNegate: false, bigintEquals: false, bigintLess: false, bigintToNumber: false'
         assertEq(failing(withArrays), want)
         assertEq(failing(checkedWithArrays), want)
     },

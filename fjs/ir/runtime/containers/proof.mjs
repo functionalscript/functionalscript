@@ -27,6 +27,7 @@ import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
+import { host as nativeHost } from '../../native/host/module.mjs'
 import { hostOf } from '../../wasm/testlib.mjs'
 import { BLOCK, isIrStringBits } from '../box/module.f.js'
 import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
@@ -87,7 +88,12 @@ const load = (heapModule, arrayModule) => {
     const host = /** @type {Record<string, (...args: readonly bigint[]) => unknown>} */ (/** @type {unknown} */ (h.imports))
     /** The host's import `name`, or String's IR path's where its first argument is a long string of the IR heap. @type {(name: string) => (...args: readonly bigint[]) => unknown} */
     const viaStrings = name => (...args) => isIrStringBits(args[0]) ? /** @type {(...args: readonly bigint[]) => unknown} */ (strings[name])(...args) : host[name](...args)
-    const imports = { 'fjs:l0': { ...h.imports, length: viaStrings('length'), unit: viaStrings('unit'), concat: strings.concat }, 'fjs:ir/heap': heap }
+    const imports = {
+        'fjs:l0': { ...h.imports, length: viaStrings('length'), unit: viaStrings('unit'), concat: strings.concat },
+        'fjs:ir/heap': heap,
+        // the bigint rows fall back to L1's native rows
+        'fjs:l1-native': nativeHost(h.read, h.own, h.fail),
+    }
     /**
      * The array functions, and the ones of Any's that the proof calls:
      * the kind, identity, a copy of a borrowed value and the drop of an

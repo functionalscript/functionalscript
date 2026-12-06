@@ -78,6 +78,35 @@ export const isRefBits = b => (b & U64 & REF_TAG) === DYN_REF
 /** Whether bits, as an `i64` or as unsigned, are a long string in the IR heap: a reference whose kind nibble is 9. @type {(b: bigint) => boolean} */
 export const isIrStringBits = b => isRefBits(b) && (b & U64 & KIND) === (IR_STRING & KIND)
 
+/**
+ * The pattern of a short bigint, `s111_1111_1111_…_vvv1`
+ * ([bigint.md, choice 1](../../../../doc/sasha-gil/ir/bigint.md#1-a-short-bigints-box)):
+ * the exponent all ones and bit 0 set; bit 63 is the sign and bits 1 to 51
+ * the magnitude.
+ */
+export const SHORT_BIGINT = 0x7FF0_0000_0000_0001n
+
+/** The largest magnitude of a short bigint, `2^51 - 1`. */
+export const SHORT_MOST = 0x7_FFFF_FFFF_FFFFn
+
+/** Whether bits, as an `i64` or as unsigned, are a short bigint. @type {(b: bigint) => boolean} */
+export const isShortBigintBits = b => (b & U64 & SHORT_BIGINT) === SHORT_BIGINT
+
+/** The bigint of the bits of a short bigint. @type {(b: bigint) => bigint} */
+export const shortBigintOf = b => {
+    const m = (b & U64) >> 1n & SHORT_MOST
+    return (b & U64) >> 63n === 1n ? -m : m
+}
+
+/** The unsigned bits of the short bigint of `v`, or `null` where its magnitude is past {@link SHORT_MOST}. Zero is positive. @type {(v: bigint) => bigint | null} */
+export const shortBigintBits = v => {
+    const m = v < 0n ? -v : v
+    return m > SHORT_MOST ? null : (v < 0n ? 1n << 63n : 0n) | SHORT_BIGINT | m << 1n
+}
+
+/** {@link isShortBigintBits} as an IR term over `u64` bits. @type {(b: Term) => Term} */
+export const isShortBigintTerm = b => eq(and(b, n(SHORT_BIGINT)), n(SHORT_BIGINT))
+
 /** {@link isNumberBits} as an IR term over `u64` bits. @type {(b: Term) => Term} */
 export const isNumberTerm = b => if_(eq(and(b, n(EXP)), n(EXP)), eq(and(b, n(TAG8)), n(EXP)), true_)
 

@@ -58,7 +58,8 @@ const budgets = [
     ['repeat', [1_000, ''], []],
     // containers in the IR heap by default: its arrays, objects and long strings call no Rust
     ['longArray', [64, 'ab'], []],
-    ['bigSum', [1_000n, 1n], ['l0.drop_ref', 'l0.dup_ref', 'native.bigintAdd', 'native.bigintLess', 'native.bigintMultiply', 'native.bigintSubtract']],
+    // short bigints in the IR: only its result, a short bigint, crosses into NaNVM, which knows no short ones
+    ['bigSum', [1_000n, 1n], ['l0.make_bigint']],
 ]
 
 /** The module that the lowering makes of a file's text, with the types of `table`. @type {(url: URL, table: Parameters<typeof lower>[0], runtime: Parameters<typeof lower>[1]) => Module} */

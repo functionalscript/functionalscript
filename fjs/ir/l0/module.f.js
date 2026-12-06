@@ -341,6 +341,25 @@ export const units = ['Units', {
     functions: [['make_string', signature([['p', u(32)], ['n', index]], string)]],
 }]
 
+/**
+ * `Words`, BigInt's maker at the low level, where an address is a value,
+ * which Any's module that holds short bigints imports
+ * ([bigint.md](../../../doc/sasha-gil/ir/bigint.md)): `make_bigint(sign,
+ * p, n)`, the owned bigint of a sign, `-1`, `0` or `1`, and the `n` 64-bit
+ * words of its magnitude at `p`, the lowest first, which a short bigint
+ * crosses into NaNVM as, an import of NaNVM's `.wasm` by its name. An
+ * address past the memory is a misuse, so it declares no failure.
+ *
+ * @type {readonly [string, Interface]}
+ */
+export const words = ['Words', {
+    abi: 'fjs:l0',
+    types: [],
+    functions: [
+        ['make_bigint', signature([['sign', int(-1n, 1n)], ['p', u(32)], ['n', index]], only(any, 'bigint'))],
+    ],
+}]
+
 /** The interfaces of L0, by their names. @type {readonly (readonly [string, Interface])[]} */
 export const l0 = [
     ['Any', anyInterface],

@@ -32,7 +32,7 @@ import { memory, units } from '../../l0/module.f.js'
 import {
     and, call, collect, definedBy, eq, fn, freshName, get, hint, if_, isOwn, le, let_, misuse, n, or, unseal,
 } from '../../module.f.js'
-import { BLOCK, IR_STRING, KIND, REF_TAG } from '../../runtime/box/module.f.js'
+import { BLOCK, IR_STRING, KIND, REF_TAG, isShortBigintTerm } from '../../runtime/box/module.f.js'
 import { IR_ARRAY, IR_OBJECT } from '../../runtime/containers/module.f.js'
 import { most } from '../../runtime/string/heap.f.js'
 
@@ -231,7 +231,9 @@ export const linkAny = any => program => {
     if (refImport === undefined) { return error('Any imports no Ref') }
     // Imports that Any needs and the program does not yet have: Ref, and Heap
     // where Any's hooks count references into the IR heap (H3a / H3d).
-    const needed = any.imports.filter(([k]) => withoutAny.find(([j]) => j === k) === undefined)
+    // L1's native rows only where the program imports them: Any's bigint rows, which call them, are reached only from
+    // the program's calls of them.
+    const needed = any.imports.filter(([k]) => withoutAny.find(([j]) => j === k) === undefined && k !== 'Native')
     /** @type {Module['imports']} */
     const imports = [...needed, ...withoutAny]
     /** The hooks that a module which defines `any` must hold. */
@@ -240,8 +242,10 @@ export const linkAny = any => program => {
     /** @type {(module: string, name: string) => boolean} */
     const redirect = (module, name) => module === 'Any'
         || holdsArrays && (module === 'Arrays' || module === 'Containers' && containerReads.includes(name))
-    // `nanvm_copy` stays where Any holds arrays: `linkCrossing`, which runs later, writes its calls.
-    const m = merged({ prefix: linkedAnyName, redirect, roots: holdsArrays ? [...hooks, 'nanvm_copy', 'nanvm_object'] : hooks })(any, program)
+        // a row of L1's natives that Any answers, its bigint rows, takes a short bigint
+        || module === 'Native' && any.exports.includes(name)
+    // `nanvm_copy`, `nanvm_object` and `nanvm_bigint` stay where Any holds arrays: `linkCrossing`, which runs later, writes its calls.
+    const m = merged({ prefix: linkedAnyName, redirect, roots: holdsArrays ? [...hooks, 'nanvm_copy', 'nanvm_object', 'nanvm_bigint'] : hooks })(any, program)
     if (m[0] === 'error') { return m }
     /** @type {NonNullable<Module['defines']>} */
     const defines = {
@@ -479,12 +483,13 @@ const admits = (t, kind) => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any
 /**
  * Whether a type can hold a value that crosses, in a signature today's
  * checker admits: `any`, or an `any` whose kinds include `string`, or
- * `array` or `object` where the IR heap holds containers (`arrays`).
+ * `array`, `object` or `bigint` where the IR heap holds containers
+ * (`arrays`), whose Any makes short bigints too.
  * Products are out.
  *
  * @type {(arrays: boolean) => (t: Type) => boolean}
  */
-const crossesOf = arrays => t => admits(t, 'string') || arrays && (admits(t, 'array') || admits(t, 'object'))
+const crossesOf = arrays => t => admits(t, 'string') || arrays && (admits(t, 'array') || admits(t, 'object') || admits(t, 'bigint'))
 
 /** The mask-and-compare that a wrapper uses: reference tag with kind nibble 9. @type {(b: Term) => Term} */
 const isIrStringBox = b => eq(and(b, n(REF_TAG | KIND)), n(IR_STRING))
@@ -536,8 +541,9 @@ const copyIr = (bits, taken, checked) => {
  * `bits`, which the caller owns, where they are a reference into the IR
  * heap that `t` admits: a long string's ({@link copyIr}), or where the IR
  * heap holds containers an array's, which Any's `nanvm_copy` answers, or
- * an object's, which its `nanvm_object` answers, and
- * `other` where they are any other value. Each copy is of the kind that it
+ * an object's, which its `nanvm_object` answers, or a short bigint's,
+ * which its `nanvm_bigint` answers, and `other` where they are any other
+ * value. Each copy is of the kind that it
  * copies, so `t` admits it.
  *
  * @type {(bits: Term, taken: readonly string[], how: How, t: Type, copied: (c: Term) => Term, other: Term) => Term}
@@ -545,7 +551,8 @@ const copyIr = (bits, taken, checked) => {
 const crossed = (bits, taken, how, t, copied, other) => {
     const strings = admits(t, 'string') ? if_(isIrStringBox(bits), copied(copyIr(bits, taken, how.checked)), other) : other
     const arrays = how.arrays && admits(t, 'array') ? if_(isIrArrayBox(bits), copied(call('self', linkedAnyName('nanvm_copy'), [bits])), strings) : strings
-    return how.arrays && admits(t, 'object') ? if_(isIrObjectBox(bits), copied(call('self', linkedAnyName('nanvm_object'), [bits])), arrays) : arrays
+    const objects = how.arrays && admits(t, 'object') ? if_(isIrObjectBox(bits), copied(call('self', linkedAnyName('nanvm_object'), [bits])), arrays) : arrays
+    return how.arrays && admits(t, 'bigint') ? if_(isShortBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])), objects) : objects
 }
 
 /**
