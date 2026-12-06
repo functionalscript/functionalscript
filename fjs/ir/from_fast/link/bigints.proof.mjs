@@ -213,7 +213,7 @@ export const proof = /** @type {const} */ ({
         let seed = 12345
         /** The next of a fixed sequence of limbs, an edge limb one time in two. @type {() => bigint} */
         const limb = () => {
-            seed = (seed * 1103515245 + 12345) % 2147483648
+            seed = (seed * 1_103_515_245 + 12_345) % 0x8000_0000
             return seed % 2 === 0 ? edge[seed % edge.length] : BigInt(seed) * 2n + BigInt(seed % 2)
         }
         const cases = [
