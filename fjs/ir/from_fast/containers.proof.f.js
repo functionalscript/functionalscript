@@ -34,7 +34,7 @@ export const proof = {
             const f = m.functions.find(([k]) => k === 'cross.body.f')
             return f !== undefined && print({ imports: [], functions: [f], exports: [] }).includes(`${module}.${name}(`)
         }
-        const on = { ...programRuntime, containers: true }
+        const on = /** @type {const} */ ({ ...programRuntime, containers: true })
         assert(names(on).includes('any.array_begin'))
         assert(names(on).includes('any.array_append'))
         assert(names(on).includes('any.release_slots'))
@@ -47,7 +47,7 @@ export const proof = {
         assert(names({ ...on, debug: true }).includes('heap.type_of'))
         assert(names({ ...on, functions: false, debug: true }).includes('heap.type_of'))
         // with NaNVM's function values (`functions: false`), a call's arguments, which Functions.call takes, stay NaNVM's
-        const nanvmFunctions = { ...on, functions: false }
+        const nanvmFunctions = /** @type {const} */ ({ ...on, functions: false })
         const spreadCall = assertOk(over({}, 'export const f = (g, a) => g(...a, 2)', nanvmFunctions))
         const body = spreadCall.functions.find(([k]) => k === 'cross.body.f' || k === 'f')
         assert(body !== undefined && print({ imports: [], functions: [body], exports: [] }).includes('Containers.begin_array('))
@@ -75,7 +75,7 @@ export const proof = {
     // NaNVM is its copy, whose entry is the wrapper of its code. Without `containers`, or with `functions: false`, they
     // stay NaNVM's.
     functions: () => {
-        const on = { ...programRuntime, containers: true }
+        const on = /** @type {const} */ ({ ...programRuntime, containers: true })
         /** @type {string} */
         const text = 'export const f = (y, g) => { const h = [x => x + y][0]; return [h(1), g(2, ...[3]), h.length, (() => 0).length] }'
         const m = assertOk(over({}, text, on))
