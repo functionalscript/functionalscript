@@ -481,9 +481,12 @@ const closure = (s, fn) => {
 /** Resolve helper presentation symbols without introducing graph inspection. @type {(text: string) => string} */
 const helperText = text => chunksText(_resolve([text], [], []))
 
+/** @type {(values: readonly (Value | readonly ['...', Value])[]) => boolean} */
+const hasSpread = values => values.some(v => v instanceof Array && v[0] === '...')
+
 /** An array's/call's prepared operands, each retained in its selected region. @type {(s: _Context, values: readonly (Value | readonly ['...', Value])[], result?: boolean) => Result<Printed<string>, readonly unknown[]>} */
 const array = (s, values, result = false) => {
-    if (values.some(v => v instanceof Array && v[0] === '...')) {
+    if (hasSpread(values)) {
         return flat(map1((/** @type {readonly string[]} */ items) => cat([fallible(result)(`${unstable('spread_array')[0]}([${items.join(', ')}])`), ['', unstable('spread_array')[1]]]))(all(values.map(v =>
             v instanceof Array && v[0] === '...'
                 ? flat(map1(x => cat([unstable('spread_item'), `(${x})?`]))(expression(s, v[1], false)))
@@ -691,7 +694,7 @@ const operation = (s, n, result) => {
         case 'array': { return array(s, n[1], result) }
         case 'object': { return map1(pure(result))(object(s, n[1])) }
         case '()': {
-            if (!n[2].some(v => v instanceof Array && v[0] === '...')) {
+            if (!hasSpread(n[2])) {
                 const args = all(n[2].map(v => expression(s, /** @type {Value} */ (v), false)))
                 return map1(fallible(result))(map2((fn, items) => `Any::call_slice(${fn}, &[${items.join(', ')}])`)(expression(s, n[1], false), args))
             }
