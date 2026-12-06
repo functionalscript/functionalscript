@@ -52,8 +52,7 @@ step below that removes it.
 | Group | Imports | Why it is still NaNVM's | Step |
 | --- | --- | --- | --- |
 | Containers | `item`, `find`, `key`, `length`, `join`, `begin_array`, `begin_object`, `push`, `push_all`, `push_property`, `seal` | arrays and objects live in NaNVM | 2 |
-| Functions | `make_function`, `frame`, `text`, and the adapter's `invoke`, which every code index goes through | a function value is a NaNVM object | 3 |
-| A call of a host's function | `call` | a function that the host passes, as `callMany`'s, is a NaNVM object | 7 |
+| Functions | `make_function`, `call`, `frame`, `text`, and the adapter's `invoke`, which every NaNVM function's code index goes through | a function that the host passes, as `callMany`'s, and the copy of an IR function that crosses into NaNVM are NaNVM objects; step 3 takes a program's own functions off them, so `callLocal` calls none | 7 |
 | A throw | `throw`, and the host's `has_thrown` and `thrown` | the thrown value is NaNVM's: NaNVM's `recover` frees every handle born in the call, so the Heap can keep a thrown value only once no NaNVM handle is left | 7 |
 | The brackets of a call | the host's `enter`, `leave`, `recover` | NaNVM's objects need its own recovery while any is live | 7 |
 | Literals | `make_string` (`Units`), and String's functions on a NaNVM string | the start function builds every string literal in NaNVM; a long IR string that crosses into a container is copied there too | 4 |

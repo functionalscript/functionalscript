@@ -143,6 +143,12 @@ one more word before the frame. Until that PR a function of the IR heap
 does not cross at all, so no code is wrapped where function values are
 the IR heap's, and a crossing traps as misuse.
 
+**The kept copy is released.** The last drop of a function's block gives
+up its kept NaNVM copy before its slots, through the same `release_copy`
+then `release_slots` that an array's last drop runs, and as there,
+`release_copy` skips a copy whose root a `recover` already revoked. So a
+crossed function holds no root of the table after its last owner drops.
+
 With A, `frame(self, k)` reads slot `k` of the block for nibble 13 and
 calls NaNVM's `frame` otherwise, as Containers' `item` already does for
 its two kinds of array. A function that enters from NaNVM, a host
