@@ -123,9 +123,10 @@ the kinds by how much of the benchmark's time they hold
    the slowest program, at 507× JavaScript, but its function is the
    host's, whose call stays the host's until step 7, so the step adds
    `callLocal`, whose function the program makes. Budget: `callLocal`
-   empty; `callMany` keeps `call`, and the container rows (`begin_array`,
-   `push`, `seal`) that copy its IR arguments into NaNVM's array for that
-   call, both until step 7. Design: [functions.md](./functions.md).
+   empty; `callMany` keeps `call`, the `Ref` rows (`dup_ref`, `drop_ref`)
+   of its function, which stays a NaNVM reference, and the container rows
+   (`begin_array`, `push`, `seal`) that copy its IR arguments into NaNVM's
+   array for that call, all until step 7. Design: [functions.md](./functions.md).
 4. **Literals in the IR**: a short literal is a short box, and a long one a
    static block of the data segment, under the `s` bit that
    [runtime-in-ir.md](./runtime-in-ir.md#open-questions) keeps unused.
