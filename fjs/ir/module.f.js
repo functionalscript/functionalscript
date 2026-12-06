@@ -133,6 +133,12 @@ export const add = op('add')
 export const sub = op('sub')
 export const mul = op('mul')
 export const div = op('div')
+/**
+ * The remainder of two unsigned integers, whose divisor is never 0, as
+ * `div` of two such integers is their quotient rounded down: neither
+ * traps, since the checker refuses a divisor whose range holds 0.
+ */
+export const rem = op('rem')
 export const neg = op('neg')
 export const abs = op('abs')
 export const sqrt = op('sqrt')
