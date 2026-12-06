@@ -513,7 +513,7 @@ const functionsOf = (block, holder) => [
  * `more`'s nibbles, interfaces, functions and exports. `holder` tests the
  * bits of a reference whose block holds slots, as an array's does.
  *
- * @type {(holder: (b: Term) => Term, more: import('../any/module.f.js').HeapHolds) => import('../any/module.f.js').HeapHolds}
+ * @type {(holder: (b: Term) => Term, more: Omit<import('../any/module.f.js').HeapHolds, 'released' | 'same'>) => import('../any/module.f.js').HeapHolds}
  */
 export const holdsOf = (holder, more) => ({
     pairs: [...stringNibbles, [11n, 6n], [12n, 7n], ...more.pairs],
@@ -531,7 +531,7 @@ export const holdsOf = (holder, more) => ({
 })
 
 /** What the IR heap holds where it holds arrays and nothing more. */
-const holds = holdsOf(isIrContainerTerm, { pairs: [], released: null, same: null, imports: [], functions: () => [], exports: [] })
+const holds = holdsOf(isIrContainerTerm, { pairs: [], imports: [], functions: () => [], exports: [] })
 
 /** Any's modules where the IR heap holds arrays: release and debug. */
 const modules = heapModules(holds)

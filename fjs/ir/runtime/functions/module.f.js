@@ -149,8 +149,6 @@ const functionsOf = block => [
  */
 const holds = holdsOf(isHolder, {
     pairs: [[13n, 8n]],
-    released: null,
-    same: null,
     imports: [nanvm],
     functions: functionsOf,
     exports: ['make_function', 'frame', 'text', 'function_length', 'call'],
