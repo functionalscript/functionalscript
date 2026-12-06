@@ -144,6 +144,21 @@ export const proof = {
         assertOk(check(m))
         assertEq(print(m).includes('code_at(code([], f64), code_bits(code(g)))'), true)
     },
+    // A never `call_ref` of a code that `code_at` makes holds the index before the drops,
+    // and makes the code again in the call, so the owned stage still checks.
+    codeAtNever: () => {
+        const m = assertOk(lifetime({
+            imports: l0,
+            defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
+            functions: [
+                ['f', fn([own('v', any)], never, () => call_ref(code_at(code([], never), code_bits(codeOf('g'))), []))],
+                ['g', fn([], never, trap('g'))],
+            ],
+            exports: ['f'],
+        }))
+        assertOk(check(m))
+        assertEq(print(m).includes('call_ref(code_at(code([], never), $'), true)
+    },
     // A function's inline hint stays, for the emitter, which copies a hook hinted `always`.
     hint: () => {
         const m = assertOk(lifetime({ imports: [], functions: [['f', hint({ inline: 'never' }, fn([['x', f64]], f64, x => x))], ['g', fn([['x', f64]], f64, x => x)]], exports: ['f', 'g'] }))

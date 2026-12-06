@@ -635,7 +635,11 @@ const go = (env, typed, mode, owned, live, n) => {
                 if (leaving.length !== 0) {
                     const drops = okList(leaving.map(x => dropOf(env, x)))
                     if (drops[0] === 'error') { return drops }
-                    const [names, n2] = [c, ...args].reduce(
+                    // A code that code_at makes is held as its index, so that it stays
+                    // where the checker lets it be: the callee of call_ref.
+                    const remade = c[0] === 'op' && c[1] === 'code_at' ? c : undefined
+                    const callee = remade === undefined ? c : remade[2][0]
+                    const [names, n2] = [callee, ...args].reduce(
                         /** @type {(acc: readonly [readonly (string | null)[], number], x: Term) => readonly [readonly (string | null)[], number]} */
                         ([done, m], x) => {
                             if (isValue(x)) { return [[...done, null], m] }
@@ -643,13 +647,17 @@ const go = (env, typed, mode, owned, live, n) => {
                             return [[...done, y], m1]
                         },
                         [[], n1])
-                    const held = [c, ...args].map((x, j) => {
+                    const held = [callee, ...args].map((x, j) => {
                         const y = names[Number(j)]
                         return y === null ? x : /** @type {Term} */ (['get', y])
                     })
-                    const [exit, n3] = chain(env, drops[1], ['call_ref', held[0], held.slice(1)], n2)
+                    /** @type {Term} */
+                    const called = remade === undefined ? held[0]
+                        : remade[3] === undefined ? ['op', 'code_at', [held[0]]]
+                        : ['op', 'code_at', [held[0]], remade[3]]
+                    const [exit, n3] = chain(env, drops[1], ['call_ref', called, held.slice(1)], n2)
                     /** @type {(rest: Term, y: string | null, j: number) => Term} */
-                    const hold = (rest, y, j) => y === null ? rest : ['let', y, [c, ...args][Number(j)], rest]
+                    const hold = (rest, y, j) => y === null ? rest : ['let', y, [callee, ...args][Number(j)], rest]
                     return ok({ term: names.reduceRight(hold, exit), owned: o, n: n3 })
                 }
             }
