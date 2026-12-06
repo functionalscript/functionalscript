@@ -268,16 +268,15 @@ export const linkAny = any => program => {
         || module === 'Native' && any.exports.includes(name)
         // BigInt's `length` takes a bigint of the IR where Any answers it
         || module === 'BigInt' && name === 'length' && any.exports.includes('bigint_length')
+    /** The redirected functions that Any names otherwise, as its own `length` is Containers'. */
+    const lengths = [['Functions.length', 'function_length'], ['BigInt.length', 'bigint_length']]
     /**
      * Functions' `length` is Any's `function_length`, and BigInt's its `bigint_length`, since Any's `length` is
-     * Containers'.
+     * Containers'; any other name is Any's own.
      *
      * @type {(module: string, name: string) => string}
      */
-    const rename = (module, name) => module === 'Functions' && name === 'length' ? 'function_length'
-        // BigInt's only redirected function is its `length`
-        : module === 'BigInt' ? 'bigint_length'
-        : name
+    const rename = (module, name) => lengths.find(([k]) => k === `${module}.${name}`)?.[1] ?? name
     // `nanvm_copy`, `nanvm_object` and `nanvm_bigint` stay where Any holds arrays: `linkCrossing`, which runs later, writes its calls.
     // `make_function` stays where Any holds function values, so that `linkCrossing` knows it, and `make_crossable` and
     // `nanvm_function`, which its rewrite and its wrappers call.
