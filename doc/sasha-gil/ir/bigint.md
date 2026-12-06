@@ -100,8 +100,12 @@ draft's reading.
    calls `make_bigint` alone, for its result. Literals stay NaNVM's,
    made by `stringToBigInt` at start-up, until PR 5; a row reads one
    back short.
+   Until PR 3, L0's `BigInt.length` of a short bigint crosses it into
+   NaNVM first, as every import that takes a bigint does.
 3. **Long bigints**: the block, the recount's type, add, subtract,
-   negate and multiply, comparisons, and the crossing as a copy of limbs.
+   negate and multiply, comparisons, `BigInt.length` of either form in
+   the IR (0 or 1 word for a short one, the limb count halved and rounded
+   up for a long one), and the crossing as a copy of limbs.
 4. **Divide, remainder, shift and `and`.**
 5. **Conversions**: `bigintToString` and `stringToBigInt`, sharing digit
    loops with the number rows (#4317) where they land second.
