@@ -433,7 +433,7 @@ const functionsOf = block => [
     // The units of the string `t`, of `len` units, written at `to`: a block's by one `copy`, and a short box's or
     // NaNVM's string's one by one.
     ['put_text', fn([['to', address], ['t', string], ['len', index]], unit, (to, t, len) => let_('tb', unseal(t), tb =>
-        if_(isIrStringTerm(tb), memoryOf('copy', [to, or(call('Heap', 'check', [tb]), n(4n)), shl(len, n(1n))]),
+        if_(if_(call('self', 'isRef', [tb]), isIrStringTerm(tb), false_), memoryOf('copy', [to, or(call('Heap', 'check', [tb]), n(4n)), shl(len, n(1n))]),
             loop('put', [['u', index, n(0n)]], u_ => if_(lt(u_, len),
                 let_('put_unit', memoryOf('store16', [past(to, shl(u_, n(1n))), call('String', 'unit', [t, u_])]), () =>
                     next('put', [['u', add(u_, n(1n))]])),

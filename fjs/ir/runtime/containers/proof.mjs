@@ -426,6 +426,13 @@ const steps = (heapModule, arrayModule) => {
         const two = a.join(ab, sep)
         assertEq(textOf(two), 'aabcdefgb')
         a.forget(two)
+        // a short box whose units put 9 in the bits of a reference's kind nibble is still a short box, copied unit by unit
+        const nine = short('ab\u9000')
+        const tricky = arrayOf(1, [long(), nine])
+        const joined9 = a.join(tricky, nine)
+        assertEq(textOf(joined9), 'abcdefgab\u9000ab\u9000')
+        a.forget(joined9)
+        a.forget(tricky)
         a.forget(ab)
         a.forget(sep)
         a.forget(parts)
