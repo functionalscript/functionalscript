@@ -1439,6 +1439,9 @@ const uses = (imports, own) => ([, t]) => {
 const unresolvedCallRef = ([, t]) =>
     (t[0] === 'call_ref' && t[1][1][0] !== 'code') || inside(t).some(unresolvedCallRef)
 
+/** The functions of the module's own whose code value a typed term takes, `code(f)`. @type {(x: Typed) => readonly string[]} */
+const codesTaken = ([, t]) => t[0] === 'code' ? [t[1]] : inside(t).flatMap(codesTaken)
+
 /**
  * The module's constants that each function reads, itself or through the
  * functions that it calls: what its body reads, then what those read, again
@@ -1460,18 +1463,25 @@ const readings = direct => {
 /**
  * Why `init` may not evaluate the constants in their order, or `null` where
  * it may: the term of each reads only the constants before it, itself or
- * through the functions that it calls.
+ * through the functions that it calls. `foreign` says whether an import
+ * gives the module a code.
  *
- * @type {(imports: OrderedMap<Interface>, own: string | null, constants: readonly (readonly [string, ConstantOf<Typed>])[], functions: readonly (readonly [string, FunctionOf<Typed>])[]) => string | null}
+ * @type {(imports: OrderedMap<Interface>, own: string | null, foreign: boolean, constants: readonly (readonly [string, ConstantOf<Typed>])[], functions: readonly (readonly [string, FunctionOf<Typed>])[]) => string | null}
  */
-const unordered = (imports, own, constants, functions) => {
-    const all = functions.map(([f]) => f)
-    // An unresolved code value may run any function: in an initializer and in
-    // any function body, take every function as a callee so readings grow.
+const unordered = (imports, own, foreign, constants, functions) => {
+    // An unresolved code value may run any function whose code the module
+    // takes, `code(f)`, since only such a code reaches the table's index of
+    // `code_bits` and back through `code_at`: in an initializer and in any
+    // function body, take each of them as a callee, beside the ones that it
+    // calls itself, so readings grow. An import that answers a code, or
+    // whose constant is a code, may give one that the module never takes, so
+    // then it may run any of the module's functions.
+    const all = foreign ? functions.map(([f]) => f) : [...constants.map(([, { value }]) => value), ...functions.map(([, { body }]) => body)]
+        .reduce((/** @type {readonly string[]} */ r, x) => union(r, codesTaken(x)), [])
     /** @type {(x: Typed) => readonly [readonly string[], readonly string[]]} */
     const deps = x => {
         const [cs, fs] = uses(imports, own)(x)
-        return [cs, unresolvedCallRef(x) ? all : fs]
+        return [cs, unresolvedCallRef(x) ? union(fs, all) : fs]
     }
     const reading = readings(functions.map(([f, { body }]) => /** @type {const} */ ([f, deps(body)])))
     const names = constants.map(([k]) => k)
@@ -1593,6 +1603,12 @@ const coded = ([type, t]) => {
     }, start)
 }
 
+/** Whether a function of an interface that a module imports answers a code. @type {(imports: readonly (readonly [string, Interface])[]) => boolean} */
+const answersCode = imports => imports.some(([, { functions }]) => functions.some(([, { result }]) => result[0] === 'code'))
+
+/** Whether an interface that a module imports gives it a code: a function that answers one, or a constant of a code type. @type {(imports: readonly (readonly [string, Interface])[]) => boolean} */
+const givesCode = imports => answersCode(imports) || imports.some(([, { constants }]) => (constants ?? []).some(([, t]) => t[0] === 'code'))
+
 /**
  * Whether a typed term makes a code with `code_at` anywhere but as the callee
  * of `call_ref` or an argument of an import, the places where `placed` says
@@ -1627,7 +1643,7 @@ const strayCodeAt = kept => {
  * @type {(imports: readonly (readonly [string, Interface])[], terms: readonly Typed[]) => string | null}
  */
 const uncoded = (imports, terms) => {
-    const answers = imports.some(([, { functions }]) => functions.some(([, { result }]) => result[0] === 'code'))
+    const answers = answersCode(imports)
     const [kept, made] = terms.map(coded).reduce(([ks, ms], [k, m]) => [[...ks, ...k], [...ms, ...m]], [/** @type {readonly Type[]} */ ([]), /** @type {readonly Type[]} */ ([])])
     const stray = made.find(t => !kept.some(k => equal(k, t)))
     return stray !== undefined ? `code_at of ${show(stray)}: the module keeps no code value of that type as its index with code_bits, and code_at makes only such a type`
@@ -1787,7 +1803,7 @@ const checkStage = (m, owned) => {
     if (typed[0] === 'error') { return typed }
     const values = okList(declared.map(checkConstant(functions, imports, constants, own, owned)))
     if (values[0] === 'error') { return values }
-    const late = unordered(imports, own, values[1], typed[1])
+    const late = unordered(imports, own, givesCode(m.imports), values[1], typed[1])
     if (late !== null) { return error(late) }
     const forged = uncoded(m.imports, [...values[1].map(([, { value }]) => value), ...typed[1].map(([, { body }]) => body)])
     if (forged !== null) { return error(forged) }

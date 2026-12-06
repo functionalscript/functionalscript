@@ -54,8 +54,8 @@ const budgets = [
     ['fib', [70], []],
     ['readFields', [{ x: 2, y: 3 }, 10_000], ['l0.find', 'l0.item']],
     ['callMany', [(/** @type {number} */ a, /** @type {number} */ b) => a + b, 1_000], ['l0.begin_array', 'l0.call', 'l0.drop_ref', 'l0.dup_ref', 'l0.push', 'l0.seal']],
-    // a function that the program makes is still NaNVM's by default
-    ['callLocal', [1_000], ['l0.begin_array', 'l0.call', 'l0.drop_ref', 'l0.dup_ref', 'l0.item', 'l0.length', 'l0.make_function', 'l0.push', 'l0.seal']],
+    // function values in the IR heap by default: a function that the program makes calls no Rust
+    ['callLocal', [1_000], []],
     ['shortOps', ['a', 10_000], []],
     ['repeat', [1_000, ''], []],
     // containers in the IR heap by default: its arrays, objects and long strings call no Rust
@@ -65,16 +65,16 @@ const budgets = [
 ]
 
 /**
- * The budgets behind `functions: true`
+ * The budgets behind `functions: false`
  * ([functions.md](../../../doc/sasha-gil/ir/functions.md)), where a
- * function that the program makes is a block of the IR heap: `callLocal`
- * calls no Rust, and `callMany`, whose function is the host's, keeps
- * NaNVM's `call`, its arguments crossed into a NaNVM array.
+ * function that the program makes stays NaNVM's, as before the switch:
+ * `callLocal` makes, calls and reads it through NaNVM, and `callMany` is
+ * the same either way.
  *
  * @type {readonly (readonly [keyof typeof programs, readonly unknown[], readonly string[]])[]}
  */
 const functionBudgets = [
-    ['callLocal', [1_000], []],
+    ['callLocal', [1_000], ['l0.begin_array', 'l0.call', 'l0.drop_ref', 'l0.dup_ref', 'l0.item', 'l0.length', 'l0.make_function', 'l0.push', 'l0.seal']],
     ['callMany', [(/** @type {number} */ a, /** @type {number} */ b) => a + b, 1_000], ['l0.begin_array', 'l0.call', 'l0.drop_ref', 'l0.dup_ref', 'l0.push', 'l0.seal']],
 ]
 
@@ -143,6 +143,6 @@ const within = (compiled, list) => {
 
 export const proof = {
     budget: () => within(compiledWith({}), budgets),
-    // function values in the IR heap
-    functions: () => within(compiledWith({ functions: true }), functionBudgets),
+    // function values in NaNVM, as before the switch
+    functions: () => within(compiledWith({ functions: false }), functionBudgets),
 }

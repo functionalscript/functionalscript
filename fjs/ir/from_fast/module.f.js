@@ -97,8 +97,10 @@
  *   `array_append` and `array_seal`, whose builder is the array's own
  *   owned box, threaded through each push
  *   ([containers.md](../../../doc/sasha-gil/ir/containers.md), choices 3
- *   and 7); the arrays that the lowering makes itself, a call's arguments
- *   and a closure's frame, stay NaNVM's (choice 3), and so do L1's.
+ *   and 7). The arrays that the lowering makes itself, a call's arguments
+ *   and a closure's frame, are the IR heap's too where function values
+ *   are, by default, and stay NaNVM's under `functions: false` (choice 3);
+ *   L1's stay NaNVM's.
  * - **`buildArray(n, s, next, at)` of the L0 view is one loop of
  *   Containers' builder**
  *   ([L0 design §22](../../../doc/sasha-gil/wasm/l0-design.md#22-building-in-one-pass)):
@@ -2039,8 +2041,8 @@ const withoutCrossBody = s => {
  * that holds them, `withArrays` or `checkedWithArrays`, in place of
  * `withHeap`; an array or an object of the IR heap that crosses into
  * NaNVM crosses as the NaNVM copy that it keeps; `containers: false` keeps
- * them in NaNVM, as before. Behind `functions: true`, with containers, a
- * program makes its function values in the IR heap too, through Any's
+ * them in NaNVM, as before. With containers, a program, by default
+ * (`functions: false` turns it off), makes its function values in the IR heap too, through Any's
  * module that holds them, `withFunctions` or `checkedWithFunctions`, and
  * builds a closure's frame and a call's arguments as its other arrays;
  * such a function crosses into NaNVM as the NaNVM copy that it keeps
@@ -2131,8 +2133,8 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     }
     // A program builds its own arrays and objects in the IR heap, through `Arrays`, unless `containers: false`.
     const irArrays = l1 !== null && runtime !== null && runtime.containers !== false
-    // A program makes its function values in the IR heap behind `functions: true`, which needs the IR heap's arrays.
-    const irFunctions = irArrays && runtime?.functions === true
+    // A program makes its function values in the IR heap, which needs the IR heap's arrays, unless `functions: false`.
+    const irFunctions = irArrays && runtime?.functions !== false
     const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), ...(irArrays ? [/** @type {const} */ (['Arrays', arraysIface])] : [])]
     const unexported = defined.flatMap(([, g]) => g[0] === 'function' ? [g[1]] : [])
     const tops = [...lowered.map(([, f]) => f), ...unexported]

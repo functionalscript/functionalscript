@@ -1924,15 +1924,16 @@ export const proof = {
     recordsRunDebug: () => runPrograms(fromRecords(true), records, ['both', 'counted', 'given', 'kept', 'reordered']),
     // Slice 11b: every export of the closures, and the lifted code of each
     // function that they make as a value, `(#self, #args) -> any`, which reads
-    // its frame through `#self`.
+    // its frame through `#self`, a block of the IR heap by default.
     closures: () => {
         const m = fromClosures()
         assertEq([...m.exports].filter(k => !k.startsWith('heap.')).toSorted().join(' '),
             Object.keys(closures).toSorted().join(' '))
         const text = print({ ...m, imports: [] })
         assert(text.includes('fn #f1(#self: any.only(function), #args: any.only(array)) -> any ='))
-        assert(text.includes('Functions.make_function('))
-        assert(text.includes('Functions.frame(#self, 0)'))
+        // function values are blocks of the IR heap by default, made and read through Any's module that holds them
+        assert(text.includes('any.make_function(') || text.includes('any.make_crossable('))
+        assert(text.includes('any.frame(#self, 0)'))
     },
     // Each export of the closures answers what JavaScript answers, as the
     // programs do, and each function that it answers agrees with

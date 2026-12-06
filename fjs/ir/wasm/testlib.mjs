@@ -409,16 +409,28 @@ export const run = (m, twins, inputs, abandons = []) => {
                 // a parameter that owns its argument takes a count of its own, and the caller keeps the one it holds
                 return isOwn(params[k]) ? h.imports.dup(handle) : handle
             }
-            const args = xs.map(arg)
-            const got = outcome(() => fromHost(result, f(...args), h), h)
-            const expected = expect(() => twin(xs))
-            assert(agrees(givenIn(values))(got, expected), [name, xs, got, expected])
-            assert(got[0] === 'ok' || fails, [name, xs, 'cannot fail, and it did'])
-            const open = h.builders().map(b => `builder ${b}`)
-            const abandoned = got[0] === 'ok' ? [] : [...h.recover().map(([k, count]) => `${k}:+${count}`), ...open]
-            assert(got[0] !== 'threw' || abandoned.length === 0 || abandons.includes(name), [name, xs, 'a throw abandoned', abandoned.join()])
-            const cells = [...h.live().map(([k, count]) => `${k}:${count}`), ...(got[0] === 'ok' ? open : [])].join()
-            assert(cells === '', [name, xs, cells])
+            /** @type {() => string} */
+            const once = () => {
+                const args = xs.map(arg)
+                const got = outcome(() => fromHost(result, f(...args), h), h)
+                const expected = expect(() => twin(xs))
+                assert(agrees(givenIn(values))(got, expected), [name, xs, got, expected])
+                assert(got[0] === 'ok' || fails, [name, xs, 'cannot fail, and it did'])
+                const open = h.builders().map(b => `builder ${b}`)
+                const abandoned = got[0] === 'ok' ? [] : [...h.recover().map(([k, count]) => `${k}:+${count}`), ...open]
+                assert(got[0] !== 'threw' || abandoned.length === 0 || abandons.includes(name), [name, xs, 'a throw abandoned', abandoned.join()])
+                return [...h.live().map(([k, count]) => `${k}:${count}`), ...(got[0] === 'ok' ? open : [])].join()
+            }
+            const first = once()
+            // A call may leave a new cell that a constant keeps from then on: the NaNVM copy of an IR function or
+            // container that the constant holds, made at its first crossing and the same at each later one
+            // (functions.md, choice 3). The same call again must then leave every cell as it found it, so a cell
+            // that each call leaves still shows, and a module with no constant, no `init`, keeps no such cell.
+            if (first !== '') {
+                assert(typeof init === 'function', [name, xs, 'leaves cells and has no constant to keep them', first])
+                h.keep()
+                assert(once() === '', [name, xs, first])
+            }
             probe([name, xs])
         }
     }

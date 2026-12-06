@@ -215,6 +215,15 @@ Chosen: A.
 
 The thrown value moves into the Heap (choice 5, option A) with step 7.
 
+Status, 2026-12-06: steps 1 to 5 are in (#4347, #4348, #4349, #4351 and
+the default switch). Programs make their function values in the IR heap
+by default; `functions: false` keeps them NaNVM's. With the crossing in,
+`callLocal` runs 10.7× faster on NaNVM's `.wasm` (877 to 82 µs) and its
+import budget is empty; every other benchmark program moves only by
+noise ([benchmark.md](./benchmark.md#function-values-in-the-ir-heap)).
+`callMany` still calls the host's function through NaNVM's `call`, which
+stays until step 7.
+
 ## Open questions
 
 1. A function that calls itself, and a group of them, as values: their
