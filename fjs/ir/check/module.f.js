@@ -309,13 +309,13 @@ const intOp = (name, a, b) => {
             return compareIn(a, b) === null ? error(`${name} of ${show(a)} and ${show(b)} needs more than one word`) : ok(bool)
         }
         case 'and': case 'or': case 'xor': case 'shl': case 'shr': { return bitOp(name, a, b) }
-        // WASM's unsigned division traps on a zero divisor, which the range rules out, so neither operator may fail.
-        case 'div': case 'rem': {
+        // `div` or `rem`, the last operators of two integers: WASM's unsigned division traps on a zero divisor,
+        // which the range rules out, so neither operator may fail.
+        default: {
             return a[1] < 0n || b[1] < 1n ? error(`${name} of ${show(a)} and ${show(b)}: an integer ${name} takes an unsigned integer and a divisor that is never 0`)
                 : name === 'div' ? ok(int(a[1] / b[2], a[2] / b[1]))
                 : ok(int(0n, a[2] < b[2] - 1n ? a[2] : b[2] - 1n))
         }
-        default: { return error(`${name} of two integers is not in this slice`) }
     }
 }
 
