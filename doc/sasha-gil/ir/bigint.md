@@ -77,7 +77,7 @@ draft's reading.
 
 | Option | For | Against |
 | --- | --- | --- |
-| A. NaNVM's, on the rows that NaNVM bounds: a result of `+`, `-`, `*`, `<<` or `&` (two negative operands may carry into one more word) of more than `2^14` 64-bit words throws NaNVM's `RangeError`; an operand that the host hands in is taken at any size, as NaNVM's `make_bigint` takes it, and a row that NaNVM does not bound, `===`, `<` or `-x`, answers at any size | one behaviour on both runtimes; the proofs that test the limit keep passing | the limit is NaNVM's choice, not JavaScript's |
+| A. NaNVM's, on the rows that NaNVM bounds: a result of `+`, `-`, `*`, `<<`, `>>` by a negative amount (a left shift) or `&` (two negative operands may carry into one more word) of more than `2^14` 64-bit words throws NaNVM's `RangeError`; an operand that the host hands in is taken at any size, as NaNVM's `make_bigint` takes it, and a row that NaNVM does not bound, `===`, `<` or `-x`, answers at any size | one behaviour on both runtimes; the proofs that test the limit keep passing | the limit is NaNVM's choice, not JavaScript's |
 | B. The heap's limit only | no artificial limit | a row that NaNVM refuses would succeed in the IR, so the two hosts differ |
 
 ## 6. Where the rows live
