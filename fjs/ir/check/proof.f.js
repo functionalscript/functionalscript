@@ -160,6 +160,12 @@ export const proof = {
             [['j', { type: f64, value: call_ref(call('Provider', 'get', []), []) }], ['k', { type: f64, value: one_ }]],
             [['h', fn([], f64, self('k'))]],
         ), imports: [provider] }), 'j: k is read before init evaluates it')
+        // So may an imported constant of a code type.
+        const shared = /** @type {const} */ (['P', { abi: 'test:shared', types: [], constants: [['c', code([], f64)]], functions: [] }])
+        assertEq(why({ ...withConstants(
+            [['j', { type: f64, value: call_ref(constant('P', 'c'), []) }], ['k', { type: f64, value: one_ }]],
+            [['h', fn([], f64, self('k'))]],
+        ), imports: [shared] }), 'j: k is read before init evaluates it')
         // A direct call beside an unresolved `call_ref` still runs its callee: `h` reads `k`, so `j` may not precede it.
         assertEq(why(withConstants(
             [['c', { type: code([], f64), value: codeOf('g') }], ['j', { type: f64, value: add(call('self', 'h', []), call_ref(self('c'), [])) }], ['k', { type: f64, value: one_ }]],
