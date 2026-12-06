@@ -71,6 +71,18 @@ const text = [
     '/** @type {(u: any, a: any, b: any, c: any, d: any) => any} */',
     'export const mk = (u, a, b, c, d) => ((a * u + b) * u + c) * u + d',
     '/** @type {(u: any, a: any, b: any, c: any, d: any, e: any, f: any, g: any, h: any, s: any) => any} */',
+    '/** A power of `u` of the IR: `1n` is a literal, which is NaNVM\'s. @type {(u: any, k: any) => any} */',
+    'export const lift = (u, k) => k === 0 ? u / u : u * lift(u, k - 1)',
+    '/** Literals of each size, each made in the IR of its decimal text. @type {() => any} */',
+    'export const lits = () => [0n, 7n, -12n, 999999999999999n, -1000000000000000n, 2251799813685247n, -2251799813685248n, 18446744073709551616n, 123456789012345678901234567890n, -1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001n, 340282366920938463463374607431768211455n]',
+    '/** @type {() => any} */',
+    'export const litOps = () => { const x = lits(); return [x[8] * x[9] - x[10], x[7] / x[3], String(x[9]), Number(x[8])] }',
+    '/** @type {(u: any, a: any, b: any, c: any, d: any, k: any) => any} */',
+    'export const strs = (u, a, b, c, d, k) => { const x = mk(u, a, b, c, d) * lift(u, k); return [String(x), String(-x), `${x}`] }',
+    '/** @type {(a: any) => any} */',
+    'export const str = a => [String(a), String(a + a - a)]',
+    '/** @type {(u: any, a: any, b: any, c: any, d: any, k: any) => any} */',
+    'export const nums = (u, a, b, c, d, k) => { const x = mk(u, a, b, c, d) * lift(u, k); return [Number(x), Number(-x)] }',
     'export const ops = (u, a, b, c, d, e, f, g, h, s) => { const x = mk(u, a, b, c, d); const y = mk(u, e, f, g, h); return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y] }',
 ].join('\n')
 
@@ -112,6 +124,9 @@ const limbs = (seed, count) => {
 
 /** The limbs of the random cases of `ops`, eight a case. */
 const random = limbs(12_345n, 960)
+
+/** The limbs of the random cases of the conversions, four a case. */
+const converted = limbs(54_321n, 280)
 
 export const proof = /** @type {const} */ ({
     // Each export answers what JavaScript answers, of short and of long operands, and leaves nothing behind.
@@ -251,6 +266,40 @@ export const proof = /** @type {const} */ ({
         for (const xs of cases) {
             assertEq(JSON.stringify(run('ops', 2n ** 32n, ...xs), (_, v) => typeof v === 'bigint' ? `${v}n` : v), JSON.stringify(ops(xs), (_, v) => typeof v === 'bigint' ? `${v}n` : v))
         }
+        // the nearest number to a long bigint: a tie to even each way, one that a lower bit or limb breaks, a carry into
+        // one more bit, the largest number and the rounding past it, a number past it, and pseudo-random limbs
+        /** @type {(xs: readonly bigint[], k: number) => readonly number[]} */
+        const nums = ([a, b, c, d], k) => { const x = mk(a, b, c, d) * 2n ** (32n * BigInt(k)); return [Number(x), Number(-x)] }
+        /** The limbs of `x`, highest first. @type {(x: bigint) => readonly bigint[]} */
+        const limbsOf = x => [x >> 96n, (x >> 64n) & 0xFFFF_FFFFn, (x >> 32n) & 0xFFFF_FFFFn, x & 0xFFFF_FFFFn]
+        const numCases = /** @type {readonly (readonly [bigint, number])[]} */ ([
+            [2n ** 51n, 0], [2n ** 53n + 1n, 0], [2n ** 53n + 3n, 0], [(2n ** 53n + 1n) * 2n ** 32n + 1n, 0], [(2n ** 53n + 1n) * 2n ** 32n, 0],
+            [2n ** 54n - 1n, 0], [2n ** 64n - 1n, 0], [2n ** 64n + 2n ** 11n, 0], [2n ** 64n + 2n ** 11n + 1n, 0], [2n ** 96n + 1n, 1],
+            [(2n ** 53n - 1n) * 2n ** 11n, 30], [(2n ** 53n - 1n) * 2n ** 11n + 2n ** 10n - 1n, 30], [(2n ** 53n - 1n) * 2n ** 11n + 2n ** 10n, 30],
+            [(2n ** 54n - 1n) * 2n ** 10n, 30], [(2n ** 53n - 1n) * 2n ** 12n, 30], [1n, 32], [3n, 3],
+            [2n ** 63n + 2n ** 10n + 1n, 0], [(2n ** 53n + 1n) * 2n ** 74n + 1n, 0], [(2n ** 53n + 1n) * 2n ** 74n, 0],
+            ...Array.from({ length: 40 }, (_, k) => /** @type {const} */ ([mk(converted[k * 4] | 1n, converted[k * 4 + 1], converted[k * 4 + 2], converted[k * 4 + 3]), k % 5])),
+        ])
+        for (const [x, k] of numCases) {
+            const xs = limbsOf(x)
+            assertEq(String(run('nums', 2n ** 32n, ...xs, k)), String(nums(xs, k)))
+        }
+        // the text of a bigint: of short ones of each length, and long ones of each count of chunks, with zero chunks
+        for (const x of [0n, 7n, -7n, 42n, -42n, 100n, -999n, 123_456_789n, 1_000_000_000n, -1_234_567_890_123n, 2n ** 51n - 1n, -(2n ** 51n - 1n)]) {
+            assertEq(JSON.stringify(run('str', x)), JSON.stringify([String(x), String(x)]))
+        }
+        for (const [x, k] of /** @type {readonly (readonly [bigint, number])[]} */ ([[2n ** 51n, 0], [10n ** 18n, 0], [10n ** 27n + 1n, 0], [2n ** 128n - 1n, 0], [1n, 40], [10n ** 30n, 3],
+            ...Array.from({ length: 30 }, (_, k) => /** @type {const} */ ([mk(converted[160 + k * 4], converted[161 + k * 4], converted[162 + k * 4], converted[163 + k * 4]) | 1n, k % 7]))])) {
+            const xs = limbsOf(x)
+            const y = x * 2n ** (32n * BigInt(k))
+            assertEq(JSON.stringify(run('strs', 2n ** 32n, ...xs, k)), JSON.stringify([String(y), String(-y), String(y)]))
+        }
+        // literals, made of their text: short ones, the edges of the short range, and long ones
+        /** @type {readonly bigint[]} */
+        const lits = [0n, 7n, -12n, 999999999999999n, -1000000000000000n, 2251799813685247n, -2251799813685248n, 18446744073709551616n, 123456789012345678901234567890n, -1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001n, 340282366920938463463374607431768211455n]
+        assertEq(JSON.stringify(run('lits'), (_, v) => typeof v === 'bigint' ? `${v}n` : v), JSON.stringify(lits, (_, v) => typeof v === 'bigint' ? `${v}n` : v))
+        assertEq(JSON.stringify(run('litOps'), (_, v) => typeof v === 'bigint' ? `${v}n` : v),
+            JSON.stringify([lits[8] * lits[9] - lits[10], lits[7] / lits[3], String(lits[9]), Number(lits[8])], (_, v) => typeof v === 'bigint' ? `${v}n` : v))
         assertEq(JSON.stringify(h.live()), '[]')
     },
 })

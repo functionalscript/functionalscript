@@ -39,10 +39,10 @@ has the figure measured on 2026-12-04).
 - [x] Comparisons and length: `bigintEquals`, `bigintLess` (whose operands
   may be of mixed kinds, as L1 calls it) and BigInt's `length` in
   `fjs:l0`.
-- [ ] Conversions: `bigintToNumber`, `stringToBigInt` and
-  `bigintToString`. `stringToBigInt` and `bigintToString` share their
-  digit loops with the [number rows](./number-rows-in-ir.md), whichever
-  step lands second.
+- [x] Conversions: `bigintToNumber`, `stringToBigInt` and
+  `bigintToString`, so bigint literals are made in the IR.
+- [ ] Share the digit loops of `stringToBigInt` and `bigintToString` with
+  the [number rows](./number-rows-in-ir.md), whichever step lands second.
 - [x] Crossing: every IR bigint that reaches NaNVM becomes a NaNVM bigint
   while NaNVM still holds values (until step 7). A long one is copied, as a
   long string is, and a short one (tag bit 0) is made into a NaNVM bigint,
