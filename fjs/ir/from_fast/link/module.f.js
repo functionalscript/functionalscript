@@ -298,8 +298,8 @@ export const linkAny = any => program => {
 }
 
 /**
- * Whether a constant's type may hold a block of the IR heap, a long string,
- * where `arrays` says the program builds its arrays there, an array or an
+ * Whether a constant's type may hold a block of the IR heap, a long string
+ * or a long bigint, where `arrays` says the program builds its arrays there, an array or an
  * object, and where `functions` says it makes its functions there, a
  * function: a value of `any` whose variants include one of those, or are
  * all of them.
@@ -307,12 +307,12 @@ export const linkAny = any => program => {
  * @type {(arrays: boolean, functions: boolean) => (t: Type) => boolean}
  */
 const mayHoldBlock = (arrays, functions) => t => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any'
-    && (t[3] === null || t[3].includes('string') || arrays && (t[3].includes('array') || t[3].includes('object'))
+    && (t[3] === null || t[3].includes('string') || t[3].includes('bigint') || arrays && (t[3].includes('array') || t[3].includes('object'))
         || functions && t[3].includes('function'))
 
 /**
  * A program whose constants that may hold a block of the IR heap, a long
- * string, an array or an object where the program imports `Arrays`, or
+ * string or bigint, an array or an object where the program imports `Arrays`, or
  * a function where `functions` says the program makes its functions in the
  * IR heap (`functions`, `false` unless given; the lowering passes whether
  * it makes them there, by default unless `functions: false`), each take a

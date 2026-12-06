@@ -97,6 +97,7 @@ export const proof = {
                 ['#c2', { type: only(any, 'number'), value: call('Any', 'from_f64', [lit(f64c, 2)]) }],
                 ['#c3', { type: any, value: constant('Any', 'undefined') }],
                 ['#c4', { type: f64, value: lit(f64c, 3) }],
+                ['#c5', { type: only(any, 'bigint'), value: get('b') }],
             ],
             functions: [],
             exports: [],
@@ -110,6 +111,8 @@ export const proof = {
             ['#c2', call('Any', 'from_f64', [lit(f64c, 2)])],
             ['#c3', constant('Any', 'undefined')],
             ['#c4', lit(f64c, 3)],
+            // a long bigint is a block of the IR heap too
+            ['#c5', wrapped('#c5', get('b'))],
         ])
         assertEq(assertError(rootConstants({ ...program, imports: [] })), 'the program imports no Any')
         // a program with no constants gets none
