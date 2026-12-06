@@ -90,10 +90,12 @@ draft's reading.
 2. **Short bigints**: the box; `bigintAdd`, `bigintSubtract`,
    `bigintMultiply`, `bigintNegate`, `bigintEquals`, `bigintLess` and
    `bigintToNumber` on two short operands, each falling back to NaNVM's
-   row (with a short operand made into a NaNVM bigint by a new
-   `Units.make_bigint`) where an operand or the result is long, and
-   NaNVM's result read back short where it fits (by new `BigInt.sign`
-   and `read_words`); the crossing of a short bigint into NaNVM; and the
+   row (with a short operand made into a NaNVM bigint by a new L0
+   interface, `Words.make_bigint`) where an operand or the result is
+   long, and NaNVM's result of one word read back short where it fits,
+   through NaNVM's `bigintToNumber`, which is exact in the short range
+   (NaNVM's `read_words` writes only into a region that its host
+   reserved, not into the IR heap); the crossing of a short bigint into NaNVM; and the
    counting host, which makes a bigint that fits short where it enters,
    as it makes a short string. NaNVM's `.wasm` knows no short bigint, so
    a program's short result crosses as a NaNVM one. Budget: `bigSum`
