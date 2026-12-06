@@ -1,5 +1,5 @@
 /**
- * Arrays in the IR heap
+ * Arrays and objects in the IR heap
  * ([containers.md](../../../../doc/sasha-gil/ir/containers.md), choices 5
  * to 7, step 2 of the no-Rust roadmap): an array is one block of the
  * Heap, whose box is `0x7FFB_0000_0000_0002 | p`, kind nibble 11. Its
@@ -43,6 +43,19 @@
  *   crossing. A `recover` revokes the root, and the next crossing makes a
  *   new copy; the recount gives back the root of an array that it frees,
  *   and NaNVM's count of its copy stays, a leak that ends with NaNVM.
+ * - **An object is a key list** (the objects PR's layout, option A,
+ *   picked 2026-12-05): a block of type `0x70` whose box is
+ *   `0x7FFC_0000_0000_0002 | p`, kind nibble 12, laid out as an array's,
+ *   with two slots per property, the key and then its value, in insertion
+ *   order, so the recount, the release and the worklist walk its slots as
+ *   an array's. `object_push` keeps a key's first place and takes its last
+ *   value, as L0's builder does, and `find` walks the keys: the same bits
+ *   first, and where either key is not a short box, its units through L0's
+ *   String `length` and `unit`, which `linkString` sends to String's IR
+ *   path. `length`, `item` and `key` read an object's properties, and an
+ *   object crosses into NaNVM as a copy that it keeps, as an array does,
+ *   through `nanvm_object`. No hash index: a header word can take one
+ *   later without a new layout.
  * - **Misuse traps, and L0's failures fail.** A capacity past what a
  *   block holds is out of memory, a header whose length is past its
  *   capacity is no value, and `item` at or past the end fails as L0's does,
@@ -50,17 +63,18 @@
  *
  * @module
  *
- * @import { Fn, Interface, Module, Term } from '../../types.ts'
+ * @import { Fn, Interface, Module, Sealed, Term } from '../../types.ts'
  */
 
-import { builder, container, l0, memory, units } from '../../l0/module.f.js'
+import { builder, container, l0, memory, object, string, units } from '../../l0/module.f.js'
 import {
-    add, and, call, cast, eq, false_, fn, if_, int, le, let_, loop, lt, make, mayFail, misuse, n, next, only, or, own, seal, shl, shr,
-    signature, slot, trap, u, unit, unseal,
+    add, and, bool, call, cast, eq, false_, fn, i, if_, int, le, let_, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
+    shr, signature, slot, trap, true_, u, unit, unseal,
 } from '../../module.f.js'
 import { any, heapModules, stringNibbles } from '../any/module.f.js'
 import { blockTerm, isIrStringTerm } from '../box/module.f.js'
 import { most as unitsMost } from '../string/heap.f.js'
+import { isShortBits, stringImport } from '../string/ir.f.js'
 
 /**
  * The box of an array in the IR heap whose block is at address 0: a
@@ -68,6 +82,15 @@ import { most as unitsMost } from '../string/heap.f.js'
  * ([long-strings.md, choice 3](../../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap)).
  */
 export const IR_ARRAY = /** @type {const} */ (0x7FFB_0000_0000_0002n)
+
+/**
+ * The box of an object in the IR heap whose block is at address 0: a
+ * reference whose kind nibble is 12.
+ */
+export const IR_OBJECT = /** @type {const} */ (0x7FFC_0000_0000_0002n)
+
+/** The type of an object's block, which `alloc` takes: L0's kind 7 in the high nibble. */
+export const objectType = /** @type {const} */ (0x70n)
 
 /** The kind nibble of a reference, in bits 48 to 51. */
 const KIND = 0x000F_0000_0000_0000n
@@ -99,6 +122,9 @@ const LOW = 0xFFFF_FFFFn
 /** A count of items that a block holds. */
 const items = int(0n, most)
 
+/** A slot of a key in an object's block, as a walk two slots at a time takes it: one past the last item at most. */
+const keySlot = int(0n, most + 1n)
+
 /** L0's Memory's function `name` of `args`, which the emitter writes as an instruction. @type {(name: string, args: readonly Term[]) => Term} */
 const memoryOf = (name, args) => call('Memory', name, args)
 
@@ -111,8 +137,29 @@ const slotOf = (p, i) => past(p, add(n(16n), shl(i, n(3n))))
 /** Whether the bits of a reference are an array of the IR heap: its kind nibble is 11. @type {(b: Term) => Term} */
 const isIrArrayTerm = b => eq(and(b, n(KIND)), n(IR_ARRAY & KIND))
 
+/** Whether the bits of a reference are an object of the IR heap: its kind nibble is 12. @type {(b: Term) => Term} */
+const isIrObjectTerm = b => eq(and(b, n(KIND)), n(IR_OBJECT & KIND))
+
+/** Whether the bits of a reference are a container of the IR heap, an array or an object. @type {(b: Term) => Term} */
+const isIrContainerTerm = b => if_(isIrArrayTerm(b), true_, isIrObjectTerm(b))
+
+/** The most properties that an object's block holds: two slots each, a key and its value. */
+const mostProperties = /** @type {const} */ (0x0FFF_FFFEn)
+
 /** The block's header word: its capacity in the high 32 bits, its length in the low. @type {(cap: Term, len: Term) => Term} */
 const header = (cap, len) => or(shl(cap, n(32n)), len)
+
+/**
+ * A new container of the sealed type `t`, whose box is `box |
+ * p` and whose block's type is `type`.
+ *
+ * @type {(t: Sealed, box: bigint, type: bigint) => (cap: Term, len: Term, body: (a: Term, q: Term) => Term) => Term}
+ */
+const freshOf = (t, box, type) => (cap, len, body) =>
+    let_('made', seal(t, or(n(box), call('Heap', 'alloc', [n(type), add(n(16n), shl(cap, n(3n)))]))), a =>
+        let_('q', blockTerm(unseal(a)), q =>
+            let_('header', memoryOf('store64', [q, header(cap, len)]), () =>
+                let_('parked', memoryOf('store64', [past(q, n(8n)), n(0n)]), () => body(a, q)))))
 
 /**
  * A new array of capacity `cap`, of {@link most} at most, and length
@@ -121,11 +168,16 @@ const header = (cap, len) => or(shl(cap, n(32n)), len)
  *
  * @type {(cap: Term, len: Term, body: (a: Term, q: Term) => Term) => Term}
  */
-const fresh = (cap, len, body) =>
-    let_('made', seal(array, or(n(IR_ARRAY), call('Heap', 'alloc', [n(arrayType), add(n(16n), shl(cap, n(3n)))]))), a =>
-        let_('q', blockTerm(unseal(a)), q =>
-            let_('header', memoryOf('store64', [q, header(cap, len)]), () =>
-                let_('parked', memoryOf('store64', [past(q, n(8n)), n(0n)]), () => body(a, q)))))
+const fresh = (cap, len, body) => freshOf(array, IR_ARRAY, arrayType)(cap, len, body)
+
+/**
+ * A new object of the IR heap of `cap` slots, of which `len` are filled,
+ * two per property, the key and then its value, as {@link fresh} makes an
+ * array.
+ *
+ * @type {(cap: Term, len: Term, body: (a: Term, q: Term) => Term) => Term}
+ */
+const freshObject = (cap, len, body) => freshOf(object, IR_OBJECT, objectType)(cap, len, body)
 
 /**
  * `body` of the length and the capacity of the block at `p`, each checked:
@@ -190,6 +242,9 @@ export const iface = {
         ['array_push', signature([own('b', array), own('v', any)], array)],
         ['array_append', mayFail(signature([own('b', array), ['a', array]], array))],
         ['array_seal', signature([own('b', array)], array)],
+        ['object_begin', signature([['n', index]], object)],
+        ['object_push', mayFail(signature([own('b', object), own('k', string), own('v', any)], object))],
+        ['object_seal', signature([own('b', object)], object)],
     ],
 }
 
@@ -208,13 +263,17 @@ const functionsOf = block => [
     ['store_owned', slot('store', fn([['a', address], own('v', any)], unit, (a, v) => call('Memory', 'store64', [a, ['op', 'release', [v]]])))],
     // A new owner of the item in the slot at `a`.
     ['load_dup', slot('load', fn([['a', address]], any, a => seal(any, call('self', 'dup', [memoryOf('load64', [a])]))))],
+    // A new owner of the key in the slot at `a` of an object's block.
+    ['load_key', slot('load', fn([['a', address]], string, a => seal(string, call('self', 'dup', [memoryOf('load64', [a])]))))],
+    // The owner in the slot at `a`, given up, before the slot takes another.
+    ['drop_owned', slot('drop', fn([['a', address]], unit, a => call('self', 'drop', [memoryOf('load64', [a])])))],
     // Each owner that the block at `p` holds, given up onto the worklist `head`: an array of the IR heap whose count
     // that takes to 0 gives up its NaNVM copy and goes on top of the list, linked through its `+8` word, and any other owner is dropped.
     ['release_items', slot('drop', fn([['p', address], ['head', u(64)]], u(64), (p, head) => sizes(p, len =>
         loop('slot', [['j', items, n(0n)], ['top', u(64), head]], (j, h) => if_(lt(j, len),
             let_('item', memoryOf('load64', [slotOf(p, j)]), x =>
-                // a number's bits may carry any nibble, so only a reference is an array's box
-                if_(if_(call('self', 'isRef', [x]), isIrArrayTerm(x), false_),
+                // a number's bits may carry any nibble, so only a reference is a container's box
+                if_(if_(call('self', 'isRef', [x]), isIrContainerTerm(x), false_),
                     let_('q', block(x), q =>
                         let_('rest', if_(call('Heap', 'drop', [q]),
                             // the copy's root first, whose handle the `+8` word holds until the link takes it
@@ -240,8 +299,10 @@ const functionsOf = block => [
     // The NaNVM copy of the array at `p`, given up with its root, where `recover` has not revoked it.
     ['release_copy', slot('drop', fn([['p', address]], unit, p => withKept(p,
         h => call('self', 'drop', [call('Heap', 'unroot', [h])]), make([]))))],
+    // A new owner of the NaNVM copy of an object that the root of `h` parks.
+    ['kept_object', slot('load', fn([['h', handle]], object, h => seal(object, call('self', 'dup', [call('Heap', 'parked', [h])]))))],
     // The bits of the NaNVM copy that the reference into the IR heap `b` keeps, or 0: a string keeps none.
-    ['kept_bits', fn([['b', u(64)]], u(64), b => if_(isIrArrayTerm(b),
+    ['kept_bits', fn([['b', u(64)]], u(64), b => if_(isIrContainerTerm(b),
         let_('p', call('Heap', 'check', [block(b)]), p => withKept(p, h => call('Heap', 'parked', [h]), n(0n))),
         n(0n)))],
     // The NaNVM copy of the array of the IR heap whose box is `b`, which the caller keeps: the copy that it keeps, or
@@ -255,15 +316,30 @@ const functionsOf = block => [
                 let_('loaded', call('self', 'load_dup', [slotOf(p, j)]), x => let_('crossed', call('self', 'nanvm_item', [x]), c =>
                     let_('pushed', call('Containers', 'push', [acc, c]), next_ => next('item', [['j', add(j, n(1n))], ['acc', next_]])))),
                 acc))]), 'copy', c => let_('kept', call('self', 'keep_copy', [p, c]), () => c))))],
-    // An owned item after it crosses into NaNVM: an array of the IR heap as its copy, a long string of the IR heap
-    // as a NaNVM string of its units, and any other as itself.
+    // The NaNVM copy of the object of the IR heap whose box is `b`, which the caller keeps, as `nanvm_copy` answers
+    // an array's.
+    ['nanvm_object', fn([['b', u(64)]], object, b => let_('p', call('Heap', 'check', [block(b)]), p =>
+        withKept(p, h => call('self', 'kept_object', [h]), call('self', 'nanvm_made_object', [p]))))],
+    // A new NaNVM copy of the object at `p`, each key and value crossed, kept by the object.
+    ['nanvm_made_object', fn([['p', address]], object, p => sizes(p, len =>
+        cast(object, call('Containers', 'seal', [loop('property', [['j', keySlot, n(0n)], ['acc', builder, call('Containers', 'begin_object', [shr(len, n(1n))])]], (j, acc) =>
+            if_(lt(j, len),
+                let_('key', call('self', 'load_key', [slotOf(p, j)]), k => let_('keyed', call('self', 'nanvm_key', [k]), kc =>
+                    let_('value', call('self', 'load_dup', [slotOf(p, add(j, n(1n)))]), x => let_('crossed', call('self', 'nanvm_item', [x]), c =>
+                        let_('pushed', call('Containers', 'push_property', [acc, kc, c]), next_ => next('property', [['j', add(j, n(2n))], ['acc', next_]])))))),
+                acc))]), 'object_copy', c => let_('kept', call('self', 'keep_copy', [p, c]), () => c))))],
+    // An owned key after it crosses into NaNVM: a long string of the IR heap as a NaNVM string of its units.
+    ['nanvm_key', fn([own('k', string)], string, k => cast(string, call('self', 'nanvm_item', [k]), 'nanvm_string', x => x))],
+    // An owned item after it crosses into NaNVM: an array or an object of the IR heap as its copy, a long string of
+    // the IR heap as a NaNVM string of its units, and any other as itself.
     ['nanvm_item', fn([own('v', any)], any, v => let_('bits', unseal(v), b => if_(call('self', 'isRef', [b]),
         if_(isIrArrayTerm(b), call('self', 'nanvm_copy', [b]),
+        if_(isIrObjectTerm(b), call('self', 'nanvm_object', [b]),
             if_(isIrStringTerm(b),
                 let_('ps', call('Heap', 'check', [block(b)]), ps => let_('units', memoryOf('load32', [ps]), len =>
                     // a length past the most units is forged
                     if_(le(len, n(unitsMost)), call('Units', 'make_string', [or(ps, n(4n)), len]), misuse('not a value')))),
-                v)),
+                v))),
         v)))],
     ['array_begin', fn([['n', index]], array, k => if_(le(k, n(most)), fresh(k, n(0n), a => a), misuse('out of memory')))],
     ['array_push', fn([own('b', array), own('v', any)], array, (b, v) => let_('p', call('Heap', 'check', [block(unseal(b))]), p => sizes(p, (len, cap) =>
@@ -291,14 +367,65 @@ const functionsOf = block => [
                     let_('pushed', call('self', 'array_push', [acc, x]), next_ => next('nanvm', [['j', add(j, n(1n))], ['acc', next_]]))),
                 acc)))))],
     ['array_seal', fn([own('b', array)], array, b => b)],
+    // Whether the key in the slot at `a` has the units of `k`.
+    ['same_key', fn([['a', address], ['k', string]], bool, (a, k) => let_('key', call('self', 'load_key', [a]), key =>
+        let_('size', call('String', 'length', [key]), size => if_(ne(size, call('String', 'length', [k])), false_,
+            loop('unit', [['u', index, n(0n)]], u_ => if_(lt(u_, size),
+                if_(eq(call('String', 'unit', [key, u_]), call('String', 'unit', [k, u_])), next('unit', [['u', add(u_, n(1n))]]), false_),
+                true_))))))],
+    // The slot of the key `k` among the first `len` slots of the object's block at `p`, or `len` where it has none:
+    // the same bits first, and the units where either key is not a short box, since a short box is the one box of
+    // its units (#4315's literals keep that).
+    ['find_slot', fn([['p', address], ['len', items], ['k', string]], items, (p, len, k) => let_('probe', unseal(k), kb =>
+        loop('key', [['j', keySlot, n(0n)]], j => if_(lt(j, len),
+            let_('at', memoryOf('load64', [slotOf(p, j)]), x => if_(eq(x, kb), j,
+                if_(if_(isShortBits(x), isShortBits(kb), false_), next('key', [['j', add(j, n(2n))]]),
+                    if_(call('self', 'same_key', [slotOf(p, j), k]), j, next('key', [['j', add(j, n(2n))]]))))),
+            len))))],
+    ['object_begin', fn([['n', index]], object, k => if_(le(k, n(mostProperties)), freshObject(shl(k, n(1n)), n(0n), o => o), misuse('out of memory')))],
+    // The property `k` of the value `v`: a key that the object has keeps its place and takes `v`, as L0's builder
+    // keeps a key's first place and its last value, and a new key goes last, the block growing as an array's does.
+    ['object_push', fn([own('b', object), own('k', string), own('v', any)], object, (b, k, v) => let_('p', call('Heap', 'check', [block(unseal(b))]), p => sizes(p, (len, cap) =>
+        let_('slot', call('self', 'find_slot', [p, len, k]), j => if_(lt(j, len),
+            let_('dropped', call('self', 'drop_owned', [slotOf(p, add(j, n(1n)))]), () =>
+                let_('stored', call('self', 'store_owned', [slotOf(p, add(j, n(1n))), v]), () => b)),
+            let_('need', add(len, n(2n)), need => if_(le(need, cap),
+                let_('keyed', call('self', 'store_owned', [slotOf(p, len), k]), () =>
+                    let_('stored', call('self', 'store_owned', [slotOf(p, add(len, n(1n))), v]), () =>
+                        let_('counted', memoryOf('store32', [p, need]), () => b))),
+                let_('cap2', grown(cap, need), cap2 => if_(le(cap2, n(most)),
+                    freshObject(cap2, need, (c, q) =>
+                        let_('moved', memoryOf('copy', [past(q, n(16n)), past(p, n(16n)), shl(len, n(3n))]), () =>
+                            let_('keyed', call('self', 'store_owned', [slotOf(q, len), k]), () =>
+                                let_('stored', call('self', 'store_owned', [slotOf(q, add(len, n(1n))), v]), () =>
+                                    // the old block keeps no owner: its drop frees it alone
+                                    let_('emptied', memoryOf('store32', [p, n(0n)]), () => c))))),
+                    misuse('out of memory'))))))))))],
+    ['object_seal', fn([own('b', object)], object, b => b)],
+    // L0's Containers' `find` and `key`, over an object of either heap: a key of the IR heap crosses to find it in
+    // NaNVM's.
+    ['find', fn([['o', object], ['k', string]], i(32), (o, k) => if_(isIrObjectTerm(unseal(o)),
+        let_('p', call('Heap', 'check', [block(unseal(o))]), p => sizes(p, len =>
+            let_('slot', call('self', 'find_slot', [p, len, k]), j => if_(lt(j, len), shr(j, n(1n)), n(-1n))))),
+        let_('crossed', call('self', 'nanvm_key', [k]), kc => call('Containers', 'find', [o, kc]))))],
+    ['key', fn([['o', object], ['i', index]], string, (o, i_) => if_(isIrObjectTerm(unseal(o)),
+        let_('p', call('Heap', 'check', [block(unseal(o))]), p => sizes(p, len =>
+            if_(lt(shl(i_, n(1n)), len), call('self', 'load_key', [slotOf(p, shl(i_, n(1n)))]), trap('not an index')))),
+        call('Containers', 'key', [o, i_])))],
     // L0's Containers' `length`, `item` and `push_all`, over an array of either heap.
     ['length', fn([['c', container]], index, c => if_(isIrArrayTerm(unseal(c)),
         let_('p', call('Heap', 'check', [block(unseal(c))]), p => sizes(p, len => len)),
-        call('Containers', 'length', [c])))],
-    ['item', fn([['c', container], ['i', index]], any, (c, i) => if_(isIrArrayTerm(unseal(c)),
+        if_(isIrObjectTerm(unseal(c)),
+            let_('po', call('Heap', 'check', [block(unseal(c))]), po => sizes(po, slots => shr(slots, n(1n)))),
+            call('Containers', 'length', [c]))))],
+    // An object's item `i` is the value of its property `i`.
+    ['item', fn([['c', container], ['i', index]], any, (c, i_) => if_(isIrArrayTerm(unseal(c)),
         let_('p', call('Heap', 'check', [block(unseal(c))]), p => sizes(p, len =>
-            if_(lt(i, len), call('self', 'load_dup', [slotOf(p, i)]), trap('not an index')))),
-        call('Containers', 'item', [c, i])))],
+            if_(lt(i_, len), call('self', 'load_dup', [slotOf(p, i_)]), trap('not an index')))),
+        if_(isIrObjectTerm(unseal(c)),
+            let_('po', call('Heap', 'check', [block(unseal(c))]), po => sizes(po, slots =>
+                if_(lt(shl(i_, n(1n)), slots), call('self', 'load_dup', [slotOf(po, add(shl(i_, n(1n)), n(1n)))]), trap('not an index')))),
+            call('Containers', 'item', [c, i_]))))],
     // A builder of NaNVM's, with the items of `a`, of either heap, pushed in their order, each crossed into NaNVM.
     ['push_all', fn([own('b', builder), ['a', array]], builder, (b, a) => if_(isIrArrayTerm(unseal(a)),
         let_('pa', call('Heap', 'check', [block(unseal(a))]), pa => sizes(pa, alen =>
@@ -318,14 +445,17 @@ const functionsOf = block => [
  * @type {import('../any/module.f.js').HeapHolds}
  */
 const holds = {
-    pairs: [...stringNibbles, [11n, 6n]],
-    released: (b, p) => if_(isIrArrayTerm(b),
+    pairs: [...stringNibbles, [11n, 6n], [12n, 7n]],
+    released: (b, p) => if_(isIrContainerTerm(b),
         let_('copied', call('self', 'release_copy', [blockTerm(p)]), () => call('self', 'release_slots', [blockTerm(p)])),
         make([])),
     same: b => call('self', 'kept_bits', [b]),
-    imports: [memory, units, nanvm],
+    imports: [memory, units, stringImport, nanvm],
     functions: functionsOf,
-    exports: ['root_constant', 'nanvm_copy', 'array_begin', 'array_push', 'array_append', 'array_seal', 'length', 'item', 'push_all'],
+    exports: [
+        'root_constant', 'nanvm_copy', 'nanvm_object', 'array_begin', 'array_push', 'array_append', 'array_seal',
+        'object_begin', 'object_push', 'object_seal', 'length', 'item', 'push_all', 'find', 'key',
+    ],
 }
 
 /** Any's modules where the IR heap holds arrays: release and debug. */
