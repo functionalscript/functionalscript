@@ -513,6 +513,43 @@ const repeatOf = ([, t]) => {
 const isValue = t => t[0] === 'get' || t[0] === 'lit' || t[0] === 'constant' || t[0] === 'code'
 
 /**
+ * The terms of a step that drops before it leaves, each held by a new local
+ * meanwhile unless it is a value: the terms to use after the drops, the
+ * `let`s that hold them, and the number after the new names. A code that
+ * `code_at` makes is held as its index and made again in place, so that it
+ * stays where the checker lets it be: called, or given to an import.
+ *
+ * @type {(env: _Env, terms: readonly Term[], n: number) => readonly [readonly Term[], (rest: Term) => Term, number]}
+ */
+const holdAll = (env, terms, n) => {
+    /** @type {(x: Term) => Term} */
+    const inner = x => x[0] === 'op' && x[1] === 'code_at' ? x[2][0] : x
+    const [names, n1] = terms.reduce(
+        /** @type {(acc: readonly [readonly (string | null)[], number], x: Term) => readonly [readonly (string | null)[], number]} */
+        ([done, m], x) => {
+            if (isValue(inner(x))) { return [[...done, null], m] }
+            const [y, m1] = fresh(env.taken, m)
+            return [[...done, y], m1]
+        },
+        [[], n])
+    const held = terms.map((x, j) => {
+        const y = names[Number(j)]
+        if (y === null) { return x }
+        /** @type {Term} */
+        const g = ['get', y]
+        // `go` gives each code_at the code type that it makes.
+        if (x[0] !== 'op' || x[1] !== 'code_at') { return g }
+        return /** @type {Term} */ (['op', 'code_at', [g], assertNotNullish(x[3])])
+    })
+    /** @type {(rest: Term) => Term} */
+    const lets = rest => names.reduceRight(
+        /** @type {(r: Term, y: string | null, j: number) => Term} */
+        (r, y, j) => y === null ? r : ['let', y, inner(terms[Number(j)]), r],
+        rest)
+    return [held, lets, n1]
+}
+
+/**
  * A `br`: its values, taken over where the label owns them, then the drops
  * of what the regions that it leaves own, each value held by a new local
  * meanwhile, then the transfer. A `br` to a loop gives each parameter its
@@ -535,21 +572,9 @@ const brStep = (go, env, label, value, owned, n) => {
     if (leaving.length === 0) { return ok({ term: transfer(terms), owned: o, n: n1 }) }
     const drops = okList(leaving.map(x => dropOf(env, x)))
     if (drops[0] === 'error') { return drops }
-    const [names, n2] = terms.reduce(
-        /** @type {(acc: readonly [readonly (string | null)[], number], x: Term) => readonly [readonly (string | null)[], number]} */
-        ([done, m], x) => {
-            if (isValue(x)) { return [[...done, null], m] }
-            const [y, m1] = fresh(env.taken, m)
-            return [[...done, y], m1]
-        },
-        [[], n1])
-    const [exit, n3] = chain(env, drops[1], transfer(terms.map((x, j) => {
-        const y = names[Number(j)]
-        return y === null ? x : ['get', y]
-    })), n2)
-    /** @type {(rest: Term, y: string | null, j: number) => Term} */
-    const hold = (rest, y, j) => y === null ? rest : ['let', y, terms[Number(j)], rest]
-    return ok({ term: names.reduceRight(hold, exit), owned: o, n: n3 })
+    const [held, lets, n2] = holdAll(env, terms, n1)
+    const [exit, n3] = chain(env, drops[1], transfer(held), n2)
+    return ok({ term: lets(exit), owned: o, n: n3 })
 }
 
 /**
@@ -569,21 +594,9 @@ const failStep = (env, module, name, args, lent, owned, n) => {
     if (leaving.length === 0) { return ok({ term: ['call', module, name, args], owned, n }) }
     const drops = okList(leaving.map(x => dropOf(env, x)))
     if (drops[0] === 'error') { return drops }
-    const [names, n1] = args.reduce(
-        /** @type {(acc: readonly [readonly (string | null)[], number], x: Term) => readonly [readonly (string | null)[], number]} */
-        ([done, m], x) => {
-            if (isValue(x)) { return [[...done, null], m] }
-            const [y, m1] = fresh(env.taken, m)
-            return [[...done, y], m1]
-        },
-        [[], n])
-    const [exit, n2] = chain(env, drops[1], ['call', module, name, args.map((x, j) => {
-        const y = names[Number(j)]
-        return y === null ? x : ['get', y]
-    })], n1)
-    /** @type {(rest: Term, y: string | null, j: number) => Term} */
-    const hold = (rest, y, j) => y === null ? rest : ['let', y, args[Number(j)], rest]
-    return ok({ term: names.reduceRight(hold, exit), owned, n: n2 })
+    const [held, lets, n1] = holdAll(env, args, n)
+    const [exit, n2] = chain(env, drops[1], ['call', module, name, held], n1)
+    return ok({ term: lets(exit), owned, n: n2 })
 }
 
 /** @type {_Go} */
@@ -635,30 +648,9 @@ const go = (env, typed, mode, owned, live, n) => {
                 if (leaving.length !== 0) {
                     const drops = okList(leaving.map(x => dropOf(env, x)))
                     if (drops[0] === 'error') { return drops }
-                    // A code that code_at makes is held as its index, so that it stays
-                    // where the checker lets it be: the callee of call_ref.
-                    const remade = c[0] === 'op' && c[1] === 'code_at' ? c : undefined
-                    const callee = remade === undefined ? c : remade[2][0]
-                    const [names, n2] = [callee, ...args].reduce(
-                        /** @type {(acc: readonly [readonly (string | null)[], number], x: Term) => readonly [readonly (string | null)[], number]} */
-                        ([done, m], x) => {
-                            if (isValue(x)) { return [[...done, null], m] }
-                            const [y, m1] = fresh(env.taken, m)
-                            return [[...done, y], m1]
-                        },
-                        [[], n1])
-                    const held = [callee, ...args].map((x, j) => {
-                        const y = names[Number(j)]
-                        return y === null ? x : /** @type {Term} */ (['get', y])
-                    })
-                    /** @type {Term} */
-                    const called = remade === undefined ? held[0]
-                        : remade[3] === undefined ? ['op', 'code_at', [held[0]]]
-                        : ['op', 'code_at', [held[0]], remade[3]]
-                    const [exit, n3] = chain(env, drops[1], ['call_ref', called, held.slice(1)], n2)
-                    /** @type {(rest: Term, y: string | null, j: number) => Term} */
-                    const hold = (rest, y, j) => y === null ? rest : ['let', y, [callee, ...args][Number(j)], rest]
-                    return ok({ term: names.reduceRight(hold, exit), owned: o, n: n3 })
+                    const [held, lets, n2] = holdAll(env, [c, ...args], n1)
+                    const [exit, n3] = chain(env, drops[1], ['call_ref', held[0], held.slice(1)], n2)
+                    return ok({ term: lets(exit), owned: o, n: n3 })
                 }
             }
             return ok({ term: ['call_ref', c, args], owned: o, n: n1 })

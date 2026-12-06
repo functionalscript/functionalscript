@@ -159,6 +159,22 @@ export const proof = {
         assertOk(check(m))
         assertEq(print(m).includes('call_ref(code_at(code([], never), $'), true)
     },
+    // The same for a code that `code_at` makes and gives to an import that answers never.
+    codeAtToImport: () => {
+        const unary = code([], f64)
+        const die = /** @type {const} */ (['Die', { abi: 'test:die', types: [], constants: [], functions: [['die', { ...signature([['borrow', unary]], never), fails: true }]] }])
+        const m = assertOk(lifetime({
+            imports: [...l0, die],
+            defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
+            functions: [
+                ['f', fn([own('v', any)], never, () => call('Die', 'die', [code_at(unary, code_bits(codeOf('g')))]))],
+                ['g', fn([], f64, lit(f64, 1))],
+            ],
+            exports: ['f'],
+        }))
+        assertOk(check(m))
+        assertEq(print(m).includes('Die.die(code_at(code([], f64), $'), true)
+    },
     // A function's inline hint stays, for the emitter, which copies a hook hinted `always`.
     hint: () => {
         const m = assertOk(lifetime({ imports: [], functions: [['f', hint({ inline: 'never' }, fn([['x', f64]], f64, x => x))], ['g', fn([['x', f64]], f64, x => x)]], exports: ['f', 'g'] }))
