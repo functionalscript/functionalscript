@@ -358,7 +358,10 @@ const opType = (name, args) => {
 const codeIndex = u(31)
 
 /** Why a module may not turn code values and table indices into each other, or `null` where it defines a sealed type. @type {(env: _Env, name: string) => string | null} */
-const uncodable = (env, name) => env.own !== null ? null : `${name}: only a module that defines a sealed type keeps a code value as its index`
+const uncodable = (env, name) => {
+    const i = env.own === null ? null : at(env.own)(env.imports)
+    return i !== null && i.types.length !== 0 ? null : `${name}: only a module that defines a sealed type keeps a code value as its index`
+}
 
 /**
  * `code_bits`' type: the index of one code value in the module's table,
