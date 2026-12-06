@@ -11,7 +11,10 @@
  * - **What the pass splits.** An object that a function builds is a
  *   `match` of Containers' `seal` of a `push_property` of each of its keys,
  *   string literals, onto `begin_object` of their count, whose arm for an
- *   object names it and whose other arm traps, as the lowering writes one.
+ *   object names it and whose other arm traps, as the lowering writes one;
+ *   or, behind `containers: true`, Arrays' `object_seal` of an
+ *   `object_push` of each key onto `object_begin` of their count, which
+ *   needs no `match`, since it answers an object.
  *   It is split where every value that it may become is read only by L1's
  *   `get` of a key that it has, through the locals that hold it: a `let`,
  *   whose value is the object at the end of a chain of `let`s, and a loop's
@@ -114,6 +117,41 @@ const peelWiden = (widens, t) => isWidenBlock(widens, t)
     : t
 
 /**
+ * The two ways the lowering builds an object: NaNVM's, through
+ * Containers' `begin_object`, `push_property` and `seal`, narrowed by a
+ * `match`; and the IR heap's behind `containers: true`, through Arrays'
+ * `object_begin`, `object_push` and `object_seal`, whose result is an
+ * object already.
+ *
+ * @typedef {{ readonly module: string, readonly begin: string, readonly put: string }} _Form
+ */
+
+/** @type {_Form} */
+const nanvmForm = { module: 'Containers', begin: 'begin_object', put: 'push_property' }
+
+/** @type {_Form} */
+const irForm = { module: 'Arrays', begin: 'object_begin', put: 'object_push' }
+
+/**
+ * The form of an object that a term builds as the lowering writes one, and
+ * the chain of pushes that its seal takes, or `null`.
+ *
+ * @type {(t: Term) => readonly [_Form, Term] | null}
+ */
+const chainOf = t => {
+    if (t[0] === 'call') {
+        return t[1] === 'Arrays' && t[2] === 'object_seal' && t[3].length === 1 ? [irForm, t[3][0]] : null
+    }
+    if (t[0] !== 'match' || t[2].length !== 2) { return null }
+    const [[variants, binder, body], [rest, , other]] = t[2]
+    const sealed = t[1]
+    return variants === null || variants.length !== 1 || variants[0] !== 'object' || binder === null
+        || body[0] !== 'get' || body[1] !== binder || rest !== null || other[0] !== 'trap'
+        || sealed[0] !== 'call' || sealed[1] !== 'Containers' || sealed[2] !== 'seal' || sealed[3].length !== 1 ? null
+        : [nanvmForm, sealed[3][0]]
+}
+
+/**
  * The keys and the values of an object that a term builds as the lowering
  * writes one, or `null`. A pass-introduced widen `block` around a site does
  * not hide it: a later round may still split that site.
@@ -121,26 +159,22 @@ const peelWiden = (widens, t) => isWidenBlock(widens, t)
  * @type {(widens: readonly string[], t: Term) => _Site | null}
  */
 const siteOf = (widens, t) => {
-    t = peelWiden(widens, t)
-    if (t[0] !== 'match' || t[2].length !== 2) { return null }
-    const [[variants, binder, body], [rest, , other]] = t[2]
-    const sealed = t[1]
-    if (variants === null || variants.length !== 1 || variants[0] !== 'object' || binder === null
-        || body[0] !== 'get' || body[1] !== binder || rest !== null || other[0] !== 'trap'
-        || sealed[0] !== 'call' || sealed[1] !== 'Containers' || sealed[2] !== 'seal' || sealed[3].length !== 1) { return null }
+    const chain = chainOf(peelWiden(widens, t))
+    if (chain === null) { return null }
+    const [form, built] = chain
     /** @type {(b: Term, done: _Site) => _Site | null} */
     const pushed = (b, done) => {
-        if (b[0] !== 'call' || b[1] !== 'Containers') { return null }
-        if (b[2] === 'begin_object') {
+        if (b[0] !== 'call' || b[1] !== form.module) { return null }
+        if (b[2] === form.begin) {
             const [count] = b[3]
             return b[3].length === 1 && count[0] === 'lit' && count[2] === BigInt(done.length) ? done : null
         }
-        if (b[2] !== 'push_property' || b[3].length !== 3) { return null }
+        if (b[2] !== form.put || b[3].length !== 3) { return null }
         const [inner, key, value] = b[3]
         return key[0] !== 'lit' || typeof key[2] !== 'string' || done.some(([k]) => k === key[2]) ? null
             : pushed(inner, [[key[2], value], ...done])
     }
-    return pushed(sealed[3][0], [])
+    return pushed(built, [])
 }
 
 /**
@@ -413,12 +447,15 @@ const solve = fs => {
  * @type {(t: Term, values: readonly Term[]) => Term}
  */
 const withValues = (t, values) => {
+    const [form, built] = assertNotNullish(chainOf(t))
     /** @type {(b: Term, j: number) => Term} */
-    const pushed = (b, j) => b[0] === 'call' && b[2] === 'push_property'
-        ? ['call', 'Containers', 'push_property', [pushed(b[3][0], j - 1), b[3][1], values[Number(j - 1)]]]
+    const pushed = (b, j) => b[0] === 'call' && b[1] === form.module && b[2] === form.put
+        ? ['call', form.module, form.put, [pushed(b[3][0], j - 1), b[3][1], values[Number(j - 1)]]]
         : b
-    const [, sealed, arms] = /** @type {readonly ['match', readonly ['call', string, string, readonly Term[]], Match[2]]} */ (t)
-    return ['match', ['call', 'Containers', 'seal', [pushed(sealed[3][0], values.length)]], arms]
+    const chain = pushed(built, values.length)
+    if (t[0] === 'call') { return ['call', 'Arrays', 'object_seal', [chain]] }
+    const [, , arms] = /** @type {readonly ['match', Term, Match[2]]} */ (t)
+    return ['match', ['call', 'Containers', 'seal', [chain]], arms]
 }
 
 /**

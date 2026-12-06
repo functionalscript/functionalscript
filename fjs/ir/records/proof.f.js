@@ -23,6 +23,9 @@ const pushes = pairs => pairs.reduce((b, [k, x]) => call('Containers', 'push_pro
 /** An object of these keys and values, as the lowering builds one. @type {(pairs: readonly (readonly [string, Term])[]) => Term} */
 const object = pairs => match(call('Containers', 'seal', [pushes(pairs)]), [[['object'], 'o', get('o')], [null, null, trap('not object')]])
 
+/** The object of `pairs` as the lowering builds one in the IR heap behind `containers: true`. @type {(pairs: readonly (readonly [string, Term])[]) => Term} */
+const irObject = pairs => call('Arrays', 'object_seal', [pairs.reduce((o, [k, x]) => call('Arrays', 'object_push', [o, s(k), x]), call('Arrays', 'object_begin', [n(BigInt(pairs.length))]))])
+
 /** A read of a key by the module's own `get`. @type {(x: Term, key: string) => Term} */
 const read = (x, key) => call('self', 'get', [x, s(key)])
 
@@ -46,6 +49,34 @@ const b = get('b')
 const c = get('c')
 
 export const proof = {
+    // an object of the IR heap splits as NaNVM's does, and one that stays keeps its form with its values rewritten
+    irSplitLet: () => golden(
+        let_('r', irObject([['x', a], ['y', b]]), read(get('r'), 'y')),
+        [
+            'fn f(a: any, b: any, c: any) -> any =',
+            '    let r.x = a',
+            '    let r.y = b',
+            '    r.y',
+        ],
+    ),
+    irLoopSplit: () => golden(
+        loop('L', [['s', any, irObject([['i', a], ['acc', b]])]], s_ => if_(read(s_, 'i'), next('L', [['s', irObject([['i', read(s_, 'acc')], ['acc', read(s_, 'i')]])]]), read(s_, 'acc'))),
+        [
+            'fn f(a: any, b: any, c: any) -> any =',
+            '    loop L (s.i: any = a, s.acc: any = b)',
+            '        if s.i then br L { s.i: s.acc, s.acc: s.i } else s.acc',
+        ],
+    ),
+    irKept: () => golden(
+        let_('r', irObject([['x', a]]), effect(irObject([['k', read(get('r'), 'x')]]))),
+        [
+            'fn f(a: any, b: any, c: any) -> any =',
+            '    let r.x = a',
+            '    Any.effect(Arrays.object_seal(Arrays.object_push(Arrays.object_begin(1), "k", r.x)))',
+        ],
+    ),
+    irNotPushed: () => same(let_('r', call('Arrays', 'object_seal', [get('m')]), read(get('r'), 'x'))),
+    irOtherSeal: () => same(let_('r', call('Arrays', 'array_seal', [get('m')]), read(get('r'), 'x'))),
     splitLet: () => golden(
         let_('r', object([['x', a], ['y', b]]), read(get('r'), 'y')),
         [

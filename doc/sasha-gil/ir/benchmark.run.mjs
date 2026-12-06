@@ -16,6 +16,7 @@
 //   node doc/sasha-gil/ir/benchmark.run.mjs calls B      L0 calls with short emit
 //   node doc/sasha-gil/ir/benchmark.run.mjs l0           the cost of one L0 call
 //   node doc/sasha-gil/ir/benchmark.run.mjs table B arena  times with the release arena in place of the paged heap
+//   node doc/sasha-gil/ir/benchmark.run.mjs table B containers  times with arrays and objects in the IR heap
 //   node --cpu-prof doc/sasha-gil/ir/benchmark.run.mjs nanvm <program> [A|B]
 //                                                    one program on NaNVM, 3 s, to profile
 
@@ -55,7 +56,8 @@ const compile = m => {
 const l1Text = here('../../../fjs/wasm/runtime/l1/module.f.js')
 const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../fjs/wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
 // The paged heap is the default (H4e); `arena` anywhere in the arguments links the release arena instead
-const runtime = { ...l1Runtime(errors), l1: fromText(l1Text, l1Whole, l1Runtime(errors)), paged: !process.argv.includes('arena') }
+// `containers` anywhere in the arguments has the programs build their arrays and objects in the IR heap
+const runtime = { ...l1Runtime(errors), l1: fromText(l1Text, l1Whole, l1Runtime(errors)), paged: !process.argv.includes('arena'), containers: process.argv.includes('containers') }
 const untyped = compile(assertOk(lifetime(fromText(here('../../../fjs/ir/benchmark/programs.f.js'), {}, runtime))))
 const { data, entries } = layoutOf(untyped)
 const plain = compile(fromText(here('./benchmark.typed.mjs'), { sumTo: signature([['n', f64]], f64), fib: signature([['n', f64]], f64) }, null))
