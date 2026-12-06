@@ -19,6 +19,8 @@ figure).
 
 ### Tasks
 
+- [ ] **`code_bits` and `code_at`**: a code value as its table index and
+  back, in a module that defines a sealed type.
 - [ ] **The block, behind `functions: true`** (choices 1 and 6):
   `make_function`, `frame`, `text` and `length` for kind nibble 13, Any's
   hooks, `release` and the recount; a host proof on both hosts.
