@@ -1439,6 +1439,9 @@ const uses = (imports, own) => ([, t]) => {
 const unresolvedCallRef = ([, t]) =>
     (t[0] === 'call_ref' && t[1][1][0] !== 'code') || inside(t).some(unresolvedCallRef)
 
+/** The functions of the module's own whose code value a typed term takes, `code(f)`. @type {(x: Typed) => readonly string[]} */
+const codesTaken = ([, t]) => t[0] === 'code' ? [t[1]] : inside(t).flatMap(codesTaken)
+
 /**
  * The module's constants that each function reads, itself or through the
  * functions that it calls: what its body reads, then what those read, again
@@ -1465,9 +1468,12 @@ const readings = direct => {
  * @type {(imports: OrderedMap<Interface>, own: string | null, constants: readonly (readonly [string, ConstantOf<Typed>])[], functions: readonly (readonly [string, FunctionOf<Typed>])[]) => string | null}
  */
 const unordered = (imports, own, constants, functions) => {
-    const all = functions.map(([f]) => f)
-    // An unresolved code value may run any function: in an initializer and in
-    // any function body, take every function as a callee so readings grow.
+    // An unresolved code value may run any function whose code the module
+    // takes, `code(f)`, since only such a code reaches the table's index of
+    // `code_bits` and back through `code_at`: in an initializer and in any
+    // function body, take each of them as a callee so readings grow.
+    const all = [...constants.map(([, { value }]) => value), ...functions.map(([, { body }]) => body)]
+        .reduce((/** @type {readonly string[]} */ r, x) => union(r, codesTaken(x)), [])
     /** @type {(x: Typed) => readonly [readonly string[], readonly string[]]} */
     const deps = x => {
         const [cs, fs] = uses(imports, own)(x)

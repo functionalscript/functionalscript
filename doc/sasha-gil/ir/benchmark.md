@@ -412,7 +412,7 @@ only by noise.
 2026-12-06, Node 26.14.0, emit B, one run each on this container, on
 top of the function block
 ([functions.md](./functions.md), PR 2 of no-Rust step 3), with and
-without `ir-functions`, which lowers with `functions: true`.
+without `ir-functions`, which then lowered with `functions: true`.
 
 | Program | JavaScript | IR on NaNVM's `.wasm`, NaNVM's functions | IR's functions | Counting host, NaNVM's functions | IR's functions |
 | --- | --- | --- | --- | --- | --- |
@@ -425,6 +425,21 @@ call is a `call_ref` of the code that the block keeps, and its arguments
 are an IR array. `callMany` does not move, as its function is the
 host's, which NaNVM's `call` keeps until step 7. The other programs
 moved only by noise.
+
+With the crossing in (#4351), the switch to the IR heap's functions by
+default measured again, 2026-12-06, one run each, emit B, with and
+without `nanvm-functions`:
+
+| Program | IR on NaNVM's `.wasm`, NaNVM's functions | IR's functions | Counting host, NaNVM's functions | IR's functions |
+| --- | --- | --- | --- | --- |
+| `callLocal` | 877 µs | 82.2 µs | 8.87 ms | 83.4 µs |
+| `callMany` | 1.39 ms | 1.45 ms | 3.62 ms | 3.68 ms |
+| `readFields` | 4.80 ms | 4.83 ms | 33.50 ms | 30.56 ms |
+| `bigSum` | 1.37 ms | 1.57 ms | 140.7 µs | 153.4 µs |
+
+Programs that make no function value moved only by noise, so function
+values are the IR heap's by default; `nanvm-functions` lowers with
+`functions: false`.
 
 ## Where the time goes (historical: before linkAny)
 

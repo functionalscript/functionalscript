@@ -2039,8 +2039,8 @@ const withoutCrossBody = s => {
  * that holds them, `withArrays` or `checkedWithArrays`, in place of
  * `withHeap`; an array or an object of the IR heap that crosses into
  * NaNVM crosses as the NaNVM copy that it keeps; `containers: false` keeps
- * them in NaNVM, as before. Behind `functions: true`, with containers, a
- * program makes its function values in the IR heap too, through Any's
+ * them in NaNVM, as before. With containers, a program, by default
+ * (`functions: false` turns it off), makes its function values in the IR heap too, through Any's
  * module that holds them, `withFunctions` or `checkedWithFunctions`, and
  * builds a closure's frame and a call's arguments as its other arrays;
  * such a function crosses into NaNVM as the NaNVM copy that it keeps
@@ -2131,8 +2131,8 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     }
     // A program builds its own arrays and objects in the IR heap, through `Arrays`, unless `containers: false`.
     const irArrays = l1 !== null && runtime !== null && runtime.containers !== false
-    // A program makes its function values in the IR heap behind `functions: true`, which needs the IR heap's arrays.
-    const irFunctions = irArrays && runtime?.functions === true
+    // A program makes its function values in the IR heap, which needs the IR heap's arrays, unless `functions: false`.
+    const irFunctions = irArrays && runtime?.functions !== false
     const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), ...(irArrays ? [/** @type {const} */ (['Arrays', arraysIface])] : [])]
     const unexported = defined.flatMap(([, g]) => g[0] === 'function' ? [g[1]] : [])
     const tops = [...lowered.map(([, f]) => f), ...unexported]

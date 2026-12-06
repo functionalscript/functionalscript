@@ -304,7 +304,7 @@ const mayHoldBlock = (arrays, functions) => t => t[0] === 'sealed' && t[1] === '
  * A program whose constants that may hold a block of the IR heap, a long
  * string, an array or an object where the program imports `Arrays`, or
  * a function where `functions` says the program makes its functions in the
- * IR heap (`functions: true`), each take a
+ * IR heap (the default; `functions: false` keeps them NaNVM's), each take a
  * root of the Heap's table as `init` makes them (H4e,
  * [h4.md, choice 3](../../../../doc/sasha-gil/ir/h4.md#3-root-table)):
  * the value of each such constant, other than a read of one of Any's own

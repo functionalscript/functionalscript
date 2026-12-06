@@ -148,7 +148,13 @@ export const proof = {
             [['c', { type: code([], f64), value: codeOf('g') }], ['k', { type: f64, value: one_ }], ['j', { type: f64, value: call_ref(self('c'), []) }]],
             [['g', fn([], f64, self('k'))]],
         )))
-        // An unresolved `call_ref` inside a called helper is the same: readings take every function.
+        // Only a function whose code the module takes may run there: `h`, which reads `k` and whose code no term
+        // takes, does not order `j` after `k`.
+        assertOk(check(withConstants(
+            [['c', { type: code([], f64), value: codeOf('g') }], ['j', { type: f64, value: call_ref(self('c'), []) }], ['k', { type: f64, value: one_ }]],
+            [['g', fn([], f64, one_)], ['h', fn([], f64, self('k'))]],
+        )))
+        // An unresolved `call_ref` inside a called helper is the same: readings take every function whose code is taken.
         assertEq(why(withConstants(
             [
                 ['c', { type: code([], f64), value: codeOf('g') }],

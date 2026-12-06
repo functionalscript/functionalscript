@@ -21,7 +21,7 @@ figure).
 
 - [x] **`code_bits` and `code_at`**: a code value as its table index and
   back, in a module that defines a sealed type.
-- [x] **The block and `call`, behind `functions: true`** (choices 1, 2
+- [x] **The block and `call`, behind a flag** (choices 1, 2
   and 6): `make_function`, `frame`, `text` and `length` for kind nibble
   13, laid out as an array's block; `call` dispatches on the callee's
   nibble, a `call_ref` of the local entry for an IR function; the
@@ -34,7 +34,9 @@ figure).
   crosses into NaNVM becomes NaNVM's `make_function` of that wrapped
   entry, never the local one, and a crossed frame, kept for `===`;
   `frame` reads either kind of `self`.
-- [ ] **Measure and switch the default.**
+- [x] **Measure and switch the default**: programs make their function
+  values in the IR heap unless `functions: false`; `callLocal`'s budget
+  is empty by default.
 - [ ] **Later: a positional entry** (choice 2, option B), measured on
   `callLocal`.
 
