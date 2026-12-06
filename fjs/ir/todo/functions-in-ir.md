@@ -29,7 +29,7 @@ figure).
   are rooted; a host proof.
 - [x] **`callLocal`** (choice 4): add it to the benchmark with an empty
   budget.
-- [ ] **The crossing** (choice 3): the block keeps a second word, the
+- [x] **The crossing** (choice 3): the block keeps a second word, the
   wrapped `cross.code.*` entry, beside the local one; an IR function that
   crosses into NaNVM becomes NaNVM's `make_function` of that wrapped
   entry, never the local one, and a crossed frame, kept for `===`;

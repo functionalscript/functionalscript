@@ -11,9 +11,10 @@
  *   slots, as both the length and the capacity, the kept NaNVM copy's
  *   handle plus one at `+8`, then the slots: slot 0 the text, slot 1 a
  *   word of the code's index in the table in its low 32 bits and the
- *   function's `length` in the next 16, which reads as a number, and from
- *   slot 2 the frame. So the release, its worklist and the recount walk a
- *   function's block as they walk an array's.
+ *   function's `length` in the next 16, slot 2 the index of the entry that
+ *   NaNVM calls, each of which reads as a number, and from slot 3 the
+ *   frame. So the release, its worklist and the recount walk a function's
+ *   block as they walk an array's.
  * - **`make_function` copies its frame**: it takes an array of either
  *   heap, an owner of each of its items goes into a slot, and the frame
  *   itself is dropped as an owned parameter is. A `length` past
@@ -25,24 +26,30 @@
  *   `call`, with an array of the IR heap crossed as its NaNVM copy.
  *   `frame`, `text` and Functions' `length` read a function of either heap
  *   the same way.
- * - **A function of the IR heap does not cross into NaNVM yet**
- *   (functions.md, choice 3, a later PR): where one would, the crossing is
- *   misuse, so a program that lets one escape traps rather than handing
- *   NaNVM a reference that it cannot read.
+ * - **Two entries** (functions.md, choice 3): `make_crossable` takes the
+ *   code that `call` calls and the entry that NaNVM calls, which
+ *   `linkCrossing` wraps so that it crosses its result; `make_function`,
+ *   whose code's result needs no crossing, takes one code for both.
+ * - **A function crosses into NaNVM as its copy** (choice 3, option A):
+ *   `nanvm_function` makes NaNVM's `make_function` of the entry that NaNVM
+ *   calls, the frame crossed item by item, the same `length` and the text
+ *   crossed, and the block keeps the copy at `+8` as an array keeps its, so
+ *   the function is the same as its copy at each crossing, and its last
+ *   drop gives the copy up.
  *
  * @module
  *
  * @import { Fn, Interface, Term } from '../../types.ts'
  */
 
-import { array, func, l0 } from '../../l0/module.f.js'
+import { array, builder, func, l0 } from '../../l0/module.f.js'
 import {
-    add, and, call, call_ref, code, code_at, code_bits, eq, fn, if_, le, let_, loop, lt, make, misuse, n, next, only, or, own, seal, shl, shr, slot, true_,
+    add, and, call, call_ref, cast, code, code_at, code_bits, eq, fn, if_, le, let_, loop, lt, make, misuse, n, next, only, or, own, seal, shl, shr, slot, sub, true_,
     u, unseal,
 } from '../../module.f.js'
 import { any, heapModules } from '../any/module.f.js'
 import { blockTerm, KIND } from '../box/module.f.js'
-import { header, holdsOf, isIrArrayTerm, isIrContainerTerm, memoryOf, most, past, sizes, slotOf } from '../containers/module.f.js'
+import { header, holdsOf, isIrArrayTerm, isIrContainerTerm, memoryOf, most, past, sizes, slotOf, withKept } from '../containers/module.f.js'
 
 /**
  * The box of a function in the IR heap whose block is at address 0: a
@@ -57,14 +64,17 @@ export const functionType = /** @type {const} */ (0x80n)
 /** The most parameters that a function's `length` counts: 16 bits, so its word reads as a number. */
 export const mostLength = /** @type {const} */ (0xFFFFn)
 
-/** The slots of a function's block before its frame: the text and the word of its code. */
-const before = /** @type {const} */ (2n)
+/** The slots of a function's block before its frame: the text, the word of its code, and its entry for NaNVM. */
+const before = /** @type {const} */ (3n)
 
 /** L0's index. */
 const index = u(31)
 
 /** An address in the memory. */
 const address = u(32)
+
+/** The handle of a root of the Heap's table. */
+const handle = u(32)
 
 /** A function's text: a string or `undefined`. */
 const text = only(any, 'string', 'undefined')
@@ -100,9 +110,9 @@ const codeWord = (p, body) => let_('code_word', memoryOf('load64', [slotOf(p, n(
 const functionsOf = block => [
     // A new owner of the text in the slot at `a` of a function's block.
     ['load_text', slot('load', fn([['a', address]], text, a => seal(text, call('self', 'dup', [memoryOf('load64', [a])]))))],
-    // A new function of the code `c`, an owner of each item of `frame`, of either heap, in its slots, its `length` and
-    // its text.
-    ['make_function', fn([['c', functionCode], own('frame', array), ['length', index], own('text', text)], func, (c, frame, length, t) =>
+    // A new function of the code `c`, which `call` calls, and the entry `e`, which NaNVM calls, an owner of each item
+    // of `frame`, of either heap, in its slots, its `length` and its text.
+    ['make_crossable', fn([['c', functionCode], ['e', functionCode], own('frame', array), ['length', index], own('text', text)], func, (c, e, frame, length, t) =>
         if_(le(length, n(mostLength)),
             let_('slots', call('self', 'length', [frame]), k => if_(le(k, n(most - before)), let_('count', add(k, n(before)), count =>
                 let_('made', seal(func, or(n(IR_FUNCTION), call('Heap', 'alloc', [n(functionType), add(n(16n), shl(count, n(3n)))]))), f =>
@@ -111,12 +121,38 @@ const functionsOf = block => [
                             let_('parked', memoryOf('store64', [past(q, n(8n)), n(0n)]), () =>
                                 let_('texted', call('self', 'store_owned', [slotOf(q, n(0n)), t]), () =>
                                     let_('coded', memoryOf('store64', [slotOf(q, n(1n)), or(shl(length, n(32n)), code_bits(c))]), () =>
-                                        let_('framed', loop('capture', [['j', index, n(0n)]], j => if_(lt(j, k),
-                                            let_('captured', call('self', 'item', [frame, j]), x =>
-                                                let_('stored', call('self', 'store_owned', [slotOf(q, add(j, n(before))), x]), () =>
-                                                    next('capture', [['j', add(j, n(1n))]]))),
-                                            make([]))), () => f)))))))), misuse('out of memory'))),
+                                        let_('entered', memoryOf('store64', [slotOf(q, n(2n)), code_bits(e)]), () =>
+                                            let_('framed', loop('capture', [['j', index, n(0n)]], j => if_(lt(j, k),
+                                                let_('captured', call('self', 'item', [frame, j]), x =>
+                                                    let_('stored', call('self', 'store_owned', [slotOf(q, add(j, n(before))), x]), () =>
+                                                        next('capture', [['j', add(j, n(1n))]]))),
+                                                make([]))), () => f))))))))), misuse('out of memory'))),
             misuse('not a value')))],
+    // A new function whose code's result needs no crossing, so NaNVM calls the same code that `call` calls.
+    ['make_function', fn([['c', functionCode], own('frame', array), ['length', index], own('text', text)], func, (c, frame, length, t) =>
+        call('self', 'make_crossable', [c, c, frame, length, t]))],
+    // A new owner of the NaNVM copy of a function that the root of `h` parks.
+    ['kept_function', slot('load', fn([['h', handle]], func, h => seal(func, call('self', 'dup', [call('Heap', 'parked', [h])]))))],
+    // The NaNVM copy of the function of the IR heap whose box is `b`, which the caller keeps: the copy that it keeps,
+    // or a new one, which it keeps from then on, so that the function is the same as its copy at each crossing.
+    ['nanvm_function', fn([['b', u(64)]], func, b => let_('p', call('Heap', 'check', [block(b)]), p =>
+        withKept(p, h => call('self', 'kept_function', [h]), call('self', 'nanvm_made_function', [p]))))],
+    // A new NaNVM copy of the function at `p`: NaNVM's `make_function` of its entry for NaNVM, its frame crossed item
+    // by item, its `length` and its text crossed, kept by the function.
+    ['nanvm_made_function', fn([['p', address]], func, p => sizes(p, count => if_(lt(count, n(before)), misuse('not a value'),
+        let_('frame', cast(array, call('Containers', 'seal', [loop('item', [['j', index, n(before)], ['acc', builder,
+            call('Containers', 'begin_array', [and(sub(count, n(before)), n(0x7FFF_FFFFn))])]], (j, acc) =>
+            if_(lt(j, count),
+                let_('loaded', call('self', 'load_dup', [slotOf(p, j)]), x => let_('crossed', call('self', 'nanvm_item', [x]), c =>
+                    let_('pushed', call('Containers', 'push', [acc, c]), next_ => next('item', [['j', add(j, n(1n))], ['acc', next_]])))),
+                acc))]), 'frame', a => a), frame =>
+            let_('loadedText', call('self', 'load_text', [slotOf(p, n(0n))]), t =>
+                let_('crossedText', cast(text, call('self', 'nanvm_item', [t]), 'textCopy', x => x), ct =>
+                    codeWord(p, w =>
+                        let_('copy', call('Functions', 'make_function', [
+                            code_at(functionCode, and(memoryOf('load64', [slotOf(p, n(2n))]), n(0x7FFF_FFFFn))),
+                            frame, and(shr(w, n(32n)), n(mostLength)), ct]), c =>
+                            let_('kept', call('self', 'keep_copy', [p, c]), () => c)))))))))],
     // The item `i` of the frame of `self`, of either heap: past its frame is misuse, as L0's is.
     ['frame', fn([['self', func], ['i', index]], any, (f, i_) => if_(isIrFunctionTerm(unseal(f)),
         let_('p', call('Heap', 'check', [block(unseal(f))]), p => sizes(p, count =>
@@ -148,8 +184,8 @@ const holds = holdsOf(isHolder, {
     pairs: [[13n, 8n]],
     imports: [nanvm],
     functions: functionsOf,
-    exports: ['make_function', 'frame', 'text', 'function_length', 'call'],
-})
+    exports: ['make_crossable', 'make_function', 'nanvm_function', 'frame', 'text', 'function_length', 'call'],
+}, b => call('self', 'nanvm_function', [b]))
 
 /** Any's modules where the IR heap holds function values: release and debug. */
 const modules = heapModules(holds)

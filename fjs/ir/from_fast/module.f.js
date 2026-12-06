@@ -2043,7 +2043,7 @@ const withoutCrossBody = s => {
  * program makes its function values in the IR heap too, through Any's
  * module that holds them, `withFunctions` or `checkedWithFunctions`, and
  * builds a closure's frame and a call's arguments as its other arrays;
- * such a function does not cross into NaNVM yet
+ * such a function crosses into NaNVM as the NaNVM copy that it keeps
  * ([functions.md](../../../doc/sasha-gil/ir/functions.md)). Then the normalized FAST of the module's text and its
  * imports. The functions keep the order of the exports. Each other
  * definition of the module is a constant, named for its place among them,

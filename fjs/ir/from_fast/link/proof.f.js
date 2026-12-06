@@ -194,14 +194,34 @@ export const proof = {
         assertStructurallySame(assertOk(linkAny(withRow)({ imports: l0, functions: [['f', rows]], exports: ['f'] })).functions[0][1].body,
             add(call('self', 'any.bigintAdd', []), call('Native', 'bigintDivide', [])))
         // where Any holds function values, Functions' functions but `throw` are Any's, its `length` Any's
-        // `function_length`, and a function that would cross into NaNVM is misuse, so that no code is wrapped
+        // `function_length`, and a function that crosses into NaNVM is the copy that Any's `nanvm_function` answers
         const fnUse = fn([['f', func]], func, f => let_('n', call('Functions', 'length', [f]), () => let_('t', call('Functions', 'text', [f]), () => f)))
         const linkedFns = assertOk(linkAny(withFunctions)({ imports: l0, functions: [['g', fnUse], ['h', fn([], f64, call_ref(codeOf('k'), []))], ['k', fn([], func, () => constant('self', 'c'))]], exports: ['g'] }))
         assertStructurallySame(linkedFns.functions[0][1].body,
             let_('n', call('self', 'any.function_length', [get('f')]), () => let_('t', call('self', 'any.text', [get('f')]), () => get('f'))))
         const crossedFns = assertOk(linkCrossing(linkedFns))
-        assert(print({ imports: [], functions: crossedFns.functions, exports: [] }).includes("misuse('a function of the IR heap does not cross into NaNVM')"))
+        assert(print({ imports: [], functions: crossedFns.functions, exports: [] }).includes('any.nanvm_function('))
+        // a code that `call_ref` calls, and no `make_function` takes, is not wrapped
         assert(!crossedFns.functions.some(([k]) => k.startsWith('cross.code.')))
+        // `make_function` of a code whose result crosses is `make_crossable` of the code and of its wrapper, which
+        // NaNVM calls; of one whose result does not cross, it stays
+        const makes = fn([], f64, add(
+            call('self', 'any.make_function', [codeOf('crossing'), get('frame')]),
+            add(call('self', 'any.make_function', [codeOf('plain'), get('frame')]),
+                // a call that names no code of the module's own is no function made of one
+                add(call('self', 'any.make_function', [get('c')]), call('self', 'any.make_function', [])))))
+        const crossable = assertOk(linkCrossing({ ...linkedFns, functions: [
+            ...linkedFns.functions,
+            ['makes', makes],
+            // a string result crosses, as an `any` one does
+            ['crossing', fn([['self', func]], string, f => f)],
+            ['plain', fn([['self', func]], f64, () => lit(f64c, 1))],
+        ] }))
+        assertStructurallySame(assertNotNullish(crossable.functions.find(([k]) => k === 'makes'))[1].body, add(
+            call('self', 'any.make_crossable', [codeOf('crossing'), codeOf('cross.code.crossing'), get('frame')]),
+            add(call('self', 'any.make_function', [codeOf('plain'), get('frame')]),
+                add(call('self', 'any.make_function', [get('c')]), call('self', 'any.make_function', [])))))
+        assertEq(crossable.functions.filter(([k]) => k.startsWith('cross.code.')).map(([k]) => k).join(), 'cross.code.crossing')
         // where Any holds arrays, a name of the program's own that looks like a linked one of Any's is refused
         assertEq(assertError(linkAny(holding)({ imports: [...l0, arraysImport], functions: [['f', reads], ['any.foo', reads]], exports: ['f'] })),
             "any.foo is named as Any's linked functions are, which a program may not be where Any holds arrays")

@@ -15,7 +15,7 @@ import { withArrays } from '../containers/module.f.js'
 import { checkedWithFunctions, functionType, IR_FUNCTION, mostLength, withFunctions } from './module.f.js'
 
 /** The exports that Any's module adds where it holds function values. */
-const added = /** @type {const} */ ('make_function,frame,text,function_length,call')
+const added = /** @type {const} */ ('make_crossable,make_function,nanvm_function,frame,text,function_length,call')
 
 export const proof = /** @type {const} */ ({
     // Any's module that holds function values imports L0's Functions too, for a function of NaNVM's, and exports the
@@ -29,9 +29,11 @@ export const proof = /** @type {const} */ ({
         assertEq(functionType, 0x80n)
         assertEq((mostLength << 32n) + 0x7FFF_FFFFn < 0x7FF0_0000_0000_0000n, true)
         assertEq(withFunctions.functions.find(([k]) => k === 'load_text')?.[1].slot, 'load')
+        assertEq(withFunctions.functions.find(([k]) => k === 'kept_function')?.[1].slot, 'load')
     },
     // Both stages type every function. `call` fails where the function throws, and `frame` past its frame, as
-    // L0's do; `make_function` fails where `item` of its frame does.
+    // L0's do; `make_function` and `make_crossable` fail where `item` of its frame does, and `nanvm_function` where a
+    // crossing of an item of its frame does.
     effects: () => {
         /** The added exports of `m`, each with whether it may fail. @type {(m: import('../../types.ts').Module) => string} */
         const failing = m => {
@@ -41,7 +43,7 @@ export const proof = /** @type {const} */ ({
             return owned.functions.filter(([k]) => added.split(',').includes(k)).map(([k, { fails }]) => `${k}: ${fails}`).join(', ')
         }
         /** @type {string} */
-        const want = 'make_function: true, frame: true, text: false, function_length: false, call: true'
+        const want = 'make_crossable: true, make_function: true, nanvm_function: true, frame: true, text: false, function_length: false, call: true'
         assertEq(failing(withFunctions), want)
         assertEq(failing(checkedWithFunctions), want)
     },

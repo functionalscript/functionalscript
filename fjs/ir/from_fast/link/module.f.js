@@ -45,8 +45,34 @@ import { most } from '../../runtime/string/heap.f.js'
  */
 
 /**
+ * A term with `post` applied to each of its terms, the inner ones first.
+ *
+ * @type {(post: (t: Term) => Term) => (t: Term) => Term}
+ */
+const walked = post => {
+    /** @type {(t: Term) => Term} */
+    const go = t => {
+        switch (t[0]) {
+            case 'let': { return post(['let', t[1], go(t[2]), go(t[3])]) }
+            case 'op': { return post(t[3] === undefined ? ['op', t[1], t[2].map(go)] : ['op', t[1], t[2].map(go), t[3]]) }
+            case 'call': { return post(['call', t[1], t[2], t[3].map(go)]) }
+            case 'call_ref': { return post(['call_ref', go(t[1]), t[2].map(go)]) }
+            case 'make': { return post(['make', t[1].map(([k, x]) => /** @type {const} */ ([k, go(x)]))]) }
+            case 'field': { return post(['field', go(t[1]), t[2]]) }
+            case 'variant': { return post(['variant', t[1], t[2], go(t[3])]) }
+            case 'match': { return post(['match', go(t[1]), t[2].map(([vs, b, x]) => /** @type {const} */ ([vs, b, go(x)]))]) }
+            case 'block': { return post(['block', t[1], t[2], go(t[3])]) }
+            case 'loop': { return post(['loop', t[1], t[2].map(([k, type, x]) => /** @type {const} */ ([k, type, go(x)])), go(t[3])]) }
+            case 'br': { return post(['br', t[1], go(t[2])]) }
+            default: { return post(t) }
+        }
+    }
+    return go
+}
+
+/**
  * A term with each name that `linked` answers for rewritten to that name of
- * `self`, and every other name kept. The one walker that every linker uses.
+ * `self`, and every other name kept, through {@link walked}.
  *
  * @type {(linked: (module: string, name: string, use: NameUse) => string | null) => (t: Term) => Term}
  */
@@ -56,26 +82,10 @@ const renamed = linked => {
         const to = linked(module, name, use)
         return to === null ? [module, name] : ['self', to]
     }
-    /** @type {(t: Term) => Term} */
-    const go = t => {
-        switch (t[0]) {
-            case 'let': { return ['let', t[1], go(t[2]), go(t[3])] }
-            case 'op': { return t[3] === undefined ? ['op', t[1], t[2].map(go)] : ['op', t[1], t[2].map(go), t[3]] }
-            case 'call': { return ['call', ...named(t[1], t[2], 'call'), t[3].map(go)] }
-            case 'code': { return ['code', named('self', t[1], 'code')[1]] }
-            case 'call_ref': { return ['call_ref', go(t[1]), t[2].map(go)] }
-            case 'make': { return ['make', t[1].map(([k, x]) => /** @type {const} */ ([k, go(x)]))] }
-            case 'field': { return ['field', go(t[1]), t[2]] }
-            case 'variant': { return ['variant', t[1], t[2], go(t[3])] }
-            case 'match': { return ['match', go(t[1]), t[2].map(([vs, b, x]) => /** @type {const} */ ([vs, b, go(x)]))] }
-            case 'block': { return ['block', t[1], t[2], go(t[3])] }
-            case 'loop': { return ['loop', t[1], t[2].map(([k, type, x]) => /** @type {const} */ ([k, type, go(x)])), go(t[3])] }
-            case 'br': { return ['br', t[1], go(t[2])] }
-            case 'constant': { return ['constant', ...named(t[1], t[2], 'constant')] }
-            default: { return t }
-        }
-    }
-    return go
+    return walked(t => t[0] === 'call' ? ['call', ...named(t[1], t[2], 'call'), t[3]]
+        : t[0] === 'code' ? ['code', named('self', t[1], 'code')[1]]
+        : t[0] === 'constant' ? ['constant', ...named(t[1], t[2], 'constant')]
+        : t)
 }
 
 /** The functions and constants of the module's own that a term calls or reads, by their names. @type {(t: Term) => readonly string[]} */
@@ -258,9 +268,10 @@ export const linkAny = any => program => {
     /** Functions' `length` is Any's `function_length`, since Any's `length` is Containers'. @type {(module: string, name: string) => string} */
     const rename = (module, name) => module === 'Functions' && name === 'length' ? 'function_length' : name
     // `nanvm_copy`, `nanvm_object` and `nanvm_bigint` stay where Any holds arrays: `linkCrossing`, which runs later, writes its calls.
-    // `make_function` stays where Any holds function values, so that `linkCrossing` knows that none crosses.
+    // `make_function` stays where Any holds function values, so that `linkCrossing` knows it, and `make_crossable` and
+    // `nanvm_function`, which its rewrite and its wrappers call.
     /** @type {readonly string[]} */
-    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint'] : [], ...holdsFunctions ? ['make_function'] : []]
+    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint'] : [], ...holdsFunctions ? ['make_function', 'make_crossable', 'nanvm_function'] : []]
     const m = merged({ prefix: linkedAnyName, redirect, rename, roots })(any, program)
     if (m[0] === 'error') { return m }
     /** @type {NonNullable<Module['defines']>} */
@@ -529,7 +540,7 @@ const isIrFunctionBox = b => eq(and(b, n(REF_TAG | KIND)), n(IR_FUNCTION))
  * How a wrapper crosses: `checked`, whether a linked Heap's `check` reads a
  * block, `arrays`, whether the IR heap holds arrays, whose NaNVM copy
  * Any's `nanvm_copy` answers, and `functions`, whether it holds function
- * values, which do not cross yet.
+ * values, whose NaNVM copy its `nanvm_function` answers.
  *
  * @typedef {{ readonly checked: boolean, readonly arrays: boolean, readonly functions?: boolean }} How
  */
@@ -579,8 +590,8 @@ const crossed = (bits, taken, how, t, copied, other) => {
     const arrays = how.arrays && admits(t, 'array') ? if_(isIrArrayBox(bits), copied(call('self', linkedAnyName('nanvm_copy'), [bits])), strings) : strings
     const objects = how.arrays && admits(t, 'object') ? if_(isIrObjectBox(bits), copied(call('self', linkedAnyName('nanvm_object'), [bits])), arrays) : arrays
     const bigints = how.arrays && admits(t, 'bigint') ? if_(isShortBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])), objects) : objects
-    // A function of the IR heap does not cross yet (functions.md, choice 3): NaNVM never gets a reference it cannot read.
-    return how.functions === true && admits(t, 'function') ? if_(isIrFunctionBox(bits), misuse('a function of the IR heap does not cross into NaNVM'), bigints) : bigints
+    // A function of the IR heap crosses as its NaNVM copy (functions.md, choice 3), which Any's `nanvm_function` answers.
+    return how.functions === true && admits(t, 'function') ? if_(isIrFunctionBox(bits), copied(call('self', linkedAnyName('nanvm_function'), [bits])), bigints) : bigints
 }
 
 /**
@@ -703,6 +714,39 @@ export const crossImports = (imports, arrays = false, functions = false) => impo
  */
 const codesOf = collect(t => t[0] === 'code' ? [t[1]] : [])
 
+/**
+ * The code of the module's own that `t` makes a function of and the
+ * call's arguments, where it is a call of Any's `make_function` on one, or
+ * `null`.
+ *
+ * @type {(t: Term) => readonly [string, readonly Term[]] | null}
+ */
+const madeOf = t => {
+    if (t[0] !== 'call' || t[1] !== 'self' || t[2] !== linkedAnyName('make_function')) { return null }
+    const [c] = t[3]
+    return c?.[0] === 'code' ? [c[1], t[3]] : null
+}
+
+/** The codes that a term makes a function of through Any's `make_function`. @type {(t: Term) => readonly string[]} */
+const madeCodes = collect(t => {
+    const made = madeOf(t)
+    return made === null ? [] : [made[0]]
+})
+
+/**
+ * A term in which each call of Any's `make_function` on a code of `wrapped`
+ * is Any's `make_crossable` of the code and of its wrapper, `cross.code.*`,
+ * which NaNVM calls.
+ *
+ * @type {(wrapped: readonly string[]) => (t: Term) => Term}
+ */
+const crossable = wrapped => walked(t => {
+    const made = madeOf(t)
+    if (made === null || !wrapped.includes(made[0])) { return t }
+    const [c, [code, ...rest]] = made
+    return call('self', linkedAnyName('make_crossable'), [code, ['code', `cross.code.${c}`], ...rest])
+})
+
 /** Distinct strings, in first-seen order. @type {(xs: readonly string[]) => readonly string[]} */
 const unique = xs => xs.filter((x, i) => xs.indexOf(x) === i)
 
@@ -767,8 +811,12 @@ export const linkCrossing = program => {
     })
     /** @type {readonly (readonly [string, string])[]} */
     const bodyNames = exportWrap.map(exportName => /** @type {const} */ ([exportName, `cross.body.${exportName}`]))
-    /** Code names whose result can hold a string, including exports that also wrap: none where every function value is the IR heap's, whose code only Any's `call` calls. */
-    const codeWrap = functions ? [] : usedCodes.filter(codeName => {
+    /**
+     * Code names whose result can hold a string, including exports that also wrap. Where every function value is
+     * the IR heap's, these are the codes that Any's `make_function` makes a function of: NaNVM calls the wrapped
+     * one, and Any's `call` the code itself.
+     */
+    const codeWrap = (functions ? unique(bodies.flatMap(madeCodes)) : usedCodes).filter(codeName => {
         const f = program.functions.find(([k]) => k === codeName)
         return f !== undefined && crosses(f[1].result)
     })
@@ -799,13 +847,15 @@ export const linkCrossing = program => {
     if (wrapperNames.length === 0) {
         return ok(program)
     }
-    const rewrite = renamed((module, named, use) => {
+    const renames = renamed((module, named, use) => {
         if (use === 'call') {
             if (module !== 'self') { return at(importNames, `${module}.${named}`) }
             return at(bodyNames, named)
         }
-        return use === 'code' ? at(codeNames, named) : null
+        return use === 'code' && !functions ? at(codeNames, named) : null
     })
+    /** @type {(t: Term) => Term} */
+    const rewrite = functions ? t => renames(crossable(codeWrap)(t)) : renames
     /** @type {readonly (readonly [string, Fn])[]} */
     const importWrappers = neededImports.map(x => {
         const args = x.params.map(([param]) => get(param))

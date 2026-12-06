@@ -70,7 +70,7 @@ export const proof = {
     },
     // `functions: true` makes a program's function values in the IR heap through Any's module that holds them: a
     // closure's frame is the IR heap's array, which its code reads through Any's `frame`. A function that crosses into
-    // NaNVM is misuse, so no code is wrapped for NaNVM to call. Without `containers`, the flag does nothing.
+    // NaNVM is its copy, whose entry is the wrapper of its code. Without `containers`, the flag does nothing.
     functions: () => {
         const on = /** @type {const} */ ({ ...programRuntime, containers: true, functions: true })
         /** @type {string} */
@@ -78,10 +78,13 @@ export const proof = {
         const m = assertOk(over({}, text, on))
         const all = print({ imports: [], functions: m.functions, exports: [] })
         assert(m.functions.some(([k]) => k === 'any.make_function'))
-        assert(all.includes('any.make_function(code(') && !all.includes('Functions.make_function('))
+        // only Any's copy for NaNVM calls NaNVM's `make_function`
+        const own = print({ imports: [], functions: m.functions.filter(([k]) => !k.startsWith('any.')), exports: [] })
+        assert(!own.includes('Functions.make_function(') && all.includes('Functions.make_function('))
         assert(all.includes('any.frame(#self, 0)'))
-        assert(!m.functions.some(([k]) => k.startsWith('cross.code.')))
-        assert(all.includes("misuse('a function of the IR heap does not cross into NaNVM')"))
+        // `h`'s result may cross, so NaNVM calls its wrapper, and the function crosses as Any's copy of it
+        assert(all.includes('any.make_crossable(code(') && m.functions.some(([k]) => k.startsWith('cross.code.')))
+        assert(all.includes('any.nanvm_function('))
         // the debug build's Any that holds function values checks each IR block's type
         assert(assertOk(over({}, text, { ...on, debug: true })).functions.some(([k]) => k === 'heap.type_of'))
         const off = assertOk(over({}, text, { ...programRuntime, containers: false, functions: true }))
