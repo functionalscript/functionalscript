@@ -232,6 +232,13 @@ the website; same-repository PRs upload previews. Fork PRs build without uploadi
 Pushes to `main` deploy production. Other branches need an open PR (a draft is
 enough) for a preview.
 
+The same job also publishes the static landing page in `second-site/` to the
+`fjs` Worker. Both Workers use the account in the root Wrangler config and the
+same Cloudflare token. Same-repository PRs upload an `fjs` preview under the
+`pr-<number>` alias, fork PRs run a dry run, and pushes to `main` deploy
+production. Workers Builds is disconnected from `fjs`, so GitHub Actions
+handles its production deployments.
+
 The original CI workflow keeps all twelve test jobs on PRs and merge-group
 entries, using its existing cache. It has no deployment gates or push trigger.
 Website uploads have their own concurrency and do not affect test jobs. The

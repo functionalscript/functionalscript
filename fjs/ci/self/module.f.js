@@ -83,12 +83,12 @@ export const websiteJob = {
         },
         {
             if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
-            run: miseDevelop('node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --dry-run'),
+            run: miseDevelop('node ./fjs/website/deploy-second-site.mjs --dry-run'),
             shell: 'bash',
         },
         {
             if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
-            run: miseDevelop('node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --preview'),
+            run: miseDevelop('node ./fjs/website/deploy-second-site.mjs --preview'),
             shell: 'bash',
             env: {
                 CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
@@ -99,7 +99,7 @@ export const websiteJob = {
         },
         {
             if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
-            run: miseDevelop('node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site'),
+            run: miseDevelop('node ./fjs/website/deploy-second-site.mjs'),
             shell: 'bash',
             env: {
                 CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
