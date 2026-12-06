@@ -8,7 +8,7 @@ pub use icomplex::IComplex;
 pub use icontainer::IContainer;
 pub use ifunction::IFunction;
 pub use iobject::IObject;
-pub use istatic_function::{GroupEntry, IStaticFunction, StaticCode};
+pub use istatic_function::{GroupEntry, HostCode, IStaticFunction, StaticCode};
 
 use crate::{
     common::sized_index::SizedIndex,
@@ -35,12 +35,7 @@ pub trait IVm: Sized + Clone + From<Unpacked<Self>> + 'static {
     type InternalObject: IObject<Self>;
     /// An array's items are also lent by reference, which `Array<A>`'s
     /// `a[i]` answers.
-    type InternalArray: IContainer<
-            Self,
-            Header = (),
-            Item = Any<Self>,
-            Items: core::ops::Index<usize, Output = Any<Self>>,
-        >;
+    type InternalArray: IContainer<Self, Header = (), Item = Any<Self>, Items = [Any<Self>]>;
     type InternalFunction: IFunction<Self>;
     // functions
     fn to_unpacked(self) -> Unpacked<Self>;
@@ -72,6 +67,12 @@ pub trait IVm: Sized + Clone + From<Unpacked<Self>> + 'static {
     /// refused.
     fn static_function(
         code: StaticCode<Self>,
+        length: u32,
+        frame: Array<Self>,
+        text: Option<&'static str>,
+    ) -> Function<Self>;
+    fn host_function(
+        code: HostCode<Self>,
         length: u32,
         frame: Array<Self>,
         text: Option<&'static str>,

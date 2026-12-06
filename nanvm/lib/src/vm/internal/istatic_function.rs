@@ -1,13 +1,17 @@
-use crate::vm::{Any, Array, IVm};
+use crate::vm::{Any, IVm};
 
 /// The static Rust code of a module function or a runtime closure.
 ///
 /// A runtime closure reads its captures through [`IVm::frame`] and can
 /// refer to itself with `Function::new(self_.clone())`. A compiled descriptor
 /// body names its captured constants and its own descriptor directly.
-/// Both receive the arguments by value.
+/// Both borrow the arguments for the duration of the call.
 pub type StaticCode<A> =
-    fn(self_: &<A as IVm>::InternalFunction, args: Array<A>) -> Result<Any<A>, Any<A>>;
+    fn(self_: &<A as IVm>::InternalFunction, args: &[Any<A>]) -> Result<Any<A>, Any<A>>;
+
+/// Host code can receive and return the caller's original FJS array.
+pub type HostCode<A> =
+    fn(&<A as IVm>::InternalFunction, crate::vm::Array<A>) -> Result<Any<A>, Any<A>>;
 
 /// A compiled member of a runtime function group. Its code reads the group's
 /// shared frame through `IVm::frame` and its siblings through `IVm::group_member`.

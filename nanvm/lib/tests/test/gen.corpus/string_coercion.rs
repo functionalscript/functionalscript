@@ -18,7 +18,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     check::<A>("number", scope(|| { f64_any(0x405ec00000000000).to_string().map(|v| v.to_any()) }), string_any("123"));
     check::<A>("negativeNumber", scope(|| { f64_any(0xc07c800000000000).to_string().map(|v| v.to_any()) }), string_any("-456"));
@@ -79,7 +79,7 @@ pub fn run() {
     static LITERAL_22: StaticString = ascii("(...$0)=>$0[0]*2");
     check::<A>("callback", scope(|| {
         ({ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b132: Any<A> = _args.rest(0).to_any();
+            let _b132: Any<A> = Any::rest(_args, 0).to_any();
             (Any::dot(_b132.clone(), f64_any(0x0)).end())? * f64_any(0x4000000000000000)
         }, length: 0, text: Some(&LITERAL_22) }; Function::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any())
     }), string_any("(...$0)=>$0[0]*2"));

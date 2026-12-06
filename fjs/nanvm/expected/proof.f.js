@@ -39,7 +39,7 @@ export const proof = {
     sharedBody: () => {
         const body = /** @type {const} */ (['arg', 0])
         const text = of(['[]', [['=>', 1, [], body], ['=>', 1, [], body]]])
-        assertEq(text.split(': StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(_args.argument(0)) }').length, 3)
+        assertEq(text.split(': StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Any::argument(_args, 0)) }').length, 3)
     },
     // A shared node is one static named at each reference, so the graph
     // keeps the sharing the JSON text cannot.

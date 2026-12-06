@@ -821,7 +821,7 @@ pub fn make_function(code: i32, frame: i64, length: i32, text: i64) -> i64 {
     let items: Vec<V> = core::iter::once(super::from_f64(code as f64))
         .chain(frame.index_iter())
         .collect();
-    put(A::static_function(run, length, items.to_array(), text).to_any())
+    put(A::host_function(run, length, items.to_array(), text).to_any())
 }
 
 /// L0 `call`. A throw, from the code or from NaNVM's own, becomes

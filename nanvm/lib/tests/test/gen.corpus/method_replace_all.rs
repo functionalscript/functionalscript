@@ -11,7 +11,7 @@ const fn ascii(text: &'static str) -> StaticString {
     unsafe { nanvm_lib::vm::ascii(text) }
 }
 
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     let rt: Any<A> = scope(|| {
         Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
@@ -35,7 +35,7 @@ pub fn run() {
     static LITERAL_11: StaticString = ascii("(...$0)=>$0");
     check::<A>("positions", scope(|| {
         Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b54: Any<A> = _args.rest(0).to_any();
+            let _b54: Any<A> = Any::rest(_args, 0).to_any();
             Ok(_b54.clone())
         }, length: 0, text: Some(&LITERAL_11) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), string_any("aX,1,aXbXbX,3,aXbX"));

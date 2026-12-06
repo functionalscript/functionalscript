@@ -12,7 +12,7 @@ const fn ascii(text: &'static str) -> StaticString {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Result<Any<A>, Any<A>> {
     let runtime: Result<Any<A>, Any<A>> = {
@@ -29,7 +29,7 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     let _b3: Any<A> = Array::from_static(&ARRAY_3).to_any();
     let _b6: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_b3, Constructor::Array))?) { _b3.clone() } else { (spread_array([spread_item(_b3.clone())?]))? };
     let _b7: Any<A> = (Any::dot(_b6.clone(), f64_any(0x0)).end())?;
-    let _b777: Any<A> = if Any::<A>::to_boolean(&(strict_eq(_b7.clone(), Nullish::Undefined.to_any()))?) { (Any::call(_b1.clone(), Array::default().to_any()))? } else { _b7.clone() };
+    let _b777: Any<A> = if Any::<A>::to_boolean(&(strict_eq(_b7.clone(), Nullish::Undefined.to_any()))?) { (Any::call_slice(_b1.clone(), &[]))? } else { _b7.clone() };
     let _b778: Any<A> = (Any::dot(_b6.clone(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?;
     Ok({ static VALUE: StaticObject<A> = StaticObject(&[(&LITERAL_3, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() })
 }

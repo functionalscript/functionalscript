@@ -18,7 +18,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0xffffffffffffffff]);
     static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);

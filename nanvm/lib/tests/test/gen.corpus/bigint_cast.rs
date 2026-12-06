@@ -23,7 +23,7 @@ const fn utf16(units: &'static [u16]) -> StaticString {
     unsafe { nanvm_lib::vm::utf16(units) }
 }
 
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     check::<A>("number", scope(|| { Any::bigint(f64_any(0x4045000000000000)) }), bigint_any(42));
     check::<A>("negativeZero", scope(|| { Any::bigint(f64_any(0x8000000000000000)) }), bigint_any(0));

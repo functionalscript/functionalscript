@@ -29,8 +29,8 @@ use crate::{
     common::sized_index::SizedIndex,
     sign::Sign,
     vm::{
-        Any, Array, BigInt, Function, IFunction, IVm, Nullish, Number, Object, Property,
-        StaticCode, String, ToAny, ToArray, ToObject, ToString, Unpacked,
+        Any, Array, BigInt, Function, HostCode, IFunction, IVm, Nullish, Number, Object, Property,
+        String, ToAny, ToArray, ToObject, ToString, Unpacked,
     },
 };
 
@@ -435,13 +435,13 @@ pub fn find<A: IVm>(o: &Any<A>, key: &Any<A>) -> i32 {
 /// declaring `length` parameters. NaNVM keeps a function's text as a
 /// `&'static str`, where L0 passes a string value.
 pub fn make_function<A: IVm>(
-    code: StaticCode<A>,
+    code: HostCode<A>,
     frame: Any<A>,
     length: u32,
     text: Option<&'static str>,
 ) -> Any<A> {
     let frame = as_array("make_function", &frame);
-    A::static_function(code, length, frame, text).to_any()
+    A::host_function(code, length, frame, text).to_any()
 }
 
 /// L0 `call`: `f` called with `args`, a sealed array. `Err` is a thrown

@@ -1,4 +1,4 @@
-use crate::vm::{Any, Array, IVm};
+use crate::vm::{Any, IVm};
 
 use super::IComplex;
 
@@ -13,7 +13,10 @@ use super::IComplex;
 /// no constructor here for the same reason: construction is each VM's own
 /// capability, [`IStaticFunction`](super::IStaticFunction) for one.
 pub trait IFunction<A: IVm>: IComplex<A> {
-    fn call(&self, args: Array<A>) -> Result<Any<A>, Any<A>>;
+    fn call(&self, args: &[Any<A>]) -> Result<Any<A>, Any<A>>;
+    fn call_array(&self, args: crate::vm::Array<A>) -> Result<Any<A>, Any<A>> {
+        self.call(args.as_slice())
+    }
     fn length(&self) -> u32;
     /// The function's text, `String(f)`, or `None` for a function that has
     /// none: see [`IStaticFunction`](super::IStaticFunction).

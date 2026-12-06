@@ -12,7 +12,7 @@ const fn ascii(text: &'static str) -> StaticString {
     unsafe { nanvm_lib::vm::ascii(text) }
 }
 
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     static LITERAL_0: StaticString = ascii("in");
     static LITERAL_1: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
@@ -25,10 +25,10 @@ pub fn run() {
     let rt: Any<A> = scope(|| {
         Ok([(String::from_static(&LITERAL_0), {
             let _b2: Any<A> = {
-                let _b1456: Any<A> = A::function_with_text(|_self, _args| Any::entry(_args.argument(0), _args.argument(1)), 2, Array::default(), Some(String::from_static(&LITERAL_1))).to_any();
-                A::function_with_text(|_self, _args| Any::has_entry(_args.argument(0), _args.argument(1)).map(|v| v.to_any()), 2, Array::default(), Some(String::from_static(&LITERAL_2))).to_any()
+                let _b1456: Any<A> = A::function_with_text(|_self, _args| Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)), 2, Array::default(), Some(String::from_static(&LITERAL_1))).to_any();
+                A::function_with_text(|_self, _args| Any::has_entry(Any::argument(_args, 0), Any::argument(_args, 1)).map(|v| v.to_any()), 2, Array::default(), Some(String::from_static(&LITERAL_2))).to_any()
             };
-            A::function_with_text(|_self, _args| { if Any::<A>::to_boolean(&(Any::logical_or((strict_eq(_args.argument(1), Nullish::Null.to_any()))?, || Any::logical_and((strict_ne((Any::typeof_(&_args.argument(1)))?, String::from_static(&LITERAL_4).to_any()))?, || strict_ne((Any::typeof_(&_args.argument(1)))?, String::from_static(&LITERAL_5).to_any()))))?) { Err(String::from_static(&LITERAL_6).to_any()) } else { Any::logical_or((Any::call(A::frame(_self)[0].clone(), [_args.argument(1), _args.argument(0)].to_array().to_any()))?, || Any::logical_and((strict_eq(_args.argument(0), String::from_static(&LITERAL_7).to_any()))?, || Any::logical_or((Any::instanceof_(&_args.argument(1), Constructor::Array))?, || strict_eq((Any::typeof_(&_args.argument(1)))?, String::from_static(&LITERAL_5).to_any())))) } }, 2, [_b2.clone()].to_array(), Some(String::from_static(&LITERAL_3))).to_any()
+            A::function_with_text(|_self, _args| { if Any::<A>::to_boolean(&(Any::logical_or((strict_eq(Any::argument(_args, 1), Nullish::Null.to_any()))?, || Any::logical_and((strict_ne((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_4).to_any()))?, || strict_ne((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_5).to_any()))))?) { Err(String::from_static(&LITERAL_6).to_any()) } else { Any::logical_or((Any::call_slice(A::frame(_self)[0].clone(), &[Any::argument(_args, 1), Any::argument(_args, 0)]))?, || Any::logical_and((strict_eq(Any::argument(_args, 0), String::from_static(&LITERAL_7).to_any()))?, || Any::logical_or((Any::instanceof_(&Any::argument(_args, 1), Constructor::Array))?, || strict_eq((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_5).to_any())))) } }, 2, [_b2.clone()].to_array(), Some(String::from_static(&LITERAL_3))).to_any()
         })].to_object().to_any())
     }).unwrap();
     static LITERAL_8: StaticString = ascii("0");

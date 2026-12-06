@@ -107,7 +107,7 @@ pub fn all() {
 use nanvm_lib::vm::unstable::strict_eq;
 use nanvm_lib::vm::{Array, ToAny};
 
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     let empty_array: Any<A> = Array::default().to_any();
     check::<A>("itself", scope(|| { strict_eq(empty_array.clone(), empty_array.clone()) }), true.to_any());
@@ -125,7 +125,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[]);
     check_throws::<A>("bigint", scope(|| { Any::unary_plus(BigInt::from_static(&LITERAL_0).to_any()) }));
@@ -141,7 +141,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     check::<A>("pick", scope(|| { if Any::<A>::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x3ff0000000000000));
     static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
@@ -153,7 +153,7 @@ pub fn run() {
     ['mul.rs', `${header}use crate::harness::*;
 use nanvm_lib::vm::unstable::f64_any;
 
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     check::<A>("oneByTwo", scope(|| { f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000) }), f64_any(0x4000000000000000));
     check::<A>("oneByTwoSwapped", scope(|| { f64_any(0x4000000000000000) * f64_any(0x3ff0000000000000) }), f64_any(0x4000000000000000));
@@ -171,7 +171,7 @@ const fn ascii(text: &'static str) -> StaticString {
     unsafe { nanvm_lib::vm::ascii(text) }
 }
 
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     let rt: Any<A> = scope(|| {
         Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
@@ -224,7 +224,7 @@ export const proof = {
         // `generate`'s `skip` case.
         assertEq(valueExpr(unreached), 'bigint_any(1) / bigint_any(0)')
         // A callback is a closure with its body, one `static_function`.
-        assertEq(valueExpr(callback('args')), "A::static_function(|_self, _args| {\n    let _b52: Any<A> = _args.rest(0).to_any();\n    Ok(_b52.clone())\n}, 0, Array::default(), Some(\"(...$0)=>$0\")).to_any()")
+        assertEq(valueExpr(callback('args')), "A::static_function(|_self, _args| {\n    let _b52: Any<A> = Any::rest(_args, 0).to_any();\n    Ok(_b52.clone())\n}, 0, Array::default(), Some(\"(...$0)=>$0\")).to_any()")
     },
     /**
      * The operation nodes, printed straight from the EDAG rather than through

@@ -11,7 +11,7 @@ const fn ascii(text: &'static str) -> StaticString {
     unsafe { nanvm_lib::vm::ascii(text) }
 }
 
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     let rt: Any<A> = scope(|| {
         Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
@@ -40,14 +40,14 @@ pub fn run() {
     static LITERAL_13: StaticString = ascii("(...$0)=>$0");
     check::<A>("function", scope(|| {
         Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b54: Any<A> = _args.rest(0).to_any();
+            let _b54: Any<A> = Any::rest(_args, 0).to_any();
             Ok(_b54.clone())
         }, length: 0, text: Some(&LITERAL_13) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), string_any("aX,1,aXbXbX"));
     static LITERAL_14: StaticString = ascii("(...$0)=>$0[0]");
     check::<A>("functionMatch", scope(|| {
         Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b92: Any<A> = _args.rest(0).to_any();
+            let _b92: Any<A> = Any::rest(_args, 0).to_any();
             Any::dot(_b92.clone(), f64_any(0x0)).end()
         }, length: 0, text: Some(&LITERAL_14) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), string_any("aXb"));
@@ -60,7 +60,7 @@ pub fn run() {
     static LITERAL_18: StaticString = ascii("x");
     check::<A>("undefinedAnswer", scope(|| {
         Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b132: Any<A> = _args.rest(0).to_any();
+            let _b132: Any<A> = Any::rest(_args, 0).to_any();
             Any::dot((Any::dot(_b132.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_18).to_any()).end()
         }, length: 0, text: Some(&LITERAL_17) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), string_any("aundefinedb"));

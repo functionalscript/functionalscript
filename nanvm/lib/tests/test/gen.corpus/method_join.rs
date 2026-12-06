@@ -18,7 +18,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     let rt: Any<A> = scope(|| {
         Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
@@ -60,7 +60,7 @@ pub fn run() {
     static LITERAL_15: StaticString = ascii("|");
     check::<A>("functions", scope(|| {
         Any::dot({ static VALUE: StaticArray<A> = { static ITEM_1: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b179: Any<A> = _args.rest(0).to_any();
+            let _b179: Any<A> = Any::rest(_args, 0).to_any();
             Any::dot(_b179.clone(), f64_any(0x0)).end()
         }, length: 0, text: Some(&LITERAL_14) }; static ITEM_0: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_3) }; StaticArray(&[StaticAny::Function(&ITEM_0), StaticAny::Function(&ITEM_1)]) }; Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_15).to_any()].to_array().to_any()))
     }), string_any("()=>undefined|(...$0)=>$0[0]"));

@@ -142,7 +142,7 @@ export const itemWith = printer => {
                 '#[rustfmt::skip]',
                 // Preparation preserves the condition even when both results agree.
                 // Folding those arms here would introduce a target-specific pass.
-                '#[allow(clippy::if_same_then_else)]',
+                '#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]',
                 // A body reaches a member of its own static object without the runtime.
                 ...(bundle !== undefined ? ['#[allow(unused_variables)]'] : []),
                 `${keyword('pub')} ${keyword('fn')} ${name}() -> Result<Any<A>, Any<A>> {`,

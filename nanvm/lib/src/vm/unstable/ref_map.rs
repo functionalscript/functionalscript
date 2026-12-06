@@ -85,10 +85,10 @@ fn set<A: IVm>(root: &Any<A>, path: u64, key: &Any<A>, value: &Any<A>) -> Any<A>
 /// A map's call: the value `key` has, and the same map for a read, or a
 /// new map with the key set. A `value` of `undefined` is a read. A
 /// primitive key reads as `undefined`, and setting one fails.
-fn call<A: IVm>(self_: &A::InternalFunction, args: Array<A>) -> Result<Any<A>, Any<A>> {
+fn call<A: IVm>(self_: &A::InternalFunction, args: &[Any<A>]) -> Result<Any<A>, Any<A>> {
     let root = &A::frame(self_)[0];
-    let key = args.argument(0);
-    let value = args.argument(1);
+    let key = Any::argument(args, 0);
+    let value = Any::argument(args, 1);
     let path = address(&key).map(path);
     let old = path.map_or_else(Any::undefined, |path| find(root, path, &key));
     if value.with_unpacked(Unpacked::is_undefined) {

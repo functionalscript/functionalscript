@@ -56,6 +56,17 @@ use crate::vm::IVm;
 #[derive(Clone)]
 pub struct Array<A: IVm>(A::InternalArray);
 
+impl<A: IVm> Array<A> {
+    pub fn from_slice(items: &[crate::vm::Any<A>]) -> Self {
+        use crate::vm::IContainer;
+        Self(A::InternalArray::from_vec((), items.to_vec()))
+    }
+
+    pub fn as_slice(&self) -> &[crate::vm::Any<A>] {
+        crate::vm::IContainer::items(&self.0)
+    }
+}
+
 impl<A: crate::vm::IStaticVm> Array<A> {
     pub fn from_static(value: &'static crate::vm::StaticArray<A>) -> Self {
         Self(A::load_array(value))

@@ -531,7 +531,7 @@ mod tests {
             .to_array()
             .to_any();
         let subtract = A::static_function(
-            |_, args| args.argument(0) - args.argument(1),
+            |_, args| Any::argument(args, 0) - Any::argument(args, 1),
             2,
             [].to_array(),
             None,
@@ -585,11 +585,11 @@ mod tests {
             .to_array();
             let fail = A::static_function(
                 |this, args| {
-                    assert_eq!(args.length(), 4);
-                    for (actual, expected) in args.clone().into_iter().zip(A::frame(this).iter()) {
-                        assert_eq!(&actual, expected);
+                    assert_eq!(args.len(), 4);
+                    for (actual, expected) in args.iter().zip(A::frame(this).iter()) {
+                        assert_eq!(actual, expected);
                     }
-                    Err(args.argument(0))
+                    Err(Any::argument(args, 0))
                 },
                 4,
                 first_arguments,
@@ -644,8 +644,12 @@ mod tests {
                 map(&empty, [].to_array()),
                 Err("Array.prototype.map: not a function".into())
             );
-            let throw_element =
-                A::static_function(|_, args| Err(args.argument(0)), 1, [].to_array(), None);
+            let throw_element = A::static_function(
+                |_, args| Err(Any::argument(args, 0)),
+                1,
+                [].to_array(),
+                None,
+            );
             assert_eq!(
                 map(&receiver, [throw_element.to_any()].to_array()),
                 Err(values[0].clone())

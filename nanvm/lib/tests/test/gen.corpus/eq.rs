@@ -18,13 +18,13 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     let empty_array: Any<A> = Array::default().to_any();
     let string_array: Any<A> = [string_any("0")].to_array().to_any();
     let object: Any<A> = [(string_key("0"), string_any("0"))].to_object().to_any();
     let first: Any<A> = A::static_function(|_self, _args| {
-        let _b89: Any<A> = _args.rest(0).to_any();
+        let _b89: Any<A> = Any::rest(_args, 0).to_any();
         Any::dot(_b89.clone(), f64_any(0x0)).end()
     }, 0, Array::default(), Some("(...$0)=>$0[0]")).to_any();
     static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000000, 0x0000000000000001]);
@@ -103,19 +103,19 @@ pub fn run() {
     static LITERAL_9: StaticString = ascii("(...$0)=>$0[0]");
     check::<A>("functionBySameText", scope(|| {
         strict_eq({ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b101: Any<A> = _args.rest(0).to_any();
+            let _b101: Any<A> = Any::rest(_args, 0).to_any();
             Any::dot(_b101.clone(), f64_any(0x0)).end()
         }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b218: Any<A> = _args.rest(0).to_any();
+            let _b218: Any<A> = Any::rest(_args, 0).to_any();
             Any::dot(_b218.clone(), f64_any(0x0)).end()
         }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() })
     }), false.to_any());
     check::<A>("functionBySameTextSwapped", scope(|| {
         strict_eq({ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b101: Any<A> = _args.rest(0).to_any();
+            let _b101: Any<A> = Any::rest(_args, 0).to_any();
             Any::dot(_b101.clone(), f64_any(0x0)).end()
         }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b218: Any<A> = _args.rest(0).to_any();
+            let _b218: Any<A> = Any::rest(_args, 0).to_any();
             Any::dot(_b218.clone(), f64_any(0x0)).end()
         }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() })
     }), false.to_any());

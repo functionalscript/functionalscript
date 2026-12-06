@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Array, Function, IVm, StaticAny, StaticArray, StaticFunction, StaticString, String, ToAny,
-    ToArray, ToObject,
+    ToObject,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -12,7 +12,7 @@ const fn ascii(text: &'static str) -> StaticString {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("()=>(...$0)=>$0");
     static LITERAL_1: StaticString = ascii("(...$0)=>$0");
@@ -20,13 +20,13 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_3: StaticString = ascii("default");
     static LITERAL_4: StaticString = ascii("expected");
     static FUNCTION_2: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(A::function_with_text(|_self, _args| {
-        let _b64: Any<A> = _args.rest(0).to_any();
+        let _b64: Any<A> = Any::rest(_args, 0).to_any();
         Ok(_b64.clone())
     }, 0, Array::default(), Some(String::from_static(&LITERAL_1))).to_any()) }, length: 0, text: Some(&LITERAL_0) };
     let _b2: Any<A> = Function::from_static(&FUNCTION_2).to_any();
     Ok([(String::from_static(&LITERAL_2), [(String::from_static(&LITERAL_3), {
-        let _b3: Any<A> = (Any::call(_b2.clone(), [f64_any(0x3ff0000000000000)].to_array().to_any()))?;
-        (Any::call(_b3.clone(), [f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any()))?
+        let _b3: Any<A> = (Any::call_slice(_b2.clone(), &[f64_any(0x3ff0000000000000)]))?;
+        (Any::call_slice(_b3.clone(), &[f64_any(0x4000000000000000), f64_any(0x4008000000000000)]))?
     })].to_object().to_any()), (String::from_static(&LITERAL_4), { static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() })].to_object().to_any())
 }
 

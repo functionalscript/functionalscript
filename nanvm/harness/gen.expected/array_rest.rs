@@ -17,7 +17,7 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Result<Any<A>, Any<A>> {
     let runtime: Result<Any<A>, Any<A>> = {
@@ -98,14 +98,14 @@ pub fn module() -> Result<Any<A>, Any<A>> {
         let _b76: Any<A> = Array::from_static(&ARRAY_76).to_any();
         let _b79: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_b76, Constructor::Array))?) { _b76.clone() } else { (spread_array([spread_item(_b76.clone())?]))? };
         let _b80: Any<A> = (Any::dot(_b79.clone(), f64_any(0x0)).end())?;
-        let _b84: Any<A> = if Any::<A>::to_boolean(&(strict_eq(_b80.clone(), Nullish::Undefined.to_any()))?) { (Any::call(_b75.clone(), Array::default().to_any()))? } else { _b80.clone() };
+        let _b84: Any<A> = if Any::<A>::to_boolean(&(strict_eq(_b80.clone(), Nullish::Undefined.to_any()))?) { (Any::call_slice(_b75.clone(), &[]))? } else { _b80.clone() };
         let _b85: Any<A> = (Any::dot(_b79.clone(), String::from_static(&LITERAL_4).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?;
         let _b88: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&String::from_static(&LITERAL_8).to_any(), Constructor::Array))?) { String::from_static(&LITERAL_8).to_any() } else { (spread_array([spread_item(String::from_static(&LITERAL_8).to_any())?]))? };
         let _b89: Any<A> = (Any::dot(_b88.clone(), f64_any(0x0)).end())?;
         let _b90: Any<A> = (Any::dot(_b88.clone(), String::from_static(&LITERAL_4).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?;
         let _b94: Any<A> = (Any::dot(if Any::<A>::to_boolean(&(Any::instanceof_(&String::from_static(&LITERAL_9).to_any(), Constructor::Array))?) { String::from_static(&LITERAL_9).to_any() } else { (spread_array([spread_item(String::from_static(&LITERAL_9).to_any())?]))? }, String::from_static(&LITERAL_4).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?;
         let _b98: Any<A> = (Any::dot(if Any::<A>::to_boolean(&(Any::instanceof_(&String::from_static(&LITERAL_10).to_any(), Constructor::Array))?) { String::from_static(&LITERAL_10).to_any() } else { (spread_array([spread_item(String::from_static(&LITERAL_10).to_any())?]))? }, String::from_static(&LITERAL_4).to_any()).end_call(&runtime, || Ok([f64_any(0x4000000000000000)].to_array().to_any())))?;
-        let _b102: Any<A> = (Any::call(_b101.clone(), Array::default().to_any()))?;
+        let _b102: Any<A> = (Any::call_slice(_b101.clone(), &[]))?;
         let _b105: Any<A> = if Any::<A>::to_boolean(&(Any::instanceof_(&_b102, Constructor::Array))?) { _b102.clone() } else { (spread_array([spread_item(_b102.clone())?]))? };
         let _b106: Any<A> = (Any::dot(_b105.clone(), f64_any(0x0)).end())?;
         let _b107: Any<A> = (Any::dot(_b105.clone(), String::from_static(&LITERAL_4).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?;

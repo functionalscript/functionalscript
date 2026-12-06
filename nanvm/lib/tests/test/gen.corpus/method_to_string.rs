@@ -18,7 +18,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
-#[allow(clippy::if_same_then_else)]
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     let rt: Any<A> = scope(|| {
         Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
@@ -65,7 +65,7 @@ pub fn run() {
     static LITERAL_10: StaticString = ascii("(...$0)=>$0[0]");
     check::<A>("callback", scope(|| {
         Any::dot({ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b92: Any<A> = _args.rest(0).to_any();
+            let _b92: Any<A> = Any::rest(_args, 0).to_any();
             Any::dot(_b92.clone(), f64_any(0x0)).end()
         }, length: 0, text: Some(&LITERAL_10) }; Function::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any()))
     }), string_any("(...$0)=>$0[0]"));
