@@ -97,8 +97,10 @@
  *   `array_append` and `array_seal`, whose builder is the array's own
  *   owned box, threaded through each push
  *   ([containers.md](../../../doc/sasha-gil/ir/containers.md), choices 3
- *   and 7); the arrays that the lowering makes itself, a call's arguments
- *   and a closure's frame, stay NaNVM's (choice 3), and so do L1's.
+ *   and 7). The arrays that the lowering makes itself, a call's arguments
+ *   and a closure's frame, are the IR heap's too where function values
+ *   are, by default, and stay NaNVM's under `functions: false` (choice 3);
+ *   L1's stay NaNVM's.
  * - **`buildArray(n, s, next, at)` of the L0 view is one loop of
  *   Containers' builder**
  *   ([L0 design §22](../../../doc/sasha-gil/wasm/l0-design.md#22-building-in-one-pass)):
