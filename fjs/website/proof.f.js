@@ -113,7 +113,7 @@ const pageAt = (root, path) => textOf(
 
 export const proof = {
     preservesSecondSite: () => {
-        const landing = '<h1>fjs</h1>'
+        const landing = /** @type {const} */ ('<h1>fjs</h1>')
         const { root } = generate({ fjs: { website: { 'second-site': { 'index.html': file(landing) } } } })
         assertEq(pageAt(root, ['fjs', 'website', 'second-site']), landing)
         assert(!pageAt(root, ['fjs', 'website']).includes('/fjs/website/second-site/'))

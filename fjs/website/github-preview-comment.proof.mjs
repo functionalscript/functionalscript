@@ -15,7 +15,7 @@ const event = /** @type {const} */ ({
 })
 const token = /** @type {const} */ ('test-actions-token')
 const previewUrl = /** @type {const} */ ('https://feature-worker.example.workers.dev/')
-const secondPreviewUrl = 'https://pr-42-fjs.example.workers.dev/'
+const secondPreviewUrl = /** @type {const} */ ('https://pr-42-fjs.example.workers.dev/')
 const commentMarker = /** @type {const} */ ('<!-- functionalscript-website-preview -->')
 
 /** @type {(payload: unknown, run: (eventPath: string) => Promise<void>) => Promise<void>} */
