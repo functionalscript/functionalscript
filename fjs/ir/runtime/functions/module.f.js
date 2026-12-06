@@ -41,7 +41,7 @@ import {
     u, unseal,
 } from '../../module.f.js'
 import { any, heapModules } from '../any/module.f.js'
-import { blockTerm } from '../box/module.f.js'
+import { blockTerm, KIND } from '../box/module.f.js'
 import { header, holdsOf, isIrArrayTerm, isIrContainerTerm, memoryOf, most, past, sizes, slotOf } from '../containers/module.f.js'
 
 /**
@@ -54,14 +54,11 @@ export const IR_FUNCTION = /** @type {const} */ (0x7FFD_0000_0000_0002n)
 /** The type of a function's block, which `alloc` takes: L0's kind 8 in the high nibble. */
 export const functionType = /** @type {const} */ (0x80n)
 
-/** The kind nibble of a reference, in bits 48 to 51. */
-const KIND = 0x000F_0000_0000_0000n
-
 /** The most parameters that a function's `length` counts: 16 bits, so its word reads as a number. */
 export const mostLength = /** @type {const} */ (0xFFFFn)
 
 /** The slots of a function's block before its frame: the text and the word of its code. */
-const before = 2n
+const before = /** @type {const} */ (2n)
 
 /** L0's index. */
 const index = u(31)
