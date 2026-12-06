@@ -847,14 +847,19 @@ export const proof = {
             'code_at of code([f64, f64], f64): the module keeps no code value of that type as its index with code_bits, and code_at makes only such a type')
         // a code that code_at makes is only called or given to an import: kept again with code_bits, it would keep its own type
         /** @type {string} */
-        const placed = 'code_at: a code that code_at makes is only called with call_ref or given to an import that answers no code, so that no code_bits keeps its type'
+        const placed = 'code_at: a code that code_at makes is only called with call_ref or given to an import while no import answers a code, so that no code_bits keeps its type'
         assertEq(why(of(true, [['index', fn([['k', u(31)]], u(31), k => code_bits(code_at(bin, k)))]])), placed)
         assertEq(why(of(true, [['index', fn([], u(31), code_bits(codeOf('sum')))], ['back', fn([['k', u(31)]], bin, k => let_('c', code_at(bin, k), c => c))]])), placed)
         assertEq(why(of(true, [['index', fn([], u(31), code_bits(codeOf('sum')))], ['keep', fn([['c', bin]], u(31), c => code_bits(c))], ['back', fn([['k', u(31)]], u(31), k => call('self', 'keep', [code_at(bin, k)]))]])), placed)
         assertEq(why(of(true, [['index', fn([], u(31), code_bits(codeOf('sum')))], ['back', fn([['k', u(31)]], bin, k => code_at(bin, k))]])), placed)
-        // an import that answers a code may answer the one that it takes, so code_at's code is no argument of it
+        // an import may keep what it takes and answer it later, so code_at's code is no argument of one while an import answers a code
         const echo = /** @type {const} */ (['Echo', { abi: 'test:echo', types: [], constants: [], functions: [['echo', signature([['borrow', bin]], bin)]] }])
         assertEq(why({ ...of(true, [['index', fn([['k', u(31)]], u(31), k => code_bits(call('Echo', 'echo', [code_at(bin, k)])))]]), imports: [echo] }), placed)
+        const store = /** @type {const} */ (['Store', { abi: 'test:store', types: [], constants: [], functions: [['save', signature([['borrow', bin]], bool)], ['load', signature([], bin)]] }])
+        assertEq(why({ ...of(true, [['index', fn([], u(31), code_bits(codeOf('sum')))], ['back', fn([['k', u(31)]], bool, k => call('Store', 'save', [code_at(bin, k)]))]]), imports: [store] }), placed)
+        // while no import answers a code, one may take code_at's code
+        const save = /** @type {const} */ (['Save', { abi: 'test:save', types: [], constants: [], functions: [['save', signature([['borrow', bin]], bool)]] }])
+        assertOk(check({ ...of(true, [['index', fn([], u(31), code_bits(codeOf('sum')))], ['back', fn([['k', u(31)]], bool, k => call('Save', 'save', [code_at(bin, k)]))]]), imports: [save] }))
         assertEq(why(of(false, [['index', fn([], u(31), code_bits(codeOf('sum')))]])), 'index: code_bits: only a module that defines a sealed type keeps a code value as its index')
         assertEq(why(of(false, [['back', fn([['k', u(31)]], bin, k => code_at(bin, k))]])), 'back: code_at: only a module that defines a sealed type keeps a code value as its index')
         // a `defines` with no type defines none, so it is refused too

@@ -1594,39 +1594,44 @@ const coded = ([type, t]) => {
 }
 
 /**
- * Whether a typed term makes a code with `code_at` anywhere but where that
- * code is called with `call_ref` or given to an import that answers no code,
- * the places where `placed` says it may be. Elsewhere it could reach
- * `code_bits`, which would then keep the very type that it makes as the
- * module's own; an import that answers a code may answer the one it took.
+ * Whether a typed term makes a code with `code_at` anywhere but as the callee
+ * of `call_ref` or an argument of an import, the places where `placed` says
+ * it may be, and an import only while `kept` is false: while no import that
+ * the module calls answers a code. Elsewhere it could reach `code_bits`,
+ * which would then keep the very type that it makes as the module's own:
+ * directly, through a function of the module, or through an import, which
+ * may keep what it takes and answer it later.
  *
- * @type {(x: Typed, placed: boolean) => boolean}
+ * @type {(kept: boolean) => (x: Typed, placed: boolean) => boolean}
  */
-const strayCodeAt = ([type, t], placed) => {
-    const made = t[0] === 'op' && t[1] === 'code_at'
-    return made && !placed
-        || (t[0] === 'call_ref' ? strayCodeAt(t[1], true) || t[2].some(x => strayCodeAt(x, false))
-            : t[0] === 'call' && t[1] !== 'self' ? t[3].some(x => strayCodeAt(x, type[0] !== 'code'))
-            : inside(t).some(x => strayCodeAt(x, false)))
+const strayCodeAt = kept => {
+    /** @type {(x: Typed, placed: boolean) => boolean} */
+    const stray = ([, t], placed) =>
+        t[0] === 'op' && t[1] === 'code_at' && !placed
+        || (t[0] === 'call_ref' ? stray(t[1], true) || t[2].some(x => stray(x, false))
+            : t[0] === 'call' && t[1] !== 'self' ? t[3].some(x => stray(x, !kept))
+            : inside(t).some(x => stray(x, false)))
+    return stray
 }
 
 /**
  * Why a module may not make the code types that it makes with `code_at`, or
  * `null` where it may: each is the very type of a code value that the module
  * keeps as its index with `code_bits`, and each code that `code_at` makes is
- * called with `call_ref` or given to an import that answers no code, so
- * that no `code_bits` keeps it. `call_indirect` checks only the WASM signature, which tells no `f64c`
+ * called with `call_ref` or, while no import answers a code, given to an
+ * import, so that no `code_bits` keeps it. `call_indirect` checks only the WASM signature, which tells no `f64c`
  * from an `f64`, no owned parameter from a borrowed one and no sealed type
  * from another of its carrier, so the IR type that an index makes again is
  * the one it was kept as.
  *
- * @type {(terms: readonly Typed[]) => string | null}
+ * @type {(imports: readonly (readonly [string, Interface])[], terms: readonly Typed[]) => string | null}
  */
-const uncoded = terms => {
+const uncoded = (imports, terms) => {
+    const answers = imports.some(([, { functions }]) => functions.some(([, { result }]) => result[0] === 'code'))
     const [kept, made] = terms.map(coded).reduce(([ks, ms], [k, m]) => [[...ks, ...k], [...ms, ...m]], [/** @type {readonly Type[]} */ ([]), /** @type {readonly Type[]} */ ([])])
     const stray = made.find(t => !kept.some(k => equal(k, t)))
     return stray !== undefined ? `code_at of ${show(stray)}: the module keeps no code value of that type as its index with code_bits, and code_at makes only such a type`
-        : terms.some(x => strayCodeAt(x, false)) ? 'code_at: a code that code_at makes is only called with call_ref or given to an import that answers no code, so that no code_bits keeps its type'
+        : terms.some(x => strayCodeAt(answers)(x, false)) ? 'code_at: a code that code_at makes is only called with call_ref or given to an import while no import answers a code, so that no code_bits keeps its type'
         : null
 }
 
@@ -1784,7 +1789,7 @@ const checkStage = (m, owned) => {
     if (values[0] === 'error') { return values }
     const late = unordered(imports, own, values[1], typed[1])
     if (late !== null) { return error(late) }
-    const forged = uncoded([...values[1].map(([, { value }]) => value), ...typed[1].map(([, { body }]) => body)])
+    const forged = uncoded(m.imports, [...values[1].map(([, { value }]) => value), ...typed[1].map(([, { body }]) => body)])
     if (forged !== null) { return error(forged) }
     const fails = failing(imports, own, typed[1])
     // The pass writes the hooks after the effects are inferred, so a hook that may fail would be a failure that no function declares.

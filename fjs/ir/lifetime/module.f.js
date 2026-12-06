@@ -523,7 +523,7 @@ const isValue = t => t[0] === 'get' || t[0] === 'lit' || t[0] === 'constant' || 
  * meanwhile unless it is a value: the terms to use after the drops, the
  * `let`s that hold them, and the number after the new names. A code that
  * `code_at` makes is held as its index and made again in place, so that it
- * stays where the checker lets it be: called, or given to an import.
+ * stays where the checker lets it be: called, or given to an import that the checker allows.
  *
  * @type {(env: _Env, terms: readonly Term[], n: number) => readonly [readonly Term[], (rest: Term) => Term, number]}
  */
