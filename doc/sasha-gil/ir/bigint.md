@@ -44,7 +44,7 @@ that the rows move out of Any's module as a later cleanup (choice 6).
 
 | Option | For | Against |
 | --- | --- | --- |
-| A. Sign and magnitude: bit 63 the sign, bits 1 to 51 the magnitude, bit 0 set, in the README's `s…vvv1` | negation flips bit 63; the sign and the magnitude are what NaNVM's `make_bigint` takes | adding two of opposite signs compares magnitudes first |
+| A. Sign and magnitude: bit 63 the sign, bits 1 to 51 the magnitude, bit 0 set, in the README's `s…vvv1` | negation flips bit 63 of a nonzero one, and leaves zero as it is, so zero stays positive; the sign and the magnitude are what NaNVM's `make_bigint` takes | adding two of opposite signs compares magnitudes first |
 | B. One signed field, `i(52)`, of bit 63 and bits 1 to 51: [nan-box-in-ir.md](./nan-box-in-ir.md)'s draft reading of the same pattern | addition is one `add` and a range check; the range reaches `-2^51` | a crossing converts to sign and magnitude |
 
 The README reserves the pattern and says no more. Under A the range is
@@ -77,7 +77,7 @@ draft's reading.
 
 | Option | For | Against |
 | --- | --- | --- |
-| A. NaNVM's: a row's result of more than `2^14` 64-bit words fails as NaNVM's rows do; an operand that the host hands in is taken at any size, as NaNVM's `make_bigint` takes it, so a row that does not grow its operand, `===` or `-x`, still answers | one behaviour on both runtimes; the proofs that test the limit keep passing | the limit is NaNVM's choice, not JavaScript's |
+| A. NaNVM's, on the rows that NaNVM bounds: a result of `+`, `-`, `*` or `<<` of more than `2^14` 64-bit words throws NaNVM's `RangeError`; an operand that the host hands in is taken at any size, as NaNVM's `make_bigint` takes it, and a row that NaNVM does not bound, `===`, `<` or `-x`, answers at any size | one behaviour on both runtimes; the proofs that test the limit keep passing | the limit is NaNVM's choice, not JavaScript's |
 | B. The heap's limit only | no artificial limit | a row that NaNVM refuses would succeed in the IR, so the two hosts differ |
 
 ## 6. Where the rows live
@@ -112,8 +112,10 @@ draft's reading.
    the IR (0 or 1 word for a short one, the limb count halved and rounded
    up for a long one), and the crossing as a copy of limbs.
 4. **Divide, remainder, shift and `and`.**
-5. **Conversions**: `bigintToString` and `stringToBigInt`, sharing digit
-   loops with the number rows (#4317) where they land second.
+5. **Conversions**: `bigintToNumber` of a long bigint (a short one's is
+   PR 2's), rounded to the nearest number as JavaScript rounds it, and
+   `bigintToString` and `stringToBigInt`, sharing digit loops with the
+   number rows (#4317) where they land second.
 
 The import-budget proof runs at each PR.
 
