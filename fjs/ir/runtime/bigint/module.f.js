@@ -730,7 +730,8 @@ export const functions = block => [
     // L1's bigint of a decimal integer's text, an optional `-` and one digit or more, as NaNVM's row takes it: of 15
     // digits at most, short, read into one word, and of more, read nine digits at a time into limbs, each chunk a
     // multiply and add over the limbs so far. Other text, and text whose limbs may pass NaNVM's limit, is NaNVM's
-    // row's, which traps or throws as it does, or answers where leading zeros make the value fit.
+    // row's, which traps or throws as it does, or answers where leading zeros make the value fit; such text crosses
+    // first, as NaNVM reads no string of the IR heap.
     ['stringToBigInt', fn([['s', string]], bigint, s => let_('pl', call('String', 'length', [s]), len =>
         let_('pneg', if_(lt(n(0n), len), eq(call('String', 'unit', [s, n(0n)]), n(0x2Dn)), false_), minus =>
             let_('pst', if_(minus, n(1n), n(0n)), st =>
@@ -766,8 +767,8 @@ export const functions = block => [
                                                                     misuse('not a value'))))))),
                                                 misuse('not a value')), misuse('not a value')), misuse('not a value')), misuse('not a value'))),
                                             t)), t => call('self', 'big_finish', [r, st, t])))),
-                                call('Native', 'stringToBigInt', [s])))),
-                        call('Native', 'stringToBigInt', [s])))))))],
+                                let_('crossedLong', call('self', 'nanvm_key', [s]), x => call('Native', 'stringToBigInt', [x]))))),
+                        let_('crossedText', call('self', 'nanvm_key', [s]), x => call('Native', 'stringToBigInt', [x]))))))))],
     // L1's `String(b)` of a bigint: of a bigint of the IR, a string of the IR, and of a NaNVM one, NaNVM's.
     ['bigintToString', fn([['b', bigint]], string, b => let_('sb', unseal(b), bits => if_(isShortBigintTerm(bits), call('self', 'short_string', [bits]),
         if_(isIrBigintTerm(bits), call('self', 'long_string', [bits]), call('Native', 'bigintToString', [b])))))],
