@@ -55,7 +55,7 @@
 import { l0, string, words } from '../../l0/module.f.js'
 import { native } from '../../native/module.f.js'
 import {
-    abs, add, and, bool, call, div, eq, f64, false_, float, fn, if_, int, let_, lit, loop, lt, le, make, misuse, mul, n, neg, next, only, or, own, rem, seal, shl, shr, sub, true_, trunc_sat, u, unseal, xor,
+    abs, add, and, bool, call, div, eq, f64, false_, float, fn, from_bits, if_, int, let_, lit, loop, lt, le, make, misuse, mul, n, ne, neg, next, only, or, own, rem, seal, shl, shr, sub, true_, trunc_sat, u, unseal, xor,
 } from '../../module.f.js'
 import { any } from '../any/module.f.js'
 import { IR_STRING, KIND, REF_TAG, SHORT_BIGINT, SHORT_MOST, blockTerm, isShortBigintTerm } from '../box/module.f.js'
@@ -609,7 +609,36 @@ export const functions = block => [
             call('Native', 'bigintLess', [na, nb]))))],
     ['bigintToNumber', fn([['b', bigint]], f64, b => let_('tb', unseal(b), bits => if_(isShortBigintTerm(bits),
         let_('tm', float(magnitudeOf(bits)), m => if_(eq(signOf(bits), n(0n)), m, neg(m))),
-        let_('tn', call('self', 'nanvm_arg', [b]), x => call('Native', 'bigintToNumber', [x])))))],
+        if_(isIrBigTerm(bits), call('self', 'big_number', [bits]),
+            let_('tn', call('self', 'nanvm_arg', [b]), x => call('Native', 'bigintToNumber', [x]))))))],
+    // The nearest number to a long bigint of the IR, ties to even, as JavaScript's `Number(b)`: its top 64 bits, shifted
+    // until the top one is set, rounded to 53 at the bit below them, with every lower bit as a sticky bit, and of
+    // more than 1024 bits, or of 1024 that round up, an infinity.
+    ['big_number', fn([['b', u(64)]], f64, b => let_('ep', call('self', 'big_at', [b]), p => let_('ec', call('self', 'big_count', [b, p]), c =>
+        if_(lt(c, n(2n)), misuse('not a value'),
+            let_('el2', call('self', 'big_limb', [b, p, sub(c, n(1n))]), l2 => let_('el1', call('self', 'big_limb', [b, p, sub(c, n(2n))]), l1 =>
+                let_('el0', if_(lt(c, n(3n)), n(0n), call('self', 'big_limb', [b, p, sub(c, n(3n))])), l0 =>
+                    let_('esh', loop('ez', [['ek', int(0n, 31n), n(0n)]], k => if_(lt(k, n(31n)),
+                        if_(eq(and(shl(l2, k), n(0x8000_0000n)), n(0n)), next('ez', [['ek', add(k, n(1n))]]), k), k)), sh =>
+                        let_('ers', sub(n(32n), sh), rs =>
+                            let_('ehi', and(or(shl(l2, sh), shr(l1, rs)), n(LIMB)), h =>
+                                let_('elo', and(or(shl(l1, sh), shr(l0, rs)), n(LIMB)), lo =>
+                                    let_('em', or(shl(h, n(32n)), lo), m =>
+                                        // the bits below the 64: those of `l0` that the shift leaves, and every lower limb
+                                        let_('elost', if_(ne(and(shl(l0, sh), n(LIMB)), n(0n)), true_,
+                                            if_(lt(c, n(4n)), false_, loop('esticky', [['ei', u(32), sub(c, n(3n))]], i => if_(lt(n(0n), i),
+                                                let_('ej', sub(i, n(1n)), j => if_(eq(call('self', 'big_limb', [b, p, j]), n(0n)), next('esticky', [['ei', j]]), true_)),
+                                                false_)))), lost =>
+                                            let_('emant', shr(m, n(11n)), q =>
+                                                let_('eup', if_(eq(and(shr(m, n(10n)), n(1n)), n(0n)), false_,
+                                                    if_(ne(and(m, n(0x3FFn)), n(0n)), true_, if_(lost, true_, eq(and(q, n(1n)), n(1n))))), up =>
+                                                    let_('eq2', add(q, if_(up, n(1n), n(0n))), q2 =>
+                                                        // a carry past 53 bits is one more bit: the mantissa's bits are then 0
+                                                        let_('ee', sub(sub(mul(c, n(32n)), sh), if_(eq(shr(q2, n(53n)), n(0n)), n(1n), n(0n))), e =>
+                                                            let_('es', shl(call('self', 'big_sign', [b, p]), n(63n)), sg =>
+                                                                if_(le(e, n(1023n)),
+                                                                    from_bits(or(sg, or(shl(add(e, n(1023n)), n(52n)), and(q2, n(0xF_FFFF_FFFF_FFFFn))))),
+                                                                    from_bits(or(sg, n(0x7FF0_0000_0000_0000n))))))))))))))))))))))],
     // L0's `length` of a bigint, in 64-bit words, of either heap: a short one's is 0 or 1, a long one's its limb count
     // halved and rounded up, and a NaNVM one's NaNVM's.
     ['bigint_length', fn([['b', bigint]], u(31), b => let_('gb', unseal(b), bits => if_(isShortBigintTerm(bits),

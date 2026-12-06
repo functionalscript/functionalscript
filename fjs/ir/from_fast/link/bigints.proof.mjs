@@ -71,6 +71,10 @@ const text = [
     '/** @type {(u: any, a: any, b: any, c: any, d: any) => any} */',
     'export const mk = (u, a, b, c, d) => ((a * u + b) * u + c) * u + d',
     '/** @type {(u: any, a: any, b: any, c: any, d: any, e: any, f: any, g: any, h: any, s: any) => any} */',
+    '/** A power of `u` of the IR: `1n` is a literal, which is NaNVM\'s. @type {(u: any, k: any) => any} */',
+    'export const lift = (u, k) => k === 0 ? u / u : u * lift(u, k - 1)',
+    '/** @type {(u: any, a: any, b: any, c: any, d: any, k: any) => any} */',
+    'export const nums = (u, a, b, c, d, k) => { const x = mk(u, a, b, c, d) * lift(u, k); return [Number(x), Number(-x)] }',
     'export const ops = (u, a, b, c, d, e, f, g, h, s) => { const x = mk(u, a, b, c, d); const y = mk(u, e, f, g, h); return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y] }',
 ].join('\n')
 
@@ -250,6 +254,24 @@ export const proof = /** @type {const} */ ({
         ]
         for (const xs of cases) {
             assertEq(JSON.stringify(run('ops', 2n ** 32n, ...xs), (_, v) => typeof v === 'bigint' ? `${v}n` : v), JSON.stringify(ops(xs), (_, v) => typeof v === 'bigint' ? `${v}n` : v))
+        }
+        // the nearest number to a long bigint: a tie to even each way, one that a lower bit or limb breaks, a carry into
+        // one more bit, the largest number and the rounding past it, a number past it, and pseudo-random limbs
+        /** @type {(xs: readonly bigint[], k: number) => readonly number[]} */
+        const nums = ([a, b, c, d], k) => { const x = mk(a, b, c, d) * 2n ** (32n * BigInt(k)); return [Number(x), Number(-x)] }
+        /** The limbs of `x`, highest first. @type {(x: bigint) => readonly bigint[]} */
+        const limbsOf = x => [x >> 96n, (x >> 64n) & 0xFFFF_FFFFn, (x >> 32n) & 0xFFFF_FFFFn, x & 0xFFFF_FFFFn]
+        const numCases = /** @type {readonly (readonly [bigint, number])[]} */ ([
+            [2n ** 51n, 0], [2n ** 53n + 1n, 0], [2n ** 53n + 3n, 0], [(2n ** 53n + 1n) * 2n ** 32n + 1n, 0], [(2n ** 53n + 1n) * 2n ** 32n, 0],
+            [2n ** 54n - 1n, 0], [2n ** 64n - 1n, 0], [2n ** 64n + 2n ** 11n, 0], [2n ** 64n + 2n ** 11n + 1n, 0], [2n ** 96n + 1n, 1],
+            [(2n ** 53n - 1n) * 2n ** 11n, 30], [(2n ** 53n - 1n) * 2n ** 11n + 2n ** 10n - 1n, 30], [(2n ** 53n - 1n) * 2n ** 11n + 2n ** 10n, 30],
+            [(2n ** 54n - 1n) * 2n ** 10n, 30], [(2n ** 53n - 1n) * 2n ** 12n, 30], [1n, 32], [3n, 3],
+            [2n ** 63n + 2n ** 10n + 1n, 0], [(2n ** 53n + 1n) * 2n ** 74n + 1n, 0], [(2n ** 53n + 1n) * 2n ** 74n, 0],
+            ...Array.from({ length: 40 }, (_, k) => /** @type {const} */ ([mk(limb() | 1n, limb(), limb(), limb()), k % 5])),
+        ])
+        for (const [x, k] of numCases) {
+            const xs = limbsOf(x)
+            assertEq(String(run('nums', 2n ** 32n, ...xs, k)), String(nums(xs, k)))
         }
         assertEq(JSON.stringify(h.live()), '[]')
     },
