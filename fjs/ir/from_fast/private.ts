@@ -63,6 +63,8 @@ export type _Context = {
     readonly imports: Scope['imports']
     readonly constants: readonly (readonly [name: string, Type])[]
     readonly closureOf: (f: FastFunction) => _Closure | null
+    /** Whether a function value is the IR heap's, so that its frame and a call's arguments are the IR heap's arrays. */
+    readonly irFunctions?: boolean
 }
 
 /**
@@ -122,6 +124,8 @@ export type _Scope = {
     readonly building: readonly string[]
     readonly module: (v: Value) => Result<_Meaning, string>
     readonly closureOf: (f: FastFunction) => _Closure | null
+    /** Whether a function value is the IR heap's, as {@link _Context}'s says. */
+    readonly irFunctions: boolean
 }
 
 /** The cast that a value does before anything else. */

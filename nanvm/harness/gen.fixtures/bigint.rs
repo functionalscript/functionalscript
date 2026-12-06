@@ -2,7 +2,7 @@
 
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::{
-    Any, BigInt, IVm, StaticBigInt, StaticString, String, ToAny, ToArray, ToObject,
+    Any, Object, StaticAny, StaticArray, StaticBigInt, StaticObject, StaticString, ToAny,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -16,8 +16,8 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>() -> Result<Any<A>, Any<A>> {
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
+pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x7fffffffffffffff]);
     static LITERAL_2: StaticBigInt = bigint(Sign::Negative, &[0x8000000000000000]);
@@ -25,5 +25,5 @@ pub fn module<A: IVm>() -> Result<Any<A>, Any<A>> {
     static LITERAL_4: StaticBigInt = bigint(Sign::Negative, &[0x8000000000000001]);
     static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0xffffffffffffffff, 0x000000000000000f]);
     static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[0xc373e0ee4e3f0ad2, 0x000000018ee90ff6]);
-    Ok([(String::from_static(&LITERAL_0), [BigInt::from_static(&LITERAL_1).to_any(), BigInt::from_static(&LITERAL_2).to_any(), BigInt::from_static(&LITERAL_3).to_any(), BigInt::from_static(&LITERAL_4).to_any(), BigInt::from_static(&LITERAL_5).to_any(), BigInt::from_static(&LITERAL_6).to_any()].to_array().to_any())].to_object().to_any())
+    Ok({ static VALUE: StaticObject<A> = { static ITEM_0: StaticArray<A> = StaticArray(&[StaticAny::BigInt(&LITERAL_1), StaticAny::BigInt(&LITERAL_2), StaticAny::BigInt(&LITERAL_3), StaticAny::BigInt(&LITERAL_4), StaticAny::BigInt(&LITERAL_5), StaticAny::BigInt(&LITERAL_6)]); StaticObject(&[(&LITERAL_0, StaticAny::Array(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
 }

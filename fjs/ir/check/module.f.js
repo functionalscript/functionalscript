@@ -47,6 +47,18 @@
  * - **A tag is its interface's too.** A `match` of a sealed type asks the
  *   function that the type names as its `kind`, so a type that names none,
  *   as Containers' builder, has no `match`.
+ * - **A slot function keeps an owner in memory.** A function that a module
+ *   which defines a counted type marks `slot` has one more form than the
+ *   lifetime pass's: `store` writes `Memory.store64(a, release(v))`, which
+ *   takes `v` over; `load` answers `seal(t, self.dup(Memory.load64(a)))`;
+ *   `drop` writes `self.drop(Memory.load64(a))`. A slot may be a root of
+ *   the Heap's table as well: `store` writes `Heap.park(release(v))`,
+ *   `load` reads `Heap.parked(h)` and `drop` takes `Heap.unroot(h)`, as
+ *   an array keeps its NaNVM copy (containers.md, choice 9), each function
+ *   known by its `root` mark, which a linked Heap's keep. Bits carry no ownership,
+ *   so the module keeps each slot's owner once, and these forms stand in
+ *   no other function, nor in one inline always, which would copy them out
+ *   (containers.md, choice 5).
  * - **A function of an interface may give back a parameter that it owns**,
  *   whose type is the function's result: Containers' `push` gives back its
  *   builder, which its import takes once and does not answer.
@@ -342,6 +354,44 @@ const opType = (name, args) => {
         : error(`${name} of ${texts}: an operator takes integers or floats`)
 }
 
+/** The index of a code value in the module's table: an `i32` that is never negative. */
+const codeIndex = u(31)
+
+/** Why a module may not turn code values and table indices into each other, or `null` where it defines a sealed type. @type {(env: _Env, name: string) => string | null} */
+const uncodable = (env, name) => {
+    const i = env.own === null ? null : at(env.own)(env.imports)
+    return i !== null && i.types.length !== 0 ? null : `${name}: only a module that defines a sealed type keeps a code value as its index`
+}
+
+/**
+ * `code_bits`' type: the index of one code value in the module's table,
+ * in a module that defines a sealed type.
+ *
+ * @type {(env: _Env, args: readonly Type[]) => Result<Type, string>}
+ */
+const codeBitsType = (env, args) => {
+    if (args.length !== 1) { return error(`code_bits takes one operand, not ${args.length}`) }
+    const [a] = args
+    const why = uncodable(env, 'code_bits')
+    return why !== null ? error(why) : a[0] !== 'code' ? error(`code_bits of ${show(a)}: code_bits takes a code value`) : ok(codeIndex)
+}
+
+/**
+ * `code_at`'s type: the code type that it makes, which a module may write,
+ * of one index within the table's, in a module that defines a sealed type.
+ *
+ * @type {(env: _Env, target: Code | undefined, args: readonly Type[]) => Result<Type, string>}
+ */
+const codeAtType = (env, target, args) => {
+    if (target === undefined) { return error('code_at makes a code type') }
+    if (args.length !== 1) { return error(`code_at takes one operand, not ${args.length}`) }
+    const [a] = args
+    const why = uncodable(env, 'code_at') ?? unsupported(env, target)
+    return why !== null ? error(why)
+        : a[0] !== 'int' || a[1] < 0n || a[2] > codeIndex[2] ? error(`code_at of ${show(a)}: code_at takes an index of the table, ${show(codeIndex)}`)
+        : ok(target)
+}
+
 /** Why a module may not see the carrier of `t`, or `null` where it defines `t`. @type {(env: _Env, name: string, t: Sealed) => string | null} */
 const unsealable = (env, name, t) => env.own === t[1] ? null : `${name} of ${show(t)}: only the module that defines ${t[1]} sees its carrier`
 
@@ -556,6 +606,92 @@ const newOwner = (env, x) => {
 }
 
 /**
+ * Why the `root` mark of a function of signature `s` is no mark that the
+ * slot forms may trust, or `null`: a mark is `park`, `parked` or `unroot`,
+ * on a function of one borrowed word that does not fail, since a store
+ * that parks gives its value up whether or not the call answers.
+ *
+ * @type {(s: Signature) => string | null}
+ */
+const misrooted = ({ params, result, fails, root }) =>
+    root === undefined ? null
+    : !['park', 'parked', 'unroot'].includes(root) ? `its root mark ${root} is none of park, parked and unroot`
+    : params.length !== 1 || isOwn(params[0]) || fails === true || isNever(result) ? `it is a root of the Heap's table, ${root}, so it takes one borrowed word and does not fail`
+    : null
+
+/**
+ * The mark of the function that `module.name` names, of the Heap's root
+ * table ([types.ts, `Root`](../types.ts)), or `undefined`: an import's, or
+ * the module's own where a Heap is linked into it.
+ *
+ * @type {(env: _Env, module: string, name: string) => Signature['root']}
+ */
+const rootOf = (env, module, name) => {
+    const f = callee(env, module, name)
+    return f[0] === 'ok' ? f[1].root : undefined
+}
+
+/**
+ * Whether the module's `Memory` is the target's, whose functions the
+ * emitter writes as instructions: one that says `instructions`, which
+ * the checker holds to L0's. A host's interface of that name is a call
+ * whose bits no slot holds.
+ *
+ * @type {(env: _Env) => boolean}
+ */
+const targetMemory = env => at('Memory')(env.imports)?.instructions === true
+
+/**
+ * Whether `t` reads the bits of an owner that a slot function of the form
+ * `form` reads: a word of memory, `Memory.load64(a)` of the target's
+ * Memory, or a root of the Heap's table, which a `load` reads in place, as `Heap.parked(h)`, and a
+ * `drop` takes back, as `Heap.unroot(h)`, each known by its mark.
+ *
+ * @type {(env: _Env, t: Term, form: 'load' | 'drop') => boolean}
+ */
+const isSlotRead = (env, t, form) => t[0] === 'call' && t[3].length === 1
+    && (t[1] === 'Memory' && t[2] === 'load64' && targetMemory(env) || rootOf(env, t[1], t[2]) === (form === 'load' ? 'parked' : 'unroot'))
+
+/**
+ * A store of a slot function that stores, typed: `Memory.store64(a,
+ * release(v))`, or `Heap.park(release(v))`, which keeps the owner in a
+ * root of the Heap's table and answers its handle. The store takes over
+ * `v`, a value of a counted type that the module defines, whose owner the
+ * slot holds from then on. `null` where the store is of any other form,
+ * which the call's own rules check.
+ *
+ * @type {(checkTerm: _CheckTerm, env: _Env, module: string, name: string, xs: readonly Term[]) => Result<Typed, string> | null}
+ */
+const storeSlot = (checkTerm, env, module, name, xs) => {
+    const park = module !== 'Memory'
+    if (xs.length !== (park ? 1 : 2)) { return null }
+    const x = xs[Number(xs.length - 1)]
+    if (x[0] !== 'op' || x[1] !== 'release' || x[2].length !== 1) { return null }
+    /** @type {(message: string) => Result<Typed, string>} */
+    const no = message => error(`${assertNotNullish(entry(env, 'name'))}: ${message}`)
+    // the function that the module imports, which the store is a call of
+    const f = callee(env, module, name)
+    if (f[0] === 'error') { return no(f[1]) }
+    if (!park && !targetMemory(env)) { return no('Memory says no instructions, so its store64 is a call of the host, which keeps no owner in a slot') }
+    // a word of memory's address; a root has none
+    const address = park ? null : value(checkTerm, env, xs[0])
+    if (address !== null && address[0] === 'error') { return address }
+    const v = value(checkTerm, env, x[2][0])
+    if (v[0] === 'error') { return v }
+    const [of] = v[1]
+    if (of[0] !== 'sealed' || of[1] !== env.own || dupHook(env, of) === null) { return no(`release of ${show(of)}: a slot stores a value of a counted type that the module defines`) }
+    const bits = carrierBits(env, of)
+    // the word that the store writes is the carrier's bits, of its width, with no widening, and a store64's address is
+    // its first parameter's; the arity is the call's already, as a root mark takes one word and L0's store64 two
+    const { params, result } = f[1]
+    const wrong = no(`${module}.${name} takes ${params.map(([, t]) => show(t)).join(', ')}, and a slot's store writes ${show(bits)}${address === null ? '' : ` at ${show(address[1][0])}`}`)
+    const word = params[Number(xs.length - 1)][1]
+    if (address !== null && !sub(env, address[1][0], params[0][1]) || !sub(env, word, bits) || !sub(env, bits, word)) { return wrong }
+    const stored = /** @type {Typed} */ ([bits, ['op', 'release', [v[1]]]])
+    return ok([result, ['call', module, name, address === null ? [stored] : [address[1], stored]]])
+}
+
+/**
  * `self.drop(release(x))`, the drop of an owned `x` that the lifetime pass
  * writes for a counted type that the module defines, typed, or why the
  * module may not write the call: only the owned stage has it, and only in
@@ -594,8 +730,18 @@ const callTerm = (checkTerm, env, module, name, xs, made) => {
     const functionName = assertNotNullish(entry(env, 'name'))
     /** @type {(message: string) => Result<Typed, string>} */
     const no = message => error(`${functionName}: ${message}`)
+    // A slot function's own forms: a store of a value that it gives up, and a drop of the owner that a slot holds.
+    const stored = env.slot === 'store' && (module === 'Memory' && name === 'store64' || rootOf(env, module, name) === 'park') ? storeSlot(checkTerm, env, module, name, xs) : null
+    if (stored !== null) { return stored }
     // Only the lifetime pass calls the dup and the drop of a counted type that the module defines.
     const hook = module === 'self' ? hooked(env).find(([, { dup, drop }]) => dup === name || drop === name) : undefined
+    if (hook !== undefined && env.slot === 'drop' && hook[1].drop === name && xs.length === 1 && isSlotRead(env, xs[0], 'drop')) {
+        const v = value(checkTerm, env, xs[0])
+        if (v[0] === 'error') { return v }
+        // the word that the slot holds is the carrier's bits, of its width
+        const bits = carrierBits(env, ['sealed', assertNotNullish(env.own), hook[0], null])
+        return sub(env, v[1][0], bits) ? ok([unit, ['call', 'self', name, [v[1]]]]) : no(`self.${name}: a slot holds ${show(v[1][0])}, not the carrier's ${show(bits)}`)
+    }
     if (hook !== undefined) {
         const [type, { drop }] = hook
         return drop === name ? releaseDrop(checkTerm, env, type, name, xs)
@@ -675,6 +821,14 @@ const sealCounted = (checkTerm, env, target, dup, xs) => {
     }
     // the pass's copy
     const inner = x[0] === 'call' && x[1] === 'self' && x[2] === dup && x[3].length === 1 ? x[3][0] : undefined
+    // a slot function's load: a new owner of the value that a slot holds
+    if (inner !== undefined && env.slot === 'load' && isSlotRead(env, inner, 'load')) {
+        const v = value(checkTerm, env, inner)
+        if (v[0] === 'error') { return v }
+        // the word that the slot holds is the carrier's bits, of its width
+        if (!sub(env, v[1][0], bits)) { return no(`seal of ${show(target)}: a slot holds ${show(v[1][0])}, not the carrier's ${show(bits)}`) }
+        return sealOf([bits, ['call', 'self', dup, [v[1]]]])
+    }
     if (inner !== undefined) {
         if (!env.owned) { return no(`seal of ${show(target)}: only the lifetime pass copies a counted ${show(target)}, as seal(t, self.${dup}(unseal(e)))`) }
         if (inner[0] !== 'op' || inner[1] !== 'unseal' || inner[2].length !== 1) {
@@ -793,7 +947,9 @@ const term = (env, t) => {
             const types = args[1].map(([x]) => x)
             const type = name === 'trunc_sat' ? truncType(env, target?.[0] === 'int' ? target : undefined, types)
                 : name === 'seal' ? sealType(env, target?.[0] === 'sealed' ? target : undefined, types)
+                : name === 'code_at' ? codeAtType(env, target?.[0] === 'code' ? target : undefined, types)
                 : target !== undefined ? error(`${name} takes no range`)
+                : name === 'code_bits' ? codeBitsType(env, types)
                 : name === 'unseal' ? unsealType(env, types)
                 : opType(name, types)
             return type[0] === 'error' ? no(type[1]) : ok([type[1], ['op', name, args[1]]])
@@ -1013,7 +1169,7 @@ const unkept = (env, t) => isNever(t) ? 'a constant of never holds no value' : u
 const checkInterface = imports => ([name, iface]) => {
     const { instructions, types, constants = [], functions } = iface
     /** @type {_Env} */
-    const env = { name, locals: empty, labels: empty, functions: empty, imports, constants: empty, own: null, owned: false, body: false }
+    const env = { name, locals: empty, labels: empty, functions: empty, imports, constants: empty, own: null, owned: false, body: false, slot: null }
     const type = twiceIn(types.map(([k]) => k))
     const constant = twiceIn(constants.map(([k]) => k))
     const named = twiceIn(functions.map(([k]) => k))
@@ -1031,6 +1187,8 @@ const checkInterface = imports => ([name, iface]) => {
     const untagged = types.find(([type, { variants, kind }]) => kind !== undefined && !takes(kind, type, false, int(0n, BigInt(variants.length - 1))))
     const half = types.find(([, { dup, drop }]) => (dup === undefined) !== (drop === undefined))
     const mismatched = types.find(([, { carrier, literal }]) => literal?.encoding !== undefined && carrier !== literal.encoding.carrier)
+    // The emitter combines the tag with an eight-aligned memory32 address.
+    const overlapping = types.find(([, { literal }]) => ((literal?.encoding?.staticTag ?? 0n) & 0xFFFF_FFF8n) !== 0n)
     const unmaking = types.find(([, { variants, literal }]) => literal !== undefined && !variants.includes(literal.variant))
     const uncounted = types.find(([, { dup, copy }]) => dup === undefined && copy !== undefined)
     const miscopied = types.find(([, { variants, copy = [] }]) => copy.some((v, k) => !variants.includes(v) || copy.indexOf(v) !== k))
@@ -1047,6 +1205,7 @@ const checkInterface = imports => ([name, iface]) => {
     })
     // A function that counts new answers one word of bits, which a seal takes, and does not fail, since the seal's value would be lost.
     const wordless = functions.find(([, { result, fails, counts }]) => counts === 'new' && !(newWord(result) && fails !== true))
+    const rooted = functions.map(([k, f]) => { const why = misrooted(f); return why === null ? null : `${k}: ${why}` }).find(x => x !== null)
     const target = instructions === true ? unbound(name, iface) : null
     return typeof target === 'string' ? target
         : type !== undefined ? `${name}: two types are named ${type}`
@@ -1058,6 +1217,7 @@ const checkInterface = imports => ([name, iface]) => {
         : untagged !== undefined ? `${name}: ${untagged[1].kind} does not answer the tag of ${untagged[0]}, one for each of its variants`
         : half !== undefined ? `${name}: ${half[0]} names ${half[1].dup === undefined ? 'a drop and no dup' : 'a dup and no drop'}, and a counted type names both`
         : mismatched !== undefined ? `${name}: ${mismatched[0]}'s literal encoding requires an i64 carrier`
+        : overlapping !== undefined ? `${name}: ${overlapping[0]}'s static literal tag overlaps the data address`
         : unmaking !== undefined ? `${name}: ${unmaking[0]}'s literals hold ${unmaking[1].literal?.variant}, which is none of its variants`
         : uncounted !== undefined ? `${name}: ${uncounted[0]} names copy variants, and only a counted type has them`
         : miscopied !== undefined ? `${name}: ${miscopied[0]}'s copy variants are its variants, each once`
@@ -1066,6 +1226,7 @@ const checkInterface = imports => ([name, iface]) => {
         : silent !== undefined ? `${name}: ${silent[0]} answers never, so it fails, and it does not say that it may`
         : miscounting !== undefined ? `${name}: ${miscounting[0]} counts on bits, so it is dup as (b: u(64)) -> u(64) or drop as (b: u(64)) -> unit, over u(64) or u(32), and does not fail`
         : wordless !== undefined ? `${name}: ${wordless[0]} counts new, so it answers one word of bits, u(64), u(48) or u(32), and does not fail`
+        : typeof rooted === 'string' ? `${name}: ${rooted}`
         : null
 }
 
@@ -1201,9 +1362,11 @@ const unscoped = (env, imports, functions, locals, results, loaded = imports) =>
 }
 
 /** A function whose signature the checker took: a body of its result's type, with its inline hint, which the passes after the checker read. @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, FunctionOf<Term>]) => Result<readonly [string, FunctionOf<Typed>], string>} */
-const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts }]) => {
+const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts, slot, root }]) => {
+    const rootWhy = misrooted({ params, result, ...(root === undefined ? {} : { root }) })
+    if (rootWhy !== null) { return error(`${name}: ${rootWhy}`) }
     /** @type {_Env} */
-    const env = { name, locals: localsOf(params), labels: label_('return', ['block', result])(empty), functions, imports, constants, own, owned, body: true }
+    const env = { name, locals: localsOf(params), labels: label_('return', ['block', result])(empty), functions, imports, constants, own, owned, body: true, slot: slot ?? null }
     const b = term(env, body)
     if (b[0] === 'error') { return b }
     // `counts` stays with the typed function: a linked Heap.alloc that counts
@@ -1214,6 +1377,8 @@ const checkFn = (functions, imports, constants, own, owned) => ([name, { params,
         body: b[1],
         ...(inline === undefined ? {} : { inline }),
         ...(counts === undefined ? {} : { counts }),
+        ...(slot === undefined ? {} : { slot }),
+        ...(root === undefined ? {} : { root }),
     }])
         : error(`${name}: the body is ${show(b[1][0])}, not ${show(result)}`)
 }
@@ -1227,7 +1392,7 @@ const checkFn = (functions, imports, constants, own, owned) => ([name, { params,
  */
 const checkConstant = (functions, imports, constants, own, owned) => ([name, { type, value: e }]) => {
     /** @type {_Env} */
-    const env = { name, locals: empty, labels: empty, functions, imports, constants, own, owned, body: false }
+    const env = { name, locals: empty, labels: empty, functions, imports, constants, own, owned, body: false, slot: null }
     const v = value(term, env, e)
     if (v[0] === 'error') { return v }
     return sub(env, v[1][0], type) ? ok([name, { type, value: v[1] }])
@@ -1279,6 +1444,9 @@ const uses = (imports, own) => ([, t]) => {
 const unresolvedCallRef = ([, t]) =>
     (t[0] === 'call_ref' && t[1][1][0] !== 'code') || inside(t).some(unresolvedCallRef)
 
+/** The functions of the module's own whose code value a typed term takes, `code(f)`. @type {(x: Typed) => readonly string[]} */
+const codesTaken = ([, t]) => t[0] === 'code' ? [t[1]] : inside(t).flatMap(codesTaken)
+
 /**
  * The module's constants that each function reads, itself or through the
  * functions that it calls: what its body reads, then what those read, again
@@ -1300,18 +1468,25 @@ const readings = direct => {
 /**
  * Why `init` may not evaluate the constants in their order, or `null` where
  * it may: the term of each reads only the constants before it, itself or
- * through the functions that it calls.
+ * through the functions that it calls. `foreign` says whether an import
+ * gives the module a code.
  *
- * @type {(imports: OrderedMap<Interface>, own: string | null, constants: readonly (readonly [string, ConstantOf<Typed>])[], functions: readonly (readonly [string, FunctionOf<Typed>])[]) => string | null}
+ * @type {(imports: OrderedMap<Interface>, own: string | null, foreign: boolean, constants: readonly (readonly [string, ConstantOf<Typed>])[], functions: readonly (readonly [string, FunctionOf<Typed>])[]) => string | null}
  */
-const unordered = (imports, own, constants, functions) => {
-    const all = functions.map(([f]) => f)
-    // An unresolved code value may run any function: in an initializer and in
-    // any function body, take every function as a callee so readings grow.
+const unordered = (imports, own, foreign, constants, functions) => {
+    // An unresolved code value may run any function whose code the module
+    // takes, `code(f)`, since only such a code reaches the table's index of
+    // `code_bits` and back through `code_at`: in an initializer and in any
+    // function body, take each of them as a callee, beside the ones that it
+    // calls itself, so readings grow. An import that answers a code, or
+    // whose constant is a code, may give one that the module never takes, so
+    // then it may run any of the module's functions.
+    const all = foreign ? functions.map(([f]) => f) : [...constants.map(([, { value }]) => value), ...functions.map(([, { body }]) => body)]
+        .reduce((/** @type {readonly string[]} */ r, x) => union(r, codesTaken(x)), [])
     /** @type {(x: Typed) => readonly [readonly string[], readonly string[]]} */
     const deps = x => {
         const [cs, fs] = uses(imports, own)(x)
-        return [cs, unresolvedCallRef(x) ? all : fs]
+        return [cs, unresolvedCallRef(x) ? union(fs, all) : fs]
     }
     const reading = readings(functions.map(([f, { body }]) => /** @type {const} */ ([f, deps(body)])))
     const names = constants.map(([k]) => k)
@@ -1416,6 +1591,71 @@ const misplaced = imports => {
     return walk
 }
 
+/**
+ * The code types that a typed term keeps as an index with `code_bits`, and
+ * those that it makes again with `code_at`, each as often as it does.
+ *
+ * @type {(x: Typed) => readonly [readonly Type[], readonly Type[]]}
+ */
+const coded = ([type, t]) => {
+    /** @type {readonly [readonly Type[], readonly Type[]]} */
+    const start = t[0] === 'op' && t[1] === 'code_bits' ? [[t[2][0][0]], []]
+        : t[0] === 'op' && t[1] === 'code_at' ? [[], [type]]
+        : [[], []]
+    return inside(t).reduce(([ks, ms], x) => {
+        const [k, m] = coded(x)
+        return [[...ks, ...k], [...ms, ...m]]
+    }, start)
+}
+
+/** Whether a function of an interface that a module imports answers a code. @type {(imports: readonly (readonly [string, Interface])[]) => boolean} */
+const answersCode = imports => imports.some(([, { functions }]) => functions.some(([, { result }]) => result[0] === 'code'))
+
+/** Whether an interface that a module imports gives it a code: a function that answers one, or a constant of a code type. @type {(imports: readonly (readonly [string, Interface])[]) => boolean} */
+const givesCode = imports => answersCode(imports) || imports.some(([, { constants }]) => (constants ?? []).some(([, t]) => t[0] === 'code'))
+
+/**
+ * Whether a typed term makes a code with `code_at` anywhere but as the callee
+ * of `call_ref` or an argument of an import, the places where `placed` says
+ * it may be, and an import only while `kept` is false: while no import that
+ * the module calls answers a code. Elsewhere it could reach `code_bits`,
+ * which would then keep the very type that it makes as the module's own:
+ * directly, through a function of the module, or through an import, which
+ * may keep what it takes and answer it later.
+ *
+ * @type {(kept: boolean) => (x: Typed, placed: boolean) => boolean}
+ */
+const strayCodeAt = kept => {
+    /** @type {(x: Typed, placed: boolean) => boolean} */
+    const stray = ([, t], placed) =>
+        t[0] === 'op' && t[1] === 'code_at' && !placed
+        || (t[0] === 'call_ref' ? stray(t[1], true) || t[2].some(x => stray(x, false))
+            : t[0] === 'call' && t[1] !== 'self' ? t[3].some(x => stray(x, !kept))
+            : inside(t).some(x => stray(x, false)))
+    return stray
+}
+
+/**
+ * Why a module may not make the code types that it makes with `code_at`, or
+ * `null` where it may: each is the very type of a code value that the module
+ * keeps as its index with `code_bits`, and each code that `code_at` makes is
+ * called with `call_ref` or, while no import answers a code, given to an
+ * import, so that no `code_bits` keeps it. `call_indirect` checks only the WASM signature, which tells no `f64c`
+ * from an `f64`, no owned parameter from a borrowed one and no sealed type
+ * from another of its carrier, so the IR type that an index makes again is
+ * the one it was kept as.
+ *
+ * @type {(imports: readonly (readonly [string, Interface])[], terms: readonly Typed[]) => string | null}
+ */
+const uncoded = (imports, terms) => {
+    const answers = answersCode(imports)
+    const [kept, made] = terms.map(coded).reduce(([ks, ms], [k, m]) => [[...ks, ...k], [...ms, ...m]], [/** @type {readonly Type[]} */ ([]), /** @type {readonly Type[]} */ ([])])
+    const stray = made.find(t => !kept.some(k => equal(k, t)))
+    return stray !== undefined ? `code_at of ${show(stray)}: the module keeps no code value of that type as its index with code_bits, and code_at makes only such a type`
+        : terms.some(x => strayCodeAt(answers)(x, false)) ? 'code_at: a code that code_at makes is only called with call_ref or given to an import while no import answers a code, so that no code_bits keeps its type'
+        : null
+}
+
 /** A function's effect, written beside it. @type {(fails: readonly string[]) => (entry: readonly [string, FunctionOf<Typed>]) => readonly [string, CheckedFn]} */
 const withEffect = fails => ([name, f]) => [name, { ...f, fails: fails.includes(name) }]
 
@@ -1508,6 +1748,26 @@ const misinlined = m => {
 }
 
 /**
+ * Why a module's slot marks are wrong, or `null`: a slot function is
+ * `store`, `load` or `drop`, of a module that defines a counted type, whose
+ * forms the checker takes only in it, and it is not inline always, since
+ * the inline pass would write those forms into a function that no mark
+ * names.
+ *
+ * @type {(m: Module, own: string | null) => string | null}
+ */
+const misslotted = (m, own) => {
+    const marked = m.functions.filter(([, f]) => f.slot !== undefined)
+    const strange = marked.find(([, { slot }]) => slot !== 'store' && slot !== 'load' && slot !== 'drop')
+    const counted = (m.defines?.types ?? []).some(([, { dup, drop }]) => dup !== undefined && drop !== undefined)
+    const always = marked.find(([, { inline }]) => inline === 'always')
+    return strange !== undefined ? `${strange[0]}: a slot function is store, load or drop, not ${/** @type {unknown} */ (strange[1].slot)}`
+        : marked.length > 0 && (own === null || !counted) ? `${marked[0][0]}: a slot function is of a module that defines a counted type`
+        : always !== undefined ? `${always[0]} is inline always and a slot function, whose forms no other function may hold`
+        : null
+}
+
+/**
  * A module's stage, checked: the plain stage, or the owned one, which the
  * lifetime pass writes and where alone the pass's forms for a counted type
  * that the module defines stand. See `checkPlain`.
@@ -1522,14 +1782,14 @@ const checkStage = (m, owned) => {
     const constants = fromEntries(declared.map(([k, { type }]) => /** @type {const} */ ([k, type])))
     const own = definedBy(m)
     /** @type {_Env} */
-    const env = { name: '', locals: empty, labels: empty, functions, imports, constants, own, owned, body: false }
+    const env = { name: '', locals: empty, labels: empty, functions, imports, constants, own, owned, body: false, slot: null }
     const mine = own === null ? null : misdefined(m, own)
     // The types that the module defines, as an interface's checks see them: their hooks are the module's own, over bits, which `misdefined` checks.
     const plainTypes = own === null ? [] : assertNotNullish(m.defines).types.map(([k, { variants, kind, carrier, literal }]) => /** @type {const} */ ([k, { variants, carrier, ...(kind === undefined ? {} : { kind }), ...(literal === undefined ? {} : { literal }) }]))
     const scoped = own === null ? interfaces : interfaces.map(([k, i]) => /** @type {const} */ ([k, k === own ? { ...i, types: plainTypes } : i]))
     // The loader links what the module imports, and the makers of the literals of the types that it defines, but none of its own functions.
     const loaded = own === null ? m.imports : [...m.imports, /** @type {const} */ ([own, { abi: own, types: plainTypes, functions: [] }])]
-    const why = mine ?? unscoped(env, scoped, m.functions, [], [], loaded) ?? misinlined(m)
+    const why = mine ?? unscoped(env, scoped, m.functions, [], [], loaded) ?? misinlined(m) ?? misslotted(m, own)
     const names = m.functions.map(([name]) => name)
     const missing = m.exports.find(k => !names.includes(k))
     const again = twiceIn(m.exports)
@@ -1548,8 +1808,10 @@ const checkStage = (m, owned) => {
     if (typed[0] === 'error') { return typed }
     const values = okList(declared.map(checkConstant(functions, imports, constants, own, owned)))
     if (values[0] === 'error') { return values }
-    const late = unordered(imports, own, values[1], typed[1])
+    const late = unordered(imports, own, givesCode(m.imports), values[1], typed[1])
     if (late !== null) { return error(late) }
+    const forged = uncoded(m.imports, [...values[1].map(([, { value }]) => value), ...typed[1].map(([, { body }]) => body)])
+    if (forged !== null) { return error(forged) }
     const fails = failing(imports, own, typed[1])
     // The pass writes the hooks after the effects are inferred, so a hook that may fail would be a failure that no function declares.
     const failingHook = own === null ? undefined : assertNotNullish(m.defines).types
@@ -1645,6 +1907,7 @@ export const typeOf = scope => {
         own: null,
         owned: false,
         body: false,
+        slot: null,
     }
     const why = unscoped(env, imports, functions, locals.map(([, x]) => x), [...results, ...constants.map(([, x]) => x)])
     return t => {

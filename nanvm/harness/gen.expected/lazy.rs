@@ -3,8 +3,8 @@
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Array, BigInt, IStaticFunction, Nullish, StaticBigInt, StaticString, String, ToAny,
-    ToArray, ToObject,
+    Any, Array, BigInt, Function, Nullish, StaticAny, StaticArray, StaticBigInt, StaticFunction,
+    StaticString, String, ToAny, ToArray, ToObject,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -18,33 +18,37 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
-    static LITERAL_0: StaticString = ascii("length");
-    static LITERAL_1: StaticString = ascii("actual");
-    static LITERAL_2: StaticString = ascii("default");
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[]);
-    static LITERAL_5: StaticString = ascii("");
-    static LITERAL_6: StaticString = ascii("x");
-    static LITERAL_7: StaticString = ascii("expected");
-    static LITERAL_8: StaticString = ascii("20");
-    let _b43: Any<A> = A::static_function(|_self, _args| {
-        let _b4252: Any<A> = _args.rest(0).to_any();
-        Any::dot(if Any::<A>::to_boolean(&(Any::dot(_b4252.clone(), String::from_static(&LITERAL_0).to_any()).end())?) { _b4252.clone() } else { _b4252.clone() }, f64_any(0x0)).end()
-    }, 0, Array::default(), Some("(...$0)=>($0.length?$0:$0)[0]")).to_any();
-    let _b51: Any<A> = A::static_function(|_self, _args| {
-        let _b5028: Any<A> = _args.rest(0).to_any();
-        Any::dot((Any::logical_or((Any::logical_and((Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end())?, || Ok(_b5028.clone())))?, || Ok(_b5028.clone())))?, String::from_static(&LITERAL_0).to_any()).end()
-    }, 0, Array::default(), Some("(...$0)=>([].length&&$0||$0).length")).to_any();
-    Ok([(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), {
-        let _b1: Any<A> = (Any::dot(Array::default().to_any(), String::from_static(&LITERAL_0).to_any()).end())?;
-        let _b3: Any<A> = (Any::logical_and(_b1.clone(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_4).to_any()))?;
-        let _b5: Any<A> = (Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), String::from_static(&LITERAL_0).to_any()).end())?;
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
+pub fn module() -> Result<Any<A>, Any<A>> {
+    static LITERAL_0: StaticString = ascii("(...$0)=>($0.length?$0:$0)[0]");
+    static LITERAL_1: StaticString = ascii("length");
+    static LITERAL_2: StaticString = ascii("(...$0)=>([].length&&$0||$0).length");
+    static LITERAL_3: StaticString = ascii("actual");
+    static LITERAL_4: StaticString = ascii("default");
+    static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_7: StaticString = ascii("");
+    static LITERAL_8: StaticString = ascii("x");
+    static LITERAL_9: StaticString = ascii("expected");
+    static LITERAL_10: StaticString = ascii("20");
+    static FUNCTION_43: StaticFunction<A> = StaticFunction { code: |_self, _args| {
+        let _b4252: Any<A> = Any::rest(_args, 0).to_any();
+        Any::dot(if Any::<A>::to_boolean(&(Any::dot(_b4252.clone(), String::from_static(&LITERAL_1).to_any()).end())?) { _b4252.clone() } else { _b4252.clone() }, f64_any(0x0)).end()
+    }, length: 0, text: Some(&LITERAL_0) };
+    let _b43: Any<A> = Function::from_static(&FUNCTION_43).to_any();
+    static FUNCTION_51: StaticFunction<A> = StaticFunction { code: |_self, _args| {
+        let _b5028: Any<A> = Any::rest(_args, 0).to_any();
+        Any::dot((Any::logical_or((Any::logical_and((Any::dot(Array::default().to_any(), String::from_static(&LITERAL_1).to_any()).end())?, || Ok(_b5028.clone())))?, || Ok(_b5028.clone())))?, String::from_static(&LITERAL_1).to_any()).end()
+    }, length: 0, text: Some(&LITERAL_2) };
+    let _b51: Any<A> = Function::from_static(&FUNCTION_51).to_any();
+    Ok([(String::from_static(&LITERAL_3), [(String::from_static(&LITERAL_4), {
+        let _b1: Any<A> = (Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_1).to_any()).end())?;
+        let _b3: Any<A> = (Any::logical_and(_b1.clone(), || BigInt::from_static(&LITERAL_5).to_any() / BigInt::from_static(&LITERAL_6).to_any()))?;
+        let _b5: Any<A> = (Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_1).to_any()).end())?;
         let _b6: Any<A> = (Any::logical_and(_b5.clone(), || Ok(f64_any(0x4000000000000000))))?;
-        let _b8: Any<A> = (Any::dot([Nullish::Null.to_any(), f64_any(0x3ff0000000000000)].to_array().to_any(), f64_any(0x0)).end())?;
-        [_b3.clone(), _b6.clone(), (Any::logical_and(_b8.clone(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_4).to_any()))?, (Any::logical_or(_b5.clone(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_4).to_any()))?, (Any::logical_or(_b1.clone(), || Ok(f64_any(0x4008000000000000))))?, (Any::logical_or((Any::dot([String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_6).to_any()].to_array().to_any(), f64_any(0x0)).end())?, || Ok(String::from_static(&LITERAL_6).to_any())))?, (Any::nullish_coalescing((Any::dot([f64_any(0x0), Nullish::Null.to_any()].to_array().to_any(), f64_any(0x0)).end())?, || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_4).to_any()))?, (Any::nullish_coalescing(_b8.clone(), || Ok(f64_any(0x4010000000000000))))?, (Any::nullish_coalescing((Any::dot([Nullish::Undefined.to_any(), f64_any(0x3ff0000000000000)].to_array().to_any(), f64_any(0x0)).end())?, || Ok(f64_any(0x4014000000000000))))?, (Any::nullish_coalescing((Any::dot([false.to_any(), Nullish::Null.to_any()].to_array().to_any(), f64_any(0x0)).end())?, || Ok(f64_any(0x4018000000000000))))?, if Any::<A>::to_boolean(&_b5) { f64_any(0x401c000000000000) } else { (BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_4).to_any())? }, if Any::<A>::to_boolean(&_b1) { (BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_4).to_any())? } else { f64_any(0x4020000000000000) }, (Any::logical_or((Any::logical_and(_b5.clone(), || Ok(f64_any(0x4000000000000000))))?, || Ok(f64_any(0x4008000000000000))))?, if Any::<A>::to_boolean(&(Any::nullish_coalescing(_b8.clone(), || Ok(_b1.clone())))?) { f64_any(0x4022000000000000) } else { f64_any(0x4024000000000000) }, if Any::<A>::to_boolean(&_b1) { f64_any(0x3ff0000000000000) } else { if Any::<A>::to_boolean(&_b5) { f64_any(0x4026000000000000) } else { f64_any(0x4028000000000000) } }, (Any::call(_b43.clone(), [f64_any(0x402a000000000000)].to_array().to_any()))?, (Any::call(_b51.clone(), [f64_any(0x402c000000000000), f64_any(0x402e000000000000)].to_array().to_any()))?, ((if Any::<A>::to_boolean(&_b5) { f64_any(0x4030000000000000) } else { f64_any(0x4031000000000000) }) + f64_any(0x4032000000000000))?, ((if Any::<A>::to_boolean(&_b1) { f64_any(0x4033000000000000) } else { f64_any(0x4034000000000000) }).to_string().map(|v| v.to_any()))?, (<Any<A> as core::ops::Neg>::neg(if Any::<A>::to_boolean(&_b5) { f64_any(0x4035000000000000) } else { f64_any(0x4036000000000000) }))?, if Any::<A>::to_boolean(&if Any::<A>::to_boolean(&_b5) { false.to_any() } else { true.to_any() }) { f64_any(0x4037000000000000) } else { f64_any(0x4038000000000000) }].to_array().to_any()
-    })].to_object().to_any()), (String::from_static(&LITERAL_7), [f64_any(0x0), f64_any(0x4000000000000000), Nullish::Null.to_any(), f64_any(0x3ff0000000000000), f64_any(0x4008000000000000), String::from_static(&LITERAL_6).to_any(), f64_any(0x0), f64_any(0x4010000000000000), f64_any(0x4014000000000000), false.to_any(), f64_any(0x401c000000000000), f64_any(0x4020000000000000), f64_any(0x4000000000000000), f64_any(0x4024000000000000), f64_any(0x4026000000000000), f64_any(0x402a000000000000), f64_any(0x4000000000000000), f64_any(0x4041000000000000), String::from_static(&LITERAL_8).to_any(), f64_any(0xc035000000000000), f64_any(0x4038000000000000)].to_array().to_any())].to_object().to_any())
+        let _b8: Any<A> = (Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Nullish(Nullish::Null), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, f64_any(0x0)).end())?;
+        [_b3.clone(), _b6.clone(), (Any::logical_and(_b8.clone(), || BigInt::from_static(&LITERAL_5).to_any() / BigInt::from_static(&LITERAL_6).to_any()))?, (Any::logical_or(_b5.clone(), || BigInt::from_static(&LITERAL_5).to_any() / BigInt::from_static(&LITERAL_6).to_any()))?, (Any::logical_or(_b1.clone(), || Ok(f64_any(0x4008000000000000))))?, (Any::logical_or((Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[StaticAny::String(&LITERAL_7), StaticAny::String(&LITERAL_8)]); Array::from_static(&VALUE).to_any() }, f64_any(0x0)).end())?, || Ok(String::from_static(&LITERAL_8).to_any())))?, (Any::nullish_coalescing((Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::Nullish(Nullish::Null)]); Array::from_static(&VALUE).to_any() }, f64_any(0x0)).end())?, || BigInt::from_static(&LITERAL_5).to_any() / BigInt::from_static(&LITERAL_6).to_any()))?, (Any::nullish_coalescing(_b8.clone(), || Ok(f64_any(0x4010000000000000))))?, (Any::nullish_coalescing((Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Nullish(Nullish::Undefined), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, f64_any(0x0)).end())?, || Ok(f64_any(0x4014000000000000))))?, (Any::nullish_coalescing((Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Boolean(false), StaticAny::Nullish(Nullish::Null)]); Array::from_static(&VALUE).to_any() }, f64_any(0x0)).end())?, || Ok(f64_any(0x4018000000000000))))?, if Any::<A>::to_boolean(&_b5) { f64_any(0x401c000000000000) } else { (BigInt::from_static(&LITERAL_5).to_any() / BigInt::from_static(&LITERAL_6).to_any())? }, if Any::<A>::to_boolean(&_b1) { (BigInt::from_static(&LITERAL_5).to_any() / BigInt::from_static(&LITERAL_6).to_any())? } else { f64_any(0x4020000000000000) }, (Any::logical_or((Any::logical_and(_b5.clone(), || Ok(f64_any(0x4000000000000000))))?, || Ok(f64_any(0x4008000000000000))))?, if Any::<A>::to_boolean(&(Any::nullish_coalescing(_b8.clone(), || Ok(_b1.clone())))?) { f64_any(0x4022000000000000) } else { f64_any(0x4024000000000000) }, if Any::<A>::to_boolean(&_b1) { f64_any(0x3ff0000000000000) } else { if Any::<A>::to_boolean(&_b5) { f64_any(0x4026000000000000) } else { f64_any(0x4028000000000000) } }, (Any::call_slice(_b43.clone(), &[f64_any(0x402a000000000000)]))?, (Any::call_slice(_b51.clone(), &[f64_any(0x402c000000000000), f64_any(0x402e000000000000)]))?, ((if Any::<A>::to_boolean(&_b5) { f64_any(0x4030000000000000) } else { f64_any(0x4031000000000000) }) + f64_any(0x4032000000000000))?, ((if Any::<A>::to_boolean(&_b1) { f64_any(0x4033000000000000) } else { f64_any(0x4034000000000000) }).to_string().map(|v| v.to_any()))?, (<Any<A> as core::ops::Neg>::neg(if Any::<A>::to_boolean(&_b5) { f64_any(0x4035000000000000) } else { f64_any(0x4036000000000000) }))?, if Any::<A>::to_boolean(&if Any::<A>::to_boolean(&_b5) { false.to_any() } else { true.to_any() }) { f64_any(0x4037000000000000) } else { f64_any(0x4038000000000000) }].to_array().to_any()
+    })].to_object().to_any()), (String::from_static(&LITERAL_9), { static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Nullish(Nullish::Null), StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000)), StaticAny::String(&LITERAL_8), StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x4010000000000000)), StaticAny::Number(f64::from_bits(0x4014000000000000)), StaticAny::Boolean(false), StaticAny::Number(f64::from_bits(0x401c000000000000)), StaticAny::Number(f64::from_bits(0x4020000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4024000000000000)), StaticAny::Number(f64::from_bits(0x4026000000000000)), StaticAny::Number(f64::from_bits(0x402a000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4041000000000000)), StaticAny::String(&LITERAL_10), StaticAny::Number(f64::from_bits(0xc035000000000000)), StaticAny::Number(f64::from_bits(0x4038000000000000))]); Array::from_static(&VALUE).to_any() })].to_object().to_any())
 }
 
 #[rustfmt::skip]

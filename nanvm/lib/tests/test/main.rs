@@ -173,7 +173,7 @@ fn static_function_call<A: IStaticFunction>() {
 /// A function is compared by identity: every construction is a new object,
 /// even from the same code and frame, and a clone is the same one.
 fn function_identity<A: IStaticFunction>() {
-    fn code<A: IVm>(_: &A::InternalFunction, _: Array<A>) -> Result<Any<A>, Any<A>> {
+    fn code<A: IVm>(_: &A::InternalFunction, _: &[Any<A>]) -> Result<Any<A>, Any<A>> {
         Ok(Nullish::Undefined.to_any())
     }
     let frame: Array<A> = [].to_array();
@@ -358,8 +358,6 @@ fn unselected_operand_not_established<A: IVm>() {
 }
 
 fn gen_test<A: IStaticFunction>() {
-    generated::all::<A>();
-    //
     conversions::<A>();
     debug_format::<A>();
     bigint_debug_format::<A>();
@@ -379,5 +377,8 @@ fn gen_test<A: IStaticFunction>() {
 
 #[test]
 fn test() {
+    // The generated corpus names its VM `A`: its `mod.rs` includes
+    // each file under the VM it runs on.
+    generated::all();
     gen_test::<naive::Naive>();
 }

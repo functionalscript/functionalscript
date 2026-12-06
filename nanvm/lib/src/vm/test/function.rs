@@ -11,7 +11,7 @@ type A = Naive;
 
 /// The runtime value a call step takes.
 pub(crate) fn rt() -> Any<A> {
-    crate::vm::runtime::<A>().unwrap()
+    crate::vm::runtime().unwrap()
 }
 
 /// An empty arguments array, for a call that takes none.
@@ -21,7 +21,7 @@ pub(crate) fn no_args() -> Result<Any<A>, Any<A>> {
 
 /// A function that answers its arguments, as the array it was given.
 pub(crate) fn identity() -> Any<A> {
-    A::static_function(|_, args| Ok(args.to_any()), 0, [].to_array(), None).to_any()
+    A::host_function(|_, args| Ok(args.to_any()), 0, [].to_array(), None).to_any()
 }
 
 /// `() => v`, answering its frame's one item.

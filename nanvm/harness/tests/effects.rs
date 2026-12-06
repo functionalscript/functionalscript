@@ -11,7 +11,7 @@ use nanvm_lib::{
 
 /// An export of the compiled module, which is an effect.
 fn export(name: &str) -> Any<Naive> {
-    nanvm_lib::vm::exports(effect::module::<Naive>)
+    nanvm_lib::vm::exports(effect::module)
         .unwrap()
         .own_property(&name.into())
         .unwrap()

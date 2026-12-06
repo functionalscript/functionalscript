@@ -40,7 +40,7 @@ export const bindIr = (l0, program, exportName) => {
             const h = make([], data, entries, emitB, irHeap.bracket)
             const { exports } = new WebAssembly.Instance(program, {
                 'fjs:l0': h.imports,
-                'fjs:l1-native': h.native ?? nativeHost(h.read, h.own, h.fail),
+                'fjs:l1-native': h.native ?? nativeHost(h.read, h.made ?? h.own, h.fail),
             })
             // A program exports the Heap's bracket as `linkedHeapName` names it.
             irHeap.bind(exports, k => `heap.${k}`)

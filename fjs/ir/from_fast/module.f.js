@@ -92,6 +92,15 @@
  *   array or in the arguments of a call is L1's `toIterable` of its value,
  *   and Containers' `push_all` pushes its items, as `spreadArray` builds it
  *   ([slice 11c](../todo/slices.md#decisions-for-slice-11-2026-11-20)).
+ *   A program, by default (`containers: false` turns it off), builds its
+ *   arrays in the IR heap instead, through `Arrays`: `array_begin`, `array_push`,
+ *   `array_append` and `array_seal`, whose builder is the array's own
+ *   owned box, threaded through each push
+ *   ([containers.md](../../../doc/sasha-gil/ir/containers.md), choices 3
+ *   and 7). The arrays that the lowering makes itself, a call's arguments
+ *   and a closure's frame, are the IR heap's too where function values
+ *   are, by default, and stay NaNVM's under `functions: false` (choice 3);
+ *   L1's stay NaNVM's.
  * - **`buildArray(n, s, next, at)` of the L0 view is one loop of
  *   Containers' builder**
  *   ([L0 design §22](../../../doc/sasha-gil/wasm/l0-design.md#22-building-in-one-pass)):
@@ -105,7 +114,10 @@
  *   `begin_object` / `push_property` / `seal`; arrow callbacks of
  *   `buildObject` inline as `buildArray`'s do; `asObject` is a cast.
  *   Float records stay products. A `{ ...v }` literal of a program copies
- *   what `objectSpread` makes, key by key, with Containers' `key`.
+ *   what `objectSpread` makes, key by key, with Containers' `key`. By
+ *   default (`containers: false` turns it off) they build an object of the IR heap through
+ *   `Arrays`' `object_begin`, `object_push` and `object_seal`, as arrays
+ *   are built there.
  * - **A read of an array at a number key is L1's `get` for that case**:
  *   the item where the key is an index of the array, an integer from `0`
  *   up to its length, and `undefined` where it is anything else. A member
@@ -157,6 +169,7 @@
  * @import { BindingId, Block, Entry, Exit, Function as FastFunction, Item, Key, Loop, Statement, Step, Value } from '../../js/ast/types.ts'
  * @import { Primitive } from '../../media/datajs/types.ts'
  * @import { ConstantOf, Fn, LoopParamOf, Module, OpName, Param, Signature, Term, Type } from '../types.ts'
+ * @import { ArrayBuilder } from './spread/module.f.js'
  * @import { _Closure, _Context, _Errors, _FirstCast, _Global, _Import, _Lowered, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from './private.ts'
  */
 
@@ -176,13 +189,15 @@ import { inline as inlineHinted } from '../inline/module.f.js'
 import { literals } from './literals/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
-import { arrayBuilt, objectBuilt } from './spread/module.f.js'
+import { arrayBuilderOf, arrayBuilt, nanvmArrays, objectBuilderOf, objectBuilt } from './spread/module.f.js'
 import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standIn, standsFor, values } from './scope/module.f.js'
 import { link, linkAny, linkCrossing, linkHeap, linkString, linkedName, rootConstants, uses } from './link/module.f.js'
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { logicalChoice } from '../../js/ast/module.f.js'
 import { checkedWithHeap, withHeap as anyWithHeap } from '../runtime/any/module.f.js'
+import { checkedWithArrays, iface as arraysIface, withArrays } from '../runtime/containers/module.f.js'
+import { checkedWithFunctions, withFunctions } from '../runtime/functions/module.f.js'
 import { checkedPaged, counted as countedHeap, module as releaseHeap, paged } from '../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../runtime/string/heap.f.js'
 
@@ -630,8 +645,8 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
             return y === null ? no(`an item of a rest parameter is a value of any, and item ${k} is ${show(t)}`) : ok(y)
         }))
         if (boxed[0] === 'error') { return boxed }
-        const begun = call('Containers', 'begin_array', [n(BigInt(boxed[1].length))])
-        const rest = cast(array, call('Containers', 'seal', [boxed[1].reduce((b, x) => call('Containers', 'push', [b, x]), begun)]), 'array', a => a)
+        const how = arrayBuilderOf(s.ir.imports)
+        const rest = how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array')
         return pure(s, rest, (t, r) => inlineTerms(lowerValue, t, f, [...xs.slice(0, p), r], resolve))
     })
 }
@@ -669,10 +684,11 @@ const buildObjectOf = (lowerValue, scope, vs) => {
         if (state === null) { return no(`a state of buildObject of ${show(firstType)} is not in this slice`) }
         const label = `B${s.depth}`
         const [b, st, i, key, item, pushed, later, stepped] = ['b', 's', 'i', 'key', 'item', 'pushed', 'i.next', 's.next'].map(k => `${label}.${k}`)
+        const how = objectBuilderOf(s.ir.imports)
         /** @type {_Scope} */
         const inner = {
             ...s,
-            ir: { ...s.ir, locals: [...s.ir.locals, [b, builder], [st, state], [i, f64]] },
+            ir: { ...s.ir, locals: [...s.ir.locals, [b, how.type], [st, state], [i, f64]] },
             depth: s.depth + 1,
             building: [label, ...s.building],
         }
@@ -690,12 +706,12 @@ const buildObjectOf = (lowerValue, scope, vs) => {
         const y = inlineTerms(lowerValue, inner, step, [get(st)].slice(0, step.parameters.length), local(inner))
         return y[0] === 'error' ? y : ok(exact(u(31), size, `${label}.n`, n => loop(
             label,
-            [[b, builder, call('Containers', 'begin_object', [n])], [st, state, first], [i, f64, lit(f64c, 0)]],
+            [[b, how.type, how.begin(n)], [st, state, first], [i, f64, lit(f64c, 0)]],
             if_(
                 lt(get(i), float(n)),
-                let_(key, kTerm[1], let_(item, boxed, let_(pushed, call('Containers', 'push_property', [get(b), get(key), get(item)]), let_(later, add(get(i), lit(f64c, 1)),
+                let_(key, kTerm[1], let_(item, boxed, let_(pushed, how.put(get(b), get(key), get(item)), let_(later, add(get(i), lit(f64c, 1)),
                     let_(stepped, if_(lt(get(later), float(n)), y[1], get(st)), next(label, [[b, get(pushed)], [st, get(stepped)], [i, get(later)]])))))),
-                cast(object, call('Containers', 'seal', [get(b)]), `${label}.object`, o => o),
+                how.seal(get(b), `${label}.object`),
             ),
         )))
     })
@@ -731,10 +747,11 @@ const buildArrayOf = (lowerValue, scope, vs) => {
         if (state === null) { return no(`a state of buildArray of ${show(firstType)} is not in this slice`) }
         const label = `B${s.depth}`
         const [b, st, i, item, pushed, later, stepped] = ['b', 's', 'i', 'item', 'pushed', 'i.next', 's.next'].map(k => `${label}.${k}`)
+        const how = arrayBuilderOf(s.ir.imports)
         /** @type {_Scope} */
         const inner = {
             ...s,
-            ir: { ...s.ir, locals: [...s.ir.locals, [b, builder], [st, state], [i, f64]] },
+            ir: { ...s.ir, locals: [...s.ir.locals, [b, how.type], [st, state], [i, f64]] },
             depth: s.depth + 1,
             building: [label, ...s.building],
         }
@@ -745,15 +762,14 @@ const buildArrayOf = (lowerValue, scope, vs) => {
         const boxed = asAny(t[1], x[1])
         if (boxed === null) { return no(`an item of buildArray is a value of any, and this one is ${show(t[1])}`) }
         const y = inlineTerms(lowerValue, inner, step, [get(st)].slice(0, step.parameters.length), local(inner))
-        // `seal` answers array|object; `begin_array` makes an array alone, so narrow.
         return y[0] === 'error' ? y : ok(exact(u(31), size, `${label}.n`, k => loop(
             label,
-            [[b, builder, call('Containers', 'begin_array', [k])], [st, state, first], [i, f64, lit(f64c, 0)]],
+            [[b, how.type, how.begin(k)], [st, state, first], [i, f64, lit(f64c, 0)]],
             if_(
                 lt(get(i), float(k)),
-                let_(item, boxed, let_(pushed, call('Containers', 'push', [get(b), get(item)]), let_(later, add(get(i), lit(f64c, 1)),
+                let_(item, boxed, let_(pushed, how.put(get(b), get(item)), let_(later, add(get(i), lit(f64c, 1)),
                     let_(stepped, if_(lt(get(later), float(k)), y[1], get(st)), next(label, [[b, get(pushed)], [st, get(stepped)], [i, get(later)]]))))),
-                cast(array, call('Containers', 'seal', [get(b)]), `${label}.array`, a => a),
+                how.seal(get(b), `${label}.array`),
             ),
         )))
     })
@@ -857,15 +873,17 @@ const boxedParts = (s, parts, what) => okList(parts.map(([many, x], k) => {
 
 /**
  * An array of parts, one or more of them spread, as a program builds one:
- * L1's `toIterable` of each spread, then Containers' builder of each
- * part, in their order, an item by `push` and a spread by one `push_all`,
- * labelled `S` and the depth.
+ * L1's `toIterable` of each spread, then the builder of each part, in
+ * their order, an item by `push` and a spread by one `push_all`, labelled
+ * `S` and the depth. The program's own array is the IR heap's where it
+ * imports `Arrays`; a call's arguments, which `Functions.call` takes, are
+ * NaNVM's always (containers.md, choice 3).
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[], what: string) => Result<Term, string>}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[], what: string, args?: boolean) => Result<Term, string>}
  */
-const spreadArray = (lowerValue, scope, items, what) => settledParts(lowerValue, scope, items, spreadBy('toIterable'), (s, parts) => {
+const spreadArray = (lowerValue, scope, items, what, args = false) => settledParts(lowerValue, scope, items, spreadBy('toIterable'), (s, parts) => {
     const boxed = boxedParts(s, parts, what)
-    return boxed[0] === 'error' ? boxed : ok(arrayBuilt(`S${s.depth}`, boxed[1]))
+    return boxed[0] === 'error' ? boxed : ok(arrayBuilt(args ? nanvmArrays : arrayBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1]))
 })
 
 /**
@@ -886,7 +904,7 @@ const spreadObject = (lowerValue, scope, entries) => {
     const names = entries.map(e => typeof e[1] === 'string' ? e[1] : '')
     return settledParts(lowerValue, scope, items, spreadBy('objectSpread'), (s, parts) => {
         const boxed = boxedParts(s, parts, 'a value of an object')
-        return boxed[0] === 'error' ? boxed : ok(objectBuilt(`S${s.depth}`, boxed[1], names))
+        return boxed[0] === 'error' ? boxed : ok(objectBuilt(objectBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1], names))
     })
 }
 
@@ -923,11 +941,11 @@ const objectOf = (lowerValue, scope, entries) => {
     // so the builder stays linear between those calls. `seal` answers
     // array|object; `begin_object` makes an object alone, so narrow.
     return settled(lowerValue, scope, named.map(([, v]) => v), (s, xs) => {
-        const begun = call('Containers', 'begin_object', [n(BigInt(xs.length))])
-        return ok(cast(object, call('Containers', 'seal', [xs.reduce(
-            (b, x, i) => call('Containers', 'push_property', [b, lit(string, named[Number(i)][0]), x]),
-            begun,
-        )]), 'object', o => o))
+        const how = objectBuilderOf(s.ir.imports)
+        return ok(how.seal(xs.reduce(
+            (b, x, i) => how.put(b, lit(string, named[Number(i)][0]), x),
+            how.begin(n(BigInt(xs.length))),
+        ), 'object'))
     })
 }
 
@@ -1014,16 +1032,18 @@ const same = (lowerValue, scope, a, b, negated) => {
  * `begin_array` of their count. Nothing between `begin_array` and `seal`
  * traps or leaves, so the builder, which is linear, is never left behind.
  * An item is a value of `any`, or a float or boolean boxed as one. A
- * spread is `spreadArray`'s in a program, and refused elsewhere.
+ * spread is `spreadArray`'s in a program, and refused elsewhere. With
+ * `nanvm`, the array is NaNVM's whatever the module imports, as a frame
+ * that `Functions.make_function` takes must be.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[]) => Result<Term, string>}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[], nanvm?: boolean) => Result<Term, string>}
  */
-const arrayOf = (lowerValue, scope, items) => {
+const arrayOf = (lowerValue, scope, items, nanvm = false) => {
     const no = refuse(scope)
     if (!scope.ir.imports.some(([k]) => k === 'Containers')) { return no('an array is a value that Containers builds, which a module lowered without the runtime does not import') }
     const vs = items.flatMap(item => isSpread(item) ? [] : [item])
     if (vs.length !== items.length) {
-        return linking(scope) ? spreadArray(lowerValue, scope, items, 'an item of an array') : no('a spread in an array literal is not in this slice')
+        return linking(scope) ? spreadArray(lowerValue, scope, items, 'an item of an array', nanvm) : no('a spread in an array literal is not in this slice')
     }
     return settled(lowerValue, scope, vs, (s, xs) => {
         // Each item is a term that does nothing, but a pure one, such as a read
@@ -1035,9 +1055,8 @@ const arrayOf = (lowerValue, scope, items) => {
             return y === null ? no(`an item of an array is a value of any, and item ${i} is ${show(t)}`) : ok(y)
         }))
         if (boxed[0] === 'error') { return boxed }
-        const begun = call('Containers', 'begin_array', [n(BigInt(boxed[1].length))])
-        // `seal` answers array|object; `begin_array` makes an array alone, so narrow.
-        return ok(cast(array, call('Containers', 'seal', [boxed[1].reduce((b, x) => call('Containers', 'push', [b, x]), begun)]), 'array', a => a))
+        const how = nanvm ? nanvmArrays : arrayBuilderOf(s.ir.imports)
+        return ok(how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array'))
     })
 }
 
@@ -1126,7 +1145,7 @@ const callOf = (lowerValue, scope, lowered, callee, items) => {
             if (ft[0] === 'error') { return ft }
             const c = calling(t, f, ft[1])
             if (c[0] === 'error') { return c }
-            const args = spreadArray(lowerValue, t, items, 'an argument of a call')
+            const args = spreadArray(lowerValue, t, items, 'an argument of a call', t.irFunctions !== true)
             return args[0] === 'error' ? args : ok(c[1](args[1]))
         })
     }
@@ -1164,8 +1183,10 @@ const callOf = (lowerValue, scope, lowered, callee, items) => {
             return y === null ? no(`an argument of a call is a value of any, and argument ${i} is ${show(t)}`) : ok(y)
         }))
         if (boxed[0] === 'error') { return boxed }
-        const begun = call('Containers', 'begin_array', [n(BigInt(boxed[1].length))])
-        return ok(c[1](cast(array, call('Containers', 'seal', [boxed[1].reduce((b, x) => call('Containers', 'push', [b, x]), begun)]), 'args', a => a)))
+        // A call's arguments are NaNVM's array, but where a function value is the IR heap's, whose `call` crosses them
+        // for a function of NaNVM's.
+        const how = s.irFunctions === true ? arrayBuilderOf(s.ir.imports) : nanvmArrays
+        return ok(c[1](how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'args')))
     }))
 }
 
@@ -1215,10 +1236,11 @@ const inlinedCallback = (lowerValue, s, name, f, o, held, slow) => {
     const label = `${building ? 'F' : 'E'}${s.depth}`
     const [a, other] = /** @type {const} */ ([`${label}.array`, `${label}.other`])
     const v = callbackNames(label)
+    const how = arrayBuilderOf(s.ir.imports)
     /** @type {_Scope} */
     const inner = {
         ...s,
-        ir: { ...s.ir, locals: [...s.ir.locals, [a, only(any, 'array')], ...callbackLocals(label, building)] },
+        ir: { ...s.ir, locals: [...s.ir.locals, [a, only(any, 'array')], ...callbackLocals(label, building ? how.type : null)] },
         depth: s.depth + 1,
         building: building ? [label, ...s.building] : s.building,
     }
@@ -1227,7 +1249,7 @@ const inlinedCallback = (lowerValue, s, name, f, o, held, slow) => {
     const test = condition(inner, body[1])
     const tested = typeOf(inner.ir)(test)
     if (tested[0] === 'error' || !equal(tested[1], bool)) { return null }
-    const arm = building ? filterLoops(label, get(a), test) : call('Any', 'from_bool', [everyLoop(label, get(a), test)])
+    const arm = building ? filterLoops(how, label, get(a), test) : call('Any', 'from_bool', [everyLoop(label, get(a), test)])
     const rest = held.filter(k => k !== 'array')
     if (rest.length === 0) { return ok(match(o, [[['array'], a, arm]])) }
     const r = slow({ ...s, ir: { ...s.ir, locals: [...s.ir.locals, [other, only(any, ...rest)]] } }, get(other))
@@ -1365,7 +1387,9 @@ const lift = (lowerValue, scope, f) => {
     // of its slots would recursively build the same group.
     if (f.group !== undefined) { return no('a function group as a value is not in this slice') }
     if (f.self !== null) { return no('a function that calls itself is not in this slice') }
-    const frame = arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v))
+    // `make_function` takes a NaNVM array as its frame, but where a function value is the IR heap's, whose
+    // `make_function` takes an array of either heap.
+    const frame = arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v), scope.irFunctions !== true)
     if (frame[0] === 'error') { return frame }
     return ok(call('Functions', 'make_function', [codeOf(c.code), frame[1], n(BigInt(f.parameters.length)), constant('Any', 'undefined')]))
 }
@@ -1651,7 +1675,7 @@ const outside = () => null
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>) => (entry: readonly [string, FastFunction, Signature]) => Result<readonly [string, Fn], string>}
  */
-const lowerFn = ({ functions, imports, constants, closureOf }, capture) => ([name, f, { params, result }]) => {
+const lowerFn = ({ functions, imports, constants, closureOf, irFunctions }, capture) => ([name, f, { params, result }]) => {
     /** @type {(message: string) => Result<never, string>} */
     const no = message => error(`${name}: ${message}`)
     if (f.rest !== null) { return no('a rest parameter is not in this slice') }
@@ -1670,29 +1694,28 @@ const lowerFn = ({ functions, imports, constants, closureOf }, capture) => ([nam
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, ['function', name]])]),
         ...captured[1],
     ]
-    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf }, f.body, ['return'])
+    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, irFunctions: irFunctions === true }, f.body, ['return'])
     return body[0] === 'error' ? body : ok([name, fn(params, result, body[1])])
 }
 
 /**
  * The rest parameter of lifted code: an array of the items of `args` from
  * `p` on, none where it has no more than `p`, labelled `R`, as its loop
- * pushes each.
+ * pushes each onto a builder of `how`, as the module's other arrays are.
  *
- * @type {(args: Term, p: number) => Term}
+ * @type {(how: ArrayBuilder, args: Term, p: number) => Term}
  */
-const restOf = (args, p) => {
+const restOf = (how, args, p) => {
     const length = float(call('Containers', 'length', [args]))
     const from = lit(f64c, p)
     const total = if_(lt(from, length), sub(length, from), lit(f64c, 0))
     return exact(u(31), total, 'R.n', k => loop(
         'R',
-        [['R.b', builder, call('Containers', 'begin_array', [k])], ['R.i', f64, lit(f64c, 0)]],
+        [['R.b', how.type, how.begin(k)], ['R.i', f64, lit(f64c, 0)]],
         if_(
             lt(get('R.i'), float(k)),
-            exact(u(31), add(get('R.i'), from), 'R.k', j => let_('R.pushed', call('Containers', 'push', [get('R.b'), call('Containers', 'item', [args, j])]), next('R', [['R.b', get('R.pushed')], ['R.i', add(get('R.i'), lit(f64c, 1))]]))),
-            // `seal` answers array|object; `begin_array` makes an array alone, so narrow.
-            cast(array, call('Containers', 'seal', [get('R.b')]), 'array', a => a),
+            exact(u(31), add(get('R.i'), from), 'R.k', j => let_('R.pushed', how.put(get('R.b'), call('Containers', 'item', [args, j])), next('R', [['R.b', get('R.pushed')], ['R.i', add(get('R.i'), lit(f64c, 1))]]))),
+            how.seal(get('R.b'), 'array'),
         ),
     ))
 }
@@ -1710,7 +1733,7 @@ const restOf = (args, p) => {
  *
  * @type {(context: _Context, module: (v: Value) => Result<_Meaning, string>) => (entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>}
  */
-const lowerClosure = ({ functions, imports, constants, closureOf }, module) => ([f, c]) => {
+const lowerClosure = ({ functions, imports, constants, closureOf, irFunctions }, module) => ([f, c]) => {
     const self = get('#self')
     const args = get('#args')
     /** @type {readonly Term[]} */
@@ -1740,9 +1763,9 @@ const lowerClosure = ({ functions, imports, constants, closureOf }, module) => (
     const locals = [...params, ...names.map(k => /** @type {const} */ ([k, any])), ...(f.rest === null ? [] : [/** @type {const} */ ([restName, array])])]
     const ir = { name: c.code, locals, result: any, functions, imports, constants }
     const depth = locals.length - params.length
-    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf }, f.body, ['return'])
+    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, irFunctions: irFunctions === true }, f.body, ['return'])
     if (body[0] === 'error') { return body }
-    const inner = f.rest === null ? body[1] : let_(restName, restOf(args, f.parameters.length), body[1])
+    const inner = f.rest === null ? body[1] : let_(restName, restOf(arrayBuilderOf(imports), args, f.parameters.length), body[1])
     return ok([c.code, fn(params, any, items.reduceRight((x, t, k) => let_(names[Number(k)], t, x), inner))])
 }
 
@@ -1756,7 +1779,7 @@ const lowerClosure = ({ functions, imports, constants, closureOf }, module) => (
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>, importOf: (v: Value) => _Import | null) => (name: string, v: Value) => Result<readonly [string, ConstantOf<Term>], string>}
  */
-const lowerConstant = ({ functions, imports, constants, closureOf }, capture, importOf) => (name, v) => {
+const lowerConstant = ({ functions, imports, constants, closureOf, irFunctions }, capture, importOf) => (name, v) => {
     /** @type {_Scope} */
     const scope = {
         ir: { name, locals: [], functions, imports, constants },
@@ -1772,6 +1795,7 @@ const lowerConstant = ({ functions, imports, constants, closureOf }, capture, im
         building: [],
         module: ofModule(imports, capture),
         closureOf,
+        irFunctions: irFunctions === true,
     }
     const x = value(scope, v)
     if (x[0] === 'error') { return x }
@@ -2012,14 +2036,24 @@ const withoutCrossBody = s => {
  * `debug` links every debug variant (Any's `checkedWithHeap` and the
  * Heap's); `checkedKind` remains the name of the Any part and `debug` sets
  * it; `paged: false` links the arenas in its place, the release arena or
- * the debug `counted`, as before H4e. Then the normalized FAST of the module's text and its
+ * the debug `counted`, as before H4e. A program, by default, builds its
+ * own arrays and objects in the IR heap and links Any's module
+ * that holds them, `withArrays` or `checkedWithArrays`, in place of
+ * `withHeap`; an array or an object of the IR heap that crosses into
+ * NaNVM crosses as the NaNVM copy that it keeps; `containers: false` keeps
+ * them in NaNVM, as before. With containers, a program, by default
+ * (`functions: false` turns it off), makes its function values in the IR heap too, through Any's
+ * module that holds them, `withFunctions` or `checkedWithFunctions`, and
+ * builds a closure's frame and a call's arguments as its other arrays;
+ * such a function crosses into NaNVM as the NaNVM copy that it keeps
+ * ([functions.md](../../../doc/sasha-gil/ir/functions.md)). Then the normalized FAST of the module's text and its
  * imports. The functions keep the order of the exports. Each other
  * definition of the module is a constant, named for its place among them,
  * `#c0` first, whose term reads the constants before it; the module keeps
  * those that the functions read, themselves or through the constants that
  * they read, in their order.
  *
- * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: { readonly l0: string, readonly native: string, readonly errors?: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }, readonly l1?: Module, readonly checkedKind?: boolean, readonly debug?: boolean, readonly paged?: boolean } | null) => (fast: Block, imports?: readonly AstImport[]) => Result<Module, string>}
+ * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: { readonly l0: string, readonly native: string, readonly errors?: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }, readonly l1?: Module, readonly checkedKind?: boolean, readonly debug?: boolean, readonly paged?: boolean, readonly containers?: boolean, readonly functions?: boolean } | null) => (fast: Block, imports?: readonly AstImport[]) => Result<Module, string>}
  */
 export const lower = (signatures, runtime = null) => ({ statements, exit }, imports = []) => {
     const table = Object.entries(signatures)
@@ -2097,7 +2131,11 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
             : exported !== undefined ? error(`${exported[0]} has no signature`)
             : ok(['module', g[1]])
     }
-    const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native])]
+    // A program builds its own arrays and objects in the IR heap, through `Arrays`, unless `containers: false`.
+    const irArrays = l1 !== null && runtime !== null && runtime.containers !== false
+    // A program makes its function values in the IR heap, which needs the IR heap's arrays, unless `functions: false`.
+    const irFunctions = irArrays && runtime?.functions !== false
+    const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), ...(irArrays ? [/** @type {const} */ (['Arrays', arraysIface])] : [])]
     const unexported = defined.flatMap(([, g]) => g[0] === 'function' ? [g[1]] : [])
     const tops = [...lowered.map(([, f]) => f), ...unexported]
     /** @type {(done: readonly _Lowered[]) => (v: Value) => Result<_Meaning, string>} */
@@ -2114,6 +2152,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         ],
         imports: interfaces,
         closureOf,
+        irFunctions,
     }
     /** The constants that the lowering made, and the next, which reads those. @type {(done: readonly _Lowered[], definition: readonly [BindingId, Value], k: number) => readonly _Lowered[]} */
     // Each function of the module that it does not export has one value, a constant that `init` makes, where a term reads it.
@@ -2169,7 +2208,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     // since checkedWithHeap asks Heap.type_of.
     const checkedKind = runtime !== null && (runtime.debug === true || runtime.checkedKind === true)
     const heap = runtime !== null && runtime.paged === false ? (checkedKind ? countedHeap : releaseHeap) : (checkedKind ? checkedPaged : paged)
-    const linked = okThen(inlineHinted)(okThen(linkCrossing)(okThen(linkHeap(heap))(okThen(linkString(stringWithHeap))(okThen(linkAny(checkedKind ? checkedWithHeap : anyWithHeap))(okThen(rootConstants)(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))
+    const linked = okThen(inlineHinted)(okThen(linkCrossing)(okThen(linkHeap(heap))(okThen(linkString(stringWithHeap))(okThen(linkAny(irFunctions ? (checkedKind ? checkedWithFunctions : withFunctions) : irArrays ? (checkedKind ? checkedWithArrays : withArrays) : checkedKind ? checkedWithHeap : anyWithHeap))(okThen(p => rootConstants(p, irFunctions))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))
     // linkCrossing moves export bodies to `cross.body.*`; refuse under the export's own name.
     return linked[0] === 'error' ? error(withoutCrossBody(linked[1])) : linked
 }

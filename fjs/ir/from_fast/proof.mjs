@@ -1868,8 +1868,9 @@ export const proof = {
         assertEq(programExports.join(' '), Object.keys(programs).toSorted().join(' '))
         assertEq(heapExports.join(' '),
             linkedHeapHostNames.toSorted().join(' '))
-        // linkHeap drops Heap; linkCrossing adds Memory and Units where a wrapper copies an IR string.
-        assertEq(m.imports.map(([k]) => k).join(' '), 'Memory Units Ref String BigInt Containers Functions Native')
+        // linkHeap drops Heap; linkCrossing adds Memory and Units where a wrapper copies an IR string; Any adds Words,
+        // which crosses a short bigint into NaNVM and reads one back.
+        assertEq(m.imports.map(([k]) => k).join(' '), 'Memory Units Ref Words String BigInt Containers Functions Native')
         assert(m.defines !== undefined && m.defines.name === 'Any')
         const names = m.functions.map(([k]) => k)
         assert(names.includes('l1.add') && names.includes('l1.toPrimitive'))
@@ -1914,23 +1915,25 @@ export const proof = {
             const src = body !== undefined ? body : m.functions.find(([k]) => k === name)
             return print({ ...m, imports: [], functions: src !== undefined ? [src] : [] })
         }
-        for (const name of ['pair', 'counted', 'both', 'nested', 'chosen']) { assert(!text(name).includes('begin_object'), name) }
-        for (const name of ['whole', 'missing', 'twice', 'given', 'reordered', 'kept']) { assert(text(name).includes('begin_object'), name) }
+        // an object of the IR heap, which programs build by default, begins with `object_begin`
+        for (const name of ['pair', 'counted', 'both', 'nested', 'chosen']) { assert(!text(name).includes('object_begin'), name) }
+        for (const name of ['whole', 'missing', 'twice', 'given', 'reordered', 'kept']) { assert(text(name).includes('object_begin'), name) }
     },
     // Each answers what JavaScript answers, split or not.
     recordsRun: () => runPrograms(fromRecords(), records, ['both', 'counted', 'given', 'kept', 'reordered']),
     recordsRunDebug: () => runPrograms(fromRecords(true), records, ['both', 'counted', 'given', 'kept', 'reordered']),
     // Slice 11b: every export of the closures, and the lifted code of each
     // function that they make as a value, `(#self, #args) -> any`, which reads
-    // its frame through `#self`.
+    // its frame through `#self`, a block of the IR heap by default.
     closures: () => {
         const m = fromClosures()
         assertEq([...m.exports].filter(k => !k.startsWith('heap.')).toSorted().join(' '),
             Object.keys(closures).toSorted().join(' '))
         const text = print({ ...m, imports: [] })
         assert(text.includes('fn #f1(#self: any.only(function), #args: any.only(array)) -> any ='))
-        assert(text.includes('Functions.make_function('))
-        assert(text.includes('Functions.frame(#self, 0)'))
+        // function values are blocks of the IR heap by default, made and read through Any's module that holds them
+        assert(text.includes('any.make_function(') || text.includes('any.make_crossable('))
+        assert(text.includes('any.frame(#self, 0)'))
     },
     // Each export of the closures answers what JavaScript answers, as the
     // programs do, and each function that it answers agrees with

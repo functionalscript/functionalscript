@@ -7,14 +7,33 @@ import { assert, assertEq } from '../../../asserts/module.f.js'
 import { bitsOf } from '../../../types/number/module.f.js'
 import { and, eq, equal, if_, n, true_ } from '../../module.f.js'
 import {
-    BLOCK, DYN_REF, EMPTY, EXP, FALSE, IR_STRING, KIND, NAN, NULL, REF_TAG, SCALAR, TAG2, TAG8, TRUE, UNDEFINED,
-    STATIC_STRING, isStaticStringTerm, blockTerm, isIrStringBits, isIrStringTerm, isNumberBits, isNumberTerm, isRefBits, isRefTerm,
+    BLOCK, DYN_REF, EMPTY, EXP, FALSE, IR_STRING, KIND, NAN, NULL, REF_TAG, SCALAR, SHORT_BIGINT, SHORT_MOST, TAG2, TAG8, TRUE, UNDEFINED,
+    STATIC_STRING, isStaticStringTerm, blockTerm, isIrStringBits, isShortBigintBits, isShortBigintTerm, shortBigintBits, shortBigintOf, isIrStringTerm, isNumberBits, isNumberTerm, isRefBits, isRefTerm,
 } from './module.f.js'
 
 /** Unsigned bits as the `i64` that the WebAssembly JavaScript API passes. @type {(b: bigint) => bigint} */
 const i64 = b => b < 1n << 63n ? b : b - (1n << 64n)
 
 export const proof = {
+    // A short bigint: bit 63 the sign, bits 1 to 51 the magnitude, bit 0 set, zero positive, and no number or reference.
+    shortBigint: () => {
+        assertEq(SHORT_BIGINT, 0x7FF0_0000_0000_0001n)
+        assertEq(SHORT_MOST, 2n ** 51n - 1n)
+        assertEq(shortBigintBits(0n), SHORT_BIGINT)
+        assertEq(shortBigintBits(5n), 0x7FF0_0000_0000_000Bn)
+        assertEq(shortBigintBits(-5n), 0xFFF0_0000_0000_000Bn)
+        assertEq(shortBigintBits(2n ** 51n), null)
+        assertEq(shortBigintBits(-(2n ** 51n)), null)
+        for (const v of [0n, 1n, -1n, SHORT_MOST, -SHORT_MOST]) {
+            const b = /** @type {bigint} */ (shortBigintBits(v))
+            assert(isShortBigintBits(b) && isShortBigintBits(i64(b)))
+            assert(!isNumberBits(b) && !isRefBits(b))
+            assertEq(shortBigintOf(b), v)
+            assertEq(shortBigintOf(i64(b)), v)
+        }
+        assert(!isShortBigintBits(NAN) && !isShortBigintBits(DYN_REF) && !isShortBigintBits(bitsOf(1.5)))
+        assert(equal(isShortBigintTerm(n(1n)), eq(and(n(1n), n(SHORT_BIGINT)), n(SHORT_BIGINT))))
+    },
     // The values, spelled out: a change here is a change of the box's layout.
     values: () => {
         assertEq(EXP, 0x7FF0_0000_0000_0000n)

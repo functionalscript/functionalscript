@@ -72,7 +72,7 @@
  */
 
 import { memory } from '../../l0/module.f.js'
-import { add, and, bool, call, constant, countsBits, div, eq, false_, float, fn, hint, if_, int, le, let_, loop, lt, make, misuse, mul, n, next, or, shl, shr, signature, sub, true_, trunc_sat, u, unit } from '../../module.f.js'
+import { add, and, bool, call, constant, countsBits, rootMark, div, eq, false_, float, fn, hint, if_, int, le, let_, loop, lt, make, misuse, mul, n, next, or, shl, shr, signature, sub, true_, trunc_sat, u, unit } from '../../module.f.js'
 
 /** An address in the memory, of a block or of the state. */
 const address = u(32)
@@ -157,7 +157,10 @@ const freeSentinel = /** @type {const} */ (0xFFFF_FFFFn)
  * block's address for a read, after a check that the box names the block
  * that lives there; `root(b)` / `park(b)` / `unroot(h)` for
  * the root table (`root` keeps IR boxes whose tag bits 32–47 are 0 until
- * H4d; `park` stores opaque short/NaNVM bits with no IR check); and
+ * H4d; `park` stores opaque short/NaNVM bits with no IR check), and
+ * `parked(h)`, the box that a handle's slot holds, which stays in it, or 0
+ * where `recover` revoked the slot or a later one took it
+ * ([containers.md, choice 9](../../../../doc/sasha-gil/ir/containers.md)); and
  * `enter` / `leave` / `note_throw` / `recover` for call depth, throw-time
  * admit snapshot, and the pending-recount mark
  * ([h4.md](../../../../doc/sasha-gil/ir/h4.md)).
@@ -174,8 +177,9 @@ export const iface = {
         ['free', signature([['b', box]], unit)],
         ['check', signature([['b', box]], address)],
         ['root', signature([['b', box]], handle)],
-        ['park', signature([['b', box]], handle)],
-        ['unroot', signature([['h', handle]], box)],
+        ['park', rootMark('park', signature([['b', box]], handle))],
+        ['unroot', rootMark('unroot', signature([['h', handle]], box))],
+        ['parked', rootMark('parked', signature([['h', handle]], box))],
         ['enter', signature([], unit)],
         ['leave', signature([], unit)],
         ['note_throw', signature([], unit)],
@@ -448,7 +452,7 @@ const enterLeaveRecover = (meta, recount) => {
 const untaggedRoot = (b, then) => if_(eq(and(shr(b, n(32n)), n(0xFFFFn)), n(0n)), then, misuse('not a box'))
 
 /**
- * `root` / `park` / `unroot` for the root table on `meta`: one slot table;
+ * `root` / `park` / `unroot` / `parked` for the root table on `meta`: one slot table;
  * `root` admits IR boxes whose tag bits 32–47 are 0 (until H4d); `park`
  * admits any non-zero opaque box; a handle packs index and generation.
  *
@@ -501,10 +505,17 @@ const rootFns = (meta, irBox = untaggedRoot) => {
     return [
         ['root', fn([['b', box]], handle, b =>
             if_(eq(b, n(0n)), misuse('not a box'), irBox(b, admit(b, irRoot))))],
-        ['park', fn([['b', box]], handle, b =>
-            if_(eq(b, n(0n)), misuse('not a box'), admit(b, 0n)))],
-        ['unroot', fn([['h', handle]], box, h =>
-            let_('index', and(h, n(0xFFFFn)), index => afterIndex(index, h)))],
+        ['park', rootMark('park', fn([['b', box]], handle, b =>
+            if_(eq(b, n(0n)), misuse('not a box'), admit(b, 0n))))],
+        ['unroot', rootMark('unroot', fn([['h', handle]], box, h =>
+            let_('index', and(h, n(0xFFFFn)), index => afterIndex(index, h))))],
+        // the box that the slot of `h` holds, or 0 where its slot is empty or of a later generation
+        ['parked', rootMark('parked', fn([['h', handle]], box, h =>
+            let_('index', and(h, n(0xFFFFn)), index => if_(lt(index, n(rootsCapacity)),
+                let_('slot', and(add(rootsBase(meta), shl(index, n(4n))), n(0xFFFF_FFFFn)), slot =>
+                    let_('b', memoryOf('load64', [slot]), b => if_(eq(b, n(0n)), n(0n),
+                        if_(eq(and(memoryOf('load32', [or(slot, n(8n))]), n(0xFFFFn)), shr(h, n(16n))), b, n(0n))))),
+                misuse('a stale handle')))))],
     ]
 }
 
@@ -575,7 +586,7 @@ export const module = {
         ...rootFns(releaseMeta),
         ...enterLeaveRecover(releaseMeta, make([])),
     ],
-    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'enter', 'leave', 'note_throw', 'recover'],
+    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover'],
 }
 
 /** An address that no block of the debug arena has. */
@@ -748,7 +759,7 @@ export const counted = {
         ['type_of', fn([['b', box]], type, b => boxedHeaderOf(b, at =>
             if_(eq(memoryOf('load32', [at]), n(0n)), misuse('count of 0'), memoryOf('load8', [add(at, n(5n))]))))],
     ],
-    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'enter', 'leave', 'note_throw', 'recover', 'live', 'type_of'],
+    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover', 'live', 'type_of'],
 }
 
 /** A size class of the paged heap: 0 to 15 for 8 to 128 bytes in steps of 8, then 4 for each doubling to 8 KiB. */
@@ -1019,8 +1030,83 @@ const pagedFunctions = [
             if_(lt(k, n(1n)), misuse('not a block'), if_(le(k, n(lastPage)), call('self', 'insert_run', [page, k]), misuse('not a block')))))],
 ]
 
-/** Which pass of the recount a walk takes: 0 sets each count to 0, 1 frees each block that no root reached. */
-const pass = int(0n, 1n)
+/**
+ * Which pass of the recount a walk takes: 0 sets each count to 0, 2 adds
+ * 1 to each block that an item of a block that holds references names, 1
+ * frees each block whose count is still 0.
+ */
+const pass = int(0n, 2n)
+
+/**
+ * Whether the type `t` of a block is one whose blocks hold references: an
+ * array's, L0's kind 6, or an object's, kind 7, whose key list holds a key
+ * and then its value in each pair of slots, so its items are walked as an
+ * array's are
+ * ([containers.md, choice 2](../../../../doc/sasha-gil/ir/containers.md#2-how-the-recount-sees-an-element)),
+ * or a function's, kind 8, whose text, word of code and frame are slots as
+ * an array's items are
+ * ([functions.md, choice 1](../../../../doc/sasha-gil/ir/functions.md#1-a-functions-block)).
+ *
+ * @type {(t: Term) => Term}
+ */
+const holdsRefs = t => if_(eq(shr(t, n(5n)), n(3n)), true_, eq(shr(t, n(4n)), n(8n)))
+
+/**
+ * Whether the box `b` names a block of the IR heap: a dynamic reference
+ * whose kind nibble is 9 to 13. A number, a scalar, a short string and a
+ * reference of NaNVM's name none, and the recount leaves them alone
+ * (containers.md, choice 9).
+ *
+ * @type {(b: Term) => Term}
+ */
+const isIrRef = b => if_(eq(and(b, n(0xFFF0_0000_0000_0003n)), n(0x7FF0_0000_0000_0002n)),
+    let_('nibble', and(shr(b, n(48n)), n(0xFn)), t => if_(le(n(9n), t), le(t, n(13n)), false_)),
+    false_)
+
+/**
+ * `body` of each item of the block at `p` that holds references, as an
+ * array's block does: its length in the low 32 bits at `+0`, its capacity
+ * in the high 32, and from `+16` one box per item; a length past the
+ * capacity is forged.
+ *
+ * @type {(p: Term, body: (b: Term) => Term) => Term}
+ */
+const eachItem = (p, body) => let_('len', memoryOf('load32', [p]), len =>
+    if_(le(len, memoryOf('load32', [or(p, n(4n))])),
+        loop('items', [['j', u(32), n(0n)]], j => if_(lt(j, len),
+            let_('item', memoryOf('load64', [word(add(add(p, n(16n)), shl(j, n(3n))))]), b =>
+                let_('visited', body(b), () => next('items', [['j', word(add(j, n(1n)))]]))),
+            make([]))),
+        misuse('not a block')))
+
+/**
+ * The worklist after the items of the block at `p`, which holds references,
+ * are given up onto `head`, the box at the top of a list of blocks whose
+ * count reached 0 and whose items are still to give up, each linked to the
+ * next through its word at `+8`, 0 at the end: a block of the IR heap that
+ * an item names loses 1 from its count, and where it reaches 0, it is freed
+ * at once where it holds no references, or gives back the root of its
+ * NaNVM copy, whose handle the word at `+8` held, and goes on top of the
+ * list. The
+ * list lets a release go as deep as the arrays nest with no call per level
+ * ([containers.md, choice 2](../../../../doc/sasha-gil/ir/containers.md#2-how-the-recount-sees-an-element)).
+ *
+ * @type {(p: Term, head: Term) => Term}
+ */
+const releaseItems = (p, head) => let_('len', memoryOf('load32', [p]), len =>
+    if_(le(len, memoryOf('load32', [or(p, n(4n))])),
+        loop('items', [['j', u(32), n(0n)], ['top', box, head]], (j, h) => if_(lt(j, len),
+            let_('item', memoryOf('load64', [word(add(add(p, n(16n)), shl(j, n(3n))))]), x =>
+                let_('rest', if_(isIrRef(x),
+                    if_(call('self', 'drop', [x]),
+                        if_(holdsRefs(memoryOf('load8', [word(add(addressOf(x), n(0xFFFF_FFFDn)))])),
+                            let_('gone', call('self', 'release_copy', [addressOf(x)]), () =>
+                                let_('linked', memoryOf('store64', [word(add(addressOf(x), n(8n))), h]), () => x)),
+                            let_('freed', call('self', 'free', [x]), () => h)),
+                        h),
+                    h), rest => next('items', [['j', word(add(j, n(1n)))], ['top', rest]]))),
+            h)),
+        misuse('not a block')))
 
 /**
  * The paged heap's recount from the roots (H4c,
@@ -1033,10 +1119,18 @@ const pass = int(0n, 1n)
  * walk goes through the regions in the order they were made, which is
  * address order, and through each region's pages: a class's page slot by
  * slot up to the next slot that no block has had, a large block's run as
- * its one block, and a run of pages that hold no block passed over. No
- * type of block holds a reference yet (an IR string holds units alone), so
- * the recount follows no field; a kind whose blocks hold references adds
- * its walk here.
+ * its one block, and a run of pages that hold no block passed over.
+ * Between the roots and the sweep a third walk counts edges: each item of
+ * a block that holds references (an array's, type `0x6X`, or an object's, `0x7X`) that names a
+ * block of the IR heap adds 1 to that block's count,
+ * live or not, so the sweep frees a block that only abandoned blocks hold,
+ * and a block that a rooted array holds keeps its count. The sweep
+ * releases a block at 0 as the hooks' last drop would: each item of the IR
+ * heap that it holds is dropped, and freed in turn where its count reaches
+ * 0, before the block is freed. FJS values make no cycle, so no edge keeps
+ * a dead block alive, and a block that the sweep frees ahead of the walk
+ * is passed over there as free. NaNVM's items are left alone
+ * (containers.md, choice 9).
  *
  * @type {readonly (readonly [string, Fn])[]}
  */
@@ -1044,7 +1138,29 @@ const recountFunctions = [
     ['recount', fn([], unit, () =>
         let_('zeroed', call('self', 'walk', [n(0n)]), () =>
             let_('marked', call('self', 'mark_roots', []), () =>
-                call('self', 'walk', [n(1n)]))))],
+                let_('edges', call('self', 'walk', [n(2n)]), () =>
+                    call('self', 'walk', [n(1n)])))))],
+    // 1 more on the count of the block that each item of the block at `p` names, where it is the IR heap's
+    ['mark_items', fn([['p', address]], unit, p => eachItem(p, b => if_(isIrRef(b), call('self', 'mark', [b]), make([]))))],
+    // the block of box `b`, whose count is 0: each item of the IR heap that it holds given up first, which may free
+    // more, and the root that parks its NaNVM copy, then the block itself, as `free` does; a block whose count the
+    // items take to 0 gives back its copy's root and waits on a worklist, linked through its `+8` word, so the release
+    // takes no call per level of nesting
+    ['release_block', fn([['b', box]], unit, b => let_('p', addressOf(b), p => if_(lt(p, n(8n)), misuse('not a block'),
+        let_('copied', if_(holdsRefs(memoryOf('load8', [add(sub(p, n(8n)), n(5n))])), call('self', 'release_copy', [p]), make([])), () =>
+            loop('release', [['cur', box, b], ['head', box, n(0n)]], (cur, head) =>
+                let_('q', addressOf(cur), q =>
+                    let_('rest', if_(holdsRefs(memoryOf('load8', [word(add(q, n(0xFFFF_FFFDn)))])), releaseItems(q, head), head), rest =>
+                        let_('freed', call('self', 'free', [cur]), () =>
+                            if_(eq(rest, n(0n)), make([]),
+                                next('release', [['cur', rest], ['head', memoryOf('load64', [word(add(addressOf(rest), n(8n)))])]]))))))))))],
+    // the root that parks the NaNVM copy of the container at `p`, whose word at `+8` holds its handle plus one, or 0,
+    // given back where `recover` has not revoked it: NaNVM's count of the copy is not dropped, as the heap reaches no
+    // NaNVM (containers.md, choice 9)
+    ['release_copy', fn([['p', address]], unit, p => let_('word', memoryOf('load64', [word(add(p, n(8n)))]), w => if_(eq(w, n(0n)), make([]),
+        // the handle is the low word less one, which the mask keeps a handle where the word is 0 past bit 31
+        let_('h', and(add(and(w, n(0xFFFF_FFFFn)), n(0xFFFF_FFFFn)), n(0xFFFF_FFFFn)), h => if_(eq(call('self', 'parked', [h]), n(0n)), make([]),
+            let_('unrooted', call('self', 'unroot', [h]), () => make([])))))))],
     // the regions from the first, each up to its end, or the current one up to the next page that no class has had
     ['walk', fn([['pass', pass]], unit, phase =>
         loop('regions', [['r', address, memoryOf('load32', [firstRegionAt])]], r =>
@@ -1079,13 +1195,15 @@ const recountFunctions = [
                         let_('visited', call('self', 'visit', [phase, word(add(at, n(8n)))]), () =>
                             next('slots', [['at', word(add(at, slot))]])),
                         make([]))))))],
-    // the block at `p`, where no `free` took it: its count set to 0, or freed where its count is 0
+    // the block at `p`, where no `free` took it: its count set to 0, its items counted, or released where its count is 0
     ['visit', fn([['pass', pass], ['p', address]], unit, (phase, p) =>
         if_(lt(p, n(8n)), misuse('not a block'),
             let_('at', sub(p, n(8n)), at =>
                 if_(eq(memoryOf('load8', [add(at, n(4n))]), n(none)), make([]),
                     if_(eq(phase, n(0n)), memoryOf('store32', [at, n(0n)]),
-                        if_(eq(memoryOf('load32', [at]), n(0n)), call('self', 'free', [p]), make([])))))))],
+                        if_(eq(phase, n(2n)),
+                            if_(holdsRefs(memoryOf('load8', [add(at, n(5n))])), call('self', 'mark_items', [p]), make([])),
+                            if_(eq(memoryOf('load32', [at]), n(0n)), call('self', 'release_block', [p]), make([]))))))))],
     // 1 more on the count of the block of each box that `root` keeps
     ['mark_roots', fn([], unit, () =>
         loop('roots', [['i', int(0n, rootsCapacity), n(0n)]], i =>
@@ -1225,20 +1343,23 @@ const taggedFunctions = [
                     if_(eq(used, n(0n)), misuse('no live block'),
                         stored('counted', field(page, 8n), sub(used, n(1n)),
                             if_(eq(memoryOf('load32', [field(page, 0x1Cn)]), n(0n)), listed(c, page), make([]))))))))],
-    // the sweep frees a block by its box, with its tag
+    // the sweep releases a block by its box, with its tag
     ['visit', fn([['pass', pass], ['p', address]], unit, (phase, p) =>
         if_(lt(p, n(8n)), misuse('not a block'),
             let_('at', sub(p, n(8n)), at =>
                 if_(eq(memoryOf('load8', [add(at, n(4n))]), n(none)), make([]),
                     if_(eq(phase, n(0n)), memoryOf('store32', [at, n(0n)]),
-                        if_(eq(memoryOf('load32', [at]), n(0n)),
-                            call('self', 'free', [or(p, shl(memoryOf('load16', [or(at, n(6n))]), n(32n)))]),
-                            make([])))))))],
+                        if_(eq(phase, n(2n)),
+                            if_(holdsRefs(memoryOf('load8', [add(at, n(5n))])), call('self', 'mark_items', [p]), make([])),
+                            if_(eq(memoryOf('load32', [at]), n(0n)),
+                                call('self', 'release_block', [or(p, shl(memoryOf('load16', [or(at, n(6n))]), n(32n)))]),
+                                make([]))))))))],
     ['recount', fn([], unit, () =>
         stored('unlived', pagedLiveAt, n(0n),
             let_('zeroed', call('self', 'walk', [n(0n)]), () =>
                 let_('marked', call('self', 'mark_roots', []), () =>
-                    call('self', 'walk', [n(1n)])))))],
+                    let_('edges', call('self', 'walk', [n(2n)]), () =>
+                        call('self', 'walk', [n(1n)]))))))],
     ['mark', fn([['b', box]], unit, b => taggedBlock(b, (_, at) =>
         if_(eq(memoryOf('load8', [add(at, n(4n))]), n(none)), misuse('a root of a free block'),
             let_('count', memoryOf('load32', [at]), count =>

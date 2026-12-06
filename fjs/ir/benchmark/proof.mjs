@@ -54,10 +54,28 @@ const budgets = [
     ['fib', [70], []],
     ['readFields', [{ x: 2, y: 3 }, 10_000], ['l0.find', 'l0.item']],
     ['callMany', [(/** @type {number} */ a, /** @type {number} */ b) => a + b, 1_000], ['l0.begin_array', 'l0.call', 'l0.drop_ref', 'l0.dup_ref', 'l0.push', 'l0.seal']],
+    // function values in the IR heap by default: a function that the program makes calls no Rust
+    ['callLocal', [1_000], []],
     ['shortOps', ['a', 10_000], []],
     ['repeat', [1_000, ''], []],
-    ['longArray', [64, 'ab'], ['l0.begin_array', 'l0.begin_object', 'l0.concat', 'l0.drop_ref', 'l0.dup_ref', 'l0.find', 'l0.item', 'l0.length', 'l0.make_string', 'l0.push', 'l0.push_all', 'l0.push_property', 'l0.seal']],
-    ['bigSum', [1_000n, 1n], ['l0.drop_ref', 'l0.dup_ref', 'native.bigintAdd', 'native.bigintLess', 'native.bigintMultiply', 'native.bigintSubtract']],
+    // containers in the IR heap by default: its arrays, objects and long strings call no Rust
+    ['longArray', [64, 'ab'], []],
+    // short bigints in the IR: only its result, a short bigint, crosses into NaNVM, which knows no short ones
+    ['bigSum', [1_000n, 1n], ['l0.make_bigint']],
+]
+
+/**
+ * The budgets behind `functions: false`
+ * ([functions.md](../../../doc/sasha-gil/ir/functions.md)), where a
+ * function that the program makes stays NaNVM's, as before the switch:
+ * `callLocal` makes, calls and reads it through NaNVM, and `callMany` is
+ * the same either way.
+ *
+ * @type {readonly (readonly [keyof typeof programs, readonly unknown[], readonly string[]])[]}
+ */
+const functionBudgets = [
+    ['callLocal', [1_000], ['l0.begin_array', 'l0.call', 'l0.drop_ref', 'l0.dup_ref', 'l0.item', 'l0.length', 'l0.make_function', 'l0.push', 'l0.seal']],
+    ['callMany', [(/** @type {number} */ a, /** @type {number} */ b) => a + b, 1_000], ['l0.begin_array', 'l0.call', 'l0.drop_ref', 'l0.dup_ref', 'l0.push', 'l0.seal']],
 ]
 
 /** The module that the lowering makes of a file's text, with the types of `table`. @type {(url: URL, table: Parameters<typeof lower>[0], runtime: Parameters<typeof lower>[1]) => Module} */
@@ -68,12 +86,12 @@ const fromText = (url, table, runtime) => {
 
 const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
 
-/** The programs, lowered, linked with the bodies of L1 that they reach, and compiled. */
-const compiled = (() => {
+/** The programs, lowered with the runtime's options `more`, linked with the bodies of L1 that they reach, and compiled. @type {(more: { readonly functions?: boolean }) => WebAssembly.Module} */
+const compiledWith = more => {
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
-    const runtime = { ...l1Runtime(errors), l1: fromText(here('../../wasm/runtime/l1/module.f.js'), l1Whole, l1Runtime(errors)) }
+    const runtime = /** @type {const} */ ({ ...l1Runtime(errors), l1: fromText(here('../../wasm/runtime/l1/module.f.js'), l1Whole, l1Runtime(errors)), ...more })
     return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(fromText(here('./programs.f.js'), {}, runtime)))))))))
-})()
+}
 
 /** Each function of `imports` wrapped to add its name, under `prefix`, to the set that `into` gives at the time of the call. @type {(prefix: string, imports: object, into: () => Set<string>) => WebAssembly.ModuleImports} */
 const recorded = (prefix, imports, into) => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
@@ -83,13 +101,13 @@ const recorded = (prefix, imports, into) => Object.fromEntries(Object.entries(im
     }]))
 
 /**
- * The imports that the module calls before the program `name` runs, and
+ * The imports that `compiled` calls before the program `name` runs, and
  * those that a call of it on `args` makes up to its result, each sorted by name,
  * after it answers what JavaScript answers.
  *
- * @type {(name: keyof typeof programs, args: readonly unknown[]) => { readonly init: readonly string[], readonly run: readonly string[] }}
+ * @type {(compiled: WebAssembly.Module, name: keyof typeof programs, args: readonly unknown[]) => { readonly init: readonly string[], readonly run: readonly string[] }}
  */
-const calls = (name, args) => {
+const calls = (compiled, name, args) => {
     const { data, entries } = layoutOf(compiled)
     const h = counting(args, data, entries, emitB)
     const init = new Set()
@@ -98,7 +116,7 @@ const calls = (name, args) => {
     const into = () => phase
     const { exports } = new WebAssembly.Instance(compiled, {
         'fjs:l0': recorded('l0', h.imports, into),
-        'fjs:l1-native': recorded('native', nativeHost(h.read, h.own, h.fail), into),
+        'fjs:l1-native': recorded('native', nativeHost(h.read, h.made ?? h.own, h.fail), into),
     })
     if (typeof exports.init === 'function') { exports.init() }
     h.keep()
@@ -114,12 +132,17 @@ const calls = (name, args) => {
 const against = (what, got, budget) =>
     `${what}: calls outside its budget [${got.filter(k => !budget.includes(k))}], no longer calls [${budget.filter(k => !got.includes(k))}]`
 
+/** Each program of `list`, run on `compiled`, calls what its budget lists and nothing more. @type {(compiled: WebAssembly.Module, list: typeof budgets) => void} */
+const within = (compiled, list) => {
+    for (const [name, args, budget] of list) {
+        const { init, run } = calls(compiled, name, args)
+        assertEq(against('init', init, initBudget), against('init', initBudget, initBudget))
+        assertEq(against(name, run, budget), against(name, budget, budget))
+    }
+}
+
 export const proof = {
-    budget: () => {
-        for (const [name, args, budget] of budgets) {
-            const { init, run } = calls(name, args)
-            assertEq(against('init', init, initBudget), against('init', initBudget, initBudget))
-            assertEq(against(name, run, budget), against(name, budget, budget))
-        }
-    },
+    budget: () => within(compiledWith({}), budgets),
+    // function values in NaNVM, as before the switch
+    functions: () => within(compiledWith({ functions: false }), functionBudgets),
 }

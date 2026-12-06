@@ -2,8 +2,8 @@
 
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::{
-    Any, Array, BigInt, IStaticFunction, StaticBigInt, StaticString, String, ToAny, ToArray,
-    ToObject,
+    Any, Array, BigInt, Function, IVm, Object, StaticAny, StaticArray, StaticBigInt,
+    StaticFunction, StaticObject, StaticString, String, ToAny, ToArray, ToObject,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -17,30 +17,37 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
-    static LITERAL_0: StaticString = ascii("ok");
-    static LITERAL_1: StaticString = ascii("chain");
-    static LITERAL_2: StaticString = ascii("command");
-    static LITERAL_3: StaticString = ascii("echo");
-    static LITERAL_4: StaticString = ascii("payload");
-    static LITERAL_5: StaticString = ascii("first");
-    static LITERAL_6: StaticString = ascii("continuation");
-    static LITERAL_7: StaticString = ascii("second");
-    static LITERAL_8: StaticString = ascii("hello");
-    static LITERAL_9: StaticString = ascii("write");
-    static LITERAL_10: StaticString = ascii("stdout");
-    static LITERAL_11: StaticBigInt = bigint(Sign::Negative, &[0x000000000000e869]);
-    static LITERAL_12: StaticBigInt = bigint(Sign::Negative, &[0x0000000000e27965]);
-    static LITERAL_13: StaticString = ascii("missing");
-    static LITERAL_14: StaticString = ascii("fetch");
-    static LITERAL_15: StaticString = ascii("http://example.com");
-    static LITERAL_16: StaticString = ascii("thrown");
-    static LITERAL_17: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_18: StaticBigInt = bigint(Sign::Positive, &[]);
-    let _b5: Any<A> = A::static_function(|_self, _args| { Ok(A::static_function(|_self, _args| { Ok([String::from_static(&LITERAL_0).to_any(), A::frame(_self)[0].clone()].to_array().to_any()) }, 0, [_args.argument(0)].to_array(), Some("()=>[\"ok\",$0]")).to_any()) }, 1, Array::default(), Some("($0)=>()=>[\"ok\",$0]")).to_any();
-    Ok([(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), String::from_static(&LITERAL_3).to_any()), (String::from_static(&LITERAL_4), [String::from_static(&LITERAL_5).to_any()].to_array().to_any()), (String::from_static(&LITERAL_6), A::static_function(|_self, _args| { Ok([(String::from_static(&LITERAL_2), String::from_static(&LITERAL_3).to_any()), (String::from_static(&LITERAL_4), [_args.argument(0), String::from_static(&LITERAL_7).to_any()].to_array().to_any()), (String::from_static(&LITERAL_6), A::frame(_self)[0].clone())].to_object().to_any()) }, 1, [_b5.clone()].to_array(), Some("($1)=>{return {\"command\":\"echo\",\"payload\":[$1,\"second\"],\"continuation\":$0};}")).to_any())].to_object().to_any()), (String::from_static(&LITERAL_8), [(String::from_static(&LITERAL_2), String::from_static(&LITERAL_9).to_any()), (String::from_static(&LITERAL_4), [String::from_static(&LITERAL_10).to_any(), BigInt::from_static(&LITERAL_11).to_any()].to_array().to_any()), (String::from_static(&LITERAL_6), {
-        let _b14: Any<A> = [(String::from_static(&LITERAL_2), String::from_static(&LITERAL_9).to_any()), (String::from_static(&LITERAL_4), [String::from_static(&LITERAL_10).to_any(), BigInt::from_static(&LITERAL_12).to_any()].to_array().to_any()), (String::from_static(&LITERAL_6), _b5.clone())].to_object().to_any();
-        A::static_function(|_self, _args| { Ok(A::frame(_self)[0].clone()) }, 1, [_b14.clone()].to_array(), Some("($1)=>$0")).to_any()
-    })].to_object().to_any()), (String::from_static(&LITERAL_13), [(String::from_static(&LITERAL_2), String::from_static(&LITERAL_14).to_any()), (String::from_static(&LITERAL_4), [String::from_static(&LITERAL_15).to_any()].to_array().to_any()), (String::from_static(&LITERAL_6), _b5.clone())].to_object().to_any()), (String::from_static(&LITERAL_16), [(String::from_static(&LITERAL_2), String::from_static(&LITERAL_3).to_any()), (String::from_static(&LITERAL_4), Array::default().to_any()), (String::from_static(&LITERAL_6), A::static_function(|_self, _args| { BigInt::from_static(&LITERAL_17).to_any() / BigInt::from_static(&LITERAL_18).to_any() }, 1, Array::default(), Some("($0)=>1n/0n")).to_any())].to_object().to_any())].to_object().to_any())
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
+pub fn module() -> Result<Any<A>, Any<A>> {
+    static LITERAL_0: StaticString = ascii("($0)=>()=>[\"ok\",$0]");
+    static LITERAL_1: StaticString = ascii("()=>[\"ok\",$0]");
+    static LITERAL_2: StaticString = ascii("ok");
+    static LITERAL_3: StaticString = ascii("chain");
+    static LITERAL_4: StaticString = ascii("command");
+    static LITERAL_5: StaticString = ascii("echo");
+    static LITERAL_6: StaticString = ascii("payload");
+    static LITERAL_7: StaticString = ascii("first");
+    static LITERAL_8: StaticString = ascii("continuation");
+    static LITERAL_9: StaticString = ascii("($1)=>{return {\"command\":\"echo\",\"payload\":[$1,\"second\"],\"continuation\":$0};}");
+    static LITERAL_10: StaticString = ascii("second");
+    static LITERAL_11: StaticString = ascii("hello");
+    static LITERAL_12: StaticString = ascii("write");
+    static LITERAL_13: StaticString = ascii("stdout");
+    static LITERAL_14: StaticBigInt = bigint(Sign::Negative, &[0x000000000000e869]);
+    static LITERAL_15: StaticBigInt = bigint(Sign::Negative, &[0x0000000000e27965]);
+    static LITERAL_16: StaticString = ascii("($1)=>$0");
+    static LITERAL_17: StaticString = ascii("missing");
+    static LITERAL_18: StaticString = ascii("fetch");
+    static LITERAL_19: StaticString = ascii("http://example.com");
+    static LITERAL_20: StaticString = ascii("thrown");
+    static LITERAL_21: StaticString = ascii("($0)=>1n/0n");
+    static LITERAL_22: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_23: StaticBigInt = bigint(Sign::Positive, &[]);
+    static FUNCTION_5: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(A::function_with_text(|_self, _args| { Ok([String::from_static(&LITERAL_2).to_any(), A::frame(_self)[0].clone()].to_array().to_any()) }, 0, [Any::argument(_args, 0)].to_array(), Some(String::from_static(&LITERAL_1))).to_any()) }, length: 1, text: Some(&LITERAL_0) };
+    let _b5: Any<A> = Function::from_static(&FUNCTION_5).to_any();
+    Ok([(String::from_static(&LITERAL_3), { static VALUE: StaticObject<A> = { static ITEM_0: StaticArray<A> = StaticArray(&[StaticAny::String(&LITERAL_7)]); static ITEM_1: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok([(String::from_static(&LITERAL_4), String::from_static(&LITERAL_5).to_any()), (String::from_static(&LITERAL_6), [Any::argument(_args, 0), String::from_static(&LITERAL_10).to_any()].to_array().to_any()), (String::from_static(&LITERAL_8), Function::from_static(&FUNCTION_5).to_any())].to_object().to_any()) }, length: 1, text: Some(&LITERAL_9) }; StaticObject(&[(&LITERAL_4, StaticAny::String(&LITERAL_5)), (&LITERAL_6, StaticAny::Array(&ITEM_0)), (&LITERAL_8, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_11), [(String::from_static(&LITERAL_4), String::from_static(&LITERAL_12).to_any()), (String::from_static(&LITERAL_6), { static VALUE: StaticArray<A> = StaticArray(&[StaticAny::String(&LITERAL_13), StaticAny::BigInt(&LITERAL_14)]); Array::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_8), {
+        static OBJECT_14: StaticObject<A> = { static ITEM_0: StaticArray<A> = StaticArray(&[StaticAny::String(&LITERAL_13), StaticAny::BigInt(&LITERAL_15)]); StaticObject(&[(&LITERAL_4, StaticAny::String(&LITERAL_12)), (&LITERAL_6, StaticAny::Array(&ITEM_0)), (&LITERAL_8, StaticAny::Function(&FUNCTION_5))]) };
+        let _b14: Any<A> = Object::from_static(&OBJECT_14).to_any();
+        { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Object::from_static(&OBJECT_14).to_any()) }, length: 1, text: Some(&LITERAL_16) }; Function::from_static(&VALUE).to_any() }
+    })].to_object().to_any()), (String::from_static(&LITERAL_17), { static VALUE: StaticObject<A> = { static ITEM_0: StaticArray<A> = StaticArray(&[StaticAny::String(&LITERAL_19)]); StaticObject(&[(&LITERAL_4, StaticAny::String(&LITERAL_18)), (&LITERAL_6, StaticAny::Array(&ITEM_0)), (&LITERAL_8, StaticAny::Function(&FUNCTION_5))]) }; Object::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_20), { static VALUE: StaticObject<A> = { static ITEM_0: StaticArray<A> = StaticArray(&[]); static ITEM_1: StaticFunction<A> = StaticFunction { code: |_self, _args| { BigInt::from_static(&LITERAL_22).to_any() / BigInt::from_static(&LITERAL_23).to_any() }, length: 1, text: Some(&LITERAL_21) }; StaticObject(&[(&LITERAL_4, StaticAny::String(&LITERAL_5)), (&LITERAL_6, StaticAny::Array(&ITEM_0)), (&LITERAL_8, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() })].to_object().to_any())
 }

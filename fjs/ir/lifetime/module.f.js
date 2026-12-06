@@ -50,6 +50,10 @@
  *   copy of `e` is `seal(t, self.dup(unseal(e)))`, `t` the type of `e`,
  *   and a drop of `x` is `self.drop(release(x))`
  *   ([defined-hooks.md](../../../doc/sasha-gil/ir/defined-hooks.md)).
+ * - **A store of a `release` takes its operand over.** A slot function
+ *   that stores writes `Memory.store64(a, release(v))`, so `v` moves at its
+ *   last use there, as into an `own` parameter, and is copied before it
+ *   where it is borrowed or used again.
  * - **A copy type needs neither.** A sealed type whose every variant its
  *   interface names as copy, as Any names `undefined`, `null` and
  *   `boolean`, is used as a float is: the pass writes no `dup` and no
@@ -205,6 +209,9 @@ const modeOf = (env, t) => counted(env, t) ? 'take' : 'read'
 /** Terms that their context borrows. @type {(ts: readonly Typed[]) => readonly (readonly [Typed, _Mode])[]} */
 const reading = ts => ts.map(x => [x, 'read'])
 
+/** Terms that their context takes over. @type {(ts: readonly Typed[]) => readonly (readonly [Typed, _Mode])[]} */
+const taking = ts => ts.map(x => [x, 'take'])
+
 /** A copy of a value of a sealed type, which its context owns, or why there is none. @type {(env: _Env, t: Sealed, e: Term, what: string) => Result<Term, string>} */
 const dupOf = (env, t, e, what) => {
     const { dup } = defOf(env, t)
@@ -258,10 +265,14 @@ const after = (env, term, names, n) => {
  * @type {(env: _Env, type: Type, parts: readonly Typed[], last: number, n: number, make: (parts: readonly Typed[]) => TypedTerm) => readonly [Typed, number]}
  */
 const settle = (env, type, parts, last, n, make) => {
+    // A part that `code_at` makes is bound as its index, and the code made again in place, so that it stays
+    // where the checker lets it be.
+    /** @type {(x: Typed) => Typed} */
+    const inner = x => x[1][0] === 'op' && x[1][1] === 'code_at' ? x[1][2][0] : x
     const [names, n1] = parts.reduce(
         /** @type {(acc: readonly [readonly (string | null)[], number], x: Typed, k: number) => readonly [readonly (string | null)[], number]} */
         ([done, m], x, k) => {
-            if (k > last || isSimple(x)) { return [[...done, null], m] }
+            if (k > last || isSimple(inner(x))) { return [[...done, null], m] }
             const [y, m1] = fresh(env.taken, m)
             return [[...done, y], m1]
         },
@@ -269,10 +280,12 @@ const settle = (env, type, parts, last, n, make) => {
     /** @type {Typed} */
     const term = [type, make(parts.map((x, k) => {
         const y = names[Number(k)]
-        return y === null ? x : [x[0], ['get', y]]
+        if (y === null) { return x }
+        const i = inner(x)
+        return i === x ? [x[0], ['get', y]] : [x[0], ['op', 'code_at', [[i[0], ['get', y]]]]]
     }))]
     /** @type {(body: Typed, y: string | null, k: number) => Typed} */
-    const wrap = (body, y, k) => y === null ? body : [type, ['let', y, parts[Number(k)], body]]
+    const wrap = (body, y, k) => y === null ? body : [type, ['let', y, inner(parts[Number(k)]), body]]
     return [names.reduceRight(wrap, term), n1]
 }
 
@@ -506,6 +519,43 @@ const repeatOf = ([, t]) => {
 const isValue = t => t[0] === 'get' || t[0] === 'lit' || t[0] === 'constant' || t[0] === 'code'
 
 /**
+ * The terms of a step that drops before it leaves, each held by a new local
+ * meanwhile unless it is a value: the terms to use after the drops, the
+ * `let`s that hold them, and the number after the new names. A code that
+ * `code_at` makes is held as its index and made again in place, so that it
+ * stays where the checker lets it be: called, or given to an import that the checker allows.
+ *
+ * @type {(env: _Env, terms: readonly Term[], n: number) => readonly [readonly Term[], (rest: Term) => Term, number]}
+ */
+const holdAll = (env, terms, n) => {
+    /** @type {(x: Term) => Term} */
+    const inner = x => x[0] === 'op' && x[1] === 'code_at' ? x[2][0] : x
+    const [names, n1] = terms.reduce(
+        /** @type {(acc: readonly [readonly (string | null)[], number], x: Term) => readonly [readonly (string | null)[], number]} */
+        ([done, m], x) => {
+            if (isValue(inner(x))) { return [[...done, null], m] }
+            const [y, m1] = fresh(env.taken, m)
+            return [[...done, y], m1]
+        },
+        [[], n])
+    const held = terms.map((x, j) => {
+        const y = names[Number(j)]
+        if (y === null) { return x }
+        /** @type {Term} */
+        const g = ['get', y]
+        // `go` gives each code_at the code type that it makes.
+        if (x[0] !== 'op' || x[1] !== 'code_at') { return g }
+        return /** @type {Term} */ (['op', 'code_at', [g], assertNotNullish(x[3])])
+    })
+    /** @type {(rest: Term) => Term} */
+    const lets = rest => names.reduceRight(
+        /** @type {(r: Term, y: string | null, j: number) => Term} */
+        (r, y, j) => y === null ? r : ['let', y, inner(terms[Number(j)]), r],
+        rest)
+    return [held, lets, n1]
+}
+
+/**
  * A `br`: its values, taken over where the label owns them, then the drops
  * of what the regions that it leaves own, each value held by a new local
  * meanwhile, then the transfer. A `br` to a loop gives each parameter its
@@ -528,21 +578,9 @@ const brStep = (go, env, label, value, owned, n) => {
     if (leaving.length === 0) { return ok({ term: transfer(terms), owned: o, n: n1 }) }
     const drops = okList(leaving.map(x => dropOf(env, x)))
     if (drops[0] === 'error') { return drops }
-    const [names, n2] = terms.reduce(
-        /** @type {(acc: readonly [readonly (string | null)[], number], x: Term) => readonly [readonly (string | null)[], number]} */
-        ([done, m], x) => {
-            if (isValue(x)) { return [[...done, null], m] }
-            const [y, m1] = fresh(env.taken, m)
-            return [[...done, y], m1]
-        },
-        [[], n1])
-    const [exit, n3] = chain(env, drops[1], transfer(terms.map((x, j) => {
-        const y = names[Number(j)]
-        return y === null ? x : ['get', y]
-    })), n2)
-    /** @type {(rest: Term, y: string | null, j: number) => Term} */
-    const hold = (rest, y, j) => y === null ? rest : ['let', y, terms[Number(j)], rest]
-    return ok({ term: names.reduceRight(hold, exit), owned: o, n: n3 })
+    const [held, lets, n2] = holdAll(env, terms, n1)
+    const [exit, n3] = chain(env, drops[1], transfer(held), n2)
+    return ok({ term: lets(exit), owned: o, n: n3 })
 }
 
 /**
@@ -562,21 +600,9 @@ const failStep = (env, module, name, args, lent, owned, n) => {
     if (leaving.length === 0) { return ok({ term: ['call', module, name, args], owned, n }) }
     const drops = okList(leaving.map(x => dropOf(env, x)))
     if (drops[0] === 'error') { return drops }
-    const [names, n1] = args.reduce(
-        /** @type {(acc: readonly [readonly (string | null)[], number], x: Term) => readonly [readonly (string | null)[], number]} */
-        ([done, m], x) => {
-            if (isValue(x)) { return [[...done, null], m] }
-            const [y, m1] = fresh(env.taken, m)
-            return [[...done, y], m1]
-        },
-        [[], n])
-    const [exit, n2] = chain(env, drops[1], ['call', module, name, args.map((x, j) => {
-        const y = names[Number(j)]
-        return y === null ? x : ['get', y]
-    })], n1)
-    /** @type {(rest: Term, y: string | null, j: number) => Term} */
-    const hold = (rest, y, j) => y === null ? rest : ['let', y, args[Number(j)], rest]
-    return ok({ term: names.reduceRight(hold, exit), owned, n: n2 })
+    const [held, lets, n1] = holdAll(env, args, n)
+    const [exit, n2] = chain(env, drops[1], ['call', module, name, held], n1)
+    return ok({ term: lets(exit), owned, n: n2 })
 }
 
 /** @type {_Go} */
@@ -586,19 +612,23 @@ const go = (env, typed, mode, owned, live, n) => {
         case 'get': { return getStep(env, type, t[1], mode, owned, live, n) }
         case 'let': { return letStep(go, env, t[1], t[2], t[3], mode, owned, live, n) }
         case 'op': {
-            const r = sequence(go, env, reading(t[2]), owned, live, n)
+            // `release` takes its operand over, as a slot function's store writes it; every other operation reads.
+            const r = sequence(go, env, t[1] === 'release' ? taking(t[2]) : reading(t[2]), owned, live, n)
             if (r[0] === 'error') { return r }
             const { terms, owned: o, n: n1 } = r[1]
             /** @type {Term} */
-            const term = (type[0] === 'int' && t[1] === 'trunc_sat') || (type[0] === 'sealed' && t[1] === 'seal') ? ['op', t[1], terms, type] : ['op', t[1], terms]
+            const term = (type[0] === 'int' && t[1] === 'trunc_sat') || (type[0] === 'sealed' && t[1] === 'seal') || (type[0] === 'code' && t[1] === 'code_at') ? ['op', t[1], terms, type] : ['op', t[1], terms]
             return ok({ term, owned: o, n: n1 })
         }
         case 'call': {
             const [, module, name, args] = t
             const { params } = signatureOf(env, module, name)
+            // An `own` parameter takes its argument over, and so does a store of a `release`, which a slot function writes.
+            /** @type {(x: Typed, k: number) => boolean} */
+            const takes = (x, k) => isOwn(params[Number(k)]) || (x[1][0] === 'op' && x[1][1] === 'release')
             /** @type {readonly (readonly [Typed, _Mode])[]} */
-            const items = args.map((x, k) => [x, isOwn(params[Number(k)]) ? 'take' : 'read'])
-            const lent = args.reduce((r, x, k) => isOwn(params[Number(k)]) ? r : union(r, free(x)), nothing)
+            const items = args.map((x, k) => [x, takes(x, k) ? 'take' : 'read'])
+            const lent = args.reduce((r, x, k) => takes(x, k) ? r : union(r, free(x)), nothing)
             const r = sequence(go, env, items, owned, union(live, lent), n)
             if (r[0] === 'error') { return r }
             const { terms, owned: o, n: n1 } = r[1]
@@ -624,22 +654,9 @@ const go = (env, typed, mode, owned, live, n) => {
                 if (leaving.length !== 0) {
                     const drops = okList(leaving.map(x => dropOf(env, x)))
                     if (drops[0] === 'error') { return drops }
-                    const [names, n2] = [c, ...args].reduce(
-                        /** @type {(acc: readonly [readonly (string | null)[], number], x: Term) => readonly [readonly (string | null)[], number]} */
-                        ([done, m], x) => {
-                            if (isValue(x)) { return [[...done, null], m] }
-                            const [y, m1] = fresh(env.taken, m)
-                            return [[...done, y], m1]
-                        },
-                        [[], n1])
-                    const held = [c, ...args].map((x, j) => {
-                        const y = names[Number(j)]
-                        return y === null ? x : /** @type {Term} */ (['get', y])
-                    })
+                    const [held, lets, n2] = holdAll(env, [c, ...args], n1)
                     const [exit, n3] = chain(env, drops[1], ['call_ref', held[0], held.slice(1)], n2)
-                    /** @type {(rest: Term, y: string | null, j: number) => Term} */
-                    const hold = (rest, y, j) => y === null ? rest : ['let', y, [c, ...args][Number(j)], rest]
-                    return ok({ term: names.reduceRight(hold, exit), owned: o, n: n3 })
+                    return ok({ term: lets(exit), owned: o, n: n3 })
                 }
             }
             return ok({ term: ['call_ref', c, args], owned: o, n: n1 })
@@ -694,7 +711,7 @@ const go = (env, typed, mode, owned, live, n) => {
  *
  * @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, own: string | null) => (entry: readonly [string, FunctionOf<Typed>]) => Result<readonly [string, FunctionOf<Term>], string>}
  */
-const lifetimeFn = (functions, imports, own) => ([fn, { params, result, body, inline, counts }]) => {
+const lifetimeFn = (functions, imports, own) => ([fn, { params, result, body, inline, counts, slot, root }]) => {
     /** @type {readonly (readonly [string, _Local])[]} */
     const locals = params.map(p => {
         const [k, t] = p
@@ -712,12 +729,16 @@ const lifetimeFn = (functions, imports, own) => ([fn, { params, result, body, in
     // check stripped it): a linked Heap.alloc that counts `new` must still, so a
     // seal of its bits remains valid ([crossing.md](../../../doc/sasha-gil/ir/crossing.md) H3d).
     const kept = counts ?? at(fn)(functions)?.counts
+    // `root` stays as `counts` does: a linked Heap's root table keeps the mark that a slot function's forms read.
+    const rooted = root ?? at(fn)(functions)?.root
     return d[0] === 'error' ? d : ok([fn, {
         params,
         result,
         body: d[1][0],
         ...(inline === undefined ? {} : { inline }),
         ...(kept === undefined ? {} : { counts: kept }),
+        ...(slot === undefined ? {} : { slot }),
+        ...(rooted === undefined ? {} : { root: rooted }),
     }])
 }
 

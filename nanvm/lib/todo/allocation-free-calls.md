@@ -1,7 +1,7 @@
 ## A function that creates no value should allocate nothing
 
 **Priority:** P3
-**Status:** open — a goal and a problem statement; no design yet
+**Status:** open — fixed-arity Rust calls use borrowed slices
 
 ### Goal
 
@@ -14,13 +14,9 @@ already there, and what it computes is numbers, booleans and references.
 
 It does not hold today, for reasons that are not in the function's source.
 
-- **A call allocates its arguments.** A function's code is
-  `StaticCode<A>`, `fn(self_, args: Array<A>)`
-  ([`istatic_function.rs`](../src/vm/internal/istatic_function.rs)): the
-  arguments come as an array, and the generated code builds one at every
-  call site, `[a, b].to_array()`. A function that does nothing but call
-  another allocates. Calls are far more frequent than constants, so this is
-  the larger part.
+- **Some calls allocate their arguments.** Rust emits a borrowed slice for
+  ordinary fixed-arity calls. Spread, optional and member-call paths can
+  still build an FJS array before dispatch.
 - **A closure allocates.** A function value is its code and a frame of what
   it captured, built as an array where the function is made, and on the
   naive VM the function is an `Rc` of its own. A callback written inline,
@@ -32,24 +28,11 @@ is no constant. These are creations, and the goal does not cover them.
 
 ### Parameters on a call
 
-How a call can pass its arguments without allocating has to be thought
-through; nothing is decided. What an answer has to deal with:
-
-- **Where the arguments live.** On a stack of the VM's own, as a borrowed
-  slice of the caller's values, or as fixed parameters for the common
-  counts with an array only where there are more.
-- **Arguments that escape.** A rest parameter is an array the body can
-  keep, return or capture. A function that has one needs a real array; one
-  that reads its arguments by position does not, and the compiler knows
-  which it is.
-- **One signature.** Every function has one code type today, whether it is
-  a compiled closure or a member function of the runtime, and a native
-  function, such as the reference map, reads the same `args`. A second way
-  to pass arguments is a second signature or a change to all of them.
-- **A call through a value.** A caller of a function it does not know has
-  to pass arguments the way every function accepts.
-- **Tail calls.** A call in tail position takes the caller's place, so the
-  caller's arguments must not be needed once the callee has its own.
+Generated functions borrow the caller's argument slots. Fixed parameters
+clone a value by position or use `undefined` when omitted. A rest binding
+creates an independent array from the remaining slots. Host code such as
+the L0 ABI can observe the identity of an incoming arguments array and
+retains an array-taking entry point.
 
 ### Closures
 
@@ -73,7 +56,10 @@ through; nothing is decided. What an answer has to deal with:
 - [ ] Count allocations in one compiled program, by cause: arguments,
   frames, functions, and values the source creates. The split says what is
   worth doing first.
-- [ ] Propose how a call passes its arguments.
+- [x] Pass fixed argument lists to generated Rust calls as a borrowed slice.
+- [ ] Evaluate an `Arguments<'a>` slice-or-array representation for large
+  spreads and escaping rest parameters. Compare it with borrowing an immutable
+  array's existing storage and measure the cost of materializing the rest.
 - [ ] Propose what a closure that captures nothing, and one that does not
   escape, become.
 

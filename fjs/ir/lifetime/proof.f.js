@@ -6,12 +6,12 @@
  * @import { Fn, Interface, Module, Param, Sealed, Term, Type } from '../types.ts'
  */
 
-import { assertEq, assertError, assertOk } from '../../asserts/module.f.js'
+import { assertEq, assertError, assertNotNullish, assertOk } from '../../asserts/module.f.js'
 import { check } from '../check/module.f.js'
-import { any, builder, l0 } from '../l0/module.f.js'
+import { any, builder, l0, memory } from '../l0/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, code, codeOf, constant, countsBits, f64, field, float, fn, get, hint, if_, int, let_, lit, loop, lt, make, match, n, never, next, only, or,
-    own, return_, seal as sealOf, sealed, signature, throw_, trap, true_, trunc_sat, u, unit, variant,
+    add, block, bool, br, call, call_ref, code, code_at, code_bits, codeOf, constant, countsBits, f64, field, float, fn, get, hint, if_, int, let_, lit, loop, lt, make, match, n, never, next, only, or,
+    own, release, return_, rootMark, seal as sealOf, sealed, signature, slot, throw_, trap, true_, trunc_sat, u, unit, variant,
 } from '../module.f.js'
 import { print } from '../print/module.f.js'
 import { counting, sealing } from '../testlib.f.js'
@@ -129,10 +129,95 @@ const left = name => let_(name, open, r => peek(r))
 const leftOver = name => `f: ${name} is left over, and res is linear: nothing drops it`
 
 export const proof = {
+    // `code_at` keeps the code type that it makes, so the owned stage checks as the plain one does.
+    codeAt: () => {
+        const unary = code([], f64)
+        const m = assertOk(lifetime({
+            imports: [],
+            defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
+            functions: [
+                ['f', fn([], f64, call_ref(code_at(unary, code_bits(codeOf('g'))), []))],
+                ['g', fn([], f64, lit(f64, 1))],
+            ],
+            exports: ['f'],
+        }))
+        assertOk(check(m))
+        assertEq(print(m).includes('code_at(code([], f64), code_bits(code(g)))'), true)
+    },
+    // A never `call_ref` of a code that `code_at` makes holds the index before the drops,
+    // and makes the code again in the call, so the owned stage still checks.
+    codeAtNever: () => {
+        const m = assertOk(lifetime({
+            imports: l0,
+            defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
+            functions: [
+                ['f', fn([own('v', any)], never, () => call_ref(code_at(code([], never), code_bits(codeOf('g'))), []))],
+                ['g', fn([], never, trap('g'))],
+            ],
+            exports: ['f'],
+        }))
+        assertOk(check(m))
+        assertEq(print(m).includes('call_ref(code_at(code([], never), $'), true)
+    },
+    // The same for a code that `code_at` makes and gives to an import that answers never.
+    codeAtToImport: () => {
+        const unary = code([], f64)
+        const die = /** @type {const} */ (['Die', { abi: 'test:die', types: [], constants: [], functions: [['die', { ...signature([['borrow', unary]], never), fails: true }]] }])
+        const m = assertOk(lifetime({
+            imports: [...l0, die],
+            defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
+            functions: [
+                ['f', fn([own('v', any)], never, () => call('Die', 'die', [code_at(unary, code_bits(codeOf('g')))]))],
+                ['g', fn([], f64, lit(f64, 1))],
+            ],
+            exports: ['f'],
+        }))
+        assertOk(check(m))
+        assertEq(print(m).includes('Die.die(code_at(code([], f64), $'), true)
+    },
+    // A `call_ref` of a code that `code_at` makes, whose argument may leave the function, binds the index
+    // before the argument, not the code, so the owned stage still checks.
+    codeAtSettled: () => {
+        const unary = code([['borrow', f64]], f64)
+        const m = assertOk(lifetime({
+            imports: [],
+            defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
+            functions: [
+                ['f', fn([['b', bool]], f64, b => call_ref(code_at(unary, code_bits(codeOf('g'))), [if_(b, return_(lit(f64, 0)), lit(f64, 1))]))],
+                ['g', fn([['x', f64]], f64, x => x)],
+            ],
+            exports: ['f'],
+        }))
+        assertOk(check(m))
+        assertEq(print(m).includes('call_ref(code_at(code([f64], f64), $0), $1)'), true)
+    },
     // A function's inline hint stays, for the emitter, which copies a hook hinted `always`.
     hint: () => {
         const m = assertOk(lifetime({ imports: [], functions: [['f', hint({ inline: 'never' }, fn([['x', f64]], f64, x => x))], ['g', fn([['x', f64]], f64, x => x)]], exports: ['f', 'g'] }))
         assertEq(m.functions.map(([k, f]) => `${k}:${f.inline}`).join(' '), 'f:never g:undefined')
+    },
+    // A slot function's mark stays, and its store takes the value that it releases over: an owned `v` moves into the
+    // word, and a borrowed one is copied there, so the caller keeps its own.
+    slot: () => {
+        const cell = sealed('C', 'cell')
+        /** `counting`, importing L0's Memory, with one more function, `f`, a slot function that stores `v`. @type {(v: Param) => Module} */
+        const storing = v => ({
+            ...counting,
+            imports: [memory],
+            functions: [...counting.functions, ['f', slot('store', fn([['a', u(32)], v], unit, (a, x) => call('Memory', 'store64', [a, release(x)])))]],
+        })
+        /** `f` after the pass: its mark and its body. @type {(m: Module) => string} */
+        const after = m => {
+            const r = assertOk(lifetime(m))
+            assertOk(check(r))
+            const f = assertNotNullish(r.functions.at(-1))[1]
+            return `${f.slot} ${print({ imports: [], functions: [['f', f]], exports: [] })}`
+        }
+        assertEq(after(storing(own('v', cell))), 'store fn f(a: u(32), own v: cell) -> unit =\n    Memory.store64(a, release(v))\n')
+        assertEq(after(storing(['v', cell])), 'store fn f(a: u(32), v: cell) -> unit =\n    Memory.store64(a, release(seal(cell, dup(unseal(v)))))\n')
+        // a function of the Heap's root table keeps its mark too, which a slot function's forms read
+        const parked = assertOk(lifetime({ imports: [], functions: [['parked', rootMark('parked', fn([['h', u(32)]], u(64), () => lit(u(64), 0n)))]], exports: [] }))
+        assertEq(assertNotNullish(parked.functions[0])[1].root, 'parked')
     },
     // What the pass writes, which the checker takes.
     accept: {

@@ -7,7 +7,15 @@
  * checkpoint 4e): a number, `undefined`, `null` or a boolean is its own
  * bits, and a reference packs a cell index in a dyn-ref box.
  *
- * - **A cell holds a counted value.** Long strings, bigints, arrays,
+ * - **A short bigint is a scalar box**
+ *   ([bigint.md, choice 1](../../../../../doc/sasha-gil/ir/bigint.md#1-a-short-bigints-box)):
+ *   a bigint whose magnitude is below `2^51` is made as one, and a short
+ *   bigint is read, kept and dropped as a number is, where it enters the
+ *   program from the host (`own`). `make_bigint` makes a cell of words in
+ *   the memory, of NaNVM's canonical form alone, and NaNVM's rows answer
+ *   cells (`made`), as NaNVM's `.wasm` does, so a program's own
+ *   conversion of a NaNVM bigint to short runs here too.
+ * - **A cell holds a counted value.** Long strings, long bigints, arrays,
  *   objects and functions live in cells. A handle in a dyn-ref box names
  *   a cell by its index. A handle that names no cell throws, and so does
  *   one whose cell a `drop` freed.
@@ -102,7 +110,7 @@
 import { emitA, emitB, enabledTagsOf, isShort, maxEnabledLen, packEnabled, unpack } from '../../../runtime/string/short.f.js'
 import { kind as valueKind } from '../../../../wasm/runtime/l0/module.f.js'
 import { view } from '../module.f.js'
-import { DYN_REF, FALSE, NAN, NULL, TRUE, UNDEFINED, isNumberBits, isRefBits } from '../../../runtime/box/module.f.js'
+import { DYN_REF, FALSE, NAN, NULL, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
 
 export { emitA, emitB }
 
@@ -143,6 +151,7 @@ const isScalarBits = b => {
     if (isNumberBits(b)) { return true }
     const x = BigInt.asUintN(64, b)
     if (x === UNDEFINED || x === NULL || x === FALSE || x === TRUE) { return true }
+    if (isShortBigintBits(b)) { return true }
     const s = shortUnits(b)
     return s !== null && s !== 'bad'
 }
@@ -210,13 +219,25 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA) => {
         if (kindOf(b) !== valueKind(value)) { throw 'fjs:l0 host: not a value' }
         return h
     }
-    /** @type {(value: unknown) => bigint} */
-    const make = value => {
+    /**
+     * The box of a value that the host makes: a cell, but for a scalar, a
+     * short string, and, where the value `enters` the program from the
+     * host, a bigint that fits short. NaNVM's own rows and `make_bigint`
+     * answer a cell for every bigint, as NaNVM's `.wasm` does, so that a
+     * program's conversion of one to short is proved here too.
+     *
+     * @type {(value: unknown, enters?: boolean) => bigint}
+     */
+    const make = (value, enters = false) => {
         if (value === undefined) { return i64(UNDEFINED) }
         if (value === null) { return i64(NULL) }
         if (value === true) { return i64(TRUE) }
         if (value === false) { return i64(FALSE) }
         if (typeof value === 'number') { return numberBox(value) }
+        if (enters && typeof value === 'bigint') {
+            const bits = shortBigintBits(value)
+            if (bits !== null) { return i64(bits) }
+        }
         if (typeof value === 'string' && value.length <= maxLen) {
             const packed = packEnabled(unitsOf(value), enabledTags)
             if (packed[0] === 'ok') { return i64(packed[1]) }
@@ -234,6 +255,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA) => {
         if (x === NULL) { return null }
         if (x === FALSE) { return false }
         if (x === TRUE) { return true }
+        if (isShortBigintBits(b)) { return shortBigintOf(b) }
         const short = shortUnits(b)
         if (short === 'bad') { throw 'fjs:l0 host: not a value' }
         if (short !== null) { return String.fromCharCode(...short) }
@@ -302,7 +324,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA) => {
         return out
     }
     /** The first boxes, one per value. */
-    const first = values.map(make)
+    const first = values.map(v => make(v, true))
     return {
         imports: {
             memory,
@@ -310,6 +332,15 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA) => {
             table,
             table_base: new WebAssembly.Global({ value: 'i32', mutable: false }, 0),
             make_string: (ptr, len) => make(units(ptr, len)),
+            make_bigint: (sign, ptr, len) => {
+                const bytes = new DataView(memory.buffer)
+                if (ptr < 0 || len < 0 || ptr + 8 * len > bytes.byteLength) { throw 'fjs:l0 host: make_bigint past the memory' }
+                const words = Array.from({ length: len }, (_, k) => bytes.getBigUint64(ptr + 8 * k, true))
+                // NaNVM's canonical form: a sign of -1, 0 or 1, no word for 0 alone, and no top word of 0
+                if (sign < -1 || sign > 1 || (sign === 0) !== (len === 0) || (len > 0 && words[len - 1] === 0n)) { throw 'fjs:l0 host: make_bigint of a form that is not canonical' }
+                const m = words.reduceRight((a, w) => (a << 64n) + w, 0n)
+                return make(sign < 0 ? -m : m)
+            },
             undefined: constant(UNDEFINED),
             null: constant(NULL),
             true: constant(TRUE),
@@ -479,7 +510,8 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA) => {
             return freed
         },
         read,
-        own: make,
+        own: value => make(value, true),
+        made: make,
         fail: value => {
             if (held !== null) { throw 'fjs:l0 host: a throw after a throw' }
             held = { value }

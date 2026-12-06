@@ -13,8 +13,14 @@ pub(super) enum Text {
     Vm(crate::vm::String<Naive>),
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum Code {
+    Slice(StaticCode<Naive>),
+    Host(crate::vm::HostCode<Naive>),
+}
+
 struct Entry {
-    code: StaticCode<Naive>,
+    code: Code,
     length: u32,
     text: Option<Text>,
 }
@@ -71,6 +77,13 @@ enum Value {
 pub struct Function(Value);
 
 impl Function {
+    fn code(&self) -> Code {
+        match &self.0 {
+            Value::Dynamic { group, index } => group.entries()[*index].code,
+            Value::Static(descriptor) => Code::Slice(descriptor.code),
+        }
+    }
+
     fn dynamic<const N: usize>(frame: impl Slots + 'static, entries: [Entry; N]) -> Self {
         assert!(N > 0);
         Self(Value::Dynamic {
@@ -79,12 +92,7 @@ impl Function {
         })
     }
 
-    pub(super) fn new(
-        code: StaticCode<Naive>,
-        length: u32,
-        frame: Array<Naive>,
-        text: Option<Text>,
-    ) -> Self {
+    pub(super) fn new(code: Code, length: u32, frame: Array<Naive>, text: Option<Text>) -> Self {
         Self::dynamic(frame, [Entry { code, length, text }])
     }
 
@@ -95,7 +103,7 @@ impl Function {
         Self::dynamic(
             frame,
             entries.map(|entry| Entry {
-                code: entry.code,
+                code: Code::Slice(entry.code),
                 length: entry.length,
                 text: entry.text.map(Text::Utf8),
             }),
@@ -140,12 +148,17 @@ impl IComplex<Naive> for Function {
 }
 
 impl IFunction<Naive> for Function {
-    fn call(&self, args: Array<Naive>) -> Result<Any<Naive>, Any<Naive>> {
-        let code = match &self.0 {
-            Value::Dynamic { group, index } => group.entries()[*index].code,
-            Value::Static(descriptor) => descriptor.code,
-        };
-        code(self, args)
+    fn call(&self, args: &[Any<Naive>]) -> Result<Any<Naive>, Any<Naive>> {
+        match self.code() {
+            Code::Slice(code) => code(self, args),
+            Code::Host(code) => code(self, Any::rest(args, 0)),
+        }
+    }
+    fn call_array(&self, args: Array<Naive>) -> Result<Any<Naive>, Any<Naive>> {
+        match self.code() {
+            Code::Slice(code) => code(self, args.as_slice()),
+            Code::Host(code) => code(self, args),
+        }
     }
 
     fn length(&self) -> u32 {
@@ -187,7 +200,7 @@ mod tests {
                 },
                 GroupEntry {
                     code: |self_, args| {
-                        if args.argument(0) == Any::undefined() {
+                        if Any::argument(args, 0) == Any::undefined() {
                             Ok(Naive::group_member(self_, 0).to_any())
                         } else {
                             Ok(Naive::frame(self_)[0].clone())

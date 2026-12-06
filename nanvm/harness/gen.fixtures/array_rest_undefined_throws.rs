@@ -2,7 +2,7 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item};
 use nanvm_lib::vm::{
-    Any, Constructor, IStaticFunction, Nullish, Object, StaticString, String, ToAny, ToArray,
+    Any, Constructor, IVm, Nullish, Object, StaticObject, StaticString, String, ToAny, ToArray,
     ToObject,
 };
 
@@ -12,17 +12,19 @@ const fn ascii(text: &'static str) -> StaticString {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
+#[allow(unused_variables)]
+pub fn module() -> Result<Any<A>, Any<A>> {
     let runtime: Result<Any<A>, Any<A>> = {
-        Ok(Object::default().to_any())
+        Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
     };
     let runtime: Any<A> = runtime?;
-    static LITERAL_0: StaticString = ascii("slice");
-    static LITERAL_1: StaticString = ascii("default");
-    let _b6: Any<A> = A::static_function(|_self, _args| {
-        let _b440: Any<A> = (Any::dot(if Any::<A>::to_boolean(&(Any::instanceof_(&_args.argument(0), Constructor::Array))?) { _args.argument(0) } else { (spread_array([spread_item(_args.argument(0))?]))? }, String::from_static(&LITERAL_0).to_any()).end_call(&A::frame(_self)[0], || Ok([f64_any(0x0)].to_array().to_any())))?;
+    static LITERAL_0: StaticString = ascii("($0)=>{const $1=($0 instanceof Array?$0:[...$0]).slice(0);return 7;}");
+    static LITERAL_1: StaticString = ascii("slice");
+    static LITERAL_2: StaticString = ascii("default");
+    let _b6: Any<A> = A::function_with_text(|_self, _args| {
+        let _b440: Any<A> = (Any::dot(if Any::<A>::to_boolean(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?) { Any::argument(_args, 0) } else { (spread_array([spread_item(Any::argument(_args, 0))?]))? }, String::from_static(&LITERAL_1).to_any()).end_call(&A::frame(_self)[0], || Ok([f64_any(0x0)].to_array().to_any())))?;
         Ok(f64_any(0x401c000000000000))
-    }, 1, [runtime.clone()].to_array(), Some("($0)=>{const $1=($0 instanceof Array?$0:[...$0]).slice(0);return 7;}")).to_any();
-    Ok([(String::from_static(&LITERAL_1), (Any::call(_b6.clone(), [Nullish::Undefined.to_any()].to_array().to_any()))?)].to_object().to_any())
+    }, 1, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_0))).to_any();
+    Ok([(String::from_static(&LITERAL_2), (Any::call_slice(_b6.clone(), &[Nullish::Undefined.to_any()]))?)].to_object().to_any())
 }

@@ -2,7 +2,7 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Array, IStaticFunction, Nullish, StaticString, String, ToAny, ToArray, ToObject,
+    Any, Function, IVm, Nullish, StaticFunction, StaticString, String, ToAny, ToArray, ToObject,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -11,18 +11,21 @@ const fn ascii(text: &'static str) -> StaticString {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {
-    static LITERAL_0: StaticString = ascii("x");
-    static LITERAL_1: StaticString = ascii("actual");
-    static LITERAL_2: StaticString = ascii("default");
-    static LITERAL_3: StaticString = ascii("expected");
-    let _b5: Any<A> = A::static_function(|_self, _args| {
-        let _b242: Any<A> = _args.rest(0).to_any();
-        let _b2: Any<A> = (Any::dot((Any::dot(_b242.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_0).to_any()).end())?;
-        Ok(A::static_function(|_self, _args| { Ok(A::frame(_self)[0].clone()) }, 0, [_b2.clone()].to_array(), Some("()=>$0")).to_any())
-    }, 0, Array::default(), Some("(...$0)=>{const $1=$0[0].x;return ()=>$1;}")).to_any();
-    Ok([(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), (Any::call(_b5.clone(), [Nullish::Undefined.to_any()].to_array().to_any()))?)].to_object().to_any()), (String::from_static(&LITERAL_3), Nullish::Undefined.to_any())].to_object().to_any())
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
+pub fn module() -> Result<Any<A>, Any<A>> {
+    static LITERAL_0: StaticString = ascii("(...$0)=>{const $1=$0[0].x;return ()=>$1;}");
+    static LITERAL_1: StaticString = ascii("x");
+    static LITERAL_2: StaticString = ascii("()=>$0");
+    static LITERAL_3: StaticString = ascii("actual");
+    static LITERAL_4: StaticString = ascii("default");
+    static LITERAL_5: StaticString = ascii("expected");
+    static FUNCTION_5: StaticFunction<A> = StaticFunction { code: |_self, _args| {
+        let _b242: Any<A> = Any::rest(_args, 0).to_any();
+        let _b2: Any<A> = (Any::dot((Any::dot(_b242.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_1).to_any()).end())?;
+        Ok(A::function_with_text(|_self, _args| { Ok(A::frame(_self)[0].clone()) }, 0, [_b2.clone()].to_array(), Some(String::from_static(&LITERAL_2))).to_any())
+    }, length: 0, text: Some(&LITERAL_0) };
+    let _b5: Any<A> = Function::from_static(&FUNCTION_5).to_any();
+    Ok([(String::from_static(&LITERAL_3), [(String::from_static(&LITERAL_4), (Any::call_slice(_b5.clone(), &[Nullish::Undefined.to_any()]))?)].to_object().to_any()), (String::from_static(&LITERAL_5), Nullish::Undefined.to_any())].to_object().to_any())
 }
 
 #[rustfmt::skip]

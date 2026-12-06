@@ -60,6 +60,25 @@ export const callMany = (f, n) => {
 }
 
 /**
+ * `callMany`'s loop over a function that the program makes, rather than
+ * one the host passes: the function is read back from an array, so the
+ * lowering calls it as a value rather than as a known function.
+ *
+ * @type {(n: any) => any}
+ */
+export const callLocal = n => {
+    const zero = n - n
+    /** @type {readonly ((a: any, b: any) => any)[]} */
+    const fs = [(/** @type {any} */ a, /** @type {any} */ b) => a + b]
+    const f = fs[0]
+    let s = { i: zero, acc: zero }
+    while (s.i < n) {
+        s = { i: s.i + 1, acc: f(s.acc, s.i) }
+    }
+    return s.acc
+}
+
+/**
  * Short-string microbench (S4): `s` stays within v1 enabled tags
  * (`empty` / `s1x16` / `s2x16`, max length 2). Each step concats `s + s`
  * (still short when `s` is one unit) and adds both lengths. Primary wall

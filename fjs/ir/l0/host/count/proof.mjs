@@ -12,11 +12,11 @@
  * @import { Counting } from '../types.ts'
  */
 
-import { assert, assertEq, assertOk } from '../../../../asserts/module.f.js'
+import { assert, assertEq, assertNotNullish, assertOk } from '../../../../asserts/module.f.js'
 import { write } from '../../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../../check/module.f.js'
 import { add, bool, call, codeOf, f64, float, fn, get, if_, let_, lit, loop, lt, match, next, only, own, return_, throw_, u, unit } from '../../../module.f.js'
-import { EMPTY } from '../../../runtime/box/module.f.js'
+import { EMPTY, isShortBigintBits } from '../../../runtime/box/module.f.js'
 import { emitB, isShort, pack, packEnabled, v1EnabledTags } from '../../../runtime/string/short.f.js'
 import { emit } from '../../../wasm/module.f.js'
 import { layoutOf } from '../../../wasm/testlib.mjs'
@@ -210,6 +210,21 @@ export const proof = {
         const s = h.imports.make_string(base, 3)
         const e = h.imports.make_string(base, 0)
         assertEq(`${h.read(s)} ${JSON.stringify(h.read(e))} ${cells(h)}`, `a\u{1F600} "" ${handleOf(s)}:1,${handleOf(e)}:1`)
+    },
+    // make_bigint makes a cell of the words at an address, lowest first, as NaNVM's does, even of a bigint that fits
+    // short, and `own`, as a value enters the program, makes that one short; `made` answers a cell, as NaNVM's rows do.
+    makeBigint: () => {
+        const h = counting([], 16)
+        const base = h.imports.data_base.value
+        assert(typeof base === 'number' && base > 0, base)
+        new DataView(h.imports.memory.buffer).setBigUint64(base, 5n, true)
+        new DataView(h.imports.memory.buffer).setBigUint64(base + 8, 1n, true)
+        const five = h.imports.make_bigint(-1, base, 1)
+        const wide = h.imports.make_bigint(1, base, 2)
+        const zero = h.imports.make_bigint(0, base, 0)
+        assertEq(`${h.read(five)} ${h.read(wide)} ${h.read(zero)}`, `-5 ${(1n << 64n) + 5n} 0`)
+        assert(!isShortBigintBits(five) && !isShortBigintBits(zero))
+        assert(isShortBigintBits(h.own(5n)) && !isShortBigintBits(assertNotNullish(h.made)(5n)))
     },
     // make_string copies units in chunks of 0x1000, so a length past V8's spread into fromCharCode still answers.
     makeStringChunked: () => {
@@ -408,6 +423,12 @@ export const proof = {
             h.imports.make_string(h.imports.memory.buffer.byteLength - 1, 1)
         },
         builder: () => { counting([]).imports.seal(0) },
+        // `make_bigint` of a form that NaNVM does not take: a word for 0, no word for a sign, a top word of 0, a sign
+        // past 1.
+        zeroWithWord: () => { counting([]).imports.make_bigint(0, 0, 1) },
+        signWithoutWord: () => { counting([]).imports.make_bigint(1, 0, 0) },
+        topZero: () => { counting([]).imports.make_bigint(1, 0, 1) },
+        signPast: () => { counting([]).imports.make_bigint(2, 0, 0) },
         sealed: () => {
             const h = counting([])
             const b = h.imports.begin_array(0)

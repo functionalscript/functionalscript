@@ -172,6 +172,7 @@ lowering takes today:
 | `fib(n)` | `{ i, a: s.b, b: s.a + s.b }`, state `f64`, n = 70 |
 | `readFields(o, n)` | `acc + o.x * o.y`, state of `any` |
 | `callMany(f, n)` | `acc = f(acc, i)`, where `f` is a JavaScript function, n = 1,000 |
+| `callLocal(n)` | `callMany`'s loop over `(a, b) => a + b`, a function that the program makes, n = 1,000 |
 | `shortOps(s, n)` | `acc + s.length + (s + s).length`, short-only (v1 tags; `s = 'a'`), n = 10,000 |
 | `repeat(n, e)` | `t = t + 'ab'`, a string of 2,000 units at the end, n = 1,000 |
 | `longArray(n, e)` | n long strings via `concat` into an array, then join by `concat` (H3d; prices IR→container copies) |
@@ -405,6 +406,40 @@ NaNVM's `kind_ref`; `checkedKind` keeps the call for a debug build.
 
 The numeric programs make no L0 calls either way; their times moved
 only by noise.
+
+### Function values in the IR heap
+
+2026-12-06, Node 26.14.0, emit B, one run each on this container, on
+top of the function block
+([functions.md](./functions.md), PR 2 of no-Rust step 3), with and
+without `ir-functions`, which then lowered with `functions: true`.
+
+| Program | JavaScript | IR on NaNVM's `.wasm`, NaNVM's functions | IR's functions | Counting host, NaNVM's functions | IR's functions |
+| --- | --- | --- | --- | --- | --- |
+| `callLocal` | 4.3 µs | 871 µs | 69.8 µs | 6.92 ms | 71.3 µs |
+| `callMany` | 3.8 µs | 1.38 ms | 1.38 ms | 3.48 ms | 3.49 ms |
+
+`callLocal` runs 12.5× faster on NaNVM's `.wasm` (203× JavaScript down
+to 16×) and calls no Rust: its import budget is empty behind the flag. A
+call is a `call_ref` of the code that the block keeps, and its arguments
+are an IR array. `callMany` does not move, as its function is the
+host's, which NaNVM's `call` keeps until step 7. The other programs
+moved only by noise.
+
+With the crossing in (#4351), the switch to the IR heap's functions by
+default measured again, 2026-12-06, one run each, emit B, with and
+without `nanvm-functions`:
+
+| Program | IR on NaNVM's `.wasm`, NaNVM's functions | IR's functions | Counting host, NaNVM's functions | IR's functions |
+| --- | --- | --- | --- | --- |
+| `callLocal` | 877 µs | 82.2 µs | 8.87 ms | 83.4 µs |
+| `callMany` | 1.39 ms | 1.45 ms | 3.62 ms | 3.68 ms |
+| `readFields` | 4.80 ms | 4.83 ms | 33.50 ms | 30.56 ms |
+| `bigSum` | 1.37 ms | 1.57 ms | 140.7 µs | 153.4 µs |
+
+Programs that make no function value moved only by noise, so function
+values are the IR heap's by default; `nanvm-functions` lowers with
+`functions: false`.
 
 ## Where the time goes (historical: before linkAny)
 

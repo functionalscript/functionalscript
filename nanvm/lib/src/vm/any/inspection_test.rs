@@ -51,6 +51,14 @@ impl IVm for InspectVm {
         Function::new(InspectFunction(Rc::new(frame)))
     }
 
+    fn host_function(
+        _: crate::vm::HostCode<Self>,
+        _: u32,
+        frame: Array<Self>,
+        _: Option<&'static str>,
+    ) -> Function<Self> {
+        Function::new(InspectFunction(Rc::new(frame)))
+    }
     fn function_with_text(
         _: StaticCode<Self>,
         _: u32,
@@ -157,7 +165,7 @@ impl IComplex<InspectVm> for InspectFunction {
 }
 
 impl IFunction<InspectVm> for InspectFunction {
-    fn call(&self, _: Array<InspectVm>) -> Result<Any<InspectVm>, Any<InspectVm>> {
+    fn call(&self, _: &[Any<InspectVm>]) -> Result<Any<InspectVm>, Any<InspectVm>> {
         panic!("inspection called a function")
     }
 

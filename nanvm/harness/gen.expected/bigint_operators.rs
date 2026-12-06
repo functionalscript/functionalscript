@@ -3,7 +3,8 @@
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{strict_eq, strict_ne};
 use nanvm_lib::vm::{
-    Any, BigInt, IVm, StaticBigInt, StaticString, String, ToAny, ToArray, ToObject,
+    Any, Array, BigInt, StaticAny, StaticArray, StaticBigInt, StaticString, String, ToAny, ToArray,
+    ToObject,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -17,8 +18,8 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>() -> Result<Any<A>, Any<A>> {
+#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
+pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_0: StaticString = ascii("actual");
     static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000003]);
     static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x00000000ee6b2800]);
@@ -61,7 +62,7 @@ pub fn module<A: IVm>() -> Result<Any<A>, Any<A>> {
         let _b2: Any<A> = (<Any<A> as core::ops::Neg>::neg((BigInt::from_static(&LITERAL_3).to_any() * BigInt::from_static(&LITERAL_4).to_any())?))?;
         let _b3: Any<A> = (BigInt::from_static(&LITERAL_5).to_any() + _b0.clone())?;
         [(String::from_static(&LITERAL_6), [(_b0.clone() + _b2.clone())?, (_b0.clone() - _b2.clone())?, (_b0.clone() * _b2.clone())?, (_b0.clone() / _b2.clone())?, (_b0.clone() % _b2.clone())?, (_b2.clone() / _b0.clone())?, (_b2.clone() % _b0.clone())?, (<Any<A> as core::ops::Neg>::neg(_b2.clone()))?, (_b3.clone() + BigInt::from_static(&LITERAL_7).to_any())?, (_b3.clone() - ((_b3.clone() - _b0.clone())? + _b0.clone())?)?, (_b3.clone() * BigInt::from_static(&LITERAL_1).to_any())?, (_b3.clone() / _b0.clone())?, (_b3.clone() % _b0.clone())?, (<Any<A> as core::ops::Neg>::neg(_b3.clone()))?, (Any::pow(_b3.clone(), BigInt::from_static(&LITERAL_8).to_any()))?, (Any::pow(_b0.clone(), BigInt::from_static(&LITERAL_1).to_any()))?, (_b0.clone() & _b2.clone())?, (_b0.clone() | _b2.clone())?, (_b0.clone() ^ _b2.clone())?, (Any::bitwise_not(_b0.clone()))?, (Any::bitwise_not(_b2.clone()))?, (_b0.clone() << BigInt::from_static(&LITERAL_9).to_any())?, (_b3.clone() << BigInt::from_static(&LITERAL_7).to_any())?, (_b3.clone() >> BigInt::from_static(&LITERAL_1).to_any())?, (_b2.clone() >> BigInt::from_static(&LITERAL_7).to_any())?, (Any::lt(_b0.clone(), _b2.clone()))?, (Any::le(_b0.clone(), _b0.clone()))?, (Any::gt(_b3.clone(), _b0.clone()))?, (Any::ge(_b2.clone(), _b0.clone()))?, (Any::lt(_b0.clone(), _b3.clone()))?, (Any::lt(_b3.clone(), _b2.clone()))?, (strict_eq(_b0.clone(), BigInt::from_static(&LITERAL_10).to_any()))?, (strict_ne(_b0.clone(), _b2.clone()))?, (strict_eq(_b3.clone(), (_b3.clone() + BigInt::from_static(&LITERAL_11).to_any())?))?, (strict_eq(BigInt::from_static(&LITERAL_11).to_any(), BigInt::from_static(&LITERAL_11).to_any()))?, (Any::typeof_(&_b0))?].to_array().to_any())].to_object().to_any()
-    }), (String::from_static(&LITERAL_12), [BigInt::from_static(&LITERAL_13).to_any(), BigInt::from_static(&LITERAL_14).to_any(), BigInt::from_static(&LITERAL_15).to_any(), BigInt::from_static(&LITERAL_16).to_any(), BigInt::from_static(&LITERAL_17).to_any(), BigInt::from_static(&LITERAL_11).to_any(), BigInt::from_static(&LITERAL_18).to_any(), BigInt::from_static(&LITERAL_19).to_any(), BigInt::from_static(&LITERAL_20).to_any(), BigInt::from_static(&LITERAL_11).to_any(), BigInt::from_static(&LITERAL_21).to_any(), BigInt::from_static(&LITERAL_22).to_any(), BigInt::from_static(&LITERAL_23).to_any(), BigInt::from_static(&LITERAL_24).to_any(), BigInt::from_static(&LITERAL_25).to_any(), BigInt::from_static(&LITERAL_26).to_any(), BigInt::from_static(&LITERAL_27).to_any(), BigInt::from_static(&LITERAL_28).to_any(), BigInt::from_static(&LITERAL_29).to_any(), BigInt::from_static(&LITERAL_30).to_any(), BigInt::from_static(&LITERAL_31).to_any(), BigInt::from_static(&LITERAL_32).to_any(), BigInt::from_static(&LITERAL_33).to_any(), BigInt::from_static(&LITERAL_34).to_any(), BigInt::from_static(&LITERAL_35).to_any(), false.to_any(), true.to_any(), true.to_any(), false.to_any(), true.to_any(), false.to_any(), true.to_any(), true.to_any(), true.to_any(), true.to_any(), String::from_static(&LITERAL_36).to_any()].to_array().to_any())].to_object().to_any())
+    }), (String::from_static(&LITERAL_12), { static VALUE: StaticArray<A> = StaticArray(&[StaticAny::BigInt(&LITERAL_13), StaticAny::BigInt(&LITERAL_14), StaticAny::BigInt(&LITERAL_15), StaticAny::BigInt(&LITERAL_16), StaticAny::BigInt(&LITERAL_17), StaticAny::BigInt(&LITERAL_11), StaticAny::BigInt(&LITERAL_18), StaticAny::BigInt(&LITERAL_19), StaticAny::BigInt(&LITERAL_20), StaticAny::BigInt(&LITERAL_11), StaticAny::BigInt(&LITERAL_21), StaticAny::BigInt(&LITERAL_22), StaticAny::BigInt(&LITERAL_23), StaticAny::BigInt(&LITERAL_24), StaticAny::BigInt(&LITERAL_25), StaticAny::BigInt(&LITERAL_26), StaticAny::BigInt(&LITERAL_27), StaticAny::BigInt(&LITERAL_28), StaticAny::BigInt(&LITERAL_29), StaticAny::BigInt(&LITERAL_30), StaticAny::BigInt(&LITERAL_31), StaticAny::BigInt(&LITERAL_32), StaticAny::BigInt(&LITERAL_33), StaticAny::BigInt(&LITERAL_34), StaticAny::BigInt(&LITERAL_35), StaticAny::Boolean(false), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(false), StaticAny::Boolean(true), StaticAny::Boolean(false), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::String(&LITERAL_36)]); Array::from_static(&VALUE).to_any() })].to_object().to_any())
 }
 
 #[rustfmt::skip]

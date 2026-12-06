@@ -3,21 +3,23 @@
 //! of its exports, read or call it, and print the result as JSON.
 //!
 //! `fjs run ./fjs/nanvm/harness/module.f.js` (`npm run gen`) compiles each of
-//! `fixtures/*.mjs` into `gen.fixtures/*.rs` through the Rust code generator,
-//! named after its Rust module (`function-scope.mjs` becomes
-//! `function_scope.rs`), and writes `gen.fixtures/mod.rs` naming every one —
+//! `fixtures/*.mjs` into `gen.fixtures/*.rs` through the Rust code
+//! generator, named after its Rust module (`function-scope.mjs` becomes
+//! `function_scope.rs`), which names its VM `A`,
+//! and writes `gen.fixtures/mod.rs` including every one under `Naive` —
 //! committed and drift-checked (see `../../../fjs/ci/README.md`) the same way
 //! `nanvm/lib/tests/test/gen.corpus/` is. The directory is the list of
 //! fixtures: adding one is adding its `.mjs`. [`fixtures`] pulls them in with
 //! one `#[path]`: a `gen.` name is never a Rust identifier.
 
-/// The compiled fixtures, `gen.fixtures/*.rs`, named by the generated
-/// `gen.fixtures/mod.rs`; one `#[path]` names that file.
+/// The compiled fixtures, `gen.fixtures/*.rs`, each included under
+/// `Naive` by the generated `gen.fixtures/mod.rs`; one `#[path]` names that
+/// file.
 #[path = "../gen.fixtures/mod.rs"]
 pub mod fixtures;
 
-/// Each corpus fixture with its expectation, `gen.expected/*.rs`, named by
-/// the generated `gen.expected/mod.rs`: one module of the compiled fixture
+/// Each corpus fixture with its expectation, `gen.expected/*.rs`,
+/// included by the generated `gen.expected/mod.rs`: one module of the compiled fixture
 /// and the value of its default as a graph, its JSON text where it has one,
 /// and `CASES` listing them for [`check`].
 #[path = "../gen.expected/mod.rs"]

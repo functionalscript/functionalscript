@@ -8,7 +8,7 @@ use nanvm_lib::{
 };
 
 fn exports() -> Object<Naive> {
-    nanvm_lib::vm::exports(owning_self_tail_calls::module::<Naive>).unwrap()
+    nanvm_lib::vm::exports(owning_self_tail_calls::module).unwrap()
 }
 
 fn function(exports: &Object<Naive>, name: &str) -> Function<Naive> {

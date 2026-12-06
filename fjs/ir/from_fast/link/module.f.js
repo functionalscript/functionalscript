@@ -5,8 +5,10 @@
  * merges a program with the bodies of L1 that it reaches, `linkAny`, which
  * merges Any's IR module the same way so scalar ops become the program's
  * own functions ([checkpoint 4e](../../../../doc/sasha-gil/ir/runtime-in-ir.md)),
- * `rootConstants`, which roots each constant that may hold a long IR
- * string before Any is linked (H4e),
+ * and where it holds arrays of the IR heap, the builder's `Arrays` and
+ * Containers' reads of an array too ([containers.md](../../../../doc/sasha-gil/ir/containers.md)),
+ * `rootConstants`, which roots each constant that may hold a block of the
+ * IR heap before Any is linked (H4e),
  * `linkString`, which merges String's IR path after Any
  * ([short-strings.md](../../../../doc/sasha-gil/ir/short-strings.md) S3;
  * [long-strings.md](../../../../doc/sasha-gil/ir/long-strings.md) H3d),
@@ -30,7 +32,10 @@ import { memory, units } from '../../l0/module.f.js'
 import {
     and, call, collect, definedBy, eq, fn, freshName, get, hint, if_, isOwn, le, let_, misuse, n, or, unseal,
 } from '../../module.f.js'
-import { BLOCK, IR_STRING, KIND, REF_TAG, isStaticStringTerm } from '../../runtime/box/module.f.js'
+import { BLOCK, IR_STRING, KIND, REF_TAG, isStaticStringTerm, isShortBigintTerm } from '../../runtime/box/module.f.js'
+import { IR_ARRAY, IR_OBJECT } from '../../runtime/containers/module.f.js'
+import { IR_FUNCTION } from '../../runtime/functions/module.f.js'
+import { isIrBigintTerm } from '../../runtime/bigint/module.f.js'
 import { most } from '../../runtime/string/heap.f.js'
 
 /**
@@ -41,8 +46,34 @@ import { most } from '../../runtime/string/heap.f.js'
  */
 
 /**
+ * A term with `post` applied to each of its terms, the inner ones first.
+ *
+ * @type {(post: (t: Term) => Term) => (t: Term) => Term}
+ */
+const walked = post => {
+    /** @type {(t: Term) => Term} */
+    const go = t => {
+        switch (t[0]) {
+            case 'let': { return post(['let', t[1], go(t[2]), go(t[3])]) }
+            case 'op': { return post(t[3] === undefined ? ['op', t[1], t[2].map(go)] : ['op', t[1], t[2].map(go), t[3]]) }
+            case 'call': { return post(['call', t[1], t[2], t[3].map(go)]) }
+            case 'call_ref': { return post(['call_ref', go(t[1]), t[2].map(go)]) }
+            case 'make': { return post(['make', t[1].map(([k, x]) => /** @type {const} */ ([k, go(x)]))]) }
+            case 'field': { return post(['field', go(t[1]), t[2]]) }
+            case 'variant': { return post(['variant', t[1], t[2], go(t[3])]) }
+            case 'match': { return post(['match', go(t[1]), t[2].map(([vs, b, x]) => /** @type {const} */ ([vs, b, go(x)]))]) }
+            case 'block': { return post(['block', t[1], t[2], go(t[3])]) }
+            case 'loop': { return post(['loop', t[1], t[2].map(([k, type, x]) => /** @type {const} */ ([k, type, go(x)])), go(t[3])]) }
+            case 'br': { return post(['br', t[1], go(t[2])]) }
+            default: { return post(t) }
+        }
+    }
+    return go
+}
+
+/**
  * A term with each name that `linked` answers for rewritten to that name of
- * `self`, and every other name kept. The one walker that every linker uses.
+ * `self`, and every other name kept, through {@link walked}.
  *
  * @type {(linked: (module: string, name: string, use: NameUse) => string | null) => (t: Term) => Term}
  */
@@ -52,26 +83,10 @@ const renamed = linked => {
         const to = linked(module, name, use)
         return to === null ? [module, name] : ['self', to]
     }
-    /** @type {(t: Term) => Term} */
-    const go = t => {
-        switch (t[0]) {
-            case 'let': { return ['let', t[1], go(t[2]), go(t[3])] }
-            case 'op': { return t[3] === undefined ? ['op', t[1], t[2].map(go)] : ['op', t[1], t[2].map(go), t[3]] }
-            case 'call': { return ['call', ...named(t[1], t[2], 'call'), t[3].map(go)] }
-            case 'code': { return ['code', named('self', t[1], 'code')[1]] }
-            case 'call_ref': { return ['call_ref', go(t[1]), t[2].map(go)] }
-            case 'make': { return ['make', t[1].map(([k, x]) => /** @type {const} */ ([k, go(x)]))] }
-            case 'field': { return ['field', go(t[1]), t[2]] }
-            case 'variant': { return ['variant', t[1], t[2], go(t[3])] }
-            case 'match': { return ['match', go(t[1]), t[2].map(([vs, b, x]) => /** @type {const} */ ([vs, b, go(x)]))] }
-            case 'block': { return ['block', t[1], t[2], go(t[3])] }
-            case 'loop': { return ['loop', t[1], t[2].map(([k, type, x]) => /** @type {const} */ ([k, type, go(x)])), go(t[3])] }
-            case 'br': { return ['br', t[1], go(t[2])] }
-            case 'constant': { return ['constant', ...named(t[1], t[2], 'constant')] }
-            default: { return t }
-        }
-    }
-    return go
+    return walked(t => t[0] === 'call' ? ['call', ...named(t[1], t[2], 'call'), t[3]]
+        : t[0] === 'code' ? ['code', named('self', t[1], 'code')[1]]
+        : t[0] === 'constant' ? ['constant', ...named(t[1], t[2], 'constant')]
+        : t)
 }
 
 /** The functions and constants of the module's own that a term calls or reads, by their names. @type {(t: Term) => readonly string[]} */
@@ -88,11 +103,15 @@ export const uses = collect(t => t[0] === 'call' && t[1] === 'self' ? [t[2]] : t
  *   as String's long miss keeps `String.length`.
  * - `roots` are names of the runtime that are linked whether the program
  *   reaches them or not: the hooks that a defined type names.
+ * - `rename`, where given, names the runtime's function that a redirected
+ *   name becomes, where it is not the same name: `Functions.length`
+ *   becomes Any's `function_length`, since Any's `length` is Containers'.
  *
  * @typedef {{
  *   readonly prefix: (name: string) => string,
  *   readonly redirect: (module: string, name: string, use: NameUse) => boolean,
  *   readonly roots: readonly string[],
+ *   readonly rename?: (module: string, name: string) => string,
  * }} Linker
  */
 
@@ -106,13 +125,13 @@ export const uses = collect(t => t[0] === 'call' && t[1] === 'self' ? [t[2]] : t
  *
  * @type {(linker: Linker) => (runtime: Module, program: Module) => Result<Pick<Module, 'constants' | 'functions'>, string>}
  */
-const merged = ({ prefix, redirect, roots }) => (runtime, program) => {
+const merged = ({ prefix, redirect, roots, rename = (_, name) => name }) => (runtime, program) => {
     const runtimeConstants = runtime.constants ?? []
     const names = [...runtime.functions.map(([k]) => k), ...runtimeConstants.map(([k]) => k)]
     // The runtime's bodies: a call, value or read of its own `self` name.
     const own = renamed((module, name) => module === 'self' && names.includes(name) ? prefix(name) : null)
     // The program's bodies: the imports that the runtime takes over.
-    const taken = renamed((module, name, use) => redirect(module, name, use) ? prefix(name) : null)
+    const taken = renamed((module, name, use) => redirect(module, name, use) ? prefix(rename(module, name)) : null)
     /** @type {readonly (readonly [string, Fn])[]} */
     const linkedFunctions = runtime.functions.map(([k, f]) => [prefix(k), { ...f, body: own(f.body) }])
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
@@ -166,17 +185,31 @@ export const linkedName = name => `l1.${name}`
  * constant of the program may call L1. The program already names L1's by
  * their linked names, so nothing of its own is redirected. The program
  * exports what it exports, and L1 nothing. Both import the runtime's
- * interfaces, and a program that imports others than L1 does, or that has
+ * interfaces, beside the program's `Arrays` where it builds arrays of the
+ * IR heap, and a program that imports others than L1 does, or that has
  * its own function or constant of a reached linked name, is refused.
  *
  * @type {(l1: Module) => (program: Module) => Result<Module, string>}
  */
 export const link = l1 => program => {
-    const names = program.imports.map(([k]) => k).join(' ')
+    // `Arrays` is a program's own, with `containers: true`, the default; L1 builds NaNVM's arrays.
+    const names = program.imports.flatMap(([k]) => k === 'Arrays' ? [] : [k]).join(' ')
     if (l1.imports.map(([k]) => k).join(' ') !== names) { return error(`L1 imports ${l1.imports.map(([k]) => k).join(' ')}, and the program ${names}`) }
     const m = merged({ prefix: linkedName, redirect: () => false, roots: [] })(l1, program)
     return m[0] === 'error' ? m : ok({ imports: program.imports, ...m[1], exports: program.exports })
 }
+
+/**
+ * L0's Containers' functions that take an array or an object, which Any's
+ * module that holds containers of the IR heap answers for one of either
+ * heap.
+ *
+ * @type {readonly string[]}
+ */
+const containerReads = ['length', 'item', 'push_all', 'find', 'key', 'join']
+
+/** Functions' functions that Any takes over where it holds function values: all but `throw`. @type {readonly string[]} */
+const functionReads = ['make_function', 'call', 'frame', 'text', 'length']
 
 /** The name of a function or a constant of Any in a program that links it: `any.kind`, `any.undefined`. @type {(name: string) => string} */
 export const linkedAnyName = name => `any.${name}`
@@ -186,12 +219,18 @@ export const linkedAnyName = name => `any.${name}`
  * ([checkpoint 4e](../../../../doc/sasha-gil/ir/runtime-in-ir.md)): drops the `Any`
  * import, keeps `Ref` (and the rest of L0), defines `any`, rewrites every
  * `Any.*` call and constant to a linked name `any.kind` (as L1 uses
- * `l1.add`), and merges the bodies of Any that the program reaches —
+ * `l1.add`), and where Any holds arrays of the IR heap, drops the `Arrays`
+ * import and rewrites each `Arrays.*` call, and each call of Containers'
+ * `length`, `item` and `push_all`, which then take an array of either
+ * heap, the same way, and merges the bodies of Any that the program reaches —
  * always including the hooks that `defines` names and whatever they call.
  * Linked names leave the program's own exports free, so a program may
  * still export `kind`. Any exports nothing into the program's export
- * list. A program that already defines a type, that imports no `Any`, or
- * whose own name collides with a reached linked name, is refused.
+ * list. A program that already defines a type, that imports no `Any`, that
+ * imports `Arrays` where Any holds no arrays, or whose own name collides
+ * with a reached linked name, is refused; so is one whose own function or
+ * constant is named as Any's linked ones are, where Any holds arrays,
+ * since `linkCrossing` takes each such name for Any's own.
  *
  * @type {(any: Module) => (program: Module) => Result<Module, string>}
  */
@@ -200,17 +239,50 @@ export const linkAny = any => program => {
     if (own !== null) { return error(`the program already defines ${own}`) }
     if (any.defines === undefined) { return error('Any has no defines') }
     if (program.imports.find(([k]) => k === 'Any') === undefined) { return error('the program imports no Any') }
-    const withoutAny = program.imports.filter(([k]) => k !== 'Any')
+    // A program that builds arrays of the IR heap calls them through `Arrays`, which only an Any that holds them has.
+    const holdsArrays = any.exports.includes('array_begin')
+    if (!holdsArrays && program.imports.find(([k]) => k === 'Arrays') !== undefined) { return error('the program imports Arrays, and Any holds no arrays') }
+    // `linkCrossing` leaves Any's own functions as they are where Any holds arrays, and knows them by their prefix.
+    const prefixed = holdsArrays ? [...program.functions, ...(program.constants ?? [])].find(([k]) => k.startsWith(linkedAnyName(''))) : undefined
+    if (prefixed !== undefined) { return error(`${prefixed[0]} is named as Any's linked functions are, which a program may not be where Any holds arrays`) }
+    const withoutAny = program.imports.filter(([k]) => k !== 'Any' && k !== 'Arrays')
     const refImport = any.imports.find(([k]) => k === 'Ref')
     if (refImport === undefined) { return error('Any imports no Ref') }
     // Imports that Any needs and the program does not yet have: Ref, and Heap
     // where Any's hooks count references into the IR heap (H3a / H3d).
-    const needed = any.imports.filter(([k]) => withoutAny.find(([j]) => j === k) === undefined)
+    // L1's native rows only where the program imports them: Any's bigint rows, which call them, are reached only from
+    // the program's calls of them.
+    const needed = any.imports.filter(([k]) => withoutAny.find(([j]) => j === k) === undefined && k !== 'Native')
     /** @type {Module['imports']} */
     const imports = [...needed, ...withoutAny]
     /** The hooks that a module which defines `any` must hold. */
     const hooks = any.defines.types.flatMap(([, d]) => [d.kind, d.dup, d.drop].flatMap(x => x === undefined ? [] : [x]))
-    const m = merged({ prefix: linkedAnyName, redirect: module => module === 'Any', roots: hooks })(any, program)
+    // Where Any holds function values, Functions' functions but `throw` are Any's too, and take a function of either heap.
+    const holdsFunctions = any.exports.includes('make_function')
+    // Where Any holds arrays, Containers' functions that take an array of either heap are Any's too.
+    /** @type {(module: string, name: string) => boolean} */
+    const redirect = (module, name) => module === 'Any'
+        || holdsArrays && (module === 'Arrays' || module === 'Containers' && containerReads.includes(name))
+        || holdsFunctions && module === 'Functions' && functionReads.includes(name)
+        // a row of L1's natives that Any answers, its bigint rows, takes a short bigint
+        || module === 'Native' && any.exports.includes(name)
+        // BigInt's `length` takes a bigint of the IR where Any answers it
+        || module === 'BigInt' && name === 'length' && any.exports.includes('bigint_length')
+    /** The redirected functions that Any names otherwise, as its own `length` is Containers'. */
+    const lengths = /** @type {const} */ ([['Functions.length', 'function_length'], ['BigInt.length', 'bigint_length']])
+    /**
+     * Functions' `length` is Any's `function_length`, and BigInt's its `bigint_length`, since Any's `length` is
+     * Containers'; any other name is Any's own.
+     *
+     * @type {(module: string, name: string) => string}
+     */
+    const rename = (module, name) => lengths.find(([k]) => k === `${module}.${name}`)?.[1] ?? name
+    // `nanvm_copy`, `nanvm_object` and `nanvm_bigint` stay where Any holds arrays: `linkCrossing`, which runs later, writes its calls.
+    // `make_function` stays where Any holds function values, so that `linkCrossing` knows it, and `make_crossable` and
+    // `nanvm_function`, which its rewrite and its wrappers call.
+    /** @type {readonly string[]} */
+    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint'] : [], ...holdsFunctions ? ['make_function', 'make_crossable', 'nanvm_function'] : []]
+    const m = merged({ prefix: linkedAnyName, redirect, rename, roots })(any, program)
     if (m[0] === 'error') { return m }
     /** @type {NonNullable<Module['defines']>} */
     const defines = {
@@ -226,33 +298,44 @@ export const linkAny = any => program => {
 }
 
 /**
- * Whether a constant's type may hold a long string of the IR heap: a value
- * of `any` whose variants include `string`, or are all of them.
+ * Whether a constant's type may hold a block of the IR heap, a long string
+ * or a long bigint, where `arrays` says the program builds its arrays there, an array or an
+ * object, and where `functions` says it makes its functions there, a
+ * function: a value of `any` whose variants include one of those, or are
+ * all of them.
  *
- * @type {(t: Type) => boolean}
+ * @type {(arrays: boolean, functions: boolean) => (t: Type) => boolean}
  */
-const mayHoldString = t => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any' && (t[3] === null || t[3].includes('string'))
+const mayHoldBlock = (arrays, functions) => t => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any'
+    && (t[3] === null || t[3].includes('string') || t[3].includes('bigint') || arrays && (t[3].includes('array') || t[3].includes('object'))
+        || functions && t[3].includes('function'))
 
 /**
- * A program whose constants that may hold a long IR string each take a
+ * A program whose constants that may hold a block of the IR heap, a long
+ * string or bigint, an array or an object where the program imports `Arrays`, or
+ * a function where `functions` says the program makes its functions in the
+ * IR heap (`functions`, `false` unless given; the lowering passes whether
+ * it makes them there, by default unless `functions: false`), each take a
  * root of the Heap's table as `init` makes them (H4e,
  * [h4.md, choice 3](../../../../doc/sasha-gil/ir/h4.md#3-root-table)):
  * the value of each such constant, other than a read of one of Any's own
  * constants, is bound, handed to `Any.root_constant`,
- * which roots it where it is a long IR string, and answered. The recount
+ * which roots it where it names a block of the IR heap, and answered. The recount
  * after a caught throw frees each block that no root holds, and a global
  * is not one, so a constant that `concat` makes at `init` would otherwise
  * be freed under it. Runs before {@link linkAny}, which merges
  * `root_constant` from a withHeap Any; a program that imports no `Any` is
  * refused.
  *
- * @type {(program: Module) => Result<Module, string>}
+ * @type {(program: Module, functions?: boolean) => Result<Module, string>}
  */
-export const rootConstants = program => {
+export const rootConstants = (program, functions = false) => {
     if (program.imports.find(([k]) => k === 'Any') === undefined) { return error('the program imports no Any') }
+    // A program that imports `Arrays` builds its arrays in the IR heap.
+    const mayHold = mayHoldBlock(program.imports.some(([k]) => k === 'Arrays'), functions)
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
-    // A read of one of Any's own constants (`undefined`, `null`, `true`, `false`) holds no string, whatever its type.
-    const constants = (program.constants ?? []).map(([k, c]) => mayHoldString(c.type) && !(c.value[0] === 'constant' && c.value[1] === 'Any')
+    // A read of one of Any's own constants (`undefined`, `null`, `true`, `false`) holds no block, whatever its type.
+    const constants = (program.constants ?? []).map(([k, c]) => mayHold(c.type) && !(c.value[0] === 'constant' && c.value[1] === 'Any')
         ? /** @type {const} */ ([k, {
             type: c.type,
             value: let_(`root.${k}`, c.value, v => let_(`rooted.${k}`, call('Any', 'root_constant', [v]), () => v)),
@@ -437,17 +520,41 @@ export const linkHeap = heapModule => program => {
  */
 export const linkedCrossingName = (iface, op) => `cross.${iface}.${op}`
 
+/** Whether `t` is Any's `any`, of every kind or of `kind` among others. @type {(t: Type, kind: string) => boolean} */
+const admits = (t, kind) => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any' && (t[3] === null || t[3].includes(kind))
+
 /**
- * Whether a type can hold a string in a signature today's checker admits:
- * `any`, or an `any` whose kinds include `string`. Products are out.
+ * Whether a type can hold a value that crosses, in a signature today's
+ * checker admits: `any`, or an `any` whose kinds include `string`, or
+ * `array`, `object` or `bigint` where the IR heap holds containers
+ * (`arrays`), whose Any makes short bigints too, and `function` where it
+ * holds function values (`functions`). Products are out.
  *
- * @type {(t: Type) => boolean}
+ * @type {(arrays: boolean, functions?: boolean) => (t: Type) => boolean}
  */
-const holdsString = t => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any'
-    && (t[3] === null || t[3].includes('string'))
+const crossesOf = (arrays, functions = false) => t => admits(t, 'string') || arrays && (admits(t, 'array') || admits(t, 'object') || admits(t, 'bigint'))
+    || functions && admits(t, 'function')
 
 /** The mask-and-compare that a wrapper uses: reference tag with kind nibble 9. @type {(b: Term) => Term} */
 const isIrStringBox = b => eq(and(b, n((REF_TAG | KIND) & 0x7FFF_FFFF_FFFF_FFFFn)), n(IR_STRING))
+
+/** The same of an array of the IR heap: kind nibble 11. @type {(b: Term) => Term} */
+const isIrArrayBox = b => eq(and(b, n(REF_TAG | KIND)), n(IR_ARRAY))
+
+/** The same of an object of the IR heap: kind nibble 12. @type {(b: Term) => Term} */
+const isIrObjectBox = b => eq(and(b, n(REF_TAG | KIND)), n(IR_OBJECT))
+
+/** The same of a function of the IR heap: kind nibble 13. @type {(b: Term) => Term} */
+const isIrFunctionBox = b => eq(and(b, n(REF_TAG | KIND)), n(IR_FUNCTION))
+
+/**
+ * How a wrapper crosses: `checked`, whether a linked Heap's `check` reads a
+ * block, `arrays`, whether the IR heap holds arrays, whose NaNVM copy
+ * Any's `nanvm_copy` answers, and `functions`, whether it holds function
+ * values, whose NaNVM copy its `nanvm_function` answers.
+ *
+ * @typedef {{ readonly checked: boolean, readonly arrays: boolean, readonly functions?: boolean }} How
+ */
 
 /**
  * A local name not among `taken`. Check binds every local of a function in
@@ -478,29 +585,52 @@ const copyIr = (bits, taken, checked) => {
 }
 
 /**
- * An owned value after a crossing: a long IR string becomes a NaNVM string
- * (`make_string`'s `string`, which every string-holding sealed type admits);
- * the IR value is left unused so the lifetime pass drops it through Any.
- * Every other value passes through. Locals are fresh vs `taken`.
+ * `copied` of the NaNVM copy of the value of type `t` whose bits are
+ * `bits`, which the caller owns, where they are a reference into the IR
+ * heap that `t` admits: a long string's ({@link copyIr}), or where the IR
+ * heap holds containers an array's, which Any's `nanvm_copy` answers, or
+ * an object's, which its `nanvm_object` answers, or a short bigint's,
+ * which its `nanvm_bigint` answers, and `other` where they are any other
+ * value. Each copy is of the kind that it
+ * copies, so `t` admits it.
  *
- * @type {(v: Term, taken: readonly string[], checked: boolean) => Term}
+ * @type {(bits: Term, taken: readonly string[], how: How, t: Type, copied: (c: Term) => Term, other: Term) => Term}
  */
-const takeOwned = (v, taken, checked) => {
+const crossed = (bits, taken, how, t, copied, other) => {
+    const strings = admits(t, 'string') ? if_(isIrStringBox(bits), copied(copyIr(bits, taken, how.checked)), other) : other
+    const arrays = how.arrays && admits(t, 'array') ? if_(isIrArrayBox(bits), copied(call('self', linkedAnyName('nanvm_copy'), [bits])), strings) : strings
+    const objects = how.arrays && admits(t, 'object') ? if_(isIrObjectBox(bits), copied(call('self', linkedAnyName('nanvm_object'), [bits])), arrays) : arrays
+    const bigints = how.arrays && admits(t, 'bigint') ? if_(isShortBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])),
+        if_(isIrBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])), objects)) : objects
+    // A function of the IR heap crosses as its NaNVM copy (functions.md, choice 3), which Any's `nanvm_function` answers.
+    return how.functions === true && admits(t, 'function') ? if_(isIrFunctionBox(bits), copied(call('self', linkedAnyName('nanvm_function'), [bits])), bigints) : bigints
+}
+
+/**
+ * An owned value of type `t` after a crossing: a long IR string becomes a
+ * NaNVM string (`make_string`'s `string`), and an array of the IR heap its
+ * NaNVM copy, which it keeps, where `t` admits each; the IR value
+ * is left unused so the lifetime pass drops it through Any, at the end of
+ * its scope, after the copy. Every other value passes through. Locals are
+ * fresh vs `taken`.
+ *
+ * @type {(v: Term, t: Type, taken: readonly string[], how: How) => Term}
+ */
+const takeOwned = (v, t, taken, how) => {
     const bits = freshOf('bits', taken)
-    return let_(bits, unseal(v), bitsRef =>
-        if_(isIrStringBox(bitsRef), copyIr(bitsRef, [...taken, bits], checked), v))
+    return let_(bits, unseal(v), bitsRef => crossed(bitsRef, [...taken, bits], how, t, c => c, v))
 }
 
 /**
  * A call of `mod.op` with `args`, where each index in `owned` is taken
  * over through {@link takeOwned}, and each index in `borrowed` is copied
- * for the call when it is an IR string (the NaNVM copy is left for the
- * lifetime pass to drop after the call). `taken` is the function's
- * parameter names (and any locals already bound around the call).
+ * for the call when it is an IR string or an IR array (the NaNVM copy is
+ * left for the lifetime pass to drop after the call). `taken` is the
+ * function's parameter names (and any locals already bound around the call).
  *
- * @type {(mod: string, op: string, args: readonly Term[], owned: readonly number[], borrowed: readonly number[], taken: readonly string[], checked: boolean) => Term}
+ * @type {(mod: string, op: string, params: readonly Param[], args: readonly Term[], owned: readonly number[], borrowed: readonly number[], taken: readonly string[], how: How) => Term}
  */
-const wrappedCall = (mod, op, args, owned, borrowed, taken0, checked) => {
+const wrappedCall = (mod, op, params, args, owned, borrowed, taken0, how) => {
     /** @type {(xs: readonly Term[], k: number, taken: readonly string[]) => Term} */
     const goBorrowed = (xs, k, taken) => {
         if (k >= borrowed.length) { return call(mod, op, xs) }
@@ -509,45 +639,49 @@ const wrappedCall = (mod, op, args, owned, borrowed, taken0, checked) => {
         const bb = freshOf(`bb${i}`, taken)
         const afterBb = [...taken, bb]
         const c = freshOf(`c${i}`, afterBb)
-        return let_(bb, unseal(v), b =>
-            if_(isIrStringBox(b),
-                let_(c, copyIr(b, [...afterBb, c], checked), cRef =>
-                    goBorrowed(xs.map((a, j) => j === i ? cRef : a), k + 1, [...afterBb, c])),
-                goBorrowed(xs, k + 1, afterBb)))
+        return let_(bb, unseal(v), b => crossed(b, [...afterBb, c], how, params[Number(i)][1],
+            copy => let_(c, copy, cRef => goBorrowed(xs.map((a, j) => j === i ? cRef : a), k + 1, [...afterBb, c])),
+            goBorrowed(xs, k + 1, afterBb)))
     }
     /** @type {(xs: readonly Term[], k: number, taken: readonly string[]) => Term} */
     const goOwned = (xs, k, taken) => {
         if (k >= owned.length) { return goBorrowed(xs, 0, taken) }
         const i = owned[Number(k)]
         const o = freshOf(`o${i}`, taken)
-        return let_(o, takeOwned(xs[Number(i)], [...taken, o], checked), x =>
+        return let_(o, takeOwned(xs[Number(i)], params[Number(i)][1], [...taken, o], how), x =>
             goOwned(xs.map((a, j) => j === i ? x : a), k + 1, [...taken, o]))
     }
     return goOwned(args, 0, taken0)
 }
 
 /**
- * A flat string-bearing result after the body runs: a long IR string becomes
- * a NaNVM string. Locals are fresh vs the function's parameters.
+ * A flat result that can cross after the body runs: a long IR string becomes
+ * a NaNVM string, and an IR array its NaNVM copy. Locals are fresh vs the
+ * function's parameters.
  *
- * @type {(params: readonly Param[], target: string, args: readonly Term[], checked: boolean) => Term}
+ * @type {(params: readonly Param[], result: Type, target: string, args: readonly Term[], how: How) => Term}
  */
-const wrapResult = (params, target, args, checked) => {
+const wrapResult = (params, result, target, args, how) => {
     const taken = params.map(([param]) => param)
     const r = freshOf('r', taken)
-    return let_(r, call('self', target, args), rRef => takeOwned(rRef, [...taken, r], checked))
+    return let_(r, call('self', target, args), rRef => takeOwned(rRef, result, [...taken, r], how))
 }
 
 /**
- * Whether a type holds a string inside a product or a sum, where no wrapper
+ * Whether a type holds a value that `crosses` says crosses, a string or
+ * an array, inside a product or a sum, where no wrapper
  * reaches it: a result of such a type is refused, not passed through. The
  * checker, which runs after the crossing, refuses any product or sum but
  * `bool` and `never` today, so this only refuses earlier and by name; it
  * stays for when a slice lets products and sums through.
  *
- * @type {(t: Type) => boolean}
+ * @type {(crosses: (t: Type) => boolean) => (t: Type) => boolean}
  */
-const nestsString = t => (t[0] === 'product' || t[0] === 'sum') && t[1].some(([, x]) => holdsString(x) || nestsString(x))
+const nestsOf = crosses => {
+    /** @type {(t: Type) => boolean} */
+    const nests = t => (t[0] === 'product' || t[0] === 'sum') && t[1].some(([, x]) => crosses(x) || nests(x))
+    return nests
+}
 
 /**
  * An import call that the crossing wraps: the interface and the function,
@@ -568,16 +702,18 @@ const nestsString = t => (t[0] === 'product' || t[0] === 'sum') && t[1].some(([,
 /**
  * The import calls that the crossing wraps, read from the interfaces that a
  * program imports: each function with a parameter that can hold a string,
- * which is taken over where the parameter is owned and copied for the call
- * where it is borrowed. Any's and String's own functions are not among
- * them: the program defines Any, and `linkString` sends an IR string to
- * String's IR path, and only a NaNVM string to the import.
+ * or an array where the IR heap holds `arrays`, which is taken over where
+ * the parameter is owned and copied for the call where it is borrowed.
+ * Any's, String's and Arrays' own functions are not among them: the
+ * program defines Any, which defines Arrays' functions too, and
+ * `linkString` sends an IR string to String's IR path, and only a NaNVM
+ * string to the import.
  *
- * @type {(imports: Module['imports']) => readonly CrossImport[]}
+ * @type {(imports: Module['imports'], arrays?: boolean, functions?: boolean) => readonly CrossImport[]}
  */
-export const crossImports = imports => imports.flatMap(([iface, i]) => iface === 'Any' || iface === 'String' ? [] : i.functions.flatMap(([op, { params, result }]) => {
+export const crossImports = (imports, arrays = false, functions = false) => imports.flatMap(([iface, i]) => iface === 'Any' || iface === 'String' || iface === 'Arrays' ? [] : i.functions.flatMap(([op, { params, result }]) => {
     /** @type {(owning: boolean) => readonly number[]} */
-    const where = owning => params.flatMap((p, k) => holdsString(p[1]) && isOwn(p) === owning ? [k] : [])
+    const where = owning => params.flatMap((p, k) => crossesOf(arrays, functions)(p[1]) && isOwn(p) === owning ? [k] : [])
     const owned = where(true)
     const borrowed = where(false)
     return owned.length + borrowed.length === 0 ? [] : [{ iface, op, params, result, owned, borrowed }]
@@ -589,6 +725,39 @@ export const crossImports = imports => imports.flatMap(([iface, i]) => iface ===
  * @type {(t: Term) => readonly string[]}
  */
 const codesOf = collect(t => t[0] === 'code' ? [t[1]] : [])
+
+/**
+ * The code of the module's own that `t` makes a function of and the
+ * call's arguments, where it is a call of Any's `make_function` on one, or
+ * `null`.
+ *
+ * @type {(t: Term) => readonly [string, readonly Term[]] | null}
+ */
+const madeOf = t => {
+    if (t[0] !== 'call' || t[1] !== 'self' || t[2] !== linkedAnyName('make_function')) { return null }
+    const [c] = t[3]
+    return c?.[0] === 'code' ? [c[1], t[3]] : null
+}
+
+/** The codes that a term makes a function of through Any's `make_function`. @type {(t: Term) => readonly string[]} */
+const madeCodes = collect(t => {
+    const made = madeOf(t)
+    return made === null ? [] : [made[0]]
+})
+
+/**
+ * A term in which each call of Any's `make_function` on a code of `wrapped`
+ * is Any's `make_crossable` of the code and of its wrapper, `cross.code.*`,
+ * which NaNVM calls.
+ *
+ * @type {(wrapped: readonly string[]) => (t: Term) => Term}
+ */
+const crossable = wrapped => walked(t => {
+    const made = madeOf(t)
+    if (made === null || !wrapped.includes(made[0])) { return t }
+    const [c, [code, ...rest]] = made
+    return call('self', linkedAnyName('make_crossable'), [code, ['code', `cross.code.${c}`], ...rest])
+})
 
 /** Distinct strings, in first-seen order. @type {(xs: readonly string[]) => readonly string[]} */
 const unique = xs => xs.filter((x, i) => xs.indexOf(x) === i)
@@ -605,10 +774,13 @@ const at = (entries, k) => {
  * import call becomes a call of an always-inlined `cross.*` wrapper; each
  * `code` whose result can hold a string points at a materialized result
  * wrapper; each exported function whose result can hold a string is such a
- * wrapper over its moved body. A program whose own name collides with a
- * wrapper's is refused, as `linkAny` refuses one, and so is one that
- * defines `heap.check` without the rest of a linked Heap. Memory and Units
- * are imported where a wrapper needs them.
+ * wrapper over its moved body. Where Any holds arrays, which its linked
+ * `nanvm_copy` says, a value that can hold an array crosses too, as the
+ * NaNVM copy that the array keeps, and Any's own functions, which cross
+ * what they hand NaNVM themselves, keep their calls. A program whose own
+ * name collides with a wrapper's is refused, as `linkAny` refuses one, and
+ * so is one that defines `heap.check` without the rest of a linked Heap.
+ * Memory and Units are imported where a wrapper needs them.
  *
  * @type {(program: Module) => Result<Module, string>}
  */
@@ -621,36 +793,51 @@ export const linkCrossing = program => {
     if (checked && !linkedHeapHostNames.every(has)) {
         return error(`${linkedHeapName('check')} is a function of the program, but no Heap is linked`)
     }
+    // an IR array crosses where Any's module that holds arrays is linked
+    const arrays = has(linkedAnyName('nanvm_copy'))
+    // a function of the IR heap stays one where Any's module that holds function values is linked
+    const functions = has(linkedAnyName('make_function'))
+    /** @type {How} */
+    const how = { checked, arrays, functions }
+    const crosses = crossesOf(arrays, functions)
     /** @type {(t: Term) => readonly string[]} */
     const callKeys = collect(t => t[0] === 'call' ? [`${t[1]}.${t[2]}`] : [])
     const constantsOf = program.constants ?? []
+    // Any's own functions cross what they hand NaNVM themselves, where Any holds arrays, and call NaNVM's Containers
+    // with values of NaNVM's alone: no wrapper stands in them.
+    /** @type {(k: string) => boolean} */
+    const anyOwn = k => arrays && k.startsWith(linkedAnyName(''))
     const bodies = [
-        ...program.functions.map(([, f]) => f.body),
+        ...program.functions.flatMap(([k, f]) => anyOwn(k) ? [] : [f.body]),
         ...constantsOf.map(([, c]) => c.value),
     ]
     const usedCalls = unique(bodies.flatMap(callKeys))
     const usedCodes = unique(bodies.flatMap(codesOf))
-    const neededImports = crossImports(program.imports).filter(x => usedCalls.includes(`${x.iface}.${x.op}`))
+    const neededImports = crossImports(program.imports, arrays, functions).filter(x => usedCalls.includes(`${x.iface}.${x.op}`))
     /** @type {readonly (readonly [string, string])[]} */
     const importNames = neededImports.map(x => /** @type {const} */ ([`${x.iface}.${x.op}`, linkedCrossingName(x.iface, x.op)]))
     /** Export names whose result can hold a string. */
     const exportWrap = program.exports.filter(exportName => {
         const f = program.functions.find(([k]) => k === exportName)
-        return f !== undefined && holdsString(f[1].result)
+        return f !== undefined && crosses(f[1].result)
     })
     /** @type {readonly (readonly [string, string])[]} */
     const bodyNames = exportWrap.map(exportName => /** @type {const} */ ([exportName, `cross.body.${exportName}`]))
-    /** Code names whose result can hold a string, including exports that also wrap. */
-    const codeWrap = usedCodes.filter(codeName => {
+    /**
+     * Code names whose result can hold a string, including exports that also wrap. Where every function value is
+     * the IR heap's, these are the codes that Any's `make_function` makes a function of: NaNVM calls the wrapped
+     * one, and Any's `call` the code itself.
+     */
+    const codeWrap = (functions ? unique(bodies.flatMap(madeCodes)) : usedCodes).filter(codeName => {
         const f = program.functions.find(([k]) => k === codeName)
-        return f !== undefined && holdsString(f[1].result)
+        return f !== undefined && crosses(f[1].result)
     })
     /** @type {readonly (readonly [string, string])[]} */
     const codeNames = codeWrap.map(codeName => /** @type {const} */ ([codeName, `cross.code.${codeName}`]))
     // A result whose string sits in a product or a sum has no wrapper: refuse it rather than let an IR string cross.
     const nested = [...program.exports, ...usedCodes].find(k => {
         const f = program.functions.find(([j]) => j === k)
-        return f !== undefined && nestsString(f[1].result)
+        return f !== undefined && nestsOf(crosses)(f[1].result)
     })
     if (nested !== undefined) {
         return error(`${nested}: a result that holds a string in a product or a sum does not cross into NaNVM`)
@@ -672,18 +859,22 @@ export const linkCrossing = program => {
     if (wrapperNames.length === 0) {
         return ok(program)
     }
-    const rewrite = renamed((module, named, use) => {
+    const renames = renamed((module, named, use) => {
         if (use === 'call') {
             if (module !== 'self') { return at(importNames, `${module}.${named}`) }
             return at(bodyNames, named)
         }
-        return use === 'code' ? at(codeNames, named) : null
+        // where function values are the IR heap's, a code is the IR caller's entry: an export's moved body, not
+        // its wrapper, so that only the entry that NaNVM calls crosses the result
+        return use === 'code' ? at(functions ? bodyNames : codeNames, named) : null
     })
+    /** @type {(t: Term) => Term} */
+    const rewrite = functions ? t => renames(crossable(codeWrap)(t)) : renames
     /** @type {readonly (readonly [string, Fn])[]} */
     const importWrappers = neededImports.map(x => {
         const args = x.params.map(([param]) => get(param))
         const taken = x.params.map(([param]) => param)
-        const body = wrappedCall(x.iface, x.op, args, x.owned, x.borrowed, taken, checked)
+        const body = wrappedCall(x.iface, x.op, x.params, args, x.owned, x.borrowed, taken, how)
         return /** @type {const} */ ([linkedCrossingName(x.iface, x.op), hint({ inline: 'always' }, fn(x.params, x.result, body))])
     })
     /** Code-index wrappers: materialized, so checkPlain accepts the redirected `code`. */
@@ -691,18 +882,18 @@ export const linkCrossing = program => {
         const f = /** @type {NonNullable<ReturnType<typeof program.functions.find>>} */ (program.functions.find(([k]) => k === codeName))
         const target = at(bodyNames, codeName) ?? codeName
         const args = f[1].params.map(([param]) => get(param))
-        const body = wrapResult(f[1].params, target, args, checked)
+        const body = wrapResult(f[1].params, f[1].result, target, args, how)
         return /** @type {const} */ ([`cross.code.${codeName}`, fn(f[1].params, f[1].result, body)])
     })
     // Keep each function's place: a wrapped export becomes cross.body.f then f.
     const rewritten = program.functions.flatMap(([k, f]) => {
         const bodyName = at(bodyNames, k)
         if (bodyName === null) {
-            return [/** @type {const} */ ([k, { ...f, body: rewrite(f.body) }])]
+            return [/** @type {const} */ ([k, anyOwn(k) ? f : { ...f, body: rewrite(f.body) }])]
         }
         const { inline: _ignored, ...rest } = f
         const args = f.params.map(([param]) => get(param))
-        const wrap = wrapResult(f.params, bodyName, args, checked)
+        const wrap = wrapResult(f.params, f.result, bodyName, args, how)
         return [
             /** @type {const} */ ([bodyName, { ...rest, body: rewrite(f.body) }]),
             /** @type {const} */ ([k, hint({ inline: 'always' }, fn(f.params, f.result, wrap))]),

@@ -45,7 +45,26 @@ impl IVm for Naive {
         frame: Array<Naive>,
         text: Option<&'static str>,
     ) -> crate::vm::Function<Naive> {
-        crate::vm::Function::new(Function::new(code, length, frame, text.map(Text::Utf8)))
+        crate::vm::Function::new(Function::new(
+            function::Code::Slice(code),
+            length,
+            frame,
+            text.map(Text::Utf8),
+        ))
+    }
+
+    fn host_function(
+        code: crate::vm::HostCode<Self>,
+        length: u32,
+        frame: Array<Self>,
+        text: Option<&'static str>,
+    ) -> crate::vm::Function<Self> {
+        crate::vm::Function::new(Function::new(
+            function::Code::Host(code),
+            length,
+            frame,
+            text.map(Text::Utf8),
+        ))
     }
 
     fn function_with_text(
@@ -54,7 +73,12 @@ impl IVm for Naive {
         frame: Array<Self>,
         text: Option<crate::vm::String<Self>>,
     ) -> crate::vm::Function<Self> {
-        crate::vm::Function::new(Function::new(code, length, frame, text.map(Text::Vm)))
+        crate::vm::Function::new(Function::new(
+            function::Code::Slice(code),
+            length,
+            frame,
+            text.map(Text::Vm),
+        ))
     }
     fn function_group<const S: usize, const N: usize>(
         frame: [Any<Self>; S],

@@ -71,7 +71,7 @@ mod test {
     use nanvm_lib::{
         naive::Naive,
         vm::{
-            Array, Function, IVm, Nullish, Number, StaticCode,
+            Function, IVm, Nullish, Number, StaticCode,
             unstable::{f64_any, string_any},
         },
     };
@@ -186,7 +186,7 @@ mod test {
     /// from the boundary, and from a continuation that is no function.
     #[test]
     fn language_throws_propagate() {
-        let thrower = |_: &_, _| Err::<V, V>(string_any("boom"));
+        let thrower: StaticCode<Naive> = |_: &_, _| Err::<V, V>(string_any("boom"));
         assert_eq!(
             run(function(thrower, []), answers_ok),
             Err(string_any("boom"))
@@ -212,7 +212,7 @@ mod test {
         /// frame's one number: the next command, or the end.
         fn countdown(
             self_: &<Naive as nanvm_lib::vm::IVm>::InternalFunction,
-            _: Array<Naive>,
+            _: &[V],
         ) -> Result<V, V> {
             let n = f64::from(Number::try_from(Naive::frame(self_)[0].clone()).unwrap());
             if n == 0.0 {

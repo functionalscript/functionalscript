@@ -24,7 +24,7 @@ pub type Vm = nanvm_lib::naive::Naive;
 #[allow(clippy::never_loop, clippy::collapsible_if)]
 pub mod program {
     use super::Vm as A;
-    include!("gen.program.native.rs");
+    include!("gen.program.rs");
 }
 
 /// What a program is started with, as the Node host's `options` are
@@ -185,7 +185,7 @@ mod tests {
     fn counting() -> Result<Any<A>, Any<A>> {
         let main = A::static_function(
             |_self, args| {
-                let options = args.argument(0);
+                let options = Any::argument(args, 0);
                 let named = member(&member(&options, "env")?, "NAME")? == Any::from("value");
                 let code = number(member(&member(&options, "args")?, "length")?)?
                     + if named { 10.0 } else { 0.0 }

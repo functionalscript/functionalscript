@@ -65,26 +65,24 @@ held were deleted rather than kept: nothing imported them, no proof covered
 them, and their FunctionalScript half separated statements by newline where
 the language requires `;`. Do not restore them; git history has them.
 
-## Native Rust output
+## Rust output
 
-Compile to a filename ending in `.native.rs` to select a concrete VM in the
-Rust wrapper. For example, `fjs compile program.f.js program.native.rs`
+A Rust output takes no VM as a parameter: it is a file to include under the
+VM it runs on, named `A`. For example, `fjs compile program.f.js program.rs`
 produces a module that can be included like this:
 
 ```rust
 mod program {
     use nanvm_lib::naive::Naive as A;
-    include!("program.native.rs");
+    include!("program.rs");
 }
 ```
 
 Call `nanvm_lib::vm::exports(program::module)` to supply the common runtime.
-Both Rust targets share one UTF-16 descriptor, a `static`, across uses of the same string
-as a value, an export or property key, a member name or a runtime lookup key; the native one
-also across function source text. Each distinct BigInt literal has a static sign and
-little-endian magnitude, shared across reads. These descriptors name no VM, so the ordinary
-`.rs` target declares them inside its generic `module<A>`, which callers instantiate with
-the VM they choose at the call site.
+A module shares one UTF-16 descriptor, a `static`, across uses of the same string
+as a value, an export or property key, a member name, a runtime lookup key or function
+source text. Each distinct BigInt literal has a static sign and
+little-endian magnitude, shared across reads.
 
 ## Marked output
 
