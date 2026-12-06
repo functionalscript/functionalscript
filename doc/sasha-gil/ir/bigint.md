@@ -60,7 +60,7 @@ draft's reading.
 
 | Option | For | Against |
 | --- | --- | --- |
-| A. Type `0x50`, box `0x7FFA_0000_0000_0002 \| p` (nibble 10); the first word holds the limb count (low 32 bits) and the sign (high), then the magnitude's limbs, lowest first, normalized, and where the count is odd the upper half of the last 64-bit word is written 0 | NaNVM's own form, so a crossing is a copy of whole words, which `make_bigint` reads, with no stale half word from a reused block; the recount needs no field, since a bigint holds no reference | a subtraction of magnitudes needs a comparison first |
+| A. Type `0x50`, box `0x7FFA_0000_0000_0002 \| t` (nibble 10), where `t` is the token that `Heap.alloc` answers, which carries the generation tag in a debug build, and every read of the block goes through `Heap.check`, as a long string's and a container's do ([h4.md](./h4.md)), so a stale box traps; the first word holds the limb count (low 32 bits) and the sign (high), then the magnitude's limbs, lowest first, normalized, and where the count is odd the upper half of the last 64-bit word is written 0 | NaNVM's own form, so a crossing is a copy of whole words, which `make_bigint` reads, with no stale half word from a reused block; the recount needs no field, since a bigint holds no reference | a subtraction of magnitudes needs a comparison first |
 | B. Two's complement limbs | addition without a sign case | a crossing converts, and `-x` rewrites every limb |
 
 ## 4. Limb width
@@ -74,7 +74,7 @@ draft's reading.
 
 | Option | For | Against |
 | --- | --- | --- |
-| A. NaNVM's: a magnitude of at most `2^14` 64-bit words; a larger result fails as NaNVM's rows do | one behaviour on both runtimes; the proofs that test the limit keep passing | the limit is NaNVM's choice, not JavaScript's |
+| A. NaNVM's: a row's result of more than `2^14` 64-bit words fails as NaNVM's rows do; an operand that the host hands in is taken at any size, as NaNVM's `make_bigint` takes it, so a row that does not grow its operand, `===` or `-x`, still answers | one behaviour on both runtimes; the proofs that test the limit keep passing | the limit is NaNVM's choice, not JavaScript's |
 | B. The heap's limit only | no artificial limit | a row that NaNVM refuses would succeed in the IR, so the two hosts differ |
 
 ## 6. Where the rows live
