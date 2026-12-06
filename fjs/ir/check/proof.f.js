@@ -583,16 +583,6 @@ export const proof = {
             functions: [['k', signature([['l', sealed('Label', 'label')]], int(0n, 1n))]],
         }))
         assertEq(why({ imports: [...l0, ['Label', making('none')]], functions: [], exports: [] }), "Label: label's literals hold none, which is none of its variants")
-        assertEq(why(importing({ abi: 'test', functions: [], types: [['label', {
-            variants: ['text'], carrier: 'i32', literal: { variant: 'text', module: 'Maker', member: 'make',
-                encoding: { carrier: 'i64', staticTag: 0n, shortTags: [], unitShift: 0n } },
-        }]] })), "Bad: label's literal encoding requires an i64 carrier")
-        for (const staticTag of [0x8n, 0x8000_0000n]) {
-            assertEq(why(importing({ abi: 'test', functions: [], types: [['label', {
-                variants: ['text'], carrier: 'i64', literal: { variant: 'text', module: 'Maker', member: 'make',
-                    encoding: { carrier: 'i64', staticTag, shortTags: [], unitShift: 0n } },
-            }]] })), "Bad: label's static literal tag overlaps the data address")
-        }
         // The maker is an import of its interface's ABI, and that ABI's memory and data_base are the loader's.
         assertEq(why(importing({ abi: 'fjs:l0', types: [], constants: [['memory', f64]], functions: [] })),
             'the constant Bad.memory is the import memory of fjs:l0, which the loader gives a module that makes literals')

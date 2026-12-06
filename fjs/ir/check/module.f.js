@@ -1187,6 +1187,11 @@ const checkInterface = imports => ([name, iface]) => {
     const untagged = types.find(([type, { variants, kind }]) => kind !== undefined && !takes(kind, type, false, int(0n, BigInt(variants.length - 1))))
     const half = types.find(([, { dup, drop }]) => (dup === undefined) !== (drop === undefined))
     const mismatched = types.find(([, { carrier, literal }]) => literal?.encoding !== undefined && carrier !== literal.encoding.carrier)
+    const oversized = types.find(([, { literal }]) => {
+        const encoding = literal?.encoding
+        return encoding?.shortTags.some((tag, units) => tag < 0n || tag >= (1n << 64n)
+            || (units > 0 && (encoding.unitShift < 0n || encoding.unitShift + BigInt(16 * units) > 64n))) === true
+    })
     // The emitter combines the tag with an eight-aligned memory32 address.
     const overlapping = types.find(([, { literal }]) => ((literal?.encoding?.staticTag ?? 0n) & 0xFFFF_FFF8n) !== 0n)
     const unmaking = types.find(([, { variants, literal }]) => literal !== undefined && !variants.includes(literal.variant))
@@ -1217,6 +1222,7 @@ const checkInterface = imports => ([name, iface]) => {
         : untagged !== undefined ? `${name}: ${untagged[1].kind} does not answer the tag of ${untagged[0]}, one for each of its variants`
         : half !== undefined ? `${name}: ${half[0]} names ${half[1].dup === undefined ? 'a drop and no dup' : 'a dup and no drop'}, and a counted type names both`
         : mismatched !== undefined ? `${name}: ${mismatched[0]}'s literal encoding requires an i64 carrier`
+        : oversized !== undefined ? `${name}: ${oversized[0]}'s short literal encoding does not fit i64`
         : overlapping !== undefined ? `${name}: ${overlapping[0]}'s static literal tag overlaps the data address`
         : unmaking !== undefined ? `${name}: ${unmaking[0]}'s literals hold ${unmaking[1].literal?.variant}, which is none of its variants`
         : uncounted !== undefined ? `${name}: ${uncounted[0]} names copy variants, and only a counted type has them`
