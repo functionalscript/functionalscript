@@ -40,6 +40,7 @@ const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
 
 /** A program of arrays of its own: literals, nested, spread, compared, and a constant one, and a call that throws. */
 const text = [
+    "import { join } from '../l0/module.f.js'",
     "const kept = [1, 'ab' + 'cdefgh', [2, 3]]",
     "const keptObject = { s: 'ab' + 'cdefgh', list: [1, 2] }",
     '/** @type {() => any} */',
@@ -86,6 +87,18 @@ const text = [
     'export const readKeptObject = () => keptObject.s.length + keptObject.list[1]',
     '/** @type {(x: any) => any} */',
     'export const sameObject = x => { const o = { a: x }; return [o === o, o === { a: x }] }',
+    '/** @type {(x: any) => any} */',
+    "export const text = x => '' + [1, 'ab' + 'cdefgh', [2, x], null]",
+    '/** @type {(x: any) => any} */',
+    "export const shortText = x => '' + [x]",
+    '/** @type {(x: any) => any} */',
+    "export const hostText = x => '' + x",
+    '/** @type {(x: any) => any} */',
+    "export const joined = x => join(['ab', x, 'ab' + 'cdefgh'], ', ')",
+    '/** @type {(x: any) => any} */',
+    "export const joinedShort = x => join([x, ''], '')",
+    '/** @type {(x: any) => any} */',
+    "export const joinedHost = x => join(x, '-')",
 ].join('\n')
 
 /** The program, lowered over L1 with the debug paged heap and its arrays in the IR heap, and compiled. */
@@ -164,6 +177,14 @@ export const proof = {
         assertEq(run('missing', 1), undefined)
         assertEq(JSON.stringify(run('sameObject', 1)), '[true,false]')
         assertEq(run('readKeptObject'), 10)
+        // an array's string, which L1 joins in NaNVM, and L0's `join` of an array of the IR heap, which joins there,
+        // and of a host array, which NaNVM joins
+        assertEq(run('text', 'xyz'), '1,abcdefgh,2,xyz,')
+        assertEq(run('shortText', 'a'), 'a')
+        assertEq(run('hostText', [1, 'abcdefgh']), '1,abcdefgh')
+        assertEq(run('joined', 'x'), 'ab, x, abcdefgh')
+        assertEq(run('joinedShort', 'ab'), 'ab')
+        assertEq(run('joinedHost', ['a', 'b']), 'a-b')
         // a caught throw's recover revokes the root that parks a copy, and the next crossing makes a new one
         let again = false
         try { /** @type {(x: bigint) => bigint} */ (exports.fail)(h.own(undefined)) } catch { again = true }

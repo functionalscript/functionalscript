@@ -174,14 +174,14 @@ export const proof = {
         assertEq(assertError(linkAny(any)({ imports: [...l0, arraysImport], functions: [], exports: [] })), 'the program imports Arrays, and Any holds no arrays')
         const holding = {
             ...any,
-            functions: [...any.functions, ...['array_begin', 'length', 'item', 'push_all', 'find', 'key'].map(k => /** @type {const} */ ([k, fn([], f64, lit(f64c, 3))]))],
-            exports: [...any.exports, 'array_begin', 'length', 'item', 'push_all', 'find', 'key'],
+            functions: [...any.functions, ...['array_begin', 'length', 'item', 'push_all', 'find', 'key', 'join'].map(k => /** @type {const} */ ([k, fn([], f64, lit(f64c, 3))]))],
+            exports: [...any.exports, 'array_begin', 'length', 'item', 'push_all', 'find', 'key', 'join'],
         }
-        const reads = fn([], f64, add(call('Arrays', 'array_begin', []), add(call('Containers', 'length', []), add(call('Containers', 'find', []), call('Containers', 'join', [])))))
+        const reads = fn([], f64, add(call('Arrays', 'array_begin', []), add(call('Containers', 'length', []), add(call('Containers', 'find', []), add(call('Containers', 'join', []), call('Containers', 'begin_array', []))))))
         const redirected = assertOk(linkAny(holding)({ imports: [...l0, arraysImport], functions: [['f', reads]], exports: ['f'] }))
         assertEq(redirected.imports.map(([k]) => k).includes('Arrays'), false)
         assertStructurallySame(redirected.functions[0][1].body,
-            add(call('self', 'any.array_begin', []), add(call('self', 'any.length', []), add(call('self', 'any.find', []), call('Containers', 'join', [])))))
+            add(call('self', 'any.array_begin', []), add(call('self', 'any.length', []), add(call('self', 'any.find', []), add(call('self', 'any.join', []), call('Containers', 'begin_array', []))))))
         // where Any holds arrays, a name of the program's own that looks like a linked one of Any's is refused
         assertEq(assertError(linkAny(holding)({ imports: [...l0, arraysImport], functions: [['f', reads], ['any.foo', reads]], exports: ['f'] })),
             "any.foo is named as Any's linked functions are, which a program may not be where Any holds arrays")

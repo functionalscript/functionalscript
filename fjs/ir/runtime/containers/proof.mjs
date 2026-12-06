@@ -82,12 +82,12 @@ const load = (heapModule, arrayModule) => {
     irHeap.bind(heap, k => k)
     const h = withIrHeap(raw, irHeap.bracket)
     const strings = new WebAssembly.Instance(stringModule, { 'fjs:l0': h.imports, 'fjs:ir/heap': heap }).exports
-    // String's `length` and `unit` of a string of the IR heap go to String's IR path, as `linkString` sends them
-    // once a program links Any's module; every other value goes to the host
+    // String's `length` and `unit` of a string of the IR heap, and every `concat`, go to String's IR path, as
+    // `linkString` sends them once a program links Any's module; every other value goes to the host
     const host = /** @type {Record<string, (...args: readonly bigint[]) => unknown>} */ (/** @type {unknown} */ (h.imports))
     /** The host's import `name`, or String's IR path's where its first argument is a long string of the IR heap. @type {(name: string) => (...args: readonly bigint[]) => unknown} */
     const viaStrings = name => (...args) => isIrStringBits(args[0]) ? /** @type {(...args: readonly bigint[]) => unknown} */ (strings[name])(...args) : host[name](...args)
-    const imports = { 'fjs:l0': { ...h.imports, length: viaStrings('length'), unit: viaStrings('unit') }, 'fjs:ir/heap': heap }
+    const imports = { 'fjs:l0': { ...h.imports, length: viaStrings('length'), unit: viaStrings('unit'), concat: strings.concat }, 'fjs:ir/heap': heap }
     /**
      * The array functions, and the ones of Any's that the proof calls:
      * the kind, identity, a copy of a borrowed value and the drop of an
@@ -111,15 +111,17 @@ const load = (heapModule, arrayModule) => {
         readonly find: (o: bigint, k: bigint) => number
         readonly key: (o: bigint, i: number) => bigint
         readonly nanvm_object: (b: bigint) => bigint
+        readonly join: (parts: bigint, separator: bigint) => bigint
     }} */ (/** @type {unknown} */ (new WebAssembly.Instance(arrayModule, imports).exports))
     const concat = /** @type {(x: bigint, y: bigint) => bigint} */ (strings.concat)
     const length = /** @type {(x: bigint) => number} */ (strings.length)
+    const unit = /** @type {(x: bigint, i: number) => number} */ (strings.unit)
     const live = /** @type {(() => number) | undefined} */ (heap.live)
     h.keep()
     /** The root table's and the call brackets' functions of the heap. @type {(name: string) => (...args: readonly bigint[]) => bigint} */
     const of = name => /** @type {(...args: readonly bigint[]) => bigint} */ (heap[name])
     const brackets = { root: of('root'), unroot: of('unroot'), enter: of('enter'), leave: of('leave'), note_throw: of('note_throw'), recover: of('recover') }
-    return { a, h, concat, length, live, brackets, memory: /** @type {WebAssembly.Memory} */ (memory) }
+    return { a, h, concat, length, unit, live, brackets, memory: /** @type {WebAssembly.Memory} */ (memory) }
 }
 
 /** A depth of nesting past what a call per level would take on the host's stack. */
@@ -133,7 +135,7 @@ const deep = 30_000
  * @type {(heapModule: WebAssembly.Module, arrayModule: WebAssembly.Module) => void}
  */
 const steps = (heapModule, arrayModule) => {
-    const { a, h, concat, length, live, brackets, memory } = load(heapModule, arrayModule)
+    const { a, h, concat, length, unit, live, brackets, memory } = load(heapModule, arrayModule)
     /** `step`, and then as many blocks live as before it. @type {(step: () => void) => void} */
     const clean = step => {
         const before = live?.()
@@ -149,6 +151,8 @@ const steps = (heapModule, arrayModule) => {
      * @type {(n: number, entries: readonly (readonly [string | bigint, bigint])[]) => bigint}
      */
     const objectOf = (n, entries) => a.object_seal(entries.reduce((b, [k, v]) => a.object_push(b, typeof k === 'string' ? short(k) : k, v), a.object_begin(n)))
+    /** The text of a string of the IR heap or a short box, by its units. @type {(x: bigint) => string} */
+    const textOf = x => String.fromCharCode(...Array.from({ length: length(x) }, (_, k) => unit(x, k)))
     /** A long string of the IR heap, of `abcdefg`, which the caller owns: `concat` borrows its operands, so the first is dropped. @type {() => bigint} */
     const long = () => {
         const first = concat(short('ab'), short('cde'))
@@ -407,6 +411,83 @@ const steps = (heapModule, arrayModule) => {
         const named = a.key(host, 1)
         assertEq(h.read(named), 'abcdefg')
         a.forget(named)
+        a.forget(host)
+    })
+    // `join` of an array of the IR heap: a long result is one new block of the IR heap, of the units of each part and
+    // separator, short boxes, long strings of the IR heap and NaNVM's strings alike
+    clean(() => {
+        const parts = arrayOf(1, [long(), short('x'), h.own('hello'), short('')])
+        const joined = a.join(parts, short(', '))
+        assert(isIrStringBits(joined))
+        assertEq(textOf(joined), 'abcdefg, x, hello, ')
+        a.forget(joined)
+        const sep = long()
+        const ab = arrayOf(1, [short('a'), short('b')])
+        const two = a.join(ab, sep)
+        assertEq(textOf(two), 'aabcdefgb')
+        a.forget(two)
+        // a short box whose units put 9 in the bits of a reference's kind nibble is still a short box, copied unit by unit
+        const nine = short('ab\u9000')
+        const tricky = arrayOf(1, [long(), nine])
+        const joined9 = a.join(tricky, nine)
+        assertEq(textOf(joined9), 'abcdefgab\u9000ab\u9000')
+        a.forget(joined9)
+        a.forget(tricky)
+        a.forget(ab)
+        a.forget(sep)
+        a.forget(parts)
+    })
+    // a result of 2 units at most is a short box, as `concat` makes one, and no parts, or only empty ones, the empty
+    // string; an item that is no string fails, as L0's does
+    clean(() => {
+        /** The `join` of the short boxes of `texts` with `separator`. @type {(texts: readonly string[], separator: string) => bigint} */
+        const joinOf = (texts, separator) => {
+            const parts = arrayOf(1, texts.map(short))
+            const j = a.join(parts, short(separator))
+            a.forget(parts)
+            return j
+        }
+        assertEq(joinOf([], ','), short(''))
+        assertEq(joinOf(['', ''], ''), short(''))
+        assertEq(joinOf(['a'], ','), short('a'))
+        assertEq(joinOf(['a', ''], ','), short('a,'))
+        assertEq(joinOf(['ab'], '--'), short('ab'))
+        const bad = arrayOf(1, [short('a'), num(1)])
+        assert(fails(() => a.join(bad, short(','))))
+        a.forget(bad)
+        const badLong = arrayOf(1, [short('abc'), num(1)])
+        assert(fails(() => a.join(badLong, short(','))))
+        a.forget(badLong)
+    })
+    // a sum of lengths past what a block holds is out of memory before anything is written, even where two
+    // lengths of 32 bits would wrap: a long string whose header claims the most units, twice, with a separator
+    clean(() => {
+        const s = long()
+        const view = new DataView(memory.buffer)
+        const p = Number(s & BLOCK)
+        view.setUint32(p, 0x1FFF_FFE8, true)
+        // the trap leaves the count of the item that it read raised, which the recount after a caught throw
+        // settles, so the array is rooted and the joins fail inside a call
+        const parts = arrayOf(1, [a.keep(s), s])
+        const handle = brackets.root(parts)
+        brackets.enter()
+        assert(fails(() => a.join(parts, short(','))))
+        assert(fails(() => a.join(parts, short(''))))
+        brackets.note_throw()
+        brackets.recover()
+        brackets.leave()
+        brackets.enter()
+        view.setUint32(p, 7, true)
+        a.forget(brackets.unroot(handle))
+    })
+    // an array of NaNVM's goes to NaNVM's `join`, and a long separator of the IR heap crosses into NaNVM
+    clean(() => {
+        const host = h.own(['a', 'b'])
+        const sep = long()
+        const joined = a.join(host, sep)
+        assertEq(h.read(joined), 'aabcdefgb')
+        a.forget(joined)
+        a.forget(sep)
         a.forget(host)
     })
     // a forged header is a misuse: a length past the capacity

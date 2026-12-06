@@ -190,7 +190,7 @@ export const link = l1 => program => {
  *
  * @type {readonly string[]}
  */
-const containerReads = ['length', 'item', 'push_all', 'find', 'key']
+const containerReads = ['length', 'item', 'push_all', 'find', 'key', 'join']
 
 /** The name of a function or a constant of Any in a program that links it: `any.kind`, `any.undefined`. @type {(name: string) => string} */
 export const linkedAnyName = name => `any.${name}`
