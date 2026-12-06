@@ -119,7 +119,7 @@ export const proof = {
         const h = withIrHeap(counting([], data, entries, emitB), irHeap.bracket)
         const { exports } = new WebAssembly.Instance(compiled, {
             'fjs:l0': h.imports,
-            'fjs:l1-native': nativeHost(h.read, h.own, h.fail),
+            'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
         })
         assert(irHeap.bind(exports, k => `heap.${k}`))
         const init = /** @type {() => void} */ (exports.init)

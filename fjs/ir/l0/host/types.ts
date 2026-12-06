@@ -67,6 +67,7 @@ export type Imports = {
     readonly table: WebAssembly.Table
     readonly table_base: WebAssembly.Global
     readonly make_string: (ptr: number, len: number) => bigint
+    readonly make_bigint: (sign: number, ptr: number, len: number) => bigint
     readonly undefined: WebAssembly.Global
     readonly null: WebAssembly.Global
     readonly true: WebAssembly.Global
@@ -152,6 +153,12 @@ export type Counting = {
     readonly read: (h: bigint) => unknown
     /** A cell of `value`, counted once, which the caller owns; for a copy value, its constant's handle. */
     readonly own: (value: unknown) => bigint
+    /**
+     * The box of `value` as NaNVM's own rows answer it, where it differs
+     * from {@link own}'s: the counting host makes a bigint that enters the
+     * program short where it fits, and one that NaNVM answers a cell.
+     */
+    readonly made?: (value: unknown) => bigint
     /**
      * Keep a FunctionalScript throw the way `Functions.call` does when a
      * JavaScript function throws: the host then answers `1` from

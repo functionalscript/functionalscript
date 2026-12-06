@@ -84,7 +84,8 @@ import {
     shr, signature, slot, sub, trap, true_, u, unit, unseal,
 } from '../../module.f.js'
 import { any, heapModules, stringNibbles } from '../any/module.f.js'
-import { EMPTY, IR_STRING, blockTerm, isIrStringTerm } from '../box/module.f.js'
+import { EMPTY, IR_STRING, blockTerm, isIrStringTerm, isShortBigintTerm } from '../box/module.f.js'
+import { functions as bigintFunctions, imports as bigintImports, rows as bigintRows } from '../bigint/module.f.js'
 import { most as unitsMost } from '../string/heap.f.js'
 import { isShortBits, stringImport } from '../string/ir.f.js'
 
@@ -348,9 +349,9 @@ const functionsOf = block => [
                 acc))]), 'object_copy', c => let_('kept', call('self', 'keep_copy', [p, c]), () => c))))],
     // An owned key after it crosses into NaNVM: a long string of the IR heap as a NaNVM string of its units.
     ['nanvm_key', fn([own('k', string)], string, k => cast(string, call('self', 'nanvm_item', [k]), 'nanvm_string', x => x))],
-    // An owned item after it crosses into NaNVM: an array or an object of the IR heap as its copy, a long string of
-    // the IR heap as a NaNVM string of its units, and any other as itself.
-    ['nanvm_item', fn([own('v', any)], any, v => let_('bits', unseal(v), b => if_(call('self', 'isRef', [b]),
+    // An owned item after it crosses into NaNVM: a short bigint as a NaNVM bigint, an array or an object of the IR
+    // heap as its copy, a long string of the IR heap as a NaNVM string of its units, and any other as itself.
+    ['nanvm_item', fn([own('v', any)], any, v => let_('bits', unseal(v), b => if_(isShortBigintTerm(b), call('self', 'nanvm_bigint', [b]), if_(call('self', 'isRef', [b]),
         if_(isIrArrayTerm(b), call('self', 'nanvm_copy', [b]),
         if_(isIrObjectTerm(b), call('self', 'nanvm_object', [b]),
             if_(isIrStringTerm(b),
@@ -358,7 +359,7 @@ const functionsOf = block => [
                     // a length past the most units is forged
                     if_(le(len, n(unitsMost)), call('Units', 'make_string', [or(ps, n(4n)), len]), misuse('not a value')))),
                 v))),
-        v)))],
+        v))))],
     ['array_begin', fn([['n', index]], array, k => if_(le(k, n(most)), fresh(k, n(0n), a => a), misuse('out of memory')))],
     ['array_push', fn([own('b', array), own('v', any)], array, (b, v) => let_('p', call('Heap', 'check', [block(unseal(b))]), p => sizes(p, (len, cap) =>
         if_(lt(len, cap),
@@ -516,11 +517,11 @@ const holds = {
         let_('copied', call('self', 'release_copy', [blockTerm(p)]), () => call('self', 'release_slots', [blockTerm(p)])),
         make([])),
     same: b => call('self', 'kept_bits', [b]),
-    imports: [memory, units, stringImport, nanvm],
-    functions: functionsOf,
+    imports: [memory, units, stringImport, nanvm, ...bigintImports],
+    functions: block => [...functionsOf(block), ...bigintFunctions],
     exports: [
         'root_constant', 'nanvm_copy', 'nanvm_object', 'array_begin', 'array_push', 'array_append', 'array_seal',
-        'object_begin', 'object_push', 'object_seal', 'length', 'item', 'push_all', 'find', 'key', 'join',
+        'object_begin', 'object_push', 'object_seal', 'length', 'item', 'push_all', 'find', 'key', 'join', ...bigintRows,
     ],
 }
 
