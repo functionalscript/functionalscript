@@ -91,9 +91,14 @@ export const proof = {
         assertStructurallySame(generated.jobs.website, websiteJob)
         assertEq(Object.keys(generated.jobs).length, 2)
         const secondSite = generated.jobs.fjs_website
-        assertEq(secondSite?.if, "github.event_name == 'push' && github.ref == 'refs/heads/main'")
+        assertEq(secondSite?.if, undefined)
         assertEq(secondSite?.needs, undefined)
         assertStructurallySame(secondSite?.steps[2], {
+            if: "github.event_name == 'pull_request'",
+            run: 'node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --dry-run',
+        })
+        assertStructurallySame(secondSite?.steps[3], {
+            if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
             run: 'node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site',
             env: {
                 CLOUDFLARE_ACCOUNT_ID: '${{ vars.CLOUDFLARE_ACCOUNT_ID }}',

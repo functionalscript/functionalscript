@@ -8,13 +8,14 @@ import { runWrangler } from './github-preview.mjs'
 
 try {
     const [name, directory, ...extra] = process.argv.slice(2)
-    if (!name || !directory || extra.length) {
-        throw new Error('Usage: node fjs/website/deploy-second-site.mjs WORKER_NAME ASSET_DIRECTORY')
+    const dryRun = extra.length === 1 && extra[0] === '--dry-run'
+    if (!name || !directory || (extra.length && !dryRun)) {
+        throw new Error('Usage: node fjs/website/deploy-second-site.mjs WORKER_NAME ASSET_DIRECTORY [--dry-run]')
     }
     if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(name) || name.endsWith('-') || name === 'functionalscript') {
         throw new Error('Choose a Worker name distinct from functionalscript, using lowercase letters, digits, or interior hyphens.')
     }
-    if (!process.env.CLOUDFLARE_API_TOKEN || !process.env.CLOUDFLARE_ACCOUNT_ID) {
+    if (!dryRun && (!process.env.CLOUDFLARE_API_TOKEN || !process.env.CLOUDFLARE_ACCOUNT_ID)) {
         throw new Error('Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID before deploying.')
     }
     const assetsDirectory = await realpath(directory)
@@ -32,7 +33,9 @@ try {
             workers_dev: true,
             assets: { directory: assetsDirectory },
         }))
-        process.exitCode = await runWrangler([...uploadArgs('production', ''), '--config', config])
+        process.exitCode = await runWrangler([
+            ...uploadArgs('production', ''), '--config', config, ...extra,
+        ])
     } finally {
         await rm(temporaryDirectory, { recursive: true, force: true })
     }

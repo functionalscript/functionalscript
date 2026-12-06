@@ -136,13 +136,17 @@ export const websiteWorkflow = {
     jobs: {
         website: websiteJob,
         fjs_website: {
-            if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
             'runs-on': images.ubuntu.intel,
             'timeout-minutes': jobTimeout,
             steps: [
                 uses('actions/checkout', { 'persist-credentials': 'false' }),
                 installNode({ 'package-manager-cache': 'false' }),
                 {
+                    if: "github.event_name == 'pull_request'",
+                    run: 'node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --dry-run',
+                },
+                {
+                    if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
                     run: 'node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site',
                     env: {
                         CLOUDFLARE_ACCOUNT_ID: '${{ vars.CLOUDFLARE_ACCOUNT_ID }}',
