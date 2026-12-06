@@ -1,14 +1,15 @@
 /**
  * Host proof of a program whose function values are the IR heap's
  * ([functions.md](../../../../doc/sasha-gil/ir/functions.md), choices 1
- * and 2): a program lowered over L1 with the debug paged heap behind
+ * to 3): a program lowered over L1 with the debug paged heap behind
  * `functions: true`, on the counting host. A function that the program
  * makes is a block of the IR heap, which its code reads its captures from;
  * a call of one is a `call_ref` of its code, whether the program calls it
  * or L1's `call` does; a function that the host passes stays NaNVM's, and
  * a call of it takes its arguments crossed; and a function of the IR heap
- * that would cross into NaNVM traps as misuse, since it does not cross
- * yet. The effect is the run on the host's WebAssembly engine, through its
+ * that crosses into NaNVM is its copy, which the host calls through the
+ * entry that crosses its result, and which it keeps, so it stays the same
+ * at each crossing (choice 3). The effect is the run on the host's WebAssembly engine, through its
  * imports.
  *
  * Prefer `node --test` for this file
@@ -32,7 +33,7 @@ import { errorTable } from './module.f.js'
 
 const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
 
-/** A program that makes function values, calls them and a function constant, reads their length, throws, and lets one escape. @type {string} */
+/** A program that makes function values, calls them and a function constant, reads their length, throws, and lets one escape, twice. @type {string} */
 const text = [
     '/** @type {(a: any, b: any) => any} */',
     'export const local = (a, b) => {',
@@ -48,7 +49,15 @@ const text = [
     '    return fs[0].length',
     '}',
     '/** @type {(a: any) => any} */',
-    'export const escape = a => [(/** @type {any} */ x) => a + x]',
+    'export const escape = a => {',
+    '    const s = a + a',
+    '    return [(/** @type {any} */ x) => s + x]',
+    '}',
+    '/** @type {(a: any) => any} */',
+    'export const same = a => {',
+    '    const f = [(/** @type {any} */ x) => a + x][0]',
+    '    return [f, f]',
+    '}',
     'const inc = (/** @type {any} */ x) => x + 1',
     '/** @type {(x: any) => any} */',
     'export const callInc = x => {',
@@ -81,7 +90,7 @@ const compiled = (() => {
 })()
 
 export const proof = /** @type {const} */ ({
-    // Each export answers what JavaScript answers and leaves nothing behind, and one that lets a function escape traps.
+    // Each export answers what JavaScript answers and leaves nothing behind, and a function that escapes is callable.
     run: () => {
         const { data, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
@@ -123,10 +132,15 @@ export const proof = /** @type {const} */ ({
         h.imports.drop(h.thrown())
         h.recover()
         assertEq(run('callInc', 2), 3)
-        // a function of the IR heap that would cross into NaNVM is misuse
-        /** @type {unknown} */
-        let trapped = null
-        try { run('escape', 1) } catch (e) { trapped = e }
-        assert(trapped instanceof WebAssembly.RuntimeError, trapped)
+        // a function of the IR heap that crosses into NaNVM is its copy, which the host calls through the entry that
+        // crosses its result: a long string that it makes comes back as the host's string
+        // and whose frame crosses item by item: here a long string that the program made
+        const escaped = /** @type {readonly ((x: unknown) => unknown)[]} */ (run('escape', 'abcdefgh'))
+        assertEq(escaped.length, 1)
+        assertEq(escaped[0]('ijklmnop'), 'abcdefghabcdefghijklmnop')
+        assertEq(escaped[0].length, 1)
+        // a function crosses as one copy, which it keeps, so it is the same as itself after the crossing
+        const both = /** @type {readonly unknown[]} */ (run('same', 1))
+        assert(both[0] === both[1])
     },
 })
