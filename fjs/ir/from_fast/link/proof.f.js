@@ -222,6 +222,16 @@ export const proof = {
             add(call('self', 'any.make_function', [codeOf('plain'), get('frame')]),
                 add(call('self', 'any.make_function', [get('c')]), call('self', 'any.make_function', [])))))
         assertEq(crossable.functions.filter(([k]) => k.startsWith('cross.code.')).map(([k]) => k).join(), 'cross.code.crossing')
+        // where the code is an export too, its IR entry is the export's moved body, which crosses no result
+        const exported = assertOk(linkCrossing({ ...linkedFns, functions: [
+            ...linkedFns.functions,
+            ['makes', makes],
+            ['crossing', fn([['self', func]], string, f => f)],
+            ['plain', fn([['self', func]], f64, () => lit(f64c, 1))],
+        ], exports: [...linkedFns.exports, 'crossing'] }))
+        const exportedMakes = assertNotNullish(exported.functions.find(([k]) => k === 'makes'))[1].body
+        assertStructurallySame(exportedMakes[0] === 'op' ? exportedMakes[2][0] : exportedMakes,
+            call('self', 'any.make_crossable', [codeOf('cross.body.crossing'), codeOf('cross.code.crossing'), get('frame')]))
         // where Any holds arrays, a name of the program's own that looks like a linked one of Any's is refused
         assertEq(assertError(linkAny(holding)({ imports: [...l0, arraysImport], functions: [['f', reads], ['any.foo', reads]], exports: ['f'] })),
             "any.foo is named as Any's linked functions are, which a program may not be where Any holds arrays")

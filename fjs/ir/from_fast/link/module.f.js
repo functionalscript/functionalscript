@@ -852,7 +852,9 @@ export const linkCrossing = program => {
             if (module !== 'self') { return at(importNames, `${module}.${named}`) }
             return at(bodyNames, named)
         }
-        return use === 'code' && !functions ? at(codeNames, named) : null
+        // where function values are the IR heap's, a code is the IR caller's entry: an export's moved body, not
+        // its wrapper, so that only the entry that NaNVM calls crosses the result
+        return use === 'code' ? at(functions ? bodyNames : codeNames, named) : null
     })
     /** @type {(t: Term) => Term} */
     const rewrite = functions ? t => renames(crossable(codeWrap)(t)) : renames
