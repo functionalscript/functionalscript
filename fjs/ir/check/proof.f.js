@@ -846,6 +846,7 @@ export const proof = {
         assertEq(why(of(true, [['back', fn([['k', u(31)]], bin, k => code_at(bin, k))]])),
             'code_at of code([f64, f64], f64): the module keeps no code value of that type as its index with code_bits, and code_at makes only such a type')
         // a code that code_at makes is only called or given to an import: kept again with code_bits, it would keep its own type
+        /** @type {string} */
         const placed = 'code_at: a code that code_at makes is only called with call_ref or given to an import that answers no code, so that no code_bits keeps its type'
         assertEq(why(of(true, [['index', fn([['k', u(31)]], u(31), k => code_bits(code_at(bin, k)))]])), placed)
         assertEq(why(of(true, [['index', fn([], u(31), code_bits(codeOf('sum')))], ['back', fn([['k', u(31)]], bin, k => let_('c', code_at(bin, k), c => c))]])), placed)
