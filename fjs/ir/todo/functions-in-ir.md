@@ -37,6 +37,7 @@ figure).
 - [ ] **Measure and switch the default.**
 - [ ] **The thrown value in the Heap** (choice 5): `throw` roots it, sets
   the pending flag and traps; both hosts ask `heap.has_thrown()` and take
-  it with `heap.take_thrown()`.
+  it with `heap.take_thrown()`, and fall back to NaNVM's `has_thrown` and
+  `thrown` for a bigint row's throw until step 6.
 - [ ] **Later: a positional entry** (choice 2, option B), measured on
   `callLocal`.

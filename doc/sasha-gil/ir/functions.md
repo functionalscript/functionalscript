@@ -170,7 +170,7 @@ Chosen: A.
 
 | Option | For | Against |
 | --- | --- | --- |
-| A. The Heap keeps it: `throw(own v)` roots `v` in a slot of the root table that the Heap reserves for it, sets a pending flag beside it, and traps; the host asks `heap.has_thrown()`, since any value, `undefined` too, may be thrown and a misuse trap throws none, then takes the value with `heap.take_thrown()`, which answers it (crossed, as an export's result is) and clears both (recommended) | the recount sees the thrown value as a root, so a caught throw keeps it and frees the rest; NaNVM's `throw`, `has_thrown` and `thrown` leave the budget | both hosts change how they read a throw: the NaNVM host and the counting host each call the export |
+| A. The Heap keeps it: `throw(own v)` roots `v` in a slot of the root table that the Heap reserves for it, sets a pending flag beside it, and traps; the host asks `heap.has_thrown()`, since any value, `undefined` too, may be thrown and a misuse trap throws none, then takes the value with `heap.take_thrown()`, which answers it (crossed, as an export's result is) and clears both (recommended) | the recount sees the thrown value as a root, so a caught throw keeps it and frees the rest; NaNVM's `throw` leaves the budget. Its `has_thrown` and `thrown` stay as the hosts' fallback, asked when `heap.has_thrown()` is false, while a native bigint row still throws NaNVM's value, until step 6 | both hosts change how they read a throw: the NaNVM host and the counting host each call the export |
 | B. Keep NaNVM's `throw`, crossing the value into NaNVM first | no host change | the budget keeps `throw`, and an IR value that is thrown is copied |
 
 The trap itself stays: WASM exceptions are an experiment of their own

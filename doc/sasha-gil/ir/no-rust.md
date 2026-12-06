@@ -52,8 +52,10 @@ step below that removes it.
 | Group | Imports | Why it is still NaNVM's | Step |
 | --- | --- | --- | --- |
 | Containers | `item`, `find`, `key`, `length`, `join`, `begin_array`, `begin_object`, `push`, `push_all`, `push_property`, `seal` | arrays and objects live in NaNVM | 2 |
-| Functions | `make_function`, `call`, `frame`, `text`, and the adapter's `invoke`, which every code index goes through | a function value is a NaNVM object | 3 |
-| A throw | `throw`, and the host's `has_thrown` and `thrown` | the thrown value is NaNVM's | 3 |
+| Functions | `make_function`, `frame`, `text`, and the adapter's `invoke`, which every code index goes through | a function value is a NaNVM object | 3 |
+| A call of a host's function | `call` | a function that the host passes, as `callMany`'s, is a NaNVM object | 7 |
+| A throw | `throw` | the thrown value is NaNVM's | 3 |
+| A native row's throw | the host's `has_thrown` and `thrown` | the bigint rows that throw, a zero divisor or past NaNVM's size limit, throw NaNVM's value | 6 |
 | The brackets of a call | the host's `enter`, `leave`, `recover` | NaNVM's objects need its own recovery while any is live | 7 |
 | Literals | `make_string` (`Units`), and String's functions on a NaNVM string | the start function builds every string literal in NaNVM; a long IR string that crosses into a container is copied there too | 4 |
 | Number rows | `numberRemainder`, `numberShiftRight`, `numberAnd`, `numberToString`, `stringToNumber` | written in Rust in slice 12c; #4242 and #4281 take the small-integer cases into the IR | 5 |
@@ -118,7 +120,9 @@ the kinds by how much of the benchmark's time they hold
 3. **Function values and throws in the IR**: a closure's frame and text in
    the IR heap, a call through `call_indirect` into the table the loader
    already makes (12d), with no adapter, and the thrown value in the Heap
-   module; NaNVM's brackets of a call stay until step 7. `callMany` is
+   module; NaNVM's brackets of a call stay until step 7, and its
+   `has_thrown` and `thrown` until step 6, as the hosts' fallback for a
+   bigint row that throws. `callMany` is
    the slowest program, at 507× JavaScript, but its function is the
    host's, whose call stays the host's until step 7, so the step adds
    `callLocal`, whose function the program makes. Budget: `callLocal`
@@ -135,7 +139,8 @@ the kinds by how much of the benchmark's time they hold
 6. **BigInt in the IR**: short bigints in the box (tag bit 0, as
    runtime-in-ir.md's `kind` table reserves), then long ones as limbs in
    the IR heap, with the eleven arithmetic rows. `bigSum` runs 247×
-   JavaScript. Budget: `bigSum` empty. Design: [bigint.md](./bigint.md).
+   JavaScript. Budget: `bigSum` empty, and the hosts drop NaNVM's
+   `has_thrown` and `thrown`. Design: [bigint.md](./bigint.md).
 7. **NaNVM retired from programs**: with no NaNVM object left, Ref, the
    crossing and nibbles 9 to 13 go, and a loader written in JavaScript
    makes the memory and the table and keeps a trap's text, which also
