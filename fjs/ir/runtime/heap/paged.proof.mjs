@@ -201,8 +201,8 @@ const run = (seed, steps, most, throws, tagged = false) => {
         const op = next(10)
         if (op < 5 || owners.length === 0) {
             const n = sizeOf(next)
-            // a type of kind 6 or 7 holds items, which the recount reads, so these blocks of random bytes take the others
-            const t = (x => (x >> 4) === 6 || (x >> 4) === 7 ? x ^ 0x40 : x)(next(0x100))
+            // a type of kind 6, 7 or 8 holds slots, which the recount reads, so these blocks of random bytes take the others
+            const t = (x => (x >> 4) === 6 || (x >> 4) === 7 || (x >> 4) === 8 ? x ^ 0x40 : x)(next(0x100))
             const expected = alloc(model, t, n)
             if (expected === null) {
                 assert(traps(() => heap.alloc(t, n)), [seed, s, n, 'expected out of memory'])
