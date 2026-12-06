@@ -232,6 +232,13 @@ the website; same-repository PRs upload previews. Fork PRs build without uploadi
 Pushes to `main` deploy production. Other branches need an open PR (a draft is
 enough) for a preview.
 
+The same job also publishes the static landing page in `second-site/` to the
+`fjs` Worker. Both Workers use the account in the root Wrangler config and the
+same Cloudflare token. Same-repository PRs upload an `fjs` preview under the
+`pr-<number>` alias, fork PRs run a dry run, and pushes to `main` deploy
+production. Workers Builds is disconnected from `fjs`, so GitHub Actions
+handles its production deployments.
+
 The original CI workflow keeps all twelve test jobs on PRs and merge-group
 entries, using its existing cache. It has no deployment gates or push trigger.
 Website uploads have their own concurrency and do not affect test jobs. The
@@ -271,13 +278,12 @@ For example, `codex/cloudflare-preview-comment` becomes
 `codex-cloudflare-preview-comment`, giving the preview URL
 `https://codex-cloudflare-preview-comment-functionalscript.functionalscript.workers.dev`.
 Different branch names can normalize to the same alias, so keep them distinct.
-The upload logs report the version and alias URLs. After a successful Actions
-preview upload, `github-actions[bot]` posts an Open preview link on the PR and
-updates that same comment on later pushes. It reads the actual alias URL from
-Wrangler output and uses the automatic Actions token with pull-request write
-permission; no additional secret, action, or setting is required. Forks and
-merge-group runs never post preview comments. Check OAuth on the alias URL
-as well as the commit preview URL.
+The upload logs report the version and alias URLs. After both preview uploads
+succeed, `github-actions[bot]` posts the website and fjs.dev preview links in one
+PR comment and updates that comment on later pushes. It reads both alias URLs
+from Wrangler output and uses the automatic Actions token with pull-request
+write permission. Forks and merge-group runs never post preview comments.
+Check OAuth on the website's alias URL as well as its commit preview URL.
 
 Cutover status and verification:
 

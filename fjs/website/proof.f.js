@@ -112,6 +112,12 @@ const pageAt = (root, path) => textOf(
     `the page for ${path.join('/')}`)
 
 export const proof = {
+    preservesSecondSite: () => {
+        const landing = /** @type {const} */ ('<h1>fjs</h1>')
+        const { root } = generate({ fjs: { website: { 'second-site': { 'index.html': file(landing) } } } })
+        assertEq(pageAt(root, ['fjs', 'website', 'second-site']), landing)
+        assert(!pageAt(root, ['fjs', 'website']).includes('/fjs/website/second-site/'))
+    },
     isTodoDir: () => {
         assert(isTodoDir('spec/todo'))
         assert(isTodoDir('spec/todo/blocked'))

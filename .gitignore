@@ -136,6 +136,7 @@ _*
 test-results/
 
 index.html
+!/fjs/website/second-site/index.html
 
 .cas/
 .claude/*
