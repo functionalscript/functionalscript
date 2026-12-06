@@ -14,7 +14,7 @@ names it, and every one can still change before its PR merges.
 
 | # | Choice | Recommended | Why |
 | --- | --- | --- | --- |
-| 1 | A function's block | A: kind nibble 13, one block: frame count and length, the kept copy, the code index, the text, then the frame's slots | one allocation per closure and one load per capture, and the same header as an array's, so `release_slots` serves both |
+| 1 | A function's block | A: kind nibble 13, one block laid out as an array's: the text and a word of the code index and length in its first two slots, then the frame | one allocation per closure and one load per capture; `release_slots`, the recount and the crossing walk it as an array's |
 | 2 | The ABI of a function's code | A: keep `(self, args)`, with `args` an IR array; a positional entry is a later lever, measured | every caller and every crossing works with one entry; the lever is easy to add once the block exists |
 | 3 | An IR function that crosses into NaNVM | A: the crossing makes a NaNVM function of the same code and a crossed frame, kept for identity, and `frame` reads either kind of `self` | the rule that arrays and objects follow; no Rust change, and no IR block that a NaNVM value depends on |
 | 4 | The benchmark | A: a new `callLocal`, whose function the program makes, with an empty budget; `callMany` keeps NaNVM's `call` for its JavaScript function | a host function's call is the host's until step 7, so `callMany` cannot empty in this step |
@@ -65,17 +65,27 @@ Option A's block, beside the array's of
 | Word | What it holds |
 | --- | --- |
 | the heap's own header | the count, and the tag in debug |
-| `+0` | the frame's count, a `u32`, and the function's `length`, a `u32` |
+| `+0` | the count of slots, two more than the frame's, as both the length and the capacity of an array's header |
 | `+8` | one more than the root-table handle that parks the NaNVM copy after the first crossing, or 0 before it (choice 3) |
-| `+16` | the code's index in the table, a `u32`, its upper half zero |
-| `+24` | the text, one box (`undefined` today) |
+| `+16` | slot 0, the text, one box (`undefined` today) |
+| `+24` | slot 1, the code's index in the table in the low 32 bits and the function's `length` in the next 16, a word whose top bits are 0, so it reads as a number, which nothing counts |
 | `+32` | the frame's slots, one box each |
+
+Since every slot is a box or reads as a number, `release_slots`, the
+recount and its worklist walk a function's block as they walk an array's,
+with no case of their own; only the test of which nibbles hold slots
+learns 13. A `length` past `2^16 - 1` is refused where the function is
+made, as no function of FunctionalScript has that many parameters.
+
+The code value becomes its index and back through two new operators of
+the IR, `code_bits` and `code_at`, which only a module that defines a
+sealed type may use, as only it may `unseal`. In WASM both are the same
+`i32` and emit nothing; an index that holds no code of the expected
+type traps at `call_indirect`, so it never reads past the table.
 
 The box is kind nibble 13, as
 [long-strings.md, choice 3](./long-strings.md#3-the-box-of-a-reference-into-the-ir-heap)
-reserves, and Any's `kind` maps it to 8. `release` drops the text and
-each frame slot, as `release_slots` drops an array's slots, then the
-kept copy, then frees the block. The recount counts the same edges.
+reserves, and Any's `kind` maps it to 8.
 
 `make_function(code, own frame, length, own text)` keeps its L0
 signature, so the lowering does not change. In the IR it reads the
@@ -152,20 +162,22 @@ the last NaNVM object in step 7.
 
 Chosen: A.
 
-1. **The block, behind `functions: true`.** `make_function`, `frame`,
+1. **`code_bits` and `code_at`** in the IR, its checker, passes and
+   emitter, with nothing that uses them yet.
+2. **The block, behind `functions: true`.** `make_function`, `frame`,
    `text` and `length` for nibble 13 in the module that defines Any, as
    Containers' functions are; Any's `kind`, identity and lifetime hooks
    learn nibble 13; `release` and the recount learn its edges. A host
    proof on the counting host and on NaNVM's `.wasm` makes, reads and
    drops closures, and `live` ends empty.
-2. **`call`.** The dispatch on the callee's nibble and `call_ref` for an
+3. **`call`.** The dispatch on the callee's nibble and `call_ref` for an
    IR function; the arguments array is an IR array for an IR callee. Add
    `callLocal` to the benchmark with its budget.
-3. **The crossing** of choice 3, with `===` kept across it, and a proof
+4. **The crossing** of choice 3, with `===` kept across it, and a proof
    that a function returned to the host is callable there.
-4. **Measure and switch the default**, as containers did in #4343.
-5. **The thrown value** in the Heap (choice 5).
-6. **Later, the positional entry** of choice 2, measured on `callLocal`.
+5. **Measure and switch the default**, as containers did in #4343.
+6. **The thrown value** in the Heap (choice 5).
+7. **Later, the positional entry** of choice 2, measured on `callLocal`.
 
 ## Open questions
 
