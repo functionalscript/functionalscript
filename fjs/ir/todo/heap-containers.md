@@ -35,7 +35,7 @@ those options.
   references, then free each block at 0, dropping its IR elements and
   leaving its NaNVM elements alone. Prove that a caught throw frees an abandoned array and keeps a
   string that a rooted array holds.
-- [x] **Lowering and linking behind `containers: true`** (#4328, #4329) (choices 3, 4 and
+- [x] **Lowering and linking with `containers: true`, the default** (#4328, #4329) (choices 3, 4 and
   8): an array that only feeds `call` or `make_function` keeps a NaNVM
   builder. Any's kind, identity and lifetime hooks learn nibble 11.
   `item`, `length` and `push_all` dispatch between IR and NaNVM arrays.

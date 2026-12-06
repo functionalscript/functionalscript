@@ -1,7 +1,7 @@
 /**
  * Host proof of a program that builds its arrays and objects in the IR heap
  * ([containers.md](../../../../doc/sasha-gil/ir/containers.md), the
- * lowering behind `containers: true`): a program lowered over L1 with the
+ * lowering with `containers: true`, the default): a program lowered over L1 with the
  * debug paged heap, whose arrays are blocks of the IR heap, reads their
  * length and items through L1, which takes an array of either heap, spreads
  * an array of NaNVM's, which the host hands it, into one of its own,

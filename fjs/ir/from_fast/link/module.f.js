@@ -176,7 +176,7 @@ export const linkedName = name => `l1.${name}`
  * @type {(l1: Module) => (program: Module) => Result<Module, string>}
  */
 export const link = l1 => program => {
-    // `Arrays` is a program's own, behind `containers: true`; L1 builds NaNVM's arrays.
+    // `Arrays` is a program's own, with `containers: true`, the default; L1 builds NaNVM's arrays.
     const names = program.imports.flatMap(([k]) => k === 'Arrays' ? [] : [k]).join(' ')
     if (l1.imports.map(([k]) => k).join(' ') !== names) { return error(`L1 imports ${l1.imports.map(([k]) => k).join(' ')}, and the program ${names}`) }
     const m = merged({ prefix: linkedName, redirect: () => false, roots: [] })(l1, program)
