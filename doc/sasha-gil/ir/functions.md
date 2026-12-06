@@ -1,0 +1,188 @@
+# Function values and throws in the IR heap
+
+Proposed (2026-12-06): step 3 of [no-rust.md](./no-rust.md#the-order).
+A function value that a program makes moves out of NaNVM's Rust heap into
+a block of the IR heap, its call becomes a `call_indirect` into the table
+that the loader already makes, and a thrown value is kept by the Heap
+module. The task list is
+[functions-in-ir.md](../../../fjs/ir/todo/functions-in-ir.md). The owner
+was away when this was written and asked for the recommended option of
+each choice that is easy to change later, recorded here; each choice
+names it, and every one can still change before its PR merges.
+
+## Summary
+
+| # | Choice | Recommended | Why |
+| --- | --- | --- | --- |
+| 1 | A function's block | A: kind nibble 13, one block: frame count and length, the kept copy, the code index, the text, then the frame's slots | one allocation per closure and one load per capture, and the same header as an array's, so `release_slots` serves both |
+| 2 | The ABI of a function's code | A: keep `(self, args)`, with `args` an IR array; a positional entry is a later lever, measured | every caller and every crossing works with one entry; the lever is easy to add once the block exists |
+| 3 | An IR function that crosses into NaNVM | A: the crossing makes a NaNVM function of the same code and a crossed frame, kept for identity, and `frame` reads either kind of `self` | the rule that arrays and objects follow; no Rust change, and no IR block that a NaNVM value depends on |
+| 4 | The benchmark | A: a new `callLocal`, whose function the program makes, with an empty budget; `callMany` keeps NaNVM's `call` for its JavaScript function | a host function's call is the host's until step 7, so `callMany` cannot empty in this step |
+| 5 | The thrown value | A: the Heap keeps it in a root slot; `throw` stores it and traps; the host takes it through an export | the recount sees it as a root, and NaNVM's `throw`, `has_thrown` and `thrown` leave the budget |
+| 6 | Order of PRs | A: the block and `make_function` behind a flag, then `call`, then the crossing, then the switch, then the thrown value | each PR is proved on its own, and the flag keeps `main` on NaNVM's functions until the measurement |
+
+## Where things stand
+
+- **A function value is NaNVM's.** The lowering lifts each function that
+  a program uses as a value into code of the module, `(self, args) ->
+  any`, and makes the value with `Functions.make_function(code, frame,
+  length, text)` ([from_fast/module.f.js, `lift`](../../../fjs/ir/from_fast/module.f.js)).
+  The frame is a NaNVM array of the captures, read by `frame(self, k)`;
+  the text is always `undefined`.
+- **The code already sits in the loader's table.** `codeOf(f)` is an
+  `i32` index into the one `funcref` table that the loader makes (slice
+  12d, [wasm/module.f.js](../../../fjs/ir/wasm/module.f.js)), and the IR
+  already has `call_ref`, which the emitter writes as `call_indirect`.
+  NaNVM calls that index through the adapter `.wasm`'s `invoke`.
+- **A call is NaNVM's.** `Functions.call(f, args)` takes a NaNVM array of
+  arguments. Containers' choice 3 keeps a NaNVM builder for an array that
+  only feeds `call` or `make_function`, so a call builds its arguments in
+  NaNVM even with containers in the IR heap: `callMany`'s budget is
+  `begin_array`, `call`, `dup_ref`, `drop_ref`, `push` and `seal`.
+- **A throw traps** (the ABI decided on 2026-11-04,
+  [l0-throw-trap.md](../wasm/l0-throw-trap.md)). L0's `throw` hands the
+  value to NaNVM, which keeps it; the host reads it by `has_thrown` and
+  `thrown`. The Heap already brackets each call with its own `enter`,
+  `leave`, `note_throw` and `recover`, and recounts from its root table
+  after a caught throw ([h4.md](./h4.md)).
+- **Some functions stay refused**: a function that calls itself and a
+  group of functions that call each other, as values. Their frame would
+  hold the function itself, a cycle that counts never free. This step
+  keeps them refused.
+
+## 1. A function's block
+
+Chosen: A.
+
+| Option | Layout | For | Against |
+| --- | --- | --- | --- |
+| A. One block (recommended) | the header below, then the frame's slots | one allocation per closure; a capture is one load at a constant offset | a function block is a kind of its own in `release` and the recount |
+| B. A block that points to an IR array of the frame | code, length, text, and the frame's box | the frame reuses the array block as it is | two allocations per closure and one more load for each capture |
+
+Option A's block, beside the array's of
+[containers.md, choice 7](./containers.md#7-an-arrays-block):
+
+| Word | What it holds |
+| --- | --- |
+| the heap's own header | the count, and the tag in debug |
+| `+0` | the frame's count, a `u32`, and the function's `length`, a `u32` |
+| `+8` | one more than the root-table handle that parks the NaNVM copy after the first crossing, or 0 before it (choice 3) |
+| `+16` | the code's index in the table, a `u32`, its upper half zero |
+| `+24` | the text, one box (`undefined` today) |
+| `+32` | the frame's slots, one box each |
+
+The box is kind nibble 13, as
+[long-strings.md, choice 3](./long-strings.md#3-the-box-of-a-reference-into-the-ir-heap)
+reserves, and Any's `kind` maps it to 8. `release` drops the text and
+each frame slot, as `release_slots` drops an array's slots, then the
+kept copy, then frees the block. The recount counts the same edges.
+
+`make_function(code, own frame, length, own text)` keeps its L0
+signature, so the lowering does not change. In the IR it reads the
+frame's length and moves its slots into the new block, then frees the
+frame's own block, which the lowering always builds just for this call.
+A later lever can let the lowering push the captures into the function's
+block directly and skip that move.
+
+## 2. The ABI of a function's code
+
+Chosen: A.
+
+| Option | For | Against |
+| --- | --- | --- |
+| A. Keep `(self, args)`, `args` an IR array (recommended) | one entry serves every caller, a spread, a rest parameter, NaNVM's `invoke` and the crossing of choice 3; the lowering's `lowerClosure` does not change | each call allocates its arguments array, one block, and frees it |
+| B. A positional entry now: `(self, a0, …, an-1)` beside the array entry, used where a call's count of arguments equals the function's `length` | no allocation on the common call | two entries for each closure, a type of `call_indirect` for each count, and a check of `length` at each call, all before the block is measured |
+| C. Only positional | the fastest call | a spread, a rest parameter, and NaNVM's `invoke` each need an adapter |
+
+With A, an array that feeds `call` is an IR array where the callee is
+an IR function, so containers' choice 3 ends for calls (choice 3 below
+covers a callee of NaNVM's). Option B stays the first lever after the
+switch: it is a change of the lowering and of the block's code word
+only, and `callLocal` (choice 4) measures it.
+
+## 3. An IR function that crosses into NaNVM
+
+A function crosses where a program hands it to NaNVM: as an export's
+result, an item of a NaNVM array, or an argument of a NaNVM function.
+
+Chosen: A.
+
+| Option | For | Against |
+| --- | --- | --- |
+| A. The crossing makes `make_function` of NaNVM with the same code index, the frame crossed item by item, the same `length` and text; the block keeps the copy, as an array's does (recommended) | the rule of [containers.md, choice 4](./containers.md#4-an-ir-array-that-crosses-into-nanvm), and the code needs no adapter of its own: the loader's table already holds it, and NaNVM's `invoke` already calls `(self, args)` | `frame(self, k)` and the code's reads of `args` must accept a NaNVM `self` and a NaNVM array, a dispatch on the nibble at each read |
+| B. A NaNVM function whose code is a trampoline into the IR block, which it reaches through a parked handle | no copy of the frame | the IR block must live as long as NaNVM's function, which the IR heap cannot see: a dangling handle once the last IR owner drops |
+
+With A, `frame(self, k)` reads slot `k` of the block for nibble 13 and
+calls NaNVM's `frame` otherwise, as Containers' `item` already does for
+its two kinds of array. A function that enters from NaNVM, a host
+function or a copy made by this crossing, stays NaNVM's: `call`
+dispatches on the callee's nibble, `call_ref` of the code index for 13,
+and NaNVM's `call` with the arguments crossed for any other.
+
+## 4. The benchmark
+
+`callMany(f, n)` calls `f`, a JavaScript function that the host passes.
+Its call is the host's whatever the IR does, so its budget keeps
+NaNVM's `call` (and the crossing of its arguments) until step 7 turns
+that into a host import of its own.
+
+Chosen: A.
+
+| Option | For | Against |
+| --- | --- | --- |
+| A. Add `callLocal(n)`, the same loop over a function that the program makes, with an empty budget; keep `callMany` (recommended) | measures the IR's own call against JavaScript's, and keeps `callMany`'s history comparable | one more program in the benchmark's tables |
+| B. Change `callMany` to make its own function | one program | its timings before and after measure different programs |
+
+## 5. The thrown value
+
+Chosen: A.
+
+| Option | For | Against |
+| --- | --- | --- |
+| A. The Heap keeps it: `throw(own v)` roots `v` in a slot of the root table that the Heap reserves for it and traps; the host takes it with an export, `heap.take_thrown()`, which answers it (crossed, as an export's result is) and clears the slot (recommended) | the recount sees the thrown value as a root, so a caught throw keeps it and frees the rest; NaNVM's `throw`, `has_thrown` and `thrown` leave the budget | both hosts change how they read a throw: the NaNVM host and the counting host each call the export |
+| B. Keep NaNVM's `throw`, crossing the value into NaNVM first | no host change | the budget keeps `throw`, and an IR value that is thrown is copied |
+
+The trap itself stays: WASM exceptions are an experiment of their own
+([recover-by-exceptions.md](../../../fjs/ir/todo/recover-by-exceptions.md)).
+The brackets of a call move nowhere in this step: the Heap's `enter`,
+`leave` and `recover` already bracket the IR heap, and NaNVM's go with
+the last NaNVM object in step 7.
+
+## 6. Order of PRs
+
+Chosen: A.
+
+1. **The block, behind `functions: true`.** `make_function`, `frame`,
+   `text` and `length` for nibble 13 in the module that defines Any, as
+   Containers' functions are; Any's `kind`, identity and lifetime hooks
+   learn nibble 13; `release` and the recount learn its edges. A host
+   proof on the counting host and on NaNVM's `.wasm` makes, reads and
+   drops closures, and `live` ends empty.
+2. **`call`.** The dispatch on the callee's nibble and `call_ref` for an
+   IR function; the arguments array is an IR array for an IR callee. Add
+   `callLocal` to the benchmark with its budget.
+3. **The crossing** of choice 3, with `===` kept across it, and a proof
+   that a function returned to the host is callable there.
+4. **Measure and switch the default**, as containers did in #4343.
+5. **The thrown value** in the Heap (choice 5).
+6. **Later, the positional entry** of choice 2, measured on `callLocal`.
+
+## Open questions
+
+1. A function that calls itself, and a group of them, as values: their
+   frame would hold themselves. A slot that the block reads as `self`
+   instead of a count would break the cycle for a function that calls
+   itself; a group needs more. Not in this step.
+2. A function's `text` is `undefined` for every lifted function today.
+   If the lowering ever keeps it, a literal's text is a static block of
+   step 4's.
+
+## Sources
+
+- [no-rust.md](./no-rust.md), the roadmap and the import budget
+- [containers.md](./containers.md), the array block, the crossing that
+  keeps its copy, and the dispatch between IR and NaNVM arrays
+- [long-strings.md](./long-strings.md), the kind nibbles
+- [h4.md](./h4.md), the root table and the recount
+- [l0-design.md §12 and §13](../wasm/l0-design.md#12-functions-a-code-index-a-frame-a-length-and-a-text),
+  L0's functions and throws

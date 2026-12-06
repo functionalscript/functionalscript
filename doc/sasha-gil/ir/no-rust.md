@@ -118,7 +118,10 @@ the kinds by how much of the benchmark's time they hold
    the IR heap, a call through `call_indirect` into the table the loader
    already makes (12d), with no adapter, and the thrown value and the
    brackets of a call in the Heap module. `callMany` is the slowest
-   program, at 507× JavaScript. Budget: `callMany` empty.
+   program, at 507× JavaScript. Budget: `callMany` empty. Design:
+   [functions.md](./functions.md), which keeps `callMany`'s `call` of its
+   JavaScript function until step 7 and adds `callLocal` with an empty
+   budget instead.
 4. **Literals in the IR**: a short literal is a short box, and a long one a
    static block of the data segment, under the `s` bit that
    [runtime-in-ir.md](./runtime-in-ir.md#open-questions) keeps unused.
