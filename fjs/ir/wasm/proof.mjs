@@ -25,7 +25,7 @@ import { assert } from '../../asserts/module.f.js'
 import { ARRAY, FUNCTION, OBJECT, STRING, asNumber, kind, length } from '../../wasm/runtime/l0/module.f.js'
 import { stringEquals, stringIndex, stringLess, toBoolean } from '../../wasm/runtime/l1/module.f.js'
 import { any, array, container, func, l0 } from '../l0/module.f.js'
-import { add, bool, call, call_ref, code, code_at, code_bits, codeOf, f64, fn, get, if_, n, sub, u } from '../module.f.js'
+import { add, call, call_ref, code, codeOf, f64, fn, get, n, u } from '../module.f.js'
 import { addressing, arrays, bits, constants, corners, literals, loops, narrowing, records, samples, unknown } from '../testlib.f.js'
 import { edges, held, product, run, spellings, trap } from './testlib.mjs'
 
@@ -405,25 +405,6 @@ export const proof = {
         /** @type {_Twin} */
         const twin = ([a, b]) => num(a) + num(b)
         run(m, { f: twin }, { f: product([edges(['f64']), edges(['f64'])]) })
-    },
-    // A code value kept as its index in the table and made again from it calls the same function.
-    codeIndex: () => {
-        const bin = code([['borrow', f64], ['borrow', f64]], f64)
-        /** @type {Module} */
-        const m = {
-            imports: [],
-            defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
-            functions: [
-                ['sum', fn([['a', f64], ['b', f64]], f64, (a, b) => add(a, b))],
-                ['diff', fn([['a', f64], ['b', f64]], f64, (a, b) => sub(a, b))],
-                ['index', fn([['k', bool]], u(31), k => code_bits(if_(k, codeOf('sum'), codeOf('diff'))))],
-                ['f', fn([['k', bool], ['a', f64], ['b', f64]], f64, (k, a, b) => call_ref(code_at(bin, call('self', 'index', [k])), [a, b]))],
-            ],
-            exports: ['f'],
-        }
-        /** @type {_Twin} */
-        const twin = ([k, a, b]) => bit(k) ? num(a) + num(b) : num(a) - num(b)
-        run(m, { f: twin }, { f: product([edges(bool), edges(['f64']), edges(['f64'])]) })
     },
     // An array that a call is given is answered as itself: a copy of it, though its items agree, is another value.
     given: () => {

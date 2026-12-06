@@ -843,6 +843,8 @@ export const proof = {
         assertEq(why(of(false, [['back', fn([['k', u(31)]], bin, k => code_at(bin, k))]])), 'back: code_at: only a module that defines a sealed type keeps a code value as its index')
         assertEq(why(of(true, [['index', fn([['x', f64]], u(31), x => code_bits(x))]])), 'index: code_bits of f64: code_bits takes a code value')
         assertEq(why(of(true, [['index', fn([], u(31), ['op', 'code_bits', [codeOf('sum'), codeOf('sum')]])]])), 'index: code_bits takes one operand, not 2')
+        // a target on code_bits is refused, not dropped
+        assertEq(why(of(true, [['index', fn([], u(31), ['op', 'code_bits', [codeOf('sum')], u(8)])]])), 'index: code_bits takes no range')
         assertEq(why(of(true, [['back', fn([['k', u(32)]], bin, k => code_at(bin, k))]])), 'back: code_at of u(32): code_at takes an index of the table, u(31)')
         assertEq(why(of(true, [['back', fn([['x', f64]], bin, x => code_at(bin, x))]])), 'back: code_at of f64: code_at takes an index of the table, u(31)')
         assertEq(why(of(true, [['back', fn([['k', u(31)]], bin, k => ['op', 'code_at', [k]])]])), 'back: code_at makes a code type')
