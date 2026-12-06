@@ -839,6 +839,12 @@ export const proof = {
             ['back', fn([['k', u(31)]], bin, k => code_at(bin, k))],
         ])))
         assertEq(kept.functions.map(([k, f]) => `${k}: ${show(f.body[0])}`).join(', '), 'sum: f64, index: u(31), back: code([f64, f64], f64)')
+        // code_at makes only a type whose code the module keeps as its index: call_indirect tells no f64c from an f64
+        const canonical = code([['borrow', f64c], ['borrow', f64c]], f64)
+        assertEq(why(of(true, [['index', fn([], u(31), code_bits(codeOf('sum')))], ['back', fn([['k', u(31)]], canonical, k => code_at(canonical, k))]])),
+            'code_at of code([f64c, f64c], f64): the module keeps no code value of that type as its index with code_bits, and code_at makes only such a type')
+        assertEq(why(of(true, [['back', fn([['k', u(31)]], bin, k => code_at(bin, k))]])),
+            'code_at of code([f64, f64], f64): the module keeps no code value of that type as its index with code_bits, and code_at makes only such a type')
         assertEq(why(of(false, [['index', fn([], u(31), code_bits(codeOf('sum')))]])), 'index: code_bits: only a module that defines a sealed type keeps a code value as its index')
         assertEq(why(of(false, [['back', fn([['k', u(31)]], bin, k => code_at(bin, k))]])), 'back: code_at: only a module that defines a sealed type keeps a code value as its index')
         // a `defines` with no type defines none, so it is refused too

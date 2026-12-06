@@ -1576,6 +1576,39 @@ const misplaced = imports => {
     return walk
 }
 
+/**
+ * The code types that a typed term keeps as an index with `code_bits`, and
+ * those that it makes again with `code_at`, each as often as it does.
+ *
+ * @type {(x: Typed) => readonly [readonly Type[], readonly Type[]]}
+ */
+const coded = ([type, t]) => {
+    /** @type {readonly [readonly Type[], readonly Type[]]} */
+    const start = t[0] === 'op' && t[1] === 'code_bits' ? [[t[2][0][0]], []]
+        : t[0] === 'op' && t[1] === 'code_at' ? [[], [type]]
+        : [[], []]
+    return inside(t).reduce(([ks, ms], x) => {
+        const [k, m] = coded(x)
+        return [[...ks, ...k], [...ms, ...m]]
+    }, start)
+}
+
+/**
+ * Why a module may not make the code types that it makes with `code_at`, or
+ * `null` where it may: each is the very type of a code value that the module
+ * keeps as its index with `code_bits`. `call_indirect` checks only the WASM
+ * signature, which tells no `f64c` from an `f64`, no owned parameter from a
+ * borrowed one and no sealed type from another of its carrier, so the IR
+ * type that an index makes again is the one it was kept as.
+ *
+ * @type {(terms: readonly Typed[]) => string | null}
+ */
+const uncoded = terms => {
+    const [kept, made] = terms.map(coded).reduce(([ks, ms], [k, m]) => [[...ks, ...k], [...ms, ...m]], [/** @type {readonly Type[]} */ ([]), /** @type {readonly Type[]} */ ([])])
+    const stray = made.find(t => !kept.some(k => equal(k, t)))
+    return stray === undefined ? null : `code_at of ${show(stray)}: the module keeps no code value of that type as its index with code_bits, and code_at makes only such a type`
+}
+
 /** A function's effect, written beside it. @type {(fails: readonly string[]) => (entry: readonly [string, FunctionOf<Typed>]) => readonly [string, CheckedFn]} */
 const withEffect = fails => ([name, f]) => [name, { ...f, fails: fails.includes(name) }]
 
@@ -1730,6 +1763,8 @@ const checkStage = (m, owned) => {
     if (values[0] === 'error') { return values }
     const late = unordered(imports, own, values[1], typed[1])
     if (late !== null) { return error(late) }
+    const forged = uncoded([...values[1].map(([, { value }]) => value), ...typed[1].map(([, { body }]) => body)])
+    if (forged !== null) { return error(forged) }
     const fails = failing(imports, own, typed[1])
     // The pass writes the hooks after the effects are inferred, so a hook that may fail would be a failure that no function declares.
     const failingHook = own === null ? undefined : assertNotNullish(m.defines).types
