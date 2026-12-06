@@ -27,7 +27,7 @@ figure).
   nibble, a `call_ref` of the local entry for an IR function; the
   lowering builds frames and arguments in the IR heap; function constants
   are rooted; a host proof.
-- [ ] **`callLocal`** (choice 4): add it to the benchmark with an empty
+- [x] **`callLocal`** (choice 4): add it to the benchmark with an empty
   budget.
 - [ ] **The crossing** (choice 3): the block keeps a second word, the
   wrapped `cross.code.*` entry, beside the local one; an IR function that
