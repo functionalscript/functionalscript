@@ -1,6 +1,6 @@
 /** Deploy a built static site to a separate Cloudflare Worker. */
 
-import { mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { uploadArgs } from './cloudflare/module.f.js'
@@ -16,9 +16,12 @@ try {
     if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(name) || name.endsWith('-') || name === 'functionalscript') {
         throw new Error('Choose a Worker name distinct from functionalscript, using lowercase letters, digits, or interior hyphens.')
     }
-    if (!dryRun && (!process.env.CLOUDFLARE_API_TOKEN || !process.env.CLOUDFLARE_ACCOUNT_ID)) {
-        throw new Error('Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID before deploying.')
+    if (!dryRun && !process.env.CLOUDFLARE_API_TOKEN) {
+        throw new Error('Set CLOUDFLARE_API_TOKEN before deploying.')
     }
+    // Both sites use the same account unless an explicit override is supplied.
+    const accountId = dryRun ? undefined : process.env.CLOUDFLARE_ACCOUNT_ID
+        || JSON.parse(await readFile(new URL('../../wrangler.jsonc', import.meta.url), 'utf8')).account_id
     const assetsDirectory = await realpath(directory)
     if (!(await stat(assetsDirectory)).isDirectory()) {
         throw new Error('ASSET_DIRECTORY must be the built site directory.')
@@ -29,7 +32,7 @@ try {
         const config = join(temporaryDirectory, 'wrangler.json')
         await writeFile(config, JSON.stringify({
             name,
-            account_id: process.env.CLOUDFLARE_ACCOUNT_ID,
+            account_id: accountId,
             compatibility_date: '2026-02-04',
             workers_dev: true,
             assets: { directory: assetsDirectory },

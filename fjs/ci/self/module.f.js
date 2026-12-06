@@ -81,6 +81,28 @@ export const websiteJob = {
             shell: 'bash',
             env: { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}' },
         },
+        {
+            if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
+            run: miseDevelop('node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --dry-run'),
+            shell: 'bash',
+        },
+        {
+            if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
+            run: miseDevelop('node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --preview'),
+            shell: 'bash',
+            env: {
+                CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
+                WORKERS_CI_BRANCH: 'pr-${{ github.event.pull_request.number }}',
+            },
+        },
+        {
+            if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
+            run: miseDevelop('node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site'),
+            shell: 'bash',
+            env: {
+                CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
+            },
+        },
     ],
 }
 
@@ -133,38 +155,7 @@ export const websiteWorkflow = {
         'cancel-in-progress': "${{ github.event_name != 'push' }}",
     },
     permissions: { contents: 'read' },
-    jobs: {
-        website: websiteJob,
-        fjs_website: {
-            'runs-on': images.ubuntu.intel,
-            'timeout-minutes': jobTimeout,
-            steps: [
-                uses('actions/checkout', { 'persist-credentials': 'false' }),
-                installNode({ 'package-manager-cache': 'false' }),
-                {
-                    if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
-                    run: 'node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --dry-run',
-                },
-                {
-                    if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
-                    run: 'node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --preview',
-                    env: {
-                        CLOUDFLARE_ACCOUNT_ID: '${{ vars.CLOUDFLARE_ACCOUNT_ID }}',
-                        CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
-                        WORKERS_CI_BRANCH: 'pr-${{ github.event.pull_request.number }}',
-                    },
-                },
-                {
-                    if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
-                    run: 'node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site',
-                    env: {
-                        CLOUDFLARE_ACCOUNT_ID: '${{ vars.CLOUDFLARE_ACCOUNT_ID }}',
-                        CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
-                    },
-                },
-            ],
-        },
-    },
+    jobs: { website: websiteJob },
 }
 
 /** Generated apart from the tests, since it reviews rather than checks. */

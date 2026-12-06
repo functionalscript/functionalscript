@@ -89,28 +89,26 @@ export const proof = {
         assertEq(websitePath, '.github/workflows/gen.website.yml')
         assertStructurallySame(generated, websiteWorkflow)
         assertStructurallySame(generated.jobs.website, websiteJob)
-        assertEq(Object.keys(generated.jobs).length, 2)
-        const secondSite = generated.jobs.fjs_website
-        assertEq(secondSite?.if, undefined)
-        assertEq(secondSite?.needs, undefined)
-        assertStructurallySame(secondSite?.steps[2], {
+        assertEq(Object.keys(generated.jobs).length, 1)
+        assertStructurallySame(generated.jobs.website?.steps[10], {
             if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
-            run: 'node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --dry-run',
+            run: 'mise exec -- node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --dry-run',
+            shell: 'bash',
         })
-        assertStructurallySame(secondSite?.steps[3], {
+        assertStructurallySame(generated.jobs.website?.steps[11], {
             if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
-            run: 'node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --preview',
+            run: 'mise exec -- node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --preview',
+            shell: 'bash',
             env: {
-                CLOUDFLARE_ACCOUNT_ID: '${{ vars.CLOUDFLARE_ACCOUNT_ID }}',
                 CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
                 WORKERS_CI_BRANCH: 'pr-${{ github.event.pull_request.number }}',
             },
         })
-        assertStructurallySame(secondSite?.steps[4], {
+        assertStructurallySame(generated.jobs.website?.steps[12], {
             if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
-            run: 'node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site',
+            run: 'mise exec -- node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site',
+            shell: 'bash',
             env: {
-                CLOUDFLARE_ACCOUNT_ID: '${{ vars.CLOUDFLARE_ACCOUNT_ID }}',
                 CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
             },
         })
@@ -152,7 +150,7 @@ export const proof = {
         const preview = websiteJob.steps[8]
         assertEq(preview?.if, "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository")
         assertEq(preview?.run, 'mise exec -- node ./fjs/website/github-deploy.mjs preview')
-        assertEq(websiteJob.steps.length, 10)
+        assertEq(websiteJob.steps.length, 13)
         assertStructurallySame(preview?.env, {
             CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
             WORKERS_CI_BRANCH: '${{ github.head_ref }}',

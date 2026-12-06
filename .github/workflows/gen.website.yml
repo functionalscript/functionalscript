@@ -90,44 +90,26 @@
           "env": {
             "CLOUDFLARE_API_TOKEN": "${{ secrets.CLOUDFLARE_API_TOKEN }}"
           }
-        }
-      ]
-    },
-    "fjs_website": {
-      "runs-on": "ubuntu-26.04",
-      "timeout-minutes": 30,
-      "steps": [
-        {
-          "uses": "actions/checkout@v7.0.1",
-          "with": {
-            "persist-credentials": "false"
-          }
-        },
-        {
-          "uses": "actions/setup-node@v7.2.0",
-          "with": {
-            "package-manager-cache": "false",
-            "node-version": "26.14.0"
-          }
         },
         {
           "if": "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
-          "run": "node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --dry-run"
+          "run": "mise exec -- node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --dry-run",
+          "shell": "bash"
         },
         {
           "if": "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
-          "run": "node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --preview",
+          "run": "mise exec -- node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --preview",
+          "shell": "bash",
           "env": {
-            "CLOUDFLARE_ACCOUNT_ID": "${{ vars.CLOUDFLARE_ACCOUNT_ID }}",
             "CLOUDFLARE_API_TOKEN": "${{ secrets.CLOUDFLARE_API_TOKEN }}",
             "WORKERS_CI_BRANCH": "pr-${{ github.event.pull_request.number }}"
           }
         },
         {
           "if": "github.event_name == 'push' && github.ref == 'refs/heads/main'",
-          "run": "node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site",
+          "run": "mise exec -- node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site",
+          "shell": "bash",
           "env": {
-            "CLOUDFLARE_ACCOUNT_ID": "${{ vars.CLOUDFLARE_ACCOUNT_ID }}",
             "CLOUDFLARE_API_TOKEN": "${{ secrets.CLOUDFLARE_API_TOKEN }}"
           }
         }
