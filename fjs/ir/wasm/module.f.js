@@ -233,6 +233,8 @@ const integer = (name, bits, isSigned) => {
         case 'add': { return i32 ? ['i32.add'] : ['i64.add'] }
         case 'sub': { return i32 ? ['i32.sub'] : ['i64.sub'] }
         case 'mul': { return i32 ? ['i32.mul'] : ['i64.mul'] }
+        case 'div': { return i32 ? ['i32.div_u'] : ['i64.div_u'] }
+        case 'rem': { return i32 ? ['i32.rem_u'] : ['i64.rem_u'] }
         case 'eq': { return i32 ? ['i32.eq'] : ['i64.eq'] }
         case 'and': { return i32 ? ['i32.and'] : ['i64.and'] }
         case 'or': { return i32 ? ['i32.or'] : ['i64.or'] }

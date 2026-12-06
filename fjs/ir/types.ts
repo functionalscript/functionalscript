@@ -58,7 +58,7 @@ export type Type = Int | F64 | F64c | Product | Sum | Sealed | Code
  * `trunc_sat`, whose type is the range that it saturates to.
  */
 export type OpName =
-    | 'add' | 'sub' | 'mul' | 'div' | 'neg' | 'abs' | 'sqrt'
+    | 'add' | 'sub' | 'mul' | 'div' | 'rem' | 'neg' | 'abs' | 'sqrt'
     | 'eq' | 'lt' | 'le'
     | 'and' | 'or' | 'xor' | 'shl' | 'shr'
     | 'float' | 'trunc_sat' | 'canon' | 'to_bits' | 'from_bits'

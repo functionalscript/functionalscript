@@ -4,10 +4,10 @@
  * lowered over L1 with the debug paged heap, whose Any answers L1's bigint
  * rows, on the counting host, which makes a bigint that fits short where it
  * enters. Each row computes on two short operands and falls back to
- * NaNVM's row on a long operand or a result past the short range, and a
- * NaNVM result that fits comes back short. A row that Any does not answer,
- * `bigintDivide`, gets each short operand crossed into NaNVM, and so does an
- * array of the IR heap that holds one where it crosses. The effect is the
+ * NaNVM's row on a NaNVM operand or a result past NaNVM's limit, and a
+ * NaNVM result that fits comes back short. Long bigints of the IR heap,
+ * which a program makes of short ones, divide, shift and `&` over limbs
+ * (PR 4). An array of the IR heap that holds a bigint crosses with it. The effect is the
  * run on the host's WebAssembly engine, through its imports.
  *
  * Prefer `node --test` for this file
@@ -62,6 +62,16 @@ const text = [
     'export const squares = (a, b) => { const x = a * a; const y = b * b; return [x === y, x < y, y < x, -x, x - y, y - x, x + -y, x * y, x / y, x ? 1 : 0] }',
     '/** @type {(a: any, k: any) => any} */',
     'export const power = (a, k) => k === 0 ? 1n : a * power(a, k - 1)',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const rem = (a, b) => a % b',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const shr = (a, b) => a >> b',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const band = (a, b) => a & b',
+    '/** @type {(u: any, a: any, b: any, c: any, d: any) => any} */',
+    'export const mk = (u, a, b, c, d) => ((a * u + b) * u + c) * u + d',
+    '/** @type {(u: any, a: any, b: any, c: any, d: any, e: any, f: any, g: any, h: any, s: any) => any} */',
+    'export const ops = (u, a, b, c, d, e, f, g, h, s) => { const x = mk(u, a, b, c, d); const y = mk(u, e, f, g, h); return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y] }',
 ].join('\n')
 
 /** The program, lowered over L1 with the debug paged heap and its containers in the IR heap, and compiled. */
@@ -79,6 +89,29 @@ const most = 2n ** 51n - 1n
 
 /** A bigint past the short range. @type {bigint} */
 const long = 2n ** 60n
+
+/** A long bigint of four 32-bit limbs, the most significant first. @type {(a: bigint, b: bigint, c: bigint, d: bigint) => bigint} */
+const mk = (a, b, c, d) => ((a * 2n ** 32n + b) * 2n ** 32n + c) * 2n ** 32n + d
+
+/** Limbs where a division or a shift turns: zero, one, the halves' edges and all ones. */
+const edge = /** @type {const} */ ([0n, 1n, 3n, 0x7FFF_FFFFn, 0x8000_0000n, 0x8000_0001n, 0xFFFF_FFFEn, 0xFFFF_FFFFn])
+
+/**
+ * `count` limbs of a fixed sequence after `seed`, a linear congruence modulo
+ * 2^31 in exact integers, each an edge limb where a middle bit of its state is
+ * clear; the low bits of such a state repeat in a short cycle, so they choose nothing.
+ *
+ * @type {(seed: bigint, count: number) => readonly bigint[]}
+ */
+const limbs = (seed, count) => {
+    const next = (seed * 1_103_515_245n + 12_345n) % 0x8000_0000n
+    const mid = next >> 16n
+    const limb = mid % 2n === 0n ? edge[Number((mid >> 1n) % 8n)] : next * 2n + (mid >> 1n) % 2n
+    return count === 0 ? [] : [limb, ...limbs(next, count - 1)]
+}
+
+/** The limbs of the random cases of `ops`, eight a case. */
+const random = limbs(12_345n, 960)
 
 export const proof = /** @type {const} */ ({
     // Each export answers what JavaScript answers, of short and of long operands, and leaves nothing behind.
@@ -151,9 +184,25 @@ export const proof = /** @type {const} */ ({
         assertEq(run('sub', -long - 5n, -long), -5n)
         assertEq(run('sub', 2n ** 64n + 1n, 2n ** 64n), 1n)
         assertEq(run('add', long, 0n), long)
-        // a row that Any does not answer takes each short operand crossed into NaNVM
-        assertEq(run('div', 7n, 2n), 3n)
+        // division, remainder, shifts and `&` of short operands, each sign, and of a host's long one through NaNVM
+        for (const [a, b] of /** @type {readonly (readonly [bigint, bigint])[]} */ ([[7n, 2n], [-7n, 2n], [7n, -2n], [-7n, -2n], [0n, 5n], [most, 3n], [-most, most], [1n, most]])) {
+            assertEq(run('div', a, b), a / b)
+            assertEq(run('rem', a, b), a % b)
+        }
         assertEq(run('div', long, 2n), long / 2n)
+        assertEq(run('rem', long + 5n, 3n), (long + 5n) % 3n)
+        for (const a of [0n, 1n, -1n, 5n, -5n, most, -most, 6n, -6n]) {
+            for (const k of [0n, 1n, 2n, 31n, 51n, 52n, 60n, -1n, -3n, -50n, -51n, -60n, -100n, 2n ** 60n]) {
+                assertEq(run('shr', a, k), a >> k)
+            }
+        }
+        for (const a of [0n, 1n, -1n, 6n, -6n, most, -most, 2n ** 50n, -(2n ** 50n)]) {
+            for (const b of [0n, 1n, -1n, 3n, -3n, most, -most, -(2n ** 50n)]) {
+                assertEq(run('band', a, b), a & b)
+            }
+        }
+        // a negative amount past the limit is NaNVM's RangeError, but of 0
+        assertEq(run('shr', 0n, -(2n ** 60n)), 0n)
         // an array that holds a short bigint crosses with its NaNVM copy
         const w = /** @type {readonly unknown[]} */ (run('wrap', -3n))
         assertEq(w[0], -3n)
@@ -171,6 +220,36 @@ export const proof = /** @type {const} */ ({
         // many limbs, each with a carry: a power of a number of all ones in each limb
         for (const [a, k] of /** @type {readonly (readonly [bigint, number])[]} */ ([[2n ** 32n - 1n, 20], [-(2n ** 51n - 1n), 13], [3n, 200]])) {
             assertEq(run('power', a, k), a ** BigInt(k))
+        }
+        // long bigints of the IR heap of up to four limbs, made of short ones (a literal is still NaNVM's, and so is
+        // a product of one): edge limbs, an estimate that the next limb corrects, one that it
+        // corrects twice, one that the multiply and subtract adds back (2^64 by 2^64 + 1), and pseudo-random limbs
+        /** What `ops` answers in JavaScript. @type {(xs: readonly bigint[]) => readonly bigint[]} */
+        const ops = ([a, b, c, d, e, f, g, h, s]) => {
+            const x = mk(a, b, c, d)
+            const y = mk(e, f, g, h)
+            return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y]
+        }
+        /** @type {readonly (readonly bigint[])[]} */
+        const cases = [
+            [0n, 1n, 0n, 0n, 0n, 1n, 0n, 1n, 5n],
+            [0xFFFF_FFFFn, 0xFFFF_FFFFn, 0xFFFF_FFFFn, 0xFFFF_FFFFn, 0n, 0xFFFF_FFFFn, 0xFFFF_FFFFn, 0xFFFF_FFFFn, 64n],
+            [0x8000_0000n, 0n, 0n, 0n, 0n, 0x8000_0000n, 0n, 1n, 33n],
+            [0n, 0n, 1n, 0n, 0n, 0n, 0n, 7n, 31n],
+            [0n, 0n, 0n, 2n, 0n, 0n, 0n, 3n, 0n],
+            // a long dividend by one limb, and an estimate that the next limb corrects twice
+            [1n, 0n, 0n, 0n, 0n, 0n, 0n, 7n, 3n],
+            [0x863D_D200n, 0x313E_1A00n, 0xE377_0000n, 0x719A_D600n, 0n, 0n, 0x4BAC_B400n, 0x73C3_1B00n, 40n],
+            ...Array.from({ length: 120 }, (_, k) => {
+                const xs = random.slice(k * 8, k * 8 + 8).map((x, i) => i === 4 && k % 3 === 0 ? 0n : x)
+                // each of no limb is replaced by 1, since each divides the other: a zero divisor throws NaNVM's RangeError
+                const x = xs[0] + xs[1] + xs[2] + xs[3] === 0n ? [0n, 0n, 0n, 1n] : xs.slice(0, 4)
+                const y = xs[4] + xs[5] + xs[6] + xs[7] === 0n ? [0n, 0n, 0n, 1n] : xs.slice(4)
+                return [...x, ...y, BigInt(k % 70)]
+            }),
+        ]
+        for (const xs of cases) {
+            assertEq(JSON.stringify(run('ops', 2n ** 32n, ...xs), (_, v) => typeof v === 'bigint' ? `${v}n` : v), JSON.stringify(ops(xs), (_, v) => typeof v === 'bigint' ? `${v}n` : v))
         }
         assertEq(JSON.stringify(h.live()), '[]')
     },
