@@ -94,10 +94,19 @@ export const proof = {
         assertEq(secondSite?.if, undefined)
         assertEq(secondSite?.needs, undefined)
         assertStructurallySame(secondSite?.steps[2], {
-            if: "github.event_name == 'pull_request'",
+            if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
             run: 'node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --dry-run',
         })
         assertStructurallySame(secondSite?.steps[3], {
+            if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
+            run: 'node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --preview',
+            env: {
+                CLOUDFLARE_ACCOUNT_ID: '${{ vars.CLOUDFLARE_ACCOUNT_ID }}',
+                CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
+                WORKERS_CI_BRANCH: 'pr-${{ github.event.pull_request.number }}',
+            },
+        })
+        assertStructurallySame(secondSite?.steps[4], {
             if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
             run: 'node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site',
             env: {

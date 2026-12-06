@@ -9,8 +9,9 @@ import { runWrangler } from './github-preview.mjs'
 try {
     const [name, directory, ...extra] = process.argv.slice(2)
     const dryRun = extra.length === 1 && extra[0] === '--dry-run'
-    if (!name || !directory || (extra.length && !dryRun)) {
-        throw new Error('Usage: node fjs/website/deploy-second-site.mjs WORKER_NAME ASSET_DIRECTORY [--dry-run]')
+    const preview = extra.length === 1 && extra[0] === '--preview'
+    if (!name || !directory || (extra.length && !dryRun && !preview)) {
+        throw new Error('Usage: node fjs/website/deploy-second-site.mjs WORKER_NAME ASSET_DIRECTORY [--dry-run|--preview]')
     }
     if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(name) || name.endsWith('-') || name === 'functionalscript') {
         throw new Error('Choose a Worker name distinct from functionalscript, using lowercase letters, digits, or interior hyphens.')
@@ -34,7 +35,9 @@ try {
             assets: { directory: assetsDirectory },
         }))
         process.exitCode = await runWrangler([
-            ...uploadArgs('production', ''), '--config', config, ...extra,
+            ...uploadArgs(preview ? 'preview' : 'production', process.env.WORKERS_CI_BRANCH ?? ''),
+            '--config', config,
+            ...(dryRun ? ['--dry-run'] : []),
         ])
     } finally {
         await rm(temporaryDirectory, { recursive: true, force: true })

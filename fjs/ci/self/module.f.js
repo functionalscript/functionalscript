@@ -142,8 +142,17 @@ export const websiteWorkflow = {
                 uses('actions/checkout', { 'persist-credentials': 'false' }),
                 installNode({ 'package-manager-cache': 'false' }),
                 {
-                    if: "github.event_name == 'pull_request'",
+                    if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
                     run: 'node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --dry-run',
+                },
+                {
+                    if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
+                    run: 'node ./fjs/website/deploy-second-site.mjs fjs ./fjs/website/second-site --preview',
+                    env: {
+                        CLOUDFLARE_ACCOUNT_ID: '${{ vars.CLOUDFLARE_ACCOUNT_ID }}',
+                        CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
+                        WORKERS_CI_BRANCH: 'pr-${{ github.event.pull_request.number }}',
+                    },
                 },
                 {
                     if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
