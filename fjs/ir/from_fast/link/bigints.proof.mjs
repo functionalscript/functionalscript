@@ -295,6 +295,7 @@ export const proof = /** @type {const} */ ({
             assertEq(JSON.stringify(run('strs', 2n ** 32n, ...xs, k)), JSON.stringify([String(y), String(-y), String(y)]))
         }
         // literals, made of their text: short ones, the edges of the short range, and long ones
+        /** @type {readonly bigint[]} */
         const lits = [0n, 7n, -12n, 999999999999999n, -1000000000000000n, 2251799813685247n, -2251799813685248n, 18446744073709551616n, 123456789012345678901234567890n, -1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001n, 340282366920938463463374607431768211455n]
         assertEq(JSON.stringify(run('lits'), (_, v) => typeof v === 'bigint' ? `${v}n` : v), JSON.stringify(lits, (_, v) => typeof v === 'bigint' ? `${v}n` : v))
         assertEq(JSON.stringify(run('litOps'), (_, v) => typeof v === 'bigint' ? `${v}n` : v),
