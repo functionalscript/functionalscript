@@ -184,7 +184,7 @@ export const proof = {
             add(call('self', 'any.array_begin', []), add(call('self', 'any.length', []), add(call('self', 'any.find', []), add(call('self', 'any.join', []), call('Containers', 'begin_array', []))))))
         // a native row that Any answers, a bigint row, is Any's, and one that it does not answer stays the import
         const rows = fn([], f64, add(call('Native', 'bigintAdd', []), call('Native', 'bigintDivide', [])))
-        const withRow = { ...holding, functions: [...holding.functions, /** @type {const} */ (['bigintAdd', fn([], f64, lit(f64c, 3))])], exports: [...holding.exports, 'bigintAdd'] }
+        const withRow = /** @type {const} */ ({ ...holding, functions: [...holding.functions, /** @type {const} */ (['bigintAdd', fn([], f64, lit(f64c, 3))])], exports: [...holding.exports, 'bigintAdd'] })
         assertStructurallySame(assertOk(linkAny(withRow)({ imports: l0, functions: [['f', rows]], exports: ['f'] })).functions[0][1].body,
             add(call('self', 'any.bigintAdd', []), call('Native', 'bigintDivide', [])))
         // where Any holds arrays, a name of the program's own that looks like a linked one of Any's is refused

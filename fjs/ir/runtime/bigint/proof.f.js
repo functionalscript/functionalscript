@@ -11,7 +11,7 @@ import { assertEq } from '../../../asserts/module.f.js'
 import { native } from '../../native/module.f.js'
 import { functions, imports, rows } from './module.f.js'
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     // Every row is defined, and is a row of L1's natives.
     rows: () => {
         const names = functions.map(([k]) => k)
@@ -19,4 +19,4 @@ export const proof = {
         assertEq(rows.filter(k => native.functions.find(([j]) => j === k) === undefined).join(), '')
     },
     imports: () => assertEq(imports.map(([k]) => k).join(), 'BigInt,Words,Native'),
-}
+})

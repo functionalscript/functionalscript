@@ -32,7 +32,7 @@ import { errorTable } from './module.f.js'
 
 const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
 
-/** A program of each bigint operator that Any answers, one that it does not, and an array that holds a bigint. */
+/** A program of each bigint operator that Any answers, one that it does not, and an array that holds a bigint. @type {string} */
 const text = [
     '/** @type {(a: any, b: any) => any} */',
     'export const add = (a, b) => a + b',
@@ -68,13 +68,13 @@ const compiled = (() => {
     return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(program))))))))
 })()
 
-/** The largest magnitude of a short bigint. */
+/** The largest magnitude of a short bigint. @type {bigint} */
 const most = 2n ** 51n - 1n
 
-/** A bigint past the short range. */
+/** A bigint past the short range. @type {bigint} */
 const long = 2n ** 60n
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     // Each export answers what JavaScript answers, of short and of long operands, and leaves nothing behind.
     run: () => {
         const { data, entries } = layoutOf(compiled)
@@ -155,4 +155,4 @@ export const proof = {
         assertEq(run('zero', -most), 0n)
         assertEq(JSON.stringify(h.live()), '[]')
     },
-}
+})
