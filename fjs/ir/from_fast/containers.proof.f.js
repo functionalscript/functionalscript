@@ -72,7 +72,8 @@ export const proof = {
     // closure's frame is the IR heap's array, which its code reads through Any's `frame`. A function that crosses into
     // NaNVM is misuse, so no code is wrapped for NaNVM to call. Without `containers`, the flag does nothing.
     functions: () => {
-        const on = { ...programRuntime, containers: true, functions: true }
+        const on = /** @type {const} */ ({ ...programRuntime, containers: true, functions: true })
+        /** @type {string} */
         const text = 'export const f = (y, g) => { const h = [x => x + y][0]; return [h(1), g(2, ...[3]), h.length, (() => 0).length] }'
         const m = assertOk(over({}, text, on))
         const all = print({ imports: [], functions: m.functions, exports: [] })

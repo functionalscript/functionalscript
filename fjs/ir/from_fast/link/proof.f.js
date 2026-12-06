@@ -125,7 +125,7 @@ export const proof = {
         const objects = { ...arrays, imports: [...program.imports, /** @type {const} */ (['Arrays', arraysIface])], constants: [objectConstant] }
         assertStructurallySame(assertOk(rootConstants(objects)).constants?.map(([, c]) => c.value), [wrapped('#o', get('o'))])
         // a function constant takes a root only where the program makes its functions in the IR heap
-        const functions = { ...objects, constants: [/** @type {const} */ (['#f', { type: only(any, 'function'), value: get('f') }])] }
+        const functions = /** @type {const} */ ({ ...objects, constants: [/** @type {const} */ (['#f', { type: only(any, 'function'), value: get('f') }])] })
         assertStructurallySame(assertOk(rootConstants(functions)).constants?.map(([, c]) => c.value), [get('f')])
         assertStructurallySame(assertOk(rootConstants(functions, true)).constants?.map(([, c]) => c.value), [wrapped('#f', get('f'))])
     },

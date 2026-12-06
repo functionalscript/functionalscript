@@ -40,6 +40,7 @@ export const proof = /** @type {const} */ ({
             assertEq(owned.functions.map(([k]) => k).join(), plain.join())
             return owned.functions.filter(([k]) => added.split(',').includes(k)).map(([k, { fails }]) => `${k}: ${fails}`).join(', ')
         }
+        /** @type {string} */
         const want = 'make_function: true, frame: true, text: false, function_length: false, call: true'
         assertEq(failing(withFunctions), want)
         assertEq(failing(checkedWithFunctions), want)

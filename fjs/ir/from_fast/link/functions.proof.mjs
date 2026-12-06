@@ -32,7 +32,7 @@ import { errorTable } from './module.f.js'
 
 const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
 
-/** A program that makes function values, calls them and a function constant, reads their length, throws, and lets one escape. */
+/** A program that makes function values, calls them and a function constant, reads their length, throws, and lets one escape. @type {string} */
 const text = [
     '/** @type {(a: any, b: any) => any} */',
     'export const local = (a, b) => {',

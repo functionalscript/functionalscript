@@ -259,6 +259,7 @@ export const linkAny = any => program => {
     const rename = (module, name) => module === 'Functions' && name === 'length' ? 'function_length' : name
     // `nanvm_copy`, `nanvm_object` and `nanvm_bigint` stay where Any holds arrays: `linkCrossing`, which runs later, writes its calls.
     // `make_function` stays where Any holds function values, so that `linkCrossing` knows that none crosses.
+    /** @type {readonly string[]} */
     const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint'] : [], ...holdsFunctions ? ['make_function'] : []]
     const m = merged({ prefix: linkedAnyName, redirect, rename, roots })(any, program)
     if (m[0] === 'error') { return m }
