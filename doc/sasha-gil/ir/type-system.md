@@ -301,8 +301,9 @@ formal lattice, transfer table, and join/loop conservatism for rule 2
 are in [comparison-refinement.md](./comparison-refinement.md) (shipped
 H2b kept). Closed brands / named types are **opaque** to that lattice:
 narrowing never synthesises a `CodeUnit` (or later closed `named`) from a
-plain int, and a narrowed `int(0, ≤0xFFFF)` is never itself address-free
-for `seal` — pack validation stays in the seal rule
+plain int, and a narrowed `int(0, ≤0xFFFF)` is never a branded String-pack
+leaf for `seal`. Short-BigInt packs may still require the magnitude's
+interval to fit `SHORT_MOST` inside the seal rule
 ([comparison-refinement.md, Brands](./comparison-refinement.md#brands-and-named-types-are-opaque-to-the-interval-lattice);
 [addressless.md](./addressless.md) §5).
 

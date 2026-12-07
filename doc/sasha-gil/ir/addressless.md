@@ -422,9 +422,11 @@ Why the order mattered for this hole:
   / named types are outside the interval lattice (preserved opaquely), so
   a join/loop never synthesises a `CodeUnit` from a plain int
   ([comparison-refinement.md, Brands](./comparison-refinement.md#brands-and-named-types-are-opaque-to-the-interval-lattice)).
-- Pack-form checking is structural on terms, not on ranges; refinement
-  proofs should not need to re-derive pack shapes. Pack validation stays
-  in the seal rule, not in `compared` / `learned`.
+- Pack-form checking stays in the seal rule, not in `compared` /
+  `learned`. **String** packs need branded leaves (ranges alone never
+  suffice). **Short-BigInt** packs additionally require the magnitude's
+  interval to fit `SHORT_MOST`; a comparison may narrow into that bound,
+  but the check remains in the pack predicate.
 
 ## Later / open questions
 
