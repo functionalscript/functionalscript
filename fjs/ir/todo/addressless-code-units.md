@@ -87,15 +87,14 @@ step 7.
       `pack_s1` / `pack_s2` marked pack helpers in `heap.f.js` (not a
       range-trusted adapter); A3 still marks real extractors and retires
       the pack helpers
-- [ ] **A3** Mark **IR** extractors (`unit`, `short_unit`, `unit_*`);
+- [x] **A3** Mark **IR** extractors (`unit`, `short_unit`, `unit_*`);
       `code_unit_of` on every arm (short mask, `load16`, L0
-      `String.unit`, `fromId6`); exports answer `CodeUnit`; retire A2's
-      temporary `pack_s1` / `pack_s2` once concat/substring call marked
-      extractors
+      `String.unit`, `fromId6`); exports answer `CodeUnit`; explicit
+      `as(u(16), …)` at the `linkString` edge for L0's plain `u(16)`
 - [ ] **A4** `heap.f.js`: lift inlined `firstUnit` / `unitFrom` to
       calls of marked IR extractors; short concat–substring arms use
-      brand + String pack; do not mark `concat`/`substring`; H3 proofs
-      stay green
+      brand + String pack; retire A2's temporary `pack_s1` / `pack_s2`;
+      do not mark `concat`/`substring`; H3 proofs stay green
 - [ ] **A5** Docs pass (README / defined-hooks); delete this todo when
       the last coding slice lands
 
@@ -137,11 +136,10 @@ are already in the note.
   extractor: **A1 does not see through `let_` for the literal-ctor path**
   (argument term must itself be a `lit`); inside a marked extractor any
   subtype of the width is accepted regardless of shape.
-- A3 brand boundary vs L0 `String.unit` ABI (`u(16)` today;
-  `linkString` redirects without conversion): keep a public `u(16)`
-  wrapper / migrate callers, or insert an explicit `as(u(16), …)` at
-  the link edge — coding-slice choice; design forbids implicit brand
-  erasure.
+- A3 brand boundary vs L0 `String.unit` ABI: **decided — explicit
+  `as(u(16), …)` at the `linkString` edge** on the linked `string.unit`
+  (IR export stays `CodeUnit`; no public wrapper; no caller migration;
+  no implicit erasure).
 - `runtime/bigint` `short_string` / `digitUnit` String packs: **A2 added
   marked `digit_unit` and brands short_string leaves**; Memory `dec_put`
   still stores plain digit ints.

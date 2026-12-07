@@ -43,7 +43,7 @@
 import { assertOk } from '../../../asserts/module.f.js'
 import { memory, ref, string, units } from '../../l0/module.f.js'
 import {
-    add, and, call, code_unit_of, eq, extractsCodeUnits, false_, fn, hint, if_, int, le, let_, loop, lt, make, misuse, n, next, or, seal, shl, shr, sub,
+    add, and, call, codeUnit, code_unit_of, eq, extractsCodeUnits, false_, fn, hint, if_, int, le, let_, loop, lt, make, misuse, n, next, or, seal, shl, shr, sub,
     trap, true_, u, unit, unseal,
 } from '../../module.f.js'
 import { heapDefines, withHeap as anyWithHeap } from '../any/module.f.js'
@@ -55,8 +55,8 @@ import { allTags, pack } from './short.f.js'
 /** L0's index of a string's unit, and its length. */
 const index = u(31)
 
-/** A UTF-16 unit. */
-const codeUnit = u(16)
+/** Plain UTF-16 width: A2 pack helpers still take unbranded leaves until A4 lifts `firstUnit`. */
+const plainUnit = u(16)
 
 /** An address in the memory. */
 const address = u(32)
@@ -242,12 +242,13 @@ export const withHeap = {
             let_('n', memoryOf('load32', [p]), k => if_(le(k, n(most)), k, misuse('not a value')))))],
         // A short box's length by its tag, whose index in `allTags` is its units.
         ['short_length', fn([['b', u(64)]], shortLength, b => byTag(b, tag => n(BigInt(allTags.indexOf(tag))), misuse('not a value')))],
-        // A short box's unit `i`, which traps past its end as L0's `unit` does.
-        ['short_unit', fn([['b', u(64)], ['i', index]], codeUnit, (b, i) => byTag(b, tag => unitOfTag(tag, b, i), misuse('not a value')))],
-        // A2 temporary pack helpers: brand plain u(16) leaves into a String short-box seal (until A3/A4).
-        ['pack_s1', extractsCodeUnits(fn([['c', codeUnit]], string, c =>
+        // Marked short-box extractor: brands through `unitOfTag` / `unit_*`.
+        ['short_unit', extractsCodeUnits(fn([['b', u(64)], ['i', index]], codeUnit, (b, i) =>
+            byTag(b, tag => unitOfTag(tag, b, i), misuse('not a value'))))],
+        // A2 temporary pack helpers: brand plain u(16) leaves into a String short-box seal (until A4 lifts firstUnit).
+        ['pack_s1', extractsCodeUnits(fn([['c', plainUnit]], string, c =>
             seal(string, or(n(one), shl(code_unit_of(c), n(8n))))))],
-        ['pack_s2', extractsCodeUnits(fn([['c0', codeUnit], ['c1', codeUnit]], string, (c0, c1) =>
+        ['pack_s2', extractsCodeUnits(fn([['c0', plainUnit], ['c1', plainUnit]], string, (c0, c1) =>
             seal(string, or(or(n(two), shl(code_unit_of(c0), n(8n))), shl(code_unit_of(c1), n(24n))))))],
         // The stores of a short box's units at `to`, each tag's own.
         ['short_store', fn([['to', address], ['b', u(64)]], unit, (to, b) =>
@@ -258,13 +259,14 @@ export const withHeap = {
         ['length', fn([['s', string]], index, s => let_('b', unseal(s), b =>
             if_(isShortBits(b), byTag(b, tag => n(BigInt(allTags.indexOf(tag))), call('String', 'length', [s])),
                 if_(isIrStringTerm(b), call('self', 'block_length', [checked(b)]), call('String', 'length', [s])))))],
-        ['unit', fn([['s', string], ['i', index]], codeUnit, (s, i) => let_('b', unseal(s), b =>
-            if_(isShortBits(b), byTag(b, tag => unitOfTag(tag, b, i), call('String', 'unit', [s, i])),
+        // Marked extractor: short / load16 / L0 arms all brand; export is CodeUnit.
+        ['unit', extractsCodeUnits(fn([['s', string], ['i', index]], codeUnit, (s, i) => let_('b', unseal(s), b =>
+            if_(isShortBits(b), byTag(b, tag => unitOfTag(tag, b, i), code_unit_of(call('String', 'unit', [s, i]))),
                 if_(isIrStringTerm(b),
                     let_('p', checked(b), p => if_(lt(i, call('self', 'block_length', [p])),
-                        memoryOf('load16', [past(unitsOf(p), shl(i, n(1n)))]),
+                        code_unit_of(memoryOf('load16', [past(unitsOf(p), shl(i, n(1n)))])),
                         call('self', 'oob', []))),
-                    call('String', 'unit', [s, i])))))],
+                    code_unit_of(call('String', 'unit', [s, i])))))))],
         ['concat', fn([['a', string], ['b', string]], string, (a, b) => let_('x', unseal(a), x => let_('y', unseal(b), y =>
             let_('fa', formOf(x), fa => let_('fb', formOf(y), fb =>
                 if_(if_(eq(fa, n(2n)), true_, eq(fb, n(2n))), hosted(a, b, x, y, fa, fb), joined(a, b, x, y, fa, fb)))))))],
