@@ -107,7 +107,7 @@ are already in the note.
   required).
 - Whether closed `named` lands in A1 or checker-local brands ship first
   (both are allowed by the note; type-system.md carve-out only if
-  `named` is used).
+  `named` is used) — follow-up: [closed-named.md](./closed-named.md).
 - How far `code_unit_of` may see through `let_` bindings inside a marked
   extractor (implementation detail of A1 proofs).
 - A3 brand boundary vs L0 `String.unit` ABI (`u(16)` today;
@@ -123,6 +123,8 @@ are already in the note.
 ### Related
 
 - [addressless.md](../../../doc/sasha-gil/ir/addressless.md) — design note
+- [closed-named.md](./closed-named.md) — generalize A1 checker-local
+  brands to closed `named` after A1
 - [`fjs/ir/check/module.f.js`](../check/module.f.js) — `addressless`,
   `unitMost`
 - [`fjs/ir/check/proof.f.js`](../check/proof.f.js) — `addressless` cases,

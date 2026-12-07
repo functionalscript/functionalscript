@@ -34,10 +34,11 @@ brands without waiting on this issue. That leaves the IR without a
 general closed-`named` form, and leaves type-system.md's bidirectional
 contract unamended.
 
-The full A1–A5 plan and design note land with
-[PR #4359](https://github.com/functionalscript/functionalscript/pull/4359);
-this issue restates only the A1 brand surface the trigger depends on,
-so it stays checkable if that PR's prose moves.
+The full A1–A5 plan is in
+[addressless-code-units.md](./addressless-code-units.md) and
+[addressless.md](../../../doc/sasha-gil/ir/addressless.md) (landed in
+[#4359](https://github.com/functionalscript/functionalscript/pull/4359));
+this issue restates only the A1 brand surface the trigger depends on.
 
 ### Proposal
 
@@ -111,19 +112,14 @@ filing):
   `*_of` surface A1 uses, or a more general constructor API.
 - Order of migrating A1 brands onto closed `named` relative to later
   addressless coding slices that still call checker-local intros.
-- One-line pointer from `addressless-code-units.md` once
-  [PR #4359](https://github.com/functionalscript/functionalscript/pull/4359)
-  merges (out of this PR's scope while that PR is open).
 
 ### Related
 
 - [type-system.md §Names do four jobs](../../../doc/sasha-gil/ir/type-system.md#names-do-four-jobs)
   — contract to amend
 - [addressless-code-units.md](./addressless-code-units.md) — seal /
-  `addressless` hole this brands for; a one-line pointer from that file
-  to this issue follows once
-  [PR #4359](https://github.com/functionalscript/functionalscript/pull/4359)
-  merges (that PR's design note expands A1–A5; this file already states
-  the A1 brand surface the trigger needs)
+  `addressless` hole and A1–A5; points here for post-A1 closed `named`
+- [addressless.md](../../../doc/sasha-gil/ir/addressless.md) — design
+  note (A1 brand surface expanded there)
 - [todo/134-nominal-types-proposal.md](../../../todo/134-nominal-types-proposal.md)
   — TypeScript `Nominal` narrowing; different layer, not this issue
