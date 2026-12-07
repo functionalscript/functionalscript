@@ -1,7 +1,7 @@
 use super::{String, create::create};
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Array, Function, Number, ToAny, ToArray, ToString, Unpacked},
+    vm::{Any, Array, Function, Number, ToAny, ToArray, ToString},
 };
 
 /// What a match is replaced with: a function called for each match, or the
@@ -57,8 +57,8 @@ impl<'a> Piece<'a> {
 impl Replacement {
     /// A function is called; anything else is `ToString`ed to a template.
     pub(crate) fn new(v: Any) -> Result<Replacement, Any> {
-        Ok(match Unpacked::from(v.clone()) {
-            Unpacked::Function(f) => Replacement::Function(f),
+        Ok(match v {
+            Any::Function(f) => Replacement::Function(f),
             _ => Replacement::Template(parts(&v.to_string()?)),
         })
     }

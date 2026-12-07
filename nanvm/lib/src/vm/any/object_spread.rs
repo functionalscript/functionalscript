@@ -1,4 +1,4 @@
-use crate::vm::{Any, ObjectSpread, ToAny, ToArray, Unpacked, member_access::non_nullish_receiver};
+use crate::vm::{Any, ObjectSpread, ToAny, ToArray, member_access::non_nullish_receiver};
 
 impl Any {
     /// What `{...self}` copies: the source side of ECMAScript's
@@ -15,10 +15,10 @@ impl Any {
     /// an executor may evaluate an object spread whose result goes unused
     /// and lose nothing.
     pub fn object_spread(self) -> ObjectSpread {
-        match self.into() {
-            Unpacked::Object(object) => ObjectSpread::Object(object.own_entries().into_iter()),
-            Unpacked::Array(array) => ObjectSpread::Array(array.into_iter().enumerate()),
-            Unpacked::String(string) => ObjectSpread::String(string.into_iter().enumerate()),
+        match self {
+            Any::Object(object) => ObjectSpread::Object(object.own_entries().into_iter()),
+            Any::Array(array) => ObjectSpread::Array(array.into_iter().enumerate()),
+            Any::String(string) => ObjectSpread::String(string.into_iter().enumerate()),
             _ => ObjectSpread::Empty,
         }
     }
@@ -35,7 +35,7 @@ impl Any {
     /// `Object.entries` in the runtime value is a closure over it
     /// (`fjs/js/runtime/README.md`, "How NaNVM finds it").
     pub fn entries(self) -> Result<Self, Self> {
-        non_nullish_receiver(self.clone())?;
+        non_nullish_receiver(&self)?;
         Ok(self
             .object_spread()
             .map(|(key, value)| [key.to_any(), value].to_array().to_any())

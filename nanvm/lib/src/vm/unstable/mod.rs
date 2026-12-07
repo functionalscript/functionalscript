@@ -236,7 +236,7 @@ mod test {
     use crate::vm::Function;
     use crate::{
         common::sized_index::SizedIndex,
-        vm::{Array, Object, Unpacked},
+        vm::{Array, Object},
     };
 
     #[test]
@@ -291,8 +291,8 @@ mod test {
 
     #[test]
     fn numbers_by_their_bits() {
-        let bits = |v: Any| match v.into() {
-            Unpacked::Number(x) => f64::from(x).to_bits(),
+        let bits = |v: Any| match v {
+            Any::Number(x) => f64::from(x).to_bits(),
             _ => panic!("a number"),
         };
         assert_eq!(bits(f64_any(0x4002_6666_6666_6666)), 2.3f64.to_bits());

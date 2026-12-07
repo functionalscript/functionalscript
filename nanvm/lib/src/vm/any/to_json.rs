@@ -4,8 +4,8 @@ use core::{
 };
 
 use crate::vm::{
-    Any, Array, BigInt, Function, Number, Object, String, Unpacked, dispatch::Dispatch,
-    nullish::Nullish, string_coercion::number_to_string,
+    Any, Array, BigInt, Function, Number, Object, String, dispatch::Dispatch, nullish::Nullish,
+    string_coercion::number_to_string,
 };
 
 /// An `Any` shape [`Any::to_json`] does not (yet) know how to render.
@@ -169,16 +169,16 @@ impl Any {
         let mut value = Some(self);
         loop {
             if let Some(v) = value.take() {
-                match Unpacked::from(v) {
-                    Unpacked::Array(a) => {
+                match v {
+                    Any::Array(a) => {
                         out.push('[');
                         stack.push(Open::Array(a.into_iter(), false));
                     }
-                    Unpacked::Object(o) => {
+                    Any::Object(o) => {
                         out.push('{');
                         stack.push(Open::Object(o.own_entries().into_iter(), false));
                     }
-                    scalar => out.push_str(&Any::from(scalar).dispatch(ToJson)?),
+                    scalar => out.push_str(&scalar.dispatch(ToJson)?),
                 }
             }
             match stack.last_mut() {

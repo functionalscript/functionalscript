@@ -9,7 +9,7 @@ pub enum Object {
 impl Clone for Object {
     fn clone(&self) -> Self {
         #[cfg(test)]
-        crate::vm::any::inspection_test::record_owned_access();
+        crate::vm::any::inspection_test::record_clone();
         match self {
             Self::Owned(items) => Self::Owned(items.clone()),
             Self::Static(object) => Self::Static(object),

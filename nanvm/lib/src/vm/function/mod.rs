@@ -91,7 +91,7 @@ pub struct Function(Value);
 impl Clone for Function {
     fn clone(&self) -> Self {
         #[cfg(test)]
-        crate::vm::any::inspection_test::record_owned_access();
+        crate::vm::any::inspection_test::record_clone();
         Self(self.0.clone())
     }
 }

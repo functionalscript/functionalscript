@@ -1,16 +1,16 @@
 //! One `TryFrom<Any> for X` per payload type, the inverse of each
-//! `From<X> for Unpacked` in `from.rs`; why both stay hand-written is
+//! `From<X> for Any` in `from.rs`; why both stay hand-written is
 //! there.
 
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Array, BigInt, Function, Number, Object, String, Unpacked, error, nullish::Nullish},
+    vm::{Any, Array, BigInt, Function, Number, Object, String, error, nullish::Nullish},
 };
 
 impl TryFrom<Any> for Nullish {
     type Error = Any;
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        let Unpacked::Nullish(result) = value.into() else {
+        let Any::Nullish(result) = value else {
             return Err(error::unexpected_type());
         };
         Ok(result)
@@ -20,7 +20,7 @@ impl TryFrom<Any> for Nullish {
 impl TryFrom<Any> for bool {
     type Error = Any;
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        let Unpacked::Boolean(result) = value.into() else {
+        let Any::Boolean(result) = value else {
             return Err(error::unexpected_type());
         };
         Ok(result)
@@ -30,7 +30,7 @@ impl TryFrom<Any> for bool {
 impl TryFrom<Any> for Number {
     type Error = Any;
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        let Unpacked::Number(result) = value.into() else {
+        let Any::Number(result) = value else {
             return Err(error::unexpected_type());
         };
         Ok(result)
@@ -40,7 +40,7 @@ impl TryFrom<Any> for Number {
 impl TryFrom<Any> for Array {
     type Error = Any;
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        let Unpacked::Array(result) = value.into() else {
+        let Any::Array(result) = value else {
             return Err(error::unexpected_type());
         };
         Ok(result)
@@ -63,7 +63,7 @@ impl<const N: usize> TryFrom<Array> for [Any; N] {
 impl TryFrom<Any> for BigInt {
     type Error = Any;
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        let Unpacked::BigInt(result) = value.into() else {
+        let Any::BigInt(result) = value else {
             return Err(error::unexpected_type());
         };
         Ok(result)
@@ -73,7 +73,7 @@ impl TryFrom<Any> for BigInt {
 impl TryFrom<Any> for Function {
     type Error = Any;
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        let Unpacked::Function(result) = value.into() else {
+        let Any::Function(result) = value else {
             return Err(error::unexpected_type());
         };
         Ok(result)
@@ -83,7 +83,7 @@ impl TryFrom<Any> for Function {
 impl TryFrom<Any> for Object {
     type Error = Any;
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        let Unpacked::Object(result) = value.into() else {
+        let Any::Object(result) = value else {
             return Err(error::unexpected_type());
         };
         Ok(result)
@@ -93,7 +93,7 @@ impl TryFrom<Any> for Object {
 impl TryFrom<Any> for String {
     type Error = Any;
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        let Unpacked::String(result) = value.into() else {
+        let Any::String(result) = value else {
             return Err(error::unexpected_type());
         };
         Ok(result)

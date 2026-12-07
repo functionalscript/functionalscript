@@ -5,17 +5,17 @@
 //! keys spread as addresses are. A map keeps its keys alive, so no address
 //! is another key's while it is in a map.
 
-use crate::vm::{Any, Array, Function, ToAny, ToArray, Unpacked, error};
+use crate::vm::{Any, Array, Function, ToAny, ToArray, error};
 
 /// The number of a key's identity: an object's, an array's or a function's.
 /// A primitive has none, and is never a key.
 fn address(key: &Any) -> Option<usize> {
-    key.with_unpacked(|v| match v {
-        Unpacked::Object(v) => Some(v.address()),
-        Unpacked::Array(v) => Some(v.address()),
-        Unpacked::Function(v) => Some(v.address()),
+    match key {
+        Any::Object(v) => Some(v.address()),
+        Any::Array(v) => Some(v.address()),
+        Any::Function(v) => Some(v.address()),
         _ => None,
-    })
+    }
 }
 
 /// The path of a key: its address multiplied by an odd number, read from
@@ -28,11 +28,11 @@ fn path(address: usize) -> u64 {
 }
 
 /// A node, `[key, value, zero, one]`, or `None` where the trie ends.
-fn node(v: &Any) -> Option<Array> {
-    v.with_unpacked(|v| match v {
-        Unpacked::Array(v) => Some(v.clone()),
+fn node(v: &Any) -> Option<&Array> {
+    match v {
+        Any::Array(v) => Some(v),
         _ => None,
-    })
+    }
 }
 
 /// Which child a path takes next, by its high bit: `zero`, at `2`, or
@@ -91,7 +91,7 @@ fn call(self_: &Function, args: &[Any]) -> Result<Any, Any> {
     let value = Any::argument(args, 1);
     let path = address(&key).map(path);
     let old = path.map_or_else(Any::undefined, |path| find(root, path, &key));
-    if value.with_unpacked(Unpacked::is_undefined) {
+    if value.is_undefined() {
         return Ok([old, self_.clone().to_any()].to_array().to_any());
     }
     let path = path.ok_or_else(error::reference_map_key)?;

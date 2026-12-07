@@ -15,7 +15,7 @@
 mod test;
 
 use super::{get, length, put, read_units_into, throw};
-use crate::vm::{Any, BigInt, Number, ToAny, Unpacked};
+use crate::vm::{Any, BigInt, Number, ToAny};
 
 /// The panic of a broken precondition of row `name`.
 fn trap(name: &str, reason: &str) -> ! {
@@ -23,15 +23,15 @@ fn trap(name: &str, reason: &str) -> ! {
 }
 
 fn bigint(name: &str, h: i64) -> BigInt {
-    get(name, h)
-        .try_into()
-        .unwrap_or_else(|_| trap(name, "not a bigint"))
+    match get(name, h) {
+        Any::BigInt(b) => b,
+        _ => trap(name, "not a bigint"),
+    }
 }
 
 fn string(name: &str, h: i64) -> Any {
-    let v = get(name, h);
-    match Unpacked::from(v.clone()) {
-        Unpacked::String(_) => v,
+    match get(name, h) {
+        v @ Any::String(_) => v,
         _ => trap(name, "not a string"),
     }
 }
@@ -174,15 +174,9 @@ pub fn bigint_negate(a: i64) -> i64 {
 pub fn bigint_less(a: i64, b: i64) -> f64 {
     let name = "bigintLess";
     let (x, y) = (get(name, a), get(name, b));
-    let is_bigint = |v: &Any| matches!(Unpacked::from(v.clone()), Unpacked::BigInt(_));
-    let numeric = |v: &Any| {
-        matches!(
-            Unpacked::from(v.clone()),
-            Unpacked::BigInt(_) | Unpacked::Number(_) | Unpacked::String(_)
-        )
-    };
+    let numeric = |v: &Any| matches!(v, Any::BigInt(_) | Any::Number(_) | Any::String(_));
     // The order of the JavaScript body's checks.
-    if !is_bigint(&x) && !is_bigint(&y) {
+    if !matches!(x, Any::BigInt(_)) && !matches!(y, Any::BigInt(_)) {
         trap(name, "not a bigint")
     }
     if !numeric(&x) || !numeric(&y) {

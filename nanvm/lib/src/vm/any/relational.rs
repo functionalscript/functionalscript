@@ -1,7 +1,7 @@
 use core::cmp::Ordering;
 
 use crate::vm::{
-    Any, ToAny, Unpacked, error, numeric_coercion::to_numeric, primitive::Primitive,
+    Any, ToAny, error, numeric_coercion::to_numeric, primitive::Primitive,
     primitive_coercion::ToPrimitivePreferredType, string_numeric_literal::string_to_bigint,
 };
 
@@ -61,8 +61,8 @@ fn compare(x: Any, y: Any) -> Result<Option<Ordering>, Any> {
 /// function without text against a number or a bigint, and refuses it only
 /// against a string.
 fn to_primitive_or_text(v: Any) -> Result<Option<Primitive>, Any> {
-    match v.clone().into() {
-        Unpacked::Function(f) => Ok(f.text().ok().map(Primitive::String)),
+    match v {
+        Any::Function(f) => Ok(f.text().ok().map(Primitive::String)),
         _ => v
             .to_primitive(Some(ToPrimitivePreferredType::Number))
             .map(Some),

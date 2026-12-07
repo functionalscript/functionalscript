@@ -10,18 +10,17 @@
 
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Number, String, ToAny, Unpacked, error},
+    vm::{Any, Number, String, ToAny, error},
 };
 
-/// The receiver unpacked, or the `TypeError` a nullish receiver throws —
+/// Check the receiver for the `TypeError` a nullish value throws —
 /// before any key handling, as `ToObject` runs before `ToPropertyKey`
 /// (<https://tc39.es/ecma262/#sec-object.getownpropertydescriptor>).
-pub(crate) fn non_nullish_receiver(v: Any) -> Result<Unpacked, Any> {
-    let unpacked = Unpacked::from(v);
-    if unpacked.is_nullish() {
+pub(crate) fn non_nullish_receiver(v: &Any) -> Result<(), Any> {
+    if v.is_nullish() {
         return Err(error::nullish_to_object());
     }
-    Ok(unpacked)
+    Ok(())
 }
 
 /// The property read, `undefined` where the receiver has no such member.
@@ -44,13 +43,13 @@ pub(crate) const LENGTH: &str = "length";
 /// `array[array.length]` collide with `array["length"]`.
 pub(crate) fn indexed_member_access<T: SizedIndex<u32>>(
     container: &T,
-    key: Any,
+    key: &Any,
     read: impl FnOnce(&T, u32) -> Any,
 ) -> Option<Any> {
-    match Unpacked::from(key) {
-        Unpacked::Number(n) => in_bounds(container, canonical_index(n), read),
-        Unpacked::String(s) if s.is_str(LENGTH) => Some(Number::from(container.length()).to_any()),
-        Unpacked::String(s) => indexed_entry(container, &s, read),
+    match key {
+        Any::Number(n) => in_bounds(container, canonical_index(*n), read),
+        Any::String(s) if s.is_str(LENGTH) => Some(Number::from(container.length()).to_any()),
+        Any::String(s) => indexed_entry(container, s, read),
         _ => None,
     }
 }
@@ -156,12 +155,12 @@ mod tests {
     fn each(check: impl Fn(&dyn Fn(Any) -> Option<Any>, &dyn Fn(&str) -> Option<Any>)) {
         let array: Array = ["a", "b", "c"].map(Any::from).to_array();
         check(
-            &|key| indexed_member_access(&array, key, |_, i| element(i)),
+            &|key| indexed_member_access(&array, &key, |_, i| element(i)),
             &|key| indexed_entry(&array, &key.into(), |_, i| element(i)),
         );
         let string: String = "abc".into();
         check(
-            &|key| indexed_member_access(&string, key, |_, i| element(i)),
+            &|key| indexed_member_access(&string, &key, |_, i| element(i)),
             &|key| indexed_entry(&string, &key.into(), |_, i| element(i)),
         );
     }

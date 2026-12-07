@@ -1,5 +1,5 @@
 use super::{Array, create::create};
-use crate::vm::{Any, Function, Nullish, String, ToArray, Unpacked};
+use crate::vm::{Any, Function, String, ToArray};
 
 /// An element beside its `ToString`, the key the default order sorts by.
 type Keyed = (String, Any);
@@ -31,12 +31,8 @@ impl Array {
     /// is the result. For a comparator that is not consistent, ECMAScript
     /// leaves the order to the engine, and this is this engine's answer.
     pub(crate) fn to_sorted(&self, compare: Option<Function>) -> Result<Array, Any> {
-        let (defined, undefined): (Vec<Any>, Vec<Any>) = self.clone().into_iter().partition(|v| {
-            !matches!(
-                Unpacked::from(v.clone()),
-                Unpacked::Nullish(Nullish::Undefined)
-            )
-        });
+        let (defined, undefined): (Vec<Any>, Vec<Any>) =
+            self.clone().into_iter().partition(|v| !v.is_undefined());
         let sorted = match compare {
             None if defined.len() < 2 => defined,
             None => {

@@ -63,7 +63,7 @@ use std::{
 
 use super::{Builder, trap};
 use crate::common::sized_index::SizedIndex;
-use crate::vm::{Any, Array, Function, ToAny, ToArray, ToString};
+use crate::vm::{Any, Array, Function, Nullish, ToAny, ToArray, ToString};
 
 /// The code of a function: `(param $self i64) (param $args i64) (result i64)`
 /// ([`l0-design.md` §12](../../../../doc/sasha-gil/wasm/l0-design.md#12-functions-a-code-index-a-frame-a-length-and-a-text)).
@@ -436,29 +436,28 @@ fn take(name: &str, h: i64) -> Any {
 /// their own bits, so they never take a slot. A string may be a short box
 /// when [`set_string_emit`] enables a tag that fits.
 fn put(v: Any) -> i64 {
-    let kind = super::kind(&v);
-    match kind {
-        super::Kind::Undefined => return UNDEFINED,
-        super::Kind::Null => return NULL,
-        super::Kind::Boolean => return from_bool(super::to_bool(&v) as i32),
-        super::Kind::Number => return number(super::to_f64(&v)),
-        super::Kind::String => {
+    let kind = match &v {
+        Any::Nullish(Nullish::Undefined) => return UNDEFINED,
+        Any::Nullish(Nullish::Null) => return NULL,
+        Any::Boolean(b) => return from_bool(i32::from(*b)),
+        Any::Number(n) => return number(f64::from(*n)),
+        Any::String(s) => {
             let mask = with(|s| s.string_emit_mask);
             if mask != 0 {
                 let enabled = short::tags_from_mask(mask);
-                let len = super::length(&v) as usize;
+                let len = s.length() as usize;
                 // Skip the unit copy when no enabled tag can hold `len`.
                 if short::max_enabled_len(&enabled).is_some_and(|max| len <= max) {
-                    let mut units: Vec<u16> = core::iter::repeat_n(0, len).collect();
-                    super::read_units(&v, 0, &mut units);
+                    let units: Vec<u16> = super::string_units(s).collect();
                     if let Some(bits) = short::pack_enabled(&units, &enabled) {
                         return bits as i64;
                     }
                 }
             }
+            super::Kind::String
         }
-        _ => {}
-    }
+        _ => super::kind(&v),
+    };
     let handle = with(|s| {
         let birth = s.birth();
         s.values.put("put", birth, v)
@@ -783,9 +782,8 @@ impl Drop for Handles {
 
 /// A function's text as NaNVM keeps it: one `&'static str` per distinct
 /// text, made once. An unpaired surrogate becomes U+FFFD.
-fn intern(text: &Any) -> &'static str {
-    let mut units: Vec<u16> = core::iter::repeat_n(0, super::length(text) as usize).collect();
-    super::read_units(text, 0, &mut units);
+fn intern(text: &crate::vm::String) -> &'static str {
+    let units: Vec<u16> = super::string_units(text).collect();
     if let Some(t) = with(|s| s.texts.get(&units).copied()) {
         return t;
     }
@@ -803,12 +801,14 @@ pub fn make_function(code: i32, frame: i64, length: i32, text: i64) -> i64 {
     let length = count("make_function", length);
     let frame = take("make_function", frame);
     let text = take("make_function", text);
-    let text = match super::kind(&text) {
-        super::Kind::Undefined => None,
-        super::Kind::String => Some(intern(&text)),
+    let text = match &text {
+        Any::Nullish(Nullish::Undefined) => None,
+        Any::String(s) => Some(intern(s)),
         _ => trap("make_function", "not a string"),
     };
-    let frame = super::as_array("make_function", &frame);
+    let Any::Array(frame) = frame else {
+        trap("make_function", "not an array")
+    };
     let items: Vec<Any> = core::iter::once(super::from_f64(code as f64))
         .chain(frame.index_iter())
         .collect();
@@ -829,10 +829,11 @@ pub fn call(f: i64, args: i64) -> i64 {
 /// L0 `frame`: the item `i` of the frame the program gave
 /// `make_function`, read through the running function, `self_`.
 pub fn frame(self_: i64, i: i32) -> i64 {
-    let f = super::as_function("frame", &get("frame", self_));
-    let frame = f.frame();
-    let n = (frame.len() as u32).saturating_sub(1);
-    put(frame[super::index("frame", i as u32, n) as usize + 1].clone())
+    put(read("frame", self_, |f| {
+        let frame = super::as_function("frame", f).frame();
+        let n = (frame.len() as u32).saturating_sub(1);
+        frame[super::index("frame", i as u32, n) as usize + 1].clone()
+    }))
 }
 
 /// L0 `text`.

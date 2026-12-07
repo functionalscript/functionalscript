@@ -1,9 +1,7 @@
-use crate::vm::{Any, BigInt, Number, String, Unpacked, nullish::Nullish};
+use crate::vm::{Any, BigInt, Number, String, nullish::Nullish};
 
 /// <https://developer.mozilla.org/en-US/docs/Glossary/Primitive>
-/// A primitive value is a subset of Unpacked that excludes Object, Array, and Function.
-///
-/// Formatting delegates to `Unpacked` so all three types display values the same way.
+/// The nullish, boolean, number, string and bigint variants of `Any`.
 #[allow(dead_code)]
 #[derive(Clone, PartialEq)]
 pub enum Primitive {
@@ -14,44 +12,37 @@ pub enum Primitive {
     BigInt(BigInt),
 }
 
-impl From<Primitive> for Unpacked {
-    fn from(value: Primitive) -> Self {
-        match value {
-            Primitive::Nullish(n) => Unpacked::Nullish(n),
-            Primitive::Boolean(b) => Unpacked::Boolean(b),
-            Primitive::Number(n) => Unpacked::Number(n),
-            Primitive::String(s) => Unpacked::String(s),
-            Primitive::BigInt(i) => Unpacked::BigInt(i),
-        }
-    }
-}
-
-/// The inverse of `From<Primitive> for Unpacked`: an object, an array
-/// or a function is not a primitive and comes back unchanged.
-impl TryFrom<Unpacked> for Primitive {
-    type Error = Unpacked;
-
-    fn try_from(value: Unpacked) -> Result<Self, Self::Error> {
-        match value {
-            Unpacked::Nullish(n) => Ok(Primitive::Nullish(n)),
-            Unpacked::Boolean(b) => Ok(Primitive::Boolean(b)),
-            Unpacked::Number(n) => Ok(Primitive::Number(n)),
-            Unpacked::String(s) => Ok(Primitive::String(s)),
-            Unpacked::BigInt(i) => Ok(Primitive::BigInt(i)),
-            v @ (Unpacked::Object(_) | Unpacked::Array(_) | Unpacked::Function(_)) => Err(v),
-        }
-    }
-}
-
 impl From<Primitive> for Any {
     fn from(value: Primitive) -> Self {
-        Unpacked::from(value).into()
+        match value {
+            Primitive::Nullish(n) => Any::Nullish(n),
+            Primitive::Boolean(b) => Any::Boolean(b),
+            Primitive::Number(n) => Any::Number(n),
+            Primitive::String(s) => Any::String(s),
+            Primitive::BigInt(i) => Any::BigInt(i),
+        }
+    }
+}
+
+/// Extracts a primitive or returns the original heap object, array, or function.
+impl TryFrom<Any> for Primitive {
+    type Error = Any;
+
+    fn try_from(value: Any) -> Result<Self, Self::Error> {
+        match value {
+            Any::Nullish(n) => Ok(Primitive::Nullish(n)),
+            Any::Boolean(b) => Ok(Primitive::Boolean(b)),
+            Any::Number(n) => Ok(Primitive::Number(n)),
+            Any::String(s) => Ok(Primitive::String(s)),
+            Any::BigInt(i) => Ok(Primitive::BigInt(i)),
+            v @ (Any::Object(_) | Any::Array(_) | Any::Function(_)) => Err(v),
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::vm::{BigInt, Number, ToArray, Unpacked, nullish::Nullish, primitive::Primitive};
+    use crate::vm::{Any, BigInt, Number, ToArray, nullish::Nullish, primitive::Primitive};
 
     #[test]
     fn eq() {
@@ -79,10 +70,10 @@ mod tests {
         assert_eq!(format!("{:?}", Primitive::Nullish(Nullish::Null)), "Null");
     }
 
-    /// Each primitive comes back from `Unpacked` as itself; an array, as an
+    /// Each primitive comes back from `Any` as itself; an array, as an
     /// object or a function would, comes back unchanged as the error.
     #[test]
-    fn try_from_unpacked() {
+    fn try_from_any() {
         let bi: BigInt = 7i64.into();
         for p in [
             Primitive::Nullish(Nullish::Undefined),
@@ -91,9 +82,9 @@ mod tests {
             Primitive::String("x".into()),
             Primitive::BigInt(bi),
         ] {
-            assert_eq!(Primitive::try_from(Unpacked::from(p.clone())), Ok(p));
+            assert_eq!(Primitive::try_from(Any::from(p.clone())), Ok(p));
         }
-        let a = Unpacked::Array([].to_array());
+        let a = Any::Array([].to_array());
         assert_eq!(Primitive::try_from(a.clone()), Err(a));
     }
 }

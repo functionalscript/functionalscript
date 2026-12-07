@@ -2,7 +2,7 @@ use core::fmt::{Debug, Formatter, Result};
 
 use crate::vm::Number;
 
-/// The bare `f64`, as every other `Unpacked` payload prints bare: a numeric
+/// The bare `f64`, as every other `Any` payload prints bare: a numeric
 /// `Any` reads `1.0`, not `Number(1.0)`, in a test's failure message.
 impl Debug for Number {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {

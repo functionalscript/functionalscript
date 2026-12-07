@@ -30,7 +30,7 @@ use crate::{
     sign::Sign,
     vm::{
         Any, Array, BigInt, Function, HostCode, Nullish, Number, Object, Property, String, ToAny,
-        ToArray, ToObject, ToString, Unpacked,
+        ToArray, ToObject, ToString,
     },
 };
 
@@ -55,55 +55,56 @@ fn trap(name: &str, reason: &str) -> ! {
     panic!("l0.{name}: {reason}")
 }
 
-fn unpack(v: &Any) -> Unpacked {
-    v.clone().into()
-}
-
 /// L0 `kind`.
 pub fn kind(v: &Any) -> Kind {
-    match unpack(v) {
-        Unpacked::Nullish(Nullish::Undefined) => Kind::Undefined,
-        Unpacked::Nullish(Nullish::Null) => Kind::Null,
-        Unpacked::Boolean(_) => Kind::Boolean,
-        Unpacked::Number(_) => Kind::Number,
-        Unpacked::String(_) => Kind::String,
-        Unpacked::BigInt(_) => Kind::BigInt,
-        Unpacked::Array(_) => Kind::Array,
-        Unpacked::Object(_) => Kind::Object,
-        Unpacked::Function(_) => Kind::Function,
+    match v {
+        Any::Nullish(Nullish::Undefined) => Kind::Undefined,
+        Any::Nullish(Nullish::Null) => Kind::Null,
+        Any::Boolean(_) => Kind::Boolean,
+        Any::Number(_) => Kind::Number,
+        Any::String(_) => Kind::String,
+        Any::BigInt(_) => Kind::BigInt,
+        Any::Array(_) => Kind::Array,
+        Any::Object(_) => Kind::Object,
+        Any::Function(_) => Kind::Function,
     }
 }
 
 // Casts: the typed value inside an `any` of a known kind, or the trap.
 
-fn as_string(name: &str, v: &Any) -> String {
-    v.clone()
-        .try_into()
-        .unwrap_or_else(|_| trap(name, "not a string"))
+fn as_string<'a>(name: &str, v: &'a Any) -> &'a String {
+    match v {
+        Any::String(value) => value,
+        _ => trap(name, "not a string"),
+    }
 }
 
-fn as_bigint(name: &str, v: &Any) -> BigInt {
-    v.clone()
-        .try_into()
-        .unwrap_or_else(|_| trap(name, "not a bigint"))
+fn as_bigint<'a>(name: &str, v: &'a Any) -> &'a BigInt {
+    match v {
+        Any::BigInt(value) => value,
+        _ => trap(name, "not a bigint"),
+    }
 }
 
-fn as_array(name: &str, v: &Any) -> Array {
-    v.clone()
-        .try_into()
-        .unwrap_or_else(|_| trap(name, "not an array"))
+fn as_array<'a>(name: &str, v: &'a Any) -> &'a Array {
+    match v {
+        Any::Array(value) => value,
+        _ => trap(name, "not an array"),
+    }
 }
 
-fn as_object(name: &str, v: &Any) -> Object {
-    v.clone()
-        .try_into()
-        .unwrap_or_else(|_| trap(name, "not an object"))
+fn as_object<'a>(name: &str, v: &'a Any) -> &'a Object {
+    match v {
+        Any::Object(value) => value,
+        _ => trap(name, "not an object"),
+    }
 }
 
-fn as_function(name: &str, v: &Any) -> Function {
-    v.clone()
-        .try_into()
-        .unwrap_or_else(|_| trap(name, "not a function"))
+fn as_function<'a>(name: &str, v: &'a Any) -> &'a Function {
+    match v {
+        Any::Function(value) => value,
+        _ => trap(name, "not a function"),
+    }
 }
 
 /// `i` when it indexes `n` positions.
@@ -128,11 +129,10 @@ pub fn null() -> Any {
 
 /// L0 `to_f64`.
 pub fn to_f64(v: &Any) -> f64 {
-    let n: Number = v
-        .clone()
-        .try_into()
-        .unwrap_or_else(|_| trap("to_f64", "not a number"));
-    n.into()
+    match v {
+        Any::Number(n) => f64::from(*n),
+        _ => trap("to_f64", "not a number"),
+    }
 }
 
 /// L0 `from_f64`. A `NaN` loses its payload.
@@ -142,9 +142,10 @@ pub fn from_f64(x: f64) -> Any {
 
 /// L0 `to_bool`.
 pub fn to_bool(v: &Any) -> bool {
-    v.clone()
-        .try_into()
-        .unwrap_or_else(|_| trap("to_bool", "not a boolean"))
+    match v {
+        Any::Boolean(b) => *b,
+        _ => trap("to_bool", "not a boolean"),
+    }
 }
 
 /// L0 `from_bool`, which also makes the constants `true` and `false`.
@@ -243,7 +244,7 @@ pub fn concat(a: &Any, b: &Any) -> Any {
     let a = as_string("concat", a);
     let b = as_string("concat", b);
     fits("concat", u64::from(a.length()) + u64::from(b.length()));
-    a.concat(&b).to_any()
+    a.concat(b).to_any()
 }
 
 /// L0 `substring`: the units of `s` from `start` up to `end`, where
@@ -255,22 +256,30 @@ pub fn substring(s: &Any, start: u32, end: u32) -> Any {
     (start..end).map(|i| s.item(i)).to_string().to_any()
 }
 
+fn string_units(s: &String) -> impl Iterator<Item = u16> + '_ {
+    (0..s.length()).map(|i| s.item(i))
+}
+
 /// L0 `join`: the strings of an array joined, with `separator` between two
 /// of them ([`l0-design.md` §22](../../../../doc/sasha-gil/wasm/l0-design.md#22-building-in-one-pass)).
 /// Each item and the separator must be strings.
 pub fn join(parts: &Any, separator: &Any) -> Any {
     let parts = as_array("join", parts);
     let separator = as_string("join", separator);
-    let parts: Vec<String> = parts.index_iter().map(|p| as_string("join", &p)).collect();
+    let parts: Vec<&String> = parts
+        .as_slice()
+        .iter()
+        .map(|p| as_string("join", p))
+        .collect();
     let len = parts.iter().map(|p| u64::from(p.length())).sum::<u64>()
         + u64::from(separator.length()) * parts.len().saturating_sub(1) as u64;
     fits("join", len);
     let mut units: Vec<u16> = Vec::with_capacity(len as usize);
     for (i, p) in parts.into_iter().enumerate() {
         if i > 0 {
-            units.extend(separator.clone().index_iter());
+            units.extend(string_units(separator));
         }
-        units.extend(p.index_iter());
+        units.extend(string_units(p));
     }
     units.to_string().to_any()
 }
@@ -319,7 +328,9 @@ impl Builder {
         let a = as_array("push_all", a);
         let room = self.len as usize - self.count();
         match &mut self.items {
-            Items::Array(items) if a.length() as usize <= room => items.extend(a.index_iter()),
+            Items::Array(items) if a.length() as usize <= room => {
+                items.extend_from_slice(a.as_slice())
+            }
             Items::Array(_) => trap("push_all", "full"),
             Items::Object(_) => trap("push_all", "not an array builder"),
         }
@@ -329,7 +340,9 @@ impl Builder {
     /// which must be a string, and `v`.
     pub fn push_property(&mut self, key: Any, v: Any) {
         self.has_room("push_property");
-        let key = as_string("push_property", &key);
+        let Any::String(key) = key else {
+            trap("push_property", "not a string")
+        };
         match &mut self.items {
             Items::Object(properties) => properties.push((key, v)),
             Items::Array(_) => trap("push_property", "not an object builder"),
@@ -375,13 +388,13 @@ pub fn begin_object(len: u32) -> Builder {
 /// a string's UTF-16 units, a bigint's `u64` words, an array's items, an
 /// object's properties, and a function's declared parameters.
 pub fn length(v: &Any) -> u32 {
-    match unpack(v) {
-        Unpacked::String(s) => s.length(),
-        Unpacked::BigInt(b) => b.length(),
-        Unpacked::Array(a) => a.length(),
-        Unpacked::Object(o) if o.lists_own_entries() => o.length(),
-        Unpacked::Object(o) => o.own_entries().len() as u32,
-        Unpacked::Function(f) => f.length(),
+    match v {
+        Any::String(s) => s.length(),
+        Any::BigInt(b) => b.length(),
+        Any::Array(a) => a.length(),
+        Any::Object(o) if o.lists_own_entries() => o.length(),
+        Any::Object(o) => o.own_entries().len() as u32,
+        Any::Function(f) => f.length(),
         _ => trap(
             "length",
             "not a string, a bigint, an array, an object or a function",
@@ -392,16 +405,16 @@ pub fn length(v: &Any) -> u32 {
 /// L0 `item`: the item `i` of an array, or the value of the property `i`
 /// of an object.
 pub fn item(v: &Any, i: u32) -> Any {
-    match unpack(v) {
-        Unpacked::Array(a) => a[index("item", i, a.length())].clone(),
-        Unpacked::Object(o) => property("item", &o, i).1,
+    match v {
+        Any::Array(a) => a[index("item", i, a.length())].clone(),
+        Any::Object(o) => property("item", o, i).1,
         _ => trap("item", "not an array or an object"),
     }
 }
 
 /// L0 `key`: the key of the property `i` of an object.
 pub fn key(o: &Any, i: u32) -> Any {
-    property("key", &as_object("key", o), i).0.to_any()
+    property("key", as_object("key", o), i).0.to_any()
 }
 
 fn property(name: &str, o: &Object, i: u32) -> Property {
@@ -420,12 +433,12 @@ pub fn find(o: &Any, key: &Any) -> i32 {
     let key = as_string("find", key);
     if o.lists_own_entries() {
         return (0..o.length())
-            .position(|i| o.key_at(i) == key)
+            .position(|i| o.key_at(i) == *key)
             .map_or(-1, |i| i as i32);
     }
     o.own_entries()
         .iter()
-        .position(|(k, _)| *k == key)
+        .position(|(k, _)| k == key)
         .map_or(-1, |i| i as i32)
 }
 
@@ -435,7 +448,9 @@ pub fn find(o: &Any, key: &Any) -> i32 {
 /// declaring `length` parameters. NaNVM keeps a function's text as a
 /// `&'static str`, where L0 passes a string value.
 pub fn make_function(code: HostCode, frame: Any, length: u32, text: Option<&'static str>) -> Any {
-    let frame = as_array("make_function", &frame);
+    let Any::Array(frame) = frame else {
+        trap("make_function", "not an array")
+    };
     Function::host_function(code, length, frame, text).to_any()
 }
 
@@ -443,7 +458,7 @@ pub fn make_function(code: HostCode, frame: Any, length: u32, text: Option<&'sta
 /// value, status 1 in the ABI.
 pub fn call(f: &Any, args: &Any) -> Result<Any, Any> {
     let f = as_function("call", f);
-    f.call(as_array("call", args))
+    f.call(as_array("call", args).clone())
 }
 
 /// L0 `frame`: the item `i` of the frame of the function whose code is
@@ -466,13 +481,13 @@ pub fn text(f: &Any) -> Any {
 /// L0 `same`: whether two arrays, objects or functions are the same value.
 /// A primitive traps: L1 compares those by content.
 pub fn same(a: &Any, b: &Any) -> bool {
-    match (unpack(a), unpack(b)) {
-        (Unpacked::Array(a), Unpacked::Array(b)) => a == b,
-        (Unpacked::Object(a), Unpacked::Object(b)) => a == b,
-        (Unpacked::Function(a), Unpacked::Function(b)) => a == b,
+    match (a, b) {
+        (Any::Array(a), Any::Array(b)) => a == b,
+        (Any::Object(a), Any::Object(b)) => a == b,
+        (Any::Function(a), Any::Function(b)) => a == b,
         (
-            Unpacked::Array(_) | Unpacked::Object(_) | Unpacked::Function(_),
-            Unpacked::Array(_) | Unpacked::Object(_) | Unpacked::Function(_),
+            Any::Array(_) | Any::Object(_) | Any::Function(_),
+            Any::Array(_) | Any::Object(_) | Any::Function(_),
         ) => false,
         _ => trap("same", "not an array, an object or a function"),
     }

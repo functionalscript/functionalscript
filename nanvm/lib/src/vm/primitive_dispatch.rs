@@ -1,5 +1,5 @@
 use crate::vm::{
-    Any, Array, BigInt, Function, Number, Object, String, ToAny, Unpacked, dispatch::Dispatch,
+    Any, Array, BigInt, Function, Number, Object, String, ToAny, dispatch::Dispatch,
     nullish::Nullish, primitive_coercion::ToPrimitivePreferredType,
 };
 
@@ -31,13 +31,13 @@ pub trait PrimitiveDispatch: Sized {
 /// `ToPrimitive(a, PREFERRED)`, never an object (the spec asserts as much),
 /// then the conversion of that primitive.
 fn via_primitive<P: PrimitiveDispatch>(p: P, a: Any) -> Result<P::Ok, Any> {
-    Unpacked::from(a.to_primitive(Some(P::PREFERRED))?).dispatch(ViaPrimitive(p))
+    Any::from(a.to_primitive(Some(P::PREFERRED))?).dispatch(ViaPrimitive(p))
 }
 
 /// The [`Dispatch`] of a [`PrimitiveDispatch`]. A wrapper rather than a
 /// blanket `impl<P: PrimitiveDispatch> Dispatch for P`, which coherence
 /// refuses next to the crate's other `Dispatch` impls: a downstream crate could
-/// implement `PrimitiveDispatch<ItsVm>` for one of them.
+/// implement `PrimitiveDispatch` for one of them.
 pub struct ViaPrimitive<P>(pub P);
 
 impl<P: PrimitiveDispatch> Dispatch for ViaPrimitive<P> {

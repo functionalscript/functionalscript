@@ -1,9 +1,9 @@
-//! One `From<X> for Unpacked` per payload type, written by hand on
+//! One `From<X> for Any` per payload type, written by hand on
 //! purpose; `try_from.rs` holds the matching `TryFrom<Any> for X`.
 //!
 //! A sealed helper trait (`nanvm/lib/AGENTS.md` §2.1, rung 1) carrying each
 //! type's variant can derive only the `From` half: with a `Sealed`
-//! supertrait, `impl<T: Variant> From<T> for Unpacked` compiles,
+//! supertrait, `impl<T: Variant> From<T> for Any` compiles,
 //! but `impl<T: Variant> TryFrom<Any> for T` breaks the orphan rule
 //! (E0210), so each type keeps a concrete `TryFrom`. Every type would then
 //! carry a `Variant` impl (its wrap and its unwrap) and a `TryFrom` that
@@ -13,61 +13,61 @@
 //! payload type fixes which variant it can be, so a mismatch does not
 //! compile.
 //!
-//! `f64` is not a payload: it enters `Unpacked::Number` through `Number`'s
+//! `f64` is not a payload: it enters `Any::Number` through `Number`'s
 //! canonicalizing conversion, and nothing comes back out as `f64`, so it has a
 //! `From` and no `TryFrom`.
 
-use crate::vm::{Array, BigInt, Function, Number, Object, String, Unpacked, nullish::Nullish};
+use crate::vm::{Any, Array, BigInt, Function, Number, Object, String, nullish::Nullish};
 
-impl From<Nullish> for Unpacked {
+impl From<Nullish> for Any {
     fn from(value: Nullish) -> Self {
-        Unpacked::Nullish(value)
+        Any::Nullish(value)
     }
 }
 
-impl From<bool> for Unpacked {
+impl From<bool> for Any {
     fn from(value: bool) -> Self {
-        Unpacked::Boolean(value)
+        Any::Boolean(value)
     }
 }
-impl From<Number> for Unpacked {
+impl From<Number> for Any {
     fn from(value: Number) -> Self {
-        Unpacked::Number(value)
+        Any::Number(value)
     }
 }
 
-impl From<f64> for Unpacked {
+impl From<f64> for Any {
     fn from(value: f64) -> Self {
-        Unpacked::Number(value.into())
+        Any::Number(value.into())
     }
 }
 
-impl From<String> for Unpacked {
+impl From<String> for Any {
     fn from(value: String) -> Self {
-        Unpacked::String(value)
+        Any::String(value)
     }
 }
 
-impl From<BigInt> for Unpacked {
+impl From<BigInt> for Any {
     fn from(value: BigInt) -> Self {
-        Unpacked::BigInt(value)
+        Any::BigInt(value)
     }
 }
 
-impl From<Object> for Unpacked {
+impl From<Object> for Any {
     fn from(value: Object) -> Self {
-        Unpacked::Object(value)
+        Any::Object(value)
     }
 }
 
-impl From<Array> for Unpacked {
+impl From<Array> for Any {
     fn from(value: Array) -> Self {
-        Unpacked::Array(value)
+        Any::Array(value)
     }
 }
 
-impl From<Function> for Unpacked {
+impl From<Function> for Any {
     fn from(value: Function) -> Self {
-        Unpacked::Function(value)
+        Any::Function(value)
     }
 }

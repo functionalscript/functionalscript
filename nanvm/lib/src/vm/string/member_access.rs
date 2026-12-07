@@ -12,7 +12,7 @@ impl String {
     /// `String` (matches JS `str[i]`, *not* `.charAt`, which is a
     /// prototype method and out of scope, same as every other built-in
     /// method), and `"length"` reads the UTF-16 length.
-    pub(crate) fn member_access(&self, key: Any) -> Option<Any> {
+    pub(crate) fn member_access(&self, key: &Any) -> Option<Any> {
         indexed_member_access(self, key, unit)
     }
 
@@ -44,8 +44,8 @@ mod tests {
     #[test]
     fn index_reads_code_unit() {
         let s = string("ab");
-        assert_eq!(s.member_access(1.0.to_any()), Some(string("b").to_any()));
-        assert_eq!(s.member_access("1".into()), Some(string("b").to_any()));
+        assert_eq!(s.member_access(&1.0.to_any()), Some(string("b").to_any()));
+        assert_eq!(s.member_access(&"1".into()), Some(string("b").to_any()));
         assert_eq!(s.entry(&"1".into()), Some(string("b").to_any()));
     }
 
@@ -58,7 +58,7 @@ mod tests {
         let lone_high_surrogate = 0xD800u16;
         let s: String = [lone_high_surrogate].to_string();
         assert_eq!(
-            s.member_access(0.0.to_any()),
+            s.member_access(&0.0.to_any()),
             Some([lone_high_surrogate].to_string().to_any())
         );
     }

@@ -17,7 +17,7 @@ impl Clone for String {
     #[inline(never)]
     fn clone(&self) -> Self {
         #[cfg(test)]
-        crate::vm::any::inspection_test::record_owned_access();
+        crate::vm::any::inspection_test::record_clone();
         match self {
             Self::Owned(units) => Self::Owned(units.clone()),
             Self::Static(value) => Self::Static(value),
@@ -78,20 +78,17 @@ impl IContainer for String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::vm::{Any, ContainerWrapper, Unpacked};
+    use crate::vm::{Any, ContainerWrapper};
 
     #[test]
     fn inspecting_an_owned_string_borrows_its_payload() {
         let value: Any = "hello".into();
-        value.with_unpacked(|view| {
-            let Unpacked::String(text) = view else {
-                panic!("expected a string");
-            };
-            let String::Owned(units) = text.internal() else {
-                panic!("expected owned code units");
-            };
-            // A temporary clone would drop before with_unpacked returns.
-            assert_eq!(Rc::strong_count(units), 1);
-        });
+        let Any::String(text) = &value else {
+            panic!("expected a string");
+        };
+        let String::Owned(units) = text.internal() else {
+            panic!("expected owned code units");
+        };
+        assert_eq!(Rc::strong_count(units), 1);
     }
 }
