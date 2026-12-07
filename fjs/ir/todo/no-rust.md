@@ -1,35 +1,34 @@
 ## A runtime with no Rust
 
 **Priority:** P2
-**Status:** wip — roadmap note and import budget (the owner's pick, 2026-12-04)
+**Status:** wip — roadmap inventory refreshed 2026-12-06; remaining steps below
 
 ### Problem
 
-An IR program runs only on NaNVM's `.wasm`, which is Rust: every
-reference, string literal, container, function value and bigint, and
-eighteen of L1's native rows, are NaNVM's. The goal set on 2026-11-21 is a
-runtime written in the IR itself
-([runtime-in-ir.md](../../../doc/sasha-gil/ir/runtime-in-ir.md)), but no
-note says what is left between today and a program that loads with no
-NaNVM, in what order, or how to tell that a step moved closer.
+An IR program still depends on NaNVM's Rust `.wasm` for the Hard surfaces
+listed in [`no-rust.md`](../../../doc/sasha-gil/ir/no-rust.md): Ref,
+crossing makers, host call / throw / brackets, memory / `data_base`,
+Native number rows, bigint fallbacks and the short-result `make_bigint`,
+and host objects at entry. Temporary forks (`withHeap`, mixed String
+surfaces, `linkCrossing`) stay until step 7. The goal set on 2026-11-21 is
+a runtime written in the IR itself
+([runtime-in-ir.md](../../../doc/sasha-gil/ir/runtime-in-ir.md)).
 
 ### Proposal
 
 A roadmap note, [`no-rust.md`](../../../doc/sasha-gil/ir/no-rust.md), with
-every dependency that remains and the order of the steps, and an import
-budget: a host proof that runs the benchmark programs, records which
-`fjs:l0` and `fjs:l1-native` functions each one calls, and fails when a
-program calls one its budget leaves out, or when the budget lists one the
-program no longer calls, so the budget only shrinks.
+every dependency that remains (classified Hard / temporary fork / test /
+doc), the import budget that measures it, and the order of the remaining
+steps.
 
 ### Tasks
 
 - [x] The roadmap note
 - [x] The import budget and its proof
-- [ ] The steps of the note's [order](../../../doc/sasha-gil/ir/no-rust.md#the-order),
-      each its own stack of PRs, once the owner picks
-      - step 2: [heap-containers.md](./heap-containers.md)
-      - step 3: [functions-in-ir.md](./functions-in-ir.md)
-      - step 4: literals use short boxes and static IR string blocks
-      - step 5: [number-rows-in-ir.md](./number-rows-in-ir.md)
-      - step 6: [bigint-in-ir.md](./bigint-in-ir.md)
+- [x] Inventory refresh against the live budget (2026-12-06)
+- [ ] The remaining steps of the note's [order](../../../doc/sasha-gil/ir/no-rust.md#the-order),
+      each its own stack of PRs
+      - done: step 2 [heap-containers.md](./heap-containers.md) (host-objects follow-up open)
+      - done: step 3 [functions-in-ir.md](./functions-in-ir.md) (throw deferred to step 7)
+      - done: step 4 [literals-in-ir.md](./literals-in-ir.md) (#4315)
+      - next preference order: [addressless-code-units.md](./addressless-code-units.md), then checker refinement ([comparison-refinement.md](../../../doc/sasha-gil/ir/comparison-refinement.md)), then host objects + [bigint-in-ir.md](./bigint-in-ir.md) budget close + [number-rows-in-ir.md](./number-rows-in-ir.md), then step 7 ([one-loader.md](../l0/host/todo/one-loader.md))
