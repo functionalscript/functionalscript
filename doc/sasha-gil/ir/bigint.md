@@ -102,8 +102,10 @@ draft's reading.
    counting host, which makes a bigint that fits short where it enters,
    as it makes a short string. NaNVM's `.wasm` knows no short bigint, so
    a program's short result stayed a NaNVM one until the B2a never-cross
-   policy: short results remain IR-only on the `linkCrossing` export path
-   (counting host already reads the box), so `bigSum` calls nothing.
+   policy: short results remain IR-only on the `linkCrossing` **export**
+   path (counting host and the NaNVM JS host's `read` already read the
+   box; import arguments and `cross.code.*` results still cross), so
+   `bigSum` calls nothing.
    Literals stay NaNVM's, made by `stringToBigInt` at start-up, until
    PR 5; a row reads one back short. Until PR 3, L0's `BigInt.length` of
    a short bigint crosses it into NaNVM first, as every import that takes
