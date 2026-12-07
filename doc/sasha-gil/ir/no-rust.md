@@ -85,7 +85,7 @@ its class and the work that removes it.
 | Ref | `dup_ref`, `drop_ref`, `same_ref`, `kind_ref` | Hard | Counts of every remaining NaNVM reference (kinds 4–8); IR refs (9–13) go to Heap | Step 7 |
 | Memory / loader | `memory`, `data_base`, `reserve`, `trap_text_*` | Hard | NaNVM's `.wasm` (or a NaNVM-shaped counting host) still owns memory and misuse text; static UTF-16 needs 8-aligned `data_base` | Step 7 + [one-loader.md](../../../fjs/ir/l0/host/todo/one-loader.md) |
 | Shared NaN-box layout | short string / short bigint / kind nibbles shared with Rust `abi.rs` | Hard (layout) | Dual ownership of the box layout until only an IR host remains | Step 7 (IR owns the ABI; Rust copy becomes test-host-only) |
-| `withHeap` + mixed String | Any / String `withHeap`, form-2 NaNVM strings, L0 `String.length` / `unit` / `concat` / `substring` fallbacks, `linkString` after `linkAny` | Temporary fork | Dual heap / host until NaNVM strings go away; form-2 and mixed `concat` still call L0 ([string/heap.f.js](../../../fjs/ir/runtime/string/heap.f.js)) | Step 7 wholesale; **do not** schedule early cleanup |
+| `withHeap` + mixed String | Any / String `withHeap`, form-2 NaNVM strings, the whole remaining L0 String surface (`length`, `unit`, `from_unit`, `concat`, `substring`; `make_string` is under Crossing), `linkString` after `linkAny` | Temporary fork | Dual heap / host until NaNVM strings go away; the IR heap String module exports only `length` / `unit` / `concat` / `substring` and falls through to L0 on form-2, while `from_unit` is never overridden and stays L0 for L1 paths such as string indexing ([string/heap.f.js](../../../fjs/ir/runtime/string/heap.f.js); [l0 String](../../../fjs/ir/l0/module.f.js)) | Step 7 wholesale; **do not** schedule early cleanup |
 | `linkCrossing` | pipeline after `linkHeap` | Temporary fork | Wraps every owned / borrowed value that enters L0 / L1 | Step 7 |
 | Opt-out flags | `containers: false`, `functions: false` | Temporary fork | All-NaNVM paths kept for proofs | Remove when unused |
 | Dual-host proofs / budget | `benchmark/proof.mjs`, `nanvm.test.mjs`, crossing / containers / functions / bigint host proofs | Test / demo | Encode the dual-host contract (IR box must never reach NaNVM unboxed) | May remain as a differential second host after step 7 (open question) |
@@ -200,7 +200,10 @@ touches none of the programs that are slow today.
   vs Rust `abi.rs` as a deliberate end-state task when NaNVM is only a
   second test host.
 - **Explicit step-7 checklist** for retiring `linkCrossing` / `nanvm_*` /
-  string form-2 (behavior is implied today; no leaf todo list yet).
+  string form-2 and every remaining L0 String / Functions / BigInt /
+  Containers import still reachable on a default link (behavior is implied
+  today; no leaf todo list yet). Further per-import residual discoveries
+  belong there once the Hard clusters above are named.
 
 ## Open questions
 
