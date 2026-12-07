@@ -34,12 +34,12 @@ Any term whose **type** was `int(0, hi)` with `hi ≤ 0xFFFF` counted,
 whatever produced it — including a masked slice of an `unseal`'s `u(64)`.
 A2 replaced that predicate with typed pack seals (below).
 
-### Concrete reconstitution from current code
+### Concrete reconstitution the hole allowed (historical)
 
-Before A3/A4, String's short-box helpers wrote the slice shape the hole
-trusted. Historical shape from
+Before A3/A4, String's short-box helpers wrote the slice shape
+range-`addressless` trusted. Historical shape from
 [`runtime/string/heap.f.js`](../../../fjs/ir/runtime/string/heap.f.js)
-(today those arms call marked `first_unit` / `unit_at` / `short_unit`):
+(those arms now call marked `first_unit` / `unit_at` / `short_unit`):
 
 ```js
 const firstUnit = (b, f) => if_(eq(f, n(0n)),
@@ -48,28 +48,30 @@ const firstUnit = (b, f) => if_(eq(f, n(0n)),
 ```
 
 and in [`runtime/string/ir.f.js`](../../../fjs/ir/runtime/string/ir.f.js),
-`unitOfTag` / `unitOf` do the same `and(shr(b, shift), mask)` for every
-short tag. Those results are typed `u(16)` (`codeUnit = u(16)`), so they
-pass `addressless`.
+`unitOfTag` / `unitOf` did the same `and(shr(b, shift), mask)` for every
+short tag. Those results were typed `u(16)` (`codeUnit = u(16)`), so they
+passed range-`addressless`.
 
-The checker's own proof pins the hole today
-([`check/proof.f.js`](../../../fjs/ir/check/proof.f.js), `addressless`):
+The checker's proof once pinned the hole (historical accept cases; A2
+flipped them to refuse — see `check/proof.f.js` pack / reconstitution
+cases):
 
 ```js
 // b: u(64) — may be unseal(v) of a live counted owner
 takes(seal(cell, or(box, shl(and(shr(b, n(8n)), n(0xFFFFn)), n(8n)))))
-// → true
+// → true  (pre-A2)
 takes(seal(cell, and(b, n(0xFFFFn))))
-// → true
+// → true  (pre-A2)
 ```
 
-Worked attack on a long IR string (kind nibble 9):
+Worked attack on a long IR string (kind nibble 9), under the old
+predicate:
 
 1. Let `v` be a live owned string whose bits are
    `IR_STRING | p` = `0x7FF9_0000_0000_0002 | p`
    ([`runtime/box/module.f.js`](../../../fjs/ir/runtime/box/module.f.js)).
-2. `b = unseal(v)` is `u(64)`. Slice it into 16-bit pieces the checker
-   already accepts as addressless:
+2. `b = unseal(v)` is `u(64)`. Slice it into 16-bit pieces the old checker
+   accepted as addressless:
 
    ```text
    u0 = and(b, 0xFFFF)
@@ -78,15 +80,15 @@ Worked attack on a long IR string (kind nibble 9):
    u3 = and(shr(b, 48), 0xFFFF)   // 0x7FF9 for the IR_STRING high word
    ```
 
-3. Reassemble with the same `or`/`shl` shape `addressless` allows:
+3. Reassemble with the same `or`/`shl` shape range-`addressless` allowed:
 
    ```text
    forged = or(or(or(shl(u3, 48), shl(u2, 32)), shl(u1, 16)), u0)
-   seal(string, forged)   // type-checks today: second owner of p
+   seal(string, forged)   // type-checked pre-A2: second owner of p
    ```
 
 4. Two owners of one heap block: the debug arena traps on the second
-   `drop` / `free`. That is a **runtime** net, not a checker guarantee.
+   `drop` / `free`. That was a **runtime** net, not a checker guarantee.
 
 Provenance alone is not enough even after branding: UTF-16 units read from
 string memory (or round-tripped through a short box) can **numerically**
@@ -388,7 +390,7 @@ Each slice is one feature, with proofs, git-based on the previous head.
 | **A2** | Replace `addressless` with **String pack** (branded leaves) + **short-BigInt pack** (tag + **normalized sign**; magnitude leaves = slices of that `mm`); flip `check/proof.f.js` | forged reconstitution refused; negative-zero pack refused; normalized `shortOf` accepts; new-owner ok. **Landed before A3** with digit helper + temporary marked `pack_s1`/`pack_s2` (not range-trusted); `shortOf` keeps the normalizing `if_` inline in the seal operand (no `short_bigint` sugar yet) |
 | **A3** | Mark **IR** extractors (`unit`, `short_unit`, `unit_*`); put `code_unit_of` only in those function bodies; exports answer `CodeUnit`; `linkString` opens with `as(u(16), …)` | extractor proofs; unmarked / JS-helper-only branding refused; linked `string.unit` is plain `u(16)`. **Landed** |
 | **A4** | `heap.f.js`: replace inlined `firstUnit` / `unitFrom` with calls of marked IR extractors; short concat/substring arms use branded results + String pack; retire `pack_s1`/`pack_s2`; **do not** mark `concat`/`substring` | H3 string host proofs still green; no `withHeap` cleanup. **Landed** |
-| **A5** | Docs pass: README / defined-hooks final prose; delete the coding-stack todo; park remaining Later here and on [closed-named.md](../../../fjs/ir/todo/closed-named.md) | markdown only. **Landed** |
+| **A5** | Docs pass: README / defined-hooks final prose; delete the coding-stack todo; park design Later here / [closed-named.md](../../../fjs/ir/todo/closed-named.md); actionable pack/mark edges in [addressless-pack-edges.md](../../../fjs/ir/todo/addressless-pack-edges.md) | markdown only. **Landed** |
 
 Slice A2 may land before A3/A4 only if a temporary adapter still types
 today's extractors through an introduction the checker accepts inside
@@ -449,12 +451,6 @@ Closed-`named` generalization is tracked separately:
 
 - Optional `short_bigint(s, m)` sugar that always normalizes sign
   (clearer than matching `if_` AST).
-- Require the normalization magnitude `m` to be a **stable local or
-  literal** (not an effectful `call` re-evaluated per chunk/`eq`): a
-  Memory-backed import could return 0 for each `chunk(m,…)` and 1 for
-  `eq(m, 0)`, sealing negative zero while the AST still matches.
-  Today's `shortOf` always `let_`-binds first; no IR pack does this
-  (Codex on #4363 — edge case, not a second-round push).
 - Pack type-scoping checks only the sole held variant name (`string` /
   `bigint`), not that `target` is `Any.any`. A custom counted type whose
   only variant is also named `string`/`bigint` could seal these packs
@@ -464,12 +460,11 @@ Closed-`named` generalization is tracked separately:
 - Optional Mag/Sign brands for short-BigInt magnitude chunks (not needed
   for address-freedom once tag + normalized sign tied to `chunk(mm, …)`
   are required).
-- `extractsCodeUnits` + `inline: 'always'`: inlining copies a dynamic
-  `code_unit_of` into an unmarked caller and drops the mark-bearing
-  callee, so owned-stage `check` refuses. Same trust boundary as slot.
-  Refuse `inline: 'always'` on marked extractors (or preserve the mark
-  through the copy). No extractor is hinted `always` today (Codex P2 on
-  #4362).
+
+Actionable checker defects (effectful magnitude; `inline: 'always'` on
+marked extractors) live in
+[addressless-pack-edges.md](../../../fjs/ir/todo/addressless-pack-edges.md)
+so they stay in the `todo/` inventory after the A1–A5 tracker is gone.
 
 ## Related
 
@@ -477,9 +472,11 @@ Closed-`named` generalization is tracked separately:
 - [`fjs/ir/README.md`](../../../fjs/ir/README.md) — address-free pack prose
 - [comparison-refinement.md](./comparison-refinement.md) — follow-on;
   brands opaque to the interval lattice
-- [no-rust.md](./no-rust.md) — seal / addressless was remaining order **1**
+- [no-rust.md](./no-rust.md) — seal / addressless Done (was remaining **1**)
 - [type-system.md](./type-system.md) — `named` brands
 - [closed-named.md](../../../fjs/ir/todo/closed-named.md) — post-A1
   closed `named` generalization
+- [addressless-pack-edges.md](../../../fjs/ir/todo/addressless-pack-edges.md)
+  — parked pack / mark defects after A5
 - [nan-box-patterns.md](./nan-box-patterns.md) / [`short.f.js`](../../../fjs/ir/runtime/string/short.f.js) — pack layouts
 - [long-strings.md](./long-strings.md) — H3 done; this does not reopen it

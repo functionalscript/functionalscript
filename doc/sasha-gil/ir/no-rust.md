@@ -34,8 +34,8 @@ Hard). Task: [`fjs/ir/todo/no-rust.md`](../../../fjs/ir/todo/no-rust.md).
   the benchmark programs on the counting host, records which functions of
   NaNVM each one calls, and refuses both a new call and a budget entry
   that is no longer called, so the budget only shrinks.
-- **Recommended remaining order:** seal / `addressless` (**landed**
-  A1–A5), then checker refinement, then host objects + bigint budget
+- **Recommended remaining order:** checker refinement (after seal /
+  `addressless` A1–A5, landed), then host objects + bigint budget
   close + number rows (in parallel), then NaNVM retired (step 7). The
   Collatz milestone stays postponed by the owner's word (2026-12-04).
 
@@ -130,7 +130,7 @@ check waits for the emitter to import only what is reached (a candidate in
 Each step is a stack of PRs that keeps every proof green and shrinks the
 budget where it can. Steps 1–4 and most of 6 are done; what remains is
 ordered for signal over noise and matches the locked preferences (Heap
-measure done → seal / `addressless` (landed) → checker refinement → host
+measure done → seal / `addressless` (done) → checker refinement → host
 objects / bigint budget / number rows → step 7). Do not over-invest in
 cleaning mixed string / `withHeap` / `linkCrossing` surfaces before that.
 
@@ -161,18 +161,22 @@ cleaning mixed string / `withHeap` / `linkCrossing` surfaces before that.
    Conversions merged in #4355; emptying the budget and `linkBigInt`
    cleanup remain. Original step 5 (number rows) is still open and sits in
    the remaining table below.
+6. **Seal / `addressless`** ([addressless.md](./addressless.md)) A1–A5.
+   Closed the 16-bit code-unit trust hole (`CodeUnit` brand + String
+   short-box and short-BigInt pack seals). Checker / IR spelling; not a
+   Rust-call removal. Parked pack/mark edges:
+   [addressless-pack-edges.md](../../../fjs/ir/todo/addressless-pack-edges.md).
 
 ### Remaining (preference order)
 
 | Order | Work | Why this slot | Budget / NaNVM effect |
 | --- | --- | --- | --- |
-| **1** | **Seal / `addressless`** ([addressless.md](./addressless.md)) — **landed** A1–A5 | Closed the 16-bit code-unit trust hole (`CodeUnit` brand + String short-box and short-BigInt pack seals) | Checker / IR spelling; not a Rust-call removal |
-| **2** | **Checker refinement** ([comparison-refinement.md](./comparison-refinement.md)) | After seal / addressless (landed); formal H2b follow-on; must not treat range ≤ 16 as address-free; brands opaque to the interval lattice | Docs + checker; not NaNVM |
-| **3a** | **Host objects at entry** ([heap-containers.md](../../../fjs/ir/todo/heap-containers.md) follow-up) | Empties `readFields` | Drops `find` / `item` for host objects |
-| **3b** | **BigInt budget close** ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md)) | Empty `bigSum`: short-bigint host recognition **or** never cross short results; finish non-decimal / oversize fallbacks only as needed; admit host bigints so L0 `BigInt.length` goes too; IR-owned zero-divisor throw (today Native `slow` / `fallback`) | Drops `make_bigint` / `BigInt.length` / residual `Native.bigint*` |
-| **3c** | **Number rows** ([number-rows-in-ir.md](../../../fjs/ir/todo/number-rows-in-ir.md), original step 5) | Independent; Collatz / `numberToString`; absent from current budgets | Drops `fjs:l1-native` number rows |
-| **3d** | Optional: `linkBigInt` cleanup + share digit loops with number rows | Do not over-invest; listed as later in bigint-in-ir | Structural, not budget-critical |
-| **4** | **NaNVM retired from programs (step 7)** | Last Hard cluster: Ref, host `call` / `throw`, brackets, Units / Words / container makers for crossing leftovers (`begin_array` / `push` / `begin_object` / `push_property` / `seal`), memory / `data_base` / trap text; delete `linkCrossing` / `nanvm_*` park / string form-2 | Loader ([one-loader.md](../../../fjs/ir/l0/host/todo/one-loader.md)) + heap-held throw; NaNVM may remain test-only |
+| **1** | **Checker refinement** ([comparison-refinement.md](./comparison-refinement.md)) | After seal / addressless (done); formal H2b follow-on; must not treat range ≤ 16 as address-free; brands opaque to the interval lattice | Docs + checker; not NaNVM |
+| **2a** | **Host objects at entry** ([heap-containers.md](../../../fjs/ir/todo/heap-containers.md) follow-up) | Empties `readFields` | Drops `find` / `item` for host objects |
+| **2b** | **BigInt budget close** ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md)) | Empty `bigSum`: short-bigint host recognition **or** never cross short results; finish non-decimal / oversize fallbacks only as needed; admit host bigints so L0 `BigInt.length` goes too; IR-owned zero-divisor throw (today Native `slow` / `fallback`) | Drops `make_bigint` / `BigInt.length` / residual `Native.bigint*` |
+| **2c** | **Number rows** ([number-rows-in-ir.md](../../../fjs/ir/todo/number-rows-in-ir.md), original step 5) | Independent; Collatz / `numberToString`; absent from current budgets | Drops `fjs:l1-native` number rows |
+| **2d** | Optional: `linkBigInt` cleanup + share digit loops with number rows | Do not over-invest; listed as later in bigint-in-ir | Structural, not budget-critical |
+| **3** | **NaNVM retired from programs (step 7)** | Last Hard cluster: Ref, host `call` / `throw`, brackets, Units / Words / container makers for crossing leftovers (`begin_array` / `push` / `begin_object` / `push_property` / `seal`), memory / `data_base` / trap text; delete `linkCrossing` / `nanvm_*` park / string form-2 | Loader ([one-loader.md](../../../fjs/ir/l0/host/todo/one-loader.md)) + heap-held throw; NaNVM may remain test-only |
 | **∞** | **Do not schedule** over-cleaning of mixed string / `withHeap` / `linkCrossing` | Preference explicit | Temporary fork until step 7 deletes the NaNVM string path wholesale |
 
 Parallel hygiene (for example `hint({ inline: 'always' })`) stays parallel;
