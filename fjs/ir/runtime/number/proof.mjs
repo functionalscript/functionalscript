@@ -3,9 +3,11 @@
  * and bit rows need no heap: compile them alone, export each as
  * `(f64, f64) -> f64`, and check written expected values (JavaScript's
  * `%`, `>>`, and `&` on the same inputs). Integer `numberToString` needs
- * Heap / Memory / Native: run it on Any's module that holds arrays, read
- * the result's units, and check written `String(n)` expectations. The
- * effect is the run on the host's WebAssembly engine.
+ * Heap / Memory / Native meeting on the host: run it on Any's module that
+ * holds arrays, read the result's units, and check written `String(n)`
+ * expectations. Compiling IR to WebAssembly and running it on the host's
+ * engine is the effect for now
+ * ([host proofs for effects only](../../../../todo/host-proofs-for-effects-only.md#engine-runs)).
  *
  * Prefer `node --test` for this file
  * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
@@ -143,6 +145,8 @@ const toStringCases = [
     [9_007_199_254_740_991, '9007199254740991'],
     [-(2 ** 53), '-9007199254740992'],
     [2 ** 53, '9007199254740992'],
+    // Past the IR integer path: integral magnitude above 2^53 keeps Native.
+    [2 ** 54, '18014398509481984'],
     [1.5, '1.5'],
     [NaN, 'NaN'],
     [Infinity, 'Infinity'],
