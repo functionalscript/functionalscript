@@ -1,7 +1,8 @@
 /**
  * Proofs of the number rows' module: each row that `linkAny` redirects is
  * one of its functions, under its name in `fjs:l1-native`, and both stages
- * type the bodies. The host proof runs `%` against JavaScript.
+ * type the bodies. Behavioral cases run on the host's WebAssembly engine
+ * ([proof.mjs](./proof.mjs)).
  */
 
 import { assertEq, assertOk } from '../../../asserts/module.f.js'
@@ -14,14 +15,14 @@ import { functions, imports, rows } from './module.f.js'
 /** A module that holds only the number rows, for typing. */
 const alone = {
     imports: [],
-    functions: functions(b => b),
+    functions: functions(),
     exports: rows,
 }
 
 export const proof = {
     // Every row is defined, and is a row of L1's natives.
     rows: () => {
-        const names = functions(b => b).map(([k]) => k)
+        const names = functions().map(([k]) => k)
         assertEq(rows.filter(k => !names.includes(k)).join(), '')
         assertEq(rows.filter(k => native.functions.find(([j]) => j === k) === undefined).join(), '')
         assertEq(imports.length, 0)
@@ -39,7 +40,7 @@ export const proof = {
         // A literal body still type-checks beside the helpers.
         assertOk(checkPlain({
             imports: [],
-            functions: [...functions(b => b), ['id', fn([['x', f64]], f64, () => lit(f64, 1))]],
+            functions: [...functions(), ['id', fn([['x', f64]], f64, () => lit(f64, 1))]],
             exports: ['id'],
         }))
     },

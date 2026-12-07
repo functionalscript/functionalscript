@@ -36,8 +36,18 @@ const MANT = /** @type {const} */ (0x000F_FFFF_FFFF_FFFFn)
 /** Implicit leading 1 of a normal significand. */
 const IMPL = /** @type {const} */ (0x0010_0000_0000_0000n)
 
-/** 53-bit significand mask: `and` keeps `sub` inside one word. */
+/**
+ * 53-bit significand: implicit 1 plus 52 trailing bits. A divisor's
+ * significand and a remainder after subtract stay in this width.
+ */
 const SIG = /** @type {const} */ (0x001F_FFFF_FFFF_FFFFn)
+
+/**
+ * 54-bit loop intermediate: after a left shift of a 53-bit significand,
+ * bit 53 may be set until the next subtract. Masking with {@link SIG}
+ * there drops it (for example `4 % 3` would answer 0).
+ */
+const SIG54 = /** @type {const} */ (0x003F_FFFF_FFFF_FFFFn)
 
 /**
  * Exponents through musl's normalize and mod loops: a stored bias 0…2046,
@@ -112,9 +122,10 @@ export const functions = (_block) => [
                     pair(en, mn))), st =>
                 call('self', 'rem_scale', [sx, field(st, 'e'), field(st, 'm')]))))],
 
-    // One musl subtract: keep `m` where `m < uy`, else `m - uy` (0 where equal).
+    // One musl subtract: keep bit 53 of `m` (the post-shift intermediate);
+    // `uy` and the difference stay in 53 bits.
     ['rem_sub', fn([['m', u(64)], ['uy', u(64)]], u(64), (m, uy) =>
-        let_('mm', and(m, n(SIG)), mm => let_('yy', and(uy, n(SIG)), yy =>
+        let_('mm', and(m, n(SIG54)), mm => let_('yy', and(uy, n(SIG)), yy =>
             if_(lt(mm, yy), mm,
                 let_('d', sub(mm, yy), d => if_(lt(d, n(0n)), misuse('not a value'), and(d, n(SIG))))))))],
 
@@ -134,7 +145,8 @@ export const functions = (_block) => [
                                                     if_(le(e, ey), pair(e, m),
                                                         let_('ms', call('self', 'rem_sub', [m, uy]), ms =>
                                                             if_(eq(ms, n(0n)), pair(e, n(0n)),
-                                                                next('mod', [['e', dec(e)], ['m', shl(and(ms, n(0x001F_FFFF_FFFF_FFFFn)), n(1n))]]))))),
+                                                                // rem_sub answers < uy ≤ 2^53; the shift may set bit 53.
+                                                                next('mod', [['e', dec(e)], ['m', shl(and(ms, n(SIG)), n(1n))]]))))),
                                                     st =>
                                                         let_('e2', field(st, 'e'), e2 => let_('m2', field(st, 'm'), m2 =>
                                                             let_('m3', if_(eq(m2, n(0n)), n(0n), call('self', 'rem_sub', [m2, uy])), m3 =>
