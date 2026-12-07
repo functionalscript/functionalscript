@@ -12,15 +12,12 @@ import { check, checkPlain } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
 import { f64, fn, lit } from '../../module.f.js'
 import { native } from '../../native/module.f.js'
-import { functions, imports, rows } from './module.f.js'
-
-/** Rows that need no Heap: typed on this module alone. */
-const aloneRows = ['numberRemainder', 'numberShiftRight', 'numberAnd']
+import { aloneRows, functions, heapNames, imports, rows } from './module.f.js'
 
 /** A module that holds the heap-free number rows, for typing. */
 const alone = {
     imports: [],
-    functions: functions().filter(([k]) => !['numberToString', 'num_dec_digits', 'num_dec_put', 'num_dec_string', 'num_int_string'].includes(k)),
+    functions: functions().filter(([k]) => !heapNames.includes(k)),
     exports: aloneRows,
 }
 
