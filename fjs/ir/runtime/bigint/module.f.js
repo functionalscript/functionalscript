@@ -581,11 +581,9 @@ export const functions = block => [
     row2('bigintRemainder', 'bigint_remainder_ir', (a, b, _, slow) => parts('r', a, b, (sa, ma, _sb, mb) =>
         if_(lt(mb, n(1n)), slow, shortOf('rq', sa, rem(ma, mb))))),
     // Of two short bigints, as two's complement of 64 bits; a result of `-2^51`, past the short range, is long.
-    // Positive `r` is narrowed with `le(r, SHORT_MOST)` so the short-BigInt pack sees a magnitude
-    // that fits `SHORT_MOST` (checker ties sign normalization to that width).
     row2('bigintAnd', 'bigint_and_ir', (a, b, long) => parts('n', a, b, (sa, ma, sb, mb) =>
         let_('nx', twos(sa, ma), x => let_('ny', twos(sb, mb), y => let_('nr', and(x, y), r =>
-            if_(eq(shr(r, n(63n)), n(0n)), if_(le(r, n(SHORT_MOST)), shortOf('np', n(0n), r), long),
+            if_(eq(shr(r, n(63n)), n(0n)), shortOf('np', n(0n), r),
                 let_('nm', add(and(xor(r, n(ONES)), n(0x7FFF_FFFF_FFFF_FFFFn)), n(1n)), m =>
                     if_(le(m, n(SHORT_MOST)), shortOf('nn', n(1n), m), long)))))))),
     // `a >> b`: of a short amount, a shift right of `b`, or left of `-b`, short where both are short and the result

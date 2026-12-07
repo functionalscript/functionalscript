@@ -118,6 +118,9 @@ import { asInt, bool, brandOfName, brandWidth, collect, compareIn, definedBy, eq
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
 import { memory, ref } from '../l0/module.f.js'
+import { SHORT_BIGINT, SHORT_MOST } from '../runtime/box/module.f.js'
+import { fields as stringFields } from '../runtime/string/ir.f.js'
+import { patterns as stringPatterns } from '../runtime/string/short.f.js'
 
 /** Locals of a function: names to types, without parameter modes. @type {(params: readonly Param[]) => OrderedMap<Type>} */
 const localsOf = params => fromEntries(params.map(([name, type]) => /** @type {const} */ ([name, type])))
@@ -642,30 +645,26 @@ const value = (checkTerm, env, t) => {
 const values = (checkTerm, env, ts) => okList(ts.map(t => value(checkTerm, env, t)))
 
 /**
- * Short-string pack layouts: tag with field bits clear, field shifts, and
- * the closed brand each field leaf must carry
- * ([addressless.md](../../../doc/sasha-gil/ir/addressless.md) A2;
- * [`runtime/string/ir.f.js`](../runtime/string/ir.f.js) `fields`).
+ * Closed brand each short-string tag's field leaves must carry
+ * ([addressless.md](../../../doc/sasha-gil/ir/addressless.md) A2).
+ * Tags and shifts come from the runtime (`stringPatterns` / `stringFields`).
+ *
+ * @type {(tag: string) => BrandName | null}
+ */
+const stringLeafBrand = tag => tag === 'empty' ? null
+    : tag === 's8x6' ? 'Id6'
+    : tag === 's1x16' || tag === 's2x16' || tag === 's3x16' ? 'CodeUnit'
+    : 'Unit7'
+
+/**
+ * Short-string pack layouts: runtime tag value, field shifts, and leaf brand.
  *
  * @type {readonly (readonly [tag: bigint, shifts: readonly bigint[], leaf: BrandName | null])[]}
  */
-const stringPacks = [
-    [0x7FF0_0000_0000_0008n, [], null],
-    [0x7FF0_0000_0000_0018n, [8n], 'CodeUnit'],
-    [0x7FF0_0000_0000_0028n, [8n, 24n], 'CodeUnit'],
-    [0x7FF0_0000_0000_0004n, [4n, 20n, 36n], 'CodeUnit'],
-    [0x7FF0_0000_0000_0048n, [8n, 15n, 22n, 29n], 'Unit7'],
-    [0x7FF0_0000_0000_0058n, [8n, 15n, 22n, 29n, 36n], 'Unit7'],
-    [0x7FF0_0000_0000_0068n, [8n, 15n, 22n, 29n, 36n, 43n], 'Unit7'],
-    [0xFFF0_0000_0000_0004n, [3n, 10n, 17n, 24n, 31n, 38n, 45n], 'Unit7'],
-    [0x7FF0_0000_0000_000Cn, [4n, 10n, 16n, 22n, 28n, 34n, 40n, 46n], 'Id6'],
-]
-
-/** Short-bigint tag with magnitude and sign bits clear (`box/module.f.js`). */
-const shortBigintTag = /** @type {const} */ (0x7FF0_0000_0000_0001n)
-
-/** Short-bigint magnitude width (`SHORT_MOST` is 51 bits). */
-const shortBigintMagnitudeWidth = /** @type {const} */ (51n)
+const stringPacks = stringFields.map(([tag, shifts]) => {
+    const pattern = assertNotNullish(stringPatterns.find(([name]) => name === tag))
+    return /** @type {const} */ ([pattern[2], shifts, stringLeafBrand(tag)])
+})
 
 /**
  * Short-bigint magnitude fields: bit shift in the box, chunk start in the
@@ -807,7 +806,7 @@ const stringPack = x => {
  */
 const shortBigintPack = x => {
     const alone = litBits(x)
-    if (alone === shortBigintTag) { return true }
+    if (alone === SHORT_BIGINT) { return true }
     const parts = orParts(x)
     const tags = parts.flatMap(p => {
         const v = litBits(p)
@@ -818,7 +817,7 @@ const shortBigintPack = x => {
         return f === null ? [] : [f]
     })
     const fieldCount = shortBigintMagnitude.length + 1
-    if (tags.length !== 1 || tags[0] !== shortBigintTag || fields.length !== fieldCount) {
+    if (tags.length !== 1 || tags[0] !== SHORT_BIGINT || fields.length !== fieldCount) {
         return false
     }
     if (tags.length + fields.length !== parts.length) { return false }
@@ -827,7 +826,9 @@ const shortBigintPack = x => {
     const m = normalizedSignMagnitude(sign.leaf)
     // `m` itself must fit `SHORT_MOST`: a wider value can make every
     // 51-bit chunk zero while `eq(m, 0)` is false, sealing negative zero.
-    if (m === null || !fitsWidth(m, shortBigintMagnitudeWidth)) { return false }
+    if (m === null) { return false }
+    const range = asInt(m[0])
+    if (range === null || range[1] < 0n || range[2] > SHORT_MOST) { return false }
     return shortBigintMagnitude.every(([place, from, width]) => {
         const field = fields.find(f => f.place === place)
         return field !== undefined

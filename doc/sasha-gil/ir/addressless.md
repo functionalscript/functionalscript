@@ -312,8 +312,7 @@ for `T = bigint` (layout owned by
    50) that evaluates false and emit negative zero. `shortOf` masks its
    magnitude with `SHORT_MOST` before binding `mm`, so the pack local's
    type fits that width even when a caller passes a wider term after a
-   runtime range check (`bigintAnd`'s positive path also `le`s before
-   `shortOf`).
+   runtime range check.
 
 **Leaf rule for short-BigInt (deliberately unlike String):** magnitude
 leaves stay **unbranded** (no Mag brand in A2), but they are **not**
