@@ -58,7 +58,8 @@ layout. Design note:
      `Unit7` / `Id6`).
    - **BigInt** short pack: `SHORT_BIGINT` tag + `shortOf` /
      `short_bigint(s, m)` with **normalized sign** (`sign = 0` when
-     `m = 0`); raw magnitude chunks allowed; unrestricted sign leaf
+     `m = 0`); magnitude leaves are slices of that `m` (unbranded;
+     not arbitrary width-fitting ints); unrestricted sign leaf
      refused (negative zero vs bit-equality).
    Free recursive `or`/`shl` is **not** address-free. Any other counted
    `T` needs a layout/disjointness proof (out of this stack).
@@ -78,12 +79,13 @@ step 7.
       open `as(Brand, e)` and unmarked `code_unit_of`; checker-local
       brands (no `named` / type-system.md carve-out); proofs
 - [x] **A2** Checker: String pack (branded leaves) + short-BigInt pack
-      (tag + normalized sign; raw magnitude chunks ok); refuse free
-      reconstitution, cross-type packs, and negative-zero packs; flip
-      `addressless` proofs; normalized `shortOf` accepts. **Order:** A2
-      before A3 with digit helper (`digit_unit`) + temporary `pack_s1` /
-      `pack_s2` marked pack helpers in `heap.f.js` (not a range-trusted
-      adapter); A3 still marks real extractors and retires the pack helpers
+      (tag + normalized sign; magnitude leaves = slices of that `mm`);
+      refuse free reconstitution, cross-type packs, and negative-zero
+      packs; flip `addressless` proofs; normalized `shortOf` accepts.
+      **Order:** A2 before A3 with digit helper (`digit_unit`) + temporary
+      `pack_s1` / `pack_s2` marked pack helpers in `heap.f.js` (not a
+      range-trusted adapter); A3 still marks real extractors and retires
+      the pack helpers
 - [ ] **A3** Mark **IR** extractors (`unit`, `short_unit`, `unit_*`);
       `code_unit_of` on every arm (short mask, `load16`, L0
       `String.unit`, `fromId6`); exports answer `CodeUnit`; retire A2's
@@ -113,8 +115,8 @@ are already in the note.
   magnitude chunks (`chunk(m, …)` or literal congruence) so a forged
   condition cannot emit negative zero (Codex on #4363).
 - Optional Mag/Sign brands for short-BigInt magnitude chunks (not needed
-  for address-freedom once the `SHORT_BIGINT` tag + normalized sign are
-  required).
+  for address-freedom once the `SHORT_BIGINT` tag + normalized sign tied
+  to `chunk(mm, …)` leaves are required).
 - Whether closed `named` lands in A1 or checker-local brands ship first:
   **A1 shipped checker-local `['brand', name]`** (no type-system.md
   carve-out); generalize to closed `named` later.

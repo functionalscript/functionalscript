@@ -707,8 +707,8 @@ const shlField = x => {
 const isBrand = ([type], name) => type[0] === 'brand' && type[1] === name
 
 /**
- * Whether a typed leaf fits an unsigned field of `width` bits (short-BigInt
- * magnitude chunks; any integer term of that width).
+ * Whether a typed leaf fits an unsigned field of `width` bits (used with
+ * `magnitudeChunk` for short-BigInt pack leaves).
  *
  * @type {(x: Typed, width: bigint) => boolean}
  */
