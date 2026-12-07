@@ -65,6 +65,12 @@ const text = [
     'export const power = (a, k) => k === 0 ? 1n : a * power(a, k - 1)',
     '/** @type {(a: any, b: any) => any} */',
     'export const rem = (a, b) => a % b',
+    // Long IR ÷0 / %0 inside one export: the product must not cross first
+    // (an exported long becomes NaNVM via make_bigint, which is Native's path).
+    '/** @type {(a: any) => any} */',
+    'export const longDiv0 = a => (a * a) / 0n',
+    '/** @type {(a: any) => any} */',
+    'export const longRem0 = a => (a * a) % 0n',
     '/** @type {(a: any, b: any) => any} */',
     'export const shr = (a, b) => a >> b',
     '/** @type {(a: any, b: any) => any} */',
@@ -345,26 +351,27 @@ export const proof = /** @type {const} */ ({
         }
         expectDiv0('div', 1n, 0n)
         expectDiv0('rem', -7n, 0n)
-        // long IR dividend by short zero: product past the short range, then ÷0
-        const mul = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports.mul)
-        const [f1, f2] = [h.own(most), h.own(most)]
-        const longIr = mul(f1, f2)
-        h.imports.drop(f1)
-        h.imports.drop(f2)
-        nativeCalls.clear()
-        const div = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports.div)
-        const z = h.own(0n)
-        let threw = false
-        try { div(longIr, z) } catch { threw = true }
-        h.imports.drop(longIr)
-        h.imports.drop(z)
-        assert(threw)
-        assert(h.has_thrown() !== 0)
-        const t = h.thrown()
-        assertEq(h.read(t), error.divisionByZero)
-        h.imports.drop(t)
-        h.recover()
-        assert(!nativeCalls.has('bigintDivide') && !nativeCalls.has('bigintRemainder'))
+        // Long IR dividend ÷0 / %0: keep the product inside one export so it
+        // stays an IR bigint (exporting it would cross via make_bigint).
+        /** @type {(name: string) => void} */
+        const expectLongDiv0 = name => {
+            nativeCalls.clear()
+            const f = /** @type {(a: bigint) => bigint} */ (exports[name])
+            const x = h.own(most)
+            let threw = false
+            try { f(x) } catch { threw = true }
+            h.imports.drop(x)
+            assert(threw)
+            assert(h.has_thrown() !== 0)
+            const t = h.thrown()
+            assertEq(h.read(t), error.divisionByZero)
+            h.imports.drop(t)
+            h.recover()
+            h.keep()
+            assert(!nativeCalls.has('bigintDivide') && !nativeCalls.has('bigintRemainder'))
+        }
+        expectLongDiv0('longDiv0')
+        expectLongDiv0('longRem0')
         assertEq(JSON.stringify(h.live()), '[]')
     },
 })
