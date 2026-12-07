@@ -5,7 +5,7 @@
  * @import { Module, Param, Term, Type } from '../types.ts'
  */
 
-import { assertEq, assertError, assertOk } from '../../asserts/module.f.js'
+import { assertEq, assertError } from '../../asserts/module.f.js'
 import { any, string } from '../l0/module.f.js'
 import {
     add, and, code_unit_of, eq, extractsCodeUnits, fn, get, if_, int, lt, make, n, only, or, seal, sealed, shl, shr, u, unit, unseal, xor,
