@@ -32,7 +32,7 @@ export const i = n => int(-(1n << BigInt(n - 1)), (1n << BigInt(n - 1)) - 1n)
  */
 export const brandWidth = b => {
     const name = typeof b === 'string' ? b : b[1]
-    return name === 'CodeUnit' ? u(16) : name === 'Unit7' ? u(7) : u(6)
+    return assertNotNullish(name === 'CodeUnit' ? u(16) : name === 'Unit7' ? u(7) : name === 'Id6' ? u(6) : null)
 }
 
 /**
@@ -51,7 +51,7 @@ export const asInt = t => t[0] === 'brand' ? brandWidth(t) : t[0] === 'int' ? t 
  */
 export const brandOfName = b => {
     const name = typeof b === 'string' ? b : b[1]
-    return name === 'CodeUnit' ? 'code_unit_of' : name === 'Unit7' ? 'unit7_of' : 'id6_of'
+    return assertNotNullish(name === 'CodeUnit' ? 'code_unit_of' : name === 'Unit7' ? 'unit7_of' : name === 'Id6' ? 'id6_of' : null)
 }
 
 /** UTF-16 code unit brand: closed over `u(16)`. @type {Brand} */

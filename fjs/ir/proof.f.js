@@ -61,6 +61,11 @@ export const proof = {
         assertEq(extractsCodeUnits(f).extractsCodeUnits, true)
         assert(equal(extractsCodeUnits(f).body, f.body))
     },
+    // An unknown brand name is not Id6: brandWidth / brandOfName refuse it.
+    throw: {
+        brandWidth: () => brandWidth(/** @type {import('./types.ts').BrandName} */ (/** @type {unknown} */ ('Bogus'))),
+        brandOfName: () => brandOfName(/** @type {import('./types.ts').BrandName} */ (/** @type {unknown} */ ('Bogus'))),
+    },
     equal: () => {
         assert(equal([1, [2n, 'a']], [1, [2n, 'a']]))
         assert(!equal([1, 2], [1]))

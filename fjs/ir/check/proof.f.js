@@ -1321,6 +1321,9 @@ export const proof = {
         // a brand intro takes one operand
         assertEq(assertError(check(plain(['op', 'code_unit_of', [n(0x41n), n(0x41n)]]))),
             'f: code_unit_of takes one operand, not 2')
+        // an unknown brand name is refused, not treated as Id6
+        assertEq(assertError(check(one([['x', /** @type {Type} */ (/** @type {unknown} */ (['brand', 'Bogus']))]], u(6), get('x')))),
+            'f: Bogus is not a closed brand')
         // result annotation alone does not brand a plain int
         assertEq(assertError(check(plain(n(0x41n)))), 'f: the body is int(65, 65), not CodeUnit')
         assertEq(assertError(check(plain(and(n(0xffn), n(0xffn))))), 'f: the body is u(8), not CodeUnit')

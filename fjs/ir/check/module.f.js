@@ -209,7 +209,7 @@ const uncode = (env, checkType, [, params, result]) => {
  */
 const unsupported = (env, t) =>
     t[0] === 'int' ? (t[1] > t[2] ? `${show(t)} is empty` : fits(64)(t) ? null : `${show(t)} needs more than one word`)
-    : t[0] === 'brand' ? null
+    : t[0] === 'brand' ? (t[1] === 'CodeUnit' || t[1] === 'Unit7' || t[1] === 'Id6' ? null : `${show(t)} is not a closed brand`)
     : t[0] === 'sealed' ? unsealed(env, t)
     : t[0] === 'code' ? uncode(env, unsupported, t)
     : isFloat(t) || equal(t, bool) || isNever(t) ? null
