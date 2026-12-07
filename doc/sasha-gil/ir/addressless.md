@@ -305,7 +305,10 @@ for `T = bigint` (layout owned by
    [`runtime/bigint/module.f.js`](../../../fjs/ir/runtime/bigint/module.f.js)).
    A2 either recognizes `shortOf`'s exact `if_(eq(mm, 0n), n(0n), s)`
    shape or migrates call sites to `short_bigint(s, m)` whose expansion
-   always normalizes.
+   always normalizes. The checker ties that `mm` to the four magnitude
+   leaves (`chunk(mm, …)` structurally, or literal congruence), so a
+   pack whose chunks are zero cannot keep a forged `eq` that evaluates
+   false and emit negative zero.
 
 **Leaf rule for short-BigInt (deliberately unlike String):** magnitude
 chunks may be **any** integer terms of those widths — including

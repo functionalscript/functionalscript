@@ -664,14 +664,21 @@ const stringPacks = [
 /** Short-bigint tag with magnitude and sign bits clear (`box/module.f.js`). */
 const shortBigintTag = /** @type {const} */ (0x7FF0_0000_0000_0001n)
 
-/** Short-bigint pack magnitude/sign field shifts and widths. */
-const shortBigintFields = /** @type {const} */ ([
-    [1n, 16n],
-    [17n, 16n],
-    [33n, 16n],
-    [49n, 3n],
-    [63n, 1n],
+/**
+ * Short-bigint magnitude fields: bit shift in the box, chunk start in the
+ * magnitude, and width. Sign is a separate leaf at shift 63.
+ *
+ * @type {readonly (readonly [shift: bigint, from: bigint, width: bigint])[]}
+ */
+const shortBigintMagnitude = /** @type {const} */ ([
+    [1n, 0n, 16n],
+    [17n, 16n, 16n],
+    [33n, 32n, 16n],
+    [49n, 48n, 3n],
 ])
+
+/** Short-bigint sign field shift. */
+const shortBigintSignShift = /** @type {const} */ (63n)
 
 /** A bigint literal in a typed term, or `null`. @type {(x: Typed) => bigint | null} */
 const litBits = ([, t]) => t[0] === 'lit' && typeof t[2] === 'bigint' ? t[2] : null
@@ -711,19 +718,45 @@ const fitsWidth = (x, width) => {
 }
 
 /**
- * Whether typed bits are the zero-normalizing sign leaf of a short-BigInt
- * pack: `if_(eq(m, 0), 0, s)` as a bool `match`.
+ * The magnitude operand of a zero-normalizing sign leaf
+ * `if_(eq(m, 0), 0, s)` as a bool `match`, or `null` where the shape
+ * does not match. One side of `eq` must be the literal 0; the other is
+ * `m` (when both are 0, either side is fine).
  *
- * @type {(x: Typed) => boolean}
+ * @type {(x: Typed) => Typed | null}
  */
-const normalizedSign = ([, t]) => {
-    if (t[0] !== 'match' || t[2].length !== 2) { return false }
+const normalizedSignMagnitude = ([, t]) => {
+    if (t[0] !== 'match' || t[2].length !== 2) { return null }
     const [, cond, arms] = t
     const [, ct] = cond
-    if (ct[0] !== 'op' || ct[1] !== 'eq' || ct[2].length !== 2) { return false }
-    if (litBits(ct[2][0]) !== 0n && litBits(ct[2][1]) !== 0n) { return false }
+    if (ct[0] !== 'op' || ct[1] !== 'eq' || ct[2].length !== 2) { return null }
+    const [a, b] = ct[2]
+    const a0 = litBits(a) === 0n
+    const b0 = litBits(b) === 0n
+    if (!a0 && !b0) { return null }
     const zeroArm = arms.find(([vs]) => vs.length === 1 && vs[0] === 'true')
-    return zeroArm !== undefined && litBits(zeroArm[2]) === 0n
+    return zeroArm !== undefined && litBits(zeroArm[2]) === 0n ? (a0 ? b : a) : null
+}
+
+/**
+ * Whether a magnitude leaf is `chunk(m, from, width)` —
+ * `and(shr(m, from), (1<<width)-1)` — or the literal value of that chunk
+ * when `m` is a literal. Ties the sign's `eq(m, 0)` to the packed chunks
+ * so a forged condition cannot emit negative zero.
+ *
+ * @type {(leaf: Typed, m: Typed, from: bigint, width: bigint) => boolean}
+ */
+const magnitudeChunk = (leaf, m, from, width) => {
+    const mask = (1n << width) - 1n
+    const mv = litBits(m)
+    const lv = litBits(leaf)
+    if (mv !== null && lv !== null) { return lv === ((mv >> from) & mask) }
+    const [, t] = leaf
+    if (t[0] !== 'op' || t[1] !== 'and' || t[2].length !== 2) { return false }
+    const [shr, maskLeaf] = t[2]
+    const [, st] = shr
+    if (st[0] !== 'op' || st[1] !== 'shr' || st[2].length !== 2) { return false }
+    return equal(st[2][0][1], m[1]) && litBits(st[2][1]) === from && litBits(maskLeaf) === mask
 }
 
 /**
@@ -778,14 +811,20 @@ const shortBigintPack = x => {
         const f = shlField(p)
         return f === null ? [] : [f]
     })
-    if (tags.length !== 1 || tags[0] !== shortBigintTag || fields.length !== shortBigintFields.length) {
+    const fieldCount = shortBigintMagnitude.length + 1
+    if (tags.length !== 1 || tags[0] !== shortBigintTag || fields.length !== fieldCount) {
         return false
     }
     if (tags.length + fields.length !== parts.length) { return false }
-    return shortBigintFields.every(([shift, width]) => {
+    const sign = fields.find(f => f.shift === shortBigintSignShift)
+    if (sign === undefined) { return false }
+    const m = normalizedSignMagnitude(sign.leaf)
+    if (m === null) { return false }
+    return shortBigintMagnitude.every(([shift, from, width]) => {
         const field = fields.find(f => f.shift === shift)
-        if (field === undefined) { return false }
-        return shift === 63n ? normalizedSign(field.leaf) : fitsWidth(field.leaf, width)
+        return field !== undefined
+            && fitsWidth(field.leaf, width)
+            && magnitudeChunk(field.leaf, m, from, width)
     })
 }
 

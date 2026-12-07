@@ -1434,6 +1434,14 @@ export const proof = {
             shl(n(0n), n(33n))),
             shl(n(0n), n(49n))),
             shl(if_(eq(n(1n), n(0n)), n(0n), n(1n)), n(63n))))), true)
+        // Zero magnitude with a normalizing `eq(0, 0)` (true arm forces sign 0).
+        assertEq(takesBig(seal(big, or(or(or(or(or(
+            shortTag,
+            shl(n(0n), n(1n))),
+            shl(n(0n), n(17n))),
+            shl(n(0n), n(33n))),
+            shl(n(0n), n(49n))),
+            shl(if_(eq(n(0n), n(0n)), n(0n), n(1n)), n(63n))))), true)
         // Negative zero: m = 0 with sign = 1, no normalization.
         assertEq(assertError(checkPlain(packing([], big, () => seal(big, or(or(or(or(or(
             shortTag,
@@ -1442,6 +1450,39 @@ export const proof = {
             shl(n(0n), n(33n))),
             shl(n(0n), n(49n))),
             shl(n(1n), n(63n))))))).includes('address-free pack'), true)
+        // Negative zero via a forged condition: chunks are 0 but `eq` is not of that magnitude.
+        assertEq(assertError(checkPlain(packing([], big, () => seal(big, or(or(or(or(or(
+            shortTag,
+            shl(n(0n), n(1n))),
+            shl(n(0n), n(17n))),
+            shl(n(0n), n(33n))),
+            shl(n(0n), n(49n))),
+            shl(if_(eq(n(1n), n(0n)), n(0n), n(1n)), n(63n))))))).includes('address-free pack'), true)
+        // Structural `chunk(m, …)` leaves tied to the sign's `eq(m, 0)` (shortOf shape).
+        /** @type {(x: Term, from: bigint, width: bigint) => Term} */
+        const chunk = (x, from, width) => and(shr(x, n(from)), n((1n << width) - 1n))
+        const shortMost = int(0n, 0x7_FFFF_FFFF_FFFFn)
+        /** @type {(m: Term, s: Term) => Term} */
+        const shortOfPack = (m, s) => or(or(or(or(or(
+            shortTag,
+            shl(chunk(m, 0n, 16n), n(1n))),
+            shl(chunk(m, 16n, 16n), n(17n))),
+            shl(chunk(m, 32n, 16n), n(33n))),
+            shl(chunk(m, 48n, 3n), n(49n))),
+            shl(if_(eq(m, n(0n)), n(0n), s), n(63n)))
+        assertEq(checkPlain(packing([['m', shortMost], ['s', int(0n, 1n)]], big, (m, s) => seal(big, shortOfPack(m, s))))[0], 'ok')
+        // Sign's `m` must be the same term the chunks slice; a different local refuses.
+        assertEq(assertError(checkPlain(packing(
+            [['m', shortMost], ['n', shortMost], ['s', int(0n, 1n)]],
+            big,
+            (m, n_, s) => seal(big, or(or(or(or(or(
+                shortTag,
+                shl(chunk(m, 0n, 16n), n(1n))),
+                shl(chunk(m, 16n, 16n), n(17n))),
+                shl(chunk(m, 32n, 16n), n(33n))),
+                shl(chunk(m, 48n, 3n), n(49n))),
+                shl(if_(eq(n_, n(0n)), n(0n), s), n(63n)))),
+        ))).includes('address-free pack'), true)
         // Cross-type: String pack as bigint, short-BigInt pack as string.
         assertEq(assertError(checkPlain(packing([], big, () => seal(big, empty)))).includes('address-free pack'), true)
         assertEq(assertError(checkPlain(packing([], string, () => seal(string, shortTag)))).includes('address-free pack'), true)
@@ -1484,6 +1525,51 @@ export const proof = {
             shl(n(0n), n(33n))),
             shl(n(0n), n(50n))),
             shl(if_(eq(n(1n), n(0n)), n(0n), n(1n)), n(63n))))), true)
+        // Five fields but no sign shift (63): magnitude shifts only.
+        assertEq(refusesPack(big, () => seal(big, or(or(or(or(or(
+            shortTag,
+            shl(n(1n), n(1n))),
+            shl(n(0n), n(17n))),
+            shl(n(0n), n(33n))),
+            shl(n(0n), n(49n))),
+            shl(n(0n), n(50n))))), true)
+        // Non-chunk magnitude leaves with a normalizing sign refuse.
+        assertEq(assertError(checkPlain(packing(
+            [['m', shortMost], ['c', u(16)], ['s', int(0n, 1n)]],
+            big,
+            (m, c, s) => seal(big, or(or(or(or(or(
+                shortTag,
+                shl(c, n(1n))),
+                shl(c, n(17n))),
+                shl(c, n(33n))),
+                shl(and(c, n(7n)), n(49n))),
+                shl(if_(eq(m, n(0n)), n(0n), s), n(63n)))),
+        ))).includes('address-free pack'), true)
+        assertEq(refusesPack(big, () => seal(big, or(or(or(or(or(
+            shortTag,
+            shl(and(n(1n), n(0xFFFFn)), n(1n))),
+            shl(n(0n), n(17n))),
+            shl(n(0n), n(33n))),
+            shl(n(0n), n(49n))),
+            shl(if_(eq(n(1n), n(0n)), n(0n), n(1n)), n(63n))))), true)
+        assertEq(refusesPack(big, () => seal(big, or(or(or(or(or(
+            shortTag,
+            shl(and(shr(n(1n), n(0n)), n(0xFFn)), n(1n))),
+            shl(n(0n), n(17n))),
+            shl(n(0n), n(33n))),
+            shl(n(0n), n(49n))),
+            shl(if_(eq(n(1n), n(0n)), n(0n), n(1n)), n(63n))))), true)
+        assertEq(assertError(checkPlain(packing(
+            [['m', shortMost], ['s', int(0n, 1n)]],
+            big,
+            (m, s) => seal(big, or(or(or(or(or(
+                shortTag,
+                shl(and(shr(m, n(1n)), n(0xFFFFn)), n(1n))),
+                shl(chunk(m, 16n, 16n), n(17n))),
+                shl(chunk(m, 32n, 16n), n(33n))),
+                shl(chunk(m, 48n, 3n), n(49n))),
+                shl(if_(eq(m, n(0n)), n(0n), s), n(63n)))),
+        ))).includes('address-free pack'), true)
         // Pack shape ok but bits outside an i32 carrier: sealOf refuses after pack matches.
         const narrow = /** @type {const} */ ({
             name: 'Any',
