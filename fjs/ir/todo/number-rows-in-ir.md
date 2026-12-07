@@ -45,11 +45,10 @@ integers in the IR. Every other case still calls Rust.
   gain is speed we do not need yet. After Ryu emits digits + exponent,
   apply ECMA-262 `Number::toString` formatting (fixed vs scientific by
   the usual exponent bands). B3d coding also spells `NaN` and `±Infinity`
-  in the IR (fixed short strings), and handles `-0` in the IR as the same
-  `'0'` JavaScript prints (`numberToString(-0) === '0'`), so
-  `numberToString` no longer calls Native for them — otherwise the import
-  budget cannot drop. Integer safe values keep the B3c path. Coding waits
-  on explicit approval of this pick.
+  in the IR (fixed short strings) so `numberToString` no longer calls
+  Native for them — otherwise the import budget cannot drop. `-0` already
+  answers as `'0'` on the B3c safe-integer path (no Native). Integer safe
+  values keep the B3c path. Coding waits on explicit approval of this pick.
 - [x] `stringToNumber`, as `Number(s)` reads it. Done as B3e: trim ECMA
   whitespace, empty → 0, `Infinity`, and ≤15-digit decimal integers in
   [`runtime/number`](../runtime/number/module.f.js); fractions, hex/oct/bin,
