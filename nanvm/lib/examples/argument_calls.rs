@@ -1,7 +1,4 @@
-use nanvm_lib::{
-    naive::Naive,
-    vm::{Any, Array, Function, StaticFunction, ToAny, ToArray},
-};
+use nanvm_lib::vm::{Any, Array, Function, StaticFunction, ToAny, ToArray};
 use std::{
     alloc::{GlobalAlloc, Layout, System},
     hint::black_box,
@@ -21,24 +18,24 @@ unsafe impl GlobalAlloc for Alloc {
 }
 #[global_allocator]
 static GLOBAL: Alloc = Alloc;
-type A = Naive;
-static FIRST: StaticFunction<A> = StaticFunction {
+
+static FIRST: StaticFunction = StaticFunction {
     code: |_, args| Ok(Any::argument(args, 0)),
     length: 1,
     text: None,
 };
-static REST: StaticFunction<A> = StaticFunction {
+static REST: StaticFunction = StaticFunction {
     code: |_, args| Ok(Any::rest(args, 2).to_any()),
     length: 2,
     text: None,
 };
-static FORWARD: StaticFunction<A> = StaticFunction {
+static FORWARD: StaticFunction = StaticFunction {
     code: |_, args| Function::from_static(&FIRST).call_slice(args),
     length: 0,
     text: None,
 };
 fn main() {
-    let large: Array<A> = (0..4096).map(|i| f64::from(i).to_any()).to_array();
+    let large: Array = (0..4096).map(|i| f64::from(i).to_any()).to_array();
     for (case, desc) in [
         ("fixed", &FIRST),
         ("forward", &FORWARD),

@@ -27,11 +27,10 @@ mod test;
 
 use crate::{
     common::sized_index::SizedIndex,
-    naive::Naive,
     sign::Sign,
     vm::{
-        Any, Array, BigInt, Function, HostCode, IFunction, IVm, Nullish, Number, Object, Property,
-        String, ToAny, ToArray, ToObject, ToString, Unpacked,
+        Any, Array, BigInt, Function, HostCode, Nullish, Number, Object, Property, String, ToAny,
+        ToArray, ToObject, ToString, Unpacked,
     },
 };
 
@@ -437,7 +436,7 @@ pub fn find(o: &Any, key: &Any) -> i32 {
 /// `&'static str`, where L0 passes a string value.
 pub fn make_function(code: HostCode, frame: Any, length: u32, text: Option<&'static str>) -> Any {
     let frame = as_array("make_function", &frame);
-    Naive::host_function(code, length, frame, text).to_any()
+    Function::host_function(code, length, frame, text).to_any()
 }
 
 /// L0 `call`: `f` called with `args`, a sealed array. `Err` is a thrown
@@ -449,8 +448,8 @@ pub fn call(f: &Any, args: &Any) -> Result<Any, Any> {
 
 /// L0 `frame`: the item `i` of the frame of the function whose code is
 /// running, read through the code's `self_`.
-pub fn frame(self_: &<Naive as IVm>::InternalFunction, i: u32) -> Any {
-    let frame = Naive::frame(self_);
+pub fn frame(self_: &Function, i: u32) -> Any {
+    let frame = self_.frame();
     frame[index("frame", i, frame.len() as u32) as usize].clone()
 }
 
@@ -458,8 +457,7 @@ pub fn frame(self_: &<Naive as IVm>::InternalFunction, i: u32) -> Any {
 /// none.
 pub fn text(f: &Any) -> Any {
     as_function("text", f)
-        .internal()
-        .text()
+        .source_text()
         .map_or_else(Any::undefined, |s| s.to_any())
 }
 

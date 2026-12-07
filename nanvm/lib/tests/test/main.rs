@@ -21,62 +21,64 @@ mod harness;
 
 use nanvm_lib::{
     common::default::default,
-    naive,
     sign::Sign,
     vm::{
-        Any, Array, BigInt, Function, IFunction, IStaticFunction, IVm, Nullish, Number, Object,
-        String, ToAny, ToArray, unstable::strict_eq,
+        Any, Array, BigInt, Function, Nullish, Number, Object, String, ToAny, ToArray,
+        unstable::strict_eq,
     },
 };
 
 /// `try_into` out of `Any`, for each type that supports it.
-fn conversions<A: IVm>() {
-    let n: Any<A> = Nullish::Null.to_any();
+#[test]
+fn conversions() {
+    let n: Any = Nullish::Null.to_any();
     let n: Nullish = n.try_into().unwrap();
     assert_eq!(n, Nullish::Null);
 
-    let t: Any<A> = true.to_any();
+    let t: Any = true.to_any();
     let t: bool = t.try_into().unwrap();
     assert!(t);
 
-    let s: Any<A> = "Hello".into();
-    let s: String<A> = s.try_into().unwrap();
+    let s: Any = "Hello".into();
+    let s: String = s.try_into().unwrap();
     assert_eq!(s, String::from("Hello"));
 
-    let nan: Any<A> = Number::NAN.to_any();
+    let nan: Any = Number::NAN.to_any();
     let nan: Number = nan.try_into().unwrap();
     assert!(nan.is_nan());
 
-    let nz: Any<A> = Number::from(-0.0).to_any();
+    let nz: Any = Number::from(-0.0).to_any();
     let nz: Number = nz.try_into().unwrap();
     let nz: f64 = nz.into();
     assert_eq!(format!("{nz}"), "-0");
     assert_eq!(1.0 / nz, -f64::INFINITY);
 }
 
-fn debug_format<A: IVm>() {
-    let s: Any<A> = "Hello".into();
-    let s: String<A> = s.try_into().unwrap();
+#[test]
+fn debug_format() {
+    let s: Any = "Hello".into();
+    let s: String = s.try_into().unwrap();
     assert_eq!(format!("{s:?}"), "\"Hello\"");
 
-    let o: Any<A> = Object::default().to_any();
-    let o: Object<A> = o.try_into().unwrap();
+    let o: Any = Object::default().to_any();
+    let o: Object = o.try_into().unwrap();
     assert_eq!(format!("{o:?}"), "{}");
 
-    let a: Any<A> = Array::default().to_any();
-    let a: Array<A> = a.try_into().unwrap();
+    let a: Any = Array::default().to_any();
+    let a: Array = a.try_into().unwrap();
     assert_eq!(format!("{a:?}"), "[]");
 
-    let b: Any<A> = BigInt::default().to_any();
-    let b: BigInt<A> = b.try_into().unwrap();
+    let b: Any = BigInt::default().to_any();
+    let b: BigInt = b.try_into().unwrap();
     assert_eq!(b, default());
     assert_eq!(format!("{b:?}"), "0n");
 }
 
 /// `Debug` for bigints at the edges of the one-limb range.
-fn bigint_debug_format<A: IVm>() {
+#[test]
+fn bigint_debug_format() {
     {
-        let bm: BigInt<A> = i64::MIN.into();
+        let bm: BigInt = i64::MIN.into();
         let x = format!("{bm:?}");
         //                0123456789ABCDEF
         assert_eq!(x, "-0x8000000000000000n");
@@ -86,7 +88,7 @@ fn bigint_debug_format<A: IVm>() {
     }
 
     {
-        let bm: BigInt<A> = (i64::MIN + 1).into();
+        let bm: BigInt = (i64::MIN + 1).into();
         let x = format!("{bm:?}");
         //                0123456789ABCDEF
         assert_eq!(x, "-0x7FFFFFFFFFFFFFFFn");
@@ -96,68 +98,71 @@ fn bigint_debug_format<A: IVm>() {
     }
 
     {
-        let bm: BigInt<A> = i64::MAX.into();
+        let bm: BigInt = i64::MAX.into();
         let x = format!("{bm:?}");
         //               0123456789ABCDEF
         assert_eq!(x, "0x7FFFFFFFFFFFFFFFn");
     }
 
     {
-        let bm: BigInt<A> = u64::MAX.into();
+        let bm: BigInt = u64::MAX.into();
         let x = format!("{bm:?}");
         //               0123456789ABCDEF
         assert_eq!(x, "0xFFFFFFFFFFFFFFFFn");
     }
 
     {
-        let bm: BigInt<A> = 0u64.into();
+        let bm: BigInt = 0u64.into();
         let x = format!("{bm:?}");
         assert_eq!(x, "0n");
     }
 
     {
-        let bm: BigInt<A> = 0i64.into();
+        let bm: BigInt = 0i64.into();
         let x = format!("{bm:?}");
         assert_eq!(x, "0n");
     }
 }
 
 /// Decimal display across limb and decimal-group boundaries.
-fn bigint_display_format<A: IVm>() {
-    let zero: BigInt<A> = 0u64.into();
+#[test]
+fn bigint_display_format() {
+    let zero: BigInt = 0u64.into();
     assert_eq!(zero.to_string(), "0");
 
-    let two_to_64 = BigInt::<A>::normalize_new(Sign::Positive, [0, 1]);
+    let two_to_64 = BigInt::normalize_new(Sign::Positive, [0, 1]);
     assert_eq!(two_to_64.to_string(), "18446744073709551616");
 
     let decimal_group_boundary =
-        BigInt::<A>::normalize_new(Sign::Positive, [10_000_000_000_000_000_000]);
+        BigInt::normalize_new(Sign::Positive, [10_000_000_000_000_000_000]);
     assert_eq!(decimal_group_boundary.to_string(), "10000000000000000000");
 
-    let max_u128 = BigInt::<A>::normalize_new(Sign::Positive, [u64::MAX, u64::MAX]);
+    let max_u128 = BigInt::normalize_new(Sign::Positive, [u64::MAX, u64::MAX]);
     assert_eq!(
         max_u128.to_string(),
         "340282366920938463463374607431768211455"
     );
 
-    let negative = BigInt::<A>::normalize_new(Sign::Negative, [0, 1]);
+    let negative = BigInt::normalize_new(Sign::Negative, [0, 1]);
     assert_eq!(negative.to_string(), "-18446744073709551616");
 }
 
 /// `Debug` prints a fixed marker: a diagnostic, not a program value, so it
 /// carries no text a program could observe.
-fn format_fn<A: IStaticFunction>() {
-    let f: Function<A> = harness::function_any().try_into().unwrap();
+#[test]
+fn format_fn() {
+    let f: Function = harness::function_any().try_into().unwrap();
     assert_eq!(format!("{f:?}"), "[Function]");
 }
 
 /// `call` runs the code with `self` and the arguments; the code reads its
-/// frame through `IStaticFunction::frame` and its `length` off `self`.
-fn static_function_call<A: IStaticFunction>() {
-    let frame: Array<A> = [Number::from(10.0).to_any()].to_array();
-    let f = A::static_function(
+/// frame through `Function::frame` and its `length` off `self`.
+#[test]
+fn static_function_call() {
+    let frame: Array = [Number::from(10.0).to_any()].to_array();
+    let f = Function::static_function(
         |self_, args| {
-            let captured = A::frame(self_)[0].clone();
+            let captured = self_.frame()[0].clone();
             let length = Number::from(f64::from(self_.length())).to_any();
             (captured + args[0].clone())? + length
         },
@@ -166,35 +171,34 @@ fn static_function_call<A: IStaticFunction>() {
         None,
     );
     assert_eq!(f.length(), 2);
-    let args: Array<A> = [Number::from(1.0).to_any()].to_array();
+    let args: Array = [Number::from(1.0).to_any()].to_array();
     assert_eq!(f.call(args), Ok(Number::from(13.0).to_any()));
 }
 
 /// A function is compared by identity: every construction is a new object,
 /// even from the same code and frame, and a clone is the same one.
-fn function_identity<A: IStaticFunction>() {
-    fn code<A: IVm>(_: &A::InternalFunction, _: &[Any<A>]) -> Result<Any<A>, Any<A>> {
+#[test]
+fn function_identity() {
+    fn code(_: &Function, _: &[Any]) -> Result<Any, Any> {
         Ok(Nullish::Undefined.to_any())
     }
-    let frame: Array<A> = [].to_array();
-    let f = A::static_function(code, 0, frame.clone(), None);
-    let g = A::static_function(code, 0, frame, None);
+    let frame: Array = [].to_array();
+    let f = Function::static_function(code, 0, frame.clone(), None);
+    let g = Function::static_function(code, 0, frame, None);
     assert_ne!(f, g);
     assert_eq!(f.clone(), f);
     assert_eq!(
-        strict_eq::<A>(f.clone().to_any(), g.to_any()),
+        strict_eq(f.clone().to_any(), g.to_any()),
         Ok(false.to_any())
     );
-    assert_eq!(
-        strict_eq::<A>(f.clone().to_any(), f.to_any()),
-        Ok(true.to_any())
-    );
+    assert_eq!(strict_eq(f.clone().to_any(), f.to_any()), Ok(true.to_any()));
 }
 
 /// The generated `unary_plus` case only asserts *that* `+0n` throws; the
 /// message is `nanvm-lib`'s own, so it is pinned here.
-fn unary_plus_bigint_message<A: IVm>() {
-    let b: Any<A> = BigInt::default().to_any();
+#[test]
+fn unary_plus_bigint_message() {
+    let b: Any = BigInt::default().to_any();
     assert_eq!(
         Any::unary_plus(b),
         Err("TypeError: Cannot convert a BigInt value to a number".into())
@@ -203,20 +207,22 @@ fn unary_plus_bigint_message<A: IVm>() {
 
 /// The generated mixed-numeric cases assert only that they throw; this pins
 /// the message owned by `nanvm-lib`.
-fn mixed_numeric_operands_message<A: IVm>() {
-    let number: Any<A> = Number::from(1.0).to_any();
-    let bigint: Any<A> = BigInt::from(1u64).to_any();
+#[test]
+fn mixed_numeric_operands_message() {
+    let number: Any = Number::from(1.0).to_any();
+    let bigint: Any = BigInt::from(1u64).to_any();
     let expected =
         Err("TypeError: Cannot mix BigInt and other types, use explicit conversions".into());
     assert_eq!(number.clone() * bigint.clone(), expected);
     assert_eq!(number - bigint, expected);
 }
 
-fn bigint_add<A: IVm>() {
-    let n0: Any<A> = BigInt::default().to_any();
+#[test]
+fn bigint_add() {
+    let n0: Any = BigInt::default().to_any();
     assert_eq!((n0.clone() + n0.clone()).unwrap(), n0);
-    let n2: Any<A> = BigInt::from(2u64).to_any();
-    let n4: Any<A> = BigInt::from(4u64).to_any();
+    let n2: Any = BigInt::from(2u64).to_any();
+    let n4: Any = BigInt::from(4u64).to_any();
     assert_eq!((n0.clone() + n2.clone()).unwrap(), n2);
     assert_eq!(
         (n2.clone() + n4.clone()).unwrap(),
@@ -226,50 +232,53 @@ fn bigint_add<A: IVm>() {
 
 /// Multi-limb subtraction, which the shared data cannot reach: its bigints
 /// all fit in an `i64`.
-fn bigint_sub<A: IVm>() {
-    let minuend: Any<A> = BigInt::normalize_new(Sign::Positive, [0, 1, 1]).to_any();
-    let subtrahend: Any<A> = BigInt::normalize_new(Sign::Positive, [1, 1]).to_any();
-    let expected: Any<A> = BigInt::normalize_new(Sign::Positive, [u64::MAX, u64::MAX, 0]).to_any();
+#[test]
+fn bigint_sub() {
+    let minuend: Any = BigInt::normalize_new(Sign::Positive, [0, 1, 1]).to_any();
+    let subtrahend: Any = BigInt::normalize_new(Sign::Positive, [1, 1]).to_any();
+    let expected: Any = BigInt::normalize_new(Sign::Positive, [u64::MAX, u64::MAX, 0]).to_any();
     assert_eq!((minuend.clone() - subtrahend.clone()).unwrap(), expected);
-    let negative_expected: Any<A> =
+    let negative_expected: Any =
         BigInt::normalize_new(Sign::Negative, [u64::MAX, u64::MAX, 0]).to_any();
     assert_eq!((subtrahend - minuend).unwrap(), negative_expected);
 }
 
 /// Multi-limb multiplication, which the shared data cannot reach: its bigints
 /// all fit in an `i64`.
-fn bigint_mul<A: IVm>() {
-    let n0: Any<A> = BigInt::default().to_any();
-    let n1: Any<A> = BigInt::from(1u64).to_any();
+#[test]
+fn bigint_mul() {
+    let n0: Any = BigInt::default().to_any();
+    let n1: Any = BigInt::from(1u64).to_any();
     assert_eq!((n1.clone() * n0.clone()).unwrap(), n0);
     assert_eq!((n0.clone() * n1.clone()).unwrap(), n0);
 
-    let n_minus1: Any<A> = BigInt::from(-1i64).to_any();
+    let n_minus1: Any = BigInt::from(-1i64).to_any();
     assert_eq!((n_minus1.clone() * n0.clone()).unwrap(), n0);
     assert_eq!((n0.clone() * n_minus1.clone()).unwrap(), n0);
     assert_eq!((n_minus1.clone() * n_minus1.clone()).unwrap(), n1);
 
-    let a: Any<A> = BigInt::normalize_new(Sign::Positive, [1, 2, 3, 4]).to_any();
-    let b: Any<A> = BigInt::normalize_new(Sign::Positive, [5, 6, 7]).to_any();
-    let expected: Any<A> = BigInt::normalize_new(Sign::Positive, [5, 16, 34, 52, 45, 28]).to_any();
+    let a: Any = BigInt::normalize_new(Sign::Positive, [1, 2, 3, 4]).to_any();
+    let b: Any = BigInt::normalize_new(Sign::Positive, [5, 6, 7]).to_any();
+    let expected: Any = BigInt::normalize_new(Sign::Positive, [5, 16, 34, 52, 45, 28]).to_any();
     assert_eq!((a.clone() * b.clone()).unwrap(), expected);
     assert_eq!((b.clone() * a.clone()).unwrap(), expected);
 
-    let a: Any<A> = BigInt::normalize_new(Sign::Negative, [u64::MAX]).to_any();
-    let expected: Any<A> = BigInt::normalize_new(Sign::Positive, [1, u64::MAX - 1]).to_any();
+    let a: Any = BigInt::normalize_new(Sign::Negative, [u64::MAX]).to_any();
+    let expected: Any = BigInt::normalize_new(Sign::Positive, [1, u64::MAX - 1]).to_any();
     assert_eq!((a.clone() * a.clone()).unwrap(), expected);
 
-    let b: Any<A> = BigInt::normalize_new(Sign::Negative, [u64::MAX, u64::MAX, u64::MAX]).to_any();
-    let expected: Any<A> =
+    let b: Any = BigInt::normalize_new(Sign::Negative, [u64::MAX, u64::MAX, u64::MAX]).to_any();
+    let expected: Any =
         BigInt::normalize_new(Sign::Positive, [1, u64::MAX, u64::MAX, u64::MAX - 1]).to_any();
     assert_eq!((a.clone() * b.clone()).unwrap(), expected);
     assert_eq!((b.clone() * a.clone()).unwrap(), expected);
 }
 
 /// A `nanvm-lib` normalization invariant: there is no negative zero bigint.
-fn bigint_negative_zero<A: IVm>() {
-    let mn0: BigInt<A> = BigInt::normalize_new(Sign::Negative, []);
-    let n0: BigInt<A> = BigInt::default();
+#[test]
+fn bigint_negative_zero() {
+    let mn0: BigInt = BigInt::normalize_new(Sign::Negative, []);
+    let n0: BigInt = BigInt::default();
     assert_eq!(mn0, n0);
 }
 
@@ -280,10 +289,11 @@ fn bigint_negative_zero<A: IVm>() {
 /// equal-content one — is what actually proves the selected operand comes
 /// back unchanged rather than reconstructed. A lazy operand is a thunk, so
 /// the one handed in is what the thunk answers.
-fn reference_identity_selection<A: IStaticFunction>() {
-    let array: Any<A> = Array::default().to_any();
-    let object: Any<A> = Object::default().to_any();
-    let function: Any<A> = harness::function_any();
+#[test]
+fn reference_identity_selection() {
+    let array: Any = Array::default().to_any();
+    let object: Any = Object::default().to_any();
+    let function: Any = harness::function_any();
 
     // `&&`: a reference-typed value is always truthy, so it can only ever be
     // the discarded left or the selected right — never returned via the
@@ -331,8 +341,9 @@ fn reference_identity_selection<A: IStaticFunction>() {
 /// the left operand or the selected arm. The corpus proves the same through
 /// its `unreached` operand (`fjs/nanvm/module.f.js`); this is the
 /// hand-written statement of the contract the four signatures carry.
-fn unselected_operand_not_established<A: IVm>() {
-    let boom = || -> Result<Any<A>, Any<A>> { Err("not established".into()) };
+#[test]
+fn unselected_operand_not_established() {
+    let boom = || -> Result<Any, Any> { Err("not established".into()) };
     assert_eq!(
         Any::logical_and(false.to_any(), boom).unwrap(),
         false.to_any()
@@ -357,28 +368,7 @@ fn unselected_operand_not_established<A: IVm>() {
     );
 }
 
-fn gen_test<A: IStaticFunction>() {
-    conversions::<A>();
-    debug_format::<A>();
-    bigint_debug_format::<A>();
-    bigint_display_format::<A>();
-    unary_plus_bigint_message::<A>();
-    mixed_numeric_operands_message::<A>();
-    bigint_add::<A>();
-    bigint_sub::<A>();
-    bigint_mul::<A>();
-    bigint_negative_zero::<A>();
-    format_fn::<A>();
-    static_function_call::<A>();
-    function_identity::<A>();
-    reference_identity_selection::<A>();
-    unselected_operand_not_established::<A>();
-}
-
 #[test]
-fn test() {
-    // The generated corpus names its VM `A`: its `mod.rs` includes
-    // each file under the VM it runs on.
+fn generated_operator_cases() {
     generated::all();
-    gen_test::<naive::Naive>();
 }

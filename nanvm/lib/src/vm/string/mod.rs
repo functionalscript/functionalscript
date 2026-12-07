@@ -16,22 +16,19 @@ mod search;
 
 pub mod to_string;
 
-use crate::vm::IVm;
-
 /// ```
 /// use nanvm_lib::{
-///     vm::{String, IVm, Any, ToString, ToAny},
+///     vm::{String, Any, ToString, ToAny},
 ///     common::sized_index::SizedIndex,
-///     naive::Naive,
 /// };
-/// fn string_test<A: IVm>() {
-///     let a: String<A> = "Hello, world!".into();
+/// fn string_test() {
+///     let a: String = "Hello, world!".into();
 ///     assert_eq!(a.length(), 13);
 ///     assert_eq!(a.item(12), '!' as u16);
-///     let b: String<A> = ['H' as u16, 'i' as u16, '!' as u16].to_string();
+///     let b: String = ['H' as u16, 'i' as u16, '!' as u16].to_string();
 ///     let c = a.clone() + b;
-///     let ac: Any<A> = c.to_any();
-///     let d: String<A> = ac.try_into().unwrap();
+///     let ac: Any = c.to_any();
+///     let d: String = ac.try_into().unwrap();
 ///     assert_eq!(d.length(), 16);
 ///     assert_eq!(format!("{d:?}"), r#""Hello, world!Hi!""#);
 ///     assert_eq!(char::decode_utf16(d.clone()).map(Result::unwrap).collect::<std::string::String>(), "Hello, world!Hi!");
@@ -41,13 +38,13 @@ use crate::vm::IVm;
 ///     assert_ne!(d, a);
 /// }
 ///
-/// string_test::<Naive>();
+/// string_test();
 /// ```
 #[derive(Clone)]
-pub struct String<A: IVm = crate::naive::Naive>(A::InternalString);
+pub struct String(crate::vm::storage::String);
 
-impl<A: IVm> String<A> {
+impl String {
     pub fn from_static(value: &'static crate::vm::StaticString) -> Self {
-        Self(A::load_string(value))
+        Self(crate::vm::storage::String::Static(value))
     }
 }

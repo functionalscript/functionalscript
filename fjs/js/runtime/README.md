@@ -364,8 +364,7 @@ native implementation for a name without one, the `TypeError`.
 ## How NaNVM finds it
 
 A compiled module carries its runtime. Its function,
-`pub fn module() -> Result<Any<A>, Any<A>>`, over the VM the including
-module names `A`,
+`pub fn module() -> Result<Any, Any>`,
 builds the runtime value first, under the local name `runtime`: this
 module's `runtime` export printed by the ordinary backend as any module
 is, pruned to what the compiled module uses — the operators it spells,
@@ -376,7 +375,7 @@ runtime it ships with, and each generator the one it links from this
 source.
 
 A module takes no runtime parameter: compiled with no runtime graph, one
-that reads a built-in is refused. `runtime::<A>()` in `nanvm-lib` is the
+that reads a built-in is refused. `runtime()` in `nanvm-lib` is the
 whole runtime as a value. The module
 reaches every built-in through the value it carries. For `[1].map(() => 5)`, the output is
 `Any::dot(c0, String::from_static(&LITERAL_0).to_any()).end_call(&runtime, c1)`,
@@ -431,14 +430,14 @@ of the value.
 **Where the runtime rides.** A closure captures nothing from the Rust
 scope around it, so a function body that reaches a built-in — a member
 call, a static read, in it or in a function it makes — holds the runtime
-in its frame, one slot after its own, and reads it as `A::frame(self_)[k]`
+in its frame, one slot after its own, and reads it as `Function::frame(self_)[k]`
 as it reads any slot; a module whose scope reaches none builds no
 runtime. Every module has the one signature, with no parameter.
 
 **The runtime module itself is printed with no runtime in scope.** The
 runtime printer, [`fjs/compiler/rust/runtime`](../../compiler/rust/runtime/module.f.js),
 hands this module's `runtime` export to the same backend, into
-`pub fn runtime() -> Result<Any<A>, Any<A>>`.
+`pub fn runtime() -> Result<Any, Any>`.
 Every static body the `statics` table names carries the
 NativeFunction text of its id, `function is() { [native code] }`, in
 place of its body's, since a static function is the built-in, not its
@@ -458,8 +457,7 @@ on, which is why it says `use nanvm_lib::…` and the crate declares
 `extern crate self as nanvm_lib` for them. A file of the operator corpus
 carries its own runtime, pruned, as a compiled module does.
 
-The tests of `fjsrs` include the same file under the application's VM: its
-`runtime()` is over the VM the including module names `A`. Eligible
+The `fjsrs` tests include the same concrete `runtime()`. Eligible
 module-level functions use static descriptors. A body that captures another
 static function loads that function by its descriptor. A member factory
 creates a closure with a frame for each receiver when called.

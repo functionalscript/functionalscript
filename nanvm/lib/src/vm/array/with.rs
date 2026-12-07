@@ -2,18 +2,18 @@ use super::Array;
 use crate::{
     common::sized_index::SizedIndex,
     vm::{
-        Any, IVm, ToArray, error,
+        Any, ToArray, error,
         position::{in_range, relative},
     },
 };
 
-impl<A: IVm> Array<A> {
+impl Array {
     /// `Array.prototype.with(index, value)`
     /// (<https://tc39.es/ecma262/#sec-array.prototype.with>): a copy with the
     /// element at `index` replaced by `value`. `index` is a [`relative`]
     /// position, unclamped: one outside the array is a `RangeError`, before
     /// anything is copied.
-    pub(crate) fn with(&self, index: Any<A>, value: Any<A>) -> Result<Array<A>, Any<A>> {
+    pub(crate) fn with(&self, index: Any, value: Any) -> Result<Array, Any> {
         let len = self.length();
         let Some(k) = in_range(relative(index, len)?, len) else {
             return Err(error::invalid_index());
@@ -33,15 +33,10 @@ impl<A: IVm> Array<A> {
 #[cfg(test)]
 mod tests {
     use super::Array;
-    use crate::{
-        naive::Naive,
-        vm::{Any, ToAny, ToArray, error},
-    };
+    use crate::vm::{Any, ToAny, ToArray, error};
 
-    type A = Naive;
-
-    fn with(index: f64) -> Result<Vec<Any<A>>, Any<A>> {
-        let a: Array<A> = [1.0.to_any(), 2.0.to_any()].to_array();
+    fn with(index: f64) -> Result<Vec<Any>, Any> {
+        let a: Array = [1.0.to_any(), 2.0.to_any()].to_array();
         a.with(index.to_any(), 0.0.to_any())
             .map(|r| r.into_iter().collect())
     }

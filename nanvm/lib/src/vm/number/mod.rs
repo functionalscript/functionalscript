@@ -64,10 +64,7 @@ impl Number {
 #[cfg(test)]
 mod tests {
     use super::Number;
-    use crate::{
-        naive::Naive,
-        vm::{Any, ToAny, Unpacked, numeric::Numeric, primitive::Primitive},
-    };
+    use crate::vm::{Any, ToAny, Unpacked, numeric::Numeric, primitive::Primitive};
 
     pub(super) fn bits(v: Number) -> u64 {
         f64::from(v).to_bits()
@@ -117,25 +114,22 @@ mod tests {
     /// bare `f64`, a `Numeric`, a `Primitive`, and an operator on `Any`.
     #[test]
     fn every_way_in_canonicalizes() {
-        let unpacked_bits = |v: Unpacked<Naive>| match v {
+        let unpacked_bits = |v: Unpacked| match v {
             Unpacked::Number(n) => bits(n),
             _ => panic!("a number"),
         };
         let nan = -f64::NAN;
         assert_ne!(nan.to_bits(), bits(Number::NAN));
+        assert_eq!(unpacked_bits(nan.to_any().into()), bits(Number::NAN));
         assert_eq!(
-            unpacked_bits(nan.to_any::<Naive>().into()),
+            unpacked_bits(Numeric::Number(nan.into()).into()),
             bits(Number::NAN)
         );
         assert_eq!(
-            unpacked_bits(Numeric::<Naive>::Number(nan.into()).into()),
+            unpacked_bits(Primitive::Number(nan.into()).into()),
             bits(Number::NAN)
         );
-        assert_eq!(
-            unpacked_bits(Primitive::<Naive>::Number(nan.into()).into()),
-            bits(Number::NAN)
-        );
-        let negated: Any<Naive> = (-f64::NAN.to_any::<Naive>()).unwrap();
+        let negated: Any = (-f64::NAN.to_any()).unwrap();
         assert_eq!(unpacked_bits(negated.into()), bits(Number::NAN));
     }
 }

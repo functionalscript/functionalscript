@@ -39,11 +39,11 @@ impl<I: Uint, T: SizedIndex<I>> FusedIterator for IndexIter<I, T> {}
 
 #[cfg(test)]
 mod tests {
-    use crate::{naive::Naive, vm::String};
+    use crate::vm::String;
 
     #[test]
     fn exact_and_fused() {
-        let s: String<Naive> = "ab".into();
+        let s: String = "ab".into();
         let mut i = s.into_iter();
         assert_eq!(i.len(), 2);
         assert_eq!(i.next(), Some(0x61));

@@ -1,5 +1,5 @@
 use crate::vm::{
-    Any, Array, BigInt, Function, IVm, Number, Object, String, ToAny, Unpacked, dispatch::Dispatch,
+    Any, Array, BigInt, Function, Number, Object, String, ToAny, Unpacked, dispatch::Dispatch,
     nullish::Nullish, primitive_coercion::ToPrimitivePreferredType,
 };
 
@@ -12,36 +12,36 @@ use crate::vm::{
 /// <https://tc39.es/ecma262/#sec-tostring> steps 10-12 are that shared path:
 /// `primValue = ? ToPrimitive(argument, PREFERRED)`, then the conversion of
 /// `primValue`.
-pub trait PrimitiveDispatch<A: IVm>: Sized {
+pub trait PrimitiveDispatch: Sized {
     type Ok;
     const PREFERRED: ToPrimitivePreferredType;
-    fn nullish(self, v: Nullish) -> Result<Self::Ok, Any<A>>;
-    fn bool(self, v: bool) -> Result<Self::Ok, Any<A>>;
-    fn number(self, v: Number) -> Result<Self::Ok, Any<A>>;
-    fn string(self, v: String<A>) -> Result<Self::Ok, Any<A>>;
-    fn bigint(self, v: BigInt<A>) -> Result<Self::Ok, Any<A>>;
+    fn nullish(self, v: Nullish) -> Result<Self::Ok, Any>;
+    fn bool(self, v: bool) -> Result<Self::Ok, Any>;
+    fn number(self, v: Number) -> Result<Self::Ok, Any>;
+    fn string(self, v: String) -> Result<Self::Ok, Any>;
+    fn bigint(self, v: BigInt) -> Result<Self::Ok, Any>;
 
     /// Through `ToPrimitive`, as an object is; a coercion that answers
     /// without the function's text overrides it.
-    fn function(self, v: Function<A>) -> Result<Self::Ok, Any<A>> {
+    fn function(self, v: Function) -> Result<Self::Ok, Any> {
         via_primitive(self, v.to_any())
     }
 }
 
 /// `ToPrimitive(a, PREFERRED)`, never an object (the spec asserts as much),
 /// then the conversion of that primitive.
-fn via_primitive<A: IVm, P: PrimitiveDispatch<A>>(p: P, a: Any<A>) -> Result<P::Ok, Any<A>> {
+fn via_primitive<P: PrimitiveDispatch>(p: P, a: Any) -> Result<P::Ok, Any> {
     Unpacked::from(a.to_primitive(Some(P::PREFERRED))?).dispatch(ViaPrimitive(p))
 }
 
 /// The [`Dispatch`] of a [`PrimitiveDispatch`]. A wrapper rather than a
-/// blanket `impl<P: PrimitiveDispatch<A>> Dispatch<A> for P`, which coherence
+/// blanket `impl<P: PrimitiveDispatch> Dispatch for P`, which coherence
 /// refuses next to the crate's other `Dispatch` impls: a downstream crate could
 /// implement `PrimitiveDispatch<ItsVm>` for one of them.
 pub struct ViaPrimitive<P>(pub P);
 
-impl<A: IVm, P: PrimitiveDispatch<A>> Dispatch<A> for ViaPrimitive<P> {
-    type Result = Result<P::Ok, Any<A>>;
+impl<P: PrimitiveDispatch> Dispatch for ViaPrimitive<P> {
+    type Result = Result<P::Ok, Any>;
 
     fn nullish(self, v: Nullish) -> Self::Result {
         self.0.nullish(v)
@@ -55,23 +55,23 @@ impl<A: IVm, P: PrimitiveDispatch<A>> Dispatch<A> for ViaPrimitive<P> {
         self.0.number(v)
     }
 
-    fn string(self, v: String<A>) -> Self::Result {
+    fn string(self, v: String) -> Self::Result {
         self.0.string(v)
     }
 
-    fn bigint(self, v: BigInt<A>) -> Self::Result {
+    fn bigint(self, v: BigInt) -> Self::Result {
         self.0.bigint(v)
     }
 
-    fn object(self, v: Object<A>) -> Self::Result {
+    fn object(self, v: Object) -> Self::Result {
         via_primitive(self.0, v.to_any())
     }
 
-    fn array(self, v: Array<A>) -> Self::Result {
+    fn array(self, v: Array) -> Self::Result {
         via_primitive(self.0, v.to_any())
     }
 
-    fn function(self, v: Function<A>) -> Self::Result {
+    fn function(self, v: Function) -> Self::Result {
         self.0.function(v)
     }
 }

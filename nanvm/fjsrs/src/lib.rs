@@ -13,17 +13,13 @@
 
 use nanvm_effects_node::Native;
 use nanvm_lib::vm::{
-    Any, Array, IVm, Module, Nullish, Number, Object, ToAny, ToArray, ToObject, exports,
+    Any, Array, Module, Nullish, Number, Object, ToAny, ToArray, ToObject, exports,
 };
 use std::io::{Read, Write};
-
-/// VM chosen for this native artifact and its compiled modules.
-pub type Vm = nanvm_lib::naive::Naive;
 
 /// The compiled program. Its block and conditional layout follows the source graph.
 #[allow(clippy::never_loop, clippy::collapsible_if)]
 pub mod program {
-    use super::Vm as A;
     include!("gen.program.rs");
 }
 
@@ -46,7 +42,7 @@ impl Options {
         }
     }
 
-    fn to_any<A: IVm>(&self) -> Any<A> {
+    fn to_any(&self) -> Any {
         let args = self.args.iter().map(|arg| arg.as_str().into());
         let env = self
             .env
@@ -77,19 +73,19 @@ impl Options {
 /// `TypeError` the language answers the same mistake with: calling what is
 /// no function, and reading a number where there is none. A number that is
 /// no exit status is refused the same way, by `exit_code`.
-pub fn run<A: IVm, R: Read, O: Write, E: Write>(
-    module: Module<A>,
+pub fn run<R: Read, O: Write, E: Write>(
+    module: Module,
     options: &Options,
     host: &mut Native<R, O, E>,
-) -> Result<u8, Any<A>> {
+) -> Result<u8, Any> {
     run_exports(exports(module)?, options, host)
 }
 
-fn run_exports<A: IVm, R: Read, O: Write, E: Write>(
-    exports: Object<A>,
+fn run_exports<R: Read, O: Write, E: Write>(
+    exports: Object,
     options: &Options,
     host: &mut Native<R, O, E>,
-) -> Result<u8, Any<A>> {
+) -> Result<u8, Any> {
     let main = exports
         .own_property(&"main".into())
         .unwrap_or_else(|| Nullish::Undefined.to_any());
@@ -106,7 +102,7 @@ fn run_exports<A: IVm, R: Read, O: Write, E: Write>(
 /// other number is refused as a throw naming it. A cast would answer one
 /// instead, `0` for `-1` and for `NaN`, and report a program that failed
 /// as one that did not.
-fn exit_code<A: IVm>(code: f64) -> Result<u8, Any<A>> {
+fn exit_code(code: f64) -> Result<u8, Any> {
     if code.fract() == 0.0 && (0.0..=255.0).contains(&code) {
         Ok(code as u8)
     } else {
@@ -118,18 +114,15 @@ fn exit_code<A: IVm>(code: f64) -> Result<u8, Any<A>> {
 mod tests {
     use super::{Options, exit_code, program, run};
     use nanvm_effects_node::Native;
-    use nanvm_lib::{
-        naive::Naive,
-        vm::{Any, Array, IVm, Module, Number, ToAny, ToArray, ToObject, unstable::string_any},
+    use nanvm_lib::vm::{
+        Any, Array, Function, Module, Number, ToAny, ToArray, ToObject, unstable::string_any,
     };
-
-    type A = Naive;
 
     const COMMANDS: &str = "Available commands:\n  help, h, ?  Print this help message\n";
 
     /// Runs `module` with `args` over buffers: its exit code or throw, and
     /// what it wrote to standard output and standard error.
-    fn started(module: Module<A>, args: &[&str]) -> (Result<u8, Any<A>>, String, String) {
+    fn started(module: Module, args: &[&str]) -> (Result<u8, Any>, String, String) {
         let options = Options {
             args: args.iter().map(|arg| arg.to_string()).collect(),
             env: vec![("NAME".into(), "value".into())],
@@ -171,19 +164,19 @@ mod tests {
     }
 
     /// Reads `name` of `value`, as the language's `value.name` does.
-    fn member(value: &Any<A>, name: &str) -> Result<Any<A>, Any<A>> {
+    fn member(value: &Any, name: &str) -> Result<Any, Any> {
         Any::dot(value.clone(), string_any(name)).end()
     }
 
-    fn number(value: Any<A>) -> Result<f64, Any<A>> {
+    fn number(value: Any) -> Result<f64, Any> {
         Ok(f64::from(Number::try_from(value)?))
     }
 
     /// A program whose exit code says what it was started with: the count
     /// of its arguments, ten for the environment variable the test sets,
     /// and a hundred times the length of its home.
-    fn counting() -> Result<Any<A>, Any<A>> {
-        let main = A::static_function(
+    fn counting() -> Result<Any, Any> {
+        let main = Function::static_function(
             |_self, args| {
                 let options = Any::argument(args, 0);
                 let named = member(&member(&options, "env")?, "NAME")? == Any::from("value");
@@ -191,8 +184,8 @@ mod tests {
                     + if named { 10.0 } else { 0.0 }
                     + 100.0 * number(member(&member(&options, "home")?, "length")?)?;
                 let end = [Any::from("error"), code.to_any()].to_array();
-                Ok(A::static_function(
-                    |this, _| Ok(A::frame(this)[0].clone()),
+                Ok(Function::static_function(
+                    |this, _| Ok(this.frame()[0].clone()),
                     0,
                     [end.to_any()].to_array(),
                     None,
@@ -223,21 +216,21 @@ mod tests {
     /// refused, where a cast would call the first and the last success.
     #[test]
     fn a_number_that_is_no_exit_status_is_refused() {
-        assert_eq!(exit_code::<A>(0.0), Ok(0));
-        assert_eq!(exit_code::<A>(255.0), Ok(255));
+        assert_eq!(exit_code(0.0), Ok(0));
+        assert_eq!(exit_code(255.0), Ok(255));
         for code in [-1.0, 0.5, 256.0, f64::NAN, f64::INFINITY] {
             assert_eq!(
-                exit_code::<A>(code),
+                exit_code(code),
                 Err(format!("fjsrs: {code} is no exit code").as_str().into())
             );
         }
     }
 
     /// A program whose `main` answers an effect that ends in no `Result`.
-    fn ending_in_text() -> Result<Any<A>, Any<A>> {
-        let end = A::static_function(|_, _| Ok("done".into()), 0, Array::default(), None);
-        let main = A::static_function(
-            |this, _| Ok(A::frame(this)[0].clone()),
+    fn ending_in_text() -> Result<Any, Any> {
+        let end = Function::static_function(|_, _| Ok("done".into()), 0, Array::default(), None);
+        let main = Function::static_function(
+            |this, _| Ok(this.frame()[0].clone()),
             1,
             [end.to_any()].to_array(),
             None,
@@ -249,13 +242,13 @@ mod tests {
     /// function and one whose end is no exit code are all throws.
     #[test]
     fn what_is_no_program_throws() {
-        fn throwing() -> Result<Any<A>, Any<A>> {
+        fn throwing() -> Result<Any, Any> {
             Err("boom".into())
         }
-        fn empty() -> Result<Any<A>, Any<A>> {
+        fn empty() -> Result<Any, Any> {
             Ok([].to_object().to_any())
         }
-        fn number() -> Result<Any<A>, Any<A>> {
+        fn number() -> Result<Any, Any> {
             Ok([("main".into(), 1.0.to_any())].to_object().to_any())
         }
         assert_eq!(started(throwing, &[]).0, Err("boom".into()));

@@ -1,7 +1,4 @@
-use crate::{
-    common::sized_index::SizedIndex,
-    vm::{IVm, Unpacked},
-};
+use crate::{common::sized_index::SizedIndex, vm::Unpacked};
 
 /// Coerces the value to a `bool`. Unlike `NumberCoercion`/`StringCoercion`,
 /// this never fails — `ToBoolean` inspects the operand's type directly and
@@ -9,7 +6,7 @@ use crate::{
 /// <https://tc39.es/ecma262/#sec-toboolean>
 ///
 /// This is equivalent to `!!x` in JavaScript.
-impl<A: IVm> Unpacked<A> {
+impl Unpacked {
     pub(crate) fn to_boolean(&self) -> bool {
         match self {
             Self::Nullish(_) => false,

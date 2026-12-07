@@ -1,7 +1,7 @@
 use crate::{
     sign::Sign,
     vm::{
-        BigInt, Function, IVm, Number, String,
+        BigInt, Function, Number, String,
         any::Any,
         error,
         nullish::Nullish,
@@ -20,36 +20,36 @@ use crate::{
 /// Note: the function can return an error (JS throw). For example, `+(7n)`.
 pub struct NumberCoercion;
 
-impl<A: IVm> PrimitiveDispatch<A> for NumberCoercion {
+impl PrimitiveDispatch for NumberCoercion {
     type Ok = Number;
     // https://tc39.es/ecma262/#sec-tonumber step 8: `ToPrimitive(argument, number)`.
     const PREFERRED: ToPrimitivePreferredType = ToPrimitivePreferredType::Number;
 
-    fn nullish(self, v: Nullish) -> Result<Number, Any<A>> {
+    fn nullish(self, v: Nullish) -> Result<Number, Any> {
         Ok(match v {
             Nullish::Null => 0.into(),
             Nullish::Undefined => Number::NAN,
         })
     }
 
-    fn bool(self, v: bool) -> Result<Number, Any<A>> {
+    fn bool(self, v: bool) -> Result<Number, Any> {
         Ok(v.into())
     }
 
-    fn number(self, v: Number) -> Result<Number, Any<A>> {
+    fn number(self, v: Number) -> Result<Number, Any> {
         Ok(v)
     }
 
-    fn string(self, v: String<A>) -> Result<Number, Any<A>> {
+    fn string(self, v: String) -> Result<Number, Any> {
         let s: std::string::String = v.into();
         Ok(string_to_number(&s).into())
     }
 
-    fn bigint(self, _: BigInt<A>) -> Result<Number, Any<A>> {
+    fn bigint(self, _: BigInt) -> Result<Number, Any> {
         Err(error::bigint_to_number())
     }
 
-    fn function(self, _: Function<A>) -> Result<Number, Any<A>> {
+    fn function(self, _: Function) -> Result<Number, Any> {
         // `ToPrimitive` of a function is its text, which is not implemented
         // (`error::function_text`). No text converts to a number — it starts with
         // `(`, `function`, `async` or a name — so the answer is `NaN`

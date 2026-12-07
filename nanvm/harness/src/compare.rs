@@ -26,7 +26,7 @@
 
 use nanvm_lib::{
     common::sized_index::SizedIndex,
-    vm::{Any, IVm, Nullish, Object, ToAny, Unpacked, exports},
+    vm::{Any, Nullish, Object, ToAny, Unpacked, exports},
 };
 
 /// A corpus fixture and what it is expected to be, one row of the generated
@@ -60,11 +60,11 @@ pub struct Case {
 /// this VM, running the graph, makes two. `[shared, shared]` and two equal
 /// copies are the same content. What this VM itself shares is the business
 /// of the tests that run it, `tests/values.rs` among them.
-pub fn same_content<A: IVm>(actual: &Any<A>, expected: &Any<A>) -> Result<(), String> {
+pub fn same_content(actual: &Any, expected: &Any) -> Result<(), String> {
     walk("$", actual, expected)
 }
 
-fn walk<A: IVm>(path: &str, actual: &Any<A>, expected: &Any<A>) -> Result<(), String> {
+fn walk(path: &str, actual: &Any, expected: &Any) -> Result<(), String> {
     match (actual.clone().into(), expected.clone().into()) {
         (Unpacked::Array(a), Unpacked::Array(e)) => {
             if a.length() != e.length() {
@@ -97,7 +97,7 @@ fn walk<A: IVm>(path: &str, actual: &Any<A>, expected: &Any<A>) -> Result<(), St
 /// An own property of an object, `undefined` where it has none: the
 /// expectation is the interpreter's `read 'default'`, which answers
 /// `undefined` for a module without a default.
-fn property<A: IVm>(object: &Object<A>, name: &str) -> Any<A> {
+fn property(object: &Object, name: &str) -> Any {
     object
         .own_property(&name.into())
         .unwrap_or(Nullish::Undefined.to_any())
@@ -142,45 +142,40 @@ fn check_json(json: Option<&[u8]>, actual: &Any) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use nanvm_lib::{
-        naive::Naive,
-        vm::{Any, ToAny, ToArray, ToObject},
-    };
+    use nanvm_lib::vm::{Any, ToAny, ToArray, ToObject};
 
     use super::{Case, check, same_content};
 
-    type V = Any<Naive>;
-
-    fn array(items: impl IntoIterator<Item = V>) -> V {
+    fn array(items: impl IntoIterator<Item = Any>) -> Any {
         items.into_iter().collect::<Vec<_>>().to_array().to_any()
     }
 
-    fn object<const N: usize>(entries: [(&str, V); N]) -> V {
+    fn object<const N: usize>(entries: [(&str, Any); N]) -> Any {
         entries.map(|(k, v)| (k.into(), v)).to_object().to_any()
     }
 
-    fn num(x: f64) -> V {
+    fn num(x: f64) -> Any {
         x.to_any()
     }
 
     #[test]
     fn outcomes_follow_the_independent_throw_marker() {
-        fn throws() -> Result<V, V> {
+        fn throws() -> Result<Any, Any> {
             Err(Any::undefined())
         }
-        fn value() -> Result<V, V> {
+        fn value() -> Result<Any, Any> {
             Ok(object([
                 ("actual", object([("default", Any::undefined())])),
                 ("expected", Any::undefined()),
             ]))
         }
-        fn differs() -> Result<V, V> {
+        fn differs() -> Result<Any, Any> {
             Ok(object([
                 ("actual", object([("default", num(1.0))])),
                 ("expected", num(2.0)),
             ]))
         }
-        fn no_exports() -> Result<V, V> {
+        fn no_exports() -> Result<Any, Any> {
             Ok(object([("actual", num(1.0))]))
         }
         for json in [Some(&b"1"[..]), None] {

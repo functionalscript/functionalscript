@@ -2,23 +2,21 @@
 //! Closed capture identity is distinct from per-invocation result allocations.
 
 mod mixed_self_uses {
-    use nanvm_lib::naive::Naive as A;
     include!("../gen.fast/mixed_self_uses.rs");
 }
 
 use nanvm_lib::{
     common::sized_index::SizedIndex,
-    naive::Naive,
     vm::{Any, Array, Function, ToAny, ToArray},
 };
 
-fn function() -> Function<Naive> {
+fn function() -> Function {
     let call = Function::try_from(mixed_self_uses::module().unwrap()).unwrap();
     assert_eq!(call.length(), 1);
     call
 }
 
-fn base_result(value: Any<Naive>, public: &Function<Naive>) -> Array<Naive> {
+fn base_result(value: Any, public: &Function) -> Array {
     let result = Array::try_from(value).unwrap();
     assert_eq!(result.length(), 4);
     assert_eq!(result[0], 9.0.to_any());
@@ -28,7 +26,7 @@ fn base_result(value: Any<Naive>, public: &Function<Naive>) -> Array<Naive> {
     result
 }
 
-fn ordinary_result(value: Any<Naive>, public: &Function<Naive>) -> (Array<Naive>, Array<Naive>) {
+fn ordinary_result(value: Any, public: &Function) -> (Array, Array) {
     let pair = Array::try_from(value).unwrap();
     assert_eq!(pair.length(), 2);
     assert_eq!(pair[0], pair[1]);

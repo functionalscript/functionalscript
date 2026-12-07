@@ -63,10 +63,7 @@ use std::{
 
 use super::{Builder, trap};
 use crate::common::sized_index::SizedIndex;
-use crate::{
-    naive::Naive,
-    vm::{Any, Array, Function, IVm, ToAny, ToArray, ToString},
-};
+use crate::vm::{Any, Array, Function, ToAny, ToArray, ToString};
 
 /// The code of a function: `(param $self i64) (param $args i64) (result i64)`
 /// ([`l0-design.md` §12](../../../../doc/sasha-gil/wasm/l0-design.md#12-functions-a-code-index-a-frame-a-length-and-a-text)).
@@ -760,13 +757,10 @@ pub fn set_host_code(host: HostCode) {
 
 /// The one Rust code of every function L0 makes: it reads the code index
 /// from the frame and runs that code on two handles it frees after.
-fn run(self_: &<Naive as IVm>::InternalFunction, args: Array) -> Result<Any, Any> {
-    let index = super::to_f64(&Naive::frame(self_)[0]) as usize;
+fn run(self_: &Function, args: Array) -> Result<Any, Any> {
+    let index = super::to_f64(&self_.frame()[0]) as usize;
     let (code, host) = with(|s| (s.table.get(index).copied(), s.host));
-    let handles = Handles([
-        put(Function::new(self_.clone()).to_any()),
-        put(args.to_any()),
-    ]);
+    let handles = Handles([put(self_.clone().to_any()), put(args.to_any())]);
     let [f, a] = handles.0;
     let result = match (code, host) {
         (Some(code), _) => code(f, a),
@@ -818,7 +812,7 @@ pub fn make_function(code: i32, frame: i64, length: i32, text: i64) -> i64 {
     let items: Vec<Any> = core::iter::once(super::from_f64(code as f64))
         .chain(frame.index_iter())
         .collect();
-    put(Naive::host_function(run, length, items.to_array(), text).to_any())
+    put(Function::host_function(run, length, items.to_array(), text).to_any())
 }
 
 /// L0 `call`. A throw, from the code or from NaNVM's own, becomes
@@ -836,7 +830,7 @@ pub fn call(f: i64, args: i64) -> i64 {
 /// `make_function`, read through the running function, `self_`.
 pub fn frame(self_: i64, i: i32) -> i64 {
     let f = super::as_function("frame", &get("frame", self_));
-    let frame = Naive::frame(f.internal());
+    let frame = f.frame();
     let n = (frame.len() as u32).saturating_sub(1);
     put(frame[super::index("frame", i as u32, n) as usize + 1].clone())
 }

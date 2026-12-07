@@ -10,7 +10,7 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any<A>, Any<A>> {
+pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("default");
     Ok([(String::from_static(&LITERAL_0), (Any::call_slice(f64_any(0x3ff0000000000000), &[]))?)].to_object().to_any())
 }

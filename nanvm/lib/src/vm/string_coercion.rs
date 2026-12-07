@@ -1,11 +1,11 @@
 use core::cmp::Ordering;
 
 use crate::vm::{
-    BigInt, IVm, Number, String, any::Any, nullish::Nullish,
+    BigInt, Number, String, any::Any, nullish::Nullish,
     primitive_coercion::ToPrimitivePreferredType, primitive_dispatch::PrimitiveDispatch,
 };
 
-/// Coerces the value to a `String16<A>`, possibly producing an error result.
+/// Coerces the value to a `String16`, possibly producing an error result.
 /// <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String#string_coercion>
 /// <https://tc39.es/ecma262/#sec-tostring>
 ///
@@ -15,39 +15,39 @@ use crate::vm::{
 /// 1. It can throw an error. For example: `{ toString: () => { throw 0 } } + ''`
 pub struct StringCoercion;
 
-impl<A: IVm> PrimitiveDispatch<A> for StringCoercion {
-    type Ok = String<A>;
+impl PrimitiveDispatch for StringCoercion {
+    type Ok = String;
     // https://tc39.es/ecma262/#sec-tostring step 10: `ToPrimitive(argument, string)`.
     const PREFERRED: ToPrimitivePreferredType = ToPrimitivePreferredType::String;
 
-    fn nullish(self, v: Nullish) -> Result<String<A>, Any<A>> {
+    fn nullish(self, v: Nullish) -> Result<String, Any> {
         to_result(match v {
             Nullish::Null => "null",
             Nullish::Undefined => "undefined",
         })
     }
 
-    fn bool(self, v: bool) -> Result<String<A>, Any<A>> {
+    fn bool(self, v: bool) -> Result<String, Any> {
         to_result(match v {
             true => "true",
             false => "false",
         })
     }
 
-    fn number(self, v: Number) -> Result<String<A>, Any<A>> {
+    fn number(self, v: Number) -> Result<String, Any> {
         Ok(number_to_string(v))
     }
 
-    fn string(self, v: String<A>) -> Result<String<A>, Any<A>> {
+    fn string(self, v: String) -> Result<String, Any> {
         Ok(v)
     }
 
-    fn bigint(self, v: BigInt<A>) -> Result<String<A>, Any<A>> {
+    fn bigint(self, v: BigInt) -> Result<String, Any> {
         to_result(&v.to_string())
     }
 }
 
-fn to_result<A: IVm>(s: &str) -> Result<String<A>, Any<A>> {
+fn to_result(s: &str) -> Result<String, Any> {
     Ok(s.into())
 }
 
@@ -64,20 +64,20 @@ fn to_result<A: IVm>(s: &str) -> Result<String<A>, Any<A>> {
 /// `"1e+21"`, and `(1e-7).to_string()` is `"0.0000001"` where JS gives
 /// `"1e-7"`. `js_digits_to_string` below applies the spec's own notation
 /// rule to the digits Rust already computes.
-pub(crate) fn number_to_string<A: IVm>(v: Number) -> String<A> {
-    number_text::<A>(f64::from(v)).as_str().into()
+pub(crate) fn number_to_string(v: Number) -> String {
+    number_text(f64::from(v)).as_str().into()
 }
 
 /// `Number::toString` of `v` as plain text, for a host that has no VM string
 /// to hold it.
-pub(crate) fn number_text<A: IVm>(v: f64) -> std::string::String {
+pub(crate) fn number_text(v: f64) -> std::string::String {
     match v {
         f64::INFINITY => "Infinity".into(),
         f64::NEG_INFINITY => "-Infinity".into(),
         v if v.is_nan() => "NaN".into(),
         0.0 => "0".into(),
-        v if v < 0.0 => format!("-{}", js_digits_to_string::<A>(-v)),
-        v => js_digits_to_string::<A>(v),
+        v if v < 0.0 => format!("-{}", js_digits_to_string(-v)),
+        v => js_digits_to_string(v),
     }
 }
 
@@ -97,8 +97,8 @@ pub(crate) fn number_text<A: IVm>(v: f64) -> std::string::String {
 /// `Number::toString` step 5 breaks the tie round-half-to-even, and Rust's
 /// formatter can break it the other way. `round_tie_to_even` below corrects
 /// exactly that case.
-fn js_digits_to_string<A: IVm>(v: f64) -> std::string::String {
-    let (digits, n) = shortest_digits::<A>(v);
+fn js_digits_to_string(v: f64) -> std::string::String {
+    let (digits, n) = shortest_digits(v);
     let k = digits.len() as i64;
     if k <= n && n <= 21 {
         digits + &"0".repeat((n - k) as usize)
@@ -125,7 +125,7 @@ fn js_digits_to_string<A: IVm>(v: f64) -> std::string::String {
 /// after the first `n` of them. [`js_digits_to_string`] spells them in one
 /// of its three notations; `toExponential()` with no digit count uses them
 /// as they are.
-pub(crate) fn shortest_digits<A: IVm>(v: f64) -> (std::string::String, i64) {
+pub(crate) fn shortest_digits(v: f64) -> (std::string::String, i64) {
     let sci = format!("{v:e}");
     let (mantissa, exp) = sci.split_once('e').expect("`{:e}` always has an 'e'");
     let digits: std::string::String = mantissa.chars().filter(|&c| c != '.').collect();
@@ -137,7 +137,7 @@ pub(crate) fn shortest_digits<A: IVm>(v: f64) -> (std::string::String, i64) {
         .expect("`digits` is a run of ASCII decimal characters");
     let m = n - k;
     let (_, mant, exp2) = Number::from(v).decompose().expect("`v` is finite");
-    let corrected = round_tie_to_even::<A>(v, mant, exp2, s, m);
+    let corrected = round_tie_to_even(v, mant, exp2, s, m);
     if corrected == s {
         (digits, n)
     } else {
@@ -168,7 +168,7 @@ pub(crate) fn shortest_digits<A: IVm>(v: f64) -> (std::string::String, i64) {
 ///   equidistance check at all, and produced false positives that broke
 ///   `Number.MAX_VALUE` and `Number.MIN_VALUE`.
 /// - This function's own first version checked equidistance exactly (via
-///   `BigInt<A>`, `nanvm-lib`'s own arbitrary-precision facility — reused
+///   `BigInt`, `nanvm-lib`'s own arbitrary-precision facility — reused
 ///   rather than adding a dependency, since `nanvm-lib` is
 ///   zero-dependency) but, on the strength of that alone, assumed the
 ///   neighboring candidate was automatically a legitimate one too. Found
@@ -199,7 +199,7 @@ pub(crate) fn shortest_digits<A: IVm>(v: f64) -> (std::string::String, i64) {
 /// `BigInt`) — both conditions this function's own doc comment already
 /// requires, just checked before the arithmetic that would otherwise
 /// confirm them.
-fn round_tie_to_even<A: IVm>(v: f64, mantissa: u64, exp2: i32, s: u64, m: i64) -> u64 {
+fn round_tie_to_even(v: f64, mantissa: u64, exp2: i32, s: u64, m: i64) -> u64 {
     if s.is_multiple_of(2) {
         return s;
     }
@@ -219,9 +219,9 @@ fn round_tie_to_even<A: IVm>(v: f64, mantissa: u64, exp2: i32, s: u64, m: i64) -
     // real tie) rather than merely close, which round-tripping alone
     // cannot tell apart (an earlier attempt at exactly that approximation
     // broke `Number.MAX_VALUE` and `Number.MIN_VALUE`).
-    let one = || BigInt::<A>::from(1u64);
-    let pow10 = |e: i64| -> BigInt<A> {
-        BigInt::<A>::from(10u64)
+    let one = || BigInt::from(1u64);
+    let pow10 = |e: i64| -> BigInt {
+        BigInt::from(10u64)
             .pow(BigInt::from(e as u64))
             .expect("`e` is non-negative by construction below")
     };
@@ -241,8 +241,8 @@ fn round_tie_to_even<A: IVm>(v: f64, mantissa: u64, exp2: i32, s: u64, m: i64) -
     // `target / 2` away from zero at this scale — the shared shape of both
     // tie checks below, cross-multiplied so no side is ever divided.
     let equidistant = |target: u64| -> bool {
-        let v_num = BigInt::<A>::from(2 * mantissa).mul_bounded(v_extra.clone());
-        let s_num = BigInt::<A>::from(target).mul_bounded(s_extra.clone());
+        let v_num = BigInt::from(2 * mantissa).mul_bounded(v_extra.clone());
+        let s_num = BigInt::from(target).mul_bounded(s_extra.clone());
         v_num
             .mul_bounded(s_den.clone())
             .cmp(&s_num.mul_bounded(v_den.clone()))
@@ -260,13 +260,10 @@ fn round_tie_to_even<A: IVm>(v: f64, mantissa: u64, exp2: i32, s: u64, m: i64) -
 #[cfg(test)]
 mod tests {
     use super::number_to_string;
-    use crate::naive::Naive;
-
-    type A = Naive;
 
     fn check(v: f64, expected: &str) {
         assert_eq!(
-            std::string::String::from(number_to_string::<A>(v.into())),
+            std::string::String::from(number_to_string(v.into())),
             expected,
             "number_to_string({v:e})"
         );

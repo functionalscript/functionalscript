@@ -1,13 +1,13 @@
 use super::Array;
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Function, IVm, internal::IContainer},
+    vm::{Any, Function, internal::IContainer},
 };
 
-impl<A: IVm> Array<A> {
+impl Array {
     /// Map the elements into a fresh array in callback order. The first
     /// callback error stops collection and is returned to the caller.
-    pub(crate) fn map(&self, callback: Any<A>) -> Result<Self, Any<A>> {
+    pub(crate) fn map(&self, callback: Any) -> Result<Self, Any> {
         let callback = Function::try_from(callback)
             .map_err(|_| Any::from("Array.prototype.map: not a function"))?;
         let mut items = Vec::new();
@@ -17,6 +17,6 @@ impl<A: IVm> Array<A> {
         for index in 0..self.length() {
             items.push(self.visit(&callback, index)?);
         }
-        Ok(Self(A::InternalArray::from_vec((), items)))
+        Ok(Self(crate::vm::storage::Array::from_vec((), items)))
     }
 }

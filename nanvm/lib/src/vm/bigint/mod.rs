@@ -27,7 +27,7 @@ use core::{cmp::Ordering, iter::once};
 use crate::{
     common::{div_mod::DivMod, iter::Iter, sized_index::SizedIndex, uint::Uint},
     sign::Sign,
-    vm::{Any, IContainer, IVm, error},
+    vm::{Any, IContainer, error},
 };
 
 /// The largest word count a `<<` or a `*` may grow a `BigInt` to — `2^14`
@@ -164,28 +164,28 @@ fn magnitude_from_twos_complement(mut words: Vec<u64>) -> Vec<u64> {
 }
 
 /// ```
-/// use nanvm_lib::{vm::{BigInt, IVm}, naive::Naive};
-/// fn bigint_test<A: IVm>() {
-///     let a: BigInt<A> = 12345678901234567890u64.into();
-///     let b: BigInt<A> = (-1234567890123456789i64).into();
+/// use nanvm_lib::vm::BigInt;
+/// fn bigint_test() {
+///     let a: BigInt = 12345678901234567890u64.into();
+///     let b: BigInt = (-1234567890123456789i64).into();
 /// }
 ///
-/// bigint_test::<Naive>();
+/// bigint_test();
 /// ```
 #[derive(Clone)]
-pub struct BigInt<A: IVm = crate::naive::Naive>(A::InternalBigInt);
+pub struct BigInt(crate::vm::storage::BigInt);
 
-impl<A: IVm> BigInt<A> {
+impl BigInt {
     pub fn from_static(value: &'static crate::vm::StaticBigInt) -> Self {
-        Self(A::load_bigint(value))
+        Self(crate::vm::storage::BigInt::literal(value))
     }
 }
 
-impl<A: IVm> BigInt<A> {
+impl BigInt {
     /// `self`, or the `RangeError` of a `BigInt` longer than `MAX_WORDS`
     /// words: the check `+`, `-` and `*` make of their results (`<<` checks
     /// its width before it allocates).
-    pub(crate) fn within_limit(self) -> Result<Self, Any<A>> {
+    pub(crate) fn within_limit(self) -> Result<Self, Any> {
         if u64::from(self.length()) > MAX_WORDS {
             return Err(error::bigint_too_large());
         }
@@ -219,7 +219,7 @@ impl<A: IVm> BigInt<A> {
 
     /// The function doesn't normalize the bigint.
     fn unchecked_new(sign: Sign, items: impl IntoIterator<Item = u64>) -> Self {
-        Self(A::InternalBigInt::new_ok(sign, items))
+        Self(crate::vm::storage::BigInt::new_ok(sign, items))
     }
 
     /// Note: this function accepts an iterator in least-significant-word-first order,
@@ -283,7 +283,7 @@ impl<A: IVm> BigInt<A> {
     /// operand is; the remainder's sign follows the dividend. Both match
     /// Rust's own integer `/` and `%`. Only the zero divisor is special: JS
     /// throws instead of the `NaN` a `Number` operation would give.
-    pub fn div_mod(self, rhs: Self) -> Result<(Self, Self), Any<A>> {
+    pub fn div_mod(self, rhs: Self) -> Result<(Self, Self), Any> {
         if rhs.is_zero() {
             return Err(error::division_by_zero());
         }

@@ -1,58 +1,21 @@
 # VM
 
-## Internal Traits
+`nanvm_lib::vm` exposes concrete values. An `Any` holds an `Unpacked` enum.
+Strings, bigints, arrays and objects have distinct Rust types that own or
+reference their storage. A function carries its code, captures, arity and
+source text. Each compiled module builds the runtime its code uses.
+[Runtime](../../../../fjs/js/runtime/README.md)
 
-```rust
-/// A heap value: cloned by reference, compared by identity.
-trait IComplex;
-/// A sequence with a header: a string, a bigint, or an array.
-trait IContainer: IComplex;
-/// Object storage with owned property reads and lookup by key.
-trait IObject: IComplex;
-/// A function: `call`, `length`, and nothing a program cannot observe.
-trait IFunction: IComplex;
-trait IVm {
-    type InternalString: IContainer;
-    type InternalObject: IObject;
-    type InternalFunction: IFunction;
-    // ...
-}
-/// A VM that makes a function out of a Rust static function.
-trait IStaticFunction: IVm;
-```
+## Borrowing values
 
-What a function *is* — a Rust static function, an EDAG the VM interprets,
-or both — is each VM's own choice, and nothing in the core depends on it:
-`IFunction` has no constructor, and a holder of a `Function<A>` can only call
-it, read its `length`, and compare it by identity. A VM that binds static
-functions says so through `IStaticFunction`; `naive` does, and no more. A
-built-in is no kind apart: it is a closure of the runtime value. Each
-compiled module carries its own pruned runtime and reads its statics from it
-([the runtime README](../../../../fjs/js/runtime/README.md),
-"How NaNVM finds it").
-
-## Types
-
-Concrete types.
-
-```rust
-struct Any<T: IVm>;
-struct String<T: IVm>;
-// ...
-```
-
-### Borrowing values
-
-Inspection borrows an `Any<A>`: `is_nullish`, `is_nan`, `to_boolean`,
+Inspection borrows an `Any`: `is_nullish`, `is_nan`, `to_boolean`,
 `typeof_`, `instanceof_`, equality, and formatting leave the operand available
-for reuse. Logical negation also accepts `&Any<A>`, so `!&value` needs no
+for reuse. Logical negation also accepts `&Any`, so `!&value` needs no
 operand clone. `defined` takes ownership because it returns the selected
 value, but borrows while checking whether it is undefined.
 
-`IVm::with_unpacked` provides the representation to a callback without
-cloning it. `Naive` borrows its stored enum; a packed VM can decode a temporary
-view. References to the view cannot escape the callback. The consuming
-`IVm::to_unpacked` remains for operations that transfer owned payloads.
+The internal `Any::with_unpacked` helper borrows the stored enum for a
+callback. Converting an owned `Any` into `Unpacked` moves the payload.
 
 Coercions and arithmetic still take ownership. The Rust serializer borrows
 arguments to inspection methods, but its ordinary local reads still clone;
@@ -126,6 +89,6 @@ impl Expression {
     fn recursive(f: FnOnce(self) -> Expression) -> Expression;
 
     /// Should panic if the expression is not computable, for example, if it depends on arg
-    fn compute<A: IVm>(self) -> Any<IVm>;
+    fn compute(self) -> Any;
 }
 ```

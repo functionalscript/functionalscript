@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, btree_map::Entry};
 
 use super::Object;
-use crate::vm::{IVm, Property, String, member_access::string_to_index};
+use crate::vm::{Property, String, member_access::string_to_index};
 
 /// The `u32` value of `k` if ECMAScript's own-property enumeration treats it
 /// as an "array index" — the keys `JSON.stringify` (via
@@ -13,7 +13,7 @@ use crate::vm::{IVm, Property, String, member_access::string_to_index};
 /// [`Object::own_entries`] uses this to sort an object's array-index keys ahead
 /// of the rest, by this value rather than by the key's own text — `"10"`
 /// sorts after `"2"` numerically, the opposite of their lexicographic order.
-fn array_index_value<A: IVm>(k: &String<A>) -> Option<u32> {
+fn array_index_value(k: &String) -> Option<u32> {
     string_to_index(k).filter(|&n| n != u32::MAX)
 }
 
@@ -22,7 +22,7 @@ fn array_index_value<A: IVm>(k: &String<A>) -> Option<u32> {
 /// so a larger object takes the copy instead.
 const IN_PLACE: u32 = 16;
 
-impl<A: IVm> Object<A> {
+impl Object {
     /// Whether the property list, as it was written, already is
     /// [`Object::own_entries`]: each key once, array-index keys first and
     /// ascending, so a read by position or by key reads it in place, with
@@ -31,8 +31,8 @@ impl<A: IVm> Object<A> {
     /// `seal` always is.
     ///
     /// ```
-    /// use nanvm_lib::{naive::Naive, vm::{Object, ToAny, ToObject}};
-    /// let of = |keys: &[&str]| -> Object<Naive> {
+    /// use nanvm_lib::vm::{Object, ToAny, ToObject};
+    /// let of = |keys: &[&str]| -> Object {
     ///     keys.iter().map(|k| ((*k).into(), true.to_any())).collect::<Vec<_>>().to_object()
     /// };
     /// assert!(of(&["1", "2", "b", "a"]).lists_own_entries());
@@ -83,21 +83,21 @@ impl<A: IVm> Object<A> {
     /// scan per key would be quadratic.
     ///
     /// ```
-    /// use nanvm_lib::{naive::Naive, vm::{Any, IVm, Object, String, ToAny, ToObject}};
-    /// fn own_entries_test<A: IVm>() {
-    ///     let o: Object<A> = [
+    /// use nanvm_lib::vm::{Any, Object, String, ToAny, ToObject};
+    /// fn own_entries_test() {
+    ///     let o: Object = [
     ///         ("b".into(), true.to_any()),
     ///         ("1".into(), true.to_any()),
     ///         ("b".into(), false.to_any()),
     ///     ].to_object();
-    ///     let keys: Vec<String<A>> = o.own_entries().into_iter().map(|(k, _)| k).collect();
+    ///     let keys: Vec<String> = o.own_entries().into_iter().map(|(k, _)| k).collect();
     ///     assert_eq!(keys, [String::from("1"), String::from("b")]);
     /// }
-    /// own_entries_test::<Naive>();
+    /// own_entries_test();
     /// ```
-    pub fn own_entries(&self) -> Vec<Property<A>> {
-        let mut slots: BTreeMap<String<A>, usize> = BTreeMap::new();
-        let mut entries: Vec<Property<A>> = Vec::new();
+    pub fn own_entries(&self) -> Vec<Property> {
+        let mut slots: BTreeMap<String, usize> = BTreeMap::new();
+        let mut entries: Vec<Property> = Vec::new();
         for i in 0..self.length() {
             let (k, v) = self.property_at(i);
             match slots.entry(k.clone()) {
@@ -108,8 +108,8 @@ impl<A: IVm> Object<A> {
                 }
             }
         }
-        let mut index_entries: Vec<(u32, Property<A>)> = Vec::new();
-        let mut other_entries: Vec<Property<A>> = Vec::new();
+        let mut index_entries: Vec<(u32, Property)> = Vec::new();
+        let mut other_entries: Vec<Property> = Vec::new();
         for (k, v) in entries {
             match array_index_value(&k) {
                 Some(n) => index_entries.push((n, (k, v))),
@@ -128,10 +128,7 @@ impl<A: IVm> Object<A> {
 #[cfg(test)]
 mod tests {
     use super::array_index_value;
-    use crate::{
-        naive::Naive,
-        vm::{Object, String, ToAny, ToObject, member_access::string_to_index},
-    };
+    use crate::vm::{Object, String, ToAny, ToObject, member_access::string_to_index};
 
     /// `array_index_value` is `string_to_index` but for one key,
     /// `"4294967295"`: an element read's index, never an own-key ordering's.
@@ -155,7 +152,7 @@ mod tests {
             (long.as_str(), None),
         ];
         for (key, expected) in cases {
-            let k: String<Naive> = key.into();
+            let k: String = key.into();
             assert_eq!(array_index_value(&k), expected, "{key:?}");
             let scanned = if key == "4294967295" {
                 Some(u32::MAX)
@@ -168,7 +165,7 @@ mod tests {
 
     const SIZE: u32 = 100_000;
 
-    fn key(i: u32) -> String<Naive> {
+    fn key(i: u32) -> String {
         format!("k{i}").as_str().into()
     }
 
@@ -176,7 +173,7 @@ mod tests {
     /// keeps every key, in insertion order.
     #[test]
     fn many_distinct_keys() {
-        let o: Object<Naive> = (0..SIZE)
+        let o: Object = (0..SIZE)
             .map(|i| (key(i), f64::from(i).to_any()))
             .to_object();
         let entries = o.own_entries();
@@ -191,7 +188,7 @@ mod tests {
     /// at its first position, holding the second write.
     #[test]
     fn many_repeated_keys() {
-        let o: Object<Naive> = (0..2 * SIZE)
+        let o: Object = (0..2 * SIZE)
             .map(|i| (key(i % SIZE), f64::from(i).to_any()))
             .to_object();
         let entries = o.own_entries();

@@ -15,7 +15,7 @@
 //! random: see [`CLOCK`] and [`RANDOM`].
 
 use crate::codec::{encode_number, encode_object, encode_ok, encode_result};
-use nanvm_lib::vm::{Any, IVm, ToAny, ToArray};
+use nanvm_lib::vm::{Any, ToAny, ToArray};
 use std::{
     hash::RandomState,
     hash::{BuildHasher, Hasher},
@@ -31,17 +31,17 @@ pub const CLOCK: bool = !cfg!(all(target_family = "wasm", target_os = "unknown")
 pub const RANDOM: bool = CLOCK;
 
 /// A thunk called with no arguments.
-fn call<A: IVm>(thunk: Any<A>) -> Result<Any<A>, Any<A>> {
+fn call(thunk: Any) -> Result<Any, Any> {
     thunk.call([].to_array().to_any())
 }
 
 /// `catch`: what the thunk did, as the answer's `Result`.
-pub fn catch<A: IVm>(thunk: Any<A>) -> Any<A> {
+pub fn catch(thunk: Any) -> Any {
     encode_ok(encode_result(call(thunk)))
 }
 
 /// `sandbox`: what the thunk did and how long it took, in milliseconds.
-pub fn sandbox<A: IVm>(thunk: Any<A>) -> Any<A> {
+pub fn sandbox(thunk: Any) -> Any {
     // The clock brackets the call and nothing else: the outcome is encoded
     // after it is read, as `sandbox` in `fjs/effects/common/module.mjs` does.
     let before = Instant::now();
@@ -55,7 +55,7 @@ pub fn sandbox<A: IVm>(thunk: Any<A>) -> Any<A> {
 
 /// `now`: milliseconds since the Unix epoch, as `Date.now()` answers, a whole
 /// number, negative before 1970.
-pub fn now<A: IVm>() -> Any<A> {
+pub fn now() -> Any {
     encode_ok(encode_number(epoch_millis(SystemTime::now())))
 }
 
@@ -75,7 +75,7 @@ fn epoch_millis(time: SystemTime) -> f64 {
 /// `randomInt`: an integer from 0 up to, not including, 2^32, as the Node
 /// runner's `crypto.randomInt(2 ** 32)` answers. **Not cryptographically
 /// secure**: see `doc/random-int.md`.
-pub fn random_int<A: IVm>() -> Any<A> {
+pub fn random_int() -> Any {
     encode_ok(encode_number(f64::from(random_u32())))
 }
 
