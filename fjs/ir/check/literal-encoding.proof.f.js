@@ -8,16 +8,19 @@ const importing = i => ({ imports: [['Bad', i]], functions: [], exports: [] })
 /** @type {(m: Module) => string} */
 const why = m => assertError(check(m))
 
+/** A static tag clear of the address field and of the short forms below. */
+const staticOk = 0xFFF9_0000_0000_0002n
+
 export const proof = {
     literalEncoding: () => {
         assertEq(why(importing({ abi: 'test', functions: [], types: [['label', {
             variants: ['text'], carrier: 'i32', literal: { variant: 'text', module: 'Maker', member: 'make',
                 encoding: { carrier: 'i64', staticTag: 0n, shortTags: [], unitShift: 0n } },
         }]] })), "Bad: label's literal encoding requires an i64 carrier")
-        /** @type {(shortTags: readonly bigint[], unitShift: bigint) => Module} */
-        const packed = (shortTags, unitShift) => importing({ abi: 'test', functions: [], types: [['label', {
+        /** @type {(shortTags: readonly bigint[], unitShift: bigint, staticTag?: bigint) => Module} */
+        const packed = (shortTags, unitShift, staticTag = staticOk) => importing({ abi: 'test', functions: [], types: [['label', {
             variants: ['text'], carrier: 'i64', literal: { variant: 'text', module: 'Maker', member: 'make',
-                encoding: { carrier: 'i64', staticTag: 0n, shortTags, unitShift } },
+                encoding: { carrier: 'i64', staticTag, shortTags, unitShift } },
         }]] })
         const fourUnits = [0n, 0n, 0n, 0n, 0n]
         // Three units at shift 0 leave the top 16 bits for tags that keep the forms apart.
@@ -29,7 +32,8 @@ export const proof = {
             assertEq(why(invalid), "Bad: label's short literal encoding does not fit i64")
         }
         assertEq(why(packed([0n, 0x100n], 8n)), "Bad: label's short literal tag overlaps its packed units")
-        assertEq(why(packed([0n, 0n], 8n)), "Bad: label's short literal forms collide")
+        assertEq(why(packed([0n, 0n], 8n)), "Bad: label's literal forms collide")
+        assertEq(why(packed([0x100n], 8n, 0n)), "Bad: label's literal forms collide")
         for (const staticTag of [-1n, 0x1_0000_0000_0000_0000n]) {
             assertEq(why(importing({ abi: 'test', functions: [], types: [['label', {
                 variants: ['text'], carrier: 'i64', literal: { variant: 'text', module: 'Maker', member: 'make',
