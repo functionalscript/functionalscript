@@ -100,6 +100,21 @@ that keep A1's checker-local brands do not.
 - [ ] Proofs: open `as(Brand, e)` refused; marked / literal intro accepted;
       `as` out to the underlying int still works
 
+### Later / open questions
+
+Parked for the implementation PR (not further design chasing on this
+filing):
+
+- Exact eDSL spelling for closed vs open `named` (flag, separate
+  former, or per-name attribute).
+- Whether closed intro stays the same marked-extractor / literal
+  `*_of` surface A1 uses, or a more general constructor API.
+- Order of migrating A1 brands onto closed `named` relative to later
+  addressless coding slices that still call checker-local intros.
+- One-line pointer from `addressless-code-units.md` once
+  [PR #4359](https://github.com/functionalscript/functionalscript/pull/4359)
+  merges (out of this PR's scope while that PR is open).
+
 ### Related
 
 - [type-system.md §Names do four jobs](../../../doc/sasha-gil/ir/type-system.md#names-do-four-jobs)
