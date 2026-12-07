@@ -199,13 +199,15 @@ const own2 = (name, a, b) => call('self', name, [a, b])
 
 /**
  * A zero-divisor throw: the same `RangeError: Division by zero` text
- * Native records via `fail`, as an IR `Functions.throw` of the literal
- * (lifetime inserts the owned `dup`) — no Native call, no `make_bigint`
- * for the operands.
+ * Native records via `fail`, as an IR `Functions.throw` of that string
+ * after `nanvm_key` crosses the IR literal into a NaNVM string (bigint
+ * rows live under `any.*`, so `linkCrossing` does not rewrite their
+ * `Functions.throw` calls) — no Native call, no `make_bigint` for the
+ * operands.
  *
  * @type {() => Term}
  */
-const div0 = () => throw_(lit(string, error.divisionByZero))
+const div0 = () => throw_(call('self', 'nanvm_key', [lit(string, error.divisionByZero)]))
 
 /**
  * A row of two bigints: `short` of their bits where both are short, which
