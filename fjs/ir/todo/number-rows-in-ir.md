@@ -31,7 +31,9 @@ integers in the IR. Every other case still calls Rust.
 - [x] `numberToString` of an integer, which is all the Collatz demo needs.
   Done as B3c: safe integers (`|n| ≤ 2^53`) in
   [`runtime/number`](../runtime/number/module.f.js); other floats keep
-  Native until the float algorithm.
+  Native until the float algorithm. Digit helpers are prefixed `num_*`
+  for now; sharing with bigint's `dec_*` waits on
+  [bigint-in-ir.md](./bigint-in-ir.md) (B2d).
 - [ ] `numberToString` of any float: the shortest digits that read back to
   the same float, as JavaScript prints them. This is the largest piece.
   Choose an algorithm first (for example Ryu or Grisu with a fallback).
