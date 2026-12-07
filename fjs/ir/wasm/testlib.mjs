@@ -68,17 +68,11 @@ let host = (values, data = 0, entries = 0, scratch = 0) => counting(values, data
 let made = 0
 
 /**
- * A host factory as `onHost` takes it: the [NaNVM host](../l0/host/nanvm/module.mjs)
- * shape, with `stringEmit` and `irHeap` before `scratch`.
- *
- * @typedef {(values: readonly unknown[], data?: number, entries?: number, stringEmit?: import('../l0/host/types.ts').StringEmit, irHeap?: import('../runtime/heap/types.ts').IrHeapBracket | null, scratch?: number) => Counting} HostFactory
- */
-
-/**
  * Runs `f` with `run` making its hosts with `h`, as the [NaNVM
  * host](../l0/host/nanvm/module.mjs) does, and answers how many it made.
+ * `h` is a nanvmHost factory: `stringEmit` and `irHeap` before `scratch`.
  *
- * @type {(h: HostFactory, f: () => void) => number}
+ * @type {(h: (values: readonly unknown[], data?: number, entries?: number, stringEmit?: import('../l0/host/types.ts').StringEmit, irHeap?: import('../runtime/heap/types.ts').IrHeapBracket | null, scratch?: number) => Counting, f: () => void) => number}
  */
 export const onHost = (h, f) => {
     const before = host
