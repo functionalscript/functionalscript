@@ -33,7 +33,7 @@ use crate::{
 /// }
 /// spread::<Naive>();
 /// ```
-pub enum IteratorRecord<A: IVm> {
+pub enum IteratorRecord<A: IVm = crate::naive::Naive> {
     /// An array's elements, in index order.
     Array(IndexIter<u32, Array<A>>),
     /// A string's code points, each a string of its own; `next` is a code

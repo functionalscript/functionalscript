@@ -15,7 +15,7 @@ use crate::vm::{Any, Array, IFunction, IVm, String, error};
 /// its index, and a module constant by its static descriptor. A built-in read
 /// twice from the runtime is the same function.
 #[derive(Clone)]
-pub struct Function<A: IVm>(A::InternalFunction);
+pub struct Function<A: IVm = crate::naive::Naive>(A::InternalFunction);
 
 impl<A: IVm> Function<A> {
     pub fn new(internal: A::InternalFunction) -> Self {

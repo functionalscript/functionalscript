@@ -85,18 +85,20 @@ pub const unsafe fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     StaticBigInt { sign, words }
 }
 
-pub struct StaticArray<A: IVm>(pub &'static [StaticAny<A>]);
+pub struct StaticArray<A: IVm = crate::naive::Naive>(pub &'static [StaticAny<A>]);
 /// Own properties in VM enumeration order, with unique keys.
-pub struct StaticObject<A: IVm>(pub &'static [(&'static StaticString, StaticAny<A>)]);
+pub struct StaticObject<A: IVm = crate::naive::Naive>(
+    pub &'static [(&'static StaticString, StaticAny<A>)],
+);
 /// A module function whose code refers directly to its captured constants.
-pub struct StaticFunction<A: IVm> {
+pub struct StaticFunction<A: IVm = crate::naive::Naive> {
     pub code: StaticCode<A>,
     pub length: u32,
     pub text: Option<&'static StaticString>,
 }
 
 /// A module constant. Identity-bearing values refer to named static descriptors.
-pub enum StaticAny<A: IVm> {
+pub enum StaticAny<A: IVm = crate::naive::Naive> {
     Nullish(Nullish),
     Boolean(bool),
     Number(f64),
@@ -140,16 +142,16 @@ mod tests {
         vm::{ContainerWrapper, IComplex, IContainer, ToArray, ToString},
     };
 
-    static CAPTURED: StaticArray<Naive> = StaticArray(&[StaticAny::Number(42.0)]);
-    static FUNCTION: StaticFunction<Naive> = StaticFunction {
+    static CAPTURED: StaticArray = StaticArray(&[StaticAny::Number(42.0)]);
+    static FUNCTION: StaticFunction = StaticFunction {
         code: |_, _| Ok(Array::from_static(&CAPTURED).to_any()),
         length: 1,
         text: Some(&unsafe { ascii("x => captured") }),
     };
-    static MODULE: StaticObject<Naive> =
+    static MODULE: StaticObject =
         StaticObject(&[(&unsafe { utf16(&[0x66]) }, StaticAny::Function(&FUNCTION))]);
-    static EMPTY: StaticObject<Naive> = StaticObject(&[]);
-    static OTHER_EMPTY: StaticObject<Naive> = StaticObject(&[]);
+    static EMPTY: StaticObject = StaticObject(&[]);
+    static OTHER_EMPTY: StaticObject = StaticObject(&[]);
 
     #[test]
     fn load_module_and_call_captured_function() {
@@ -179,12 +181,12 @@ mod tests {
 
     #[test]
     fn static_self_has_descriptor_identity() {
-        static SELF: StaticFunction<Naive> = StaticFunction {
+        static SELF: StaticFunction = StaticFunction {
             code: |_, _| Ok(Function::from_static(&SELF).to_any()),
             length: 0,
             text: None,
         };
-        static OTHER: StaticFunction<Naive> = StaticFunction { ..SELF };
+        static OTHER: StaticFunction = StaticFunction { ..SELF };
         let f = Function::from_static(&SELF);
         assert!(Naive::frame(f.internal()).is_empty());
         assert_eq!(f.call([].to_array()), Ok(f.clone().to_any()));
@@ -195,12 +197,12 @@ mod tests {
 
     #[test]
     fn static_functions_name_one_another_by_descriptor() {
-        static FIRST: StaticFunction<Naive> = StaticFunction {
+        static FIRST: StaticFunction = StaticFunction {
             code: |_, _| Ok(Function::from_static(&SECOND).to_any()),
             length: 0,
             text: None,
         };
-        static SECOND: StaticFunction<Naive> = StaticFunction {
+        static SECOND: StaticFunction = StaticFunction {
             code: |_, _| Ok(Function::from_static(&FIRST).to_any()),
             length: 0,
             text: None,
@@ -225,7 +227,7 @@ mod tests {
             Object::from_static(&MODULE).own_property(&"missing".into()),
             None
         );
-        static ASCII: StaticObject<Naive> =
+        static ASCII: StaticObject =
             StaticObject(&[(&unsafe { ascii("ab") }, StaticAny::Number(1.0))]);
         let ascii = Object::from_static(&ASCII);
         assert_eq!(ascii.property_at(0).0, "ab".into());
@@ -243,7 +245,7 @@ mod tests {
     #[test]
     fn primitive_constants_use_runtime_value_semantics() {
         static BIG: StaticBigInt = unsafe { bigint(Sign::Negative, &[42]) };
-        let fixtures: [(StaticAny<Naive>, Any<Naive>); 7] = [
+        let fixtures: [(StaticAny, Any); 7] = [
             (StaticAny::BigInt(&BIG), BigInt::from(-42_i64).to_any()),
             (
                 StaticAny::String(const { &unsafe { utf16(&[0x61, 0xd800]) } }),

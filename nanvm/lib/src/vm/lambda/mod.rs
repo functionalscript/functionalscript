@@ -228,7 +228,7 @@ impl<A: IVm> Region<A, Any<A>> {
 /// it — `a.b(...c)` on a nullish `a` throws at the access with `c`
 /// untouched, which is why `end_call` takes its arguments as a thunk.
 #[must_use]
-pub struct PropertyLambda<A: IVm>(pub(crate) Result<Member<A>, Any<A>>);
+pub struct PropertyLambda<A: IVm = crate::naive::Naive>(pub(crate) Result<Member<A>, Any<A>>);
 
 impl<A: IVm> PropertyLambda<A> {
     /// No continuation: `a.b`.
@@ -272,7 +272,7 @@ impl<A: IVm> PropertyLambda<A> {
 /// `|()` (`call`) and `|.` (`dot`); no `|?.()`, and no `|!()` — there is no
 /// receiver for either to justify.
 #[must_use]
-pub struct OptionLambda<A: IVm>(pub(crate) Region<A, Any<A>>);
+pub struct OptionLambda<A: IVm = crate::naive::Naive>(pub(crate) Region<A, Any<A>>);
 
 impl<A: IVm> OptionLambda<A> {
     /// No continuation: the region closes, a skipped chain is `undefined`.
@@ -294,7 +294,7 @@ impl<A: IVm> OptionLambda<A> {
 /// inside a region. Every step is legal here: `|()` (`call`), `|.` (`dot`),
 /// `|?.()` (`option_call`) and `|!()` (`end_call`).
 #[must_use]
-pub struct OptionPropertyLambda<A: IVm>(pub(crate) Region<A, Member<A>>);
+pub struct OptionPropertyLambda<A: IVm = crate::naive::Naive>(pub(crate) Region<A, Member<A>>);
 
 impl<A: IVm> OptionPropertyLambda<A> {
     /// No continuation: `(a?.b)`, the region closed with nothing after it.

@@ -6,16 +6,16 @@ use crate::vm::{Any, IVm};
 /// refer to itself with `Function::new(self_.clone())`. A compiled descriptor
 /// body names its captured constants and its own descriptor directly.
 /// Both borrow the arguments for the duration of the call.
-pub type StaticCode<A> =
+pub type StaticCode<A = crate::naive::Naive> =
     fn(self_: &<A as IVm>::InternalFunction, args: &[Any<A>]) -> Result<Any<A>, Any<A>>;
 
 /// Host code can receive and return the caller's original FJS array.
-pub type HostCode<A> =
+pub type HostCode<A = crate::naive::Naive> =
     fn(&<A as IVm>::InternalFunction, crate::vm::Array<A>) -> Result<Any<A>, Any<A>>;
 
 /// A compiled member of a runtime function group. Its code reads the group's
 /// shared frame through `IVm::frame` and its siblings through `IVm::group_member`.
-pub struct GroupEntry<A: IVm> {
+pub struct GroupEntry<A: IVm = crate::naive::Naive> {
     pub code: StaticCode<A>,
     pub length: u32,
     pub text: Option<&'static str>,

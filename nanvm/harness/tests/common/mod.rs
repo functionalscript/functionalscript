@@ -3,20 +3,17 @@
 //! perform and whose `expected` is what that program answers.
 
 use nanvm_effects_node::{Native, decode_result, run};
-use nanvm_lib::{
-    naive::Naive,
-    vm::{Any, Array, Function, Object},
-};
+use nanvm_lib::vm::{Any, Array, Function, Object};
 use std::io::{Read, Write};
 
-pub type V = Any<Naive>;
+pub type V = Any;
 
-pub fn member(object: &Object<Naive>, name: &str) -> V {
+pub fn member(object: &Object, name: &str) -> V {
     object.own_property(&name.into()).unwrap()
 }
 
 /// The names of the module's exports, which are the cases.
-pub fn names(exports: &Object<Naive>) -> Vec<String> {
+pub fn names(exports: &Object) -> Vec<String> {
     exports
         .own_entries()
         .into_iter()
@@ -28,8 +25,8 @@ pub fn names(exports: &Object<Naive>) -> Vec<String> {
 /// it must finish `ok` and answer what `case` expects.
 pub fn perform_case<R: Read, O: Write, E: Write>(
     name: &str,
-    case: &Object<Naive>,
-    arguments: Array<Naive>,
+    case: &Object,
+    arguments: Array,
     host: &mut Native<R, O, E>,
 ) {
     let effect = Function::try_from(member(case, "run"))
