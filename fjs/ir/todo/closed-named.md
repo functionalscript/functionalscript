@@ -31,6 +31,34 @@ addressless's checker-local `CodeUnit` / `Unit7` / `Id6` brands to that
 form, and retire the checker-local-only machinery once the general
 former exists.
 
+This is an IR eDSL / type-system change (type-system.md), not a
+FunctionalScript surface feature; the benefits and drawbacks below are
+the design gate for later implementation.
+
+#### Benefits
+
+- One mechanism for provenance brands instead of a permanent
+  checker-local special case beside open `named`.
+- Provenance that range refinement cannot synthesize: a narrowed
+  `int(0, ≤0xFFFF)` is not a closed `CodeUnit`.
+- Addressless brands become ordinary closed `named` types; other IR
+  modules can reuse the same closed form without new primitives.
+- type-system.md's `as` story matches what the checker actually
+  enforces for closed names.
+
+#### Drawbacks
+
+- Splits `named` into open and closed forms: every reader of
+  type-system.md and every `as` site must know which form a name is.
+- Checker and docs complexity: closed-intro rules (literals, marked
+  extractors, dedicated ctors) live in the former, not only in String.
+- Compatibility with today's bidirectional `as` prose: open names keep
+  both directions; closed names refuse `as` in — a deliberate break
+  from the current contract for those names only.
+- Migration cost once A1 has shipped checker-local brands: rewire
+  those brands onto closed `named` and delete the temporary intro
+  path, or carry two mechanisms until that lands.
+
 **Trigger:** after addressless A1 lands checker-local closed brands (and
 the addressless refusal surface no longer depends on inventing
 `named`). A1–A5 need **not** wait on this file if A1 stays
