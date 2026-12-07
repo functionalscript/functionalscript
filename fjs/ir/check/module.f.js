@@ -411,7 +411,12 @@ const asType = (env, target, args) => {
     if (target === undefined) { return error(`as needs a type`) }
     const [a] = args
     if (target[0] === 'brand') {
-        return error(`as of ${show(target)}: a closed brand is introduced only by ${brandOfName(target)}, never by as`)
+        // Unknown names are refused here too: brandOfName asserts, and as must
+        // answer a checker error, not throw out of check.
+        const intro = target[1] === 'CodeUnit' || target[1] === 'Unit7' || target[1] === 'Id6' ? brandOfName(target) : null
+        return error(intro === null
+            ? `${show(target)} is not a closed brand`
+            : `as of ${show(target)}: a closed brand is introduced only by ${intro}, never by as`)
     }
     if (target[0] === 'int') {
         return sub(env, a, target) ? ok(target) : error(`as of ${show(a)}: ${show(target)} does not hold it`)
