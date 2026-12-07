@@ -129,13 +129,15 @@ const chunk = (x, from, width) => and(shr(x, n(from)), n((1n << width) - 1n))
 /**
  * The short bigint of a sign, 0 or 1, and a magnitude of
  * {@link SHORT_MOST} at most, both bound under names that start with `k`:
- * zero is positive. The sign leaf keeps the zero-normalizing `if_` in the
- * seal operand so the checker sees the short-BigInt pack form
- * ([addressless.md](../../../../doc/sasha-gil/ir/addressless.md) A2).
+ * zero is positive. The magnitude is masked to {@link SHORT_MOST} so the
+ * bound local's type fits the short-BigInt pack's 51-bit width (callers may
+ * pass a wider term after a runtime range check). The sign leaf keeps the
+ * zero-normalizing `if_` in the seal operand so the checker sees the pack
+ * form ([addressless.md](../../../../doc/sasha-gil/ir/addressless.md) A2).
  *
  * @type {(k: string, s: Term, m: Term) => Term}
  */
-const shortOf = (k, s, m) => let_(`${k}m`, m, mm => seal(bigint, or(or(or(or(or(
+const shortOf = (k, s, m) => let_(`${k}m`, and(m, n(SHORT_MOST)), mm => seal(bigint, or(or(or(or(or(
     n(SHORT_BIGINT),
     shl(chunk(mm, 0n, 16n), n(1n))),
     shl(chunk(mm, 16n, 16n), n(17n))),
@@ -579,9 +581,11 @@ export const functions = block => [
     row2('bigintRemainder', 'bigint_remainder_ir', (a, b, _, slow) => parts('r', a, b, (sa, ma, _sb, mb) =>
         if_(lt(mb, n(1n)), slow, shortOf('rq', sa, rem(ma, mb))))),
     // Of two short bigints, as two's complement of 64 bits; a result of `-2^51`, past the short range, is long.
+    // Positive `r` is narrowed with `le(r, SHORT_MOST)` so the short-BigInt pack sees a magnitude
+    // that fits `SHORT_MOST` (checker ties sign normalization to that width).
     row2('bigintAnd', 'bigint_and_ir', (a, b, long) => parts('n', a, b, (sa, ma, sb, mb) =>
         let_('nx', twos(sa, ma), x => let_('ny', twos(sb, mb), y => let_('nr', and(x, y), r =>
-            if_(eq(shr(r, n(63n)), n(0n)), shortOf('np', n(0n), r),
+            if_(eq(shr(r, n(63n)), n(0n)), if_(le(r, n(SHORT_MOST)), shortOf('np', n(0n), r), long),
                 let_('nm', add(and(xor(r, n(ONES)), n(0x7FFF_FFFF_FFFF_FFFFn)), n(1n)), m =>
                     if_(le(m, n(SHORT_MOST)), shortOf('nn', n(1n), m), long)))))))),
     // `a >> b`: of a short amount, a shift right of `b`, or left of `-b`, short where both are short and the result

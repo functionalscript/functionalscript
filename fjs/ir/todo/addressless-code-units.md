@@ -114,7 +114,8 @@ are already in the note.
   `short_bigint` sugar yet. Sign's `eq(m, 0)` is tied to the packed
   magnitude chunks (`chunk(m, …)` or literal congruence) and `m` must
   fit `SHORT_MOST`, so a forged condition or a past-51-bit magnitude
-  cannot emit negative zero (Codex on #4363).
+  cannot emit negative zero (Codex on #4363). `shortOf` masks with
+  `SHORT_MOST` so the bound local types within that width.
 - Optional Mag/Sign brands for short-BigInt magnitude chunks (not needed
   for address-freedom once the `SHORT_BIGINT` tag + normalized sign tied
   to `chunk(mm, …)` leaves are required).
