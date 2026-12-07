@@ -76,6 +76,7 @@ its class and the work that removes it.
 | --- | --- | --- | --- | --- |
 | Host objects | `find`, `item` (and related container reads on a host value) | Hard | `readFields` still gets its object from the host as a NaNVM object | Host→IR copy at entry ([heap-containers.md](../../../fjs/ir/todo/heap-containers.md) follow-up) |
 | Host call + arg array | `begin_array`, `push`, `seal`, `call`, `dup_ref`, `drop_ref` | Hard | `callMany`'s callee is the host's; IR args are copied into a NaNVM array for that call | Step 7 (host call without NaNVM objects) |
+| Host / NaNVM function reads | `frame`, `text`, `length`, `make_function` (plus the adapter's `invoke`) | Hard | A NaNVM / host function still answers `frame` / `text` / `length` through L0; an IR function that crosses becomes NaNVM's `make_function` of its wrapped entry ([functions/module.f.js](../../../fjs/ir/runtime/functions/module.f.js)) | Step 7 ([functions-in-ir.md](../../../fjs/ir/todo/functions-in-ir.md); [functions.md](./functions.md)) |
 | Throw + brackets | `throw`, host `has_thrown` / `thrown`, `enter` / `leave` / `recover` | Hard | Thrown value and recovery stay NaNVM's while any NaNVM handle lives | Step 7 ([functions.md, choice 5](./functions.md#5-the-thrown-value); [functions-in-ir.md](../../../fjs/ir/todo/functions-in-ir.md)) |
 | Crossing makers | `Units.make_string`, `Words.make_bigint`, and the `nanvm_*` park / copy paths | Hard (also a temporary fork) | Required wherever an IR value still meets a NaNVM consumer; hosts trap an IR box with `not a value` | Step 7 deletes `linkCrossing` / park once no consumer remains ([crossing.md](./crossing.md); [deep-crossing.md](../../../fjs/ir/todo/deep-crossing.md)) |
 | BigInt residual | `make_bigint`; Native `bigint*` fallbacks for host / non-decimal / oversize operands | Hard | Short IR results must become NaNVM bigints (ABI has no short-bigint box); fallbacks remain after IR arith (#4355 closes most conversions) | Empty `bigSum` budget ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md); teach host short bigint **or** never export short results) |
@@ -83,7 +84,7 @@ its class and the work that removes it.
 | Ref | `dup_ref`, `drop_ref`, `same_ref`, `kind_ref` | Hard | Counts of every remaining NaNVM reference (kinds 4–8); IR refs (9–13) go to Heap | Step 7 |
 | Memory / loader | `memory`, `data_base`, `reserve`, `trap_text_*` | Hard | NaNVM's `.wasm` (or a NaNVM-shaped counting host) still owns memory and misuse text; static UTF-16 needs 8-aligned `data_base` | Step 7 + [one-loader.md](../../../fjs/ir/l0/host/todo/one-loader.md) |
 | Shared NaN-box layout | short string / short bigint / kind nibbles shared with Rust `abi.rs` | Hard (layout) | Dual ownership of the box layout until only an IR host remains | Step 7 (IR owns the ABI; Rust copy becomes test-host-only) |
-| `withHeap` + mixed String | Any / String `withHeap`, form-2 NaNVM strings, `linkString` after `linkAny` | Temporary fork | Dual heap / host until NaNVM strings go away | Step 7 wholesale; **do not** schedule early cleanup |
+| `withHeap` + mixed String | Any / String `withHeap`, form-2 NaNVM strings, L0 `String.length` / `unit` / `concat` / `substring` fallbacks, `linkString` after `linkAny` | Temporary fork | Dual heap / host until NaNVM strings go away; form-2 and mixed `concat` still call L0 ([string/heap.f.js](../../../fjs/ir/runtime/string/heap.f.js)) | Step 7 wholesale; **do not** schedule early cleanup |
 | `linkCrossing` | pipeline after `linkHeap` | Temporary fork | Wraps every owned / borrowed value that enters L0 / L1 | Step 7 |
 | Opt-out flags | `containers: false`, `functions: false` | Temporary fork | All-NaNVM paths kept for proofs | Remove when unused |
 | Dual-host proofs / budget | `benchmark/proof.mjs`, `nanvm.test.mjs`, crossing / containers / functions / bigint host proofs | Test / demo | Encode the dual-host contract (IR box must never reach NaNVM unboxed) | May remain as a differential second host after step 7 (open question) |
@@ -150,9 +151,10 @@ mixed string / `withHeap` / `linkCrossing` surfaces before that.
    of a call and its `throw` stay until step 7. `callMany` keeps `call`,
    the `Ref` rows of its host function, and the container rows that copy
    IR arguments into NaNVM's array for that call, all until step 7.
-4. **Literals in the IR** ([literals-in-ir.md](../../../fjs/ir/todo/literals-in-ir.md),
-   #4315). Short literals are short boxes; longer ones are static UTF-16
-   blocks. Budget: start-up empty.
+4. **Literals in the IR** (#4315; the `s` bit and static layout in
+   [runtime-in-ir.md](./runtime-in-ir.md#open-questions)). Short literals
+   are short boxes; longer ones are static UTF-16 blocks. Budget: start-up
+   empty.
 5. **BigInt in the IR (partial)**
    ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md),
    [bigint.md](./bigint.md)). Short and long IR arith for IR operands are
