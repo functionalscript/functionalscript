@@ -7,6 +7,8 @@
  * and `&` go through ECMAScript `ToInt32` / `ToUint32`. Integer
  * `numberToString` writes decimal digits of a safe integer (`|n| ≤ 2^53`);
  * other floats keep NaNVM's row until the float algorithm lands.
+ * `stringToNumber` trims ECMA whitespace and reads a safe decimal integer
+ * or `Infinity` in the IR; every other spelling crosses to Native.
  *
  * @module
  *
@@ -16,13 +18,14 @@
 import { assertOk } from '../../../asserts/module.f.js'
 import { string } from '../../l0/module.f.js'
 import {
-    abs, add, and, call, canon, div, eq, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, n, ne, next, or, rem, seal, shl, shr, sub, to_bits, trunc_sat, u, unseal, xor,
+    abs, add, and, bool, call, canon, div, eq, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, mul, n, ne, neg, next, or, rem, seal, shl, shr, sub, to_bits, trunc_sat, u, unseal, xor,
+    false_, true_,
 } from '../../module.f.js'
 import { IR_STRING, blockTerm } from '../box/module.f.js'
 import { pack } from '../string/short.f.js'
 
 /** The rows this module answers in place of NaNVM's. @type {readonly string[]} */
-export const rows = ['numberRemainder', 'numberShiftRight', 'numberAnd', 'numberToString']
+export const rows = ['numberRemainder', 'numberShiftRight', 'numberAnd', 'numberToString', 'stringToNumber']
 
 /**
  * Rows that need no Heap / Memory / Native: typed and compiled alone.
@@ -36,8 +39,9 @@ export const aloneRows = ['numberRemainder', 'numberShiftRight', 'numberAnd']
  * @type {readonly string[]}
  */
 export const heapNames = [
-    'numberToString',
+    'numberToString', 'stringToNumber',
     'num_dec_digits', 'num_dec_put', 'num_dec_string', 'num_int_string',
+    'num_trim_lo', 'num_trim_hi', 'num_is_infinity', 'num_digits_f64',
 ]
 
 /**
@@ -106,6 +110,25 @@ const digitUnit = d => add(n(0x30n), d)
 
 /** Address of unit `i` of the long string at `q`. @type {(q: Term, i: Term) => Term} */
 const unitAt = (q, i) => and(add(q, add(n(4n), shl(i, n(1n)))), n(0xFFFF_FFFFn))
+
+/**
+ * Whether `c` is ECMA-262 WhiteSpace or LineTerminator (UTF-16 unit).
+ * Not Unicode `White_Space`: NEL is out, BOM is in.
+ * @type {(c: Term) => Term}
+ */
+const isWs = c => if_(if_(le(n(0x09n), c), le(c, n(0x0Dn)), false_), true_,
+    if_(eq(c, n(0x20n)), true_,
+        if_(eq(c, n(0xA0n)), true_,
+            if_(eq(c, n(0x1680n)), true_,
+                if_(if_(le(n(0x2000n), c), le(c, n(0x200An)), false_), true_,
+                    if_(eq(c, n(0x2028n)), true_,
+                        if_(eq(c, n(0x2029n)), true_,
+                            if_(eq(c, n(0x202Fn)), true_,
+                                if_(eq(c, n(0x205Fn)), true_,
+                                    if_(eq(c, n(0x3000n)), true_, eq(c, n(0xFEFFn))))))))))))
+
+/** A UTF-16 index after an add: keep it a `u(31)`. @type {(x: Term) => Term} */
+const at = x => and(x, n(0x7FFF_FFFFn))
 
 /**
  * Exponents through musl's normalize and mod loops: a stored bias 0…2046,
@@ -304,4 +327,71 @@ export const functions = (_block) => [
                     if_(lt(lit(f64, SAFE), abs(n_)), call('Native', 'numberToString', [n_]),
                         let_('sg', if_(lt(n_, lit(f64, 0)), n(1n), n(0n)), s =>
                             call('self', 'num_int_string', [s, trunc_sat(int(0n, SAFE_MAG), abs(n_))])))))))],
+
+    // Skip leading ECMA whitespace; answer the first non-ws index, or `len`.
+    ['num_trim_lo', fn([['s', string], ['len', u(31)]], u(31), (s, len) =>
+        loop('tlo', [['ti', u(31), n(0n)]], i => if_(lt(i, len),
+            if_(isWs(call('String', 'unit', [s, i])), next('tlo', [['ti', at(add(i, n(1n)))]]), i),
+            i)))],
+
+    // Skip trailing ECMA whitespace from `len` down to `lo`; answer the end index.
+    ['num_trim_hi', fn([['s', string], ['lo', u(31)], ['len', u(31)]], u(31), (s, lo, len) =>
+        loop('thi', [['tj', u(31), len]], j => if_(lt(lo, j),
+            let_('tp', at(sub(j, n(1n))), p => if_(isWs(call('String', 'unit', [s, p])), next('thi', [['tj', p]]), j)),
+            j)))],
+
+    // Whether `[lo, hi)` is the eight units of `Infinity`.
+    ['num_is_infinity', fn([['s', string], ['lo', u(31)], ['hi', u(31)]], bool, (s, lo, hi) =>
+        if_(eq(hi, at(add(lo, n(8n)))),
+            if_(eq(call('String', 'unit', [s, lo]), n(0x49n)),
+                if_(eq(call('String', 'unit', [s, at(add(lo, n(1n)))]), n(0x6En)),
+                    if_(eq(call('String', 'unit', [s, at(add(lo, n(2n)))]), n(0x66n)),
+                        if_(eq(call('String', 'unit', [s, at(add(lo, n(3n)))]), n(0x69n)),
+                            if_(eq(call('String', 'unit', [s, at(add(lo, n(4n)))]), n(0x6En)),
+                                if_(eq(call('String', 'unit', [s, at(add(lo, n(5n)))]), n(0x69n)),
+                                    if_(eq(call('String', 'unit', [s, at(add(lo, n(6n)))]), n(0x74n)),
+                                        eq(call('String', 'unit', [s, at(add(lo, n(7n)))]), n(0x79n)),
+                                        false_),
+                                    false_),
+                                false_),
+                            false_),
+                        false_),
+                    false_),
+                false_),
+            false_))],
+
+    // Decimal digits of `[lo, hi)` into a safe-integer magnitude, or Native's path.
+    ['num_digits_f64', fn([['s', string], ['lo', u(31)], ['hi', u(31)], ['neg_', int(0n, 1n)]], f64, (s, lo, hi, neg_) =>
+        if_(lt(at(add(lo, n(15n))), hi), let_('nx', call('self', 'nanvm_key', [s]), x => call('Native', 'stringToNumber', [x])),
+            let_('ok', loop('nd', [['di', u(31), lo]], i => if_(lt(i, hi),
+                let_('dc', call('String', 'unit', [s, i]), c => if_(if_(le(n(0x30n), c), le(c, n(0x39n)), false_),
+                    next('nd', [['di', at(add(i, n(1n)))]]), false_)),
+                true_)), digits =>
+                if_(digits,
+                    let_('pv', loop('np', [['pi', u(31), lo], ['pv', int(0n, 999_999_999_999_999n), n(0n)]], (i, v) => if_(lt(i, hi),
+                        if_(lt(v, n(100_000_000_000_000n)),
+                            let_('pc', call('String', 'unit', [s, i]), c => if_(le(n(0x30n), c), if_(le(c, n(0x39n)),
+                                next('np', [['pi', at(add(i, n(1n)))], ['pv', add(mul(v, n(10n)), sub(c, n(0x30n)))]]),
+                                misuse('not a value')), misuse('not a value'))),
+                            misuse('not a value')),
+                        v)), v => let_('pf', float(v), m => if_(eq(neg_, n(1n)),
+                            if_(eq(v, n(0n)), neg(lit(f64, 0)), neg(m)),
+                            m))),
+                    let_('nx', call('self', 'nanvm_key', [s]), x => call('Native', 'stringToNumber', [x]))))))],
+
+    // `Number(s)`: trim, empty → 0, `Infinity`, or a ≤15-digit decimal integer in
+    // the IR; every other spelling crosses to Native (fractions, hex, …).
+    ['stringToNumber', fn([['s', string]], f64, s =>
+        let_('sl', call('String', 'length', [s]), len =>
+            let_('s0', call('self', 'num_trim_lo', [s, len]), lo =>
+                let_('s1', call('self', 'num_trim_hi', [s, lo, len]), hi =>
+                    if_(eq(lo, hi), lit(f64, 0),
+                        let_('sc0', call('String', 'unit', [s, lo]), c0 =>
+                            let_('sneg', eq(c0, n(0x2Dn)), minus =>
+                                let_('spos', eq(c0, n(0x2Bn)), plus =>
+                                    let_('sst', if_(if_(minus, true_, plus), at(add(lo, n(1n))), lo), st =>
+                                        if_(eq(st, hi), bits(NAN_BITS),
+                                            if_(call('self', 'num_is_infinity', [s, st, hi]),
+                                                if_(minus, neg(bits(INF_BITS)), bits(INF_BITS)),
+                                                call('self', 'num_digits_f64', [s, st, hi, if_(minus, n(1n), n(0n))]))))))))))))],
 ]
