@@ -4,6 +4,7 @@ use crate::vm::{BigInt, Number, String, nullish::Nullish, primitive::Primitive};
 
 impl Primitive {
     /// <https://tc39.es/ecma262/#sec-tostring>
+    #[inline]
     pub(crate) fn into_string(self) -> String {
         match self {
             Self::Nullish(Nullish::Null) => "null".into(),

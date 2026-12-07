@@ -5,6 +5,7 @@ use crate::vm::{
 impl Primitive {
     /// The explicit BigInt operator accepts integral numbers as well as the
     /// primitives accepted by abstract ToBigInt.
+    #[inline]
     pub(crate) fn into_bigint(self) -> Result<BigInt, Any> {
         match self {
             Self::Nullish(_) => Err(error::unexpected_type()),

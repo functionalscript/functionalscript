@@ -35,7 +35,7 @@ pub use to_json::JsonError;
 use crate::vm::{
     Array, BigInt, Function, Number, Object, String, ToAny, dispatch::Dispatch, error,
     member_access::non_nullish_receiver, nullish::Nullish, numeric::Numeric, numeric_coercion,
-    primitive_coercion::ToPrimitivePreferredType,
+    primitive::Primitive, primitive_coercion::ToPrimitivePreferredType,
 };
 
 /// A NaNVM value. Its `PartialEq` implements JavaScript strict equality (`===`).
@@ -137,8 +137,7 @@ impl Any {
             // Function source cannot be a StringIntegerLiteral.
             return Err(error::string_to_bigint());
         }
-        self.to_primitive(Some(ToPrimitivePreferredType::Number))?
-            .into_bigint()
+        self.coerce(ToPrimitivePreferredType::Number, Primitive::into_bigint)
             .map(ToAny::to_any)
     }
 
@@ -230,9 +229,9 @@ impl Any {
     }
 
     pub fn to_string(self) -> Result<String, Any> {
-        Ok(self
-            .to_primitive(Some(ToPrimitivePreferredType::String))?
-            .into_string())
+        self.coerce(ToPrimitivePreferredType::String, |value| {
+            Ok(value.into_string())
+        })
     }
 
     /// `ToString` where the algorithm discards the result: its throws still
@@ -255,8 +254,7 @@ impl Any {
             // Function source produces NaN even when its text is unavailable.
             return Ok(Number::NAN);
         }
-        self.to_primitive(Some(ToPrimitivePreferredType::Number))?
-            .into_number()
+        self.coerce(ToPrimitivePreferredType::Number, Primitive::into_number)
     }
 
     pub fn to_numeric(self) -> Result<Numeric, Any> {
@@ -266,7 +264,26 @@ impl Any {
         if matches!(self, Self::Function(_)) {
             return Ok(Numeric::Number(Number::NAN));
         }
-        numeric_coercion::to_numeric(self.to_primitive(Some(ToPrimitivePreferredType::Number))?)
+        self.coerce(
+            ToPrimitivePreferredType::Number,
+            numeric_coercion::to_numeric,
+        )
+    }
+
+    /// Convert primitive variants directly and consult ToPrimitive for containers.
+    fn coerce<T>(
+        self,
+        hint: ToPrimitivePreferredType,
+        convert: impl FnOnce(Primitive) -> Result<T, Any>,
+    ) -> Result<T, Any> {
+        match self {
+            Self::Nullish(value) => convert(Primitive::Nullish(value)),
+            Self::Boolean(value) => convert(Primitive::Boolean(value)),
+            Self::Number(value) => convert(Primitive::Number(value)),
+            Self::String(value) => convert(Primitive::String(value)),
+            Self::BigInt(value) => convert(Primitive::BigInt(value)),
+            value => convert(value.to_primitive(Some(hint))?),
+        }
     }
 
     pub(crate) fn dispatch<T: Dispatch>(self, o: T) -> T::Result {

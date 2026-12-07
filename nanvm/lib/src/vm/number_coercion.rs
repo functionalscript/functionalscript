@@ -12,6 +12,7 @@ use crate::{
 
 impl Primitive {
     /// <https://tc39.es/ecma262/#sec-tonumber>
+    #[inline]
     pub(crate) fn into_number(self) -> Result<Number, Any> {
         Ok(match self {
             Self::Nullish(Nullish::Null) => 0.into(),
