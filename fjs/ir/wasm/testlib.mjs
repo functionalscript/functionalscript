@@ -45,7 +45,7 @@
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { check } from '../check/module.f.js'
-import { linkedHeapHostNames } from '../from_fast/link/module.f.js'
+import { linkedAnyHostNames, linkedHeapHostNames } from '../from_fast/link/module.f.js'
 import { counting } from '../l0/host/count/module.mjs'
 import { fits, isOwn } from '../module.f.js'
 import { host as nativeHost } from '../native/host/module.mjs'
@@ -390,7 +390,8 @@ export const run = (m, twins, inputs, abandons = []) => {
     const { data, entries } = layoutOf(compiled)
     for (const name of checked.exports) {
         const candidate = twins[name]
-        if (candidate === undefined && linkedHeapHostNames.includes(name)) { continue }
+        if (candidate === undefined
+            && (linkedHeapHostNames.includes(name) || linkedAnyHostNames.includes(name))) { continue }
         const [, { params, result, fails }] = assertNotNullish(checked.functions.find(([k]) => k === name))
         const twin = assertNotNullish(candidate, name)
         for (const xs of inputs[name] ?? product(params.map(([, t]) => edges(t)))) {

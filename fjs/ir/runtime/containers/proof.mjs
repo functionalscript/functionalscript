@@ -29,7 +29,7 @@ import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { hostOf } from '../../wasm/testlib.mjs'
-import { BLOCK, STATIC_STRING, isIrStringBits } from '../box/module.f.js'
+import { BLOCK, KIND, STATIC_STRING, isIrStringBits } from '../box/module.f.js'
 import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
 import { checkedPaged, paged } from '../heap/module.f.js'
 import { withHeap as strings } from '../string/heap.f.js'
@@ -437,13 +437,14 @@ const steps = (heapModule, arrayModule) => {
     clean(() => {
         const host = h.own({ x: 1.5, nested: { y: 2 }, abcdefg: 'z' })
         const o = a.ir_object(host)
-        assertEq(o & ~BigInt(0xFFFF_FFFF), BigInt.asIntN(64, IR_OBJECT) & ~BigInt(0xFFFF_FFFF))
+        // Debug heaps put a tag in bits 32–47; compare the kind nibble alone.
+        assertEq(BigInt.asUintN(64, o) & KIND, IR_OBJECT & KIND)
         assertEq(a.kind(o), 7)
         assertEq(a.length(o), 3)
         assertEq(a.find(o, short('x')), 0)
         assertEq(a.item(o, 0), num(1.5))
         const inner = a.item(o, 1)
-        assertEq(inner & ~BigInt(0xFFFF_FFFF), BigInt.asIntN(64, IR_OBJECT) & ~BigInt(0xFFFF_FFFF))
+        assertEq(BigInt.asUintN(64, inner) & KIND, IR_OBJECT & KIND)
         assertEq(a.find(inner, short('y')), 0)
         assertEq(a.item(inner, 0), num(2))
         a.forget(inner)
