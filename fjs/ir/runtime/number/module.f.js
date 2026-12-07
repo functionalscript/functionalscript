@@ -1,10 +1,13 @@
 /**
  * Number rows of `fjs:l1-native` in the IR
- * ([number-rows-in-ir.md](../../todo/number-rows-in-ir.md)): `%`, and later
- * `>>` / `&` / `numberToString` / `stringToNumber`, written over `f64` so
+ * ([number-rows-in-ir.md](../../todo/number-rows-in-ir.md)): `%`, `>>`, `&`,
+ * and later `numberToString` / `stringToNumber`, written over `f64` so
  * `linkAny` redirects each `Native.*` call of the same name. `%` is the
  * musl / fdlibm bit-at-a-time remainder loop: WASM has no `f64.rem`, and
- * `a - trunc(a / b) * b` is not exact for every float.
+ * `a - trunc(a / b) * b` is not exact for every float. `>>` and `&` go
+ * through ECMAScript `ToInt32` / `ToUint32` (trunc toward zero, then
+ * remainder modulo 2^32), with an arithmetic right shift built from the
+ * IR's unsigned `shr`.
  *
  * @module
  *
@@ -12,11 +15,11 @@
  */
 
 import {
-    abs, add, and, call, canon, eq, f64, field, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, n, ne, next, or, shl, shr, sub, to_bits, u,
+    abs, add, and, call, canon, eq, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, n, ne, next, or, shl, shr, sub, to_bits, trunc_sat, u, xor,
 } from '../../module.f.js'
 
 /** The rows this module answers in place of NaNVM's. @type {readonly string[]} */
-export const rows = ['numberRemainder']
+export const rows = ['numberRemainder', 'numberShiftRight', 'numberAnd']
 
 /** No host imports: every case is answered in the IR. @type {readonly (readonly [string, import('../../types.ts').Interface])[]} */
 export const imports = []
@@ -49,6 +52,15 @@ const SIG = /** @type {const} */ (0x001F_FFFF_FFFF_FFFFn)
  */
 const SIG54 = /** @type {const} */ (0x003F_FFFF_FFFF_FFFFn)
 
+/** `2^32` as a float: `ToUint32`'s modulus. */
+const TWO32 = /** @type {const} */ (0x1_0000_0000)
+
+/** High half of a 32-bit word: bit 31 set. */
+const BIT31 = /** @type {const} */ (0x8000_0000n)
+
+/** All 32 low bits. */
+const U32 = /** @type {const} */ (0xFFFF_FFFFn)
+
 /**
  * Exponents through musl's normalize and mod loops: a stored bias 0…2046,
  * and temporary values down to about −100 while shifting subnormals.
@@ -69,6 +81,14 @@ const signedZero = x => from_bits(and(to_bits(canon(x)), n(SIGN)))
 
 /** `{ e, m }` as a product. @type {(e: Term, m: Term) => Term} */
 const pair = (e, m) => make([['e', e], ['m', m]])
+
+/**
+ * A `u(32)` bit pattern as the signed `ToInt32` float: values with bit 31
+ * set are `u - 2^32`.
+ *
+ * @type {(w: Term) => Term}
+ */
+const i32Float = w => if_(lt(w, n(BIT31)), float(w), sub(float(w), lit(f64, TWO32)))
 
 /**
  * `e - 1` for a loop counter of {@link exp}: refuse the lower bound so the
@@ -101,7 +121,7 @@ const shiftIn = (bits_, e) => let_('sh', add(sub(n(0n), e), n(1n)), sh =>
                     next('si', [['c', if_(lt(n(0n), c), sub(c, n(1n)), misuse('not a value'))], ['m', shl(and(m, n(MANT)), n(1n))]]))))))
 
 /**
- * The functions: helpers first, then `numberRemainder`.
+ * The functions: remainder helpers, then `ToInt32` / bit rows.
  *
  * @type {(block?: (b: Term) => Term) => readonly (readonly [string, Fn])[]}
  */
@@ -161,4 +181,36 @@ export const functions = (_block) => [
                         if_(isInf(b), a,
                             if_(eq(a, lit(f64, 0)), a,
                                 call('self', 'rem_finite', [a, b]))))))))],
+
+    // Truncate a finite float toward zero by clearing fractional mantissa bits.
+    ['truncFinite', fn([['x', f64]], f64, x =>
+        let_('b', to_bits(canon(x)), b => let_('e', and(shr(b, n(52n)), n(0x7FFn)), e =>
+            if_(lt(e, n(1023n)), from_bits(and(b, n(SIGN))),
+                if_(le(n(1075n), e), x,
+                    let_('f', sub(n(1075n), e), f =>
+                        let_('fb', if_(lt(f, n(1n)), misuse('not a value'), if_(lt(n(52n), f), misuse('not a value'), f)), fb =>
+                            from_bits(and(b, xor(sub(shl(n(1n), fb), n(1n)), n(0xFFFF_FFFF_FFFF_FFFFn)))))))))))],
+
+    // ECMAScript ToUint32: non-finite → 0; else trunc toward zero, rem 2^32, lift negatives.
+    ['toUint32', fn([['x', f64]], u(32), x =>
+        if_(ne(x, x), n(0n),
+            if_(isInf(x), n(0n),
+                let_('t', call('self', 'truncFinite', [x]), t =>
+                    let_('r', call('self', 'numberRemainder', [t, lit(f64, TWO32)]), r =>
+                        trunc_sat(u(32), if_(lt(r, lit(f64, 0)), add(r, lit(f64, TWO32)), r)))))))],
+
+    // `>>`: ToInt32(a) arithmetic-shifted by ToUint32(b) & 31.
+    ['numberShiftRight', fn([['a', f64], ['b', f64]], f64, (a, b) =>
+        let_('x', call('self', 'toUint32', [a]), x =>
+            let_('s0', and(call('self', 'toUint32', [b]), n(31n)), s0 =>
+                let_('s', if_(lt(s0, n(0n)), misuse('not a value'), if_(lt(n(31n), s0), misuse('not a value'), s0)), s =>
+                    if_(eq(s, n(0n)), i32Float(x),
+                        let_('logic', shr(x, s), logic =>
+                            if_(lt(x, n(BIT31)), i32Float(logic),
+                                let_('fill', xor(sub(shl(n(1n), sub(n(32n), s)), n(1n)), n(U32)), fill =>
+                                    i32Float(or(logic, fill))))))))))],
+
+    // `&`: ToInt32(a) & ToInt32(b), as a float.
+    ['numberAnd', fn([['a', f64], ['b', f64]], f64, (a, b) =>
+        i32Float(and(call('self', 'toUint32', [a]), call('self', 'toUint32', [b]))))],
 ]
