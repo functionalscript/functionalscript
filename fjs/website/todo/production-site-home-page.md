@@ -15,11 +15,11 @@ Take the user-facing parts of the [root README](../../../README.md) and
 adapt how they are presented:
 
 - the introduction: what FunctionalScript is, and what it is inspired by
-- Vision, Applications and Design Principles
 - Getting Started: installation, compiling a module, and the `fjs` CLI
 
-Leave out what speaks to contributors, such as the note that the repository
-is a monorepo. If the README and the page could share one source of text,
+Leave out the README's Vision, Applications and Design Principles sections,
+and what speaks to contributors, such as the note that the repository is a
+monorepo. If the README and the page could share one source of text,
 prefer that over two copies that drift.
 
 This task decides the final selection and layout.
