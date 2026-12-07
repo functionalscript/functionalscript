@@ -303,4 +303,59 @@ export const proof = /** @type {const} */ ({
             JSON.stringify([lits[8] * lits[9] - lits[10], lits[7] / lits[3], String(lits[9]), Number(lits[8])], (_, v) => typeof v === 'bigint' ? `${v}n` : v))
         assertEq(JSON.stringify(h.live()), '[]')
     },
+    // Host / NaNVM long bigints admit into the IR (B2c): add uses no Native, and L0 `length` runs only while
+    // admitting, not on the IR result path of `bigint_length`.
+    hostAdmit: () => {
+        const { data, entries } = layoutOf(compiled)
+        const irHeap = irHeapSlot()
+        const h = withIrHeap(counting([], data, entries, emitB), irHeap.bracket)
+        /** @type {Set<string>} */
+        const nativeCalls = new Set()
+        /** @type {number} */
+        let lengthCalls = 0
+        const baseLength = h.imports.length
+        /** @type {(imports: object) => WebAssembly.ModuleImports} */
+        const recorded = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
+            typeof f !== 'function' ? f : (/** @type {readonly unknown[]} */ ...xs) => {
+                nativeCalls.add(k)
+                return /** @type {(...ys: readonly unknown[]) => unknown} */ (f)(...xs)
+            }]))
+        const { exports } = new WebAssembly.Instance(compiled, {
+            'fjs:l0': {
+                ...h.imports,
+                length: (/** @type {bigint} */ b) => {
+                    lengthCalls += 1
+                    return baseLength(b)
+                },
+            },
+            'fjs:l1-native': recorded(nativeHost(h.read, h.made ?? h.own, h.fail)),
+        })
+        assert(irHeap.bind(exports, k => `heap.${k}`))
+        const init = /** @type {() => void} */ (exports.init)
+        init()
+        h.keep()
+        const add = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports.add)
+        const [x, y] = [h.own(long), h.own(1n)]
+        nativeCalls.clear()
+        lengthCalls = 0
+        const r = add(x, y)
+        h.imports.drop(x)
+        h.imports.drop(y)
+        assertEq(h.read(r), long + 1n)
+        h.imports.drop(r)
+        assert(!nativeCalls.has('bigintAdd'))
+        assert(lengthCalls >= 1)
+        // A second add of two host longs: each admits (length), still no Native.
+        const [a, b] = [h.own(long), h.own(long)]
+        nativeCalls.clear()
+        lengthCalls = 0
+        const s = add(a, b)
+        h.imports.drop(a)
+        h.imports.drop(b)
+        assertEq(h.read(s), long + long)
+        h.imports.drop(s)
+        assert(!nativeCalls.has('bigintAdd'))
+        assert(lengthCalls >= 2)
+        assertEq(JSON.stringify(h.live()), '[]')
+    },
 })

@@ -341,6 +341,28 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA) => {
                 const m = words.reduceRight((a, w) => (a << 64n) + w, 0n)
                 return make(sign < 0 ? -m : m)
             },
+            // Words.sign / Words.read_words: admit a host bigint into the IR (B2c).
+            /** @type {(b: bigint) => number} */
+            sign: b => {
+                const x = read(b)
+                if (typeof x !== 'bigint') { throw 'fjs:l0 host: sign of a value that is not a bigint' }
+                return x === 0n ? 0 : x < 0n ? -1 : 1
+            },
+            /** @type {(b: bigint, start: number, len: number, ptr: number) => void} */
+            read_words: (b, start, len, ptr) => {
+                const x = read(b)
+                if (typeof x !== 'bigint') { throw 'fjs:l0 host: read_words of a value that is not a bigint' }
+                const m = x < 0n ? -x : x
+                const bytes = new DataView(memory.buffer)
+                if (start < 0 || len < 0 || ptr < 0 || ptr + 8 * len > bytes.byteLength) {
+                    throw 'fjs:l0 host: read_words past the memory'
+                }
+                let rest = m >> (64n * BigInt(start))
+                for (let k = 0; k < len; k += 1) {
+                    bytes.setBigUint64(ptr + 8 * k, BigInt.asUintN(64, rest), true)
+                    rest >>= 64n
+                }
+            },
             undefined: constant(UNDEFINED),
             null: constant(NULL),
             true: constant(TRUE),

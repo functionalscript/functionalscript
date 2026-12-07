@@ -225,6 +225,16 @@ export const proof = {
         assertEq(`${h.read(five)} ${h.read(wide)} ${h.read(zero)}`, `-5 ${(1n << 64n) + 5n} 0`)
         assert(!isShortBigintBits(five) && !isShortBigintBits(zero))
         assert(isShortBigintBits(h.own(5n)) && !isShortBigintBits(assertNotNullish(h.made)(5n)))
+        // Words.sign / read_words: admit a host cell into the IR (B2c).
+        assertEq(h.imports.sign(five), -1)
+        assertEq(h.imports.sign(wide), 1)
+        assertEq(h.imports.sign(zero), 0)
+        const out = base + 16
+        h.imports.read_words(wide, 0, 2, out)
+        const view = new DataView(h.imports.memory.buffer)
+        assertEq(`${view.getBigUint64(out, true)} ${view.getBigUint64(out + 8, true)}`, '5 1')
+        h.imports.read_words(five, 0, 1, out)
+        assertEq(view.getBigUint64(out, true), 5n)
     },
     // make_string copies units in chunks of 0x1000, so a length past V8's spread into fromCharCode still answers.
     makeStringChunked: () => {

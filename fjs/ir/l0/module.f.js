@@ -342,13 +342,16 @@ export const units = ['Units', {
 }]
 
 /**
- * `Words`, BigInt's maker at the low level, where an address is a value,
- * which Any's module that holds short bigints imports
- * ([bigint.md](../../../doc/sasha-gil/ir/bigint.md)): `make_bigint(sign,
+ * `Words`, BigInt's maker and reader at the low level, where an address is
+ * a value, which Any's module that holds short bigints imports
+ * ([bigint.md](../../../doc/sasha-gil/ir/bigint.md),
+ * [L0 design](../../../doc/sasha-gil/wasm/l0-design.md)): `make_bigint(sign,
  * p, n)`, the owned bigint of a sign, `-1`, `0` or `1`, and the `n` 64-bit
  * words of its magnitude at `p`, the lowest first, which a short bigint
- * crosses into NaNVM as, an import of NaNVM's `.wasm` by its name. An
- * address past the memory is a misuse, so it declares no failure.
+ * crosses into NaNVM as; `sign(b)`, `-1`, `0` or `1` of a bigint; and
+ * `read_words(b, start, len, ptr)`, which writes `len` words of `b`'s
+ * magnitude from `start` at `ptr`. An address past the memory is a misuse,
+ * so each declares no failure.
  *
  * @type {readonly [string, Interface]}
  */
@@ -357,6 +360,8 @@ export const words = ['Words', {
     types: [],
     functions: [
         ['make_bigint', signature([['sign', int(-1n, 1n)], ['p', u(32)], ['n', index]], only(any, 'bigint'))],
+        ['sign', signature([['b', only(any, 'bigint')]], int(-1n, 1n))],
+        ['read_words', signature([['b', only(any, 'bigint')], ['start', index], ['len', index], ['p', u(32)]], unit)],
     ],
 }]
 
