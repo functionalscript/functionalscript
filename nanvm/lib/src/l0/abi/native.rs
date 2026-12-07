@@ -17,21 +17,18 @@ mod test;
 use super::{get, length, put, read_units_into, throw};
 use crate::vm::{Any, BigInt, Number, ToAny, Unpacked};
 
-type V = Any<crate::naive::Naive>;
-type B = BigInt<crate::naive::Naive>;
-
 /// The panic of a broken precondition of row `name`.
 fn trap(name: &str, reason: &str) -> ! {
     panic!("l1.{name}: {reason}")
 }
 
-fn bigint(name: &str, h: i64) -> B {
+fn bigint(name: &str, h: i64) -> BigInt {
     get(name, h)
         .try_into()
         .unwrap_or_else(|_| trap(name, "not a bigint"))
 }
 
-fn string(name: &str, h: i64) -> V {
+fn string(name: &str, h: i64) -> Any {
     let v = get(name, h);
     match Unpacked::from(v.clone()) {
         Unpacked::String(_) => v,
@@ -40,7 +37,7 @@ fn string(name: &str, h: i64) -> V {
 }
 
 /// An owned handle of a row's value, or a [`throw`] of what it threw.
-fn answer(r: Result<V, V>) -> i64 {
+fn answer(r: Result<Any, Any>) -> i64 {
     match r {
         Ok(v) => put(v),
         Err(e) => throw(put(e)),
@@ -72,12 +69,7 @@ pub fn number_and(a: f64, b: f64) -> f64 {
 
 /// `String(n)`: `Number::toString` in radix 10.
 pub fn number_to_string(n: f64) -> i64 {
-    answer(
-        Number::from(n)
-            .to_any::<crate::naive::Naive>()
-            .to_string()
-            .map(|s| s.to_any()),
-    )
+    answer(Number::from(n).to_any().to_string().map(|s| s.to_any()))
 }
 
 /// `Number(s)` of a string: `StringToNumber`.
@@ -114,7 +106,12 @@ pub fn bigint_to_string(b: i64) -> i64 {
     answer(b.to_any().to_string().map(|s| s.to_any()))
 }
 
-fn arithmetic(name: &str, a: i64, b: i64, f: impl FnOnce(B, B) -> Result<B, V>) -> i64 {
+fn arithmetic(
+    name: &str,
+    a: i64,
+    b: i64,
+    f: impl FnOnce(BigInt, BigInt) -> Result<BigInt, Any>,
+) -> i64 {
     let (x, y) = (bigint(name, a), bigint(name, b));
     answer(f(x, y).map(|r| r.to_any()))
 }
@@ -177,8 +174,8 @@ pub fn bigint_negate(a: i64) -> i64 {
 pub fn bigint_less(a: i64, b: i64) -> f64 {
     let name = "bigintLess";
     let (x, y) = (get(name, a), get(name, b));
-    let is_bigint = |v: &V| matches!(Unpacked::from(v.clone()), Unpacked::BigInt(_));
-    let numeric = |v: &V| {
+    let is_bigint = |v: &Any| matches!(Unpacked::from(v.clone()), Unpacked::BigInt(_));
+    let numeric = |v: &Any| {
         matches!(
             Unpacked::from(v.clone()),
             Unpacked::BigInt(_) | Unpacked::Number(_) | Unpacked::String(_)
@@ -192,7 +189,7 @@ pub fn bigint_less(a: i64, b: i64) -> f64 {
         trap(name, "not a numeric")
     }
     // a string past NaNVM's size limit of a bigint throws its `RangeError`
-    let is = |r: Result<V, V>| r.unwrap_or_else(|e| throw(put(e))).to_boolean();
+    let is = |r: Result<Any, Any>| r.unwrap_or_else(|e| throw(put(e))).to_boolean();
     if is(x.clone().lt(y.clone())) {
         1.0
     } else if is(x.ge(y)) {

@@ -10,7 +10,7 @@ runtime interface: about thirty functions over an opaque `any`, imported by
 a compiled program from `fjs:l0`. Its FunctionalScript view runs on a
 JavaScript host today, with proofs of every function and of every misuse
 that traps. NaNVM, the only Rust runtime, has the same operations spread
-over `Any`, its containers and `IVm`, under other names and with other
+over `Any` and its containers, under other names and with other
 contracts. It does not offer L0 yet, so no program compiled against L0 can
 run on it.
 
@@ -20,7 +20,7 @@ Grow L0 in NaNVM in three layers, each a step below, each tested on its
 own.
 
 1. **A typed Rust L0, `nanvm_lib::l0`.** One Rust function per L0 function,
-   generic over `IVm`, on `Any` and plain Rust types: `u32` indices,
+   on concrete `Any` values and plain Rust types: `u32` indices,
    slices for the bytes, a `Builder` for containers, `Result` for `call`.
    Where WASM traps, it panics with the text the FunctionalScript view
    throws, `l0.<name>: <reason>`, and its tests mirror that view's proofs.

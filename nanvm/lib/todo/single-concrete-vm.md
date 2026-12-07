@@ -70,18 +70,20 @@ L0. The concrete Rust layout can evolve behind that ABI.
   arity, text and thrown values. Regenerate with `npm run gen` and build the workspace,
   including the harness, host effects, `fjsrs` and demos. A generated module
   and its caller should compile without a backend alias or trait import.
-- [ ] **Specialize typed L0 and retire backend selection.** Use the same
-  concrete values in builders, calls and the ABI adapter. Run the IR host
-  proofs against NaNVM's WASM exports, including ownership, throws and traps.
-  Remove `IVm`, its blanket `IStaticFunction` marker, and representation
-  hooks whose only caller selected a backend. When removing the inspection
-  probe, retain its clone and consuming-unpack checks on the concrete path.
+- [x] **Specialize typed L0.** Builders, calls and the ABI adapter use the
+  concrete NaNVM values. The IR host proofs exercise ownership, throws and
+  traps through the WASM exports. Rust host callbacks still receive the
+  production VM's internal function until the function representation moves.
+  [L0 interface](./l0-interface.md) · [Runtime in the IR](../../../doc/sasha-gil/ir/runtime-in-ir.md)
+- [ ] **Retire backend selection.** Remove `IVm`, its blanket
+  `IStaticFunction` marker, and representation hooks whose only caller
+  selected a backend. When removing the inspection probe, retain its clone
+  and consuming-unpack checks on the concrete path.
   Retire its copy-by-default check with the generic loader it exercises.
   Keep independently useful generics such as container element types.
   Run Rust tests, Clippy, formatting and generator proofs, and exercise the
   supported targets in CI.
   A second generation pass should yield an empty diff.
-  [L0 interface](./l0-interface.md) · [Runtime in the IR](../../../doc/sasha-gil/ir/runtime-in-ir.md)
 - [ ] **Align the architecture notes as each step lands.** Update the VM
   and Naive READMEs and the plans that reserve storage or reclamation work
   for a second VM. Keep the resource limitations and their tests explicit.

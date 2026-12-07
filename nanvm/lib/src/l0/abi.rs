@@ -20,7 +20,7 @@
 //!   dyn-ref / variant A; non-zero = B/C when a set bit's tag fits), and a
 //!   miss stays a dyn-ref. Every other value is a
 //!   reference, `0x7FF | kind << 48 | handle << 2`: `kind` is L0's kind,
-//!   and the handle is an index into a table of `naive` values, 32 bits,
+//!   and the handle is an index into a table of NaNVM values, 32 bits,
 //!   with the slot's generation in the 14 above, so a handle used after
 //!   its `drop` traps even when its slot holds a new value. A reference
 //!   is one owned handle: `dup` makes a new one and `drop` frees one.
@@ -68,9 +68,6 @@ use crate::{
     vm::{Any, Array, Function, IVm, ToAny, ToArray, ToString},
 };
 
-type A = Naive;
-type V = Any<A>;
-
 /// The code of a function: `(param $self i64) (param $args i64) (result i64)`
 /// ([`l0-design.md` §12](../../../../doc/sasha-gil/wasm/l0-design.md#12-functions-a-code-index-a-frame-a-length-and-a-text)).
 /// It borrows both handles and answers an owned one, or calls [`throw`].
@@ -108,7 +105,7 @@ pub const TRUE: i64 = 0xFFF0_0000_0000_0010_u64 as i64;
 
 /// What a box holds: a value of its own bits, or a reference.
 enum Boxed {
-    Inline(V),
+    Inline(Any),
     Ref { handle: u64, kind: i32 },
 }
 
@@ -261,8 +258,8 @@ impl<T> Slab<T> {
 }
 
 struct State {
-    values: Slab<V>,
-    builders: Slab<Builder<A>>,
+    values: Slab<Any>,
+    builders: Slab<Builder>,
     memory: Vec<u8>,
     table: Vec<Code>,
     host: Option<HostCode>,
@@ -274,7 +271,7 @@ struct State {
     /// before it.
     marks: Vec<u64>,
     /// The value of the last [`throw`], and the births before it.
-    thrown: Option<(V, u64)>,
+    thrown: Option<(Any, u64)>,
     /// Bit mask of short tags allocating string ops may emit (`0` = always
     /// dyn-ref / variant A; see [`short::tags_from_mask`]).
     string_emit_mask: u32,
@@ -368,14 +365,14 @@ pub unsafe fn release() {
 // code runs, so either may call back into the ABI.
 
 /// The slot of a reference's handle, when it names a value of the box's kind.
-fn slot(s: &State, handle: u64, kind: i32) -> Option<&V> {
+fn slot(s: &State, handle: u64, kind: i32) -> Option<&Any> {
     s.values
         .get(handle)
         .filter(|v| super::kind(v) as i32 == kind)
 }
 
 /// The value of a borrowed box.
-fn get(name: &str, h: i64) -> V {
+fn get(name: &str, h: i64) -> Any {
     match unbox(h) {
         Some(Boxed::Inline(v)) => Some(v),
         Some(Boxed::Ref { handle, kind }) => with(|s| slot(s, handle, kind).cloned()),
@@ -388,7 +385,7 @@ fn get(name: &str, h: i64) -> V {
 /// that needs no copy of a referenced value, inside the state. `f` must
 /// not reach the state itself; a trap inside it ends the change as any
 /// trap does.
-fn read<R>(name: &str, h: i64, f: impl FnOnce(&V) -> R) -> R {
+fn read<R>(name: &str, h: i64, f: impl FnOnce(&Any) -> R) -> R {
     match unbox(h) {
         Some(Boxed::Inline(v)) => Some(f(&v)),
         Some(Boxed::Ref { handle, kind }) => with(|s| slot(s, handle, kind).map(f)),
@@ -398,7 +395,7 @@ fn read<R>(name: &str, h: i64, f: impl FnOnce(&V) -> R) -> R {
 }
 
 /// [`read`] of two boxes at once.
-fn read2<R>(name: &str, a: i64, b: i64, f: impl FnOnce(&V, &V) -> R) -> R {
+fn read2<R>(name: &str, a: i64, b: i64, f: impl FnOnce(&Any, &Any) -> R) -> R {
     match (unbox(a), unbox(b)) {
         (Some(Boxed::Inline(x)), Some(Boxed::Inline(y))) => Some(f(&x, &y)),
         (Some(Boxed::Inline(x)), Some(Boxed::Ref { handle, kind })) => {
@@ -426,7 +423,7 @@ fn read2<R>(name: &str, a: i64, b: i64, f: impl FnOnce(&V, &V) -> R) -> R {
 }
 
 /// The value of a box the function takes: a reference's handle is freed.
-fn take(name: &str, h: i64) -> V {
+fn take(name: &str, h: i64) -> Any {
     match unbox(h) {
         Some(Boxed::Inline(v)) => Some(v),
         Some(Boxed::Ref { handle, kind }) => with(|s| {
@@ -441,7 +438,7 @@ fn take(name: &str, h: i64) -> V {
 /// A new owned box: a number, `undefined`, `null` and the booleans are
 /// their own bits, so they never take a slot. A string may be a short box
 /// when [`set_string_emit`] enables a tag that fits.
-fn put(v: V) -> i64 {
+fn put(v: Any) -> i64 {
     let kind = super::kind(&v);
     match kind {
         super::Kind::Undefined => return UNDEFINED,
@@ -472,11 +469,11 @@ fn put(v: V) -> i64 {
     (DYN_REF | (kind as u64) << 48 | handle << 2) as i64
 }
 
-fn take_builder(name: &str, b: i32) -> Builder<A> {
+fn take_builder(name: &str, b: i32) -> Builder {
     with(|s| s.builders.take(b as u32 as u64)).unwrap_or_else(|| trap(name, "not a builder"))
 }
 
-fn put_builder(name: &str, b: Builder<A>) -> i32 {
+fn put_builder(name: &str, b: Builder) -> i32 {
     with(|s| {
         let birth = s.birth();
         s.builders.put(name, birth, b)
@@ -484,7 +481,7 @@ fn put_builder(name: &str, b: Builder<A>) -> i32 {
 }
 
 /// Runs `f` on an open builder, which stays open.
-fn on_builder(name: &str, b: i32, f: impl FnOnce(&mut Builder<A>)) {
+fn on_builder(name: &str, b: i32, f: impl FnOnce(&mut Builder)) {
     with(|s| {
         let builder = s
             .builders
@@ -763,11 +760,11 @@ pub fn set_host_code(host: HostCode) {
 
 /// The one Rust code of every function L0 makes: it reads the code index
 /// from the frame and runs that code on two handles it frees after.
-fn run(self_: &<A as IVm>::InternalFunction, args: Array<A>) -> Result<V, V> {
-    let index = super::to_f64(&A::frame(self_)[0]) as usize;
+fn run(self_: &<Naive as IVm>::InternalFunction, args: Array) -> Result<Any, Any> {
+    let index = super::to_f64(&Naive::frame(self_)[0]) as usize;
     let (code, host) = with(|s| (s.table.get(index).copied(), s.host));
     let handles = Handles([
-        put(Function::<A>::new(self_.clone()).to_any()),
+        put(Function::new(self_.clone()).to_any()),
         put(args.to_any()),
     ]);
     let [f, a] = handles.0;
@@ -792,7 +789,7 @@ impl Drop for Handles {
 
 /// A function's text as NaNVM keeps it: one `&'static str` per distinct
 /// text, made once. An unpaired surrogate becomes U+FFFD.
-fn intern(text: &V) -> &'static str {
+fn intern(text: &Any) -> &'static str {
     let mut units: Vec<u16> = core::iter::repeat_n(0, super::length(text) as usize).collect();
     super::read_units(text, 0, &mut units);
     if let Some(t) = with(|s| s.texts.get(&units).copied()) {
@@ -818,10 +815,10 @@ pub fn make_function(code: i32, frame: i64, length: i32, text: i64) -> i64 {
         _ => trap("make_function", "not a string"),
     };
     let frame = super::as_array("make_function", &frame);
-    let items: Vec<V> = core::iter::once(super::from_f64(code as f64))
+    let items: Vec<Any> = core::iter::once(super::from_f64(code as f64))
         .chain(frame.index_iter())
         .collect();
-    put(A::host_function(run, length, items.to_array(), text).to_any())
+    put(Naive::host_function(run, length, items.to_array(), text).to_any())
 }
 
 /// L0 `call`. A throw, from the code or from NaNVM's own, becomes
@@ -839,7 +836,7 @@ pub fn call(f: i64, args: i64) -> i64 {
 /// `make_function`, read through the running function, `self_`.
 pub fn frame(self_: i64, i: i32) -> i64 {
     let f = super::as_function("frame", &get("frame", self_));
-    let frame = A::frame(f.internal());
+    let frame = Naive::frame(f.internal());
     let n = (frame.len() as u32).saturating_sub(1);
     put(frame[super::index("frame", i as u32, n) as usize + 1].clone())
 }
