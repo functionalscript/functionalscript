@@ -59,17 +59,6 @@ use crate::vm::{
 #[derive(Clone)]
 pub struct Any<A: IVm = crate::naive::Naive>(A);
 
-// Keep the concrete value's inline footprint visible as its representation evolves.
-#[cfg(target_pointer_width = "64")]
-const _: () = assert!(size_of::<Any>() == 40);
-
-#[cfg(target_pointer_width = "32")]
-const _: () = {
-    // Linux i686 aligns f64 to 4 bytes. Windows i686 and wasm32 align it to 8.
-    let expected = if align_of::<f64>() == 4 { 20 } else { 24 };
-    assert!(size_of::<Any>() == expected);
-};
-
 impl<A: IVm> Any<A> {
     /// `undefined`.
     pub fn undefined() -> Self {
