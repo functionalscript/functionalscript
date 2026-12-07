@@ -75,8 +75,12 @@ Dual-host: the same admit on the counting host and on NaNVM's.
 ##### Later
 
 - Host arrays at entry (leave NaNVM until a budget needs them).
-- Identity of two admissions of one JS object (each copy is a new IR
-  object).
+- Identity of two admissions of one JS object: each `ir_object` is a new
+  IR object, so `(a, b) => a === b` is false when the host passes the
+  same JS object twice (or the same object nested in two places). Under
+  copy-at-entry that is the decided semantics for this slice, not a
+  NaNVM-style identity-preserving `own`. A later slice can memoize
+  admissions if a budget or a proof needs `===` across host args.
 - Deep graphs larger than the host stack (worklist, as release already
   does for drop).
 
