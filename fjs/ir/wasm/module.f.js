@@ -136,7 +136,7 @@ import { stringToList } from '../../text/utf16/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { inlineHooks } from '../inline/module.f.js'
-import { compareIn, definedBy, equal, fits, i, inside, interfacesOf, never, u } from '../module.f.js'
+import { brandWidth, compareIn, definedBy, equal, fits, i, inside, interfacesOf, never, u } from '../module.f.js'
 
 // values
 
@@ -165,9 +165,10 @@ const scalars = (name, t) =>
     : t[0] === 'sum' && t[1].length === 0 ? []
     : [[name, t]]
 
-/** The WASM value of a scalar. A sealed type's is the one its interface names. A code value is an `i32` table index. @type {(interfaces: OrderedMap<Interface>, t: Type) => ValType} */
+/** The WASM value of a scalar. A sealed type's is the one its interface names. A code value is an `i32` table index. A closed brand erases to its width. @type {(interfaces: OrderedMap<Interface>, t: Type) => ValType} */
 const scalar = (interfaces, t) =>
     t[0] === 'int' ? (fits(32)(t) ? 'i32' : 'i64')
+    : t[0] === 'brand' ? scalar(interfaces, brandWidth(t))
     : t[0] === 'f64' || t[0] === 'f64c' ? 'f64'
     : t[0] === 'sealed' ? definition(interfaces, t).carrier
     : t[0] === 'code' ? 'i32'
@@ -435,8 +436,17 @@ const operator = (emitTerm, env, type, name, args) => {
     if (name === 'unseal' || name === 'release') { return sequence(emitTerm, env, [[args[0], args[0][0]]], []) }
     // A code value and its index in the table are one `i32`.
     if (name === 'code_bits' || name === 'code_at') { return sequence(emitTerm, env, [[args[0], args[0][0]]], []) }
+    // Closed brands erase: intro and open are no WASM ops.
+    if (name === 'code_unit_of' || name === 'unit7_of' || name === 'id6_of' || name === 'as') {
+        return sequence(emitTerm, env, [[args[0], args[0][0]]], [])
+    }
     if (name === 'seal') { return sequence(emitTerm, env, [[args[0], carrier(env.interfaces, type)[0] === 'i64' ? u(64) : u(32)]], []) }
-    const ints = args.flatMap(([t]) => t[0] === 'int' ? [t] : [])
+    /** @type {(t: Type) => import('../types.ts').Int | null} */
+    const asInt = t => t[0] === 'brand' ? brandWidth(t) : t[0] === 'int' ? t : null
+    const ints = args.flatMap(([t]) => {
+        const i = asInt(t)
+        return i === null ? [] : [i]
+    })
     const own = args.map(x => /** @type {const} */ ([x, x[0]]))
     if (name === 'canon') { return canon(emitTerm, env, args[0]) }
     if (ints.length === 0) { return sequence(emitTerm, env, own, [float(name)]) }
@@ -448,7 +458,8 @@ const operator = (emitTerm, env, type, name, args) => {
         const { bits, signed: isSigned } = assertNotNullish(compareIn(ints[0], ints[1]))
         return sequence(emitTerm, env, inWord(bits), [integer(name, bits, isSigned)])
     }
-    const words = [type, ...ints].map(t => carrier(env.interfaces, t)[0])
+    const resultInt = asInt(type) ?? type
+    const words = [resultInt, ...ints].map(t => carrier(env.interfaces, t)[0])
     // WASM reads an `i32` shift's count modulo 32, so a count that may reach 32 shifts an `i64`.
     const wideShift = (name === 'shl' || name === 'shr') && ints[1][2] >= 32n
     const bits = words.includes('i64') || wideShift ? 64 : 32

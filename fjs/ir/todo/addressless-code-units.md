@@ -74,9 +74,9 @@ step 7.
 - [x] Design note: spelling, pack constructors, what replaces recursive
       `addressless`, threat example, migration, coding slices, refinement
       interaction ([addressless.md](../../../doc/sasha-gil/ir/addressless.md))
-- [ ] **A1** Closed brands + `code_unit_of` / extractor mark; refuse
-      open `as(Brand, e)` and unmarked `code_unit_of`; type-system.md
-      carve-out if using `named`; proofs
+- [x] **A1** Closed brands + `code_unit_of` / extractor mark; refuse
+      open `as(Brand, e)` and unmarked `code_unit_of`; checker-local
+      brands (no `named` / type-system.md carve-out); proofs
 - [ ] **A2** Checker: String pack (branded leaves) + short-BigInt pack
       (tag + normalized sign; raw magnitude chunks ok); refuse free
       reconstitution, cross-type packs, and negative-zero packs; flip
@@ -97,19 +97,23 @@ Parked for coding slices (A1–A4) or a follow-on — not further design-PR
 churn. Raised across Codex rounds on the design PR; soundness items above
 are already in the note.
 
-- Exact surface of the extractor mark (`extractsCodeUnits: […]` vs
-  hard-coded String names in A1).
+- Exact surface of the extractor mark: **A1 chose a boolean
+  `extractsCodeUnits` mark on the IR function** (like `slot`), not a
+  module-level name list and not hard-coded String names.
 - Whether A2 recognizes `shortOf`'s AST including the sign-normalization
   `if_`, or migrates call sites to a `short_bigint(s, m)` sugar that
-  always expands with normalization.
+  always expands with normalization. **Default remains sugar in A2+;
+  A1 did not add it.**
 - Optional Mag/Sign brands for short-BigInt magnitude chunks (not needed
   for address-freedom once the `SHORT_BIGINT` tag + normalized sign are
   required).
-- Whether closed `named` lands in A1 or checker-local brands ship first
-  (both are allowed by the note; type-system.md carve-out only if
-  `named` is used).
+- Whether closed `named` lands in A1 or checker-local brands ship first:
+  **A1 shipped checker-local `['brand', name]`** (no type-system.md
+  carve-out); generalize to closed `named` later.
 - How far `code_unit_of` may see through `let_` bindings inside a marked
-  extractor (implementation detail of A1 proofs).
+  extractor: **A1 does not see through `let_` for the literal-ctor path**
+  (argument term must itself be a `lit`); inside a marked extractor any
+  subtype of the width is accepted regardless of shape.
 - A3 brand boundary vs L0 `String.unit` ABI (`u(16)` today;
   `linkString` redirects without conversion): keep a public `u(16)`
   wrapper / migrate callers, or insert an explicit `as(u(16), …)` at

@@ -384,7 +384,7 @@ Each slice is one feature, with proofs, git-based on the previous head.
 | Slice | Diff | Proofs / checks |
 | --- | --- | --- |
 | **D0 (this PR)** | Design note + expanded todo; cross-links | `tsc`; docs only |
-| **A1** | Closed brands + `code_unit_of` / `unit7_of` / `id6_of` + extractor mark; **no** open `as(Brand, e)`; type-system.md carve-out if using `named` | proofs: literal ctor ok; `code_unit_of` outside mark refused; `as(CodeUnit, slice)` refused |
+| **A1** | Closed brands + `code_unit_of` / `unit7_of` / `id6_of` + extractor mark; **no** open `as(Brand, e)`; type-system.md carve-out if using `named` | proofs: literal ctor ok; `code_unit_of` outside mark refused; `as(CodeUnit, slice)` refused. **Landed as checker-local `['brand', name]`** (option 2); boolean `extractsCodeUnits` mark on the IR function; literal-ctor path does not see through `let_`; no `short_bigint` sugar yet |
 | **A2** | Replace `addressless` with **String pack** (branded leaves) + **short-BigInt pack** (tag + **normalized sign**; raw magnitude chunks ok); flip `check/proof.f.js` | forged reconstitution refused; negative-zero pack refused; normalized `shortOf` accepts; new-owner ok |
 | **A3** | Mark **IR** extractors (`unit`, `short_unit`, `unit_*`); put `code_unit_of` only in those function bodies; exports answer `CodeUnit` | extractor proofs; unmarked / JS-helper-only branding refused |
 | **A4** | `heap.f.js`: replace inlined `firstUnit` / `unitFrom` with calls of marked IR extractors; `short` / concat / substring short arms use branded results + String pack | H3 string host proofs still green; no `withHeap` cleanup; do not mark `concat`/`substring` as extractors |
