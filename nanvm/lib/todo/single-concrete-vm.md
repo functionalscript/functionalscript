@@ -50,8 +50,7 @@ L0. The concrete Rust layout can evolve behind that ABI.
   signatures.
 - [x] **Use concrete values in the harness runner.** The production VM is the
   default type parameter for `Any`, `Array` and `Module`. The runner takes a
-  `Module` and an `Action`, and reports thrown values as `Any`. A compile-time
-  assertion pins the inline size of the concrete value on the CI targets.
+  `Module` and an `Action`, and reports thrown values as `Any`.
   [Value type](../src/vm/any/mod.rs) · [Harness runner](../../harness/src/lib.rs)
 - [x] **Expose the production value types and literal descriptors.** Rust
   callers can name strings, bigints, objects, functions, unpacked values and
@@ -61,8 +60,7 @@ L0. The concrete Rust layout can evolve behind that ABI.
   bigints, objects, functions and their conversions to concrete storage.
   Retire the transitional backend parameters as their consumers migrate.
   Preserve static literal descriptors, dynamic allocation identity, borrowed
-  inspection, and owned unpacking. Check value size on the CI targets against
-  the baseline for the representation being migrated.
+  inspection, and owned unpacking.
 - [ ] **Switch code generation and its consumers together.** Teach the Rust
   module printer, EDAG printer, serializer and corpus/fixture generators to
   emit concrete types and function constructors. Remove the enclosing
