@@ -23,10 +23,11 @@ residual listed under Hard. Task:
   function calls call nothing of NaNVM's while they run.
 - **Still Hard (product runtime):** Ref counts of every remaining NaNVM
   handle; `Units.make_string` / `Words.make_bigint` for values that still
-  cross; host `call` / `throw` / brackets; `memory` / `data_base` / trap
-  text; Native number rows; bigint fallbacks and the short-result
-  `make_bigint` that `bigSum` still pays. Host objects at entry still use
-  NaNVM containers (`readFields`).
+  cross; host `call` / function reads / `throw` / brackets; `memory` /
+  `data_base` / trap text; Native number rows; bigint fallbacks, L0
+  `BigInt.length` on NaNVM bigints, and the short-result `make_bigint`
+  that `bigSum` still pays. Host objects at entry still use NaNVM
+  containers (`readFields`).
 - **Temporary forks (do not over-clean):** `withHeap`, the mixed short /
   IR / NaNVM string surfaces, and `linkCrossing`. They retire with step 7
   when the last NaNVM consumer goes, not as a string-path cleanup ahead of
@@ -79,7 +80,7 @@ its class and the work that removes it.
 | Host / NaNVM function reads | `frame`, `text`, `length`, `make_function` (plus the adapter's `invoke`) | Hard | A NaNVM / host function still answers `frame` / `text` / `length` through L0; an IR function that crosses becomes NaNVM's `make_function` of its wrapped entry ([functions/module.f.js](../../../fjs/ir/runtime/functions/module.f.js)) | Step 7 ([functions-in-ir.md](../../../fjs/ir/todo/functions-in-ir.md); [functions.md](./functions.md)) |
 | Throw + brackets | `throw`, host `has_thrown` / `thrown`, `enter` / `leave` / `recover` | Hard | Thrown value and recovery stay NaNVM's while any NaNVM handle lives | Step 7 ([functions.md, choice 5](./functions.md#5-the-thrown-value); [functions-in-ir.md](../../../fjs/ir/todo/functions-in-ir.md)) |
 | Crossing makers | `Units.make_string`, `Words.make_bigint`, and the `nanvm_*` park / copy paths | Hard (also a temporary fork) | Required wherever an IR value still meets a NaNVM consumer; hosts trap an IR box with `not a value` | Step 7 deletes `linkCrossing` / park once no consumer remains ([crossing.md](./crossing.md); [deep-crossing.md](../../../fjs/ir/todo/deep-crossing.md)) |
-| BigInt residual | `make_bigint`; Native `bigint*` fallbacks for host / non-decimal / oversize operands | Hard | Short IR results must become NaNVM bigints (ABI has no short-bigint box); fallbacks remain after IR arith (#4355 closes most conversions) | Empty `bigSum` budget ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md); teach host short bigint **or** never export short results) |
+| BigInt residual | `Words.make_bigint`; L0 `BigInt.length`; Native `bigint*` fallbacks for host / non-decimal / oversize operands | Hard | Short IR results must become NaNVM bigints (ABI has no short-bigint box); a host / NaNVM bigint still goes through L0 `BigInt.length` in `bigint_short` / `bigint_length` ([bigint/module.f.js](../../../fjs/ir/runtime/bigint/module.f.js)); Native fallbacks remain after IR arith (#4355 closes most conversions) | Empty `bigSum` budget and drop NaNVM-bigint paths ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md); teach host short bigint **or** never export short results; admit host bigints into IR at entry) |
 | Number rows | `numberRemainder`, `numberShiftRight`, `numberAnd`, `numberToString`, `stringToNumber` | Hard | General cases still Rust; not in today's benchmark budgets (Collatz still cares about `numberToString`) | Step 5 ([number-rows-in-ir.md](../../../fjs/ir/todo/number-rows-in-ir.md)) |
 | Ref | `dup_ref`, `drop_ref`, `same_ref`, `kind_ref` | Hard | Counts of every remaining NaNVM reference (kinds 4–8); IR refs (9–13) go to Heap | Step 7 |
 | Memory / loader | `memory`, `data_base`, `reserve`, `trap_text_*` | Hard | NaNVM's `.wasm` (or a NaNVM-shaped counting host) still owns memory and misuse text; static UTF-16 needs 8-aligned `data_base` | Step 7 + [one-loader.md](../../../fjs/ir/l0/host/todo/one-loader.md) |
@@ -170,7 +171,7 @@ mixed string / `withHeap` / `linkCrossing` surfaces before that.
 | **1** | **Seal / `addressless`** ([addressless-code-units.md](../../../fjs/ir/todo/addressless-code-units.md)) | Follow-up after H3 measure; closes the 16-bit code-unit trust hole | Checker / IR spelling; not a Rust-call removal |
 | **2** | **Checker refinement** ([comparison-refinement.md](./comparison-refinement.md)) | After seal / addressless docs land; formal H2b follow-on | Docs + checker; not NaNVM |
 | **3a** | **Host objects at entry** ([heap-containers.md](../../../fjs/ir/todo/heap-containers.md) follow-up) | Empties `readFields` | Drops `find` / `item` for host objects |
-| **3b** | **BigInt budget close** ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md)) | Empty `bigSum`: short-bigint host recognition **or** never cross short results; finish non-decimal fallbacks only as needed | Drops `make_bigint` / residual `Native.bigint*` |
+| **3b** | **BigInt budget close** ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md)) | Empty `bigSum`: short-bigint host recognition **or** never cross short results; finish non-decimal fallbacks only as needed; admit host bigints so L0 `BigInt.length` goes too | Drops `make_bigint` / `BigInt.length` / residual `Native.bigint*` |
 | **3c** | **Number rows** ([number-rows-in-ir.md](../../../fjs/ir/todo/number-rows-in-ir.md), original step 5) | Independent; Collatz / `numberToString`; absent from current budgets | Drops `fjs:l1-native` number rows |
 | **3d** | Optional: `linkBigInt` cleanup + share digit loops with number rows | Do not over-invest; listed as later in bigint-in-ir | Structural, not budget-critical |
 | **4** | **NaNVM retired from programs (step 7)** | Last Hard cluster: Ref, host `call` / `throw`, brackets, Units / Words for crossing leftovers, memory / `data_base` / trap text; delete `linkCrossing` / `nanvm_*` park / string form-2 | Loader ([one-loader.md](../../../fjs/ir/l0/host/todo/one-loader.md)) + heap-held throw; NaNVM may remain test-only |
