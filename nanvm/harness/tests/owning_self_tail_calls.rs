@@ -32,7 +32,7 @@ fn source_tail_loops_keep_their_public_arity() {
 fn terminal_self_tail_call_uses_a_loop() {
     let args = [100_001.0.to_any()].to_array();
     assert_eq!(
-        run::<Naive>(
+        run(
             owning_self_tail_calls::module,
             "terminal",
             Action::Call(args)
@@ -45,7 +45,7 @@ fn terminal_self_tail_call_uses_a_loop() {
 fn terminal_loop_locals_restart_for_each_invocation() {
     let args = [100_001.0.to_any(), 0.0.to_any()].to_array();
     assert_eq!(
-        run::<Naive>(
+        run(
             owning_self_tail_calls::module,
             "terminalLocals",
             Action::Call(args)
@@ -58,7 +58,7 @@ fn terminal_loop_locals_restart_for_each_invocation() {
 fn ordinary_loop_locals_restart_for_each_invocation() {
     let args = [100_001.0.to_any(), 0.0.to_any()].to_array();
     assert_eq!(
-        run::<Naive>(
+        run(
             owning_self_tail_calls::module,
             "ordinaryLocals",
             Action::Call(args)
@@ -71,7 +71,7 @@ fn ordinary_loop_locals_restart_for_each_invocation() {
 fn swapped_arguments_read_one_invocation_snapshot() {
     let args = [100_001.0.to_any(), 1.0.to_any(), 2.0.to_any()].to_array();
     assert_eq!(
-        run::<Naive>(
+        run(
             owning_self_tail_calls::module,
             "swapped",
             Action::Call(args)

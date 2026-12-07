@@ -5,8 +5,9 @@
 
 ### Problem
 
-NaNVM has one production implementation, yet a Rust caller needs a backend
-type to name a string, an array, a thrown value, or a function. Following
+NaNVM has one production implementation. Rust callers can name `Any`,
+`Array` and `Module` directly, but types such as `String` and `Function`
+still need a backend in their signatures. Following
 `Any<Naive>` leads through the `Any<A>` wrapper, `IVm`'s associated types
 and `Naive(Unpacked<Naive>)` to reach the value. The Rust printer binds
 `Naive` to `A` around each included module. Generated signatures use
@@ -48,9 +49,13 @@ L0. The concrete Rust layout can evolve behind that ABI.
   harness and demos all use the same VM. Their include helper takes just the
   module name. The generated `A` binding is still needed by existing Rust
   signatures.
-- [ ] **Give callers concrete values.** Specialize `Any`, `Unpacked`, strings,
-  bigints, arrays, objects, functions and their conversions. Temporary aliases
-  over the current storage can let consumers migrate in buildable steps.
+- [x] **Use concrete values in the harness runner.** The production VM is the
+  default type parameter for `Any`, `Array` and `Module`. The runner takes a
+  `Module` and an `Action`, and reports thrown values as `Any`.
+  [Value type](../src/vm/any/mod.rs) · [Harness runner](../../harness/src/lib.rs)
+- [ ] **Specialize the remaining value API.** Move `Unpacked`, strings,
+  bigints, objects, functions and their conversions to concrete storage.
+  Retire the transitional backend parameters as their consumers migrate.
   Preserve static literal descriptors, dynamic allocation identity, borrowed
   inspection, and owned unpacking.
 - [ ] **Switch code generation and its consumers together.** Teach the Rust
