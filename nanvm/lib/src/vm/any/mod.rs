@@ -33,11 +33,9 @@ pub use instanceof_::Constructor;
 pub use to_json::JsonError;
 
 use crate::vm::{
-    Array, BigInt, Function, Number, Object, String, ToAny, bigint_coercion::BigIntCoercion,
-    dispatch::Dispatch, member_access::non_nullish_receiver, nullish::Nullish,
-    number_coercion::NumberCoercion, numeric::Numeric, numeric_coercion,
-    primitive_coercion::ToPrimitivePreferredType, primitive_dispatch::ViaPrimitive,
-    string_coercion::StringCoercion,
+    Array, BigInt, Function, Number, Object, String, ToAny, dispatch::Dispatch, error,
+    member_access::non_nullish_receiver, nullish::Nullish, numeric::Numeric, numeric_coercion,
+    primitive_coercion::ToPrimitivePreferredType,
 };
 
 /// A NaNVM value. Its `PartialEq` implements JavaScript strict equality (`===`).
@@ -135,7 +133,12 @@ impl Any {
     /// then an exact integer conversion. This is an operator, not a value.
     /// <https://tc39.es/ecma262/#sec-bigint-constructor>
     pub fn bigint(self) -> Result<Any, Any> {
-        self.dispatch(ViaPrimitive(BigIntCoercion))
+        if matches!(self, Self::Function(_)) {
+            // Function source cannot be a StringIntegerLiteral.
+            return Err(error::string_to_bigint());
+        }
+        self.to_primitive(Some(ToPrimitivePreferredType::Number))?
+            .into_bigint()
             .map(ToAny::to_any)
     }
 
@@ -227,7 +230,9 @@ impl Any {
     }
 
     pub fn to_string(self) -> Result<String, Any> {
-        self.dispatch(ViaPrimitive(StringCoercion))
+        Ok(self
+            .to_primitive(Some(ToPrimitivePreferredType::String))?
+            .into_string())
     }
 
     /// `ToString` where the algorithm discards the result: its throws still
@@ -246,7 +251,12 @@ impl Any {
     }
 
     pub fn to_number(self) -> Result<Number, Any> {
-        self.dispatch(ViaPrimitive(NumberCoercion))
+        if matches!(self, Self::Function(_)) {
+            // Function source produces NaN even when its text is unavailable.
+            return Ok(Number::NAN);
+        }
+        self.to_primitive(Some(ToPrimitivePreferredType::Number))?
+            .into_number()
     }
 
     pub fn to_numeric(self) -> Result<Numeric, Any> {
@@ -254,7 +264,7 @@ impl Any {
         // A function's primitive, its text, is a string and not a bigint, so
         // its `ToNumber` answers without converting it.
         if matches!(self, Self::Function(_)) {
-            return Ok(Numeric::Number(self.to_number()?));
+            return Ok(Numeric::Number(Number::NAN));
         }
         numeric_coercion::to_numeric(self.to_primitive(Some(ToPrimitivePreferredType::Number))?)
     }

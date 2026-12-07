@@ -8,7 +8,7 @@ pub fn to_numeric(p: Primitive) -> Result<Numeric, Any> {
     // 3. Return ? ToNumber(primValue).
     Ok(match p {
         Primitive::BigInt(bi) => Numeric::BigInt(bi),
-        p => Numeric::Number(Any::from(p).to_number()?),
+        p => Numeric::Number(p.into_number()?),
     })
 }
 

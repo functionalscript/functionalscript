@@ -5,7 +5,7 @@ impl Object {
     /// `self[key]`: a `String` key is looked up as `own_property` already
     /// does — no prototype chain, last-duplicate-wins. A `Number` key is
     /// stringified first (`ToString(number)`, via the same helper
-    /// `StringCoercion::number` uses), since a plain object does *not*
+    /// `Primitive::into_string` uses), since a plain object does *not*
     /// special-case a numeric-looking key the way `Array`/`String` do:
     /// `{0:'a'}[0]` and `{0:'a'}['0']` must agree, because both spellings
     /// name the same own property, `"0"` — and every `Object` can only

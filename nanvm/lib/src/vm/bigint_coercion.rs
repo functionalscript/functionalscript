@@ -1,41 +1,21 @@
 use crate::vm::{
-    Any, BigInt, Function, Number, String, error, nullish::Nullish,
-    primitive_coercion::ToPrimitivePreferredType, primitive_dispatch::PrimitiveDispatch,
-    string_numeric_literal::string_to_bigint,
+    Any, BigInt, error, primitive::Primitive, string_numeric_literal::string_to_bigint,
 };
 
-/// The explicit BigInt operator accepts integral numbers as well as the
-/// primitives accepted by abstract ToBigInt. Containers use the number hint.
-pub(crate) struct BigIntCoercion;
-
-impl PrimitiveDispatch for BigIntCoercion {
-    type Ok = BigInt;
-    const PREFERRED: ToPrimitivePreferredType = ToPrimitivePreferredType::Number;
-
-    fn nullish(self, _: Nullish) -> Result<BigInt, Any> {
-        Err(error::unexpected_type())
-    }
-
-    fn bool(self, v: bool) -> Result<BigInt, Any> {
-        Ok(u64::from(v).into())
-    }
-
-    fn number(self, v: Number) -> Result<BigInt, Any> {
-        BigInt::from_integral(v).ok_or_else(error::number_to_bigint)
-    }
-
-    fn string(self, v: String) -> Result<BigInt, Any> {
-        let text: std::string::String = v.into();
-        string_to_bigint(&text)?.ok_or_else(error::string_to_bigint)
-    }
-
-    fn bigint(self, v: BigInt) -> Result<BigInt, Any> {
-        Ok(v)
-    }
-
-    fn function(self, _: Function) -> Result<BigInt, Any> {
-        // Function source cannot be a StringIntegerLiteral.
-        Err(error::string_to_bigint())
+impl Primitive {
+    /// The explicit BigInt operator accepts integral numbers as well as the
+    /// primitives accepted by abstract ToBigInt.
+    pub(crate) fn into_bigint(self) -> Result<BigInt, Any> {
+        match self {
+            Self::Nullish(_) => Err(error::unexpected_type()),
+            Self::Boolean(value) => Ok(u64::from(value).into()),
+            Self::Number(value) => BigInt::from_integral(value).ok_or_else(error::number_to_bigint),
+            Self::String(value) => {
+                let text: std::string::String = value.into();
+                string_to_bigint(&text)?.ok_or_else(error::string_to_bigint)
+            }
+            Self::BigInt(value) => Ok(value),
+        }
     }
 }
 
