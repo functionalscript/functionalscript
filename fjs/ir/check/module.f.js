@@ -695,15 +695,17 @@ const orParts = x => {
 }
 
 /**
- * `shl(leaf, lit(shift))` parts, or `null` where the term is not that shape.
+ * `shl(leaf, lit(place))` parts, or `null` where the term is not that shape.
+ * The bit place is named `place` (not `shift`) so the property is not a
+ * prototype name the compiler refuses.
  *
- * @type {(x: Typed) => { readonly leaf: Typed, readonly shift: bigint } | null}
+ * @type {(x: Typed) => { readonly leaf: Typed, readonly place: bigint } | null}
  */
 const shlField = x => {
     const [, t] = x
     if (t[0] !== 'op' || t[1] !== 'shl' || t[2].length !== 2) { return null }
-    const shift = litBits(t[2][1])
-    return shift === null ? null : { leaf: t[2][0], shift }
+    const place = litBits(t[2][1])
+    return place === null ? null : { leaf: t[2][0], place }
 }
 
 /** Whether a typed leaf is the closed brand `name`. @type {(x: Typed, name: BrandName) => boolean} */
@@ -785,14 +787,15 @@ const stringPack = x => {
     if (pack === undefined) { return false }
     const [, shifts, leaf] = pack
     if (leaf === null || fields.length !== shifts.length) { return false }
-    /** @type {Set<number>} */
-    const used = new Set()
-    return fields.every(({ leaf: field, shift }) => {
-        const i = shifts.findIndex((s, k) => s === shift && !used.has(k))
-        if (i < 0 || !isBrand(field, leaf)) { return false }
-        used.add(i)
-        return true
-    })
+    // Match each field to a distinct place index (bitmask; no `new`/`Set`).
+    /** @type {(i: number, used: number) => boolean} */
+    const matchAt = (i, used) => {
+        if (i >= fields.length) { return true }
+        const field = fields[Number(i)]
+        const k = shifts.findIndex((s, j) => s === field.place && (used & (1 << j)) === 0)
+        return k >= 0 && isBrand(field.leaf, leaf) && matchAt(i + 1, used | (1 << k))
+    }
+    return matchAt(0, 0)
 }
 
 /**
@@ -819,14 +822,14 @@ const shortBigintPack = x => {
         return false
     }
     if (tags.length + fields.length !== parts.length) { return false }
-    const sign = fields.find(f => f.shift === shortBigintSignShift)
+    const sign = fields.find(f => f.place === shortBigintSignShift)
     if (sign === undefined) { return false }
     const m = normalizedSignMagnitude(sign.leaf)
     // `m` itself must fit `SHORT_MOST`: a wider value can make every
     // 51-bit chunk zero while `eq(m, 0)` is false, sealing negative zero.
     if (m === null || !fitsWidth(m, shortBigintMagnitudeWidth)) { return false }
-    return shortBigintMagnitude.every(([shift, from, width]) => {
-        const field = fields.find(f => f.shift === shift)
+    return shortBigintMagnitude.every(([place, from, width]) => {
+        const field = fields.find(f => f.place === place)
         return field !== undefined
             && fitsWidth(field.leaf, width)
             && magnitudeChunk(field.leaf, m, from, width)
