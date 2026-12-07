@@ -44,7 +44,7 @@ use crate::vm::IVm;
 /// string_test::<Naive>();
 /// ```
 #[derive(Clone)]
-pub struct String<A: IVm>(A::InternalString);
+pub struct String<A: IVm = crate::naive::Naive>(A::InternalString);
 
 impl<A: IVm> String<A> {
     pub fn from_static(value: &'static crate::vm::StaticString) -> Self {

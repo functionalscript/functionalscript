@@ -111,7 +111,7 @@ pub fn strict_ne<A: IVm>(a: Any<A>, b: Any<A>) -> Result<Any<A>, Any<A>> {
 /// One item of an array literal or a call's argument list, as
 /// [`spread_array`] and [`spread_call`] read it: a value, or an established
 /// spread iterator ([`Any::get_iterator`]).
-pub enum ArrayItem<A: IVm> {
+pub enum ArrayItem<A: IVm = crate::naive::Naive> {
     Value(Any<A>),
     Spread(IteratorRecord<A>),
 }
@@ -203,7 +203,7 @@ pub fn spread_call<A: IVm>(
 /// One entry of an object literal, as [`spread_object`] reads it: a
 /// property, a key and its value, or a spread whose entries the value
 /// gives ([`Any::object_spread`]).
-pub enum ObjectItem<A: IVm> {
+pub enum ObjectItem<A: IVm = crate::naive::Naive> {
     Property(String<A>, Any<A>),
     Spread(Any<A>),
 }

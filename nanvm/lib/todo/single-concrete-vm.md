@@ -5,9 +5,8 @@
 
 ### Problem
 
-NaNVM has one production implementation. Rust callers can name `Any`,
-`Array` and `Module` directly, but types such as `String` and `Function`
-still need a backend in their signatures. Following
+NaNVM has one production implementation. Its public value types name the
+production VM by default. Following
 `Any<Naive>` leads through the `Any<A>` wrapper, `IVm`'s associated types
 and `Naive(Unpacked<Naive>)` to reach the value. The Rust printer binds
 `Naive` to `A` around each included module. Generated signatures use
@@ -54,6 +53,10 @@ L0. The concrete Rust layout can evolve behind that ABI.
   `Module` and an `Action`, and reports thrown values as `Any`. A compile-time
   assertion pins the inline size of the concrete value on the CI targets.
   [Value type](../src/vm/any/mod.rs) · [Harness runner](../../harness/src/lib.rs)
+- [x] **Expose the production value types and literal descriptors.** Rust
+  callers can name strings, bigints, objects, functions, unpacked values and
+  static descriptors in signatures without naming a backend. The harness and
+  literal-loading tests exercise these types.
 - [ ] **Specialize the remaining value API.** Move `Unpacked`, strings,
   bigints, objects, functions and their conversions to concrete storage.
   Retire the transitional backend parameters as their consumers migrate.

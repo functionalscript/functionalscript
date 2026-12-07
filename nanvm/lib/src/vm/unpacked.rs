@@ -3,7 +3,7 @@ use crate::vm::{
 };
 
 #[derive(Clone)]
-pub enum Unpacked<A: IVm> {
+pub enum Unpacked<A: IVm = crate::naive::Naive> {
     Nullish(Nullish),
     Boolean(bool),
     Number(Number),

@@ -109,12 +109,8 @@ pub fn run(module: Module, export: &str, action: Action) -> Result<std::string::
 
 #[cfg(test)]
 mod tests {
-    use nanvm_lib::{
-        naive::Naive,
-        vm::{
-            Any, Array, Function, JsonError, Module, Nullish, Number, Object, ToAny, ToArray,
-            Unpacked,
-        },
+    use nanvm_lib::vm::{
+        Any, Array, Function, JsonError, Module, Nullish, Number, Object, ToAny, ToArray, Unpacked,
     };
 
     use crate::{
@@ -127,7 +123,7 @@ mod tests {
     };
 
     /// A fixture's export object.
-    fn exports_of(module: Module) -> Object<Naive> {
+    fn exports_of(module: Module) -> Object {
         nanvm_lib::vm::exports(module).unwrap()
     }
 

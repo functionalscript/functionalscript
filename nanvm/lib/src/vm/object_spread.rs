@@ -25,7 +25,7 @@ use crate::{
 /// }
 /// spread::<Naive>();
 /// ```
-pub enum ObjectSpread<A: IVm> {
+pub enum ObjectSpread<A: IVm = crate::naive::Naive> {
     /// An object's entries, the deduplicated, ordered view
     /// [`Object::own_entries`](crate::vm::Object::own_entries) computes
     /// when the spread is created.

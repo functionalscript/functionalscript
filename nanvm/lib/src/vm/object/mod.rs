@@ -24,7 +24,7 @@ use crate::vm::IVm;
 /// object_test::<Naive>();
 /// ```
 #[derive(Clone)]
-pub struct Object<A: IVm>(A::InternalObject);
+pub struct Object<A: IVm = crate::naive::Naive>(A::InternalObject);
 
 impl<A: crate::vm::IStaticVm> Object<A> {
     pub fn from_static(value: &'static crate::vm::StaticObject<A>) -> Self {
