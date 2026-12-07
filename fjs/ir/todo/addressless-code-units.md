@@ -123,6 +123,12 @@ are already in the note.
   Today's `shortOf` always `let_`-binds first; no IR pack does this.
   Parked from Codex on #4363 after the SHORT_MOST bound — edge case,
   not a second-round push.
+- Pack type-scoping checks only the sole held variant name (`string` /
+  `bigint`), not that `target` is `Any.any`. A custom counted type whose
+  only variant is also named `string`/`bigint` could seal these packs
+  even though its hooks may treat the bits as an owner encoding. No such
+  type exists in the tree; require `Any.any` (+ variant) if we harden.
+  Parked from Codex on #4363 — edge case, not a second-round push.
 - Optional Mag/Sign brands for short-BigInt magnitude chunks (not needed
   for address-freedom once the `SHORT_BIGINT` tag + normalized sign tied
   to `chunk(mm, …)` leaves are required).
