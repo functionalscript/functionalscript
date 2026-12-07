@@ -31,4 +31,4 @@ steps.
       - done: step 2 [heap-containers.md](./heap-containers.md) (host-objects follow-up open)
       - done: step 3 [functions-in-ir.md](./functions-in-ir.md) (throw deferred to step 7)
       - done: step 4 literals (#4315; [runtime-in-ir.md `s` bit](../../../doc/sasha-gil/ir/runtime-in-ir.md#open-questions))
-      - next preference order: [addressless-code-units.md](./addressless-code-units.md), then checker refinement ([comparison-refinement.md](../../../doc/sasha-gil/ir/comparison-refinement.md)), then host objects + [bigint-in-ir.md](./bigint-in-ir.md) budget close + [number-rows-in-ir.md](./number-rows-in-ir.md), then step 7 ([one-loader.md](../l0/host/todo/one-loader.md))
+      - next preference order: [addressless.md](../../../doc/sasha-gil/ir/addressless.md) / [addressless-code-units.md](./addressless-code-units.md), then checker refinement ([comparison-refinement.md](../../../doc/sasha-gil/ir/comparison-refinement.md)), then host objects + [bigint-in-ir.md](./bigint-in-ir.md) budget close + [number-rows-in-ir.md](./number-rows-in-ir.md), then step 7 ([one-loader.md](../l0/host/todo/one-loader.md))

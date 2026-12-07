@@ -1,0 +1,444 @@
+# Address-free seal: code units that cannot reconstitute an address
+
+2026-12-06. **Proposed** (owner lock 2026-11-28: do not keep the 16-bit
+trust hole). Tracker:
+[`fjs/ir/todo/addressless-code-units.md`](../../../fjs/ir/todo/addressless-code-units.md).
+Sequence: after H3 measure (done); **before** further checker-refinement
+coding ([comparison-refinement.md](./comparison-refinement.md)); not a
+NaNVM-call removal ([no-rust.md](./no-rust.md) remaining order **1**).
+
+This note expands the hole, the spelling, the checker rules, the runtime
+migration, the coding slices, and how the follow-on refinement work must
+treat the brand. It does **not** schedule cleanup of mixed short / IR /
+NaNVM string surfaces or `withHeap` — those stay a temporary fork until
+no-rust step 7.
+
+## 1. The threat (precise)
+
+### What `addressless` trusts today
+
+A module that defines a counted type may seal one from "bits that hold no
+address": literals and integers of at most 16 bits, joined by `or` and
+`shl`
+([`fjs/ir/README.md`](../../../fjs/ir/README.md),
+[defined-hooks.md](./defined-hooks.md)). The checker's predicate is
+range-shaped, not provenance-shaped
+([`fjs/ir/check/module.f.js`](../../../fjs/ir/check/module.f.js)):
+
+```js
+const unitMost = 0xFFFFn
+const addressless = ([type, t]) =>
+    (type[0] === 'int' && 0n <= type[1] && type[2] <= unitMost)
+    || t[0] === 'lit'
+    || (t[0] === 'op' && (t[1] === 'or' || t[1] === 'shl')
+        && t[2].every(addressless))
+```
+
+Any term whose **type** is `int(0, hi)` with `hi ≤ 0xFFFF` counts, whatever
+produced it — including a masked slice of an `unseal`'s `u(64)`.
+
+### Concrete reconstitution from current code
+
+String's short-box extractors already write the slice shape the hole
+trusts. In
+[`runtime/string/heap.f.js`](../../../fjs/ir/runtime/string/heap.f.js):
+
+```js
+const firstUnit = (b, f) => if_(eq(f, n(0n)),
+    and(shr(b, n(8n)), n(0xFFFFn)),
+    memoryOf('load16', [unitsOf(checked(b))]))
+```
+
+and in [`runtime/string/ir.f.js`](../../../fjs/ir/runtime/string/ir.f.js),
+`unitOfTag` / `unitOf` do the same `and(shr(b, shift), mask)` for every
+short tag. Those results are typed `u(16)` (`codeUnit = u(16)`), so they
+pass `addressless`.
+
+The checker's own proof pins the hole today
+([`check/proof.f.js`](../../../fjs/ir/check/proof.f.js), `addressless`):
+
+```js
+// b: u(64) — may be unseal(v) of a live counted owner
+takes(seal(cell, or(box, shl(and(shr(b, n(8n)), n(0xFFFFn)), n(8n)))))
+// → true
+takes(seal(cell, and(b, n(0xFFFFn))))
+// → true
+```
+
+Worked attack on a long IR string (kind nibble 9):
+
+1. Let `v` be a live owned string whose bits are
+   `IR_STRING | p` = `0x7FF9_0000_0000_0002 | p`
+   ([`runtime/box/module.f.js`](../../../fjs/ir/runtime/box/module.f.js)).
+2. `b = unseal(v)` is `u(64)`. Slice it into 16-bit pieces the checker
+   already accepts as addressless:
+
+   ```text
+   u0 = and(b, 0xFFFF)
+   u1 = and(shr(b, 16), 0xFFFF)
+   u2 = and(shr(b, 32), 0xFFFF)
+   u3 = and(shr(b, 48), 0xFFFF)   // 0x7FF9 for the IR_STRING high word
+   ```
+
+3. Reassemble with the same `or`/`shl` shape `addressless` allows:
+
+   ```text
+   forged = or(or(or(shl(u3, 48), shl(u2, 32)), shl(u1, 16)), u0)
+   seal(string, forged)   // type-checks today: second owner of p
+   ```
+
+4. Two owners of one heap block: the debug arena traps on the second
+   `drop` / `free`. That is a **runtime** net, not a checker guarantee.
+
+Provenance alone is not enough even after branding: UTF-16 units read from
+string memory (or round-tripped through a short box) can **numerically**
+equal 16-bit chunks of a live `0x7ff9… | p` owner. Unrestricted `or`/`shl`
+of approved code units could still reassemble a second counted owner.
+Closing the hole therefore needs **both**:
+
+1. a dedicated spelling so raw slices of `unseal` are not address-free
+   leaves, and
+2. a constrained final layout: address-free `seal` only through the
+   **short-box pack path**, not free recursive `or`/`shl` into an
+   arbitrary word.
+
+## 2. Proposed IR spelling and checker rules
+
+### Spelling: brand `CodeUnit` (and narrower pack leaves)
+
+Align with [type-system.md, Names do four jobs](./type-system.md#names-do-four-jobs):
+brands over fixed bit widths, no runtime cost, never converted
+implicitly. UTF-16 extraction answers `CodeUnit`; pack fields that are
+narrower than 16 bits take a **per-tag** leaf type, matching
+[`short.f.js`](../../../fjs/ir/runtime/string/short.f.js)'s `fits7` /
+`codes6` and the `fields` masks in
+[`ir.f.js`](../../../fjs/ir/runtime/string/ir.f.js).
+
+| Piece | Proposal |
+| --- | --- |
+| `CodeUnit` | `named('CodeUnit', u(16))` — UTF-16 unit; WASM still the carrier of `u(16)` |
+| Narrow pack leaves | **`Unit7` = `named('Unit7', u(7))`** for `s4x7`…`s7x7` (required brand — not plain `u(7)`); **`Id6` = `named('Id6', u(6))`** for `s8x6` (alphabet code, not a code unit — already in type-system.md). Plain `u(7)` / `u(6)` are never pack leaves: `and(shr(unseal(v), k), 0x7f)` types as `u(7)` and would re-open the masked-slice hole |
+| Introduce (closed) | **Provenance brands are closed.** Only the introductions in [Trusted dynamic introduction](#trusted-dynamic-introduction) below. There is **no** general `as(CodeUnit, e)` (or `as(Unit7, e)` / `as(Id6, e)`) from an arbitrary subtype of the underlying int — a changed result annotation alone does **not** brand a body |
+| Eliminate | `as(u(16), cu)` / open to the underlying int where a plain integer is required — one direction only |
+| Not a String pack leaf | Raw `and`/`shr` of an `unseal` (any mask), a plain `u(16)` / `u(7)` / `u(6)`, `as(CodeUnit, maskedSlice)`, `Memory.load16` outside a marked extractor, or any int not produced by a trusted intro |
+
+#### Trusted dynamic introduction
+
+Extractor bodies still compute plain `u(16)` (`Memory.load16`, or
+`and(shr(b, shift), mask)` on short-box bits). Closed `as` means those
+bodies cannot type as `CodeUnit` by declaration alone — and must not:
+letting any function's result type confer the brand would launder a
+masked carrier slice.
+
+**Mechanism (normative for A1/A3):** a primitive branding term that emits
+nothing at WASM, spelled e.g. `code_unit_of(e)` / `unit7_of(e)` /
+`id6_of(e)`, with `e` a subtype of the underlying width. It is legal
+**only** when:
+
+1. **Literal ctor:** `e` is a literal in range (`code_unit(n(0x41))` may
+   sugar to `code_unit_of(n(0x41))`), or
+2. **Marked IR extractor function:** the enclosing function is an entry
+   of the module's `functions` list marked as a string-unit extractor
+   (e.g. `extractsCodeUnits: ['unit', 'short_unit', 'unit_s2x16',
+   'unit_s8x6', …]`). Inside those bodies, `code_unit_of(e)` accepts
+   **any** `e` that subtypes `u(16)` — the trust is the mark, not the
+   shape of `e`.
+
+   That covers every branch today's extractors already return:
+
+   | Source in a marked extractor | Why `code_unit_of` is needed |
+   | --- | --- |
+   | `and(shr(b, shift), mask)` on a short box | plain `u(16)` / `u(7)` bits |
+   | `Memory.load16` of IR-string units | plain `u(16)` |
+   | `call('String', 'unit', …)` (L0 / NaNVM miss) | imported result is plain `u(16)` ([`l0/module.f.js`](../../../fjs/ir/l0/module.f.js)) |
+   | `fromId6(…)` on `s8x6` field bits | arithmetic `u(16)` code unit ([`ir.f.js`](../../../fjs/ir/runtime/string/ir.f.js)) |
+
+   Restricting `e` to only `load16` / masked slices would reject the L0
+   and `fromId6` arms during A3. For `s8x6`, map with `fromId6` then
+   `code_unit_of`, or brand intermediate `Id6` with `id6_of` inside the
+   same marked `unit_s8x6` before mapping.
+
+**JS AST helpers are not extractors.** In
+[`heap.f.js`](../../../fjs/ir/runtime/string/heap.f.js), `firstUnit` and
+`unitFrom` are JavaScript functions that build IR terms and splice them
+into `concat` / `substring` bodies. They do **not** appear in
+`withHeap.functions`, so a mark on those helper names is invisible to
+the checker. A3/A4 must **lift** branding into checker-visible IR
+functions:
+
+- Reuse or extend existing IR extractors (`short_unit`, `unit`,
+  `unit_*` from `shortUnits`) as the only sites of `code_unit_of`.
+- Replace inlined `firstUnit` / `unitFrom` uses in `concat` /
+  `substring` with **calls** of those marked IR functions.
+- Do **not** mark `concat` / `substring` themselves as extractors.
+
+Any other use of `code_unit_of` — including in an unmarked function that
+happens to return `CodeUnit` — is **reject**. The brand is conferred by
+the trusted term in a trusted **IR** function, never by a JS helper name
+or by the result type alone. `Unit7` / `Id6` use the same pattern
+(`unit7_of` / `id6_of` with mark-scoped `e <: u(7)` / `u(6)`).
+
+#### Reconciliation with `named` / bidirectional `as`
+
+[type-system.md](./type-system.md#names-do-four-jobs) today says `as(T, e)`
+converts between a name and its definition **in both directions**. That
+contract would let `as(CodeUnit, and(shr(unseal(v), k), 0xFFFF))` brand
+the exact carrier slice this note requires the checker to reject, and
+would erase the provenance guarantee.
+
+So before (or as part of) A1, pick one of these — preferred order:
+
+1. **Closed brands (preferred for this stack):** extend the `named`
+   contract with an optional closed / provenance brand: `as` from the
+   definition *into* the name is refused except via the dedicated
+   literal constructors above; `as` from the name *out* to the
+   definition stays. Document the carve-out on type-system.md when A1
+   lands. `CodeUnit` / `Unit7` / pack-`Id6` use that form.
+2. **Checker-local brands first:** ship A1 without general `named` /
+   `as` at all — introduction is only the dedicated constructors +
+   extractor result types. Generalize to closed `named` later.
+3. **Do not** use open bidirectional `named` for these leaves and hope
+   "approved introduction" prose is enough — that is inconsistent with
+   type-system.md as written.
+
+Until a general `named` lands, (2) is enough for the refusal surface
+below; (1) is what the design claims once these brands are true `named`
+types. The refuse table treats `as(Brand, arbitraryInt)` as **reject**
+either way.
+
+### Address-free `seal`: String short-box pack only
+
+Replace today's recursive `addressless` `or`/`shl` check with a
+**constructor form** check that is **not** address-free for an arbitrary
+counted `T`. Short Sergey tags are String's non-reference encodings; a
+module that defines another counted type may legally place a new owner
+as `or(tagLit, alloc(…))` with a tag that leaves address bits 3–47
+clear (the new-owner rule already allows such a `c`). The same bit
+pattern is then reproducible as an `s3x16` (or similar) pack of three
+`CodeUnit`s — a second owner that would satisfy a naive "any `T`, pack
+shape" rule. So:
+
+- **Default:** address-free short-box pack seals are accepted only when
+  `T` is **String** (the type whose hooks establish that those tags are
+  non-references).
+- **Extension (later, not this stack):** another counted `T` may opt in
+  only with an equivalent per-type layout / disjointness proof that its
+  owner encodings never collide with the short-tag patterns it seals.
+
+An address-free `seal(string, bits)` is accepted only when `bits`
+matches one of:
+
+1. **A String tag / empty literal** from
+   [`short.f.js` patterns](../../../fjs/ir/runtime/string/short.f.js)
+   (empty and the Sergey short tags).
+2. **A short-box pack** of a fixed Sergey tag String already uses
+   (`empty`, `s1x16`, `s2x16`, … as emit B enables; wider tags when
+   enabled): a literal tag combined with exactly `tagLen(tag)` field
+   operands at that tag's fixed shifts (`fields` in
+   [`ir.f.js`](../../../fjs/ir/runtime/string/ir.f.js)), each operand of
+   that field's width:
+
+   | Tag | Field leaf |
+   | --- | --- |
+   | `empty` | none |
+   | `s1x16`, `s2x16`, `s3x16` | `CodeUnit` |
+   | `s4x7`…`s7x7` | `Unit7` only (same bound as `fits7`; never plain `u(7)`) |
+   | `s8x6` | `Id6` only (alphabet code; pack maps UTF-16 → code as `codes6` does) |
+
+   Today's emit-B `short(c0)` / `short(c0, c1)` in
+   [`heap.f.js`](../../../fjs/ir/runtime/string/heap.f.js) is the
+   template for `s1x16` / `s2x16`:
+
+   ```js
+   short = (c0, c1) => boxed(
+       c1 === undefined
+           ? or(n(one), shl(c0, n(8n)))
+           : or(or(n(two), shl(c0, n(8n))), shl(c1, n(24n))))
+   ```
+
+3. **No other String shape.** Free `or`/`shl` of branded leaves into an
+   arbitrary word is **not** address-free. `and(unseal(v), 0xFFFF)` is
+   not a `CodeUnit` and not a pack. A pack whose leaf exceeds the tag's
+   field width (e.g. a full `CodeUnit` in an `s4x7` slot) is **reject**.
+
+### Address-free `seal`: short-BigInt pack (required with A2)
+
+String packs alone are not enough: today's BigInt runtime already seals
+short results through the same range-based `addressless` hole.
+[`runtime/bigint/module.f.js`](../../../fjs/ir/runtime/bigint/module.f.js)
+builds zero as `seal(bigint, n(SHORT_BIGINT))` and every other short
+value in `shortOf` as constrained `or`/`shl` of ≤16-bit chunks of a
+51-bit magnitude plus a sign bit — and `bigint` is **not** a copy
+variant. Replacing `addressless` with String packs only would refuse
+every IR BigInt op that returns a short result.
+
+So A2 must also accept an address-free **short-BigInt pack**, and only
+for `T = bigint` (layout owned by
+[`box/module.f.js`](../../../fjs/ir/runtime/box/module.f.js):
+`SHORT_BIGINT = 0x7FF0_0000_0000_0001`, magnitude ≤ `SHORT_MOST` =
+`0x7_FFFF_FFFF_FFFF` in bits 1–51, sign in bit 63):
+
+1. **Tag literal alone:** `seal(bigint, n(SHORT_BIGINT))` (canonical
+   zero; positive).
+2. **Normalized short-BigInt constructor** — prefer a checker-visible
+   form, either today's `shortOf` expansion or an IR sugar
+   `short_bigint(s, m)` that expands to it:
+
+   ```text
+   // ss = if_(eq(m, 0), 0, s)   ← sign normalized; required in the AST
+   or(SHORT_BIGINT,
+      shl(chunk(m, 0, 16), 1),
+      shl(chunk(m, 16, 16), 17),
+      shl(chunk(m, 32, 16), 33),
+      shl(chunk(m, 48, 3), 49),
+      shl(ss, 63))
+   ```
+
+   with `s ∈ {0,1}`, magnitude `m ≤ SHORT_MOST`, each `chunk` width as
+   written. **The sign leaf must be the normalization term** (or a
+   binding of it), not an unrestricted `u(1)`. Otherwise a hand-built
+   pack with `m = 0` and `sign = 1` is a negative-zero box that
+   `bigintEqual` rejects against canonical `0n` (raw-bit compare in
+   [`runtime/bigint/module.f.js`](../../../fjs/ir/runtime/bigint/module.f.js)).
+   A2 either recognizes `shortOf`'s exact `if_(eq(mm, 0n), n(0n), s)`
+   shape or migrates call sites to `short_bigint(s, m)` whose expansion
+   always normalizes.
+
+**Leaf rule for short-BigInt (deliberately unlike String):** magnitude
+chunks may be **any** integer terms of those widths — including
+`and`/`shr` of `unseal(bigint)` as today's `magnitudeOf` / `chunk`
+expand — with **no** Mag brand in A2. The **sign** leaf is the
+exception: it must be the zero-normalizing form above. Soundness for
+the *address* hole still comes from the forced `SHORT_BIGINT` tag (bit
+0 set; disjoint from dyn-ref). Identical magnitude slices used as a free
+`seal` operand or as a String pack leaf remain **reject**.
+
+Optional later hardening: brand Mag leaves; not required to delete range
+`addressless`.
+
+BigInt long results stay on the new-owner form
+(`seal(bigint, or(IR_BIGINT, alloc(…)))`). No other counted `T` may use
+the short-BigInt pack without its own layout proof.
+
+New-owner seals (`seal(t, f(…))` / `seal(t, or(c, f(…)))` with
+`counts: 'new'`) are unchanged for every counted `T`. Lifetime-pass copy
+seals are unchanged. The debug arena trap stays as defense in depth
+after the checker rule lands.
+
+### What the checker must reject (normative list)
+
+| Input to `seal(T, ·)` of counted `T` | Today | After |
+| --- | --- | --- |
+| Masked carrier slice as a free `seal` operand (no pack tag) | accepted (range ≤ 16) | **reject** |
+| Free `or`/`shl` outside a typed pack | accepted if leaves ≤ 16 | **reject** |
+| Short-box pack sealed as a non-String counted `T` | accepted (range trust) | **reject** — String pack is String-only |
+| Short-BigInt pack sealed as a non-`bigint` counted `T` | accepted (range trust) | **reject** — short-BigInt pack is bigint-only |
+| Plain / masked int as a **String** pack leaf (no `code_unit_of` etc.) | accepted | **reject** — String leaves need trusted brands |
+| `as(CodeUnit, maskedSlice)` / `code_unit_of` outside a marked extractor | n/a | **reject** — closed / marked intro only |
+| `code_unit_of` inside a marked String extractor | n/a | **accept** |
+| `short(CodeUnit, …)` / String pack over branded leaves + String tag | accepted | **accept** (String only) |
+| `seal(bigint, n(SHORT_BIGINT))` / normalized `shortOf` / `short_bigint(s, m)` | accepted (via range `addressless`) | **accept** (bigint only; tag + normalized sign) |
+| Short-BigInt pack with unrestricted sign leaf (`m = 0`, `sign = 1`) | accepted today if bits ≤ 16 | **reject** — negative zero; require normalization |
+| `seal(t, f(…))` new-owner form | accepted | **accept** (unchanged) |
+
+Proof obligations (checker proofs, both stages where seal is checked):
+
+- Forged reconstitution refused, including code-unit-sized chunks that
+  **numerically** match address fragments of `IR_STRING \| p`.
+- Short-box construction via `firstUnit` / `short_unit` / pack helpers
+  still type-checks.
+- Short-BigInt construction via `shortOf` / `SHORT_BIGINT` still
+  type-checks; A2 must not break `runtime/bigint`.
+- H3 string proofs stay green; no requirement to unify NaNVM string form
+  2 or retire `withHeap` in this stack.
+
+## 3. Runtime impact and migration list
+
+Scope is the **seal / code-unit surface**, not a cleanup of mixed string
+hosts. Do not expand into retiring form-2 NaNVM strings or deleting
+`withHeap`.
+
+| Module / site | Today's type / shape | Migration |
+| --- | --- | --- |
+| `runtime/string/heap.f.js` — `codeUnit`, `firstUnit`, `unitFrom`, `short`, `short_unit`, `unit` | JS helpers inline `u(16)` into `concat`/`substring`; `short_unit` / `unit` are real IR fns | Lift inlined helpers to **calls** of marked IR extractors; mark only those IR fns; `short` takes `CodeUnit`; String pack only |
+| `runtime/string/ir.f.js` — `codeUnit`, `unitOfTag`, `unitOf`, `shortUnits`, `unit` export | same | Mark `unit` / `shortUnits` entries; `code_unit_of` only in those bodies; `Unit7` / `Id6` via `unit7_of` / `id6_of` when enabled |
+| `runtime/string/short.f.js` — `pack` / patterns | JS-side bigint pack (`fits7`, `codes6`) for hosts and proofs | Unchanged layout; IR pack-form check must mirror per-tag widths |
+| `runtime/bigint/module.f.js` — `shortOf`, `zero`, short results | seals via range `addressless`; `shortOf` already normalizes sign when `m = 0` | A2: accept normalized `shortOf` / add `short_bigint(s, m)`; refuse unrestricted sign leaf; magnitude chunks stay unbranded |
+| `runtime/bigint/module.f.js` — `short_string` / `digitUnit` | seals computed digit/`'-'` units into `ONE_UNIT`/`TWO_UNITS` String packs via range trust | Before or with A2: brand those leaves (`code_unit_of` in a marked helper, or a digit-unit extractor) — not covered by the short-BigInt pack |
+| `check/module.f.js` — `addressless`, seal branch ~850 | range + recursive `or`/`shl` | String pack + short-BigInt pack (each type-scoped) + per-field leaf rules; delete range-only trust |
+| `check/proof.f.js` — `addressless` cases | accepts `and(shr(b,…), 0xFFFF)` | Flip those to **refuse**; add String pack-accept, short-BigInt pack-accept, cross-type pack-refuse, wide-leaf refuse, forged-reconstitution cases |
+| `fjs/ir/README.md` / `defined-hooks.md` | document range trust + hole | Point at this note; describe both packs + brands |
+| Other `u(16)` uses (indexes are `u(31)`; Id6 alphabet stays separate) | not seal leaves | No change unless a site seals from them |
+
+Out of scope for this stack (temporary forks / later steps):
+
+- `withHeap`, form-2 NaNVM strings, `linkCrossing`, park/`nanvm_*`
+- Rope, one-byte strings, emit-policy churn beyond what pack typing needs
+
+## 4. Staged coding plan (small PR slices)
+
+Design-first preference: this note may stay stack-open; coding PRs may
+open under it (SESSION stack; git base only, no GitHub `stack_on`).
+Each slice is one feature, with proofs, git-based on the previous head.
+
+| Slice | Diff | Proofs / checks |
+| --- | --- | --- |
+| **D0 (this PR)** | Design note + expanded todo; cross-links | `tsc`; docs only |
+| **A1** | Closed brands + `code_unit_of` / `unit7_of` / `id6_of` + extractor mark; **no** open `as(Brand, e)`; type-system.md carve-out if using `named` | proofs: literal ctor ok; `code_unit_of` outside mark refused; `as(CodeUnit, slice)` refused |
+| **A2** | Replace `addressless` with **String pack** (branded leaves) + **short-BigInt pack** (tag + **normalized sign**; raw magnitude chunks ok); flip `check/proof.f.js` | forged reconstitution refused; negative-zero pack refused; normalized `shortOf` accepts; new-owner ok |
+| **A3** | Mark **IR** extractors (`unit`, `short_unit`, `unit_*`); put `code_unit_of` only in those function bodies; exports answer `CodeUnit` | extractor proofs; unmarked / JS-helper-only branding refused |
+| **A4** | `heap.f.js`: replace inlined `firstUnit` / `unitFrom` with calls of marked IR extractors; `short` / concat / substring short arms use branded results + String pack | H3 string host proofs still green; no `withHeap` cleanup; do not mark `concat`/`substring` as extractors |
+| **A5** | Docs pass: README / defined-hooks final prose; delete or shrink the todo when the last coding slice lands | markdown only |
+
+Slice A2 may land before A3/A4 only if a temporary adapter still types
+today's extractors through an introduction the checker accepts inside
+String — prefer A3 before flipping the refusal if that adapter is
+noisier than migrating extractors first. Owner's call at coding time;
+the todo list keeps both orders visible.
+
+## 5. Interaction with checker refinement (follow-on)
+
+[comparison-refinement.md](./comparison-refinement.md) formalises shipped
+H2b interval narrowing. Preference order: **seal / addressless docs (and
+their coding stack) before new refinement work**.
+
+Why that order matters for this hole:
+
+- H2b narrows by **range**. The hole is exactly "range ≤ 16 ⇒
+  address-free." New refinement rules must **not** treat a narrowed
+  `int(0, ≤0xFFFF)` as sufficient for address-free `seal`, or the brand
+  is bypassed the moment a comparison proves a bound.
+- A `CodeUnit` brand is not an interval fact. Refinement may narrow the
+  **underlying** integer after an open/`as` to `u(16)`, but re-entering
+  `CodeUnit` needs an approved introduction — the same rule as §2. The
+  formal note should state that brands / named types are outside the
+  interval lattice (or are preserved opaquely), so a join/loop never
+  synthesises a `CodeUnit` from a plain int.
+- Pack-form checking is structural on terms, not on ranges; refinement
+  proofs should not need to re-derive pack shapes. Keep pack validation
+  in the seal rule, not in `compared` / `learned`.
+
+Non-blocking: reading and extending comparison-refinement **prose** can
+proceed in parallel with D0; **coding** that adds refinement surface or
+relies on range-as-ownership waits until A2's refusal is in place (or
+lands under A2 with an explicit "brands are opaque" clause in the same
+stack).
+
+## Later / open questions
+
+Implementation choices for A1–A4 (mark spelling, `shortOf` AST vs
+`short_bigint` sugar, optional Mag brands, closed `named` timing,
+`code_unit_of` through `let_`, A3 vs L0 `String.unit` `u(16)` ABI,
+`short_string`/`digitUnit` branding before A2) live under
+[addressless-code-units.md — Later](../../../fjs/ir/todo/addressless-code-units.md#later--open-questions).
+They do not change the seal rules above.
+
+## Related
+
+- [`fjs/ir/todo/addressless-code-units.md`](../../../fjs/ir/todo/addressless-code-units.md)
+- [defined-hooks.md](./defined-hooks.md) — seals of counted defined types
+- [comparison-refinement.md](./comparison-refinement.md) — follow-on after this
+- [no-rust.md](./no-rust.md) — remaining order slot **1**
+- [type-system.md](./type-system.md) — `named` brands
+- [nan-box-patterns.md](./nan-box-patterns.md) / [`short.f.js`](../../../fjs/ir/runtime/string/short.f.js) — pack layouts
+- [long-strings.md](./long-strings.md) — H3 done; this does not reopen it

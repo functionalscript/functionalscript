@@ -6,6 +6,11 @@ refinement rules that the checker already implements for rule 2 of
 lattice, sound transfer, conservative joins and loops — so they can be
 checked as rules, not only as code. It is docs/spec **alongside H3**,
 not a redesign of [#4150](https://github.com/functionalscript/functionalscript/pull/4150).
+**Coding follow-on** (new refinement surface) waits until seal /
+`addressless` docs and their checker refusal land
+([addressless.md](./addressless.md) §5): interval narrowing must not
+re-open "range ≤ 16 ⇒ address-free," and `CodeUnit` brands stay outside
+the interval lattice.
 
 The working reference is
 [`compared` / `learned` in `fjs/ir/check/module.f.js`](../../../fjs/ir/check/module.f.js)
@@ -165,3 +170,4 @@ executable lattice + transfer beside the checker).
 - [TODO_DESIGN.md, Refinement stops at `&&`](./TODO_DESIGN.md)
 - [`fjs/ir/check/refinement`](../../../fjs/ir/check/refinement/module.f.js) — executable lattice + transfer
 - [long-strings.md](./long-strings.md) / H3 — parallel coding line; this note does not block it
+- [addressless.md](./addressless.md) — seal / `CodeUnit` before new refinement coding; brands opaque to the interval lattice
