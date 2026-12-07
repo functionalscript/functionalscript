@@ -110,7 +110,8 @@
 import { emitA, emitB, enabledTagsOf, isShort, maxEnabledLen, packEnabled, unpack } from '../../../runtime/string/short.f.js'
 import { kind as valueKind } from '../../../../wasm/runtime/l0/module.f.js'
 import { view } from '../module.f.js'
-import { DYN_REF, FALSE, NAN, NULL, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
+import { DYN_REF, FALSE, KIND, NAN, NULL, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
+import { IR_OBJECT } from '../../../runtime/containers/module.f.js'
 
 export { emitA, emitB }
 
@@ -121,8 +122,8 @@ export { emitA, emitB }
  */
 export const plainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v)
 
-/** Whether bits are an object of the IR heap: kind nibble 12. @type {(b: bigint) => boolean} */
-export const isIrObjectBits = b => isRefBits(b) && Number((BigInt.asUintN(64, b) >> 48n) & 0xfn) === 12
+/** Whether bits are an object of the IR heap (`IR_OBJECT` kind). @type {(b: bigint) => boolean} */
+export const isIrObjectBits = b => isRefBits(b) && (BigInt.asUintN(64, b) & KIND) === (IR_OBJECT & KIND)
 
 /**
  * The boxes of `values` for a program that holds objects in the IR heap:
