@@ -76,5 +76,5 @@ declaration check. Only the false arm exits normally, yielding [10, 255].
 The concrete run returns 100. The checker can establish the wider bound
 without simulating the loop.
 
-For the effect on generated instructions, see the `narrow` case in the
-[emitter proofs](../wasm/proof.f.js).
+For the effect on generated instructions, see the discussion of narrowed
+local reads in the [emitter](../wasm/module.f.js).
