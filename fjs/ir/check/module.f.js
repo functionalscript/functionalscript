@@ -108,7 +108,7 @@ import {
 } from './refinement/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
-import { bool, brandWidth, collect, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
+import { asInt, bool, brandOfName, brandWidth, collect, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
 import { memory, ref } from '../l0/module.f.js'
@@ -198,9 +198,6 @@ const uncode = (env, checkType, [, params, result]) => {
         : unowned !== undefined ? `a code parameter is own, and ${show(unowned[1])} is not sealed, so there is nothing to own`
         : null
 }
-
-/** The integer under a brand, or the type itself where it is already an int. @type {(t: Type) => Int | null} */
-const asInt = t => t[0] === 'brand' ? brandWidth(t) : t[0] === 'int' ? t : null
 
 /**
  * Why a module may not write a type, or `null` where it may: a range holds
@@ -390,7 +387,7 @@ const opType = (name, args) => {
 const brandOf = (env, brand, arg, raw) => {
     const width = brandWidth(brand)
     const of = arg[0]
-    const name = brand[1] === 'CodeUnit' ? 'code_unit_of' : brand[1] === 'Unit7' ? 'unit7_of' : 'id6_of'
+    const name = brandOfName(brand)
     if (!sub(env, of, width)) {
         return error(`${name} of ${show(of)}: ${name} takes ${show(width)}`)
     }
@@ -414,7 +411,7 @@ const asType = (env, target, args) => {
     if (target === undefined) { return error(`as needs a type`) }
     const [a] = args
     if (target[0] === 'brand') {
-        return error(`as of ${show(target)}: a closed brand is introduced only by ${target[1] === 'CodeUnit' ? 'code_unit_of' : target[1] === 'Unit7' ? 'unit7_of' : 'id6_of'}, never by as`)
+        return error(`as of ${show(target)}: a closed brand is introduced only by ${brandOfName(target)}, never by as`)
     }
     if (target[0] === 'int') {
         return sub(env, a, target) ? ok(target) : error(`as of ${show(a)}: ${show(target)} does not hold it`)

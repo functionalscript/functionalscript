@@ -136,7 +136,7 @@ import { stringToList } from '../../text/utf16/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { inlineHooks } from '../inline/module.f.js'
-import { brandWidth, compareIn, definedBy, equal, fits, i, inside, interfacesOf, never, u } from '../module.f.js'
+import { asInt, brandWidth, compareIn, definedBy, equal, fits, i, inside, interfacesOf, never, u } from '../module.f.js'
 
 // values
 
@@ -213,7 +213,7 @@ const literal = (type, v) =>
     : ['i64.const', immediate(64)(v)]
 
 /** The integer under a closed brand, or the type itself. @type {(t: Type) => Type} */
-const openBrand = t => t[0] === 'brand' ? brandWidth(t) : t
+const openBrand = t => asInt(t) ?? t
 
 /** What makes a value of `from` one of `to`, a type that holds it: an `i32` is extended by its signedness. Closed brands erase to their widths first. @type {(from: Type, to: Type) => Expr} */
 const widen = (from, to) => {
@@ -453,8 +453,6 @@ const operator = (emitTerm, env, type, name, args) => {
         return sequence(emitTerm, env, [[args[0], type]], [])
     }
     if (name === 'seal') { return sequence(emitTerm, env, [[args[0], carrier(env.interfaces, type)[0] === 'i64' ? u(64) : u(32)]], []) }
-    /** @type {(t: Type) => import('../types.ts').Int | null} */
-    const asInt = t => t[0] === 'brand' ? brandWidth(t) : t[0] === 'int' ? t : null
     const ints = args.flatMap(([t]) => {
         const i = asInt(t)
         return i === null ? [] : [i]

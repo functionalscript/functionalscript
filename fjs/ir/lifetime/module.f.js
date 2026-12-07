@@ -617,7 +617,7 @@ const go = (env, typed, mode, owned, live, n) => {
             if (r[0] === 'error') { return r }
             const { terms, owned: o, n: n1 } = r[1]
             /** @type {Term} */
-            const term = (type[0] === 'int' && t[1] === 'trunc_sat') || (type[0] === 'sealed' && t[1] === 'seal') || (type[0] === 'code' && t[1] === 'code_at') ? ['op', t[1], terms, type] : ['op', t[1], terms]
+            const term = (type[0] === 'int' && t[1] === 'trunc_sat') || (type[0] === 'sealed' && t[1] === 'seal') || (type[0] === 'code' && t[1] === 'code_at') || (t[1] === 'as' && (type[0] === 'int' || type[0] === 'brand')) ? ['op', t[1], terms, type] : ['op', t[1], terms]
             return ok({ term, owned: o, n: n1 })
         }
         case 'call': {

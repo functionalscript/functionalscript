@@ -35,6 +35,25 @@ export const brandWidth = b => {
     return name === 'CodeUnit' ? u(16) : name === 'Unit7' ? u(7) : u(6)
 }
 
+/**
+ * The integer under a closed brand, or the type itself where it is already
+ * an int, else `null`.
+ *
+ * @type {(t: Type) => Int | null}
+ */
+export const asInt = t => t[0] === 'brand' ? brandWidth(t) : t[0] === 'int' ? t : null
+
+/**
+ * The trusted intro that brands into `b`: `code_unit_of`, `unit7_of`, or
+ * `id6_of`.
+ *
+ * @type {(b: Brand | BrandName) => 'code_unit_of' | 'unit7_of' | 'id6_of'}
+ */
+export const brandOfName = b => {
+    const name = typeof b === 'string' ? b : b[1]
+    return name === 'CodeUnit' ? 'code_unit_of' : name === 'Unit7' ? 'unit7_of' : 'id6_of'
+}
+
 /** UTF-16 code unit brand: closed over `u(16)`. @type {Brand} */
 export const codeUnit = ['brand', 'CodeUnit']
 
