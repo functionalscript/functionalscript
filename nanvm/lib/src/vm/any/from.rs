@@ -1,14 +1,16 @@
 use super::Any;
-use crate::vm::{IVm, Unpacked};
+use crate::vm::Unpacked;
 
-impl<A: IVm> From<Any<A>> for Unpacked<A> {
-    fn from(v: Any<A>) -> Self {
-        v.0.to_unpacked()
+impl From<Any> for Unpacked {
+    fn from(v: Any) -> Self {
+        #[cfg(test)]
+        super::inspection_test::record_owned_access();
+        v.0
     }
 }
 
-impl<A: IVm> From<Unpacked<A>> for Any<A> {
-    fn from(value: Unpacked<A>) -> Self {
-        Any(value.into())
+impl From<Unpacked> for Any {
+    fn from(value: Unpacked) -> Self {
+        Any(value)
     }
 }

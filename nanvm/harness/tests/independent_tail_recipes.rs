@@ -2,20 +2,16 @@
 //! Native execution checks bounded depth, selected work, and invocation frames.
 
 mod independent {
-    use nanvm_lib::naive::Naive as A;
     include!("../gen.fast/independent_tail_recipes.rs");
 }
 
-use nanvm_lib::{
-    naive::Naive,
-    vm::{Array, Function, Nullish, Object, ToAny, ToArray},
-};
+use nanvm_lib::vm::{Array, Function, Nullish, Object, ToAny, ToArray};
 
-fn exports() -> Object<Naive> {
+fn exports() -> Object {
     nanvm_lib::vm::exports(independent::module).unwrap()
 }
 
-fn function(exports: &Object<Naive>, name: &str) -> Function<Naive> {
+fn function(exports: &Object, name: &str) -> Function {
     Function::try_from(exports.own_property(&name.into()).unwrap()).unwrap()
 }
 
@@ -103,7 +99,7 @@ fn only_the_selected_recipe_evaluates_its_failing_extra_argument() {
     );
 }
 
-fn snapshot(call: &Function<Naive>, n: f64, selected: bool) -> Array<Naive> {
+fn snapshot(call: &Function, n: f64, selected: bool) -> Array {
     let result = Array::try_from(
         call.call([n.to_any(), selected.to_any(), Nullish::Null.to_any()].to_array())
             .unwrap(),

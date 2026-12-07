@@ -1,7 +1,7 @@
 use crate::{
     common::sized_index::SizedIndex,
     sign::Sign,
-    vm::{Any, Array, BigInt, Function, IVm, Nullish, Object, StaticCode, String, ToAny},
+    vm::{Any, Array, BigInt, Function, Nullish, Object, StaticCode, String, ToAny},
 };
 
 /// A string constant, in the form its descriptor was written in. A VM reads
@@ -85,32 +85,30 @@ pub const unsafe fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     StaticBigInt { sign, words }
 }
 
-pub struct StaticArray<A: IVm = crate::naive::Naive>(pub &'static [StaticAny<A>]);
+pub struct StaticArray(pub &'static [StaticAny]);
 /// Own properties in VM enumeration order, with unique keys.
-pub struct StaticObject<A: IVm = crate::naive::Naive>(
-    pub &'static [(&'static StaticString, StaticAny<A>)],
-);
+pub struct StaticObject(pub &'static [(&'static StaticString, StaticAny)]);
 /// A module function whose code refers directly to its captured constants.
-pub struct StaticFunction<A: IVm = crate::naive::Naive> {
-    pub code: StaticCode<A>,
+pub struct StaticFunction {
+    pub code: StaticCode,
     pub length: u32,
     pub text: Option<&'static StaticString>,
 }
 
 /// A module constant. Identity-bearing values refer to named static descriptors.
-pub enum StaticAny<A: IVm = crate::naive::Naive> {
+pub enum StaticAny {
     Nullish(Nullish),
     Boolean(bool),
     Number(f64),
     String(&'static StaticString),
     BigInt(&'static StaticBigInt),
-    Array(&'static StaticArray<A>),
-    Object(&'static StaticObject<A>),
-    Function(&'static StaticFunction<A>),
+    Array(&'static StaticArray),
+    Object(&'static StaticObject),
+    Function(&'static StaticFunction),
 }
 
-impl<A: IStaticVm> StaticAny<A> {
-    pub fn load(&self) -> Any<A> {
+impl StaticAny {
+    pub fn load(&self) -> Any {
         match self {
             Self::Nullish(v) => (*v).to_any(),
             Self::Boolean(v) => (*v).to_any(),
@@ -124,23 +122,10 @@ impl<A: IStaticVm> StaticAny<A> {
     }
 }
 
-/// Loads the compiled constants that name their VM. Repeated loads of one
-/// array, object or function have the same identity. Distinct named
-/// descriptors have distinct identities. A string and a bigint name no VM and
-/// have no identity: every VM loads them, through [`IVm`].
-pub trait IStaticVm: IVm {
-    fn load_array(value: &'static StaticArray<Self>) -> Self::InternalArray;
-    fn load_object(value: &'static StaticObject<Self>) -> Self::InternalObject;
-    fn load_function(value: &'static StaticFunction<Self>) -> Self::InternalFunction;
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        naive::Naive,
-        vm::{ContainerWrapper, IComplex, IContainer, ToArray, ToString},
-    };
+    use crate::vm::{ContainerWrapper, IContainer, ToArray, ToString};
 
     static CAPTURED: StaticArray = StaticArray(&[StaticAny::Number(42.0)]);
     static FUNCTION: StaticFunction = StaticFunction {
@@ -174,7 +159,7 @@ mod tests {
             Object::from_static(&OTHER_EMPTY)
         );
         assert_eq!(
-            Naive::load_object(&EMPTY).address(),
+            Object::from_static(&EMPTY).address(),
             core::ptr::addr_of!(EMPTY) as usize
         );
     }
@@ -188,10 +173,13 @@ mod tests {
         };
         static OTHER: StaticFunction = StaticFunction { ..SELF };
         let f = Function::from_static(&SELF);
-        assert!(Naive::frame(f.internal()).is_empty());
+        assert!(f.frame().is_empty());
         assert_eq!(f.call([].to_array()), Ok(f.clone().to_any()));
         assert_ne!(f, Function::from_static(&OTHER));
-        assert_ne!(f, Naive::static_function(SELF.code, 0, [].to_array(), None));
+        assert_ne!(
+            f,
+            Function::static_function(SELF.code, 0, [].to_array(), None)
+        );
         assert!(f.text().is_err());
     }
 
@@ -216,7 +204,7 @@ mod tests {
 
     #[test]
     fn static_object_reads_return_owned_values_with_descriptor_identity() {
-        let key = String::<Naive>::from("f");
+        let key = String::from("f");
         let (name, value) = Object::from_static(&MODULE).property_at(0);
         assert_eq!(name, key);
         assert_eq!(
@@ -289,7 +277,7 @@ mod tests {
         static AB: StaticString = unsafe { ascii("ab") };
         static AC: StaticString = unsafe { ascii("ac") };
         static SURROGATE: StaticString = unsafe { utf16(&[0xd800]) };
-        let load = String::<Naive>::from_static;
+        let load = String::from_static;
         let ab = load(&AB);
         check_equality(&ab, &load(&AB), Some(true), true);
         check_equality(&ab, &load(&AC), Some(false), false);
@@ -310,7 +298,7 @@ mod tests {
             sign: Sign::Negative,
             words: MAGNITUDE,
         };
-        let load = BigInt::<Naive>::from_static;
+        let load = BigInt::from_static;
         let pos = load(&POS);
         check_equality(&pos, &load(&POS), Some(true), true);
         check_equality(&pos, &load(&NEXT), Some(false), false);
@@ -318,6 +306,6 @@ mod tests {
         let built = |sign| BigInt::normalize_new(sign, MAGNITUDE.iter().copied());
         check_equality(&pos, &built(Sign::Positive), None, true);
         check_equality(&load(&NEG), &built(Sign::Positive), None, false);
-        assert_eq!(StaticAny::<Naive>::BigInt(&POS).load(), pos.to_any());
+        assert_eq!(StaticAny::BigInt(&POS).load(), pos.to_any());
     }
 }

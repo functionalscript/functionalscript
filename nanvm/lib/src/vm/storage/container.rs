@@ -2,7 +2,6 @@ use core::{cell::OnceCell, fmt::Debug};
 use std::rc::Rc;
 
 use crate::{
-    naive::Naive,
     sign::Sign,
     vm::{Any, IComplex, IContainer, StaticArray, StaticBigInt},
 };
@@ -13,8 +12,8 @@ trait Project<I> {
     fn project(&self) -> Box<[I]>;
 }
 
-impl Project<Any<Naive>> for StaticArray<Naive> {
-    fn project(&self) -> Box<[Any<Naive>]> {
+impl Project<Any> for StaticArray {
+    fn project(&self) -> Box<[Any]> {
         self.0.iter().map(|item| item.load()).collect()
     }
 }
@@ -37,10 +36,20 @@ enum Items<I: 'static> {
     },
 }
 
-#[derive(Clone)]
 pub struct Container<H, I: 'static> {
     header: H,
     items: Items<I>,
+}
+
+impl<H: Clone, I: Clone> Clone for Container<H, I> {
+    fn clone(&self) -> Self {
+        #[cfg(test)]
+        crate::vm::any::inspection_test::record_owned_access();
+        Self {
+            header: self.header.clone(),
+            items: self.items.clone(),
+        }
+    }
 }
 
 impl<H, I> Container<H, I> {
@@ -65,7 +74,7 @@ impl<H, I> Container<H, I> {
 }
 
 impl Container<Sign, u64> {
-    pub(super) fn literal(descriptor: &'static StaticBigInt) -> Self {
+    pub(in crate::vm) fn literal(descriptor: &'static StaticBigInt) -> Self {
         Self {
             header: descriptor.sign(),
             items: Items::Literal {
@@ -76,8 +85,8 @@ impl Container<Sign, u64> {
     }
 }
 
-impl Container<(), Any<Naive>> {
-    pub(super) fn array(value: &'static StaticArray<Naive>) -> Self {
+impl Container<(), Any> {
+    pub(in crate::vm) fn array(value: &'static StaticArray) -> Self {
         if value.0.is_empty() {
             Self::borrowed((), value, &[])
         } else {
@@ -86,7 +95,7 @@ impl Container<(), Any<Naive>> {
     }
 }
 
-impl<H: Clone + PartialEq, I: Clone + Debug> IComplex<Naive> for Container<H, I> {
+impl<H: Clone + PartialEq, I: Clone + Debug> IComplex for Container<H, I> {
     fn ptr_eq(&self, other: &Self) -> bool {
         self.header == other.header && self.address() == other.address()
     }
@@ -99,7 +108,7 @@ impl<H: Clone + PartialEq, I: Clone + Debug> IComplex<Naive> for Container<H, I>
     }
 }
 
-impl<H: Clone + PartialEq, I: Clone + Debug> IContainer<Naive> for Container<H, I> {
+impl<H: Clone + PartialEq, I: Clone + Debug> IContainer for Container<H, I> {
     type Header = H;
     type Item = I;
     type Items = [I];

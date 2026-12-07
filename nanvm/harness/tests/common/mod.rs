@@ -6,9 +6,7 @@ use nanvm_effects_node::{Native, decode_result, run};
 use nanvm_lib::vm::{Any, Array, Function, Object};
 use std::io::{Read, Write};
 
-pub type V = Any;
-
-pub fn member(object: &Object, name: &str) -> V {
+pub fn member(object: &Object, name: &str) -> Any {
     object.own_property(&name.into()).unwrap()
 }
 

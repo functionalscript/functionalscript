@@ -1,6 +1,6 @@
-use crate::vm::{Any, IVm, Nullish, Unpacked};
+use crate::vm::{Any, Nullish, Unpacked};
 
-impl<A: IVm> Any<A> {
+impl Any {
     /// `typeof`. Not a `core::ops` trait — Rust has no unary operator to
     /// spell it with — so this is a plain method, the same as `unary_plus`.
     /// Named `typeof_`, not `type_of`: `typeof` is itself a reserved word, and
@@ -8,7 +8,7 @@ impl<A: IVm> Any<A> {
     /// resolves the collision while keeping the name recognizable. Never
     /// throws, but stays a `Result` to match every other operator's shape.
     /// <https://tc39.es/ecma262/#sec-typeof-operator>
-    pub fn typeof_(&self) -> Result<Any<A>, Any<A>> {
+    pub fn typeof_(&self) -> Result<Any, Any> {
         let tag = self.with_unpacked(|v| match v {
             Unpacked::Nullish(Nullish::Undefined) => "undefined",
             Unpacked::Boolean(_) => "boolean",

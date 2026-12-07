@@ -1,4 +1,4 @@
-use crate::vm::{Any, Array, Function, IVm, Object, Unpacked, error, primitive::Primitive};
+use crate::vm::{Any, Array, Function, Object, Unpacked, error, primitive::Primitive};
 
 use std::result::Result;
 
@@ -15,15 +15,15 @@ pub enum ToPrimitivePreferredType {
 
 /// What one method of `OrdinaryToPrimitive` answers: its primitive result,
 /// or `None` to move on to the next method.
-type MethodResult<A> = Result<Option<Primitive<A>>, Any<A>>;
+type MethodResult = Result<Option<Primitive>, Any>;
 
-fn value_of<A: IVm>(_: &Array<A>) -> MethodResult<A> {
+fn value_of(_: &Array) -> MethodResult {
     // https://tc39.es/ecma262/#sec-object.prototype.valueof
     // The stock method answers the array itself, which is not a primitive.
     Ok(None)
 }
 
-fn arr_to_string<A: IVm>(a: &Array<A>) -> MethodResult<A> {
+fn arr_to_string(a: &Array) -> MethodResult {
     // https://tc39.es/ecma262/#sec-array.prototype.tostring
     // https://tc39.es/ecma262/#sec-array.prototype.join
     // The stock method: an array owns only its elements and `length`, never a "toString" or a
@@ -46,11 +46,11 @@ const TO_STRING: ConversionMethod = ("toString", Some("[object Object]"));
 /// order of the two methods, `[value_of, to_string]`, and the first to
 /// answer a primitive is the result. `call` runs one method on the operand,
 /// so an object and an array share the one ordering rule.
-fn ordinary_to_primitive<A: IVm, M>(
+fn ordinary_to_primitive<M>(
     preferred_type: ToPrimitivePreferredType,
     [value_of, to_string]: [M; 2],
-    mut call: impl FnMut(M) -> MethodResult<A>,
-) -> Result<Primitive<A>, Any<A>> {
+    mut call: impl FnMut(M) -> MethodResult,
+) -> Result<Primitive, Any> {
     let order = match preferred_type {
         ToPrimitivePreferredType::Number => [value_of, to_string],
         ToPrimitivePreferredType::String => [to_string, value_of],
@@ -71,7 +71,7 @@ fn ordinary_to_primitive<A: IVm, M>(
 /// no FunctionalScript function reads `this`. Its throw propagates, and a
 /// result that is not a primitive moves on, unconverted, so the conversion
 /// never recurses through a result.
-fn obj_method<A: IVm>(o: &Object<A>, (name, stock): ConversionMethod) -> MethodResult<A> {
+fn obj_method(o: &Object, (name, stock): ConversionMethod) -> MethodResult {
     match o.own_property(&name.into()) {
         Some(m) => match Function::try_from(m) {
             Ok(f) => f.call(Array::default()).map(to_primitive_value),
@@ -82,17 +82,17 @@ fn obj_method<A: IVm>(o: &Object<A>, (name, stock): ConversionMethod) -> MethodR
 }
 
 /// The value as a primitive, or `None` for an object, an array or a function.
-fn to_primitive_value<A: IVm>(v: Any<A>) -> Option<Primitive<A>> {
+fn to_primitive_value(v: Any) -> Option<Primitive> {
     Primitive::try_from(Unpacked::from(v)).ok()
 }
 
-impl<A: IVm> Any<A> {
-    /// Coerces the value to a primitive type `Primitive<A>`, possibly producing an error result.
+impl Any {
+    /// Coerces the value to a primitive type `Primitive`, possibly producing an error result.
     /// <https://tc39.es/ecma262/#sec-toprimitive>
     pub fn to_primitive(
         self,
         preferred_type: Option<ToPrimitivePreferredType>,
-    ) -> Result<Primitive<A>, Any<A>> {
+    ) -> Result<Primitive, Any> {
         // https://tc39.es/ecma262/#sec-ordinarytoprimitive - point 2 defaults to number preference
         let preferred_type = preferred_type.unwrap_or(ToPrimitivePreferredType::Number);
         match Primitive::try_from(Unpacked::from(self)) {
@@ -122,26 +122,21 @@ impl<A: IVm> Any<A> {
 mod tests {
     use super::ToPrimitivePreferredType;
     use crate::common::sized_index::SizedIndex;
+    use crate::vm::Function;
     use crate::vm::test::function::{returns, throws};
-    use crate::{
-        naive::Naive,
-        vm::{
-            Any, BigInt, IVm, Nullish, Number, ToAny, ToArray, ToObject, error,
-            primitive::Primitive,
-        },
+    use crate::vm::{
+        Any, BigInt, Nullish, Number, ToAny, ToArray, ToObject, error, primitive::Primitive,
     };
 
-    type A = Naive;
-
-    fn s(v: &str) -> Any<A> {
+    fn s(v: &str) -> Any {
         v.into()
     }
 
-    fn function() -> Any<A> {
+    fn function() -> Any {
         returns(1.0.to_any())
     }
 
-    fn with(props: &[(&str, Any<A>)]) -> Any<A> {
+    fn with(props: &[(&str, Any)]) -> Any {
         props
             .iter()
             .map(|(k, v)| ((*k).into(), v.clone()))
@@ -150,11 +145,11 @@ mod tests {
             .to_any()
     }
 
-    fn refused<T: core::fmt::Debug + PartialEq>(r: Result<T, Any<A>>, thrown: impl Into<Any<A>>) {
+    fn refused<T: core::fmt::Debug + PartialEq>(r: Result<T, Any>, thrown: impl Into<Any>) {
         assert_eq!(r, Err(thrown.into()));
     }
 
-    fn is_nan(r: Result<Number, Any<A>>) -> bool {
+    fn is_nan(r: Result<Number, Any>) -> bool {
         r.unwrap().is_nan()
     }
 
@@ -168,8 +163,8 @@ mod tests {
         assert_eq!(o().to_number(), Ok(Number::from(1.0)));
         assert_eq!(o() + 1.0.to_any(), Ok(2.0.to_any()));
         assert_eq!(o().lt(2.0.to_any()), Ok(true.to_any()));
-        let big = with(&[("valueOf", returns(BigInt::<A>::from(5i64).to_any()))]);
-        assert_eq!(-big, Ok(BigInt::<A>::from(-5i64).to_any()));
+        let big = with(&[("valueOf", returns(BigInt::from(5i64).to_any()))]);
+        assert_eq!(-big, Ok(BigInt::from(-5i64).to_any()));
     }
 
     /// `valueOf` first for the `number` hint and for none, `toString` first
@@ -221,7 +216,7 @@ mod tests {
     /// of the swapped operands and still convert the left one first.
     #[test]
     fn left_operand_first() {
-        type Op = fn(Any<A>, Any<A>) -> Result<Any<A>, Any<A>>;
+        type Op = fn(Any, Any) -> Result<Any, Any>;
         let ops: [Op; 16] = [
             |x, y| x + y,
             |x, y| x - y,
@@ -286,8 +281,8 @@ mod tests {
     }
 
     /// `() => 1` with the text the compiler renders for it.
-    fn texted() -> Any<A> {
-        A::static_function(|_, _| Ok(1.0.to_any()), 0, [].to_array(), Some("()=>1")).to_any()
+    fn texted() -> Any {
+        Function::static_function(|_, _| Ok(1.0.to_any()), 0, [].to_array(), Some("()=>1")).to_any()
     }
 
     /// `String(f)`, `f + x`, `f < "z"` and an array holding `f` read the
@@ -301,10 +296,7 @@ mod tests {
         assert_eq!(texted().lt(s("z")), Ok(true.to_any()));
         assert_eq!(s("(").lt(texted()), Ok(true.to_any()));
         assert_eq!(
-            [texted(), 2.0.to_any()]
-                .to_array()
-                .to_any::<A>()
-                .to_string(),
+            [texted(), 2.0.to_any()].to_array().to_any().to_string(),
             Ok("()=>1,2".into())
         );
         assert!(is_nan([texted()].to_array().to_any().to_number()));
@@ -345,7 +337,7 @@ mod tests {
         refused(function().lt(function()), error::function_text());
         refused(function().ge(s("z")), error::function_text());
         let five = || 5.0.to_any();
-        let big = || BigInt::<A>::from(5i64).to_any();
+        let big = || BigInt::from(5i64).to_any();
         // An array's primitive is a string too.
         refused(
             function().lt([].to_array().to_any()),
@@ -360,7 +352,7 @@ mod tests {
     }
 
     /// `x`, an object whose every conversion method throws `"boom"`.
-    fn boom() -> Any<A> {
+    fn boom() -> Any {
         with(&[
             ("valueOf", throws(s("boom"))),
             ("toString", throws(s("boom"))),
@@ -379,7 +371,7 @@ mod tests {
         let str = || s("abc");
         let (zero, one) = (|| 0.0.to_any(), || 1.0.to_any());
         let x = boom;
-        type Case = (&'static str, Any<A>, &'static str, Vec<Any<A>>);
+        type Case = (&'static str, Any, &'static str, Vec<Any>);
         let cases: Vec<Case> = vec![
             ("array.at", arr(), "at", vec![x()]),
             ("array.slice start", arr(), "slice", vec![x()]),
@@ -488,7 +480,7 @@ mod tests {
             ("number.toString radix", 1.5.to_any(), "toString", vec![x()]),
             (
                 "bigint.toString radix",
-                BigInt::<A>::from(5i64).to_any(),
+                BigInt::from(5i64).to_any(),
                 "toString",
                 vec![x()],
             ),
@@ -498,20 +490,20 @@ mod tests {
         }
     }
 
-    fn big(n: i64) -> Any<A> {
-        BigInt::<A>::from(n).to_any()
+    fn big(n: i64) -> Any {
+        BigInt::from(n).to_any()
     }
 
-    fn value_of(v: Any<A>) -> Any<A> {
+    fn value_of(v: Any) -> Any {
         with(&[("valueOf", returns(v))])
     }
 
-    fn to_string_of(v: Any<A>) -> Any<A> {
+    fn to_string_of(v: Any) -> Any {
         with(&[("toString", returns(v))])
     }
 
     /// The members the call reads: `("slice", [1])` is `a.slice(1)`.
-    fn call(recv: Any<A>, name: &str, args: Vec<Any<A>>) -> Result<Any<A>, Any<A>> {
+    fn call(recv: Any, name: &str, args: Vec<Any>) -> Result<Any, Any> {
         recv.dot(name.into())
             .end_call(&crate::vm::runtime().unwrap(), || {
                 Ok(args.to_array().to_any())
@@ -522,7 +514,7 @@ mod tests {
     /// answer a `BigInt` with a `BigInt` and refuse to mix it with a number.
     #[test]
     fn big_int_value_of_is_numeric() {
-        type Op = fn(Any<A>, Any<A>) -> Result<Any<A>, Any<A>>;
+        type Op = fn(Any, Any) -> Result<Any, Any>;
         let ops: [(&str, Op, i64); 11] = [
             ("+", |x, y| x + y, 8),
             ("-", |x, y| x - y, 4),
@@ -591,7 +583,7 @@ mod tests {
     /// `ToNumber`.
     #[test]
     fn every_primitive_result() {
-        let cases: [(Any<A>, &str, Option<f64>); 7] = [
+        let cases: [(Any, &str, Option<f64>); 7] = [
             (Nullish::Null.to_any(), "null", Some(0.0)),
             (Any::undefined(), "undefined", None),
             (true.to_any(), "true", Some(1.0)),
@@ -711,7 +703,7 @@ mod tests {
     /// reaches every operator.
     #[test]
     fn array_elements_are_converted() {
-        let arr = |items: Vec<Any<A>>| items.to_array().to_any::<A>();
+        let arr = |items: Vec<Any>| items.to_array().to_any();
         assert_eq!(
             arr(vec![to_string_of(s("x")), 1.0.to_any()]).to_string(),
             Ok("x,1".into())
@@ -778,7 +770,7 @@ mod tests {
     /// method it reaches.
     #[test]
     fn method_gets_no_arguments() {
-        let arity = A::static_function(
+        let arity = Function::static_function(
             |_, args| Ok(Number::from(args.length() as f64).to_any()),
             0,
             [].to_array(),
@@ -848,7 +840,7 @@ mod tests {
     /// their throws, and their non-primitive results, are the call's.
     #[test]
     fn discarded_conversion_still_throws() {
-        let empty = || [].to_array().to_any::<A>();
+        let empty = || [].to_array().to_any();
         refused(call(empty(), "join", vec![boom()]), "boom");
         refused(
             call(empty(), "join", vec![to_string_of(with(&[]))]),
@@ -874,11 +866,11 @@ mod tests {
     fn member_arguments_use_the_value() {
         let abc = || s("abc");
         let one = || value_of(1.0.to_any());
-        let text = |r: Result<Any<A>, Any<A>>| r.and_then(Any::to_string);
+        let text = |r: Result<Any, Any>| r.and_then(Any::to_string);
         let arr = || {
             [1.0.to_any(), 2.0.to_any(), 3.0.to_any()]
                 .to_array()
-                .to_any::<A>()
+                .to_any()
         };
         assert_eq!(text(call(abc(), "charAt", vec![one()])), Ok("b".into()));
         assert_eq!(text(call(abc(), "slice", vec![one()])), Ok("bc".into()));

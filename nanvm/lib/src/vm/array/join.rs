@@ -1,9 +1,9 @@
 use super::Array;
 use core::mem;
 
-use crate::vm::{Any, IVm, String, ToString, Unpacked};
+use crate::vm::{Any, String, ToString, Unpacked};
 
-impl<A: IVm> Array<A> {
+impl Array {
     /// `Array.prototype.join(separator)`
     /// (<https://tc39.es/ecma262/#sec-array.prototype.join>) over a
     /// separator already converted: the elements converted to strings and
@@ -20,11 +20,11 @@ impl<A: IVm> Array<A> {
     /// array cannot own a `toString` and a nested array's conversion is always
     /// this.
     ///
-    /// Destruction still depends on the VM: a consuming wrapper, including
-    /// `String(a)`, can overflow when it releases a sole-owned deep `Naive`
+    /// A consuming wrapper, including
+    /// `String(a)`, can overflow when it releases a sole-owned deep
     /// receiver. See `nanvm/lib/todo/array-deep-nesting.md`.
-    pub(crate) fn join(&self, separator: String<A>) -> Result<String<A>, Any<A>> {
-        let comma: String<A> = ",".into();
+    pub(crate) fn join(&self, separator: String) -> Result<String, Any> {
+        let comma: String = ",".into();
         let mut out: Vec<u16> = Vec::new();
         let mut stack = vec![Frame::new(self.clone(), separator)];
         while let Some(frame) = stack.last_mut() {
@@ -50,14 +50,14 @@ impl<A: IVm> Array<A> {
 
 /// An array being joined: what is left of it, whether nothing of it is written
 /// yet, and the separator between its elements.
-struct Frame<A: IVm> {
-    items: <Array<A> as IntoIterator>::IntoIter,
+struct Frame {
+    items: <Array as IntoIterator>::IntoIter,
     first: bool,
-    separator: String<A>,
+    separator: String,
 }
 
-impl<A: IVm> Frame<A> {
-    fn new(array: Array<A>, separator: String<A>) -> Self {
+impl Frame {
+    fn new(array: Array, separator: String) -> Self {
         Frame {
             items: array.into_iter(),
             first: true,
@@ -68,20 +68,15 @@ impl<A: IVm> Frame<A> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        naive::Naive,
-        vm::{Any, Array, Nullish, String, ToAny, ToArray},
-    };
+    use crate::vm::{Any, Array, Nullish, String, ToAny, ToArray};
 
-    type A = Naive;
-
-    fn join(items: Vec<Any<A>>, separator: &str) -> Result<String<A>, Any<A>> {
+    fn join(items: Vec<Any>, separator: &str) -> Result<String, Any> {
         items.to_array().join(separator.into())
     }
 
     #[test]
     fn joins_converted_elements() {
-        let nested: Any<A> = [2.0.to_any(), 3.0.to_any()].to_array().to_any();
+        let nested: Any = [2.0.to_any(), 3.0.to_any()].to_array().to_any();
         assert_eq!(
             join(
                 vec![
@@ -120,14 +115,12 @@ mod tests {
     fn joins_every_level_of_a_deep_array() {
         use crate::vm::test::deep::{DEPTH, leak, small_stack};
         small_stack(|| {
-            let a = (0..DEPTH)
-                .rev()
-                .fold(Nullish::Null.to_any::<A>(), |inner, i| {
-                    [(i as f64).to_any(), inner].to_array().to_any()
-                });
+            let a = (0..DEPTH).rev().fold(Nullish::Null.to_any(), |inner, i| {
+                [(i as f64).to_any(), inner].to_array().to_any()
+            });
             leak(a.clone());
             let array = Array::try_from(a.clone()).unwrap();
-            let joined: String<A> = array.join(";".into()).unwrap();
+            let joined: String = array.join(";".into()).unwrap();
             let text: std::string::String =
                 char::decode_utf16(joined).map(|c| c.unwrap()).collect();
             // The outer separator joins only the top array's own two

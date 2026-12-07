@@ -35,7 +35,7 @@ fn object<'a>(properties: impl IntoIterator<Item = (&'a str, Any)>) -> Any {
 }
 
 /// `(a, b) => [a, b]`.
-fn pair(_: &<Naive as IVm>::InternalFunction, args: Array) -> Result<Any, Any> {
+fn pair(_: &Function, args: Array) -> Result<Any, Any> {
     Ok(args.to_any())
 }
 
@@ -236,7 +236,7 @@ fn functions() {
 
 #[test]
 fn frames() {
-    fn first(self_: &<Naive as IVm>::InternalFunction, _: Array) -> Result<Any, Any> {
+    fn first(self_: &Function, _: Array) -> Result<Any, Any> {
         Ok(frame(self_, 0))
     }
     let f = make_function(first, array([s("x")]), 0, None);
@@ -427,7 +427,7 @@ mod traps {
     #[test]
     #[should_panic(expected = "l0.frame: not an index")]
     fn frame_past() {
-        fn second(self_: &<Naive as IVm>::InternalFunction, _: Array) -> Result<Any, Any> {
+        fn second(self_: &Function, _: Array) -> Result<Any, Any> {
             Ok(frame(self_, 1))
         }
         let _ = call(&make_function(second, array([n(1.0)]), 0, None), &array([]));

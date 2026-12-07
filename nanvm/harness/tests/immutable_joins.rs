@@ -4,29 +4,25 @@
 // Empty source arms retain their structure in the shared prepared plan.
 #[allow(clippy::needless_else)]
 mod immutable_joins {
-    use nanvm_lib::naive::Naive as A;
     include!("../gen.fast/immutable_joins.rs");
 }
 
-use nanvm_lib::{
-    naive::Naive,
-    vm::{Any, Array, Function, Object, ToAny, ToArray},
-};
+use nanvm_lib::vm::{Any, Array, Function, Object, ToAny, ToArray};
 
-fn exports() -> Object<Naive> {
+fn exports() -> Object {
     nanvm_lib::vm::exports(immutable_joins::module).unwrap()
 }
 
-fn function(exports: &Object<Naive>, name: &str) -> Function<Naive> {
+fn function(exports: &Object, name: &str) -> Function {
     Function::try_from(exports.own_property(&name.into()).unwrap()).unwrap()
 }
 
 /// The same functions through the graph route, converted together.
-fn graph(exports: &Object<Naive>) -> Object<Naive> {
+fn graph(exports: &Object) -> Object {
     Object::try_from(exports.own_property(&"graph".into()).unwrap()).unwrap()
 }
 
-fn shared_result(value: Any<Naive>, expected: &str) -> Array<Naive> {
+fn shared_result(value: Any, expected: &str) -> Array {
     let result = Array::try_from(value).unwrap();
     assert_eq!(result[0], result[1]);
     assert_eq!(result[0].clone().to_json(), Ok(expected.into()));

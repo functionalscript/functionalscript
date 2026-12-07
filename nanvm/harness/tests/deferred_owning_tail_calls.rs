@@ -5,21 +5,19 @@
 // these semantic fixtures require no optimizer to remove that structure.
 #[allow(clippy::needless_else, clippy::never_loop)]
 mod deferred {
-    use nanvm_lib::naive::Naive as A;
     include!("../gen.fast/deferred_owning_tail_calls.rs");
 }
 
 use nanvm_lib::{
     common::sized_index::SizedIndex,
-    naive::Naive,
     vm::{Any, Array, Function, Nullish, Object, ToAny, ToArray, unstable::string_any},
 };
 
-fn exports() -> Object<Naive> {
+fn exports() -> Object {
     nanvm_lib::vm::exports(deferred::module).unwrap()
 }
 
-fn function(exports: &Object<Naive>, name: &str) -> Function<Naive> {
+fn function(exports: &Object, name: &str) -> Function {
     Function::try_from(exports.own_property(&name.into()).unwrap()).unwrap()
 }
 
@@ -99,12 +97,12 @@ fn selected_tail_values_read_one_argument_snapshot() {
 fn captures_keep_their_creating_invocation() {
     let call = function(&exports(), "captures");
     assert_eq!(call.length(), 2);
-    let first: Array<Naive> = call
+    let first: Array = call
         .call([100_001.0.to_any(), Nullish::Null.to_any()].to_array())
         .unwrap()
         .try_into()
         .unwrap();
-    let second: Array<Naive> = call
+    let second: Array = call
         .call([2.0.to_any(), Nullish::Null.to_any()].to_array())
         .unwrap()
         .try_into()
@@ -121,7 +119,7 @@ fn captures_keep_their_creating_invocation() {
 fn rest_snapshots_stay_shared_within_one_invocation() {
     let call = function(&exports(), "rest");
     assert_eq!(call.length(), 2);
-    let first: Array<Naive> = call
+    let first: Array = call
         .call([100_001.0.to_any(), Nullish::Null.to_any(), 9.0.to_any()].to_array())
         .unwrap()
         .try_into()
@@ -133,7 +131,7 @@ fn rest_snapshots_stay_shared_within_one_invocation() {
     let held = Function::try_from(first[3].clone()).unwrap();
     assert_eq!(held.call([].to_array()).unwrap(), first[1]);
 
-    let second: Array<Naive> = call
+    let second: Array = call
         .call([2.0.to_any(), Nullish::Null.to_any(), 9.0.to_any()].to_array())
         .unwrap()
         .try_into()
@@ -235,7 +233,7 @@ fn normal_payloads_keep_their_sharing_and_opaque_tags() {
     assert_eq!(call.length(), 3);
     for (n, tail, result_n) in [(3.0, false, 3), (100_001.0, true, 0)] {
         for tag in ["tail", "return", "normal"] {
-            let result: Array<Naive> = call
+            let result: Array = call
                 .call([n.to_any(), tail.to_any(), string_any(tag)].to_array())
                 .unwrap()
                 .try_into()
@@ -269,6 +267,6 @@ fn identical_calls_create_fresh_normal_memo_payloads() {
 fn a_non_tail_self_call_still_produces_its_result() {
     let call = function(&exports(), "nonTail");
     assert_eq!(call.length(), 1);
-    let result: Any<Naive> = call.call([3.0.to_any()].to_array()).unwrap();
+    let result: Any = call.call([3.0.to_any()].to_array()).unwrap();
     assert_eq!(result.to_json(), Ok("3".into()));
 }

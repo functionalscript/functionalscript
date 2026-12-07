@@ -12,14 +12,11 @@ impl Debug for Number {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        naive::Naive,
-        vm::{Any, Number, ToAny},
-    };
+    use crate::vm::{Any, Number, ToAny};
 
     #[test]
     fn bare_through_any() {
-        let one: Any<Naive> = Number::from(1.0).to_any();
+        let one: Any = Number::from(1.0).to_any();
         assert_eq!(format!("{one:?}"), "1.0");
         assert_eq!(format!("{:?}", Number::NAN), "NaN");
     }

@@ -1,13 +1,13 @@
-use crate::vm::{Any, IVm, Unpacked};
+use crate::vm::{Any, Unpacked};
 
 /// Same as `===` in ECMAScript.
-impl<A: IVm> PartialEq for Any<A> {
+impl PartialEq for Any {
     fn eq(&self, other: &Self) -> bool {
         self.with_unpacked(|a| other.with_unpacked(|b| a == b))
     }
 }
 
-impl<A: IVm> Any<A> {
+impl Any {
     /// `SameValueZero` (<https://tc39.es/ecma262/#sec-samevaluezero>), the
     /// equality `includes` searches with: `===`, except that `NaN` equals
     /// `NaN`. `0` and `-0` stay equal, as under `===`.
@@ -39,16 +39,11 @@ impl<A: IVm> Any<A> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        naive::Naive,
-        vm::{Any, BigInt, ToAny, ToObject},
-    };
-
-    type A = Naive;
+    use crate::vm::{Any, BigInt, ToAny, ToObject};
 
     #[test]
     fn same_value_zero() {
-        let n = |v: f64| -> Any<A> { v.to_any() };
+        let n = |v: f64| -> Any { v.to_any() };
         assert!(n(f64::NAN).same_value_zero(&n(f64::NAN)));
         assert!(n(0.0).same_value_zero(&n(-0.0)));
         assert!(n(1.0).same_value_zero(&n(1.0)));
@@ -59,7 +54,7 @@ mod tests {
 
     #[test]
     fn same_value() {
-        let n = |v: f64| -> Any<A> { v.to_any() };
+        let n = |v: f64| -> Any { v.to_any() };
         assert!(n(f64::NAN).same_value(&n(f64::NAN)));
         assert!(!n(0.0).same_value(&n(-0.0)));
         assert!(!n(-0.0).same_value(&n(0.0)));
@@ -69,22 +64,22 @@ mod tests {
         assert!(!n(f64::NAN).same_value(&n(0.0)));
         assert!(!n(f64::NAN).same_value(&"NaN".into()));
         // Everything else is `===`: a string by value, an object by identity.
-        let s: Any<A> = "a".into();
+        let s: Any = "a".into();
         assert!(s.same_value(&"a".into()));
         assert!(!s.same_value(&"b".into()));
-        let o: Any<A> = [].to_object().to_any();
+        let o: Any = [].to_object().to_any();
         assert!(o.same_value(&o.clone()));
         assert!(!o.same_value(&[].to_object().to_any()));
-        assert!(!n(1.0).same_value(&BigInt::<A>::from(1u64).to_any()));
+        assert!(!n(1.0).same_value(&BigInt::from(1u64).to_any()));
     }
 
     #[test]
     fn is_str() {
-        let s: Any<A> = "at".into();
+        let s: Any = "at".into();
         assert!(s.is_str("at"));
         assert!(!s.is_str("a"));
         assert!(!s.is_str("ats"));
-        let n: Any<A> = 0.0.to_any();
+        let n: Any = 0.0.to_any();
         assert!(!n.is_str("0"));
     }
 }

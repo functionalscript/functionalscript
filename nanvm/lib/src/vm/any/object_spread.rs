@@ -1,8 +1,6 @@
-use crate::vm::{
-    Any, IVm, ObjectSpread, ToAny, ToArray, Unpacked, member_access::non_nullish_receiver,
-};
+use crate::vm::{Any, ObjectSpread, ToAny, ToArray, Unpacked, member_access::non_nullish_receiver};
 
-impl<A: IVm> Any<A> {
+impl Any {
     /// What `{...self}` copies: the source side of ECMAScript's
     /// `CopyDataProperties`
     /// (<https://tc39.es/ecma262/#sec-copydataproperties>), the own
@@ -16,7 +14,7 @@ impl<A: IVm> Any<A> {
     /// `Object.entries(null)` and object rest destructuring both throw. So
     /// an executor may evaluate an object spread whose result goes unused
     /// and lose nothing.
-    pub fn object_spread(self) -> ObjectSpread<A> {
+    pub fn object_spread(self) -> ObjectSpread {
         match self.into() {
             Unpacked::Object(object) => ObjectSpread::Object(object.own_entries().into_iter()),
             Unpacked::Array(array) => ObjectSpread::Array(array.into_iter().enumerate()),
@@ -48,30 +46,26 @@ impl<A: IVm> Any<A> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        naive::Naive,
-        vm::{
-            Any, IVm, Nullish, String, ToAny, ToArray, ToObject, ToString,
-            unstable::{bigint_any, f64_any},
-        },
+    use crate::vm::Function;
+    use crate::vm::{
+        Any, Nullish, String, ToAny, ToArray, ToObject, ToString,
+        unstable::{bigint_any, f64_any},
     };
 
-    type A = Naive;
-
-    fn s(x: &str) -> Any<A> {
+    fn s(x: &str) -> Any {
         x.into()
     }
 
-    fn key(x: &str) -> String<A> {
+    fn key(x: &str) -> String {
         x.into()
     }
 
-    fn units(u: &[u16]) -> Any<A> {
-        let s: String<A> = u.iter().copied().to_string();
+    fn units(u: &[u16]) -> Any {
+        let s: String = u.iter().copied().to_string();
         s.to_any()
     }
 
-    fn spread(v: Any<A>) -> Vec<(String<A>, Any<A>)> {
+    fn spread(v: Any) -> Vec<(String, Any)> {
         v.object_spread().collect()
     }
 
@@ -80,7 +74,7 @@ mod tests {
     /// `{2: 3, 10: 2, b: 4}`.
     #[test]
     fn object_entries_in_own_property_order() {
-        let o: Any<A> = [
+        let o: Any = [
             (key("b"), s("1")),
             (key("10"), s("2")),
             (key("2"), s("3")),
@@ -96,7 +90,7 @@ mod tests {
 
     #[test]
     fn array_elements_by_index() {
-        let a: Any<A> = [s("x"), s("y")].to_array().to_any();
+        let a: Any = [s("x"), s("y")].to_array().to_any();
         assert_eq!(spread(a), [(key("0"), s("x")), (key("1"), s("y"))]);
     }
 
@@ -114,21 +108,21 @@ mod tests {
     /// `{...1}`, `{...null}` and the rest are `{}`, and nothing throws.
     #[test]
     fn no_own_properties() {
-        let values: [Any<A>; 7] = [
+        let values: [Any; 7] = [
             Nullish::Null.to_any(),
             Any::undefined(),
             true.to_any(),
             f64_any(0x3ff0_0000_0000_0000),
             bigint_any(1),
             [].to_object().to_any(),
-            A::static_function(|_, _| Ok(Any::undefined()), 0, [].to_array(), None).to_any(),
+            Function::static_function(|_, _| Ok(Any::undefined()), 0, [].to_array(), None).to_any(),
         ];
         for v in values {
             assert!(spread(v).is_empty());
         }
     }
 
-    fn entries(v: Any<A>) -> std::string::String {
+    fn entries(v: Any) -> std::string::String {
         v.entries().unwrap().to_json().unwrap()
     }
 
@@ -137,14 +131,14 @@ mod tests {
     /// property lists none.
     #[test]
     fn entries_pairs() {
-        let o: Any<A> = [(key("b"), s("1")), (key("1"), s("2")), (key("b"), s("3"))]
+        let o: Any = [(key("b"), s("1")), (key("1"), s("2")), (key("b"), s("3"))]
             .to_object()
             .to_any();
         assert_eq!(entries(o), r#"[["1","2"],["b","3"]]"#);
         assert_eq!(entries([s("x")].to_array().to_any()), r#"[["0","x"]]"#);
         assert_eq!(entries(s("ab")), r#"[["0","a"],["1","b"]]"#);
-        let f: Any<A> =
-            A::static_function(|_, _| Ok(Any::undefined()), 0, [].to_array(), None).to_any();
+        let f: Any =
+            Function::static_function(|_, _| Ok(Any::undefined()), 0, [].to_array(), None).to_any();
         for v in [true.to_any(), bigint_any(1), [].to_object().to_any(), f] {
             assert_eq!(entries(v), "[]");
         }
@@ -154,24 +148,24 @@ mod tests {
     /// `ToObject` does, where `{...null}` is `{}`.
     #[test]
     fn entries_fresh_and_nullish() {
-        let a: Any<A> = [s("x")].to_array().to_any();
+        let a: Any = [s("x")].to_array().to_any();
         assert_ne!(a.clone().entries(), a.entries());
-        assert!(Nullish::Null.to_any::<A>().entries().is_err());
-        assert!(Any::<A>::undefined().entries().is_err());
+        assert!(Nullish::Null.to_any().entries().is_err());
+        assert!(Any::undefined().entries().is_err());
     }
 
     #[test]
     fn exact_size_hints() {
-        let mut a = [s("x"), s("y")].to_array().to_any::<A>().object_spread();
+        let mut a = [s("x"), s("y")].to_array().to_any().object_spread();
         assert_eq!(a.size_hint(), (2, Some(2)));
         a.next();
         assert_eq!(a.len(), 1);
         assert_eq!(s("😀").object_spread().len(), 2);
-        let o: Any<A> = [(key("a"), s("1")), (key("a"), s("2"))]
+        let o: Any = [(key("a"), s("1")), (key("a"), s("2"))]
             .to_object()
             .to_any();
         assert_eq!(o.object_spread().len(), 1);
-        let mut e = Nullish::Null.to_any::<A>().object_spread();
+        let mut e = Nullish::Null.to_any().object_spread();
         assert_eq!(e.size_hint(), (0, Some(0)));
         assert!(e.next().is_none());
     }

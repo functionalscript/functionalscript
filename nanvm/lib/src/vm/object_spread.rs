@@ -2,7 +2,7 @@ use core::iter::{Enumerate, FusedIterator};
 
 use crate::{
     common::index_iter::IndexIter,
-    vm::{Any, Array, IVm, String, ToAny},
+    vm::{Any, Array, String, ToAny},
 };
 
 /// What [`Any::object_spread`] returns: the entries `{...v}` copies, each a
@@ -15,40 +15,40 @@ use crate::{
 /// none.
 ///
 /// ```
-/// use nanvm_lib::{vm::{Any, IVm, Nullish, ToAny, ToArray}, naive::Naive};
-/// fn spread<A: IVm>() {
-///     let a: Any<A> = [Any::from("x")].to_array().to_any();
+/// use nanvm_lib::vm::{Any, Nullish, ToAny, ToArray};
+/// fn spread() {
+///     let a: Any = [Any::from("x")].to_array().to_any();
 ///     assert_eq!(a.object_spread().count(), 1);
-///     let s: Any<A> = "😀".into();
+///     let s: Any = "😀".into();
 ///     assert_eq!(s.object_spread().count(), 2);
-///     assert_eq!(Nullish::Null.to_any::<A>().object_spread().count(), 0);
+///     assert_eq!(Nullish::Null.to_any().object_spread().count(), 0);
 /// }
-/// spread::<Naive>();
+/// spread();
 /// ```
-pub enum ObjectSpread<A: IVm = crate::naive::Naive> {
+pub enum ObjectSpread {
     /// An object's entries, the deduplicated, ordered view
     /// [`Object::own_entries`](crate::vm::Object::own_entries) computes
     /// when the spread is created.
-    Object(std::vec::IntoIter<(String<A>, Any<A>)>),
+    Object(std::vec::IntoIter<(String, Any)>),
     /// An array's elements keyed by index: `"0"`, `"1"`, … `length` is not
     /// enumerable.
-    Array(Enumerate<IndexIter<u32, Array<A>>>),
+    Array(Enumerate<IndexIter<u32, Array>>),
     /// A string's code units keyed by index, each a one-unit string: a
     /// surrogate pair is two entries, as `{...'😀'}` is in JavaScript.
-    String(Enumerate<IndexIter<u32, String<A>>>),
+    String(Enumerate<IndexIter<u32, String>>),
     /// Every other value: no own enumerable properties.
     Empty,
 }
 
 /// The key of index `i`, as JavaScript's `ToString(i)` spells it.
-fn index_key<A: IVm>(i: usize) -> String<A> {
+fn index_key(i: usize) -> String {
     i.to_string().as_str().into()
 }
 
-impl<A: IVm> Iterator for ObjectSpread<A> {
-    type Item = (String<A>, Any<A>);
+impl Iterator for ObjectSpread {
+    type Item = (String, Any);
 
-    fn next(&mut self) -> Option<(String<A>, Any<A>)> {
+    fn next(&mut self) -> Option<(String, Any)> {
         match self {
             ObjectSpread::Object(entries) => entries.next(),
             ObjectSpread::Array(elements) => elements.next().map(|(i, v)| (index_key(i), v)),
@@ -71,6 +71,6 @@ impl<A: IVm> Iterator for ObjectSpread<A> {
     }
 }
 
-impl<A: IVm> ExactSizeIterator for ObjectSpread<A> {}
+impl ExactSizeIterator for ObjectSpread {}
 
-impl<A: IVm> FusedIterator for ObjectSpread<A> {}
+impl FusedIterator for ObjectSpread {}

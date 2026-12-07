@@ -1,20 +1,20 @@
 use crate::vm::{
-    Array, BigInt, Function, IVm, Number, Object, String, dispatch::Dispatch, nullish::Nullish,
+    Array, BigInt, Function, Number, Object, String, dispatch::Dispatch, nullish::Nullish,
 };
 
-#[derive(Clone)]
-pub enum Unpacked<A: IVm = crate::naive::Naive> {
+#[derive(Clone, PartialEq)]
+pub enum Unpacked {
     Nullish(Nullish),
     Boolean(bool),
     Number(Number),
-    String(String<A>),
-    BigInt(BigInt<A>),
-    Object(Object<A>),
-    Array(Array<A>),
-    Function(Function<A>),
+    String(String),
+    BigInt(BigInt),
+    Object(Object),
+    Array(Array),
+    Function(Function),
 }
 
-impl<A: IVm> Unpacked<A> {
+impl Unpacked {
     /// Whether this is `undefined` or `null`: the one place the match is
     /// written. A match, never `Nullish::try_from`, which builds and discards
     /// an error value for every value that is not nullish, the common answer.
@@ -28,7 +28,7 @@ impl<A: IVm> Unpacked<A> {
         matches!(self, Unpacked::Nullish(Nullish::Undefined))
     }
 
-    pub fn dispatch<T: Dispatch<A>>(self, o: T) -> T::Result {
+    pub fn dispatch<T: Dispatch>(self, o: T) -> T::Result {
         match self {
             Unpacked::Nullish(v) => o.nullish(v),
             Unpacked::Boolean(v) => o.bool(v),

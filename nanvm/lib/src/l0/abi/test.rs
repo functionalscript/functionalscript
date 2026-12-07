@@ -390,7 +390,7 @@ fn throw_undefined_is_a_throw() {
 /// A NaNVM function whose Rust code answers `Err`, as the runtime's own
 /// throws do.
 #[cfg(panic = "unwind")]
-fn native(_: &<Naive as IVm>::InternalFunction, _: Array) -> Result<Any, Any> {
+fn native(_: &Function, _: Array) -> Result<Any, Any> {
     Err("TypeError: no".into())
 }
 

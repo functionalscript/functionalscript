@@ -1,9 +1,9 @@
 use core::ops::Index;
 
-use crate::vm::{Any, Array, ContainerWrapper, IContainer, IVm};
+use crate::vm::{Any, Array, ContainerWrapper, IContainer};
 
-impl<A: IVm> Index<u32> for Array<A> {
-    type Output = Any<A>;
+impl Index<u32> for Array {
+    type Output = Any;
     /// A reference, where [`SizedIndex::item`](crate::common::sized_index::SizedIndex::item)
     /// answers a clone. Currently panics if out of bounds.
     /// TODO: Future versions may change to return `Nullish::Undefined`.
@@ -12,9 +12,8 @@ impl<A: IVm> Index<u32> for Array<A> {
     }
 }
 
-impl<A: IVm> ContainerWrapper for Array<A> {
-    type Vm = A;
-    type Internal = A::InternalArray;
+impl ContainerWrapper for Array {
+    type Internal = crate::vm::storage::Array;
     fn internal(&self) -> &Self::Internal {
         &self.0
     }

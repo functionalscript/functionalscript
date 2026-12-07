@@ -78,7 +78,7 @@ an operation that throws when established, so `false && unreached` answers
 `false` on either side only because neither side touched it. `amnesia`
 establishes a lazy operand only when the operator selects it, and the Rust
 printer prints one as the thunk `nanvm-lib`'s four methods take — an `impl
-FnOnce() -> Result<Any<A>, Any<A>>` they call at most once, here `||
+FnOnce() -> Result<Any, Any>` they call at most once, here `||
 bigint_any(1) / bigint_any(0)` over `1n` and `0n`, the operation's own
 `Result`
 ([`fjs/edag/rust`](../edag/rust/module.f.js), `lazy`).

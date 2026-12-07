@@ -1,6 +1,6 @@
-use crate::vm::{Any, IVm, IteratorRecord, Unpacked, error};
+use crate::vm::{Any, IteratorRecord, Unpacked, error};
 
-impl<A: IVm> Any<A> {
+impl Any {
     /// ECMAScript's `GetIterator(self, sync)`
     /// (<https://tc39.es/ecma262/#sec-getiterator>), restricted to the values
     /// a FunctionalScript module can build: an array's elements, or a
@@ -14,7 +14,7 @@ impl<A: IVm> Any<A> {
     /// destructuring. Not `Array::concat`, which keeps a non-array item
     /// whole: `[...'ab']` is `['a', 'b']`, not `['ab']`, and `[...{}]`
     /// throws.
-    pub fn get_iterator(self) -> Result<IteratorRecord<A>, Any<A>> {
+    pub fn get_iterator(self) -> Result<IteratorRecord, Any> {
         match self.into() {
             Unpacked::Array(array) => Ok(IteratorRecord::Array(array.into_iter())),
             Unpacked::String(string) => Ok(IteratorRecord::String { string, next: 0 }),
@@ -25,21 +25,17 @@ impl<A: IVm> Any<A> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        naive::Naive,
-        vm::{
-            Any, IVm, Nullish, ToAny, ToArray, ToObject, error,
-            unstable::{bigint_any, f64_any},
-        },
+    use crate::vm::Function;
+    use crate::vm::{
+        Any, Nullish, ToAny, ToArray, ToObject, error,
+        unstable::{bigint_any, f64_any},
     };
-
-    type A = Naive;
 
     /// Every value that is not an array or a string throws, an empty object
     /// included: `[...1]`, `[...null]`, `[...{}]`.
     #[test]
     fn not_iterable() {
-        let values: [Any<A>; 8] = [
+        let values: [Any; 8] = [
             Nullish::Null.to_any(),
             Any::undefined(),
             true.to_any(),
@@ -47,7 +43,7 @@ mod tests {
             bigint_any(1),
             [].to_object().to_any(),
             [("0".into(), 1.0.to_any())].to_object().to_any(),
-            A::static_function(|_, _| Ok(Any::undefined()), 0, [].to_array(), None).to_any(),
+            Function::static_function(|_, _| Ok(Any::undefined()), 0, [].to_array(), None).to_any(),
         ];
         for v in values {
             assert_eq!(v.get_iterator().err(), Some(error::not_iterable()));
@@ -56,9 +52,9 @@ mod tests {
 
     #[test]
     fn iterable() {
-        let empty: Any<A> = "".into();
+        let empty: Any = "".into();
         assert!(empty.get_iterator().is_ok());
-        let array: Any<A> = [].to_array().to_any();
+        let array: Any = [].to_array().to_any();
         assert!(array.get_iterator().is_ok());
     }
 }

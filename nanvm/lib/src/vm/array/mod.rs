@@ -27,8 +27,6 @@ mod with;
 
 pub mod to_array;
 
-use crate::vm::IVm;
-
 /// An immutable array of VM values.
 ///
 /// ```
@@ -49,21 +47,19 @@ use crate::vm::IVm;
 /// assert_ne!(empty, [].to_array());
 /// ```
 #[derive(Clone)]
-pub struct Array<A: IVm = crate::naive::Naive>(A::InternalArray);
+pub struct Array(crate::vm::storage::Array);
 
-impl<A: IVm> Array<A> {
-    pub fn from_slice(items: &[crate::vm::Any<A>]) -> Self {
+impl Array {
+    pub fn from_slice(items: &[crate::vm::Any]) -> Self {
         use crate::vm::IContainer;
-        Self(A::InternalArray::from_vec((), items.to_vec()))
+        Self(crate::vm::storage::Array::from_vec((), items.to_vec()))
     }
 
-    pub fn as_slice(&self) -> &[crate::vm::Any<A>] {
+    pub fn as_slice(&self) -> &[crate::vm::Any] {
         crate::vm::IContainer::items(&self.0)
     }
-}
 
-impl<A: crate::vm::IStaticVm> Array<A> {
-    pub fn from_static(value: &'static crate::vm::StaticArray<A>) -> Self {
-        Self(A::load_array(value))
+    pub fn from_static(value: &'static crate::vm::StaticArray) -> Self {
+        Self(crate::vm::storage::Array::array(value))
     }
 }

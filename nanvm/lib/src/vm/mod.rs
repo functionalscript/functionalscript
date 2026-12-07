@@ -26,6 +26,7 @@ mod primitive_coercion;
 mod primitive_dispatch;
 mod runtime;
 mod static_value;
+mod storage;
 mod string;
 mod string_coercion;
 mod string_numeric_literal;
@@ -36,11 +37,8 @@ pub use crate::vm::{
     any::{Any, Constructor, JsonError, to_any::ToAny},
     array::{Array, to_array::ToArray},
     bigint::BigInt,
-    function::Function,
-    internal::{
-        GroupEntry, HostCode, IComplex, IContainer, IFunction, IObject, IStaticFunction, IVm,
-        StaticCode,
-    },
+    function::{Function, GroupEntry, HostCode, StaticCode},
+    internal::{IComplex, IContainer},
     iterator_record::IteratorRecord,
     lambda::{OptionLambda, OptionPropertyLambda, PropertyLambda},
     nullish::Nullish,
@@ -48,8 +46,8 @@ pub use crate::vm::{
     object::{Object, property::Property, to_object::ToObject},
     object_spread::ObjectSpread,
     static_value::{
-        IStaticVm, StaticAny, StaticArray, StaticBigInt, StaticFunction, StaticObject,
-        StaticString, ascii, bigint, utf16,
+        StaticAny, StaticArray, StaticBigInt, StaticFunction, StaticObject, StaticString, ascii,
+        bigint, utf16,
     },
     string::{String, to_string::ToString},
     unpacked::Unpacked,
@@ -70,21 +68,4 @@ pub(crate) use crate::vm::impls::ContainerWrapper;
 mod test {
     pub(super) mod deep;
     pub(super) mod function;
-
-    use crate::vm::ToAny;
-
-    use super::*;
-
-    /// Compiles only: `Any<A>` is `PartialEq` for a generic VM. The two
-    /// sides differ, a value and its clone, so clippy's `eq_op` does not
-    /// read the comparison as a tautology under `--all-targets`.
-    fn _eq_test<A: IVm>() {
-        let x: Any<A> = Number::from(0.5).to_any();
-        assert_eq!(x.clone(), x);
-    }
-
-    fn _any_test<A: IVm>() {
-        let x: Any<A> = Number::from(0.5).to_any();
-        let _: Number = x.try_into().unwrap();
-    }
 }

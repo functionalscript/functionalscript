@@ -2,19 +2,19 @@ use super::Array;
 use crate::{
     common::sized_index::SizedIndex,
     vm::{
-        Any, IVm,
+        Any,
         position::{clamped, relative},
     },
 };
 
-impl<A: IVm> Array<A> {
+impl Array {
     /// `Array.prototype.includes(x, from)`
     /// (<https://tc39.es/ecma262/#sec-array.prototype.includes>): whether an
     /// element at or after `from` is `SameValueZero` to `x`, so `NaN` is
     /// found. `from` is a [`relative`] position clamped into the array, `0`
     /// for `undefined`. An empty array answers `false` before `from` is
     /// converted, so a bigint `from` throws only on a non-empty one.
-    pub(crate) fn includes(&self, x: &Any<A>, from: Any<A>) -> Result<bool, Any<A>> {
+    pub(crate) fn includes(&self, x: &Any, from: Any) -> Result<bool, Any> {
         let len = self.length();
         if len == 0 {
             return Ok(false);
@@ -27,14 +27,9 @@ impl<A: IVm> Array<A> {
 #[cfg(test)]
 mod tests {
     use super::Array;
-    use crate::{
-        naive::Naive,
-        vm::{Any, ToAny, ToArray, unstable::bigint_any},
-    };
+    use crate::vm::{Any, ToAny, ToArray, unstable::bigint_any};
 
-    type A = Naive;
-
-    fn array() -> Array<A> {
+    fn array() -> Array {
         [1.0.to_any(), f64::NAN.to_any(), 3.0.to_any()].to_array()
     }
     #[test]
@@ -64,9 +59,9 @@ mod tests {
 
     #[test]
     fn empty_answers_before_converting() {
-        let one: Any<A> = bigint_any(1);
+        let one: Any = bigint_any(1);
         assert_eq!(
-            Array::<A>::default().includes(&1.0.to_any(), one.clone()),
+            Array::default().includes(&1.0.to_any(), one.clone()),
             Ok(false)
         );
         assert!(array().includes(&1.0.to_any(), one).is_err());
