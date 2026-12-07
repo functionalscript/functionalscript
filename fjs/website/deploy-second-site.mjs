@@ -1,4 +1,4 @@
-/** Deploy a built static site to a separate Cloudflare Worker. */
+/** Deploy `second-site/`, the production site's placeholder at functionalscript.com, to the `fjs` Cloudflare Worker. */
 
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

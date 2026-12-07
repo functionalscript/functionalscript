@@ -229,15 +229,17 @@ The generated `Website` workflow (`.github/workflows/gen.website.yml`) builds
 the WASM demos, styled Rust documentation and website in its own `website` job
 with the committed mise lock. Pull requests, including drafts and forks, build
 the website; same-repository PRs upload previews. Fork PRs build without uploading.
-Pushes to `main` deploy production. Other branches need an open PR (a draft is
+Pushes to `main` deploy the dev site (the Worker's Cloudflare production
+deployment). Other branches need an open PR (a draft is
 enough) for a preview.
 
-The same job also publishes the static landing page in `second-site/` to the
-`fjs` Worker. Both Workers use the account in the root Wrangler config and the
+The same job also publishes `second-site/` to the `fjs` Worker: the
+placeholder for the project's production site, whose content is not decided
+yet. Both Workers use the account in the root Wrangler config and the
 same Cloudflare token. Same-repository PRs upload an `fjs` preview under the
-branch's alias, fork PRs run a dry run, and pushes to `main` deploy
-production. Workers Builds is disconnected from `fjs`, so GitHub Actions
-handles its production deployments.
+branch's alias, fork PRs run a dry run, and pushes to `main` deploy it.
+Workers Builds is disconnected from `fjs`, so GitHub Actions handles its
+deployments.
 
 **Which domain serves which site.** The Worker names stay as they are; the
 custom domains are bound to them in the Cloudflare dashboard, not in any
@@ -245,8 +247,8 @@ Wrangler config:
 
 | Worker | Content | Custom domain |
 | --- | --- | --- |
-| `functionalscript` (root `wrangler.jsonc`) | the full website, with GitHub login | `fjs.dev` |
-| `fjs` ([`deploy-second-site.mjs`](./deploy-second-site.mjs)) | the landing page in `second-site/` | `functionalscript.com` |
+| `functionalscript` (root `wrangler.jsonc`) | the dev site: the repository served, issues, PRs, GitHub login | `fjs.dev` |
+| `fjs` ([`deploy-second-site.mjs`](./deploy-second-site.mjs)) | the production site, a placeholder page in `second-site/` for now | `functionalscript.com` |
 
 Keeping each site on its Worker keeps its secrets, variables, deployment
 history, rollback and preview URLs; only the domains move. Binding a domain
@@ -295,8 +297,8 @@ For example, `codex/cloudflare-preview-comment` becomes
 `https://codex-cloudflare-preview-comment-functionalscript.functionalscript.workers.dev`.
 Different branch names can normalize to the same alias, so keep them distinct.
 The upload logs report the version and alias URLs. After both preview uploads
-succeed, `github-actions[bot]` posts the fjs.dev (full website) and
-functionalscript.com (landing page) preview links in one
+succeed, `github-actions[bot]` posts the fjs.dev (dev site) and
+functionalscript.com (production placeholder) preview links in one
 PR comment and updates that comment on later pushes. It reads both alias URLs
 from Wrangler output and uses the automatic Actions token with pull-request
 write permission. Forks and merge-group runs never post preview comments.
@@ -508,12 +510,12 @@ URLs, authorization codes, and credentials never appear in these diagnostics.
 ### Configure Cloudflare
 
 1. Register a [GitHub OAuth App](https://github.com/settings/developers).
-   For this Worker's production and PR deployments, set:
+   For this Worker's `main` and PR deployments, set:
 
    | GitHub setting | Value |
    | --- | --- |
    | Homepage URL | `https://fjs.dev/` |
-   | Production callback URL | `https://fjs.dev/prs/` (wildcard matching disabled) |
+   | Dev site callback URL | `https://fjs.dev/prs/` (wildcard matching disabled) |
    | Additional Workers callback URL | `https://functionalscript.workers.dev/prs/` (wildcard matching enabled) |
 
    The Workers callback value is the account's parent hostname, without a
@@ -523,8 +525,8 @@ URLs, authorization codes, and credentials never appear in these diagnostics.
    `https://functionalscript.functionalscript.workers.dev/prs/` or
    `https://codex-github-login-functionalscript.functionalscript.workers.dev/prs/`.
    The parent URL is a registration rule; users do not navigate to it.
-   GitHub supports multiple callback URLs. The custom production domain uses
-   its exact callback; the Workers production URL and all PR branch previews
+   GitHub supports multiple callback URLs. The custom domain, `fjs.dev`, uses
+   its exact callback; the Worker's own `workers.dev` URL and all PR branch previews
    use the additional callback rule.
    PR previews use
    `https://{branch}-functionalscript.functionalscript.workers.dev/prs/`,
@@ -535,7 +537,7 @@ URLs, authorization codes, and credentials never appear in these diagnostics.
    **Builds** section. Build variables
    alone do not become Worker bindings. The redirect must be an HTTPS URL
    ending in `/prs/`, with no query, fragment, or embedded credentials.
-   Use the same values on production and every preview:
+   Use the same values on the `main` deployment and every preview:
 
    ```text
    GITHUB_REDIRECT_URI=https://fjs.dev/prs/
@@ -584,9 +586,10 @@ preview being tested so its uploaded version receives the new configuration.
 
 ### Swap the custom domains
 
-The full website moved from `functionalscript.com` to `fjs.dev`, and the
-landing page from `fjs.dev` to `functionalscript.com`. The repository side is
-the production origin in [`origin/`](./origin/module.f.js) and the callback
+The dev site — what was served at `functionalscript.com` — moved to
+`fjs.dev`, and `functionalscript.com` now serves the placeholder for the
+production site, which was at `fjs.dev`. The repository side is the dev
+site's origin in [`origin/`](./origin/module.f.js) and the callback
 values above; the rest is done once, by hand, in this order:
 
 1. **GitHub OAuth App** (Settings → Developer settings → OAuth Apps → the
@@ -610,11 +613,11 @@ values above; the rest is done once, by hand, in this order:
    value on later deploys. Until this step, sign-in on `fjs.dev` answers
    HTTP 403, because the callback still names the old domain.
 4. **Merge this change**, so the `main` deploy writes `og:url` and
-   `og:image` under `https://fjs.dev`. Until it does, production cards
+   `og:image` under `https://fjs.dev`. Until it does, the dev site's cards
    still name `functionalscript.com`.
 5. **Verify** `https://fjs.dev/auth/github/config` answers HTTP 200 with
    `redirectUri` `https://fjs.dev/prs/`, sign in on `https://fjs.dev/prs/`,
-   and check that `https://functionalscript.com/` shows the landing page.
+   and check that `https://functionalscript.com/` shows the placeholder.
 
 The deploy token needs no new permission: neither deploy touches a domain.
 To roll back, bind the domains back, restore `GITHUB_REDIRECT_URI` and
@@ -630,7 +633,8 @@ uploading that preview, without deploying the preview to production:
 1. In **Settings → Builds → Variables and secrets**, set `GITHUB_CLIENT_ID`,
    `GITHUB_REDIRECT_URI`, and `GITHUB_PREVIEW_REDIRECT_URI` as variables, and
    `GITHUB_CLIENT_SECRET` as a **Secret**. Use the same app and the two
-   callback values above to support both production domains and every preview.
+   callback values above to support the custom domain, the `workers.dev` URL
+   and every preview.
 2. Set the build command to:
 
    ```sh
@@ -968,8 +972,8 @@ Open Graph requires, is missing
 
 **A URL and an image wherever the build has an origin.** Open Graph wants
 both absolute, so a page needs to know where it is published, which
-[`origin/`](./origin/module.f.js) says from the build's branch. Production
-deploys only from a push to `main`, so a build of `main` is at
+[`origin/`](./origin/module.f.js) says from the build's branch. The dev
+site deploys only from a push to `main`, so a build of `main` is at
 `https://fjs.dev`. Any other branch is its preview, at the alias
 the upload names it by, which is computed in that same module so the two
 cannot disagree. Both write `og:url`, `og:image` and the large card, so a

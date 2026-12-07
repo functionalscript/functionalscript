@@ -1,5 +1,5 @@
 import { assertEq } from '../../asserts/module.f.js'
-import { origin, previewAlias, productionOrigin } from './module.f.js'
+import { origin, previewAlias, devOrigin } from './module.f.js'
 
 export const proof = {
     previewAlias: {
@@ -17,9 +17,9 @@ export const proof = {
         empty: () => assertEq(previewAlias('---'), null),
     },
     origin: {
-        production: () => {
-            assertEq(productionOrigin, 'https://fjs.dev')
-            assertEq(origin('main'), productionOrigin)
+        dev: () => {
+            assertEq(devOrigin, 'https://fjs.dev')
+            assertEq(origin('main'), devOrigin)
         },
         // The URL the preview comment links, for the same branch.
         preview: () => assertEq(origin('claude/link-previews-meta'),
