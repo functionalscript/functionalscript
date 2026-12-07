@@ -45,9 +45,14 @@
  *   IR.
  * - **A host / NaNVM bigint is admitted into the IR** at first use
  *   (`bigint_admit`, B2c): `Words.sign` and `Words.read_words` copy its
- *   words into a short box or a long block, so `bigint_length` and the
- *   rows no longer call L0 `BigInt.length` or Native on host operands.
- *   `BigInt.length` remains only inside admit, to know the word count.
+ *   words into a short box or a long block when the limb count fits
+ *   NaNVM's bound, so ordinary host operands leave the Native / L0
+ *   `BigInt.length` path. An oversize host bigint (more than `2^14`
+ *   words) stays as itself; rows fall back to Native, and
+ *   `bigint_length` still uses L0 `BigInt.length` for that residual
+ *   ([bigint.md](../../../../doc/sasha-gil/ir/bigint.md) choice 5).
+ *   `BigInt.length` otherwise remains only inside admit, to know the
+ *   word count.
  * - **Anything else falls back to NaNVM's row**: a text that
  *   `stringToBigInt` does not take, and a result that may pass NaNVM's
  *   limit of `2^14` words (`2^15` limbs, choice 5), so that NaNVM answers
@@ -360,10 +365,13 @@ export const functions = block => [
                                         next('aw', [['ai', add(i, n(1n))]]))))),
                         make([]))), () => call('self', 'big_finish', [out, ir, c])))))
         // Caller ensures `r` is a host / NaNVM bigint (not IR); see `ensureIr`.
+        // Past NaNVM's word bound the IR heap cannot hold a copy — keep `r`
+        // so rows and `bigint_length` fall back to Native / L0 length.
         return let_('aw', call('BigInt', 'length', [r]), w => if_(eq(w, n(0n)), zero,
-            let_('asg', call('Words', 'sign', [r]), s => let_('air', if_(eq(s, n(-1n)), n(1n), n(0n)), ir =>
-                let_('asc', call('self', 'bigint_scratch', []), sc => let_('aq', or(blockTerm(unseal(sc)), n(4n)), q =>
-                    if_(eq(w, n(1n)), oneWord(ir, q), manyWords(ir, q, w))))))))
+            if_(lt(n(LIMBS_MOST + 1n), shl(w, n(1n))), r,
+                let_('asg', call('Words', 'sign', [r]), s => let_('air', if_(eq(s, n(-1n)), n(1n), n(0n)), ir =>
+                    let_('asc', call('self', 'bigint_scratch', []), sc => let_('aq', or(blockTerm(unseal(sc)), n(4n)), q =>
+                        if_(eq(w, n(1n)), oneWord(ir, q), manyWords(ir, q, w)))))))))
     })],
     // The address of a bigint of the IR's block, or 0 of a short one.
     ['big_at', fn([['b', u(64)]], u(32), b => if_(isShortBigintTerm(b), n(0n), call('Heap', 'check', [block(b)])))],
@@ -817,13 +825,15 @@ export const functions = block => [
         ensureIr('st', b, (b1, bits) => if_(isShortBigintTerm(bits), call('self', 'short_string', [bits]),
             if_(isIrBigintTerm(bits), call('self', 'long_string', [bits]), call('Native', 'bigintToString', [b1])))))],
     // L0's `length` of a bigint, in 64-bit words: a short one's is 0 or 1, a long one's its limb count halved and
-    // rounded up. A host / NaNVM one admits into the IR first, so this never calls L0 `BigInt.length`.
+    // rounded up. A host / NaNVM one admits into the IR first when it fits; an oversize one keeps L0
+    // `BigInt.length` (admit returns it unchanged).
     ['bigint_length', fn([['b', bigint]], u(31), b => {
         /** @type {(bits: Term) => Term} */
         const ofIr = bits => if_(isShortBigintTerm(bits),
             if_(eq(magnitudeOf(bits), n(0n)), n(0n), n(1n)),
             let_('gp', call('self', 'big_at', [bits]), p => shr(add(call('self', 'big_count', [bits, p]), n(1n)), n(1n))))
         return let_('gb', unseal(b), bits => if_(isIrBigTerm(bits), ofIr(bits),
-            let_('gla', call('self', 'bigint_admit', [b]), a => ofIr(unseal(a)))))
+            let_('gla', call('self', 'bigint_admit', [b]), a => let_('gab', unseal(a), ab =>
+                if_(isIrBigTerm(ab), ofIr(ab), call('BigInt', 'length', [b]))))))
     })],
 ]
