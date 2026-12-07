@@ -123,6 +123,13 @@ are already in the note.
   computed digit leaves (or mark a digit-unit helper) before A2 flips
   range `addressless` refusal — else `bigintToString` short arms
   regress. Named in the addressless.md migration table.
+- `extractsCodeUnits` + `inline: 'always'`: inlining copies a dynamic
+  `code_unit_of` into an unmarked caller and drops the mark-bearing
+  callee, so owned-stage `check` refuses. Same trust boundary as slot
+  (`check` already refuses `inline always` on slot). Refuse
+  `inline: 'always'` on marked extractors (or preserve the mark through
+  the copy). No A1 extractor is hinted `always` today; raised as Codex
+  P2 on #4362 after the mark/`as` pass fixes.
 
 ### Related
 
