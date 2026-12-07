@@ -26,7 +26,6 @@
 
 use nanvm_lib::{
     common::sized_index::SizedIndex,
-    naive::Naive,
     vm::{Any, IVm, Nullish, Object, ToAny, Unpacked, exports},
 };
 
@@ -39,7 +38,7 @@ pub struct Case {
     /// `actual`, the compiled fixture's export object, and `expected`, the
     /// interpreter's value of its default as a graph. A fixture that throws
     /// throws here.
-    pub module: nanvm_lib::vm::Module<Naive>,
+    pub module: nanvm_lib::vm::Module,
     /// The UTF-8 bytes of the default's JSON text, where it has a JSON form.
     pub json: Option<&'static [u8]>,
     /// Whether the fixture is expected to throw while it initializes.
@@ -128,7 +127,7 @@ pub fn check(case: &Case) -> Result<(), String> {
 
 /// The JSON layer: the actual default's text is the expected bytes, or it has
 /// no JSON form because the expectation has none.
-fn check_json(json: Option<&[u8]>, actual: &Any<Naive>) -> Result<(), String> {
+fn check_json(json: Option<&[u8]>, actual: &Any) -> Result<(), String> {
     match (json, actual.clone().to_json()) {
         (Some(bytes), Ok(text)) if text.as_bytes() == bytes => Ok(()),
         (Some(bytes), Ok(text)) => Err(format!(

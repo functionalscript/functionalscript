@@ -28,45 +28,39 @@ pub mod expected;
 mod compare;
 pub use compare::{Case, check, same_content};
 
-use core::fmt::{self, Debug, Display, Formatter};
+use core::fmt::{self, Display, Formatter};
 
-use nanvm_lib::vm::{Any, Array, Function, IVm, JsonError, Module, exports};
+use nanvm_lib::vm::{Any, Array, Function, JsonError, Module, exports};
 
 /// What the harness does with the selected export.
-pub enum Action<A: IVm> {
+pub enum Action {
     /// Its value, as it stands.
     Read,
     /// Its result, called with these arguments: `nanvm-lib` values, built
     /// with the constructors the generated code uses. A JSON or text form
     /// would need a JSON reader, which `nanvm-lib` does not have.
-    Call(Array<A>),
+    Call(Array),
 }
 
 /// Why a run produced no JSON.
 ///
-/// A throw is the language's own failure — `1n / 0n`, a property read on a
-/// nullish base the compiler could not see — and the thrown value is an
-/// ordinary `Any<A>`, reported as the value it is rather than turned into a
-/// panic. `NoExport` and `NotCallable` are the caller's mistakes, not the
-/// program's, so neither is reported as a throw.
-///
-/// `Debug` and `PartialEq` are written out rather than derived: a derive
-/// would ask them of `A` itself, which no VM promises, where `Any<A>` has
-/// both for every VM.
-pub enum RunError<A: IVm> {
+/// A module or export can throw an ordinary VM value. Selecting an absent
+/// export or trying to call a non-function produces a harness error.
+#[derive(Debug, PartialEq)]
+pub enum RunError {
     /// The module threw while evaluating, or the called export threw.
-    Thrown(Any<A>),
+    Thrown(Any),
     /// `export` is not an own property of the export object: the name as
     /// the caller passed it. It is the caller's text, never a VM value, so
     /// it compares and prints without a VM.
     NoExport(std::string::String),
     /// `Action::Call` on a value that is not a function: that value.
-    NotCallable(Any<A>),
+    NotCallable(Any),
     /// The selected value or call result has no JSON.
     Json(JsonError),
 }
 
-impl<A: IVm> Display for RunError<A> {
+impl Display for RunError {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             RunError::Thrown(v) => write!(f, "uncaught {v:?}"),
@@ -77,38 +71,13 @@ impl<A: IVm> Display for RunError<A> {
     }
 }
 
-impl<A: IVm> Debug for RunError<A> {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        match self {
-            RunError::Thrown(v) => f.debug_tuple("Thrown").field(v).finish(),
-            RunError::NoExport(name) => f.debug_tuple("NoExport").field(name).finish(),
-            RunError::NotCallable(v) => f.debug_tuple("NotCallable").field(v).finish(),
-            RunError::Json(e) => f.debug_tuple("Json").field(e).finish(),
-        }
-    }
-}
-
-impl<A: IVm> PartialEq for RunError<A> {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (RunError::Thrown(a), RunError::Thrown(b)) => a == b,
-            (RunError::NoExport(a), RunError::NoExport(b)) => a == b,
-            (RunError::NotCallable(a), RunError::NotCallable(b)) => a == b,
-            (RunError::Json(a), RunError::Json(b)) => a == b,
-            _ => false,
-        }
-    }
-}
-
 /// Evaluates a module once, selects one of its exports, reads or calls it,
 /// and renders that one value as JSON. Nothing else in the export object is
 /// called or serialized.
 ///
-/// `module` is the shape generated modules expose, [`Module<A>`], read
+/// `module` is the shape generated modules expose, [`Module`], read
 /// through [`exports`]: the object of all exports, or the value the module
 /// threw, a module answering anything else refused as a thrown `TypeError`.
-/// A module holding a function bounds `A` on `IStaticFunction`, which
-/// `naive` implements.
 ///
 /// `export` is looked up among the object's own properties by presence,
 /// not by value: an export holding `undefined` is found, and reading it
@@ -122,11 +91,7 @@ impl<A: IVm> PartialEq for RunError<A> {
 /// does not go through `Any::call`, where a value that is not a function
 /// would be a thrown `TypeError`, indistinguishable from the program
 /// throwing.
-pub fn run<A: IVm>(
-    module: Module<A>,
-    export: &str,
-    action: Action<A>,
-) -> Result<std::string::String, RunError<A>> {
+pub fn run(module: Module, export: &str, action: Action) -> Result<std::string::String, RunError> {
     let value = exports(module)
         .map_err(RunError::Thrown)?
         .own_property(&export.into())
@@ -147,7 +112,8 @@ mod tests {
     use nanvm_lib::{
         naive::Naive,
         vm::{
-            Any, Array, Function, IVm, JsonError, Nullish, Number, Object, ToAny, ToArray, Unpacked,
+            Any, Array, Function, JsonError, Module, Nullish, Number, Object, ToAny, ToArray,
+            Unpacked,
         },
     };
 
@@ -160,9 +126,6 @@ mod tests {
         run,
     };
 
-    /// A compiled fixture's `module`, at the VM every test runs.
-    type Module = nanvm_lib::vm::Module<Naive>;
-
     /// A fixture's export object.
     fn exports_of(module: Module) -> Object<Naive> {
         nanvm_lib::vm::exports(module).unwrap()
@@ -173,13 +136,13 @@ mod tests {
     /// The tests stay `#[test]`s rather than rows of one table: a failing
     /// one then fails alone, under its own name, while the rest still run,
     /// and the doc comment saying what it proves stays on it.
-    fn read_default(module: Module) -> Result<std::string::String, RunError<Naive>> {
+    fn read_default(module: Module) -> Result<std::string::String, RunError> {
         run(module, "default", Action::Read)
     }
 
     /// The fixture's default export as a value, for a test that checks what
     /// JSON cannot hold.
-    fn default_export(module: Module) -> Any<Naive> {
+    fn default_export(module: Module) -> Any {
         exports_of(module)
             .to_any()
             .dot("default".into())
@@ -221,7 +184,7 @@ mod tests {
 
     /// A module written by hand in the shape the generator prints, throwing
     /// a value of the test's choosing.
-    fn throwing<A: IVm>() -> Result<Any<A>, Any<A>> {
+    fn throwing() -> Result<Any, Any> {
         Err("boom".into())
     }
 
@@ -234,7 +197,7 @@ mod tests {
 
     /// A module written by hand answering what no compiled module does: a
     /// value that is not the export object.
-    fn not_an_object<A: IVm>() -> Result<Any<A>, Any<A>> {
+    fn not_an_object() -> Result<Any, Any> {
         Ok(Number::from(42.0).to_any())
     }
 
@@ -264,12 +227,12 @@ mod tests {
     #[test]
     fn function_exports() {
         assert_eq!(
-            run::<Naive>(function::module, "default", Action::Call(Array::default())),
+            run(function::module, "default", Action::Call(Array::default())),
             Ok("42".into())
         );
         let args = [1.0.to_any(), 2.0.to_any()].to_array();
         assert_eq!(
-            run::<Naive>(rest_function::module, "default", Action::Call(args)),
+            run(rest_function::module, "default", Action::Call(args)),
             Ok("[1,2]".into())
         );
     }
@@ -336,7 +299,7 @@ mod tests {
     /// default the corpus compares.
     #[test]
     fn named_imports_and_captures() {
-        let select = |name, action| run::<Naive>(named_imports::module, name, action);
+        let select = |name, action| run(named_imports::module, name, action);
         assert_eq!(
             select("main", Action::Call(Array::default())),
             Ok("42".into())
@@ -348,7 +311,7 @@ mod tests {
     /// calls none of its exports.
     #[test]
     fn export_selection() {
-        let run = |name, action| run::<Naive>(exports::module, name, action);
+        let run = |name, action| run(exports::module, name, action);
         // A value, and a call with supplied arguments.
         assert_eq!(run("answer", Action::Read), Ok("[42]".into()));
         let args = [20.0.to_any(), 22.0.to_any()].to_array();
@@ -395,31 +358,24 @@ mod tests {
     #[test]
     fn default_is_one_export() {
         assert_eq!(
-            run::<Naive>(number::module, "default", Action::Read),
+            run(number::module, "default", Action::Read),
             Ok("42".into())
         );
         assert_eq!(
-            run::<Naive>(number::module, "z", Action::Read),
+            run(number::module, "z", Action::Read),
             Err(RunError::NoExport("z".into()))
         );
         assert_eq!(
-            run::<Naive>(named::module, "default", Action::Read),
+            run(named::module, "default", Action::Read),
             Ok("[5]".into())
         );
-        assert_eq!(
-            run::<Naive>(named::module, "z", Action::Read),
-            Ok("[5]".into())
-        );
+        assert_eq!(run(named::module, "z", Action::Read), Ok("[5]".into()));
     }
 
     /// Each failure prints as what it is.
     #[test]
     fn run_error_display() {
-        let display = |name, action| {
-            run::<Naive>(exports::module, name, action)
-                .unwrap_err()
-                .to_string()
-        };
+        let display = |name, action| run(exports::module, name, action).unwrap_err().to_string();
         assert_eq!(display("main", Action::Read), r#"no export "main""#);
         assert_eq!(
             display("answer", Action::Call(Array::default())),

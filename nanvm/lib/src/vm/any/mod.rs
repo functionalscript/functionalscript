@@ -40,29 +40,35 @@ use crate::vm::{
     primitive_dispatch::ViaPrimitive, string_coercion::StringCoercion,
 };
 
+/// A NaNVM value. In a type annotation or a function signature, `Any`
+/// uses the production VM.
+///
 /// ```
-/// use nanvm_lib::{
-///     vm::{Any, IVm, ToAny, String, Array, ToArray, ToObject, Object, Nullish, Number, BigInt},
-///     naive::Naive
-/// };
-/// fn any_test<A: IVm>() {
-///     let b: Any<A> = true.to_any();
-///     let n: Any<A> = Nullish::Null.to_any();
-///     let n: Any<A> = Number::from(42.0).to_any();
-///     let c: String<A> = "Hello".into();
-///     let m: Any<A> = c.to_any();
-///     let a: Array<A> = [].to_array();
-///     let o: Any<A> = a.to_any();
-///     let x: Object<A> = [].to_object();
-///     let p: Any<A> = x.to_any();
-///     let u: BigInt<A> = 123u64.into();
-///     let q: Any<A> = u.to_any();
+/// use nanvm_lib::vm::{Any, Array, Module, ToAny, ToArray, ToObject, exports};
+///
+/// fn module() -> Result<Any, Any> {
+///     let items: Array = [true.to_any(), "hello".into()].to_array();
+///     Ok([("items".into(), items.to_any())].to_object().to_any())
 /// }
 ///
-/// any_test::<Naive>();
+/// let entry: Module = module;
+/// let items = exports(entry)?.own_property(&"items".into()).unwrap();
+/// assert_eq!(items.to_json().unwrap(), r#"[true,"hello"]"#);
+/// # Ok::<(), Any>(())
 /// ```
 #[derive(Clone)]
-pub struct Any<A: IVm>(A);
+pub struct Any<A: IVm = crate::naive::Naive>(A);
+
+// Keep the concrete value's inline footprint visible as its representation evolves.
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(size_of::<Any>() == 40);
+
+#[cfg(target_pointer_width = "32")]
+const _: () = {
+    // Linux i686 aligns f64 to 4 bytes. Windows i686 and wasm32 align it to 8.
+    let expected = if align_of::<f64>() == 4 { 20 } else { 24 };
+    assert!(size_of::<Any>() == expected);
+};
 
 impl<A: IVm> Any<A> {
     /// `undefined`.

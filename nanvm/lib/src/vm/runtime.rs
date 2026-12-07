@@ -34,12 +34,10 @@ pub(super) mod compiled {
 
 use crate::vm::{Any, IVm, Object, error};
 
-/// A compiled module: what `fjs compile` prints as
-/// `pub fn module() -> Result<Any<A>, Any<A>>` over the VM its includer
-/// names `A`, a function
-/// answering its export object or the value its initialization threw. A
-/// module that reads a built-in builds its own runtime value.
-pub type Module<A> = fn() -> Result<Any<A>, Any<A>>;
+/// A compiled module returns its export object or the value its initialization
+/// threw. For the production VM, `Module` is `fn() -> Result<Any, Any>`.
+/// A module that reads a built-in builds its own runtime value.
+pub type Module<A = crate::naive::Naive> = fn() -> Result<Any<A>, Any<A>>;
 
 /// `module` evaluated: its export object, or what it threw. A value that is not an object is refused with a
 /// `TypeError`, since no compiled module answers one; every consumer that
