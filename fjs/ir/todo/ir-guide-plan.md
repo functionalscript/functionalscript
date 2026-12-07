@@ -26,7 +26,7 @@ the previous branch until it lands. Check off the corresponding item there.
 2. [x] **Representation.** Walk a small module from declarations to a
    function body. Index the type and term variants in [types.ts](../types.ts)
    by purpose. Show how names resolve and what checking adds to the data.
-3. [ ] **Semantics.** Trace a branch, a loop and a call. Show which facts
+3. [x] **Semantics.** Trace a branch, a loop and a call. Show which facts
    survive a join, how ownership changes at last use, and where an invalid
    program is refused. Pair each rule with a checker or lifetime proof.
 4. [ ] **Compilation.** Follow the actual driver through lowering, checking,
