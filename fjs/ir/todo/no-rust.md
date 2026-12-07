@@ -8,8 +8,9 @@
 An IR program still depends on NaNVM's Rust `.wasm` for the Hard surfaces
 listed in [`no-rust.md`](../../../doc/sasha-gil/ir/no-rust.md): Ref,
 crossing makers, host call / throw / brackets, memory / `data_base`,
-Native number rows, bigint fallbacks and the short-result `make_bigint`,
-and host objects at entry. Temporary forks (`withHeap`, mixed String
+Native number rows, bigint fallbacks (zero-divisor and host operands),
+remaining `make_bigint` on long / container / Native-fallback paths, and
+host objects at entry. Temporary forks (`withHeap`, mixed String
 surfaces, `linkCrossing`) stay until step 7. The goal set on 2026-11-21 is
 a runtime written in the IR itself
 ([runtime-in-ir.md](../../../doc/sasha-gil/ir/runtime-in-ir.md)).

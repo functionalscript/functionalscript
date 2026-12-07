@@ -914,6 +914,20 @@ export const proof = {
         assertStructurallySame(crossImports(l0, true).find(x => x.iface === 'Containers' && x.op === 'length')?.borrowed, [0])
         assertEq(crossImports(l0).find(x => x.iface === 'Containers' && x.op === 'length'), undefined)
         assertEq(crossImports([['Arrays', arraysIface]], true).length, 0)
+        // A bigint export wraps for long IR bigints (`nanvm_bigint`); a short one stays IR-only (never-cross).
+        const big = only(any, 'bigint')
+        const withBig = assertOk(linkCrossing({
+            ...withAny,
+            functions: [
+                ...withAny.functions.filter(([k]) => k.startsWith('any.')),
+                ['big', fn([], big, () => trap('x'))],
+                ['any.nanvm_bigint', fn([['b', u(64)]], big, () => trap('x'))],
+                ['any.nanvm_copy', fn([['b', u(64)]], array, () => trap('x'))],
+            ],
+            exports: ['big'],
+        }))
+        assert(uses(assertNotNullish(withBig.functions.find(([k]) => k === 'big'))[1].body).includes('any.nanvm_bigint'))
+        assert(print({ imports: [], functions: withBig.functions.filter(([k]) => k === 'big'), exports: [] }).includes('nanvm_bigint'))
     },
     // The wrapped imports are read from the interfaces: each parameter that can hold a string, owned or borrowed; String's own are not.
     crossImports: () => {

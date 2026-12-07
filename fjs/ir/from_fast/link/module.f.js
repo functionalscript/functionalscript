@@ -32,7 +32,7 @@ import { memory, units } from '../../l0/module.f.js'
 import {
     and, call, collect, definedBy, eq, fn, freshName, get, hint, if_, isOwn, le, let_, misuse, n, or, unseal,
 } from '../../module.f.js'
-import { BLOCK, IR_STRING, KIND, REF_TAG, isStaticStringTerm, isShortBigintTerm } from '../../runtime/box/module.f.js'
+import { BLOCK, IR_STRING, KIND, REF_TAG, isStaticStringTerm } from '../../runtime/box/module.f.js'
 import { IR_ARRAY, IR_OBJECT } from '../../runtime/containers/module.f.js'
 import { IR_FUNCTION } from '../../runtime/functions/module.f.js'
 import { isIrBigintTerm } from '../../runtime/bigint/module.f.js'
@@ -589,10 +589,13 @@ const copyIr = (bits, taken, checked) => {
  * `bits`, which the caller owns, where they are a reference into the IR
  * heap that `t` admits: a long string's ({@link copyIr}), or where the IR
  * heap holds containers an array's, which Any's `nanvm_copy` answers, or
- * an object's, which its `nanvm_object` answers, or a short bigint's,
+ * an object's, which its `nanvm_object` answers, or a long IR bigint's,
  * which its `nanvm_bigint` answers, and `other` where they are any other
- * value. Each copy is of the kind that it
- * copies, so `t` admits it.
+ * value — including a short bigint, which stays IR-only at this crossing
+ * ([bigint-in-ir.md](../../todo/bigint-in-ir.md); NaNVM's `unbox` has no
+ * short-bigint box). Each copy is of the kind that it copies, so `t`
+ * admits it. A short bigint inside a container still crosses through
+ * Any's `nanvm_item`, which is not this wrapper.
  *
  * @type {(bits: Term, taken: readonly string[], how: How, t: Type, copied: (c: Term) => Term, other: Term) => Term}
  */
@@ -600,18 +603,22 @@ const crossed = (bits, taken, how, t, copied, other) => {
     const strings = admits(t, 'string') ? if_(isIrStringBox(bits), copied(copyIr(bits, taken, how.checked)), other) : other
     const arrays = how.arrays && admits(t, 'array') ? if_(isIrArrayBox(bits), copied(call('self', linkedAnyName('nanvm_copy'), [bits])), strings) : strings
     const objects = how.arrays && admits(t, 'object') ? if_(isIrObjectBox(bits), copied(call('self', linkedAnyName('nanvm_object'), [bits])), arrays) : arrays
-    const bigints = how.arrays && admits(t, 'bigint') ? if_(isShortBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])),
-        if_(isIrBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])), objects)) : objects
+    // Never export a short bigint to NaNVM: keep the IR box (counting host
+    // already reads it). Only a long IR bigint pays `Words.make_bigint`.
+    const bigints = how.arrays && admits(t, 'bigint')
+        ? if_(isIrBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])), objects)
+        : objects
     // A function of the IR heap crosses as its NaNVM copy (functions.md, choice 3), which Any's `nanvm_function` answers.
     return how.functions === true && admits(t, 'function') ? if_(isIrFunctionBox(bits), copied(call('self', linkedAnyName('nanvm_function'), [bits])), bigints) : bigints
 }
 
 /**
  * An owned value of type `t` after a crossing: a long IR string becomes a
- * NaNVM string (`make_string`'s `string`), and an array of the IR heap its
- * NaNVM copy, which it keeps, where `t` admits each; the IR value
- * is left unused so the lifetime pass drops it through Any, at the end of
- * its scope, after the copy. Every other value passes through. Locals are
+ * NaNVM string (`make_string`'s `string`), an array of the IR heap its
+ * NaNVM copy, which it keeps, and a long IR bigint a NaNVM bigint, where
+ * `t` admits each; a short bigint passes through. The IR value is left
+ * unused so the lifetime pass drops it through Any, at the end of its
+ * scope, after the copy. Every other value passes through. Locals are
  * fresh vs `taken`.
  *
  * @type {(v: Term, t: Type, taken: readonly string[], how: How) => Term}
@@ -656,8 +663,9 @@ const wrappedCall = (mod, op, params, args, owned, borrowed, taken0, how) => {
 
 /**
  * A flat result that can cross after the body runs: a long IR string becomes
- * a NaNVM string, and an IR array its NaNVM copy. Locals are fresh vs the
- * function's parameters.
+ * a NaNVM string, an IR array its NaNVM copy, and a long IR bigint a NaNVM
+ * bigint; a short bigint stays IR-only. Locals are fresh vs the function's
+ * parameters.
  *
  * @type {(params: readonly Param[], result: Type, target: string, args: readonly Term[], how: How) => Term}
  */
