@@ -451,12 +451,6 @@ Closed-`named` generalization is tracked separately:
 
 - Optional `short_bigint(s, m)` sugar that always normalizes sign
   (clearer than matching `if_` AST).
-- Pack type-scoping checks only the sole held variant name (`string` /
-  `bigint`), not that `target` is `Any.any`. A custom counted type whose
-  only variant is also named `string`/`bigint` could seal these packs
-  even though its hooks may treat the bits as an owner encoding. No such
-  type exists in the tree; require `Any.any` (+ variant) if we harden
-  (Codex on #4363 — edge case).
 - Optional Mag/Sign brands for short-BigInt magnitude chunks (not needed
   for address-freedom once tag + normalized sign tied to `chunk(mm, …)`
   are required).
@@ -465,7 +459,8 @@ Closed-`named` generalization is tracked separately:
   past-tense history. Not a checker defect; Codex round 3 on #4379.
 
 Actionable checker defects (effectful magnitude; `inline: 'always'` on
-marked extractors) live in
+marked extractors; custom-type pack bypass via sole variant name) live
+in
 [addressless-pack-edges.md](../../../fjs/ir/todo/addressless-pack-edges.md)
 so they stay in the `todo/` inventory after the A1–A5 tracker is gone.
 

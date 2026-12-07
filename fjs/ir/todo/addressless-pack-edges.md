@@ -7,10 +7,10 @@
 
 The addressless coding stack (A1–A5) closed the range-`addressless` hole
 with branded leaves and typed String / short-BigInt pack seals
-([addressless.md](../../../doc/sasha-gil/ir/addressless.md)). Two checker
-edges remain open: no current IR pack exercises them, but they are
-actionable defects if someone writes a matching seal or marks an
-`inline: 'always'` extractor.
+([addressless.md](../../../doc/sasha-gil/ir/addressless.md)). Three
+checker edges remain open: no current IR pack or module exercises them,
+but they are actionable if someone writes a matching seal, marks an
+`inline: 'always'` extractor, or defines a colliding counted type.
 
 1. **Effectful normalization magnitude.** Short-BigInt pack acceptance
    matches `shortOf`'s normalizing `if_` AST and ties sign's `eq(m, 0)`
@@ -25,10 +25,15 @@ actionable defects if someone writes a matching seal or marks an
    extractor. Same trust boundary as `slot` (which already refuses
    `inline: 'always'`). No extractor is hinted `always` today (Codex P2
    on #4362).
+3. **Custom counted type with sole variant named `string` / `bigint`.**
+   Pack type-scoping (`onlyVariant`) checks only that variant name, not
+   that `target` is `Any.any`. A module-defined counted type whose only
+   variant reuses those names could seal String / short-BigInt packs
+   even when its hooks treat the bits as an owner encoding. No such type
+   exists in the tree (Codex on #4363 / #4379).
 
-Optional sugar (`short_bigint(s, m)`), Mag/Sign brands, and pack
-`Any.any` hardening stay design notes under addressless.md Later — not
-defects until someone needs them.
+Optional sugar (`short_bigint(s, m)`) and Mag/Sign brands stay design
+notes under addressless.md Later — not defects until someone needs them.
 
 ### Proposal
 
@@ -37,10 +42,12 @@ defects until someone needs them.
   otherwise refuse packs whose magnitude is not bound once.
 - Refuse `inline: 'always'` on marked extractors (or preserve the mark
   through the inline copy), mirroring `slot`.
+- Harden pack acceptance to require `Any.any` (+ the `string` /
+  `bigint` variant), not only a matching sole variant name.
 
 ### Related
 
 - [addressless.md — Later](../../../doc/sasha-gil/ir/addressless.md#later--open-questions)
 - [`fjs/ir/check/module.f.js`](../check/module.f.js) — pack seals,
-  `extractsCodeUnits`
+  `extractsCodeUnits`, `onlyVariant`
 - [closed-named.md](./closed-named.md) — general closed `named` (separate)
