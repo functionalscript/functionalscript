@@ -163,14 +163,29 @@ shipped H2b API.
 - **Proofs pin the surface** the arena relies on: a 33-bit sum fitted
   back into `u(32)` by a bound check; a non-zero count; a signed window
   around zero — as `refinement` and the `narrowing` module of
-  [`testlib.f.js`](../../../fjs/ir/testlib.f.js) already do — plus brand
-  non-synthesis / range-not-address-free cases (R2).
+  [`testlib.f.js`](../../../fjs/ir/testlib.f.js) already do — plus R2
+  brand non-synthesis in
+  [`check/refinement/proof.f.js`](../../../fjs/ir/check/refinement/proof.f.js)
+  `opaque` (expectations that go red if `learned` stops narrowing). Pack's
+  "range ≠ address-free" pin is the existing plain-int leaf refusals in
+  [`check/addressless.proof.f.js`](../../../fjs/ir/check/addressless.proof.f.js)
+  (brands, not intervals).
 
 The table is an executable model beside the checker
 ([`fjs/ir/check/refinement`](../../../fjs/ir/check/refinement/module.f.js)),
 same style as the heap's FunctionalScript model: the checker imports
 `compared`, and the model's proofs pin the lattice, the transfer rows,
 soundness of concrete pairs, and join/loop conservatism.
+
+## Later / open questions
+
+- **Composed pack + `learned` witness.** Pack refuses an unbranded leaf
+  whether the leaf is `u(32)` or a comparison-narrowed `u(16)`, so a seal
+  under `if_` cannot alone pin that `learned` ran ([fjs/AGENTS.md](../../../fjs/AGENTS.md)
+  assertion-vs-mechanism). R2 keeps the pins separate (`opaque` for
+  refinement; addressless plain-int leaves for pack). A single assertion
+  that fails only when both mechanisms fire would need a seal (or other)
+  rule that distinguishes those widths — not pursued here.
 
 ## Non-goals
 
