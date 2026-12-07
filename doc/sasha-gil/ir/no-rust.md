@@ -1,34 +1,43 @@
 # A runtime with no Rust: what is left, and in what order
 
-2026-12-04. Proposed: the order below is a recommendation for the owner to
+2026-12-07. Proposed: the order below is a recommendation for the owner to
 pick from, not a decision. The inventory and the
-[import budget](../../../fjs/ir/benchmark/proof.mjs) are facts of `main` at
-`842140a`. Task: [`fjs/ir/todo/no-rust.md`](../../../fjs/ir/todo/no-rust.md).
+[import budget](../../../fjs/ir/benchmark/proof.mjs) are facts of this tip
+on `main` after #4315 (empty start-up) and #4355 (bigint conversions; the
+budget table is unchanged by #4355, which shrinks the bigint residual under
+Hard). Task: [`fjs/ir/todo/no-rust.md`](../../../fjs/ir/todo/no-rust.md).
 
 ## Summary
 
-- **The goal is set; a roadmap was missing.** The owner chose a runtime
-  written in the IR itself on 2026-11-21
-  ([runtime-in-ir.md](./runtime-in-ir.md)). The steps toward it were spread
-  over [heap.md, order of work](./heap.md#order-of-work) step 5,
-  [long-strings.md, What ends with NaNVM](./long-strings.md#what-ends-with-nanvm),
-  [`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md) and the Collatz
-  task of #4241. This note puts them in one list.
-- **Done in the IR:** Any (numbers, booleans, `undefined`, `null`), short
-  strings, long strings in the IR heap, the bump arenas, and H4a's roots.
-  Numeric loops and string-only loops call nothing of NaNVM's while
-  they run.
-- **Still Rust:** every container, function value and bigint, every string
-  literal, eighteen native rows of L1, the counts of NaNVM's references,
-  the host's brackets around a call, and the memory itself.
+- **The goal is set.** The owner chose a runtime written in the IR itself
+  on 2026-11-21 ([runtime-in-ir.md](./runtime-in-ir.md)). This note is the
+  roadmap and the import budget that measures distance to it.
+- **Done in the IR:** Any (scalars), short strings, long strings in the IR
+  heap (H3a–H3e), the bump arenas and the paged heap (H4a–H4e), IR arrays /
+  objects / `join` (step 2), IR function values and `callLocal` (step 3),
+  static / short string literals with an empty start-up budget (step 4,
+  #4315), and short / long IR bigint arithmetic plus conversions (step 6 so
+  far; #4355). Numeric loops, string-only loops, IR container loops and local
+  function calls call nothing of NaNVM's while they run.
+- **Still Hard (product runtime):** Ref counts of every remaining NaNVM
+  handle; `Units.make_string` / `Words.make_bigint` for values that still
+  cross; host `call` / function reads / `throw` / brackets; `memory` /
+  `data_base` / trap text; Native number rows; bigint fallbacks, L0
+  `BigInt.length` on NaNVM bigints, and the short-result `make_bigint`
+  that `bigSum` still pays. Host objects at entry still use NaNVM
+  containers (`readFields`).
+- **Temporary forks (do not over-clean):** `withHeap`, the mixed short /
+  IR / NaNVM string surfaces, and `linkCrossing`. They retire with step 7
+  when the last NaNVM consumer goes, not as a string-path cleanup ahead of
+  seal / checker work.
 - **The import budget makes the distance measurable.** A host proof runs
   the benchmark programs on the counting host, records which functions of
   NaNVM each one calls, and refuses both a new call and a budget entry
-  that is no longer called, so the budget only shrinks, and each step below
-  shows in it.
-- **Recommended order:** the paged heap (H4b–H4d), containers, function
-  values and throws, literals, number rows, bigints, then NaNVM retired.
-  The Collatz milestone is postponed by the owner's word (2026-12-04).
+  that is no longer called, so the budget only shrinks.
+- **Recommended remaining order:** seal / `addressless`, then checker
+  refinement, then host objects + bigint budget close + number rows (in
+  parallel), then NaNVM retired (step 7). The Collatz milestone stays
+  postponed by the owner's word (2026-12-04).
 
 ## The goal
 
@@ -42,29 +51,49 @@ NaNVM itself is not removed by this goal. It stays a VM of its own, and it
 may stay a second host in tests, where a difference from it is a bug in
 one of the two.
 
+## Classes
+
+| Class | Meaning |
+| --- | --- |
+| **Hard** | The runtime cannot correctly run today's default programs without this NaNVM (or NaNVM-shaped ABI) surface |
+| **Temporary fork** | Dual path kept on purpose while both heaps / hosts coexist; retire with step 7 or when the last consumer vanishes. Do not over-invest in cleaning these ahead of seal / checker work |
+| **Test / demo** | Dual-host proofs, NaNVM `.wasm` harness, budget measurement |
+| **Doc / todo** | Trackers and design notes |
+
+Measurable ground truth for "how much Rust is left" is
+[`fjs/ir/benchmark/proof.mjs`](../../../fjs/ir/benchmark/proof.mjs) on this
+tip — not a frozen prose table from an earlier pin.
+
 ## What a program still takes from Rust
 
-Each row is a group of NaNVM's imports that a linked program may call, as
-[`fjs/ir/l0`](../../../fjs/ir/l0/module.f.js) and
-[`fjs/ir/native`](../../../fjs/ir/native/module.f.js) declare them, and the
-step below that removes it.
+Each row is a group of NaNVM's imports that a linked program may still
+need, as [`fjs/ir/l0`](../../../fjs/ir/l0/module.f.js) and
+[`fjs/ir/native`](../../../fjs/ir/native/module.f.js) declare them, with
+its class and the work that removes it.
 
-| Group | Imports | Why it is still NaNVM's | Step |
-| --- | --- | --- | --- |
-| Containers | `item`, `find`, `key`, `length`, `join`, `begin_array`, `begin_object`, `push`, `push_all`, `push_property`, `seal` | arrays and objects live in NaNVM; after step 2, `begin_array`, `push` and `seal` copy the IR arguments of a host function, as `callMany`'s, into NaNVM's array for its `call` | 2, and 7 for that copy |
-| Functions | `make_function`, `call`, `frame`, `text`, `length`, and the adapter's `invoke`, which every NaNVM function's code index goes through | a function that the host passes, as `callMany`'s, and the copy of an IR function that crosses into NaNVM are NaNVM objects; step 3 takes a program's own functions off them, so `callLocal` calls none | 7 |
-| A throw | `throw`, and the host's `has_thrown` and `thrown` | the thrown value is NaNVM's: NaNVM's `recover` frees every handle born in the call, so the Heap can keep a thrown value only once no NaNVM handle is left | 7 |
-| The brackets of a call | the host's `enter`, `leave`, `recover` | NaNVM's objects need its own recovery while any is live | 7 |
-| Literals | `make_string` (`Units`), and String's functions on a NaNVM string | the start function builds every string literal in NaNVM; a long IR string that crosses into a container is copied there too | 4 |
-| Number rows | `numberRemainder`, `numberShiftRight`, `numberAnd`, `numberToString`, `stringToNumber` | written in Rust in slice 12c; #4242 and #4281 take the small-integer cases into the IR | 5 |
-| BigInt | `bigintAdd` and the other eleven bigint rows, and BigInt's `length` | bigints live in NaNVM | 6 |
-| Ref | `dup_ref`, `drop_ref`, `same_ref`, `kind_ref` | the counts of every NaNVM reference above | 7 |
-| The host | `memory`, `reserve`, `trap_text_length`, `trap_text_into` | NaNVM's `.wasm` owns the memory and keeps a misuse's text | 7 |
+| Group | Imports / surface | Class | Why it remains | Removes it |
+| --- | --- | --- | --- | --- |
+| Host objects | `find`, `item` (and related container reads on a host value) | Hard | `readFields` still gets its object from the host as a NaNVM object | Host→IR copy at entry ([heap-containers.md](../../../fjs/ir/todo/heap-containers.md) follow-up) |
+| Host call + arg array | `begin_array`, `push`, `seal`, `call`, `dup_ref`, `drop_ref` | Hard | `callMany`'s callee is the host's; IR args are copied into a NaNVM array for that call | Step 7 (host call without NaNVM objects) |
+| Host / NaNVM function reads | `frame`, `text`, `length`, `make_function` (plus the adapter's `invoke`) | Hard | A NaNVM / host function still answers `frame` / `text` / `length` through L0; an IR function that crosses becomes NaNVM's `make_function` of its wrapped entry ([functions/module.f.js](../../../fjs/ir/runtime/functions/module.f.js)) | Step 7 ([functions-in-ir.md](../../../fjs/ir/todo/functions-in-ir.md); [functions.md](./functions.md)) |
+| Throw + brackets | `throw`, host `has_thrown` / `thrown`, `enter` / `leave` / `recover` | Hard | Thrown value and recovery stay NaNVM's while any NaNVM handle lives | Step 7 ([functions.md, choice 5](./functions.md#5-the-thrown-value); [functions-in-ir.md](../../../fjs/ir/todo/functions-in-ir.md)) |
+| Crossing makers | `Units.make_string`, `Words.make_bigint`; container makers used by `nanvm_made` / `nanvm_made_object` (`begin_array`, `push`, `begin_object`, `push_property`, `seal`); and the `nanvm_*` park / copy paths | Hard (also a temporary fork) | Required wherever an IR value still meets a NaNVM consumer (e.g. an IR object as a host-function argument → `nanvm_object`); hosts trap an IR box with `not a value` ([containers/module.f.js](../../../fjs/ir/runtime/containers/module.f.js)) | Step 7 deletes `linkCrossing` / park once no consumer remains ([crossing.md](./crossing.md); [deep-crossing.md](../../../fjs/ir/todo/deep-crossing.md)) |
+| BigInt residual | `Words.make_bigint`; L0 `BigInt.length`; Native `bigint*` fallbacks for host / non-decimal / oversize operands **and** zero-divisor divide / remainder | Hard | Short IR results must become NaNVM bigints (ABI has no short-bigint box); a host / NaNVM bigint still goes through L0 `BigInt.length` in `bigint_short` / `bigint_length` ([bigint/module.f.js](../../../fjs/ir/runtime/bigint/module.f.js)); Native fallbacks remain after IR arith and after #4355's conversions, including IR÷0 / rem-0 which still call Native so NaNVM can throw | Empty `bigSum` budget and drop NaNVM-bigint paths ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md); teach host short bigint **or** never export short results; admit host bigints into IR at entry; IR-owned zero-divisor throw) |
+| Number rows | `numberRemainder`, `numberShiftRight`, `numberAnd`, `numberToString`, `stringToNumber` | Hard | General cases still Rust; not in today's benchmark budgets (Collatz still cares about `numberToString`) | Step 5 ([number-rows-in-ir.md](../../../fjs/ir/todo/number-rows-in-ir.md)) |
+| Ref | `dup_ref`, `drop_ref`, `same_ref`, `kind_ref` | Hard | Counts of every remaining NaNVM reference (kinds 4–8); IR refs (9–13) go to Heap | Step 7 |
+| Memory / loader | `memory`, `data_base`, `reserve`, `trap_text_*` | Hard | NaNVM's `.wasm` (or a NaNVM-shaped counting host) still owns memory and misuse text; static UTF-16 needs 8-aligned `data_base` | Step 7 + [one-loader.md](../../../fjs/ir/l0/host/todo/one-loader.md) |
+| Shared NaN-box layout | short string and NaNVM kind nibbles 4–8 shared with Rust `abi.rs`; IR kinds 9–13 and the short-bigint box (tag bit 0) are IR-only (Rust `unbox` has no short bigint) | Hard (layout) | Dual ownership of the shared scalar / short-string / dyn-ref layout until only an IR host remains | Step 7 (IR owns the ABI; Rust copy becomes test-host-only) |
+| `withHeap` + mixed String | Any / String `withHeap`, form-2 NaNVM strings, the whole remaining L0 String surface (`length`, `unit`, `from_unit`, `concat`, `substring`; `make_string` is under Crossing), `linkString` after `linkAny` | Temporary fork | Dual heap / host until NaNVM strings go away; the IR heap String module exports only `length` / `unit` / `concat` / `substring` and falls through to L0 on form-2, while `from_unit` is never overridden and stays L0 for L1 paths such as string indexing ([string/heap.f.js](../../../fjs/ir/runtime/string/heap.f.js); [l0 String](../../../fjs/ir/l0/module.f.js)) | Step 7 wholesale; **do not** schedule early cleanup |
+| `linkCrossing` | pipeline after `linkHeap` | Temporary fork | Wraps every owned / borrowed value that enters L0 / L1 | Step 7 |
+| Opt-out flags | `containers: false`, `functions: false` | Temporary fork | All-NaNVM paths kept for proofs | Remove when unused |
+| Dual-host proofs / budget | `benchmark/proof.mjs`, `nanvm.test.mjs`, crossing / containers / functions / bigint host proofs | Test / demo | Encode the dual-host contract (IR box must never reach NaNVM unboxed) | May remain as a differential second host after step 7 (open question) |
+| Trackers | this note, [`fjs/ir/todo/no-rust.md`](../../../fjs/ir/todo/no-rust.md), step todos | Doc / todo | Roadmap and checklists | Updated as steps land |
 
-The crossing of [crossing.md](./crossing.md), which copies a long IR string
-into NaNVM wherever it meets one of these imports, goes with the last of
-them, and so do the kind nibbles 9 to 13 of
-[long-strings.md, choice 3](./long-strings.md#3-the-box-of-a-reference-into-the-ir-heap).
+Already off NaNVM for default programs (keep the todos; do not re-open as
+blockers): IR containers for program-built arrays / objects (`longArray`
+empty), IR function values (`callLocal` empty), static / short string
+literals (start-up empty on this tip), IR bigint arith for IR operands
+(`bigSum` pays only the short-result cross).
 
 ## The import budget
 
@@ -72,23 +101,22 @@ them, and so do the kind nibbles 9 to 13 of
 the [benchmark programs](../../../fjs/ir/benchmark/programs.f.js) as
 [benchmark.md](./benchmark.md) does, links them as a program is linked by
 default (Any and String in the IR, the release paged heap, short strings of
-emit B), and runs each on the counting host, whose imports carry NaNVM's
-names. It records the imports called while the module starts and those a
-call of each program makes, and compares both with a budget written in the
-proof. A call outside the budget fails, and so does a budget entry that
-the program no longer calls, so the change that removes a call also
-removes it from the budget.
+emit B, containers and functions in the IR), and runs each on the counting
+host, whose imports carry NaNVM's names. It records the imports called
+while the module starts and those a call of each program makes, and
+compares both with a budget written in the proof. A call outside the
+budget fails, and so does a budget entry that the program no longer calls,
+so the change that removes a call also removes it from the budget.
 
-The budget on `main` at `842140a`:
+The budget on this tip:
 
 | Program | Calls of NaNVM |
 | --- | --- |
-| (start-up) | `make_string` |
-| `sumTo`, `sumToAny`, `fib`, `shortOps`, `repeat` | none |
+| (start-up) | none |
+| `sumTo`, `sumToAny`, `fib`, `shortOps`, `repeat`, `callLocal`, `longArray` | none |
 | `readFields` | `find`, `item` |
 | `callMany` | `begin_array`, `call`, `dup_ref`, `drop_ref`, `push`, `seal` |
-| `longArray` | `begin_array`, `begin_object`, `concat`, `dup_ref`, `drop_ref`, `find`, `item`, `length`, `make_string`, `push`, `push_all`, `push_property`, `seal` |
-| `bigSum` | `dup_ref`, `drop_ref`, `bigintAdd`, `bigintLess`, `bigintMultiply`, `bigintSubtract` |
+| `bigSum` | `make_bigint` |
 
 It records names, not counts: a count changes with every lowering lever,
 and the timings in benchmark.md already show the cost. It records what a
@@ -100,66 +128,63 @@ check waits for the emitter to import only what is reached (a candidate in
 ## The order
 
 Each step is a stack of PRs that keeps every proof green and shrinks the
-budget. The order puts the heap that every later kind needs first, then
-the kinds by how much of the benchmark's time they hold
-([benchmark.md, After H3d](./benchmark.md#after-h3d-linked-ir-heap)).
+budget where it can. Steps 1–4 and most of 6 are done; what remains is
+ordered for signal over noise and matches the locked preferences (Heap
+measure done → seal / `addressless` → checker refinement → host objects /
+bigint budget / number rows → step 7). Do not over-invest in cleaning
+mixed string / `withHeap` / `linkCrossing` surfaces before that.
 
-1. **H4b–H4d: the paged heap, the recount and the debug tags**, as
-   [h4.md](./h4.md) decides them. The release arena never frees, so a
-   program that builds containers in a loop would only grow; size classes
-   reuse blocks, and the recount makes a caught throw safe once they do.
-   #4240, a draft of H4b, was closed unmerged. Budget: no change.
-2. **Containers in the IR heap**, arrays first (the builder, `item`,
-   `length`), then objects (`find`, `key`) and `join`. `readFields` runs
-   180× JavaScript and `longArray` 95×, mostly in container calls and the
-   counts of NaNVM references; it also ends the copy of a long IR string
-   into a NaNVM array. Budget: `readFields` empty, `longArray` loses its
-   container rows.
-3. **Function values in the IR**: a closure's frame and text in the IR
-   heap, and a call through `call_indirect` into the table the loader
-   already makes (12d), with no adapter; NaNVM's brackets of a call and
-   its `throw` stay until step 7
-   ([functions.md, choice 5](./functions.md#5-the-thrown-value)). `callMany` is
-   the slowest program, at 507× JavaScript, but its function is the
-   host's, whose call stays the host's until step 7, so the step adds
-   `callLocal`, whose function the program makes. Budget: `callLocal`
-   empty; `callMany` keeps `call`, the `Ref` rows (`dup_ref`, `drop_ref`)
-   of its function, which stays a NaNVM reference, and the container rows
-   (`begin_array`, `push`, `seal`) that copy its IR arguments into NaNVM's
-   array for that call, all until step 7. Design: [functions.md](./functions.md).
-4. **Literals in the IR**: a short literal is a short box, and a long one a
-   static block of the data segment, under the `s` bit that
-   [runtime-in-ir.md](./runtime-in-ir.md#open-questions) keeps unused.
-   No counts and no work at start-up. Budget: start-up empty.
-5. **Number rows in the IR**: the general cases of `%`, `>>` and `&` (an
-   exact remainder of floats needs a loop of its own, not
-   `a - trunc(a / b) * b`), then `numberToString`, whose shortest
-   round-trip digits are the largest single piece of this list, and
-   `stringToNumber`.
-6. **BigInt in the IR**: short bigints in the box (tag bit 0, as
-   runtime-in-ir.md's `kind` table reserves), then long ones as limbs in
-   the IR heap, with the eleven arithmetic rows. `bigSum` runs 247×
-   JavaScript. Budget: `bigSum` empty. Design: [bigint.md](./bigint.md).
-7. **NaNVM retired from programs**: with no NaNVM object left, Ref, the
-   crossing and nibbles 9 to 13 go, the Heap keeps a thrown value
-   ([functions.md, choice 5](./functions.md#5-the-thrown-value), option A), and a loader written in JavaScript
-   makes the memory and the table and keeps a trap's text, which also
-   closes [one loader](../../../fjs/ir/l0/host/todo/one-loader.md). The
-   proofs that run on NaNVM's `.wasm` today keep running on it as a second
-   host.
+### Done
 
-Steps 4 and 5 are small and independent of 1 to 3, so either can go
-earlier where a free hand wants a short task.
+1. **H4b–H4e: the paged heap, the recount and the debug tags**, as
+   [h4.md](./h4.md) decides them. Budget: no change of its own; it made
+   containers safe.
+2. **Containers in the IR heap**
+   ([heap-containers.md](../../../fjs/ir/todo/heap-containers.md),
+   [containers.md](./containers.md)). Program-built arrays / objects /
+   `join` live in the IR; `longArray`'s budget is empty. Host objects at
+   entry remain NaNVM's (follow-up below).
+3. **Function values in the IR**
+   ([functions-in-ir.md](../../../fjs/ir/todo/functions-in-ir.md),
+   [functions.md](./functions.md)). `callLocal` is empty; NaNVM's brackets
+   of a call and its `throw` stay until step 7. `callMany` keeps `call`,
+   the `Ref` rows of its host function, and the container rows that copy
+   IR arguments into NaNVM's array for that call, all until step 7.
+4. **Literals in the IR** (#4315; the `s` bit and static layout in
+   [runtime-in-ir.md](./runtime-in-ir.md#open-questions)). Short literals
+   are short boxes; longer ones are static UTF-16 blocks. Budget: start-up
+   empty.
+5. **BigInt in the IR (partial)**
+   ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md),
+   [bigint.md](./bigint.md)). Short and long IR arith for IR operands are
+   in; `bigSum` pays only `make_bigint` for the short result cross.
+   Conversions merged in #4355; emptying the budget and `linkBigInt`
+   cleanup remain. Original step 5 (number rows) is still open and sits in
+   the remaining table below.
+
+### Remaining (preference order)
+
+| Order | Work | Why this slot | Budget / NaNVM effect |
+| --- | --- | --- | --- |
+| **1** | **Seal / `addressless`** ([addressless-code-units.md](../../../fjs/ir/todo/addressless-code-units.md)) | Follow-up after H3 measure; closes the 16-bit code-unit trust hole | Checker / IR spelling; not a Rust-call removal |
+| **2** | **Checker refinement** ([comparison-refinement.md](./comparison-refinement.md)) | After seal / addressless docs land; formal H2b follow-on | Docs + checker; not NaNVM |
+| **3a** | **Host objects at entry** ([heap-containers.md](../../../fjs/ir/todo/heap-containers.md) follow-up) | Empties `readFields` | Drops `find` / `item` for host objects |
+| **3b** | **BigInt budget close** ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md)) | Empty `bigSum`: short-bigint host recognition **or** never cross short results; finish non-decimal / oversize fallbacks only as needed; admit host bigints so L0 `BigInt.length` goes too; IR-owned zero-divisor throw (today Native `slow` / `fallback`) | Drops `make_bigint` / `BigInt.length` / residual `Native.bigint*` |
+| **3c** | **Number rows** ([number-rows-in-ir.md](../../../fjs/ir/todo/number-rows-in-ir.md), original step 5) | Independent; Collatz / `numberToString`; absent from current budgets | Drops `fjs:l1-native` number rows |
+| **3d** | Optional: `linkBigInt` cleanup + share digit loops with number rows | Do not over-invest; listed as later in bigint-in-ir | Structural, not budget-critical |
+| **4** | **NaNVM retired from programs (step 7)** | Last Hard cluster: Ref, host `call` / `throw`, brackets, Units / Words / container makers for crossing leftovers (`begin_array` / `push` / `begin_object` / `push_property` / `seal`), memory / `data_base` / trap text; delete `linkCrossing` / `nanvm_*` park / string form-2 | Loader ([one-loader.md](../../../fjs/ir/l0/host/todo/one-loader.md)) + heap-held throw; NaNVM may remain test-only |
+| **∞** | **Do not schedule** over-cleaning of mixed string / `withHeap` / `linkCrossing` | Preference explicit | Temporary fork until step 7 deletes the NaNVM string path wholesale |
+
+Parallel hygiene (for example `hint({ inline: 'always' })`) stays parallel;
+not a NaNVM dependency. Rope stays off the path (H3d numbers did not
+indicate it).
 
 ### The Collatz milestone, postponed
 
 The perf demo's Collatz program (#4241) is close to running with no Rust:
-with #4242, a run calls only `numberToString` three times, `concat` six
-times and the counts of NaNVM strings, all because its literals are NaNVM
-strings. Steps 4 and the integer case of 5, an emitter that imports only
-what a program reaches, and the loader of step 7 would finish it, in about
-six to eight PRs. The owner postponed it on 2026-12-04, since it touches
-none of the programs that are slow today.
+with #4242, a run calls only `numberToString` a few times and string work
+that steps 4 and 5 remove. The owner postponed it on 2026-12-04, since it
+touches none of the programs that are slow today.
 
 ## Later
 
@@ -169,13 +194,21 @@ none of the programs that are slow today.
 - **Programs outside the benchmark.** The perf demos (Collatz and sort) and
   the L1 parity programs could join the budget once a run of each on the
   counting host is fast enough for a proof; sort is not today.
+- **Dual NaN-box ownership.** JS [`box/module.f.js`](../../../fjs/ir/runtime/box/module.f.js)
+  vs Rust `abi.rs` as a deliberate end-state task when NaNVM is only a
+  second test host.
+- **Explicit step-7 checklist** for retiring `linkCrossing` / `nanvm_*` /
+  string form-2 and every remaining L0 String / Functions / BigInt /
+  Containers import still reachable on a default link (behavior is implied
+  today; no leaf todo list yet). Further per-import residual discoveries
+  belong there once the Hard clusters above are named.
 
 ## Open questions
 
-1. **The order of steps 1 and 2.** Containers could move onto the release
-   arena first, to measure the gain sooner, with H4 after. This note keeps
-   H4 first, because a program that builds containers in a loop on an arena
-   that never frees may reach the memory's limit.
-2. **NaNVM as a second host.** Should the proofs keep running on NaNVM's
+1. **NaNVM as a second host.** Should the proofs keep running on NaNVM's
    `.wasm` after step 7, as a differential check, or should that run end
    with the step?
+2. **Short-bigint ABI on the host.** Teach the host the short-bigint box,
+   or never export short bigints to NaNVM — either empties `bigSum`; which
+   one is preferred is still open inside
+   [bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md).
