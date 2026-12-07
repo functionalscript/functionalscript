@@ -213,14 +213,13 @@ const div0 = () => throw_(call('self', 'nanvm_key', [lit(string, error.divisionB
  * A row of two bigints: `short` of their bits where both are short, which
  * answers `long` past the short range, `long`, this module's function of
  * them over limbs, where both are bigints of the IR, and NaNVM's row
- * `name` otherwise. `short` may answer `slow` for a non-zero-divisor
- * case that still needs NaNVM (none of today's short arms do for ÷ / %).
+ * `name` otherwise.
  *
- * @type {(name: string, long: string, short: (a: Term, b: Term, long: Term, slow: Term) => Term) => readonly [string, Fn]}
+ * @type {(name: string, long: string, short: (a: Term, b: Term, long: Term) => Term) => readonly [string, Fn]}
  */
 const row2 = (name, long, short) => [name, fn([['a', bigint], ['b', bigint]], bigint, (a, b) =>
     let_('ab', unseal(a), ab => let_('bb', unseal(b), bb =>
-        if_(isShortBigintTerm(ab), if_(isShortBigintTerm(bb), short(ab, bb, own2(long, a, b), fallback('z', name, a, b)), if_(isIrBigintTerm(bb), own2(long, a, b), fallback('o', name, a, b))),
+        if_(isShortBigintTerm(ab), if_(isShortBigintTerm(bb), short(ab, bb, own2(long, a, b)), if_(isIrBigintTerm(bb), own2(long, a, b), fallback('o', name, a, b))),
             if_(isIrBigintTerm(ab), if_(isIrBigTerm(bb), own2(long, a, b), fallback('i', name, a, b)), fallback('f', name, a, b))))))]
 
 /**
