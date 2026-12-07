@@ -20,7 +20,7 @@ Build the site's skeleton from the dev site's parts, with no content yet:
   both sites look like one project. The footer is the dev site's as it is;
   the link to the other site is added to both after the foundation lands
   ([Link the two sites from their footers](link-sites-from-footers.md)).
-- **Navigation.** Home, Documentation, Tools & Libraries, Demos, and GitHub
+- **Navigation.** Home, Specification, Tools, Demos, and GitHub
   as an external link, marked as leaving the site the way the dev site's
   GitHub link is. The header takes its links as a parameter, so each site
   passes its own list to one `header` and nothing is copied.
@@ -40,7 +40,8 @@ Questions this task answers, because every page builds on the answers:
   `functionalscript.com`, and needs its own origin if its pages carry
   `og:url` and cards.
 - **What a demo page needs served.** A demo imports its modules in the
-  browser, so the production site has to serve those modules too. The
+  browser, so the production site has to serve those modules too: for the
+  online compiler, the compiler itself. The
   foundation decides how, and the [demos page](production-site-demos-page.md)
   then fills it.
 
@@ -49,8 +50,8 @@ Questions this task answers, because every page builds on the answers:
 - [ ] The shared layout, header, footer and styles, reused from the dev site.
 - [ ] `header` takes its navigation links as a parameter, and the dev site
       passes its current list unchanged.
-- [ ] The production site's navigation: Home, Documentation, Tools &
-      Libraries, Demos, and GitHub as an external link.
+- [ ] The production site's navigation: Home, Specification, Tools, Demos,
+      and GitHub as an external link.
 - [ ] A placeholder page for each section, with working navigation between
       them.
 - [ ] Deploy the generated site through `deploy-production-site.mjs`,

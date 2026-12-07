@@ -22,9 +22,10 @@ A user-facing site at `functionalscript.com` for learning and using
 FunctionalScript. It has five sections, each one entry in its navigation:
 
 - **Home**: what FunctionalScript is, and Getting Started.
-- **Documentation**: the language and its tools, for a user.
-- **Tools & Libraries**: what the repository ships that a user can use.
-- **Demos**: selected interactive demos.
+- **Specification**: the language, with its interactive examples, and the
+  documentation of its tools.
+- **Tools**: FunctionalScript's own tools, the compiler's command line.
+- **Demos**: the online compiler.
 - **GitHub**: an external link to the repository.
 
 Requirements:
@@ -56,8 +57,8 @@ what to take, and need not take every module or demo it names.
 - [ ] [Production site foundation](production-site-foundation.md): the
       layout, navigation and a placeholder page per section.
 - [ ] [Production site home page](production-site-home-page.md)
-- [ ] [Production site documentation page](production-site-documentation-page.md)
-- [ ] [Production site tools and libraries page](production-site-tools-and-libraries-page.md)
+- [ ] [Production site specification page](production-site-specification-page.md)
+- [ ] [Production site tools page](production-site-tools-page.md)
 - [ ] [Production site demos page](production-site-demos-page.md)
 - [ ] [Link the two sites from their footers](link-sites-from-footers.md):
       each site's footer has the shared funding links and a link to the

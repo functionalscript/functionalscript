@@ -27,8 +27,8 @@ This task decides the final selection and layout.
 ### Tasks
 
 - [ ] Choose the sections and how each is presented.
-- [ ] Getting Started links to the Documentation and Demos pages where a
-      reader would go next.
+- [ ] Getting Started links to the Specification, Tools and Demos pages
+      where a reader would go next.
 
 ### Related
 

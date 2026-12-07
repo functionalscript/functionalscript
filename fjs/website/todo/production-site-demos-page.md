@@ -7,38 +7,33 @@
 ### Problem
 
 The production site's Demos section is a placeholder after the foundation.
-The dev site has many interactive demos, each on its directory's page among
-that directory's proofs, files and issues. A user should be able to find
-and run a selection of them without the rest.
+The dev site's compiler demo is an online compiler, but it sits on its
+directory's page among that directory's proofs, files and issues. A user
+should be able to open it and use it without the rest.
 
 ### Proposal
 
+The section is the online compiler: [`fjs/compiler/demo.f.js`](../../compiler/demo.f.js).
+It runs the real `compile` over an in-memory file system and shows every
+output `fjs compile` writes for a module side by side: JSON, DataJS,
+FunctionalScript, EDAG and Rust, with each refusal in the compiler's own
+words. A program can span several files, each in a box of its own.
+
 Reuse the demo infrastructure ([`../demo/`](../demo/README.md),
-[`../demo-runtime.mjs`](../demo-runtime.mjs)) and each demo's own
-`demo.f.js` and description. Do not write separate implementations.
-Candidates:
+[`../demo-runtime.mjs`](../demo-runtime.mjs)) and the demo's own
+description. Do not write a separate implementation.
 
-- **Compiler:** the demos under [`fjs/compiler/`](../../compiler/README.md),
-  from the tokenizer and parser to the Rust output.
-- **Language specification:** the demos beside each chapter of
-  [`spec/`](../../../spec/README.md).
-- **WebAssembly:** [`fjs/nanvm/demos/`](../../nanvm/demos/README.md), the same
-  source run as JavaScript and compiled to WebAssembly.
-- **Cryptography:** the demos under [`fjs/crypto/`](../../crypto/README.md).
-- **RTTI:** the [RTTI guide](../../rtti/guide/README.md)'s demos.
-- **Data formats:** DataJS, JSON and Markdown in
-  [`fjs/media/`](../../media/README.md), and their grammars in `fjs/ebnf/lib/`.
-- **SUL:** [`fjs/sul/`](../../sul/README.md)'s demo.
-- **Playground:** the games in [`../playground/`](../playground/README.md).
-
-This task decides the selection, how they are grouped, and whether each
-demo gets a page of its own or the section links to one per group.
+The compiler's stage demos (its tokenizer, parser and the rest, under
+[`fjs/compiler/`](../../compiler/README.md)) are candidates beside it. The
+language's examples are on the
+[specification page](production-site-specification-page.md), so they are
+not repeated here. This task decides the selection and the layout.
 
 ### Tasks
 
-- [ ] Choose the demos and how they are grouped.
-- [ ] Serve each demo with the shared runtime, without the proofs, files
-      and issues of its dev-site page.
+- [ ] Serve the online compiler with the shared runtime, without the
+      proofs, files and issues of its dev-site page.
+- [ ] Decide whether the stage demos go beside it.
 
 ### Related
 
