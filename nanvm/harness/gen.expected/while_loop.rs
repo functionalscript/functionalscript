@@ -31,7 +31,7 @@ pub fn module() -> Result<Any, Any> {
             let mut _b3968: Any = Any::argument(_args, 0);
             '_loop8: while Any::to_boolean(&{
                 let _b3969: Any = _b3968.clone();
-                (Any::lt(_b3969.clone(), Function::frame(_self)[0].clone()))?
+                (Any::lt(_b3969.clone(), Function::frame(_self).item(0)))?
             }) {
                 let _b751: Any = _b3968.clone();
                 let _b3970: Any = (_b751.clone() + f64_any(0x3ff0000000000000))?;
@@ -48,7 +48,7 @@ pub fn module() -> Result<Any, Any> {
             let mut _b3975: Any = Any::argument(_args, 0);
             '_loop25: while Any::to_boolean(&{
                 let _b3976: Any = _b3975.clone();
-                (Any::lt((Any::dot(_b3976.clone(), f64_any(0x0)).end())?, Function::frame(_self)[0].clone()))?
+                (Any::lt((Any::dot(_b3976.clone(), f64_any(0x0)).end())?, Function::frame(_self).item(0)))?
             }) {
                 let _b2196: Any = _b3975.clone();
                 let _b19: Any = ((Any::dot(_b2196.clone(), f64_any(0x0)).end())? + f64_any(0x3ff0000000000000))?;
@@ -66,7 +66,7 @@ pub fn module() -> Result<Any, Any> {
             let mut _b3982: Any = Any::argument(_args, 0);
             '_loop44: while Any::to_boolean(&{
                 let _b3983: Any = _b3982.clone();
-                (Any::logical_and((Any::lt(_b3983.clone(), Function::frame(_self)[0].clone()))?, || Any::ge(_b3983.clone(), f64_any(0x0))))?
+                (Any::logical_and((Any::lt(_b3983.clone(), Function::frame(_self).item(0)))?, || Any::ge(_b3983.clone(), f64_any(0x0))))?
             }) {
                 let _b3811: Any = _b3982.clone();
                 let _b3984: Any = if Any::to_boolean(&(strict_eq((_b3811.clone() % f64_any(0x4000000000000000))?, f64_any(0x0)))?) { (_b3811.clone() + f64_any(0x3ff0000000000000))? } else { (_b3811.clone() + f64_any(0x4008000000000000))? };

@@ -1,4 +1,5 @@
 use super::Array;
+use crate::common::sized_index::SizedIndex;
 use crate::vm::{Any, Function};
 
 impl Array {
@@ -19,6 +20,6 @@ impl Array {
 
     /// The element a search found, or `undefined`.
     fn element(&self, i: Option<u32>) -> Any {
-        i.map_or_else(Any::undefined, |i| self[i].clone())
+        i.map_or_else(Any::undefined, |i| self.item(i))
     }
 }

@@ -2,7 +2,7 @@ use core::iter::{Enumerate, FusedIterator};
 
 use crate::{
     common::index_iter::IndexIter,
-    vm::{Any, Array, String, ToAny},
+    vm::{Any, Array, OwnEntries, String, ToAny},
 };
 
 /// What [`Any::object_spread`] returns: the entries `{...v}` copies, each a
@@ -27,9 +27,8 @@ use crate::{
 /// ```
 pub enum ObjectSpread {
     /// An object's entries, the deduplicated, ordered view
-    /// [`Object::own_entries`](crate::vm::Object::own_entries) computes
-    /// when the spread is created.
-    Object(std::vec::IntoIter<(String, Any)>),
+    /// [`Object::own_entries`](crate::vm::Object::own_entries) visits in order.
+    Object(OwnEntries),
     /// An array's elements keyed by index: `"0"`, `"1"`, … `length` is not
     /// enumerable.
     Array(Enumerate<IndexIter<u32, Array>>),
@@ -49,14 +48,27 @@ impl Iterator for ObjectSpread {
     type Item = (String, Any);
 
     fn next(&mut self) -> Option<(String, Any)> {
+        self.nth(0)
+    }
+
+    fn nth(&mut self, n: usize) -> Option<(String, Any)> {
         match self {
-            ObjectSpread::Object(entries) => entries.next(),
-            ObjectSpread::Array(elements) => elements.next().map(|(i, v)| (index_key(i), v)),
+            ObjectSpread::Object(entries) => entries.nth(n),
+            ObjectSpread::Array(elements) => elements.nth(n).map(|(i, v)| (index_key(i), v)),
             ObjectSpread::String(units) => units
-                .next()
+                .nth(n)
                 .map(|(i, u)| (index_key(i), String::of_unit(u).to_any())),
             ObjectSpread::Empty => None,
         }
+    }
+
+    fn last(mut self) -> Option<Self::Item> {
+        let offset = self.len().checked_sub(1)?;
+        self.nth(offset)
+    }
+
+    fn count(self) -> usize {
+        self.len()
     }
 
     /// Exact for every variant.

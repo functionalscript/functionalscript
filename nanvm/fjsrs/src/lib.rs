@@ -185,7 +185,7 @@ mod tests {
                     + 100.0 * number(member(&member(&options, "home")?, "length")?)?;
                 let end = [Any::from("error"), code.to_any()].to_array();
                 Ok(Function::static_function(
-                    |this, _| Ok(this.frame()[0].clone()),
+                    |this, _| Ok(this.frame().item(0)),
                     0,
                     [end.to_any()].to_array(),
                     None,
@@ -230,7 +230,7 @@ mod tests {
     fn ending_in_text() -> Result<Any, Any> {
         let end = Function::static_function(|_, _| Ok("done".into()), 0, Array::default(), None);
         let main = Function::static_function(
-            |this, _| Ok(this.frame()[0].clone()),
+            |this, _| Ok(this.frame().item(0)),
             1,
             [end.to_any()].to_array(),
             None,

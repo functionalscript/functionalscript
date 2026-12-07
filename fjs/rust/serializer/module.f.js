@@ -264,8 +264,8 @@ const stringCall = (s, name, v) => {
 /**
  * Fixed argument `k` of the function being called, read from the `args`
  * parameter of the closure {@link closure} prints: `nanvm-lib`'s
- * `Array::argument`, `undefined` past the end of a short call, as
- * JavaScript binds a missing argument — one bounds check and one clone.
+ * `Any::argument` reads one indexed value and returns `undefined` past
+ * the end of a short call, as JavaScript binds a missing argument.
  *
  * @type {(s: _Context, k: number) => Printed<string>}
  */
@@ -405,15 +405,21 @@ const loadStatic = (s, v) => isDescriptor(v)
     ? cat([vm(v.definition.kind), `::from_static(&${descriptorName(s, v)})`, toAny])
     : primitiveExpr(s, v)
 
+/** The module lends its runtime binding. Reading a closure slot produces an owned value.
+ * @type {(s: _Context, borrow: boolean) => string} */
+const runtimeExpr = (s, borrow) => typeof s.runtime === 'number'
+    ? `${borrow ? '&' : ''}Function::frame(_self).item(${s.tokens.number(`${s.runtime}`)})`
+    : borrow ? `&${s.runtime}` : `${s.runtime}.clone()`
+
 /** One callable's explicit invocation environment. @type {(s: _Context, fn: PreparedFunction) => _Context} */
 const closureContext = (s, fn) => {
     const captures = staticCaptures(s, fn)
     const slots = frameCaptures(fn)
-    const held = s.runtime === null || captures !== undefined ? null : `Function::frame(_self)[${s.tokens.number(`${slots.length}`)}]`
+    const held = s.runtime === null || captures !== undefined ? null : slots.length
     const bindings = [
         ...fn.parameters.map((id, i) => /** @type {const} */ ([id, argRead(s, i)])),
         ...slots.map((c, i) => /** @type {const} */ ([c.binding, captures === undefined
-            ? cat([vm('Function'), `::frame(_self)[${s.tokens.number(`${i}`)}].clone()`])
+            ? cat([vm('Function'), `::frame(_self).item(${s.tokens.number(`${i}`)})`])
             : loadStatic(s, mapGet(captures, c.binding))])),
         ...fn.captures.flatMap(c => {
             const i = peerIndex(fn, c.value)
@@ -470,7 +476,7 @@ const closure = (s, fn) => {
         return ok(cat(['{ ', functionDeclaration(s, fn, 'VALUE'), ' ', vm('Function'), '::from_static(&VALUE)', toAny, ' }']))
     }
     const captured = fn.captures.map(c => expression(s, c.value, false))
-    const values = s.runtime === null ? captured : [...captured, plain(`${s.runtime}.clone()`)]
+    const values = s.runtime === null ? captured : [...captured, plain(runtimeExpr(s, false))]
     return flat(map2((/** @type {readonly string[]} */ captures, /** @type {string} */ body) => cat([
         staticFunction(s), `(|_self, _args| ${body}, ${s.tokens.number(`${fn.parameters.length}`)}, `,
         captures.length === 0 ? cat([vm('Array'), '::default()']) : cat([`[${captures.join(', ')}]`, toArray]),
@@ -643,8 +649,8 @@ const operation = (s, n, result) => {
     if (isStatic([tag])) {
         if (s.runtime !== null) {
             const read = s.native
-                ? cat([unstable('static_read_keys'), `(&${s.runtime}, `, stringKey(s, 'static'), ', ', stringKey(s, tag), ')'])
-                : cat([unstable('static_read'), `(&${s.runtime}, ${s.tokens.string(unwrap(stringLiteral(tag)))})`])
+                ? cat([unstable('static_read_keys'), `(${runtimeExpr(s, true)}, `, stringKey(s, 'static'), ', ', stringKey(s, tag), ')'])
+                : cat([unstable('static_read'), `(${runtimeExpr(s, true)}, ${s.tokens.string(unwrap(stringLiteral(tag)))})`])
             return map1(fallible(result))(ok(read))
         }
         if (tag !== 'Object.entries' && tag !== 'String.fromCharCode' && tag !== 'Math.trunc' && tag !== 'Math.floor' && tag !== 'Math.abs' && tag !== 'Math.sqrt' && tag !== 'Math.ceil' && tag !== 'Math.imul' && tag !== 'Math.max' && tag !== 'Math.min' && tag !== 'Math.clz32') { return error(['a static function read with no runtime in scope; the core may not use what it defines', tag]) }
@@ -661,7 +667,7 @@ const operation = (s, n, result) => {
         if (tag === 'Math.max' || tag === 'Math.min') {
             const method = tag.slice(5)
             const initial = tag === 'Math.min' ? 'INFINITY' : 'NEG_INFINITY'
-            return map1(pure(result))(ok(cat([staticFunction(s), '(|_self, _args| _args.iter().cloned().try_fold(', vm('Number'), `::from(f64::${initial}), |current, value| value.to_number().map(|value| current.${method}(value))).map(|value| value.to_any()), 2, `, vm('Array'), '::default(), ', represented(s, staticText(tag)), ')', toAny])))
+            return map1(pure(result))(ok(cat([staticFunction(s), '(|_self, _args| _args.iter().try_fold(', vm('Number'), `::from(f64::${initial}), |current, value| value.to_number().map(|value| current.${method}(value))).map(|value| value.to_any()), 2, `, vm('Array'), '::default(), ', represented(s, staticText(tag)), ')', toAny])))
         }
         return map1(pure(result))(ok(cat([staticFunction(s), '(|_self, _args| Any::entries(', argRead(s, 0), '), ', s.tokens.number('1'), ', ', vm('Array'), '::default(), ', represented(s, staticText('Object.entries')), ')', toAny])))
     }
@@ -678,8 +684,8 @@ const operation = (s, n, result) => {
             if (s.runtime === null) { return error(['structEq requires the common runtime', tag]) }
             // Each helper has its own identity and source text, and captures the shared body.
             return map1(pure(result))(ok(cat([
-                staticFunction(s), '(|_self, _args| Any::call_slice(Function::frame(_self)[0].clone(), _args',
-                '), ', s.tokens.number('2'), `, [(Any::dot(${s.runtime}.clone(), `, stringAny(s, id), ').end())?]', toArray,
+                staticFunction(s), '(|_self, _args| Any::call_args(Function::frame(_self).item(0), _args',
+                '), ', s.tokens.number('2'), `, [(Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, id), ').end())?]', toArray,
                 ', ', represented(s, helperText(_helperText(id)('helper'))), ')', toAny,
             ])))
         }
@@ -702,7 +708,7 @@ const operation = (s, n, result) => {
         }
         case 'memberPresent': {
             if (s.runtime === null) { return error(['a member presence query with no runtime in scope; the core may not use what it defines', n]) }
-            return map1(fallible(result))(map2((v, k) => `Any::member_present(${v}, ${k}, &${s.runtime})`)(expression(s, n[1], false), key(s, n[2])))
+            return map1(fallible(result))(map2((v, k) => `Any::member_present(${v}, ${k}, ${runtimeExpr(s, true)})`)(expression(s, n[1], false), key(s, n[2])))
         }
         case '.': case '?.': case '?.()': {
             const open = tag === '.' ? map2((v, k) => `Any::dot(${v}, ${k})`)(expression(s, n[1], false), key(s, /** @type {Key<Value>} */ (n[2])))
@@ -720,21 +726,21 @@ const operation = (s, n, result) => {
             const [, step, complete, source, initial] = n
             return map1(fallible(result))(flat(map1(args => cat([
                 '{ ', s.tokens.keyword('let'), ' (fold_args, fold_body) = (', args,
-                `, (Any::dot(${s.runtime}.clone(), `, stringAny(s, 'tryFold'), ').end())?); ',
+                `, (Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, 'tryFold'), ').end())?); ',
                 'Any::call(fold_body, fold_args) }',
             ]))(array(s, [step, complete, source, initial]))))
         }
         // The runtime's `in` body receives the key and the value.
         case 'in': {
             if (s.runtime === null) { return error(['an in operator with no runtime in scope; the core may not use what it defines', n]) }
-            return map1(fallible(result))(flat(map1(v => cat([`Any::call((Any::dot(${s.runtime}.clone(), `, stringAny(s, 'in'), ').end())?, [', stringAny(s, n[1]), `, ${v}]`, toArray, toAny, ')']))(expression(s, n[2], false))))
+            return map1(fallible(result))(flat(map1(v => cat([`Any::call((Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, 'in'), ').end())?, [', stringAny(s, n[1]), `, ${v}]`, toArray, toAny, ')']))(expression(s, n[2], false))))
         }
         // Boolean is the shared `!!value` body. The tuple evaluates its
         // operand before lookup, with both outside the new bindings' scope.
         case 'Boolean': {
             if (s.runtime === null) { return error(['a Boolean operator with no runtime in scope; the core may not use what it defines', n]) }
             return map1(fallible(result))(flat(map1(v => cat(['{ ', s.tokens.keyword('let'), ' (boolean_value, boolean_body) = (', v,
-                `, (Any::dot(${s.runtime}.clone(), `, stringAny(s, 'Boolean'), ').end())?); ',
+                `, (Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, 'Boolean'), ').end())?); ',
                 'Any::call(boolean_body, [boolean_value]', toArray, toAny, ') }']))(expression(s, n[1], false))))
         }
         case ',': {
@@ -798,7 +804,7 @@ const stepsReady = (s, step, property, member) => {
     if (member && s.runtime === null) { return error(['a member call with no runtime in scope; the core may not use what it defines', step]) }
     const terminal = step[0] === '|!()' || (step[0] === '|()' && property)
     const method = terminal ? 'end_call' : step[0] === '|()' ? 'call' : 'option_call'
-    return map2((args, rest) => `.${method}(${member ? `&${s.runtime}, ` : ''}${args})${rest}`)(
+    return map2((args, rest) => `.${method}(${member ? `${runtimeExpr(s, true)}, ` : ''}${args})${rest}`)(
         argumentThunk(s, step[1]), terminal ? plain('') : steps(s, step[2], false, false))
 }
 
@@ -831,7 +837,7 @@ const statementTasks = (s, statements) => statements.map((statement, i) => {
  * @type {(s: _Context, groupName: string, members: readonly PreparedFunction[]) => Result<Printed<string>, readonly unknown[]>} */
 const groupDeclaration = (s, groupName, members) => {
     const frame = frameCaptures(members[0]).map(c => expression(s, c.value, false))
-    const held = s.runtime === null ? frame : [...frame, plain(`${s.runtime}.clone()`)]
+    const held = s.runtime === null ? frame : [...frame, plain(runtimeExpr(s, false))]
     const entries = members.map(fn => cat([vm('GroupEntry'), ' { code: |_self, _args| ', functionBody(s, fn),
         `, length: ${s.tokens.number(`${fn.parameters.length}`)}, text: Some(${s.tokens.string(unwrap(stringLiteral(s.text(fn))))}) }`]))
     return flat(map1((/** @type {readonly string[]} */ slots) => cat([

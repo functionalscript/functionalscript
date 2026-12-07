@@ -1,7 +1,7 @@
 use super::Array;
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Function, internal::IContainer},
+    vm::{Any, Function},
 };
 
 impl Array {
@@ -17,6 +17,6 @@ impl Array {
         for index in 0..self.length() {
             items.push(self.visit(&callback, index)?);
         }
-        Ok(Self(crate::vm::storage::Array::from_vec((), items)))
+        Ok(Self(crate::vm::storage::Array::Owned(items.into())))
     }
 }

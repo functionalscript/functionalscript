@@ -38,9 +38,9 @@ impl Array {
         create(
             new_len,
             (0..from)
-                .map(|i| self[i].clone())
+                .map(|i| self.item(i))
                 .chain(items)
-                .chain((from + skip..len).map(|i| self[i].clone())),
+                .chain((from + skip..len).map(|i| self.item(i))),
         )
     }
 }

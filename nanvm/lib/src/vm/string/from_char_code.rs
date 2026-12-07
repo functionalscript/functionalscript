@@ -1,13 +1,13 @@
 use super::String;
-use crate::vm::{Any, ToString};
+use crate::vm::{Any, ToString, Values};
 
 impl String {
     /// `String.fromCharCode(...args)`: ToUint16 of each argument, in order.
     /// Code units are preserved, including unpaired surrogates.
-    pub fn from_char_code(args: &[Any]) -> Result<Self, Any> {
+    pub fn from_char_code<'a>(args: impl Into<Values<'a>>) -> Result<Self, Any> {
         let units = args
+            .into()
             .iter()
-            .cloned()
             .map(|value| value.to_number().map(|number| number.to_uint32() as u16))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(units.into_iter().to_string())

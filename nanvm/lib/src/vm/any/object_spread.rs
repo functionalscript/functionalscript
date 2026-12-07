@@ -16,7 +16,7 @@ impl Any {
     /// and lose nothing.
     pub fn object_spread(self) -> ObjectSpread {
         match self {
-            Any::Object(object) => ObjectSpread::Object(object.own_entries().into_iter()),
+            Any::Object(object) => ObjectSpread::Object(object.into_own_entries()),
             Any::Array(array) => ObjectSpread::Array(array.into_iter().enumerate()),
             Any::String(string) => ObjectSpread::String(string.into_iter().enumerate()),
             _ => ObjectSpread::Empty,

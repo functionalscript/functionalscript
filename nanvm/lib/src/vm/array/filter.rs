@@ -10,7 +10,7 @@ impl Array {
     /// elements whose callback answers truthy, in order.
     pub(crate) fn filter(&self, f: &Function) -> Result<Array, Any> {
         let kept: Result<Vec<Option<Any>>, Any> = (0..self.length())
-            .map(|i| Ok(self.visit(f, i)?.to_boolean().then(|| self[i].clone())))
+            .map(|i| Ok(self.visit(f, i)?.to_boolean().then(|| self.item(i))))
             .collect();
         Ok(kept?.into_iter().flatten().to_array())
     }

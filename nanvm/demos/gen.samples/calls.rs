@@ -30,7 +30,7 @@ pub fn module() -> Result<Any, Any> {
         let _b440: Any = Any::rest(_args, 0).to_any();
         Ok(Function::function_with_text(|_self, _args| {
             let _b383: Any = Any::rest(_args, 0).to_any();
-            (Any::dot(Function::frame(_self)[0].clone(), f64_any(0x0)).end())? + (Any::dot(_b383.clone(), f64_any(0x0)).end())?
+            (Any::dot(Function::frame(_self).item(0), f64_any(0x0)).end())? + (Any::dot(_b383.clone(), f64_any(0x0)).end())?
         }, 0, [_b440.clone()].to_array(), Some(String::from_static(&LITERAL_1))).to_any())
     }, length: 0, text: Some(&LITERAL_0) };
     let _b7: Any = Function::from_static(&FUNCTION_7).to_any();

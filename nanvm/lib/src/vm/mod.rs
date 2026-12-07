@@ -36,13 +36,13 @@ pub use crate::vm::{
     any::{Any, Constructor, JsonError, to_any::ToAny},
     array::{Array, to_array::ToArray},
     bigint::BigInt,
-    function::{Function, GroupEntry, HostCode, StaticCode},
+    function::{Function, GroupEntry, HostCode, StaticCode, Values},
     internal::{IComplex, IContainer},
     iterator_record::IteratorRecord,
     lambda::{OptionLambda, OptionPropertyLambda, PropertyLambda},
     nullish::Nullish,
     number::Number,
-    object::{Object, property::Property, to_object::ToObject},
+    object::{Object, OwnEntries, property::Property, to_object::ToObject},
     object_spread::ObjectSpread,
     static_value::{
         StaticAny, StaticArray, StaticBigInt, StaticFunction, StaticObject, StaticString, ascii,
@@ -61,6 +61,9 @@ pub use crate::vm::runtime::compiled::runtime;
 pub use crate::vm::runtime::{Module, exports};
 
 pub(crate) use crate::vm::impls::ContainerWrapper;
+
+#[cfg(test)]
+pub(crate) use static_value::descriptor_loads;
 
 #[cfg(test)]
 mod test {

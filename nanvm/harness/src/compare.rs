@@ -74,16 +74,20 @@ fn walk(path: &str, actual: &Any, expected: &Any) -> Result<(), String> {
                     e.length()
                 ));
             }
-            (0..a.length()).try_for_each(|i| walk(&format!("{path}[{i}]"), &a[i], &e[i]))
+            (0..a.length()).try_for_each(|i| {
+                a.with_item(i, |av| {
+                    e.with_item(i, |ev| walk(&format!("{path}[{i}]"), av, ev))
+                })
+            })
         }
         (Any::Object(a), Any::Object(e)) => {
             let (a, e) = (a.own_entries(), e.own_entries());
             if a.len() != e.len() {
                 return Err(format!("{path}: {} entries are not {}", a.len(), e.len()));
             }
-            a.iter().zip(&e).try_for_each(|((ak, av), (ek, ev))| {
+            a.zip(e).try_for_each(|((ak, av), (ek, ev))| {
                 if ak == ek {
-                    walk(&format!("{path}.{ak:?}"), av, ev)
+                    walk(&format!("{path}.{ak:?}"), &av, &ev)
                 } else {
                     Err(format!("{path}: key {ak:?} is not {ek:?}"))
                 }

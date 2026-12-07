@@ -19,13 +19,7 @@ impl Array {
             return Err(error::invalid_index());
         };
         Ok((0..len)
-            .map(|i| {
-                if i == k {
-                    value.clone()
-                } else {
-                    self[i].clone()
-                }
-            })
+            .map(|i| if i == k { value.clone() } else { self.item(i) })
             .to_array())
     }
 }

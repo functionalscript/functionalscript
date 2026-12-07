@@ -26,7 +26,7 @@ pub fn module() -> Result<Any, Any> {
                 _b0.clone()
             };
             let _b4: Any = [(String::from_static(&LITERAL_3), Function::function_with_text(|_self, _args| Any::entries(Any::argument(_args, 0)), 1, Array::default(), Some(String::from_static(&LITERAL_4))).to_any())].to_object().to_any();
-            Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self)[0].clone(), &[Function::frame(_self)[1].clone(), Any::argument(_args, 0)]) }, 1, [_b2.clone(), _b4.clone()].to_array(), Some(String::from_static(&LITERAL_5))).to_any()
+            Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self).item(0), &[Function::frame(_self).item(1), Any::argument(_args, 0)]) }, 1, [_b2.clone(), _b4.clone()].to_array(), Some(String::from_static(&LITERAL_5))).to_any()
         })].to_object().to_any())
     };
     let runtime: Any = runtime?;
@@ -39,7 +39,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_12: StaticString = ascii("length");
     Ok([(String::from_static(&LITERAL_6), Function::function_with_text(|_self, _args| {
         let _b414: Any = Any::rest(_args, 0).to_any();
-        let _b0: Any = (static_read_keys(&Function::frame(_self)[0], String::from_static(&LITERAL_0), String::from_static(&LITERAL_3)))?;
+        let _b0: Any = (static_read_keys(&Function::frame(_self).item(0), String::from_static(&LITERAL_0), String::from_static(&LITERAL_3)))?;
         let _b4: Any = [(String::from_static(&LITERAL_8), String::from_static(&LITERAL_9).to_any()), (String::from_static(&LITERAL_10), (Any::dot(_b414.clone(), f64_any(0x0)).end())?), (String::from_static(&LITERAL_11), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any())].to_object().to_any();
         (Any::dot((Any::call_slice(_b0.clone(), &[_b4.clone()]))?, String::from_static(&LITERAL_12).to_any()).end())? + (Any::dot(_b4.clone(), String::from_static(&LITERAL_10).to_any()).end())?
     }, 0, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_7))).to_any())].to_object().to_any())

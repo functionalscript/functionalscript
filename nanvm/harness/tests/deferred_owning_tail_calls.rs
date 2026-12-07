@@ -81,16 +81,16 @@ fn selected_tail_values_read_one_argument_snapshot() {
                 .unwrap(),
         )
         .unwrap();
-        assert_eq!(result[0], first);
-        assert_eq!(result[1], second);
+        assert_eq!(result.item(0), first);
+        assert_eq!(result.item(1), second);
     }
     let shared = Array::try_from(
         call.call([2.0.to_any(), left.clone(), left.clone()].to_array())
             .unwrap(),
     )
     .unwrap();
-    assert_eq!(shared[0], left);
-    assert_eq!(shared[1], left);
+    assert_eq!(shared.item(0), left);
+    assert_eq!(shared.item(1), left);
 }
 
 #[test]
@@ -109,10 +109,10 @@ fn captures_keep_their_creating_invocation() {
         .unwrap();
     for result in [&first, &second] {
         assert_eq!(result.clone().to_any().to_json(), Ok("[[0],[1]]".into()));
-        assert_ne!(result[0], result[1]);
+        assert_ne!(result.item(0), result.item(1));
     }
-    assert_ne!(first[0], second[0]);
-    assert_ne!(first[1], second[1]);
+    assert_ne!(first.item(0), second.item(0));
+    assert_ne!(first.item(1), second.item(1));
 }
 
 #[test]
@@ -124,22 +124,22 @@ fn rest_snapshots_stay_shared_within_one_invocation() {
         .unwrap()
         .try_into()
         .unwrap();
-    assert_ne!(first[0], first[1]);
-    assert_eq!(first[1], first[2]);
-    assert_eq!(first[0].clone().to_json(), Ok("[9]".into()));
-    assert_eq!(first[1].clone().to_json(), Ok("[9]".into()));
-    let held = Function::try_from(first[3].clone()).unwrap();
-    assert_eq!(held.call([].to_array()).unwrap(), first[1]);
+    assert_ne!(first.item(0), first.item(1));
+    assert_eq!(first.item(1), first.item(2));
+    assert_eq!(first.item(0).to_json(), Ok("[9]".into()));
+    assert_eq!(first.item(1).to_json(), Ok("[9]".into()));
+    let held = Function::try_from(first.item(3)).unwrap();
+    assert_eq!(held.call([].to_array()).unwrap(), first.item(1));
 
     let second: Array = call
         .call([2.0.to_any(), Nullish::Null.to_any(), 9.0.to_any()].to_array())
         .unwrap()
         .try_into()
         .unwrap();
-    assert_ne!(second[0], second[1]);
-    assert_eq!(second[1], second[2]);
-    assert_ne!(first[1], second[1]);
-    assert_eq!(held.call([].to_array()).unwrap(), first[1]);
+    assert_ne!(second.item(0), second.item(1));
+    assert_eq!(second.item(1), second.item(2));
+    assert_ne!(first.item(1), second.item(1));
+    assert_eq!(held.call([].to_array()).unwrap(), first.item(1));
 }
 
 #[test]
@@ -151,37 +151,37 @@ fn rest_snapshots_preserve_opaque_elements_and_fresh_empty_arrays() {
             .unwrap(),
     )
     .unwrap();
-    let previous = Array::try_from(populated[0].clone()).unwrap();
-    let current = Array::try_from(populated[1].clone()).unwrap();
+    let previous = Array::try_from(populated.item(0)).unwrap();
+    let current = Array::try_from(populated.item(1)).unwrap();
     assert_ne!(previous, current);
-    assert_eq!(previous[0], element);
-    assert_eq!(current[0], element);
-    assert_eq!(populated[1], populated[2]);
-    let read = Function::try_from(populated[3].clone()).unwrap();
+    assert_eq!(previous.item(0), element);
+    assert_eq!(current.item(0), element);
+    assert_eq!(populated.item(1), populated.item(2));
+    let read = Function::try_from(populated.item(3)).unwrap();
     assert_eq!(read.length(), 0);
-    assert_eq!(read.call([].to_array()).unwrap(), populated[1]);
+    assert_eq!(read.call([].to_array()).unwrap(), populated.item(1));
 
     let empty = Array::try_from(
         call.call([2.0.to_any(), Nullish::Null.to_any()].to_array())
             .unwrap(),
     )
     .unwrap();
-    let previous_empty = Array::try_from(empty[0].clone()).unwrap();
-    let current_empty = Array::try_from(empty[1].clone()).unwrap();
+    let previous_empty = Array::try_from(empty.item(0)).unwrap();
+    let current_empty = Array::try_from(empty.item(1)).unwrap();
     assert!(previous_empty.is_empty());
     assert!(current_empty.is_empty());
     assert_ne!(previous_empty, current_empty);
-    assert_eq!(empty[1], empty[2]);
-    let held = Function::try_from(empty[3].clone()).unwrap();
-    assert_eq!(held.call([].to_array()).unwrap(), empty[1]);
+    assert_eq!(empty.item(1), empty.item(2));
+    let held = Function::try_from(empty.item(3)).unwrap();
+    assert_eq!(held.call([].to_array()).unwrap(), empty.item(1));
 
     let next = Array::try_from(
         call.call([2.0.to_any(), Nullish::Null.to_any()].to_array())
             .unwrap(),
     )
     .unwrap();
-    assert_ne!(empty[1], next[1]);
-    assert_eq!(held.call([].to_array()).unwrap(), empty[1]);
+    assert_ne!(empty.item(1), next.item(1));
+    assert_eq!(held.call([].to_array()).unwrap(), empty.item(1));
 }
 
 #[test]
@@ -238,9 +238,9 @@ fn normal_payloads_keep_their_sharing_and_opaque_tags() {
                 .unwrap()
                 .try_into()
                 .unwrap();
-            assert_eq!(result[0], result[1]);
+            assert_eq!(result.item(0), result.item(1));
             assert_eq!(
-                result[0].clone().to_json(),
+                result.item(0).to_json(),
                 Ok(format!("[\"{tag}\",[{result_n}]]"))
             );
         }
@@ -254,12 +254,12 @@ fn identical_calls_create_fresh_normal_memo_payloads() {
         let args = [3.0.to_any(), tail.to_any(), string_any("tail")].to_array();
         let first = Array::try_from(call.call(args.clone()).unwrap()).unwrap();
         let second = Array::try_from(call.call(args).unwrap()).unwrap();
-        assert_eq!(first[0], first[1]);
-        assert_eq!(second[0], second[1]);
-        assert_ne!(first[0], second[0]);
-        let first_payload = Array::try_from(first[0].clone()).unwrap();
-        let second_payload = Array::try_from(second[0].clone()).unwrap();
-        assert_ne!(first_payload[1], second_payload[1]);
+        assert_eq!(first.item(0), first.item(1));
+        assert_eq!(second.item(0), second.item(1));
+        assert_ne!(first.item(0), second.item(0));
+        let first_payload = Array::try_from(first.item(0)).unwrap();
+        let second_payload = Array::try_from(second.item(0)).unwrap();
+        assert_ne!(first_payload.item(1), second_payload.item(1));
     }
 }
 

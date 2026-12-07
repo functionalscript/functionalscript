@@ -275,6 +275,31 @@ fn functions() {
     assert_eq!(text(g), UNDEFINED);
 }
 
+#[test]
+fn static_captures_load_only_the_requested_slot() {
+    use crate::vm::{StaticAny, StaticArray, descriptor_loads};
+
+    static CAPTURES: StaticArray = StaticArray(&[
+        StaticAny::Boolean(false),
+        StaticAny::Number(7.0),
+        StaticAny::Boolean(true),
+    ]);
+
+    fresh();
+    let code = add_code(|f, _| frame(f, 1));
+    let captures = put(Any::Array(Array::from_static(&CAPTURES)));
+    let before = descriptor_loads();
+    let f = make_function(code, captures, 0, UNDEFINED);
+    assert_eq!(descriptor_loads(), before);
+
+    let args = array(&[]);
+    assert_eq!(to_f64(call(f, args)), 7.0);
+    assert_eq!(descriptor_loads(), before + 1);
+    drop(args);
+    drop(f);
+    assert_eq!(live(), 0);
+}
+
 /// A host's code: `[code, frame[0], args]` for any index past the table.
 fn host_code(code: i32, self_: i64, args: i64) -> i64 {
     array(&[from_f64(f64::from(code)), frame(self_, 0), dup(args)])
@@ -517,6 +542,20 @@ fn frame_not_an_index() {
         UNDEFINED,
     );
     call(f, array(&[]));
+}
+
+#[test]
+#[should_panic(expected = "l0.frame: not an index")]
+fn a_static_function_has_no_abi_frame() {
+    use crate::vm::StaticFunction;
+
+    static FUNCTION: StaticFunction = StaticFunction {
+        code: |_, _| Ok(Any::undefined()),
+        length: 0,
+        text: None,
+    };
+    fresh();
+    frame(put(Any::Function(Function::from_static(&FUNCTION))), 0);
 }
 
 #[test]

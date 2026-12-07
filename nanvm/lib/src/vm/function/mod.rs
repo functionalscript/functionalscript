@@ -1,6 +1,9 @@
 mod debug;
 mod member_access;
 mod partial_eq;
+mod values;
+
+pub use values::Values;
 
 use std::rc::Rc;
 
@@ -13,7 +16,7 @@ enum Text {
 
 #[derive(Clone, Copy)]
 enum Code {
-    Slice(StaticCode),
+    Compiled(StaticCode),
     Host(HostCode),
 }
 
@@ -25,7 +28,7 @@ struct Entry {
 
 /// Rust code for a compiler-generated function or a runtime closure.
 /// The arguments and the function's captured frame are borrowed for the call.
-pub type StaticCode = fn(&Function, &[Any]) -> Result<Any, Any>;
+pub type StaticCode = fn(&Function, Values<'_>) -> Result<Any, Any>;
 
 /// Host code receives the caller's arguments array by value.
 pub type HostCode = fn(&Function, Array) -> Result<Any, Any>;
@@ -40,18 +43,18 @@ pub struct GroupEntry {
 /// A single closure can capture a pre-existing array. The compiler gives a
 /// group its slots directly, so both its slots and code live inside its Rc.
 trait Slots {
-    fn slots(&self) -> &[Any];
+    fn slots(&self) -> Values<'_>;
 }
 
 impl Slots for Array {
-    fn slots(&self) -> &[Any] {
-        self.as_slice()
+    fn slots(&self) -> Values<'_> {
+        Values::Array(self)
     }
 }
 
 impl<const N: usize> Slots for [Any; N] {
-    fn slots(&self) -> &[Any] {
-        self
+    fn slots(&self) -> Values<'_> {
+        Values::Slice(self)
     }
 }
 
@@ -63,12 +66,12 @@ struct Group<Frame, const N: usize> {
 /// Erase the two array lengths from a function value. The group holds code
 /// and captured values, so returning a sibling adds no back edge.
 trait Members {
-    fn frame(&self) -> &[Any];
+    fn frame(&self) -> Values<'_>;
     fn entries(&self) -> &[Entry];
 }
 
 impl<Frame: Slots, const N: usize> Members for Group<Frame, N> {
-    fn frame(&self) -> &[Any] {
+    fn frame(&self) -> Values<'_> {
         self.frame.slots()
     }
     fn entries(&self) -> &[Entry] {
@@ -104,7 +107,7 @@ impl Function {
         frame: Array,
         text: Option<&'static str>,
     ) -> Self {
-        Self::new(Code::Slice(code), length, frame, text.map(Text::Utf8))
+        Self::new(Code::Compiled(code), length, frame, text.map(Text::Utf8))
     }
 
     /// Construct a host function that receives the caller's arguments array.
@@ -124,13 +127,13 @@ impl Function {
         frame: Array,
         text: Option<String>,
     ) -> Self {
-        Self::new(Code::Slice(code), length, frame, text.map(Text::Vm))
+        Self::new(Code::Compiled(code), length, frame, text.map(Text::Vm))
     }
 
     fn code(&self) -> Code {
         match &self.0 {
             Value::Dynamic { group, index } => group.entries()[*index].code,
-            Value::Static(descriptor) => Code::Slice(descriptor.code),
+            Value::Static(descriptor) => Code::Compiled(descriptor.code),
         }
     }
 
@@ -154,7 +157,7 @@ impl Function {
         Self::dynamic(
             frame,
             entries.map(|entry| Entry {
-                code: Code::Slice(entry.code),
+                code: Code::Compiled(entry.code),
                 length: entry.length,
                 text: entry.text.map(Text::Utf8),
             }),
@@ -177,10 +180,10 @@ impl Function {
         Self(Value::Static(descriptor))
     }
 
-    pub fn frame(&self) -> &[Any] {
+    pub fn frame(&self) -> Values<'_> {
         match &self.0 {
             Value::Dynamic { group, .. } => group.frame(),
-            Value::Static(_) => &[],
+            Value::Static(_) => Values::Slice(&[]),
         }
     }
 
@@ -194,14 +197,26 @@ impl Function {
     }
 
     pub fn call_slice(&self, args: &[Any]) -> Result<Any, Any> {
+        self.call_args(Values::Slice(args))
+    }
+
+    /// Forward borrowed slots, retaining an existing arguments array for host code.
+    pub fn call_args(&self, args: Values<'_>) -> Result<Any, Any> {
         match self.code() {
-            Code::Slice(code) => code(self, args),
-            Code::Host(code) => code(self, Any::rest(args, 0)),
+            Code::Compiled(code) => code(self, args),
+            Code::Host(code) => {
+                let array = match args {
+                    Values::Slice(items) => Array::from_slice(items),
+                    Values::Array(array) => array.clone(),
+                };
+                code(self, array)
+            }
         }
     }
+
     pub fn call(&self, args: Array) -> Result<Any, Any> {
         match self.code() {
-            Code::Slice(code) => code(self, args.as_slice()),
+            Code::Compiled(code) => code(self, Values::Array(&args)),
             Code::Host(code) => code(self, args),
         }
     }
@@ -254,7 +269,7 @@ mod tests {
                         if Any::argument(args, 0) == Any::undefined() {
                             Ok(Function::group_member(self_, 0).to_any())
                         } else {
-                            Ok(Function::frame(self_)[0].clone())
+                            Ok(Function::frame(self_).item(0))
                         }
                     },
                     length: 1,

@@ -23,7 +23,7 @@ pub(crate) fn identity() -> Any {
 /// `() => v`, answering its frame's one item.
 pub(crate) fn returns(v: Any) -> Any {
     Function::static_function(
-        |self_, _| Ok(self_.frame()[0].clone()),
+        |self_, _| Ok(self_.frame().item(0)),
         0,
         [v].to_array(),
         None,
@@ -34,7 +34,7 @@ pub(crate) fn returns(v: Any) -> Any {
 /// `() => { throw v }`, throwing its frame's one item.
 pub(crate) fn throws(v: Any) -> Any {
     Function::static_function(
-        |self_, _| Err(self_.frame()[0].clone()),
+        |self_, _| Err(self_.frame().item(0)),
         0,
         [v].to_array(),
         None,

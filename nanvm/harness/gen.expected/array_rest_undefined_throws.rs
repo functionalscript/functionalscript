@@ -25,7 +25,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_3: StaticString = ascii("default");
     static LITERAL_4: StaticString = ascii("expected");
     let _b6: Any = Function::function_with_text(|_self, _args| {
-        let _b550: Any = (Any::dot(if Any::to_boolean(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?) { Any::argument(_args, 0) } else { (spread_array([spread_item(Any::argument(_args, 0))?]))? }, String::from_static(&LITERAL_1).to_any()).end_call(&Function::frame(_self)[0], || Ok([f64_any(0x0)].to_array().to_any())))?;
+        let _b550: Any = (Any::dot(if Any::to_boolean(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?) { Any::argument(_args, 0) } else { (spread_array([spread_item(Any::argument(_args, 0))?]))? }, String::from_static(&LITERAL_1).to_any()).end_call(&Function::frame(_self).item(0), || Ok([f64_any(0x0)].to_array().to_any())))?;
         Ok(f64_any(0x401c000000000000))
     }, 1, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_0))).to_any();
     Ok([(String::from_static(&LITERAL_2), [(String::from_static(&LITERAL_3), (Any::call_slice(_b6.clone(), &[Nullish::Undefined.to_any()]))?)].to_object().to_any()), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any())

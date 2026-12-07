@@ -138,9 +138,9 @@ code is an entry in a function table that program and runtime share.
   `args`. A program and a runtime call each other the same way, which
   callbacks need.
 - **Arguments:** a sealed array in the L0 call. Rust `Function::call` passes
-  its items to compiled `StaticCode` as a borrowed `&[Any]`. A host callback
-  receives the owned `Array`.
-- **Frame:** `frame(self, i)`.
+  compiled `StaticCode` a borrowed `Values<'_>` view over the array. A host
+  callback receives the original `Array`.
+- **Frame:** `frame(self, i)` reads slot `i` from the original capture array.
 - **Text:** `text(f)` answers the text `make_function` took, as a string, or
   `undefined` when it took none, so `String(f)` can refuse it as
   `Function::text` does today.

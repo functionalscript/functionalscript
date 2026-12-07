@@ -30,7 +30,7 @@ static REST: StaticFunction = StaticFunction {
     text: None,
 };
 static FORWARD: StaticFunction = StaticFunction {
-    code: |_, args| Function::from_static(&FIRST).call_slice(args),
+    code: |_, args| Function::from_static(&FIRST).call_args(args),
     length: 0,
     text: None,
 };

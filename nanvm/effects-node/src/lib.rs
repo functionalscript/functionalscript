@@ -69,7 +69,7 @@ mod test {
     use super::*;
     use crate::codec::{decode_result, encode_object, encode_tuple};
     use nanvm_lib::vm::{
-        Function, Nullish, Number, StaticCode,
+        Function, Nullish, Number, StaticCode, Values,
         unstable::{f64_any, string_any},
     };
 
@@ -80,7 +80,7 @@ mod test {
 
     /// A `Pure` answering `r`, the very value, from its frame.
     fn pure(r: Any) -> Any {
-        function(|self_, _| Ok(self_.frame()[0].clone()), [r])
+        function(|self_, _| Ok(self_.frame().item(0)), [r])
     }
 
     /// A `Do` of `command`, `payload` and `continuation`.
@@ -103,7 +103,7 @@ mod test {
 
     /// A continuation that ends the run with `['ok', the answer it was given]`.
     fn ends_with_the_answer() -> Any {
-        function(|_, args| Ok(pure(encode_tuple("ok", args[0].clone()))), [])
+        function(|_, args| Ok(pure(encode_tuple("ok", args.item(0)))), [])
     }
 
     /// A `Pure` ends the run with its complete `Result`, an `error` too, as
@@ -121,9 +121,9 @@ mod test {
     #[test]
     fn commands_run_in_order_through_their_continuations() {
         let last = node("c", empty(), ends_with_the_answer());
-        let next = function(|self_, _| Ok(self_.frame()[0].clone()), [last]);
+        let next = function(|self_, _| Ok(self_.frame().item(0)), [last]);
         let middle = node("b", empty(), next);
-        let next = function(|self_, _| Ok(self_.frame()[0].clone()), [middle]);
+        let next = function(|self_, _| Ok(self_.frame().item(0)), [middle]);
         let first = node("a", empty(), next);
         let mut seen = Vec::new();
         let done = run(first, |command, _| {
@@ -162,7 +162,7 @@ mod test {
         let callable = function(|_, _| Ok(f64_any(0)), []);
         let returned = callable.clone();
         let continuation = function(
-            |self_, _| Ok(pure(encode_tuple("ok", self_.frame()[0].clone()))),
+            |self_, _| Ok(pure(encode_tuple("ok", self_.frame().item(0)))),
             [returned],
         );
         let mut got = None;
@@ -205,8 +205,8 @@ mod test {
         const TICKS: u64 = 100_000;
         /// The continuation after a command with `n` more to go, `n` being the
         /// frame's one number: the next command, or the end.
-        fn countdown(self_: &Function, _: &[Any]) -> Result<Any, Any> {
-            let n = f64::from(Number::try_from(self_.frame()[0].clone()).unwrap());
+        fn countdown(self_: &Function, _: Values<'_>) -> Result<Any, Any> {
+            let n = f64::from(Number::try_from(self_.frame().item(0)).unwrap());
             if n == 0.0 {
                 return Ok(pure(encode_tuple("ok", Nullish::Null.to_any())));
             }

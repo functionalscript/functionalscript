@@ -28,7 +28,7 @@ pub fn module() -> Result<Any, Any> {
         };
         Function::function_with_text(|_self, _args| {
             let _b704: Any = Any::rest(_args, 0).to_any();
-            Ok([(strict_eq((Any::dot(Function::frame(_self)[0].clone(), String::from_static(&LITERAL_4).to_any()).end())?, (Any::dot(Function::frame(_self)[0].clone(), String::from_static(&LITERAL_5).to_any()).end())?))?, ((Any::dot((Any::dot(Function::frame(_self)[0].clone(), String::from_static(&LITERAL_5).to_any()).end())?, String::from_static(&LITERAL_1).to_any()).end())? + (Any::dot(_b704.clone(), f64_any(0x0)).end())?)?, (Any::dot((Any::dot(Function::frame(_self)[0].clone(), String::from_static(&LITERAL_4).to_any()).end())?, String::from_static(&LITERAL_2).to_any()).end())?].to_array().to_any())
+            Ok([(strict_eq((Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_4).to_any()).end())?, (Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_5).to_any()).end())?))?, ((Any::dot((Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_5).to_any()).end())?, String::from_static(&LITERAL_1).to_any()).end())? + (Any::dot(_b704.clone(), f64_any(0x0)).end())?)?, (Any::dot((Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_4).to_any()).end())?, String::from_static(&LITERAL_2).to_any()).end())?].to_array().to_any())
         }, 0, [_b1.clone()].to_array(), Some(String::from_static(&LITERAL_6))).to_any()
     })].to_object().to_any())
 }

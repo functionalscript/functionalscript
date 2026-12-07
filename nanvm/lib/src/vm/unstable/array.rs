@@ -19,10 +19,7 @@ pub fn array_map_body() -> Any {
 pub fn array_reduce_body() -> Any {
     body(|_, args| {
         let array = Array::try_from(Any::argument(args, 0))?;
-        array.reduce(
-            &Function::try_from(Any::argument(args, 1))?,
-            args.get(2).cloned(),
-        )
+        array.reduce(&Function::try_from(Any::argument(args, 1))?, args.get(2))
     })
 }
 
@@ -30,9 +27,6 @@ pub fn array_reduce_body() -> Any {
 pub fn array_reduce_right_body() -> Any {
     body(|_, args| {
         let array = Array::try_from(Any::argument(args, 0))?;
-        array.reduce_right(
-            &Function::try_from(Any::argument(args, 1))?,
-            args.get(2).cloned(),
-        )
+        array.reduce_right(&Function::try_from(Any::argument(args, 1))?, args.get(2))
     })
 }

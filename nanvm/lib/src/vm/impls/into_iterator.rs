@@ -21,7 +21,16 @@ pub struct ObjectIter {
 impl Iterator for ObjectIter {
     type Item = Property;
     fn next(&mut self) -> Option<Self::Item> {
-        self.indices.next().map(|i| self.object.property_at(i))
+        self.nth(0)
+    }
+    fn nth(&mut self, n: usize) -> Option<Self::Item> {
+        self.indices.nth(n).map(|i| self.object.property_at(i))
+    }
+    fn last(self) -> Option<Self::Item> {
+        self.indices.last().map(|i| self.object.property_at(i))
+    }
+    fn count(self) -> usize {
+        self.indices.len()
     }
     fn size_hint(&self) -> (usize, Option<usize>) {
         self.indices.size_hint()

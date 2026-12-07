@@ -7,8 +7,8 @@
 
 Generated Rust uses concrete descriptors for module constants. Strings read
 their static code units, bigints retain their word slices, and static objects
-load properties on demand. A nonempty static array projects its immediate
-children on first indexing. A static function stores its code, arity and
+load properties on demand. Indexing a static array loads just the selected
+element. Compiled functions can read their arguments and captures this way. A static function stores its code, arity and
 optional source text, and its generated body can refer directly to other
 static descriptors. Loading a composite descriptor preserves its identity.
 [Descriptors](../src/vm/static_value.rs) · [Storage](../src/vm/storage/README.md)
@@ -89,9 +89,9 @@ and the same data is a data segment in WebAssembly.
   abstraction, `IContainer::Items: SizedIndex<usize, Output = Item>`, and
   not a slice by contract. What it answers is a reference, `&Item`, as
   `Index<u32> for Array<A>` does, and an item wrapped on request is a new
-  value with nothing to refer to. The naive VM retains borrowed indexing by
-  caching array items on first access. Object property reads return owned pairs,
-  so static objects can retain just their descriptor and load properties individually.
+  value with nothing to refer to. The early implementation cached all the
+  immediate array elements on first access. Both arrays and objects now
+  support indexing by value.
 - **Functions.** A compiled function is generic over its VM, since its
   body calls the VM's operations, and its code is `StaticCode<A>`. A
   `static` cannot name `A`, so it cannot hold a reference to that code.
@@ -169,6 +169,7 @@ and the same data is a data segment in WebAssembly.
 - [x] Emit native module-level arrays of primitive literals, preserving a distinct
   descriptor per array literal site.
 - [x] Emit native module-level objects with literal string keys and primitive values.
+- [x] Read static arrays, object values, call arguments and captures on demand.
 - [x] Emit static native module-level functions without captures.
 - [x] Load captured static functions by descriptor in module-level functions.
 - [x] Generate the common runtime for the native application with the same static descriptors.

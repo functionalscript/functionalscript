@@ -28,7 +28,9 @@ impl Array {
         if k < 0.0 {
             return Ok(None);
         }
-        Ok((0..=k as u32).rev().find(|&i| self[i] == *x))
+        Ok((0..=k as u32)
+            .rev()
+            .find(|&i| self.with_item(i, |v| v == x)))
     }
 }
 

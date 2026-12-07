@@ -31,9 +31,9 @@
 //!   [`make_string_of`], [`read_units_into`], [`make_bigint_of`] and
 //!   [`read_words_into`], as the `.wasm` reads its linear memory.
 //! - **Code** is a [`Code`] in a table, [`add_code`], which stands in for
-//!   the shared WASM table. A function L0 makes keeps its code index as the
-//!   item `0` of its NaNVM frame, before the frame the program gave, so one
-//!   Rust [`StaticCode`](crate::vm::StaticCode) runs every code index. An
+//!   the shared WASM table. A function L0 makes captures its code index and
+//!   the program's original frame array in two slots. One Rust
+//!   [`HostCode`](crate::vm::HostCode) runs every code index. An
 //!   index past the table goes to the host's code, [`set_host_code`], as
 //!   every index does in the `.wasm`.
 //! - **A throw traps**
@@ -757,7 +757,7 @@ pub fn set_host_code(host: HostCode) {
 /// The one Rust code of every function L0 makes: it reads the code index
 /// from the frame and runs that code on two handles it frees after.
 fn run(self_: &Function, args: Array) -> Result<Any, Any> {
-    let index = super::to_f64(&self_.frame()[0]) as usize;
+    let index = super::to_f64(&self_.frame().item(0)) as usize;
     let (code, host) = with(|s| (s.table.get(index).copied(), s.host));
     let handles = Handles([put(self_.clone().to_any()), put(args.to_any())]);
     let [f, a] = handles.0;
@@ -809,10 +809,8 @@ pub fn make_function(code: i32, frame: i64, length: i32, text: i64) -> i64 {
     let Any::Array(frame) = frame else {
         trap("make_function", "not an array")
     };
-    let items: Vec<Any> = core::iter::once(super::from_f64(code as f64))
-        .chain(frame.index_iter())
-        .collect();
-    put(Function::host_function(run, length, items.to_array(), text).to_any())
+    let slots = [super::from_f64(f64::from(code)), Any::Array(frame)].to_array();
+    put(Function::host_function(run, length, slots, text).to_any())
 }
 
 /// L0 `call`. A throw, from the code or from NaNVM's own, becomes
@@ -830,9 +828,11 @@ pub fn call(f: i64, args: i64) -> i64 {
 /// `make_function`, read through the running function, `self_`.
 pub fn frame(self_: i64, i: i32) -> i64 {
     put(read("frame", self_, |f| {
-        let frame = super::as_function("frame", f).frame();
-        let n = (frame.len() as u32).saturating_sub(1);
-        frame[super::index("frame", i as u32, n) as usize + 1].clone()
+        let slots = super::as_function("frame", f).frame();
+        let Some(Any::Array(frame)) = slots.get(1) else {
+            trap("frame", "not an index")
+        };
+        frame.item(super::index("frame", i as u32, frame.length()))
     }))
 }
 

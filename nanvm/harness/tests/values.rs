@@ -6,6 +6,7 @@ mod captures {
     include!("../gen.values/captures.rs");
 }
 
+use nanvm_lib::common::sized_index::SizedIndex;
 use nanvm_lib::vm::{Array, Function, Object, ToAny, ToArray};
 
 #[test]
@@ -33,12 +34,12 @@ fn evaluated_captures_keep_their_values_and_identity() {
             .unwrap()
             .try_into()
             .unwrap();
-        assert_eq!(first[0], (argument + 2.0).to_any());
-        assert_eq!(second[0], (argument + 2.0).to_any());
+        assert_eq!(first.item(0), (argument + 2.0).to_any());
+        assert_eq!(second.item(0), (argument + 2.0).to_any());
         assert_ne!(first, second);
         for result in [first, second] {
-            assert_eq!(result[1], shared);
-            assert_eq!(result[2], shared);
+            assert_eq!(result.item(1), shared);
+            assert_eq!(result.item(2), shared);
         }
     }
 }
@@ -63,14 +64,14 @@ fn nested_closures_preserve_captures_through_lazy_results_and_throws() {
     assert_ne!(first, second);
     let first_result = read(&first);
     let second_result = read(&second);
-    assert_ne!(first_result[1], second_result[1]);
+    assert_ne!(first_result.item(1), second_result.item(1));
 
     for (function, before) in [(first, first_result), (second, second_result)] {
         assert_eq!(function.length(), 1);
-        let local = before[1].clone();
+        let local = before.item(1);
         assert_eq!(local.clone().to_json(), Ok("[7]".into()));
-        assert_eq!(before[0], shared);
-        assert_eq!(before[2], local);
+        assert_eq!(before.item(0), shared);
+        assert_eq!(before.item(2), local);
         assert_eq!(
             function.call([false.to_any()].to_array()),
             Err(local.clone())
@@ -78,9 +79,9 @@ fn nested_closures_preserve_captures_through_lazy_results_and_throws() {
 
         let after = read(&function);
         assert_ne!(before, after);
-        assert_eq!(after[0], shared);
-        assert_eq!(after[1], local);
-        assert_eq!(after[2], local);
+        assert_eq!(after.item(0), shared);
+        assert_eq!(after.item(1), local);
+        assert_eq!(after.item(2), local);
     }
 }
 

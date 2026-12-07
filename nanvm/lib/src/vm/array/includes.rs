@@ -20,7 +20,7 @@ impl Array {
             return Ok(false);
         }
         let k = clamped(relative(from, len)?, len);
-        Ok((k..len).any(|i| self[i].same_value_zero(x)))
+        Ok((k..len).any(|i| self.with_item(i, |v| v.same_value_zero(x))))
     }
 }
 

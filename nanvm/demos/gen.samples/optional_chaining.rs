@@ -33,8 +33,8 @@ pub fn module() -> Result<Any, Any> {
         let _b3: Any = Object::from_static(&OBJECT_3).to_any();
         Function::function_with_text(|_self, _args| {
             let _b704: Any = Any::rest(_args, 0).to_any();
-            let _b9: Any = (Any::dot([Function::frame(_self)[0].clone(), Nullish::Null.to_any()].to_array().to_any(), (Any::number((Any::dot(_b704.clone(), f64_any(0x0)).end())?))?).end())?;
-            Ok([(Any::option_dot(_b9.clone(), || Ok(String::from_static(&LITERAL_1).to_any())).dot(|| Ok(String::from_static(&LITERAL_2).to_any())).end())?, (Any::option_dot(_b9.clone(), || Ok(String::from_static(&LITERAL_3).to_any())).call(&Function::frame(_self)[1], || Ok([f64_any(0x4000000000000000)].to_array().to_any())).end())?, (Any::option_dot(_b9.clone(), || Ok(String::from_static(&LITERAL_3).to_any())).option_call(&Function::frame(_self)[1], || Ok([f64_any(0x4008000000000000)].to_array().to_any())).end())?].to_array().to_any())
+            let _b9: Any = (Any::dot([Function::frame(_self).item(0), Nullish::Null.to_any()].to_array().to_any(), (Any::number((Any::dot(_b704.clone(), f64_any(0x0)).end())?))?).end())?;
+            Ok([(Any::option_dot(_b9.clone(), || Ok(String::from_static(&LITERAL_1).to_any())).dot(|| Ok(String::from_static(&LITERAL_2).to_any())).end())?, (Any::option_dot(_b9.clone(), || Ok(String::from_static(&LITERAL_3).to_any())).call(&Function::frame(_self).item(1), || Ok([f64_any(0x4000000000000000)].to_array().to_any())).end())?, (Any::option_dot(_b9.clone(), || Ok(String::from_static(&LITERAL_3).to_any())).option_call(&Function::frame(_self).item(1), || Ok([f64_any(0x4008000000000000)].to_array().to_any())).end())?].to_array().to_any())
         }, 0, [_b3.clone(), runtime.clone()].to_array(), Some(String::from_static(&LITERAL_5))).to_any()
     })].to_object().to_any())
 }

@@ -239,7 +239,7 @@ pub fn module() -> Result<Any, Any> {
             let _b8439: Any = _b9813.clone();
             let _b8440: Any = _b9814.clone();
             let _b61: Any = [_b8438.clone()].to_array().to_any();
-            let _b63: Any = Function::function_with_text(|_self, _args| { Ok(Function::frame(_self)[0].clone()) }, 0, [_b61.clone()].to_array(), Some(String::from_static(&LITERAL_4))).to_any();
+            let _b63: Any = Function::function_with_text(|_self, _args| { Ok(Function::frame(_self).item(0)) }, 0, [_b61.clone()].to_array(), Some(String::from_static(&LITERAL_4))).to_any();
             if Any::to_boolean(&(Any::gt(_b8438.clone(), f64_any(0x0)))?) {
                 let mut _b9818: Any = Nullish::Undefined.to_any();
                 if Any::to_boolean(&_b8439) {

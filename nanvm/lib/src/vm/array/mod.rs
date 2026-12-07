@@ -37,8 +37,8 @@ pub mod to_array;
 ///
 /// let a: Array = [1.0.to_any(), true.to_any()].to_array();
 /// assert_eq!(a.length(), 2);
-/// assert_eq!(a[0], 1.0.to_any());
-/// assert_eq!(a[1], true.to_any());
+/// assert_eq!(a.item(0), 1.0.to_any());
+/// assert_eq!(a.item(1), true.to_any());
 /// let value: Any = a.clone().to_any();
 /// assert_eq!(Array::try_from(value).unwrap(), a);
 /// let another: Array = [1.0.to_any(), true.to_any()].to_array();
@@ -51,15 +51,16 @@ pub struct Array(crate::vm::storage::Array);
 
 impl Array {
     pub fn from_slice(items: &[crate::vm::Any]) -> Self {
-        use crate::vm::IContainer;
-        Self(crate::vm::storage::Array::from_vec((), items.to_vec()))
+        Self(crate::vm::storage::Array::Owned(items.into()))
     }
 
-    pub fn as_slice(&self) -> &[crate::vm::Any] {
-        crate::vm::IContainer::items(&self.0)
+    /// Inspect one element. An owned array lends its value, and a static array
+    /// loads only the selected descriptor. Panics if the index is out of bounds.
+    pub fn with_item<R>(&self, index: u32, f: impl FnOnce(&crate::vm::Any) -> R) -> R {
+        self.0.with_item(index, f)
     }
 
     pub fn from_static(value: &'static crate::vm::StaticArray) -> Self {
-        Self(crate::vm::storage::Array::array(value))
+        Self(crate::vm::storage::Array::Static(value))
     }
 }

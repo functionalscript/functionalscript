@@ -1,4 +1,5 @@
 use super::Array;
+use crate::common::sized_index::SizedIndex;
 use crate::vm::{Any, Function, Number, ToAny, ToArray, error};
 
 /// The callback of an iteration or a fold: the argument converted to a
@@ -17,7 +18,7 @@ impl Array {
     /// here reads `this`, so it is accepted and has no effect, as it has
     /// none on a JavaScript arrow function.
     pub(crate) fn visit(&self, f: &Function, i: u32) -> Result<Any, Any> {
-        f.call([self[i].clone(), index(i), self.clone().to_any()].to_array())
+        f.call([self.item(i), index(i), self.clone().to_any()].to_array())
     }
 
     /// The first of `indices` whose callback result is, as `ToBoolean` reads
@@ -55,12 +56,12 @@ impl Array {
         let first = match initial {
             Some(v) => v,
             None => match indices.next() {
-                Some(i) => self[i].clone(),
+                Some(i) => self.item(i),
                 None => return Err(error::reduce_of_empty_array()),
             },
         };
         indices.try_fold(first, |acc, i| {
-            f.call([acc, self[i].clone(), index(i), self.clone().to_any()].to_array())
+            f.call([acc, self.item(i), index(i), self.clone().to_any()].to_array())
         })
     }
 }
