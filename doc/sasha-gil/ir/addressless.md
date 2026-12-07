@@ -1,28 +1,24 @@
 # Address-free seal: code units that cannot reconstitute an address
 
-2026-12-06. **Proposed** (owner lock 2026-11-28: do not keep the 16-bit
-trust hole). Tracker:
-[`fjs/ir/todo/addressless-code-units.md`](../../../fjs/ir/todo/addressless-code-units.md).
-Sequence: after H3 measure (done); **before** further checker-refinement
-coding ([comparison-refinement.md](./comparison-refinement.md)); not a
-NaNVM-call removal ([no-rust.md](./no-rust.md) remaining order **1**).
+2026-12-07. **Landed** (A1–A5; owner lock 2026-11-28: do not keep the
+16-bit trust hole). Coding stack closed the hole before further
+checker-refinement coding ([comparison-refinement.md](./comparison-refinement.md));
+not a NaNVM-call removal ([no-rust.md](./no-rust.md)). Mixed short / IR /
+NaNVM string surfaces and `withHeap` stay a temporary fork until no-rust
+step 7.
 
-This note expands the hole, the spelling, the checker rules, the runtime
-migration, the coding slices, and how the follow-on refinement work must
-treat the brand. It does **not** schedule cleanup of mixed short / IR /
-NaNVM string surfaces or `withHeap` — those stay a temporary fork until
-no-rust step 7.
+This note is the design and the landed checker rules: the hole, the
+spelling, pack seals, trusted intros, runtime extractors, and how
+refinement follow-on must treat the brand.
 
 ## 1. The threat (precise)
 
-### What `addressless` trusts today
+### What range-`addressless` trusted (historical)
 
-A module that defines a counted type may seal one from "bits that hold no
-address": literals and integers of at most 16 bits, joined by `or` and
-`shl`
-([`fjs/ir/README.md`](../../../fjs/ir/README.md),
-[defined-hooks.md](./defined-hooks.md)). The checker's predicate is
-range-shaped, not provenance-shaped
+Before A2, a module that defined a counted type could seal one from "bits
+that hold no address": literals and integers of at most 16 bits, joined
+by `or` and `shl`. The checker's predicate was range-shaped, not
+provenance-shaped
 ([`fjs/ir/check/module.f.js`](../../../fjs/ir/check/module.f.js)):
 
 ```js
@@ -34,14 +30,16 @@ const addressless = ([type, t]) =>
         && t[2].every(addressless))
 ```
 
-Any term whose **type** is `int(0, hi)` with `hi ≤ 0xFFFF` counts, whatever
-produced it — including a masked slice of an `unseal`'s `u(64)`.
+Any term whose **type** was `int(0, hi)` with `hi ≤ 0xFFFF` counted,
+whatever produced it — including a masked slice of an `unseal`'s `u(64)`.
+A2 replaced that predicate with typed pack seals (below).
 
 ### Concrete reconstitution from current code
 
-String's short-box extractors already write the slice shape the hole
-trusts. In
-[`runtime/string/heap.f.js`](../../../fjs/ir/runtime/string/heap.f.js):
+Before A3/A4, String's short-box helpers wrote the slice shape the hole
+trusted. Historical shape from
+[`runtime/string/heap.f.js`](../../../fjs/ir/runtime/string/heap.f.js)
+(today those arms call marked `first_unit` / `unit_at` / `short_unit`):
 
 ```js
 const firstUnit = (b, f) => if_(eq(f, n(0n)),
@@ -390,7 +388,7 @@ Each slice is one feature, with proofs, git-based on the previous head.
 | **A2** | Replace `addressless` with **String pack** (branded leaves) + **short-BigInt pack** (tag + **normalized sign**; magnitude leaves = slices of that `mm`); flip `check/proof.f.js` | forged reconstitution refused; negative-zero pack refused; normalized `shortOf` accepts; new-owner ok. **Landed before A3** with digit helper + temporary marked `pack_s1`/`pack_s2` (not range-trusted); `shortOf` keeps the normalizing `if_` inline in the seal operand (no `short_bigint` sugar yet) |
 | **A3** | Mark **IR** extractors (`unit`, `short_unit`, `unit_*`); put `code_unit_of` only in those function bodies; exports answer `CodeUnit`; `linkString` opens with `as(u(16), …)` | extractor proofs; unmarked / JS-helper-only branding refused; linked `string.unit` is plain `u(16)`. **Landed** |
 | **A4** | `heap.f.js`: replace inlined `firstUnit` / `unitFrom` with calls of marked IR extractors; short concat/substring arms use branded results + String pack; retire `pack_s1`/`pack_s2`; **do not** mark `concat`/`substring` | H3 string host proofs still green; no `withHeap` cleanup. **Landed** |
-| **A5** | Docs pass: README / defined-hooks final prose; delete or shrink the todo when the last coding slice lands | markdown only |
+| **A5** | Docs pass: README / defined-hooks final prose; delete the coding-stack todo; park remaining Later here and on [closed-named.md](../../../fjs/ir/todo/closed-named.md) | markdown only. **Landed** |
 
 Slice A2 may land before A3/A4 only if a temporary adapter still types
 today's extractors through an introduction the checker accepts inside
@@ -428,21 +426,58 @@ stack).
 
 ## Later / open questions
 
-Implementation choices for A1–A4 (mark spelling, `shortOf` AST vs
-`short_bigint` sugar, optional Mag brands, `code_unit_of` through
-`let_`, A3 vs L0 `String.unit` `u(16)` ABI, `short_string`/`digitUnit`
-branding before A2) live under
-[addressless-code-units.md — Later](../../../fjs/ir/todo/addressless-code-units.md#later--open-questions).
-Closed-`named` timing is decided: A1 is checker-local;
-[closed-named.md](../../../fjs/ir/todo/closed-named.md) is the
-post-A1 follow-up. They do not change the seal rules above.
+Parked after A1–A5 — not further design-PR churn on the seal rules above.
+Closed-`named` generalization is tracked separately:
+[closed-named.md](../../../fjs/ir/todo/closed-named.md).
+
+**Decided in A1–A4 (kept for readers):**
+
+- Extractor mark is a boolean `extractsCodeUnits` on the IR function
+  (like `slot`), not a module name list.
+- A2 recognizes `shortOf`'s normalizing `if_` in the seal operand (no
+  `short_bigint` sugar yet). Sign's `eq(m, 0)` is tied to packed
+  magnitude chunks; `m` must fit `SHORT_MOST`.
+- A1 literal-ctor `code_unit_of` does **not** see through `let_` (argument
+  must be a `lit`); inside a marked extractor any subtype of the width
+  is accepted.
+- A3 L0 `String.unit` edge: explicit `as(u(16), …)` at `linkString` on
+  linked `string.unit`; IR export stays `CodeUnit`.
+- A2 branded `digit_unit` / `short_string` leaves; Memory `dec_put` still
+  stores plain digit ints.
+
+**Still open / parked edges:**
+
+- Optional `short_bigint(s, m)` sugar that always normalizes sign
+  (clearer than matching `if_` AST).
+- Require the normalization magnitude `m` to be a **stable local or
+  literal** (not an effectful `call` re-evaluated per chunk/`eq`): a
+  Memory-backed import could return 0 for each `chunk(m,…)` and 1 for
+  `eq(m, 0)`, sealing negative zero while the AST still matches.
+  Today's `shortOf` always `let_`-binds first; no IR pack does this
+  (Codex on #4363 — edge case, not a second-round push).
+- Pack type-scoping checks only the sole held variant name (`string` /
+  `bigint`), not that `target` is `Any.any`. A custom counted type whose
+  only variant is also named `string`/`bigint` could seal these packs
+  even though its hooks may treat the bits as an owner encoding. No such
+  type exists in the tree; require `Any.any` (+ variant) if we harden
+  (Codex on #4363 — edge case).
+- Optional Mag/Sign brands for short-BigInt magnitude chunks (not needed
+  for address-freedom once tag + normalized sign tied to `chunk(mm, …)`
+  are required).
+- `extractsCodeUnits` + `inline: 'always'`: inlining copies a dynamic
+  `code_unit_of` into an unmarked caller and drops the mark-bearing
+  callee, so owned-stage `check` refuses. Same trust boundary as slot.
+  Refuse `inline: 'always'` on marked extractors (or preserve the mark
+  through the copy). No extractor is hinted `always` today (Codex P2 on
+  #4362).
 
 ## Related
 
-- [`fjs/ir/todo/addressless-code-units.md`](../../../fjs/ir/todo/addressless-code-units.md)
 - [defined-hooks.md](./defined-hooks.md) — seals of counted defined types
-- [comparison-refinement.md](./comparison-refinement.md) — follow-on after this
-- [no-rust.md](./no-rust.md) — remaining order slot **1**
+- [`fjs/ir/README.md`](../../../fjs/ir/README.md) — address-free pack prose
+- [comparison-refinement.md](./comparison-refinement.md) — follow-on;
+  brands opaque to the interval lattice
+- [no-rust.md](./no-rust.md) — seal / addressless was remaining order **1**
 - [type-system.md](./type-system.md) — `named` brands
 - [closed-named.md](../../../fjs/ir/todo/closed-named.md) — post-A1
   closed `named` generalization
