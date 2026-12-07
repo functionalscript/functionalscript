@@ -25,15 +25,12 @@ import { checkedPaged } from '../heap/module.f.js'
 import { withHeap as strings } from '../string/heap.f.js'
 import { isIrStringBits } from '../box/module.f.js'
 import { checkedWithArrays } from '../containers/module.f.js'
-import { functions } from './module.f.js'
-
-/** Heap-free rows: rem / shr / and and their helpers; no Heap imports. */
-const aloneRows = ['numberRemainder', 'numberShiftRight', 'numberAnd']
+import { aloneRows, functions, heapNames } from './module.f.js'
 
 /** A module that holds only the heap-free number rows. */
 const alone = {
     imports: [],
-    functions: functions().filter(([k]) => !['numberToString', 'num_dec_digits', 'num_dec_put', 'num_dec_string', 'num_int_string'].includes(k)),
+    functions: functions().filter(([k]) => !heapNames.includes(k)),
     exports: aloneRows,
 }
 

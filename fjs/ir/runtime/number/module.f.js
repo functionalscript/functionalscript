@@ -25,6 +25,22 @@ import { pack } from '../string/short.f.js'
 export const rows = ['numberRemainder', 'numberShiftRight', 'numberAnd', 'numberToString']
 
 /**
+ * Rows that need no Heap / Memory / Native: typed and compiled alone.
+ * @type {readonly string[]}
+ */
+export const aloneRows = ['numberRemainder', 'numberShiftRight', 'numberAnd']
+
+/**
+ * Function names that need Heap / Memory / Native (or String), so the
+ * alone proofs filter them out. Shared by `proof.f.js` and `proof.mjs`.
+ * @type {readonly string[]}
+ */
+export const heapNames = [
+    'numberToString',
+    'num_dec_digits', 'num_dec_put', 'num_dec_string', 'num_int_string',
+]
+
+/**
  * No extra imports of its own: remainder and bit rows need none, and
  * `numberToString` uses Heap / Memory / Native that Any's module already
  * holds when these functions are composed into `holdsOf`.
