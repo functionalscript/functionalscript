@@ -166,8 +166,8 @@ mixed string / `withHeap` / `linkCrossing` surfaces before that.
 
 | Order | Work | Why this slot | Budget / NaNVM effect |
 | --- | --- | --- | --- |
-| **1** | **Seal / `addressless`** ([addressless-code-units.md](../../../fjs/ir/todo/addressless-code-units.md)) | Follow-up after H3 measure; closes the 16-bit code-unit trust hole | Checker / IR spelling; not a Rust-call removal |
-| **2** | **Checker refinement** ([comparison-refinement.md](./comparison-refinement.md)) | After seal / addressless docs land; formal H2b follow-on | Docs + checker; not NaNVM |
+| **1** | **Seal / `addressless`** ([addressless.md](./addressless.md), [addressless-code-units.md](../../../fjs/ir/todo/addressless-code-units.md)) | Follow-up after H3 measure; closes the 16-bit code-unit trust hole (`CodeUnit` brand + String short-box and short-BigInt pack seals) | Checker / IR spelling; not a Rust-call removal |
+| **2** | **Checker refinement** ([comparison-refinement.md](./comparison-refinement.md)) | After seal / addressless docs (and checker refusal) land; formal H2b follow-on; must not treat range ≤ 16 as address-free | Docs + checker; not NaNVM |
 | **3a** | **Host objects at entry** ([heap-containers.md](../../../fjs/ir/todo/heap-containers.md) follow-up) | Empties `readFields` | Drops `find` / `item` for host objects |
 | **3b** | **BigInt budget close** ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md)) | Empty `bigSum`: short-bigint host recognition **or** never cross short results; finish non-decimal / oversize fallbacks only as needed; admit host bigints so L0 `BigInt.length` goes too; IR-owned zero-divisor throw (today Native `slow` / `fallback`) | Drops `make_bigint` / `BigInt.length` / residual `Native.bigint*` |
 | **3c** | **Number rows** ([number-rows-in-ir.md](../../../fjs/ir/todo/number-rows-in-ir.md), original step 5) | Independent; Collatz / `numberToString`; absent from current budgets | Drops `fjs:l1-native` number rows |

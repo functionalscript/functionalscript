@@ -1,7 +1,7 @@
 ## Seal bits that cannot reconstitute an address
 
 **Priority:** P3
-**Status:** open — follow-up after H3 measure; does not block H3c–H3e
+**Status:** wip — design note open; coding slices after D0
 
 ### Problem
 
@@ -22,61 +22,118 @@ put back together with `or`/`shl`. A forged second owner of a counted
 value then type-checks; the debug arena traps the second `drop` or
 `free`, which is a runtime net, not a checker guarantee.
 
+Concrete case the checker accepts today
+([`check/proof.f.js`](../check/proof.f.js)):
+
+```text
+seal(cell, or(box, shl(and(shr(b, 8), 0xFFFF), 8)))   // b: u(64)
+seal(cell, and(b, 0xFFFF))
+```
+
+On `b = unseal(v)` for a live long IR string (`IR_STRING | p`), four such
+slices reassembled with `or`/`shl` yield a second owner of `p`. Full
+write-up: [addressless.md](../../../doc/sasha-gil/ir/addressless.md) §1.
+
 The owner lock (2026-11-28): **do not keep** this 16-bit code-unit trust
 hole. Plan a dedicated IR spelling so `firstUnit` (and the like) cannot
 participate in address reconstitution. Sequence **after** H3 measure
-unless a proof needs it earlier.
+(done); **before** checker-refinement coding
+([comparison-refinement.md](../../../doc/sasha-gil/ir/comparison-refinement.md));
+does not block the H3 measure path and is not a NaNVM-call removal
+([no-rust.md](../../../doc/sasha-gil/ir/no-rust.md) remaining order **1**).
 
 ### Proposal
 
 Closing the hole needs **both** provenance and a constrained final
-layout. Provenance alone is not enough: UTF-16 units (and values
-round-tripped through string memory) can equal 16-bit chunks of a live
-`0x7ff9… | p` owner, so unrestricted `or`/`shl` of approved code units
-could still reassemble a second counted owner.
+layout. Design note:
+[addressless.md](../../../doc/sasha-gil/ir/addressless.md).
 
-1. **A dedicated spelling** — for example a sealed or nominal `codeUnit`
-   / `u16` carrier that **proven short-box / code-unit extraction**
-   answers (`firstUnit`'s short-box branch, pack helpers). A raw
-   `and`/`shr` of an `unseal` that is not such a helper does **not**
-   produce the spelling.
-2. **Seal only a valid short-box constructor** — an address-free `seal`
-   of a counted type may take that spelling (and literals/tags) only
-   through the **short-box pack path**: a fixed tag/layout the String
-   module already uses (`short(…)`, pack helpers), with bounded unit
-   count and shifts. Free recursive `or`/`shl` of code units into an
-   arbitrary final word is **not** address-free, even when every leaf
-   has the spelling. Today's `joined` path stays the template for what
-   is allowed.
+1. **Closed brand `CodeUnit`** — with trusted dynamic intro
+   `code_unit_of(e)` legal only as a literal ctor or inside a
+   **marked String extractor** (not via open `as` or result-type
+   alone). Same for `Unit7` / `Id6`. See
+   [addressless.md](../../../doc/sasha-gil/ir/addressless.md#trusted-dynamic-introduction).
+2. **Seal only typed packs** — address-free pack seals are type-scoped:
+   - **String** short-box pack: branded leaves only (`CodeUnit` /
+     `Unit7` / `Id6`).
+   - **BigInt** short pack: `SHORT_BIGINT` tag + `shortOf` /
+     `short_bigint(s, m)` with **normalized sign** (`sign = 0` when
+     `m = 0`); raw magnitude chunks allowed; unrestricted sign leaf
+     refused (negative zero vs bit-equality).
+   Free recursive `or`/`shl` is **not** address-free. Any other counted
+   `T` needs a layout/disjointness proof (out of this stack).
 3. **Keep the debug trap** until the checker rule lands; then keep it as
    defense in depth, not as the only line.
 
-Design note first (stack-open is enough); then checker + String/`firstUnit`
-edits with proofs that forged address reconstitution is refused and that
-short-box construction via `firstUnit` / pack helpers still type-checks.
+Do **not** over-invest in cleaning mixed short / IR / NaNVM string
+surfaces or `withHeap` in this stack — temporary forks until no-rust
+step 7.
 
 ### Tasks
 
-- [ ] Design note: the IR spelling for code units; the allowed short-box
-      constructors (tag, unit count, shifts); what replaces today's
-      recursive `addressless` `or`/`shl` check
-- [ ] Checker: accept address-free `seal` only for those constructors
-      over the spelling / literals; refuse raw `unseal` slices and free
-      `or`/`shl` reconstitution
-- [ ] String / `firstUnit` (and any sibling helpers) answer the new
-      spelling; short-box pack path updated
-- [ ] Proofs: forged reconstitution refused (including code-unit chunks
-      that numerically match address fragments); short-box construction
-      and H3 string proofs still green
+- [x] Design note: spelling, pack constructors, what replaces recursive
+      `addressless`, threat example, migration, coding slices, refinement
+      interaction ([addressless.md](../../../doc/sasha-gil/ir/addressless.md))
+- [ ] **A1** Closed brands + `code_unit_of` / extractor mark; refuse
+      open `as(Brand, e)` and unmarked `code_unit_of`; type-system.md
+      carve-out if using `named`; proofs
+- [ ] **A2** Checker: String pack (branded leaves) + short-BigInt pack
+      (tag + normalized sign; raw magnitude chunks ok); refuse free
+      reconstitution, cross-type packs, and negative-zero packs; flip
+      `addressless` proofs; normalized `shortOf` accepts
+- [ ] **A3** Mark **IR** extractors (`unit`, `short_unit`, `unit_*`);
+      `code_unit_of` on every arm (short mask, `load16`, L0
+      `String.unit`, `fromId6`); exports answer `CodeUnit`
+- [ ] **A4** `heap.f.js`: lift inlined `firstUnit` / `unitFrom` to
+      calls of marked IR extractors; short concat–substring arms use
+      brand + String pack; do not mark `concat`/`substring`; H3 proofs
+      stay green
+- [ ] **A5** Docs pass (README / defined-hooks); delete this todo when
+      the last coding slice lands
+
+### Later / open questions
+
+Parked for coding slices (A1–A4) or a follow-on — not further design-PR
+churn. Raised across Codex rounds on the design PR; soundness items above
+are already in the note.
+
+- Exact surface of the extractor mark (`extractsCodeUnits: […]` vs
+  hard-coded String names in A1).
+- Whether A2 recognizes `shortOf`'s AST including the sign-normalization
+  `if_`, or migrates call sites to a `short_bigint(s, m)` sugar that
+  always expands with normalization.
+- Optional Mag/Sign brands for short-BigInt magnitude chunks (not needed
+  for address-freedom once the `SHORT_BIGINT` tag + normalized sign are
+  required).
+- Whether closed `named` lands in A1 or checker-local brands ship first
+  (both are allowed by the note; type-system.md carve-out only if
+  `named` is used).
+- How far `code_unit_of` may see through `let_` bindings inside a marked
+  extractor (implementation detail of A1 proofs).
+- A3 brand boundary vs L0 `String.unit` ABI (`u(16)` today;
+  `linkString` redirects without conversion): keep a public `u(16)`
+  wrapper / migrate callers, or insert an explicit `as(u(16), …)` at
+  the link edge — coding-slice choice; design forbids implicit brand
+  erasure.
+- `runtime/bigint` `short_string` / `digitUnit` String packs: brand
+  computed digit leaves (or mark a digit-unit helper) before A2 flips
+  range `addressless` refusal — else `bigintToString` short arms
+  regress. Named in the addressless.md migration table.
 
 ### Related
 
+- [addressless.md](../../../doc/sasha-gil/ir/addressless.md) — design note
 - [`fjs/ir/check/module.f.js`](../check/module.f.js) — `addressless`,
   `unitMost`
 - [`fjs/ir/check/proof.f.js`](../check/proof.f.js) — `addressless` cases,
   including `and(shr(b, …), 0xFFFF)` accepted today
 - [`runtime/string/heap.f.js`](../runtime/string/heap.f.js) — `firstUnit`
+- [`runtime/string/ir.f.js`](../runtime/string/ir.f.js) — `unitOf` /
+  `shortUnits`
 - [defined-hooks.md](../../../doc/sasha-gil/ir/defined-hooks.md) —
   documents the trust
+- [comparison-refinement.md](../../../doc/sasha-gil/ir/comparison-refinement.md)
+  — follow-on after this stack (range must not re-open the hole)
+- [no-rust.md](../../../doc/sasha-gil/ir/no-rust.md) — remaining order **1**
 - [heap.md](./heap.md) — H3 measure remains the string-path gate; this
   issue does not block H3c–H3e
