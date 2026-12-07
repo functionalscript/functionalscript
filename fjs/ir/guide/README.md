@@ -70,3 +70,5 @@ See the [slice history](../README.md) for when each capability arrived.
 
 [Inside the Code IR checker](./checker.md) follows a local binding, a
 constant read through two calls, and failure inference across a module.
+
+- [Integer ranges and flow refinement](./refinement.md)
