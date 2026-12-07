@@ -29,7 +29,7 @@ the previous branch until it lands. Check off the corresponding item there.
 3. [x] **Semantics.** Trace a branch, a loop and a call. Show which facts
    survive a join, how ownership changes at last use, and where an invalid
    program is refused. Pair each rule with a checker or lifetime proof.
-4. [ ] **Compilation.** Follow the actual driver through lowering, checking,
+4. [x] **Compilation.** Follow the actual driver through lowering, checking,
    inlining, lifetime handling and emission. Record inputs, outputs and
    optional paths. Explain how values cross the WASM boundary and where
    target restrictions enter.
