@@ -419,7 +419,9 @@ const asType = (env, target, args) => {
             : `as of ${show(target)}: a closed brand is introduced only by ${intro}, never by as`)
     }
     if (target[0] === 'int') {
-        return sub(env, a, target) ? ok(target) : error(`as of ${show(a)}: ${show(target)} does not hold it`)
+        const why = unsupported(env, target)
+        return why !== null ? error(why)
+            : sub(env, a, target) ? ok(target) : error(`as of ${show(a)}: ${show(target)} does not hold it`)
     }
     return error(`as of ${show(target)} is not in this slice`)
 }

@@ -1316,6 +1316,9 @@ export const proof = {
             'f: as needs a type')
         assertEq(assertError(check(one([['c', codeUnit]], u(8), as(u(8), c)))),
             'f: as of CodeUnit: u(8) does not hold it')
+        // as's target must be a type the module may write (same as trunc_sat), not only one that holds the operand
+        assertEq(assertError(check(plain(as(int(0n, 1n << 65n), n(0n)), u(64)))),
+            'f: int(0, 36893488147419103232) needs more than one word')
         assertEq(assertError(check(plain(/** @type {Term} */ (/** @type {unknown} */ (['op', 'as', [n(1n)], f64])), f64))),
             'f: as of f64 is not in this slice')
         // a brand intro takes one operand
