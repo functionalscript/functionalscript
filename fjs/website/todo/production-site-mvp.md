@@ -60,12 +60,9 @@ what to take, and need not take every module or demo it names.
 - [ ] [Production site specification page](production-site-specification-page.md)
 - [ ] [Production site tools page](production-site-tools-page.md)
 - [ ] [Production site demos page](production-site-demos-page.md)
-- [ ] [Link the two sites from their footers](link-sites-from-footers.md):
-      each site's footer has the shared funding links and a link to the
-      other site.
 
-The page subtasks and the link between the sites are independent of each
-other, and each starts once the foundation has landed.
+The four page subtasks are independent of each other, and each starts once
+the foundation has landed.
 
 ### Related
 
