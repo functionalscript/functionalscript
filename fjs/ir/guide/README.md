@@ -64,3 +64,4 @@ See the [slice history](../README.md) for when each capability arrived.
 1. [Reading a module](./representation.md)
 2. [Control flow and ownership](./semantics.md)
 3. [From normalized FAST to WASM](./compilation.md)
+4. [Two functions from source to result](./examples.md)
