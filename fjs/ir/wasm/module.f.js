@@ -468,8 +468,8 @@ const operator = (emitTerm, env, type, name, args) => {
         const { bits, signed: isSigned } = assertNotNullish(compareIn(ints[0], ints[1]))
         return sequence(emitTerm, env, inWord(bits), [integer(name, bits, isSigned)])
     }
-    const resultInt = asInt(type) ?? type
-    const words = [resultInt, ...ints].map(t => carrier(env.interfaces, t)[0])
+    // Integer ops answer an int (brands open for operands above); the result type is already that int.
+    const words = [/** @type {Int} */ (type), ...ints].map(t => carrier(env.interfaces, t)[0])
     // WASM reads an `i32` shift's count modulo 32, so a count that may reach 32 shifts an `i64`.
     const wideShift = (name === 'shl' || name === 'shr') && ints[1][2] >= 32n
     const bits = words.includes('i64') || wideShift ? 64 : 32

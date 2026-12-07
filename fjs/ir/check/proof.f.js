@@ -1309,6 +1309,18 @@ export const proof = {
         assertEq(assertError(check(plain(as(unit7, n(1n)), unit7))),
             'f: as of Unit7: a closed brand is introduced only by unit7_of, never by as')
         assertEq(bodyType(one([['c', codeUnit]], u(16), as(u(16), c))), 'u(16)')
+        // as needs one operand and its target type; a target that does not hold the operand, or is not an int, is refused
+        assertEq(assertError(check(plain(['op', 'as', [n(0x41n), n(0x41n)], u(16)], u(16)))),
+            'f: as takes one operand, not 2')
+        assertEq(assertError(check(plain(['op', 'as', [n(0x41n)]], u(16)))),
+            'f: as needs a type')
+        assertEq(assertError(check(one([['c', codeUnit]], u(8), as(u(8), c)))),
+            'f: as of CodeUnit: u(8) does not hold it')
+        assertEq(assertError(check(plain(/** @type {Term} */ (/** @type {unknown} */ (['op', 'as', [n(1n)], f64])), f64))),
+            'f: as of f64 is not in this slice')
+        // a brand intro takes one operand
+        assertEq(assertError(check(plain(['op', 'code_unit_of', [n(0x41n), n(0x41n)]]))),
+            'f: code_unit_of takes one operand, not 2')
         // result annotation alone does not brand a plain int
         assertEq(assertError(check(plain(n(0x41n)))), 'f: the body is int(65, 65), not CodeUnit')
         assertEq(assertError(check(plain(and(n(0xffn), n(0xffn))))), 'f: the body is u(8), not CodeUnit')
