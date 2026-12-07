@@ -19,15 +19,16 @@ not as a pointer and a length.
 
 | Concept | Rust today |
 | --- | --- |
-| Value | `Any<A>`, unpacked into `Unpacked<A>` |
-| Containers | `IContainer`: a header and items. A string is `u16` units, a bigint a `Sign` and `u64` words, an object `Property` items, an array `Any` items |
-| Function | `IFunction`: `call`, `length`, `text`. Made by `IVm::static_function` from a `StaticCode` and a frame |
-| Frame | `IVm::frame`, read as `A::frame(_self)[i]` |
-| Identity | `IComplex::ptr_eq` |
-| Errors | `Result<Any<A>, Any<A>>` |
+| Value | `Any` wraps `Unpacked` |
+| Containers | `IContainer` supplies a header and items. A string has `u16` units, a bigint a `Sign` and `u64` words, an object `Property` items, an array `Any` items |
+| Function | `Function::static_function` constructs a closure from `StaticCode`, a length, a frame and optional source text |
+| Frame | Compiled code borrows its captures through `Function::frame(&self)` |
+| Identity | Arrays and objects compare storage identity. Functions compare the address of their descriptor or group entry |
+| Errors | `Result<Any, Any>` |
 
-Sources: [`vm/internal`](../../../nanvm/lib/src/vm/internal/mod.rs),
-[`istatic_function.rs`](../../../nanvm/lib/src/vm/internal/istatic_function.rs).
+[Values](../../../nanvm/lib/src/vm/any/mod.rs) ·
+[Containers](../../../nanvm/lib/src/vm/internal/icontainer.rs) ·
+[Functions](../../../nanvm/lib/src/vm/function/mod.rs).
 
 ## Values
 
@@ -136,13 +137,13 @@ code is an entry in a function table that program and runtime share.
   the code through `call_indirect` on the shared table, passing `self` and
   `args`. A program and a runtime call each other the same way, which
   callbacks need.
-- **Arguments:** a sealed array, as `StaticCode` takes today. Simple, and
-  rest parameters come free, at the cost of one allocation per call. A
-  fixed-arity fast path can be added later without breaking this one.
+- **Arguments:** a sealed array in the L0 call. Rust `Function::call` passes
+  its items to compiled `StaticCode` as a borrowed `&[Any]`. A host callback
+  receives the owned `Array`.
 - **Frame:** `frame(self, i)`.
 - **Text:** `text(f)` answers the text `make_function` took, as a string, or
   `undefined` when it took none, so `String(f)` can refuse it as
-  `IFunction::text` does today.
+  `Function::text` does today.
 
 **Open:** a function's text, what `String(f)` answers, is the most
 JavaScript-flavoured item in L0. It could move to L1 as metadata looked up

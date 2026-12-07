@@ -1,9 +1,8 @@
 # The FunctionalScript side of NaNVM
 
 `nanvm/lib/` is the Rust crate. This directory is the FunctionalScript that
-targets it — today the shared operator test data and the printer that turns it
-into Rust tests; later the `.rs` output branch of `fjs compile` (see
-[`nanvm/lib/todo/mvp-roadmap.md`](../../nanvm/lib/todo/mvp-roadmap.md)).
+targets it, including the shared operator cases and their Rust test generator.
+The compiler also writes ordinary Rust modules against this API. [Rust output](../compiler/README.md#rust-output)
 
 Operator behaviour is described **once**, as data, and checked twice: against a
 standard JavaScript engine and against `nanvm-lib`. Adding an operator or a case

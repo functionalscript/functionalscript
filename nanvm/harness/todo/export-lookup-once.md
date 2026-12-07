@@ -11,10 +11,10 @@ Four of the FAST integration tests under [`tests/`](../tests),
 the same two helpers to the byte:
 
 ```rust
-fn exports() -> Object<Naive> {
-    nanvm_lib::vm::exports(deferred::module::<Naive>).unwrap()
+fn exports() -> Object {
+    nanvm_lib::vm::exports(deferred::module).unwrap()
 }
-fn function(exports: &Object<Naive>, name: &str) -> Function<Naive> {
+fn function(exports: &Object, name: &str) -> Function {
     Function::try_from(exports.own_property(&name.into()).unwrap()).unwrap()
 }
 ```

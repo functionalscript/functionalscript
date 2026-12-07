@@ -17,12 +17,11 @@ a helper here and print a call to it, rather than printing the same
 expression again. Each is a plain function on purpose: `Any` stays simple,
 and a generated module needs no sugar.
 
-Today's helpers are the values a literal becomes, each pinning the `A` a
-bare `into()` cannot infer at the point of use — a number everywhere, and a
+Today's helpers are the values a literal becomes, each returning a concrete `Any` — a number everywhere, and a
 string or bigint where an expression is printed alone, since a module or a
 corpus scope loads those from statics it declares — and the two equality
 operators, `===` and `!==`: their `nanvm-lib` form is `PartialEq`, which
-answers a `bool`, and generated code wants the `Result<Any<A>, Any<A>>`
+answers a `bool`, and generated code wants the `Result<Any, Any>`
 every other operator returns. An array spread has four: `spread_array` builds the
 array an item list holds, `[a, ...b]`, as `spread_array([value_item(a),
 spread_item(b)?])`, and `spread_call` calls with such a list. `spread_item`

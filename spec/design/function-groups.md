@@ -44,13 +44,13 @@ no upper bound on group size. See the [EDAG](../../fjs/edag/README.md) and
 
 ## Runtime ownership
 
-NaNVM's reference VM allocates one counted group for closures created at
+NaNVM allocates one reference-counted group for closures created at
 runtime. Its frame stores captures, and its entries store code and metadata.
 A function value carries an `Rc` to that group and its member index. Reading
 a sibling retains that same group. Returning a member keeps the frame alive
 after the enclosing call returns. Dropping the last member releases the group
 because the entries hold no owning pointer back to it.
-[Reference implementation](../../nanvm/lib/src/naive/function.rs).
+[Function storage](../../nanvm/lib/src/vm/function/mod.rs).
 
 A packed 64-bit VM could store a pointer to a member entry in the value.
 An offset in the entry would locate the group's reference count. A wider
@@ -64,10 +64,11 @@ order. Each descriptor supplies the function's identity. Static functions need
 neither a group allocation nor a capture frame.
 [Static values](../../nanvm/lib/src/vm/static_value.rs) · [Frameless static functions](https://github.com/functionalscript/functionalscript/pull/4158).
 
-Portable Rust output (`.rs`) targets `IVm`, which can construct function
-values at runtime. It initializes mutually recursive closures together so
-each member can return the same sibling value on every call. Loading static
-descriptors requires the additional `IStaticVm` capability.
+Generated Rust uses `Function::from_static` for a static descriptor.
+For a group whose closures capture invocation-local values, it calls
+`Function::function_group` with their shared captures and code entries.
+A member reads its sibling with `group_member(index)`, preserving identity
+across calls.
 [Rust serializer](../../fjs/rust/serializer/README.md).
 
 ## Grammar rule identity
