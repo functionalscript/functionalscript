@@ -1,6 +1,6 @@
 //! Inspection must not clone a VM value, clone its heap payload, or consume it
-//! merely to discover its variant. These implementations refuse each path so
-//! moving a caller's clone into unpacking or dispatch cannot pass unnoticed.
+//! merely to discover its variant. Exercise the same reads on production values
+//! and on a probe that panics on transient clones or consuming unpacking.
 
 use core::fmt::Debug;
 use std::rc::Rc;
@@ -178,12 +178,12 @@ impl IFunction<InspectVm> for InspectFunction {
     }
 }
 
-fn n(value: f64) -> Any<InspectVm> {
+fn n<A: IVm>(value: f64) -> Any<A> {
     value.to_any()
 }
 
-fn function() -> Any<InspectVm> {
-    InspectVm::static_function(
+fn function<A: IVm>() -> Any<A> {
+    A::static_function(
         |_, _| panic!("inspection called a function"),
         0,
         [].to_array(),
@@ -192,8 +192,7 @@ fn function() -> Any<InspectVm> {
     .to_any()
 }
 
-#[test]
-fn every_variant_can_be_inspected_repeatedly_without_cloning() {
+fn inspect_each_variant<A: IVm>() {
     for (value, truthy, tag, nullish, nan, array) in [
         (Any::undefined(), false, "undefined", true, false, false),
         (Nullish::Null.to_any(), false, "object", true, false, false),
@@ -223,7 +222,7 @@ fn every_variant_can_be_inspected_repeatedly_without_cloning() {
         ),
         ([].to_array().to_any(), true, "object", false, false, true),
         ([].to_object().to_any(), true, "object", false, false, false),
-        (function(), true, "function", false, false, false),
+        (function::<A>(), true, "function", false, false, false),
     ] {
         assert_eq!(value.is_nullish(), nullish);
         assert_eq!(value.is_nan(), nan);
@@ -236,11 +235,10 @@ fn every_variant_can_be_inspected_repeatedly_without_cloning() {
     }
 }
 
-#[test]
-fn equality_keeps_number_and_identity_semantics_without_cloning() {
-    let zero = n(0.0);
+fn inspect_equality<A: IVm>() {
+    let zero = n::<A>(0.0);
     let negative_zero = n(-0.0);
-    let nan = n(f64::NAN);
+    let nan = n::<A>(f64::NAN);
     let another_nan = n(f64::NAN);
     assert_eq!(zero, negative_zero);
     assert!(!zero.same_value(&negative_zero));
@@ -250,7 +248,7 @@ fn equality_keeps_number_and_identity_semantics_without_cloning() {
     assert!(nan.same_value_zero(&another_nan));
     assert!(!nan.same_value_zero(&zero));
 
-    let text: Any<InspectVm> = "hello".into();
+    let text: Any<A> = "hello".into();
     assert_eq!(text, "hello".into());
     assert_ne!(text, "other".into());
     assert!(text.is_str("hello"));
@@ -260,7 +258,7 @@ fn equality_keeps_number_and_identity_semantics_without_cloning() {
     for (value, other) in [
         ([].to_array().to_any(), [].to_array().to_any()),
         ([].to_object().to_any(), [].to_object().to_any()),
-        (function(), function()),
+        (function::<A>(), function()),
     ] {
         assert!(PartialEq::eq(&value, &value));
         assert!(value.same_value(&value));
@@ -271,28 +269,43 @@ fn equality_keeps_number_and_identity_semantics_without_cloning() {
     }
 }
 
-#[test]
-fn defined_moves_only_the_selected_value() {
-    assert!(Any::<InspectVm>::undefined().defined().is_none());
-    let null = Nullish::Null.to_any::<InspectVm>().defined().unwrap();
+fn inspect_defined<A: IVm>() {
+    assert!(Any::<A>::undefined().defined().is_none());
+    let null = Nullish::Null.to_any::<A>().defined().unwrap();
     assert!(null.is_nullish());
-    let object = [].to_object().to_any::<InspectVm>().defined().unwrap();
+    let object = [].to_object().to_any::<A>().defined().unwrap();
     assert!(object.to_boolean());
 }
 
-#[test]
-fn debug_borrows_the_vm_value() {
-    let value = n(7.0);
+fn inspect_debug<A: IVm>() {
+    let value = n::<A>(7.0);
     assert_eq!(format!("{value:?}"), "7.0");
     assert_eq!(value, n(7.0));
-    let text: Any<InspectVm> = "hello".into();
+    let text: Any<A> = "hello".into();
     assert_eq!(format!("{text:?}"), "\"hello\"");
     assert!(text.is_str("hello"));
-    let nested: Any<InspectVm> = [text].to_array().to_any();
+    let nested: Any<A> = [text].to_array().to_any();
     assert_eq!(format!("{nested:?}"), "[\"hello\"]");
     assert!(nested.to_boolean());
-    let obj = [("key".into(), n(7.0))].to_object().to_any();
+    let obj = [("key".into(), n::<A>(7.0))].to_object().to_any();
     assert_eq!(format!("{obj:?}"), "{(\"key\", 7.0)}");
+}
+
+fn inspect_values<A: IVm>() {
+    inspect_each_variant::<A>();
+    inspect_equality::<A>();
+    inspect_defined::<A>();
+    inspect_debug::<A>();
+}
+
+#[test]
+fn inspect_concrete_values() {
+    inspect_values::<crate::naive::Naive>();
+}
+
+#[test]
+fn inspection_borrows_values_and_payloads() {
+    inspect_values::<InspectVm>();
 }
 
 /// This VM names no loader of its own, so a string or bigint constant is

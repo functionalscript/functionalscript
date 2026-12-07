@@ -67,9 +67,9 @@ the language requires `;`. Do not restore them; git history has them.
 
 ## Rust output
 
-A Rust output takes no VM as a parameter: it is a file to include under the
-VM it runs on, named `A`. For example, `fjs compile program.f.js program.rs`
-produces a module that can be included like this:
+Generated Rust uses `A` as a local name for NaNVM’s value representation.
+For example, include the output of `fjs compile program.f.js program.rs`
+in the following module.
 
 ```rust
 mod program {
