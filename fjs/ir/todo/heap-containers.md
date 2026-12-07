@@ -54,11 +54,10 @@ those options.
 
 ### Follow-up
 
-- [ ] **Host objects at entry**: `readFields` gets its object from the
-  host, which makes it in NaNVM, so it still calls `find` and `item`
+- [x] **Host objects at entry**: copy at entry via Any's `ir_object`; the
+  loader admits a host plain object before the export, so `find` / `item`
+  stay on the IR path and `readFields`' budget is empty
   ([containers.md, open question 1](../../../doc/sasha-gil/ir/containers.md#open-questions)).
-  Its budget empties once a host value is copied into the IR heap where
-  it enters, or the host makes it there.
 
 #### Design (OQ1) — copy at entry
 

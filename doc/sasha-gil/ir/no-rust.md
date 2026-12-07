@@ -73,7 +73,7 @@ its class and the work that removes it.
 
 | Group | Imports / surface | Class | Why it remains | Removes it |
 | --- | --- | --- | --- | --- |
-| Host objects | `find`, `item` (and related container reads on a host value) | Hard | `readFields` still gets its object from the host as a NaNVM object | Host→IR copy at entry ([heap-containers.md](../../../fjs/ir/todo/heap-containers.md) follow-up) |
+| Host objects | `find`, `item` (and related container reads on a host value) | Hard → done for `readFields` | Host plain objects are admitted with `any.ir_object` at entry | Host→IR copy at entry ([heap-containers.md](../../../fjs/ir/todo/heap-containers.md) follow-up); host arrays still NaNVM |
 | Host call + arg array | `begin_array`, `push`, `seal`, `call`, `dup_ref`, `drop_ref` | Hard | `callMany`'s callee is the host's; IR args are copied into a NaNVM array for that call | Step 7 (host call without NaNVM objects) |
 | Host / NaNVM function reads | `frame`, `text`, `length`, `make_function` (plus the adapter's `invoke`) | Hard | A NaNVM / host function still answers `frame` / `text` / `length` through L0; an IR function that crosses becomes NaNVM's `make_function` of its wrapped entry ([functions/module.f.js](../../../fjs/ir/runtime/functions/module.f.js)) | Step 7 ([functions-in-ir.md](../../../fjs/ir/todo/functions-in-ir.md); [functions.md](./functions.md)) |
 | Throw + brackets | `throw`, host `has_thrown` / `thrown`, `enter` / `leave` / `recover` | Hard | Thrown value and recovery stay NaNVM's while any NaNVM handle lives | Step 7 ([functions.md, choice 5](./functions.md#5-the-thrown-value); [functions-in-ir.md](../../../fjs/ir/todo/functions-in-ir.md)) |
@@ -114,7 +114,7 @@ The budget on this tip:
 | --- | --- |
 | (start-up) | none |
 | `sumTo`, `sumToAny`, `fib`, `shortOps`, `repeat`, `callLocal`, `longArray` | none |
-| `readFields` | `find`, `item` |
+| `readFields` | none (host object admitted at entry) |
 | `callMany` | `begin_array`, `call`, `dup_ref`, `drop_ref`, `push`, `seal` |
 | `bigSum` | `make_bigint` |
 

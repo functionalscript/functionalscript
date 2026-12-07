@@ -34,7 +34,7 @@ import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
 import { checkedPaged, paged } from '../heap/module.f.js'
 import { withHeap as strings } from '../string/heap.f.js'
 import { pack } from '../string/short.f.js'
-import { IR_ARRAY, checkedWithArrays, withArrays } from './module.f.js'
+import { IR_ARRAY, IR_OBJECT, checkedWithArrays, withArrays } from './module.f.js'
 
 /** A module's WebAssembly module, after the lifetime pass, compiled once. @type {(m: Module) => WebAssembly.Module} */
 const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(m))))))))
@@ -117,6 +117,7 @@ const load = (heapModule, arrayModule) => {
         readonly find: (o: bigint, k: bigint) => number
         readonly key: (o: bigint, i: number) => bigint
         readonly nanvm_object: (b: bigint) => bigint
+        readonly ir_object: (b: bigint) => bigint
         readonly join: (parts: bigint, separator: bigint) => bigint
     }} */ (/** @type {unknown} */ (new WebAssembly.Instance(arrayModule, imports).exports))
     const concat = /** @type {(x: bigint, y: bigint) => bigint} */ (strings.concat)
@@ -430,6 +431,35 @@ const steps = (heapModule, arrayModule) => {
         assertEq(h.read(named), 'abcdefg')
         a.forget(named)
         a.forget(host)
+    })
+    // a host object at entry: `ir_object` copies it into the IR heap, so `find` / `item` stay there; a nested host
+    // object is copied too; the IR object crosses back to NaNVM as the copy it keeps
+    clean(() => {
+        const host = h.own({ x: 1.5, nested: { y: 2 }, abcdefg: 'z' })
+        const o = a.ir_object(host)
+        assertEq(o & ~BigInt(0xFFFF_FFFF), BigInt.asIntN(64, IR_OBJECT) & ~BigInt(0xFFFF_FFFF))
+        assertEq(a.kind(o), 7)
+        assertEq(a.length(o), 3)
+        assertEq(a.find(o, short('x')), 0)
+        assertEq(a.item(o, 0), num(1.5))
+        const inner = a.item(o, 1)
+        assertEq(inner & ~BigInt(0xFFFF_FFFF), BigInt.asIntN(64, IR_OBJECT) & ~BigInt(0xFFFF_FFFF))
+        assertEq(a.find(inner, short('y')), 0)
+        assertEq(a.item(inner, 0), num(2))
+        a.forget(inner)
+        const k = long()
+        assertEq(a.find(o, k), 2)
+        a.forget(k)
+        const copy = a.nanvm_object(o)
+        assertEq(JSON.stringify(h.read(copy)), '{"x":1.5,"nested":{"y":2},"abcdefg":"z"}')
+        assertEq(a.same(o, copy), 1)
+        a.forget(copy)
+        a.forget(o)
+        // already of the IR heap: `ir_object` answers the same owner
+        const again = objectOf(1, [['a', num(1)]])
+        const same = a.ir_object(again)
+        assertEq(same, again)
+        a.forget(same)
     })
     // `join` of an array of the IR heap: a long result is one new block of the IR heap, of the units of each part and
     // separator, short boxes, long strings of the IR heap and NaNVM's strings alike

@@ -1862,12 +1862,14 @@ export const proof = {
     // bodies of L1 that they reach, by their linked names, and no others.
     programs: () => {
         const m = fromPrograms()
-        // Program exports vs host heap brackets that linkHeap always exposes.
+        // Program exports vs host heap brackets and host-object admission that link always exposes.
         const heapExports = [...m.exports].filter(k => k.startsWith('heap.')).toSorted()
-        const programExports = [...m.exports].filter(k => !k.startsWith('heap.')).toSorted()
+        const hostAnyExports = [...m.exports].filter(k => k.startsWith('any.')).toSorted()
+        const programExports = [...m.exports].filter(k => !k.startsWith('heap.') && !k.startsWith('any.')).toSorted()
         assertEq(programExports.join(' '), Object.keys(programs).toSorted().join(' '))
         assertEq(heapExports.join(' '),
             linkedHeapHostNames.toSorted().join(' '))
+        assertEq(hostAnyExports.join(' '), 'any.forget any.ir_object')
         // linkHeap drops Heap; linkCrossing adds Memory and Units where a wrapper copies an IR string; Any adds Words,
         // which crosses a short bigint into NaNVM and reads one back.
         assertEq(m.imports.map(([k]) => k).join(' '), 'Memory Units Ref Words String BigInt Containers Functions Native')
@@ -1927,7 +1929,7 @@ export const proof = {
     // its frame through `#self`, a block of the IR heap by default.
     closures: () => {
         const m = fromClosures()
-        assertEq([...m.exports].filter(k => !k.startsWith('heap.')).toSorted().join(' '),
+        assertEq([...m.exports].filter(k => !k.startsWith('heap.') && !k.startsWith('any.')).toSorted().join(' '),
             Object.keys(closures).toSorted().join(' '))
         const text = print({ ...m, imports: [] })
         assert(text.includes('fn #f1(#self: any.only(function), #args: any.only(array)) -> any ='))
@@ -1944,7 +1946,7 @@ export const proof = {
     // Slice 11c: every export of the spreads, each against JavaScript.
     spreads: () => {
         const m = fromSpreads()
-        assertEq([...m.exports].filter(k => !k.startsWith('heap.')).toSorted().join(' '),
+        assertEq([...m.exports].filter(k => !k.startsWith('heap.') && !k.startsWith('any.')).toSorted().join(' '),
             Object.keys(spreads).toSorted().join(' '))
     },
     spreadsRun: () => runPrograms(fromSpreads(), spreads, ['around', 'spreadCall', 'spreadMixed']),

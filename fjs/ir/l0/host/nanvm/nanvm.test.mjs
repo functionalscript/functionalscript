@@ -40,6 +40,7 @@ import { proof as crossing } from '../../../from_fast/link/crossing.proof.mjs'
 import { proof as random } from '../../../from_fast/random/proof.mjs'
 import { proof as lifetime } from '../../../lifetime/proof.mjs'
 import { proof as anyOnHeap } from '../../../runtime/any/proof.mjs'
+import { proof as containersOnHeap } from '../../../runtime/containers/proof.mjs'
 import { proof as stringOnHeap } from '../../../runtime/string/heap.proof.mjs'
 import { referencing, sealing } from '../../../testlib.f.js'
 import { write } from '../../../../media/wasm/binary/write/module.f.js'
@@ -58,7 +59,7 @@ const path = new URL('../../../../../target/wasm32-unknown-unknown/release/nanvm
 const host = nanvmHost(new WebAssembly.Module(readFileSync(path)))
 
 /** @type {readonly (readonly [string, Readonly<Record<string, unknown>>])[]} */
-const suites = [['wasm', wasm], ['lifetime', lifetime], ['from_fast', fromFast], ['crossing', crossing], ['random', random], ['any', anyOnHeap], ['string', stringOnHeap]]
+const suites = [['wasm', wasm], ['lifetime', lifetime], ['from_fast', fromFast], ['crossing', crossing], ['random', random], ['any', anyOnHeap], ['containers', containersOnHeap], ['string', stringOnHeap]]
 
 let ran = 0
 for (const [name, proofs] of suites) {

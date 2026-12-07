@@ -225,12 +225,13 @@ export const linkedAnyName = name => `any.${name}`
  * heap, the same way, and merges the bodies of Any that the program reaches —
  * always including the hooks that `defines` names and whatever they call.
  * Linked names leave the program's own exports free, so a program may
- * still export `kind`. Any exports nothing into the program's export
- * list. A program that already defines a type, that imports no `Any`, that
- * imports `Arrays` where Any holds no arrays, or whose own name collides
- * with a reached linked name, is refused; so is one whose own function or
- * constant is named as Any's linked ones are, where Any holds arrays,
- * since `linkCrossing` takes each such name for Any's own.
+ * still export `kind`. Where Any holds arrays, `any.ir_object` and
+ * `any.forget` are added to the export list for host admission of a plain
+ * object at entry. A program that already defines a type, that imports no
+ * `Any`, that imports `Arrays` where Any holds no arrays, or whose own
+ * name collides with a reached linked name, is refused; so is one whose
+ * own function or constant is named as Any's linked ones are, where Any
+ * holds arrays, since `linkCrossing` takes each such name for Any's own.
  *
  * @type {(any: Module) => (program: Module) => Result<Module, string>}
  */
@@ -278,10 +279,11 @@ export const linkAny = any => program => {
      */
     const rename = (module, name) => lengths.find(([k]) => k === `${module}.${name}`)?.[1] ?? name
     // `nanvm_copy`, `nanvm_object` and `nanvm_bigint` stay where Any holds arrays: `linkCrossing`, which runs later, writes its calls.
+    // `ir_object` stays so the host can admit a host object at entry (containers.md OQ1).
     // `make_function` stays where Any holds function values, so that `linkCrossing` knows it, and `make_crossable` and
     // `nanvm_function`, which its rewrite and its wrappers call.
     /** @type {readonly string[]} */
-    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint'] : [], ...holdsFunctions ? ['make_function', 'make_crossable', 'nanvm_function'] : []]
+    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint', 'ir_object'] : [], ...holdsFunctions ? ['make_function', 'make_crossable', 'nanvm_function'] : []]
     const m = merged({ prefix: linkedAnyName, redirect, rename, roots })(any, program)
     if (m[0] === 'error') { return m }
     /** @type {NonNullable<Module['defines']>} */
@@ -294,7 +296,13 @@ export const linkAny = any => program => {
             ...(d.drop === undefined ? {} : { drop: linkedAnyName(d.drop) }),
         }])),
     }
-    return ok({ imports, defines, ...m[1], exports: program.exports })
+    // Host admission of a plain object needs WASM exports, as linkHeap exports the brackets:
+    // `ir_object` to copy at entry, and `forget` to drop a borrowed IR object the host still owns.
+    const hostObjects = holdsArrays
+        ? [linkedAnyName('ir_object'), linkedAnyName('forget')].filter(name => m[1].functions.find(([k]) => k === name) !== undefined
+            && !program.exports.includes(name))
+        : []
+    return ok({ imports, defines, ...m[1], exports: [...program.exports, ...hostObjects] })
 }
 
 /**
