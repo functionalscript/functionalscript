@@ -8,18 +8,36 @@
 [type-system.md §Names do four jobs](../../../doc/sasha-gil/ir/type-system.md#names-do-four-jobs)
 states that `named` costs nothing at run time and that `as(T, e)` converts
 between a name and its definition **in both directions**. Bidirectional
-`as` into a brand would let
-`as(CodeUnit, and(shr(unseal(v), k), 0xFFFF))` introduce a provenance
-brand from an arbitrary subtype of the underlying int — the exact carrier
-slice the addressless seal design must refuse
-([addressless-code-units.md](./addressless-code-units.md);
-[PR #4359](https://github.com/functionalscript/functionalscript/pull/4359)).
+`as` into a brand would let an arbitrary subtype of the underlying int
+become a provenance brand — for example branding a masked slice of an
+`unseal`'s bits as a code unit. The addressless seal work must refuse
+that introduction so range-trusted ≤16-bit pieces cannot reconstitute a
+counted owner
+([addressless-code-units.md](./addressless-code-units.md)).
 
-The addressless stack therefore keeps A1 on **checker-local** closed
-brands (`code_unit_of` / marked extractors, no open `as(Brand, e)`), so
-the seal refusal surface is not blocked on a language-wide `named`
-change. That leaves the IR without a general closed-`named` form, and
-leaves type-system.md's bidirectional contract unamended.
+That stack therefore plans a **first coding slice (A1)** that ships
+**checker-local** closed brands only — not a change to general `named`:
+
+- Brand types over fixed widths, e.g. `CodeUnit` over `u(16)`, and
+  narrower pack leaves such as `Unit7` over `u(7)` and `Id6` over
+  `u(6)`.
+- Trusted dynamic intro primitives (e.g. `code_unit_of(e)` /
+  `unit7_of` / `id6_of`) that emit nothing at WASM, legal only as a
+  literal ctor or inside a **marked** IR extractor function — not via
+  open `as(Brand, e)` and not by result-type annotation alone.
+- Open bidirectional `as` into those brands is **refused** in the
+  checker for this slice.
+
+Later addressless slices (pack-form seal refusal, marking String
+extractors, lifting JS helpers, docs) can use those checker-local
+brands without waiting on this issue. That leaves the IR without a
+general closed-`named` form, and leaves type-system.md's bidirectional
+contract unamended.
+
+The full A1–A5 plan and design note land with
+[PR #4359](https://github.com/functionalscript/functionalscript/pull/4359);
+this issue restates only the A1 brand surface the trigger depends on,
+so it stays checkable if that PR's prose moves.
 
 ### Proposal
 
@@ -27,9 +45,9 @@ Extend `named` with an optional closed / provenance brand: `as` from the
 definition *into* the name is refused except via dedicated constructors
 / marked intros; `as` from the name *out* to the definition stays.
 Document the carve-out on type-system.md when this lands. Generalize
-addressless's checker-local `CodeUnit` / `Unit7` / `Id6` brands to that
-form, and retire the checker-local-only machinery once the general
-former exists.
+A1's checker-local brands (`CodeUnit` / `Unit7` / `Id6` and their
+`*_of` intros) to that form, and retire the checker-local-only machinery
+once the general former exists.
 
 This is an IR eDSL / type-system change (type-system.md), not a
 FunctionalScript surface feature; the benefits and drawbacks below are
@@ -59,23 +77,26 @@ the design gate for later implementation.
   those brands onto closed `named` and delete the temporary intro
   path, or carry two mechanisms until that lands.
 
-**Trigger:** after addressless A1 lands checker-local closed brands (and
-the addressless refusal surface no longer depends on inventing
-`named`). A1–A5 need **not** wait on this file if A1 stays
-checker-local. A1 itself does not depend on this issue under that
-option.
+**Trigger (checkable on `main` once A1 merges):** the IR checker accepts
+the A1 brand surface above — branded widths with marked / literal
+`*_of` intro and refused open `as(Brand, e)` — and the addressless
+refusal work no longer needs to invent a general `named` change to stay
+sound. Later addressless coding slices need **not** wait on this file
+while they still use checker-local brands. A1 itself does not depend on
+this issue under that option.
 
 **Depends on this:** later IR work that wants true closed `named` brands
-(and retiring checker-local brand machinery). None of A2–A5, under the
-checker-local A1 default.
+(and retiring checker-local brand machinery). Later addressless slices
+that keep A1's checker-local brands do not.
 
 ### Tasks
 
 - [ ] Amend type-system.md §Names: closed / provenance `named` carve-out
       (`as` in refused except dedicated / marked intro; `as` out stays)
 - [ ] Implement closed `named` in the IR type former / checker
-- [ ] Migrate addressless brands (`CodeUnit`, `Unit7`, pack-`Id6`) from
-      checker-local to closed `named`; retire checker-local-only intro
+- [ ] Migrate A1 brands (`CodeUnit`, `Unit7`, pack-`Id6`, and their
+      `*_of` intros) from checker-local to closed `named`; retire
+      checker-local-only intro
 - [ ] Proofs: open `as(Brand, e)` refused; marked / literal intro accepted;
       `as` out to the underlying int still works
 
@@ -83,10 +104,11 @@ checker-local A1 default.
 
 - [type-system.md §Names do four jobs](../../../doc/sasha-gil/ir/type-system.md#names-do-four-jobs)
   — contract to amend
-- [addressless-code-units.md](./addressless-code-units.md) — A1 parks
-  closed `named` for later; a one-line pointer from that file to this
-  issue follows once
+- [addressless-code-units.md](./addressless-code-units.md) — seal /
+  `addressless` hole this brands for; a one-line pointer from that file
+  to this issue follows once
   [PR #4359](https://github.com/functionalscript/functionalscript/pull/4359)
-  merges (its design note expands the deferral)
+  merges (that PR's design note expands A1–A5; this file already states
+  the A1 brand surface the trigger needs)
 - [todo/134-nominal-types-proposal.md](../../../todo/134-nominal-types-proposal.md)
   — TypeScript `Nominal` narrowing; different layer, not this issue
