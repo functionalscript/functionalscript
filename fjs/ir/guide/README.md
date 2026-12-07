@@ -76,3 +76,5 @@ constant read through two calls, and failure inference across a module.
 - [How the lifetime pass inserts copies and releases](./lifetime.md)
 
 - [Inlining and safe substitution](./inlining.md)
+
+- [Runtime linking and heap roots](./linking.md)
