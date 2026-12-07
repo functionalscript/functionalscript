@@ -1,15 +1,15 @@
 ## Use one concrete NaNVM
 
 **Priority:** P3
-**Status:** open
+**Status:** wip
 
 ### Problem
 
 NaNVM has one production implementation, yet a Rust caller needs a backend
 type to name a string, an array, a thrown value, or a function. Following
 `Any<Naive>` leads through the `Any<A>` wrapper, `IVm`'s associated types
-and `Naive(Unpacked<Naive>)` to reach the value. The Rust printer's
-`includedModule` already defaults to `Naive`, but its output still uses
+and `Naive(Unpacked<Naive>)` to reach the value. The Rust printer binds
+`Naive` to `A` around each included module. Generated signatures use
 `Any<A>`, and the serializer reaches through `A` for frames and function
 groups. A change to the calling convention therefore touches the runtime,
 the printers and the code that includes their output.
@@ -37,12 +37,17 @@ L0. The concrete Rust layout can evolve behind that ABI.
 
 ### Tasks
 
-- [ ] **Pin behavior at the public entry points.** Run the existing operator
-  corpus, generated module fixtures and L0 proofs. Inventory the guarantees
-  exercised by the test-only `InspectVm`, especially borrowed inspection
-  without cloning or consuming a value. Carry those checks over to concrete
-  values with focused test instrumentation where an output assertion cannot
-  detect an extra clone. [Inspection tests](../src/vm/any/inspection_test.rs)
+- [x] **Pin behavior at the public entry points.** The operator corpus,
+  generated module fixtures and L0 proofs establish the behavioral baseline.
+  The inspection cases run against production values and a probe that rejects
+  transient clones and consuming unpacking. The concrete owned-string test
+  checks the reference count during the borrow. Keep the probe's fallback
+  literal-loader check separate because Naive borrows the static descriptor.
+  [Inspection tests](../src/vm/any/inspection_test.rs) · [Concrete string](../src/naive/string.rs)
+- [x] **Remove VM selection from the Rust module generator.** The corpus,
+  harness and demos all use the same VM. Their include helper takes just the
+  module name. The generated `A` binding is still needed by existing Rust
+  signatures.
 - [ ] **Give callers concrete values.** Specialize `Any`, `Unpacked`, strings,
   bigints, arrays, objects, functions and their conversions. Temporary aliases
   over the current storage can let consumers migrate in buildable steps.
@@ -51,18 +56,23 @@ L0. The concrete Rust layout can evolve behind that ABI.
   the baseline for the representation being migrated.
 - [ ] **Switch code generation and its consumers together.** Teach the Rust
   module printer, EDAG printer, serializer and corpus/fixture generators to
-  emit concrete types and function constructors. Preserve borrowed compiled
-  arguments, host calls, recursive function groups, captures, arity, text and
-  thrown values. Regenerate with `npm run gen` and build the workspace,
+  emit concrete types and function constructors. Remove the enclosing
+  `use ... as A` and update handwritten include sites and the compiler example
+  so generated modules need no VM configuration from callers. Preserve
+  borrowed compiled arguments, host calls, recursive function groups, captures,
+  arity, text and thrown values. Regenerate with `npm run gen` and build the workspace,
   including the harness, host effects, `fjsrs` and demos. A generated module
   and its caller should compile without a backend alias or trait import.
 - [ ] **Specialize typed L0 and retire backend selection.** Use the same
   concrete values in builders, calls and the ABI adapter. Run the IR host
   proofs against NaNVM's WASM exports, including ownership, throws and traps.
   Remove `IVm`, its blanket `IStaticFunction` marker, and representation
-  hooks whose only caller selected a backend. Keep independently useful
-  generics, such as container element types. Run Rust tests, Clippy and
-  formatting, the generator proofs and CI across the supported targets.
+  hooks whose only caller selected a backend. When removing the inspection
+  probe, retain its clone and consuming-unpack checks on the concrete path.
+  Retire its copy-by-default check with the generic loader it exercises.
+  Keep independently useful generics such as container element types.
+  Run Rust tests, Clippy, formatting and generator proofs, and exercise the
+  supported targets in CI.
   A second generation pass should yield an empty diff.
   [L0 interface](./l0-interface.md) · [Runtime in the IR](../../../doc/sasha-gil/ir/runtime-in-ir.md)
 - [ ] **Align the architecture notes as each step lands.** Update the VM

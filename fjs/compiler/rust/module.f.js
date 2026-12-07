@@ -162,14 +162,13 @@ export const itemTagged = itemWith(taggedPrinter)
 
 /**
  * The Rust module of a generated file, `<name>.rs` beside the file this
- * is written in: the file names its VM `A` and takes none as a parameter,
- * so it is included under the VM it runs on, `vm`.
+ * is written in. Generated code uses `A` as its name for NaNVM's value representation.
  *
- * @type {(name: string, vm?: string) => readonly string[]}
+ * @type {(name: string) => readonly string[]}
  */
-export const includedModule = (name, vm = 'nanvm_lib::naive::Naive') => [
+export const includedModule = name => [
     `pub mod ${name} {`,
-    `${indent}use ${vm} as A;`,
+    `${indent}use nanvm_lib::naive::Naive as A;`,
     `${indent}include!("${name}.rs");`,
     '}',
 ]

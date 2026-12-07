@@ -73,3 +73,24 @@ impl IContainer<Naive> for String {
         matches!(self, Self::Static(_))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::vm::{Any, ContainerWrapper, Unpacked};
+
+    #[test]
+    fn inspecting_an_owned_string_borrows_its_payload() {
+        let value: Any<Naive> = "hello".into();
+        value.with_unpacked(|view| {
+            let Unpacked::String(text) = view else {
+                panic!("expected a string");
+            };
+            let String::Owned(units) = text.internal() else {
+                panic!("expected owned code units");
+            };
+            // A temporary clone would drop before with_unpacked returns.
+            assert_eq!(Rc::strong_count(units), 1);
+        });
+    }
+}
