@@ -3,10 +3,9 @@
 2026-12-07. Proposed: the order below is a recommendation for the owner to
 pick from, not a decision. The inventory and the
 [import budget](../../../fjs/ir/benchmark/proof.mjs) are facts of this tip
-on #4315 (empty start-up from that PR). #4355 (bigint conversions) merged
-into `main` as `13765540c4` and shrinks the bigint residual listed under
-Hard; it does not change the budget table. Task:
-[`fjs/ir/todo/no-rust.md`](../../../fjs/ir/todo/no-rust.md).
+on `main` after #4315 (empty start-up) and #4355 (bigint conversions; the
+budget table is unchanged by #4355, which shrinks the bigint residual under
+Hard). Task: [`fjs/ir/todo/no-rust.md`](../../../fjs/ir/todo/no-rust.md).
 
 ## Summary
 
