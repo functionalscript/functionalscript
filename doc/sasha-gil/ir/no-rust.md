@@ -21,11 +21,11 @@ Hard). Task: [`fjs/ir/todo/no-rust.md`](../../../fjs/ir/todo/no-rust.md).
   function calls call nothing of NaNVM's while they run.
 - **Still Hard (product runtime):** Ref counts of every remaining NaNVM
   handle; `Units.make_string` / `Words.make_bigint` for values that still
-  cross; host `call` / function reads / `throw` / brackets; `memory` /
-  `data_base` / trap text; Native number rows; bigint fallbacks, L0
-  `BigInt.length` on NaNVM bigints, and the short-result `make_bigint`
-  that `bigSum` still pays. Host objects at entry still use NaNVM
-  containers (`readFields`).
+  cross (long IR / container / Native-fallback paths — not short export
+  results: `bigSum` is empty via never-cross); host `call` / function
+  reads / `throw` / brackets; `memory` / `data_base` / trap text; Native
+  number rows; bigint fallbacks and L0 `BigInt.length` on NaNVM bigints.
+  Host objects at entry still use NaNVM containers (`readFields`).
 - **Temporary forks (do not over-clean):** `withHeap`, the mixed short /
   IR / NaNVM string surfaces, and `linkCrossing`. They retire with step 7
   when the last NaNVM consumer goes, not as a string-path cleanup ahead of

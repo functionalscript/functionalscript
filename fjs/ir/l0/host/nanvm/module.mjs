@@ -39,9 +39,9 @@
  *   for the dyn-ref control. The counting host still defaults to A.
  *   ([short-strings.md](../../../../../doc/sasha-gil/ir/short-strings.md)).
  *   Short-bigint boxes are IR-only (Rust `unbox` has no pattern); this
- *   host's `read` / `kind` / `dup` / `drop` / `same` accept them in
- *   JavaScript so never-cross export results still round-trip on the
- *   `.wasm` host.
+ *   host's `read` / `kind` / `dup` / `drop` accept them in JavaScript so
+ *   never-cross export results still round-trip on the `.wasm` host.
+ *   `same` stays refs-only (Rust / counting host trap on scalars).
  * - **The host holds handles of its own**: one for each value that `own`
  *   made, to read it back, and one for each function that `read` made,
  *   to call it, and forgets those that NaNVM's `recover` frees. `live`
@@ -339,23 +339,16 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
     let kept = others()
     /** @type {(d: number) => readonly (readonly [bigint, number])[]} */
     const entry = d => d === 0 ? [] : [[-1n, d]]
-    /** L0 imports with short-bigint scalars answered in JS (Rust has no pattern). */
+    /** L0 imports with short-bigint scalars answered in JS (Rust has no pattern). `same` stays refs-only. */
     const kind = /** @type {(h: bigint) => number} */ (h => isShortBigintBits(h) ? 5 : n.kind(h))
     const dup = /** @type {(h: bigint) => bigint} */ (h => isShortBigintBits(h) ? h : n.dup(h))
     const drop = /** @type {(h: bigint) => void} */ (h => { if (!isShortBigintBits(h)) { n.drop(h) } })
-    const same = /** @type {(a: bigint, b: bigint) => number} */ ((a, b) => {
-        if (isShortBigintBits(a) || isShortBigintBits(b)) {
-            return isShortBigintBits(a) && isShortBigintBits(b) && shortBigintOf(a) === shortBigintOf(b) ? 1 : 0
-        }
-        return n.same(a, b)
-    })
     return {
         imports: /** @type {Counting['imports']} */ ({
             ...instance.exports,
             kind,
             dup,
             drop,
-            same,
             data_base: new WebAssembly.Global({ value: 'i32', mutable: false }, dataBase),
             table,
             table_base: new WebAssembly.Global({ value: 'i32', mutable: false }, 0),
