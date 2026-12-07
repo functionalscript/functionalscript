@@ -102,7 +102,12 @@ Closing the hole therefore needs **both**:
    **short-box pack path**, not free recursive `or`/`shl` into an
    arbitrary word.
 
-## 2. Proposed IR spelling and checker rules
+## 2. IR spelling and checker rules (landed)
+
+Design-plan voice in this section and in §§3–4 is historical: the
+**Landed** columns, A1–A5 slice table, and Later / pack-edges list are
+normative. Residual “today” / “Proposed” / “may land” wording is parked
+under Later as optional narrative polish, not open checker work.
 
 ### Spelling: brand `CodeUnit` (and narrower pack leaves)
 
@@ -339,7 +344,7 @@ behind the landed checker rule.
 | `as(CodeUnit, maskedSlice)` / `code_unit_of` outside a marked extractor | n/a | **reject** — closed / marked intro only |
 | `code_unit_of` inside a marked String extractor | n/a | **accept** |
 | `short(CodeUnit, …)` / String pack over branded leaves + String tag | accepted | **accept** (String only) |
-| `seal(bigint, n(SHORT_BIGINT))` / normalized `shortOf` / `short_bigint(s, m)` | accepted (via range `addressless`) | **accept** (bigint only; tag + normalized sign) |
+| `seal(bigint, n(SHORT_BIGINT))` / normalized `shortOf` (optional later `short_bigint` sugar) | accepted (via range `addressless`) | **accept** (bigint only; tag + normalized sign) |
 | Short-BigInt pack with unrestricted sign leaf (`m = 0`, `sign = 1`) | accepted if bits ≤ 16 | **reject** — negative zero; require normalization |
 | `seal(t, f(…))` new-owner form | accepted | **accept** (unchanged) |
 
@@ -460,6 +465,9 @@ Closed-`named` generalization is tracked separately:
 - Optional Mag/Sign brands for short-BigInt magnitude chunks (not needed
   for address-freedom once tag + normalized sign tied to `chunk(mm, …)`
   are required).
+- Optional narrative polish: rewrite remaining §§2–4 design-plan prose
+  (scattered “today” / “may land” / staged-plan voice) fully into
+  past-tense history. Not a checker defect; Codex round 3 on #4379.
 
 Actionable checker defects (effectful magnitude; `inline: 'always'` on
 marked extractors) live in
