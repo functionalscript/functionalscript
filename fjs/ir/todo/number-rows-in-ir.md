@@ -47,3 +47,12 @@ integers in the IR. Every other case still calls Rust.
 
 `bigintToNumber` and `stringToBigInt` belong to the
 [BigInt step](./bigint-in-ir.md).
+
+### Later / open questions
+
+- Expand IR `stringToNumber` past ECMA-trimmed empty / `Infinity` /
+  ≤15-digit decimal integers (hex, oct, bin, exponents, fractions,
+  longer digit runs still cross to Native as of B3e).
+- Wire number rows into `withHeap` / `checkedWithHeap` (task above);
+  B3e does not clean that up.
+- Float shortest `numberToString` (B3d design / coding) still open.
