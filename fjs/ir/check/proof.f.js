@@ -1458,6 +1458,15 @@ export const proof = {
             shl(n(0n), n(33n))),
             shl(n(0n), n(49n))),
             shl(if_(eq(n(1n), n(0n)), n(0n), n(1n)), n(63n))))))).includes('address-free pack'), true)
+        // Negative zero via a magnitude past SHORT_MOST: bit 51 is outside the chunks,
+        // so they are all zero while `eq(m, 0)` is false and the false arm can emit sign 1.
+        assertEq(assertError(checkPlain(packing([], big, () => seal(big, or(or(or(or(or(
+            shortTag,
+            shl(n(0n), n(1n))),
+            shl(n(0n), n(17n))),
+            shl(n(0n), n(33n))),
+            shl(n(0n), n(49n))),
+            shl(if_(eq(n(1n << 51n), n(0n)), n(0n), n(1n)), n(63n))))))).includes('address-free pack'), true)
         // Structural `chunk(m, …)` leaves tied to the sign's `eq(m, 0)` (shortOf shape).
         /** @type {(x: Term, from: bigint, width: bigint) => Term} */
         const chunk = (x, from, width) => and(shr(x, n(from)), n((1n << width) - 1n))

@@ -112,8 +112,9 @@ are already in the note.
   always expands with normalization. **A2 recognizes the `if_` in the
   seal operand** (`shortOf` keeps it inline, not behind a `let`); no
   `short_bigint` sugar yet. Sign's `eq(m, 0)` is tied to the packed
-  magnitude chunks (`chunk(m, …)` or literal congruence) so a forged
-  condition cannot emit negative zero (Codex on #4363).
+  magnitude chunks (`chunk(m, …)` or literal congruence) and `m` must
+  fit `SHORT_MOST`, so a forged condition or a past-51-bit magnitude
+  cannot emit negative zero (Codex on #4363).
 - Optional Mag/Sign brands for short-BigInt magnitude chunks (not needed
   for address-freedom once the `SHORT_BIGINT` tag + normalized sign tied
   to `chunk(mm, …)` leaves are required).

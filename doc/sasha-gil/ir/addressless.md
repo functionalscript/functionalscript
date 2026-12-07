@@ -306,9 +306,10 @@ for `T = bigint` (layout owned by
    A2 either recognizes `shortOf`'s exact `if_(eq(mm, 0n), n(0n), s)`
    shape or migrates call sites to `short_bigint(s, m)` whose expansion
    always normalizes. The checker ties that `mm` to the four magnitude
-   leaves (`chunk(mm, …)` structurally, or literal congruence), so a
-   pack whose chunks are zero cannot keep a forged `eq` that evaluates
-   false and emit negative zero.
+   leaves (`chunk(mm, …)` structurally, or literal congruence) and
+   requires `mm ≤ SHORT_MOST`, so a pack whose chunks are zero cannot
+   keep a forged `eq` (or a magnitude whose only set bits lie past bit
+   50) that evaluates false and emit negative zero.
 
 **Leaf rule for short-BigInt (deliberately unlike String):** magnitude
 leaves stay **unbranded** (no Mag brand in A2), but they are **not**

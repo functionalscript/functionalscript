@@ -664,6 +664,9 @@ const stringPacks = [
 /** Short-bigint tag with magnitude and sign bits clear (`box/module.f.js`). */
 const shortBigintTag = /** @type {const} */ (0x7FF0_0000_0000_0001n)
 
+/** Short-bigint magnitude width (`SHORT_MOST` is 51 bits). */
+const shortBigintMagnitudeWidth = /** @type {const} */ (51n)
+
 /**
  * Short-bigint magnitude fields: bit shift in the box, chunk start in the
  * magnitude, and width. Sign is a separate leaf at shift 63.
@@ -819,7 +822,9 @@ const shortBigintPack = x => {
     const sign = fields.find(f => f.shift === shortBigintSignShift)
     if (sign === undefined) { return false }
     const m = normalizedSignMagnitude(sign.leaf)
-    if (m === null) { return false }
+    // `m` itself must fit `SHORT_MOST`: a wider value can make every
+    // 51-bit chunk zero while `eq(m, 0)` is false, sealing negative zero.
+    if (m === null || !fitsWidth(m, shortBigintMagnitudeWidth)) { return false }
     return shortBigintMagnitude.every(([shift, from, width]) => {
         const field = fields.find(f => f.shift === shift)
         return field !== undefined
