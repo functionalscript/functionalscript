@@ -20,7 +20,11 @@ integers in the IR. Every other case still calls Rust.
 - [x] `%` of any two floats, exactly as JavaScript does. This needs a loop
   of its own; `a - trunc(a / b) * b` is not exact. Done as B3a: musl /
   fdlibm bit-at-a-time loop in [`runtime/number`](../runtime/number/module.f.js),
-  linked through Any like the bigint rows.
+  linked through Any like the bigint rows (`holdsOf` / containers on).
+- [ ] Wire number rows into `withHeap` / `checkedWithHeap` so
+  `containers: false` also redirects `Native.numberRemainder` (and later
+  siblings) instead of keeping the host. Same gap as the bigint rows;
+  B3a does not clean up the temporary `withHeap` fork.
 - [ ] `>>` and `&` of any number, through ToInt32 in the IR.
 - [ ] `numberToString` of an integer, which is all the Collatz demo needs.
 - [ ] `numberToString` of any float: the shortest digits that read back to
