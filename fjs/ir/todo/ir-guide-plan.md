@@ -23,7 +23,7 @@ the previous branch until it lands. Check off the corresponding item there.
 1. [x] **Mental model.** Map normalized FAST, Code IR and WASM. Explain
    who constructs, checks and consumes a module, distinguish L0 from L1,
    and point readers to the right entry point for each question.
-2. [ ] **Representation.** Walk a small module from declarations to a
+2. [x] **Representation.** Walk a small module from declarations to a
    function body. Index the type and term variants in [types.ts](../types.ts)
    by purpose. Show how names resolve and what checking adds to the data.
 3. [ ] **Semantics.** Trace a branch, a loop and a call. Show which facts
