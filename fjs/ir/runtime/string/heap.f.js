@@ -55,9 +55,6 @@ import { allTags, pack } from './short.f.js'
 /** L0's index of a string's unit, and its length. */
 const index = u(31)
 
-/** Plain UTF-16 width: A2 pack helpers still take unbranded leaves until A4 lifts `firstUnit`. */
-const plainUnit = u(16)
-
 /** An address in the memory. */
 const address = u(32)
 
@@ -97,13 +94,15 @@ const unitsOf = p => or(p, n(4n))
 const boxed = b => seal(string, b)
 
 /**
- * The short box of the units `c0`, and of `c0` and `c1`, as NaNVM's emit
- * policy B makes them: branded through marked pack helpers so A2's String
- * pack rule accepts the seal before A3 marks real extractors.
+ * The short box of branded `CodeUnit` leaves `c0`, and of `c0` and `c1`, as
+ * NaNVM's emit policy B makes them. Leaves come from marked extractors
+ * (`unit` / `short_unit`); the seal is the String pack rule's shape.
  *
  * @type {(c0: Term, c1?: Term) => Term}
  */
-const short = (c0, c1) => c1 === undefined ? call('self', 'pack_s1', [c0]) : call('self', 'pack_s2', [c0, c1])
+const short = (c0, c1) => c1 === undefined
+    ? seal(string, or(n(one), shl(c0, n(8n))))
+    : seal(string, or(or(n(two), shl(c0, n(8n))), shl(c1, n(24n))))
 
 /** The form of a string's bits: a short box is tested first, since an `s7x7` box may hold any nibble. @type {(b: Term) => Term} */
 const formOf = b => if_(isShortBits(b), n(0n), if_(isIrStringTerm(b), n(1n), n(2n)))
@@ -121,16 +120,16 @@ const checked = b => if_(isStaticStringTerm(b), blockTerm(b), call('Heap', 'chec
 const lengthOf = (b, f) => if_(eq(f, n(0n)), call('self', 'short_length', [b]), call('self', 'block_length', [checked(b)]))
 
 /**
- * The first unit of a string of one unit, of form 0 or 1, by its bits: a
- * short box of one unit is an `s1x16`, the one tag that holds one.
+ * Marked extractors used by concat/substring short arms. Not the exported
+ * `unit` (that opens to `u(16)` at `linkString`); these stay `CodeUnit` so
+ * String-pack seals keep branded leaves.
  *
  * @type {(b: Term, f: Term) => Term}
  */
-const firstUnit = (b, f) => if_(eq(f, n(0n)), and(shr(b, n(8n)), n(0xFFFFn)), memoryOf('load16', [unitsOf(checked(b))]))
+const firstUnit = (b, f) => call('self', 'first_unit', [b, f])
 
-/** The unit `i` of a string of form `f`, 0 or 1, by its bits, where `i` is below its length. @type {(b: Term, f: 0n | 1n, i: Term) => Term} */
-const unitFrom = (b, f, i) => f === 0n ? call('self', 'short_unit', [b, i])
-    : memoryOf('load16', [past(unitsOf(checked(b)), shl(i, n(1n)))])
+/** @type {(b: Term, f: 0n | 1n, i: Term) => Term} */
+const unitFrom = (b, f, i) => call('self', 'unit_at', [b, n(f), i])
 
 /** The NaNVM string of the units of a long string in the IR heap, by its bits, which the caller owns. @type {(b: Term) => Term} */
 const copied = b => let_('p', checked(b), p =>
@@ -174,6 +173,7 @@ const joined = (a, b, x, y, fa, fb) => let_('la', lengthOf(x, fa), la => let_('l
     if_(eq(la, n(0n)), b,
         if_(eq(lb, n(0n)), a,
             let_('total', add(la, lb), total =>
+                // Two length-1 operands: brand via marked `first_unit`, then String-pack seal.
                 if_(eq(total, n(2n)), short(firstUnit(x, fa), firstUnit(y, fb)),
                     if_(le(total, n(most)),
                         block(total, to => let_('first', call('self', 'put', [to, x, fa, la]), () =>
@@ -206,6 +206,7 @@ const sliced = (s, x, f, len, start, end) =>
                 let_('k', sub(end, start), k =>
                     if_(le(k, n(2n)),
                         if_(eq(k, n(0n)), boxed(n(EMPTY)),
+                            // Short results: brand via marked `unit_at`, then String-pack seal.
                             if_(eq(k, n(1n)), short(unitFrom(x, f, start)),
                                 short(unitFrom(x, f, start), unitFrom(x, f, add(start, n(1n)))))),
                         block(k, to => f === 1n
@@ -245,11 +246,15 @@ export const withHeap = {
         // Marked short-box extractor: brands through `unitOfTag` / `unit_*`.
         ['short_unit', extractsCodeUnits(fn([['b', u(64)], ['i', index]], codeUnit, (b, i) =>
             byTag(b, tag => unitOfTag(tag, b, i), misuse('not a value'))))],
-        // A2 temporary pack helpers: brand plain u(16) leaves into a String short-box seal (until A4 lifts firstUnit).
-        ['pack_s1', extractsCodeUnits(fn([['c', plainUnit]], string, c =>
-            seal(string, or(n(one), shl(code_unit_of(c), n(8n))))))],
-        ['pack_s2', extractsCodeUnits(fn([['c0', plainUnit], ['c1', plainUnit]], string, (c0, c1) =>
-            seal(string, or(or(n(two), shl(code_unit_of(c0), n(8n))), shl(code_unit_of(c1), n(24n))))))],
+        // Concat's length-1 arm: brand the sole unit of a short box or IR block (no OOB).
+        ['first_unit', extractsCodeUnits(fn([['b', u(64)], ['f', form]], codeUnit, (b, f) =>
+            if_(eq(f, n(0n)),
+                code_unit_of(and(shr(b, n(8n)), n(0xFFFFn))),
+                code_unit_of(memoryOf('load16', [unitsOf(checked(b))])))))],
+        // Substring short arms: brand unit `i` of form 0 or 1 (short_unit may fail past end).
+        ['unit_at', extractsCodeUnits(fn([['b', u(64)], ['f', form], ['i', index]], codeUnit, (b, f, i) =>
+            if_(eq(f, n(0n)), call('self', 'short_unit', [b, i]),
+                code_unit_of(memoryOf('load16', [past(unitsOf(checked(b)), shl(i, n(1n)))])))))],
         // The stores of a short box's units at `to`, each tag's own.
         ['short_store', fn([['to', address], ['b', u(64)]], unit, (to, b) =>
             byTag(b, tag => stores(to, b, tag), misuse('not a value')))],
