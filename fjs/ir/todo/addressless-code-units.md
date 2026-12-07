@@ -116,6 +116,13 @@ are already in the note.
   fit `SHORT_MOST`, so a forged condition or a past-51-bit magnitude
   cannot emit negative zero (Codex on #4363). `shortOf` masks with
   `SHORT_MOST` so the bound local types within that width.
+- Require the normalization magnitude `m` to be a **stable local or
+  literal** (not an effectful `call` re-evaluated per chunk/`eq`): a
+  Memory-backed import could return 0 for each `chunk(m,…)` and 1 for
+  `eq(m, 0)`, sealing negative zero while the AST still matches.
+  Today's `shortOf` always `let_`-binds first; no IR pack does this.
+  Parked from Codex on #4363 after the SHORT_MOST bound — edge case,
+  not a second-round push.
 - Optional Mag/Sign brands for short-BigInt magnitude chunks (not needed
   for address-freedom once the `SHORT_BIGINT` tag + normalized sign tied
   to `chunk(mm, …)` leaves are required).
