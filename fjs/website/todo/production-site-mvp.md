@@ -59,9 +59,9 @@ what to take, and need not take every module or demo it names.
 - [ ] [Production site documentation page](production-site-documentation-page.md)
 - [ ] [Production site tools and libraries page](production-site-tools-and-libraries-page.md)
 - [ ] [Production site demos page](production-site-demos-page.md)
-- [ ] [Link the production site to the dev site](production-site-dev-site-link.md):
-      the dev site's footer with a link to the development site added, and a
-      link back.
+- [ ] [Link the two sites from their footers](link-sites-from-footers.md):
+      each site's footer has the shared funding links and a link to the
+      other site.
 
 The page subtasks and the link between the sites are independent of each
 other, and each starts once the foundation has landed.

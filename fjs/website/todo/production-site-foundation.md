@@ -18,8 +18,8 @@ Build the site's skeleton from the dev site's parts, with no content yet:
   logo, favicon and typography (`shell`, `header` and `footer` in
   [`../page/`](../page/module.f.js), [`../style/`](../style/module.f.js)), so
   both sites look like one project. The footer is the dev site's as it is;
-  the link to the development site is added after the foundation lands
-  ([Link the production site to the dev site](production-site-dev-site-link.md)).
+  the link to the other site is added to both after the foundation lands
+  ([Link the two sites from their footers](link-sites-from-footers.md)).
 - **Navigation.** Home, Documentation, Tools & Libraries, Demos, and GitHub
   as an external link, marked as leaving the site the way the dev site's
   GitHub link is. The header takes its links as a parameter, so each site
