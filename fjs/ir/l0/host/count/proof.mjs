@@ -235,6 +235,9 @@ export const proof = {
         assertEq(`${view.getBigUint64(out, true)} ${view.getBigUint64(out + 8, true)}`, '5 1')
         h.imports.read_words(five, 0, 1, out)
         assertEq(view.getBigUint64(out, true), 5n)
+        // Empty range at the end of the magnitude's word count is fine.
+        h.imports.read_words(five, 1, 0, out)
+        h.imports.read_words(zero, 0, 0, out)
     },
     // make_string copies units in chunks of 0x1000, so a length past V8's spread into fromCharCode still answers.
     makeStringChunked: () => {
@@ -439,6 +442,19 @@ export const proof = {
         signWithoutWord: () => { counting([]).imports.make_bigint(1, 0, 0) },
         topZero: () => { counting([]).imports.make_bigint(1, 0, 1) },
         signPast: () => { counting([]).imports.make_bigint(2, 0, 0) },
+        // `read_words` past the magnitude's word count: NaNVM traps `not a range`.
+        readWordsPast: () => {
+            const h = counting([5n])
+            h.imports.read_words(h.first[0], 1, 1, h.imports.data_base.value)
+        },
+        readWordsPastZero: () => {
+            const h = counting([0n])
+            h.imports.read_words(h.first[0], 0, 1, h.imports.data_base.value)
+        },
+        readWordsPastWide: () => {
+            const h = counting([(1n << 64n) + 5n])
+            h.imports.read_words(h.first[0], 0, 3, h.imports.data_base.value)
+        },
         sealed: () => {
             const h = counting([])
             const b = h.imports.begin_array(0)

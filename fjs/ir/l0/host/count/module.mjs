@@ -357,6 +357,12 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA) => {
                 if (start < 0 || len < 0 || ptr < 0 || ptr + 8 * len > bytes.byteLength) {
                     throw 'fjs:l0 host: read_words past the memory'
                 }
+                // Word count of the magnitude, as NaNVM's `range` on `b.length()`.
+                let words = 0
+                for (let t = m; t > 0n; t >>= 64n) { words += 1 }
+                if (start > words || len > words - start) {
+                    throw 'fjs:l0 host: read_words: not a range'
+                }
                 let rest = m >> (64n * BigInt(start))
                 for (let k = 0; k < len; k += 1) {
                     bytes.setBigUint64(ptr + 8 * k, BigInt.asUintN(64, rest), true)
