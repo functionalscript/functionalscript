@@ -60,6 +60,27 @@ those options.
   Its budget empties once a host value is copied into the IR heap where
   it enters, or the host makes it there.
 
+#### Design (OQ1) — copy at entry
+
+Decided (2026-12-07): **copy at entry** into an IR object, matching the
+no-rust plan default (decision 2). Not "host constructs IR on the host"
+as a separate ABI: the host still boxes a JS object as NaNVM, then the
+loader admits it with Any's `ir_object`, which builds one IR object from
+that NaNVM object (nested objects recursively; other values, including
+host arrays, stay as they are). `find` / `item` / `key` / `length` then
+stay on the IR path. Linked programs export `any.ir_object` for that
+admission (host coordination, same idea as `heap.enter`). The import
+budget of `readFields` is empty once admission runs before the export.
+Dual-host: the same admit on the counting host and on NaNVM's.
+
+##### Later
+
+- Host arrays at entry (leave NaNVM until a budget needs them).
+- Identity of two admissions of one JS object (each copy is a new IR
+  object).
+- Deep graphs larger than the host stack (worklist, as release already
+  does for drop).
+
 ### What the first draft found
 
 A prototype on the arena showed that the checker refuses the plain
