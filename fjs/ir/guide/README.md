@@ -65,3 +65,8 @@ See the [slice history](../README.md) for when each capability arrived.
 2. [Control flow and ownership](./semantics.md)
 3. [From normalized FAST to WASM](./compilation.md)
 4. [Two functions from source to result](./examples.md)
+
+## Internals
+
+[Inside the Code IR checker](./checker.md) follows a local binding, a
+constant read through two calls, and failure inference across a module.
