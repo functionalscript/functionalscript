@@ -74,9 +74,10 @@ step 7.
 - [x] Design note: spelling, pack constructors, what replaces recursive
       `addressless`, threat example, migration, coding slices, refinement
       interaction ([addressless.md](../../../doc/sasha-gil/ir/addressless.md))
-- [ ] **A1** Closed brands + `code_unit_of` / extractor mark; refuse
-      open `as(Brand, e)` and unmarked `code_unit_of`; type-system.md
-      carve-out if using `named`; proofs
+- [ ] **A1** Checker-local closed brands + `code_unit_of` / extractor
+      mark; refuse open `as(Brand, e)` and unmarked `code_unit_of`; no
+      type-system.md / general-`named` change in A1 (that is
+      [closed-named.md](./closed-named.md)); proofs
 - [ ] **A2** Checker: String pack (branded leaves) + short-BigInt pack
       (tag + normalized sign; raw magnitude chunks ok); refuse free
       reconstitution, cross-type packs, and negative-zero packs; flip
@@ -105,9 +106,6 @@ are already in the note.
 - Optional Mag/Sign brands for short-BigInt magnitude chunks (not needed
   for address-freedom once the `SHORT_BIGINT` tag + normalized sign are
   required).
-- Whether closed `named` lands in A1 or checker-local brands ship first
-  (both are allowed by the note; type-system.md carve-out only if
-  `named` is used) — follow-up: [closed-named.md](./closed-named.md).
 - How far `code_unit_of` may see through `let_` bindings inside a marked
   extractor (implementation detail of A1 proofs).
 - A3 brand boundary vs L0 `String.unit` ABI (`u(16)` today;
