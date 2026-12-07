@@ -134,11 +134,15 @@ are **not** interval lattice elements. They sit beside the lattice:
    [addressless.md](./addressless.md) §2. A narrowed `int(0, ≤0xFFFF)` is
    still a plain int.
 3. **Range ≤ 16 never implies address-free `seal`.** Address-free seals
-   are typed **packs** (String short-box of branded leaves, or short-BigInt
-   with normalized sign), checked structurally in the seal rule. Interval
-   facts do not participate. Pack validation stays in that rule — not in
-   `compared` / `learned` — so refinement proofs need not re-derive pack
-   shapes ([addressless.md](./addressless.md) §5).
+   are typed **packs**, checked in the seal rule — not synthesised by
+   `compared` / `learned`. **String** packs require branded leaves; a
+   narrowed plain int is still refused (interval facts do not mint a
+   brand). **Short-BigInt** packs keep a structural form *and* require
+   the magnitude's typed range to fit `SHORT_MOST` (`asInt` in
+   `shortBigintPack`), so a comparison that narrows a wider magnitude
+   into that bound can be what makes the pack valid. That range check
+   lives in the seal rule, not a second transfer table
+   ([addressless.md](./addressless.md) §5).
 
 These clauses are the R1 addendum after A2's refusal. They do not change
 the H2b transfer table; they bound what refinement is allowed to mean for
@@ -158,8 +162,9 @@ shipped H2b API.
 - **Joins and loop parameters stay conservative**: no local keeps a
   path-only bound across a merge or across iterations.
 - **Brands stay opaque**: `compared`/`learned` answer only ints; a
-  narrowed `u(16)` is not a `CodeUnit` and is not an address-free seal
-  leaf; pack checks remain in the seal rule.
+  narrowed `u(16)` is not a `CodeUnit` and is not a String-pack leaf;
+  short-BigInt packs may still need a `SHORT_MOST` interval on the
+  magnitude inside the seal rule.
 - **Proofs pin the surface** the arena relies on: a 33-bit sum fitted
   back into `u(32)` by a bound check; a non-zero count; a signed window
   around zero — as `refinement` and the `narrowing` module of
