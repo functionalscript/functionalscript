@@ -39,8 +39,8 @@ try {
         ])
         const websitePreviewUrl = process.env.WEBSITE_PREVIEW_URL
         process.exitCode = preview && process.env.GITHUB_ACTIONS === 'true'
-            ? await uploadPreview(args, fjsPreviewUrl => commentPreview(websitePreviewUrl ?? '', {
-                fjsPreviewUrl,
+            ? await uploadPreview(args, secondPreviewUrl => commentPreview(websitePreviewUrl ?? '', {
+                secondPreviewUrl,
                 token: process.env.GITHUB_TOKEN ?? '',
                 eventPath: process.env.GITHUB_EVENT_PATH ?? '',
             }))

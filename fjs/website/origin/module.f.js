@@ -32,7 +32,7 @@ const trimHyphens = (/** @type {string} */ s) => s.split('-').filter(part => par
  *
  * @type {string}
  */
-export const productionOrigin = 'https://functionalscript.com'
+export const productionOrigin = 'https://fjs.dev'
 
 /**
  * A branch's preview alias, as the upload names it: lowercased, every run of

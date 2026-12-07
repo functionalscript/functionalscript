@@ -17,7 +17,10 @@ export const proof = {
         empty: () => assertEq(previewAlias('---'), null),
     },
     origin: {
-        production: () => assertEq(origin('main'), productionOrigin),
+        production: () => {
+            assertEq(productionOrigin, 'https://fjs.dev')
+            assertEq(origin('main'), productionOrigin)
+        },
         // The URL the preview comment links, for the same branch.
         preview: () => assertEq(origin('claude/link-previews-meta'),
             'https://claude-link-previews-meta-functionalscript.functionalscript.workers.dev'),
