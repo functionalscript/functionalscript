@@ -21,8 +21,7 @@ impl Any {
     /// either being anything else throws — the `TypeError` JavaScript throws
     /// for calling what is not a function, or for spreading what is not
     /// iterable — through the conversions `TryFrom<Any>` already makes.
-    /// The result, answered or thrown, is the function's own
-    /// ([`IFunction::call`](crate::vm::IFunction::call)).
+    /// Returns the value that [`Function::call`] produces or throws.
     pub fn call(self, args: Any) -> Result<Any, Any> {
         Function::try_from(self)?.call(Array::try_from(args)?)
     }
