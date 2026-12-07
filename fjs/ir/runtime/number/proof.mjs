@@ -5,8 +5,9 @@
  * `%`, `>>`, and `&` on the same inputs). Integer `numberToString` needs
  * Heap / Memory / Native meeting on the host: run it on Any's module that
  * holds arrays, read the result's units, and check written `String(n)`
- * expectations. Compiling IR to WebAssembly and running it on the host's
- * engine is the effect for now
+ * expectations. `stringToNumber` uses the same host and checks written
+ * `Number(s)` expectations. Compiling IR to WebAssembly and running it on
+ * the host's engine is the effect for now
  * ([host proofs for effects only](../../../../todo/host-proofs-for-effects-only.md#engine-runs)).
  *
  * Prefer `node --test` for this file
@@ -24,6 +25,7 @@ import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
 import { checkedPaged } from '../heap/module.f.js'
 import { withHeap as strings } from '../string/heap.f.js'
 import { isIrStringBits } from '../box/module.f.js'
+import { pack } from '../string/short.f.js'
 import { checkedWithArrays } from '../containers/module.f.js'
 import { aloneRows, functions, heapNames } from './module.f.js'
 
@@ -150,16 +152,44 @@ const toStringCases = [
     [-Infinity, '-Infinity'],
 ]
 
+/** The short box of a text of a few units. @type {(text: string) => bigint} */
+const short = text => BigInt.asIntN(64, assertOk(pack(Array.from({ length: text.length }, (_, k) => text.charCodeAt(k)))))
+
 /**
- * Arrays + string heap + IR heap for `numberToString`.
+ * Written `Number(s)` cases for the IR path and Native fallbacks.
+ *
+ * @type {readonly (readonly [string, number])[]}
+ */
+const toNumberCases = [
+    ['', 0],
+    ['   ', 0],
+    ['0', 0],
+    ['-0', -0],
+    ['42', 42],
+    ['-7', -7],
+    ['+9', 9],
+    ['999999999999999', 999999999999999],
+    ['Infinity', Infinity],
+    ['-Infinity', -Infinity],
+    ['+Infinity', Infinity],
+    ['1.5', 1.5],
+    ['0x10', 16],
+    ['1e3', 1000],
+    ['-', NaN],
+    ['abc', NaN],
+]
+
+/**
+ * Arrays + string heap + IR heap for `numberToString` / `stringToNumber`.
  *
  * @type {() => {
  *   readonly numberToString: (n: number) => bigint
+ *   readonly stringToNumber: (s: bigint) => number
  *   readonly textOf: (x: bigint) => string
  *   readonly forget: (x: bigint) => number
  * }}
  */
-const loadToString = () => {
+const loadHeapRows = () => {
     const raw = hostOf([])
     const { memory } = raw.imports
     const heap = new WebAssembly.Instance(debugHeap, { 'fjs:l0': { memory } }).exports
@@ -181,6 +211,7 @@ const loadToString = () => {
     })
     const a = /** @type {{
         readonly numberToString: (n: number) => bigint
+        readonly stringToNumber: (s: bigint) => number
         readonly forget: (v: bigint) => number
     }} */ (/** @type {unknown} */ (new WebAssembly.Instance(debugArrays, imports).exports))
     const length = /** @type {(x: bigint) => number} */ (stringInst.length)
@@ -188,7 +219,7 @@ const loadToString = () => {
     /** @type {(x: bigint) => string} */
     const textOf = x => String.fromCharCode(...Array.from({ length: length(x) }, (_, k) => unit(x, k)))
     h.keep()
-    return { numberToString: a.numberToString, textOf, forget: a.forget }
+    return { numberToString: a.numberToString, stringToNumber: a.stringToNumber, textOf, forget: a.forget }
 }
 
 export const proof = {
@@ -221,12 +252,20 @@ export const proof = {
     },
     // Integer `numberToString` matches written `String(n)` expectations.
     toString: () => {
-        const { numberToString, textOf, forget } = loadToString()
+        const { numberToString, textOf, forget } = loadHeapRows()
         assert(typeof numberToString === 'function')
         for (const [n, want] of toStringCases) {
             const box = numberToString(n)
             assertEq(textOf(box), want)
             forget(box)
+        }
+    },
+    // `stringToNumber` matches written `Number(s)` expectations.
+    toNumber: () => {
+        const { stringToNumber } = loadHeapRows()
+        assert(typeof stringToNumber === 'function')
+        for (const [text, want] of toNumberCases) {
+            assertEq(Object.is(stringToNumber(short(text)), want), true)
         }
     },
 }
