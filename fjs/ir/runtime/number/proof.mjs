@@ -281,13 +281,13 @@ export const proof = {
         }
     },
     // `stringToNumber` matches written `Number(s)` expectations.
-    // Inputs are not forgotten: the Native fallback path may consume via
-    // `nanvm_key`, and the IR path only borrows.
     toNumber: () => {
-        const { stringToNumber, stringOf } = loadHeapRows()
+        const { stringToNumber, stringOf, forget } = loadHeapRows()
         assert(typeof stringToNumber === 'function')
         for (const [text, want] of toNumberCases) {
-            assertEq(Object.is(stringToNumber(stringOf(text)), want), true)
+            const box = stringOf(text)
+            assertEq(Object.is(stringToNumber(box), want), true)
+            forget(box)
         }
     },
 }
