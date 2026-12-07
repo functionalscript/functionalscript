@@ -1,29 +1,37 @@
 /**
  * Number rows of `fjs:l1-native` in the IR
  * ([number-rows-in-ir.md](../../todo/number-rows-in-ir.md)): `%`, `>>`, `&`,
- * and later `numberToString` / `stringToNumber`, written over `f64` so
- * `linkAny` redirects each `Native.*` call of the same name. `%` is the
- * musl / fdlibm bit-at-a-time remainder loop: WASM has no `f64.rem`, and
- * `a - trunc(a / b) * b` is not exact for every float. `>>` and `&` go
- * through ECMAScript `ToInt32` / `ToUint32` (trunc toward zero, then
- * remainder modulo 2^32), with an arithmetic right shift built from the
- * IR's unsigned `shr`.
+ * integer `numberToString`, and later `stringToNumber` / float toString,
+ * written over `f64` so `linkAny` redirects each `Native.*` call of the
+ * same name. `%` is the musl / fdlibm bit-at-a-time remainder loop. `>>`
+ * and `&` go through ECMAScript `ToInt32` / `ToUint32`. Integer
+ * `numberToString` writes decimal digits of a safe integer (`|n| ≤ 2^53`);
+ * other floats keep NaNVM's row until the float algorithm lands.
  *
  * @module
  *
  * @import { Fn, Term } from '../../types.ts'
  */
 
+import { assertOk } from '../../../asserts/module.f.js'
+import { string } from '../../l0/module.f.js'
 import {
-    abs, add, and, call, canon, eq, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, n, ne, next, or, shl, shr, sub, to_bits, trunc_sat, u, xor,
+    abs, add, and, call, canon, div, eq, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, n, ne, next, or, rem, seal, shl, shr, sub, to_bits, trunc_sat, u, unseal, xor,
 } from '../../module.f.js'
+import { IR_STRING, blockTerm } from '../box/module.f.js'
+import { pack } from '../string/short.f.js'
 
 /** The rows this module answers in place of NaNVM's. @type {readonly string[]} */
-export const rows = ['numberRemainder', 'numberShiftRight', 'numberAnd']
+export const rows = ['numberRemainder', 'numberShiftRight', 'numberAnd', 'numberToString']
 
-/** No host imports: every case is answered in the IR. @type {readonly (readonly [string, import('../../types.ts').Interface])[]} */
+/**
+ * No extra imports of its own: remainder and bit rows need none, and
+ * `numberToString` uses Heap / Memory / Native that Any's module already
+ * holds when these functions are composed into `holdsOf`.
+ *
+ * @type {readonly (readonly [string, import('../../types.ts').Interface])[]}
+ */
 export const imports = []
-
 /** Canonical NaN bits, as L0's one NaN. */
 const NAN_BITS = /** @type {const} */ (0x7FF8_0000_0000_0000n)
 
@@ -60,6 +68,28 @@ const BIT31 = /** @type {const} */ (0x8000_0000n)
 
 /** All 32 low bits. */
 const U32 = /** @type {const} */ (0xFFFF_FFFFn)
+
+/** Largest safe integer magnitude as a float: `2^53`. */
+const SAFE = /** @type {const} */ (0x20_0000_0000_0000)
+
+/** Same bound as an integer range for `num_int_string`'s magnitude. */
+const SAFE_MAG = /** @type {const} */ (0x20_0000_0000_0000n)
+
+/** Nine decimal digits, as bigint's chunk. */
+const TEN9 = /** @type {const} */ (1_000_000_000n)
+
+/** Long-string block type in the IR heap. */
+const stringType = /** @type {const} */ (0x40n)
+
+/** Short-string tags for one and two UTF-16 units. */
+const ONE_UNIT = assertOk(pack([0]))
+const TWO_UNITS = assertOk(pack([0, 0]))
+
+/** The unit of a decimal digit `d`. @type {(d: Term) => Term} */
+const digitUnit = d => add(n(0x30n), d)
+
+/** Address of unit `i` of the long string at `q`. @type {(q: Term, i: Term) => Term} */
+const unitAt = (q, i) => and(add(q, add(n(4n), shl(i, n(1n)))), n(0xFFFF_FFFFn))
 
 /**
  * Exponents through musl's normalize and mod loops: a stored bias 0…2046,
@@ -213,4 +243,49 @@ export const functions = (_block) => [
     // `&`: ToInt32(a) & ToInt32(b), as a float.
     ['numberAnd', fn([['a', f64], ['b', f64]], f64, (a, b) =>
         i32Float(and(call('self', 'toUint32', [a]), call('self', 'toUint32', [b]))))],
+
+    // Prefixed `num_*` so these do not collide with bigint's `dec_*` helpers
+    // when both lists land in the same `holdsOf` module.
+    // Decimal digit count of a u(32), 1 of 0.
+    ['num_dec_digits', fn([['x', u(32)]], int(1n, 10n), x => loop('dd', [['dv', u(32), x], ['dn', int(1n, 10n), n(1n)]], (v, k) =>
+        if_(lt(v, n(10n)), k, if_(lt(k, n(10n)), next('dd', [['dv', div(v, n(10n))], ['dn', add(k, n(1n))]]), misuse('not a value')))))],
+
+    // Write `k` lowest decimal digits of `x` before unit `i` of the string at `q`.
+    ['num_dec_put', fn([['q', u(32)], ['i', u(32)], ['x', u(32)], ['k', int(0n, 10n)]], u(32), (q, i, x, k) =>
+        loop('dp', [['pi', u(32), i], ['px', u(32), x], ['pk', int(0n, 10n), k]], (pi, px, pk) => if_(lt(n(0n), pk),
+            if_(lt(n(0n), pi), let_('pj', sub(pi, n(1n)), j =>
+                let_('pw', call('Memory', 'store16', [unitAt(q, j), digitUnit(rem(px, n(10n)))]), () =>
+                    next('dp', [['pi', j], ['px', div(px, n(10n))], ['pk', sub(pk, n(1n))]]))),
+                misuse('not a value')),
+            pi)))],
+
+    // A new long string of `len` units (3…17 for a signed safe integer).
+    ['num_dec_string', fn([['len', int(3n, 17n)]], string, len =>
+        let_('ds', seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(stringType), add(shl(len, n(1n)), n(4n))]))), r =>
+            let_('dl', call('Memory', 'store32', [blockTerm(unseal(r)), len]), () => r)))],
+
+    // Decimal spelling of a safe-integer magnitude and sign bit (0/1).
+    ['num_int_string', fn([['s', u(32)], ['m', int(0n, SAFE_MAG)]], string, (s, m) =>
+        let_('hh', div(m, n(TEN9)), hi => let_('hl', rem(m, n(TEN9)), lo =>
+            let_('hd', if_(eq(hi, n(0n)), call('self', 'num_dec_digits', [lo]), call('self', 'num_dec_digits', [hi])), d =>
+                let_('hn', add(add(d, s), if_(eq(hi, n(0n)), n(0n), n(9n))), len =>
+                    if_(lt(len, n(3n)),
+                        let_('hu1', digitUnit(rem(lo, n(10n))), u1 =>
+                            let_('hu0', if_(eq(s, n(1n)), n(0x2Dn), digitUnit(rem(div(lo, n(10n)), n(10n)))), u0 =>
+                                if_(eq(len, n(1n)), seal(string, or(n(ONE_UNIT), shl(u1, n(8n)))),
+                                    seal(string, or(or(n(TWO_UNITS), shl(u0, n(8n))), shl(u1, n(24n))))))),
+                        if_(lt(n(17n), len), misuse('not a value'),
+                            let_('hr', call('self', 'num_dec_string', [len]), r => let_('hq', blockTerm(unseal(r)), q =>
+                                let_('hi0', call('self', 'num_dec_put', [q, len, lo, if_(eq(hi, n(0n)), d, n(9n))]), i =>
+                                    let_('hi1', if_(eq(hi, n(0n)), i, call('self', 'num_dec_put', [q, i, hi, d])), () =>
+                                        let_('hneg', if_(eq(s, n(1n)), call('Memory', 'store16', [unitAt(q, n(0n)), n(0x2Dn)]), make([])), () => r))))))))))))],
+
+    // `String(n)` for a safe integer in the IR; other floats keep Native.
+    ['numberToString', fn([['n', f64]], string, n_ =>
+        if_(ne(n_, n_), call('Native', 'numberToString', [n_]),
+            if_(isInf(n_), call('Native', 'numberToString', [n_]),
+                if_(ne(n_, call('self', 'truncFinite', [n_])), call('Native', 'numberToString', [n_]),
+                    if_(lt(lit(f64, SAFE), abs(n_)), call('Native', 'numberToString', [n_]),
+                        let_('sg', if_(lt(n_, lit(f64, 0)), n(1n), n(0n)), s =>
+                            call('self', 'num_int_string', [s, trunc_sat(int(0n, SAFE_MAG), abs(n_))])))))))],
 ]
