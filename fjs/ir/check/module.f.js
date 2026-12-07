@@ -1193,6 +1193,48 @@ const checkInterface = imports => ([name, iface]) => {
     }
     const untagged = types.find(([type, { variants, kind }]) => kind !== undefined && !takes(kind, type, false, int(0n, BigInt(variants.length - 1))))
     const half = types.find(([, { dup, drop }]) => (dup === undefined) !== (drop === undefined))
+    const mismatched = types.find(([, { carrier, literal }]) => literal?.encoding !== undefined && carrier !== literal.encoding.carrier)
+    const oversized = types.find(([, { literal }]) => {
+        const encoding = literal?.encoding
+        return encoding?.shortTags.some((tag, units) => tag < 0n || tag >= (1n << 64n)
+            || (units > 0 && (encoding.unitShift < 0n || encoding.unitShift + BigInt(16 * units) > 64n))) === true
+    })
+    // Eight-aligned memory32 address bits the static form ORs with its tag.
+    const literalAddress = 0xFFFF_FFF8n
+    // The emitter ORs each short tag with its UTF-16 units; a shared bit would rewrite a unit.
+    const clashing = types.find(([, { literal }]) => {
+        const encoding = literal?.encoding
+        return encoding?.shortTags.some((tag, units) => {
+            if (units === 0 || encoding.unitShift < 0n || encoding.unitShift + BigInt(16 * units) > 64n) { return false }
+            const field = ((1n << BigInt(16 * units)) - 1n) << encoding.unitShift
+            return (tag & field) !== 0n
+        }) === true
+    })
+    // Every literal form is a fixed tag plus a variable field (UTF-16 units, or the
+    // static address). Two forms collide when their tags agree outside both fields —
+    // short lengths with each other, or a short with the static form (empty `0x100`
+    // and `staticTag: 0` both yield `0x100` at `data_base` `0x100`).
+    const colliding = types.find(([, { literal }]) => {
+        const encoding = literal?.encoding
+        if (encoding === undefined || encoding.unitShift < 0n) { return false }
+        const { shortTags, unitShift, staticTag } = encoding
+        /** @type {readonly (readonly [bigint, bigint])[]} */
+        const forms = [
+            ...shortTags.flatMap((tag, units) => {
+                if (units > 0 && unitShift + BigInt(16 * units) > 64n) { return /** @type {const} */ ([]) }
+                const field = units === 0 ? 0n : ((1n << BigInt(16 * units)) - 1n) << unitShift
+                return /** @type {const} */ ([[tag, field]])
+            }),
+            /** @type {const} */ ([staticTag, literalAddress]),
+        ]
+        return forms.some((a, i) => forms.some((b, j) => j > i && ((a[0] ^ b[0]) & ~(a[1] | b[1])) === 0n))
+    })
+    const wide = types.find(([, { literal }]) => {
+        const tag = literal?.encoding?.staticTag
+        return tag !== undefined && (tag < 0n || tag >= (1n << 64n))
+    })
+    // The static tag must leave the address field free, as each short tag leaves its units.
+    const overlapping = types.find(([, { literal }]) => ((literal?.encoding?.staticTag ?? 0n) & literalAddress) !== 0n)
     const unmaking = types.find(([, { variants, literal }]) => literal !== undefined && !variants.includes(literal.variant))
     const uncounted = types.find(([, { dup, copy }]) => dup === undefined && copy !== undefined)
     const miscopied = types.find(([, { variants, copy = [] }]) => copy.some((v, k) => !variants.includes(v) || copy.indexOf(v) !== k))
@@ -1220,6 +1262,12 @@ const checkInterface = imports => ([name, iface]) => {
         : typeof why === 'string' ? `${name}: ${why}`
         : untagged !== undefined ? `${name}: ${untagged[1].kind} does not answer the tag of ${untagged[0]}, one for each of its variants`
         : half !== undefined ? `${name}: ${half[0]} names ${half[1].dup === undefined ? 'a drop and no dup' : 'a dup and no drop'}, and a counted type names both`
+        : mismatched !== undefined ? `${name}: ${mismatched[0]}'s literal encoding requires an i64 carrier`
+        : oversized !== undefined ? `${name}: ${oversized[0]}'s short literal encoding does not fit i64`
+        : clashing !== undefined ? `${name}: ${clashing[0]}'s short literal tag overlaps its packed units`
+        : colliding !== undefined ? `${name}: ${colliding[0]}'s literal forms collide`
+        : wide !== undefined ? `${name}: ${wide[0]}'s static literal tag does not fit i64`
+        : overlapping !== undefined ? `${name}: ${overlapping[0]}'s static literal tag overlaps the data address`
         : unmaking !== undefined ? `${name}: ${unmaking[0]}'s literals hold ${unmaking[1].literal?.variant}, which is none of its variants`
         : uncounted !== undefined ? `${name}: ${uncounted[0]} names copy variants, and only a counted type has them`
         : miscopied !== undefined ? `${name}: ${miscopied[0]}'s copy variants are its variants, each once`

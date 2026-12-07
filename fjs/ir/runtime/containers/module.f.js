@@ -84,7 +84,7 @@ import {
     shr, signature, slot, sub, trap, true_, u, unit, unseal,
 } from '../../module.f.js'
 import { any, heapModules, stringNibbles } from '../any/module.f.js'
-import { EMPTY, IR_STRING, blockTerm, isIrStringTerm, isShortBigintTerm } from '../box/module.f.js'
+import { EMPTY, IR_STRING, blockTerm, isIrStringTerm, isStaticStringTerm, isShortBigintTerm } from '../box/module.f.js'
 import { functions as bigintFunctions, imports as bigintImports, isIrBigintTerm, rows as bigintRows } from '../bigint/module.f.js'
 import { most as unitsMost } from '../string/heap.f.js'
 import { isShortBits, stringImport } from '../string/ir.f.js'
@@ -356,12 +356,12 @@ const functionsOf = (block, holder, held) => [
     // An owned item after it crosses into NaNVM: a bigint of the IR, short or long, as a NaNVM bigint, an array or an object of the IR
     // heap as its copy, a long string of the IR heap as a NaNVM string of its units, another block that holds slots
     // as `held` crosses it, and any other as itself, so that NaNVM never holds a reference it cannot read.
-    ['nanvm_item', fn([own('v', any)], any, v => let_('bits', unseal(v), b => if_(isShortBigintTerm(b), call('self', 'nanvm_bigint', [b]), if_(call('self', 'isRef', [b]),
+    ['nanvm_item', fn([own('v', any)], any, v => let_('bits', unseal(v), b => if_(isShortBigintTerm(b), call('self', 'nanvm_bigint', [b]), if_(if_(isStaticStringTerm(b), true_, call('self', 'isRef', [b])),
         if_(isIrArrayTerm(b), call('self', 'nanvm_copy', [b]),
         if_(isIrObjectTerm(b), call('self', 'nanvm_object', [b]),
         if_(isIrBigintTerm(b), call('self', 'nanvm_bigint', [b]),
             if_(isIrStringTerm(b),
-                let_('ps', call('Heap', 'check', [block(b)]), ps => let_('units', memoryOf('load32', [ps]), len =>
+                let_('ps', if_(isStaticStringTerm(b), blockTerm(b), call('Heap', 'check', [block(b)])), ps => let_('units', memoryOf('load32', [ps]), len =>
                     // a length past the most units is forged
                     if_(le(len, n(unitsMost)), call('Units', 'make_string', [or(ps, n(4n)), len]), misuse('not a value')))),
                 if_(holder(b), held(b), v))))),

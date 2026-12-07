@@ -42,6 +42,12 @@ export const KIND = 0x000F_0000_0000_0000n
  */
 export const IR_STRING = 0x7FF9_0000_0000_0002n
 
+/** An immortal string in module data, with the sign bit set. */
+export const STATIC_STRING = 0xFFF9_0000_0000_0002n
+
+/** @type {(b: Term) => Term} */
+export const isStaticStringTerm = b => eq(and(b, n(0xFFFF_FFFF_0000_0007n)), n(STATIC_STRING))
+
 /** The address of a reference into the IR heap: bits 3 to 31, since a block is 8-aligned. */
 export const BLOCK = 0xFFFF_FFF8n
 

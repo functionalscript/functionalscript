@@ -8,7 +8,7 @@ import { bitsOf } from '../../../types/number/module.f.js'
 import { and, eq, equal, if_, n, true_ } from '../../module.f.js'
 import {
     BLOCK, DYN_REF, EMPTY, EXP, FALSE, IR_STRING, KIND, NAN, NULL, REF_TAG, SCALAR, SHORT_BIGINT, SHORT_MOST, TAG2, TAG8, TRUE, UNDEFINED,
-    blockTerm, isIrStringBits, isShortBigintBits, isShortBigintTerm, shortBigintBits, shortBigintOf, isIrStringTerm, isNumberBits, isNumberTerm, isRefBits, isRefTerm,
+    STATIC_STRING, isStaticStringTerm, blockTerm, isIrStringBits, isShortBigintBits, isShortBigintTerm, shortBigintBits, shortBigintOf, isIrStringTerm, isNumberBits, isNumberTerm, isRefBits, isRefTerm,
 } from './module.f.js'
 
 /** Unsigned bits as the `i64` that the WebAssembly JavaScript API passes. @type {(b: bigint) => bigint} */
@@ -94,6 +94,8 @@ export const proof = {
         assert(equal(isRefTerm(b), eq(and(b, n(REF_TAG)), n(DYN_REF))))
         assert(equal(isNumberTerm(b), if_(eq(and(b, n(EXP)), n(EXP)), eq(and(b, n(TAG8)), n(EXP)), true_)))
         assert(equal(isIrStringTerm(b), eq(and(b, n(0x000F_0000_0000_0000n)), n(0x0009_0000_0000_0000n))))
+        assert(!isRefBits(STATIC_STRING | 0x100n))
+        assert(equal(isStaticStringTerm(b), eq(and(b, n(0xFFFF_FFFF_0000_0007n)), n(STATIC_STRING))))
         assert(equal(blockTerm(b), and(b, n(0xFFFF_FFF8n))))
     },
 }

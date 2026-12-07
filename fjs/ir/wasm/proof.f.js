@@ -2276,6 +2276,23 @@ export const proof = {
     ")",
     "",
     ].join('\n')),
+    staticLiterals: () => {
+        /** @type {Module['imports']} */
+        const imports = l0.map(([name, iface]) => [name, name !== 'Any' ? iface : {
+            ...iface,
+            types: iface.types.map(([t, d]) => [t, d.literal === undefined ? d : {
+                ...d, literal: { ...d.literal, encoding: { carrier: 'i64', staticTag: 0x1_0000_0007n, shortTags: [1n, 2n, 3n], unitShift: 4n } },
+            }]),
+        }])
+        const result = emitted({
+            imports,
+            functions: ['xy', 'abc', 'defg'].map(text => [text, fn([], u(31), call('String', 'length', [lit(string, text)]))]),
+            exports: [],
+        })
+        assertEq(result.data[0].bytes.join(), [3, 0, 0, 0, 97, 0, 98, 0, 99, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 100, 0, 101, 0, 102, 0, 103, 0].join())
+        assertEq(result.functions[3].body.filter(([op]) => op === 'i64.const').map(x => x[1]).join(), [3n | (120n << 4n) | (121n << 20n), 0x1_0000_0007n, 0x1_0000_0007n].join())
+        assertEq(result.functions[3].body.filter(([op]) => op === 'call').length, 0)
+    },
     // `fjs.layout` holds unsigned LEB128 numbers: the 136 bytes of 68 units take two.
     layout: () => {
         const text = 'the quick brown fox jumps over the lazy dog, and then the dog sleeps'

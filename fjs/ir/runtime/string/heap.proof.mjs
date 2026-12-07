@@ -31,7 +31,7 @@ import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { hostOf } from '../../wasm/testlib.mjs'
 import { withHeap as anyWithHeap } from '../any/module.f.js'
-import { BLOCK, IR_STRING, isIrStringBits } from '../box/module.f.js'
+import { BLOCK, IR_STRING, STATIC_STRING, isIrStringBits } from '../box/module.f.js'
 import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
 import { byAddress } from '../heap/testlib.mjs'
 import { checkedPaged, counted, module as release, paged } from '../heap/module.f.js'
@@ -297,6 +297,23 @@ const balanced = ({ h, heap }) => {
 }
 
 export const proof = {
+    staticLiteral: () => {
+        const loaded = load(taggedHeap)
+        const { s, any, memory } = loaded
+        const address = memory.grow(1) * 0x1_0000
+        const data = new DataView(memory.buffer)
+        const units = unitsOf('a😀b')
+        data.setUint32(address, units.length, true)
+        units.forEach((v, i) => data.setUint16(address + 4 + 2 * i, v, true))
+        const literal = BigInt.asIntN(64, STATIC_STRING | BigInt(address))
+        assertEq(any.keep(literal), literal)
+        assertEq(s.unit(literal, 1), 0xd83d)
+        holds(loaded, s.substring(literal, 1, 3), { form: 'short', units: units.slice(1, 3) })
+        const joined = s.concat(literal, literal)
+        holds(loaded, joined, { form: 'ir', units: [...units, ...units] })
+        any.forget(joined)
+        any.forget(literal)
+    },
     // Two short boxes of 3 units join in a block, which holds its length and its units; a block's join with a block,
     // a short box and the host's string keeps each form's units, and the host's operand leaves the join to the host.
     concat: () => {

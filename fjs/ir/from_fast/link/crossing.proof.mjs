@@ -20,7 +20,7 @@ import {
     call, call_ref, codeOf, fn, i, lit, own, u,
 } from '../../module.f.js'
 import { withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
-import { IR_STRING, KIND, REF_TAG, isIrStringBits } from '../../runtime/box/module.f.js'
+import { IR_STRING, STATIC_STRING, KIND, REF_TAG, isIrStringBits } from '../../runtime/box/module.f.js'
 import { counted, iface as heapIface } from '../../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 import { pack } from '../../runtime/string/short.f.js'
@@ -143,6 +143,13 @@ export const proof = {
         const out = run(ir)
         assert(!isIrStringBits(out))
         assertEq(h.read(out), 'abc')
+        const address = h.imports.memory.grow(1) * 0x1_0000
+        const view = new DataView(h.imports.memory.buffer)
+        view.setUint32(address, 3, true)
+        unitsOf('xyz').forEach((v, k) => view.setUint16(address + 4 + 2 * k, v, true))
+        const copy = run(BigInt.asIntN(64, STATIC_STRING | BigInt(address)))
+        assertEq(h.read(copy), 'xyz')
+        anyExports.forget(copy)
         assertEq(anyExports.forget(out), 1)
         assertEq(heap.live(), 0)
         assertEq(h.live().length, 0)

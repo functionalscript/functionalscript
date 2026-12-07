@@ -29,7 +29,7 @@ import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { hostOf } from '../../wasm/testlib.mjs'
-import { BLOCK, isIrStringBits } from '../box/module.f.js'
+import { BLOCK, STATIC_STRING, isIrStringBits } from '../box/module.f.js'
 import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
 import { checkedPaged, paged } from '../heap/module.f.js'
 import { withHeap as strings } from '../string/heap.f.js'
@@ -204,6 +204,18 @@ const steps = (heapModule, arrayModule) => {
         a.forget(x)
         assertEq(length(s), 7)
         a.forget(s)
+    })
+    // A static literal inside an array crosses by its UTF-16 units, without a heap header.
+    clean(() => {
+        const p = memory.grow(1) * 0x1_0000
+        const view = new DataView(memory.buffer)
+        view.setUint32(p, 3, true)
+        for (const [i, u] of [0x61, 0xd83d, 0xde00].entries()) { view.setUint16(p + 4 + 2 * i, u, true) }
+        const array = arrayOf(1, [BigInt.asIntN(64, STATIC_STRING | BigInt(p))])
+        const copy = a.nanvm_copy(array)
+        assertEq(JSON.stringify(h.read(copy)), '["a😀"]')
+        a.forget(copy)
+        a.forget(array)
     })
     // an array in an array goes with it
     clean(() => {

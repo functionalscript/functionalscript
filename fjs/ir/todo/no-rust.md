@@ -30,6 +30,6 @@ program no longer calls, so the budget only shrinks.
       each its own stack of PRs, once the owner picks
       - step 2: [heap-containers.md](./heap-containers.md)
       - step 3: [functions-in-ir.md](./functions-in-ir.md)
-      - step 4: [literals-in-ir.md](./literals-in-ir.md)
+      - step 4: literals use short boxes and static IR string blocks
       - step 5: [number-rows-in-ir.md](./number-rows-in-ir.md)
       - step 6: [bigint-in-ir.md](./bigint-in-ir.md)

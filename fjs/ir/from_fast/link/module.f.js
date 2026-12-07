@@ -32,7 +32,7 @@ import { memory, units } from '../../l0/module.f.js'
 import {
     and, call, collect, definedBy, eq, fn, freshName, get, hint, if_, isOwn, le, let_, misuse, n, or, unseal,
 } from '../../module.f.js'
-import { BLOCK, IR_STRING, KIND, REF_TAG, isShortBigintTerm } from '../../runtime/box/module.f.js'
+import { BLOCK, IR_STRING, KIND, REF_TAG, isStaticStringTerm, isShortBigintTerm } from '../../runtime/box/module.f.js'
 import { IR_ARRAY, IR_OBJECT } from '../../runtime/containers/module.f.js'
 import { IR_FUNCTION } from '../../runtime/functions/module.f.js'
 import { isIrBigintTerm } from '../../runtime/bigint/module.f.js'
@@ -536,7 +536,7 @@ const crossesOf = (arrays, functions = false) => t => admits(t, 'string') || arr
     || functions && admits(t, 'function')
 
 /** The mask-and-compare that a wrapper uses: reference tag with kind nibble 9. @type {(b: Term) => Term} */
-const isIrStringBox = b => eq(and(b, n(REF_TAG | KIND)), n(IR_STRING))
+const isIrStringBox = b => eq(and(b, n((REF_TAG | KIND) & 0x7FFF_FFFF_FFFF_FFFFn)), n(IR_STRING))
 
 /** The same of an array of the IR heap: kind nibble 11. @type {(b: Term) => Term} */
 const isIrArrayBox = b => eq(and(b, n(REF_TAG | KIND)), n(IR_ARRAY))
@@ -576,7 +576,7 @@ const freshOf = (base, taken) => freshName(x => !taken.includes(x), k => k === 0
 const copyIr = (bits, taken, checked) => {
     const p = freshOf('p', taken)
     const len = freshOf('len', [...taken, p])
-    return let_(p, checked ? call('self', linkedHeapName('check'), [bits]) : and(bits, n(BLOCK)), pRef =>
+    return let_(p, checked ? if_(isStaticStringTerm(bits), and(bits, n(BLOCK)), call('self', linkedHeapName('check'), [bits])) : and(bits, n(BLOCK)), pRef =>
         let_(len, call('Memory', 'load32', [pRef]), lenRef =>
             // load32 is u(32); make_string takes u(31). A length past most is forged.
             if_(le(lenRef, n(most)),
