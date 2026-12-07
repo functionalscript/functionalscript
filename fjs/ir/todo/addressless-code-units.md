@@ -77,13 +77,18 @@ step 7.
 - [x] **A1** Closed brands + `code_unit_of` / extractor mark; refuse
       open `as(Brand, e)` and unmarked `code_unit_of`; checker-local
       brands (no `named` / type-system.md carve-out); proofs
-- [ ] **A2** Checker: String pack (branded leaves) + short-BigInt pack
+- [x] **A2** Checker: String pack (branded leaves) + short-BigInt pack
       (tag + normalized sign; raw magnitude chunks ok); refuse free
       reconstitution, cross-type packs, and negative-zero packs; flip
-      `addressless` proofs; normalized `shortOf` accepts
+      `addressless` proofs; normalized `shortOf` accepts. **Order:** A2
+      before A3 with digit helper (`digit_unit`) + temporary `pack_s1` /
+      `pack_s2` marked pack helpers in `heap.f.js` (not a range-trusted
+      adapter); A3 still marks real extractors and retires the pack helpers
 - [ ] **A3** Mark **IR** extractors (`unit`, `short_unit`, `unit_*`);
       `code_unit_of` on every arm (short mask, `load16`, L0
-      `String.unit`, `fromId6`); exports answer `CodeUnit`
+      `String.unit`, `fromId6`); exports answer `CodeUnit`; retire A2's
+      temporary `pack_s1` / `pack_s2` once concat/substring call marked
+      extractors
 - [ ] **A4** `heap.f.js`: lift inlined `firstUnit` / `unitFrom` to
       calls of marked IR extractors; short concat–substring arms use
       brand + String pack; do not mark `concat`/`substring`; H3 proofs
@@ -102,8 +107,9 @@ are already in the note.
   module-level name list and not hard-coded String names.
 - Whether A2 recognizes `shortOf`'s AST including the sign-normalization
   `if_`, or migrates call sites to a `short_bigint(s, m)` sugar that
-  always expands with normalization. **Default remains sugar in A2+;
-  A1 did not add it.**
+  always expands with normalization. **A2 recognizes the `if_` in the
+  seal operand** (`shortOf` keeps it inline, not behind a `let`); no
+  `short_bigint` sugar yet.
 - Optional Mag/Sign brands for short-BigInt magnitude chunks (not needed
   for address-freedom once the `SHORT_BIGINT` tag + normalized sign are
   required).
@@ -119,10 +125,9 @@ are already in the note.
   wrapper / migrate callers, or insert an explicit `as(u(16), …)` at
   the link edge — coding-slice choice; design forbids implicit brand
   erasure.
-- `runtime/bigint` `short_string` / `digitUnit` String packs: brand
-  computed digit leaves (or mark a digit-unit helper) before A2 flips
-  range `addressless` refusal — else `bigintToString` short arms
-  regress. Named in the addressless.md migration table.
+- `runtime/bigint` `short_string` / `digitUnit` String packs: **A2 added
+  marked `digit_unit` and brands short_string leaves**; Memory `dec_put`
+  still stores plain digit ints.
 - `extractsCodeUnits` + `inline: 'always'`: inlining copies a dynamic
   `code_unit_of` into an unmarked caller and drops the mark-bearing
   callee, so owned-stage `check` refuses. Same trust boundary as slot

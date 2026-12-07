@@ -88,12 +88,18 @@
  *   `extractsCodeUnits`. `as(Brand, e)` is refused; `as(u(n), brand)`
  *   opens one way. Brands subtype their widths; ordinary ops see the
  *   width and answer a plain int. WASM erases the brand.
+ * - **Address-free seals are typed packs, not range ≤16**
+ *   ([addressless.md](../../../doc/sasha-gil/ir/addressless.md) A2): a
+ *   counted `string` seals a Sergey short-box pack of branded leaves (or
+ *   a tag/empty literal alone); a counted `bigint` seals a short-BigInt
+ *   pack (`SHORT_BIGINT` tag + magnitude chunks + zero-normalized sign).
+ *   Free `or`/`shl` reconstitution and cross-type packs are refused.
  *
  * @module
  *
  * @import { Result } from '../../types/result/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
- * @import { ArmOf, Brand, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, OpName, Param, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed, TypedTerm } from '../types.ts'
+ * @import { ArmOf, Brand, BrandName, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, OpName, Param, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed, TypedTerm } from '../types.ts'
  * @import { _CheckTerm, _Env, _Join, _Label } from './private.ts'
  */
 
@@ -635,19 +641,165 @@ const value = (checkTerm, env, t) => {
 /** @type {(checkTerm: _CheckTerm, env: _Env, ts: readonly Term[]) => Result<readonly Typed[], string>} */
 const values = (checkTerm, env, ts) => okList(ts.map(t => value(checkTerm, env, t)))
 
-/** The most that an integer of the bits of a seal may hold: 16 bits, which hold no address. */
-const unitMost = /** @type {const} */ (0xFFFFn)
+/**
+ * Short-string pack layouts: tag with field bits clear, field shifts, and
+ * the closed brand each field leaf must carry
+ * ([addressless.md](../../../doc/sasha-gil/ir/addressless.md) A2;
+ * [`runtime/string/ir.f.js`](../runtime/string/ir.f.js) `fields`).
+ *
+ * @type {readonly (readonly [tag: bigint, shifts: readonly bigint[], leaf: BrandName | null])[]}
+ */
+const stringPacks = [
+    [0x7FF0_0000_0000_0008n, [], null],
+    [0x7FF0_0000_0000_0018n, [8n], 'CodeUnit'],
+    [0x7FF0_0000_0000_0028n, [8n, 24n], 'CodeUnit'],
+    [0x7FF0_0000_0000_0004n, [4n, 20n, 36n], 'CodeUnit'],
+    [0x7FF0_0000_0000_0048n, [8n, 15n, 22n, 29n], 'Unit7'],
+    [0x7FF0_0000_0000_0058n, [8n, 15n, 22n, 29n, 36n], 'Unit7'],
+    [0x7FF0_0000_0000_0068n, [8n, 15n, 22n, 29n, 36n, 43n], 'Unit7'],
+    [0xFFF0_0000_0000_0004n, [3n, 10n, 17n, 24n, 31n, 38n, 45n], 'Unit7'],
+    [0x7FF0_0000_0000_000Cn, [4n, 10n, 16n, 22n, 28n, 34n, 40n, 46n], 'Id6'],
+]
+
+/** Short-bigint tag with magnitude and sign bits clear (`box/module.f.js`). */
+const shortBigintTag = /** @type {const} */ (0x7FF0_0000_0000_0001n)
+
+/** Short-bigint pack magnitude/sign field shifts and widths. */
+const shortBigintFields = /** @type {const} */ ([
+    [1n, 16n],
+    [17n, 16n],
+    [33n, 16n],
+    [49n, 3n],
+    [63n, 1n],
+])
+
+/** A bigint literal in a typed term, or `null`. @type {(x: Typed) => bigint | null} */
+const litBits = ([, t]) => t[0] === 'lit' && typeof t[2] === 'bigint' ? t[2] : null
+
+/** Nested `or` operands flattened left-to-right. @type {(x: Typed) => readonly Typed[]} */
+const orParts = x => {
+    const [, t] = x
+    return t[0] === 'op' && t[1] === 'or' && t[2].length === 2
+        ? [...orParts(t[2][0]), ...orParts(t[2][1])]
+        : [x]
+}
 
 /**
- * Whether typed bits hold no address, so that a seal of them makes no
- * second owner of a value: an integer of 16 bits at most, a literal, or an
- * `or` or a `shl` of such bits, as a short box's tag and units are.
+ * `shl(leaf, lit(shift))` parts, or `null` where the term is not that shape.
+ *
+ * @type {(x: Typed) => { readonly leaf: Typed, readonly shift: bigint } | null}
+ */
+const shlField = x => {
+    const [, t] = x
+    if (t[0] !== 'op' || t[1] !== 'shl' || t[2].length !== 2) { return null }
+    const shift = litBits(t[2][1])
+    return shift === null ? null : { leaf: t[2][0], shift }
+}
+
+/** Whether a typed leaf is the closed brand `name`. @type {(x: Typed, name: BrandName) => boolean} */
+const isBrand = ([type], name) => type[0] === 'brand' && type[1] === name
+
+/**
+ * Whether a typed leaf fits an unsigned field of `width` bits (short-BigInt
+ * magnitude chunks; any integer term of that width).
+ *
+ * @type {(x: Typed, width: bigint) => boolean}
+ */
+const fitsWidth = (x, width) => {
+    const i = asInt(x[0])
+    return i !== null && 0n <= i[1] && i[2] <= (1n << width) - 1n
+}
+
+/**
+ * Whether typed bits are the zero-normalizing sign leaf of a short-BigInt
+ * pack: `if_(eq(m, 0), 0, s)` as a bool `match`.
  *
  * @type {(x: Typed) => boolean}
  */
-const addressless = ([type, t]) => (type[0] === 'int' && 0n <= type[1] && type[2] <= unitMost)
-    || t[0] === 'lit'
-    || (t[0] === 'op' && (t[1] === 'or' || t[1] === 'shl') && t[2].every(addressless))
+const normalizedSign = ([, t]) => {
+    if (t[0] !== 'match' || t[2].length !== 2) { return false }
+    const [, cond, arms] = t
+    const [, ct] = cond
+    if (ct[0] !== 'op' || ct[1] !== 'eq' || ct[2].length !== 2) { return false }
+    if (litBits(ct[2][0]) !== 0n && litBits(ct[2][1]) !== 0n) { return false }
+    const zeroArm = arms.find(([vs]) => vs.length === 1 && vs[0] === 'true')
+    return zeroArm !== undefined && litBits(zeroArm[2]) === 0n
+}
+
+/**
+ * Whether typed bits are an address-free String short-box pack (or a
+ * Sergey tag/empty literal alone) for sealing a counted string.
+ *
+ * @type {(x: Typed) => boolean}
+ */
+const stringPack = x => {
+    const alone = litBits(x)
+    if (alone !== null) { return stringPacks.some(([tag]) => tag === alone) }
+    const parts = orParts(x)
+    const tags = parts.flatMap(p => {
+        const v = litBits(p)
+        return v === null ? [] : [v]
+    })
+    const fields = parts.flatMap(p => {
+        const f = shlField(p)
+        return f === null ? [] : [f]
+    })
+    if (tags.length !== 1 || tags.length + fields.length !== parts.length) { return false }
+    const pack = stringPacks.find(([tag]) => tag === tags[0])
+    if (pack === undefined) { return false }
+    const [, shifts, leaf] = pack
+    if (leaf === null || fields.length !== shifts.length) { return false }
+    /** @type {Set<number>} */
+    const used = new Set()
+    return fields.every(({ leaf: field, shift }) => {
+        const i = shifts.findIndex((s, k) => s === shift && !used.has(k))
+        if (i < 0 || !isBrand(field, leaf)) { return false }
+        used.add(i)
+        return true
+    })
+}
+
+/**
+ * Whether typed bits are an address-free short-BigInt pack for sealing a
+ * counted bigint: the tag alone, or the tag with four magnitude chunks and
+ * a zero-normalized sign leaf.
+ *
+ * @type {(x: Typed) => boolean}
+ */
+const shortBigintPack = x => {
+    const alone = litBits(x)
+    if (alone === shortBigintTag) { return true }
+    const parts = orParts(x)
+    const tags = parts.flatMap(p => {
+        const v = litBits(p)
+        return v === null ? [] : [v]
+    })
+    const fields = parts.flatMap(p => {
+        const f = shlField(p)
+        return f === null ? [] : [f]
+    })
+    if (tags.length !== 1 || tags[0] !== shortBigintTag || fields.length !== shortBigintFields.length) {
+        return false
+    }
+    if (tags.length + fields.length !== parts.length) { return false }
+    return shortBigintFields.every(([shift, width]) => {
+        const field = fields.find(f => f.shift === shift)
+        if (field === undefined) { return false }
+        return shift === 63n ? normalizedSign(field.leaf) : fitsWidth(field.leaf, width)
+    })
+}
+
+/**
+ * Whether a sealed target holds only the named variant of the module's
+ * own counted type (String pack is string-only; short-BigInt pack is
+ * bigint-only).
+ *
+ * @type {(env: _Env, target: Sealed, variant: string) => boolean}
+ */
+const onlyVariant = (env, target, variant) => {
+    const held = kinds(env, target)
+    return held.length === 1 && held[0] === variant
+}
 
 /**
  * The bits that a new owner's result may hold, from bit 0: 64 for
@@ -855,8 +1007,10 @@ const callTerm = (checkTerm, env, module, name, xs, made) => {
  *   straight from its call, as `seal(t, f(…))`, or `seal(t, or(c, f(…)))`
  *   where a literal `c` tags them, which sets no bit that the call's
  *   8-aligned address may hold, from bit 3 to the top of its word;
- * - **bits that hold no address**: literals, and integers of 16 bits at
- *   most, joined by `or` and `shl`, as a short box's tag and units are;
+ * - **an address-free pack**: a String short-box pack of branded leaves
+ *   (or a Sergey tag/empty literal) when `t` is string-only; a short-BigInt
+ *   pack (tag + magnitude chunks + zero-normalized sign) when `t` is
+ *   bigint-only;
  * - **a copy**, `seal(t, self.dup(unseal(e)))` for a value `e` of `t`,
  *   which only the lifetime pass writes, so only the owned stage has it.
  *
@@ -912,11 +1066,19 @@ const sealCounted = (checkTerm, env, target, dup, xs) => {
         if (!sub(env, of, target)) { return no(`seal of ${show(target)}: the copy is of ${show(of)}, which ${show(target)} does not hold`) }
         return ok([target, ['op', 'seal', [[bits, ['call', 'self', dup, [[bits, ['op', 'unseal', [v[1]]]]]]]]]])
     }
-    // bits that hold no address
+    // an address-free pack: String short-box or short-BigInt, each type-scoped
     const b = value(checkTerm, env, x)
     if (b[0] === 'error') { return b }
-    return addressless(b[1]) ? sealOf(b[1])
-        : no(`seal of ${show(target)}: a counted ${show(target)} is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from bits that hold no address, of literals and integers of 16 bits at most joined by or and shl: seal its copy variants, or let the pass copy`)
+    const pack = onlyVariant(env, target, 'string') ? stringPack(b[1])
+        : onlyVariant(env, target, 'bigint') ? shortBigintPack(b[1])
+        : false
+    if (pack) { return sealOf(b[1]) }
+    // A literal outside the carrier used to pass range-addressless then fail
+    // in sealOf; keep that diagnostic ahead of the pack refusal.
+    if (b[1][1][0] === 'lit' && !sub(env, b[1][0], bits)) {
+        return no(`seal of ${show(b[1][0])}: ${show(target)} is made of ${show(bits)}`)
+    }
+    return no(`seal of ${show(target)}: a counted ${show(target)} is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from an address-free pack (a String short box of branded leaves, or a short BigInt with a normalized sign), or let the pass copy`)
 }
 
 
