@@ -1,9 +1,23 @@
 ## Hold a compiled module's constants as static data
 
 **Priority:** P3
-**Status:** wip — the VM can load hand-written static descriptors
+**Status:** wip
 
-### Problem
+### Current implementation
+
+Generated Rust uses concrete descriptors for module constants. Strings read
+their static code units, bigints retain their word slices, and static objects
+load properties on demand. A nonempty static array projects its immediate
+children on first indexing. A static function stores its code, arity and
+optional source text, and its generated body can refer directly to other
+static descriptors. Loading a composite descriptor preserves its identity.
+[Descriptors](../src/vm/static_value.rs) · [Storage](../src/vm/storage/README.md)
+
+The alternatives and measurements below record the original proposal, when
+the Rust VM was generic. Today's generated code imports the concrete types
+directly. Remaining work is listed under [Tasks](#tasks).
+
+### Original problem
 
 A compiled module builds every value it holds when it starts. The generated
 Rust is code that allocates: each array, object, string and closure a module
@@ -22,7 +36,7 @@ information into a binary of about 63 MB, and starts in about 0.3 s. The
 start is small already. What the code that builds the values costs in build
 time, binary size and reference counts is not measured.
 
-### Proposal
+### Original proposal
 
 Write a constant as a Rust `static`, and let a value be a reference to one.
 
@@ -65,7 +79,7 @@ A program then starts without building its constants, a clone of a constant
 is a copy with no count ([reduce `Rc` clones](./087-reduce-rc-clone.md)),
 and the same data is a data segment in WebAssembly.
 
-### What a design has to settle
+### Design questions considered
 
 - **One static, one value.** An array, an object and a function have an
   identity. A static converted twice has to answer values that are `===`,
@@ -114,7 +128,7 @@ and the same data is a data segment in WebAssembly.
     types and `Sized` bound: the change is to the trait, not only to what
     is generated.
 
-  **Decided:** the second, as the Rust writer has it. The module's
+  **Original decision:** the second, as the Rust writer first shipped it. The module's
   source names its VM `A` and the including module says which VM that is,
   so a module wanted on another VM is included again, not generated
   again. The first would have kept a module generic at the cost of a

@@ -89,8 +89,8 @@ function's owner.
 
 Marked and plain scopes agree after demarking each line. Keywords and
 initializer literals retain their token kinds. Import metadata records unique
-VM and unstable helper names; `useLinesTagged` and `useLines` add the requested
-VM bound and format the imports. Operations requiring an unavailable runtime
+VM and unstable helper names. `useLinesTagged` and `useLines` format the
+imports for the concrete module. Operations requiring an unavailable runtime
 return an error with a reason and detail. The input contract is well-formed
 prepared IR; graph shape and invocation admission belong to the adapter.
 
