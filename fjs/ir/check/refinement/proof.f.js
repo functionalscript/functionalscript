@@ -167,6 +167,9 @@ export const proof = {
     },
     // Brands stay opaque to the interval lattice (R1 / R2): compared and
     // learned answer only ints; a narrowed range is never a CodeUnit.
+    // The `u(16)` / `int(0, 9)` expectations are witnesses: with `learned`
+    // disabled they become `u(32)` / fail the annotated result, so a
+    // regression here turns the proof red.
     opaque: () => {
         // A comparison that would shrink an int leaves a CodeUnit local as
         // CodeUnit — learned skips brands, so it never invents a range brand.
@@ -179,6 +182,7 @@ export const proof = {
             let_('w', as(u(16), get('c')), w => if_(lt(w, n(10n)), w, n(0n)))))),
             'f: the body is int(0, 9), not CodeUnit')
         // Range ≤ 16 from a bound check is still a plain int, never CodeUnit.
+        // Without learned the body stays u(32) and the u(16) annotation fails.
         assertEq(bodyType(one([['x', u(32)]], u(16),
             if_(le(get('x'), n(0xffffn)), get('x'), n(0n)))), 'u(16)')
         assertEq(assertError(check(one([['x', u(32)]], codeUnit,

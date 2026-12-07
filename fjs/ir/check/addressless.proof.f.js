@@ -8,7 +8,7 @@
 import { assertEq, assertError, assertOk } from '../../asserts/module.f.js'
 import { any, string } from '../l0/module.f.js'
 import {
-    add, and, code_unit_of, eq, extractsCodeUnits, fn, get, if_, int, le, lt, make, n, only, or, seal, sealed, shl, shr, u, unit, unseal, xor,
+    add, and, code_unit_of, eq, extractsCodeUnits, fn, get, if_, int, lt, make, n, only, or, seal, sealed, shl, shr, u, unit, unseal, xor,
 } from '../module.f.js'
 import { counting } from '../testlib.f.js'
 import { check, checkPlain } from './module.f.js'
@@ -259,13 +259,10 @@ export const proof = /** @type {const} */ ({
             ],
             exports: [],
         })).includes('made of u(32)'), true)
-        // R2: a comparison-narrowed int(0, ≤0xFFFF) is still a plain int leaf —
-        // range never implies address-free seal; pack validation stays here.
-        assertEq(assertError(checkPlain(packing([['x', u(32)]], string, x =>
-            if_(lt(x, n(0x1_0000n)), seal(string, or(s1, shl(x, n(8n)))), seal(string, empty))
-        ))).includes('address-free pack'), true)
-        assertEq(assertError(checkPlain(packing([['x', u(16)]], string, x =>
-            if_(le(x, n(0xffn)), seal(string, or(s1, shl(x, n(8n)))), seal(string, empty))
-        ))).includes('address-free pack'), true)
+        // R2's "range never implies address-free seal" is the plain-int leaf
+        // refusals above (u(16) / masked u(64)): pack checks brands, not
+        // intervals. Comparison-under-`if_` cases would still refuse without
+        // `learned`, so they do not witness refinement — that pin lives in
+        // [refinement/proof.f.js](./refinement/proof.f.js) `opaque`.
     },
 })
