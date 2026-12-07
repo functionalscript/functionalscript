@@ -16,7 +16,7 @@ export const proof = {
     // `length` and `unit` compare a long key's units, L0's Containers, and L0's BigInt and L1's native rows, which its bigint rows fall back to, defines Any, and exports Any's functions,
     // `root_constant`, the crossings, the builders' and those that take a container of either heap, and the bigint rows.
     surface: () => {
-        assertEq(withArrays.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,Units,String,Containers,BigInt,Words,Native')
+        assertEq(withArrays.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,Units,String,Containers,BigInt,Words,Functions,Native')
         assertEq(definedBy(withArrays), 'Any')
         assertEq(withArrays.exports.slice(16).join(),
             'root_constant,nanvm_copy,nanvm_object,array_begin,array_push,array_append,array_seal,object_begin,object_push,object_seal,length,item,push_all,find,key,join,'

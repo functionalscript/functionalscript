@@ -17,6 +17,7 @@
 import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
+import { error } from '../../../wasm/runtime/l1/error/module.f.js'
 import { check } from '../../check/module.f.js'
 import { counting } from '../../l0/host/count/module.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
@@ -301,6 +302,69 @@ export const proof = /** @type {const} */ ({
         assertEq(JSON.stringify(run('lits'), (_, v) => typeof v === 'bigint' ? `${v}n` : v), JSON.stringify(lits, (_, v) => typeof v === 'bigint' ? `${v}n` : v))
         assertEq(JSON.stringify(run('litOps'), (_, v) => typeof v === 'bigint' ? `${v}n` : v),
             JSON.stringify([lits[8] * lits[9] - lits[10], lits[7] / lits[3], String(lits[9]), Number(lits[8])], (_, v) => typeof v === 'bigint' ? `${v}n` : v))
+        assertEq(JSON.stringify(h.live()), '[]')
+    },
+    // Zero divisor: IR short and IR-long÷0 throw RangeError without Native.
+    div0: () => {
+        const { data, entries } = layoutOf(compiled)
+        const irHeap = irHeapSlot()
+        const h = withIrHeap(counting([], data, entries, emitB), irHeap.bracket)
+        /** @type {Set<string>} */
+        const nativeCalls = new Set()
+        /** Each native import wrapped to record its name. @type {(imports: object) => WebAssembly.ModuleImports} */
+        const recorded = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
+            typeof f !== 'function' ? f : (/** @type {readonly unknown[]} */ ...xs) => {
+                nativeCalls.add(k)
+                return /** @type {(...ys: readonly unknown[]) => unknown} */ (f)(...xs)
+            }]))
+        const { exports } = new WebAssembly.Instance(compiled, {
+            'fjs:l0': h.imports,
+            'fjs:l1-native': recorded(nativeHost(h.read, h.made ?? h.own, h.fail)),
+        })
+        assert(irHeap.bind(exports, k => `heap.${k}`))
+        const init = /** @type {() => void} */ (exports.init)
+        init()
+        h.keep()
+        /** @type {(name: string, a: bigint, b: bigint) => void} */
+        const expectDiv0 = (name, a, b) => {
+            nativeCalls.clear()
+            const f = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])
+            const [x, y] = [h.own(a), h.own(b)]
+            let threw = false
+            try { f(x, y) } catch { threw = true }
+            h.imports.drop(x)
+            h.imports.drop(y)
+            assert(threw)
+            assert(h.has_thrown() !== 0)
+            const t = h.thrown()
+            assertEq(h.read(t), error.divisionByZero)
+            h.imports.drop(t)
+            h.recover()
+            h.keep()
+            assert(!nativeCalls.has('bigintDivide') && !nativeCalls.has('bigintRemainder'))
+        }
+        expectDiv0('div', 1n, 0n)
+        expectDiv0('rem', -7n, 0n)
+        // long IR dividend by short zero: product past the short range, then ÷0
+        const mul = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports.mul)
+        const [f1, f2] = [h.own(most), h.own(most)]
+        const longIr = mul(f1, f2)
+        h.imports.drop(f1)
+        h.imports.drop(f2)
+        nativeCalls.clear()
+        const div = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports.div)
+        const z = h.own(0n)
+        let threw = false
+        try { div(longIr, z) } catch { threw = true }
+        h.imports.drop(longIr)
+        h.imports.drop(z)
+        assert(threw)
+        assert(h.has_thrown() !== 0)
+        const t = h.thrown()
+        assertEq(h.read(t), error.divisionByZero)
+        h.imports.drop(t)
+        h.recover()
+        assert(!nativeCalls.has('bigintDivide') && !nativeCalls.has('bigintRemainder'))
         assertEq(JSON.stringify(h.live()), '[]')
     },
 })
