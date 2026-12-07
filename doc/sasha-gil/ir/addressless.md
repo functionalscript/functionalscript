@@ -107,19 +107,22 @@ Closing the hole therefore needs **both**:
 ### Spelling: brand `CodeUnit` (and narrower pack leaves)
 
 Align with [type-system.md, Names do four jobs](./type-system.md#names-do-four-jobs):
-brands over fixed bit widths, no runtime cost, never converted
-implicitly. UTF-16 extraction answers `CodeUnit`; pack fields that are
-narrower than 16 bits take a **per-tag** leaf type, matching
+brands over fixed bit widths, no runtime cost. UTF-16 extraction answers
+`CodeUnit`; pack fields that are narrower than 16 bits take a **per-tag**
+leaf type, matching
 [`short.f.js`](../../../fjs/ir/runtime/string/short.f.js)'s `fits7` /
 `codes6` and the `fields` masks in
-[`ir.f.js`](../../../fjs/ir/runtime/string/ir.f.js).
+[`ir.f.js`](../../../fjs/ir/runtime/string/ir.f.js). **A1:** a brand
+subtypes its width for ordinary integer ops (the result is a plain int);
+`as(u(n), brand)` remains the explicit open when a specific int range is
+named. Introduction stays closed — never `as(Brand, e)`.
 
 | Piece | Proposal |
 | --- | --- |
 | `CodeUnit` | `named('CodeUnit', u(16))` — UTF-16 unit; WASM still the carrier of `u(16)` |
 | Narrow pack leaves | **`Unit7` = `named('Unit7', u(7))`** for `s4x7`…`s7x7` (required brand — not plain `u(7)`); **`Id6` = `named('Id6', u(6))`** for `s8x6` (alphabet code, not a code unit — already in type-system.md). Plain `u(7)` / `u(6)` are never pack leaves: `and(shr(unseal(v), k), 0x7f)` types as `u(7)` and would re-open the masked-slice hole |
 | Introduce (closed) | **Provenance brands are closed.** Only the introductions in [Trusted dynamic introduction](#trusted-dynamic-introduction) below. There is **no** general `as(CodeUnit, e)` (or `as(Unit7, e)` / `as(Id6, e)`) from an arbitrary subtype of the underlying int — a changed result annotation alone does **not** brand a body |
-| Eliminate | `as(u(16), cu)` / open to the underlying int where a plain integer is required — one direction only |
+| Eliminate | **A1:** Brand <: width for ordinary ops (result a plain int); `as(u(16), cu)` still names an explicit open when a specific int is required — one direction only |
 | Not a String pack leaf | Raw `and`/`shr` of an `unseal` (any mask), a plain `u(16)` / `u(7)` / `u(6)`, `as(CodeUnit, maskedSlice)`, `Memory.load16` outside a marked extractor, or any int not produced by a trusted intro |
 
 #### Trusted dynamic introduction
@@ -373,7 +376,7 @@ Each slice is one feature, with proofs, git-based on the previous head.
 | Slice | Diff | Proofs / checks |
 | --- | --- | --- |
 | **D0 (this PR)** | Design note + expanded todo; cross-links | `tsc`; docs only |
-| **A1** | Checker-local brands + `code_unit_of` / `unit7_of` / `id6_of` + extractor mark; **no** open `as(Brand, e)`; no type-system.md carve-out (see [closed-named.md](../../../fjs/ir/todo/closed-named.md)) | proofs: literal ctor ok; `code_unit_of` outside mark refused; `as(CodeUnit, slice)` refused |
+| **A1** | Checker-local brands + `code_unit_of` / `unit7_of` / `id6_of` + extractor mark; **no** open `as(Brand, e)`; no type-system.md carve-out (see [closed-named.md](../../../fjs/ir/todo/closed-named.md)) | proofs: literal ctor ok; `code_unit_of` outside mark refused; `as(CodeUnit, slice)` refused. **Landed as checker-local `['brand', name]`**; boolean `extractsCodeUnits` mark on the IR function; literal-ctor path does not see through `let_`; no `short_bigint` sugar yet |
 | **A2** | Replace `addressless` with **String pack** (branded leaves) + **short-BigInt pack** (tag + **normalized sign**; raw magnitude chunks ok); flip `check/proof.f.js` | forged reconstitution refused; negative-zero pack refused; normalized `shortOf` accepts; new-owner ok |
 | **A3** | Mark **IR** extractors (`unit`, `short_unit`, `unit_*`); put `code_unit_of` only in those function bodies; exports answer `CodeUnit` | extractor proofs; unmarked / JS-helper-only branding refused |
 | **A4** | `heap.f.js`: replace inlined `firstUnit` / `unitFrom` with calls of marked IR extractors; `short` / concat / substring short arms use branded results + String pack | H3 string host proofs still green; no `withHeap` cleanup; do not mark `concat`/`substring` as extractors |
