@@ -108,8 +108,8 @@ const recorded = (prefix, imports, into) => Object.fromEntries(Object.entries(im
  * @type {(compiled: WebAssembly.Module, name: keyof typeof programs, args: readonly unknown[]) => { readonly init: readonly string[], readonly run: readonly string[] }}
  */
 const calls = (compiled, name, args) => {
-    const { data, entries } = layoutOf(compiled)
-    const h = counting(args, data, entries, emitB)
+    const { data, scratch, entries } = layoutOf(compiled)
+    const h = counting(args, data, entries, emitB, scratch)
     const init = new Set()
     const run = new Set()
     let phase = init

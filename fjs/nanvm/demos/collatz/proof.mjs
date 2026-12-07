@@ -14,8 +14,8 @@ import { run } from './ir.f.js'
 export const proof = {
     wasm: () => {
         const program = new WebAssembly.Module(programBytes('collatz'))
-        const { data, entries } = layoutOf(program)
-        const h = counting([], data, entries)
+        const { data, scratch, entries } = layoutOf(program)
+        const h = counting([], data, entries, undefined, scratch)
         const { exports } = new WebAssembly.Instance(program, {
             'fjs:l0': h.imports,
             'fjs:l1-native': {

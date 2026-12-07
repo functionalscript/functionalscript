@@ -17,7 +17,7 @@ import { write } from '../../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../../check/module.f.js'
 import { add, bool, call, codeOf, f64, float, fn, get, if_, let_, lit, loop, lt, match, next, only, own, return_, throw_, u, unit } from '../../../module.f.js'
 import { EMPTY, isShortBigintBits } from '../../../runtime/box/module.f.js'
-import { emitB, isShort, pack, packEnabled, v1EnabledTags } from '../../../runtime/string/short.f.js'
+import { emitA, emitB, isShort, pack, packEnabled, v1EnabledTags } from '../../../runtime/string/short.f.js'
 import { emit } from '../../../wasm/module.f.js'
 import { layoutOf } from '../../../wasm/testlib.mjs'
 import { any, array, func, l0 } from '../../module.f.js'
@@ -214,9 +214,11 @@ export const proof = {
     // make_bigint makes a cell of the words at an address, lowest first, as NaNVM's does, even of a bigint that fits
     // short, and `own`, as a value enters the program, makes that one short; `made` answers a cell, as NaNVM's rows do.
     makeBigint: () => {
-        const h = counting([], 16)
+        // 16 bytes of data for make_bigint's words, then 16 of scratch for read_words (B2c).
+        const h = counting([], 16, 0, emitA, 16)
         const base = h.imports.data_base.value
         assert(typeof base === 'number' && base > 0, base)
+        assertEq(h.imports.scratch(), base + 16)
         new DataView(h.imports.memory.buffer).setBigUint64(base, 5n, true)
         new DataView(h.imports.memory.buffer).setBigUint64(base + 8, 1n, true)
         const five = h.imports.make_bigint(-1, base, 1)
@@ -229,7 +231,7 @@ export const proof = {
         assertEq(h.imports.sign(five), -1)
         assertEq(h.imports.sign(wide), 1)
         assertEq(h.imports.sign(zero), 0)
-        const out = base + 16
+        const out = h.imports.scratch()
         h.imports.read_words(wide, 0, 2, out)
         const view = new DataView(h.imports.memory.buffer)
         assertEq(`${view.getBigUint64(out, true)} ${view.getBigUint64(out + 8, true)}`, '5 1')
@@ -444,16 +446,21 @@ export const proof = {
         signPast: () => { counting([]).imports.make_bigint(2, 0, 0) },
         // `read_words` past the magnitude's word count: NaNVM traps `not a range`.
         readWordsPast: () => {
-            const h = counting([5n])
+            const h = counting([5n], 8)
             h.imports.read_words(h.first[0], 1, 1, h.imports.data_base.value)
         },
         readWordsPastZero: () => {
-            const h = counting([0n])
+            const h = counting([0n], 8)
             h.imports.read_words(h.first[0], 0, 1, h.imports.data_base.value)
         },
         readWordsPastWide: () => {
-            const h = counting([(1n << 64n) + 5n])
+            const h = counting([(1n << 64n) + 5n], 8)
             h.imports.read_words(h.first[0], 0, 3, h.imports.data_base.value)
+        },
+        // Past the loader-reserved region: NaNVM traps `out of bounds`.
+        readWordsOutOfBounds: () => {
+            const h = counting([5n], 8)
+            h.imports.read_words(h.first[0], 0, 1, h.imports.data_base.value + 8)
         },
         sealed: () => {
             const h = counting([])

@@ -19,6 +19,7 @@ import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
 import { counting } from '../../l0/host/count/module.mjs'
+import { nanvmHost } from '../../l0/host/nanvm/module.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { isShortBigintBits } from '../../runtime/box/module.f.js'
@@ -138,9 +139,9 @@ const ops = ([a, b, c, d, e, f, g, h, s]) => {
 export const proof = /** @type {const} */ ({
     // Each export answers what JavaScript answers, of short and of long operands, and leaves nothing behind.
     run: () => {
-        const { data, entries } = layoutOf(compiled)
+        const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
-        const h = withIrHeap(counting([], data, entries, emitB), irHeap.bracket)
+        const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
         const { exports } = new WebAssembly.Instance(compiled, {
             'fjs:l0': h.imports,
             'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
@@ -303,12 +304,13 @@ export const proof = /** @type {const} */ ({
             JSON.stringify([lits[8] * lits[9] - lits[10], lits[7] / lits[3], String(lits[9]), Number(lits[8])], (_, v) => typeof v === 'bigint' ? `${v}n` : v))
         assertEq(JSON.stringify(h.live()), '[]')
     },
-    // Host / NaNVM long bigints admit into the IR (B2c): add uses no Native, and L0 `length` runs only while
-    // admitting, not on the IR result path of `bigint_length`.
+    // Host / NaNVM long bigints admit into the IR on each use (B2c): add uses no Native; L0 `length`
+    // runs inside admit (word count). `read_words` targets `Words.scratch()` (past the data segment),
+    // which the counting host enforces as a reserved region; `hostAdmitNanvm` repeats add on NaNVM.
     hostAdmit: () => {
-        const { data, entries } = layoutOf(compiled)
+        const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
-        const h = withIrHeap(counting([], data, entries, emitB), irHeap.bracket)
+        const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
         /** @type {Set<string>} */
         const nativeCalls = new Set()
         /** @type {number} */
@@ -379,6 +381,40 @@ export const proof = /** @type {const} */ ({
         h.imports.drop(hb)
         h.imports.drop(he)
         assert(nativeCalls.has('bigintEquals'))
+        assertEq(JSON.stringify(h.live()), '[]')
+    },
+    // Same admit path on NaNVM's `.wasm`, which refuses `read_words` outside a reserved region.
+    hostAdmitNanvm: () => {
+        const wasmPath = new URL('../../../../target/wasm32-unknown-unknown/release/nanvm_l0_wasm.wasm', import.meta.url)
+        const makeHost = nanvmHost(new WebAssembly.Module(readFileSync(wasmPath)))
+        const { data, scratch, entries } = layoutOf(compiled)
+        const irHeap = irHeapSlot()
+        const h = makeHost([], data, entries, emitB, irHeap.bracket, scratch)
+        /** @type {Set<string>} */
+        const nativeCalls = new Set()
+        /** @type {(imports: object) => WebAssembly.ModuleImports} */
+        const recorded = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
+            typeof f !== 'function' ? f : (/** @type {readonly unknown[]} */ ...xs) => {
+                nativeCalls.add(k)
+                return /** @type {(...ys: readonly unknown[]) => unknown} */ (f)(...xs)
+            }]))
+        const { exports } = new WebAssembly.Instance(compiled, {
+            'fjs:l0': h.imports,
+            'fjs:l1-native': recorded(nativeHost(h.read, h.made ?? h.own, h.fail)),
+        })
+        assert(irHeap.bind(exports, k => `heap.${k}`))
+        const init = /** @type {() => void} */ (exports.init)
+        init()
+        h.keep()
+        const add = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports.add)
+        const [x, y] = [h.own(long), h.own(1n)]
+        nativeCalls.clear()
+        const r = add(x, y)
+        h.imports.drop(x)
+        h.imports.drop(y)
+        assertEq(h.read(r), long + 1n)
+        h.imports.drop(r)
+        assert(!nativeCalls.has('bigintAdd'))
         assertEq(JSON.stringify(h.live()), '[]')
     },
 })

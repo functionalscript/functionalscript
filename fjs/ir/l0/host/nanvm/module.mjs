@@ -149,9 +149,9 @@ const isCopy = value => value === undefined || value === null || typeof value ==
  * `note_throw` / `recover` (H4a): `note_throw` snapshots admit `at` before
  * `thrown()` may root; `recover` revokes `mark+1..=at` beside NaNVM.
  *
- * @type {(nanvm: WebAssembly.Module) => (values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, irHeap?: IrHeapBracket | null) => Counting}
+ * @type {(nanvm: WebAssembly.Module) => (values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, irHeap?: IrHeapBracket | null, scratch?: number) => Counting}
  */
-export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = emitB, irHeap = null) => {
+export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = emitB, irHeap = null, scratch = 0) => {
     /** The table of code that the module fills and the adapter calls into. */
     const table = new WebAssembly.Table({ element: 'anyfunc', initial: entries })
     /** The JavaScript functions that `own` gave NaNVM, by code index from `HOST`. @type {Function[]} */
@@ -324,7 +324,8 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         throw 'fjs:l0 nanvm: a throw that did not trap'
     }
     const first = values.map(own)
-    const dataBase = Math.ceil((n.reserve(data + 7) >>> 0) / 8) * 8
+    // Data segment then scratch (for `Words.read_words`), as `fjs.layout` asks.
+    const dataBase = Math.ceil((n.reserve(data + scratch + 7) >>> 0) / 8) * 8
     /** @type {(h: bigint) => WebAssembly.Global} */
     const constant = h => new WebAssembly.Global({ value: 'i64', mutable: false }, h)
     /** The handles NaNVM holds that the host does not. */
@@ -336,6 +337,8 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         imports: /** @type {Counting['imports']} */ ({
             ...instance.exports,
             data_base: new WebAssembly.Global({ value: 'i32', mutable: false }, dataBase),
+            // Words.scratch: past the data segment (B2c admit).
+            scratch: () => dataBase + data,
             table,
             table_base: new WebAssembly.Global({ value: 'i32', mutable: false }, 0),
             undefined: constant(UNDEFINED),

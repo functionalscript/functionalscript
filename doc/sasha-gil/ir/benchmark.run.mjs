@@ -61,7 +61,7 @@ const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../..
 // Function values are blocks of the IR heap by default; `nanvm-functions` keeps them NaNVM's
 const runtime = /** @type {const} */ ({ ...l1Runtime(errors), l1: fromText(l1Text, l1Whole, l1Runtime(errors)), paged: !process.argv.includes('arena'), containers: !process.argv.includes('nanvm-containers'), functions: !process.argv.includes('nanvm-functions') })
 const untyped = compile(assertOk(lifetime(fromText(here('../../../fjs/ir/benchmark/programs.f.js'), {}, runtime))))
-const { data, entries } = layoutOf(untyped)
+const { data, scratch, entries } = layoutOf(untyped)
 const plain = compile(fromText(here('./benchmark.typed.mjs'), { sumTo: signature([['n', f64]], f64), fib: signature([['n', f64]], f64) }, null))
 
 const nanvm = nanvmHost(new WebAssembly.Module(readFileSync(here('../../../target/wasm32-unknown-unknown/release/nanvm_l0_wasm.wasm'))))

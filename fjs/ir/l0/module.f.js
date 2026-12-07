@@ -350,8 +350,11 @@ export const units = ['Units', {
  * words of its magnitude at `p`, the lowest first, which a short bigint
  * crosses into NaNVM as; `sign(b)`, `-1`, `0` or `1` of a bigint; and
  * `read_words(b, start, len, ptr)`, which writes `len` words of `b`'s
- * magnitude from `start` at `ptr`. An address past the memory is a misuse,
- * so each declares no failure.
+ * magnitude from `start` at `ptr`. The write must lie in a region the
+ * loader reserved; NaNVM's `.wasm` traps `out of bounds` otherwise.
+ * `scratch()` answers a loader-reserved address past the data segment, for
+ * one word of temporary storage — not an IR-heap address, and not a static
+ * string payload at `data_base`.
  *
  * @type {readonly [string, Interface]}
  */
@@ -362,6 +365,7 @@ export const words = ['Words', {
         ['make_bigint', signature([['sign', int(-1n, 1n)], ['p', u(32)], ['n', index]], only(any, 'bigint'))],
         ['sign', signature([['b', only(any, 'bigint')]], int(-1n, 1n))],
         ['read_words', signature([['b', only(any, 'bigint')], ['start', index], ['len', index], ['p', u(32)]], unit)],
+        ['scratch', signature([], u(32))],
     ],
 }]
 

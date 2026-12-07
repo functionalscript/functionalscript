@@ -182,15 +182,16 @@ const dataBase = 0x100
 /**
  * A counting host whose first boxes are those of `values`, each a scalar
  * immediate or a counted cell, and whose memory holds `data` bytes of a
- * module's data segments at `data_base`, and whose table holds `entries`
- * of its code at `table_base`. `stringEmit` selects whether allocating
- * string imports may return a short box (B) or always a dyn-ref (A).
- * Default stays {@link emitA} (control / proof host); NaNVM defaults to
- * {@link emitB}. Pass {@link emitB} for short emit on this host too.
+ * module's data segments at `data_base`, then `scratch` bytes for
+ * `Words.read_words`, and whose table holds `entries` of its code at
+ * `table_base`. `stringEmit` selects whether allocating string imports may
+ * return a short box (B) or always a dyn-ref (A). Default stays
+ * {@link emitA} (control / proof host); NaNVM defaults to {@link emitB}.
+ * Pass {@link emitB} for short emit on this host too.
  *
- * @type {(values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit) => Counting}
+ * @type {(values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, scratch?: number) => Counting}
  */
-export const counting = (values, data = 0, entries = 0, stringEmit = emitA) => {
+export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scratch = 0) => {
     /** The short encodings this host may make, and the most units any of them holds. */
     const enabledTags = enabledTagsOf(stringEmit)
     const maxLen = maxEnabledLen(enabledTags)
@@ -311,7 +312,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA) => {
     /** The table of the module's code, which it fills from `table_base`. */
     const table = new WebAssembly.Table({ element: 'anyfunc', initial: entries })
     const v = view(read)
-    const memory = new WebAssembly.Memory({ initial: Math.ceil((dataBase + data) / 0x1_0000) })
+    const memory = new WebAssembly.Memory({ initial: Math.ceil((dataBase + data + scratch) / 0x1_0000) })
     /** @type {(ptr: number, len: number) => string} */
     const units = (ptr, len) => {
         const bytes = new DataView(memory.buffer)
@@ -341,13 +342,15 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA) => {
                 const m = words.reduceRight((a, w) => (a << 64n) + w, 0n)
                 return make(sign < 0 ? -m : m)
             },
-            // Words.sign / Words.read_words: admit a host bigint into the IR (B2c).
+            // Words.sign / Words.read_words / Words.scratch: admit a host bigint into the IR (B2c).
             /** @type {(b: bigint) => number} */
             sign: b => {
                 const x = read(b)
                 if (typeof x !== 'bigint') { throw 'fjs:l0 host: sign of a value that is not a bigint' }
                 return x === 0n ? 0 : x < 0n ? -1 : 1
             },
+            // Past the data segment: admit's one-word `read_words` buffer (B2c).
+            scratch: () => dataBase + data,
             /** @type {(b: bigint, start: number, len: number, ptr: number) => void} */
             read_words: (b, start, len, ptr) => {
                 const x = read(b)
@@ -356,6 +359,10 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA) => {
                 const bytes = new DataView(memory.buffer)
                 if (start < 0 || len < 0 || ptr < 0 || ptr + 8 * len > bytes.byteLength) {
                     throw 'fjs:l0 host: read_words past the memory'
+                }
+                // Loader-reserved region only, as NaNVM's `.wasm` `region("read_words", ...)`.
+                if (ptr < dataBase || ptr + 8 * len > dataBase + data + scratch) {
+                    throw 'fjs:l0 host: read_words: out of bounds'
                 }
                 // Word count of the magnitude, as NaNVM's `range` on `b.length()`.
                 let words = 0

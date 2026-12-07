@@ -41,7 +41,7 @@ const loadL0 = () => {
 /** @type {(l0: WebAssembly.Module, name: string, js: () => string) => void} */
 const checkProgram = (l0, name, js) => {
     const mod = new WebAssembly.Module(programBytes(name))
-    const { data, entries } = layoutOf(mod)
+    const { data, scratch, entries } = layoutOf(mod)
     assert(data >= 0)
     assert(entries >= 0)
     const expected = js()
