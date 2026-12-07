@@ -1,4 +1,4 @@
-use crate::vm::{Any, Array, Function, Object, Unpacked, error, primitive::Primitive};
+use crate::vm::{Any, Array, Function, Object, error, primitive::Primitive};
 
 use std::result::Result;
 
@@ -83,7 +83,7 @@ fn obj_method(o: &Object, (name, stock): ConversionMethod) -> MethodResult {
 
 /// The value as a primitive, or `None` for an object, an array or a function.
 fn to_primitive_value(v: Any) -> Option<Primitive> {
-    Primitive::try_from(Unpacked::from(v)).ok()
+    Primitive::try_from(v).ok()
 }
 
 impl Any {
@@ -95,18 +95,18 @@ impl Any {
     ) -> Result<Primitive, Any> {
         // https://tc39.es/ecma262/#sec-ordinarytoprimitive - point 2 defaults to number preference
         let preferred_type = preferred_type.unwrap_or(ToPrimitivePreferredType::Number);
-        match Primitive::try_from(Unpacked::from(self)) {
+        match Primitive::try_from(self) {
             Ok(p) => Ok(p),
-            Err(Unpacked::Object(o)) => {
+            Err(Any::Object(o)) => {
                 ordinary_to_primitive(preferred_type, [VALUE_OF, TO_STRING], |m| obj_method(&o, m))
             }
-            Err(Unpacked::Array(a)) => {
+            Err(Any::Array(a)) => {
                 ordinary_to_primitive(preferred_type, [value_of, arr_to_string], |m| m(&a))
             }
             // https://tc39.es/ecma262/#sec-function.prototype.tostring: the
             // stock `valueOf` answers the function itself, so every hint ends at
             // the function's text, and one without a text is refused.
-            Err(Unpacked::Function(f)) => f.text().map(Primitive::String),
+            Err(Any::Function(f)) => f.text().map(Primitive::String),
             Err(_) => {
                 unreachable!("`Primitive::try_from` refuses only an object, an array or a function")
             }

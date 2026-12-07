@@ -8,7 +8,7 @@
 
 use nanvm_effects_node::{Native, run};
 use nanvm_lib::vm::{
-    Any, Array, Function, Module, Nullish, ToAny, ToArray, Unpacked, exports, unstable::string_any,
+    Any, Function, Module, Nullish, ToAny, ToArray, exports, unstable::string_any,
 };
 use std::cell::RefCell;
 
@@ -50,12 +50,12 @@ pub fn call(entry: &Function, input: f64) -> Result<std::string::String, std::st
 /// `n`, an array and an object with their nesting and no spaces, a function
 /// as `(function)`, and anything else as `String(value)` spells it.
 pub fn spell(value: Any) -> std::string::String {
-    match Unpacked::from(value.clone()) {
-        Unpacked::Array(items) => {
+    match value {
+        Any::Array(items) => {
             let items: Vec<_> = items.into_iter().map(spell).collect();
             format!("[{}]", items.join(","))
         }
-        Unpacked::Object(object) => {
+        Any::Object(object) => {
             let entries: Vec<_> = object
                 .own_entries()
                 .into_iter()
@@ -63,10 +63,10 @@ pub fn spell(value: Any) -> std::string::String {
                 .collect();
             format!("{{{}}}", entries.join(","))
         }
-        Unpacked::String(_) => quote(value),
-        Unpacked::BigInt(_) => format!("{}n", text(value)),
-        Unpacked::Function(_) => "(function)".into(),
-        Unpacked::Nullish(Nullish::Undefined) => "undefined".into(),
+        Any::String(_) => quote(value),
+        Any::BigInt(_) => format!("{}n", text(value)),
+        Any::Function(_) => "(function)".into(),
+        Any::Nullish(Nullish::Undefined) => "undefined".into(),
         _ => text(value),
     }
 }
@@ -99,13 +99,9 @@ pub(crate) fn assert_call(entry: &Function, input: f64, expected: Result<&str, &
 /// `['error', value]` failed, as the JavaScript run reports it, and its
 /// result is the error.
 fn output(result: Any, stdout: Vec<u8>) -> Result<Vec<u8>, Any> {
-    let tag = Array::try_from(result.clone())
-        .ok()
-        .and_then(|items| items.into_iter().next());
-    if tag == Some(string_any("ok")) {
-        Ok(stdout)
-    } else {
-        Err(result)
+    match &result {
+        Any::Array(items) if items.as_slice().first() == Some(&string_any("ok")) => Ok(stdout),
+        _ => Err(result),
     }
 }
 

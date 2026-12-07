@@ -8,10 +8,9 @@
 A real dispatch mechanism has since landed: `nanvm/lib/src/vm/dispatch.rs`
 defines a `Dispatch` trait with one method per `Any` variant
 (`nullish`/`bool`/`number`/`string`/`bigint`/`object`/`array`/`function`),
-and it's used by the coercion visitors (`number_coercion.rs`,
-`string_coercion.rs`, `primitive_coercion.rs`) to unpack an `Any` and
-route to variant-specific logic. That satisfies the "match once on the
-`Unpacked` variant, call out to a trait impl" half of this sketch.
+and the coercion visitors (`number_coercion.rs`, `string_coercion.rs`,
+`primitive_coercion.rs`) implement it. `Any::dispatch` matches the value
+once and passes its payload to the visitor method for that variant.
 
 What it does *not* do is what the sketch below actually proposed: a
 compile-time `Unary<Operation>` tag (`UnaryPlus`, `UnaryMinus`, etc.)

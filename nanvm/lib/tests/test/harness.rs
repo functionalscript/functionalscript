@@ -13,10 +13,7 @@
 
 pub use nanvm_lib::vm::{Any, Nullish, ToAny, ToArray};
 
-use nanvm_lib::{
-    common::sized_index::SizedIndex,
-    vm::{Function, Unpacked},
-};
+use nanvm_lib::{common::sized_index::SizedIndex, vm::Function};
 
 /// An `Any` holding the corpus's `() => undefined`, with the text the
 /// compiler renders for it: an operator that converts a function reads its
@@ -40,11 +37,11 @@ pub fn function_any() -> Any {
 /// object it is identity, and a method such as `map` answers a fresh array,
 /// which no expectation can be the same object as, so containers are walked.
 fn same(a: &Any, b: &Any) -> bool {
-    match (a.clone().into(), b.clone().into()) {
-        (Unpacked::Array(x), Unpacked::Array(y)) => {
+    match (a, b) {
+        (Any::Array(x), Any::Array(y)) => {
             x.length() == y.length() && (0..x.length()).all(|i| same(&x[i], &y[i]))
         }
-        (Unpacked::Object(x), Unpacked::Object(y)) => {
+        (Any::Object(x), Any::Object(y)) => {
             x.length() == y.length()
                 && (0..x.length()).all(|i| {
                     let (k, v) = x.property_at(i);

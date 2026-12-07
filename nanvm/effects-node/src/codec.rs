@@ -16,7 +16,6 @@ use nanvm_lib::{
     common::sized_index::SizedIndex,
     vm::{
         Any, Array, BigInt, Nullish, Number, Object, String as VmString, ToAny, ToArray, ToObject,
-        Unpacked,
         unstable::{bigint_any_words, string_any, string_key},
     },
 };
@@ -139,8 +138,8 @@ pub fn decode_nullable<T>(
     any: Any,
     f: impl FnOnce(Any) -> Result<T, Malformed>,
 ) -> Result<Option<T>, Malformed> {
-    match Unpacked::from(any.clone()) {
-        Unpacked::Nullish(Nullish::Null) => Ok(None),
+    match any {
+        Any::Nullish(Nullish::Null) => Ok(None),
         _ => f(any).map(Some),
     }
 }

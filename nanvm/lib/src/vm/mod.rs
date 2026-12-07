@@ -30,7 +30,6 @@ mod storage;
 mod string;
 mod string_coercion;
 mod string_numeric_literal;
-mod unpacked;
 pub mod unstable;
 
 pub use crate::vm::{
@@ -50,7 +49,6 @@ pub use crate::vm::{
         bigint, utf16,
     },
     string::{String, to_string::ToString},
-    unpacked::Unpacked,
 };
 
 /// The whole runtime as a value, for this crate's tests: a compiled module

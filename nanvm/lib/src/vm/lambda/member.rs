@@ -1,6 +1,6 @@
 use super::method::{Method, method, native_method};
 use crate::vm::{
-    Any, Array, Function, ToArray, Unpacked,
+    Any, Array, Function, ToArray,
     member_access::{non_nullish_receiver, undefined_if_absent},
 };
 
@@ -31,13 +31,13 @@ impl Member {
         if method(&self.receiver, &self.key).is_some() {
             return true;
         }
-        let type_name = match Unpacked::from(self.receiver.clone()) {
-            Unpacked::Array(_) => "Array",
-            Unpacked::String(_) => "String",
-            Unpacked::Number(_) => "Number",
-            Unpacked::Boolean(_) => "Boolean",
-            Unpacked::BigInt(_) => "BigInt",
-            Unpacked::Function(_) => "Function",
+        let type_name = match &self.receiver {
+            Any::Array(_) => "Array",
+            Any::String(_) => "String",
+            Any::Number(_) => "Number",
+            Any::Boolean(_) => "Boolean",
+            Any::BigInt(_) => "BigInt",
+            Any::Function(_) => "Function",
             _ => "Object",
         };
         super::methods_table::RUNTIME_ONLY
@@ -50,7 +50,7 @@ impl Member {
     /// same `ToObject` failure ahead of any key handling — and any other
     /// opens the step.
     pub(crate) fn new(receiver: Any, key: Any) -> Result<Self, Any> {
-        non_nullish_receiver(receiver.clone())?;
+        non_nullish_receiver(&receiver)?;
         Ok(Member { receiver, key })
     }
 
@@ -74,11 +74,11 @@ impl Member {
     /// `"a"[0]()` and `f.length()` are the `TypeError` JavaScript throws,
     /// and `"a"[0]?.()` throws too, since the character is not nullish.
     fn own(&self) -> Option<Any> {
-        match Unpacked::from(self.receiver.clone()) {
-            Unpacked::Array(a) => a.member_access(self.key.clone()),
-            Unpacked::String(s) => s.member_access(self.key.clone()),
-            Unpacked::Object(o) => o.member_access(self.key.clone()),
-            Unpacked::Function(f) => f.member_access(self.key.clone()),
+        match &self.receiver {
+            Any::Array(a) => a.member_access(&self.key),
+            Any::String(s) => s.member_access(&self.key),
+            Any::Object(o) => o.member_access(&self.key),
+            Any::Function(f) => f.member_access(&self.key),
             _ => None,
         }
     }
@@ -105,10 +105,10 @@ impl Member {
         if !self.admits() {
             return Ok(None);
         }
-        let Unpacked::Object(object) = Unpacked::from(runtime.clone()) else {
+        let Any::Object(object) = runtime else {
             return Ok(None);
         };
-        let Some(dot) = object.member_access("dot".into()) else {
+        let Some(dot) = object.member_access(&"dot".into()) else {
             return Ok(None);
         };
         let Ok(dot) = Function::try_from(dot) else {

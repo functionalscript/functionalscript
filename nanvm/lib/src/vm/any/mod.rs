@@ -7,7 +7,6 @@ mod call;
 mod conditional;
 mod div;
 mod dot;
-mod from;
 mod get_iterator;
 #[cfg(test)]
 pub(super) mod inspection_test;
@@ -34,13 +33,14 @@ pub use instanceof_::Constructor;
 pub use to_json::JsonError;
 
 use crate::vm::{
-    Number, String, ToAny, Unpacked, bigint_coercion::BigIntCoercion, dispatch::Dispatch,
-    member_access::non_nullish_receiver, nullish::Nullish, number_coercion::NumberCoercion,
-    numeric::Numeric, numeric_coercion, primitive_coercion::ToPrimitivePreferredType,
-    primitive_dispatch::ViaPrimitive, string_coercion::StringCoercion,
+    Array, BigInt, Function, Number, Object, String, ToAny, bigint_coercion::BigIntCoercion,
+    dispatch::Dispatch, member_access::non_nullish_receiver, nullish::Nullish,
+    number_coercion::NumberCoercion, numeric::Numeric, numeric_coercion,
+    primitive_coercion::ToPrimitivePreferredType, primitive_dispatch::ViaPrimitive,
+    string_coercion::StringCoercion,
 };
 
-/// A NaNVM value.
+/// A NaNVM value. Its `PartialEq` implements JavaScript strict equality (`===`).
 ///
 /// ```
 /// use nanvm_lib::vm::{Any, Array, Module, ToAny, ToArray, ToObject, exports};
@@ -52,37 +52,60 @@ use crate::vm::{
 ///
 /// let entry: Module = module;
 /// let items = exports(entry)?.own_property(&"items".into()).unwrap();
+/// assert!(matches!(&items, Any::Array(_)));
 /// assert_eq!(items.to_json().unwrap(), r#"[true,"hello"]"#);
 /// # Ok::<(), Any>(())
 /// ```
-pub struct Any(Unpacked);
+#[derive(PartialEq)]
+pub enum Any {
+    Nullish(Nullish),
+    Boolean(bool),
+    Number(Number),
+    String(String),
+    BigInt(BigInt),
+    Object(Object),
+    Array(Array),
+    Function(Function),
+}
 
 impl Clone for Any {
     fn clone(&self) -> Self {
         #[cfg(test)]
-        inspection_test::record_owned_access();
-        Self(self.0.clone())
+        inspection_test::record_clone();
+        match self {
+            Self::Nullish(v) => Self::Nullish(*v),
+            Self::Boolean(v) => Self::Boolean(*v),
+            Self::Number(v) => Self::Number(*v),
+            Self::String(v) => Self::String(v.clone()),
+            Self::BigInt(v) => Self::BigInt(v.clone()),
+            Self::Object(v) => Self::Object(v.clone()),
+            Self::Array(v) => Self::Array(v.clone()),
+            Self::Function(v) => Self::Function(v.clone()),
+        }
     }
 }
 
 impl Any {
     /// `undefined`.
     pub fn undefined() -> Self {
-        Nullish::Undefined.to_any()
+        Self::Nullish(Nullish::Undefined)
     }
 
-    /// Whether `self` is `undefined` or `null`, inspecting its borrowed
-    /// representation. A caller that already holds the `Unpacked` asks it
-    /// instead and keeps its single conversion.
+    /// Whether the value is `undefined` or `null`.
     pub fn is_nullish(&self) -> bool {
-        self.with_unpacked(Unpacked::is_nullish)
+        matches!(self, Self::Nullish(_))
+    }
+
+    /// Whether the value is `undefined`.
+    pub fn is_undefined(&self) -> bool {
+        matches!(self, Self::Nullish(Nullish::Undefined))
     }
 
     /// `None` for `undefined`, `Some(self)` for every other value, `null`
     /// included: the argument an optional parameter was passed, if it was
     /// passed one. Borrows to inspect, then returns the owned value.
     pub fn defined(self) -> Option<Self> {
-        (!self.with_unpacked(Unpacked::is_undefined)).then_some(self)
+        (!self.is_undefined()).then_some(self)
     }
 
     /// Unary plus is nothing but coercion to number.
@@ -127,7 +150,7 @@ impl Any {
     /// the same as `unary_plus`/`pow`.
     /// <https://tc39.es/ecma262/#sec-bitwise-not-operator>
     pub fn bitwise_not(self) -> Result<Self, Self> {
-        Ok(Unpacked::from(self.to_numeric()?.bitwise_not()?).into())
+        Ok(self.to_numeric()?.bitwise_not()?.into())
     }
 
     /// `>>>`. Not a `core::ops` trait — Rust has no unsigned-right-shift
@@ -146,7 +169,7 @@ impl Any {
         rhs: Self,
         op: impl FnOnce(Numeric, Numeric) -> Result<Numeric, Self>,
     ) -> Result<Self, Self> {
-        Ok(Unpacked::from(op(self.to_numeric()?, rhs.to_numeric()?)?).into())
+        Ok(op(self.to_numeric()?, rhs.to_numeric()?)?.into())
     }
 
     /// The `entry` helper, `(a, b) => { const x =
@@ -188,19 +211,19 @@ impl Any {
     /// The enumerable own property `key` names, or `None`: what `entry` and
     /// `has_entry` share, the receiver checked before the key is converted.
     fn own_entry(self, key: Self) -> Result<Option<Self>, Self> {
-        let unpacked = non_nullish_receiver(self)?;
+        non_nullish_receiver(&self)?;
         let key = key.to_string()?;
-        Ok(match unpacked {
-            Unpacked::Object(o) => o.own_property(&key),
-            Unpacked::Array(a) => a.entry(&key),
-            Unpacked::String(s) => s.entry(&key),
+        Ok(match self {
+            Self::Object(o) => o.own_property(&key),
+            Self::Array(a) => a.entry(&key),
+            Self::String(s) => s.entry(&key),
             _ => None,
         })
     }
 
     /// Same as `Number.isNaN` in ECMAScript.
     pub fn is_nan(&self) -> bool {
-        self.with_unpacked(|v| matches!(v, Unpacked::Number(n) if n.is_nan()))
+        matches!(self, Self::Number(n) if n.is_nan())
     }
 
     pub fn to_string(self) -> Result<String, Any> {
@@ -215,9 +238,9 @@ impl Any {
     /// through its elements alone, since it owns no `toString`, so a
     /// function inside one is skipped too: `[].join([f])` is `""`.
     pub fn to_string_unused(self) -> Result<(), Any> {
-        match self.clone().into() {
-            Unpacked::Function(_) => Ok(()),
-            Unpacked::Array(a) => a.into_iter().try_for_each(Self::to_string_unused),
+        match self {
+            Self::Function(_) => Ok(()),
+            Self::Array(a) => a.into_iter().try_for_each(Self::to_string_unused),
             _ => self.to_string().map(|_| ()),
         }
     }
@@ -226,34 +249,33 @@ impl Any {
         self.dispatch(ViaPrimitive(NumberCoercion))
     }
 
-    /// Never fails, unlike `to_number`/`to_string`/`to_numeric` — `ToBoolean`
-    /// inspects the operand's type directly and never calls `ToPrimitive`.
-    pub fn to_boolean(&self) -> bool {
-        self.with_unpacked(Unpacked::to_boolean)
-    }
-
     pub fn to_numeric(self) -> Result<Numeric, Any> {
         // https://tc39.es/ecma262/#sec-tonumeric
         // A function's primitive, its text, is a string and not a bigint, so
         // its `ToNumber` answers without converting it.
-        if self.with_unpacked(|v| matches!(v, Unpacked::Function(_))) {
+        if matches!(self, Self::Function(_)) {
             return Ok(Numeric::Number(self.to_number()?));
         }
         numeric_coercion::to_numeric(self.to_primitive(Some(ToPrimitivePreferredType::Number))?)
     }
 
-    fn dispatch<T: Dispatch>(self, o: T) -> T::Result {
-        self.0.dispatch(o)
-    }
-
-    pub(crate) fn with_unpacked<R>(&self, f: impl FnOnce(&Unpacked) -> R) -> R {
-        f(&self.0)
+    pub(crate) fn dispatch<T: Dispatch>(self, o: T) -> T::Result {
+        match self {
+            Self::Nullish(v) => o.nullish(v),
+            Self::Boolean(v) => o.bool(v),
+            Self::Number(v) => o.number(v),
+            Self::String(v) => o.string(v),
+            Self::BigInt(v) => o.bigint(v),
+            Self::Object(v) => o.object(v),
+            Self::Array(v) => o.array(v),
+            Self::Function(v) => o.function(v),
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::vm::{Any, Nullish, ToAny, ToArray, ToObject, Unpacked, error};
+    use crate::vm::{Any, Nullish, ToAny, ToArray, ToObject, error};
 
     /// The receiver is checked before the key is converted (see `entry`'s
     /// own doc comment), so a nullish receiver throws the nullish
@@ -357,8 +379,8 @@ mod tests {
     /// arguments that were passed, and come back unchanged.
     #[test]
     fn defined() {
-        assert!(Unpacked::from(Any::undefined()).is_undefined());
-        assert!(!Unpacked::from(Nullish::Null.to_any()).is_undefined());
+        assert!(Any::undefined().is_undefined());
+        assert!(!Nullish::Null.to_any().is_undefined());
         assert_eq!(Any::undefined().defined(), None);
         for v in [
             Nullish::Null.to_any(),
@@ -368,7 +390,7 @@ mod tests {
             [].to_array().to_any(),
             [].to_object().to_any(),
         ] {
-            assert!(!Unpacked::from(v.clone()).is_undefined());
+            assert!(!v.is_undefined());
             assert_eq!(v.clone().defined(), Some(v));
         }
     }

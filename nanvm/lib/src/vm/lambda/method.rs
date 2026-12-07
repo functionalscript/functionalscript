@@ -1,6 +1,6 @@
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Array, Function, Number, String, ToAny, Unpacked, array::callback::callback, error},
+    vm::{Any, Array, Function, Number, String, ToAny, array::callback::callback, error},
 };
 
 /// A built-in member function: the receiver and the arguments, already the
@@ -24,10 +24,10 @@ pub(crate) fn method(receiver: &Any, key: &Any) -> Option<Method> {
     if key.is_str("toString") {
         return Some(to_string);
     }
-    match Unpacked::from(receiver.clone()) {
-        Unpacked::Array(_) => lookup(array(), key),
-        Unpacked::String(_) => lookup(super::string::string(), key),
-        Unpacked::Number(_) => lookup(super::number::number(), key),
+    match receiver {
+        Any::Array(_) => lookup(array(), key),
+        Any::String(_) => lookup(super::string::string(), key),
+        Any::Number(_) => lookup(super::number::number(), key),
         _ => None,
     }
 }
@@ -35,18 +35,16 @@ pub(crate) fn method(receiver: &Any, key: &Any) -> Option<Method> {
 /// Explicit native calls also admit the three array operations supplied by
 /// the default runtime. Ordinary calls obtain them from the supplied runtime.
 pub(super) fn native_method(receiver: &Any, key: &Any) -> Option<Method> {
-    method(receiver, key).or_else(|| {
-        receiver.with_unpacked(|value| match value {
-            Unpacked::Array(_) => lookup(
-                [
-                    ("map", array_map),
-                    ("reduce", array_reduce),
-                    ("reduceRight", array_reduce_right),
-                ],
-                key,
-            ),
-            _ => None,
-        })
+    method(receiver, key).or_else(|| match receiver {
+        Any::Array(_) => lookup(
+            [
+                ("map", array_map),
+                ("reduce", array_reduce),
+                ("reduceRight", array_reduce_right),
+            ],
+            key,
+        ),
+        _ => None,
     })
 }
 
@@ -89,19 +87,17 @@ pub(super) fn index_or_minus_one(found: Option<u32>) -> Any {
 }
 
 /// `Ok(x?.to_any())`, the last step of an adapter whose typed method
-/// answers a value the VM converts: `s.slice(…).to_any_result()`. It
-/// converts through `Unpacked`, as `Any::from` does, so it asks of the
-/// value only that it is one of `Unpacked`'s variants.
+/// returns a value convertible to `Any`, as in `s.slice(…).to_any_result()`.
 pub(super) trait ToAnyResult {
     fn to_any_result(self) -> Result<Any, Any>;
 }
 
 impl<T> ToAnyResult for Result<T, Any>
 where
-    Unpacked: From<T>,
+    Any: From<T>,
 {
     fn to_any_result(self) -> Result<Any, Any> {
-        self.map(|value| Any::from(Unpacked::from(value)))
+        self.map(Any::from)
     }
 }
 
@@ -113,16 +109,16 @@ where
 /// conversion refuses it. Every other type's `toString` ignores its
 /// arguments, as JavaScript's does.
 fn to_string(receiver: Any, args: Array) -> Result<Any, Any> {
-    let radix = match Unpacked::from(receiver.clone()) {
-        Unpacked::Number(_) | Unpacked::BigInt(_) => radix(args.argument(0))?,
+    let radix = match receiver {
+        Any::Number(_) | Any::BigInt(_) => radix(args.argument(0))?,
         _ => 10,
     };
     if radix == 10 {
         return receiver.to_string().map(|s| s.to_any());
     }
-    match Unpacked::from(receiver) {
-        Unpacked::Number(n) => Ok(n.to_radix_string(radix)?.to_any()),
-        Unpacked::BigInt(b) => Ok(String::from(b.to_radix_string(radix).as_str()).to_any()),
+    match receiver {
+        Any::Number(n) => Ok(n.to_radix_string(radix)?.to_any()),
+        Any::BigInt(b) => Ok(String::from(b.to_radix_string(radix).as_str()).to_any()),
         _ => unreachable!("only a number or a bigint reads a radix"),
     }
 }
@@ -284,8 +280,8 @@ fn array_to_sorted(receiver: Any, args: Array) -> Result<Any, Any> {
     let compare = args
         .argument(0)
         .defined()
-        .map(|c| match Unpacked::from(c) {
-            Unpacked::Function(f) => Ok(f),
+        .map(|c| match c {
+            Any::Function(f) => Ok(f),
             _ => Err(error::invalid_comparison_function()),
         })
         .transpose()?;

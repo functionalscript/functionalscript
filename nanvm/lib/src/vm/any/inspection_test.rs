@@ -1,27 +1,25 @@
-//! Borrowed value operations must not transiently clone a handle or consume
-//! its representation. Count those operations on the thread running each test.
+//! Count transient value and payload clones on the thread running each inspection.
 
 use std::cell::Cell;
 
-use crate::vm::{Any, BigInt, Constructor, Function, Nullish, ToAny, ToArray, ToObject};
+use crate::{
+    l0,
+    vm::{Any, BigInt, Constructor, Function, Nullish, ToAny, ToArray, ToObject},
+};
 
 thread_local! {
-    static OWNED_ACCESSES: Cell<usize> = const { Cell::new(0) };
+    static CLONES: Cell<usize> = const { Cell::new(0) };
 }
 
-pub(crate) fn record_owned_access() {
-    OWNED_ACCESSES.set(OWNED_ACCESSES.get().wrapping_add(1));
+pub(crate) fn record_clone() {
+    CLONES.set(CLONES.get().wrapping_add(1));
 }
 
 #[track_caller]
 fn borrowed<T>(read: impl FnOnce() -> T) -> T {
-    let before = OWNED_ACCESSES.get();
+    let before = CLONES.get();
     let result = read();
-    assert_eq!(
-        OWNED_ACCESSES.get(),
-        before,
-        "inspection cloned a value or payload, or unpacked an owned value"
-    );
+    assert_eq!(CLONES.get(), before, "inspection cloned a value or payload");
     result
 }
 
@@ -149,4 +147,11 @@ fn inspect_debug() {
     assert!(nested.to_boolean());
     let obj = [("key".into(), n(7.0))].to_object().to_any();
     assert_eq!(borrowed(|| format!("{obj:?}")), "{(\"key\", 7.0)}");
+}
+
+#[test]
+fn l0_kind_borrows_an_owned_string() {
+    let text: Any = "hello".into();
+    assert_eq!(borrowed(|| l0::kind(&text)), l0::Kind::String);
+    assert!(text.is_str("hello"));
 }

@@ -5,8 +5,8 @@ function to `exports` to evaluate it and obtain its export object. Generated
 Rust imports the same value types as handwritten code. Each compiled module
 builds the runtime its code uses. [Runtime](../../../../fjs/js/runtime/README.md)
 
-`Any` holds an `Unpacked` enum. Its variants include `String`, `BigInt`,
-`Array`, `Object` and `Function`. Storage choices belong to these types.
+`Any` is the value enum. Its variants include `String`, `BigInt`,
+`Array`, `Object` and `Function`. Each payload type owns its storage choices.
 An algorithm that only needs indexed items or pointer identity can use
 `IContainer` or `IComplex`. [Storage](./storage/README.md) · [Traits](./internal/mod.rs)
 
@@ -23,8 +23,9 @@ runtime, and the IR suite checks compiled programs against a JavaScript host.
 `is_nullish`, `is_nan`, `to_boolean`, `typeof_`, `instanceof_`, equality,
 formatting and logical negation can all borrow an `Any`. For example,
 `!&value` leaves the operand available for reuse. `defined` takes ownership,
-checks the value by reference and returns it when it is defined. Converting
-an owned `Any` into `Unpacked` moves the payload. The Rust serializer borrows
+checks the value by reference and returns it when it is defined. Matching
+`Any::Array(items)` against `&Any` borrows the array. Matching the same
+pattern against an owned `Any` moves the array. The Rust serializer borrows
 local values for inspection. [Borrowing and remaining work](../../todo/087-reduce-rc-clone.md)
 
 `Number` wraps an `f64` and canonicalizes NaNs at construction, including

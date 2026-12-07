@@ -44,7 +44,7 @@ pub struct Container<H, I: 'static> {
 impl<H: Clone, I: Clone> Clone for Container<H, I> {
     fn clone(&self) -> Self {
         #[cfg(test)]
-        crate::vm::any::inspection_test::record_owned_access();
+        crate::vm::any::inspection_test::record_clone();
         Self {
             header: self.header.clone(),
             items: self.items.clone(),

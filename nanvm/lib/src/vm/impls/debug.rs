@@ -1,15 +1,6 @@
 use crate::common::sized_index::SizedIndex;
-use crate::vm::{
-    Any, Array, Unpacked, container_fmt::container_fmt, impls::unpack, numeric::Numeric,
-    primitive::Primitive,
-};
+use crate::vm::{Any, Array, container_fmt::container_fmt, numeric::Numeric, primitive::Primitive};
 use core::fmt::{Debug, Formatter, Result};
-
-impl Debug for Any {
-    fn fmt(&self, f: &mut Formatter<'_>) -> Result {
-        self.with_unpacked(|v| v.fmt(f))
-    }
-}
 
 impl Debug for Array {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
@@ -17,7 +8,7 @@ impl Debug for Array {
     }
 }
 
-impl Debug for Unpacked {
+impl Debug for Any {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         match self {
             Self::Nullish(x) => x.fmt(f),
@@ -34,12 +25,21 @@ impl Debug for Unpacked {
 
 impl Debug for Primitive {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
-        unpack(self).fmt(f)
+        match self {
+            Self::Nullish(value) => value.fmt(f),
+            Self::Boolean(value) => value.fmt(f),
+            Self::Number(value) => value.fmt(f),
+            Self::String(value) => value.fmt(f),
+            Self::BigInt(value) => value.fmt(f),
+        }
     }
 }
 
 impl Debug for Numeric {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
-        unpack(self).fmt(f)
+        match self {
+            Self::Number(value) => value.fmt(f),
+            Self::BigInt(value) => value.fmt(f),
+        }
     }
 }

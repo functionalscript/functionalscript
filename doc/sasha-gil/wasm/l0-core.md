@@ -19,7 +19,7 @@ not as a pointer and a length.
 
 | Concept | Rust today |
 | --- | --- |
-| Value | `Any` wraps `Unpacked` |
+| Value | `Any` is an enum with a variant for each Rust value representation |
 | Containers | `IContainer` supplies a header and items. A string has `u16` units, a bigint a `Sign` and `u64` words, an object `Property` items, an array `Any` items |
 | Function | `Function::static_function` constructs a closure from `StaticCode`, a length, a frame and optional source text |
 | Frame | Compiled code borrows its captures through `Function::frame(&self)` |

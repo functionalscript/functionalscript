@@ -1,7 +1,7 @@
 use core::cmp::Ordering;
 use std::ops::{Add, BitAnd, BitOr, BitXor, Div, Mul, Neg, Rem, Shl, Shr, Sub};
 
-use crate::vm::{Any, BigInt, Number, Unpacked, error};
+use crate::vm::{Any, BigInt, Number, error};
 
 /// `ToUint32(rhs) & 0x1F`: the shift-count operand of `<<`/`>>`/`>>>`
 /// between two `Number`s is reduced modulo 32 — a `u32` shift always in
@@ -14,8 +14,6 @@ fn shift_count(rhs: Number) -> u32 {
 
 /// <https://tc39.es/ecma262/#sec-tonumeric>
 /// Represents ECMAScript numeric types, i.e. `Number` or `BigInt`, as defined by ToNumeric.
-///
-/// Formatting delegates to `Unpacked` so all three types display values the same way.
 #[allow(dead_code)]
 #[derive(Clone, PartialEq)]
 pub enum Numeric {
@@ -23,11 +21,11 @@ pub enum Numeric {
     BigInt(BigInt),
 }
 
-impl From<Numeric> for Unpacked {
+impl From<Numeric> for Any {
     fn from(value: Numeric) -> Self {
         match value {
-            Numeric::Number(value) => Unpacked::Number(value),
-            Numeric::BigInt(value) => Unpacked::BigInt(value),
+            Numeric::Number(value) => Any::Number(value),
+            Numeric::BigInt(value) => Any::BigInt(value),
         }
     }
 }

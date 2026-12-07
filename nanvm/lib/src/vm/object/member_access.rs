@@ -1,5 +1,5 @@
 use super::Object;
-use crate::vm::{Any, Unpacked, string_coercion::number_to_string};
+use crate::vm::{Any, string_coercion::number_to_string};
 
 impl Object {
     /// `self[key]`: a `String` key is looked up as `own_property` already
@@ -18,10 +18,10 @@ impl Object {
     /// is the contract. `Any::entry` reaches `own_property` by another
     /// road, converting any key to a `String` first, as
     /// `Object.getOwnPropertyDescriptor` does.
-    pub(crate) fn member_access(&self, key: Any) -> Option<Any> {
-        match Unpacked::from(key) {
-            Unpacked::Number(n) => self.own_property(&number_to_string(n)),
-            Unpacked::String(s) => self.own_property(&s),
+    pub(crate) fn member_access(&self, key: &Any) -> Option<Any> {
+        match key {
+            Any::Number(n) => self.own_property(&number_to_string(*n)),
+            Any::String(s) => self.own_property(s),
             _ => None,
         }
     }
@@ -39,13 +39,13 @@ mod tests {
     #[test]
     fn string_key_reads_matching_property() {
         let obj: Object = [(key("a"), 1.0.to_any())].to_object();
-        assert_eq!(obj.member_access("a".into()), Some(1.0.to_any()));
+        assert_eq!(obj.member_access(&"a".into()), Some(1.0.to_any()));
     }
 
     #[test]
     fn string_key_with_no_match_is_none() {
         let obj: Object = [(key("a"), 1.0.to_any())].to_object();
-        assert_eq!(obj.member_access("b".into()), None);
+        assert_eq!(obj.member_access(&"b".into()), None);
     }
 
     /// `{0:'a'}[0]` and `{0:'a'}['0']` must read the same property: a
@@ -54,7 +54,7 @@ mod tests {
     #[test]
     fn numeric_key_reads_the_stringified_property() {
         let obj: Object = [(key("0"), "a".into())].to_object();
-        assert_eq!(obj.member_access(0.0.to_any()), Some("a".into()));
+        assert_eq!(obj.member_access(&0.0.to_any()), Some("a".into()));
     }
 
     /// `-0` stringifies to `"0"`, same as everywhere else `ToString`
@@ -62,13 +62,13 @@ mod tests {
     #[test]
     fn negative_zero_key_reads_the_same_property_as_zero() {
         let obj: Object = [(key("0"), "a".into())].to_object();
-        assert_eq!(obj.member_access((-0.0f64).to_any()), Some("a".into()));
+        assert_eq!(obj.member_access(&(-0.0f64).to_any()), Some("a".into()));
     }
 
     #[test]
     fn numeric_key_with_no_matching_property_is_none() {
         let obj: Object = [(key("0"), "a".into())].to_object();
-        assert_eq!(obj.member_access(1.0.to_any()), None);
+        assert_eq!(obj.member_access(&1.0.to_any()), None);
     }
 
     /// A key that reaches `Object::member_access` as anything but a
@@ -78,6 +78,6 @@ mod tests {
     #[test]
     fn unrelated_key_type_is_none() {
         let obj: Object = [(key("true"), "a".into())].to_object();
-        assert_eq!(obj.member_access(true.to_any()), None);
+        assert_eq!(obj.member_access(&true.to_any()), None);
     }
 }

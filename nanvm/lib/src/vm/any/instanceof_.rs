@@ -1,4 +1,4 @@
-use crate::vm::{Any, ToAny, Unpacked};
+use crate::vm::{Any, ToAny};
 
 /// The constructors `instanceof` may name: the EDAG's `constructorId`, a
 /// closed list — `Array` alone today, where `Map` and `Set` are one variant
@@ -21,7 +21,7 @@ impl Any {
     /// <https://tc39.es/ecma262/#sec-instanceofoperator>
     pub fn instanceof_(&self, constructor: Constructor) -> Result<Any, Any> {
         Ok(match constructor {
-            Constructor::Array => self.with_unpacked(|v| matches!(v, Unpacked::Array(_))),
+            Constructor::Array => matches!(self, Self::Array(_)),
         }
         .to_any())
     }

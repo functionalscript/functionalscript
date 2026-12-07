@@ -27,7 +27,7 @@ pub use compare::{Case, check, same_content};
 
 use core::fmt::{self, Display, Formatter};
 
-use nanvm_lib::vm::{Any, Array, Function, JsonError, Module, exports};
+use nanvm_lib::vm::{Any, Array, JsonError, Module, exports};
 
 /// What the harness does with the selected export.
 pub enum Action {
@@ -82,12 +82,8 @@ impl Display for RunError {
 /// them, with no fallback to it: a module without one answers
 /// `NoExport("default")` for it.
 ///
-/// A call converts a clone of the selected value with
-/// [`Function::try_from`], whose own error is a fresh `TypeError`, so that
-/// [`RunError::NotCallable`] holds the value the caller tried to call. It
-/// does not go through `Any::call`, where a value that is not a function
-/// would be a thrown `TypeError`, indistinguishable from the program
-/// throwing.
+/// A call on a non-function returns [`RunError::NotCallable`] with the
+/// selected value. An exception from a function returns [`RunError::Thrown`].
 pub fn run(module: Module, export: &str, action: Action) -> Result<std::string::String, RunError> {
     let value = exports(module)
         .map_err(RunError::Thrown)?
@@ -95,10 +91,12 @@ pub fn run(module: Module, export: &str, action: Action) -> Result<std::string::
         .ok_or_else(|| RunError::NoExport(export.into()))?;
     match action {
         Action::Read => value,
-        Action::Call(args) => Function::try_from(value.clone())
-            .map_err(|_| RunError::NotCallable(value))?
-            .call(args)
-            .map_err(RunError::Thrown)?,
+        Action::Call(args) => {
+            let Any::Function(function) = value else {
+                return Err(RunError::NotCallable(value));
+            };
+            function.call(args).map_err(RunError::Thrown)?
+        }
     }
     .to_json()
     .map_err(RunError::Json)
@@ -107,7 +105,7 @@ pub fn run(module: Module, export: &str, action: Action) -> Result<std::string::
 #[cfg(test)]
 mod tests {
     use nanvm_lib::vm::{
-        Any, Array, Function, JsonError, Module, Nullish, Number, Object, ToAny, ToArray, Unpacked,
+        Any, Array, Function, JsonError, Module, Nullish, Number, Object, ToAny, ToArray,
     };
 
     use crate::{
@@ -410,9 +408,8 @@ mod tests {
         let number = |i: usize| match Any::dot(list.clone(), Number::from(i as f64).to_any())
             .end()
             .unwrap()
-            .into()
         {
-            Unpacked::Number(n) => f64::from(n),
+            Any::Number(n) => f64::from(n),
             _ => panic!("item {i} is not a number"),
         };
         assert_eq!(number(0).to_bits(), (-0.0_f64).to_bits());

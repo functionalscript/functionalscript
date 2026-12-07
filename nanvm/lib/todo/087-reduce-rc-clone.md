@@ -10,11 +10,10 @@ it. Callers that retained a value, or read it from a borrowed container,
 had to clone it first. Cloning and dropping an owned string, bigint or
 container can increment and decrement a reference count.
 
-Inspection now borrows the concrete `Any`. A callback to `Any::with_unpacked`
-can read the variant in place. Consuming conversions can still move the
-payload out with `Unpacked::from(value)`. Coercions and arithmetic use
-owned dispatch and can still require a clone at a borrowed call site.
-[Borrowed inspection](../src/vm/any/mod.rs) · [Owned conversion](../src/vm/any/from.rs) · [Dispatch](../src/vm/unpacked.rs).
+Inspection matches on `&Any` to borrow a payload in place. A match on an
+owned `Any` can move its payload. Coercions and arithmetic still consume
+operands and can require a clone at a borrowed call site.
+[Value API](../src/vm/any/mod.rs) · [Coercion dispatch](../src/vm/dispatch.rs).
 
 ### Proposal
 
@@ -37,8 +36,8 @@ performance claims.
 - [x] Design and implement borrowing through the VM inspection path.
 - [x] Convert inspection operations and their consumers together, removing
       clones rather than relocating them; support logical negation of `&Any`.
-- [x] Verify value semantics and operand reuse with tests that count clones
-      and owned unpacking on concrete values during borrowed inspection.
+- [x] Verify value semantics and operand reuse with tests that count
+      value and payload clones during borrowed inspection.
       [Inspection tests](../src/vm/any/inspection_test.rs).
 - [ ] Extend borrowing to coercions and arithmetic where it simplifies their
       ownership contract; assess borrowed binary operators and verify errors.

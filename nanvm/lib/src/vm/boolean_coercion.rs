@@ -1,13 +1,13 @@
-use crate::{common::sized_index::SizedIndex, vm::Unpacked};
+use crate::{common::sized_index::SizedIndex, vm::Any};
 
-/// Coerces the value to a `bool`. Unlike `NumberCoercion`/`StringCoercion`,
-/// this never fails — `ToBoolean` inspects the operand's type directly and
-/// never calls `ToPrimitive`, so there is nothing here that can throw.
-/// <https://tc39.es/ecma262/#sec-toboolean>
-///
-/// This is equivalent to `!!x` in JavaScript.
-impl Unpacked {
-    pub(crate) fn to_boolean(&self) -> bool {
+impl Any {
+    /// Coerces the value to a `bool`. Unlike `NumberCoercion`/`StringCoercion`,
+    /// this never fails — `ToBoolean` inspects the operand's type directly and
+    /// never calls `ToPrimitive`, so there is nothing here that can throw.
+    /// <https://tc39.es/ecma262/#sec-toboolean>
+    ///
+    /// This is equivalent to `!!x` in JavaScript.
+    pub fn to_boolean(&self) -> bool {
         match self {
             Self::Nullish(_) => false,
             Self::Boolean(v) => *v,
