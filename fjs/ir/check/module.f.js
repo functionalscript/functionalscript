@@ -1208,6 +1208,22 @@ const checkInterface = imports => ([name, iface]) => {
             return (tag & field) !== 0n
         }) === true
     })
+    // Two short lengths collide when their tags agree outside both unit fields, so some
+    // spellings of each length pack to one value — empty and "\u0000" with tags 0 at shift 8.
+    const colliding = types.find(([, { literal }]) => {
+        const encoding = literal?.encoding
+        if (encoding === undefined || encoding.unitShift < 0n) { return false }
+        const { shortTags, unitShift } = encoding
+        return shortTags.some((a, i) => shortTags.some((b, j) => {
+            if (j <= i) { return false }
+            if (i > 0 && unitShift + BigInt(16 * i) > 64n) { return false }
+            if (j > 0 && unitShift + BigInt(16 * j) > 64n) { return false }
+            const fieldI = i === 0 ? 0n : ((1n << BigInt(16 * i)) - 1n) << unitShift
+            // `j > i`, so the longer form always has a nonempty unit field.
+            const fieldJ = ((1n << BigInt(16 * j)) - 1n) << unitShift
+            return ((a ^ b) & ~(fieldI | fieldJ)) === 0n
+        }))
+    })
     const wide = types.find(([, { literal }]) => {
         const tag = literal?.encoding?.staticTag
         return tag !== undefined && (tag < 0n || tag >= (1n << 64n))
@@ -1244,6 +1260,7 @@ const checkInterface = imports => ([name, iface]) => {
         : mismatched !== undefined ? `${name}: ${mismatched[0]}'s literal encoding requires an i64 carrier`
         : oversized !== undefined ? `${name}: ${oversized[0]}'s short literal encoding does not fit i64`
         : clashing !== undefined ? `${name}: ${clashing[0]}'s short literal tag overlaps its packed units`
+        : colliding !== undefined ? `${name}: ${colliding[0]}'s short literal forms collide`
         : wide !== undefined ? `${name}: ${wide[0]}'s static literal tag does not fit i64`
         : overlapping !== undefined ? `${name}: ${overlapping[0]}'s static literal tag overlaps the data address`
         : unmaking !== undefined ? `${name}: ${unmaking[0]}'s literals hold ${unmaking[1].literal?.variant}, which is none of its variants`
