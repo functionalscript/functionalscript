@@ -1,22 +1,23 @@
 # Formal comparison-narrowing (H2b)
 
-2026-11-28. **Shipped H2b stays.** This note writes the formal
-refinement rules that the checker already implements for rule 2 of
+2026-11-28; brands / address-free opacity addendum 2026-12-07 (R1).
+**Shipped H2b stays.** This note writes the formal refinement rules that
+the checker already implements for rule 2 of
 [flow refinement](./type-system.md#flow-refinement-is-two-rules) — a
 lattice, sound transfer, conservative joins and loops — so they can be
 checked as rules, not only as code. It is docs/spec **alongside H3**,
 not a redesign of [#4150](https://github.com/functionalscript/functionalscript/pull/4150).
-**Coding follow-on** (new refinement surface) waits until seal /
-`addressless` docs and their checker refusal land
-([addressless.md](./addressless.md) §5): interval narrowing must not
-re-open "range ≤ 16 ⇒ address-free," and `CodeUnit` brands stay outside
-the interval lattice.
+Seal / addressless coding (A1–A5) has landed
+([addressless.md](./addressless.md)); this note now states the opacity
+rules that keep interval narrowing from re-opening
+"range ≤ 16 ⇒ address-free."
 
 The working reference is
 [`compared` / `learned` in `fjs/ir/check/module.f.js`](../../../fjs/ir/check/module.f.js)
 and the `refinement` proofs in
-[`fjs/ir/check/proof.f.js`](../../../fjs/ir/check/proof.f.js). The
-shipped surface is also summarised in
+[`fjs/ir/check/proof.f.js`](../../../fjs/ir/check/proof.f.js) /
+[`fjs/ir/check/refinement/proof.f.js`](../../../fjs/ir/check/refinement/proof.f.js).
+The shipped surface is also summarised in
 [`fjs/ir/README.md`](../../../fjs/ir/README.md#what-flow-refinement-adds).
 
 ## Why formalise what already runs
@@ -117,6 +118,32 @@ narrowing costs a later `narrow` or a refused body; a false narrowing
 would accept an out-of-range use. The shipped checker takes the first
 trade.
 
+## Brands and named types are opaque to the interval lattice
+
+Closed provenance brands (`CodeUnit` / `Unit7` / `Id6`) and, later,
+closed `named` types ([closed-named.md](../../../fjs/ir/todo/closed-named.md))
+are **not** interval lattice elements. They sit beside the lattice:
+
+1. **`compared` / `learned` never synthesise a brand.** Transfer answers
+   only `int` ranges (or `⊥`). `learned` rewrites a local only when both
+   comparison operands are already `int`; a brand-typed local is skipped,
+   so a join or loop never invents `CodeUnit` from a plain narrowed int.
+2. **Opening is one way.** Ordinary ops and `as(u(n), brand)` see the
+   underlying width and answer a plain int. Re-entering a brand needs an
+   approved introduction (`code_unit_of` / …) — the same rule as
+   [addressless.md](./addressless.md) §2. A narrowed `int(0, ≤0xFFFF)` is
+   still a plain int.
+3. **Range ≤ 16 never implies address-free `seal`.** Address-free seals
+   are typed **packs** (String short-box of branded leaves, or short-BigInt
+   with normalized sign), checked structurally in the seal rule. Interval
+   facts do not participate. Pack validation stays in that rule — not in
+   `compared` / `learned` — so refinement proofs need not re-derive pack
+   shapes ([addressless.md](./addressless.md) §5).
+
+These clauses are the R1 addendum after A2's refusal. They do not change
+the H2b transfer table; they bound what refinement is allowed to mean for
+ownership.
+
 ## What the checker must keep checkable
 
 These are the obligations this note tracks; none of them changes the
@@ -130,10 +157,14 @@ shipped H2b API.
   / `ne` are bool `match`es whose arms are literals.
 - **Joins and loop parameters stay conservative**: no local keeps a
   path-only bound across a merge or across iterations.
+- **Brands stay opaque**: `compared`/`learned` answer only ints; a
+  narrowed `u(16)` is not a `CodeUnit` and is not an address-free seal
+  leaf; pack checks remain in the seal rule.
 - **Proofs pin the surface** the arena relies on: a 33-bit sum fitted
   back into `u(32)` by a bound check; a non-zero count; a signed window
   around zero — as `refinement` and the `narrowing` module of
-  [`testlib.f.js`](../../../fjs/ir/testlib.f.js) already do.
+  [`testlib.f.js`](../../../fjs/ir/testlib.f.js) already do — plus brand
+  non-synthesis / range-not-address-free cases (R2).
 
 The table is an executable model beside the checker
 ([`fjs/ir/check/refinement`](../../../fjs/ir/check/refinement/module.f.js)),
@@ -163,11 +194,12 @@ executable lattice + transfer beside the checker).
 ## Related
 
 - [type-system.md, Flow refinement](./type-system.md#flow-refinement-is-two-rules)
-- [type-system.md, open question 14](./type-system.md#open-questions)
+- [type-system.md, open question 14](./type-system.md#open-questions) — relational facts stay no; brand opacity is separate (this note)
 - [`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md) (H2b shipped; formal rules done)
 - [heap.md, order of work](./heap.md#order-of-work) (H2)
 - [comparison.md, Risks](./comparison.md#risks) (refinement across `br` and loops)
 - [TODO_DESIGN.md, Refinement stops at `&&`](./TODO_DESIGN.md)
 - [`fjs/ir/check/refinement`](../../../fjs/ir/check/refinement/module.f.js) — executable lattice + transfer
 - [long-strings.md](./long-strings.md) / H3 — parallel coding line; this note does not block it
-- [addressless.md](./addressless.md) — seal / `CodeUnit` before new refinement coding; brands opaque to the interval lattice
+- [addressless.md](./addressless.md) — address-free packs + brands; §5 opacity requirements (R1)
+- [closed-named.md](../../../fjs/ir/todo/closed-named.md) — later closed `named` generalization

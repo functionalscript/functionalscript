@@ -401,30 +401,25 @@ the todo list keeps both orders visible.
 ## 5. Interaction with checker refinement (follow-on)
 
 [comparison-refinement.md](./comparison-refinement.md) formalises shipped
-H2b interval narrowing. Preference order: **seal / addressless docs (and
-their coding stack) before new refinement work**.
+H2b interval narrowing. Preference order was **seal / addressless coding
+before refinement follow-on**; A1–A5 have landed, and R1 states the opacity
+clauses in that note.
 
-Why that order matters for this hole:
+Why the order mattered for this hole:
 
-- H2b narrows by **range**. The hole is exactly "range ≤ 16 ⇒
-  address-free." New refinement rules must **not** treat a narrowed
-  `int(0, ≤0xFFFF)` as sufficient for address-free `seal`, or the brand
-  is bypassed the moment a comparison proves a bound.
+- H2b narrows by **range**. The hole was "range ≤ 16 ⇒ address-free."
+  Refinement must **not** treat a narrowed `int(0, ≤0xFFFF)` as
+  sufficient for address-free `seal`, or the brand is bypassed the moment
+  a comparison proves a bound.
 - A `CodeUnit` brand is not an interval fact. Refinement may narrow the
   **underlying** integer after an open/`as` to `u(16)`, but re-entering
-  `CodeUnit` needs an approved introduction — the same rule as §2. The
-  formal note should state that brands / named types are outside the
-  interval lattice (or are preserved opaquely), so a join/loop never
-  synthesises a `CodeUnit` from a plain int.
+  `CodeUnit` needs an approved introduction — the same rule as §2. Brands
+  / named types are outside the interval lattice (preserved opaquely), so
+  a join/loop never synthesises a `CodeUnit` from a plain int
+  ([comparison-refinement.md, Brands](./comparison-refinement.md#brands-and-named-types-are-opaque-to-the-interval-lattice)).
 - Pack-form checking is structural on terms, not on ranges; refinement
-  proofs should not need to re-derive pack shapes. Keep pack validation
+  proofs should not need to re-derive pack shapes. Pack validation stays
   in the seal rule, not in `compared` / `learned`.
-
-Non-blocking: reading and extending comparison-refinement **prose** can
-proceed in parallel with D0; **coding** that adds refinement surface or
-relies on range-as-ownership waits until A2's refusal is in place (or
-lands under A2 with an explicit "brands are opaque" clause in the same
-stack).
 
 ## Later / open questions
 

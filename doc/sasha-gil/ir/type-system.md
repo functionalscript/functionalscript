@@ -299,7 +299,12 @@ locals. After `lt(i, n)` it knows the range of `i`, not that `i` is below
 `n`. [Open question 14](#open-questions) is about what that costs. The
 formal lattice, transfer table, and join/loop conservatism for rule 2
 are in [comparison-refinement.md](./comparison-refinement.md) (shipped
-H2b kept; docs/spec alongside H3).
+H2b kept). Closed brands / named types are **opaque** to that lattice:
+narrowing never synthesises a `CodeUnit` (or later closed `named`) from a
+plain int, and a narrowed `int(0, ≤0xFFFF)` is never itself address-free
+for `seal` — pack validation stays in the seal rule
+([comparison-refinement.md, Brands](./comparison-refinement.md#brands-and-named-types-are-opaque-to-the-interval-lattice);
+[addressless.md](./addressless.md) §5).
 
 ### Floats
 
@@ -1384,6 +1389,10 @@ draft.
     types. At the low level the second check is the same comparison of
     the same values, so a small pass, or the target's optimizer, removes
     it. Measure first, and add a bulk `push` if copying shows up.
+    **Not the same question as brand opacity:** a narrowed range is still
+    one local's interval fact; it does not invent a `CodeUnit` or make a
+    `seal` address-free
+    ([comparison-refinement.md](./comparison-refinement.md#brands-and-named-types-are-opaque-to-the-interval-lattice)).
 15. **The bits of the one NaN.** Which NaN does `f64c` hold, and may
     `to_bits` read an `f64`? Recommended: `0x7FF8_0000_0000_0000`, Rust's
     `f64::NAN`, and `to_bits` takes an `f64c` ([Floats](#floats)). The
