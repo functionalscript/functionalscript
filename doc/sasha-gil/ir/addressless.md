@@ -189,25 +189,14 @@ contract would let `as(CodeUnit, and(shr(unseal(v), k), 0xFFFF))` brand
 the exact carrier slice this note requires the checker to reject, and
 would erase the provenance guarantee.
 
-So before (or as part of) A1, pick one of these — preferred order:
-
-1. **Closed brands (preferred for this stack):** extend the `named`
-   contract with an optional closed / provenance brand: `as` from the
-   definition *into* the name is refused except via the dedicated
-   literal constructors above; `as` from the name *out* to the
-   definition stays. Document the carve-out on type-system.md when A1
-   lands. `CodeUnit` / `Unit7` / pack-`Id6` use that form.
-2. **Checker-local brands first:** ship A1 without general `named` /
-   `as` at all — introduction is only the dedicated constructors +
-   extractor result types. Generalize to closed `named` later.
-3. **Do not** use open bidirectional `named` for these leaves and hope
-   "approved introduction" prose is enough — that is inconsistent with
-   type-system.md as written.
-
-Until a general `named` lands, (2) is enough for the refusal surface
-below; (1) is what the design claims once these brands are true `named`
-types. The refuse table treats `as(Brand, arbitraryInt)` as **reject**
-either way.
+A1 uses **checker-local brands** — introduction is only the dedicated
+constructors / marked extractors, with no general `named` / open `as`
+into the brand. Generalize those brands to a closed `named` form later
+([closed-named.md](../../../fjs/ir/todo/closed-named.md)); that follow-up
+amends type-system.md. Do **not** use open bidirectional `named` for
+these leaves and hope "approved introduction" prose is enough — that is
+inconsistent with type-system.md as written. The refuse table treats
+`as(Brand, arbitraryInt)` as **reject** either way.
 
 ### Address-free `seal`: String short-box pack only
 
@@ -397,7 +386,7 @@ Each slice is one feature, with proofs, git-based on the previous head.
 | Slice | Diff | Proofs / checks |
 | --- | --- | --- |
 | **D0 (this PR)** | Design note + expanded todo; cross-links | `tsc`; docs only |
-| **A1** | Closed brands + `code_unit_of` / `unit7_of` / `id6_of` + extractor mark; **no** open `as(Brand, e)`; type-system.md carve-out if using `named` | proofs: literal ctor ok; `code_unit_of` outside mark refused; `as(CodeUnit, slice)` refused. **Landed as checker-local `['brand', name]`** (option 2); boolean `extractsCodeUnits` mark on the IR function; literal-ctor path does not see through `let_`; no `short_bigint` sugar yet |
+| **A1** | Checker-local brands + `code_unit_of` / `unit7_of` / `id6_of` + extractor mark; **no** open `as(Brand, e)`; no type-system.md carve-out (see [closed-named.md](../../../fjs/ir/todo/closed-named.md)) | proofs: literal ctor ok; `code_unit_of` outside mark refused; `as(CodeUnit, slice)` refused. **Landed as checker-local `['brand', name]`**; boolean `extractsCodeUnits` mark on the IR function; literal-ctor path does not see through `let_`; no `short_bigint` sugar yet |
 | **A2** | Replace `addressless` with **String pack** (branded leaves) + **short-BigInt pack** (tag + **normalized sign**; magnitude leaves = slices of that `mm`); flip `check/proof.f.js` | forged reconstitution refused; negative-zero pack refused; normalized `shortOf` accepts; new-owner ok. **Landed before A3** with digit helper + temporary marked `pack_s1`/`pack_s2` (not range-trusted); `shortOf` keeps the normalizing `if_` inline in the seal operand (no `short_bigint` sugar yet) |
 | **A3** | Mark **IR** extractors (`unit`, `short_unit`, `unit_*`); put `code_unit_of` only in those function bodies; exports answer `CodeUnit` | extractor proofs; unmarked / JS-helper-only branding refused |
 | **A4** | `heap.f.js`: replace inlined `firstUnit` / `unitFrom` with calls of marked IR extractors; `short` / concat / substring short arms use branded results + String pack | H3 string host proofs still green; no `withHeap` cleanup; do not mark `concat`/`substring` as extractors |
@@ -440,11 +429,13 @@ stack).
 ## Later / open questions
 
 Implementation choices for A1–A4 (mark spelling, `shortOf` AST vs
-`short_bigint` sugar, optional Mag brands, closed `named` timing,
-`code_unit_of` through `let_`, A3 vs L0 `String.unit` `u(16)` ABI,
-`short_string`/`digitUnit` branding before A2) live under
+`short_bigint` sugar, optional Mag brands, `code_unit_of` through
+`let_`, A3 vs L0 `String.unit` `u(16)` ABI, `short_string`/`digitUnit`
+branding before A2) live under
 [addressless-code-units.md — Later](../../../fjs/ir/todo/addressless-code-units.md#later--open-questions).
-They do not change the seal rules above.
+Closed-`named` timing is decided: A1 is checker-local;
+[closed-named.md](../../../fjs/ir/todo/closed-named.md) is the
+post-A1 follow-up. They do not change the seal rules above.
 
 ## Related
 
@@ -453,5 +444,7 @@ They do not change the seal rules above.
 - [comparison-refinement.md](./comparison-refinement.md) — follow-on after this
 - [no-rust.md](./no-rust.md) — remaining order slot **1**
 - [type-system.md](./type-system.md) — `named` brands
+- [closed-named.md](../../../fjs/ir/todo/closed-named.md) — post-A1
+  closed `named` generalization
 - [nan-box-patterns.md](./nan-box-patterns.md) / [`short.f.js`](../../../fjs/ir/runtime/string/short.f.js) — pack layouts
 - [long-strings.md](./long-strings.md) — H3 done; this does not reopen it
