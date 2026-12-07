@@ -711,7 +711,7 @@ const go = (env, typed, mode, owned, live, n) => {
  *
  * @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, own: string | null) => (entry: readonly [string, FunctionOf<Typed>]) => Result<readonly [string, FunctionOf<Term>], string>}
  */
-const lifetimeFn = (functions, imports, own) => ([fn, { params, result, body, inline, counts, slot, root }]) => {
+const lifetimeFn = (functions, imports, own) => ([fn, { params, result, body, inline, counts, slot, root, extractsCodeUnits }]) => {
     /** @type {readonly (readonly [string, _Local])[]} */
     const locals = params.map(p => {
         const [k, t] = p
@@ -731,6 +731,7 @@ const lifetimeFn = (functions, imports, own) => ([fn, { params, result, body, in
     const kept = counts ?? at(fn)(functions)?.counts
     // `root` stays as `counts` does: a linked Heap's root table keeps the mark that a slot function's forms read.
     const rooted = root ?? at(fn)(functions)?.root
+    // `extractsCodeUnits` stays: the owned-stage check still needs the mark for `code_unit_of`.
     return d[0] === 'error' ? d : ok([fn, {
         params,
         result,
@@ -739,6 +740,7 @@ const lifetimeFn = (functions, imports, own) => ([fn, { params, result, body, in
         ...(kept === undefined ? {} : { counts: kept }),
         ...(slot === undefined ? {} : { slot }),
         ...(rooted === undefined ? {} : { root: rooted }),
+        ...(extractsCodeUnits === undefined ? {} : { extractsCodeUnits }),
     }])
 }
 
