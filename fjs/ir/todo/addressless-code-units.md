@@ -74,9 +74,10 @@ step 7.
 - [x] Design note: spelling, pack constructors, what replaces recursive
       `addressless`, threat example, migration, coding slices, refinement
       interaction ([addressless.md](../../../doc/sasha-gil/ir/addressless.md))
-- [x] **A1** Closed brands + `code_unit_of` / extractor mark; refuse
-      open `as(Brand, e)` and unmarked `code_unit_of`; checker-local
-      brands (no `named` / type-system.md carve-out); proofs
+- [x] **A1** Checker-local closed brands + `code_unit_of` / extractor
+      mark; refuse open `as(Brand, e)` and unmarked `code_unit_of`; no
+      type-system.md / general-`named` change in A1 (that is
+      [closed-named.md](./closed-named.md)); proofs
 - [ ] **A2** Checker: String pack (branded leaves) + short-BigInt pack
       (tag + normalized sign; raw magnitude chunks ok); refuse free
       reconstitution, cross-type packs, and negative-zero packs; flip
@@ -107,9 +108,6 @@ are already in the note.
 - Optional Mag/Sign brands for short-BigInt magnitude chunks (not needed
   for address-freedom once the `SHORT_BIGINT` tag + normalized sign are
   required).
-- Whether closed `named` lands in A1 or checker-local brands ship first:
-  **A1 shipped checker-local `['brand', name]`** (no type-system.md
-  carve-out); generalize to closed `named` later.
 - How far `code_unit_of` may see through `let_` bindings inside a marked
   extractor: **A1 does not see through `let_` for the literal-ctor path**
   (argument term must itself be a `lit`); inside a marked extractor any
@@ -134,6 +132,8 @@ are already in the note.
 ### Related
 
 - [addressless.md](../../../doc/sasha-gil/ir/addressless.md) — design note
+- [closed-named.md](./closed-named.md) — generalize A1 checker-local
+  brands to closed `named` after A1
 - [`fjs/ir/check/module.f.js`](../check/module.f.js) — `addressless`,
   `unitMost`
 - [`fjs/ir/check/proof.f.js`](../check/proof.f.js) — `addressless` cases,
