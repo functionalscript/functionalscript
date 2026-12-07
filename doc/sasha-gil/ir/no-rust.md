@@ -1,12 +1,11 @@
 # A runtime with no Rust: what is left, and in what order
 
-2026-12-06. Proposed: the order below is a recommendation for the owner to
+2026-12-07. Proposed: the order below is a recommendation for the owner to
 pick from, not a decision. The inventory and the
 [import budget](../../../fjs/ir/benchmark/proof.mjs) are facts of this tip
-(`cursor/ir-static-literals` @ `810fd6fe9d`, which is #4315 on `main` at
-`74458eb`; empty start-up is from that PR). #4355 (bigint conversions) is
-still open and does not change the budget table; it shrinks the bigint
-residual listed under Hard. Task:
+on #4315 (empty start-up from that PR). #4355 (bigint conversions) merged
+into `main` as `13765540c4` and shrinks the bigint residual listed under
+Hard; it does not change the budget table. Task:
 [`fjs/ir/todo/no-rust.md`](../../../fjs/ir/todo/no-rust.md).
 
 ## Summary
@@ -18,8 +17,8 @@ residual listed under Hard. Task:
   heap (H3a–H3e), the bump arenas and the paged heap (H4a–H4e), IR arrays /
   objects / `join` (step 2), IR function values and `callLocal` (step 3),
   static / short string literals with an empty start-up budget (step 4,
-  #4315), and short / long IR bigint arithmetic (step 6 so far; conversions
-  in #4355). Numeric loops, string-only loops, IR container loops and local
+  #4315), and short / long IR bigint arithmetic plus conversions (step 6 so
+  far; #4355). Numeric loops, string-only loops, IR container loops and local
   function calls call nothing of NaNVM's while they run.
 - **Still Hard (product runtime):** Ref counts of every remaining NaNVM
   handle; `Units.make_string` / `Words.make_bigint` for values that still
@@ -80,7 +79,7 @@ its class and the work that removes it.
 | Host / NaNVM function reads | `frame`, `text`, `length`, `make_function` (plus the adapter's `invoke`) | Hard | A NaNVM / host function still answers `frame` / `text` / `length` through L0; an IR function that crosses becomes NaNVM's `make_function` of its wrapped entry ([functions/module.f.js](../../../fjs/ir/runtime/functions/module.f.js)) | Step 7 ([functions-in-ir.md](../../../fjs/ir/todo/functions-in-ir.md); [functions.md](./functions.md)) |
 | Throw + brackets | `throw`, host `has_thrown` / `thrown`, `enter` / `leave` / `recover` | Hard | Thrown value and recovery stay NaNVM's while any NaNVM handle lives | Step 7 ([functions.md, choice 5](./functions.md#5-the-thrown-value); [functions-in-ir.md](../../../fjs/ir/todo/functions-in-ir.md)) |
 | Crossing makers | `Units.make_string`, `Words.make_bigint`, and the `nanvm_*` park / copy paths | Hard (also a temporary fork) | Required wherever an IR value still meets a NaNVM consumer; hosts trap an IR box with `not a value` | Step 7 deletes `linkCrossing` / park once no consumer remains ([crossing.md](./crossing.md); [deep-crossing.md](../../../fjs/ir/todo/deep-crossing.md)) |
-| BigInt residual | `Words.make_bigint`; L0 `BigInt.length`; Native `bigint*` fallbacks for host / non-decimal / oversize operands **and** zero-divisor divide / remainder | Hard | Short IR results must become NaNVM bigints (ABI has no short-bigint box); a host / NaNVM bigint still goes through L0 `BigInt.length` in `bigint_short` / `bigint_length` ([bigint/module.f.js](../../../fjs/ir/runtime/bigint/module.f.js)); Native fallbacks remain after IR arith (#4355 closes most conversions), including IR÷0 / rem-0 which still call Native so NaNVM can throw | Empty `bigSum` budget and drop NaNVM-bigint paths ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md); teach host short bigint **or** never export short results; admit host bigints into IR at entry; IR-owned zero-divisor throw) |
+| BigInt residual | `Words.make_bigint`; L0 `BigInt.length`; Native `bigint*` fallbacks for host / non-decimal / oversize operands **and** zero-divisor divide / remainder | Hard | Short IR results must become NaNVM bigints (ABI has no short-bigint box); a host / NaNVM bigint still goes through L0 `BigInt.length` in `bigint_short` / `bigint_length` ([bigint/module.f.js](../../../fjs/ir/runtime/bigint/module.f.js)); Native fallbacks remain after IR arith and after #4355's conversions, including IR÷0 / rem-0 which still call Native so NaNVM can throw | Empty `bigSum` budget and drop NaNVM-bigint paths ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md); teach host short bigint **or** never export short results; admit host bigints into IR at entry; IR-owned zero-divisor throw) |
 | Number rows | `numberRemainder`, `numberShiftRight`, `numberAnd`, `numberToString`, `stringToNumber` | Hard | General cases still Rust; not in today's benchmark budgets (Collatz still cares about `numberToString`) | Step 5 ([number-rows-in-ir.md](../../../fjs/ir/todo/number-rows-in-ir.md)) |
 | Ref | `dup_ref`, `drop_ref`, `same_ref`, `kind_ref` | Hard | Counts of every remaining NaNVM reference (kinds 4–8); IR refs (9–13) go to Heap | Step 7 |
 | Memory / loader | `memory`, `data_base`, `reserve`, `trap_text_*` | Hard | NaNVM's `.wasm` (or a NaNVM-shaped counting host) still owns memory and misuse text; static UTF-16 needs 8-aligned `data_base` | Step 7 + [one-loader.md](../../../fjs/ir/l0/host/todo/one-loader.md) |
@@ -160,9 +159,9 @@ mixed string / `withHeap` / `linkCrossing` surfaces before that.
    ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md),
    [bigint.md](./bigint.md)). Short and long IR arith for IR operands are
    in; `bigSum` pays only `make_bigint` for the short result cross.
-   Conversions land in #4355; emptying the budget and `linkBigInt` cleanup
-   remain. Original step 5 (number rows) is still open and sits in the
-   remaining table below.
+   Conversions merged in #4355; emptying the budget and `linkBigInt`
+   cleanup remain. Original step 5 (number rows) is still open and sits in
+   the remaining table below.
 
 ### Remaining (preference order)
 
