@@ -52,8 +52,7 @@ L0. The concrete Rust layout can evolve behind that ABI.
   bigints, arrays, objects, functions and their conversions. Temporary aliases
   over the current storage can let consumers migrate in buildable steps.
   Preserve static literal descriptors, dynamic allocation identity, borrowed
-  inspection, and owned unpacking. Check value size on the CI targets against
-  the baseline for the representation being migrated.
+  inspection, and owned unpacking.
 - [ ] **Switch code generation and its consumers together.** Teach the Rust
   module printer, EDAG printer, serializer and corpus/fixture generators to
   emit concrete types and function constructors. Remove the enclosing
