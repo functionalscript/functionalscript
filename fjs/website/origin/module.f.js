@@ -4,7 +4,7 @@
  *
  * This is the dev site — issues, project structure, the repository served —
  * not the project's production site. That one is `functionalscript.com`,
- * published from `second-site/` and not ready yet.
+ * published from `production-site/` and not ready yet.
  *
  * **One home for the preview alias**, because two readers need it to agree:
  * the upload names the preview by it (`--preview-alias` in

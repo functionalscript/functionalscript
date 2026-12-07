@@ -233,7 +233,7 @@ Pushes to `main` deploy the dev site (the Worker's Cloudflare production
 deployment). Other branches need an open PR (a draft is
 enough) for a preview.
 
-The same job also publishes `second-site/` to the `fjs` Worker: the
+The same job also publishes `production-site/` to the `fjs` Worker: the
 placeholder for the project's production site, whose content is not decided
 yet. Both Workers use the account in the root Wrangler config and the
 same Cloudflare token. Same-repository PRs upload an `fjs` preview under the
@@ -248,7 +248,7 @@ Wrangler config:
 | Worker | Content | Custom domain |
 | --- | --- | --- |
 | `functionalscript` (root `wrangler.jsonc`) | the dev site: the repository served, issues, PRs, GitHub login | `fjs.dev` |
-| `fjs` ([`deploy-second-site.mjs`](./deploy-second-site.mjs)) | the production site, a placeholder page in `second-site/` for now | `functionalscript.com` |
+| `fjs` ([`deploy-production-site.mjs`](./deploy-production-site.mjs)) | the production site, a placeholder page in `production-site/` for now | `functionalscript.com` |
 
 Keeping each site on its Worker keeps its secrets, variables, deployment
 history, rollback and preview URLs; only the domains move. Binding a domain

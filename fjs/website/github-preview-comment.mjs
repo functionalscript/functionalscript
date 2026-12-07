@@ -11,9 +11,9 @@ const marker = /** @type {const} */ ('<!-- functionalscript-website-preview -->'
 /**
  * Use the automatically supplied Actions token and pull-request event. Existing
  * comments belong to github-actions[bot], so a user's matching text is untouched.
- * @type {(previewUrl: string, options: { readonly token: string, readonly eventPath: string, readonly secondPreviewUrl?: string }, request?: typeof fetch) => Promise<void>}
+ * @type {(previewUrl: string, options: { readonly token: string, readonly eventPath: string, readonly productionPreviewUrl?: string }, request?: typeof fetch) => Promise<void>}
  */
-export const commentPreview = async (previewUrl, { token, eventPath, secondPreviewUrl }, request = fetch) => {
+export const commentPreview = async (previewUrl, { token, eventPath, productionPreviewUrl }, request = fetch) => {
     if (!token) { throw new Error('The Actions token is required to publish a preview comment.') }
     const event = JSON.parse(await readFile(eventPath, 'utf8'))
     const repository = event.repository?.full_name
@@ -22,8 +22,8 @@ export const commentPreview = async (previewUrl, { token, eventPath, secondPrevi
         throw new Error('Preview comments require a same-repository pull request.')
     }
     const url = new URL(previewUrl)
-    const secondUrl = secondPreviewUrl === undefined ? undefined : new URL(secondPreviewUrl)
-    if (url.protocol !== 'https:' || (secondUrl && secondUrl.protocol !== 'https:')) {
+    const productionUrl = productionPreviewUrl === undefined ? undefined : new URL(productionPreviewUrl)
+    if (url.protocol !== 'https:' || (productionUrl && productionUrl.protocol !== 'https:')) {
         throw new Error('Preview URLs must use HTTPS.')
     }
     const base = `https://api.github.com/repos/${repository}`
@@ -34,7 +34,7 @@ export const commentPreview = async (previewUrl, { token, eventPath, secondPrevi
         'X-GitHub-Api-Version': '2022-11-28',
     })
     const body = `${marker}\nfjs.dev preview: [Open preview](${url.href})`
-        + (secondUrl ? `\nfunctionalscript.com preview: [Open preview](${secondUrl.href})` : '')
+        + (productionUrl ? `\nfunctionalscript.com preview: [Open preview](${productionUrl.href})` : '')
     for (let page = 1; ; page += 1) {
         const response = await request(`${base}/issues/${event.number}/comments?per_page=100&page=${page}`, { headers })
         if (!response.ok) { throw new Error(`Unable to read preview comments (HTTP ${response.status}).`) }

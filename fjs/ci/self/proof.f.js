@@ -92,12 +92,12 @@ export const proof = {
         assertEq(Object.keys(generated.jobs).length, 1)
         assertStructurallySame(generated.jobs.website?.steps[10], {
             if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
-            run: 'mise exec -- node ./fjs/website/deploy-second-site.mjs --dry-run',
+            run: 'mise exec -- node ./fjs/website/deploy-production-site.mjs --dry-run',
             shell: 'bash',
         })
         assertStructurallySame(generated.jobs.website?.steps[11], {
             if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
-            run: 'mise exec -- node ./fjs/website/deploy-second-site.mjs --preview',
+            run: 'mise exec -- node ./fjs/website/deploy-production-site.mjs --preview',
             shell: 'bash',
             env: {
                 CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
@@ -108,7 +108,7 @@ export const proof = {
         })
         assertStructurallySame(generated.jobs.website?.steps[12], {
             if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
-            run: 'mise exec -- node ./fjs/website/deploy-second-site.mjs',
+            run: 'mise exec -- node ./fjs/website/deploy-production-site.mjs',
             shell: 'bash',
             env: {
                 CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
