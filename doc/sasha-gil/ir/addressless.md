@@ -325,11 +325,11 @@ the short-BigInt pack without its own layout proof.
 New-owner seals (`seal(t, f(…))` / `seal(t, or(c, f(…)))` with
 `counts: 'new'`) are unchanged for every counted `T`. Lifetime-pass copy
 seals are unchanged. The debug arena trap stays as defense in depth
-after the checker rule lands.
+behind the landed checker rule.
 
 ### What the checker must reject (normative list)
 
-| Input to `seal(T, ·)` of counted `T` | Today | After |
+| Input to `seal(T, ·)` of counted `T` | Pre-A2 (range trust) | Landed (A2+) |
 | --- | --- | --- |
 | Masked carrier slice as a free `seal` operand (no pack tag) | accepted (range ≤ 16) | **reject** |
 | Free `or`/`shl` outside a typed pack | accepted if leaves ≤ 16 | **reject** |
@@ -340,7 +340,7 @@ after the checker rule lands.
 | `code_unit_of` inside a marked String extractor | n/a | **accept** |
 | `short(CodeUnit, …)` / String pack over branded leaves + String tag | accepted | **accept** (String only) |
 | `seal(bigint, n(SHORT_BIGINT))` / normalized `shortOf` / `short_bigint(s, m)` | accepted (via range `addressless`) | **accept** (bigint only; tag + normalized sign) |
-| Short-BigInt pack with unrestricted sign leaf (`m = 0`, `sign = 1`) | accepted today if bits ≤ 16 | **reject** — negative zero; require normalization |
+| Short-BigInt pack with unrestricted sign leaf (`m = 0`, `sign = 1`) | accepted if bits ≤ 16 | **reject** — negative zero; require normalization |
 | `seal(t, f(…))` new-owner form | accepted | **accept** (unchanged) |
 
 Proof obligations (checker proofs, both stages where seal is checked):
@@ -360,16 +360,16 @@ Scope is the **seal / code-unit surface**, not a cleanup of mixed string
 hosts. Do not expand into retiring form-2 NaNVM strings or deleting
 `withHeap`.
 
-| Module / site | Today's type / shape | Migration |
+| Module / site | Pre-A2 type / shape | Migration (landed A1–A4) |
 | --- | --- | --- |
-| `runtime/string/heap.f.js` — `codeUnit`, `firstUnit`, `unitFrom`, `short`, `short_unit`, `unit` | JS helpers inline `u(16)` into `concat`/`substring`; `short_unit` / `unit` are real IR fns | Lift inlined helpers to **calls** of marked IR extractors; mark only those IR fns; `short` takes `CodeUnit`; String pack only |
-| `runtime/string/ir.f.js` — `codeUnit`, `unitOfTag`, `unitOf`, `shortUnits`, `unit` export | same | Mark `unit` / `shortUnits` entries; `code_unit_of` only in those bodies; `Unit7` / `Id6` via `unit7_of` / `id6_of` when enabled |
-| `runtime/string/short.f.js` — `pack` / patterns | JS-side bigint pack (`fits7`, `codes6`) for hosts and proofs | Unchanged layout; IR pack-form check must mirror per-tag widths |
-| `runtime/bigint/module.f.js` — `shortOf`, `zero`, short results | seals via range `addressless`; `shortOf` already normalizes sign when `m = 0` | A2: accept normalized `shortOf` / add `short_bigint(s, m)`; refuse unrestricted sign leaf; magnitude chunks unbranded but must be slices of the normalized `mm` |
-| `runtime/bigint/module.f.js` — `short_string` / `digitUnit` | seals computed digit/`'-'` units into `ONE_UNIT`/`TWO_UNITS` String packs via range trust | Before or with A2: brand those leaves (`code_unit_of` in a marked helper, or a digit-unit extractor) — not covered by the short-BigInt pack |
-| `check/module.f.js` — `addressless`, seal branch ~850 | range + recursive `or`/`shl` | String pack + short-BigInt pack (each type-scoped) + per-field leaf rules; delete range-only trust |
-| `check/proof.f.js` — `addressless` cases | accepts `and(shr(b,…), 0xFFFF)` | Flip those to **refuse**; add String pack-accept, short-BigInt pack-accept, cross-type pack-refuse, wide-leaf refuse, forged-reconstitution cases |
-| `fjs/ir/README.md` / `defined-hooks.md` | document range trust + hole | Point at this note; describe both packs + brands |
+| `runtime/string/heap.f.js` — `codeUnit`, `firstUnit`, `unitFrom`, `short`, `short_unit`, `unit` | JS helpers inlined `u(16)` into `concat`/`substring`; `short_unit` / `unit` are real IR fns | Lifted inlined helpers to **calls** of marked IR extractors; mark only those IR fns; `short` takes `CodeUnit`; String pack only |
+| `runtime/string/ir.f.js` — `codeUnit`, `unitOfTag`, `unitOf`, `shortUnits`, `unit` export | same | Marked `unit` / `shortUnits` entries; `code_unit_of` only in those bodies; `Unit7` / `Id6` via `unit7_of` / `id6_of` when enabled |
+| `runtime/string/short.f.js` — `pack` / patterns | JS-side bigint pack (`fits7`, `codes6`) for hosts and proofs | Unchanged layout; IR pack-form check mirrors per-tag widths |
+| `runtime/bigint/module.f.js` — `shortOf`, `zero`, short results | sealed via range `addressless`; `shortOf` already normalized sign when `m = 0` | A2: accept normalized `shortOf` / optional later `short_bigint(s, m)`; refuse unrestricted sign leaf; magnitude chunks unbranded but must be slices of the normalized `mm` |
+| `runtime/bigint/module.f.js` — `short_string` / `digitUnit` | sealed computed digit/`'-'` units into `ONE_UNIT`/`TWO_UNITS` String packs via range trust | Branded those leaves (`digit_unit` / marked helpers) — not covered by the short-BigInt pack |
+| `check/module.f.js` — `addressless`, seal branch ~850 | range + recursive `or`/`shl` | String pack + short-BigInt pack (each type-scoped) + per-field leaf rules; range-only trust deleted |
+| `check/proof.f.js` — `addressless` cases | accepted `and(shr(b,…), 0xFFFF)` | Flipped those to **refuse**; added String pack-accept, short-BigInt pack-accept, cross-type pack-refuse, wide-leaf refuse, forged-reconstitution cases |
+| `fjs/ir/README.md` / `defined-hooks.md` | documented range trust + hole | Point at this note; describe both packs + brands |
 | Other `u(16)` uses (indexes are `u(31)`; Id6 alphabet stays separate) | not seal leaves | No change unless a site seals from them |
 
 Out of scope for this stack (temporary forks / later steps):
