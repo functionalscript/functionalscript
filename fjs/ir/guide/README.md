@@ -58,3 +58,7 @@ For a concrete comparison, the [host proof](../from_fast/proof.mjs) runs
 lowered string comparisons against L1. Follow the comparison in L1 for
 the algorithm, then look at L0 for how it reads individual string units.
 See the [slice history](../README.md) for when each capability arrived.
+
+## Continue reading
+
+1. [Reading a module](./representation.md)
