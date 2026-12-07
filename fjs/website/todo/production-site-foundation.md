@@ -14,9 +14,12 @@ navigation and somewhere to put its content before it can be written.
 
 Build the site's skeleton from the dev site's parts, with no content yet:
 
-- **Layout.** The dev site's document shell, stylesheet, logo, favicon and
-  typography (`shell` and `header` in [`../page/`](../page/module.f.js),
-  [`../style/`](../style/module.f.js)), so both sites look like one project.
+- **Layout.** The dev site's document shell, header, footer, stylesheet,
+  logo, favicon and typography (`shell`, `header` and `footer` in
+  [`../page/`](../page/module.f.js), [`../style/`](../style/module.f.js)), so
+  both sites look like one project. The footer is the dev site's, with a link
+  to the development site added
+  ([Link the production site to the dev site](production-site-dev-site-link.md)).
 - **Navigation.** Home, Documentation, Tools & Libraries, Demos, and GitHub
   as an external link, marked as leaving the site the way the dev site's
   GitHub link is. The header takes its links as a parameter, so each site
@@ -43,7 +46,7 @@ Questions this task answers, because every page builds on the answers:
 
 ### Tasks
 
-- [ ] The shared layout and styles, reused from the dev site.
+- [ ] The shared layout, header, footer and styles, reused from the dev site.
 - [ ] `header` takes its navigation links as a parameter, and the dev site
       passes its current list unchanged.
 - [ ] The production site's navigation: Home, Documentation, Tools &

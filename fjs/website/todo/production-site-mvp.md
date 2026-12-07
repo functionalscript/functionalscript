@@ -34,8 +34,8 @@ Requirements:
   CLI reference, `demo.f.js` modules. A page selects and frames them, and
   rewrites only where the source talks to a contributor.
 - **One look across both sites.** The production site follows the dev
-  site's visual style and reuses its components: the header, logo, favicon,
-  typography and styles ([`../page/`](../page/module.f.js),
+  site's visual style and reuses its components: the header, footer, logo,
+  favicon, typography and styles ([`../page/`](../page/module.f.js),
   [`../style/`](../style/module.f.js)), and the demo infrastructure
   ([`../demo/`](../demo/README.md), [`../demo-runtime.mjs`](../demo-runtime.mjs)).
   The navigation follows the five sections above.
@@ -59,9 +59,12 @@ what to take, and need not take every module or demo it names.
 - [ ] [Production site documentation page](production-site-documentation-page.md)
 - [ ] [Production site tools and libraries page](production-site-tools-and-libraries-page.md)
 - [ ] [Production site demos page](production-site-demos-page.md)
+- [ ] [Link the production site to the dev site](production-site-dev-site-link.md):
+      the dev site's footer with a link to the development site added, and a
+      link back.
 
-The four page subtasks are independent of each other, and each starts once
-the foundation has landed.
+The page subtasks and the link between the sites are independent of each
+other, and each starts once the foundation has landed.
 
 ### Related
 
