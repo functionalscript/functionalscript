@@ -249,9 +249,7 @@ subsections, as the dev site renders a README; Vision, Applications, Design
 Principles, Sponsors and License stay on the README. Sections are chosen by
 their anchors, so rewording the README never moves text on or off the page,
 and the README holds nothing aimed at contributors before its first
-section. A link resolves as it would on the dev site's root page, then
-points there: a directory, or its README, opens its page on `fjs.dev`, and
-any other file opens on GitHub at the build's commit. After Getting
+section. Its links follow the site's one rule, below. After Getting
 Started, the page links Specification, Tools and Demos. A README the page
 cannot render fails the build, rather than publishing a note as the home
 page.
@@ -272,13 +270,39 @@ is adding `https://functionalscript.com` and the `fjs` Worker's preview
 URLs beside the dev site's in [`origin/`](./origin/module.f.js), with the
 card images.
 
-**A demo's modules are served from the same paths.** A demo page imports
-its module, and what that imports, root-relative, so the production site
-will copy those modules into its output at their repository paths, the
-ones the dev site serves them at. Which modules a demo reaches is what the
-dev site's generator already reads from the import graph; the
-[demos page](todo/production-site-demos-page.md) reuses that rather than
-listing them.
+**Specification is `spec/`, one page per source, beside one panel.**
+[`production-site/specification/`](./production-site/specification/module.f.js)
+renders each README of `spec/`, and each other Markdown document there, as
+the dev site renders a README, at its path under `/specification/`:
+`spec/functions/README.md` at `/specification/functions/` and
+`spec/command-line/output.md` at `/specification/command-line/output/`. It
+leaves out `todo/`, `design/`, `undecided/` and, until its own task,
+`datajs/`. Every page of the section, the CLI reference at
+`/specification/cli/` included, sits beside the dev site's catalogue
+layout, holding a panel of two sections: Specification — the Overview, then
+the chapters, with the chapter the page is in open to its sections — and
+Reference, the CLI reference and the output formats. The panel lists a
+directory's sections in the order its README's lists link them, then the
+rest by name, so the specification's reading order is the panel's, and a
+chapter's title is its README's `#` title. On a narrow screen the dev
+site's drawer holds the panel, opened by one button per section. A source
+the reader refuses, two sources that would share a route, or a missing
+output-formats document fails the build.
+
+**One link rule for the site.** A link resolves to what it points at as the
+dev site reads it (`resolveTarget` in [`readme/`](./readme/module.f.js)),
+and the site gives that its URL: a page of the Specification section opens
+there; any other directory opens its page on `fjs.dev`; any other file
+opens on GitHub at the build's commit. The home page and the specification
+share it, so the home page's link to the specification opens it here.
+
+**A script's modules are served from the same paths.** A page's script
+imports its modules root-relative, so the site copies each script and every
+module it reaches into its output at their repository paths, the ones the
+dev site serves them at. Which modules those are is what the dev site's
+generator reads from the import graph (`_reachable`), not a list: today the
+drawer and the CLI reference's runtime, and next the demos
+([demos page](todo/production-site-demos-page.md)).
 
 ## The build command
 

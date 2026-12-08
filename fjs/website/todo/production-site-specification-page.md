@@ -5,11 +5,11 @@
 
 ### Problem
 
-The production site's Specification section is a placeholder
-([`../production-site/`](../production-site/module.f.js)). A user needs the
-language, and what its tools read and write, described for a user, with the
-specification's interactive examples and without the development material
-around them.
+The production site's Specification section has the language
+specification, the CLI reference and the output formats, one page per
+source beside a shared panel ([The production site](../README.md#the-production-site)).
+What it still lacks: the specification's interactive examples, and the
+second-priority sources below.
 
 ### Proposal
 
@@ -42,9 +42,13 @@ sources may land in a later pull request.
 
 ### Tasks
 
-- [ ] Choose the documents and the section's structure.
-- [ ] Render them with the dev site's README rendering and demos, and leave
-      out each document's development parts.
+- [x] Choose the documents and the section's structure: one page per source
+      of `spec/`, beside a panel of the chapters and the references
+      ([`../production-site/specification/`](../production-site/specification/module.f.js)).
+- [x] Render them with the dev site's README rendering, and leave out
+      `todo/`, `design/` and `undecided/`.
+- [ ] The specification's demos beside their chapters, served as the CLI
+      reference's runtime is.
 - [ ] Add the EDAG and DataJS specifications.
 
 ### Related

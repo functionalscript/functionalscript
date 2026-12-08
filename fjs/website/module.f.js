@@ -241,6 +241,19 @@ const readGraph = frontier => graph => {
 }
 
 /**
+ * Every module `paths` reach through their local imports, themselves
+ * included and in the order they were read: what a page that loads them
+ * needs served. A module that is not there is not answered, as
+ * {@link readModule} skips it.
+ *
+ * Exported for [`./production-site`](./production-site/module.f.js), which
+ * serves the scripts its pages load; `_` because that is linkage, not API.
+ *
+ * @type {(paths: readonly string[]) => Effect<ReadFile, readonly string[], IoChannel>}
+ */
+export const _reachable = paths => mapStep(readGraph(paths)(emptyMap), graph => toArray(entries(graph)).map(([path]) => path))
+
+/**
  * The specifiers that would stop a browser linking `path`, gathered from its
  * whole reachable graph and deduplicated.
  *

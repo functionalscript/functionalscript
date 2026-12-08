@@ -11,8 +11,10 @@
  * **One page per section.** The sections are the header's navigation —
  * Specification, Tools and Demos, with the logo and the name as Home and
  * GitHub as the link that leaves the site. Home is the root README's
- * introduction and Getting Started ({@link homeContent}); each other
- * section is a placeholder until its own task writes it
+ * introduction and Getting Started ({@link homeContent}); Specification is
+ * the language specification and its references
+ * ([`./specification`](./specification/module.f.js)); each other section is
+ * a placeholder until its own task writes it
  * ([`../todo/production-site-mvp.md`](../todo/production-site-mvp.md)).
  *
  * **Its own directory, not the dev site's tree.** It writes everything under
@@ -25,21 +27,26 @@
  * @import { Effect, IoChannel } from '../../effects/types.ts'
  * @import { Access, Mkdir, NodeProgramOptions, ReadFile, ReadWhole, Readdir, Rm, Write, WriteBytes, WriteFile } from '../../effects/node/types.ts'
  * @import { Build, NavLink, Site, Walked } from '../page/types.ts'
+ * @import { StringSet } from '../../types/string_set/types.ts'
  * @import { Element } from '../../media/html/types.ts'
  * @import { Blocks } from '../../media/markdown/types.ts'
  * @import { Result } from '../../types/result/types.ts'
+ * @import { SpecPage } from './specification/types.ts'
  */
 
-import { forEachStep, history, historyStep, ioError, pureError, pureOk, step } from '../../effects/module.f.js'
+import { foldStep, forEachStep, history, historyStep, ioError, mapStep, pureError, pureOk, step } from '../../effects/module.f.js'
 import { exitStep, mkdir, readUtf8File, readWhole, writeChunks, writeUtf8File } from '../../effects/node/module.f.js'
 import { tryParseBlocks } from '../../media/markdown/module.f.js'
 import { ok } from '../../types/result/module.f.js'
-import { readmeName, readmeNodes, readmeSection, resolveHref, slug } from '../readme/module.f.js'
-import { devOrigin } from '../origin/module.f.js'
+import { contains, set as addPath, empty as noPaths } from '../../types/string_set/module.f.js'
+import { readmeName, readmeNodes, readmeSection, slug } from '../readme/module.f.js'
 import { concat as pathConcat, parent } from '../../path/module.f.js'
-import { pageHref, pagePath, pageTitle, productionSiteDir, repository, siteDescription, siteName, siteShell } from '../page/module.f.js'
+import { catalogueLayout, pageHref, pagePath, pageTitle, productionSiteDir, readmeDescription, repository, siteDescription, siteName, siteShell } from '../page/module.f.js'
 import { logoPath, stylesheet, stylesheetPath } from '../style/module.f.js'
-import { _isPage, _readBuild, _walk } from '../module.f.js'
+import { cliMain, cliRuntime } from '../cli/module.f.js'
+import { stringLiteral } from '../../js/string_escape/module.f.js'
+import { _isPage, _reachable, _readBuild, _walk } from '../module.f.js'
+import { chaptersLabel, cliRoute, panel, panelSections, siteHref, sourceFile, specPages, specRoute, specSources } from './specification/module.f.js'
 
 /**
  * Where the site is written: {@link productionSiteDir}.
@@ -55,7 +62,7 @@ export const outputDirectory = productionSiteDir
  * @type {readonly { readonly dir: string, readonly title: string }[]}
  */
 export const sections = [
-    { dir: 'specification', title: 'Specification' },
+    { dir: specRoute, title: 'Specification' },
     { dir: 'tools', title: 'Tools' },
     { dir: 'demos', title: 'Demos' },
 ]
@@ -83,6 +90,30 @@ export const links = [
  * @type {Site}
  */
 export const productionSite = { links, origin: () => null, scripts: [] }
+
+/** The drawer script, root-relative. @type {string} */
+export const drawerRuntime = '/fjs/website/directory-runtime.mjs'
+
+/**
+ * The Specification section's pages: the production site, loading the
+ * drawer that holds the panel on a narrow screen, with the panel's sections
+ * as its buttons.
+ *
+ * @type {Site}
+ */
+export const specSite = {
+    ...productionSite,
+    scripts: [['script', { type: 'module' },
+        `import { startDirectoryDrawer } from '${drawerRuntime}'\nstartDirectoryDrawer(document.querySelector('[data-directory-layout]'), [${panelSections.map(stringLiteral).join(', ')}])`]],
+}
+
+/**
+ * The scripts the site's pages load, as repository paths: what, with every
+ * module they import, the site serves.
+ *
+ * @type {readonly string[]}
+ */
+export const scripts = [drawerRuntime.slice(1), cliRuntime.slice(1)]
 
 /**
  * What a section's page says until its content is written.
@@ -120,32 +151,37 @@ export const homeBlocks = blocks => blocks.reduce(
     /** @type {readonly [Blocks, boolean]} */ ([[], true]))[0]
 
 /**
- * Where a README's link goes from the home page: where it goes on the dev
- * site, which is the repository served, and so on the dev site.
+ * Whether a repository path is a page of the Specification section, from a
+ * walked `tree`.
  *
- * **The dev site's rule, not a second one.** The link resolves as it would
- * on the dev site's root page — a directory or its README to its page, any
- * other file to GitHub at the build's commit — and a root-relative answer
- * is then put under {@link devOrigin}.
- *
- * @type {(commit: string | null) => (isPage: (path: string) => boolean) => (href: string) => Result<string, string>}
+ * @type {(tree: readonly Walked[]) => (path: string) => boolean}
  */
-export const devHref = commit => isPage => href => {
-    const resolved = resolveHref(commit)(isPage)('.')(href)
-    return resolved[0] === 'ok' && resolved[1].startsWith('/') ? ok(`${devOrigin}${resolved[1]}`) : resolved
+const isSpecPageOf = tree => {
+    const pages = specSources(tree).reduce(
+        /** @type {(set: StringSet, path: string) => StringSet} */((set, path) => addPath(path)(set)), noPaths)
+    return path => contains(path)(pages)
 }
+
+/**
+ * Where a README's link goes on this site, from `dir` in a walked `tree`:
+ * the Specification section's rule ({@link siteHref}), with the dev site's
+ * pages and this section's.
+ *
+ * @type {(commit: string | null) => (tree: readonly Walked[]) => (dir: string) => (href: string) => Result<string, string>}
+ */
+export const treeHref = commit => tree => siteHref(commit)(_isPage(tree)([]))(isSpecPageOf(tree))
 
 /**
  * The home page's article: the {@link homeBlocks} of the root README's
  * `text`, rendered as the dev site renders a README, its links resolved
- * against the repository `tree` ({@link devHref}); or why it cannot be.
+ * against the repository `tree` ({@link treeHref}); or why it cannot be.
  *
  * @type {(commit: string | null) => (tree: readonly Walked[]) => (text: string) => Result<readonly Element[], string>}
  */
 export const homeContent = commit => tree => text => {
     const blocks = tryParseBlocks(text)
     if (blocks[0] === 'error') { return blocks }
-    const rendered = readmeNodes(devHref(commit)(_isPage(tree)([])))(homeBlocks(blocks[1]))
+    const rendered = readmeNodes(treeHref(commit)(tree)('.'))(homeBlocks(blocks[1]))
     return rendered[0] === 'error' ? rendered : ok(readmeSection(readmeName)(rendered))
 }
 
@@ -161,18 +197,30 @@ export const next = [
 
 /**
  * Every page of the site, as its directory and its HTML: Home at the root,
- * with `home` as its content, then each of the {@link sections}.
+ * with `home` as its content; the Specification section's `spec` pages and
+ * the CLI reference, each beside the section's panel; then a placeholder
+ * for each other of the {@link sections}.
  *
- * @type {(build: Build) => (home: readonly Element[]) => readonly (readonly [string, string])[]}
+ * @type {(build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => readonly (readonly [string, string])[]}
  */
-export const pages = build => home => {
+export const pages = build => home => spec => {
     const shell = siteShell(productionSite)(build)
+    const specShell = siteShell(specSite)(build)
+    /** @type {(route: string) => (main: Element) => Element} */
+    const beside = route => catalogueLayout(chaptersLabel)(panel(spec)(route))
     /** @type {readonly [string, string]} */
     const homePage = ['.', shell({ href: pageHref('.'), title: siteName, description: siteDescription })(
         ['main', ...home, ...next])]
-    return [homePage, ...sections.map(({ dir, title }) => /** @type {const} */ ([dir,
+    const specificationPages = spec.map(({ route, title, article }) => /** @type {const} */ ([route,
+        specShell({ href: pageHref(route), title: pageTitle(title), description: readmeDescription(article) ?? siteDescription })(
+            beside(route)(['main', ...article]))]))
+    /** @type {readonly [string, string]} */
+    const cliPage = [cliRoute, specShell({ href: pageHref(cliRoute), title: pageTitle('CLI Reference'), description: siteDescription })(
+        beside(cliRoute)(cliMain(build)))]
+    const placeholders = sections.filter(({ dir }) => dir !== specRoute).map(({ dir, title }) => /** @type {const} */ ([dir,
         shell({ href: pageHref(dir), title: pageTitle(title), description: siteDescription })(
-            ['main', ['h1', title], ['p', placeholder]])]))]
+            ['main', ['h1', title], ['p', placeholder]])]))
+    return [homePage, ...specificationPages, cliPage, ...placeholders]
 }
 
 /**
@@ -201,26 +249,37 @@ const copyAsset = path => {
 }
 
 /**
- * The whole site, written for `build` with `home` as the home page's
- * content: the pages, the stylesheet, then the {@link assets}.
+ * The whole site, written for `build` with `home` as the home page's content
+ * and `spec` as the Specification section's pages: the pages, the
+ * stylesheet, then the {@link assets} and the `modules` the pages' scripts
+ * load.
  *
- * @type {(build: Build) => (home: readonly Element[]) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile, void, IoChannel>}
+ * @type {(build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => (modules: readonly string[]) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile, void, IoChannel>}
  */
-export const writeSite = build => home => {
-    const written = forEachStep(pureOk(pages(build)(home)), writePage)
+export const writeSite = build => home => spec => modules => {
+    const written = forEachStep(pureOk(pages(build)(home)(spec)), writePage)
     const styled = step(written, () => writeUtf8File(outputPath(stylesheetPath.slice(1)), stylesheet))
-    return step(styled, () => forEachStep(pureOk(assets), copyAsset))
+    return step(styled, () => forEachStep(pureOk([...assets, ...modules]), copyAsset))
 }
+
+/**
+ * Each of `paths` read as `[path, text]`, in order.
+ *
+ * @type {(paths: readonly string[]) => Effect<ReadFile, readonly (readonly [string, string])[], IoChannel>}
+ */
+const readSources = paths => foldStep(pureOk(paths), /** @type {readonly (readonly [string, string])[]} */ ([]),
+    path => read => mapStep(readUtf8File(sourceFile(path)), text => [...read, /** @type {const} */ ([path, text])]))
 
 /**
  * `npm run production-site`: the build the dev site's pages get
  * ({@link _readBuild}), so a preview's pages name its branch and commit and
  * every page's footer links the same funding channels; then the repository
- * walked and the root README read, for the home page.
+ * walked, the root README and the specification's sources read, and the
+ * modules the pages' {@link scripts} reach found.
  *
- * **A README the home page cannot render fails the build.** The dev site
- * shows such a README as a note on its directory's page; here it is the
- * home page, and a home page that is a note is not one to publish.
+ * **A page that cannot be rendered fails the build.** The dev site shows a
+ * README it refuses as a note on its directory's page; here it is the home
+ * page or a page of the specification, and a note is not one to publish.
  *
  * @type {(options: NodeProgramOptions) => Effect<Access | Mkdir | ReadFile | ReadWhole | Readdir | Rm | Write | WriteBytes | WriteFile, 0, number>}
  */
@@ -228,12 +287,16 @@ export const main = ({ env }) => {
     const build = history(_readBuild(env))
     const walked = historyStep(build, () => _walk('.'))
     const read = historyStep(walked, () => readUtf8File(readmeName))
-    const content = step(read, ([text, tree, b]) => {
+    const sourced = historyStep(read, (_text, tree) => readSources(specSources(tree)))
+    const reached = historyStep(sourced, () => _reachable(scripts))
+    const content = step(reached, ([modules, sources, text, tree, b]) => {
         const home = homeContent(b.commit)(tree)(text)
-        return home[0] === 'error'
-            ? pureError(ioError({ message: `${readmeName}: ${home[1]}` }))
-            : pureOk(/** @type {const} */ ([b, home[1]]))
+        if (home[0] === 'error') { return pureError(ioError({ message: `${readmeName}: ${home[1]}` })) }
+        const spec = specPages(treeHref(b.commit)(tree))(sources)
+        return spec[0] === 'error'
+            ? pureError(ioError({ message: spec[1] }))
+            : pureOk(/** @type {const} */ ([b, home[1], spec[1], modules]))
     })
-    const written = step(content, ([b, home]) => writeSite(b)(home))
+    const written = step(content, ([b, home, spec, modules]) => writeSite(b)(home)(spec)(modules))
     return exitStep(written)
 }

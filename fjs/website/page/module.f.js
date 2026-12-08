@@ -654,18 +654,30 @@ const dirItem = dir => name => ['li', ['a', {
 }, name]]
 
 /**
- * One section of a directory's catalogue: a heading a reader can fold the
- * section away under, over a list of entries — or nothing at all when there
- * are none, so a page says only what is true of its directory.
+ * One section of a catalogue: a heading a reader can fold the section away
+ * under, over a list of entries, open or folded to start with — or nothing
+ * at all when there are none, so a page says only what is true of it.
+ *
+ * **Both sites' catalogues are made of these**, the dev site's beside a
+ * directory and the production site's beside the specification, so the
+ * stylesheet and the drawer read one shape.
+ *
+ * @type {(heading: string) => (open: boolean) => (items: readonly Element[]) => readonly Node[]}
+ */
+export const catalogueSection = heading => open => items =>
+    items.length === 0
+        ? []
+        : [['details', { 'data-section': '', open: open ? '' : undefined },
+            summary(heading)(),
+            ['ul', { 'data-links': '' }, ...items]]]
+
+/**
+ * One section of a directory's catalogue ({@link catalogueSection}), with
+ * Contents the one open to start with.
  *
  * @type {(heading: string) => (items: readonly Element[]) => readonly Node[]}
  */
-const section = heading => items =>
-    items.length === 0
-        ? []
-        : [['details', { 'data-section': '', open: heading === 'Contents' ? '' : undefined },
-            summary(heading)(),
-            ['ul', { 'data-links': '' }, ...items]]]
+const section = heading => catalogueSection(heading)(heading === 'Contents')
 
 /**
  * The catalogue of one directory: what it holds, under Contents, and the
@@ -702,16 +714,24 @@ export const sections = commit => dir => [
 ]
 
 /**
- * A directory's catalogue in the left margin beside its main content.
- * Contents and Issues keep their own disclosure controls. On a narrow
- * screen the directory runtime moves the catalogue into a modal drawer.
+ * A catalogue in the left margin beside a page's main content, named `label`
+ * for a screen reader. Each section keeps its own disclosure control. On a
+ * narrow screen the directory runtime moves the catalogue into a modal
+ * drawer.
+ *
+ * @type {(label: string) => (catalogue: readonly Node[]) => (main: Element) => Element}
+ */
+export const catalogueLayout = label => catalogue => main => ['div', { 'data-directory-layout': '' },
+    ['aside', { 'data-catalogue': '', 'aria-label': label }, ...catalogue],
+    main,
+]
+
+/**
+ * A directory's catalogue ({@link sections}) beside its main content.
  *
  * @type {(build: Build) => (dir: Dir) => (main: Element) => Element}
  */
-export const directoryLayout = build => dir => main => ['div', { 'data-directory-layout': '' },
-    ['aside', { 'data-catalogue': '', 'aria-label': 'Directory catalogue' }, ...sections(build.commit)(dir)],
-    main,
-]
+export const directoryLayout = build => dir => catalogueLayout('Directory catalogue')(sections(build.commit)(dir))
 
 /**
  * The path to each ancestor of `path`, root first, paired with the name to

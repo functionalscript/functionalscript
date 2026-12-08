@@ -4,6 +4,8 @@
  * @import { Build } from '../page/types.ts'
  * @import { Env } from '../../effects/node/types.ts'
  * @import { Element } from '../../media/html/types.ts'
+ * @import { SpecPage } from './specification/types.ts'
+ * @import { Walked } from '../page/types.ts'
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
@@ -14,7 +16,8 @@ import { utf8ToString } from '../../text/utf8/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { devLinks, repository } from '../page/module.f.js'
 import { stylesheet } from '../style/module.f.js'
-import { assets, devHref, homeBlocks, homeContent, homeSections, links, main, next, outputDirectory, pages, placeholder, productionSite, sections } from './module.f.js'
+import { assets, drawerRuntime, homeBlocks, homeContent, homeSections, links, main, next, outputDirectory, pages, placeholder, productionSite, scripts, sections, specSite, treeHref } from './module.f.js'
+import { renderSource, siteHref } from './specification/module.f.js'
 import { tryParseBlocks } from '../../media/markdown/module.f.js'
 import { element } from '../../media/html/module.f.js'
 import { concat } from '../../types/string/module.f.js'
@@ -36,7 +39,7 @@ const textOf = (entity, name) => {
  *
  * @type {string}
  */
-const readme = '# FunctionalScript\n\nSee [the spec](./spec/README.md).\n\n## Getting Started\n\nInstall it.\n\n### Compiling a module\n\nRun [it](spec/output.md).\n\n## License\n\nMIT.\n'
+const readme = '# FunctionalScript\n\nSee [the spec](./spec/README.md).\n\n## Getting Started\n\nInstall it.\n\n### Compiling a module\n\nRun [it](spec/command-line/output.md).\n\n## License\n\nMIT.\n'
 
 /**
  * The README, the directory it links, and the two icons the shared parts
@@ -47,8 +50,19 @@ const readme = '# FunctionalScript\n\nSee [the spec](./spec/README.md).\n\n## Ge
 const tree = {
     'README.md': file(readme),
     'favicon.ico': file('ico'),
-    fjs: { website: { 'favicon.svg': file('svg') } },
-    spec: { 'README.md': file('# Spec\n'), 'output.md': file('# Output\n') },
+    fjs: {
+        'cli.f.js': file('export default 0\n'),
+        website: {
+            'favicon.svg': file('svg'),
+            'directory-runtime.mjs': file('export const startDirectoryDrawer = () => {}\n'),
+            'cli-runtime.mjs': file("import { matches } from './cli/search/module.f.js'\n"),
+            cli: { search: { 'module.f.js': file('export const matches = 0\n') } },
+        },
+    },
+    spec: {
+        'README.md': file('# Spec\n\n- [Command line](./command-line/README.md)\n'),
+        'command-line': { 'README.md': file('# Command Line\n\nSee [the CLI](../../fjs/cli.f.js).\n'), 'output.md': file('# Output\n') },
+    },
 }
 
 /**
@@ -73,6 +87,29 @@ const local = { commit: null, branch: null, funding: [] }
 /** A home page's content, as a test passes it. @type {readonly Element[]} */
 const home = [['p', 'home']]
 
+/**
+ * The walked tree of the proof's repository, as `treeHref` takes it.
+ *
+ * @type {readonly Walked[]}
+ */
+const walked = [
+    { path: '.', files: ['README.md'], dirs: ['fjs', 'spec'] },
+    { path: 'fjs', files: ['cli.f.js'], dirs: [] },
+    { path: 'spec', files: ['README.md'], dirs: ['command-line'] },
+    { path: 'spec/command-line', files: ['README.md', 'output.md'], dirs: [] },
+]
+
+/**
+ * The Specification section's pages, rendered from the proof's sources.
+ *
+ * @type {readonly SpecPage[]}
+ */
+const spec = [['spec', '# Spec\n\n- [Command line](./command-line/README.md)\n'], ['spec/command-line', '# Command Line\n'], ['spec/command-line/output.md', '# Output\n']]
+    .flatMap(([path, text]) => {
+        const page = renderSource(siteHref(null)(() => false)(p => ['spec', 'spec/command-line', 'spec/command-line/output.md'].includes(p)))(path)(text)
+        return page[0] === 'ok' ? [page[1]] : []
+    })
+
 /** A commit, as a build names it. @type {string} */
 const commit = '0123456789abcdef0123456789abcdef01234567'
 
@@ -90,34 +127,46 @@ export const proof = {
     },
     // The dev site's parts, with none of the dev site's links.
     pages: () => {
-        const written = pages(local)(home)
-        assertStructurallySame(written.map(([dir]) => dir), ['.', 'specification', 'tools', 'demos'])
-        for (const [, html] of written) {
+        const written = pages(local)(home)(spec)
+        assertStructurallySame(written.map(([dir]) => dir), ['.', 'specification', 'specification/command-line', 'specification/command-line/output', 'specification/cli', 'tools', 'demos'])
+        for (const [dir, html] of written) {
             assert(html.includes('<header><nav aria-label="Site"><a href="/index.html" data-home="">'), html)
             assert(html.includes('<a href="/specification/index.html">Specification</a><a href="/tools/index.html">Tools</a>'
                 + `<a href="/demos/index.html">Demos</a><a href="${repository}">GitHub<span aria-hidden="true"> ↗</span></a>`), html)
             for (const { href } of devLinks.slice(0, -1)) { assert(!html.includes(`href="${href}"`), href) }
             assert(html.includes('<link rel="stylesheet" href="/_main.css">'), html)
-            assert(!html.includes('<script'), html)
+            // Only the Specification section loads a script: the drawer.
+            assertEq(html.includes(`import { startDirectoryDrawer } from '${drawerRuntime}'`), dir.startsWith('specification'))
             // No origin: the small card, and no absolute URL.
             assert(html.includes('<meta name="twitter:card" content="summary">'), html)
             assert(!html.includes('og:url'), html)
         }
-        const [[, homePage], [, specification]] = written
+        const [[, homePage], [, specification], , [, output], [, cli], [, tools]] = written
         assert(homePage.includes(`<title>FunctionalScript</title>`), homePage)
         // The home content, then where a reader goes next.
         assert(homePage.includes('<main><p>home</p><h2>Where next</h2><ul><li><a href="/specification/index.html">Specification</a></li>'), homePage)
-        assert(specification.includes('<title>Specification · FunctionalScript</title>'), specification)
-        assert(specification.includes(`<main><h1>Specification</h1><p>${placeholder}</p></main>`), specification)
+        // A page of the specification: its source, beside the panel, marked in it.
+        assert(specification?.includes('<title>Spec · FunctionalScript</title>'), specification)
+        assert(specification?.includes('<div data-directory-layout=""><aside data-catalogue="" aria-label="Specification">'), specification)
+        assert(specification?.includes('<a href="/specification/index.html" aria-current="page">Overview</a>'), specification)
+        assert(specification?.includes('<main><article data-readme="">'), specification)
+        // The drawer opens by the panel's two sections.
+        assert(specification?.includes(`startDirectoryDrawer(document.querySelector('[data-directory-layout]'), ["Specification", "Reference"])`), specification)
+        assert(output?.includes('<title>Output · FunctionalScript</title>'), output)
+        // The CLI reference, beside the same panel.
+        assert(cli?.includes('<title>CLI Reference · FunctionalScript</title>'), cli)
+        assert(cli?.includes('<a href="/specification/cli/index.html" aria-current="page">CLI Reference</a>'), cli)
+        assert(cli?.includes('<main data-cli="">'), cli)
+        assert(tools?.includes(`<main><h1>Tools</h1><p>${placeholder}</p></main>`), tools)
     },
     // A preview's pages name its branch and commit, as the dev site's do.
     preview: () => {
-        const [, homePage] = pages({ commit: null, branch: 'claude/x', funding: [] })(home)[0]
+        const [, homePage] = pages({ commit: null, branch: 'claude/x', funding: [] })(home)(spec)[0]
         assert(homePage.includes(`<p data-build="">Preview: <a href="${repository}/tree/claude/x">claude/x</a></p>`), homePage)
     },
     // The dev site's footer, with the same funding channels.
     footer: () => {
-        const [, homePage] = pages({ commit: null, branch: null, funding: [{ description: 'Patreon', address: 'https://patreon.com/x' }] })(home)[0]
+        const [, homePage] = pages({ commit: null, branch: null, funding: [{ description: 'Patreon', address: 'https://patreon.com/x' }] })(home)(spec)[0]
         assert(homePage.includes('<footer data-funding="">Support FunctionalScript: <a href="https://patreon.com/x">Patreon'), homePage)
     },
     site: () => {
@@ -133,7 +182,7 @@ export const proof = {
         assertEq(code, 0)
         assert(pageAt(site, []).includes('Preview: '), pageAt(site, []))
         assert(pageAt(site, []).includes('Patreon'), pageAt(site, []))
-        for (const { dir, title } of sections) { assert(pageAt(site, [dir]).includes(`<h1>${title}</h1>`), dir) }
+        for (const { dir, title } of sections.slice(1)) { assert(pageAt(site, [dir]).includes(`<h1>${title}</h1>`), dir) }
         assertEq(textOf(site['_main.css'], '_main.css'), stylesheet)
         assertEq(textOf(site['favicon.ico'], 'favicon.ico'), 'ico')
         assertEq(textOf(/** @type {Dir} */ (/** @type {Dir} */ (site.fjs).website)['favicon.svg'], 'favicon.svg'), 'svg')
@@ -147,24 +196,29 @@ export const proof = {
         assertStructurallySame(homeBlocks(blocks[1]), blocks[1].slice(0, 6))
         assertEq(blocks[1].length, 8)
     },
-    // A link resolves as it would on the dev site, then under its origin.
-    devHref: () => {
-        const isPage = (/** @type {string} */ path) => path === 'spec'
-        assertStructurallySame(devHref(null)(isPage)('./spec/README.md'), ok(`${devOrigin}/spec/index.html`))
-        assertStructurallySame(devHref(commit)(isPage)('spec/output.md'), ok(`${repository}/blob/${commit}/spec/output.md`))
-        assertStructurallySame(devHref(null)(isPage)('spec/output.md'), ok(`${devOrigin}/spec/output.md`))
-        assertStructurallySame(devHref(null)(isPage)('#getting-started'), ok('#getting-started'))
-        assertStructurallySame(devHref(null)(isPage)('https://example.com/'), ok('https://example.com/'))
-        assertEq(devHref(null)(isPage)('../outside')[0], 'error')
+    // A link into the specification opens it here; any other, on the dev site.
+    treeHref: () => {
+        const href = treeHref(null)(walked)('.')
+        assertStructurallySame(href('./spec/README.md'), ok('/specification/index.html'))
+        assertStructurallySame(href('spec/command-line/output.md'), ok('/specification/command-line/output/index.html'))
+        assertStructurallySame(href('fjs/'), ok(`${devOrigin}/fjs/index.html`))
+        assertStructurallySame(treeHref(commit)(walked)('.')('fjs/cli.f.js'), ok(`${repository}/blob/${commit}/fjs/cli.f.js`))
+    },
+    // The Specification section loads the drawer; the scripts the site
+    // serves are the drawer's and the CLI reference's.
+    scripts: () => {
+        assertStructurallySame(scripts, ['fjs/website/directory-runtime.mjs', 'fjs/website/cli-runtime.mjs'])
+        assertStructurallySame(specSite.links, productionSite.links)
+        assertEq(specSite.scripts.length, 1)
     },
     homeContent: {
         // Rendered as the dev site renders a README, inside its article.
         rendered: () => {
-            const content = homeContent(null)([{ path: '.', files: ['README.md'], dirs: ['spec'] }, { path: 'spec', files: ['README.md'], dirs: [] }])(readme)
+            const content = homeContent(null)(walked)(readme)
             assert(content[0] === 'ok', 'rendered')
             const text = content[1].map(e => concat(element(e))).join('')
             assert(text.startsWith('<article data-readme="">'), text)
-            assert(text.includes(`${devOrigin}/spec/index.html`), text)
+            assert(text.includes('href="/specification/index.html"'), text)
             assert(text.includes('Compiling a module'), text)
             assert(!text.includes('License'), text)
         },
@@ -178,10 +232,31 @@ export const proof = {
         assertEq(code, 0)
         const homePage = pageAt(site, [])
         assert(homePage.includes('<article data-readme="">'), homePage)
-        assert(homePage.includes(`href="${devOrigin}/spec/index.html"`), homePage)
+        assert(homePage.includes('href="/specification/index.html"'), homePage)
         assert(!homePage.includes('MIT.'), homePage)
         assertEq(next.length, 2)
         assert(homePage.includes('<h2>Where next</h2>'), homePage)
+    },
+    // The specification's pages, the CLI reference, and the scripts they load
+    // with every module those import.
+    writesSpecification: () => {
+        const [site, code] = run({})
+        assertEq(code, 0)
+        assert(pageAt(site, ['specification']).includes('<h1 id="spec">Spec</h1>'), pageAt(site, ['specification']))
+        const commandLine = pageAt(site, ['specification', 'command-line'])
+        assert(commandLine.includes(`href="${devOrigin}/fjs/cli.f.js"`), commandLine)
+        assert(pageAt(site, ['specification', 'command-line', 'output']).includes('Output'), 'output')
+        assert(pageAt(site, ['specification', 'cli']).includes('data-cli'), 'cli')
+        const website = /** @type {Dir} */ (/** @type {Dir} */ (site.fjs).website)
+        assert(website['directory-runtime.mjs'] !== undefined, 'the drawer')
+        assert(website['cli-runtime.mjs'] !== undefined, 'the CLI runtime')
+        assert(/** @type {Dir} */ (/** @type {Dir} */ (website.cli).search)['module.f.js'] !== undefined, 'what it imports')
+    },
+    // A specification page that cannot be rendered fails the build.
+    refusedSpecification: () => {
+        const [state, result] = virtualAt({ ...tree, spec: { 'README.md': file('[out](../../x)\n') } })(main({ ...defaultNodeProgramOptions, env: {} }))
+        assert(exitCode(result) !== 0, 'expected a failure')
+        assertEq(entry(state.root, outputDirectory), undefined)
     },
     // A README the home page cannot render fails the build.
     refusedReadme: () => {
@@ -191,7 +266,8 @@ export const proof = {
     },
     // A missing icon fails the build rather than ship a site that links it.
     missingAsset: () => {
-        const [state, result] = virtualAt({ 'README.md': file(readme), spec: {} })(main({ ...defaultNodeProgramOptions, env: {} }))
+        const { 'favicon.ico': _icon, ...withoutIcon } = tree
+        const [state, result] = virtualAt(withoutIcon)(main({ ...defaultNodeProgramOptions, env: {} }))
         assert(exitCode(result) !== 0, 'expected a failure')
         assertEq(entry(/** @type {Dir} */ (entry(state.root, outputDirectory)), 'favicon.ico'), undefined)
     },
