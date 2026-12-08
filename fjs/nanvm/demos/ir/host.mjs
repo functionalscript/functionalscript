@@ -32,12 +32,12 @@ export { layoutOf }
  * }}
  */
 export const bindIr = (l0, program, exportName) => {
-    const { data, entries } = layoutOf(program)
+    const { data, scratch, entries } = layoutOf(program)
     const make = nanvmHost(l0)
     return {
         invoke: () => {
             const irHeap = irHeapSlot()
-            const h = make([], data, entries, emitB, irHeap.bracket)
+            const h = make([], data, entries, emitB, irHeap.bracket, scratch)
             const { exports } = new WebAssembly.Instance(program, {
                 'fjs:l0': h.imports,
                 'fjs:l1-native': h.native ?? nativeHost(h.read, h.made ?? h.own, h.fail),

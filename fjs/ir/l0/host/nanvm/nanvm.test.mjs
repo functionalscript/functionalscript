@@ -39,6 +39,7 @@ import { assert, assertEq, assertOk } from '../../../../asserts/module.f.js'
 import { write } from '../../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../../check/module.f.js'
 import { proof as fromFast } from '../../../from_fast/proof.mjs'
+import { hostAdmitOn } from '../../../from_fast/link/bigints.proof.mjs'
 import { proof as crossing } from '../../../from_fast/link/crossing.proof.mjs'
 import { errorTable } from '../../../from_fast/link/module.f.js'
 import { lower } from '../../../from_fast/module.f.js'
@@ -408,9 +409,9 @@ test('IR short bigint still crosses into a host function argument', () => {
     const { fast, imports } = assertOk(sourceOf(text))
     const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true })(fast, imports))
     const compiled = new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetimePass(program))))))))
-    const { data, entries } = layoutOf(compiled)
+    const { data, scratch, entries } = layoutOf(compiled)
     const irHeap = irHeapSlot()
-    const h = withIrHeap(host([], data, entries), irHeap.bracket)
+    const h = withIrHeap(host([], data, entries, undefined, null, scratch), irHeap.bracket)
     const { exports } = new WebAssembly.Instance(compiled, {
         'fjs:l0': h.imports,
         'fjs:l1-native': /** @type {WebAssembly.ModuleImports} */ (/** @type {unknown} */ (h.native)),
@@ -430,6 +431,10 @@ test('IR short bigint still crosses into a host function argument', () => {
     assertEq(h.read(r), 5n)
     h.imports.drop(r)
     h.recover()
+})
+
+test('host bigints admit into the IR on NaNVM', () => {
+    hostAdmitOn(host)
 })
 
 test('NaNVM ran modules', () => {
