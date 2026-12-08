@@ -375,7 +375,7 @@ export const proof = /** @type {const} */ ({
             const [state, result] = execute(sources, { args })
             assertEq(exitCode(result), 1)
             assertEq(state.stdout, '')
-            assertEq(state.stderr, 'Usage: fjs deps\n')
+            assertEq(state.stderr, 'Usage: fjs-preview deps\n')
         }
     },
     discoveryFailure: () => {
