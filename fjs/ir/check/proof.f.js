@@ -5,9 +5,9 @@
 import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { any, builder, l0, memory, ref, string } from '../l0/module.f.js'
 import {
-    add, and, block, bool, br, call, call_ref, canon, cast, code, codeOf, constant, countsBits, definedBy, rootMark, div, eq, rem, f64, f64c, field, float, fn, from_bits, get, hint, i, if_, int,
+    add, and, as, block, bool, br, call, call_ref, canon, cast, code, codeOf, codeUnit, code_unit_of, constant, countsBits, definedBy, rootMark, div, eq, rem, extractsCodeUnits, f64, f64c, field, float, fn, from_bits, get, hint, i, id6, id6_of, if_, int,
     le, let_, lit, loop, lt, make, match, mayFail, misuse, mul, n, ne, neg, never, next, not, only, or, own, product, release, return_, seal, sealed, shl, shr, signature, slot, sub,
-    throw_, to_bits, trap, true_, trunc_sat, u, unit, unseal, variant, xor,
+    throw_, to_bits, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant, xor,
 } from '../module.f.js'
 import { show } from '../print/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
@@ -977,7 +977,7 @@ export const proof = {
         const plainWhy = m => assertError(checkPlain(m))
         const p = /** @type {const} */ ([['v', cell], ['b', u(64)]])
         /** Why `f`'s seal of a counted `t` is refused where its bits are of no form that makes no second owner. @type {(t: string) => string} */
-        const unsealedWhy = t => `f: seal of ${t}: a counted ${t} is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from bits that hold no address, of literals and integers of 16 bits at most joined by or and shl: seal its copy variants, or let the pass copy`
+        const unsealedWhy = t => `f: seal of ${t}: a counted ${t} is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from an address-free pack (a String short box of branded leaves, or a short BigInt with a normalized sign), or let the pass copy`
         assertEq(plainWhy(plus(p, cell, seal(cell, get('b')))), unsealedWhy('cell'))
         assertEq(plainWhy(plus(p, only(cell, 'big'), seal(only(cell, 'big'), get('b')))), unsealedWhy('cell.only(big)'))
         assertEq(plainWhy(plus(p, cell, seal(cell, call('self', 'dup', [unseal(v)])))), 'f: seal of cell: only the lifetime pass copies a counted cell, as seal(t, self.dup(unseal(e)))')
@@ -1064,7 +1064,7 @@ export const proof = {
         assertEq(show(assertOk(checkPlain(token(seal(cell, or(tag, fresh))))).functions.at(-1)?.[1].body[0] ?? unit), 'cell')
         assertEq(assertError(checkPlain(token(seal(cell, or(n(0x8000_0000_0000n), fresh))))), 'f: seal of cell: the tag 140737488355328 of a new owner sets bits from 3 to 47, which hold its address')
         // bits alone are no new owner
-        assertEq(why(cell, seal(cell, call('Cells', 'plain', [n(8n)]))), 'f: seal of cell: a counted cell is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from bits that hold no address, of literals and integers of 16 bits at most joined by or and shl: seal its copy variants, or let the pass copy')
+        assertEq(why(cell, seal(cell, call('Cells', 'plain', [n(8n)]))), 'f: seal of cell: a counted cell is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from an address-free pack (a String short box of branded leaves, or a short BigInt with a normalized sign), or let the pass copy')
         // a seal takes one operand
         assertEq(why(cell, ['op', 'seal', [tag, fresh], cell]), 'f: seal takes one operand, not 2')
         // a function that counts new answers one word of bits and does not fail, and its names count alike
@@ -1286,42 +1286,69 @@ export const proof = {
         assertEq(plainWhy(plus(hint({ inline: 'always' }, slot('drop', fn(lp, unit, dropBody))))), 'f is inline always and a slot function, whose forms no other function may hold')
         assertEq(plainWhy(plus(/** @type {Fn} */ ({ ...fn(lp, unit, dropBody), slot: /** @type {'drop'} */ (/** @type {unknown} */ ('bogus')) }))), 'f: a slot function is store, load or drop, not bogus')
     },
-    // A module seals a counted type that it defines from bits that hold no address: literals, and integers of 16 bits
-    // at most, joined by or and shl, as a short box's tag and units are.
-    addressless: () => {
-        const cell = sealed('C', 'cell')
-        /** `counting` with one more function, `f`, of the parameters `v`, `b`, `c` and `d`. @type {(body: Term) => Module} */
-        const plus = body => ({
-            ...counting,
-            functions: [...counting.functions, ['f', fn([['v', cell], ['b', u(64)], ['c', u(16)], ['d', int(-1n, 0n)], ['w', u(17)]], cell, () => body)]],
+    // Closed brands: literal ctor and marked extractors introduce; open as into a brand is refused; unmarked dynamic intro is refused.
+    codeUnits: () => {
+        /** @type {(body: Term, result?: Type) => Module} */
+        const plain = (body, result = codeUnit) => one([], result, body)
+        /** @type {(body: Term, result?: Type) => Module} */
+        const marked = (body, result = codeUnit) => ({
+            imports: [],
+            functions: [['f', extractsCodeUnits(fn([], result, body))]],
+            exports: [],
         })
-        /** `plus`, with only the hooks, in its owned stage. @type {(body: Term) => ReturnType<typeof check>} */
-        const owned = body => check({ ...plus(body), functions: [...counting.functions.filter(([k]) => ['tag', 'dup', 'drop'].includes(k)), ...plus(body).functions.slice(-1)], exports: [] })
-        const [b, c] = [get('b'), get('c')]
-        const box = n(0x7FF0_0000_0000_0018n)
-        /** Whether both stages take `f`'s seal. @type {(body: Term) => boolean} */
-        const takes = body => checkPlain(plus(body))[0] === 'ok' && owned(body)[0] === 'ok'
-        assertEq(takes(seal(cell, box)), true)
-        assertEq(takes(seal(cell, or(box, shl(c, n(8n))))), true)
-        assertEq(takes(seal(cell, or(or(box, shl(c, n(8n))), shl(c, n(24n))))), true)
-        assertEq(takes(seal(cell, or(box, shl(and(shr(b, n(8n)), n(0xFFFFn)), n(8n))))), true)
-        assertEq(takes(seal(cell, and(b, n(0xFFFFn)))), true)
-        assertEq(takes(seal(cell, c)), true)
-        // a wider integer, a negative one, a value's bits and any other op may hold an address
-        /** Why the plain stage of `f` is refused. @type {(body: Term) => string} */
-        const why = body => assertError(checkPlain(plus(body)))
-        const refused = 'f: seal of cell: a counted cell is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from bits that hold no address, of literals and integers of 16 bits at most joined by or and shl: seal its copy variants, or let the pass copy'
-        assertEq(why(seal(cell, get('w'))), refused)
-        assertEq(why(seal(cell, get('d'))), refused)
-        assertEq(why(seal(cell, b)), refused)
-        assertEq(why(seal(cell, or(box, b))), refused)
-        assertEq(why(seal(cell, or(box, unseal(get('v'))))), refused)
-        assertEq(why(seal(cell, add(c, n(1n)))), refused)
-        assertEq(why(seal(cell, xor(box, shl(c, n(8n))))), refused)
-        assertEq(assertError(owned(seal(cell, or(box, b)))), refused)
-        // the bits are its carrier's, and typed as any are
-        assertEq(why(seal(cell, n(-1n))), 'f: seal of int(-1, -1): cell is made of u(64)')
-        assertEq(why(seal(cell, get('x'))), 'f: no local x')
+        const c = get('c')
+        // literal ctor
+        assertEq(bodyType(plain(code_unit_of(n(0x41n)))), 'CodeUnit')
+        assertEq(bodyType(plain(unit7_of(n(0x7fn)), unit7)), 'Unit7')
+        assertEq(bodyType(plain(id6_of(n(0x3fn)), id6)), 'Id6')
+        assertEq(assertError(check(plain(code_unit_of(n(0x1_0000n))))),
+            'f: code_unit_of of int(65536, 65536): code_unit_of takes u(16)')
+        // open as into a brand is refused; opening a brand to its width is fine
+        assertEq(assertError(check(plain(as(codeUnit, n(0x41n))))),
+            'f: as of CodeUnit: a closed brand is introduced only by code_unit_of, never by as')
+        assertEq(assertError(check(plain(as(unit7, n(1n)), unit7))),
+            'f: as of Unit7: a closed brand is introduced only by unit7_of, never by as')
+        assertEq(bodyType(one([['c', codeUnit]], u(16), as(u(16), c))), 'u(16)')
+        // as needs one operand and its target type; a target that does not hold the operand, or is not an int, is refused
+        assertEq(assertError(check(plain(['op', 'as', [n(0x41n), n(0x41n)], u(16)], u(16)))),
+            'f: as takes one operand, not 2')
+        assertEq(assertError(check(plain(['op', 'as', [n(0x41n)]], u(16)))),
+            'f: as needs a type')
+        assertEq(assertError(check(one([['c', codeUnit]], u(8), as(u(8), c)))),
+            'f: as of CodeUnit: u(8) does not hold it')
+        // as's target must be a type the module may write (same as trunc_sat), not only one that holds the operand
+        assertEq(assertError(check(plain(as(int(0n, 1n << 65n), n(0n)), u(64)))),
+            'f: int(0, 36893488147419103232) needs more than one word')
+        assertEq(assertError(check(plain(/** @type {Term} */ (/** @type {unknown} */ (['op', 'as', [n(1n)], f64])), f64))),
+            'f: as of f64 is not in this slice')
+        // a brand intro takes one operand
+        assertEq(assertError(check(plain(['op', 'code_unit_of', [n(0x41n), n(0x41n)]]))),
+            'f: code_unit_of takes one operand, not 2')
+        // an unknown brand name is refused, not treated as Id6 (param or as target)
+        assertEq(assertError(check(one([['x', /** @type {Type} */ (/** @type {unknown} */ (['brand', 'Bogus']))]], u(6), get('x')))),
+            'f: Bogus is not a closed brand')
+        assertEq(assertError(check(plain(/** @type {Term} */ (/** @type {unknown} */ (['op', 'as', [n(0x41n)], ['brand', 'Bogus']])), u(16)))),
+            'f: Bogus is not a closed brand')
+        // result annotation alone does not brand a plain int
+        assertEq(assertError(check(plain(n(0x41n)))), 'f: the body is int(65, 65), not CodeUnit')
+        assertEq(assertError(check(plain(and(n(0xffn), n(0xffn))))), 'f: the body is u(8), not CodeUnit')
+        // unmarked dynamic intro refused; marked extractor accepts any u(16)
+        assertEq(assertError(check(plain(code_unit_of(and(n(0xffffn), n(0xffn)))))),
+            'f: code_unit_of: only a literal in u(16), or any u(16) inside a function marked extractsCodeUnits')
+        assertEq(bodyType(marked(code_unit_of(and(n(0xffffn), n(0xffn))))), 'CodeUnit')
+        /** @type {Module} */
+        const fromParam = {
+            imports: [],
+            functions: [['f', extractsCodeUnits(fn([['x', u(16)]], codeUnit, x => code_unit_of(x)))]],
+            exports: [],
+        }
+        assertEq(bodyType(fromParam), 'CodeUnit')
+        // brand opens for ordinary ops; the result is a plain int
+        assertEq(bodyType(one([['c', codeUnit]], u(16), and(c, n(0xffn)))), 'u(8)')
+        // a let of a literal is not the literal ctor
+        assertEq(assertError(check(plain(let_('x', n(0x41n), x => code_unit_of(x))))),
+            'f: code_unit_of: only a literal in u(16), or any u(16) inside a function marked extractsCodeUnits')
+        assertEq(assertOk(check(marked(let_('x', n(0x41n), x => code_unit_of(x))))).functions[0][1].extractsCodeUnits, true)
     },
     // Only a hook of a counted type that the module defines calls a function that counts on bits, and only as its last term.
     refs: () => {

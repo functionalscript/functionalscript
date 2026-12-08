@@ -1,5 +1,7 @@
 # Code IR
 
+Start with [How to read Code IR](./guide/README.md) for a tour of the pipeline.
+
 The typed, low-level IR between normalized FAST and the backends, as
 [definition.md](../../doc/sasha-gil/ir/definition.md) proposes it. A module
 is plain data from end to end: a producer writes it, the checker types it,
@@ -715,23 +717,18 @@ the type and the lifetime pass never writes a hook inside a hook.
     the checker refuses a `c` that does. A call of such an `f` anywhere
     else is refused, and the marker takes only a signature that answers
     one word of bits, `u(64)` or `u(32)`, and does not fail.
-  - **bits that hold no address**: literals and integers of 16 bits at
-    most, joined by `or` and `shl`, as a short string's box is made of
-    its units. Other bits, such as an `unseal`'s whole or a `u(64)`, are
-    refused, since they may be an owner's. The checker sees only an
-    integer's range, not where it came from, so it trusts the module
-    that each such integer is a code unit or a tag, not a piece of an
-    address: a 16-bit piece of an `unseal`'s bits, as `firstUnit` takes
-    from a short box, passes, and so would pieces of a long string's box
-    put back together. The debug arena then traps the second owner's
-    `drop`, on a count of 0 or a second `free`. Closing that trust hole
-    with a `CodeUnit` brand and String short-box + short-BigInt pack
-    address-free `seal`
-    is proposed in
-    [addressless.md](../../doc/sasha-gil/ir/addressless.md) and tracked
-    as [`todo/addressless-code-units.md`](./todo/addressless-code-units.md)
-    (after H3 measure; before checker-refinement coding; not a blocker
-    for H3c–H3e).
+  - **an address-free pack** (not free `or`/`shl` of any ≤16-bit int):
+    a **String** short-box of branded leaves (`CodeUnit` / `Unit7` /
+    `Id6`), or a **short BigInt** with the `SHORT_BIGINT` tag and a
+    zero-normalized sign. Closed brands are introduced only by
+    `code_unit_of` / `unit7_of` / `id6_of` (literal ctor, or any subtype
+    of the width inside a function marked `extractsCodeUnits`); open
+    `as(Brand, e)` is refused. Masked slices of an `unseal` are plain
+    ints and do not seal. Full rules:
+    [addressless.md](../../doc/sasha-gil/ir/addressless.md). The debug
+    arena still traps a second owner's `drop` as defense in depth.
+    Checker-refinement follow-on must keep brands opaque to the interval
+    lattice ([comparison-refinement.md](../../doc/sasha-gil/ir/comparison-refinement.md)).
 
 - **`Ref`**, in [`l0/module.f.js`](./l0/module.f.js): NaNVM's
   `kind_ref`, `dup_ref`, `drop_ref` and `same_ref` over a reference's

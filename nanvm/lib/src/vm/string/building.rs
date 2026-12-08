@@ -2,7 +2,7 @@ use super::{String, create::create};
 use crate::{
     common::sized_index::SizedIndex,
     vm::{
-        Any, IVm, ToString,
+        Any, ToString,
         ecma_whitespace::is_ecma_whitespace,
         error,
         position::{clamped, relative_range},
@@ -15,16 +15,16 @@ fn is_space(u: u16) -> bool {
     char::from_u32(u32::from(u)).is_some_and(is_ecma_whitespace)
 }
 
-impl<A: IVm> String<A> {
+impl String {
     /// The code units from `from` up to, not including, `to`.
-    fn units(&self, from: u32, to: u32) -> String<A> {
+    fn units(&self, from: u32, to: u32) -> String {
         (from..to.max(from)).map(|i| self.item(i)).to_string()
     }
 
     /// `String.prototype.slice(start, end)`
     /// (<https://tc39.es/ecma262/#sec-string.prototype.slice>): the code units
     /// in the [`relative_range`] `start` and `end` name.
-    pub(crate) fn slice(&self, start: Any<A>, end: Any<A>) -> Result<String<A>, Any<A>> {
+    pub(crate) fn slice(&self, start: Any, end: Any) -> Result<String, Any> {
         let range = relative_range(start, end, self.length())?;
         Ok(self.units(range.start, range.end))
     }
@@ -34,7 +34,7 @@ impl<A: IVm> String<A> {
     /// units between two positions never counted from the end, each clamped
     /// into the string and swapped if `start` is past `end`; the end is the
     /// length when `undefined`.
-    pub(crate) fn substring(&self, start: Any<A>, end: Any<A>) -> Result<String<A>, Any<A>> {
+    pub(crate) fn substring(&self, start: Any, end: Any) -> Result<String, Any> {
         let len = self.length();
         let start = clamped(start.to_integer_or_infinity()?, len);
         let end = end
@@ -49,7 +49,7 @@ impl<A: IVm> String<A> {
     /// (<https://tc39.es/ecma262/#sec-string.prototype.repeat>): the receiver
     /// `count` times. A negative or infinite count is a `RangeError`, even on
     /// `""`, as it is in JavaScript.
-    pub(crate) fn repeat(&self, count: Any<A>) -> Result<String<A>, Any<A>> {
+    pub(crate) fn repeat(&self, count: Any) -> Result<String, Any> {
         let n = count.to_integer_or_infinity()?;
         if n < 0.0 || n.is_infinite() {
             return Err(error::invalid_count());
@@ -68,12 +68,7 @@ impl<A: IVm> String<A> {
     /// not above the length, and then `fill` is not even converted. `fill` is
     /// `" "` when `undefined`, else its `ToString` — `null` pads with
     /// `"null"` — and an empty `fill` pads nothing.
-    pub(crate) fn pad(
-        &self,
-        target: Any<A>,
-        fill: Any<A>,
-        at_start: bool,
-    ) -> Result<String<A>, Any<A>> {
+    pub(crate) fn pad(&self, target: Any, fill: Any, at_start: bool) -> Result<String, Any> {
         let len = self.length();
         let target = target
             .to_integer_or_infinity()?
@@ -81,7 +76,7 @@ impl<A: IVm> String<A> {
         if target <= f64::from(len) {
             return Ok(self.clone());
         }
-        let fill: String<A> = fill
+        let fill: String = fill
             .defined()
             .map(Any::to_string)
             .transpose()?
@@ -103,7 +98,7 @@ impl<A: IVm> String<A> {
     /// (<https://tc39.es/ecma262/#sec-trimstring>): the receiver without the
     /// ECMAScript `WhiteSpace` and `LineTerminator` at the chosen ends — the
     /// set `Number("…")` trims, `is_ecma_whitespace`.
-    pub(crate) fn trim(&self, start: bool, end: bool) -> String<A> {
+    pub(crate) fn trim(&self, start: bool, end: bool) -> String {
         let len = self.length();
         let from = if start {
             (0..len).find(|&i| !is_space(self.item(i))).unwrap_or(len)
@@ -124,17 +119,12 @@ impl<A: IVm> String<A> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        naive::Naive,
-        vm::{Any, Nullish, String, ToAny, error},
-    };
+    use crate::vm::{Any, Nullish, String, ToAny, error};
 
-    type A = Naive;
-
-    fn n(v: f64) -> Any<A> {
+    fn n(v: f64) -> Any {
         v.to_any()
     }
-    fn s(v: &str) -> String<A> {
+    fn s(v: &str) -> String {
         v.into()
     }
 
