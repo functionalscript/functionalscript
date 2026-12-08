@@ -259,5 +259,10 @@ export const proof = /** @type {const} */ ({
             ],
             exports: [],
         })).includes('made of u(32)'), true)
+        // R2's "range never implies address-free seal" is the plain-int leaf
+        // refusals above (u(16) / masked u(64)): pack checks brands, not
+        // intervals. Comparison-under-`if_` cases would still refuse without
+        // `learned`, so they do not witness refinement — that pin lives in
+        // [refinement/proof.f.js](./refinement/proof.f.js) `opaque`.
     },
 })
