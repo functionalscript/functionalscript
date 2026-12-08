@@ -97,9 +97,8 @@ export const runtime = { static: id => entry(statics, id), dot }
   `undefined`: the guard of an optional call must decide before the
   arguments exist, and the staged body gives it the step it needs.
 - On NaNVM the body makes a `Function` with the receiver in its frame, so
-  a member is bound on `IStaticFunction`, which is now the capability of
-  every VM, `IVm::static_function`, rather than the printer inlining the
-  shape without a closure; a measurement may move it later.
+  NaNVM binds the member as a closure with `Function::static_function`.
+  A measurement may motivate inlining later.
 - The body's shape is the receiver itself, `self => …`, a closure of one
   argument in the runtime value ([`../runtime/README.md`](../runtime/README.md)),
   rather than the statics' `(...args)` with the receiver as its one
@@ -174,7 +173,7 @@ export const runtime = { static: id => entry(statics, id), dot }
 
 - [x] The member shape: `member` keyed by name, bodies of the receiver,
       `startsWith` the first; the two-step call and guard in `Member` and
-      in the interpreter's dispatcher; `static_function` on `IVm`. NaNVM
+      in the interpreter's dispatcher; `Function::static_function` in Rust. NaNVM
       first lifted the module into static functions found by name; the
       runtime value (`../runtime/README.md`, "How NaNVM finds it")
       replaced that.

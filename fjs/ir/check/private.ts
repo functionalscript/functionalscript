@@ -42,6 +42,12 @@ export type _Env = {
      * the checker takes there alone, or `null`.
      */
     readonly slot: Slot | null
+    /**
+     * Whether the function whose body the term is in is a string-unit
+     * extractor: `code_unit_of` / `unit7_of` / `id6_of` may brand any
+     * subtype of the brand's width there.
+     */
+    readonly extractsCodeUnits: boolean
 }
 
 /** Check one term in its current scope. */

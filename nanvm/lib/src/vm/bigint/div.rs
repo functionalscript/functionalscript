@@ -1,9 +1,9 @@
 use core::ops::Div;
 
-use crate::vm::{Any, BigInt, IVm};
+use crate::vm::{Any, BigInt};
 
-impl<A: IVm> Div for BigInt<A> {
-    type Output = Result<Self, Any<A>>;
+impl Div for BigInt {
+    type Output = Result<Self, Any>;
 
     /// The quotient of [`BigInt::div_mod`].
     fn div(self, rhs: Self) -> Self::Output {

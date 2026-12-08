@@ -6,10 +6,10 @@
  * @import { ShortTag } from './types.ts'
  */
 
-import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { check, checkPlain } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
-import { definedBy } from '../../module.f.js'
+import { codeUnit, definedBy } from '../../module.f.js'
 import { EMPTY } from '../box/module.f.js'
 import { a, atAlias, b, c, ops, variants } from './module.f.js'
 import {
@@ -218,6 +218,17 @@ export const proof = {
         assertStructurallySame(irModule.defines, anyModule.defines)
         const hooks = ['isRef', 'dup', 'drop', 'kind']
         assertStructurallySame(irModule.functions.filter(([k]) => hooks.includes(k)), anyModule.functions.filter(([k]) => hooks.includes(k)))
+    },
+    // A3: unit and unit_* are marked extractors whose result is CodeUnit.
+    extractors: () => {
+        const plain = assertOk(checkPlain(irModule))
+        const marked = plain.functions.filter(([, f]) => f.extractsCodeUnits === true).map(([k]) => k)
+        assertEq(marked.join(), 'unit_s2x16,unit_s3x16,unit_s4x7,unit_s5x7,unit_s6x7,unit_s7x7,unit_s8x6,unit')
+        const unit = assertNotNullish(plain.functions.find(([k]) => k === 'unit'))[1]
+        assertStructurallySame(unit.result, codeUnit)
+        assertEq(unit.extractsCodeUnits, true)
+        // oob traps; it is not an extractor (no dynamic brand intro).
+        assertEq(assertNotNullish(plain.functions.find(([k]) => k === 'oob'))[1].extractsCodeUnits, undefined)
     },
     // Each tag's fields, which the B module and the module with the IR heap share, are listed once, in the order of
     // `allTags`, with a shift for each unit that the tag holds.

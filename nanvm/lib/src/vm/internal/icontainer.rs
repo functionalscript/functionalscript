@@ -1,11 +1,11 @@
 use core::fmt::Debug;
 
-use crate::{common::sized_index::SizedIndex, vm::IVm};
+use crate::common::sized_index::SizedIndex;
 
 use super::IComplex;
 
-/// A sequence with a header: a string, a bigint, or an array.
-pub trait IContainer<A: IVm>: IComplex<A> {
+/// Storage for the code units of a string or the magnitude words of a bigint.
+pub trait IContainer: IComplex {
     // types
     type Header: PartialEq + Clone;
     type Item: Debug + Clone;
@@ -22,9 +22,8 @@ pub trait IContainer<A: IVm>: IComplex<A> {
     /// Whether this is a literal of the program: a string or bigint constant
     /// whose descriptor the VM kept. A program declares each literal once,
     /// and the values of separately generated programs never meet, so for
-    /// two literals `ptr_eq` agrees with value equality. Nothing checks that:
-    /// two descriptors of one value that do meet compare as different. VMs
-    /// that copy literals into ordinary allocations use the default.
+    /// two literals `ptr_eq` agrees with value equality. Separately constructed
+    /// descriptors for the same literal compare as different.
     fn is_literal(&self) -> bool {
         false
     }

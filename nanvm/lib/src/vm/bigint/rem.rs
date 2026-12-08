@@ -1,9 +1,9 @@
 use core::ops::Rem;
 
-use crate::vm::{Any, BigInt, IVm};
+use crate::vm::{Any, BigInt};
 
-impl<A: IVm> Rem for BigInt<A> {
-    type Output = Result<Self, Any<A>>;
+impl Rem for BigInt {
+    type Output = Result<Self, Any>;
 
     /// The remainder of [`BigInt::div_mod`].
     fn rem(self, rhs: Self) -> Self::Output {

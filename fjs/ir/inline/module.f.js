@@ -50,7 +50,7 @@
  * @module
  *
  * @import { Result } from '../../types/result/types.ts'
- * @import { Checked, CheckedFn, Code, ConstantOf, Fn, Int, Module, Param, Sealed, Term, Type, Typed } from '../types.ts'
+ * @import { Brand, Checked, CheckedFn, Code, ConstantOf, Fn, Int, Module, Param, Sealed, Term, Type, Typed } from '../types.ts'
  * @import { _Expand, _Hooks, _Names, _Pass, _TypedNames, _Write, _Written } from './private.ts'
  */
 
@@ -187,8 +187,8 @@ const write = (pass, names, [type, t], n) => {
         }
         case 'op': {
             const [xs, n1] = each(write, pass, names, t[2], n)
-            // The typed form keeps the type that `trunc_sat` saturates to, and that `seal` and `code_at` make, as the operator's own.
-            return [t[1] === 'trunc_sat' || t[1] === 'seal' || t[1] === 'code_at' ? ['op', t[1], xs, /** @type {Int | Sealed | Code} */ (type)] : ['op', t[1], xs], n1]
+            // The typed form keeps the type that `trunc_sat` saturates to, that `seal` and `code_at` make, and that `as` opens to, as the operator's own.
+            return [t[1] === 'trunc_sat' || t[1] === 'seal' || t[1] === 'code_at' || t[1] === 'as' ? ['op', t[1], xs, /** @type {Int | Sealed | Code | Brand} */ (type)] : ['op', t[1], xs], n1]
         }
         case 'call': {
             const [, module, name, xs] = t
