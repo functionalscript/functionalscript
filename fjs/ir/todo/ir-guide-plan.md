@@ -20,7 +20,7 @@ for rationale and label proposals explicitly.
 Each numbered item gets its own PR and review link. Stack each change on
 the previous branch until it lands. Check off the corresponding item there.
 
-1. [ ] **Mental model.** Map normalized FAST, Code IR and WASM. Explain
+1. [x] **Mental model.** Map normalized FAST, Code IR and WASM. Explain
    who constructs, checks and consumes a module, distinguish L0 from L1,
    and point readers to the right entry point for each question.
 2. [ ] **Representation.** Walk a small module from declarations to a
