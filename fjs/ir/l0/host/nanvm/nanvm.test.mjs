@@ -35,22 +35,27 @@
 
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { proof as fromFast } from '../../../from_fast/proof.mjs'
-import { proof as crossing } from '../../../from_fast/link/crossing.proof.mjs'
-import { proof as random } from '../../../from_fast/random/proof.mjs'
-import { proof as lifetime } from '../../../lifetime/proof.mjs'
-import { proof as anyOnHeap } from '../../../runtime/any/proof.mjs'
-import { proof as containersOnHeap } from '../../../runtime/containers/proof.mjs'
-import { proof as stringOnHeap } from '../../../runtime/string/heap.proof.mjs'
-import { referencing, sealing } from '../../../testlib.f.js'
+import { assert, assertEq, assertOk } from '../../../../asserts/module.f.js'
 import { write } from '../../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../../check/module.f.js'
+import { proof as fromFast } from '../../../from_fast/proof.mjs'
+import { proof as crossing } from '../../../from_fast/link/crossing.proof.mjs'
+import { errorTable } from '../../../from_fast/link/module.f.js'
+import { lower } from '../../../from_fast/module.f.js'
+import { proof as random } from '../../../from_fast/random/proof.mjs'
+import { l1Runtime, l1Whole, sourceOf } from '../../../from_fast/testlib.f.js'
 import { lifetime as lifetimePass } from '../../../lifetime/module.f.js'
+import { proof as lifetime } from '../../../lifetime/proof.mjs'
 import { module as anyModule } from '../../../runtime/any/module.f.js'
+import { proof as anyOnHeap } from '../../../runtime/any/proof.mjs'
+import { proof as containersOnHeap } from '../../../runtime/containers/proof.mjs'
+import { irHeapSlot, withIrHeap } from '../../../runtime/heap/bracket.mjs'
 import { isShort, packEnabled, v1EnabledTags } from '../../../runtime/string/short.f.js'
+import { proof as stringOnHeap } from '../../../runtime/string/heap.proof.mjs'
+import { referencing, sealing } from '../../../testlib.f.js'
 import { emit } from '../../../wasm/module.f.js'
-import { held, onHost, run } from '../../../wasm/testlib.mjs'
 import { proof as wasm } from '../../../wasm/proof.mjs'
+import { held, layoutOf, onHost, run } from '../../../wasm/testlib.mjs'
 import { nanvmHost } from './module.mjs'
 
 /** Where cargo writes NaNVM's `.wasm`, from the repository's root. */
@@ -386,6 +391,45 @@ test('make_string reads the last unit of a memory of 65,536 pages, but no more t
         throw 'no trap'
     }
     if (trapped(() => make(2, 0x4000_0000)) !== 'l0.make_string: too long') { throw 'past a slice' }
+})
+
+test('IR short bigint still crosses into a host function argument', () => {
+    // never-cross is export-only: import-arg wrappers (Containers.push while
+    // building the call's args) must still `nanvm_bigint` a short box, or
+    // NaNVM's unbox traps. `f(2n+3n)` pushes that short into the args array.
+    const here = (/** @type {string} */ p) => new URL(p, import.meta.url)
+    const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
+    const l1Source = assertOk(sourceOf(readFileSync(here('../../../../wasm/runtime/l1/module.f.js'), 'utf8')))
+    const l1 = assertOk(lower(l1Whole, l1Runtime(errors))(l1Source.fast, l1Source.imports))
+    const text = [
+        '/** @type {(f: any, a: any) => any} */',
+        'export const toHost = (f, a) => f(a + a)',
+    ].join('\n')
+    const { fast, imports } = assertOk(sourceOf(text))
+    const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true })(fast, imports))
+    const compiled = new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetimePass(program))))))))
+    const { data, entries } = layoutOf(compiled)
+    const irHeap = irHeapSlot()
+    const h = withIrHeap(host([], data, entries), irHeap.bracket)
+    const { exports } = new WebAssembly.Instance(compiled, {
+        'fjs:l0': h.imports,
+        'fjs:l1-native': /** @type {WebAssembly.ModuleImports} */ (/** @type {unknown} */ (h.native)),
+    })
+    assert(irHeap.bind(exports, k => `heap.${k}`))
+    const init = /** @type {() => void} */ (exports.init)
+    init()
+    h.keep()
+    const toHost = /** @type {(f: bigint, a: bigint) => bigint} */ (exports.toHost)
+    // Host `own` makes a NaNVM bigint; `a+a` comes back short via `bigint_short`,
+    // then `f(...)` pushes that short through `cross.Containers.push`.
+    const f = h.own((/** @type {bigint} */ x) => x + 1n)
+    const a = h.own(2n)
+    const r = toHost(f, a)
+    h.imports.drop(f)
+    h.imports.drop(a)
+    assertEq(h.read(r), 5n)
+    h.imports.drop(r)
+    h.recover()
 })
 
 test('NaNVM ran modules', () => {
