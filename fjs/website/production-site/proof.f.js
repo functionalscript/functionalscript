@@ -16,6 +16,8 @@ import { devLinks, repository } from '../page/module.f.js'
 import { stylesheet } from '../style/module.f.js'
 import { assets, devHref, homeBlocks, homeContent, homeSections, links, main, next, outputDirectory, pages, placeholder, productionSite, sections } from './module.f.js'
 import { tryParseBlocks } from '../../media/markdown/module.f.js'
+import { element } from '../../media/html/module.f.js'
+import { concat } from '../../types/string/module.f.js'
 import { devOrigin } from '../origin/module.f.js'
 import { ok } from '../../types/result/module.f.js'
 
@@ -160,8 +162,8 @@ export const proof = {
         rendered: () => {
             const content = homeContent(null)([{ path: '.', files: ['README.md'], dirs: ['spec'] }, { path: 'spec', files: ['README.md'], dirs: [] }])(readme)
             assert(content[0] === 'ok', 'rendered')
-            const text = JSON.stringify(content[1])
-            assert(text.startsWith('[["article",{"data-readme":""}'), text)
+            const text = content[1].map(e => concat(element(e))).join('')
+            assert(text.startsWith('<article data-readme="">'), text)
             assert(text.includes(`${devOrigin}/spec/index.html`), text)
             assert(text.includes('Compiling a module'), text)
             assert(!text.includes('License'), text)
