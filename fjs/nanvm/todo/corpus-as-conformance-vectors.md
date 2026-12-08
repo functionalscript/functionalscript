@@ -23,7 +23,7 @@ closure. Host-side corpus integration can proceed independently.
 
 ### A nested operation prints as a scope
 
-Every `nanvm-lib` operator answers `Result<Any<A>, Any<A>>`, and `check`
+Every `nanvm-lib` operator answers `Result<Any, Any>`, and `check`
 consumes that `Result` at the top of a statement, which is why a flat case
 is one expression: an operation nested in an eager position would hand the
 outer one a `Result` where it takes an `Any`. Such a case — `['+',
@@ -31,8 +31,8 @@ unreached, 1]`, its left operand the operation `1n / 0n` — prints as a
 scope instead, the shape a thunk's body and a compiled module already have:
 
 ```rust
-check_throws::<A>("unreachedPlusOne", scope(|| {
-    let c0: Any<A> = (bigint_any(1) / bigint_any(0))?;
+check_throws("unreachedPlusOne", scope(|| {
+    let c0: Any = (bigint_any(1) / bigint_any(0))?;
     c0 + f64_any(0x3ff0000000000000)
 }));
 ```
@@ -54,8 +54,8 @@ groups, and the `unreached` operand proves non-establishment through the
 value — it lowers to an operation that throws when established, and the
 case answers a value only because the operator left it alone — with no
 throw node in the schema. The second proof, a thunk that panics as a set of
-tests that must fail, is
-[should-panic-per-vm](./should-panic-per-vm.md)'s.
+tests with explicit panic expectations, is tracked separately.
+[Lazy operand panic probes](./lazy-operand-panics.md)
 
 **The transport.** Keep the direct-operator output. Add generated Rust that
 *constructs* each derivable case's EDAG as `Any` data and passes it to the

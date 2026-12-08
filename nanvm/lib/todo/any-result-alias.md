@@ -1,4 +1,4 @@
-## Name `Result<T, Any<A>>` once
+## Name `Result<T, Any>` once
 
 **Priority:** P5
 **Status:** open
@@ -7,7 +7,7 @@
 
 The VM's fallible operations already follow the `?` error-handling pattern:
 `Any::to_number`, `to_string` and `to_numeric` in
-[`src/vm/any/mod.rs`](../src/vm/any/mod.rs) return `Result<_, Any<A>>`, and
+[`src/vm/any/mod.rs`](../src/vm/any/mod.rs) return `Result<_, Any>`, and
 callers propagate with `?` — `to_number()?` in `src/vm/array/at.rs` and
 `src/vm/any/relational.rs`. The error type is spelled out at every such
 signature, dozens of times across `src/vm`.
@@ -16,7 +16,7 @@ The retired top-level issue 44 ("Follow `?` error handling pattern") also
 sketched `type Result<T> = Result<T, Self>` on `Any`, so that a signature names
 only its success type. The pattern landed; the alias did not. The sketch's own
 form — an associated type with a default — is not stable Rust, so a
-crate-level alias such as `type AnyResult<T, A> = Result<T, Any<A>>` is the
+crate-level alias such as `type AnyResult<T> = Result<T, Any>` is the
 available spelling.
 
 ### Proposal
@@ -34,4 +34,4 @@ why not, and delete this issue either way.
 ### Related
 
 - [`src/vm/any/mod.rs`](../src/vm/any/mod.rs) — the coercions that return
-  `Result<_, Any<A>>`.
+  `Result<_, Any>`.

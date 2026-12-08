@@ -187,7 +187,5 @@ it counts in a header and traps on misuse. Memory enters the IR as a
   [`check/refinement`](../check/refinement/module.f.js)
 - [one-byte-strings.md](./one-byte-strings.md): long strings of 8-bit
   units, a String variant of their own, an experiment
-- [addressless-code-units.md](./addressless-code-units.md) /
-  [addressless.md](../../../doc/sasha-gil/ir/addressless.md): close the
-  16-bit `addressless` trust hole after H3 measure (not a blocker for
-  H3c–H3e; before checker-refinement coding)
+- [addressless.md](../../../doc/sasha-gil/ir/addressless.md): closed the
+  16-bit `addressless` trust hole (A1–A5; before checker-refinement coding)

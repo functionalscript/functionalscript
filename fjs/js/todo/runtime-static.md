@@ -375,7 +375,7 @@ this proposal does not take.
   converted module keeps as written, `Object.is` and the `Number`
   predicates, and the helper it imports in place of `BigInt`.
 - [`nanvm/lib/todo/callable-function-objects.md`](../../../nanvm/lib/todo/callable-function-objects.md)
-  — the `static function` tag and `IStaticFunction`.
+  — the original function-tag design and its implementation history.
 - [`edag/README.md`](../../edag/README.md#nodes) — `['entry']`, the value
   node `['Object.is']` is modelled on.
 
