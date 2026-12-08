@@ -294,16 +294,26 @@ for `T = bigint` (layout owned by
    [`runtime/bigint/module.f.js`](../../../fjs/ir/runtime/bigint/module.f.js)).
    A2 either recognizes `shortOf`'s exact `if_(eq(mm, 0n), n(0n), s)`
    shape or migrates call sites to `short_bigint(s, m)` whose expansion
-   always normalizes.
+   always normalizes. The checker ties that `mm` to the four magnitude
+   leaves (`chunk(mm, …)` structurally, or literal congruence) and
+   requires `mm ≤ SHORT_MOST`, so a pack whose chunks are zero cannot
+   keep a forged `eq` (or a magnitude whose only set bits lie past bit
+   50) that evaluates false and emit negative zero. `shortOf` masks its
+   magnitude with `SHORT_MOST` before binding `mm`, so the pack local's
+   type fits that width even when a caller passes a wider term after a
+   runtime range check.
 
 **Leaf rule for short-BigInt (deliberately unlike String):** magnitude
-chunks may be **any** integer terms of those widths — including
-`and`/`shr` of `unseal(bigint)` as today's `magnitudeOf` / `chunk`
-expand — with **no** Mag brand in A2. The **sign** leaf is the
-exception: it must be the zero-normalizing form above. Soundness for
-the *address* hole still comes from the forced `SHORT_BIGINT` tag (bit
-0 set; disjoint from dyn-ref). Identical magnitude slices used as a free
-`seal` operand or as a String pack leaf remain **reject**.
+leaves stay **unbranded** (no Mag brand in A2), but they are **not**
+arbitrary width-fitting integers. Each must be a specified slice of the
+same magnitude `mm` that the sign normalizes — `chunk(mm, from, width)`
+structurally (`and(shr(mm, from), mask)`), or a literal congruent to
+that slice when `mm` is a literal. Independent `u(16)` / masked
+`unseal` chunks that are not those slices are **reject** (they would
+break the sign↔magnitude tie). Soundness for the *address* hole still
+comes from the forced `SHORT_BIGINT` tag (bit 0 set; disjoint from
+dyn-ref). Identical magnitude slices used as a free `seal` operand or
+as a String pack leaf remain **reject**.
 
 Optional later hardening: brand Mag leaves; not required to delete range
 `addressless`.
@@ -355,7 +365,7 @@ hosts. Do not expand into retiring form-2 NaNVM strings or deleting
 | `runtime/string/heap.f.js` — `codeUnit`, `firstUnit`, `unitFrom`, `short`, `short_unit`, `unit` | JS helpers inline `u(16)` into `concat`/`substring`; `short_unit` / `unit` are real IR fns | Lift inlined helpers to **calls** of marked IR extractors; mark only those IR fns; `short` takes `CodeUnit`; String pack only |
 | `runtime/string/ir.f.js` — `codeUnit`, `unitOfTag`, `unitOf`, `shortUnits`, `unit` export | same | Mark `unit` / `shortUnits` entries; `code_unit_of` only in those bodies; `Unit7` / `Id6` via `unit7_of` / `id6_of` when enabled |
 | `runtime/string/short.f.js` — `pack` / patterns | JS-side bigint pack (`fits7`, `codes6`) for hosts and proofs | Unchanged layout; IR pack-form check must mirror per-tag widths |
-| `runtime/bigint/module.f.js` — `shortOf`, `zero`, short results | seals via range `addressless`; `shortOf` already normalizes sign when `m = 0` | A2: accept normalized `shortOf` / add `short_bigint(s, m)`; refuse unrestricted sign leaf; magnitude chunks stay unbranded |
+| `runtime/bigint/module.f.js` — `shortOf`, `zero`, short results | seals via range `addressless`; `shortOf` already normalizes sign when `m = 0` | A2: accept normalized `shortOf` / add `short_bigint(s, m)`; refuse unrestricted sign leaf; magnitude chunks unbranded but must be slices of the normalized `mm` |
 | `runtime/bigint/module.f.js` — `short_string` / `digitUnit` | seals computed digit/`'-'` units into `ONE_UNIT`/`TWO_UNITS` String packs via range trust | Before or with A2: brand those leaves (`code_unit_of` in a marked helper, or a digit-unit extractor) — not covered by the short-BigInt pack |
 | `check/module.f.js` — `addressless`, seal branch ~850 | range + recursive `or`/`shl` | String pack + short-BigInt pack (each type-scoped) + per-field leaf rules; delete range-only trust |
 | `check/proof.f.js` — `addressless` cases | accepts `and(shr(b,…), 0xFFFF)` | Flip those to **refuse**; add String pack-accept, short-BigInt pack-accept, cross-type pack-refuse, wide-leaf refuse, forged-reconstitution cases |
@@ -377,7 +387,7 @@ Each slice is one feature, with proofs, git-based on the previous head.
 | --- | --- | --- |
 | **D0 (this PR)** | Design note + expanded todo; cross-links | `tsc`; docs only |
 | **A1** | Checker-local brands + `code_unit_of` / `unit7_of` / `id6_of` + extractor mark; **no** open `as(Brand, e)`; no type-system.md carve-out (see [closed-named.md](../../../fjs/ir/todo/closed-named.md)) | proofs: literal ctor ok; `code_unit_of` outside mark refused; `as(CodeUnit, slice)` refused. **Landed as checker-local `['brand', name]`**; boolean `extractsCodeUnits` mark on the IR function; literal-ctor path does not see through `let_`; no `short_bigint` sugar yet |
-| **A2** | Replace `addressless` with **String pack** (branded leaves) + **short-BigInt pack** (tag + **normalized sign**; raw magnitude chunks ok); flip `check/proof.f.js` | forged reconstitution refused; negative-zero pack refused; normalized `shortOf` accepts; new-owner ok |
+| **A2** | Replace `addressless` with **String pack** (branded leaves) + **short-BigInt pack** (tag + **normalized sign**; magnitude leaves = slices of that `mm`); flip `check/proof.f.js` | forged reconstitution refused; negative-zero pack refused; normalized `shortOf` accepts; new-owner ok. **Landed before A3** with digit helper + temporary marked `pack_s1`/`pack_s2` (not range-trusted); `shortOf` keeps the normalizing `if_` inline in the seal operand (no `short_bigint` sugar yet) |
 | **A3** | Mark **IR** extractors (`unit`, `short_unit`, `unit_*`); put `code_unit_of` only in those function bodies; exports answer `CodeUnit` | extractor proofs; unmarked / JS-helper-only branding refused |
 | **A4** | `heap.f.js`: replace inlined `firstUnit` / `unitFrom` with calls of marked IR extractors; `short` / concat / substring short arms use branded results + String pack | H3 string host proofs still green; no `withHeap` cleanup; do not mark `concat`/`substring` as extractors |
 | **A5** | Docs pass: README / defined-hooks final prose; delete or shrink the todo when the last coding slice lands | markdown only |

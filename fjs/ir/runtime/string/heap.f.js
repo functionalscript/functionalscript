@@ -43,7 +43,7 @@
 import { assertOk } from '../../../asserts/module.f.js'
 import { memory, ref, string, units } from '../../l0/module.f.js'
 import {
-    add, and, call, eq, false_, fn, hint, if_, int, le, let_, loop, lt, make, misuse, n, next, or, seal, shl, shr, sub,
+    add, and, call, code_unit_of, eq, extractsCodeUnits, false_, fn, hint, if_, int, le, let_, loop, lt, make, misuse, n, next, or, seal, shl, shr, sub,
     trap, true_, u, unit, unseal,
 } from '../../module.f.js'
 import { heapDefines, withHeap as anyWithHeap } from '../any/module.f.js'
@@ -96,8 +96,14 @@ const unitsOf = p => or(p, n(4n))
 /** The string whose box is the bits `b`. @type {(b: Term) => Term} */
 const boxed = b => seal(string, b)
 
-/** The short box of the units `c0`, and of `c0` and `c1`, as NaNVM's emit policy B makes them. @type {(c0: Term, c1?: Term) => Term} */
-const short = (c0, c1) => boxed(c1 === undefined ? or(n(one), shl(c0, n(8n))) : or(or(n(two), shl(c0, n(8n))), shl(c1, n(24n))))
+/**
+ * The short box of the units `c0`, and of `c0` and `c1`, as NaNVM's emit
+ * policy B makes them: branded through marked pack helpers so A2's String
+ * pack rule accepts the seal before A3 marks real extractors.
+ *
+ * @type {(c0: Term, c1?: Term) => Term}
+ */
+const short = (c0, c1) => c1 === undefined ? call('self', 'pack_s1', [c0]) : call('self', 'pack_s2', [c0, c1])
 
 /** The form of a string's bits: a short box is tested first, since an `s7x7` box may hold any nibble. @type {(b: Term) => Term} */
 const formOf = b => if_(isShortBits(b), n(0n), if_(isIrStringTerm(b), n(1n), n(2n)))
@@ -238,6 +244,11 @@ export const withHeap = {
         ['short_length', fn([['b', u(64)]], shortLength, b => byTag(b, tag => n(BigInt(allTags.indexOf(tag))), misuse('not a value')))],
         // A short box's unit `i`, which traps past its end as L0's `unit` does.
         ['short_unit', fn([['b', u(64)], ['i', index]], codeUnit, (b, i) => byTag(b, tag => unitOfTag(tag, b, i), misuse('not a value')))],
+        // A2 temporary pack helpers: brand plain u(16) leaves into a String short-box seal (until A3/A4).
+        ['pack_s1', extractsCodeUnits(fn([['c', codeUnit]], string, c =>
+            seal(string, or(n(one), shl(code_unit_of(c), n(8n))))))],
+        ['pack_s2', extractsCodeUnits(fn([['c0', codeUnit], ['c1', codeUnit]], string, (c0, c1) =>
+            seal(string, or(or(n(two), shl(code_unit_of(c0), n(8n))), shl(code_unit_of(c1), n(24n))))))],
         // The stores of a short box's units at `to`, each tag's own.
         ['short_store', fn([['to', address], ['b', u(64)]], unit, (to, b) =>
             byTag(b, tag => stores(to, b, tag), misuse('not a value')))],

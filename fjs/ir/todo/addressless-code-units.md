@@ -58,7 +58,8 @@ layout. Design note:
      `Unit7` / `Id6`).
    - **BigInt** short pack: `SHORT_BIGINT` tag + `shortOf` /
      `short_bigint(s, m)` with **normalized sign** (`sign = 0` when
-     `m = 0`); raw magnitude chunks allowed; unrestricted sign leaf
+     `m = 0`); magnitude leaves are slices of that `m` (unbranded;
+     not arbitrary width-fitting ints); unrestricted sign leaf
      refused (negative zero vs bit-equality).
    Free recursive `or`/`shl` is **not** address-free. Any other counted
    `T` needs a layout/disjointness proof (out of this stack).
@@ -78,13 +79,19 @@ step 7.
       mark; refuse open `as(Brand, e)` and unmarked `code_unit_of`; no
       type-system.md / general-`named` change in A1 (that is
       [closed-named.md](./closed-named.md)); proofs
-- [ ] **A2** Checker: String pack (branded leaves) + short-BigInt pack
-      (tag + normalized sign; raw magnitude chunks ok); refuse free
-      reconstitution, cross-type packs, and negative-zero packs; flip
-      `addressless` proofs; normalized `shortOf` accepts
+- [x] **A2** Checker: String pack (branded leaves) + short-BigInt pack
+      (tag + normalized sign; magnitude leaves = slices of that `mm`);
+      refuse free reconstitution, cross-type packs, and negative-zero
+      packs; flip `addressless` proofs; normalized `shortOf` accepts.
+      **Order:** A2 before A3 with digit helper (`digit_unit`) + temporary
+      `pack_s1` / `pack_s2` marked pack helpers in `heap.f.js` (not a
+      range-trusted adapter); A3 still marks real extractors and retires
+      the pack helpers
 - [ ] **A3** Mark **IR** extractors (`unit`, `short_unit`, `unit_*`);
       `code_unit_of` on every arm (short mask, `load16`, L0
-      `String.unit`, `fromId6`); exports answer `CodeUnit`
+      `String.unit`, `fromId6`); exports answer `CodeUnit`; retire A2's
+      temporary `pack_s1` / `pack_s2` once concat/substring call marked
+      extractors
 - [ ] **A4** `heap.f.js`: lift inlined `firstUnit` / `unitFrom` to
       calls of marked IR extractors; short concat–substring arms use
       brand + String pack; do not mark `concat`/`substring`; H3 proofs
@@ -103,11 +110,29 @@ are already in the note.
   module-level name list and not hard-coded String names.
 - Whether A2 recognizes `shortOf`'s AST including the sign-normalization
   `if_`, or migrates call sites to a `short_bigint(s, m)` sugar that
-  always expands with normalization. **Default remains sugar in A2+;
-  A1 did not add it.**
+  always expands with normalization. **A2 recognizes the `if_` in the
+  seal operand** (`shortOf` keeps it inline, not behind a `let`); no
+  `short_bigint` sugar yet. Sign's `eq(m, 0)` is tied to the packed
+  magnitude chunks (`chunk(m, …)` or literal congruence) and `m` must
+  fit `SHORT_MOST`, so a forged condition or a past-51-bit magnitude
+  cannot emit negative zero (Codex on #4363). `shortOf` masks with
+  `SHORT_MOST` so the bound local types within that width.
+- Require the normalization magnitude `m` to be a **stable local or
+  literal** (not an effectful `call` re-evaluated per chunk/`eq`): a
+  Memory-backed import could return 0 for each `chunk(m,…)` and 1 for
+  `eq(m, 0)`, sealing negative zero while the AST still matches.
+  Today's `shortOf` always `let_`-binds first; no IR pack does this.
+  Parked from Codex on #4363 after the SHORT_MOST bound — edge case,
+  not a second-round push.
+- Pack type-scoping checks only the sole held variant name (`string` /
+  `bigint`), not that `target` is `Any.any`. A custom counted type whose
+  only variant is also named `string`/`bigint` could seal these packs
+  even though its hooks may treat the bits as an owner encoding. No such
+  type exists in the tree; require `Any.any` (+ variant) if we harden.
+  Parked from Codex on #4363 — edge case, not a second-round push.
 - Optional Mag/Sign brands for short-BigInt magnitude chunks (not needed
-  for address-freedom once the `SHORT_BIGINT` tag + normalized sign are
-  required).
+  for address-freedom once the `SHORT_BIGINT` tag + normalized sign tied
+  to `chunk(mm, …)` leaves are required).
 - How far `code_unit_of` may see through `let_` bindings inside a marked
   extractor: **A1 does not see through `let_` for the literal-ctor path**
   (argument term must itself be a `lit`); inside a marked extractor any
@@ -117,10 +142,9 @@ are already in the note.
   wrapper / migrate callers, or insert an explicit `as(u(16), …)` at
   the link edge — coding-slice choice; design forbids implicit brand
   erasure.
-- `runtime/bigint` `short_string` / `digitUnit` String packs: brand
-  computed digit leaves (or mark a digit-unit helper) before A2 flips
-  range `addressless` refusal — else `bigintToString` short arms
-  regress. Named in the addressless.md migration table.
+- `runtime/bigint` `short_string` / `digitUnit` String packs: **A2 added
+  marked `digit_unit` and brands short_string leaves**; Memory `dec_put`
+  still stores plain digit ints.
 - `extractsCodeUnits` + `inline: 'always'`: inlining copies a dynamic
   `code_unit_of` into an unmarked caller and drops the mark-bearing
   callee, so owned-stage `check` refuses. Same trust boundary as slot
