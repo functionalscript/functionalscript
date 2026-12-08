@@ -81,7 +81,7 @@ export const commands = [
     {
         names: ['ci', 'i'],
         description: 'Generate CI workflows or cache successful checks',
-        usage: 'fjs-preview ci\nfjs ci init\nfjs ci report <check>\nfjs ci publish',
+        usage: 'fjs-preview ci\nfjs-preview ci init\nfjs-preview ci report <check>\nfjs-preview ci publish',
         examples: ['fjs-preview ci', 'npm start ci init'],
         note: 'Run in the project whose GitHub Actions workflows you want to generate. This writes .github/workflows/gen.ci.yml and gen.npm-publish.yml.',
         docs: 'fjs/ci/README.md',
