@@ -12,3 +12,8 @@ Resolve the home directory only when a command uses it. Verify that
 stable help without a permission grant, and that home-dependent commands still
 resolve the user's home directory when permitted. Then remove the flag from
 the Deno help example in the CLI README.
+
+One possible implementation is a `homedir` effect in `NodeOp`. Remove the
+`home` field from the options passed to every command. A command that needs
+the user's home directory requests the effect at the point of use. Its Node
+handler calls `os.homedir()` and returns the path in the existing POSIX format.
