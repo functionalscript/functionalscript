@@ -14,7 +14,7 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any<A>, Any<A>> {
+pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("actual");
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("\u{0}");
@@ -23,7 +23,7 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_5: StaticString = utf16(&[8238]);
     static LITERAL_6: StaticString = utf16(&[8297]);
     static LITERAL_7: StaticString = ascii("expected");
-    Ok({ static VALUE: StaticObject<A> = { static ITEM_2: StaticArray<A> = StaticArray(&[StaticAny::String(&LITERAL_2), StaticAny::String(&LITERAL_3), StaticAny::String(&LITERAL_4), StaticAny::String(&LITERAL_5), StaticAny::String(&LITERAL_6)]); static ITEM_0: StaticObject<A> = StaticObject(&[(&LITERAL_1, StaticAny::Array(&ITEM_2))]); static ITEM_1: StaticArray<A> = StaticArray(&[StaticAny::String(&LITERAL_2), StaticAny::String(&LITERAL_3), StaticAny::String(&LITERAL_4), StaticAny::String(&LITERAL_5), StaticAny::String(&LITERAL_6)]); StaticObject(&[(&LITERAL_0, StaticAny::Object(&ITEM_0)), (&LITERAL_7, StaticAny::Array(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() })
+    Ok({ static VALUE: StaticObject = { static ITEM_2: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_2), StaticAny::String(&LITERAL_3), StaticAny::String(&LITERAL_4), StaticAny::String(&LITERAL_5), StaticAny::String(&LITERAL_6)]); static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Array(&ITEM_2))]); static ITEM_1: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_2), StaticAny::String(&LITERAL_3), StaticAny::String(&LITERAL_4), StaticAny::String(&LITERAL_5), StaticAny::String(&LITERAL_6)]); StaticObject(&[(&LITERAL_0, StaticAny::Object(&ITEM_0)), (&LITERAL_7, StaticAny::Array(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() })
 }
 
 #[rustfmt::skip]

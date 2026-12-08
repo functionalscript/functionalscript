@@ -1,18 +1,15 @@
 ## A runtime with no Rust
 
 **Priority:** P2
-**Status:** wip — roadmap inventory refreshed 2026-12-06; remaining steps below
+**Status:** wip — 2026-12-07 plan updated, combined budget verification pending
 
 ### Problem
 
-An IR program still depends on NaNVM's Rust `.wasm` for the Hard surfaces
-listed in [`no-rust.md`](../../../doc/sasha-gil/ir/no-rust.md): Ref,
-crossing makers, host call / throw / brackets, memory / `data_base`,
-Native number rows, bigint fallbacks and the short-result `make_bigint`,
-and host objects at entry. Temporary forks (`withHeap`, mixed String
-surfaces, `linkCrossing`) stay until step 7. The goal set on 2026-11-21 is
-a runtime written in the IR itself
-([runtime-in-ir.md](../../../doc/sasha-gil/ir/runtime-in-ir.md)).
+Default programs still depend on NaNVM for host calls, value crossings,
+ownership and loader services. The goal is a [runtime written in the
+IR](../../../doc/sasha-gil/ir/runtime-in-ir.md) that can run without a
+Rust module. A benchmark can make no NaNVM calls and still require its
+imports at instantiation.
 
 ### Proposal
 
@@ -26,9 +23,12 @@ steps.
 - [x] The roadmap note
 - [x] The import budget and its proof
 - [x] Inventory refresh against the live budget (2026-12-06)
-- [ ] The remaining steps of the note's [order](../../../doc/sasha-gil/ir/no-rust.md#the-order),
-      each its own stack of PRs
-      - done: step 2 [heap-containers.md](./heap-containers.md) (host-objects follow-up open)
-      - done: step 3 [functions-in-ir.md](./functions-in-ir.md) (throw deferred to step 7)
-      - done: step 4 literals (#4315; [runtime-in-ir.md `s` bit](../../../doc/sasha-gil/ir/runtime-in-ir.md#open-questions))
-      - next preference order: [addressless.md](../../../doc/sasha-gil/ir/addressless.md) / [addressless-code-units.md](./addressless-code-units.md), then checker refinement ([comparison-refinement.md](../../../doc/sasha-gil/ir/comparison-refinement.md)), then host objects + [bigint-in-ir.md](./bigint-in-ir.md) budget close + [number-rows-in-ir.md](./number-rows-in-ir.md), then step 7 ([one-loader.md](../l0/host/todo/one-loader.md))
+- [ ] Verify the [projected budgets](../../../doc/sasha-gil/ir/no-rust.md#remaining-preference-order)
+      against the combined revision, including admission and startup.
+- [ ] Complete [number conversions](./number-rows-in-ir.md) and check
+      [bigint residuals](./bigint-in-ir.md) beyond the benchmark inputs.
+- [ ] Consolidate [the loader](../l0/host/todo/one-loader.md) and supply
+      memory, table and trap services independently.
+- [ ] Follow [step 7](../../../doc/sasha-gil/ir/no-rust.md#the-order)
+      through host calls, throws, heap recovery and removal of crossings.
+- [ ] Demonstrate standalone execution and settle the optional test host.

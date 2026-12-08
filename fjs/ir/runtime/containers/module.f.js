@@ -86,6 +86,7 @@ import {
 import { any, heapModules, stringNibbles } from '../any/module.f.js'
 import { EMPTY, IR_STRING, blockTerm, isIrStringTerm, isStaticStringTerm, isShortBigintTerm } from '../box/module.f.js'
 import { functions as bigintFunctions, imports as bigintImports, isIrBigintTerm, rows as bigintRows } from '../bigint/module.f.js'
+import { functions as numberFunctions, rows as numberRows } from '../number/module.f.js'
 import { most as unitsMost } from '../string/heap.f.js'
 import { isShortBits, stringImport } from '../string/ir.f.js'
 
@@ -527,10 +528,11 @@ export const holdsOf = (holder, more, held) => ({
         make([])),
     same: b => call('self', 'kept_bits', [b]),
     imports: [memory, units, stringImport, nanvm, ...bigintImports, ...more.imports],
-    functions: block => [...functionsOf(block, holder, held), ...bigintFunctions(block), ...more.functions(block)],
+    functions: block => [...functionsOf(block, holder, held), ...bigintFunctions(block), ...numberFunctions(block), ...more.functions(block)],
     exports: [
         'root_constant', 'nanvm_copy', 'nanvm_object', 'array_begin', 'array_push', 'array_append', 'array_seal',
         'object_begin', 'object_push', 'object_seal', 'length', 'item', 'push_all', 'find', 'key', 'join', ...bigintRows, 'bigint_length',
+        ...numberRows,
         ...more.exports,
     ],
 })

@@ -6,7 +6,7 @@
  * The module's `runtime` export is printed by the ordinary backend as any
  * module is ([`../module.f.js`](../module.f.js)'s `itemWith`), a scope
  * that evaluates, into `pub fn runtime() ->
- * Result<Any<A>, Any<A>>`: the object of `static`, `dot`, `in`, `Boolean`,
+ * Result<Any, Any>`: the object of `static`, `dot`, `in`, `Boolean`,
  * `structEq` and `tryFold`, which each compiled module that uses a built-in
  * carries, pruned to what it uses. Every static body —
  * the function the module's `statics` export holds at an id, `Object.is`
@@ -168,7 +168,7 @@ const arrayBindings = table => {
         if (!(node instanceof Array) || !['=>', 'fn', '()'].includes(node[0])) {
             return error(['expected a typed array function or factory call', key])
         }
-        return ok([node, name, `nanvm_lib::vm::unstable::${name}::<A>()`])
+        return ok([node, name, `nanvm_lib::vm::unstable::${name}()`])
     }))
 }
 
