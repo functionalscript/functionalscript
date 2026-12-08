@@ -106,8 +106,9 @@ export const commands = [
         docs,
         handler: exactArgs('cas git add', 2)(({ args: [branch, path] }) => {
             const b = history(branchOf(branch))
-            const a = historyStep(b, x => step(homedir(), home => authorOf(x, home)))
-            const cas = step(a, ([author, x]) => branchCas(sha256, x, author))
+            const home = historyStep(b, () => homedir())
+            const a = historyStep(home, (homeDir, repository) => authorOf(repository, homeDir))
+            const cas = step(a, ([author, , repository]) => branchCas(sha256, repository, author))
             const added = step(cas, c => casAddFile(c)(path))
             const logged = step(added, key => log(vecToCBase32(key)))
             return exitStep(logged)
