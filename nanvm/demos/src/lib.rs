@@ -7,6 +7,7 @@
 //! memory.
 
 use nanvm_effects_node::{Native, run};
+use nanvm_lib::common::sized_index::SizedIndex;
 use nanvm_lib::vm::{
     Any, Function, Module, Nullish, ToAny, ToArray, exports, unstable::string_any,
 };
@@ -58,7 +59,6 @@ pub fn spell(value: Any) -> std::string::String {
         Any::Object(object) => {
             let entries: Vec<_> = object
                 .own_entries()
-                .into_iter()
                 .map(|(key, item)| format!("{}:{}", quote(key.to_any()), spell(item)))
                 .collect();
             format!("{{{}}}", entries.join(","))
@@ -100,7 +100,11 @@ pub(crate) fn assert_call(entry: &Function, input: f64, expected: Result<&str, &
 /// result is the error.
 fn output(result: Any, stdout: Vec<u8>) -> Result<Vec<u8>, Any> {
     match &result {
-        Any::Array(items) if items.as_slice().first() == Some(&string_any("ok")) => Ok(stdout),
+        Any::Array(items)
+            if !items.is_empty() && items.with_item(0, |tag| tag == &string_any("ok")) =>
+        {
+            Ok(stdout)
+        }
         _ => Err(result),
     }
 }

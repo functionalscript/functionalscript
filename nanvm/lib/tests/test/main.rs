@@ -23,7 +23,7 @@ use nanvm_lib::{
     common::default::default,
     sign::Sign,
     vm::{
-        Any, Array, BigInt, Function, Nullish, Number, Object, String, ToAny, ToArray,
+        Any, Array, BigInt, Function, Nullish, Number, Object, String, ToAny, ToArray, Values,
         unstable::strict_eq,
     },
 };
@@ -162,9 +162,9 @@ fn static_function_call() {
     let frame: Array = [Number::from(10.0).to_any()].to_array();
     let f = Function::static_function(
         |self_, args| {
-            let captured = self_.frame()[0].clone();
+            let captured = self_.frame().item(0);
             let length = Number::from(f64::from(self_.length())).to_any();
-            (captured + args[0].clone())? + length
+            (captured + args.item(0))? + length
         },
         2,
         frame,
@@ -179,7 +179,7 @@ fn static_function_call() {
 /// even from the same code and frame, and a clone is the same one.
 #[test]
 fn function_identity() {
-    fn code(_: &Function, _: &[Any]) -> Result<Any, Any> {
+    fn code(_: &Function, _: Values<'_>) -> Result<Any, Any> {
         Ok(Nullish::Undefined.to_any())
     }
     let frame: Array = [].to_array();

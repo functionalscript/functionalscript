@@ -25,7 +25,7 @@ pub fn module() -> Result<Any, Any> {
         let _b830: Any = Any::rest(_args, 1).to_any();
         Ok(Function::function_with_text(|_self, _args| {
             let _b736: Any = Any::rest(_args, 1).to_any();
-            Ok([Function::frame(_self)[0].clone(), Function::frame(_self)[1].clone(), Any::argument(_args, 0), _b736.clone(), Function::frame(_self)[1].clone(), _b736.clone()].to_array().to_any())
+            Ok([Function::frame(_self).item(0), Function::frame(_self).item(1), Any::argument(_args, 0), _b736.clone(), Function::frame(_self).item(1), _b736.clone()].to_array().to_any())
         }, 1, [Any::argument(_args, 0), _b830.clone()].to_array(), Some(String::from_static(&LITERAL_1))).to_any())
     }, length: 1, text: Some(&LITERAL_0) };
     let _b8: Any = Function::from_static(&FUNCTION_8).to_any();

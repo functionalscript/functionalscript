@@ -51,7 +51,7 @@ investigation listed under Tasks before it is.
   cannot tell a string from a copy may ask for none; the same graph with
   the same threshold returns the same table, so an output stays canonical.
   The cost is a second knob, and a normalized form that depends on it if a
-  writer ever hoists. [Bigint storage](../../../nanvm/lib/src/vm/storage/container.rs)
+  writer ever hoists. [Bigint storage](../../../nanvm/lib/src/vm/storage/bigint.rs)
 
 The two are not exclusive: the VM's table may use a threshold while the
 writers follow the format's rule, or the format may fix one threshold as

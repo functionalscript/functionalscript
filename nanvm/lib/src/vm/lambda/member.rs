@@ -192,7 +192,7 @@ mod tests {
         [(
             "dot".into(),
             Function::static_function(
-                |self_, _| Ok(self_.frame()[0].clone()),
+                |self_, _| Ok(self_.frame().item(0)),
                 2,
                 [value].to_array(),
                 None,
@@ -424,7 +424,7 @@ mod tests {
         let answering: Any = [(
             "dot".into(),
             Function::static_function(
-                |self_, _| Ok(self_.frame()[0].clone()),
+                |self_, _| Ok(self_.frame().item(0)),
                 2,
                 [seven()].to_array(),
                 None,

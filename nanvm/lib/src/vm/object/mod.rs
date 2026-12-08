@@ -4,6 +4,8 @@ mod own_entries;
 mod own_property;
 mod partial_eq;
 
+pub use own_entries::OwnEntries;
+
 pub mod property;
 pub mod to_object;
 

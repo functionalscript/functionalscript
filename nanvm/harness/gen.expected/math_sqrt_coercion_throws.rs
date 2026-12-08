@@ -29,7 +29,7 @@ pub fn module() -> Result<Any, Any> {
                 _b0.clone()
             };
             let _b4: Any = [(String::from_static(&LITERAL_3), Function::function_with_text(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.sqrt().to_any()), 1, Array::default(), Some(String::from_static(&LITERAL_4))).to_any())].to_object().to_any();
-            Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self)[0].clone(), &[Function::frame(_self)[1].clone(), Any::argument(_args, 0)]) }, 1, [_b2.clone(), _b4.clone()].to_array(), Some(String::from_static(&LITERAL_5))).to_any()
+            Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self).item(0), &[Function::frame(_self).item(1), Any::argument(_args, 0)]) }, 1, [_b2.clone(), _b4.clone()].to_array(), Some(String::from_static(&LITERAL_5))).to_any()
         })].to_object().to_any())
     };
     let runtime: Any = runtime?;

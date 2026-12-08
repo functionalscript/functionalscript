@@ -56,7 +56,7 @@ impl<const N: usize> TryFrom<Array> for [Any; N] {
         if value.length() as usize != N {
             return Err(value);
         }
-        Ok(core::array::from_fn(|i| value[i as u32].clone()))
+        Ok(core::array::from_fn(|i| value.item(i as u32)))
     }
 }
 

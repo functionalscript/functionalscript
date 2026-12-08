@@ -33,7 +33,7 @@ pub fn module() -> Result<Any, Any> {
         }, f64_any(0x3ff0000000000000)).end())?;
         Function::function_with_text(|_self, _args| {
             let _b1434: Any = Any::rest(_args, 0).to_any();
-            Any::dot((Any::call_slice(Function::frame(_self)[0].clone(), &[(Any::dot([Function::frame(_self)[1].clone(), Function::frame(_self)[2].clone(), Object::default().to_any()].to_array().to_any(), (Any::number((Any::dot(_b1434.clone(), f64_any(0x0)).end())?))?).end())?]))?, f64_any(0x0)).end()
+            Any::dot((Any::call_slice(Function::frame(_self).item(0), &[(Any::dot([Function::frame(_self).item(1), Function::frame(_self).item(2), Object::default().to_any()].to_array().to_any(), (Any::number((Any::dot(_b1434.clone(), f64_any(0x0)).end())?))?).end())?]))?, f64_any(0x0)).end()
         }, 0, [_b12.clone(), _b1.clone(), _b7.clone()].to_array(), Some(String::from_static(&LITERAL_4))).to_any()
     })].to_object().to_any())
 }

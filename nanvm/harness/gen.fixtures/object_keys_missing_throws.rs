@@ -34,8 +34,8 @@ pub fn module() -> Result<Any, Any> {
                 let _b13075: Any = Function::function_with_text(|_self, _args| Any::has_entry(Any::argument(_args, 0), Any::argument(_args, 1)).map(|v| v.to_any()), 2, Array::default(), Some(String::from_static(&LITERAL_4))).to_any();
                 _b0.clone()
             };
-            let _b92: Any = [(String::from_static(&LITERAL_5), Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self)[0].clone(), &[(Any::call_slice(Function::frame(_self)[1].clone(), &[Any::argument(_args, 0)]))?, Function::frame(_self)[2].clone()]) }, 1, [array_map_body.clone(), _b78.clone(), _b84.clone()].to_array(), Some(String::from_static(&LITERAL_6))).to_any())].to_object().to_any();
-            Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self)[0].clone(), &[Function::frame(_self)[1].clone(), Any::argument(_args, 0)]) }, 1, [_b2.clone(), _b92.clone()].to_array(), Some(String::from_static(&LITERAL_7))).to_any()
+            let _b92: Any = [(String::from_static(&LITERAL_5), Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self).item(0), &[(Any::call_slice(Function::frame(_self).item(1), &[Any::argument(_args, 0)]))?, Function::frame(_self).item(2)]) }, 1, [array_map_body.clone(), _b78.clone(), _b84.clone()].to_array(), Some(String::from_static(&LITERAL_6))).to_any())].to_object().to_any();
+            Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self).item(0), &[Function::frame(_self).item(1), Any::argument(_args, 0)]) }, 1, [_b2.clone(), _b92.clone()].to_array(), Some(String::from_static(&LITERAL_7))).to_any()
         })].to_object().to_any())
     };
     let runtime: Any = runtime?;

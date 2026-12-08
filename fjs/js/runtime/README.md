@@ -430,7 +430,7 @@ of the value.
 **Where the runtime rides.** A closure captures nothing from the Rust
 scope around it, so a function body that reaches a built-in — a member
 call, a static read, in it or in a function it makes — holds the runtime
-in its frame, one slot after its own, and reads it as `Function::frame(self_)[k]`
+in its frame, one slot after its own, and reads it as `Function::frame(self_).item(k)`
 as it reads any slot; a module whose scope reaches none builds no
 runtime. Every module has the one signature, with no parameter.
 

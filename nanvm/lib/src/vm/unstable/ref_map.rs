@@ -5,7 +5,10 @@
 //! keys spread as addresses are. A map keeps its keys alive, so no address
 //! is another key's while it is in a map.
 
-use crate::vm::{Any, Array, Function, ToAny, ToArray, error};
+use crate::{
+    common::sized_index::SizedIndex,
+    vm::{Any, Array, Function, ToAny, ToArray, Values, error},
+};
 
 /// The number of a key's identity: an object's, an array's or a function's.
 /// A primitive has none, and is never a key.
@@ -42,16 +45,14 @@ fn child(path: u64) -> u32 {
 }
 
 /// The value `key` has under `root`, or `undefined`.
-fn find(root: &Any, mut path: u64, key: &Any) -> Any {
-    let mut current = node(root);
-    while let Some(n) = current {
-        if n[0] == *key {
-            return n[1].clone();
-        }
-        current = node(&n[child(path)]);
-        path <<= 1;
+fn find(root: &Any, path: u64, key: &Any) -> Any {
+    let Some(n) = node(root) else {
+        return Any::undefined();
+    };
+    if n.with_item(0, |stored| stored == key) {
+        return n.item(1);
     }
-    Any::undefined()
+    n.with_item(child(path), |child| find(child, path << 1, key))
 }
 
 /// The trie under `root` with `key` set to `value`: the nodes on the key's
@@ -67,16 +68,16 @@ fn set(root: &Any, path: u64, key: &Any, value: &Any) -> Any {
         .to_array()
         .to_any();
     };
-    if n[0] == *key {
-        return [key.clone(), value.clone(), n[2].clone(), n[3].clone()]
+    if n.with_item(0, |stored| stored == key) {
+        return [key.clone(), value.clone(), n.item(2), n.item(3)]
             .to_array()
             .to_any();
     }
-    let next = set(&n[child(path)], path << 1, key, value);
+    let next = n.with_item(child(path), |child| set(child, path << 1, key, value));
     if child(path) == 2 {
-        [n[0].clone(), n[1].clone(), next, n[3].clone()]
+        [n.item(0), n.item(1), next, n.item(3)]
     } else {
-        [n[0].clone(), n[1].clone(), n[2].clone(), next]
+        [n.item(0), n.item(1), n.item(2), next]
     }
     .to_array()
     .to_any()
@@ -85,8 +86,8 @@ fn set(root: &Any, path: u64, key: &Any, value: &Any) -> Any {
 /// A map's call: the value `key` has, and the same map for a read, or a
 /// new map with the key set. A `value` of `undefined` is a read. A
 /// primitive key reads as `undefined`, and setting one fails.
-fn call(self_: &Function, args: &[Any]) -> Result<Any, Any> {
-    let root = &self_.frame()[0];
+fn call(self_: &Function, args: Values<'_>) -> Result<Any, Any> {
+    let root = &self_.frame().item(0);
     let key = Any::argument(args, 0);
     let value = Any::argument(args, 1);
     let path = address(&key).map(path);

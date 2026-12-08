@@ -16,9 +16,8 @@
 //! An object answers its properties as [`Object::own_entries`] lists them:
 //! each key once, array-index keys first, as a JavaScript host and the
 //! FunctionalScript view do. NaNVM keeps an object's properties as they
-//! were written, so a read reads them in place where they already are that
-//! view ([`Object::lists_own_entries`]), as an object that `seal` built
-//! always is, and computes the view otherwise.
+//! were written. The own-entries view reads canonical properties in place
+//! and otherwise maps their enumeration order to the original slots.
 
 pub mod abi;
 
@@ -266,20 +265,21 @@ fn string_units(s: &String) -> impl Iterator<Item = u16> + '_ {
 pub fn join(parts: &Any, separator: &Any) -> Any {
     let parts = as_array("join", parts);
     let separator = as_string("join", separator);
-    let parts: Vec<&String> = parts
-        .as_slice()
-        .iter()
-        .map(|p| as_string("join", p))
-        .collect();
-    let len = parts.iter().map(|p| u64::from(p.length())).sum::<u64>()
-        + u64::from(separator.length()) * parts.len().saturating_sub(1) as u64;
+    let count = parts.length();
+    let part_units = (0..count)
+        .map(|i| parts.with_item(i, |part| u64::from(as_string("join", part).length())))
+        .sum::<u64>();
+    let separator_units = u64::from(separator.length()) * u64::from(count.saturating_sub(1));
+    let len = part_units.saturating_add(separator_units);
     fits("join", len);
-    let mut units: Vec<u16> = Vec::with_capacity(len as usize);
-    for (i, p) in parts.into_iter().enumerate() {
+    let mut units = Vec::with_capacity(len as usize);
+    for i in 0..count {
         if i > 0 {
             units.extend(string_units(separator));
         }
-        units.extend(string_units(p));
+        parts.with_item(i, |part| {
+            units.extend(string_units(as_string("join", part)))
+        });
     }
     units.to_string().to_any()
 }
@@ -326,10 +326,11 @@ impl Builder {
     /// items of an array. It borrows `a`.
     pub fn push_all(&mut self, a: &Any) {
         let a = as_array("push_all", a);
+        let len = a.length();
         let room = self.len as usize - self.count();
         match &mut self.items {
-            Items::Array(items) if a.length() as usize <= room => {
-                items.extend_from_slice(a.as_slice())
+            Items::Array(items) if len as usize <= room => {
+                items.extend((0..len).map(|i| a.item(i)))
             }
             Items::Array(_) => trap("push_all", "full"),
             Items::Object(_) => trap("push_all", "not an array builder"),
@@ -392,7 +393,6 @@ pub fn length(v: &Any) -> u32 {
         Any::String(s) => s.length(),
         Any::BigInt(b) => b.length(),
         Any::Array(a) => a.length(),
-        Any::Object(o) if o.lists_own_entries() => o.length(),
         Any::Object(o) => o.own_entries().len() as u32,
         Any::Function(f) => f.length(),
         _ => trap(
@@ -406,24 +406,21 @@ pub fn length(v: &Any) -> u32 {
 /// of an object.
 pub fn item(v: &Any, i: u32) -> Any {
     match v {
-        Any::Array(a) => a[index("item", i, a.length())].clone(),
-        Any::Object(o) => property("item", o, i).1,
+        Any::Array(a) => a.item(index("item", i, a.length())),
+        Any::Object(o) => {
+            let entries = o.own_entries();
+            entries.value_at(index("item", i, entries.len() as u32))
+        }
         _ => trap("item", "not an array or an object"),
     }
 }
 
 /// L0 `key`: the key of the property `i` of an object.
 pub fn key(o: &Any, i: u32) -> Any {
-    property("key", as_object("key", o), i).0.to_any()
-}
-
-fn property(name: &str, o: &Object, i: u32) -> Property {
-    if o.lists_own_entries() {
-        return o.property_at(index(name, i, o.length()));
-    }
-    let mut entries = o.own_entries();
-    let i = index(name, i, entries.len() as u32);
-    entries.swap_remove(i as usize)
+    let entries = as_object("key", o).own_entries();
+    entries
+        .key_at(index("key", i, entries.len() as u32))
+        .to_any()
 }
 
 /// L0 `find`: the index of the property `key` of an object, or `-1`. The
@@ -431,14 +428,9 @@ fn property(name: &str, o: &Object, i: u32) -> Property {
 pub fn find(o: &Any, key: &Any) -> i32 {
     let o = as_object("find", o);
     let key = as_string("find", key);
-    if o.lists_own_entries() {
-        return (0..o.length())
-            .position(|i| o.key_at(i) == *key)
-            .map_or(-1, |i| i as i32);
-    }
     o.own_entries()
-        .iter()
-        .position(|(k, _)| k == key)
+        .keys()
+        .position(|k| k == *key)
         .map_or(-1, |i| i as i32)
 }
 
@@ -465,7 +457,7 @@ pub fn call(f: &Any, args: &Any) -> Result<Any, Any> {
 /// running, read through the code's `self_`.
 pub fn frame(self_: &Function, i: u32) -> Any {
     let frame = self_.frame();
-    frame[index("frame", i, frame.len() as u32) as usize].clone()
+    frame.item(index("frame", i, frame.len() as u32) as usize)
 }
 
 /// L0 `text`: a function's text, or `undefined` for a function that has

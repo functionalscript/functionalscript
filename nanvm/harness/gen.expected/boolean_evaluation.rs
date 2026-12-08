@@ -30,7 +30,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_8: StaticString = ascii("expected");
     let _b9: Any = Function::function_with_text(|_self, _args| {
         let _b4: Any = [Any::argument(_args, 0), (f64_any(0x0) + f64_any(0x3ff0000000000000))?].to_array().to_any();
-        Ok([({ let (boolean_value, boolean_body) = ((Any::dot(_b4.clone(), f64_any(0x0)).end())?, (Any::dot(Function::frame(_self)[0].clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?, (Any::dot(_b4.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any())
+        Ok([({ let (boolean_value, boolean_body) = ((Any::dot(_b4.clone(), f64_any(0x0)).end())?, (Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?, (Any::dot(_b4.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any())
     }, 1, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_2))).to_any();
     Ok([(String::from_static(&LITERAL_3), {
         static FUNCTION_1: StaticFunction = StaticFunction { code: |_self, _args| { Err(String::from_static(&LITERAL_5).to_any()) }, length: 0, text: Some(&LITERAL_4) };

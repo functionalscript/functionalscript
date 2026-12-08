@@ -40,12 +40,12 @@ pub fn module() -> Result<Any, Any> {
                 _b0.clone()
             };
             let _b21: Any = [(String::from_static(&LITERAL_5), Function::function_with_text(|_self, _args| {
-                let _b9: Any = (Any::call_slice(Function::frame(_self)[0].clone(), &[Any::argument(_args, 0)]))?;
-                let _b11: Any = (Any::call_slice(Function::frame(_self)[1].clone(), &[_b9.clone()]))?;
+                let _b9: Any = (Any::call_slice(Function::frame(_self).item(0), &[Any::argument(_args, 0)]))?;
+                let _b11: Any = (Any::call_slice(Function::frame(_self).item(1), &[_b9.clone()]))?;
                 let _b15: Any = if Any::to_boolean(&(Any::ge((_b9.clone() - _b11.clone())?, f64_any(0x3fe0000000000000)))?) { (_b11.clone() + f64_any(0x3ff0000000000000))? } else { _b11.clone() };
                 if Any::to_boolean(&(Any::logical_and((strict_eq(_b15.clone(), f64_any(0x0)))?, || Any::lt(_b9.clone(), f64_any(0x0))))?) { Ok(f64_any(0x8000000000000000)) } else { Ok(_b15.clone()) }
             }, 1, [_b5.clone(), _b6.clone()].to_array(), Some(String::from_static(&LITERAL_6))).to_any())].to_object().to_any();
-            Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self)[0].clone(), &[Function::frame(_self)[1].clone(), Any::argument(_args, 0)]) }, 1, [_b2.clone(), _b21.clone()].to_array(), Some(String::from_static(&LITERAL_7))).to_any()
+            Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self).item(0), &[Function::frame(_self).item(1), Any::argument(_args, 0)]) }, 1, [_b2.clone(), _b21.clone()].to_array(), Some(String::from_static(&LITERAL_7))).to_any()
         })].to_object().to_any())
     };
     let runtime: Any = runtime?;

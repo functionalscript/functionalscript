@@ -1,7 +1,6 @@
 use crate::{common::sized_index::SizedIndex, vm::IContainer};
 
-/// A wrapper newtype over a VM container — `String`, `Array`,
-/// `BigInt` — and the container it wraps. `SizedIndex<u32>`, which reads
+/// A wrapper newtype over a VM container — `String` or `BigInt` — and the container it wraps. `SizedIndex<u32>`, which reads
 /// an item by value, follows from the blanket impl below.
 pub trait ContainerWrapper {
     type Internal: IContainer;

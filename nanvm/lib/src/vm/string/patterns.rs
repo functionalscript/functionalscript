@@ -299,8 +299,7 @@ mod tests {
     fn too_long_answers_are_refused_before_they_are_copied() {
         let wide: String = s("a").repeat(65_536.0.to_any()).unwrap();
         let itself =
-            Function::static_function(|_, args| Ok(args[2].clone()), 0, [].to_array(), None)
-                .to_any();
+            Function::static_function(|_, args| Ok(args.item(2)), 0, [].to_array(), None).to_any();
         assert!(wide.replace_all(a(""), itself).is_err());
     }
 
@@ -313,8 +312,7 @@ mod tests {
         assert_eq!(s("ab").replace_all(a(""), a("-")), Ok(s("-a-b-")));
         assert_eq!(s("aaa").replace_all(a("aa"), a("b")), Ok(s("ba")));
         let position =
-            Function::static_function(|_, args| Ok(args[1].clone()), 0, [].to_array(), None)
-                .to_any();
+            Function::static_function(|_, args| Ok(args.item(1)), 0, [].to_array(), None).to_any();
         assert_eq!(s("aXbX").replace_all(a("X"), position), Ok(s("a1b3")));
     }
 

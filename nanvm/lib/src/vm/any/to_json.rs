@@ -4,8 +4,8 @@ use core::{
 };
 
 use crate::vm::{
-    Any, Array, BigInt, Function, Number, Object, String, dispatch::Dispatch, nullish::Nullish,
-    string_coercion::number_to_string,
+    Any, Array, BigInt, Function, Number, Object, OwnEntries, String, dispatch::Dispatch,
+    nullish::Nullish, string_coercion::number_to_string,
 };
 
 /// An `Any` shape [`Any::to_json`] does not (yet) know how to render.
@@ -144,7 +144,7 @@ impl Dispatch for ToJson {
 /// before the next item.
 enum Open {
     Array(<Array as IntoIterator>::IntoIter, bool),
-    Object(std::vec::IntoIter<(String, Any)>, bool),
+    Object(OwnEntries, bool),
 }
 
 impl Any {
@@ -176,7 +176,7 @@ impl Any {
                     }
                     Any::Object(o) => {
                         out.push('{');
-                        stack.push(Open::Object(o.own_entries().into_iter(), false));
+                        stack.push(Open::Object(o.into_own_entries(), false));
                     }
                     scalar => out.push_str(&scalar.dispatch(ToJson)?),
                 }
@@ -447,6 +447,23 @@ mod tests {
         let f: Function =
             Function::static_function(|_, _| Ok(Any::undefined()), 0, [].to_array(), None);
         assert_eq!(f.to_any().to_json(), Err(super::JsonError::Function));
+    }
+
+    #[test]
+    fn a_static_object_stops_loading_at_the_first_failed_property() {
+        use crate::vm::{Object, StaticAny, StaticObject, ascii, static_value::descriptor_loads};
+
+        static OBJECT: StaticObject = StaticObject(&[
+            (&unsafe { ascii("later") }, StaticAny::Boolean(true)),
+            (
+                &unsafe { ascii("0") },
+                StaticAny::Nullish(Nullish::Undefined),
+            ),
+        ]);
+        let before = descriptor_loads();
+        let json = Any::from(Object::from_static(&OBJECT)).to_json();
+        assert_eq!(json, Err(super::JsonError::Undefined));
+        assert_eq!(descriptor_loads(), before + 1);
     }
 
     #[test]

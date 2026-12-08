@@ -18,11 +18,11 @@ impl Array {
     /// for one.
     ///
     /// The position is [`relative`]'s, unclamped: an infinite relative
-    /// index lands out of range on either side, so `Index<u32>` is reached
+    /// index lands out of range on either side, so `item` is reached
     /// only with an index the range check admitted.
     pub(crate) fn at(&self, index: Any) -> Result<Any, Any> {
         let k = relative(index, self.length())?;
-        Ok(in_range(k, self.length()).map_or_else(Any::undefined, |i| self[i].clone()))
+        Ok(in_range(k, self.length()).map_or_else(Any::undefined, |i| self.item(i)))
     }
 }
 

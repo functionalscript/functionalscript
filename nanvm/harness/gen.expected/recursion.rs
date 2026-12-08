@@ -36,15 +36,15 @@ pub fn module() -> Result<Any, Any> {
     let _b11: Any = Function::from_static(&FUNCTION_11).to_any();
     static FUNCTION_24: StaticFunction = StaticFunction { code: |_self, _args| {
         let _descriptor = &FUNCTION_24;
-        Ok(Function::function_with_text(|_self, _args| { if Any::to_boolean(&(Any::lt(Function::frame(_self)[0].clone(), f64_any(0x3ff0000000000000)))?) { Ok(f64_any(0x0)) } else { ({
-            let _b19: Any = (Any::call_slice(Function::frame(_self)[1].clone(), &[(Function::frame(_self)[0].clone() - f64_any(0x3ff0000000000000))?]))?;
+        Ok(Function::function_with_text(|_self, _args| { if Any::to_boolean(&(Any::lt(Function::frame(_self).item(0), f64_any(0x3ff0000000000000)))?) { Ok(f64_any(0x0)) } else { ({
+            let _b19: Any = (Any::call_slice(Function::frame(_self).item(1), &[(Function::frame(_self).item(0) - f64_any(0x3ff0000000000000))?]))?;
             (Any::call_slice(_b19.clone(), &[]))?
         }) + f64_any(0x3ff0000000000000) } }, 0, [Any::argument(_args, 0), Function::from_static(_descriptor).to_any()].to_array(), Some(String::from_static(&LITERAL_3))).to_any())
     }, length: 1, text: Some(&LITERAL_2) };
     let _b24: Any = Function::from_static(&FUNCTION_24).to_any();
     static FUNCTION_62: StaticFunction = StaticFunction { code: |_self, _args| {
         let _b5424: Any = Any::argument(_args, 0);
-        let _group_b5422 = Function::function_group([_b5424.clone()], [GroupEntry { code: |_self, _args| { if Any::to_boolean(&Any::argument(_args, 0)) { Ok(Function::frame(_self)[0].clone()) } else { Ok(Function::group_member(_self, 1).to_any()) } }, length: 1, text: Some("($2)=>$2?$0:$1") }, GroupEntry { code: |_self, _args| { if Any::to_boolean(&Any::argument(_args, 0)) { Ok(Function::frame(_self)[0].clone()) } else { Ok(Function::group_member(_self, 0).to_any()) } }, length: 1, text: Some("($2)=>$2?$0:$1") }]);
+        let _group_b5422 = Function::function_group([_b5424.clone()], [GroupEntry { code: |_self, _args| { if Any::to_boolean(&Any::argument(_args, 0)) { Ok(Function::frame(_self).item(0)) } else { Ok(Function::group_member(_self, 1).to_any()) } }, length: 1, text: Some("($2)=>$2?$0:$1") }, GroupEntry { code: |_self, _args| { if Any::to_boolean(&Any::argument(_args, 0)) { Ok(Function::frame(_self).item(0)) } else { Ok(Function::group_member(_self, 0).to_any()) } }, length: 1, text: Some("($2)=>$2?$0:$1") }]);
         let _b5422: Any = _group_b5422.group_member(0).to_any();
         let _b5423: Any = _group_b5422.group_member(1).to_any();
         let _b54: Any = _b5422.clone();

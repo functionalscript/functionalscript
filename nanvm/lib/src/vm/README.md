@@ -26,7 +26,10 @@ formatting and logical negation can all borrow an `Any`. For example,
 checks the value by reference and returns it when it is defined. Matching
 `Any::Array(items)` against `&Any` borrows the array. Matching the same
 pattern against an owned `Any` moves the array. The Rust serializer borrows
-local values for inspection. [Borrowing and remaining work](../../todo/087-reduce-rc-clone.md)
+local values for inspection. Array access through `item(i)` returns an owned
+value, while `with_item(i, f)` lends it to `f` for the duration of the call.
+A compiled callback receives a `Values<'_>` view and reads individual
+arguments and captures through the same interface. [Borrowing and remaining work](../../todo/087-reduce-rc-clone.md)
 
 `Number` wraps an `f64` and canonicalizes NaNs at construction, including
 results from arithmetic. Its methods implement ECMAScript operations such as

@@ -1,12 +1,12 @@
 use super::Array;
-use crate::vm::{Any, internal::IContainer};
+use crate::vm::Any;
 
 pub trait ToArray {
     fn to_array(self) -> Array
     where
         Self: Sized + IntoIterator<Item = Any>,
     {
-        Array(crate::vm::storage::Array::new_ok((), self))
+        Array(crate::vm::storage::Array::Owned(self.into_iter().collect()))
     }
 }
 

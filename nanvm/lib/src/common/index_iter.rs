@@ -26,6 +26,23 @@ impl<I: Uint, T: SizedIndex<I>> Iterator for IndexIter<I, T> {
         self.i += 1.into();
         Some(self.container.item(i))
     }
+    fn nth(&mut self, n: usize) -> Option<Self::Item> {
+        if n >= self.len() {
+            self.i = self.container.length();
+            return None;
+        }
+        for _ in 0..n {
+            self.i += 1.into();
+        }
+        self.next()
+    }
+    fn last(self) -> Option<Self::Item> {
+        (self.i < self.container.length())
+            .then(|| self.container.item(self.container.length() - 1.into()))
+    }
+    fn count(self) -> usize {
+        self.len()
+    }
     /// Exact: a [`SizedIndex`]'s length is fixed.
     fn size_hint(&self) -> (usize, Option<usize>) {
         let left = (self.container.length() - self.i).to_usize();

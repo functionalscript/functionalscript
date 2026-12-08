@@ -615,11 +615,11 @@ mod tests {
             let mapped = Array::try_from(mapped).unwrap();
             assert_eq!(mapped.length(), 2);
             for index in 0..2 {
-                let args = Array::try_from(mapped[index].clone()).unwrap();
+                let args = Array::try_from(mapped.item(index)).unwrap();
                 assert_eq!(args.length(), 3);
-                assert_eq!(args[0], values[index]);
-                assert_eq!(args[1], f64::from(index).to_any());
-                assert_eq!(args[2], receiver);
+                assert_eq!(args.item(0), values.item(index));
+                assert_eq!(args.item(1), f64::from(index).to_any());
+                assert_eq!(args.item(2), receiver);
             }
             let mapped_empty = map(&empty, [identity()].to_array()).unwrap();
             assert_ne!(mapped_empty, empty);
@@ -636,7 +636,7 @@ mod tests {
             );
             assert_eq!(
                 map(&receiver, [throw_element.to_any()].to_array()),
-                Err(values[0].clone())
+                Err(values.item(0))
             );
         }
     }
@@ -689,7 +689,7 @@ mod tests {
             .end_call(&rt(), no_args)
             .unwrap();
         assert_ne!(copied, receiver);
-        assert_eq!(Array::try_from(copied).unwrap()[0], child);
+        assert_eq!(Array::try_from(copied).unwrap().item(0), child);
         let nested = [3.0.to_any()].to_array().to_any();
         let joined = receiver
             .dot(key.clone())
@@ -705,11 +705,11 @@ mod tests {
             .unwrap();
         let joined = Array::try_from(joined).unwrap();
         assert_eq!(joined.length(), 6);
-        assert_eq!(joined[0], child);
-        assert_eq!(joined[2], 2.0.to_any());
-        assert_eq!(joined[3], nested);
-        assert_eq!(joined[4], child);
-        assert_eq!(joined[5], Any::undefined());
+        assert_eq!(joined.item(0), child);
+        assert_eq!(joined.item(2), 2.0.to_any());
+        assert_eq!(joined.item(3), nested);
+        assert_eq!(joined.item(4), child);
+        assert_eq!(joined.item(5), Any::undefined());
 
         let text: Any = "x".into();
         assert_eq!(

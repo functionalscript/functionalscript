@@ -121,7 +121,6 @@ impl Any {
 #[cfg(test)]
 mod tests {
     use super::ToPrimitivePreferredType;
-    use crate::common::sized_index::SizedIndex;
     use crate::vm::Function;
     use crate::vm::test::function::{returns, throws};
     use crate::vm::{
@@ -771,7 +770,7 @@ mod tests {
     #[test]
     fn method_gets_no_arguments() {
         let arity = Function::static_function(
-            |_, args| Ok(Number::from(args.length() as f64).to_any()),
+            |_, args| Ok(Number::from(args.len() as f64).to_any()),
             0,
             [].to_array(),
             None,

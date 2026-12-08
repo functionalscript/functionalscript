@@ -24,7 +24,7 @@ pub fn module() -> Result<Any, Any> {
                 let _b1244: Any = _b1243.clone();
                 let _b2: Any = (Any::dot(_b1244.clone(), f64_any(0x3ff0000000000000)).end())?;
                 let _b3: Any = (Any::dot(_b1244.clone(), f64_any(0x0)).end())?;
-                (Any::lt(_b3.clone(), Function::frame(_self)[0].clone()))?
+                (Any::lt(_b3.clone(), Function::frame(_self).item(0)))?
             }) {
                 let _b778: Any = _b1243.clone();
                 let _b2: Any = (Any::dot(_b778.clone(), f64_any(0x3ff0000000000000)).end())?;

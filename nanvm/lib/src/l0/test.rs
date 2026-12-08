@@ -183,12 +183,10 @@ fn native(keys: &[&str]) -> Any {
         .to_any()
 }
 
-/// Reads of an object whose properties already are its own entries read
-/// them in place; any other object's reads see its own entries all the
-/// same: out of order, with a repeated key, or with more properties than
-/// the check in place takes.
+/// All object reads use enumeration order, including duplicate keys and
+/// objects too large for the in-place check.
 #[test]
-fn in_place_or_copied() {
+fn object_enumeration_order() {
     let o = native(&["1", "2", "b", "a"]);
     assert_eq!(length(&o), 4);
     assert_eq!(key(&o, 2), s("b"));
@@ -208,6 +206,33 @@ fn in_place_or_copied() {
     assert_eq!(length(&o), 17);
     assert_eq!(key(&o, 16), s("k16"));
     assert_eq!(find(&o, &s("k16")), 16);
+}
+
+#[test]
+fn indexed_static_containers() {
+    use crate::vm::{StaticAny, StaticArray, StaticObject, ascii};
+
+    static PARTS: StaticArray = StaticArray(&[
+        StaticAny::String(&unsafe { ascii("a") }),
+        StaticAny::String(&unsafe { ascii("b") }),
+    ]);
+    static RECORD: StaticObject =
+        StaticObject(&[(&unsafe { ascii("parts") }, StaticAny::Array(&PARTS))]);
+    static ROWS: StaticArray = StaticArray(&[StaticAny::Object(&RECORD)]);
+
+    let rows = Array::from_static(&ROWS).to_any();
+    let record = item(&rows, 0);
+    assert_eq!(length(&record), 1);
+    assert_eq!(key(&record, 0), s("parts"));
+    assert_eq!(find(&record, &s("parts")), 0);
+    assert_eq!(join(&item(&record, 0), &s(",")), s("a,b"));
+
+    let mut copy = begin_array(1);
+    copy.push_all(&rows);
+    assert!(same(&item(&copy.seal(), 0), &record));
+    assert!(same(&call(&f2(), &rows).unwrap(), &rows));
+    let captured = make_function(|f, _| Ok(frame(f, 0)), rows, 0, None);
+    assert!(same(&call(&captured, &array([])).unwrap(), &record));
 }
 
 #[test]

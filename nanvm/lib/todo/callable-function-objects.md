@@ -8,8 +8,8 @@ work are unfinished, and native interpreter corpus execution is blocked.
 
 The staged designs below use the Rust interfaces that existed when the
 stages landed. Current compiled functions use `Function` and `StaticCode`.
-A generated body takes `&Function` and `&[Any]` and reads captures with
-`Function::frame`. [Current function implementation](../src/vm/function/mod.rs)
+A generated body takes `&Function` and an indexed `Values<'_>` argument view.
+`Function::frame` returns the same type of view over its captures. [Current function implementation](../src/vm/function/mod.rs)
 
 ### Problem
 

@@ -28,8 +28,10 @@ is no constant. These are creations, and the goal does not cover them.
 
 ### Parameters on a call
 
-Generated functions borrow the caller's argument slots. Fixed parameters
-clone a value by position or use `undefined` when omitted. A rest binding
+Generated functions borrow the caller's argument slots through `Values<'_>`.
+Fixed-arity calls can lend a Rust slice. Calls that receive a VM array can
+lend the array itself. A fixed parameter reads its slot or uses `undefined`
+when omitted. A rest binding
 creates an independent array from the remaining slots. Host code such as
 the L0 ABI can observe the identity of an incoming arguments array and
 retains an array-taking entry point.

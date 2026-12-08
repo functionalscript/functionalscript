@@ -73,7 +73,7 @@ pub fn module() -> Result<Any, Any> {
                         let _b23: Any = (Any::dot(_b14938.clone(), f64_any(0x3ff0000000000000)).end())?;
                         let _b24: Any = (Any::dot(_b14938.clone(), f64_any(0x4000000000000000)).end())?;
                         let _b25: Any = (Any::dot(_b14938.clone(), f64_any(0x4008000000000000)).end())?;
-                        (Any::lt(_b25.clone(), (Any::dot(Function::frame(_self)[0].clone(), String::from_static(&LITERAL_10).to_any()).end())?))?
+                        (Any::lt(_b25.clone(), (Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_10).to_any()).end())?))?
                     }) {
                         let _b12024: Any = _b14937.clone();
                         let _b25: Any = (Any::dot(_b12024.clone(), f64_any(0x4008000000000000)).end())?;
@@ -113,7 +113,7 @@ pub fn module() -> Result<Any, Any> {
                                 [(String::from_static(&LITERAL_8), (Any::dot(_b51.clone(), f64_any(0x3ff0000000000000)).end())?), (String::from_static(&LITERAL_12), (Any::dot(_b51.clone(), f64_any(0x4000000000000000)).end())?), (String::from_static(&LITERAL_7), (Any::dot(_b51.clone(), f64_any(0x0)).end())?)].to_object().to_any()
                             }, Object::default().to_any(), (_b24.clone() + f64_any(0x4020000000000000))?].to_array().to_any()
                         } else { [_b22.clone(), _b23.clone(), _b24.clone()].to_array().to_any() };
-                        let _b62: Any = (Any::dot(Function::frame(_self)[0].clone(), (Any::number(_b25.clone()))?).end())?;
+                        let _b62: Any = (Any::dot(Function::frame(_self).item(0), (Any::number(_b25.clone()))?).end())?;
                         let _b14906: Any = if Any::to_boolean(&(Any::logical_or((strict_eq(_b62.clone(), Nullish::Null.to_any()))?, || Any::logical_and((strict_ne((Any::typeof_(&_b62))?, String::from_static(&LITERAL_13).to_any()))?, || strict_ne((Any::typeof_(&_b62))?, String::from_static(&LITERAL_14).to_any()))))?) { (Err::<Any, Any>(String::from_static(&LITERAL_15).to_any()))? } else { Array::default().to_any() };
                         let _b76: Any = spread_object([spread_entries((Any::dot(_b60.clone(), f64_any(0x3ff0000000000000)).end())?), property_item(((Any::dot(_b62.clone(), f64_any(0x0)).end())?).to_string()?, (Any::dot(_b62.clone(), f64_any(0x3ff0000000000000)).end())?)]);
                         let _b77: Any = (_b25.clone() + f64_any(0x3ff0000000000000))?;
@@ -137,7 +137,7 @@ pub fn module() -> Result<Any, Any> {
                 }]))?, f64_any(0x3ff0000000000000)).end()
             } }, length: 1, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_3, StaticAny::Function(&ITEM_0))]) };
             let _b98: Any = Object::from_static(&OBJECT_98).to_any();
-            Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self)[0].clone(), &[Function::frame(_self)[1].clone(), Any::argument(_args, 0)]) }, 1, [_b2.clone(), _b98.clone()].to_array(), Some(String::from_static(&LITERAL_16))).to_any()
+            Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self).item(0), &[Function::frame(_self).item(1), Any::argument(_args, 0)]) }, 1, [_b2.clone(), _b98.clone()].to_array(), Some(String::from_static(&LITERAL_16))).to_any()
         })].to_object().to_any())
     };
     let runtime: Any = runtime?;

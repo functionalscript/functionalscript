@@ -4,7 +4,7 @@ use crate::common::sized_index::SizedIndex;
 
 use super::IComplex;
 
-/// A sequence with a header: a string, a bigint, or an array.
+/// Storage for the code units of a string or the magnitude words of a bigint.
 pub trait IContainer: IComplex {
     // types
     type Header: PartialEq + Clone;

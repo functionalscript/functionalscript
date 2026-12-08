@@ -12,11 +12,7 @@ pub fn member(object: &Object, name: &str) -> Any {
 
 /// The names of the module's exports, which are the cases.
 pub fn names(exports: &Object) -> Vec<String> {
-    exports
-        .own_entries()
-        .into_iter()
-        .map(|(key, _)| key.into())
-        .collect()
+    exports.own_entries().keys().map(Into::into).collect()
 }
 
 /// Calls `case`'s `run` with `arguments` and performs the program on `host`:

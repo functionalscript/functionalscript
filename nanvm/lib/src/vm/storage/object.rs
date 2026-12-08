@@ -60,6 +60,12 @@ impl Object {
             }
         }
     }
+    pub(in crate::vm) fn value_at(&self, index: u32) -> Any {
+        match self {
+            Self::Owned(items) => items[index as usize].1.clone(),
+            Self::Static(object) => object.0[index as usize].1.load(),
+        }
+    }
     pub(in crate::vm) fn key_at(&self, index: u32) -> String {
         match self {
             Self::Owned(items) => items[index as usize].0.clone(),

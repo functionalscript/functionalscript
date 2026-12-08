@@ -142,7 +142,7 @@ const converted = (mark, root, shared, text, runtime, known) => {
     const external = [
         ...supplied,
         ...parameters.map((binding, i) => ({ binding, text: `args.argument(${mark('number')(`${i}`)})` })),
-        ...captures.map((binding, i) => ({ binding, text: `Function::frame(self_)[${mark('number')(`${i}`)}].clone()`, uses: /** @type {const} */ ([['vm', 'Function']]) })),
+        ...captures.map((binding, i) => ({ binding, text: `Function::frame(self_).item(${mark('number')(`${i}`)})`, uses: /** @type {const} */ ([['vm', 'Function']]) })),
         { binding: args, text: 'args.clone().to_any()', uses: [['vm', 'ToAny']] },
         { binding: rest, text: 'rest.clone().to_any()', uses: [['vm', 'ToAny']] },
         { binding: self, text: 'self_.clone().to_any()', uses: [['vm', 'ToAny']] },

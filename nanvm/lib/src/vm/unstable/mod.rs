@@ -455,7 +455,10 @@ mod test {
             spread_entries(string_any("x")),
             spread_entries(Nullish::Null.to_any()),
         ]);
-        let entries = Object::try_from(result).unwrap().own_entries();
+        let entries = Object::try_from(result)
+            .unwrap()
+            .own_entries()
+            .collect::<Vec<_>>();
         assert_eq!(
             entries,
             [
@@ -479,7 +482,10 @@ mod test {
             property_item(Any::undefined().to_string().unwrap(), string_any("c")),
             property_item(string_any("1").to_string().unwrap(), string_any("d")),
         ]);
-        let entries = Object::try_from(object).unwrap().own_entries();
+        let entries = Object::try_from(object)
+            .unwrap()
+            .own_entries()
+            .collect::<Vec<_>>();
         assert_eq!(
             entries,
             [
@@ -512,7 +518,7 @@ mod test {
         );
         let object = Object::try_from(spread_object([item])).unwrap();
         assert_eq!(
-            object.own_entries(),
+            object.own_entries().collect::<Vec<_>>(),
             [(string_key("own"), string_any("value"))]
         );
 

@@ -39,7 +39,8 @@ pub fn function_any() -> Any {
 fn same(a: &Any, b: &Any) -> bool {
     match (a, b) {
         (Any::Array(x), Any::Array(y)) => {
-            x.length() == y.length() && (0..x.length()).all(|i| same(&x[i], &y[i]))
+            x.length() == y.length()
+                && (0..x.length()).all(|i| x.with_item(i, |a| y.with_item(i, |b| same(a, b))))
         }
         (Any::Object(x), Any::Object(y)) => {
             x.length() == y.length()

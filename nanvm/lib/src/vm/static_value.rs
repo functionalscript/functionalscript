@@ -62,7 +62,7 @@ impl SizedIndex<usize> for StaticString {
 /// words and a positive sign. Made only by [`bigint`], for the reason a
 /// [`StaticString`] is made only by its two functions.
 pub struct StaticBigInt {
-    sign: Sign,
+    pub(super) sign: Sign,
     words: &'static [u64],
 }
 
@@ -107,8 +107,20 @@ pub enum StaticAny {
     Function(&'static StaticFunction),
 }
 
+#[cfg(test)]
+std::thread_local! {
+    static DESCRIPTOR_LOADS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn descriptor_loads() -> usize {
+    DESCRIPTOR_LOADS.get()
+}
+
 impl StaticAny {
     pub fn load(&self) -> Any {
+        #[cfg(test)]
+        DESCRIPTOR_LOADS.set(descriptor_loads() + 1);
         match self {
             Self::Nullish(v) => (*v).to_any(),
             Self::Boolean(v) => (*v).to_any(),
@@ -126,6 +138,39 @@ impl StaticAny {
 mod tests {
     use super::*;
     use crate::vm::{ContainerWrapper, IContainer, ToArray, ToString};
+
+    #[test]
+    fn static_array_reads_only_the_selected_descriptor() {
+        static ITEMS: StaticArray = StaticArray(&[
+            StaticAny::Number(10.0),
+            StaticAny::Number(20.0),
+            StaticAny::Number(30.0),
+        ]);
+
+        static OTHER: StaticArray = StaticArray(ITEMS.0);
+
+        let before = descriptor_loads();
+        let array = Array::from_static(&ITEMS);
+        let another = array.clone();
+        assert_eq!(array, another);
+        assert_eq!(array, Array::from_static(&ITEMS));
+        assert_ne!(array, Array::from_static(&OTHER));
+        assert_eq!(array.length(), 3);
+        assert!(array.get(3).is_none());
+        assert_eq!(descriptor_loads(), before);
+
+        assert_eq!(array.item(1), Any::from(20.0));
+        assert_eq!(descriptor_loads(), before + 1);
+        another.with_item(2, |value| assert_eq!(value, &Any::from(30.0)));
+        assert_eq!(descriptor_loads(), before + 2);
+
+        let mut slots = array.clone().into_iter();
+        assert_eq!(slots.nth(1), Some(Any::from(20.0)));
+        assert_eq!(slots.count(), 1);
+        assert_eq!(descriptor_loads(), before + 3);
+        assert_eq!(array.into_iter().last(), Some(Any::from(30.0)));
+        assert_eq!(descriptor_loads(), before + 4);
+    }
 
     static CAPTURED: StaticArray = StaticArray(&[StaticAny::Number(42.0)]);
     static FUNCTION: StaticFunction = StaticFunction {

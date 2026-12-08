@@ -5,8 +5,7 @@ impl Array {
     /// The `i`-th argument of a call whose arguments this array holds, or
     /// `undefined` past the end, as JavaScript binds a parameter the call
     /// left out. What a built-in and a compiled function's body read their
-    /// fixed arguments with: one bounds check and one clone, where
-    /// `Index<u32>` panics past the end.
+    /// fixed arguments with.
     pub fn argument(&self, i: u32) -> Any {
         self.present(i).unwrap_or_else(Any::undefined)
     }

@@ -12,7 +12,7 @@ An allocator for `nanvm` that doesn't panic. Instead, it should return `Result<T
 (`vm/unstable/mod.rs`; the test `spread_array_unbacked` is the abort it used to
 be: `memory allocation of 103079215080 bytes failed`). It is not fully
 fallible: the array it then builds with `to_array` is a second allocation of
-the same size (`vm/storage/container.rs`'s `new` collects into an `Rc<[Any]>`), so a
+the same size (`vm/array/to_array.rs` collects into an `Rc<[Any]>`), so a
 machine that holds the elements but not a copy of them still aborts, which is
 the second kind below.
 

@@ -1,10 +1,17 @@
 use crate::common::sized_index::SizedIndex;
-use crate::vm::{Any, Array, container_fmt::container_fmt, numeric::Numeric, primitive::Primitive};
+use crate::vm::{Any, Array, numeric::Numeric, primitive::Primitive};
 use core::fmt::{Debug, Formatter, Result};
 
 impl Debug for Array {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
-        container_fmt((0..self.length()).map(|i| &self[i]), '[', ']', f)
+        f.write_str("[")?;
+        for i in 0..self.length() {
+            if i != 0 {
+                f.write_str(",")?;
+            }
+            self.with_item(i, |v| v.fmt(f))?;
+        }
+        f.write_str("]")
     }
 }
 

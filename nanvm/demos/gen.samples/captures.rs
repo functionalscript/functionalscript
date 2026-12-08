@@ -22,7 +22,7 @@ pub fn module() -> Result<Any, Any> {
         let _b416: Any = Any::rest(_args, 0).to_any();
         Ok(Function::function_with_text(|_self, _args| {
             let _b368: Any = Any::rest(_args, 0).to_any();
-            (Any::dot(Function::frame(_self)[0].clone(), f64_any(0x0)).end())? + ((Any::dot(_b368.clone(), f64_any(0x0)).end())? * f64_any(0x4008000000000000))?
+            (Any::dot(Function::frame(_self).item(0), f64_any(0x0)).end())? + ((Any::dot(_b368.clone(), f64_any(0x0)).end())? * f64_any(0x4008000000000000))?
         }, 0, [_b416.clone()].to_array(), Some(String::from_static(&LITERAL_1))).to_any())
     }, length: 0, text: Some(&LITERAL_0) };
     let _b8: Any = Function::from_static(&FUNCTION_8).to_any();

@@ -33,12 +33,12 @@ pub fn module() -> Result<Any, Any> {
     let _b6: Any = Function::from_static(&FUNCTION_6).to_any();
     Ok([(String::from_static(&LITERAL_1), {
         let _b15: Any = Function::function_with_text(|_self, _args| {
-            let _b1330: Any = (Any::call_slice(Function::frame(_self)[0].clone(), &[(Any::lt(Any::argument(_args, 1), (Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_3).to_any()).end())?))?, String::from_static(&LITERAL_4).to_any()]))?;
-            Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_5).to_any()).end_call(&Function::frame(_self)[1], || Ok([Any::argument(_args, 1)].to_array().to_any()))
+            let _b1330: Any = (Any::call_slice(Function::frame(_self).item(0), &[(Any::lt(Any::argument(_args, 1), (Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_3).to_any()).end())?))?, String::from_static(&LITERAL_4).to_any()]))?;
+            Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_5).to_any()).end_call(&Function::frame(_self).item(1), || Ok([Any::argument(_args, 1)].to_array().to_any()))
         }, 2, [_b6.clone(), runtime.clone()].to_array(), Some(String::from_static(&LITERAL_2))).to_any();
         Function::function_with_text(|_self, _args| {
             let _b1194: Any = Any::rest(_args, 0).to_any();
-            Any::call_slice(Function::frame(_self)[0].clone(), &[[f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), (Any::dot(_b1194.clone(), f64_any(0x0)).end())?])
+            Any::call_slice(Function::frame(_self).item(0), &[[f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any(), (Any::dot(_b1194.clone(), f64_any(0x0)).end())?])
         }, 0, [_b15.clone(), runtime.clone()].to_array(), Some(String::from_static(&LITERAL_6))).to_any()
     })].to_object().to_any())
 }

@@ -122,7 +122,7 @@ export const proof = {
         assertEq(dynamic.split('Function::function_group(').length, 2)
         assert(dynamic.includes('runtime.clone()], [GroupEntry'))
         assert(dynamic.includes('Function::group_member(_self, 1).to_any()'))
-        assert(dynamic.includes('Function::frame(_self)[0].clone()'))
+        assert(dynamic.includes('Function::frame(_self).item(0)'))
         assert(dynamic.includes('_group_b0.group_member(0)') && dynamic.includes('_group_b0.group_member(1)'))
     },
     nativeOwnership: () => {
@@ -239,6 +239,7 @@ export const proof = {
             const rust = print([], arrow(arrow(value)))
             assert(!rust.includes('StaticFunction'))
             assert(rust.includes('[runtime.clone()]'))
+            assert(rust.includes('[Function::frame(_self).item(0)].to_array()'))
         }
         const simple = arrow(['.', 1, 'x'])
         const nested = print([], arrow(simple))
@@ -258,7 +259,7 @@ export const proof = {
         assert(mixed.includes('Ok([Function::from_static(&FUNCTION_0).to_any(), f64_any(0x3ff0000000000000)]'))
         const dynamic = print(defs, captureReader([['ref', x], ['+', 1]], 0x120))
         assert(dynamic.includes('Function::function_with_text'))
-        assert(dynamic.includes('Ok([Function::frame(_self)[0].clone(), Function::frame(_self)[1].clone()]'))
+        assert(dynamic.includes('Ok([Function::frame(_self).item(0), Function::frame(_self).item(1)]'))
     },
     nativePrimitiveCaptures: () => {
         /** @type {Block['statements']} */
@@ -301,7 +302,7 @@ export const proof = {
         assert(runtimeArg.includes('Function::function_with_text'))
         const missing = print(defs, wrapper(['.', ['ref', rest], 'missing', ['|()', []]]))
         assert(missing.includes('Function::function_with_text'))
-        assert(missing.includes('.end_call(&Function::frame(_self)[1]'))
+        assert(missing.includes('.end_call(&Function::frame(_self).item(1)'))
     },
     nativeKeys: () => {
         const output = unwrap(scopeTagged(yielding([['object', [[':', 'default', 'default']]]]), options))
@@ -595,7 +596,7 @@ export const proof = {
         assertEq(text(['memberPresent', ['array', [1]], ['Number', '0']], true), 'Any::member_present([f64_any(0x3ff0000000000000)].to_array().to_any(), (Any::number(string_any("0")))?, &runtime)')
         const captured = text(['function', { ...fn, rest: null, self: null, body: yielding([['memberPresent', ['array', []], 'at']]) }])
         assert(captured.includes('runtime.clone()'))
-        assert(captured.includes('&Function::frame(_self)[0]'))
+        assert(captured.includes('&Function::frame(_self).item(0)'))
         assertStructurallySame(valueTagged(['memberPresent', null, 'a'], { ...options, runtime: null }), ['error', ['a member presence query with no runtime in scope; the core may not use what it defines', ['memberPresent', null, 'a']]])
     },
     regions: () => {
@@ -781,7 +782,7 @@ export const proof = {
         for (const value of values) { assert(text(value).includes('Any::')) }
     },
     structuralEquality: () => {
-        assert(text(['structEq']).includes('Any::call_slice(Function::frame(_self)[0].clone()'))
+        assert(text(['structEq']).includes('Any::call_args(Function::frame(_self).item(0), _args)'))
         assertEq(valueTagged(['structEq'], { ...options, runtime: null })[0], 'error')
     },
     // The empty reference map is NaNVM's own: a new native map wherever
@@ -812,9 +813,9 @@ export const proof = {
         const imul = unwrap(valueTagged(['Math.imul'], { ...options, runtime: null }))
         assertEq(untagged(imul[0]), 'Function::static_function(|_self, _args| Any::argument(_args, 0).to_number().and_then(|a| Any::argument(_args, 1).to_number().map(|b| a.imul(b).to_any())), 2, Array::default(), Some("function imul() { [native code] }")).to_any()')
         const max = unwrap(valueTagged(['Math.max'], { ...options, runtime: null }))
-        assertEq(untagged(max[0]), 'Function::static_function(|_self, _args| _args.iter().cloned().try_fold(Number::from(f64::NEG_INFINITY), |current, value| value.to_number().map(|value| current.max(value))).map(|value| value.to_any()), 2, Array::default(), Some("function max() { [native code] }")).to_any()')
+        assertEq(untagged(max[0]), 'Function::static_function(|_self, _args| _args.iter().try_fold(Number::from(f64::NEG_INFINITY), |current, value| value.to_number().map(|value| current.max(value))).map(|value| value.to_any()), 2, Array::default(), Some("function max() { [native code] }")).to_any()')
         const min = unwrap(valueTagged(['Math.min'], { ...options, runtime: null }))
-        assertEq(untagged(min[0]), 'Function::static_function(|_self, _args| _args.iter().cloned().try_fold(Number::from(f64::INFINITY), |current, value| value.to_number().map(|value| current.min(value))).map(|value| value.to_any()), 2, Array::default(), Some("function min() { [native code] }")).to_any()')
+        assertEq(untagged(min[0]), 'Function::static_function(|_self, _args| _args.iter().try_fold(Number::from(f64::INFINITY), |current, value| value.to_number().map(|value| current.min(value))).map(|value| value.to_any()), 2, Array::default(), Some("function min() { [native code] }")).to_any()')
     },
     layout: () => {
         assertEq(braced(['Ok(v)']), '{ Ok(v) }')

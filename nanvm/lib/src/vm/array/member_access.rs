@@ -1,4 +1,5 @@
 use super::Array;
+use crate::common::sized_index::SizedIndex;
 use crate::vm::{
     Any, String,
     member_access::{indexed_entry, indexed_member_access},
@@ -9,20 +10,15 @@ impl Array {
     /// (`vm/member_access.rs`'s `indexed_member_access`): an index reads
     /// the element.
     pub(crate) fn member_access(&self, key: &Any) -> Option<Any> {
-        indexed_member_access(self, key, element)
+        indexed_member_access(self, key, Self::item)
     }
 
     /// The element a canonical index string names
     /// (`vm/member_access.rs`'s `indexed_entry`): what the `entry` helper
     /// (`Any::entry`) reads of an array.
     pub(crate) fn entry(&self, key: &String) -> Option<Any> {
-        indexed_entry(self, key, element)
+        indexed_entry(self, key, Self::item)
     }
-}
-
-/// The element at the in-bounds index `i`.
-fn element(array: &Array, i: u32) -> Any {
-    array[i].clone()
 }
 
 #[cfg(test)]

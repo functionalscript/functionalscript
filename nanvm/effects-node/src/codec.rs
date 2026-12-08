@@ -176,7 +176,7 @@ pub fn decode_object(any: Any, keys: &[&str]) -> Result<Object, Malformed> {
     let Ok(object) = Object::try_from(any) else {
         return malformed("not an object");
     };
-    for (key, _) in object.own_entries() {
+    for key in object.own_entries().keys() {
         let key = decode_string(ToAny::to_any(key))?;
         if !keys.contains(&key.as_str()) {
             return malformed(format!("unexpected member `{key}`"));
@@ -286,8 +286,8 @@ pub fn decode_result(any: Any) -> Result<Result<Any, Any>, Malformed> {
     if tuple.length() != 2 {
         return malformed("not a result tuple");
     }
-    let value = tuple[1].clone();
-    Ok(match decode_choice(tuple[0].clone(), &["ok", "error"])? {
+    let value = tuple.item(1);
+    Ok(match decode_choice(tuple.item(0), &["ok", "error"])? {
         0 => Ok(value),
         _ => Err(value),
     })

@@ -11,7 +11,7 @@ impl Array {
     /// [`relative_range`] they name. An empty range is `[]`.
     pub(crate) fn slice(&self, start: Any, end: Any) -> Result<Array, Any> {
         let range = relative_range(start, end, self.length())?;
-        Ok(range.map(|i| self[i].clone()).to_array())
+        Ok(range.map(|i| self.item(i)).to_array())
     }
 }
 

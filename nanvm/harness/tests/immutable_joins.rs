@@ -7,6 +7,7 @@ mod immutable_joins {
     include!("../gen.fast/immutable_joins.rs");
 }
 
+use nanvm_lib::common::sized_index::SizedIndex;
 use nanvm_lib::vm::{Any, Array, Function, Object, ToAny, ToArray};
 
 fn exports() -> Object {
@@ -24,10 +25,10 @@ fn graph(exports: &Object) -> Object {
 
 fn shared_result(value: Any, expected: &str) -> Array {
     let result = Array::try_from(value).unwrap();
-    assert_eq!(result[0], result[1]);
-    assert_eq!(result[0].clone().to_json(), Ok(expected.into()));
-    let read = Function::try_from(result[2].clone()).unwrap();
-    assert_eq!(read.call([].to_array()).unwrap(), result[0]);
+    assert_eq!(result.item(0), result.item(1));
+    assert_eq!(result.item(0).to_json(), Ok(expected.into()));
+    let read = Function::try_from(result.item(2)).unwrap();
+    assert_eq!(read.call([].to_array()).unwrap(), result.item(0));
     result
 }
 
@@ -52,9 +53,9 @@ fn all_parameterized_join_paths_keep_their_result_and_owning_return() {
             };
             let first = shared_result(call(), expected);
             let second = shared_result(call(), expected);
-            assert_ne!(first[0], second[0], "{name}");
-            let held = Function::try_from(first[2].clone()).unwrap();
-            assert_eq!(held.call([].to_array()).unwrap(), first[0], "{name}");
+            assert_ne!(first.item(0), second.item(0), "{name}");
+            let held = Function::try_from(first.item(2)).unwrap();
+            assert_eq!(held.call([].to_array()).unwrap(), first.item(0), "{name}");
         }
 
         assert_eq!(
@@ -100,9 +101,9 @@ fn nested_join_preserves_normal_values_and_skips_unselected_callbacks() {
             };
             let first = shared_result(call(), expected);
             let second = shared_result(call(), expected);
-            assert_ne!(first[0], second[0], "{name}");
-            let held = Function::try_from(first[2].clone()).unwrap();
-            assert_eq!(held.call([].to_array()).unwrap(), first[0], "{name}");
+            assert_ne!(first.item(0), second.item(0), "{name}");
+            let held = Function::try_from(first.item(2)).unwrap();
+            assert_eq!(held.call([].to_array()).unwrap(), first.item(0), "{name}");
         }
 
         assert_eq!(
