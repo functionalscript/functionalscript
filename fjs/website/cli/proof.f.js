@@ -9,7 +9,7 @@ import { commands } from '../../module.f.js'
 import { pureOk } from '../../effects/module.f.js'
 import { element } from '../../media/html/module.f.js'
 import { concat } from '../../types/string/module.f.js'
-import { anchor, catalogue, cliPage, commandSection } from './module.f.js'
+import { anchor, catalogue, cliPage, commandSection, devDocHref } from './module.f.js'
 
 const reference = { usage: 'fjs example', examples: ['fjs example'], note: 'Example note', docs: 'fjs/example/README.md' }
 
@@ -48,7 +48,7 @@ export const proof = {
             const entry = catalogue([{ names: ['example'], description: 'Updated description',
                 ...reference, usage: 'fjs example <updated>', examples: ['fjs example new-input'],
                 note: 'Updated note', docs: 'fjs/updated/README.md', handler }])[0]
-            const html = concat(element(commandSection(local)(entry)))
+            const html = concat(element(commandSection(devDocHref(local))(entry)))
             assert(html.includes('fjs example &lt;updated&gt;'), html)
             assert(html.includes('fjs example new-input'), html)
             assert(html.includes('Updated note'), html)
@@ -78,7 +78,7 @@ export const proof = {
     anchor: () => assertEq(anchor({ path: ['a #', 'b?'], aliases: [], description: '', ...reference }), 'a%20%23-b%3F'),
     section: {
         escapesText: () => {
-            const html = concat(element(commandSection(local)(
+            const html = concat(element(commandSection(devDocHref(local))(
                 { path: ['<cmd>'], aliases: ['<&alias'], description: '<script>&"', usage: 'fjs <file> & "value"\nnext', examples: ['fjs <example>'], note: '<note>', docs: 'fjs/a #/README.md' })))
             assert(html.includes('fjs &lt;cmd&gt;'), html)
             assert(html.includes('&lt;script&gt;&amp;'), html)
@@ -92,7 +92,7 @@ export const proof = {
             assert(!html.includes('<script>&'), html)
         },
         noAliasesAndCommitDocs: () => {
-            const html = concat(element(commandSection({ ...local, commit: '0123456789abcdef0123456789abcdef01234567' })(
+            const html = concat(element(commandSection(devDocHref({ ...local, commit: '0123456789abcdef0123456789abcdef01234567' }))(
                 { ...catalogue(commands)[5], aliases: [] })))
             assert(html.includes('Aliases: none'), html)
             assert(html.includes('/blob/0123456789abcdef0123456789abcdef01234567/fjs/cas/cli/module.f.js'), html)

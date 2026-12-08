@@ -46,6 +46,7 @@ import { logoPath, stylesheet, stylesheetPath } from '../style/module.f.js'
 import { cliMain, cliRuntime } from '../cli/module.f.js'
 import { stringLiteral } from '../../js/string_escape/module.f.js'
 import { _isPage, _reachable, _readBuild, _walk } from '../module.f.js'
+import { assert } from '../../asserts/module.f.js'
 import { chaptersLabel, cliRoute, panel, panelSections, siteHref, sourceFile, specPages, specRoute, specSources } from './specification/module.f.js'
 
 /**
@@ -172,6 +173,27 @@ const isSpecPageOf = tree => {
 export const treeHref = commit => tree => siteHref(commit)(_isPage(tree)([]))(isSpecPageOf(tree))
 
 /**
+ * Where the CLI reference's documentation links go on this site: a command's
+ * documentation, a repository path, resolved as every link of the site is
+ * ({@link treeHref}) — a directory's README to its page on the dev site, any
+ * other file to GitHub at the build's commit, or to the dev site without
+ * one. Never root-relative, since this site does not serve the repository.
+ *
+ * A path that does not resolve is a command table naming no file in the
+ * repository, and fails the build.
+ *
+ * @type {(commit: string | null) => (tree: readonly Walked[]) => (path: string) => string}
+ */
+export const docHref = commit => tree => {
+    const href = treeHref(commit)(tree)('.')
+    return path => {
+        const resolved = href(path)
+        assert(resolved[0] === 'ok', `${path}: documentation the site cannot link`)
+        return resolved[1]
+    }
+}
+
+/**
  * The home page's article: the {@link homeBlocks} of the root README's
  * `text`, rendered as the dev site renders a README, its links resolved
  * against the repository `tree` ({@link treeHref}); or why it cannot be.
@@ -199,11 +221,12 @@ export const next = [
  * Every page of the site, as its directory and its HTML: Home at the root,
  * with `home` as its content; the Specification section's `spec` pages and
  * the CLI reference, each beside the section's panel; then a placeholder
- * for each other of the {@link sections}.
+ * for each other of the {@link sections}. The CLI reference's
+ * documentation links go where `cliDocs` sends them ({@link docHref}).
  *
- * @type {(build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => readonly (readonly [string, string])[]}
+ * @type {(build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => (cliDocs: (path: string) => string) => readonly (readonly [string, string])[]}
  */
-export const pages = build => home => spec => {
+export const pages = build => home => spec => cliDocs => {
     const shell = siteShell(productionSite)(build)
     const specShell = siteShell(specSite)(build)
     /** @type {(route: string) => (main: Element) => Element} */
@@ -216,7 +239,7 @@ export const pages = build => home => spec => {
             beside(route)(['main', ...article]))]))
     /** @type {readonly [string, string]} */
     const cliPage = [cliRoute, specShell({ href: pageHref(cliRoute), title: pageTitle('CLI Reference'), description: siteDescription })(
-        beside(cliRoute)(cliMain(build)))]
+        beside(cliRoute)(cliMain(cliDocs)))]
     const placeholders = sections.filter(({ dir }) => dir !== specRoute).map(({ dir, title }) => /** @type {const} */ ([dir,
         shell({ href: pageHref(dir), title: pageTitle(title), description: siteDescription })(
             ['main', ['h1', title], ['p', placeholder]])]))
@@ -250,14 +273,15 @@ const copyAsset = path => {
 
 /**
  * The whole site, written for `build` with `home` as the home page's content
- * and `spec` as the Specification section's pages: the pages, the
+ * and `spec` as the Specification section's pages, the CLI reference's
+ * documentation linked by `cliDocs`: the pages, the
  * stylesheet, then the {@link assets} and the `modules` the pages' scripts
  * load.
  *
- * @type {(build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => (modules: readonly string[]) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile, void, IoChannel>}
+ * @type {(build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => (cliDocs: (path: string) => string) => (modules: readonly string[]) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile, void, IoChannel>}
  */
-export const writeSite = build => home => spec => modules => {
-    const written = forEachStep(pureOk(pages(build)(home)(spec)), writePage)
+export const writeSite = build => home => spec => cliDocs => modules => {
+    const written = forEachStep(pureOk(pages(build)(home)(spec)(cliDocs)), writePage)
     const styled = step(written, () => writeUtf8File(outputPath(stylesheetPath.slice(1)), stylesheet))
     return step(styled, () => forEachStep(pureOk([...assets, ...modules]), copyAsset))
 }
@@ -295,8 +319,8 @@ export const main = ({ env }) => {
         const spec = specPages(treeHref(b.commit)(tree))(sources)
         return spec[0] === 'error'
             ? pureError(ioError({ message: spec[1] }))
-            : pureOk(/** @type {const} */ ([b, home[1], spec[1], modules]))
+            : pureOk(/** @type {const} */ ([b, home[1], spec[1], docHref(b.commit)(tree), modules]))
     })
-    const written = step(content, ([b, home, spec, modules]) => writeSite(b)(home)(spec)(modules))
+    const written = step(content, ([b, home, spec, cliDocs, modules]) => writeSite(b)(home)(spec)(cliDocs)(modules))
     return exitStep(written)
 }

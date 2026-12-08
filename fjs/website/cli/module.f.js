@@ -46,9 +46,12 @@ export const catalogue = (table, parent = [], parentPaths = [parent]) => [
 export const anchor = ({ path }) => path.map(encodeURIComponent).join('-')
 
 /** An anchored detail section; all provider text goes through media/html.
- * @type {(build: Build) => (entry: Entry) => Element}
+ * Its documentation link goes where `docHref` sends the command's
+ * documentation, a repository path: each site decides where a repository
+ * file opens.
+ * @type {(docHref: (path: string) => string) => (entry: Entry) => Element}
  */
-export const commandSection = build => entry => ['section', { id: anchor(entry), 'data-cli-command': '' },
+export const commandSection = docHref => entry => ['section', { id: anchor(entry), 'data-cli-command': '' },
     ['h2', ['a', { href: `#${encodeURIComponent(anchor(entry))}` }, `fjs ${entry.path.join(' ')}`]],
     ['p', entry.description],
     ['p', 'Aliases: ', entry.aliases.length === 0 ? 'none' : entry.aliases.map(alias => `fjs ${alias}`).join(', ')],
@@ -57,7 +60,7 @@ export const commandSection = build => entry => ['section', { id: anchor(entry),
     ['p', entry.note],
     ['h3', 'Examples'],
     ...entry.examples.map(text => codeBlock(text, `Copy ${entry.path.join(' ')} example`)),
-    ['p', ['a', { href: fileHref(build.commit)('.')(entry.docs) }, 'Complete documentation']],
+    ['p', ['a', { href: docHref(entry.docs) }, 'Complete documentation']],
 ]
 
 /** @type {(entry: Entry) => Element} */
@@ -74,10 +77,12 @@ export const cliRuntime = '/fjs/website/cli-runtime.mjs'
  * level.
  *
  * Exported for the production site, which shows the same reference in its
- * own frame ([`../production-site`](../production-site/module.f.js)).
- * @type {(build: Build) => Element}
+ * own frame ([`../production-site`](../production-site/module.f.js)) and
+ * links the documentation where its own pages link a repository file
+ * (`docHref`, as {@link commandSection} takes it).
+ * @type {(docHref: (path: string) => string) => Element}
  */
-export const cliMain = build => {
+export const cliMain = docHref => {
     const entries = catalogue(commands)
     return ['main', { 'data-cli': '' },
         ['h1', 'FunctionalScript CLI'],
@@ -98,13 +103,19 @@ export const cliMain = build => {
                         ['button', { type: 'button', 'data-cli-clear': '', 'aria-label': 'Clear search' }, 'Clear']],
                     ['p', { 'data-cli-count': '', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' }, '']],
                 ['ul', { 'data-links': '' }, ...entries.map(commandLink)]],
-            ['div', { 'data-cli-details': '' }, ...entries.map(commandSection(build))],
+            ['div', { 'data-cli-details': '' }, ...entries.map(commandSection(docHref))],
         ],
         ['script', { type: 'module', src: cliRuntime }],
     ]
 }
 
+/** The dev site's documentation link: the file, where the dev site's
+ * catalogue opens it — on GitHub at the build's commit, or on this site.
+ * @type {(build: Build) => (path: string) => string}
+ */
+export const devDocHref = build => fileHref(build.commit)('.')
+
 /** The dev site's CLI page: {@link cliMain} in the dev site's frame.
  * @type {(build: Build) => string}
  */
-export const cliPage = build => shell(build)({ href: pageHref(cliDir), title: pageTitle('CLI'), description: siteDescription })(cliMain(build))
+export const cliPage = build => shell(build)({ href: pageHref(cliDir), title: pageTitle('CLI'), description: siteDescription })(cliMain(devDocHref(build)))
