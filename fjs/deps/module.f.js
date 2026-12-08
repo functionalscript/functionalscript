@@ -104,7 +104,7 @@ const stringifyGraph = stringifyIndented('  ')(entries => entries)
 
 /** Scan entry points and write a complete JSON graph only after a successful scan. @type {NodeProgram} */
 export const main = ({ args, env }) => {
-    if (args.length !== 0) { return errorExit('Usage: fjs deps') }
+    if (args.length !== 0) { return errorExit('Usage: fjs-preview deps') }
     const root = sourceRoot(env)
     const files = allFiles(root, isAuthored)
     const results = foldStep(files, { checked: 0, refused: 0, seen: [], graph: {} }, checkOne)

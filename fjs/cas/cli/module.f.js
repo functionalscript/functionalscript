@@ -40,7 +40,7 @@ export const commands = [
         names: ['get'],
         description: 'Restore content by hash into a file',
         usage: 'fjs-preview cas get <hash> <path>',
-        examples: ['hash=$(fjs-preview cas add ./README.md)\nfjs cas get "$hash" ./restored-README.md'],
+        examples: ['hash=$(fjs-preview cas add ./README.md)\nfjs-preview cas get "$hash" ./restored-README.md'],
         note: 'Restore a stored hash to a file. This POSIX shell example requires a repository checkout and writes restored-README.md.',
         docs: 'fjs/cas/cli/module.f.js',
         handler: exactArgs('cas get', 2)(({ args: [hashCBase32, path] }) => {

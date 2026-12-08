@@ -87,7 +87,7 @@ export const proof = {
         assertEq(state.stdout, 'AST: 1 parsed, 0 failed, 1 total\n')
         const [usage, invalid] = run({})(['deps', 'file.f.js'])
         assertEq(exitCode(invalid), 1)
-        assertEq(usage.stderr, 'Usage: fjs deps\n')
+        assertEq(usage.stderr, 'Usage: fjs-preview deps\n')
     },
     runModule: () => {
         /** @type {Dir} */
