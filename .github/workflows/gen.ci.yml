@@ -1202,7 +1202,7 @@
           "if": "steps.init.outputs.hit-self-compile != 'true'"
         },
         {
-          "run": "mise exec -- node ./fjs/stable.mjs c ./fjs/stable.f.js \"$RUNNER_TEMP/self\"/first.f.js",
+          "run": "mise exec -- node ./fjs/fjs.mjs c ./fjs/stable.f.js \"$RUNNER_TEMP/self\"/first.f.js",
           "shell": "bash",
           "if": "steps.init.outputs.hit-self-compile != 'true'"
         },
