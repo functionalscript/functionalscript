@@ -1,7 +1,7 @@
 ## A runtime with no Rust
 
 **Priority:** P2
-**Status:** wip — roadmap inventory refreshed 2026-12-06; remaining steps below
+**Status:** wip — reconciling the 2026-12-07 checkpoint with the import budget
 
 ### Problem
 
