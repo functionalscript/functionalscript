@@ -6,10 +6,10 @@
  * runs it on the host's engine against [the model](./model/module.f.js).
  */
 
-import { assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
+import { assertEq, assertNotNullish, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { check, checkPlain } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
-import { definedBy } from '../../module.f.js'
+import { codeUnit, definedBy } from '../../module.f.js'
 import { withHeap as anyWithHeap } from '../any/module.f.js'
 import { most, withHeap } from './heap.f.js'
 
@@ -35,5 +35,15 @@ export const proof = {
         assertEq(owned.functions.map(([k]) => k).join(), plain.join())
         const fails = owned.functions.filter(([k]) => withHeap.exports.includes(k)).map(([k, { fails }]) => `${k}: ${fails}`)
         assertEq(fails.join(', '), 'length: false, unit: true, concat: false, substring: true')
+    },
+    // A3: short_unit and unit are marked CodeUnit extractors; pack helpers stay until A4.
+    extractors: () => {
+        const plain = assertOk(checkPlain(withHeap))
+        const marked = plain.functions.filter(([, f]) => f.extractsCodeUnits === true).map(([k]) => k)
+        assertEq(marked.filter(k => k === 'short_unit' || k === 'unit' || k.startsWith('unit_') || k.startsWith('pack_')).join(),
+            'unit_s2x16,unit_s3x16,unit_s4x7,unit_s5x7,unit_s6x7,unit_s7x7,unit_s8x6,short_unit,pack_s1,pack_s2,unit')
+        assertStructurallySame(assertNotNullish(plain.functions.find(([k]) => k === 'unit'))[1].result, codeUnit)
+        assertStructurallySame(assertNotNullish(plain.functions.find(([k]) => k === 'short_unit'))[1].result, codeUnit)
+        assertEq(assertNotNullish(plain.functions.find(([k]) => k === 'concat'))[1].extractsCodeUnits, undefined)
     },
 }

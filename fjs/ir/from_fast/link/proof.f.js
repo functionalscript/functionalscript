@@ -12,7 +12,7 @@
 import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { checkPlain } from '../../check/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, only, own, trap, true_, trunc_sat, u, variant,
+    add, as, block, bool, br, call, call_ref, codeOf, codeUnit, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, only, own, trap, true_, trunc_sat, u, variant,
 } from '../../module.f.js'
 import { any, builder, func, l0, memory, object, ref, string, units } from '../../l0/module.f.js'
 import { checkedWithHeap, module as anyModule, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
@@ -414,6 +414,15 @@ export const proof = {
             call('self', 'string.length', [constant('String', 'empty')]))
         assert(linked.functions.find(([k]) => k === 'string.length') !== undefined)
         assert(linked.functions.find(([k]) => k === 'string.unit') !== undefined)
+        // A3: IR unit exports CodeUnit; linkString opens to L0's u(16).
+        assertStructurallySame(stringModule.functions.find(([k]) => k === 'unit')?.[1].result, codeUnit)
+        const linkedUnit = assertNotNullish(linked.functions.find(([k]) => k === 'string.unit'))[1]
+        assertStructurallySame(linkedUnit.result, u(16))
+        assertEq(linkedUnit.extractsCodeUnits, true)
+        assert(linkedUnit.body[0] === 'op' && linkedUnit.body[1] === 'as')
+        const opened = /** @type {readonly Term[]} */ (linkedUnit.body[2])
+        assertEq(opened.length, 1)
+        assertStructurallySame(linkedUnit.body, as(u(16), opened[0]))
         const stringDefines = stringModule.defines
         assert(stringDefines !== undefined)
         const programDefines = withAny.defines
