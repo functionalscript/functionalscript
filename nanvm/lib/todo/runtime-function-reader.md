@@ -19,8 +19,8 @@ without `static` fails with an incidental `TypeError` from calling
 
 ### Proposal
 
-`runtime.rs` owns `pub(crate) fn function<A: IVm>(runtime: &Any<A>, name:
-&str) -> Option<Function<A>>`, an own property that is a function or
+`runtime.rs` owns `pub(crate) fn function(runtime: &Any, name:
+&str) -> Option<Function>`, an own property that is a function or
 `None`. `Member::body` and `static_read` read through it, and `static_read`
 states, in the one place, what a runtime without `static` means, which the
 open issue below asks of it anyway.

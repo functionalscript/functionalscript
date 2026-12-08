@@ -3,7 +3,7 @@ use core::ops::Shr;
 use crate::{
     common::sized_index::SizedIndex,
     sign::Sign,
-    vm::{Any, BigInt, IVm},
+    vm::{Any, BigInt},
 };
 
 use super::{ShiftAmount, add_one};
@@ -15,7 +15,7 @@ use super::{ShiftAmount, add_one};
 /// negative one, since flooring a negative quotient toward `-infinity`
 /// never reaches `0` no matter how far right the shift goes (the same
 /// reason `-1n >> 1_000_000n` is `-1n` in JS, not `0n`).
-fn shifted_to_extreme<A: IVm>(sign: Sign) -> BigInt<A> {
+fn shifted_to_extreme(sign: Sign) -> BigInt {
     match sign {
         Sign::Positive => BigInt::default(),
         Sign::Negative => BigInt::unchecked_new(Sign::Negative, [1u64]),
@@ -32,8 +32,8 @@ fn shifted_to_extreme<A: IVm>(sign: Sign) -> BigInt<A> {
 /// zero whenever a nonzero bit is shifted out. `-1n >> 1n` is `-1n` (all
 /// bits are `1`, so shifting right forever still reads all `1`s), not `0n`
 /// the way carrying the sign over a plain magnitude shift would give.
-impl<A: IVm> Shr for BigInt<A> {
-    type Output = Result<Self, Any<A>>;
+impl Shr for BigInt {
+    type Output = Result<Self, Any>;
 
     fn shr(self, rhs: Self) -> Self::Output {
         // A negative shift amount is a left shift by its magnitude.

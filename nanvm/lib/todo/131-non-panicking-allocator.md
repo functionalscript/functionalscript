@@ -12,7 +12,7 @@ An allocator for `nanvm` that doesn't panic. Instead, it should return `Result<T
 (`vm/unstable/mod.rs`; the test `spread_array_unbacked` is the abort it used to
 be: `memory allocation of 103079215080 bytes failed`). It is not fully
 fallible: the array it then builds with `to_array` is a second allocation of
-the same size (`naive/container.rs`'s `new` collects into an `Rc<[Any]>`), so a
+the same size (`vm/array/to_array.rs` collects into an `Rc<[Any]>`), so a
 machine that holds the elements but not a copy of them still aborts, which is
 the second kind below.
 
@@ -57,7 +57,7 @@ The first kind needs a bound on the result, as `<<` and `*` have, or a
 fallible reservation before each growth. Giving an operator that bound changes
 its signature to a `Result`, as it did for `*`. The second kind needs a
 fallible `Vec` reservation at each site (`try_reserve_exact`, as `<<` does).
-The third needs a fallible container constructor in `IVm`, which is the
+The third needs a fallible container constructor in concrete value storage, which is the
 general task.
 
 This list is not exhaustive and is not meant to be: it names the sites found

@@ -1,9 +1,9 @@
 use crate::vm::{
-    Any, IVm, ToAny,
+    Any, ToAny,
     lambda::{Member, OptionPropertyLambda, PropertyLambda, Region},
 };
 
-impl<A: IVm> Any<A> {
+impl Any {
     /// The internal member-presence query. Both operands are established
     /// before lookup; this performs the optional member-call guard without
     /// evaluating call arguments or checking that the answer is callable.
@@ -27,7 +27,7 @@ impl<A: IVm> Any<A> {
     /// — the throw waits in the lambda until `end` or `end_call` surfaces
     /// it, so `a.b(...c)` on a nullish `a` throws with `c` untouched. What
     /// a live step reads or calls is [`Member`]'s.
-    pub fn dot(self, key: Self) -> PropertyLambda<A> {
+    pub fn dot(self, key: Self) -> PropertyLambda {
         PropertyLambda(Member::new(self, key))
     }
 
@@ -35,28 +35,24 @@ impl<A: IVm> Any<A> {
     /// short-circuit region. A nullish receiver skips the key and the rest
     /// of the chain — `u?.[todo()]` never calls `todo` — which is why the
     /// key is a thunk. Any other receiver takes the step `dot` takes.
-    pub fn option_dot(self, key: impl FnOnce() -> Result<Self, Self>) -> OptionPropertyLambda<A> {
+    pub fn option_dot(self, key: impl FnOnce() -> Result<Self, Self>) -> OptionPropertyLambda {
         OptionPropertyLambda(Region::Live(self).option_dot(key))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        naive::Naive,
-        vm::{Any, IVm, Nullish, ToAny, ToArray, ToObject, error},
-    };
-
-    type A = Naive;
+    use crate::vm::Function;
+    use crate::vm::{Any, Nullish, ToAny, ToArray, ToObject, error};
 
     #[test]
     fn nullish_receiver_throws() {
         assert_eq!(
-            Any::<A>::undefined().dot(0.0.to_any()).end(),
+            Any::undefined().dot(0.0.to_any()).end(),
             Err(error::nullish_to_object())
         );
         assert_eq!(
-            Nullish::Null.to_any::<A>().dot("a".into()).end(),
+            Nullish::Null.to_any().dot("a".into()).end(),
             Err(error::nullish_to_object())
         );
     }
@@ -66,7 +62,7 @@ mod tests {
     /// `vm/array/member_access.rs`.
     #[test]
     fn array_receiver_dispatches_to_array_member_access() {
-        let array: Any<A> = [10.0.to_any(), 20.0.to_any()].to_array().to_any();
+        let array: Any = [10.0.to_any(), 20.0.to_any()].to_array().to_any();
         assert_eq!(array.clone().dot(1.0.to_any()).end(), Ok(20.0.to_any()));
         assert_eq!(array.dot(2.0.to_any()).end(), Ok(Any::undefined()));
     }
@@ -76,7 +72,7 @@ mod tests {
     /// `vm/string/member_access.rs`.
     #[test]
     fn string_receiver_dispatches_to_string_member_access() {
-        let s: Any<A> = "ab".into();
+        let s: Any = "ab".into();
         assert_eq!(s.clone().dot(1.0.to_any()).end(), Ok("b".into()));
         assert_eq!(s.dot(2.0.to_any()).end(), Ok(Any::undefined()));
     }
@@ -85,7 +81,7 @@ mod tests {
     /// own behavior, which is tested in `vm/object/member_access.rs`.
     #[test]
     fn object_receiver_dispatches_to_object_member_access() {
-        let object: Any<A> = [("a".into(), 1.0.to_any())].to_object().to_any();
+        let object: Any = [("a".into(), 1.0.to_any())].to_object().to_any();
         assert_eq!(object.clone().dot("a".into()).end(), Ok(1.0.to_any()));
         assert_eq!(object.dot("b".into()).end(), Ok(Any::undefined()));
     }
@@ -94,8 +90,8 @@ mod tests {
     /// own behavior, which is tested in `vm/function/member_access.rs`.
     #[test]
     fn function_receiver_dispatches_to_function_member_access() {
-        let f: Any<A> =
-            A::static_function(|_, _| Ok(Any::undefined()), 0, [].to_array(), None).to_any();
+        let f: Any =
+            Function::static_function(|_, _| Ok(Any::undefined()), 0, [].to_array(), None).to_any();
         assert_eq!(f.clone().dot("length".into()).end(), Ok(0.0.to_any()));
         assert_eq!(f.dot("a".into()).end(), Ok(Any::undefined()));
     }
@@ -105,12 +101,9 @@ mod tests {
     /// `Any::entry` has.
     #[test]
     fn primitive_receiver_has_no_properties() {
+        assert_eq!(1.0.to_any().dot(0.0.to_any()).end(), Ok(Any::undefined()));
         assert_eq!(
-            1.0.to_any::<A>().dot(0.0.to_any()).end(),
-            Ok(Any::undefined())
-        );
-        assert_eq!(
-            true.to_any::<A>().dot("length".into()).end(),
+            true.to_any().dot("length".into()).end(),
             Ok(Any::undefined())
         );
     }
@@ -119,11 +112,9 @@ mod tests {
     /// nullish receiver, evaluated on any other.
     #[test]
     fn option_dot_guards_the_key() {
-        let object: Any<A> = [("a".into(), 1.0.to_any())].to_object().to_any();
+        let object: Any = [("a".into(), 1.0.to_any())].to_object().to_any();
         assert_eq!(
-            Any::<A>::undefined()
-                .option_dot(|| Err("boom".into()))
-                .end(),
+            Any::undefined().option_dot(|| Err("boom".into())).end(),
             Ok(Any::undefined())
         );
         assert_eq!(

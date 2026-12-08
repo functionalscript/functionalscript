@@ -12,8 +12,8 @@
  * [`fjs/nanvm/rust`](../../nanvm/rust/module.f.js) for the operator corpus.
  * What is specific to this module:
  * laying a module's scope out as the body of the
- * `pub fn module() -> Result<Any<A>, Any<A>>` a
- * harness can call, over the VM the including module names `A`, building
+ * `pub fn module() -> Result<Any, Any>` a
+ * harness can call, building
  * the runtime value it needs itself
  * (`fjs/js/runtime/README.md`, "How NaNVM finds it") — and importing exactly the `nanvm_lib` names the
  * printer reports its text spells (`scope`'s `uses`, `useLines`) — the
@@ -100,7 +100,7 @@ const noBundle = { scope: { statics: [], lines: [], uses: { vm: [], unstable: []
  * A module's scope as one Rust function item with the names it
  * spells, under `#[rustfmt::skip]`:
  * a compiled `module`,
- * `pub fn module() -> Result<Any<A>, Any<A>>`, and the runtime
+ * `pub fn module() -> Result<Any, Any>`, and the runtime
  * module's own `runtime` ([`./runtime`](./runtime/module.f.js)),
  * `pub fn runtime()`, with the texts `text` gives its
  * built-ins. Neither takes a parameter. `runtime` is the name the scope
@@ -122,12 +122,12 @@ export const itemWith = printer => {
     const keyword = printer.mark('keyword')
     const scope = scopeWith(printer)
     /** @type {(local: string, initializer: string) => string} */
-    const bind = (local, initializer) => `${indent}${keyword('let')} ${local}: Any<A> = ${initializer};`
+    const bind = (local, initializer) => `${indent}${keyword('let')} ${local}: Any = ${initializer};`
     /** The runtime value built under `name`. @type {(name: string | null, bundle: Bundle) => readonly string[]} */
     const built = (name, bundle) => [
         ...bundle.supplied.map(([, local, initializer]) => bind(local, initializer)),
         ...bundle.scope.statics,
-        `${indent}${keyword('let')} ${name}: Result<Any<A>, Any<A>> = {`,
+        `${indent}${keyword('let')} ${name}: Result<Any, Any> = {`,
         ...bundle.scope.lines.map(line => `${indent}${line}`),
         `${indent}};`,
         bind(`${name}`, `${name}?`),
@@ -145,7 +145,7 @@ export const itemWith = printer => {
                 '#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]',
                 // A body reaches a member of its own static object without the runtime.
                 ...(bundle !== undefined ? ['#[allow(unused_variables)]'] : []),
-                `${keyword('pub')} ${keyword('fn')} ${name}() -> Result<Any<A>, Any<A>> {`,
+                `${keyword('pub')} ${keyword('fn')} ${name}() -> Result<Any, Any> {`,
                 ...supplied.map(([, local, initializer]) => bind(local, initializer)),
                 ...(bundle === undefined ? [] : built(runtime, bundle)),
                 ...statics,
@@ -160,19 +160,8 @@ export const itemWith = printer => {
 /** One function item with its token kinds. @type {ReturnType<typeof itemWith>} */
 export const itemTagged = itemWith(taggedPrinter)
 
-/**
- * The Rust module of a generated file, `<name>.rs` beside the file this
- * is written in: the file names its VM `A` and takes none as a parameter,
- * so it is included under the VM it runs on, `vm`.
- *
- * @type {(name: string, vm?: string) => readonly string[]}
- */
-export const includedModule = (name, vm = 'nanvm_lib::naive::Naive') => [
-    `pub mod ${name} {`,
-    `${indent}use ${vm} as A;`,
-    `${indent}include!("${name}.rs");`,
-    '}',
-]
+/** A sibling Rust module declaration. @type {(name: string) => string} */
+export const moduleDeclaration = name => `pub mod ${name};`
 
 /** A Rust file containing one function item, with the imports required by its body.
  * @type {(printer: Printer, header: string) => (item: FunctionItem) => string}

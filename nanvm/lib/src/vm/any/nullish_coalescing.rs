@@ -1,6 +1,6 @@
-use crate::vm::{Any, IVm};
+use crate::vm::Any;
 
-impl<A: IVm> Any<A> {
+impl Any {
     /// `??`. Not a `core::ops` trait — `?` is Rust's own try-operator and
     /// unrelated to this — so this is a plain method, the same as
     /// `logical_and`/`logical_or`, and `rhs` is a thunk for the same reason
