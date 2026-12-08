@@ -30,7 +30,7 @@
 import { error, ok } from '../../../types/result/module.f.js'
 import { memory, units } from '../../l0/module.f.js'
 import {
-    and, call, collect, definedBy, eq, fn, freshName, get, hint, if_, isOwn, le, let_, misuse, n, or, unseal,
+    and, as, call, collect, definedBy, eq, fn, freshName, get, hint, if_, isOwn, le, let_, misuse, n, or, u, unseal,
 } from '../../module.f.js'
 import { BLOCK, IR_STRING, KIND, REF_TAG, isStaticStringTerm, isShortBigintTerm } from '../../runtime/box/module.f.js'
 import { IR_ARRAY, IR_OBJECT } from '../../runtime/containers/module.f.js'
@@ -394,6 +394,11 @@ const stringOps = ['length', 'unit', 'concat', 'substring']
  * A program that imports no `String`, that does not define Any, or whose
  * own name collides with a reached linked name, is refused.
  *
+ * When the String module exports a marked `unit` whose result is `CodeUnit`,
+ * the linked `string.unit` opens it with an explicit `as(u(16), …)` so the
+ * L0 call edge keeps a plain `u(16)` — no implicit brand erasure
+ * ([addressless.md](../../../../doc/sasha-gil/ir/addressless.md) A3).
+ *
  * @type {(stringModule: Module) => (program: Module) => Result<Module, string>}
  */
 export const linkString = stringModule => program => {
@@ -421,10 +426,15 @@ export const linkString = stringModule => program => {
         program.imports.find(([j]) => j === k) === undefined)
     /** @type {Module['imports']} */
     const imports = [...fromString, ...program.imports]
+    const unitName = linkedStringName('unit')
+    // Open CodeUnit → u(16) only on the linked unit the program reached.
+    const functions = m[1].functions.map(([name, f]) => name !== unitName ? /** @type {const} */ ([name, f])
+        : /** @type {const} */ ([name, { ...f, result: u(16), body: as(u(16), f.body) }]))
     return ok({
         imports,
         defines: /** @type {NonNullable<Module['defines']>} */ (program.defines),
         ...m[1],
+        functions,
         exports: program.exports,
     })
 }

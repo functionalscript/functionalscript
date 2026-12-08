@@ -1,0 +1,164 @@
+/**
+ * Number rows of `fjs:l1-native` in the IR
+ * ([number-rows-in-ir.md](../../todo/number-rows-in-ir.md)): `%`, and later
+ * `>>` / `&` / `numberToString` / `stringToNumber`, written over `f64` so
+ * `linkAny` redirects each `Native.*` call of the same name. `%` is the
+ * musl / fdlibm bit-at-a-time remainder loop: WASM has no `f64.rem`, and
+ * `a - trunc(a / b) * b` is not exact for every float.
+ *
+ * @module
+ *
+ * @import { Fn, Term } from '../../types.ts'
+ */
+
+import {
+    abs, add, and, call, canon, eq, f64, field, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, n, ne, next, or, shl, shr, sub, to_bits, u,
+} from '../../module.f.js'
+
+/** The rows this module answers in place of NaNVM's. @type {readonly string[]} */
+export const rows = ['numberRemainder']
+
+/** No host imports: every case is answered in the IR. @type {readonly (readonly [string, import('../../types.ts').Interface])[]} */
+export const imports = []
+
+/** Canonical NaN bits, as L0's one NaN. */
+const NAN_BITS = /** @type {const} */ (0x7FF8_0000_0000_0000n)
+
+/** ±Infinity's absolute bits. */
+const INF_BITS = /** @type {const} */ (0x7FF0_0000_0000_0000n)
+
+/** Sign bit of an `f64`. */
+const SIGN = /** @type {const} */ (0x8000_0000_0000_0000n)
+
+/** Trailing significand mask. */
+const MANT = /** @type {const} */ (0x000F_FFFF_FFFF_FFFFn)
+
+/** Implicit leading 1 of a normal significand. */
+const IMPL = /** @type {const} */ (0x0010_0000_0000_0000n)
+
+/**
+ * 53-bit significand: implicit 1 plus 52 trailing bits. A divisor's
+ * significand and a remainder after subtract stay in this width.
+ */
+const SIG = /** @type {const} */ (0x001F_FFFF_FFFF_FFFFn)
+
+/**
+ * 54-bit loop intermediate: after a left shift of a 53-bit significand,
+ * bit 53 may be set until the next subtract. Masking with {@link SIG}
+ * there drops it (for example `4 % 3` would answer 0).
+ */
+const SIG54 = /** @type {const} */ (0x003F_FFFF_FFFF_FFFFn)
+
+/**
+ * Exponents through musl's normalize and mod loops: a stored bias 0…2046,
+ * and temporary values down to about −100 while shifting subnormals.
+ * Closed enough under `e - 1` that a `lt(LO, e)` guard before each
+ * decrement keeps the next value inside the range.
+ */
+const LO = /** @type {const} */ (-300n)
+const exp = int(LO, 2047n)
+
+/** The float of these bits. @type {(b: bigint) => Term} */
+const bits = b => from_bits(n(b))
+
+/** Whether a float is an infinity. @type {(x: Term) => Term} */
+const isInf = x => eq(abs(x), bits(INF_BITS))
+
+/** ±0 with the sign of `x`. @type {(x: Term) => Term} */
+const signedZero = x => from_bits(and(to_bits(canon(x)), n(SIGN)))
+
+/** `{ e, m }` as a product. @type {(e: Term, m: Term) => Term} */
+const pair = (e, m) => make([['e', e], ['m', m]])
+
+/**
+ * `e - 1` for a loop counter of {@link exp}: refuse the lower bound so the
+ * result stays in range.
+ *
+ * @type {(e: Term) => Term}
+ */
+const dec = e => if_(lt(n(LO), e), sub(e, n(1n)), misuse('not a value'))
+
+/**
+ * Musl's subnormal scan: walk `e` down while the high bit of `i = bits<<12`
+ * is clear, then answer the adjusted exponent.
+ *
+ * @type {(label: string, bits: Term) => Term}
+ */
+const scanExp = (label, bits_) => loop(label, [['e', exp, n(0n)], ['i', u(64), shl(and(bits_, n(MANT)), n(12n))]], (e, i) =>
+    if_(eq(shr(i, n(63n)), n(0n)), next(label, [['e', dec(e)], ['i', shl(and(i, n(0x7FFF_FFFF_FFFF_FFFFn)), n(1n))]]), e))
+
+/**
+ * Musl's `uxi <<= -ex + 1` after {@link scanExp}: shift the subnormal
+ * payload one bit at a time so each step stays in 53 bits.
+ *
+ * @type {(bits: Term, e: Term) => Term}
+ */
+const shiftIn = (bits_, e) => let_('sh', add(sub(n(0n), e), n(1n)), sh =>
+    if_(lt(sh, n(0n)), misuse('not a value'),
+        if_(lt(n(63n), sh), misuse('not a value'),
+            loop('si', [['c', int(0n, 63n), sh], ['m', u(64), and(bits_, n(MANT))]], (c, m) =>
+                if_(eq(c, n(0n)), m,
+                    next('si', [['c', if_(lt(n(0n), c), sub(c, n(1n)), misuse('not a value'))], ['m', shl(and(m, n(MANT)), n(1n))]]))))))
+
+/**
+ * The functions: helpers first, then `numberRemainder`.
+ *
+ * @type {(block?: (b: Term) => Term) => readonly (readonly [string, Fn])[]}
+ */
+export const functions = (_block) => [
+    // Scale a normalized significand back to a float of sign `sx`.
+    ['rem_scale', fn([['sx', u(64)], ['e', exp], ['m', u(64)]], f64, (sx, e, m) =>
+        if_(lt(n(0n), e),
+            from_bits(or(sx, or(and(m, n(MANT)), shl(and(e, n(0x7FFn)), n(52n))))),
+            if_(lt(e, n(-62n)), from_bits(sx),
+                from_bits(or(sx, shr(m, and(add(sub(n(0n), e), n(1n)), n(0x3Fn))))))))],
+
+    // Normalize `m` until bit 52 is set, decrementing `e`, then scale.
+    ['rem_norm', fn([['sx', u(64)], ['e', exp], ['m', u(64)]], f64, (sx, e, m) =>
+        if_(eq(m, n(0n)), from_bits(sx),
+            let_('st', loop('norm', [['en', exp, e], ['mn', u(64), m]], (en, mn) =>
+                if_(eq(shr(mn, n(52n)), n(0n)),
+                    next('norm', [['en', dec(en)], ['mn', shl(and(mn, n(MANT)), n(1n))]]),
+                    pair(en, mn))), st =>
+                call('self', 'rem_scale', [sx, field(st, 'e'), field(st, 'm')]))))],
+
+    // One musl subtract: keep bit 53 of `m` (the post-shift intermediate);
+    // `uy` and the difference stay in 53 bits.
+    ['rem_sub', fn([['m', u(64)], ['uy', u(64)]], u(64), (m, uy) =>
+        let_('mm', and(m, n(SIG54)), mm => let_('yy', and(uy, n(SIG)), yy =>
+            if_(lt(mm, yy), mm,
+                let_('d', sub(mm, yy), d => if_(lt(d, n(0n)), misuse('not a value'), and(d, n(SIG))))))))],
+
+    // musl fmod over two finite nonzero floats.
+    ['rem_finite', fn([['a', f64], ['b', f64]], f64, (a, b) =>
+        let_('ua', to_bits(canon(abs(a))), ua => let_('ub', to_bits(canon(abs(b))), ub =>
+            if_(lt(abs(a), abs(b)), a,
+                if_(eq(abs(a), abs(b)), signedZero(a),
+                    let_('sx', and(to_bits(canon(a)), n(SIGN)), sx =>
+                        let_('ex0', and(shr(ua, n(52n)), n(0x7FFn)), ex0 =>
+                            let_('ey0', and(shr(ub, n(52n)), n(0x7FFn)), ey0 =>
+                                let_('ex', if_(eq(ex0, n(0n)), scanExp('ex', ua), ex0), ex =>
+                                    let_('ey', if_(eq(ey0, n(0n)), scanExp('ey', ub), ey0), ey =>
+                                        let_('uxi', if_(eq(ex0, n(0n)), shiftIn(ua, ex), or(and(ua, n(MANT)), n(IMPL))), uxi =>
+                                            let_('uy', if_(eq(ey0, n(0n)), shiftIn(ub, ey), or(and(ub, n(MANT)), n(IMPL))), uy =>
+                                                let_('mod', loop('mod', [['e', exp, ex], ['m', u(64), uxi]], (e, m) =>
+                                                    if_(le(e, ey), pair(e, m),
+                                                        let_('ms', call('self', 'rem_sub', [m, uy]), ms =>
+                                                            if_(eq(ms, n(0n)), pair(e, n(0n)),
+                                                                // rem_sub answers < uy ≤ 2^53; the shift may set bit 53.
+                                                                next('mod', [['e', dec(e)], ['m', shl(and(ms, n(SIG)), n(1n))]]))))),
+                                                    st =>
+                                                        let_('e2', field(st, 'e'), e2 => let_('m2', field(st, 'm'), m2 =>
+                                                            let_('m3', if_(eq(m2, n(0n)), n(0n), call('self', 'rem_sub', [m2, uy])), m3 =>
+                                                                call('self', 'rem_norm', [sx, e2, m3])))))))))))))))))],
+
+    // `%` of two floats: JavaScript specials, then rem_finite.
+    ['numberRemainder', fn([['a', f64], ['b', f64]], f64, (a, b) =>
+        if_(ne(a, a), bits(NAN_BITS),
+            if_(ne(b, b), bits(NAN_BITS),
+                if_(isInf(a), bits(NAN_BITS),
+                    if_(eq(b, lit(f64, 0)), bits(NAN_BITS),
+                        if_(isInf(b), a,
+                            if_(eq(a, lit(f64, 0)), a,
+                                call('self', 'rem_finite', [a, b]))))))))],
+]
