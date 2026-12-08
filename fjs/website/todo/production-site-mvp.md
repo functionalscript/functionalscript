@@ -57,12 +57,13 @@ what to take, and need not take every module or demo it names.
 - [x] The foundation: the layout, navigation and a placeholder page per
       section ([`../production-site/`](../production-site/module.f.js),
       [The production site](../README.md#the-production-site)).
-- [ ] [Production site home page](production-site-home-page.md)
+- [x] The home page: the root README's introduction and Getting Started
+      ([The production site](../README.md#the-production-site)).
 - [ ] [Production site specification page](production-site-specification-page.md)
 - [ ] [Production site tools page](production-site-tools-page.md)
 - [ ] [Production site demos page](production-site-demos-page.md)
 
-The four page subtasks are independent of each other.
+The remaining page subtasks are independent of each other.
 
 ### Related
 
