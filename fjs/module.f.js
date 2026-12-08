@@ -7,8 +7,7 @@
  * @import { DocumentedCommands } from './cli/types.ts'
  */
 
-import { compileWithRuntime } from './compiler/module.f.js'
-import { runtime, runtimeGraph } from './compiler/embedded_runtime/module.f.js'
+import { commands as stableCommands } from './stable.f.js'
 import { main as testMain } from './emergent_testing/module.f.js'
 import { main as coverageMain } from './emergent_testing/cov/module.f.js'
 import { main as depsMain } from './deps/module.f.js'
@@ -50,15 +49,7 @@ export const commands = [
         docs: 'fjs/deps/README.md',
         handler: depsMain,
     },
-    {
-        names: ['compile', 'c'],
-        description: 'Compile a FunctionalScript module to JavaScript, or check every .f.js with no arguments',
-        usage: 'fjs compile\nfjs compile <input> <output>',
-        examples: ['fjs compile', "printf 'export default 42;\\n' > example.f.js\nfjs compile ./example.f.js ./example.json"],
-        note: 'With no arguments, check every .f.js under the current directory. The POSIX shell example writes example.f.js and example.json in the current directory. The output extension selects its format.',
-        docs: 'fjs/compiler/README.md',
-        handler: compileWithRuntime(runtime, runtimeGraph),
-    },
+    ...stableCommands,
     {
         names: ['cas', 's'],
         description: 'Content-addressable storage operations',
@@ -137,6 +128,3 @@ export const commands = [
 
 /** @type {NodeProgram} */
 export const main = dispatch(commands)
-
-/** @type {NodeProgram} */
-export const stableMain = dispatch(commands.filter(({ names }) => names[0] === 'compile'))
