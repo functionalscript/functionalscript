@@ -126,8 +126,8 @@ native invocations, see [the runner documentation](./fjs/emergent_testing/README
 | `bun fjs/module.mjs test`                | Bun      | no             | The repo's runner under Bun.             |
 | `bun test`                              | Bun      | no             | Bun's native test runner.                |
 | `npm run sm t`                          | SpiderMonkey | no         | The repo's runner, authored proofs only. |
-| `fjs test`                              | Node pin | to install     | After `npm install -g functionalscript`. |
-| `npx functionalscript test`             | Node pin | yes            | No install step.                         |
+| `fjs-preview test`                              | Node pin | to install     | After `npm install -g functionalscript`. |
+| `npx --package=functionalscript fjs-preview test`             | Node pin | yes            | No install step.                         |
 | `deno run -A npm:functionalscript test` | Deno     | yes            | No install step.                         |
 | `bunx functionalscript test`            | Bun      | yes            | No install step.                         |
 
@@ -310,7 +310,7 @@ npm run gen
 deletion, and every source generator runs again. CI's drift check runs `gen` and then
 `git add -A && git diff --cached --exit-code`; run the same two commands to
 see what CI will. The cleanup lives in `gen` rather than in its own CI step
-because the workflow `fjs ci` generates is shared with downstream projects,
+because the workflow `fjs-preview ci` generates is shared with downstream projects,
 whose contract is only `cov` and `gen`.
 
 #### Naming generated files
