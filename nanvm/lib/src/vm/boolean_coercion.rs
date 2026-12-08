@@ -1,7 +1,7 @@
 use crate::{common::sized_index::SizedIndex, vm::Any};
 
 impl Any {
-    /// Coerces the value to a `bool`. Unlike `NumberCoercion`/`StringCoercion`,
+    /// Coerces the value to a `bool`. Unlike number and string coercion,
     /// this never fails — `ToBoolean` inspects the operand's type directly and
     /// never calls `ToPrimitive`, so there is nothing here that can throw.
     /// <https://tc39.es/ecma262/#sec-toboolean>

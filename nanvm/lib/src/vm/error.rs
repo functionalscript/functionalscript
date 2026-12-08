@@ -71,7 +71,7 @@ pub(crate) fn cannot_convert_to_primitive() -> Any {
 
 /// `ToPrimitive` of a function without text — a host or hand-written
 /// function, which no EDAG renders. A result that does not depend on the
-/// text is answered without it: see `NumberCoercion` and the relational operators.
+/// text is answered without it: see `Any::to_number` and the relational operators.
 pub(crate) fn function_text() -> Any {
     type_error("Cannot convert a function to its text")
 }

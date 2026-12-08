@@ -1,62 +1,24 @@
 use core::cmp::Ordering;
 
-use crate::vm::{
-    BigInt, Number, String, any::Any, nullish::Nullish,
-    primitive_coercion::ToPrimitivePreferredType, primitive_dispatch::PrimitiveDispatch,
-};
+use crate::vm::{BigInt, Number, String, nullish::Nullish, primitive::Primitive};
 
-/// Coerces the value to a `String16`, possibly producing an error result.
-/// <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String#string_coercion>
-/// <https://tc39.es/ecma262/#sec-tostring>
-///
-/// It equals to `self + ''` in JavaScript.
-///
-/// Notes:
-/// 1. It can throw an error. For example: `{ toString: () => { throw 0 } } + ''`
-pub struct StringCoercion;
-
-impl PrimitiveDispatch for StringCoercion {
-    type Ok = String;
-    // https://tc39.es/ecma262/#sec-tostring step 10: `ToPrimitive(argument, string)`.
-    const PREFERRED: ToPrimitivePreferredType = ToPrimitivePreferredType::String;
-
-    fn nullish(self, v: Nullish) -> Result<String, Any> {
-        to_result(match v {
-            Nullish::Null => "null",
-            Nullish::Undefined => "undefined",
-        })
-    }
-
-    fn bool(self, v: bool) -> Result<String, Any> {
-        to_result(match v {
-            true => "true",
-            false => "false",
-        })
-    }
-
-    fn number(self, v: Number) -> Result<String, Any> {
-        Ok(number_to_string(v))
-    }
-
-    fn string(self, v: String) -> Result<String, Any> {
-        Ok(v)
-    }
-
-    fn bigint(self, v: BigInt) -> Result<String, Any> {
-        to_result(&v.to_string())
+impl Primitive {
+    /// <https://tc39.es/ecma262/#sec-tostring>
+    #[inline]
+    pub(crate) fn into_string(self) -> String {
+        match self {
+            Self::Nullish(Nullish::Null) => "null".into(),
+            Self::Nullish(Nullish::Undefined) => "undefined".into(),
+            Self::Boolean(true) => "true".into(),
+            Self::Boolean(false) => "false".into(),
+            Self::Number(value) => number_to_string(value),
+            Self::String(value) => value,
+            Self::BigInt(value) => value.to_string().as_str().into(),
+        }
     }
 }
 
-fn to_result(s: &str) -> Result<String, Any> {
-    Ok(s.into())
-}
-
-/// `ToString` restricted to `Number`, infallible unlike the full coercion
-/// (`StringCoercion::number` above is the one throwable-`Result` wrapper
-/// around it) — also reused directly by `Object::member_access`
-/// (`vm/object/member_access.rs`) to stringify a numeric key before a
-/// plain-object lookup, the same way real JS's `ToPropertyKey` runs ahead
-/// of `[[Get]]`.
+/// `ToString` restricted to `Number`, also used to stringify numeric property keys.
 ///
 /// <https://tc39.es/ecma262/#sec-numeric-types-number-tostring> — deliberately
 /// *not* `v.to_string()`: `f64`'s own `Display` never switches to exponential
@@ -190,7 +152,7 @@ pub(crate) fn shortest_digits(v: f64) -> (std::string::String, i64) {
 /// equidistant it is in decimal.
 ///
 /// The full check is exact-arithmetic work this function must not spend on
-/// every call — it is on `StringCoercion::number`'s path, not just the
+/// every call — it is on the number-to-string path, not just the
 /// rare numeric-object-key one — so two free filters run first, cheapest
 /// first, either of which already proves no correction is possible: a
 /// correction only ever moves an *odd* `s` to an even neighbor (an

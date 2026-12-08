@@ -23,7 +23,6 @@ mod object_spread;
 mod position;
 mod primitive;
 mod primitive_coercion;
-mod primitive_dispatch;
 mod runtime;
 mod static_value;
 mod storage;
