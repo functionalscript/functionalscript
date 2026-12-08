@@ -977,7 +977,7 @@ export const proof = {
         const plainWhy = m => assertError(checkPlain(m))
         const p = /** @type {const} */ ([['v', cell], ['b', u(64)]])
         /** Why `f`'s seal of a counted `t` is refused where its bits are of no form that makes no second owner. @type {(t: string) => string} */
-        const unsealedWhy = t => `f: seal of ${t}: a counted ${t} is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from bits that hold no address, of literals and integers of 16 bits at most joined by or and shl: seal its copy variants, or let the pass copy`
+        const unsealedWhy = t => `f: seal of ${t}: a counted ${t} is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from an address-free pack (a String short box of branded leaves, or a short BigInt with a normalized sign), or let the pass copy`
         assertEq(plainWhy(plus(p, cell, seal(cell, get('b')))), unsealedWhy('cell'))
         assertEq(plainWhy(plus(p, only(cell, 'big'), seal(only(cell, 'big'), get('b')))), unsealedWhy('cell.only(big)'))
         assertEq(plainWhy(plus(p, cell, seal(cell, call('self', 'dup', [unseal(v)])))), 'f: seal of cell: only the lifetime pass copies a counted cell, as seal(t, self.dup(unseal(e)))')
@@ -1064,7 +1064,7 @@ export const proof = {
         assertEq(show(assertOk(checkPlain(token(seal(cell, or(tag, fresh))))).functions.at(-1)?.[1].body[0] ?? unit), 'cell')
         assertEq(assertError(checkPlain(token(seal(cell, or(n(0x8000_0000_0000n), fresh))))), 'f: seal of cell: the tag 140737488355328 of a new owner sets bits from 3 to 47, which hold its address')
         // bits alone are no new owner
-        assertEq(why(cell, seal(cell, call('Cells', 'plain', [n(8n)]))), 'f: seal of cell: a counted cell is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from bits that hold no address, of literals and integers of 16 bits at most joined by or and shl: seal its copy variants, or let the pass copy')
+        assertEq(why(cell, seal(cell, call('Cells', 'plain', [n(8n)]))), 'f: seal of cell: a counted cell is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from an address-free pack (a String short box of branded leaves, or a short BigInt with a normalized sign), or let the pass copy')
         // a seal takes one operand
         assertEq(why(cell, ['op', 'seal', [tag, fresh], cell]), 'f: seal takes one operand, not 2')
         // a function that counts new answers one word of bits and does not fail, and its names count alike
@@ -1349,43 +1349,6 @@ export const proof = {
         assertEq(assertError(check(plain(let_('x', n(0x41n), x => code_unit_of(x))))),
             'f: code_unit_of: only a literal in u(16), or any u(16) inside a function marked extractsCodeUnits')
         assertEq(assertOk(check(marked(let_('x', n(0x41n), x => code_unit_of(x))))).functions[0][1].extractsCodeUnits, true)
-    },
-    // A module seals a counted type that it defines from bits that hold no address: literals, and integers of 16 bits
-    // at most, joined by or and shl, as a short box's tag and units are.
-    addressless: () => {
-        const cell = sealed('C', 'cell')
-        /** `counting` with one more function, `f`, of the parameters `v`, `b`, `c` and `d`. @type {(body: Term) => Module} */
-        const plus = body => ({
-            ...counting,
-            functions: [...counting.functions, ['f', fn([['v', cell], ['b', u(64)], ['c', u(16)], ['d', int(-1n, 0n)], ['w', u(17)]], cell, () => body)]],
-        })
-        /** `plus`, with only the hooks, in its owned stage. @type {(body: Term) => ReturnType<typeof check>} */
-        const owned = body => check({ ...plus(body), functions: [...counting.functions.filter(([k]) => ['tag', 'dup', 'drop'].includes(k)), ...plus(body).functions.slice(-1)], exports: [] })
-        const [b, c] = [get('b'), get('c')]
-        const box = n(0x7FF0_0000_0000_0018n)
-        /** Whether both stages take `f`'s seal. @type {(body: Term) => boolean} */
-        const takes = body => checkPlain(plus(body))[0] === 'ok' && owned(body)[0] === 'ok'
-        assertEq(takes(seal(cell, box)), true)
-        assertEq(takes(seal(cell, or(box, shl(c, n(8n))))), true)
-        assertEq(takes(seal(cell, or(or(box, shl(c, n(8n))), shl(c, n(24n))))), true)
-        assertEq(takes(seal(cell, or(box, shl(and(shr(b, n(8n)), n(0xFFFFn)), n(8n))))), true)
-        assertEq(takes(seal(cell, and(b, n(0xFFFFn)))), true)
-        assertEq(takes(seal(cell, c)), true)
-        // a wider integer, a negative one, a value's bits and any other op may hold an address
-        /** Why the plain stage of `f` is refused. @type {(body: Term) => string} */
-        const why = body => assertError(checkPlain(plus(body)))
-        const refused = 'f: seal of cell: a counted cell is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from bits that hold no address, of literals and integers of 16 bits at most joined by or and shl: seal its copy variants, or let the pass copy'
-        assertEq(why(seal(cell, get('w'))), refused)
-        assertEq(why(seal(cell, get('d'))), refused)
-        assertEq(why(seal(cell, b)), refused)
-        assertEq(why(seal(cell, or(box, b))), refused)
-        assertEq(why(seal(cell, or(box, unseal(get('v'))))), refused)
-        assertEq(why(seal(cell, add(c, n(1n)))), refused)
-        assertEq(why(seal(cell, xor(box, shl(c, n(8n))))), refused)
-        assertEq(assertError(owned(seal(cell, or(box, b)))), refused)
-        // the bits are its carrier's, and typed as any are
-        assertEq(why(seal(cell, n(-1n))), 'f: seal of int(-1, -1): cell is made of u(64)')
-        assertEq(why(seal(cell, get('x'))), 'f: no local x')
     },
     // Only a hook of a counted type that the module defines calls a function that counts on bits, and only as its last term.
     refs: () => {
