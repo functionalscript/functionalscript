@@ -25,8 +25,8 @@ export const commands = [
     {
         names: ['test', 't'],
         description: 'Run the FunctionalScript test suite',
-        usage: 'fjs test',
-        examples: ['fjs test'],
+        usage: 'fjs-preview test',
+        examples: ['fjs-preview test'],
         note: 'Run from the directory whose proofs you want to test.',
         docs: 'fjs/emergent_testing/README.md',
         handler: testMain,
@@ -34,8 +34,8 @@ export const commands = [
     {
         names: ['cov'],
         description: 'Check each module\'s own proof coverage with Node',
-        usage: 'fjs cov node',
-        examples: ['fjs cov node', 'npm start cov node'],
+        usage: 'fjs-preview cov node',
+        examples: ['fjs-preview cov node', 'npm start cov node'],
         note: 'Run from the directory whose modules you want to check. Each module directory runs separately and requires 100% line, branch and function coverage.',
         docs: 'fjs/emergent_testing/README.md',
         handler: coverageMain,
@@ -43,8 +43,8 @@ export const commands = [
     {
         names: ['deps'],
         description: 'Check syntax AST formation for module.f.js and module.f.mjs files',
-        usage: 'fjs deps',
-        examples: ['fjs deps', 'npm start deps'],
+        usage: 'fjs-preview deps',
+        examples: ['fjs-preview deps', 'npm start deps'],
         note: 'Run from the directory whose module.f.js and module.f.mjs files you want to check. Only those exact filenames are selected recursively. Source files are parsed without executing them, resolving imports or lowering to FAST/EDAG.',
         docs: 'fjs/deps/README.md',
         handler: depsMain,
@@ -81,8 +81,8 @@ export const commands = [
     {
         names: ['ci', 'i'],
         description: 'Generate CI workflows or cache successful checks',
-        usage: 'fjs ci\nfjs ci init\nfjs ci report <check>\nfjs ci publish',
-        examples: ['fjs ci', 'npm start ci init'],
+        usage: 'fjs-preview ci\nfjs ci init\nfjs ci report <check>\nfjs ci publish',
+        examples: ['fjs-preview ci', 'npm start ci init'],
         note: 'Run in the project whose GitHub Actions workflows you want to generate. This writes .github/workflows/gen.ci.yml and gen.npm-publish.yml.',
         docs: 'fjs/ci/README.md',
         handler: options => options.args.length === 0 ? ciMain() : dispatch(ciCacheCommands)(options),
@@ -90,8 +90,8 @@ export const commands = [
     {
         names: ['web', 'w'],
         description: 'Serve a directory over HTTP',
-        usage: 'fjs web [root] [port]',
-        examples: ['fjs web', 'fjs web . 3000'],
+        usage: 'fjs-preview web [root] [port]',
+        examples: ['fjs-preview web', 'fjs-preview web . 3000'],
         note: 'Defaults to the current directory and port 8080 on loopback. Both arguments are positional.',
         docs: 'fjs/web/README.md',
         handler: webMain,
@@ -99,8 +99,8 @@ export const commands = [
     {
         names: ['run', 'r'],
         description: 'Run the `main` program or command table a FunctionalScript module exports',
-        usage: 'fjs run <module> [args...]',
-        examples: ['fjs run ./fjs/website/module.f.js'],
+        usage: 'fjs-preview run <module> [args...]',
+        examples: ['fjs-preview run ./fjs/website/module.f.js'],
         note: 'The module must export main as a program or command table. This repository-checkout example generates the website locally.',
         docs: 'fjs/README.md',
         // Both ways this can fail are the command line, not a defect: the

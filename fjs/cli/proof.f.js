@@ -57,10 +57,10 @@ export const proof = {
         const root = helpReference([])
         const nested = helpReference(['cas'])
         assertEq(root.usage, 'fjs help [command]')
-        assertEq(root.examples.join('\n'), 'fjs help\nfjs help cas')
+        assertEq(root.examples.join('\n'), 'fjs help\nfjs-preview help cas')
         assert(root.note.includes('program target'))
-        assertEq(nested.usage, 'fjs cas help')
-        assertEq(nested.examples[0], 'fjs help cas')
+        assertEq(nested.usage, 'fjs-preview cas help')
+        assertEq(nested.examples[0], 'fjs-preview help cas')
         assert(nested.note.includes('subcommands'))
         assertEq(nested.docs, 'fjs/README.md')
     },
