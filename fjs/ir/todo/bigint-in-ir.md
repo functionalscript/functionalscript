@@ -55,12 +55,13 @@ has the figure measured on 2026-12-04).
   `nanvm_arg` (`Words.make_bigint`). A long one's limbs are read in place
   by `Words.make_bigint`.
 - [x] The import budget: `bigSum` calls nothing (B2a never-cross short
-  export). Residual: IR-owned zero-divisor throw (B2b); host/NaNVM bigint
-  admission so L0 `BigInt.length` goes (B2c); optional `linkBigInt` (B2d).
-- [ ] IR-owned zero-divisor throw for divide / remainder (today Native
-  `slow` / `fallback` so NaNVM can throw `RangeError`).
+  export). Residual: host/NaNVM bigint admission so L0 `BigInt.length`
+  goes (B2c); optional `linkBigInt` (B2d).
+- [x] IR-owned zero-divisor throw for divide / remainder: `Functions.throw`
+  of `RangeError: Division by zero` (same text Native's `fail` records),
+  no Native call on IR short or IR-long÷0 paths (B2b).
 - [ ] Admit host / NaNVM bigints into the IR at entry so L0
-  `BigInt.length` and Native fallbacks for host operands go.
+  `BigInt.length` and Native fallbacks for host operands go (B2c).
 - [ ] Later cleanup (Sasha, 2026-12-06): move the bigint rows out of
   Any's IR module into a sibling module that `linkBigInt` links, as
   `linkString` links String's, redirecting the same `Native.bigint*`

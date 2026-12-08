@@ -33,7 +33,9 @@
  *   Knuth's algorithm D, a shift by whole limbs and a shift of bits, and
  *   `and` limb by limb in two's complement. A quotient rounds toward
  *   zero, a remainder has the dividend's sign, `>>` rounds down, and a
- *   zero divisor falls back to NaNVM's row, which throws its `RangeError`.
+ *   zero divisor is an IR `Functions.throw` of NaNVM's
+ *   `RangeError: Division by zero` (same observable as Native's channel),
+ *   with no Native call.
  * - **Conversions are written here too.** `bigintToNumber` of a long
  *   bigint is the nearest number, ties to even, of its top 64 bits with
  *   every lower bit as a sticky bit. `bigintToString` writes a string of
@@ -63,12 +65,13 @@
 import { l0, string, words } from '../../l0/module.f.js'
 import { native } from '../../native/module.f.js'
 import {
-    abs, add, and, bool, call, codeUnit, code_unit_of, div, eq, extractsCodeUnits, f64, false_, float, fn, from_bits, if_, int, let_, lit, loop, lt, le, make, misuse, mul, n, ne, neg, next, only, or, own, rem, seal, shl, shr, sub, true_, trunc_sat, u, unseal, xor,
+    abs, add, and, bool, call, codeUnit, code_unit_of, div, eq, extractsCodeUnits, f64, false_, float, fn, from_bits, if_, int, let_, lit, loop, lt, le, make, misuse, mul, n, ne, neg, next, only, or, own, rem, seal, shl, shr, sub, throw_, true_, trunc_sat, u, unseal, xor,
 } from '../../module.f.js'
 import { any } from '../any/module.f.js'
 import { IR_STRING, KIND, REF_TAG, SHORT_BIGINT, SHORT_MOST, blockTerm, isShortBigintTerm } from '../box/module.f.js'
 import { pack } from '../string/short.f.js'
 import { assertOk } from '../../../asserts/module.f.js'
+import { error } from '../../../wasm/runtime/l1/error/module.f.js'
 
 /** A bigint. */
 const bigint = only(any, 'bigint')
@@ -106,8 +109,11 @@ const FACTOR_MOST = /** @type {const} */ (0x3FF_FFFFn)
 /** L0's BigInt, whose `length` counts a NaNVM bigint's words. */
 const bigintImport = /** @type {readonly [string, Interface]} */ (l0.find(([k]) => k === 'BigInt'))
 
-/** The interfaces that the rows import besides Any's own: L0's BigInt and Words, and L1's native rows. @type {readonly (readonly [string, Interface])[]} */
-export const imports = [bigintImport, words, ['Native', native]]
+/** L0's Functions, whose `throw` is the IR zero-divisor channel. */
+const functionsImport = /** @type {readonly [string, Interface]} */ (l0.find(([k]) => k === 'Functions'))
+
+/** The interfaces that the rows import besides Any's own: L0's BigInt, Words and Functions, and L1's native rows. @type {readonly (readonly [string, Interface])[]} */
+export const imports = [bigintImport, words, functionsImport, ['Native', native]]
 
 /**
  * The rows that this module answers in place of NaNVM's, by their names in
@@ -194,17 +200,28 @@ const lessShort = (a, b) => parts('c', a, b, (sa, ma, sb, mb) => if_(eq(sa, sb),
 const own2 = (name, a, b) => call('self', name, [a, b])
 
 /**
+ * A zero-divisor throw: the same `RangeError: Division by zero` text
+ * Native records via `fail`, as an IR `Functions.throw` of that string
+ * after `nanvm_key` crosses the IR literal into a NaNVM string (bigint
+ * rows live under `any.*`, so `linkCrossing` does not rewrite their
+ * `Functions.throw` calls) — no Native call, no `make_bigint` for the
+ * operands.
+ *
+ * @type {() => Term}
+ */
+const div0 = () => throw_(call('self', 'nanvm_key', [lit(string, error.divisionByZero)]))
+
+/**
  * A row of two bigints: `short` of their bits where both are short, which
  * answers `long` past the short range, `long`, this module's function of
  * them over limbs, where both are bigints of the IR, and NaNVM's row
- * `name` otherwise. `short` may answer `slow`, NaNVM's row, which throws
- * where NaNVM's does.
+ * `name` otherwise.
  *
- * @type {(name: string, long: string, short: (a: Term, b: Term, long: Term, slow: Term) => Term) => readonly [string, Fn]}
+ * @type {(name: string, long: string, short: (a: Term, b: Term, long: Term) => Term) => readonly [string, Fn]}
  */
 const row2 = (name, long, short) => [name, fn([['a', bigint], ['b', bigint]], bigint, (a, b) =>
     let_('ab', unseal(a), ab => let_('bb', unseal(b), bb =>
-        if_(isShortBigintTerm(ab), if_(isShortBigintTerm(bb), short(ab, bb, own2(long, a, b), fallback('z', name, a, b)), if_(isIrBigintTerm(bb), own2(long, a, b), fallback('o', name, a, b))),
+        if_(isShortBigintTerm(ab), if_(isShortBigintTerm(bb), short(ab, bb, own2(long, a, b)), if_(isIrBigintTerm(bb), own2(long, a, b), fallback('o', name, a, b))),
             if_(isIrBigintTerm(ab), if_(isIrBigTerm(bb), own2(long, a, b), fallback('i', name, a, b)), fallback('f', name, a, b))))))]
 
 /**
@@ -516,14 +533,14 @@ export const functions = block => [
                                                                         let_('grw', setLimb(pr, i, or(shr(limbOf(pu, i), sh), and(shl(limbOf(pu, index(add(i, n(1n)))), rs), n(LIMB)))), () =>
                                                                             next('rfill', [['ri', add(i, n(1n))]])),
                                                                         make([]))), () => call('self', 'big_finish', [rr, s_, cb]))))))))))))))))))))))))],
-    ['bigint_divide_ir', overLimbs('bigintDivide', (ca, cb) => add(ca, n(1n)), ([a, pa, ca, sa], [b, pb, cb, sb], x, y) =>
-        if_(eq(cb, n(0n)), fallback('dz', 'bigintDivide', x, y),
+    ['bigint_divide_ir', overLimbs('bigintDivide', (ca, cb) => add(ca, n(1n)), ([a, pa, ca, sa], [b, pb, cb, sb], _x, _y) =>
+        if_(eq(cb, n(0n)), div0(),
             if_(lt(ca, cb), zero,
                 if_(eq(cb, n(1n)), call('self', 'big_div_limb', [a, pa, ca, call('self', 'big_limb', [b, pb, n(0n)]), xor(sa, sb)]),
                     call('self', 'big_divmod', [a, pa, ca, b, pb, cb, xor(sa, sb), n(0n)])))))],
     // A remainder has the dividend's sign; a dividend of fewer limbs than the divisor is its own remainder.
-    ['bigint_remainder_ir', overLimbs('bigintRemainder', (ca, cb) => add(ca, n(1n)), ([a, pa, ca, sa], [b, pb, cb], x, y) =>
-        if_(eq(cb, n(0n)), fallback('rz', 'bigintRemainder', x, y),
+    ['bigint_remainder_ir', overLimbs('bigintRemainder', (ca, cb) => add(ca, n(1n)), ([a, pa, ca, sa], [b, pb, cb], x, _y) =>
+        if_(eq(cb, n(0n)), div0(),
             if_(lt(ca, cb), x,
                 if_(eq(cb, n(1n)), call('self', 'big_rem_limb', [a, pa, ca, call('self', 'big_limb', [b, pb, n(0n)]), sa]),
                     call('self', 'big_divmod', [a, pa, ca, b, pb, cb, sa, n(1n)])))))],
@@ -576,10 +593,10 @@ export const functions = block => [
                             next('neg2', [['gi', add(i, n(1n))], ['go', shr(t, n(32n))]]))),
                         make([]))), make([])), () =>
                         call('self', 'big_finish', [r, rs, c]))))))))],
-    row2('bigintDivide', 'bigint_divide_ir', (a, b, _, slow) => parts('d', a, b, (sa, ma, sb, mb) =>
-        if_(lt(mb, n(1n)), slow, shortOf('dq', xor(sa, sb), div(ma, mb))))),
-    row2('bigintRemainder', 'bigint_remainder_ir', (a, b, _, slow) => parts('r', a, b, (sa, ma, _sb, mb) =>
-        if_(lt(mb, n(1n)), slow, shortOf('rq', sa, rem(ma, mb))))),
+    row2('bigintDivide', 'bigint_divide_ir', (a, b, _) => parts('d', a, b, (sa, ma, sb, mb) =>
+        if_(lt(mb, n(1n)), div0(), shortOf('dq', xor(sa, sb), div(ma, mb))))),
+    row2('bigintRemainder', 'bigint_remainder_ir', (a, b, _) => parts('r', a, b, (sa, ma, _sb, mb) =>
+        if_(lt(mb, n(1n)), div0(), shortOf('rq', sa, rem(ma, mb))))),
     // Of two short bigints, as two's complement of 64 bits; a result of `-2^51`, past the short range, is long.
     row2('bigintAnd', 'bigint_and_ir', (a, b, long) => parts('n', a, b, (sa, ma, sb, mb) =>
         let_('nx', twos(sa, ma), x => let_('ny', twos(sb, mb), y => let_('nr', and(x, y), r =>
