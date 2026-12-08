@@ -60,8 +60,8 @@ const budgets = [
     ['repeat', [1_000, ''], []],
     // containers in the IR heap by default: its arrays, objects and long strings call no Rust
     ['longArray', [64, 'ab'], []],
-    // short bigints in the IR: only its result, a short bigint, crosses into NaNVM, which knows no short ones
-    ['bigSum', [1_000n, 1n], ['l0.make_bigint']],
+    // short bigints stay IR-only at export: never-cross short results (B2a)
+    ['bigSum', [1_000n, 1n], []],
 ]
 
 /**
@@ -108,8 +108,8 @@ const recorded = (prefix, imports, into) => Object.fromEntries(Object.entries(im
  * @type {(compiled: WebAssembly.Module, name: keyof typeof programs, args: readonly unknown[]) => { readonly init: readonly string[], readonly run: readonly string[] }}
  */
 const calls = (compiled, name, args) => {
-    const { data, entries } = layoutOf(compiled)
-    const h = counting(args, data, entries, emitB)
+    const { data, scratch, entries } = layoutOf(compiled)
+    const h = counting(args, data, entries, emitB, scratch)
     const init = new Set()
     const run = new Set()
     let phase = init

@@ -18,10 +18,10 @@
 import { assertOk } from '../../../asserts/module.f.js'
 import { string } from '../../l0/module.f.js'
 import {
-    abs, add, and, bool, call, canon, div, eq, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, mul, n, ne, neg, next, or, rem, seal, shl, shr, sub, to_bits, trunc_sat, u, unseal, xor,
+    abs, add, and, bool, call, canon, code_unit_of, div, eq, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, mul, n, ne, neg, next, or, rem, seal, shl, shr, sub, to_bits, trunc_sat, u, unseal, xor,
     false_, true_,
 } from '../../module.f.js'
-import { IR_STRING, blockTerm } from '../box/module.f.js'
+import { blockTerm } from '../box/module.f.js'
 import { pack } from '../string/short.f.js'
 
 /** The rows this module answers in place of NaNVM's. @type {readonly string[]} */
@@ -39,8 +39,7 @@ export const aloneRows = ['numberRemainder', 'numberShiftRight', 'numberAnd']
  * @type {readonly string[]}
  */
 export const heapNames = [
-    'numberToString', 'stringToNumber',
-    'num_dec_digits', 'num_dec_put', 'num_dec_string', 'num_int_string',
+    'numberToString', 'stringToNumber', 'num_int_string',
     'num_trim_lo', 'num_trim_hi', 'num_is_infinity', 'num_digits_f64',
 ]
 
@@ -98,15 +97,12 @@ const SAFE_MAG = /** @type {const} */ (0x20_0000_0000_0000n)
 /** Nine decimal digits, as bigint's chunk. */
 const TEN9 = /** @type {const} */ (1_000_000_000n)
 
-/** Long-string block type in the IR heap. */
-const stringType = /** @type {const} */ (0x40n)
-
 /** Short-string tags for one and two UTF-16 units. */
 const ONE_UNIT = assertOk(pack([0]))
 const TWO_UNITS = assertOk(pack([0, 0]))
 
-/** The unit of a decimal digit `d`. @type {(d: Term) => Term} */
-const digitUnit = d => add(n(0x30n), d)
+/** A decimal digit branded as a `CodeUnit` for String short-box packs. @type {(d: Term) => Term} */
+const digitCodeUnit = d => call('self', 'digit_unit', [d])
 
 /** Address of unit `i` of the long string at `q`. @type {(q: Term, i: Term) => Term} */
 const unitAt = (q, i) => and(add(q, add(n(4n), shl(i, n(1n)))), n(0xFFFF_FFFFn))
@@ -283,40 +279,22 @@ export const functions = (_block) => [
     ['numberAnd', fn([['a', f64], ['b', f64]], f64, (a, b) =>
         i32Float(and(call('self', 'toUint32', [a]), call('self', 'toUint32', [b]))))],
 
-    // Prefixed `num_*` so these do not collide with bigint's `dec_*` helpers
-    // when both lists land in the same `holdsOf` module.
-    // Decimal digit count of a u(32), 1 of 0.
-    ['num_dec_digits', fn([['x', u(32)]], int(1n, 10n), x => loop('dd', [['dv', u(32), x], ['dn', int(1n, 10n), n(1n)]], (v, k) =>
-        if_(lt(v, n(10n)), k, if_(lt(k, n(10n)), next('dd', [['dv', div(v, n(10n))], ['dn', add(k, n(1n))]]), misuse('not a value')))))],
-
-    // Write `k` lowest decimal digits of `x` before unit `i` of the string at `q`.
-    ['num_dec_put', fn([['q', u(32)], ['i', u(32)], ['x', u(32)], ['k', int(0n, 10n)]], u(32), (q, i, x, k) =>
-        loop('dp', [['pi', u(32), i], ['px', u(32), x], ['pk', int(0n, 10n), k]], (pi, px, pk) => if_(lt(n(0n), pk),
-            if_(lt(n(0n), pi), let_('pj', sub(pi, n(1n)), j =>
-                let_('pw', call('Memory', 'store16', [unitAt(q, j), digitUnit(rem(px, n(10n)))]), () =>
-                    next('dp', [['pi', j], ['px', div(px, n(10n))], ['pk', sub(pk, n(1n))]]))),
-                misuse('not a value')),
-            pi)))],
-
-    // A new long string of `len` units (3…17 for a signed safe integer).
-    ['num_dec_string', fn([['len', int(3n, 17n)]], string, len =>
-        let_('ds', seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(stringType), add(shl(len, n(1n)), n(4n))]))), r =>
-            let_('dl', call('Memory', 'store32', [blockTerm(unseal(r)), len]), () => r)))],
-
+    // `dec_digits`, `dec_put`, `dec_string` and `digit_unit` are bigint's
+    // (`../bigint/module.f.js`): Any's module composes both lists into one.
     // Decimal spelling of a safe-integer magnitude and sign bit (0/1).
     ['num_int_string', fn([['s', u(32)], ['m', int(0n, SAFE_MAG)]], string, (s, m) =>
         let_('hh', div(m, n(TEN9)), hi => let_('hl', rem(m, n(TEN9)), lo =>
-            let_('hd', if_(eq(hi, n(0n)), call('self', 'num_dec_digits', [lo]), call('self', 'num_dec_digits', [hi])), d =>
+            let_('hd', if_(eq(hi, n(0n)), call('self', 'dec_digits', [lo]), call('self', 'dec_digits', [hi])), d =>
                 let_('hn', add(add(d, s), if_(eq(hi, n(0n)), n(0n), n(9n))), len =>
                     if_(lt(len, n(3n)),
-                        let_('hu1', digitUnit(rem(lo, n(10n))), u1 =>
-                            let_('hu0', if_(eq(s, n(1n)), n(0x2Dn), digitUnit(rem(div(lo, n(10n)), n(10n)))), u0 =>
+                        let_('hu1', digitCodeUnit(rem(lo, n(10n))), u1 =>
+                            let_('hu0', if_(eq(s, n(1n)), code_unit_of(n(0x2Dn)), digitCodeUnit(rem(div(lo, n(10n)), n(10n)))), u0 =>
                                 if_(eq(len, n(1n)), seal(string, or(n(ONE_UNIT), shl(u1, n(8n)))),
                                     seal(string, or(or(n(TWO_UNITS), shl(u0, n(8n))), shl(u1, n(24n))))))),
                         if_(lt(n(17n), len), misuse('not a value'),
-                            let_('hr', call('self', 'num_dec_string', [len]), r => let_('hq', blockTerm(unseal(r)), q =>
-                                let_('hi0', call('self', 'num_dec_put', [q, len, lo, if_(eq(hi, n(0n)), d, n(9n))]), i =>
-                                    let_('hi1', if_(eq(hi, n(0n)), i, call('self', 'num_dec_put', [q, i, hi, d])), () =>
+                            let_('hr', call('self', 'dec_string', [len]), r => let_('hq', blockTerm(unseal(r)), q =>
+                                let_('hi0', call('self', 'dec_put', [q, len, lo, if_(eq(hi, n(0n)), d, n(9n))]), i =>
+                                    let_('hi1', if_(eq(hi, n(0n)), i, call('self', 'dec_put', [q, i, hi, d])), () =>
                                         let_('hneg', if_(eq(s, n(1n)), call('Memory', 'store16', [unitAt(q, n(0n)), n(0x2Dn)]), make([])), () => r))))))))))))],
 
     // `String(n)` for a safe integer in the IR; other floats keep Native.

@@ -7,7 +7,7 @@
  * that makes them.
  */
 
-import { assertEq, assertOk } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { check, checkPlain } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
 import { definedBy } from '../../module.f.js'
@@ -18,10 +18,11 @@ import { checkedWithFunctions, functionType, IR_FUNCTION, mostLength, withFuncti
 const added = /** @type {const} */ ('make_crossable,make_function,nanvm_function,frame,text,function_length,call')
 
 export const proof = /** @type {const} */ ({
-    // Any's module that holds function values imports L0's Functions too, for a function of NaNVM's, and exports the
-    // functions that take a function of either heap after those of the module that holds arrays.
+    // Any's module that holds function values reuses L0's Functions from bigint's imports (zero-divisor throw and
+    // NaNVM function rows), and exports the functions that take a function of either heap after those of arrays.
     surface: () => {
-        assertEq(withFunctions.imports.map(([k]) => k).join(), `${withArrays.imports.map(([k]) => k).join()},Functions`)
+        assertEq(withFunctions.imports.map(([k]) => k).join(), withArrays.imports.map(([k]) => k).join())
+        assert(withFunctions.imports.some(([k]) => k === 'Functions'))
         assertEq(definedBy(withFunctions), 'Any')
         assertEq(withFunctions.exports.join(), `${withArrays.exports.join()},${added}`)
         // Nibble 13 is a function's, L0's kind 8 its block's type, and a length of 16 bits keeps the word of its code a number.
