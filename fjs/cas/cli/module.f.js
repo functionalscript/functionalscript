@@ -59,13 +59,9 @@ export const commands = [
         note: 'Print all hashes in the local store.',
         docs: 'fjs/cas/cli/module.f.js',
         handler: () => {
-            // The fold's `items` is deliberately a raw effect, so a fallible
-            // producer composes with `step` ahead of it rather than the fold
-            // growing an error channel of its own.
-            // `c.list()` feeds the fold directly: the step that used to sit
-            // here existed only to unwrap the list so `pure` could wrap it
-            // again.
-            return exitStep(ioStep(store, c => forEachStep(c.list(), j => log(vecToCBase32(j)))))
+            const hashes = ioStep(store, c => c.list())
+            const logged = forEachStep(hashes, hash => log(vecToCBase32(hash)))
+            return exitStep(logged)
         },
     },
     {
