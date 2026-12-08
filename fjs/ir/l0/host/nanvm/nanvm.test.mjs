@@ -39,6 +39,7 @@ import { assert, assertEq, assertOk } from '../../../../asserts/module.f.js'
 import { write } from '../../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../../check/module.f.js'
 import { proof as fromFast } from '../../../from_fast/proof.mjs'
+import { hostAdmitOn } from '../../../from_fast/link/bigints.proof.mjs'
 import { proof as crossing } from '../../../from_fast/link/crossing.proof.mjs'
 import { errorTable } from '../../../from_fast/link/module.f.js'
 import { lower } from '../../../from_fast/module.f.js'
@@ -429,6 +430,10 @@ test('IR short bigint still crosses into a host function argument', () => {
     assertEq(h.read(r), 5n)
     h.imports.drop(r)
     h.recover()
+})
+
+test('host bigints admit into the IR on NaNVM', () => {
+    hostAdmitOn(host)
 })
 
 test('NaNVM ran modules', () => {
