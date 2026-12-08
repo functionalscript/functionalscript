@@ -21,7 +21,9 @@ export type _StaticBindings = PersistentMap<BindingId, _StaticValue>
 
 export type _Tokens = RequiredMap<'keyword' | 'literal' | 'string' | 'number', (text: string) => string>
 
-export type _Context = Options & {
+export type _Context = Omit<Options, 'runtime'> & {
+    /** The module binding or the index of the runtime in a closure's capture frame. */
+    readonly runtime: string | number | null
     readonly tokens: _Tokens
     readonly captures?: _StaticBindings | undefined
     readonly moduleInit?: boolean

@@ -2,8 +2,7 @@
  * Writes the compiled `nanvm-harness` fixtures: every `.mjs` directly in
  * `nanvm/harness/fixtures/` compiled through the compiler's Rust output into
  * `nanvm/harness/gen.fixtures/<name>.rs`, named after its Rust
- * module, and `gen.fixtures/mod.rs` including each
- * under the VM the harness runs — so the directory is the list of
+ * module, and `gen.fixtures/mod.rs` declaring each — so the directory is the list of
  * fixtures, and a new one is one file. `src/lib.rs` reaches the whole set
  * through one `#[path]` to that `mod.rs`.
  *
@@ -45,7 +44,7 @@ import { corpus, fixturesDirectory as corpusFixturesDirectory } from '../corpus/
 import { expectation } from '../expected/module.f.js'
 import { linked as linkedRuntime, load as loadRuntime } from '../runtime/module.f.js'
 import { toRustOver } from '../../compiler/rust/runtime/module.f.js'
-import { includedModule } from '../../compiler/rust/module.f.js'
+import { moduleDeclaration } from '../../compiler/rust/module.f.js'
 
 export const fixturesDirectory = corpusFixturesDirectory
 
@@ -86,15 +85,15 @@ export const fixtures = () => mapStep(
 
 /**
  * The text of `mod.rs`: one `pub mod` per Rust module name, in the order
- * given, each including its file under the VM the harness runs
- * (`includedModule`), under the header every generated file carries.
+ * given, each declaring its sibling Rust file
+ * (`moduleDeclaration`), under the header every generated file carries.
  *
  * @type {(names: readonly string[]) => string}
  */
 export const modules = names => [
     generatedHeader('`fjs run ./fjs/nanvm/harness/module.f.js`', 'add or remove a fixture instead'),
     '',
-    ...names.flatMap(name => includedModule(name)),
+    ...names.map(moduleDeclaration),
     '',
 ].join('\n')
 
@@ -128,8 +127,7 @@ const expectedText = names => {
  * The text of `gen.expected/mod.rs`: the `pub mod` of every expectation, as
  * {@link modules} writes them, and `CASES`, one row per expectation, a
  * fixture and what it is expected to be in one module, so one Rust test walks the
- * whole corpus without naming a fixture. The rows are on the VM every
- * `nanvm-harness` test runs at; `crate::Case` is `src/lib.rs`'s. A name Rust
+ * whole corpus without naming a fixture. The rows use the concrete `crate::Case` type. A name Rust
  * cannot spell as a string is thrown.
  *
  * @type {(names: readonly string[]) => string}

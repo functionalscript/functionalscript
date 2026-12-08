@@ -1,7 +1,5 @@
-use crate::vm::IVm;
-
 /// A heap value: cloned by reference, compared by identity.
-pub trait IComplex<A: IVm>: Sized + Clone {
+pub trait IComplex: Sized + Clone {
     fn ptr_eq(&self, other: &Self) -> bool;
     /// A number for the identity [`ptr_eq`](Self::ptr_eq) compares: equal
     /// for two values that are one, and different for two that are not, as

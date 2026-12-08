@@ -1,9 +1,9 @@
-use crate::vm::{Any, IVm};
+use crate::vm::Any;
 
-impl<A: IVm> Any<A> {
+impl Any {
     /// `&&`. Not a `core::ops` trait — Rust's own `&&` takes `bool` operands
     /// and short-circuits on `bool`, neither of which fits an operator over
-    /// an `Any<A>` — so this is a plain method, the same as `unary_plus`.
+    /// an `Any` — so this is a plain method, the same as `unary_plus`.
     ///
     /// Returns `self` unchanged if it coerces to `false` via `ToBoolean`,
     /// otherwise establishes `rhs` and returns its value. `rhs` is a thunk

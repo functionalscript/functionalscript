@@ -16,28 +16,28 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    let rt: Any<A> = scope(|| {
-        Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
+    let rt: Any = scope(|| {
+        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
     }).unwrap();
     static LITERAL_0: StaticString = ascii("aBc");
     static LITERAL_1: StaticString = ascii("toUpperCase");
-    check::<A>("ascii", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("ABC"));
+    check("ascii", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("ABC"));
     static LITERAL_2: StaticString = utf16(&[228, 246]);
-    check::<A>("latin1", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("ÄÖ"));
+    check("latin1", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("ÄÖ"));
     static LITERAL_3: StaticString = utf16(&[223]);
-    check::<A>("sharpS", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("SS"));
+    check("sharpS", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("SS"));
     static LITERAL_4: StaticString = utf16(&[329]);
-    check::<A>("apostropheN", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("ʼN"));
+    check("apostropheN", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("ʼN"));
     static LITERAL_5: StaticString = utf16(&[8490]);
-    check::<A>("kelvinSign", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("K"));
+    check("kelvinSign", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("K"));
     static LITERAL_6: StaticString = utf16(&[453]);
-    check::<A>("titlecase", scope(|| { Any::dot(String::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("Ǆ"));
+    check("titlecase", scope(|| { Any::dot(String::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("Ǆ"));
     static LITERAL_7: StaticString = utf16(&[55297, 56360]);
-    check::<A>("pair", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("𐐀"));
+    check("pair", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("𐐀"));
     static LITERAL_8: StaticString = utf16(&[97, 55296, 98, 56320]);
-    check::<A>("loneSurrogate", scope(|| { Any::dot(String::from_static(&LITERAL_8).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any_utf16(&[65, 55296, 66, 56320]));
+    check("loneSurrogate", scope(|| { Any::dot(String::from_static(&LITERAL_8).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any_utf16(&[65, 55296, 66, 56320]));
     static LITERAL_9: StaticString = ascii("");
-    check::<A>("empty", scope(|| { Any::dot(String::from_static(&LITERAL_9).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
+    check("empty", scope(|| { Any::dot(String::from_static(&LITERAL_9).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
     static LITERAL_10: StaticString = ascii("a");
-    check::<A>("argumentIgnored", scope(|| { Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any("A"));
+    check("argumentIgnored", scope(|| { Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any("A"));
 }

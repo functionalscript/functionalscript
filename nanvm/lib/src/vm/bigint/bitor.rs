@@ -1,8 +1,8 @@
 use core::ops::BitOr;
 
-use crate::vm::{BigInt, IVm};
+use crate::vm::BigInt;
 
-impl<A: IVm> BitOr for BigInt<A> {
+impl BitOr for BigInt {
     type Output = Self;
     fn bitor(self, rhs: Self) -> Self::Output {
         self.bitwise_op(rhs, |a, b| a | b, |a_neg, b_neg| a_neg || b_neg)
