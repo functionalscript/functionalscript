@@ -62,8 +62,8 @@ export const commands = [
     {
         names: ['cas', 's'],
         description: 'Content-addressable storage operations',
-        usage: 'fjs cas <command> [args]',
-        examples: ['fjs help cas'],
+        usage: 'fjs-preview cas <command> [args]',
+        examples: ['fjs-preview help cas'],
         note: 'Choose add, get or list below for the store under ~/.cas/, or git for the same three over a Git branch.',
         docs: 'fjs/cas/README.md',
         handler: casCommands,
@@ -71,8 +71,8 @@ export const commands = [
     {
         names: ['mcp', 'm'],
         description: 'Run an MCP server over stdio exposing the CAS and Evo (subjects/heads) as tools',
-        usage: 'fjs mcp',
-        examples: ['npx functionalscript mcp'],
+        usage: 'fjs-preview mcp',
+        examples: ['npx --package=functionalscript fjs-preview mcp'],
         note: 'Start the stdio server from an MCP client. It waits for protocol input rather than printing an interactive prompt.',
         docs: 'fjs/mcp/README.md',
         // `exitStep`, not `resultStep(…, () => pureOk(0))`: the server's
@@ -137,3 +137,6 @@ export const commands = [
 
 /** @type {NodeProgram} */
 export const main = dispatch(commands)
+
+/** @type {NodeProgram} */
+export const stableMain = dispatch(commands.filter(({ names }) => names[0] === 'compile'))
