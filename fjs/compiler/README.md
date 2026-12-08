@@ -67,18 +67,14 @@ the language requires `;`. Do not restore them; git history has them.
 
 ## Rust output
 
-A Rust output takes no VM as a parameter: it is a file to include under the
-VM it runs on, named `A`. For example, `fjs compile program.f.js program.rs`
-produces a module that can be included like this:
+Compile `program.f.js` to `program.rs` with `fjs compile program.f.js program.rs`.
+A sibling Rust module can then load its exports.
 
 ```rust
-mod program {
-    use nanvm_lib::naive::Naive as A;
-    include!("program.rs");
-}
+mod program;
 ```
 
-Call `nanvm_lib::vm::exports(program::module)` to supply the common runtime.
+Call `nanvm_lib::vm::exports(program::module)` to evaluate the generated module and read its exports.
 A module shares one UTF-16 descriptor, a `static`, across uses of the same string
 as a value, an export or property key, a member name, a runtime lookup key or function
 source text. Each distinct BigInt literal has a static sign and

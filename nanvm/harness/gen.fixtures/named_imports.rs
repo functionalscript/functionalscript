@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, Array, Function, IVm, Nullish, Object, StaticAny, StaticArray, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray, ToObject,
+    Any, Array, Function, Nullish, Object, StaticAny, StaticArray, StaticFunction, StaticObject,
+    StaticString, String, ToAny, ToArray, ToObject,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -13,7 +13,7 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any<A>, Any<A>> {
+pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("(...$0)=>$0[0]+$0[1]");
     static LITERAL_1: StaticString = ascii("a");
     static LITERAL_2: StaticString = ascii("default");
@@ -26,29 +26,29 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_9: StaticString = ascii("captured");
     static LITERAL_10: StaticString = ascii("checks");
     static LITERAL_11: StaticString = ascii("main");
-    static FUNCTION_5: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-        let _b374: Any<A> = Any::rest(_args, 0).to_any();
+    static FUNCTION_5: StaticFunction = StaticFunction { code: |_self, _args| {
+        let _b374: Any = Any::rest(_args, 0).to_any();
         (Any::dot(_b374.clone(), f64_any(0x0)).end())? + (Any::dot(_b374.clone(), f64_any(0x3ff0000000000000)).end())?
     }, length: 0, text: Some(&LITERAL_0) };
-    let _b5: Any<A> = Function::from_static(&FUNCTION_5).to_any();
-    let _b6: Any<A> = {
-        let _b2226: Any<A> = Nullish::Undefined.to_any();
+    let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
+    let _b6: Any = {
+        let _b2226: Any = Nullish::Undefined.to_any();
         _b5.clone()
     };
-    let _b7: Any<A> = {
-        let _b2234: Any<A> = Nullish::Undefined.to_any();
+    let _b7: Any = {
+        let _b2234: Any = Nullish::Undefined.to_any();
         Nullish::Undefined.to_any()
     };
-    static ARRAY_8: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x4014000000000000))]);
-    let _b8: Any<A> = Array::from_static(&ARRAY_8).to_any();
-    let _b10: Any<A> = (Any::dot({ static VALUE: StaticObject<A> = StaticObject(&[(&LITERAL_1, StaticAny::Array(&ARRAY_8)), (&LITERAL_2, StaticAny::Array(&ARRAY_8)), (&LITERAL_3, StaticAny::Array(&ARRAY_8))]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end())?;
-    static OBJECT_2439: StaticObject<A> = StaticObject(&[(&LITERAL_4, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_5, StaticAny::Function(&FUNCTION_5))]);
-    let _b2439: Any<A> = Object::from_static(&OBJECT_2439).to_any();
-    let _b16: Any<A> = A::function_with_text(|_self, _args| { Any::call_slice(A::frame(_self)[0].clone(), &[f64_any(0x4034000000000000), f64_any(0x4036000000000000)]) }, 0, [_b6].to_array(), Some(String::from_static(&LITERAL_6))).to_any();
-    static FUNCTION_20: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(A::function_with_text(|_self, _args| { Ok(A::frame(_self)[0].clone()) }, 0, [Array::from_static(&ARRAY_8).to_any()].to_array(), Some(String::from_static(&LITERAL_8))).to_any()) }, length: 0, text: Some(&LITERAL_7) };
-    let _b20: Any<A> = Function::from_static(&FUNCTION_20).to_any();
-    let _b30: Any<A> = [(strict_eq(_b10.clone(), _b8.clone()))?, (strict_eq(_b8.clone(), _b8.clone()))?, (strict_eq(_b10.clone(), _b10.clone()))?, (strict_eq(_b8.clone(), _b8.clone()))?, (strict_eq({
-        let _b25: Any<A> = (Any::call_slice(_b20.clone(), &[]))?;
+    static ARRAY_8: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4014000000000000))]);
+    let _b8: Any = Array::from_static(&ARRAY_8).to_any();
+    let _b10: Any = (Any::dot({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Array(&ARRAY_8)), (&LITERAL_2, StaticAny::Array(&ARRAY_8)), (&LITERAL_3, StaticAny::Array(&ARRAY_8))]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end())?;
+    static OBJECT_2439: StaticObject = StaticObject(&[(&LITERAL_4, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_5, StaticAny::Function(&FUNCTION_5))]);
+    let _b2439: Any = Object::from_static(&OBJECT_2439).to_any();
+    let _b16: Any = Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self).item(0), &[f64_any(0x4034000000000000), f64_any(0x4036000000000000)]) }, 0, [_b6].to_array(), Some(String::from_static(&LITERAL_6))).to_any();
+    static FUNCTION_20: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Function::function_with_text(|_self, _args| { Ok(Function::frame(_self).item(0)) }, 0, [Array::from_static(&ARRAY_8).to_any()].to_array(), Some(String::from_static(&LITERAL_8))).to_any()) }, length: 0, text: Some(&LITERAL_7) };
+    let _b20: Any = Function::from_static(&FUNCTION_20).to_any();
+    let _b30: Any = [(strict_eq(_b10.clone(), _b8.clone()))?, (strict_eq(_b8.clone(), _b8.clone()))?, (strict_eq(_b10.clone(), _b10.clone()))?, (strict_eq(_b8.clone(), _b8.clone()))?, (strict_eq({
+        let _b25: Any = (Any::call_slice(_b20.clone(), &[]))?;
         (Any::call_slice(_b25.clone(), &[]))?
     }, _b8.clone()))?, (strict_eq(_b7.clone(), Nullish::Undefined.to_any()))?].to_array().to_any();
     Ok([(String::from_static(&LITERAL_9), _b20.clone()), (String::from_static(&LITERAL_10), _b30.clone()), (String::from_static(&LITERAL_2), _b30.clone()), (String::from_static(&LITERAL_11), _b16.clone())].to_object().to_any())
