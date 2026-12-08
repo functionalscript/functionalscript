@@ -85,13 +85,13 @@ step 7.
       packs; flip `addressless` proofs; normalized `shortOf` accepts.
       **Order:** A2 before A3 with digit helper (`digit_unit`) + temporary
       `pack_s1` / `pack_s2` marked pack helpers in `heap.f.js` (not a
-      range-trusted adapter); A3 still marks real extractors and retires
-      the pack helpers
+      range-trusted adapter); A3 marked real extractors; A4 retired the
+      pack helpers after lifting concat/substring to marked `unit` calls
 - [x] **A3** Mark **IR** extractors (`unit`, `short_unit`, `unit_*`);
       `code_unit_of` on every arm (short mask, `load16`, L0
       `String.unit`, `fromId6`); exports answer `CodeUnit`; explicit
       `as(u(16), …)` at the `linkString` edge for L0's plain `u(16)`
-- [ ] **A4** `heap.f.js`: lift inlined `firstUnit` / `unitFrom` to
+- [x] **A4** `heap.f.js`: lift inlined `firstUnit` / `unitFrom` to
       calls of marked IR extractors; short concat–substring arms use
       brand + String pack; retire A2's temporary `pack_s1` / `pack_s2`;
       do not mark `concat`/`substring`; H3 proofs stay green
