@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * The `fjs` CLI executable entry point.
+ * The `fjs-preview` CLI executable entry point.
  *
  * @module
  */

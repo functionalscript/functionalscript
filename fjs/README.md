@@ -1,24 +1,13 @@
 # fjs — FunctionalScript CLI
 
-`fjs` is the FunctionalScript command-line tool. It is invoked directly via Node:
+The stable `fjs` executable supports `compile` (alias `c`) and built-in help.
+Use `fjs-preview` or `npm start --` for the full command list below.
+
+From a checkout, run `npm start -- <command> [args]`. With npm, select the executable explicitly:
 
 ```sh
-node ./fjs/module.mjs <command> [args]
-```
-
-or via `npx` without a global install:
-
-```sh
-npx functionalscript <command> [args]
-```
-
-`npx` resolves the **package** name, not the bin name: `fjs` is an unrelated
-package on npm, so `npx fjs …` would run somebody else's code.
-
-or, once the package is installed globally:
-
-```sh
-fjs <command> [args]
+npx --package=functionalscript fjs compile
+npx --package=functionalscript fjs-preview help
 ```
 
 Browse the [website CLI reference](https://functionalscript.functionalscript.workers.dev/cli/)
@@ -35,11 +24,11 @@ for commands, aliases and copyable examples.
 | `mcp`    | Run an MCP server over stdio exposing the CAS and Evo as tools | [mcp](mcp/README.md) |
 | `ci`     | Generate the GitHub Actions CI and npm publishing workflows | [ci](ci/README.md) |
 | `web`    | Serve a directory over HTTP | [web](web/README.md) |
-| `run`    | Run a FunctionalScript module as a program | [below](#fjs-run--running-a-module-as-a-program) |
+| `run`    | Run a FunctionalScript module as a program | [below](#fjs-preview-run--running-a-module-as-a-program) |
 | `help`   | Print available commands | |
 
-Some commands also accept a short alias (`fjs t` for `fjs test`, and so on).
-`fjs help` prints them; this documentation uses the full names throughout.
+Some commands also accept a short alias (`fjs-preview t` for `fjs-preview test`, and so on).
+`fjs-preview help` prints them; this documentation uses the full names throughout.
 
 ## `fjs compile` — compiling a module
 
@@ -80,23 +69,23 @@ report it, then a count: `.f.js: 3 checked, 2 refused` and exit `1`, or
 `.f.js: 3 checked` and exit `0`. CI runs it once per revision
 ([spec: checking every `.f.js`](../spec/command-line/checking.md)).
 
-## `fjs ci` — generating the standard workflows
+## `fjs-preview ci` — generating the standard workflows
 
 ```sh
-fjs ci
+fjs-preview ci
 ```
 
-`fjs ci` runs the built-in CI generator from `fjs/ci/module.f.mjs`, writing
+`fjs-preview ci` runs the built-in CI generator from `fjs/ci/module.f.mjs`, writing
 `.github/workflows/gen.ci.yml` and `.github/workflows/gen.npm-publish.yml`. It is the
 standard entry point for projects that want FunctionalScript's default
 workflows. Projects with custom CI setup code should keep using
-`fjs run <custom-ci-module>`, so their module can call `ci(setup)` with its own
+`fjs-preview run <custom-ci-module>`, so their module can call `ci(setup)` with its own
 extra runtime steps.
 
-## `fjs web` — serving a directory
+## `fjs-preview web` — serving a directory
 
 ```
-fjs web [root] [port]
+fjs-preview web [root] [port]
 ```
 
 Serves `root` (default `.`) over HTTP on `port` (default `8080`), mapping each
@@ -107,20 +96,20 @@ positional; `port` becomes `--port`, and `--host` becomes possible at all, once
 [`fjs/cli`](cli/module.f.mjs) has named options.
 
 ```
-fjs web            # serve the working directory on http://127.0.0.1:8080/
-fjs web docs 3000  # serve ./docs on http://127.0.0.1:3000/
+fjs-preview web            # serve the working directory on http://127.0.0.1:8080/
+fjs-preview web docs 3000  # serve ./docs on http://127.0.0.1:3000/
 ```
 
 Details, and the list of what it deliberately does not do, are in
 [web](web/README.md).
 
-## `fjs run` — running a module as a program
+## `fjs-preview run` — running a module as a program
 
 ```sh
-fjs run <module> [args...]
+fjs-preview run <module> [args...]
 ```
 
-`fjs run` dynamically imports `<module>`, checks its `main` export with `isMain`
+`fjs-preview run` dynamically imports `<module>`, checks its `main` export with `isMain`
 and runs it through `dispatch`, both from [`cli`](cli/module.f.mjs):
 
 ```ts
@@ -131,7 +120,7 @@ isMain(v.main)
 
 ### Convention: `export const main`
 
-A module intended to be run with `fjs run` must export a named `main` constant
+A module intended to be run with `fjs-preview run` must export a named `main` constant
 of type `Main` (from [`cli/types.ts`](cli/types.ts)): either a `NodeProgram`
 or a `Commands` table. A program is the simple case:
 
@@ -145,7 +134,7 @@ export const main: NodeProgram = options => {
 ```
 
 A module whose interface is a set of subcommands exports the table itself, and
-`fjs run` routes the first argument to the command it names, with `help`
+`fjs-preview run` routes the first argument to the command it names, with `help`
 listing them — no `dispatch` wrapper needed:
 
 ```ts
@@ -169,14 +158,14 @@ Any arguments after `<module>` are forwarded to a program `main` via
 `options.args`:
 
 ```sh
-fjs run ./my-tool.f.mjs foo bar   # options.args === ['foo', 'bar']
+fjs-preview run ./my-tool.f.mjs foo bar   # options.args === ['foo', 'bar']
 ```
 
 A command table consumes the first of them as the command name, and the
 handler it names gets the rest:
 
 ```sh
-fjs run ./my-tool.f.mjs hello foo bar   # hello's options.args === ['foo', 'bar']
+fjs-preview run ./my-tool.f.mjs hello foo bar   # hello's options.args === ['foo', 'bar']
 ```
 
 
