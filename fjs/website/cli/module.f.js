@@ -65,6 +65,9 @@ const commandLink = entry => ['li',
     ['a', { href: `#${encodeURIComponent(anchor(entry))}`, 'data-cli-link': '', 'data-cli-search': [entry.path.join(' '), ...entry.aliases, entry.description].join(' ') },
         ['strong', `fjs ${entry.path.join(' ')}`], ['span', entry.description]]]
 
+/** The script the reference loads, root-relative. @type {string} */
+export const cliRuntime = '/fjs/website/cli-runtime.mjs'
+
 /** The reference itself, the page's `main`: readable without JavaScript, with
  * search, selection and copy controls enhanced by `cli-runtime.mjs`, which it
  * loads. The built-in command table requires all reference fields at the type
@@ -100,9 +103,6 @@ export const cliMain = build => {
         ['script', { type: 'module', src: cliRuntime }],
     ]
 }
-
-/** The script the reference loads, root-relative. @type {string} */
-export const cliRuntime = '/fjs/website/cli-runtime.mjs'
 
 /** The dev site's CLI page: {@link cliMain} in the dev site's frame.
  * @type {(build: Build) => string}

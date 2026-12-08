@@ -140,7 +140,7 @@ export const proof = {
         assertStructurallySame(sectionsOf(pages)(root).map(p => p.path), ['spec/a', 'spec/b', 'spec/c'])
         // Unlisted, they keep the order they came in.
         const unlisted = { ...root, links: [] }
-        assertStructurallySame(sectionsOf([...pages].reverse())(unlisted).map(p => p.path), ['spec/c', 'spec/b', 'spec/a'])
+        assertStructurallySame(sectionsOf(pages.toReversed())(unlisted).map(p => p.path), ['spec/c', 'spec/b', 'spec/a'])
     },
     panel: {
         // The chapter the page is in is open to its sections, and the page is marked.

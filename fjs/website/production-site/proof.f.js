@@ -250,7 +250,7 @@ export const proof = {
         const website = /** @type {Dir} */ (/** @type {Dir} */ (site.fjs).website)
         assert(website['directory-runtime.mjs'] !== undefined, 'the drawer')
         assert(website['cli-runtime.mjs'] !== undefined, 'the CLI runtime')
-        assert(/** @type {Dir} */ (/** @type {Dir} */ (website.cli).search)['module.f.js'] !== undefined, 'what it imports')
+        assert(entry(/** @type {Dir} */ (entry(/** @type {Dir} */ (website.cli), 'search')), 'module.f.js') !== undefined, 'what it imports')
     },
     // A specification page that cannot be rendered fails the build.
     refusedSpecification: () => {
