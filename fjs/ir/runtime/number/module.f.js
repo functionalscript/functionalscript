@@ -16,7 +16,7 @@
 import { assertOk } from '../../../asserts/module.f.js'
 import { string } from '../../l0/module.f.js'
 import {
-    abs, add, and, call, canon, div, eq, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, n, ne, next, or, rem, seal, shl, shr, sub, to_bits, trunc_sat, u, unseal, xor,
+    abs, add, and, call, canon, codeUnit, code_unit_of, div, eq, extractsCodeUnits, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, n, ne, next, or, rem, seal, shl, shr, sub, to_bits, trunc_sat, u, unseal, xor,
 } from '../../module.f.js'
 import { IR_STRING, blockTerm } from '../box/module.f.js'
 import { pack } from '../string/short.f.js'
@@ -103,6 +103,9 @@ const TWO_UNITS = assertOk(pack([0, 0]))
 
 /** The unit of a decimal digit `d`. @type {(d: Term) => Term} */
 const digitUnit = d => add(n(0x30n), d)
+
+/** A decimal digit branded as a `CodeUnit` for String short-box packs. @type {(d: Term) => Term} */
+const digitCodeUnit = d => call('self', 'num_digit_unit', [d])
 
 /** Address of unit `i` of the long string at `q`. @type {(q: Term, i: Term) => Term} */
 const unitAt = (q, i) => and(add(q, add(n(4n), shl(i, n(1n)))), n(0xFFFF_FFFFn))
@@ -275,6 +278,9 @@ export const functions = (_block) => [
                 misuse('not a value')),
             pi)))],
 
+    // A decimal digit as a branded `CodeUnit` for String short-box packs.
+    ['num_digit_unit', extractsCodeUnits(fn([['d', int(0n, 9n)]], codeUnit, d => code_unit_of(digitUnit(d))))],
+
     // A new long string of `len` units (3…17 for a signed safe integer).
     ['num_dec_string', fn([['len', int(3n, 17n)]], string, len =>
         let_('ds', seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(stringType), add(shl(len, n(1n)), n(4n))]))), r =>
@@ -286,8 +292,8 @@ export const functions = (_block) => [
             let_('hd', if_(eq(hi, n(0n)), call('self', 'num_dec_digits', [lo]), call('self', 'num_dec_digits', [hi])), d =>
                 let_('hn', add(add(d, s), if_(eq(hi, n(0n)), n(0n), n(9n))), len =>
                     if_(lt(len, n(3n)),
-                        let_('hu1', digitUnit(rem(lo, n(10n))), u1 =>
-                            let_('hu0', if_(eq(s, n(1n)), n(0x2Dn), digitUnit(rem(div(lo, n(10n)), n(10n)))), u0 =>
+                        let_('hu1', digitCodeUnit(rem(lo, n(10n))), u1 =>
+                            let_('hu0', if_(eq(s, n(1n)), code_unit_of(n(0x2Dn)), digitCodeUnit(rem(div(lo, n(10n)), n(10n)))), u0 =>
                                 if_(eq(len, n(1n)), seal(string, or(n(ONE_UNIT), shl(u1, n(8n)))),
                                     seal(string, or(or(n(TWO_UNITS), shl(u0, n(8n))), shl(u1, n(24n))))))),
                         if_(lt(n(17n), len), misuse('not a value'),
