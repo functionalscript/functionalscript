@@ -62,3 +62,4 @@ See the [slice history](../README.md) for when each capability arrived.
 ## Continue reading
 
 1. [Reading a module](./representation.md)
+2. [Control flow and ownership](./semantics.md)
