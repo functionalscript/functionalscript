@@ -171,6 +171,17 @@ export const proof = /** @type {const} */ ({
         assert(isShortBigintBits(s) && !isShortBigintBits(l))
         assertEq(h.read(s), 5n)
         h.imports.drop(l)
+        // a short export stays the IR short box (never-cross): no `make_bigint` at the result
+        {
+            const f = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports.add)
+            const [a, b] = [h.own(2n), h.own(3n)]
+            const r = f(a, b)
+            h.imports.drop(a)
+            h.imports.drop(b)
+            assert(isShortBigintBits(r))
+            assertEq(h.read(r), 5n)
+            h.imports.drop(r)
+        }
         // short operands, and a sum of opposite signs, either larger, and zero, which is positive
         assertEq(run('add', 2n, 3n), 5n)
         assertEq(run('add', -2n, 3n), 1n)

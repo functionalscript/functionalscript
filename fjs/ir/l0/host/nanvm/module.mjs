@@ -38,6 +38,10 @@
  *   v1 tag fits). Pass {@link import('../../../runtime/string/short.f.js').emitA}
  *   for the dyn-ref control. The counting host still defaults to A.
  *   ([short-strings.md](../../../../../doc/sasha-gil/ir/short-strings.md)).
+ *   Short-bigint boxes are IR-only (Rust `unbox` has no pattern); this
+ *   host's `read` / `kind` / `dup` / `drop` accept them in JavaScript so
+ *   never-cross export results still round-trip on the `.wasm` host.
+ *   `same` stays refs-only (Rust / counting host trap on scalars).
  * - **The host holds handles of its own**: one for each value that `own`
  *   made, to read it back, and one for each function that `read` made,
  *   to call it, and forgets those that NaNVM's `recover` frees. `live`
@@ -66,6 +70,7 @@
  * @import { IrHeapBracket } from '../../../runtime/heap/types.ts'
  */
 
+import { isShortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
 import { allTags, emitA, emitB, enabledTagsOf } from '../../../runtime/string/short.f.js'
 import { write } from '../../../../media/wasm/binary/write/module.f.js'
 
@@ -237,6 +242,8 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
     }
     /** @type {(h: bigint) => unknown} */
     const read = h => {
+        // Short bigint is IR-only: Rust `kind` traps; answer here first.
+        if (isShortBigintBits(h)) { return shortBigintOf(h) }
         const kind = n.kind(h)
         // a boolean is always one of Any's constants
         if (kind <= 3) { return kind === 0 ? undefined : kind === 1 ? null : kind === 2 ? h === TRUE : n.to_f64(h) }
@@ -332,9 +339,16 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
     let kept = others()
     /** @type {(d: number) => readonly (readonly [bigint, number])[]} */
     const entry = d => d === 0 ? [] : [[-1n, d]]
+    /** L0 imports with short-bigint scalars answered in JS (Rust has no pattern). `same` stays refs-only. */
+    const kind = /** @type {(h: bigint) => number} */ (h => isShortBigintBits(h) ? 5 : n.kind(h))
+    const dup = /** @type {(h: bigint) => bigint} */ (h => isShortBigintBits(h) ? h : n.dup(h))
+    const drop = /** @type {(h: bigint) => void} */ (h => { if (!isShortBigintBits(h)) { n.drop(h) } })
     return {
         imports: /** @type {Counting['imports']} */ ({
             ...instance.exports,
+            kind,
+            dup,
+            drop,
             data_base: new WebAssembly.Global({ value: 'i32', mutable: false }, dataBase),
             table,
             table_base: new WebAssembly.Global({ value: 'i32', mutable: false }, 0),
