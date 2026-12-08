@@ -4,9 +4,9 @@
 
 import { assert, assertEq } from '../asserts/module.f.js'
 import {
-    abs, add, block, collect, bool, br, call, call_ref, cast, code, code_at, code_bits, codeOf, compareIn, constant, div, eq, equal, exact, f64, f64c, false_, field, fits, float, fn,
-    freshName, get, hint, i, if_, inside, int, isCopy, isOwn, le, leaves, let_, lit, loop, lt, make, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, return_,
-    definedBy, interfacesOf, release, seal, rootMark, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unseal, variant,
+    abs, add, as, asInt, block, brandOfName, brandWidth, collect, bool, br, call, call_ref, cast, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, compareIn, constant, div, eq, equal, exact, extractsCodeUnits, f64, f64c, false_, field, fits, float, fn,
+    freshName, get, hint, i, id6, id6_of, if_, inside, int, isCopy, isOwn, le, leaves, let_, lit, loop, lt, make, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, return_,
+    definedBy, interfacesOf, release, seal, rootMark, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant,
 } from './module.f.js'
 
 export const proof = {
@@ -38,6 +38,33 @@ export const proof = {
         assertEq(rootMark('parked', f).root, 'parked')
         assert(equal(rootMark('unroot', f).body, f.body))
         assertEq(rootMark('park', signature([['b', u(64)]], u(32))).root, 'park')
+    },
+    // Closed brands and their intros: checker-local until named; mark is extractsCodeUnits.
+    brands: () => {
+        assert(equal(codeUnit, ['brand', 'CodeUnit']))
+        assert(equal(unit7, ['brand', 'Unit7']))
+        assert(equal(id6, ['brand', 'Id6']))
+        assert(equal(brandWidth(codeUnit), u(16)))
+        assert(equal(brandWidth('Unit7'), u(7)))
+        assert(equal(brandWidth(id6), u(6)))
+        assert(equal(asInt(codeUnit), u(16)))
+        assert(equal(asInt(u(8)), u(8)))
+        assertEq(asInt(f64), null)
+        assertEq(brandOfName(codeUnit), 'code_unit_of')
+        assertEq(brandOfName(unit7), 'unit7_of')
+        assertEq(brandOfName('Id6'), 'id6_of')
+        assert(equal(code_unit_of(n(0x41n)), ['op', 'code_unit_of', [n(0x41n)]]))
+        assert(equal(unit7_of(n(1n)), ['op', 'unit7_of', [n(1n)]]))
+        assert(equal(id6_of(n(2n)), ['op', 'id6_of', [n(2n)]]))
+        assert(equal(as(u(16), code_unit_of(n(0n))), ['op', 'as', [code_unit_of(n(0n))], u(16)]))
+        const f = fn([['x', u(16)]], codeUnit, x => code_unit_of(x))
+        assertEq(extractsCodeUnits(f).extractsCodeUnits, true)
+        assert(equal(extractsCodeUnits(f).body, f.body))
+    },
+    // An unknown brand name is not Id6: brandWidth / brandOfName refuse it.
+    throw: {
+        brandWidth: () => brandWidth(/** @type {import('./types.ts').BrandName} */ (/** @type {unknown} */ ('Bogus'))),
+        brandOfName: () => brandOfName(/** @type {import('./types.ts').BrandName} */ (/** @type {unknown} */ ('Bogus'))),
     },
     equal: () => {
         assert(equal([1, [2n, 'a']], [1, [2n, 'a']]))

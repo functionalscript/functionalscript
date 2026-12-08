@@ -16,18 +16,18 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    let rt: Any<A> = scope(|| {
-        Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
+    let rt: Any = scope(|| {
+        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
     }).unwrap();
     static LITERAL_0: StaticString = ascii("abc");
     static LITERAL_1: StaticString = ascii("toWellFormed");
-    check::<A>("ascii", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("abc"));
+    check("ascii", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("abc"));
     static LITERAL_2: StaticString = utf16(&[97, 55357, 56832, 98]);
-    check::<A>("pair", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a😀b"));
+    check("pair", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a😀b"));
     static LITERAL_3: StaticString = utf16(&[97, 55296, 98, 56320]);
-    check::<A>("lone", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a�b�"));
+    check("lone", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a�b�"));
     static LITERAL_4: StaticString = utf16(&[56832, 55357]);
-    check::<A>("reversedPair", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("��"));
+    check("reversedPair", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("��"));
     static LITERAL_5: StaticString = ascii("");
-    check::<A>("empty", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
+    check("empty", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
 }

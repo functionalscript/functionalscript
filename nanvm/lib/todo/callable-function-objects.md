@@ -6,17 +6,22 @@ integration and the Node/interpreter/direct-AOT corpus comparisons are
 implemented; semantic EDAG association and remaining migration/coverage
 work are unfinished, and native interpreter corpus execution is blocked.
 
+The staged designs below use the Rust interfaces that existed when the
+stages landed. Current compiled functions use `Function` and `StaticCode`.
+A generated body takes `&Function` and an indexed `Values<'_>` argument view.
+`Function::frame` returns the same type of view over its captures. [Current function implementation](../src/vm/function/mod.rs)
+
 ### Problem
 
 **Historical baseline, before the landed stages below:** `Function<A>` was
 already callable — `call`, `length`, identity
 ([`function/mod.rs`](../src/vm/function/mod.rs)), over a VM's own value
-bound by `IFunction` ([`internal/ifunction.rs`](../src/vm/internal/ifunction.rs)),
+bound by `IFunction` ([`internal/ifunction.rs`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/vm/internal/ifunction.rs)),
 and a VM that binds Rust static functions constructs one through
 `IStaticFunction::static_function`
-([`internal/istatic_function.rs`](../src/vm/internal/istatic_function.rs)),
+([`internal/istatic_function.rs`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/vm/internal/istatic_function.rs)),
 which `naive` implements over an `Rc` holding the `fn` pointer, the
-`length` and the captured frame ([`naive/function.rs`](../src/naive/function.rs)).
+`length` and the captured frame ([`naive/function.rs`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/naive/function.rs)).
 But nothing generated a body for it: the constructions of a `Function`
 value were the corpus harness's `function_any`, the tests in
 `tests/test/main.rs`, and one in [`any/to_json.rs`](../src/vm/any/to_json.rs).
@@ -225,17 +230,17 @@ length check, only the enclosing scope's *construction* of the frame does.
 #### The `Function<A>` value and its code pointer
 
 **Decided, and landed**: `Function<A>` is callable, not a container
-([`internal/ifunction.rs`](../src/vm/internal/ifunction.rs)), so neither
+([`internal/ifunction.rs`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/vm/internal/ifunction.rs)), so neither
 option below is the one; both are kept as the record of the question, and
 neither is implemented. A VM that binds static functions implements
 `IStaticFunction` — `static_function(code, length, frame, text)` and `frame`
-([`internal/istatic_function.rs`](../src/vm/internal/istatic_function.rs)) —
+([`internal/istatic_function.rs`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/vm/internal/istatic_function.rs)) —
 and every static function has the one signature `StaticCode<A>`,
 `fn(self_: &A::InternalFunction, args: Array<A>) -> Result<Any<A>, Any<A>>`,
 the arguments by value; the body reads its frame through `A::frame(self_)`
 and its length off `self_`. `naive`'s `InternalFunction` is an `Rc` over
 the `fn` pointer, the `length`, the frame and optional code-only text
-([`naive/function.rs`](../src/naive/function.rs)). The stages below are
+([`naive/function.rs`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/naive/function.rs)). The stages below are
 written against that shape.
 
 The declared arity is the `length` `static_function` is given, and a
@@ -364,7 +369,7 @@ precisely.
 
    Every static function receives `self_`, whether or not its body reads
    `["self"]`: one signature for all, an unused parameter costing nothing,
-   as `StaticCode<A>` ([`internal/istatic_function.rs`](../src/vm/internal/istatic_function.rs))
+   as `StaticCode<A>` ([`internal/istatic_function.rs`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/vm/internal/istatic_function.rs))
    has it. A body that reads `["self"]` reads that parameter, in either
    case: the generator prints a function as a closure, which cannot name
    itself, so a call to `self` is `Any::call` on the value `self_` is.
@@ -482,7 +487,7 @@ positive-arity/full-arguments sketches rather than silently normalize them.
 the shared `tryFunctionText` renderer and passes the result as the fourth
 argument of `A::static_function`, `text: Option<&'static str>`
 ([printer](../../../fjs/edag/rust/module.f.js),
-[`IStaticFunction`](../src/vm/internal/istatic_function.rs)). Every instance
+[`IStaticFunction`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/vm/internal/istatic_function.rs)). Every instance
 of one function template shares that text. Captures appear as slot names,
 without rendering their values; a body reading `self` has a named function
 expression. The renderer covers every admitted body, using general
@@ -493,7 +498,7 @@ reconstruct it ([function text](../../../fjs/edag/function-text.md)).
 `IFunction::text` exposes it to native conversion. `ToPrimitive` and
 `toString` answer that text, or refuse a function whose text is `None`
 ([conversion](../src/vm/primitive_coercion.rs),
-[`IFunction`](../src/vm/internal/ifunction.rs)). The
+[`IFunction`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/vm/internal/ifunction.rs)). The
 [`function-text` fixture](../../harness/fixtures/function-text.mjs)
 and `function_texts` in the [native harness](../../harness/src/lib.rs)
 pin direct and indirect conversion, returned/nested/exported functions,
@@ -821,7 +826,7 @@ level.
 
 1. ~~Does option 2 of the code-pointer sketch type-check?~~ Moot: neither
    container option is the representation
-   ([`internal/ifunction.rs`](../src/vm/internal/ifunction.rs)).
+   ([`internal/ifunction.rs`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/vm/internal/ifunction.rs)).
 2. **Allocation cost of an empty captured `Array<A>`.** Every function
    value carries a frame, even a non-capturing one, where it is empty;
    since identity is the object's and not the frame's, every non-capturing

@@ -1,7 +1,7 @@
 use core::cmp::Ordering;
 use std::ops::{Add, BitAnd, BitOr, BitXor, Div, Mul, Neg, Rem, Shl, Shr, Sub};
 
-use crate::vm::{Any, BigInt, IVm, Number, Unpacked, error};
+use crate::vm::{Any, BigInt, Number, error};
 
 /// `ToUint32(rhs) & 0x1F`: the shift-count operand of `<<`/`>>`/`>>>`
 /// between two `Number`s is reduced modulo 32 — a `u32` shift always in
@@ -14,26 +14,23 @@ fn shift_count(rhs: Number) -> u32 {
 
 /// <https://tc39.es/ecma262/#sec-tonumeric>
 /// Represents ECMAScript numeric types, i.e. `Number` or `BigInt`, as defined by ToNumeric.
-///
-/// `Debug` and `PartialEq` go through `Unpacked` (`vm/impls/`): deriving
-/// them would bound `A` itself, which no VM promises.
 #[allow(dead_code)]
-#[derive(Clone)]
-pub enum Numeric<A: IVm> {
+#[derive(Clone, PartialEq)]
+pub enum Numeric {
     Number(Number),
-    BigInt(BigInt<A>),
+    BigInt(BigInt),
 }
 
-impl<A: IVm> From<Numeric<A>> for Unpacked<A> {
-    fn from(value: Numeric<A>) -> Self {
+impl From<Numeric> for Any {
+    fn from(value: Numeric) -> Self {
         match value {
-            Numeric::Number(value) => Unpacked::Number(value),
-            Numeric::BigInt(value) => Unpacked::BigInt(value),
+            Numeric::Number(value) => Any::Number(value),
+            Numeric::BigInt(value) => Any::BigInt(value),
         }
     }
 }
 
-impl<A: IVm> Neg for Numeric<A> {
+impl Neg for Numeric {
     type Output = Self;
 
     fn neg(self) -> Self::Output {
@@ -44,48 +41,48 @@ impl<A: IVm> Neg for Numeric<A> {
     }
 }
 
-impl<A: IVm> Add for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+impl Add for Numeric {
+    type Output = Result<Self, Any>;
 
     fn add(self, rhs: Self) -> Self::Output {
         self.zip(rhs, |a, b| a + b, |a, b| a + b)
     }
 }
 
-impl<A: IVm> Mul for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+impl Mul for Numeric {
+    type Output = Result<Self, Any>;
 
     fn mul(self, rhs: Self) -> Self::Output {
         self.zip(rhs, |a, b| a * b, |a, b| a * b)
     }
 }
 
-impl<A: IVm> Sub for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+impl Sub for Numeric {
+    type Output = Result<Self, Any>;
 
     fn sub(self, rhs: Self) -> Self::Output {
         self.zip(rhs, |a, b| a - b, |a, b| a - b)
     }
 }
 
-impl<A: IVm> Rem for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+impl Rem for Numeric {
+    type Output = Result<Self, Any>;
 
     fn rem(self, rhs: Self) -> Self::Output {
         self.zip(rhs, |a, b| a % b, |a, b| a % b)
     }
 }
 
-impl<A: IVm> Div for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+impl Div for Numeric {
+    type Output = Result<Self, Any>;
 
     fn div(self, rhs: Self) -> Self::Output {
         self.zip(rhs, |a, b| a / b, |a, b| a / b)
     }
 }
 
-impl<A: IVm> BitAnd for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+impl BitAnd for Numeric {
+    type Output = Result<Self, Any>;
 
     fn bitand(self, rhs: Self) -> Self::Output {
         self.zip(
@@ -96,8 +93,8 @@ impl<A: IVm> BitAnd for Numeric<A> {
     }
 }
 
-impl<A: IVm> BitOr for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+impl BitOr for Numeric {
+    type Output = Result<Self, Any>;
 
     fn bitor(self, rhs: Self) -> Self::Output {
         self.zip(
@@ -108,8 +105,8 @@ impl<A: IVm> BitOr for Numeric<A> {
     }
 }
 
-impl<A: IVm> BitXor for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+impl BitXor for Numeric {
+    type Output = Result<Self, Any>;
 
     fn bitxor(self, rhs: Self) -> Self::Output {
         self.zip(
@@ -120,8 +117,8 @@ impl<A: IVm> BitXor for Numeric<A> {
     }
 }
 
-impl<A: IVm> Shl for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+impl Shl for Numeric {
+    type Output = Result<Self, Any>;
 
     fn shl(self, rhs: Self) -> Self::Output {
         self.zip(
@@ -132,8 +129,8 @@ impl<A: IVm> Shl for Numeric<A> {
     }
 }
 
-impl<A: IVm> Shr for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+impl Shr for Numeric {
+    type Output = Result<Self, Any>;
 
     fn shr(self, rhs: Self) -> Self::Output {
         self.zip(
@@ -144,7 +141,7 @@ impl<A: IVm> Shr for Numeric<A> {
     }
 }
 
-impl<A: IVm> Numeric<A> {
+impl Numeric {
     /// The mixed-operand rule every binary operator shares: two `Number`s
     /// combine through `number`, two `BigInt`s through `bigint`, and a
     /// `Number`/`BigInt` mix throws a `TypeError`.
@@ -157,8 +154,8 @@ impl<A: IVm> Numeric<A> {
         self,
         rhs: Self,
         number: impl FnOnce(Number, Number) -> Number,
-        bigint: impl FnOnce(BigInt<A>, BigInt<A>) -> Result<BigInt<A>, Any<A>>,
-    ) -> Result<Self, Any<A>> {
+        bigint: impl FnOnce(BigInt, BigInt) -> Result<BigInt, Any>,
+    ) -> Result<Self, Any> {
         match (self, rhs) {
             (Numeric::Number(a), Numeric::Number(b)) => Ok(Numeric::Number(number(a, b))),
             (Numeric::BigInt(a), Numeric::BigInt(b)) => Ok(Numeric::BigInt(bigint(a, b)?)),
@@ -169,7 +166,7 @@ impl<A: IVm> Numeric<A> {
     /// `**`. Not a `core::ops` trait — Rust has no operator for
     /// exponentiation, so this is a plain method, the same as `Any::pow`
     /// one level up.
-    pub fn pow(self, rhs: Self) -> Result<Self, Any<A>> {
+    pub fn pow(self, rhs: Self) -> Result<Self, Any> {
         self.zip(rhs, |a, b| a.pow(b), |a, b| a.pow(b))
     }
 
@@ -179,7 +176,7 @@ impl<A: IVm> Numeric<A> {
     /// exact spec identity (`BigInt::unaryMinus`/`Number::subtract` on the
     /// existing `Neg`/`Sub` impls), reusing them instead of a new
     /// two's-complement algorithm.
-    pub fn bitwise_not(self) -> Result<Self, Any<A>> {
+    pub fn bitwise_not(self) -> Result<Self, Any> {
         Ok(match self {
             Numeric::Number(v) => Numeric::Number((!v.to_int32()).into()),
             Numeric::BigInt(v) => Numeric::BigInt((-v - BigInt::from(1u64))?),
@@ -193,7 +190,7 @@ impl<A: IVm> Numeric<A> {
     /// preserved), then a logical (zero-filling) shift. BigInt: always
     /// throws — arbitrary-precision integers have no fixed width for an
     /// "unsigned" shift to be relative to.
-    pub fn unsigned_right_shift(self, rhs: Self) -> Result<Self, Any<A>> {
+    pub fn unsigned_right_shift(self, rhs: Self) -> Result<Self, Any> {
         self.zip(
             rhs,
             |a, b| (a.to_uint32() >> shift_count(b)).into(),
@@ -230,7 +227,7 @@ impl<A: IVm> Numeric<A> {
 /// hold exactly. `bi`'s order against `f.floor()` (itself exact, via
 /// [`BigInt::from_integral`]) settles it, except when they're equal: `f` is
 /// still strictly greater whenever it has a fractional part.
-fn partial_cmp_bigint_number<A: IVm>(bi: &BigInt<A>, f: Number) -> Option<Ordering> {
+fn partial_cmp_bigint_number(bi: &BigInt, f: Number) -> Option<Ordering> {
     if f.is_nan() {
         return None;
     }
@@ -255,23 +252,18 @@ fn partial_cmp_bigint_number<A: IVm>(bi: &BigInt<A>, f: Number) -> Option<Orderi
 mod tests {
     use core::cmp::Ordering;
 
-    use crate::{
-        naive::Naive,
-        vm::{BigInt, numeric::Numeric},
-    };
+    use crate::vm::{BigInt, numeric::Numeric};
 
-    type A = Naive;
-
-    fn n(v: f64) -> Numeric<A> {
+    fn n(v: f64) -> Numeric {
         Numeric::Number(v.into())
     }
 
-    fn big(v: i64) -> Numeric<A> {
+    fn big(v: i64) -> Numeric {
         Numeric::BigInt(v.into())
     }
 
     /// `compare` in both operand orders: the second is the first reversed.
-    fn both(a: &Numeric<A>, b: &Numeric<A>) -> Option<Ordering> {
+    fn both(a: &Numeric, b: &Numeric) -> Option<Ordering> {
         let order = a.compare(b);
         assert_eq!(b.compare(a), order.map(Ordering::reverse));
         order
@@ -338,7 +330,7 @@ mod tests {
     fn large_bigint_exact() {
         // 2^60 vs 2^60 + 2048 as a whole f64 (both exactly representable):
         // rounding the `BigInt` to `f64` first could compare equal instead.
-        let b = Numeric::BigInt(BigInt::<A>::from(1u64 << 60));
+        let b = Numeric::BigInt(BigInt::from(1u64 << 60));
         assert_eq!(
             both(&b, &n((1u64 << 60) as f64 + 2_048.0)),
             Some(Ordering::Less)

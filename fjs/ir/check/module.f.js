@@ -80,12 +80,26 @@
  *   type's `dup` and `drop`, which the lifetime pass calls after the
  *   [inline pass](../inline/module.f.js) has run, are copied by the
  *   emitter instead.
+ * - **Closed brands introduce only through trusted terms**
+ *   ([addressless.md](../../../doc/sasha-gil/ir/addressless.md)):
+ *   `CodeUnit` / `Unit7` / `Id6` are checker-local brands over fixed
+ *   widths. `code_unit_of` / `unit7_of` / `id6_of` brand a literal in
+ *   range, or any subtype of the width inside a function marked
+ *   `extractsCodeUnits`. `as(Brand, e)` is refused; `as(u(n), brand)`
+ *   opens one way. Brands subtype their widths; ordinary ops see the
+ *   width and answer a plain int. WASM erases the brand.
+ * - **Address-free seals are typed packs, not range ≤16**
+ *   ([addressless.md](../../../doc/sasha-gil/ir/addressless.md) A2): a
+ *   counted `string` seals a Sergey short-box pack of branded leaves (or
+ *   a tag/empty literal alone); a counted `bigint` seals a short-BigInt
+ *   pack (`SHORT_BIGINT` tag + magnitude chunks + zero-normalized sign).
+ *   Free `or`/`shl` reconstitution and cross-type packs are refused.
  *
  * @module
  *
  * @import { Result } from '../../types/result/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
- * @import { ArmOf, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, OpName, Param, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed, TypedTerm } from '../types.ts'
+ * @import { ArmOf, Brand, BrandName, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, OpName, Param, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed, TypedTerm } from '../types.ts'
  * @import { _CheckTerm, _Env, _Join, _Label } from './private.ts'
  */
 
@@ -100,10 +114,13 @@ import {
 } from './refinement/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
-import { bool, collect, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
+import { asInt, bool, brandOfName, brandWidth, collect, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
 import { memory, ref } from '../l0/module.f.js'
+import { SHORT_BIGINT, SHORT_MOST } from '../runtime/box/module.f.js'
+import { fields as stringFields } from '../runtime/string/ir.f.js'
+import { patterns as stringPatterns } from '../runtime/string/short.f.js'
 
 /** Locals of a function: names to types, without parameter modes. @type {(params: readonly Param[]) => OrderedMap<Type>} */
 const localsOf = params => fromEntries(params.map(([name, type]) => /** @type {const} */ ([name, type])))
@@ -194,13 +211,14 @@ const uncode = (env, checkType, [, params, result]) => {
 /**
  * Why a module may not write a type, or `null` where it may: a range holds
  * an integer and fits one word, the only sums are `bool` and `never`, a
- * sealed type is one that an imported interface names, and a code type's
- * parameters and result are types a module may write.
+ * sealed type is one that an imported interface names, a closed brand, and
+ * a code type's parameters and result are types a module may write.
  *
  * @type {(env: _Env, t: Type) => string | null}
  */
 const unsupported = (env, t) =>
     t[0] === 'int' ? (t[1] > t[2] ? `${show(t)} is empty` : fits(64)(t) ? null : `${show(t)} needs more than one word`)
+    : t[0] === 'brand' ? (t[1] === 'CodeUnit' || t[1] === 'Unit7' || t[1] === 'Id6' ? null : `${show(t)} is not a closed brand`)
     : t[0] === 'sealed' ? unsealed(env, t)
     : t[0] === 'code' ? uncode(env, unsupported, t)
     : isFloat(t) || equal(t, bool) || isNever(t) ? null
@@ -230,7 +248,10 @@ const sameFields = (a, b) => equal(a[1].map(([k]) => k), b[1].map(([k]) => k))
 
 /** Whether every value of `a` is a value of `b`. @type {(env: _Env, a: Type, b: Type) => boolean} */
 const sub = (env, a, b) => isNever(a)
-    || (a[0] === 'int' && b[0] === 'int' ? subRange(a, b)
+    || (a[0] === 'brand' && b[0] === 'brand' ? a[1] === b[1]
+        // A closed brand opens one way: CodeUnit <: u(16), never u(16) <: CodeUnit.
+        : a[0] === 'brand' && b[0] === 'int' ? subRange(brandWidth(a), b)
+        : a[0] === 'int' && b[0] === 'int' ? subRange(a, b)
         : a[0] === 'sealed' && b[0] === 'sealed' ? a[1] === b[1] && a[2] === b[2] && kinds(env, a).every(v => kinds(env, b).includes(v))
         : a[0] === 'product' && b[0] === 'product' ? sameFields(a, b) && a[1].every(([, x], j) => sub(env, x, b[1][Number(j)][1]))
         : (a[0] === 'f64c' && b[0] === 'f64') || equal(a, b))
@@ -345,7 +366,11 @@ const opType = (name, args) => {
     if (args.length !== (unary ? 1 : 2)) {
         return error(`${name} takes ${count(unary ? 1 : 2, 'operand')}, not ${args.length}`)
     }
-    const ints = args.flatMap(t => t[0] === 'int' ? [t] : [])
+    // Brands open to their widths for ordinary ops; the result is a plain int.
+    const ints = args.flatMap(t => {
+        const i = asInt(t)
+        return i === null ? [] : [i]
+    })
     const [a, b] = ints
     if (ints.length === args.length) {
         return name === 'float'
@@ -357,8 +382,57 @@ const opType = (name, args) => {
     }
     const texts = args.map(show).join(' and ')
     return args.every(isFloat) ? floatOp(name, args[0])
-        : args.every(t => t[0] === 'int' || isFloat(t)) ? error(`${name} of ${texts}: the operands are integers or floats, not both`)
+        : args.every(t => asInt(t) !== null || isFloat(t)) ? error(`${name} of ${texts}: the operands are integers or floats, not both`)
         : error(`${name} of ${texts}: an operator takes integers or floats`)
+}
+
+/**
+ * A closed brand intro: `code_unit_of` / `unit7_of` / `id6_of`. Legal as a
+ * literal in the brand's width, or on any subtype of that width inside a
+ * marked extractor. Emits the brand; WASM erases it.
+ *
+ * @type {(env: _Env, brand: Brand, arg: Typed, raw: Term) => Result<Type, string>}
+ */
+const brandOf = (env, brand, arg, raw) => {
+    const width = brandWidth(brand)
+    const of = arg[0]
+    const name = brandOfName(brand)
+    if (!sub(env, of, width)) {
+        return error(`${name} of ${show(of)}: ${name} takes ${show(width)}`)
+    }
+    if (env.extractsCodeUnits) { return ok(brand) }
+    // Literal ctor: the argument term itself is a literal in range (not a let of one).
+    if (raw[0] === 'lit' && typeof raw[2] === 'bigint' && width[1] <= raw[2] && raw[2] <= width[2]) {
+        return ok(brand)
+    }
+    return error(`${name}: only a literal in ${show(width)}, or any ${show(width)} inside a function marked extractsCodeUnits`)
+}
+
+/**
+ * `as(t, e)`: open a closed brand to its underlying int, or refuse branding
+ * into a closed brand (use the dedicated intro). Other targets are not in
+ * this slice.
+ *
+ * @type {(env: _Env, target: Type | undefined, args: readonly Type[]) => Result<Type, string>}
+ */
+const asType = (env, target, args) => {
+    if (args.length !== 1) { return error(`as takes one operand, not ${args.length}`) }
+    if (target === undefined) { return error(`as needs a type`) }
+    const [a] = args
+    if (target[0] === 'brand') {
+        // Unknown names are refused here too: brandOfName asserts, and as must
+        // answer a checker error, not throw out of check.
+        const intro = target[1] === 'CodeUnit' || target[1] === 'Unit7' || target[1] === 'Id6' ? brandOfName(target) : null
+        return error(intro === null
+            ? `${show(target)} is not a closed brand`
+            : `as of ${show(target)}: a closed brand is introduced only by ${intro}, never by as`)
+    }
+    if (target[0] === 'int') {
+        const why = unsupported(env, target)
+        return why !== null ? error(why)
+            : sub(env, a, target) ? ok(target) : error(`as of ${show(a)}: ${show(target)} does not hold it`)
+    }
+    return error(`as of ${show(target)} is not in this slice`)
 }
 
 /** The index of a code value in the module's table: an `i32` that is never negative. */
@@ -570,19 +644,210 @@ const value = (checkTerm, env, t) => {
 /** @type {(checkTerm: _CheckTerm, env: _Env, ts: readonly Term[]) => Result<readonly Typed[], string>} */
 const values = (checkTerm, env, ts) => okList(ts.map(t => value(checkTerm, env, t)))
 
-/** The most that an integer of the bits of a seal may hold: 16 bits, which hold no address. */
-const unitMost = /** @type {const} */ (0xFFFFn)
+/**
+ * Closed brand each short-string tag's field leaves must carry
+ * ([addressless.md](../../../doc/sasha-gil/ir/addressless.md) A2).
+ * Tags and shifts come from the runtime (`stringPatterns` / `stringFields`).
+ *
+ * @type {(tag: string) => BrandName | null}
+ */
+const stringLeafBrand = tag => tag === 'empty' ? null
+    : tag === 's8x6' ? 'Id6'
+    : tag === 's1x16' || tag === 's2x16' || tag === 's3x16' ? 'CodeUnit'
+    : 'Unit7'
 
 /**
- * Whether typed bits hold no address, so that a seal of them makes no
- * second owner of a value: an integer of 16 bits at most, a literal, or an
- * `or` or a `shl` of such bits, as a short box's tag and units are.
+ * Short-string pack layouts: runtime tag value, field shifts, and leaf brand.
+ *
+ * @type {readonly (readonly [tag: bigint, shifts: readonly bigint[], leaf: BrandName | null])[]}
+ */
+const stringPacks = stringFields.map(([tag, shifts]) => {
+    const pattern = assertNotNullish(stringPatterns.find(([name]) => name === tag))
+    return /** @type {const} */ ([pattern[2], shifts, stringLeafBrand(tag)])
+})
+
+/**
+ * Short-bigint magnitude fields: bit shift in the box, chunk start in the
+ * magnitude, and width. Sign is a separate leaf at shift 63.
+ *
+ * @type {readonly (readonly [shift: bigint, from: bigint, width: bigint])[]}
+ */
+const shortBigintMagnitude = /** @type {const} */ ([
+    [1n, 0n, 16n],
+    [17n, 16n, 16n],
+    [33n, 32n, 16n],
+    [49n, 48n, 3n],
+])
+
+/** Short-bigint sign field shift. */
+const shortBigintSignShift = /** @type {const} */ (63n)
+
+/** A bigint literal in a typed term, or `null`. @type {(x: Typed) => bigint | null} */
+const litBits = ([, t]) => t[0] === 'lit' && typeof t[2] === 'bigint' ? t[2] : null
+
+/** Nested `or` operands flattened left-to-right. @type {(x: Typed) => readonly Typed[]} */
+const orParts = x => {
+    const [, t] = x
+    return t[0] === 'op' && t[1] === 'or' && t[2].length === 2
+        ? [...orParts(t[2][0]), ...orParts(t[2][1])]
+        : [x]
+}
+
+/**
+ * `shl(leaf, lit(place))` parts, or `null` where the term is not that shape.
+ * The bit place is named `place` (not `shift`) so the property is not a
+ * prototype name the compiler refuses.
+ *
+ * @type {(x: Typed) => { readonly leaf: Typed, readonly place: bigint } | null}
+ */
+const shlField = x => {
+    const [, t] = x
+    if (t[0] !== 'op' || t[1] !== 'shl' || t[2].length !== 2) { return null }
+    const place = litBits(t[2][1])
+    return place === null ? null : { leaf: t[2][0], place }
+}
+
+/** Whether a typed leaf is the closed brand `name`. @type {(x: Typed, name: BrandName) => boolean} */
+const isBrand = ([type], name) => type[0] === 'brand' && type[1] === name
+
+/**
+ * Whether a typed leaf fits an unsigned field of `width` bits (used with
+ * `magnitudeChunk` for short-BigInt pack leaves).
+ *
+ * @type {(x: Typed, width: bigint) => boolean}
+ */
+const fitsWidth = (x, width) => {
+    const i = asInt(x[0])
+    return i !== null && 0n <= i[1] && i[2] <= (1n << width) - 1n
+}
+
+/**
+ * The magnitude operand of a zero-normalizing sign leaf
+ * `if_(eq(m, 0), 0, s)` as a bool `match`, or `null` where the shape
+ * does not match. One side of `eq` must be the literal 0; the other is
+ * `m` (when both are 0, either side is fine).
+ *
+ * @type {(x: Typed) => Typed | null}
+ */
+const normalizedSignMagnitude = ([, t]) => {
+    if (t[0] !== 'match' || t[2].length !== 2) { return null }
+    const [, cond, arms] = t
+    const [, ct] = cond
+    if (ct[0] !== 'op' || ct[1] !== 'eq' || ct[2].length !== 2) { return null }
+    const [a, b] = ct[2]
+    const a0 = litBits(a) === 0n
+    const b0 = litBits(b) === 0n
+    if (!a0 && !b0) { return null }
+    const zeroArm = arms.find(([vs]) => vs.length === 1 && vs[0] === 'true')
+    return zeroArm !== undefined && litBits(zeroArm[2]) === 0n ? (a0 ? b : a) : null
+}
+
+/**
+ * Whether a magnitude leaf is `chunk(m, from, width)` —
+ * `and(shr(m, from), (1<<width)-1)` — or the literal value of that chunk
+ * when `m` is a literal. Ties the sign's `eq(m, 0)` to the packed chunks
+ * so a forged condition cannot emit negative zero.
+ *
+ * @type {(leaf: Typed, m: Typed, from: bigint, width: bigint) => boolean}
+ */
+const magnitudeChunk = (leaf, m, from, width) => {
+    const mask = (1n << width) - 1n
+    const mv = litBits(m)
+    const lv = litBits(leaf)
+    if (mv !== null && lv !== null) { return lv === ((mv >> from) & mask) }
+    const [, t] = leaf
+    if (t[0] !== 'op' || t[1] !== 'and' || t[2].length !== 2) { return false }
+    const [shr, maskLeaf] = t[2]
+    const [, st] = shr
+    if (st[0] !== 'op' || st[1] !== 'shr' || st[2].length !== 2) { return false }
+    return equal(st[2][0][1], m[1]) && litBits(st[2][1]) === from && litBits(maskLeaf) === mask
+}
+
+/**
+ * Whether typed bits are an address-free String short-box pack (or a
+ * Sergey tag/empty literal alone) for sealing a counted string.
  *
  * @type {(x: Typed) => boolean}
  */
-const addressless = ([type, t]) => (type[0] === 'int' && 0n <= type[1] && type[2] <= unitMost)
-    || t[0] === 'lit'
-    || (t[0] === 'op' && (t[1] === 'or' || t[1] === 'shl') && t[2].every(addressless))
+const stringPack = x => {
+    const alone = litBits(x)
+    if (alone !== null) { return stringPacks.some(([tag]) => tag === alone) }
+    const parts = orParts(x)
+    const tags = parts.flatMap(p => {
+        const v = litBits(p)
+        return v === null ? [] : [v]
+    })
+    const fields = parts.flatMap(p => {
+        const f = shlField(p)
+        return f === null ? [] : [f]
+    })
+    if (tags.length !== 1 || tags.length + fields.length !== parts.length) { return false }
+    const pack = stringPacks.find(([tag]) => tag === tags[0])
+    if (pack === undefined) { return false }
+    const [, shifts, leaf] = pack
+    if (leaf === null || fields.length !== shifts.length) { return false }
+    // Match each field to a distinct place index (bitmask; no `new`/`Set`).
+    /** @type {(i: number, used: number) => boolean} */
+    const matchAt = (i, used) => {
+        if (i >= fields.length) { return true }
+        const field = fields[Number(i)]
+        const k = shifts.findIndex((s, j) => s === field.place && (used & (1 << j)) === 0)
+        return k >= 0 && isBrand(field.leaf, leaf) && matchAt(i + 1, used | (1 << k))
+    }
+    return matchAt(0, 0)
+}
+
+/**
+ * Whether typed bits are an address-free short-BigInt pack for sealing a
+ * counted bigint: the tag alone, or the tag with four magnitude chunks and
+ * a zero-normalized sign leaf.
+ *
+ * @type {(x: Typed) => boolean}
+ */
+const shortBigintPack = x => {
+    const alone = litBits(x)
+    if (alone === SHORT_BIGINT) { return true }
+    const parts = orParts(x)
+    const tags = parts.flatMap(p => {
+        const v = litBits(p)
+        return v === null ? [] : [v]
+    })
+    const fields = parts.flatMap(p => {
+        const f = shlField(p)
+        return f === null ? [] : [f]
+    })
+    const fieldCount = shortBigintMagnitude.length + 1
+    if (tags.length !== 1 || tags[0] !== SHORT_BIGINT || fields.length !== fieldCount) {
+        return false
+    }
+    if (tags.length + fields.length !== parts.length) { return false }
+    const sign = fields.find(f => f.place === shortBigintSignShift)
+    if (sign === undefined) { return false }
+    const m = normalizedSignMagnitude(sign.leaf)
+    // `m` itself must fit `SHORT_MOST`: a wider value can make every
+    // 51-bit chunk zero while `eq(m, 0)` is false, sealing negative zero.
+    if (m === null) { return false }
+    const range = asInt(m[0])
+    if (range === null || range[1] < 0n || range[2] > SHORT_MOST) { return false }
+    return shortBigintMagnitude.every(([place, from, width]) => {
+        const field = fields.find(f => f.place === place)
+        return field !== undefined
+            && fitsWidth(field.leaf, width)
+            && magnitudeChunk(field.leaf, m, from, width)
+    })
+}
+
+/**
+ * Whether a sealed target holds only the named variant of the module's
+ * own counted type (String pack is string-only; short-BigInt pack is
+ * bigint-only).
+ *
+ * @type {(env: _Env, target: Sealed, variant: string) => boolean}
+ */
+const onlyVariant = (env, target, variant) => {
+    const held = kinds(env, target)
+    return held.length === 1 && held[0] === variant
+}
 
 /**
  * The bits that a new owner's result may hold, from bit 0: 64 for
@@ -790,8 +1055,10 @@ const callTerm = (checkTerm, env, module, name, xs, made) => {
  *   straight from its call, as `seal(t, f(…))`, or `seal(t, or(c, f(…)))`
  *   where a literal `c` tags them, which sets no bit that the call's
  *   8-aligned address may hold, from bit 3 to the top of its word;
- * - **bits that hold no address**: literals, and integers of 16 bits at
- *   most, joined by `or` and `shl`, as a short box's tag and units are;
+ * - **an address-free pack**: a String short-box pack of branded leaves
+ *   (or a Sergey tag/empty literal) when `t` is string-only; a short-BigInt
+ *   pack (tag + magnitude chunks + zero-normalized sign) when `t` is
+ *   bigint-only;
  * - **a copy**, `seal(t, self.dup(unseal(e)))` for a value `e` of `t`,
  *   which only the lifetime pass writes, so only the owned stage has it.
  *
@@ -847,11 +1114,19 @@ const sealCounted = (checkTerm, env, target, dup, xs) => {
         if (!sub(env, of, target)) { return no(`seal of ${show(target)}: the copy is of ${show(of)}, which ${show(target)} does not hold`) }
         return ok([target, ['op', 'seal', [[bits, ['call', 'self', dup, [[bits, ['op', 'unseal', [v[1]]]]]]]]]])
     }
-    // bits that hold no address
+    // an address-free pack: String short-box or short-BigInt, each type-scoped
     const b = value(checkTerm, env, x)
     if (b[0] === 'error') { return b }
-    return addressless(b[1]) ? sealOf(b[1])
-        : no(`seal of ${show(target)}: a counted ${show(target)} is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from bits that hold no address, of literals and integers of 16 bits at most joined by or and shl: seal its copy variants, or let the pass copy`)
+    const pack = onlyVariant(env, target, 'string') ? stringPack(b[1])
+        : onlyVariant(env, target, 'bigint') ? shortBigintPack(b[1])
+        : false
+    if (pack) { return sealOf(b[1]) }
+    // A literal outside the carrier used to pass range-addressless then fail
+    // in sealOf; keep that diagnostic ahead of the pack refusal.
+    if (b[1][1][0] === 'lit' && !sub(env, b[1][0], bits)) {
+        return no(`seal of ${show(b[1][0])}: ${show(target)} is made of ${show(bits)}`)
+    }
+    return no(`seal of ${show(target)}: a counted ${show(target)} is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from an address-free pack (a String short box of branded leaves, or a short BigInt with a normalized sign), or let the pass copy`)
 }
 
 
@@ -952,7 +1227,14 @@ const term = (env, t) => {
             const args = values(term, env, xs)
             if (args[0] === 'error') { return args }
             const types = args[1].map(([x]) => x)
-            const type = name === 'trunc_sat' ? truncType(env, target?.[0] === 'int' ? target : undefined, types)
+            /** @type {Brand | null} */
+            const brand = name === 'code_unit_of' ? ['brand', 'CodeUnit']
+                : name === 'unit7_of' ? ['brand', 'Unit7']
+                : name === 'id6_of' ? ['brand', 'Id6']
+                : null
+            const type = brand !== null ? (args[1].length === 1 ? brandOf(env, brand, args[1][0], xs[0]) : error(`${name} takes one operand, not ${args[1].length}`))
+                : name === 'as' ? asType(env, target, types)
+                : name === 'trunc_sat' ? truncType(env, target?.[0] === 'int' ? target : undefined, types)
                 : name === 'seal' ? sealType(env, target?.[0] === 'sealed' ? target : undefined, types)
                 : name === 'code_at' ? codeAtType(env, target?.[0] === 'code' ? target : undefined, types)
                 : target !== undefined ? error(`${name} takes no range`)
@@ -1176,7 +1458,7 @@ const unkept = (env, t) => isNever(t) ? 'a constant of never holds no value' : u
 const checkInterface = imports => ([name, iface]) => {
     const { instructions, types, constants = [], functions } = iface
     /** @type {_Env} */
-    const env = { name, locals: empty, labels: empty, functions: empty, imports, constants: empty, own: null, owned: false, body: false, slot: null }
+    const env = { name, locals: empty, labels: empty, functions: empty, imports, constants: empty, own: null, owned: false, body: false, slot: null, extractsCodeUnits: false }
     const type = twiceIn(types.map(([k]) => k))
     const constant = twiceIn(constants.map(([k]) => k))
     const named = twiceIn(functions.map(([k]) => k))
@@ -1412,11 +1694,11 @@ const unscoped = (env, imports, functions, locals, results, loaded = imports) =>
 }
 
 /** A function whose signature the checker took: a body of its result's type, with its inline hint, which the passes after the checker read. @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, FunctionOf<Term>]) => Result<readonly [string, FunctionOf<Typed>], string>} */
-const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts, slot, root }]) => {
+const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts, slot, root, extractsCodeUnits }]) => {
     const rootWhy = misrooted({ params, result, ...(root === undefined ? {} : { root }) })
     if (rootWhy !== null) { return error(`${name}: ${rootWhy}`) }
     /** @type {_Env} */
-    const env = { name, locals: localsOf(params), labels: label_('return', ['block', result])(empty), functions, imports, constants, own, owned, body: true, slot: slot ?? null }
+    const env = { name, locals: localsOf(params), labels: label_('return', ['block', result])(empty), functions, imports, constants, own, owned, body: true, slot: slot ?? null, extractsCodeUnits: extractsCodeUnits === true }
     const b = term(env, body)
     if (b[0] === 'error') { return b }
     // `counts` stays with the typed function: a linked Heap.alloc that counts
@@ -1429,6 +1711,7 @@ const checkFn = (functions, imports, constants, own, owned) => ([name, { params,
         ...(counts === undefined ? {} : { counts }),
         ...(slot === undefined ? {} : { slot }),
         ...(root === undefined ? {} : { root }),
+        ...(extractsCodeUnits === undefined ? {} : { extractsCodeUnits }),
     }])
         : error(`${name}: the body is ${show(b[1][0])}, not ${show(result)}`)
 }
@@ -1442,7 +1725,7 @@ const checkFn = (functions, imports, constants, own, owned) => ([name, { params,
  */
 const checkConstant = (functions, imports, constants, own, owned) => ([name, { type, value: e }]) => {
     /** @type {_Env} */
-    const env = { name, locals: empty, labels: empty, functions, imports, constants, own, owned, body: false, slot: null }
+    const env = { name, locals: empty, labels: empty, functions, imports, constants, own, owned, body: false, slot: null, extractsCodeUnits: false }
     const v = value(term, env, e)
     if (v[0] === 'error') { return v }
     return sub(env, v[1][0], type) ? ok([name, { type, value: v[1] }])
@@ -1832,7 +2115,7 @@ const checkStage = (m, owned) => {
     const constants = fromEntries(declared.map(([k, { type }]) => /** @type {const} */ ([k, type])))
     const own = definedBy(m)
     /** @type {_Env} */
-    const env = { name: '', locals: empty, labels: empty, functions, imports, constants, own, owned, body: false, slot: null }
+    const env = { name: '', locals: empty, labels: empty, functions, imports, constants, own, owned, body: false, slot: null, extractsCodeUnits: false }
     const mine = own === null ? null : misdefined(m, own)
     // The types that the module defines, as an interface's checks see them: their hooks are the module's own, over bits, which `misdefined` checks.
     const plainTypes = own === null ? [] : assertNotNullish(m.defines).types.map(([k, { variants, kind, carrier, literal }]) => /** @type {const} */ ([k, { variants, carrier, ...(kind === undefined ? {} : { kind }), ...(literal === undefined ? {} : { literal }) }]))
@@ -1958,6 +2241,7 @@ export const typeOf = scope => {
         owned: false,
         body: false,
         slot: null,
+        extractsCodeUnits: false,
     }
     const why = unscoped(env, imports, functions, locals.map(([, x]) => x), [...results, ...constants.map(([, x]) => x)])
     return t => {

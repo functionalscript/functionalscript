@@ -20,11 +20,11 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
-pub fn module() -> Result<Any<A>, Any<A>> {
-    let runtime: Result<Any<A>, Any<A>> = {
-        Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
+pub fn module() -> Result<Any, Any> {
+    let runtime: Result<Any, Any> = {
+        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
     };
-    let runtime: Any<A> = runtime?;
+    let runtime: Any = runtime?;
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("toString");
     static LITERAL_2: StaticString = ascii("ab");
@@ -32,5 +32,5 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_4: StaticString = ascii("b");
     static LITERAL_5: StaticString = ascii("()=>\"own\"");
     static LITERAL_6: StaticString = ascii("own");
-    Ok([(String::from_static(&LITERAL_0), [(Any::dot(f64_any(0x3ff8000000000000), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(true.to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(BigInt::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::String(&LITERAL_4)]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot({ static VALUE: StaticObject<A> = { static ITEM_0: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(String::from_static(&LITERAL_6).to_any()) }, length: 0, text: Some(&LITERAL_5) }; StaticObject(&[(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?].to_array().to_any())].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_0), [(Any::dot(f64_any(0x3ff8000000000000), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(true.to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(BigInt::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::String(&LITERAL_4)]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(String::from_static(&LITERAL_6).to_any()) }, length: 0, text: Some(&LITERAL_5) }; StaticObject(&[(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?].to_array().to_any())].to_object().to_any())
 }
