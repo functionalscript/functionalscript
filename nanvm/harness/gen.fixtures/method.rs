@@ -14,16 +14,16 @@ const fn ascii(text: &'static str) -> StaticString {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
-pub fn module() -> Result<Any<A>, Any<A>> {
-    let runtime: Result<Any<A>, Any<A>> = {
-        Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
+pub fn module() -> Result<Any, Any> {
+    let runtime: Result<Any, Any> = {
+        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
     };
-    let runtime: Any<A> = runtime?;
+    let runtime: Any = runtime?;
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("f");
     static LITERAL_2: StaticString = ascii("(...$0)=>$0[0]");
-    Ok([(String::from_static(&LITERAL_0), (Any::dot({ static VALUE: StaticObject<A> = { static ITEM_0: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-        let _b98: Any<A> = Any::rest(_args, 0).to_any();
+    Ok([(String::from_static(&LITERAL_0), (Any::dot({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| {
+        let _b98: Any = Any::rest(_args, 0).to_any();
         Any::dot(_b98.clone(), f64_any(0x0)).end()
     }, length: 0, text: Some(&LITERAL_2) }; StaticObject(&[(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok([f64_any(0x4045000000000000)].to_array().to_any())))?)].to_object().to_any())
 }

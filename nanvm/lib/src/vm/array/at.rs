@@ -2,12 +2,12 @@ use super::Array;
 use crate::{
     common::sized_index::SizedIndex,
     vm::{
-        Any, IVm,
+        Any,
         position::{in_range, relative},
     },
 };
 
-impl<A: IVm> Array<A> {
+impl Array {
     /// `Array.prototype.at(index)`
     /// (<https://tc39.es/ecma262/#sec-array.prototype.at>): the element at
     /// `index`, counted from the end when negative, and `undefined` out of
@@ -18,25 +18,20 @@ impl<A: IVm> Array<A> {
     /// for one.
     ///
     /// The position is [`relative`]'s, unclamped: an infinite relative
-    /// index lands out of range on either side, so `Index<u32>` is reached
+    /// index lands out of range on either side, so `item` is reached
     /// only with an index the range check admitted.
-    pub(crate) fn at(&self, index: Any<A>) -> Result<Any<A>, Any<A>> {
+    pub(crate) fn at(&self, index: Any) -> Result<Any, Any> {
         let k = relative(index, self.length())?;
-        Ok(in_range(k, self.length()).map_or_else(Any::undefined, |i| self[i].clone()))
+        Ok(in_range(k, self.length()).map_or_else(Any::undefined, |i| self.item(i)))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::Array;
-    use crate::{
-        naive::Naive,
-        vm::{Any, ToAny, ToArray, error, unstable::bigint_any},
-    };
+    use crate::vm::{Any, ToAny, ToArray, error, unstable::bigint_any};
 
-    type A = Naive;
-
-    fn array() -> Array<A> {
+    fn array() -> Array {
         [10.0.to_any(), 20.0.to_any(), 30.0.to_any()].to_array()
     }
     #[test]
@@ -53,7 +48,7 @@ mod tests {
         assert_eq!(array().at((-4.0f64).to_any()), Ok(Any::undefined()));
         assert_eq!(array().at(f64::INFINITY.to_any()), Ok(Any::undefined()));
         assert_eq!(array().at(f64::NEG_INFINITY.to_any()), Ok(Any::undefined()));
-        assert_eq!(Array::<A>::default().at(0.0.to_any()), Ok(Any::undefined()));
+        assert_eq!(Array::default().at(0.0.to_any()), Ok(Any::undefined()));
     }
 
     /// The index is `ToIntegerOrInfinity` of the argument: truncated, a
@@ -70,7 +65,7 @@ mod tests {
     /// A bigint index is the `TypeError` `ToNumber` throws for one.
     #[test]
     fn bigint_index_throws() {
-        let one: Any<A> = bigint_any(1);
+        let one: Any = bigint_any(1);
         assert_eq!(array().at(one), Err(error::bigint_to_number()));
     }
 }
