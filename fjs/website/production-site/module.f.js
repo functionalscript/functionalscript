@@ -24,11 +24,10 @@
  *
  * @import { Effect, IoChannel } from '../../effects/types.ts'
  * @import { Access, Mkdir, NodeProgramOptions, ReadFile, ReadWhole, Readdir, Rm, Write, WriteBytes, WriteFile } from '../../effects/node/types.ts'
- * @import { Build, NavLink, Site } from '../page/types.ts'
+ * @import { Build, NavLink, Site, Walked } from '../page/types.ts'
  * @import { Element } from '../../media/html/types.ts'
  * @import { Blocks } from '../../media/markdown/types.ts'
  * @import { Result } from '../../types/result/types.ts'
- * @import { _Walked } from '../private.ts'
  */
 
 import { forEachStep, history, historyStep, ioError, pureError, pureOk, step } from '../../effects/module.f.js'
@@ -141,7 +140,7 @@ export const devHref = commit => isPage => href => {
  * `text`, rendered as the dev site renders a README, its links resolved
  * against the repository `tree` ({@link devHref}); or why it cannot be.
  *
- * @type {(commit: string | null) => (tree: readonly _Walked[]) => (text: string) => Result<readonly Element[], string>}
+ * @type {(commit: string | null) => (tree: readonly Walked[]) => (text: string) => Result<readonly Element[], string>}
  */
 export const homeContent = commit => tree => text => {
     const blocks = tryParseBlocks(text)

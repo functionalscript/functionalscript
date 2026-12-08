@@ -186,3 +186,20 @@ export type Site = {
     /** The scripts every page of the site loads, in its `<head>`. */
     readonly scripts: readonly Element[]
 }
+
+/**
+ * One directory as the walk found it: everything in it, unfiltered.
+ *
+ * The walk answers what the filesystem holds and nothing more — which files
+ * are authored modules, which directories deserve pages, and which names are
+ * generated output are all questions asked of this record afterwards, by the
+ * consumer that cares. Its consumers already ask different questions of it:
+ * proof selection wants the `.f.mjs` files, a page wants the ones a reader
+ * would open, and the production site's home page wants which directories
+ * have pages, to resolve its links against the same tree.
+ */
+export type Walked = {
+    readonly path: string
+    readonly files: readonly string[]
+    readonly dirs: readonly string[]
+}
