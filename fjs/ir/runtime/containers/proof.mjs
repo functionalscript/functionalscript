@@ -28,7 +28,7 @@ import { check } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
-import { hostOf } from '../../wasm/testlib.mjs'
+import { hostOf, layoutOf } from '../../wasm/testlib.mjs'
 import { BLOCK, KIND, STATIC_STRING, isIrStringBits } from '../box/module.f.js'
 import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
 import { checkedPaged, paged } from '../heap/module.f.js'
@@ -74,7 +74,9 @@ const short = text => BigInt.asIntN(64, assertOk(pack(Array.from({ length: text.
  * @param {WebAssembly.Module} arrayModule
  */
 const load = (heapModule, arrayModule) => {
-    const raw = hostOf([])
+    // The host reserves the module's data segment and scratch, as `fjs.layout` asks.
+    const { data, scratch, entries } = layoutOf(arrayModule)
+    const raw = hostOf([], data, entries, scratch)
     const { memory } = raw.imports
     const heap = new WebAssembly.Instance(heapModule, { 'fjs:l0': { memory } }).exports
     const init = /** @type {() => void} */ (heap.init)
