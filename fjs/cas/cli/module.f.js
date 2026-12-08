@@ -24,8 +24,8 @@ export const commands = [
     {
         names: ['add'],
         description: 'Store file content and print its hash',
-        usage: 'fjs cas add <path>',
-        examples: ['fjs cas add ./README.md'],
+        usage: 'fjs-preview cas add <path>',
+        examples: ['fjs-preview cas add ./README.md'],
         note: 'Store an existing file and print its hash; this example uses a repository checkout.',
         docs: 'fjs/cas/cli/module.f.js',
         handler: exactArgs('cas add', 1)(({ home, args: [path] }) => {
@@ -38,8 +38,8 @@ export const commands = [
     {
         names: ['get'],
         description: 'Restore content by hash into a file',
-        usage: 'fjs cas get <hash> <path>',
-        examples: ['hash=$(fjs cas add ./README.md)\nfjs cas get "$hash" ./restored-README.md'],
+        usage: 'fjs-preview cas get <hash> <path>',
+        examples: ['hash=$(fjs-preview cas add ./README.md)\nfjs cas get "$hash" ./restored-README.md'],
         note: 'Restore a stored hash to a file. This POSIX shell example requires a repository checkout and writes restored-README.md.',
         docs: 'fjs/cas/cli/module.f.js',
         handler: exactArgs('cas get', 2)(({ home, args: [hashCBase32, path] }) => {
@@ -55,8 +55,8 @@ export const commands = [
     {
         names: ['list'],
         description: 'List all stored content hashes',
-        usage: 'fjs cas list',
-        examples: ['fjs cas list'],
+        usage: 'fjs-preview cas list',
+        examples: ['fjs-preview cas list'],
         note: 'Print all hashes in the local store.',
         docs: 'fjs/cas/cli/module.f.js',
         handler: ({ home }) => {
@@ -73,8 +73,8 @@ export const commands = [
     {
         names: ['git'],
         description: 'Use a Git branch as the store: add, get and list',
-        usage: 'fjs cas git <command> <branch> [args]',
-        examples: ['fjs cas git help'],
+        usage: 'fjs-preview cas git <command> <branch> [args]',
+        examples: ['fjs-preview cas git help'],
         note: 'The same three commands over a branch of the repository at the current directory, run from the root of the worktree. Nothing moves between repositories: git push, git fetch and git merge do.',
         docs: 'fjs/cas/git/README.md',
         handler: gitCommands,
