@@ -407,9 +407,9 @@ test('IR short bigint still crosses into a host function argument', () => {
     const { fast, imports } = assertOk(sourceOf(text))
     const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true })(fast, imports))
     const compiled = new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetimePass(program))))))))
-    const { data, entries } = layoutOf(compiled)
+    const { data, scratch, entries } = layoutOf(compiled)
     const irHeap = irHeapSlot()
-    const h = withIrHeap(host([], data, entries), irHeap.bracket)
+    const h = withIrHeap(host([], data, entries, undefined, null, scratch), irHeap.bracket)
     const { exports } = new WebAssembly.Instance(compiled, {
         'fjs:l0': h.imports,
         'fjs:l1-native': /** @type {WebAssembly.ModuleImports} */ (/** @type {unknown} */ (h.native)),
