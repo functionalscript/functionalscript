@@ -11,17 +11,16 @@ decides them, and a decision is recorded in [Decisions](#decisions).
 
 ## Why
 
-Today the boundary between a compiled program and NaNVM exists only in Rust
-source. Generated Rust is generic over `A: IVm`
-([`internal/mod.rs`](../../../nanvm/lib/src/vm/internal/mod.rs)), and the
-program and the runtime are compiled together into one `.wasm`
-([`gen.build.sh`](../../../nanvm/demos/gen.build.sh)). `IVm` abstracts how
-values are stored, not how they behave: every operator, coercion and member
-access is generic Rust compiled into the program. An alternative Rust VM can
-change storage, and nothing else can be swapped.
+The Rust compiler output calls NaNVM’s concrete value API. Operators,
+coercions and member access link into the program with the runtime, including
+when Rust compiles the program to WASM.
+[VM API](../../../nanvm/lib/src/vm/README.md) · [Demo build](../../../nanvm/demos/gen.build.sh).
 
-A boundary at the WASM module level lets a runtime change behaviour too, and
-lets it be written in something other than Rust.
+Programs lowered from the code IR to WASM import L0 across a module
+boundary. Both the JavaScript host and the separately compiled NaNVM WASM
+module implement those imports. The same emitted program can exercise
+either host.
+[NaNVM host](../../../fjs/ir/l0/host/nanvm) · [IR proofs](../../../fjs/ir/from_fast/random/README.md).
 
 ## Layers
 

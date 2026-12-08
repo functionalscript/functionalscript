@@ -5,8 +5,8 @@
 import { assertEq } from '../../asserts/module.f.js'
 import { any, string } from '../l0/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, code, codeOf, f64, f64c, field, fn, get, hint, i, if_, int, let_, lit, loop, make, match, misuse, n, never, next, only,
-    product, return_, sealed, trap, true_, trunc_sat, u, unit, variant,
+    add, block, bool, br, call, call_ref, code, codeOf, codeUnit, f64, f64c, field, fn, get, hint, i, id6, if_, int, let_, lit, loop, make, match, misuse, n, never, next, only,
+    product, return_, sealed, trap, true_, trunc_sat, u, unit, unit7, variant,
 } from '../module.f.js'
 import { addressing, bits, constants, corners, loops, records, referencing, samples, sealing, tagging, unknown } from '../testlib.f.js'
 import { print, quote, show } from './module.f.js'
@@ -67,6 +67,10 @@ export const proof = {
         assertEq(show(any), 'any')
         assertEq(show(only(any, 'number', 'string')), 'any.only(number, string)')
         assertEq(show(code([['borrow', f64], ['own', any]], f64)), 'code([f64, own any], f64)')
+        // Closed provenance brands (addressless A1).
+        assertEq(show(codeUnit), 'CodeUnit')
+        assertEq(show(unit7), 'Unit7')
+        assertEq(show(id6), 'Id6')
     },
     code: () => assertEq(print({
         imports: [],

@@ -14,50 +14,50 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    let rt: Any<A> = scope(|| {
-        Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
+    let rt: Any = scope(|| {
+        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
     }).unwrap();
     static LITERAL_0: StaticString = ascii("findIndex");
     static LITERAL_1: StaticString = ascii("(...$0)=>$0[0]");
-    check::<A>("first", scope(|| {
-        Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b132: Any<A> = Any::rest(_args, 0).to_any();
+    check("first", scope(|| {
+        Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| {
+            let _b132: Any = Any::rest(_args, 0).to_any();
             Any::dot(_b132.clone(), f64_any(0x0)).end()
         }, length: 0, text: Some(&LITERAL_1) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), f64_any(0x3ff0000000000000));
     static LITERAL_2: StaticString = ascii("");
-    check::<A>("none", scope(|| {
-        Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::String(&LITERAL_2)]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b132: Any<A> = Any::rest(_args, 0).to_any();
+    check("none", scope(|| {
+        Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::String(&LITERAL_2)]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| {
+            let _b132: Any = Any::rest(_args, 0).to_any();
             Any::dot(_b132.clone(), f64_any(0x0)).end()
         }, length: 0, text: Some(&LITERAL_1) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), f64_any(0xbff0000000000000));
-    check::<A>("empty", scope(|| {
-        Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b132: Any<A> = Any::rest(_args, 0).to_any();
+    check("empty", scope(|| {
+        Any::dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| {
+            let _b132: Any = Any::rest(_args, 0).to_any();
             Any::dot(_b132.clone(), f64_any(0x0)).end()
         }, length: 0, text: Some(&LITERAL_1) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), f64_any(0xbff0000000000000));
     static LITERAL_3: StaticString = ascii("x");
     static LITERAL_4: StaticString = ascii("(...$0)=>$0[0].x");
-    check::<A>("stops", scope(|| {
-        Any::dot({ static VALUE: StaticArray<A> = { static ITEM_0: StaticObject<A> = StaticObject(&[(&LITERAL_3, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); StaticArray(&[StaticAny::Object(&ITEM_0), StaticAny::Nullish(Nullish::Null)]) }; Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b218: Any<A> = Any::rest(_args, 0).to_any();
+    check("stops", scope(|| {
+        Any::dot({ static VALUE: StaticArray = { static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_3, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); StaticArray(&[StaticAny::Object(&ITEM_0), StaticAny::Nullish(Nullish::Null)]) }; Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| {
+            let _b218: Any = Any::rest(_args, 0).to_any();
             Any::dot((Any::dot(_b218.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_3).to_any()).end()
         }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), f64_any(0x0));
-    check_throws::<A>("findIndexNotAFunction", scope(|| { Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }));
-    check_throws::<A>("findIndexEmptyNotAFunction", scope(|| { Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([Nullish::Null.to_any()].to_array().to_any())) }));
-    check_throws::<A>("findIndexNoCallback", scope(|| { Any::dot({ static VALUE: StaticArray<A> = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }));
-    check::<A>("findIndexThisArg", scope(|| {
-        Any::dot({ static VALUE: StaticArray<A> = { static ITEM_0: StaticObject<A> = StaticObject(&[(&LITERAL_3, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); StaticArray(&[StaticAny::Object(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b224: Any<A> = Any::rest(_args, 0).to_any();
+    check_throws("findIndexNotAFunction", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }));
+    check_throws("findIndexEmptyNotAFunction", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([Nullish::Null.to_any()].to_array().to_any())) }));
+    check_throws("findIndexNoCallback", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }));
+    check("findIndexThisArg", scope(|| {
+        Any::dot({ static VALUE: StaticArray = { static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_3, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); StaticArray(&[StaticAny::Object(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| {
+            let _b224: Any = Any::rest(_args, 0).to_any();
             Any::dot((Any::dot(_b224.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_3).to_any()).end()
-        }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticObject<A> = StaticObject(&[(&LITERAL_3, StaticAny::Number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }].to_array().to_any()))
+        }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticObject = StaticObject(&[(&LITERAL_3, StaticAny::Number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), f64_any(0x0));
-    check_throws::<A>("findIndexObject", scope(|| {
-        Any::dot({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b174: Any<A> = Any::rest(_args, 0).to_any();
+    check_throws("findIndexObject", scope(|| {
+        Any::dot({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| {
+            let _b174: Any = Any::rest(_args, 0).to_any();
             Any::dot((Any::dot(_b174.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_3).to_any()).end()
         }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }));

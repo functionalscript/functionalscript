@@ -1,10 +1,10 @@
 use crate::{
     common::sized_index::SizedIndex,
     sign::Sign,
-    vm::{Any, BigInt, IVm, error},
+    vm::{Any, BigInt, error},
 };
 
-impl<A: IVm> BigInt<A> {
+impl BigInt {
     /// `**`. Not a `core::ops` trait — Rust has no operator for
     /// exponentiation, so this is a plain method, the same as `Any::pow`
     /// one level up.
@@ -15,7 +15,7 @@ impl<A: IVm> BigInt<A> {
     /// a fraction, unlike `Number ** Number`, since `BigInt` has none. A
     /// power longer than `MAX_WORDS` words throws the `RangeError` that `*`
     /// throws for the multiplication that crosses it.
-    pub fn pow(self, rhs: Self) -> Result<Self, Any<A>> {
+    pub fn pow(self, rhs: Self) -> Result<Self, Any> {
         if rhs.sign() == Sign::Negative {
             return Err(error::negative_exponent());
         }

@@ -10,7 +10,7 @@
 import { assertEq, assertOk } from '../../asserts/module.f.js'
 import { functions, wat } from '../../media/wasm/wat/module.f.js'
 import { assert } from '../../asserts/module.f.js'
-import { add, bool, call, call_ref, code, code_at, code_bits, codeOf, f64, f64c, fn, get, hint, i, if_, int, let_, lit, n, never, only, own, seal, sealed, signature, throw_, trap, true_, u, unseal } from '../module.f.js'
+import { add, as, bool, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, extractsCodeUnits, f64, f64c, fn, get, hint, i, if_, int, let_, lit, n, never, only, own, seal, sealed, signature, throw_, trap, true_, u, unseal } from '../module.f.js'
 import { check } from '../check/module.f.js'
 import { any, l0, memory, string } from '../l0/module.f.js'
 import { addressing, arrays, bits, constants, corners, counting, literals, loops, narrowing, records, samples, sealing, tagging, unknown } from '../testlib.f.js'
@@ -42,6 +42,18 @@ const op = (name, a, b, result) => {
 }
 
 export const proof = {
+    // `as` to a wider word extends; brand intros erase; opening a brand to u(64) extends too.
+    brands: () => {
+        assertEq(body({ imports: [], functions: [['f', fn([], u(64), as(u(64), n(1n)))]], exports: [] }), 'i64.const 1')
+        assertEq(body({ imports: [], functions: [['f', fn([['x', u(16)]], u(64), as(u(64), get('x')))]], exports: [] }),
+            'local.get 0, i64.extend_i32_u')
+        assertEq(body({
+            imports: [],
+            functions: [['f', extractsCodeUnits(fn([['x', u(16)]], u(64), x => as(u(64), code_unit_of(x))))]],
+            exports: [],
+        }), 'local.get 0, i64.extend_i32_u')
+        assertEq(body({ imports: [], functions: [['f', fn([], codeUnit, code_unit_of(n(0x41n)))]], exports: [] }), 'i32.const 65')
+    },
     integers: () => {
         // Each operator in each word: a range's own word where its operands
         // and result fit 32 bits, and 64 bits where one of them does not.

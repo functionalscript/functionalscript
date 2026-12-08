@@ -48,7 +48,7 @@ export const proof = {
                 const text = toText(runs)
                 assert(runs.some(([, kind]) => kind === 'keyword'))
                 assertEq(text.includes(' + '), graph)
-                assert(text.includes('pub fn module() -> Result<Any<A>, Any<A>>'))
+                assert(text.includes('pub fn module() -> Result<Any, Any>'))
                 const [written, result] = run(file)
                 assertOk(result)
                 assertStructurallySame(entry(written.root, path), [utf8(text)])

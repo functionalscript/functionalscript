@@ -2,20 +2,17 @@
 //! Native execution checks bounded depth, selected work, and invocation frames.
 
 mod independent {
-    use nanvm_lib::naive::Naive as A;
     include!("../gen.fast/independent_tail_recipes.rs");
 }
 
-use nanvm_lib::{
-    naive::Naive,
-    vm::{Array, Function, Nullish, Object, ToAny, ToArray},
-};
+use nanvm_lib::common::sized_index::SizedIndex;
+use nanvm_lib::vm::{Array, Function, Nullish, Object, ToAny, ToArray};
 
-fn exports() -> Object<Naive> {
+fn exports() -> Object {
     nanvm_lib::vm::exports(independent::module).unwrap()
 }
 
-fn function(exports: &Object<Naive>, name: &str) -> Function<Naive> {
+fn function(exports: &Object, name: &str) -> Function {
     Function::try_from(exports.own_property(&name.into()).unwrap()).unwrap()
 }
 
@@ -51,16 +48,16 @@ fn independent_recipes_keep_distinct_argument_vectors() {
                 .unwrap(),
         )
         .unwrap();
-        assert_eq!(result[0], expected_left);
-        assert_eq!(result[1], expected_right);
+        assert_eq!(result.item(0), expected_left);
+        assert_eq!(result.item(1), expected_right);
     }
     let shared = Array::try_from(
         call.call([2.0.to_any(), true.to_any(), left.clone(), left.clone()].to_array())
             .unwrap(),
     )
     .unwrap();
-    assert_eq!(shared[0], left);
-    assert_eq!(shared[1], left);
+    assert_eq!(shared.item(0), left);
+    assert_eq!(shared.item(1), left);
 
     let deep = Array::try_from(
         call.call(
@@ -75,8 +72,8 @@ fn independent_recipes_keep_distinct_argument_vectors() {
         .unwrap(),
     )
     .unwrap();
-    assert_eq!(deep[0], right);
-    assert_eq!(deep[1], left);
+    assert_eq!(deep.item(0), right);
+    assert_eq!(deep.item(1), left);
 }
 
 #[test]
@@ -103,19 +100,19 @@ fn only_the_selected_recipe_evaluates_its_failing_extra_argument() {
     );
 }
 
-fn snapshot(call: &Function<Naive>, n: f64, selected: bool) -> Array<Naive> {
+fn snapshot(call: &Function, n: f64, selected: bool) -> Array {
     let result = Array::try_from(
         call.call([n.to_any(), selected.to_any(), Nullish::Null.to_any()].to_array())
             .unwrap(),
     )
     .unwrap();
-    assert_eq!(result[0], result[1]);
-    assert_eq!(result[0].clone().to_json(), Ok("[0]".into()));
-    assert_eq!(result[3].clone().to_json(), Ok("[1]".into()));
-    assert_ne!(result[0], result[3]);
-    let read = Function::try_from(result[2].clone()).unwrap();
+    assert_eq!(result.item(0), result.item(1));
+    assert_eq!(result.item(0).to_json(), Ok("[0]".into()));
+    assert_eq!(result.item(3).to_json(), Ok("[1]".into()));
+    assert_ne!(result.item(0), result.item(3));
+    let read = Function::try_from(result.item(2)).unwrap();
     assert_eq!(read.length(), 0);
-    assert_eq!(read.call([].to_array()).unwrap(), result[0]);
+    assert_eq!(read.call([].to_array()).unwrap(), result.item(0));
     result
 }
 
@@ -124,11 +121,11 @@ fn allocations_and_captured_readers_keep_their_invocation() {
     let call = function(&exports(), "snapshots");
     assert_eq!(call.length(), 3);
     let first = snapshot(&call, 100_001.0, false);
-    let held = Function::try_from(first[2].clone()).unwrap();
+    let held = Function::try_from(first.item(2)).unwrap();
     for selected in [false, true] {
         let next = snapshot(&call, 2.0, selected);
-        assert_ne!(first[0], next[0]);
-        assert_ne!(first[3], next[3]);
-        assert_eq!(held.call([].to_array()).unwrap(), first[0]);
+        assert_ne!(first.item(0), next.item(0));
+        assert_ne!(first.item(3), next.item(3));
+        assert_eq!(held.call([].to_array()).unwrap(), first.item(0));
     }
 }

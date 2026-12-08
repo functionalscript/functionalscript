@@ -20,29 +20,29 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check::<A>("falseOrTrue", scope(|| { Any::logical_or(false.to_any(), || Ok(true.to_any())) }), true.to_any());
-    check::<A>("trueOrFalse", scope(|| { Any::logical_or(true.to_any(), || Ok(false.to_any())) }), true.to_any());
-    check::<A>("falseOrFalse", scope(|| { Any::logical_or(false.to_any(), || Ok(false.to_any())) }), false.to_any());
-    check::<A>("nullOrOne", scope(|| { Any::logical_or(Nullish::Null.to_any(), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
-    check::<A>("undefinedOrOne", scope(|| { Any::logical_or(Nullish::Undefined.to_any(), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
-    check::<A>("zeroOrOne", scope(|| { Any::logical_or(f64_any(0x0), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
-    check::<A>("nanOrOne", scope(|| { Any::logical_or(f64_any(0x7ff8000000000000), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
-    check::<A>("oneOrZero", scope(|| { Any::logical_or(f64_any(0x3ff0000000000000), || Ok(f64_any(0x0))) }), f64_any(0x3ff0000000000000));
-    check::<A>("oneOrTwo", scope(|| { Any::logical_or(f64_any(0x3ff0000000000000), || Ok(f64_any(0x4000000000000000))) }), f64_any(0x3ff0000000000000));
+    check("falseOrTrue", scope(|| { Any::logical_or(false.to_any(), || Ok(true.to_any())) }), true.to_any());
+    check("trueOrFalse", scope(|| { Any::logical_or(true.to_any(), || Ok(false.to_any())) }), true.to_any());
+    check("falseOrFalse", scope(|| { Any::logical_or(false.to_any(), || Ok(false.to_any())) }), false.to_any());
+    check("nullOrOne", scope(|| { Any::logical_or(Nullish::Null.to_any(), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
+    check("undefinedOrOne", scope(|| { Any::logical_or(Nullish::Undefined.to_any(), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
+    check("zeroOrOne", scope(|| { Any::logical_or(f64_any(0x0), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
+    check("nanOrOne", scope(|| { Any::logical_or(f64_any(0x7ff8000000000000), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
+    check("oneOrZero", scope(|| { Any::logical_or(f64_any(0x3ff0000000000000), || Ok(f64_any(0x0))) }), f64_any(0x3ff0000000000000));
+    check("oneOrTwo", scope(|| { Any::logical_or(f64_any(0x3ff0000000000000), || Ok(f64_any(0x4000000000000000))) }), f64_any(0x3ff0000000000000));
     static LITERAL_0: StaticString = ascii("");
-    check::<A>("emptyStringOrOne", scope(|| { Any::logical_or(String::from_static(&LITERAL_0).to_any(), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
+    check("emptyStringOrOne", scope(|| { Any::logical_or(String::from_static(&LITERAL_0).to_any(), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
     static LITERAL_1: StaticString = ascii("a");
-    check::<A>("nonEmptyStringOrOne", scope(|| { Any::logical_or(String::from_static(&LITERAL_1).to_any(), || Ok(f64_any(0x3ff0000000000000))) }), string_any("a"));
+    check("nonEmptyStringOrOne", scope(|| { Any::logical_or(String::from_static(&LITERAL_1).to_any(), || Ok(f64_any(0x3ff0000000000000))) }), string_any("a"));
     static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[]);
-    check::<A>("bigZeroOrOne", scope(|| { Any::logical_or(BigInt::from_static(&LITERAL_2).to_any(), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
+    check("bigZeroOrOne", scope(|| { Any::logical_or(BigInt::from_static(&LITERAL_2).to_any(), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    check::<A>("bigOneOrTwo", scope(|| { Any::logical_or(BigInt::from_static(&LITERAL_3).to_any(), || Ok(f64_any(0x4000000000000000))) }), bigint_any(1));
-    check::<A>("oneOrEmptyArray", scope(|| { Any::logical_or(f64_any(0x3ff0000000000000), || Ok({ static VALUE: StaticArray<A> = StaticArray(&[]); Array::from_static(&VALUE).to_any() })) }), f64_any(0x3ff0000000000000));
-    check::<A>("oneOrEmptyObject", scope(|| { Any::logical_or(f64_any(0x3ff0000000000000), || Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })) }), f64_any(0x3ff0000000000000));
+    check("bigOneOrTwo", scope(|| { Any::logical_or(BigInt::from_static(&LITERAL_3).to_any(), || Ok(f64_any(0x4000000000000000))) }), bigint_any(1));
+    check("oneOrEmptyArray", scope(|| { Any::logical_or(f64_any(0x3ff0000000000000), || Ok({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() })) }), f64_any(0x3ff0000000000000));
+    check("oneOrEmptyObject", scope(|| { Any::logical_or(f64_any(0x3ff0000000000000), || Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })) }), f64_any(0x3ff0000000000000));
     static LITERAL_4: StaticString = ascii("()=>undefined");
-    check::<A>("oneOrFunction", scope(|| { Any::logical_or(f64_any(0x3ff0000000000000), || Ok({ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() })) }), f64_any(0x3ff0000000000000));
-    check::<A>("trueOrUnreached", scope(|| { Any::logical_or(true.to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), true.to_any());
-    check::<A>("oneOrUnreached", scope(|| { Any::logical_or(f64_any(0x3ff0000000000000), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), f64_any(0x3ff0000000000000));
-    check::<A>("nonEmptyStringOrUnreached", scope(|| { Any::logical_or(String::from_static(&LITERAL_1).to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), string_any("a"));
-    check::<A>("bigOneOrUnreached", scope(|| { Any::logical_or(BigInt::from_static(&LITERAL_3).to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), bigint_any(1));
+    check("oneOrFunction", scope(|| { Any::logical_or(f64_any(0x3ff0000000000000), || Ok({ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() })) }), f64_any(0x3ff0000000000000));
+    check("trueOrUnreached", scope(|| { Any::logical_or(true.to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), true.to_any());
+    check("oneOrUnreached", scope(|| { Any::logical_or(f64_any(0x3ff0000000000000), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), f64_any(0x3ff0000000000000));
+    check("nonEmptyStringOrUnreached", scope(|| { Any::logical_or(String::from_static(&LITERAL_1).to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), string_any("a"));
+    check("bigOneOrUnreached", scope(|| { Any::logical_or(BigInt::from_static(&LITERAL_3).to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), bigint_any(1));
 }

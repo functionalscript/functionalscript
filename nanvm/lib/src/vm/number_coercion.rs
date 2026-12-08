@@ -1,60 +1,30 @@
 use crate::{
     sign::Sign,
     vm::{
-        BigInt, Function, IVm, Number, String,
+        Number,
         any::Any,
         error,
         nullish::Nullish,
-        primitive_coercion::ToPrimitivePreferredType,
-        primitive_dispatch::PrimitiveDispatch,
+        primitive::Primitive,
         string_numeric_literal::{StringNumericLiteral, scan},
     },
 };
 
-/// Coerces the value to a `Number`, possibly producing an error result.
-/// <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number#number_coercion>
-/// <https://tc39.es/ecma262/#sec-tonumber>
-///
-/// It equals to `+self` in JavaScript.
-///
-/// Note: the function can return an error (JS throw). For example, `+(7n)`.
-pub struct NumberCoercion;
-
-impl<A: IVm> PrimitiveDispatch<A> for NumberCoercion {
-    type Ok = Number;
-    // https://tc39.es/ecma262/#sec-tonumber step 8: `ToPrimitive(argument, number)`.
-    const PREFERRED: ToPrimitivePreferredType = ToPrimitivePreferredType::Number;
-
-    fn nullish(self, v: Nullish) -> Result<Number, Any<A>> {
-        Ok(match v {
-            Nullish::Null => 0.into(),
-            Nullish::Undefined => Number::NAN,
+impl Primitive {
+    /// <https://tc39.es/ecma262/#sec-tonumber>
+    #[inline]
+    pub(crate) fn into_number(self) -> Result<Number, Any> {
+        Ok(match self {
+            Self::Nullish(Nullish::Null) => 0.into(),
+            Self::Nullish(Nullish::Undefined) => Number::NAN,
+            Self::Boolean(value) => value.into(),
+            Self::Number(value) => value,
+            Self::String(value) => {
+                let text: std::string::String = value.into();
+                string_to_number(&text).into()
+            }
+            Self::BigInt(_) => return Err(error::bigint_to_number()),
         })
-    }
-
-    fn bool(self, v: bool) -> Result<Number, Any<A>> {
-        Ok(v.into())
-    }
-
-    fn number(self, v: Number) -> Result<Number, Any<A>> {
-        Ok(v)
-    }
-
-    fn string(self, v: String<A>) -> Result<Number, Any<A>> {
-        let s: std::string::String = v.into();
-        Ok(string_to_number(&s).into())
-    }
-
-    fn bigint(self, _: BigInt<A>) -> Result<Number, Any<A>> {
-        Err(error::bigint_to_number())
-    }
-
-    fn function(self, _: Function<A>) -> Result<Number, Any<A>> {
-        // `ToPrimitive` of a function is its text, which is not implemented
-        // (`error::function_text`). No text converts to a number — it starts with
-        // `(`, `function`, `async` or a name — so the answer is `NaN`
-        // without it.
-        Ok(Number::NAN)
     }
 }
 

@@ -2,7 +2,6 @@ use std::rc::Rc;
 
 use crate::{
     common::sized_index::SizedIndex,
-    naive::Naive,
     vm::{IComplex, IContainer, StaticString},
 };
 
@@ -17,6 +16,8 @@ impl Clone for String {
     /// release build that inlines the two branches at each of them is larger.
     #[inline(never)]
     fn clone(&self) -> Self {
+        #[cfg(test)]
+        crate::vm::any::inspection_test::record_clone();
         match self {
             Self::Owned(units) => Self::Owned(units.clone()),
             Self::Static(value) => Self::Static(value),
@@ -40,7 +41,7 @@ impl SizedIndex<usize> for String {
     }
 }
 
-impl IComplex<Naive> for String {
+impl IComplex for String {
     fn ptr_eq(&self, other: &Self) -> bool {
         self.address() == other.address()
     }
@@ -52,7 +53,7 @@ impl IComplex<Naive> for String {
     }
 }
 
-impl IContainer<Naive> for String {
+impl IContainer for String {
     type Header = ();
     type Item = u16;
     type Items = Self;
@@ -71,5 +72,23 @@ impl IContainer<Naive> for String {
     }
     fn is_literal(&self) -> bool {
         matches!(self, Self::Static(_))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::vm::{Any, ContainerWrapper};
+
+    #[test]
+    fn inspecting_an_owned_string_borrows_its_payload() {
+        let value: Any = "hello".into();
+        let Any::String(text) = &value else {
+            panic!("expected a string");
+        };
+        let String::Owned(units) = text.internal() else {
+            panic!("expected owned code units");
+        };
+        assert_eq!(Rc::strong_count(units), 1);
     }
 }

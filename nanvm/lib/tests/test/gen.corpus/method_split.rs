@@ -25,40 +25,40 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    let rt: Any<A> = scope(|| {
-        Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
+    let rt: Any = scope(|| {
+        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
     }).unwrap();
     static LITERAL_0: StaticString = ascii("a,b,,c");
     static LITERAL_1: StaticString = ascii("split");
     static LITERAL_2: StaticString = ascii(",");
-    check::<A>("separator", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any())) }), [string_any("a"), string_any("b"), string_any(""), string_any("c")].to_array().to_any());
+    check("separator", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any())) }), [string_any("a"), string_any("b"), string_any(""), string_any("c")].to_array().to_any());
     static LITERAL_3: StaticString = ascii("a,b");
-    check::<A>("noArgument", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), [string_any("a,b")].to_array().to_any());
-    check::<A>("undefinedSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any())) }), [string_any("a,b")].to_array().to_any());
+    check("noArgument", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), [string_any("a,b")].to_array().to_any());
+    check("undefinedSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any())) }), [string_any("a,b")].to_array().to_any());
     static LITERAL_4: StaticString = ascii("abc");
     static LITERAL_5: StaticString = ascii("");
-    check::<A>("emptySeparator", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any()].to_array().to_any())) }), [string_any("a"), string_any("b"), string_any("c")].to_array().to_any());
+    check("emptySeparator", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any()].to_array().to_any())) }), [string_any("a"), string_any("b"), string_any("c")].to_array().to_any());
     static LITERAL_6: StaticString = ascii("a,b,c");
-    check::<A>("limit", scope(|| { Any::dot(String::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x4000000000000000)].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
-    check::<A>("limitZero", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
+    check("limit", scope(|| { Any::dot(String::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x4000000000000000)].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
+    check("limitZero", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
     static LITERAL_7: StaticString = ascii("a");
     static LITERAL_8: StaticString = ascii("()=>undefined");
-    check::<A>("limitZeroFunctionSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }, f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
-    check::<A>("limitZeroFunctionInSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticArray<A> = { static ITEM_0: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_8) }; StaticArray(&[StaticAny::Function(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
-    check::<A>("limitNegativeIsHuge", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0xbff0000000000000)].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
-    check::<A>("emptyLimit", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any(), f64_any(0x4000000000000000)].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
-    check::<A>("undefinedLimitZero", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any(), f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
-    check::<A>("emptyString", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any())) }), [string_any("")].to_array().to_any());
-    check::<A>("emptyStringEmptySeparator", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any()].to_array().to_any())) }), Array::default().to_any());
+    check("limitZeroFunctionSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }, f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
+    check("limitZeroFunctionInSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticArray = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_8) }; StaticArray(&[StaticAny::Function(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
+    check("limitNegativeIsHuge", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0xbff0000000000000)].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
+    check("emptyLimit", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any(), f64_any(0x4000000000000000)].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
+    check("undefinedLimitZero", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any(), f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
+    check("emptyString", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any())) }), [string_any("")].to_array().to_any());
+    check("emptyStringEmptySeparator", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any()].to_array().to_any())) }), Array::default().to_any());
     static LITERAL_9: StaticString = ascii("a,");
-    check::<A>("trailing", scope(|| { Any::dot(String::from_static(&LITERAL_9).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any())) }), [string_any("a"), string_any("")].to_array().to_any());
+    check("trailing", scope(|| { Any::dot(String::from_static(&LITERAL_9).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any())) }), [string_any("a"), string_any("")].to_array().to_any());
     static LITERAL_10: StaticString = ascii("a::b::");
     static LITERAL_11: StaticString = ascii("::");
-    check::<A>("longSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_11).to_any()].to_array().to_any())) }), [string_any("a"), string_any("b"), string_any("")].to_array().to_any());
+    check("longSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_11).to_any()].to_array().to_any())) }), [string_any("a"), string_any("b"), string_any("")].to_array().to_any());
     static LITERAL_12: StaticString = ascii("anullb");
-    check::<A>("nullSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_12).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Nullish::Null.to_any()].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
+    check("nullSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_12).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Nullish::Null.to_any()].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
     static LITERAL_13: StaticString = utf16(&[55357, 56832]);
-    check::<A>("pair", scope(|| { Any::dot(String::from_static(&LITERAL_13).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any()].to_array().to_any())) }), [string_any_utf16(&[55357]), string_any_utf16(&[56832])].to_array().to_any());
+    check("pair", scope(|| { Any::dot(String::from_static(&LITERAL_13).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any()].to_array().to_any())) }), [string_any_utf16(&[55357]), string_any_utf16(&[56832])].to_array().to_any());
     static LITERAL_14: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    check_throws::<A>("bigintLimit", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), BigInt::from_static(&LITERAL_14).to_any()].to_array().to_any())) }));
+    check_throws("bigintLimit", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), BigInt::from_static(&LITERAL_14).to_any()].to_array().to_any())) }));
 }
