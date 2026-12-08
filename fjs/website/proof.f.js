@@ -18,7 +18,7 @@ import { assert, assertEq, assertNotNullish, assertStructurallySame } from '../a
 import { utf8 } from '../text/module.f.js'
 import { utf8ToString } from '../text/utf8/module.f.js'
 import { maxLengthBytes, vec } from '../types/bit_vec/module.f.js'
-import { repository } from './page/module.f.js'
+import { productionSiteDir, repository } from './page/module.f.js'
 import { pageUrlMarker } from './cargo-doc/module.f.js'
 import { devOrigin } from './origin/module.f.js'
 import { hasEntry } from '../types/object/entry/module.f.js'
@@ -112,11 +112,14 @@ const pageAt = (root, path) => textOf(
     `the page for ${path.join('/')}`)
 
 export const proof = {
-    preservesProductionSite: () => {
-        const landing = /** @type {const} */ ('<h1>fjs</h1>')
-        const { root } = generate({ fjs: { website: { 'production-site': { 'index.html': file(landing) } } } })
-        assertEq(pageAt(root, ['fjs', 'website', 'production-site']), landing)
-        assert(!pageAt(root, ['fjs', 'website']).includes('/fjs/website/production-site/'))
+    // The production site's output is generated, not source: the walk does
+    // not enter it, so no page is written into it and the root lists none.
+    skipsProductionSiteOutput: () => {
+        const home = /** @type {const} */ ('<h1>home</h1>')
+        assertEq(productionSiteDir, '_production-site')
+        const { root } = generate({ '_production-site': { 'index.html': file(home) } })
+        assertEq(textOf(/** @type {Dir} */ (entry(root, productionSiteDir))['index.html'], 'the production home page'), home)
+        assert(!pageAt(root, []).includes(`/${productionSiteDir}/`), pageAt(root, []))
     },
     isTodoDir: () => {
         assert(isTodoDir('spec/todo'))

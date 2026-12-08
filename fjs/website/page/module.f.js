@@ -28,7 +28,7 @@
  * @module
  *
  * @import { Element, Node } from '../../media/html/types.ts'
- * @import { Build, Card, Dir, Head, Kind, PageDemo, Proof } from './types.ts'
+ * @import { Build, Card, Dir, Head, Kind, NavLink, PageDemo, Proof, Site } from './types.ts'
  * @import { Funding } from '../funding/types.ts'
  * @import { Issue } from '../issue/types.ts'
  */
@@ -539,6 +539,16 @@ export const prsDir = 'prs'
 export const cliDir = 'cli'
 
 /**
+ * Where the production site is written
+ * ([`../production-site`](../production-site/module.f.js)): at the root, and
+ * ignored there, as every `_`-prefixed name is. Not a source directory, so
+ * the dev site's walk does not enter it.
+ *
+ * @type {string}
+ */
+export const productionSiteDir = '_production-site'
+
+/**
  * The playground: a directory whose subdirectories are games, each a demo,
  * so its ordinary directory page lists them, each with its play mark.
  *
@@ -791,36 +801,58 @@ const buildLine = ({ branch, commit }) => branch === null || branch === producti
         ])]]
 
 /**
- * The header every page opens with: the logo and the site's name, linking
- * home, then the CLI reference, pull requests, releases, the playground and
- * repository.
+ * One link of a site's navigation, as the {@link header} writes it.
  *
- * **One element for every page**, as {@link stylesheetLink} is one link: the
- * root page, a directory's page and a release's page each used to carry their
- * own few links, and each carried different ones.
+ * **A link that leaves the site says so.** Every link to this site is
+ * root-relative, so an absolute URL is one that leaves it, and it carries
+ * the arrow the footer's links carry. The arrow is hidden from a screen
+ * reader, for the same reason the changelog hides its arrows.
+ *
+ * @type {(link: NavLink) => Element}
+ */
+const navLink = ({ text, href }) => href.startsWith('https://')
+    ? ['a', { href }, text, ['span', { 'aria-hidden': 'true' }, ' ↗']]
+    : ['a', { href }, text]
+
+/**
+ * The header every page opens with: the logo and the site's name, linking
+ * home, then the site's own `links`.
+ *
+ * **One element for every page, and for both sites**, as
+ * {@link stylesheetLink} is one link: the root page, a directory's page and a
+ * release's page each used to carry their own few links, and each carried
+ * different ones. The dev site and the production site differ only in the
+ * links they pass ({@link devLinks}).
  *
  * **The logo's `alt` is empty**, because the name beside it is the link's
  * text: a screen reader would otherwise read "FunctionalScript
- * FunctionalScript". The arrow after GitHub, which says the link leaves the
- * site, is hidden from one for the same reason the changelog hides its
- * arrows.
+ * FunctionalScript".
  *
- * @type {(build: Build) => Element}
+ * @type {(links: readonly NavLink[]) => (build: Build) => Element}
  */
-export const header = build => ['header',
+export const header = links => build => ['header',
     ['nav', { 'aria-label': 'Site' },
         ['a', { href: pageHref('.'), 'data-home': '' },
             ['img', { src: logoPath, alt: '', width: '24', height: '24' }],
             siteName],
         // The site's links are one group, so a narrow screen wraps them
         // together under the name rather than one beside it and one below.
-        ['span', { 'data-site-links': '' },
-            ['a', { href: `/${cliDir}/` }, 'CLI'],
-            ['a', { href: pageHref(prsDir) }, 'PRs'],
-            ['a', { href: pageHref(changelogDir) }, 'Releases'],
-            ['a', { href: pageHref(playgroundDir) }, 'Playground'],
-            ['a', { href: repository }, 'GitHub', ['span', { 'aria-hidden': 'true' }, ' ↗']]]],
+        ['span', { 'data-site-links': '' }, ...links.map(navLink)]],
     ...buildLine(build)]
+
+/**
+ * The dev site's navigation: the CLI reference, pull requests, releases,
+ * the playground and the repository.
+ *
+ * @type {readonly NavLink[]}
+ */
+export const devLinks = [
+    { text: 'CLI', href: `/${cliDir}/` },
+    { text: 'PRs', href: pageHref(prsDir) },
+    { text: 'Releases', href: pageHref(changelogDir) },
+    { text: 'Playground', href: pageHref(playgroundDir) },
+    { text: 'GitHub', href: repository },
+]
 
 /**
  * The footer every page closes with: one link per funding channel, in
@@ -955,35 +987,59 @@ export const previewMeta = origin => ({ href, title, description, card }) => [
 ]
 
 /**
- * The frame every page of the site shares: its `<head>`, its {@link header}
+ * The frame every page of a site shares: its `<head>`, its {@link header}
  * and its {@link footer}, around the page's own content.
  *
  * **One builder, so a page cannot drift from the rest.** The root page, a
  * directory's page, a release's page and the release index each used to
  * spell out the same title, stylesheet, icons and header; a meta tag added to
  * one of them would have been missing from the others with nothing to say
- * so.
+ * so. The production site's pages are built by it too, so the two sites
+ * cannot drift either: what differs between them is the {@link Site}.
  *
  * **The content is the page's, attributes and all**, because pages differ there on
  * purpose: one that runs a suite marks it for the runtime — see
  * {@link testsMain} — and a changelog page does not.
  *
- * @type {(build: Build) => (head: Head) => (content: Element) => string}
+ * @type {(site: Site) => (build: Build) => (head: Head) => (content: Element) => string}
  */
-export const shell = build => head => content => htmlDocument(lang)(
+export const siteShell = site => build => head => content => htmlDocument(lang)(
     ['title', head.title],
     // OAuth callback parameters must not become subresource referrers.
     ['meta', { name: 'referrer', content: 'no-referrer' }],
-    ...previewMeta(origin(build.branch))(head),
+    ...previewMeta(site.origin(build.branch))(head),
     stylesheetLink,
     ...faviconLinks,
-    earlyInputCapture,
-    ['script', { type: 'module' }, `import { startFragments } from '/fjs/website/fragment-runtime.mjs'\nstartFragments(document)`],
+    ...site.scripts,
 )(
-    header(build),
+    header(site.links)(build),
     content,
     ...footer(build.funding),
 )
+
+/**
+ * The dev site: its {@link devLinks}, its {@link origin}, and the scripts
+ * every page of it loads — the demo input capture, which has to run before
+ * a demo's runtime has loaded, and the fragment runtime.
+ *
+ * @type {Site}
+ */
+export const devSite = {
+    links: devLinks,
+    origin,
+    scripts: [
+        earlyInputCapture,
+        ['script', { type: 'module' }, `import { startFragments } from '/fjs/website/fragment-runtime.mjs'\nstartFragments(document)`],
+    ],
+}
+
+/**
+ * The frame of every page of the dev site: {@link siteShell} for
+ * {@link devSite}.
+ *
+ * @type {(build: Build) => (head: Head) => (content: Element) => string}
+ */
+export const shell = siteShell(devSite)
 
 /**
  * The `main` of a page that carries a test suite, marked for the

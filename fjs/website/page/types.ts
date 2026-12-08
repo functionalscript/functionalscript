@@ -161,3 +161,28 @@ export type Card = {
  * it by: a subdirectory, a file, or an issue in the directory's `todo/`.
  */
 export type Kind = 'dir' | 'file' | 'issue'
+
+/**
+ * One link of a site's navigation: its text, and where it goes, root-relative
+ * on this site or absolute where it leaves it.
+ */
+export type NavLink = {
+    readonly text: string
+    readonly href: string
+}
+
+/**
+ * What one site's pages differ in from another's: the dev site and the
+ * production site share every builder, and pass one of these.
+ */
+export type Site = {
+    /** The header's navigation, after the logo and the name. */
+    readonly links: readonly NavLink[]
+    /**
+     * Where a build of `branch` is published, for the absolute URLs a card
+     * needs; `null` where a page gives none.
+     */
+    readonly origin: (branch: string | null) => string | null
+    /** The scripts every page of the site loads, in its `<head>`. */
+    readonly scripts: readonly Element[]
+}

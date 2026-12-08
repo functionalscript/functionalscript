@@ -1,15 +1,15 @@
 ## Production site specification page
 
 **Priority:** P3
-**Status:** blocked
-**Blocked by:** [Production site foundation](production-site-foundation.md)
+**Status:** open
 
 ### Problem
 
-The production site's Specification section is a placeholder after the
-foundation. A user needs the language, and what its tools read and write,
-described for a user, with the specification's interactive examples and
-without the development material around them.
+The production site's Specification section is a placeholder
+([`../production-site/`](../production-site/module.f.js)). A user needs the
+language, and what its tools read and write, described for a user, with the
+specification's interactive examples and without the development material
+around them.
 
 ### Proposal
 

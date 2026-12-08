@@ -1,14 +1,13 @@
 ## Production site tools page
 
 **Priority:** P3
-**Status:** blocked
-**Blocked by:** [Production site foundation](production-site-foundation.md)
+**Status:** open
 
 ### Problem
 
-The production site's Tools section is a placeholder after the foundation.
-A user should find FunctionalScript's own tools, what they do, and how to
-run them.
+The production site's Tools section is a placeholder
+([`../production-site/`](../production-site/module.f.js)). A user should
+find FunctionalScript's own tools, what they do, and how to run them.
 
 ### Proposal
 

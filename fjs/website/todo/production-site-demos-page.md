@@ -1,15 +1,15 @@
 ## Production site demos page
 
 **Priority:** P3
-**Status:** blocked
-**Blocked by:** [Production site foundation](production-site-foundation.md)
+**Status:** open
 
 ### Problem
 
-The production site's Demos section is a placeholder after the foundation.
-The dev site's compiler demo is an online compiler, but it sits on its
-directory's page among that directory's proofs, files and issues. A user
-should be able to open it and use it without the rest.
+The production site's Demos section is a placeholder
+([`../production-site/`](../production-site/module.f.js)). The dev site's
+compiler demo is an online compiler, but it sits on its directory's page
+among that directory's proofs, files and issues. A user should be able to
+open it and use it without the rest.
 
 ### Proposal
 
@@ -38,5 +38,5 @@ not repeated here. This task decides the selection and the layout.
 ### Related
 
 - [Production site MVP](production-site-mvp.md): the parent issue.
-- [Production site foundation](production-site-foundation.md): decides how
-  the modules a demo imports are served.
+- [The production site](../README.md#the-production-site): how the modules
+  a demo imports are served.

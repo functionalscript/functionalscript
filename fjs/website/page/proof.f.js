@@ -7,7 +7,7 @@
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
 import { element } from '../../media/html/module.f.js'
 import { concat, occurrences } from '../../types/string/module.f.js'
-import { demoSection, directoryLayout, footer, header, fileHref, issueOrder, page, pageHeading, pageHref, pagePath, cardImageHref, siteMeta, descriptionLimit, readmeDescription, repository, sections, siteDescription, subtree, testSection, urlPath } from './module.f.js'
+import { demoSection, devLinks, directoryLayout, footer, header, fileHref, issueOrder, page, pageHeading, pageHref, pagePath, cardImageHref, siteMeta, descriptionLimit, readmeDescription, repository, sections, siteDescription, subtree, testSection, urlPath } from './module.f.js'
 import { origin, devOrigin } from '../origin/module.f.js'
 import { linkedHeading } from '../permalink/module.f.js'
 
@@ -24,7 +24,7 @@ const pageHtml = dir => page(local)(dir)
 const commit = '0123456789abcdef0123456789abcdef01234567'
 
 /** @type {(build: Build) => string} */
-const headerHtml = build => concat(element(header(build)))
+const headerHtml = build => concat(element(header(devLinks)(build)))
 
 /** @type {(dir: Dir) => string} */
 const sectionsAtCommit = dir => concat(element(['body', ...sections(commit)(dir)]))

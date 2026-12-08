@@ -74,6 +74,14 @@
           "shell": "bash"
         },
         {
+          "run": "mise exec -- npm run production-site",
+          "shell": "bash",
+          "env": {
+            "WORKERS_CI_COMMIT_SHA": "${{ github.sha }}",
+            "WORKERS_CI_BRANCH": "${{ github.head_ref || github.ref_name }}"
+          }
+        },
+        {
           "id": "website_preview",
           "if": "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
           "run": "mise exec -- node ./fjs/website/github-deploy.mjs preview",
