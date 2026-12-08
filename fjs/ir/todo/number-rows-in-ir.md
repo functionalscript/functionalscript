@@ -49,7 +49,7 @@ integers in the IR. Every other case still calls Rust.
   Native for them — otherwise the import budget cannot drop. `-0` already
   answers as `'0'` on the B3c safe-integer path (no Native). Integer safe
   values keep the B3c path. The owner approved this pick.
-- [x] `stringToNumber`, as `Number(s)` reads it. Done as B3e: trim ECMA
+- [ ] `stringToNumber`, as `Number(s)` reads it. Done as B3e: trim ECMA
   whitespace, empty → 0, `Infinity`, and ≤15-digit decimal integers in
   [`runtime/number`](../runtime/number/module.f.js); fractions, hex/oct/bin,
   exponents, and longer integers cross to Native.
