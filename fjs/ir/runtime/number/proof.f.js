@@ -26,6 +26,7 @@ export const proof = {
         assertEq(rows.filter(k => !names.includes(k)).join(), '')
         assertEq(rows.filter(k => native.functions.find(([j]) => j === k) === undefined).join(), '')
         assertEq(imports.length, 0)
+        assertEq(rows.join(), 'numberRemainder,numberShiftRight,numberAnd')
     },
     // Both stages type every function; none may fail.
     typed: () => {
@@ -33,11 +34,11 @@ export const proof = {
         const owned = assertOk(check(assertOk(lifetime(alone))))
         assertEq(owned.functions.map(([k]) => k).join(), plain.functions.map(([k]) => k).join())
         assertEq(plain.functions.flatMap(([k, { fails }]) => fails ? [k] : []).join(), '')
-        // numberRemainder's signature matches the native row's.
-        const row = alone.functions.find(([k]) => k === 'numberRemainder')
-        assertEq(row !== undefined && row[1].params.length, 2)
-        assertEq(row !== undefined && row[1].result[0], 'f64')
-        // A literal body still type-checks beside the helpers.
+        for (const name of rows) {
+            const row = alone.functions.find(([k]) => k === name)
+            assertEq(row !== undefined && row[1].params.length, 2)
+            assertEq(row !== undefined && row[1].result[0], 'f64')
+        }
         assertOk(checkPlain({
             imports: [],
             functions: [...functions(), ['id', fn([['x', f64]], f64, () => lit(f64, 1))]],

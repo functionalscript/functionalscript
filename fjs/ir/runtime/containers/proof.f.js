@@ -21,7 +21,7 @@ export const proof = {
         assertEq(withArrays.exports.slice(16).join(),
             'root_constant,nanvm_copy,nanvm_object,ir_object,array_begin,array_push,array_append,array_seal,object_begin,object_push,object_seal,length,item,push_all,find,key,join,'
             + 'bigintAdd,bigintSubtract,bigintMultiply,bigintDivide,bigintRemainder,bigintShiftRight,bigintAnd,bigintNegate,bigintEquals,bigintLess,bigintToNumber,bigintToString,stringToBigInt,bigint_length,'
-            + 'numberRemainder')
+            + 'numberRemainder,numberShiftRight,numberAnd')
         // The builders' interface names the module's own functions.
         assertEq(iface.functions.map(([k]) => k).filter(k => withArrays.exports.includes(k)).length, 7)
         // Nibble 11 is an array's, L0's kind 6 its block's type, and a block of `most` items is the Heap's largest.
@@ -50,7 +50,7 @@ export const proof = {
         const want = 'root_constant: false, nanvm_copy: true, nanvm_object: true, array_begin: false, array_push: false, array_append: true, array_seal: false, '
             + 'object_begin: false, object_push: true, object_seal: false, ir_object: true, find: true, key: true, join: true, length: false, item: true, push_all: true, '
             + 'bigintDivide: true, bigintRemainder: true, bigintAnd: true, bigintShiftRight: true, bigintAdd: true, bigintSubtract: true, bigintMultiply: true, bigintNegate: false, bigintEquals: false, bigintLess: true, bigintToNumber: false, stringToBigInt: true, bigintToString: false, bigint_length: false, '
-            + 'numberRemainder: false'
+            + 'numberRemainder: false, numberShiftRight: false, numberAnd: false'
         assertEq(failing(withArrays), want)
         assertEq(failing(checkedWithArrays), want)
     },
