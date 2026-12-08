@@ -247,11 +247,10 @@ Compiler representations and pass ownership:
 `macro_rules!` — declarative macros hide types from tooling and contradict this
 repository's preference for explicit, locally-readable code.
 
-On a type generic over `A: IVm`, in any crate of the workspace, derive nothing
-`IVm` does not itself require (`Clone` is the one it does): a derive bounds `A`
-itself, and no VM is `Debug` or `PartialEq`. Write the impl by hand over fields
-that have it for every VM, `Any<A>` and its wrappers; a subset of `Unpacked<A>`
-converts into it and uses `Unpacked`'s.
+Generated Rust and handwritten callers use NaNVM’s concrete value types.
+Use `nanvm_lib::vm::Any` for a value and `Result<Any, Any>` for an operation
+that can throw. The [VM API](./nanvm/lib/src/vm/README.md) describes value
+identity and the operations that borrow their operands.
 
 Commands and Rust coding style: [nanvm/lib/AGENTS.md](./nanvm/lib/AGENTS.md).
 

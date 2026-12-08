@@ -43,7 +43,7 @@
  *
  * @module
  *
- * @import { ArmOf, Code, ConstantOf, Fn, Int, Interface, Module, Parts, Sealed, SealedDef, Signature, Term, Trap, Type } from '../types.ts'
+ * @import { ArmOf, Brand, Code, ConstantOf, Fn, Int, Interface, Module, Parts, Sealed, SealedDef, Signature, Term, Trap, Type } from '../types.ts'
  */
 
 import { encodeScalar } from '../../basen/base16/module.f.js'
@@ -81,6 +81,7 @@ export const show = t => {
     switch (t[0]) {
         case 'int': { return showInt(t) }
         case 'f64': case 'f64c': { return t[0] }
+        case 'brand': { return t[1] }
         case 'product': { return equal(t, unit) ? 'unit' : `{ ${showParts(show, t[1])} }` }
         case 'sealed': { return showSealed(t) }
         case 'code': {
@@ -156,7 +157,7 @@ const showTrap = ([, reason, mark]) => {
     return `${mark ?? 'trap'}('${quoted}')`
 }
 
-/** The range that `trunc_sat` saturates to or the type that `seal` or `code_at` makes, as the first of its parts, and nothing for any other operator. @type {(t: Int | Sealed | Code | undefined) => readonly string[]} */
+/** The range that `trunc_sat` saturates to or the type that `seal`, `code_at` or `as` makes, as the first of its parts, and nothing for any other operator. @type {(t: Int | Sealed | Code | Brand | undefined) => readonly string[]} */
 const target = t => t === undefined ? [] : [show(t)]
 
 /**

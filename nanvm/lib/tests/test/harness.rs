@@ -1,7 +1,6 @@
 //! Hand-written support for the generated operator tests.
 //!
-//! A file of `gen.corpus/` is one program: it names its
-//! VM `A`, which `gen.corpus/mod.rs` fixes where it includes the file.
+//! Each file in `gen.corpus/` is one compiled program.
 //! Where its cases reach the runtime it builds its own, pruned to what
 //! they use, and one set of literal statics serves the runtime and every
 //! case, as in a compiled module. An expected value is built apart from
@@ -12,19 +11,15 @@
 //! `use crate::harness::*;` pulls in beside them: the names the file's
 //! own frame spells, whichever cases it holds.
 
-pub use nanvm_lib::vm::{Any, IVm, Nullish, ToAny, ToArray};
+pub use nanvm_lib::vm::{Any, Nullish, ToAny, ToArray};
 
-use nanvm_lib::{
-    common::sized_index::SizedIndex,
-    vm::{IStaticFunction, Unpacked},
-};
+use nanvm_lib::{common::sized_index::SizedIndex, vm::Function};
 
 /// An `Any` holding the corpus's `() => undefined`, with the text the
 /// compiler renders for it: an operator that converts a function reads its
-/// text and never its body. A function is a VM's own to construct, so the
-/// corpus bounds on `IStaticFunction`, the capability `naive` has.
-pub fn function_any<A: IStaticFunction>() -> Any<A> {
-    A::static_function(
+/// text and never its body.
+pub fn function_any() -> Any {
+    Function::static_function(
         |_, _| Ok(Nullish::Undefined.to_any()),
         0,
         [].to_array(),
@@ -41,12 +36,13 @@ pub fn function_any<A: IStaticFunction>() -> Any<A> {
 /// A leaf is [`Any::same_value`], which is `Object.is`. On an array or an
 /// object it is identity, and a method such as `map` answers a fresh array,
 /// which no expectation can be the same object as, so containers are walked.
-fn same<A: IVm>(a: &Any<A>, b: &Any<A>) -> bool {
-    match (a.clone().into(), b.clone().into()) {
-        (Unpacked::Array(x), Unpacked::Array(y)) => {
-            x.length() == y.length() && (0..x.length()).all(|i| same(&x[i], &y[i]))
+fn same(a: &Any, b: &Any) -> bool {
+    match (a, b) {
+        (Any::Array(x), Any::Array(y)) => {
+            x.length() == y.length()
+                && (0..x.length()).all(|i| x.with_item(i, |a| y.with_item(i, |b| same(a, b))))
         }
-        (Unpacked::Object(x), Unpacked::Object(y)) => {
+        (Any::Object(x), Any::Object(y)) => {
             x.length() == y.length()
                 && (0..x.length()).all(|i| {
                     let (k, v) = x.property_at(i);
@@ -61,12 +57,12 @@ fn same<A: IVm>(a: &Any<A>, b: &Any<A>) -> bool {
 /// temporaries bound inside the closure with their `?`, and the root's own
 /// `Result` the closure's answer, handed to `check` whole. A name for the
 /// call rather than `(|| …)()`, which clippy calls redundant.
-pub fn scope<A: IVm>(f: impl FnOnce() -> Result<Any<A>, Any<A>>) -> Result<Any<A>, Any<A>> {
+pub fn scope(f: impl FnOnce() -> Result<Any, Any>) -> Result<Any, Any> {
     f()
 }
 
 /// Checks that an operator returned `expected`.
-pub fn check<A: IVm>(case: &str, result: Result<Any<A>, Any<A>>, expected: Any<A>) {
+pub fn check(case: &str, result: Result<Any, Any>, expected: Any) {
     match result {
         Ok(v) => assert!(same(&v, &expected), "{case}: {v:?} is not {expected:?}"),
         Err(e) => panic!("{case}: unexpected throw: {e:?}"),
@@ -77,7 +73,7 @@ pub fn check<A: IVm>(case: &str, result: Result<Any<A>, Any<A>>, expected: Any<A
 ///
 /// The thrown value is engine-specific, so the shared data does not describe
 /// it and nothing here asserts on it.
-pub fn check_throws<A: IVm>(case: &str, result: Result<Any<A>, Any<A>>) {
+pub fn check_throws(case: &str, result: Result<Any, Any>) {
     if let Ok(v) = result {
         panic!("{case}: expected a throw, got {v:?}");
     }

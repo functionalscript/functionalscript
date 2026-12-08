@@ -1,10 +1,7 @@
 use super::BigInt;
-use crate::{
-    common::sized_index::SizedIndex,
-    vm::{IVm, Number},
-};
+use crate::{common::sized_index::SizedIndex, vm::Number};
 
-impl<A: IVm> BigInt<A> {
+impl BigInt {
     /// `Number(bigint)`: the nearest `Number`, a tie going to the even
     /// significand, and `Infinity` or `-Infinity` past the range.
     /// <https://tc39.es/ecma262/#sec-numberbigint>
@@ -34,13 +31,12 @@ impl<A: IVm> BigInt<A> {
 #[cfg(test)]
 mod tests {
     use crate::{
-        naive::Naive,
         sign::Sign,
         vm::{BigInt, Number},
     };
 
     fn n(sign: Sign, words: &[u64]) -> f64 {
-        f64::from(BigInt::<Naive>::normalize_new(sign, words.iter().copied()).to_number())
+        f64::from(BigInt::normalize_new(sign, words.iter().copied()).to_number())
     }
 
     fn pos(words: &[u64]) -> f64 {
@@ -112,7 +108,7 @@ mod tests {
 
     #[test]
     fn never_nan() {
-        let v: Number = BigInt::<Naive>::normalize_new(Sign::Positive, [0u64; 3]).to_number();
+        let v: Number = BigInt::normalize_new(Sign::Positive, [0u64; 3]).to_number();
         assert_eq!(f64::from(v), 0.0);
     }
 }

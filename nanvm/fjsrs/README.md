@@ -13,7 +13,7 @@ cargo run -p nanvm-fjsrs -- help
 | Part | What it is |
 | --- | --- |
 | [`src/gen.program.rs`](./src/gen.program.rs) | The program, [`fjs/nanvm/fjsrs/module.f.js`](../../fjs/nanvm/fjsrs/module.f.js), compiled by `fjs compile` to Rust. `npm run gen` writes it; CI fails on a stale copy. |
-| [`../lib/tests/test/gen.runtime.rs`](../lib/tests/test/gen.runtime.rs) | The whole runtime, which only the tests read (the program bundles its own), included for the program's VM, with native Rust helpers for array `map`, `reduce` and `reduceRight`. |
+| [`../lib/tests/test/gen.runtime.rs`](../lib/tests/test/gen.runtime.rs) | The whole runtime, which only the tests read (the program bundles its own), included by the Rust tests, with native Rust helpers for array `map`, `reduce` and `reduceRight`. |
 | [`nanvm-lib`](../lib/) | The VM the program's values live in. |
 | [`nanvm-effects-node`](../effects-node/) | The loop and the host that perform the effects the program answers. |
 | [`src/lib.rs`](./src/lib.rs) | `run`: evaluates a compiled module, starts its `main` with the process's arguments, environment and home, performs the effect, and answers the exit code. |
@@ -40,11 +40,7 @@ this one. The name a published crate's binary takes is an
 [open question](../lib/todo/mvp-roadmap.md#open-questions) this does not
 decide.
 
-
-The compiler's Rust output takes its concrete VM from the enclosing
-Rust module. The executable chooses `Vm = Naive` once and includes the
-generated application with `use super::Vm as A;`. The module builds the
-runtime it reads itself; the separate runtime file is read by the crate's
-tests. String values in the generated
-application borrow named UTF-16 descriptors, one per distinct literal.
-Ordinary `.rs` output continues to expose a generic module function.
+The generated application imports concrete NaNVM types and exposes
+`pub fn module() -> Result<Any, Any>`. The executable runs that function.
+Each module builds its pruned runtime. Generated string literals borrow
+named descriptors, one per distinct literal. [Rust output](../../fjs/compiler/README.md#rust-output)

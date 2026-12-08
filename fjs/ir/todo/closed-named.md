@@ -13,9 +13,9 @@ become a provenance brand — for example branding a masked slice of an
 `unseal`'s bits as a code unit. The addressless seal work must refuse
 that introduction so range-trusted ≤16-bit pieces cannot reconstitute a
 counted owner
-([addressless-code-units.md](./addressless-code-units.md)).
+([addressless.md](../../../doc/sasha-gil/ir/addressless.md)).
 
-That stack therefore plans a **first coding slice (A1)** that ships
+That stack therefore shipped a **first coding slice (A1)** with
 **checker-local** closed brands only — not a change to general `named`:
 
 - Brand types over fixed widths, e.g. `CodeUnit` over `u(16)`, and
@@ -34,11 +34,10 @@ brands without waiting on this issue. That leaves the IR without a
 general closed-`named` form, and leaves type-system.md's bidirectional
 contract unamended.
 
-The full A1–A5 plan is in
-[addressless-code-units.md](./addressless-code-units.md) and
-[addressless.md](../../../doc/sasha-gil/ir/addressless.md) (landed in
-[#4359](https://github.com/functionalscript/functionalscript/pull/4359));
-this issue restates only the A1 brand surface the trigger depends on.
+The A1–A5 coding stack is landed; the design note is
+[addressless.md](../../../doc/sasha-gil/ir/addressless.md) (D0 in
+[#4359](https://github.com/functionalscript/functionalscript/pull/4359)).
+This issue restates only the A1 brand surface the trigger depends on.
 
 ### Proposal
 
@@ -117,9 +116,8 @@ filing):
 
 - [type-system.md §Names do four jobs](../../../doc/sasha-gil/ir/type-system.md#names-do-four-jobs)
   — contract to amend
-- [addressless-code-units.md](./addressless-code-units.md) — seal /
-  `addressless` hole and A1–A5; points here for post-A1 closed `named`
-- [addressless.md](../../../doc/sasha-gil/ir/addressless.md) — design
-  note (A1 brand surface expanded there)
+- [addressless.md](../../../doc/sasha-gil/ir/addressless.md) — landed
+  seal / addressless design and A1 brand surface; points here for
+  post-A1 closed `named`
 - [todo/134-nominal-types-proposal.md](../../../todo/134-nominal-types-proposal.md)
   — TypeScript `Nominal` narrowing; different layer, not this issue

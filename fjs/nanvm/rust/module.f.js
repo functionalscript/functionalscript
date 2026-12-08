@@ -64,7 +64,7 @@ import { generatedHeader, indent } from '../../media/rust/item/module.f.js'
 import { bindingPrinted, needsRuntime, printedExpWith, runtimeUsesOf, scopeWith } from '../../edag/rust/module.f.js'
 import { braced, plainPrinter, usesOf } from '../../rust/serializer/module.f.js'
 import { empty as noLiterals } from '../../types/map/module.f.js'
-import { bothUses, includedModule } from '../../compiler/rust/module.f.js'
+import { bothUses, moduleDeclaration } from '../../compiler/rust/module.f.js'
 import { bundleOf } from '../../compiler/rust/runtime/module.f.js'
 import { entry, hasEntry } from '../../types/object/entry/module.f.js'
 
@@ -199,9 +199,9 @@ const nameLiteral = name => unwrap(stringLiteral(name))
 
 /** A case's assertion with the names its expected value spells. @type {(expected: Expectation) => (name: string) => (result: string) => Printed<string>} */
 const assertion = expected => name => result => {
-    if (isThrows(expected)) { return [`check_throws::<A>(${nameLiteral(name)}, ${result});`, []] }
+    if (isThrows(expected)) { return [`check_throws(${nameLiteral(name)}, ${result});`, []] }
     const [value, uses] = printedNode(valueExp(expected))
-    return [`check::<A>(${nameLiteral(name)}, ${result}, ${value});`, uses]
+    return [`check(${nameLiteral(name)}, ${result}, ${value});`, uses]
 }
 
 /**
@@ -245,9 +245,7 @@ const noUses = { vm: [], unstable: [] }
  * glob supplies the assertions and what an expected value names; the
  * `use` lines are the names the file's scopes spell.
  *
- * A file is one program, as a compiled module is: it
- * names its VM `A`, which `mod.rs` fixes where it includes the file, and a
- * literal array, object or function of a case is a static. Where a case or a
+ * Each file is one program. Its literal arrays, objects and functions are statics. Where a case or a
  * shared value reaches the runtime — a member call, a static read — `run`
  * builds the runtime value first, `rt`, pruned to what the group's cases
  * use together (`bundle`); a group that reaches none builds nothing. The
@@ -295,9 +293,9 @@ const groupFile = (shared, bundle) => g => {
         '#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]',
         'pub fn run() {',
         ...(runtime === undefined ? [] : [
-            ...runtime.supplied.map(([, local, initializer]) => `${indent}let ${local}: Any<A> = ${initializer};`),
+            ...runtime.supplied.map(([, local, initializer]) => `${indent}let ${local}: Any = ${initializer};`),
             ...runtime.scope.statics,
-            `${indent}let ${runtimeName}: Any<A> = scope(|| {`,
+            `${indent}let ${runtimeName}: Any = scope(|| {`,
             ...runtime.scope.lines.map(line => `${indent}${line}`),
             `${indent}}).unwrap();`,
         ]),
@@ -309,8 +307,7 @@ const groupFile = (shared, bundle) => g => {
 }
 
 /**
- * The directory's `mod.rs`: a module per group, its file included
- * under the VM the corpus runs on, then `all`, which runs them in the
+ * The directory's `mod.rs`: a module declaration per group, then `all`, which runs them in the
  * corpus's order. The declarations are sorted, the order `rustfmt`
  * would keep them in, though the module-wide skip leaves this file as
  * printed too.
@@ -321,7 +318,7 @@ const modFile = data => {
     const names = data.groups.map(fnName)
     return [
         ...header,
-        ...names.toSorted().flatMap(n => includedModule(n)),
+        ...names.toSorted().map(moduleDeclaration),
         '',
         'pub fn all() {',
         ...names.map(n => `${indent}${n}::run();`),

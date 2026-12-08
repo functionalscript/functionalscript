@@ -51,7 +51,19 @@ export type CodeParam = readonly ['borrow' | 'own', Type]
 /** A pointer to a top-level function: its parameters and its result. */
 export type Code = readonly ['code', readonly CodeParam[], Type]
 
-export type Type = Int | F64 | F64c | Product | Sum | Sealed | Code
+/**
+ * A closed provenance brand over a fixed unsigned width
+ * ([addressless.md](../../doc/sasha-gil/ir/addressless.md)): `CodeUnit` is
+ * `u(16)`, `Unit7` is `u(7)`, `Id6` is `u(6)`. Checker-local until a general
+ * closed `named` lands; introduction is only `code_unit_of` / `unit7_of` /
+ * `id6_of`, never open `as` into the brand.
+ */
+export type BrandName = 'CodeUnit' | 'Unit7' | 'Id6'
+
+/** @see BrandName */
+export type Brand = readonly ['brand', BrandName]
+
+export type Type = Int | F64 | F64c | Product | Sum | Sealed | Code | Brand
 
 /**
  * The operators of the slices so far, each typed by its operands but
@@ -64,6 +76,7 @@ export type OpName =
     | 'float' | 'trunc_sat' | 'canon' | 'to_bits' | 'from_bits'
     | 'seal' | 'unseal' | 'release'
     | 'code_bits' | 'code_at'
+    | 'code_unit_of' | 'unit7_of' | 'id6_of' | 'as'
 
 /** A `match` arm: the variants it takes, `null` for the rest; a name for the operand there; its body. */
 export type ArmOf<T> = readonly [variants: readonly string[] | null, binder: string | null, body: T]
@@ -85,9 +98,10 @@ export type Let = readonly ['let', string, Term, Term]
 /**
  * An operator and its operands, and for `trunc_sat` the range that it
  * saturates to, for `seal` the sealed type that it makes, for `code_at`
- * the code type that it makes.
+ * the code type that it makes, and for `as` the type it opens or refuses
+ * to brand into.
  */
-export type Op = readonly ['op', OpName, readonly Term[], target?: Int | Sealed | Code]
+export type Op = readonly ['op', OpName, readonly Term[], target?: Int | Sealed | Code | Brand]
 
 /** A function of a module, `self` for the module itself. */
 export type Call = readonly ['call', module: string, name: string, args: readonly Term[]]
@@ -267,7 +281,9 @@ export type Slot = 'store' | 'load' | 'drop'
  * on a {@link Signature}: a linked body that answers a new owner (Heap's
  * `alloc`) keeps it so only a `seal` takes its bits. `slot` marks a slot
  * function ({@link Slot}), and `root` a function of the Heap's root table
- * ({@link Root}).
+ * ({@link Root}). `extractsCodeUnits` marks a string-unit extractor whose
+ * body may use `code_unit_of` / `unit7_of` / `id6_of` on any subtype of the
+ * brand's width ([addressless.md](../../doc/sasha-gil/ir/addressless.md)).
  */
 export type FunctionOf<T> = {
     readonly params: readonly Param[]
@@ -277,6 +293,7 @@ export type FunctionOf<T> = {
     readonly counts?: 'dup' | 'drop' | 'new'
     readonly slot?: Slot
     readonly root?: Root
+    readonly extractsCodeUnits?: true
 }
 
 /**
