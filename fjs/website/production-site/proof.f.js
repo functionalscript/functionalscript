@@ -2,6 +2,7 @@
  * @import { Dir, _Entity } from '../../effects/node/virtual/types.ts'
  * @import { Vec } from '../../types/bit_vec/types.ts'
  * @import { Build } from '../page/types.ts'
+ * @import { Env } from '../../effects/node/types.ts'
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
@@ -34,7 +35,7 @@ const tree = { 'favicon.ico': file('ico'), fjs: { website: { 'favicon.svg': file
  * Runs the program over {@link tree} with `env`, answering the site it wrote
  * and its exit code.
  *
- * @type {(env: Record<string, string>, extra?: Dir) => readonly [Dir, number]}
+ * @type {(env: Env, extra?: Dir) => readonly [Dir, number]}
  */
 const run = (env, extra = {}) => {
     const [state, result] = virtualAt({ ...tree, ...extra })(main({ ...defaultNodeProgramOptions, env }))
