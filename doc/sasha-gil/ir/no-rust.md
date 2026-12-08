@@ -20,11 +20,11 @@ changes from verified results. Track progress in
   function calls call nothing of NaNVM's while they run.
 - **Still Hard (product runtime):** Ref counts of every remaining NaNVM
   handle; `Units.make_string` / `Words.make_bigint` for values that still
-  cross; host `call` / function reads / `throw` / brackets; `memory` /
-  `data_base` / trap text; Native number rows; bigint fallbacks, L0
-  `BigInt.length` on NaNVM bigints, and the short-result `make_bigint`
-  that `bigSum` still pays. Host objects at entry still use NaNVM
-  containers (`readFields`).
+  cross (long IR / container / Native-fallback paths — not short export
+  results: `bigSum` is empty via never-cross); host `call` / function
+  reads / `throw` / brackets; `memory` / `data_base` / trap text; Native
+  number rows; bigint fallbacks and L0 `BigInt.length` on NaNVM bigints.
+  Host objects at entry still use NaNVM containers (`readFields`).
 - **Temporary forks (do not over-clean):** `withHeap`, the mixed short /
   IR / NaNVM string surfaces, and `linkCrossing`. They retire with step 7
   when the last NaNVM consumer goes, not as a string-path cleanup ahead of
@@ -77,7 +77,7 @@ its class and the work that removes it.
 | Host / NaNVM function reads | `frame`, `text`, `length`, `make_function` (plus the adapter's `invoke`) | Hard | A NaNVM / host function still answers `frame` / `text` / `length` through L0; an IR function that crosses becomes NaNVM's `make_function` of its wrapped entry ([functions/module.f.js](../../../fjs/ir/runtime/functions/module.f.js)) | Step 7 ([functions-in-ir.md](../../../fjs/ir/todo/functions-in-ir.md); [functions.md](./functions.md)) |
 | Throw + brackets | `throw`, host `has_thrown` / `thrown`, `enter` / `leave` / `recover` | Hard | Thrown value and recovery stay NaNVM's while any NaNVM handle lives | Step 7 ([functions.md, choice 5](./functions.md#5-the-thrown-value); [functions-in-ir.md](../../../fjs/ir/todo/functions-in-ir.md)) |
 | Crossing makers | `Units.make_string`, `Words.make_bigint`; container makers used by `nanvm_made` / `nanvm_made_object` (`begin_array`, `push`, `begin_object`, `push_property`, `seal`); and the `nanvm_*` park / copy paths | Hard (also a temporary fork) | Required wherever an IR value still meets a NaNVM consumer (e.g. an IR object as a host-function argument → `nanvm_object`); hosts trap an IR box with `not a value` ([containers/module.f.js](../../../fjs/ir/runtime/containers/module.f.js)) | Step 7 deletes `linkCrossing` / park once no consumer remains ([crossing.md](./crossing.md); [deep-crossing.md](../../../fjs/ir/todo/deep-crossing.md)) |
-| BigInt residual | `Words.make_bigint`; L0 `BigInt.length`; Native `bigint*` fallbacks for host / non-decimal / oversize operands **and** zero-divisor divide / remainder | Hard | Short IR results must become NaNVM bigints (ABI has no short-bigint box); a host / NaNVM bigint still goes through L0 `BigInt.length` in `bigint_short` / `bigint_length` ([bigint/module.f.js](../../../fjs/ir/runtime/bigint/module.f.js)); Native fallbacks remain after IR arith and after #4355's conversions, including IR÷0 / rem-0 which still call Native so NaNVM can throw | Empty `bigSum` budget and drop NaNVM-bigint paths ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md); keep short exports in IR, account for per-use admission; IR-owned zero-divisor throw) |
+| BigInt residual | `Words.make_bigint` (long IR / container / Native-fallback paths); L0 `BigInt.length`; Native `bigint*` fallbacks for host / non-decimal / oversize operands **and** zero-divisor divide / remainder | Hard | Short results stay IR-only on the `linkCrossing` export path (**never-cross**; `bigSum` empty); a short inside a NaNVM container or a Native fallback still pays `make_bigint`; a host / NaNVM bigint still goes through L0 `BigInt.length` in `bigint_short` / `bigint_length` ([bigint/module.f.js](../../../fjs/ir/runtime/bigint/module.f.js)); Native fallbacks remain after IR arith and after #4355's conversions, including IR÷0 / rem-0 which still call Native so NaNVM can throw | Drop remaining NaNVM-bigint paths ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md); IR-owned zero-divisor throw; admit host bigints into IR at entry) |
 | Number rows | `numberRemainder`, `numberShiftRight`, `numberAnd`, `numberToString`, `stringToNumber` | Hard | General cases still Rust; not in today's benchmark budgets (Collatz still cares about `numberToString`) | Step 5 ([number-rows-in-ir.md](../../../fjs/ir/todo/number-rows-in-ir.md)) |
 | Ref | `dup_ref`, `drop_ref`, `same_ref`, `kind_ref` | Hard | Counts of every remaining NaNVM reference (kinds 4–8); IR refs (9–13) go to Heap | Step 7 |
 | Memory / loader | `memory`, `data_base`, `reserve`, `trap_text_*` | Hard | NaNVM's `.wasm` (or a NaNVM-shaped counting host) still owns memory and misuse text; static UTF-16 needs 8-aligned `data_base` | Step 7 + [one-loader.md](../../../fjs/ir/l0/host/todo/one-loader.md) |
@@ -92,7 +92,7 @@ Already off NaNVM for default programs (keep the todos; do not re-open as
 blockers): IR containers for program-built arrays / objects (`longArray`
 empty), IR function values (`callLocal` empty), static / short string
 literals (start-up empty at the baseline), IR bigint arith for IR operands
-(`bigSum` pays only the short-result cross).
+(`bigSum` empty — never-cross short export).
 
 ## The import budget
 
@@ -115,7 +115,7 @@ The budget declared at the baseline revision:
 | `sumTo`, `sumToAny`, `fib`, `shortOps`, `repeat`, `callLocal`, `longArray` | none |
 | `readFields` | `find`, `item` |
 | `callMany` | `begin_array`, `call`, `dup_ref`, `drop_ref`, `push`, `seal` |
-| `bigSum` | `make_bigint` |
+| `bigSum` | none |
 
 It records names, not counts: a count changes with every lowering lever,
 and the timings in benchmark.md already show the cost. It records what a
@@ -151,7 +151,7 @@ The original step numbers are stable so the implementation notes can link here. 
 5. **BigInt in the IR (partial)**
    ([bigint-in-ir.md](../../../fjs/ir/todo/bigint-in-ir.md),
    [bigint.md](./bigint.md)). Short and long IR arith for IR operands are
-   in; `bigSum` pays only `make_bigint` for the short result cross.
+   in; `bigSum` empty via never-cross short export.
    Conversions merged in #4355. See the projections below for the remaining budget and step 5 (number rows).
 6. **Seal / `addressless`** ([addressless.md](./addressless.md)) A1–A5.
    Closed the 16-bit code-unit trust hole (`CodeUnit` brand + String
