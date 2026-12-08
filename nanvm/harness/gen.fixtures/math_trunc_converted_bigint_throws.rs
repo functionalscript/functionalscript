@@ -3,7 +3,7 @@
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::static_read_keys;
 use nanvm_lib::vm::{
-    Any, Array, BigInt, IVm, Object, StaticAny, StaticBigInt, StaticFunction, StaticObject,
+    Any, Array, BigInt, Function, Object, StaticAny, StaticBigInt, StaticFunction, StaticObject,
     StaticString, String, ToAny, ToArray, ToObject,
 };
 
@@ -20,25 +20,25 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
-pub fn module() -> Result<Any<A>, Any<A>> {
+pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("static");
     static LITERAL_1: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_2: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_3: StaticString = ascii("Math.trunc");
     static LITERAL_4: StaticString = ascii("function trunc() { [native code] }");
     static LITERAL_5: StaticString = ascii("($2)=>$0($1,$2)");
-    let runtime: Result<Any<A>, Any<A>> = {
+    let runtime: Result<Any, Any> = {
         Ok([(String::from_static(&LITERAL_0), {
-            let _b2: Any<A> = {
-                let _b0: Any<A> = A::function_with_text(|_self, _args| Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)), 2, Array::default(), Some(String::from_static(&LITERAL_1))).to_any();
-                let _b491: Any<A> = A::function_with_text(|_self, _args| Any::has_entry(Any::argument(_args, 0), Any::argument(_args, 1)).map(|v| v.to_any()), 2, Array::default(), Some(String::from_static(&LITERAL_2))).to_any();
+            let _b2: Any = {
+                let _b0: Any = Function::function_with_text(|_self, _args| Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)), 2, Array::default(), Some(String::from_static(&LITERAL_1))).to_any();
+                let _b491: Any = Function::function_with_text(|_self, _args| Any::has_entry(Any::argument(_args, 0), Any::argument(_args, 1)).map(|v| v.to_any()), 2, Array::default(), Some(String::from_static(&LITERAL_2))).to_any();
                 _b0.clone()
             };
-            let _b4: Any<A> = [(String::from_static(&LITERAL_3), A::function_with_text(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.trunc().to_any()), 1, Array::default(), Some(String::from_static(&LITERAL_4))).to_any())].to_object().to_any();
-            A::function_with_text(|_self, _args| { Any::call_slice(A::frame(_self)[0].clone(), &[A::frame(_self)[1].clone(), Any::argument(_args, 0)]) }, 1, [_b2.clone(), _b4.clone()].to_array(), Some(String::from_static(&LITERAL_5))).to_any()
+            let _b4: Any = [(String::from_static(&LITERAL_3), Function::function_with_text(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.trunc().to_any()), 1, Array::default(), Some(String::from_static(&LITERAL_4))).to_any())].to_object().to_any();
+            Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self).item(0), &[Function::frame(_self).item(1), Any::argument(_args, 0)]) }, 1, [_b2.clone(), _b4.clone()].to_array(), Some(String::from_static(&LITERAL_5))).to_any()
         })].to_object().to_any())
     };
-    let runtime: Any<A> = runtime?;
+    let runtime: Any = runtime?;
     static LITERAL_6: StaticString = ascii("default");
     static LITERAL_7: StaticString = ascii("valueOf");
     static LITERAL_8: StaticString = ascii("()=>1n");
@@ -46,6 +46,6 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_10: StaticString = ascii("toString");
     static LITERAL_11: StaticString = ascii("()=>\"1.9\"");
     static LITERAL_12: StaticString = ascii("1.9");
-    let _b0: Any<A> = (static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_3)))?;
-    Ok([(String::from_static(&LITERAL_6), (Any::call_slice(_b0.clone(), &[{ static VALUE: StaticObject<A> = { static ITEM_1: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(String::from_static(&LITERAL_12).to_any()) }, length: 0, text: Some(&LITERAL_11) }; static ITEM_0: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(BigInt::from_static(&LITERAL_9).to_any()) }, length: 0, text: Some(&LITERAL_8) }; StaticObject(&[(&LITERAL_7, StaticAny::Function(&ITEM_0)), (&LITERAL_10, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }]))?)].to_object().to_any())
+    let _b0: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_3)))?;
+    Ok([(String::from_static(&LITERAL_6), (Any::call_slice(_b0.clone(), &[{ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: |_self, _args| { Ok(String::from_static(&LITERAL_12).to_any()) }, length: 0, text: Some(&LITERAL_11) }; static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(BigInt::from_static(&LITERAL_9).to_any()) }, length: 0, text: Some(&LITERAL_8) }; StaticObject(&[(&LITERAL_7, StaticAny::Function(&ITEM_0)), (&LITERAL_10, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }]))?)].to_object().to_any())
 }

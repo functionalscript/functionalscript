@@ -5,9 +5,9 @@
 import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { any, builder, l0, memory, ref, string } from '../l0/module.f.js'
 import {
-    add, and, block, bool, br, call, call_ref, canon, cast, code, codeOf, constant, countsBits, definedBy, rootMark, div, eq, rem, f64, f64c, field, float, fn, from_bits, get, hint, i, if_, int,
+    add, and, as, block, bool, br, call, call_ref, canon, cast, code, codeOf, codeUnit, code_unit_of, constant, countsBits, definedBy, rootMark, div, eq, rem, extractsCodeUnits, f64, f64c, field, float, fn, from_bits, get, hint, i, id6, id6_of, if_, int,
     le, let_, lit, loop, lt, make, match, mayFail, misuse, mul, n, ne, neg, never, next, not, only, or, own, product, release, return_, seal, sealed, shl, shr, signature, slot, sub,
-    throw_, to_bits, trap, true_, trunc_sat, u, unit, unseal, variant, xor,
+    throw_, to_bits, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant, xor,
 } from '../module.f.js'
 import { show } from '../print/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
@@ -1285,6 +1285,70 @@ export const proof = {
         assertEq(plainWhy({ imports: [memory], functions: [['f', slot('drop', fn(lp, unit, () => make([])))]], exports: [] }), 'f: a slot function is of a module that defines a counted type')
         assertEq(plainWhy(plus(hint({ inline: 'always' }, slot('drop', fn(lp, unit, dropBody))))), 'f is inline always and a slot function, whose forms no other function may hold')
         assertEq(plainWhy(plus(/** @type {Fn} */ ({ ...fn(lp, unit, dropBody), slot: /** @type {'drop'} */ (/** @type {unknown} */ ('bogus')) }))), 'f: a slot function is store, load or drop, not bogus')
+    },
+    // Closed brands: literal ctor and marked extractors introduce; open as into a brand is refused; unmarked dynamic intro is refused.
+    codeUnits: () => {
+        /** @type {(body: Term, result?: Type) => Module} */
+        const plain = (body, result = codeUnit) => one([], result, body)
+        /** @type {(body: Term, result?: Type) => Module} */
+        const marked = (body, result = codeUnit) => ({
+            imports: [],
+            functions: [['f', extractsCodeUnits(fn([], result, body))]],
+            exports: [],
+        })
+        const c = get('c')
+        // literal ctor
+        assertEq(bodyType(plain(code_unit_of(n(0x41n)))), 'CodeUnit')
+        assertEq(bodyType(plain(unit7_of(n(0x7fn)), unit7)), 'Unit7')
+        assertEq(bodyType(plain(id6_of(n(0x3fn)), id6)), 'Id6')
+        assertEq(assertError(check(plain(code_unit_of(n(0x1_0000n))))),
+            'f: code_unit_of of int(65536, 65536): code_unit_of takes u(16)')
+        // open as into a brand is refused; opening a brand to its width is fine
+        assertEq(assertError(check(plain(as(codeUnit, n(0x41n))))),
+            'f: as of CodeUnit: a closed brand is introduced only by code_unit_of, never by as')
+        assertEq(assertError(check(plain(as(unit7, n(1n)), unit7))),
+            'f: as of Unit7: a closed brand is introduced only by unit7_of, never by as')
+        assertEq(bodyType(one([['c', codeUnit]], u(16), as(u(16), c))), 'u(16)')
+        // as needs one operand and its target type; a target that does not hold the operand, or is not an int, is refused
+        assertEq(assertError(check(plain(['op', 'as', [n(0x41n), n(0x41n)], u(16)], u(16)))),
+            'f: as takes one operand, not 2')
+        assertEq(assertError(check(plain(['op', 'as', [n(0x41n)]], u(16)))),
+            'f: as needs a type')
+        assertEq(assertError(check(one([['c', codeUnit]], u(8), as(u(8), c)))),
+            'f: as of CodeUnit: u(8) does not hold it')
+        // as's target must be a type the module may write (same as trunc_sat), not only one that holds the operand
+        assertEq(assertError(check(plain(as(int(0n, 1n << 65n), n(0n)), u(64)))),
+            'f: int(0, 36893488147419103232) needs more than one word')
+        assertEq(assertError(check(plain(/** @type {Term} */ (/** @type {unknown} */ (['op', 'as', [n(1n)], f64])), f64))),
+            'f: as of f64 is not in this slice')
+        // a brand intro takes one operand
+        assertEq(assertError(check(plain(['op', 'code_unit_of', [n(0x41n), n(0x41n)]]))),
+            'f: code_unit_of takes one operand, not 2')
+        // an unknown brand name is refused, not treated as Id6 (param or as target)
+        assertEq(assertError(check(one([['x', /** @type {Type} */ (/** @type {unknown} */ (['brand', 'Bogus']))]], u(6), get('x')))),
+            'f: Bogus is not a closed brand')
+        assertEq(assertError(check(plain(/** @type {Term} */ (/** @type {unknown} */ (['op', 'as', [n(0x41n)], ['brand', 'Bogus']])), u(16)))),
+            'f: Bogus is not a closed brand')
+        // result annotation alone does not brand a plain int
+        assertEq(assertError(check(plain(n(0x41n)))), 'f: the body is int(65, 65), not CodeUnit')
+        assertEq(assertError(check(plain(and(n(0xffn), n(0xffn))))), 'f: the body is u(8), not CodeUnit')
+        // unmarked dynamic intro refused; marked extractor accepts any u(16)
+        assertEq(assertError(check(plain(code_unit_of(and(n(0xffffn), n(0xffn)))))),
+            'f: code_unit_of: only a literal in u(16), or any u(16) inside a function marked extractsCodeUnits')
+        assertEq(bodyType(marked(code_unit_of(and(n(0xffffn), n(0xffn))))), 'CodeUnit')
+        /** @type {Module} */
+        const fromParam = {
+            imports: [],
+            functions: [['f', extractsCodeUnits(fn([['x', u(16)]], codeUnit, x => code_unit_of(x)))]],
+            exports: [],
+        }
+        assertEq(bodyType(fromParam), 'CodeUnit')
+        // brand opens for ordinary ops; the result is a plain int
+        assertEq(bodyType(one([['c', codeUnit]], u(16), and(c, n(0xffn)))), 'u(8)')
+        // a let of a literal is not the literal ctor
+        assertEq(assertError(check(plain(let_('x', n(0x41n), x => code_unit_of(x))))),
+            'f: code_unit_of: only a literal in u(16), or any u(16) inside a function marked extractsCodeUnits')
+        assertEq(assertOk(check(marked(let_('x', n(0x41n), x => code_unit_of(x))))).functions[0][1].extractsCodeUnits, true)
     },
     // A module seals a counted type that it defines from bits that hold no address: literals, and integers of 16 bits
     // at most, joined by or and shl, as a short box's tag and units are.
