@@ -237,7 +237,7 @@ The same job also publishes `production-site/` to the `fjs` Worker: the
 placeholder for the project's production site, whose content is not decided
 yet. Both Workers use the account in the root Wrangler config and the
 same Cloudflare token. Same-repository PRs upload an `fjs` preview under the
-branch's alias, fork PRs run a dry run, and pushes to `main` deploy it.
+`pr-<number>` alias, fork PRs run a dry run, and pushes to `main` deploy it.
 Workers Builds is disconnected from `fjs`, so GitHub Actions handles its
 deployments.
 
