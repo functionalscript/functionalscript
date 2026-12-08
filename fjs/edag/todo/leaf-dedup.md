@@ -45,15 +45,13 @@ investigation listed under Tasks before it is.
   the VM holds inline. That size is the representation's, not a constant:
   the NaN-box layout of
   [`nanvm/lib/todo/optimal-nanvm.md`](../../../nanvm/lib/todo/optimal-nanvm.md)
-  holds 48 bits of bigint inline, and the naive VM of
-  [`nanvm/lib/src/naive`](../../../nanvm/lib/src/naive/mod.rs) boxes every
-  bigint, so "64 bits" is no VM's cutoff. The threshold would be a
-  parameter of the analysis, not a constant of the graph, so that a VM with
+  sketches 48 inline bits for a bigint. Today Rust bigints retain
+  heap or static words. The threshold would be a parameter of the analysis, not a constant of the graph, so that a VM with
   another value representation asks for its own and a writer whose reader
   cannot tell a string from a copy may ask for none; the same graph with
   the same threshold returns the same table, so an output stays canonical.
   The cost is a second knob, and a normalized form that depends on it if a
-  writer ever hoists.
+  writer ever hoists. [Bigint storage](../../../nanvm/lib/src/vm/storage/bigint.rs)
 
 The two are not exclusive: the VM's table may use a threshold while the
 writers follow the format's rule, or the format may fix one threshold as
@@ -97,7 +95,7 @@ Whether the format admits it is part of question 1.
 - [`spec/datajs/README.md`](../../../spec/datajs/README.md) — the normalized
   form's rule that primitives are written inline, and the `["__proto__"]`
   key that is the computed-key precedent.
-- [`../../compiler/serializer`](../../compiler/serializer/module.f.mjs) — the writer
+- [`../../compiler/serializer`](../../compiler/serializer/module.f.js) — the writer
   that would follow whichever rule is chosen.
 - [`../../../spec/design/content-addressable-vm.md`](../../../spec/design/content-addressable-vm.md)
   — where a value is its content, deduplication is the storage, not a pass.

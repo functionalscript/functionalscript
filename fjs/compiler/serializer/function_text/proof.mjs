@@ -6,17 +6,16 @@
  * @import { Function as FastFunction } from '../../../js/ast/types.ts'
  */
 
-import { conditional } from '../../../edag/testlib.f.js'
 import { throws } from 'node:assert/strict'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
-import { identityAnalysis } from '../../../edag/analysis/module.f.mjs'
-import { tryFunctionText, tryStringify } from '../module.f.mjs'
-import { parse } from '../../transpiler/module.f.mjs'
-import { _defaultExport, unresolved } from '../../edag/module.f.mjs'
-import { fromFast } from '../../../edag/from_fast/module.f.mjs'
+import { identityAnalysis } from '../../../edag/analysis/module.f.js'
+import { tryFunctionText, tryStringify } from '../module.f.js'
+import { parse } from '../../transpiler/module.f.js'
+import { _defaultExport, unresolved } from '../../edag/module.f.js'
+import { fromFast } from '../../../edag/from_fast/module.f.js'
 import { _fixtures } from '../../../edag/from_fast/deferred_tail_calls/fixtures.f.js'
 import { _mixedSelfUses } from '../../../edag/to_fast/tail/fixtures.f.js'
-import { tokenize } from '../../../js/tokenizer/module.f.mjs'
+import { tokenize } from '../../../js/tokenizer/module.f.js'
 import { stringToCodePointList } from '../../../text/utf16/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 
@@ -65,9 +64,11 @@ const forOfOutputs = async source => {
     const reread = graphOfSource(canonical)
     assertEq(assertOk(tryStringify(reread)), canonical)
     assertStructurallySame(assertOk(identityAnalysis(reread)), assertOk(identityAnalysis(restored)))
+    const functionTexts = [graph, restored].map(fn => assertOk(tryFunctionText(fn)))
+    assert(functionTexts.every(value => value.includes('for(const item of ')), functionTexts)
     const originalModule = await import(`data:text/javascript,${encodeURIComponent(text)}`)
     const canonicalModule = await import(`data:text/javascript,${encodeURIComponent(canonical)}`)
-    return [compileWhile(graph), originalModule.default, compileWhile(restored), canonicalModule.default]
+    return [compile(graph), originalModule.default, compile(restored), canonicalModule.default]
 }
 
 export const proof = {
@@ -80,7 +81,7 @@ export const proof = {
             assertStructurallySame(fn(items), [2_500_100_001, 100_001])
         }
     },
-    forOfCursorIsIndependentOfZeroAndManyNormalResults: async () => {
+    forOfSupportsZeroAndManyNormalResults: async () => {
         const zeroState = 'export default items=>{for(const item of items){if(item===0){continue;}if(item===2){break;}if(item<0){throw 7;}}return 9;};'
         const items = [...Array.from({ length: 100_001 }, () => 0), 2, -1]
         for (const fn of await forOfOutputs(zeroState)) {
@@ -409,7 +410,7 @@ export const proof = {
         const shared = /** @type {const} */ (['[]', []])
         /** @type {FunctionExp} */
         const graph = ['=>', 2, [], ['[]', [
-            conditional('&&', ['arg', 0], shared), conditional('||', ['arg', 1], shared),
+            ['&&', ['arg', 0], shared], ['||', ['arg', 1], shared],
         ]]]
         const fn = compile(graph)
         const first = fn(true, false)
@@ -420,7 +421,7 @@ export const proof = {
         assertStructurallySame(fn(false, true), [false, true])
         const failure = /** @type {const} */ (['throw', 'demanded'])
         const lazy = compile(['=>', 2, [], ['[]', [
-            conditional('&&', ['arg', 0], failure), conditional('||', ['arg', 1], failure),
+            ['&&', ['arg', 0], failure], ['||', ['arg', 1], failure],
         ]]])
         assertStructurallySame(lazy(false, true), [false, true])
         throws(() => lazy(true, true), e => e === 'demanded')

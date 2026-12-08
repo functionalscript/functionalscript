@@ -1,26 +1,62 @@
-## 87. Optimization: Reduce number of `Rc::clone()`.
+## 87. Borrow `Any` for read-only operations
 
 **Priority:** P3
-**Status:** open
+**Status:** wip
 
-- Now:
-  ```rust
-  type Any = Rc<AnyImpl>;
-  fn add(a: Any, b: Any) -> Any;
-  // alternative:
-  fn add(a: &Any, b: &Any) -> Any;
-  ```
-- Proposal:
-  ```rust
-  trait AnyImpl {
-      fn clone_to_any(&self) -> Any;
-  }
-  trait Any: Deref<AnyImpl>;
-  fn add<'a>(a: &'a AnyImpl, b: &'a AnyImpl) -> Any {
-      return { a: a.clone_to_any() };
-  }
-  let x: Any = ...;
-  let y: Any = ...;
-  let xy = add(*x, *y);
-  let x2 = add(*x, *x);
-  ```
+### Problem
+
+The original inspection APIs consumed the operand even when they only read
+it. Callers that retained a value, or read it from a borrowed container,
+had to clone it first. Cloning and dropping an owned string, bigint or
+container can increment and decrement a reference count.
+
+Inspection matches on `&Any` to borrow a payload in place. A match on an
+owned `Any` can move its payload. Coercions and arithmetic still consume
+operands and can require a clone at a borrowed call site.
+[Value API](../src/vm/any/mod.rs) · [Coercion dispatch](../src/vm/dispatch.rs).
+
+### Proposal
+
+Use `&self` and `&Any` where an operation only reads its operands. Keep
+the representation behind the operation so storage can evolve without
+changing its callers.
+
+Consider reference operator implementations so callers can write `&a + &b`.
+Keep ownership-taking paths where they transfer values into containers,
+captures, or results, or let a conversion reuse an owned value. Clone at the
+point an independent owned value is actually needed.
+
+Measure workloads with both borrowed and owned operands before making
+performance claims.
+
+### Tasks
+
+- [x] Audit `Any` operations and their callers for borrowing versus ownership
+      transfer; choose a small first scope of inspection operations.
+- [x] Design and implement borrowing through the VM inspection path.
+- [x] Convert inspection operations and their consumers together, removing
+      clones rather than relocating them; support logical negation of `&Any`.
+- [x] Verify value semantics and operand reuse with tests that count
+      value and payload clones during borrowed inspection.
+      [Inspection tests](../src/vm/any/inspection_test.rs).
+- [ ] Extend borrowing to coercions and arithmetic where it simplifies their
+      ownership contract; assess borrowed binary operators and verify errors.
+- [x] Emit direct local borrows for conditions, logical negation, `typeof`,
+      and `instanceof` in the Rust serializer.
+- [ ] Compare representative workloads if claiming a performance improvement,
+      including callers that retain operands and callers that can move them.
+
+`is_nullish`, `is_nan`, truthiness, type checks, equality, and formatting
+inspect borrowed values. `defined` borrows for the check before returning
+ownership. Consuming coercions and arithmetic remain available for
+ownership transfers. The Rust serializer borrows a local in place when an
+inspection reads it and evaluates other inspection operands once.
+
+Native Rust now elides top-level aliases of immutable locals and moves a final
+unconditional read into a closure frame, array or call. Slot snapshots, repeated
+operands and reads after a module-level memo retain their clones.
+
+### Related
+
+- [Rust Unpack dispatch](./089-rust-unpack-dispatch.md) — the existing dispatch
+  design and a separate proposal for compile-time operation tags.

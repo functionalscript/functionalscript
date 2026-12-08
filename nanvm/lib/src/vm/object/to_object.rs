@@ -1,12 +1,12 @@
 use super::Object;
-use crate::vm::{IVm, Property, internal::IContainer};
+use crate::vm::Property;
 
 pub trait ToObject {
-    fn to_object<A: IVm>(self) -> Object<A>
+    fn to_object(self) -> Object
     where
-        Self: Sized + IntoIterator<Item = Property<A>>,
+        Self: Sized + IntoIterator<Item = Property>,
     {
-        Object(A::InternalObject::new_ok((), self))
+        Object(crate::vm::storage::Object::from_properties(self))
     }
 }
 

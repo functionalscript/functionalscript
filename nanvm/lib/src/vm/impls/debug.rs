@@ -1,29 +1,21 @@
-use crate::vm::{
-    Any, Array, IVm, Object, Unpacked, container_fmt::ContainerFmt, impls::unpack,
-    numeric::Numeric, primitive::Primitive,
-};
+use crate::common::sized_index::SizedIndex;
+use crate::vm::{Any, Array, numeric::Numeric, primitive::Primitive};
 use core::fmt::{Debug, Formatter, Result};
 
-impl<A: IVm> Debug for Any<A> {
+impl Debug for Array {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
-        let u: Unpacked<_> = self.clone().into();
-        u.fmt(f)
+        f.write_str("[")?;
+        for i in 0..self.length() {
+            if i != 0 {
+                f.write_str(",")?;
+            }
+            self.with_item(i, |v| v.fmt(f))?;
+        }
+        f.write_str("]")
     }
 }
 
-impl<A: IVm> Debug for Array<A> {
-    fn fmt(&self, f: &mut Formatter<'_>) -> Result {
-        self.container_fmt('[', ']', f)
-    }
-}
-
-impl<A: IVm> Debug for Object<A> {
-    fn fmt(&self, f: &mut Formatter<'_>) -> Result {
-        self.container_fmt('{', '}', f)
-    }
-}
-
-impl<A: IVm> Debug for Unpacked<A> {
+impl Debug for Any {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         match self {
             Self::Nullish(x) => x.fmt(f),
@@ -38,14 +30,23 @@ impl<A: IVm> Debug for Unpacked<A> {
     }
 }
 
-impl<A: IVm> Debug for Primitive<A> {
+impl Debug for Primitive {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
-        unpack(self).fmt(f)
+        match self {
+            Self::Nullish(value) => value.fmt(f),
+            Self::Boolean(value) => value.fmt(f),
+            Self::Number(value) => value.fmt(f),
+            Self::String(value) => value.fmt(f),
+            Self::BigInt(value) => value.fmt(f),
+        }
     }
 }
 
-impl<A: IVm> Debug for Numeric<A> {
+impl Debug for Numeric {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
-        unpack(self).fmt(f)
+        match self {
+            Self::Number(value) => value.fmt(f),
+            Self::BigInt(value) => value.fmt(f),
+        }
     }
 }

@@ -7,9 +7,9 @@
 //! memory.
 
 use nanvm_effects_node::{Native, run};
-use nanvm_lib::{
-    naive::Naive,
-    vm::{Any, Array, Function, Nullish, Object, ToAny, ToArray, Unpacked, unstable::string_any},
+use nanvm_lib::common::sized_index::SizedIndex;
+use nanvm_lib::vm::{
+    Any, Function, Module, Nullish, ToAny, ToArray, exports, unstable::string_any,
 };
 use std::cell::RefCell;
 
@@ -18,16 +18,10 @@ use std::cell::RefCell;
 #[path = "../gen.samples/mod.rs"]
 pub mod samples;
 
-/// A compiled module: what `fjs compile` writes as `module`, a function of
-/// the runtime value, on the VM the samples run on.
-pub type Module = fn(Any<Naive>) -> Result<Any<Naive>, Any<Naive>>;
-
-/// Loads a sample: initializes its module with the runtime value, and answers
+/// Loads a sample: initializes its module, which carries its runtime, and answers
 /// its `default` export, or what it threw.
-pub fn load(module: Module) -> Result<Function<Naive>, Any<Naive>> {
-    let exports = Object::try_from(module(nanvm_lib::vm::runtime::<Naive>()?)?)
-        .map_err(|_| Any::from("module is not an object"))?;
-    exports
+pub fn load(module: Module) -> Result<Function, Any> {
+    exports(module)?
         .own_property(&"default".into())
         .and_then(|value| Function::try_from(value).ok())
         .ok_or_else(|| Any::from("module has no default function"))
@@ -36,7 +30,7 @@ pub fn load(module: Module) -> Result<Function<Naive>, Any<Naive>> {
 /// Performs a sample's entry: calls it with no arguments, and performs the
 /// effect it answers with an empty standard input. Answers what the sample
 /// wrote to standard output, or what it threw.
-pub fn perform(entry: &Function<Naive>) -> Result<Vec<u8>, Any<Naive>> {
+pub fn perform(entry: &Function) -> Result<Vec<u8>, Any> {
     let effect = entry.call([].to_array())?;
     let mut host = Native::new(std::io::empty(), Vec::new(), Vec::new());
     let result = run(effect, |command, payload| host.perform(command, payload))?;
@@ -45,10 +39,7 @@ pub fn perform(entry: &Function<Naive>) -> Result<Vec<u8>, Any<Naive>> {
 
 /// Calls a sample's entry with one number, as a page calls a function
 /// sample: what it answered, or what it threw, each as [`spell`] writes it.
-pub fn call(
-    entry: &Function<Naive>,
-    input: f64,
-) -> Result<std::string::String, std::string::String> {
+pub fn call(entry: &Function, input: f64) -> Result<std::string::String, std::string::String> {
     entry
         .call([input.to_any()].to_array())
         .map(spell)
@@ -59,37 +50,36 @@ pub fn call(
 /// JavaScript call: a string quoted as JSON quotes it, a `bigint` with its
 /// `n`, an array and an object with their nesting and no spaces, a function
 /// as `(function)`, and anything else as `String(value)` spells it.
-pub fn spell(value: Any<Naive>) -> std::string::String {
-    match Unpacked::from(value.clone()) {
-        Unpacked::Array(items) => {
+pub fn spell(value: Any) -> std::string::String {
+    match value {
+        Any::Array(items) => {
             let items: Vec<_> = items.into_iter().map(spell).collect();
             format!("[{}]", items.join(","))
         }
-        Unpacked::Object(object) => {
+        Any::Object(object) => {
             let entries: Vec<_> = object
                 .own_entries()
-                .into_iter()
                 .map(|(key, item)| format!("{}:{}", quote(key.to_any()), spell(item)))
                 .collect();
             format!("{{{}}}", entries.join(","))
         }
-        Unpacked::String(_) => quote(value),
-        Unpacked::BigInt(_) => format!("{}n", text(value)),
-        Unpacked::Function(_) => "(function)".into(),
-        Unpacked::Nullish(Nullish::Undefined) => "undefined".into(),
+        Any::String(_) => quote(value),
+        Any::BigInt(_) => format!("{}n", text(value)),
+        Any::Function(_) => "(function)".into(),
+        Any::Nullish(Nullish::Undefined) => "undefined".into(),
         _ => text(value),
     }
 }
 
 /// A string value as JSON quotes it.
-fn quote(string: Any<Naive>) -> std::string::String {
+fn quote(string: Any) -> std::string::String {
     string
         .to_json()
         .unwrap_or_else(|error| format!("(not a string: {error})"))
 }
 
 /// A value as `String(value)` spells it, or the text of what that threw.
-fn text(value: Any<Naive>) -> std::string::String {
+fn text(value: Any) -> std::string::String {
     match value.to_string() {
         Ok(string) => string.into(),
         Err(thrown) => format!("String() threw on it: {}", text(thrown)),
@@ -100,7 +90,7 @@ fn text(value: Any<Naive>) -> std::string::String {
 /// or thrown, as the samples list says JavaScript does. The generated tests
 /// in `gen.samples/mod.rs` make one call of it per listed call.
 #[cfg(test)]
-pub(crate) fn assert_call(entry: &Function<Naive>, input: f64, expected: Result<&str, &str>) {
+pub(crate) fn assert_call(entry: &Function, input: f64, expected: Result<&str, &str>) {
     let expected = expected.map(Into::into).map_err(Into::into);
     assert_eq!(call(entry, input), expected, "called with {input}");
 }
@@ -108,20 +98,20 @@ pub(crate) fn assert_call(entry: &Function<Naive>, input: f64, expected: Result<
 /// What a program wrote, if it ended `['ok', value]`. One that ended
 /// `['error', value]` failed, as the JavaScript run reports it, and its
 /// result is the error.
-fn output(result: Any<Naive>, stdout: Vec<u8>) -> Result<Vec<u8>, Any<Naive>> {
-    let tag = Array::try_from(result.clone())
-        .ok()
-        .and_then(|items| items.into_iter().next());
-    if tag == Some(string_any("ok")) {
-        Ok(stdout)
-    } else {
-        Err(result)
+fn output(result: Any, stdout: Vec<u8>) -> Result<Vec<u8>, Any> {
+    match &result {
+        Any::Array(items)
+            if !items.is_empty() && items.with_item(0, |tag| tag == &string_any("ok")) =>
+        {
+            Ok(stdout)
+        }
+        _ => Err(result),
     }
 }
 
 thread_local! {
     /// The entry of the sample loaded last, for [`run_sample`] to call.
-    static ENTRY: RefCell<Option<Function<Naive>>> = const { RefCell::new(None) };
+    static ENTRY: RefCell<Option<Function>> = const { RefCell::new(None) };
     /// What the last sample run wrote, for [`output_byte`] to read.
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
@@ -183,7 +173,7 @@ mod tests {
     #[test]
     fn hello_writes_its_greeting() {
         assert_eq!(
-            perform(&load(samples::hello::module::<Naive>).unwrap()).unwrap(),
+            perform(&load(samples::hello::module).unwrap()).unwrap(),
             b"hello, world\n"
         );
     }
@@ -194,7 +184,7 @@ mod tests {
     #[cfg_attr(debug_assertions, ignore = "slow unoptimized; runs under --release")]
     fn sort_reports_what_it_sorted() {
         assert_eq!(
-            perform(&load(samples::sort::module::<Naive>).unwrap()).unwrap(),
+            perform(&load(samples::sort::module).unwrap()).unwrap(),
             b"sorted 100000 integers: smallest 1, largest 2147477497\n"
         );
     }
@@ -205,14 +195,14 @@ mod tests {
     #[cfg_attr(debug_assertions, ignore = "slow unoptimized; runs under --release")]
     fn collatz_reports_the_longest_chain() {
         assert_eq!(
-            perform(&load(samples::collatz::module::<Naive>).unwrap()).unwrap(),
+            perform(&load(samples::collatz::module).unwrap()).unwrap(),
             b"the longest Collatz chain below 30000 starts at 26623 and takes 307 steps\n"
         );
     }
 
     #[test]
     fn comma_answers_or_fails_its_assertion() {
-        let entry = load(samples::comma::module::<Naive>).unwrap();
+        let entry = load(samples::comma::module).unwrap();
         assert_eq!(call(&entry, 1.0), Ok("3".into()));
         assert_eq!(call(&entry, -1.0), Err("\"negative\"".into()));
     }

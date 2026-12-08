@@ -7,10 +7,12 @@ our own linker. Of its own choices, the builders of
 [§22](#22-building-in-one-pass) and the throw that traps of
 [§13](#13-errors-a-throw-traps), with what it changes in §12, §20 and §21,
 are decided there too. The rest is not decided yet.
+[modular-l0.md](./modular-l0.md) proposes splitting this one list into
+runtime modules, cut by kind.
 
 ## Summary
 
-L0 is 32 imported functions and 4 imported constants in one import module,
+L0 is 33 imported functions and 4 imported constants in one import module,
 `fjs:l0`. A value is an opaque `i64`. Bytes cross through a memory both
 modules share. Containers are built through a builder handle and then sealed,
 values are reference counted, and a throw traps, so a call returns one value.
@@ -30,6 +32,7 @@ values are reference counted, and a throw traps, so a call returns one value.
 | | `join` | `(parts, separator) -> any` |
 | Containers | `begin_array`, `begin_object` | `(len) -> builder` |
 | | `push`, `push_property` | `(builder, v)`, `(builder, key, v)` |
+| | `push_all` | `(builder, a)`, each item of the array `a` |
 | | `seal` | `(builder) -> any` |
 | | `length`, `item`, `key` | `(v) -> i32`, `(v, i) -> any`, `(o, i) -> any` |
 | | `find` | `(o, key) -> i32`, the index or -1 |
@@ -68,6 +71,11 @@ Each choice gives the pick first, then the alternatives and the reason.
   handle.
 - **Why:** typed handles double the API. Immutability already lets the
   compiler skip `kind` once it knows a value's kind.
+- **Later (2026-11-09):** a string may also be unpacked, into stack slots
+  whose layout a runtime's String module chooses. The unpacked string is
+  still no WASM type of the ABI: it lives in the program's locals and
+  borrows its source `i64`
+  ([modular-runtime.md](./modular-runtime.md)).
 
 ### 3. Constants: imported immutable globals
 
@@ -131,12 +139,15 @@ Each choice gives the pick first, then the alternatives and the reason.
 - **Pick:** `begin_array(len)` or `begin_object(len)` returns an `i32`
   builder, `push` or `push_property` adds one item, and `seal` returns the
   value. Builders nest, so a frame or an argument list can be built while
-  another builder is open. Pushing more or fewer items than `len`, or using a
-  sealed builder, traps.
+  another builder is open. `push_all(builder, a)` adds each item of the
+  array `a` in one call, as a spread `[...a]` does. Pushing more or fewer
+  items than `len`, a `push_all` of what is not an array, or using a sealed
+  builder, traps.
 - **Alternative:** the program writes `i64` items into memory and one call
   copies them. That needs a shadow stack in the program.
-- **Why:** version 1 then needs no memory protocol for values. The bulk call
-  can be added later as a faster path beside this one.
+- **Why:** version 1 then needs no memory protocol for values. `push_all`
+  is the one bulk call so far, and it copies from an array that already
+  exists, so it needs no memory protocol either.
 
 ### 9. Objects: the runtime keeps keys unique and ordered
 
@@ -152,6 +163,7 @@ Each choice gives the pick first, then the alternatives and the reason.
 - **Pick:** an L0 function borrows its value arguments, with four
   exceptions. `push` and `push_property` take ownership of the values they
   store, `make_function` of its frame and text, and `drop` of its argument.
+  `push_all` borrows its array and counts each item it stores once more.
   `seal` consumes its builder. Every returned value is owned, so `item`,
   `key` and `frame` return a `dup`. The program emits `drop` at a value's
   last use. A value read from a global, an imported constant or a literal,
@@ -236,6 +248,11 @@ are written in FunctionalScript.
   these it can read and build no string. With them, `slice`, `charCodeAt`,
   `String.fromCharCode` and string `+` all get FunctionalScript bodies.
   Every runtime has these four natively anyway.
+- **Relation to the String module:** `length` and `unit` on a string are
+  what the memory-saving String module of
+  [modular-runtime.md](./modular-runtime.md) does, decoding the `any` on
+  each call. A String module with slots replaces them with `unpack`, then
+  `length` and `at` over the unpacked value.
 
 ### 17. A FunctionalScript view of L0
 
@@ -339,7 +356,10 @@ strings one item at a time, which is quadratic.
   properties. Each walks `n` states: state 0 is `s`, and each next state is
   `next` of the one before, called only between two items. Item `i` is `at`
   of state `i`, and property `i` is `keyAt` and `valueAt` of it. A key must
-  be a string. A call whose functions are arrow literals lowers to
+  be a string. The calls come in the order of one loop: `at` of a state
+  before `next` of it, and `keyAt`, the key's check, then `valueAt`. The
+  order shows only where a callback fails, and it keeps the view and the
+  WASM failing alike. A call whose functions are arrow literals lowers to
   `begin_array(n)` or `begin_object(n)`, one loop that keeps the state in a
   local and `push`es each item, and `seal`. No closure is allocated, and
   the ABI does not change.

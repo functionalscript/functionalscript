@@ -10,12 +10,12 @@
 import { throws } from 'node:assert/strict'
 
 import { assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
-import { identityAnalysis } from '../../../edag/analysis/module.f.mjs'
-import { fromFast } from '../../../edag/from_fast/module.f.mjs'
-import { memo } from '../../../edag/memo/module.f.mjs'
-import { toData } from '../../../edag/value/to_unknown/module.f.mjs'
-import { prepare, prepareFunction } from './module.f.mjs'
-import { functionStringify, stringify } from '../serializer/module.f.mjs'
+import { identityAnalysis } from '../../../edag/analysis/module.f.js'
+import { fromFast } from '../../../edag/from_fast/module.f.js'
+import { memo } from '../../../edag/host/memo/module.f.js'
+import { toData } from '../../../edag/host/module.f.js'
+import { prepare, prepareFunction } from './module.f.js'
+import { functionStringify, stringify } from '../serializer/module.f.js'
 
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
@@ -26,7 +26,7 @@ const block = (exit, statements = []) => ({ statements, exit })
 /** @type {(value: Value) => Value} */
 const capturedValue = value => {
     const target = /** @type {const} */ ({ kind: 'function', index: 1 })
-    const binding = /** @type {const} */ ({ index: 0 })
+    const binding = 0
     return ['function', { target, parameters: [], rest: null, self: null,
         captures: [{ binding, value }], body: block(['return', target, ref(binding)]) }]
 }
@@ -46,13 +46,13 @@ const capturedValue = value => {
 const fixture = ({ kind, mode, captured = false, recipe = false, identity = false, failure = false }) => {
     const target = /** @type {const} */ ({ kind: 'function', index: 0 })
     const loop = /** @type {const} */ ({ kind: 'loop', index: 0 })
-    const self = /** @type {const} */ ({ index: 0 })
-    const alias = /** @type {const} */ ({ index: 1 })
-    const selected = /** @type {const} */ ({ index: 2 })
-    const cell = /** @type {const} */ ({ index: 3 })
-    const kept = /** @type {const} */ ({ index: 4 })
-    const output = /** @type {const} */ ({ index: 5 })
-    const failed = /** @type {const} */ ({ index: 6 })
+    const self = 7
+    const alias = 1
+    const selected = 2
+    const cell = 3
+    const kept = 4
+    const output = 5
+    const failed = 6
     const value = captured ? capturedValue(ref(alias)) : ref(alias)
     /** @type {Value} */
     const contents = ['array', [value]]
@@ -98,11 +98,11 @@ const wholeBlock = fn => Function(`"use strict";return ${stringify(prepare(block
 const standalone = fn => Function(`"use strict";return (${functionStringify(prepareFunction(fn))});`)()
 
 /** One established callable makes the returned-self comparison meaningful.
- * @type {(fn: FastFunction, selected: boolean, identity?: boolean) => import('../../../edag/value/control/types.ts').ValueResult}
+ * @type {(fn: FastFunction, selected: boolean, identity?: boolean) => import('../../../edag/host/call/types.ts').ValueResult}
  */
 const represented = (fn, selected, identity = false) => {
-    const callee = /** @type {const} */ ({ index: 0 })
-    const result = /** @type {const} */ ({ index: 0 })
+    const callee = 8
+    const result = 9
     /** @type {Value} */
     const output = identity && !selected ? ['array', [
         ['===', ['.', ref(result), 0], ref(callee)], ['.', ref(result), 1],

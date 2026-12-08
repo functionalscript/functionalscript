@@ -1,9 +1,9 @@
-use crate::vm::{Any, IVm};
+use crate::vm::Any;
 
-impl<A: IVm> Any<A> {
+impl Any {
     /// `?:`. Not a `core::ops` trait — Rust has no operator for a ternary
-    /// conditional (`if`/`else` takes a `bool`, not an `Any<A>`) — so this
-    /// is a plain method over the native VM's values.
+    /// conditional (`if`/`else` takes a `bool`, not an `Any`) — so this
+    /// is a plain method, the same as `logical_and`/`logical_or`.
     ///
     /// Coerces `self` via `ToBoolean`, establishes the arm that selects —
     /// `consequent` or `alternate` — and returns its value. The arms are

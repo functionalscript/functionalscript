@@ -5,11 +5,11 @@
 
 ### Problem
 
-The call-contract corpus ([`corpus`](../corpus/module.f.mjs): the
+The call-contract corpus ([`corpus`](../corpus/module.f.js): the
 `nanvm-harness` fixtures, each compared between Node, the FJS interpreter and
 the direct AOT output) is now complete as a mechanism: the interpreter agrees
 with Node on every fixture, each fixture has a committed generated
-expectation ([`expected`](../expected/module.f.mjs)), and one Rust test
+expectation ([`expected`](../expected/module.f.js)), and one Rust test
 compares the compiled result with it. What it holds is uneven. Some fixtures
 compare nothing, a few hand-written assertions repeat what the generated
 expectation now says, and several things the language can do are in no
@@ -22,16 +22,16 @@ an item that needs a decision says so.
 **Not here, because another issue owns it**
 
 - Running the interpreter compiled to Rust over the corpus (step 3 of Stage 8
-  in `nanvm-lib/todo/callable-function-objects.md`): blocked on the host `Map`
+  in `nanvm/lib/todo/callable-function-objects.md`): blocked on the host `Map`
   migration and the immutable memo cache.
 - The operator corpus (`fjs/nanvm`'s data, printed as `gen.corpus`) through
   `memo` and the native interpreter:
   [corpus-as-conformance-vectors](./corpus-as-conformance-vectors.md).
-- The `#[should_panic]` set: [should-panic-per-vm](./should-panic-per-vm.md).
+- The `#[should_panic]` set: [lazy operand panic probes](./lazy-operand-panics.md).
 - Default function text (the `function-text` exception): the "default-text
   observations" task of `callable-function-objects.md`.
 - Host resource failures such as an oversized BigInt shift:
-  [bigint-allocation-failures](../../edag/value/numeric/todo/bigint-allocation-failures.md)
+  [bigint-allocation-failures](../../edag/host/primitive/todo/bigint-allocation-failures.md)
   and the interpreter resource work it points to. Those mark resources that
   the host fails on too; item 6 below is not that case.
 - The parity corpus (`parity.mjs`), which checks hosts and not values.
@@ -150,7 +150,7 @@ compared by the existing machinery with nothing retyped.
    cannot sensibly be written by hand. A `gen.`-named fixture would be
    written by a generator and compared like the others, but the fixture walk
    and the corpus rule do not distinguish generated fixtures today. Is it
-   wanted? It also touches [array-deep-nesting](../../../nanvm-lib/todo/array-deep-nesting.md)
+   wanted? It also touches [array-deep-nesting](../../../nanvm/lib/todo/array-deep-nesting.md)
    and [stack-safety](../../edag/todo/stack-safety.md).
 10. **One source for the operator tables.** The `operators` fixture and the
     operator corpus both enumerate the same operators. One table could print
@@ -179,11 +179,11 @@ compared by the existing machinery with nothing retyped.
 
 ### Related
 
-- [`corpus`](../corpus/module.f.mjs) and [`expected`](../expected/module.f.mjs):
+- [`corpus`](../corpus/module.f.js) and [`expected`](../expected/module.f.js):
   the rule and the generated expectation this plan extends.
-- `nanvm-lib/todo/callable-function-objects.md`: Stage 8, whose decisions 1 to
+- `nanvm/lib/todo/callable-function-objects.md`: Stage 8, whose decisions 1 to
   5 govern every item here.
-- [member-functions](../../../nanvm-lib/todo/member-functions.md): owns item 5's
+- [member-functions](../../../nanvm/lib/todo/member-functions.md): owns item 5's
   task.
 - [corpus-as-conformance-vectors](./corpus-as-conformance-vectors.md): the
   operator corpus's other consumers.

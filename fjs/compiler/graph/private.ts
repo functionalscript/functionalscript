@@ -1,5 +1,5 @@
 /**
- * Implementation-private types for `fjs/compiler/graph/module.f.mjs`.
+ * Implementation-private types for `fjs/compiler/graph/module.f.js`.
  *
  * @module
  */
@@ -23,8 +23,11 @@ export type _Chain = {
     readonly lazy: boolean
 }
 
+/** The node of a binding: one object for it, which a number is not. */
+export type _Binding = { readonly binding: BindingId }
+
 /** A binding a module defines, and the edges its node draws: what defines it. */
-export type _Definition = readonly [id: BindingId, children: readonly _Child[]]
+export type _Definition = readonly [id: BindingId, children: readonly _Child[], recursive?: boolean]
 
 
 /** Deferred depth-first work in the binding-definition scan. */

@@ -103,7 +103,7 @@ Admitted-source fixed points and established scalar source spelling retain
 their existing contracts.
 
 The source consumer is the admitted-source adapter in
-[`js/ast/sugar`](../../js/ast/sugar/module.f.mjs). Source admission finishes
+[`js/ast/sugar`](../../js/ast/sugar/module.f.js). Source admission finishes
 before graph construction. Physical prepared FAST is never an input to this API.
 
 ## Helper construction
@@ -129,7 +129,7 @@ own following work and transitions.
 Already-established free values cross the helper boundary as ordinary captures.
 Caller-owned lazy values use the normal-exit memo transport described below.
 
-[`loop`](./loop/module.f.mjs) builds these helpers as normalized single-input
+[`loop`](./loop/module.f.js) builds these helpers as normalized single-input
 invocation loops, then the existing root resolver and ordinary function
 constructor produce their graphs. A helper's graph uses one array argument,
 direct self calls with the next state array, and direct result arrays, without
@@ -145,7 +145,7 @@ sharing normalization and repeated conversions stabilize.
 
 ## Shared lazy demand state
 
-[`loop/memo`](./loop/memo/module.f.mjs) preserves lazy identity
+[`loop/memo`](./loop/memo/module.f.js) preserves lazy identity
 across normal-exit helpers. Its lexical inventory selects deferred recipes used
 free by loops throughout the owner's eager statement and value regions; direct
 lazy reference aliases share the original cell. Selection also inspects deferred
@@ -266,7 +266,7 @@ inside a lazy value operand.
 
 ## Owning returns in value regions
 
-At source-function entry, the shared FAST [`returns`](../../js/ast/returns/module.f.mjs) pass lifts owning
+At source-function entry, the shared FAST [`returns`](../../js/ast/returns/module.f.js) pass lifts owning
 returns in direct plain value blocks and conditionals used as required
 initializers or return payloads. Within an exposed region, a single yielded
 value can expose another such region. Statement blocks and conditionals bind
@@ -286,8 +286,8 @@ arms.
 `instanceof` evaluates only its value operand and retains the literal `Array`
 constructor metadata. A returning operand skips the check; normal completion
 retains its Boolean result.
-Source logical tags stay outside eager lifting; their producer expands them
-to canonical conditionals before normalized FAST construction.
+A logical operator's right operand stays outside eager lifting, as a
+conditional's arms do; only its left operand lifts.
 
 Eager-call snapshots can retain redundant required anchors through the first
 round trips. The mixed recursive-call fixture stabilizes by its third graph
@@ -379,7 +379,7 @@ root matching at each owning block boundary.
 
 ## Enclosing-function returns
 
-[`loop/completions`](./loop/completions/module.f.mjs) carries statement-level
+[`loop/completions`](./loop/completions/module.f.js) carries statement-level
 returns and outer-loop transfers through helpers. A terminal loop has no normal
 completion: return-only helpers carry the owning function's result directly,
 and several outward exit kinds dispatch exhaustively over their actual cases.
@@ -457,14 +457,14 @@ following result processing retains a separate helper.
 
 The general root domain uses the complete invocation signature:
 zero through sixteen fixed parameters, optional rest, and one opaque public
-result. [`loop/root`](./loop/root/module.f.mjs) checks that each loop entry
+result. [`loop/root`](./loop/root/module.f.js) checks that each loop entry
 aliases the corresponding current argument and the function directly returns
 that loop's one result. The shared invocation-alias inventory also admits
 prefix references to already established captures and self values. Those
 references introduce no computation or identity; they do not qualify as loop
 entry arguments. Computations, allocations and unestablished lazy values
-remain outside the root prefix. Binding and
-target object identities determine correspondence; presentation indices do not.
+remain outside the root prefix. Binding numbers and
+target object identities determine correspondence; target indices do not.
 The existing scalar reconstruction takes priority and retains its exact shape.
 The body reads invocation inputs through loop iteration bindings. A free read of
 an original function parameter or its transitive prefix alias prevents reuse:

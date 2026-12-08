@@ -1,17 +1,22 @@
 use super::Array;
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Function, IVm, ToArray},
+    vm::{Any, Function},
 };
 
-impl<A: IVm> Array<A> {
-    /// `Array.prototype.map(f)`
-    /// (<https://tc39.es/ecma262/#sec-array.prototype.map>): a new array of the
-    /// callback's results, in order; the first throw stops it and is the
-    /// result.
-    pub(crate) fn map(&self, f: &Function<A>) -> Result<Array<A>, Any<A>> {
-        let results: Result<Vec<Any<A>>, Any<A>> =
-            (0..self.length()).map(|i| self.visit(f, i)).collect();
-        Ok(results?.to_array())
+impl Array {
+    /// Map the elements into a fresh array in callback order. The first
+    /// callback error stops collection and is returned to the caller.
+    pub(crate) fn map(&self, callback: Any) -> Result<Self, Any> {
+        let callback = Function::try_from(callback)
+            .map_err(|_| Any::from("Array.prototype.map: not a function"))?;
+        let mut items = Vec::new();
+        items
+            .try_reserve_exact(self.length() as usize)
+            .map_err(|_| crate::vm::error::array_too_long())?;
+        for index in 0..self.length() {
+            items.push(self.visit(&callback, index)?);
+        }
+        Ok(Self(crate::vm::storage::Array::Owned(items.into())))
     }
 }

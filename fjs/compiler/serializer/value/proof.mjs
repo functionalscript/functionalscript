@@ -1,23 +1,24 @@
 /**
  * Compile complete generated modules at the JavaScript host boundary. Module
  * loading and ordinary callable execution are effects that FunctionalScript
- * proofs cannot perform; the sibling proof.f.mjs checks the generated text.
+ * proofs cannot perform; the sibling proof.f.js checks the generated text.
  * Inputs here are immutable EDAG values, including real interpreter output.
  *
  * @import { EdagValue, Function as FunctionValue } from '../../../edag/value/types.ts'
  * @import { Exp } from '../../../edag/types.ts'
  */
 
-import { conditional } from '../../../edag/testlib.f.js'
 import { throws } from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
 
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
-import { interpret, noRuntime } from '../../transpiler/module.f.mjs'
-import { virtualAt } from '../../../effects/node/virtual/module.f.mjs'
-import { utf8 } from '../../../text/module.f.mjs'
-import { factoryStringify, stringify } from './module.f.mjs'
-import { tryStringify } from '../module.f.mjs'
+import { interpret, noRuntime } from '../../transpiler/module.f.js'
+import { virtualAt } from '../../../effects/node/virtual/module.f.js'
+import { runtime as embeddedRuntime } from '../../embedded_runtime/module.f.js'
+import { utf8 } from '../../../text/module.f.js'
+import { factoryStringify, stringify } from './module.f.js'
+import { tryStringify } from '../module.f.js'
+import { source as referenceMap } from '../../parser/ref_map/module.f.js'
 
 /** Load actual module syntax. @type {(source: string) => Promise<any>} */
 const load = async source => {
@@ -769,7 +770,13 @@ export const proof = {
                     const run = make(
                         /** @type {(pair: readonly unknown[], read: () => readonly unknown[]) => number} */ ((pair, read) => {
                             assertEq(pair[0], arity === 1 ? visits : undefined)
-                            assert(pair !== previousPair)
+                            // `[undefined, null]` reads no argument, so the
+                            // module loaded holds it precomputed, one array
+                            // for every call: whether two calls answer one
+                            // object is the executor's to choose
+                            // (`spec/todo/value-identity.md`). The pairs that
+                            // read an argument are made per call.
+                            assert(mixed || pair !== previousPair)
                             assertEq(read()[0], pair)
                             assertEq(read()[1], run)
                             if (mixed) { assertEq(pair[1], null) }
@@ -804,7 +811,7 @@ export const proof = {
                     throws(invoke, error => error === previousPair)
                     assertEq(visits, 1)
                     assert(saved()[0] === snapshot[0] && saved()[1] === snapshot[1])
-                    assert(previousPair !== snapshot[0])
+                    assert(mixed || previousPair !== snapshot[0])
                     if (mixed) {
                         visits = 0
                         limit = 100_000
@@ -2289,7 +2296,7 @@ export const proof = {
     lazySharedBody: async () => {
         const shared = /** @type {const} */ (['[]', []])
         const fn = await compile(['=>', 2, [], ['[]', [
-            conditional('&&', ['arg', 0], shared), conditional('||', ['arg', 1], shared),
+            ['&&', ['arg', 0], shared], ['||', ['arg', 1], shared],
         ]]])
         const first = fn(true, false)
         const second = fn(true, false)
@@ -2309,5 +2316,50 @@ export const proof = {
         assertEq(exports.default[0], exports.call)
         assertEq(exports.default[1], exports.call)
         assertEq('edag' in exports.call, false)
+    },
+    // A function that reads itself and captures a container: what the
+    // container holds is still the object the rest of the module holds,
+    // where both stand under one property of the export.
+    selfCaptureSharing: async () => {
+        const root = /** @type {const} */ ({
+            main: [utf8('const a={name:"a"}; const make=pairs=>{const self=key=>key===0?[pairs,self]:make([key]); return self;}; const f=make(0)(a); export default [a,f];')],
+        })
+        const [, result] = virtualAt(root)(interpret(noRuntime)('main'))
+        const [a, f] = (await compile(assertOk(result))).default
+        const [pairs, self] = f(0)
+        assertEq(pairs[0], a)
+        assertEq(self, f)
+    },
+    // A reference map an interpreter has used is the runtime's function
+    // with its pairs, written out as any function is: read back, it holds
+    // the same keys, each still the reference the rest of the module holds,
+    // one map met twice is one map, and two maps are two. The empty map,
+    // never called, is written as the map the language recognizes.
+    referenceMap: async () => {
+        const root = /** @type {const} */ ({
+            main: [utf8(`${referenceMap}
+const a = { name: 'a' }
+const b = { name: 'b' }
+const [, one] = empty(a, 1)
+const [, two] = one(b, 2)
+export default { a, b, one, two, again: two, empty }
+`)],
+        })
+        const [, result] = virtualAt(root)(interpret(embeddedRuntime)('main'))
+        const { a, b, one, two, again, empty } = (await compile(assertOk(result))).default
+        assertEq(two(a)[0], 1)
+        assertEq(two(b)[0], 2)
+        assertEq(one(a)[0], 1)
+        assertEq(one(b)[0], undefined)
+        // a key is the reference, not an object alike
+        assertEq(two({ name: 'a' })[0], undefined)
+        assertEq(two, again)
+        assert(one !== two)
+        assertEq(two(a)[1], two)
+        // a map read back is a map still: a set answers a new one
+        assertEq(two(a, 3)[1](a)[0], 3)
+        assertEq(two(a)[0], 1)
+        assertEq(empty(a)[1], empty)
+        assertEq(empty(a, 4)[1](a)[0], 4)
     },
 }

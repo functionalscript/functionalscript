@@ -2,19 +2,18 @@
 //! `method` consults for a string receiver, and one adapter per built-in
 //! reading the call's arguments into the typed method it calls, under
 //! `vm/string/`. The contracts are `vm/string/README.md`'s. A name the
-//! runtime defines — `startsWith`, `codePointAt` — has no entry here: the
+//! runtime defines — `startsWith`, `codePointAt`, `concat` — has no entry here: the
 //! call step finds its body through the runtime value (`vm/runtime.rs`).
 
 use super::method::{Method, ToAnyResult, index_or_minus_one};
-use crate::vm::{Any, Array, IVm, String, ToAny};
+use crate::vm::{Any, Array, String, ToAny};
 
 /// `String.prototype`'s.
-pub(super) fn string<A: IVm>() -> [(&'static str, Method<A>); 23] {
+pub(super) fn string() -> [(&'static str, Method); 22] {
     [
         ("at", at),
         ("charAt", char_at),
         ("charCodeAt", char_code_at),
-        ("concat", concat),
         ("endsWith", ends_with),
         ("includes", includes),
         ("indexOf", index_of),
@@ -37,120 +36,115 @@ pub(super) fn string<A: IVm>() -> [(&'static str, Method<A>); 23] {
     ]
 }
 
-fn at<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
+fn at(s: Any, args: Array) -> Result<Any, Any> {
     String::try_from(s)?.at(args.argument(0))
 }
 
-fn char_at<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
+fn char_at(s: Any, args: Array) -> Result<Any, Any> {
     String::try_from(s)?
         .char_at(args.argument(0))
         .to_any_result()
 }
 
-fn char_code_at<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
+fn char_code_at(s: Any, args: Array) -> Result<Any, Any> {
     String::try_from(s)?
         .char_code_at(args.argument(0))
         .to_any_result()
 }
 
-fn is_well_formed<A: IVm>(s: Any<A>, _: Array<A>) -> Result<Any<A>, Any<A>> {
+fn is_well_formed(s: Any, _: Array) -> Result<Any, Any> {
     Ok(String::try_from(s)?.is_well_formed().to_any())
 }
 
-fn to_well_formed<A: IVm>(s: Any<A>, _: Array<A>) -> Result<Any<A>, Any<A>> {
+fn to_well_formed(s: Any, _: Array) -> Result<Any, Any> {
     Ok(String::try_from(s)?.to_well_formed().to_any())
 }
 
-fn to_lower_case<A: IVm>(s: Any<A>, _: Array<A>) -> Result<Any<A>, Any<A>> {
+fn to_lower_case(s: Any, _: Array) -> Result<Any, Any> {
     String::try_from(s)?.to_lower_case().to_any_result()
 }
 
-fn to_upper_case<A: IVm>(s: Any<A>, _: Array<A>) -> Result<Any<A>, Any<A>> {
+fn to_upper_case(s: Any, _: Array) -> Result<Any, Any> {
     String::try_from(s)?.to_upper_case().to_any_result()
 }
 
-fn includes<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
+fn includes(s: Any, args: Array) -> Result<Any, Any> {
     String::try_from(s)?
         .includes(args.argument(0), args.argument(1))
         .to_any_result()
 }
 
-fn index_of<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
+fn index_of(s: Any, args: Array) -> Result<Any, Any> {
     let found = String::try_from(s)?.index_of(args.argument(0), args.argument(1))?;
     Ok(index_or_minus_one(found))
 }
 
-fn last_index_of<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
+fn last_index_of(s: Any, args: Array) -> Result<Any, Any> {
     let found = String::try_from(s)?.last_index_of(args.argument(0), args.argument(1))?;
     Ok(index_or_minus_one(found))
 }
 
-fn ends_with<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
+fn ends_with(s: Any, args: Array) -> Result<Any, Any> {
     String::try_from(s)?
         .ends_with(args.argument(0), args.argument(1))
         .to_any_result()
 }
 
-fn slice<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
+fn slice(s: Any, args: Array) -> Result<Any, Any> {
     String::try_from(s)?
         .slice(args.argument(0), args.argument(1))
         .to_any_result()
 }
 
-fn substring<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
+fn substring(s: Any, args: Array) -> Result<Any, Any> {
     String::try_from(s)?
         .substring(args.argument(0), args.argument(1))
         .to_any_result()
 }
 
-/// Every argument a part.
-fn concat<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    String::try_from(s)?.concat(args.rest(0)).to_any_result()
-}
-
-fn repeat<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
+fn repeat(s: Any, args: Array) -> Result<Any, Any> {
     String::try_from(s)?
         .repeat(args.argument(0))
         .to_any_result()
 }
 
-fn pad_start<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
+fn pad_start(s: Any, args: Array) -> Result<Any, Any> {
     String::try_from(s)?
         .pad(args.argument(0), args.argument(1), true)
         .to_any_result()
 }
 
-fn pad_end<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
+fn pad_end(s: Any, args: Array) -> Result<Any, Any> {
     String::try_from(s)?
         .pad(args.argument(0), args.argument(1), false)
         .to_any_result()
 }
 
-fn trim<A: IVm>(s: Any<A>, _: Array<A>) -> Result<Any<A>, Any<A>> {
+fn trim(s: Any, _: Array) -> Result<Any, Any> {
     Ok(String::try_from(s)?.trim(true, true).to_any())
 }
 
-fn trim_start<A: IVm>(s: Any<A>, _: Array<A>) -> Result<Any<A>, Any<A>> {
+fn trim_start(s: Any, _: Array) -> Result<Any, Any> {
     Ok(String::try_from(s)?.trim(true, false).to_any())
 }
 
-fn trim_end<A: IVm>(s: Any<A>, _: Array<A>) -> Result<Any<A>, Any<A>> {
+fn trim_end(s: Any, _: Array) -> Result<Any, Any> {
     Ok(String::try_from(s)?.trim(false, true).to_any())
 }
 
-fn replace<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
+fn replace(s: Any, args: Array) -> Result<Any, Any> {
     String::try_from(s)?
         .replace(args.argument(0), args.argument(1))
         .to_any_result()
 }
 
-fn replace_all<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
+fn replace_all(s: Any, args: Array) -> Result<Any, Any> {
     String::try_from(s)?
         .replace_all(args.argument(0), args.argument(1))
         .to_any_result()
 }
 
-fn split<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
+fn split(s: Any, args: Array) -> Result<Any, Any> {
     String::try_from(s)?
         .split(args.argument(0), args.argument(1))
         .to_any_result()

@@ -4,14 +4,17 @@ FAST records execution steps with explicit value identities, evaluation regions
 and structured control flow. It is compiler IR; representing a construct here
 does not admit its JavaScript spelling as FunctionalScript.
 [Compiler architecture](../../compiler/architecture.md) names the stage owners.
-[`fjs/compiler/sugar`](../../compiler/sugar/demo.f.mjs) draws FAST as a graph,
+[`fjs/compiler/sugar`](../../compiler/sugar/demo.f.js) draws FAST as a graph,
 beside the source AST it is normalized from.
 
-`types.ts` defines normalized FAST. A `BindingId` is an object identity. Its
-`index` is a deterministic presentation aid; equal indices do not alias
-bindings. Function and loop targets are likewise identities, independent of
-printed names. Producers allocate these identities and preserve them through
-references, captures and transfers.
+`types.ts` defines normalized FAST. A `BindingId` is a number, unique among
+the bindings of one tree, nested functions included: two references name one
+binding exactly where their numbers are equal. A producer or pass numbers
+what it makes after every binding of the tree it is given
+([`unique`](./unique/module.f.js)'s `after`). Function and loop targets are
+still object identities, independent of printed names
+([binding identity](./todo/binding-identity.md)). Producers allocate these
+identities and preserve them through references, captures and transfers.
 
 A `Block` contains ordered statements followed by an explicit exit:
 
@@ -82,8 +85,8 @@ spreads. Selection also recognizes exact prepared declaration and loop
 occurrences inside operands, so locally owned cells stay within their selected
 evaluation region. The scan follows eager regions and capture expressions;
 ordinary function bodies and deferred initializers keep separate boundaries.
-[`memo`](./memo/module.f.mjs) owns this shared normalization and cell planning;
-[`control`](./control/module.f.mjs) supplies lexical dependency facts. The former
+[`memo`](./memo/module.f.js) owns this shared normalization and cell planning;
+[`control`](./control/module.f.js) supplies lexical dependency facts. The former
 graph-owner module paths retain compatibility exports.
 
 `break` and `continue` payload expressions can return to the enclosing function.
@@ -105,8 +108,9 @@ computed keys, spreads and optional-chain continuations, without interpreting
 metadata as values. `operatorOperands(operator)` lists the same operands in
 stable source order. Neither helper changes evaluation regions; traversing a
 lazy operand does not establish its runtime value. `CoreBinaryTag` excludes
-logical and nullish source operators; source sugar expresses them with
-immutable bindings and conditional result regions.
+the logical operators, whose right operand is lazy: they are `_Logical`, and
+[`logicalChoice`](./module.f.js) gives the conditional each selects with, for
+a pass that needs the right operand as a region of its own.
 Member chains retain the [EDAG chain states](../../edag/types.ts): plain property
 paths nest accesses, and property continuations stay inside an open optional
 region. The shared `Step<V>` shape does not replace those producer invariants.
@@ -117,7 +121,7 @@ by the value inside a computed `['Number', value]` key; literal keys remain
 metadata. It resolves the member without evaluating call arguments or checking
 callability. The graph conversion and runtime writers support this form;
 source admission has no spelling for it. The shared
-[`returns`](./returns/module.f.mjs) pass lifts owning returns through member and
+[`returns`](./returns/module.f.js) pass lifts owning returns through member and
 optional-call operands before graph construction or physical preparation. It
 retains required lookup, receiver binding and optional-region boundaries;
 target writers consume the resulting explicit control flow.

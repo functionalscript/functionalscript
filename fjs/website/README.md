@@ -1,6 +1,6 @@
 # The website
 
-`module.f.mjs` is a `NodeProgram` that generates the site from the repository
+`module.f.js` is a `NodeProgram` that generates the site from the repository
 it sits in: one page per directory, each carrying that directory's contents and
 the proofs of its subtree, plus the one stylesheet they all link. It is run by
 `npm run website`, and its whole output is gitignored.
@@ -88,7 +88,7 @@ and excludes both from source discovery on repeated builds. `/fjs/cli/` and
 `cli/index.html`; a leftover reserved directory from a branch switch is never
 catalogued as source.
 
-`cli/module.f.mjs` imports the real `commands` export from `fjs/module.f.mjs`.
+`cli/module.f.js` imports the real `commands` export from `fjs/module.f.js`.
 It walks nested command tables and appends the dispatcher's shared `helpMeta`
 at each table level. Imports construct data and effect descriptions without
 calling handlers or interpreting effects. Names, alias order, descriptions and
@@ -100,7 +100,7 @@ continue to identify sections and bookmark links.
 Usage, examples, explanatory notes and documentation paths live beside each
 handler in the CLI's `DocumentedCommands` tables. The type requires these fields
 for every built-in command and nested subcommand. Implicit help reference text
-comes from `helpReference` in `fjs/cli/module.f.mjs`, using the canonical parent
+comes from `helpReference` in `fjs/cli/module.f.js`, using the canonical parent
 path. The website consumes these fields directly; it has no separate guide list
 or name-based documentation lookup. A command metadata change therefore appears
 in the next website build, including displayed snippets and copied text.
@@ -166,8 +166,9 @@ documentation**. A directory is a crate's when it has a `Cargo.toml` and its
 path, with `/` and `-` read as `_`, names a crate rustdoc documented:
 `nanvm/lib` is `nanvm_lib`.
 
-The generator copies `target/doc` there unchanged and writes one page of its
-own, `cargo.doc/index.html`, listing the crates: stable rustdoc writes no root
+The generator copies `target/doc` there unchanged, but for each page's
+`og:url` ([A shared link shows a card](#a-shared-link-shows-a-card)), and
+writes one page of its own, `cargo.doc/index.html`, listing the crates: stable rustdoc writes no root
 page. It does not run `cargo` — whoever builds the site runs
 `cargo doc --no-deps --workspace` first, and a build without `target/doc`
 writes no `cargo.doc/` and no links. `target/` itself is never served: it
@@ -190,7 +191,7 @@ npm run website
 ```
 
 `rustdoc-bars` is a program of its own
-([`rustdoc-bars/`](./rustdoc-bars/module.f.mjs)) so the site is generated
+([`rustdoc-bars/`](./rustdoc-bars/module.f.js)) so the site is generated
 once: it reads the build the pages are built from — a preview's branch and
 commit, the funding channels — and walks nothing.
 
@@ -231,7 +232,14 @@ the website; same-repository PRs upload previews. Fork PRs build without uploadi
 Pushes to `main` deploy production. Other branches need an open PR (a draft is
 enough) for a preview.
 
-The original CI workflow keeps all nine test jobs on PRs and merge-group
+The same job also publishes the static landing page in `second-site/` to the
+`fjs` Worker. Both Workers use the account in the root Wrangler config and the
+same Cloudflare token. Same-repository PRs upload an `fjs` preview under the
+`pr-<number>` alias, fork PRs run a dry run, and pushes to `main` deploy
+production. Workers Builds is disconnected from `fjs`, so GitHub Actions
+handles its production deployments.
+
+The original CI workflow keeps all twelve test jobs on PRs and merge-group
 entries, using its existing cache. It has no deployment gates or push trigger.
 Website uploads have their own concurrency and do not affect test jobs. The
 website workflow does not run in the merge queue; the website check is not a
@@ -270,13 +278,12 @@ For example, `codex/cloudflare-preview-comment` becomes
 `codex-cloudflare-preview-comment`, giving the preview URL
 `https://codex-cloudflare-preview-comment-functionalscript.functionalscript.workers.dev`.
 Different branch names can normalize to the same alias, so keep them distinct.
-The upload logs report the version and alias URLs. After a successful Actions
-preview upload, `github-actions[bot]` posts an Open preview link on the PR and
-updates that same comment on later pushes. It reads the actual alias URL from
-Wrangler output and uses the automatic Actions token with pull-request write
-permission; no additional secret, action, or setting is required. Forks and
-merge-group runs never post preview comments. Check OAuth on the alias URL
-as well as the commit preview URL.
+The upload logs report the version and alias URLs. After both preview uploads
+succeed, `github-actions[bot]` posts the website and fjs.dev preview links in one
+PR comment and updates that comment on later pushes. It reads both alias URLs
+from Wrangler output and uses the automatic Actions token with pull-request
+write permission. Forks and merge-group runs never post preview comments.
+Check OAuth on the website's alias URL as well as its commit preview URL.
 
 Cutover status and verification:
 
@@ -312,7 +319,7 @@ Rust, and the script installs one with `rustup`'s installer, at exactly `rust`
 from [`fjs/ci/config/module.f.js`](../ci/config/module.f.js) — the one
 constant the shared shell and the platform matrix also take. The script is
 generated from that constant by
-[`cloudflare/module.f.mjs`](./cloudflare/module.f.mjs), so the version is written in the script in full, a bump of the pin is a
+[`cloudflare/module.f.js`](./cloudflare/module.f.js), so the version is written in the script in full, a bump of the pin is a
 diff the drift check guards, and nothing in the dashboard names a version
 that could drift. The toolchain goes into the build container's home, and
 its `cargo` is on the script's `PATH`. `target/`, which `cargo doc` writes
@@ -389,7 +396,7 @@ alone. Its emphasis falls with the priority rather than changing hue: P1 is
 filled in the failure colour, the conventional one for blocking; P2 in the
 value colour; P3 outlined; P4 plain muted text; P5 the same, fainter. A hue per
 level would say nothing about order, and would compete with the status icons.
-[`issue`'s demo](./issue/demo.f.mjs) draws every status and every priority,
+[`issue`'s demo](./issue/demo.f.js) draws every status and every priority,
 the one page that shows the whole set.
 
 ## A page runs the proofs under it
@@ -708,7 +715,7 @@ first render, so a demo needing an operation before it can show anything has
 somewhere to ask without `init` becoming an effect.
 
 **A demo's output should be checkable from outside.** The first one,
-[`crypto/sha2`](../crypto/sha2/demo.f.mjs), lets readers select SHA-224, SHA-256,
+[`crypto/sha2`](../crypto/sha2/demo.f.js), lets readers select SHA-224, SHA-256,
 SHA-384, SHA-512, SHA-512/224, or SHA-512/256 and shows the digest in hex. The
 matching OpenSSL command includes the current input, so readers can check the
 result themselves. Encoding it with this repository's own cBase32 was the first
@@ -720,23 +727,23 @@ leading zeros, but those zeros still belong in the output. One in sixteen
 digests begins with a zero hex digit; someone typing `1234` into the original
 SHA-256 demo found that case.
 
-[`crypto/sha1`](../crypto/sha1/demo.f.mjs) follows the same pattern with a
+[`crypto/sha1`](../crypto/sha1/demo.f.js) follows the same pattern with a
 40-character SHA-1 digest and a warning that its collision resistance is broken.
 Both demos preserve multiline text with the shared textarea helpers and use
-[`website/demo/hash`](./demo/hash/module.f.mjs) for padded digests and
+[`website/demo/hash`](./demo/hash/module.f.js) for padded digests and
 OpenSSL output. [`website/demo/code`](./demo/code/module.f.js) owns the copyable
 code blocks and literal shell arguments. A POSIX shell argument cannot contain
 NUL (U+0000), so that input still gets a digest but a visible refusal replaces
 the command; this is a permanent shell limitation.
 
-[`crypto/hmac`](../crypto/hmac/demo.f.mjs) adds a UTF-8 key and message to this
+[`crypto/hmac`](../crypto/hmac/demo.f.js) adds a UTF-8 key and message to this
 pattern, with SHA-1 and all six SHA-2 variants. Its OpenSSL command quotes both
 inputs and uses the selected hash with `-hmac`. Its message uses the shared
 multiline field; the key remains single-line and fills the available width.
 NUL in either field replaces the OpenSSL command with an explanation, just as
 in the hash demos.
 
-[`crypto/pow`](../crypto/pow/demo.f.mjs) compares the SHA-256 hash of a multiline
+[`crypto/pow`](../crypto/pow/demo.f.js) compares the SHA-256 hash of a multiline
 UTF-8 input plus a decimal nonce with a compact nBits target. Its button advances
 one nonce at a time, or runs automatically until success or Stop. Starting
 Auto-run from a valid nonce searches for the next valid one. Its copyable
@@ -875,7 +882,7 @@ scheme it would have picked.
 
 Slack, Telegram, Discord, X, Facebook and LinkedIn build a card for a pasted
 link from Open Graph and Twitter `<meta>` tags, which `previewMeta` in
-[`page/`](./page/module.f.mjs) writes into every page's `<head>` through
+[`page/`](./page/module.f.js) writes into every page's `<head>` through
 `shell`. They are in the static HTML because a crawler runs no script.
 
 **A title and a description on every page.** A directory's description is
@@ -888,13 +895,20 @@ search result shows, is cut at a word and ends with "…"; otherwise each
 platform cuts it mid-sentence at a length of its own. A release names its
 version, and every other page uses the site's own sentence.
 
-**rustdoc's pages carry what does not vary by page.** `cargo doc` writes the
-Rust API reference, and the site adds one fixed fragment to every page's
-`<head>` there, `rustdocHead`. It carries `siteMeta`, the tags `shell`'s
-pages share: the site's name, the page kind, the card type and, where the
-build has an origin, the root page's card image. Each page's title and description are
-rustdoc's own `<title>` and `<meta name="description">`, which a card falls
-back to; `og:title` and `og:url`, which Open Graph requires, are missing
+**rustdoc's pages carry what does not vary by page, and their URL.**
+`cargo doc` writes the Rust API reference, and the site adds one fixed
+fragment to every page's `<head>` there, `rustdocHead`. It carries
+`siteMeta`, the tags `shell`'s pages share: the site's name, the page kind,
+the card type and, where the build has an origin, the root page's card
+image. It ends with a marker, `<!--og:url-->`, which the generator replaces
+with the page's `og:url` as it copies the page (`withPageUrl` in
+[`cargo-doc/`](./cargo-doc/module.f.js)): the copy knows the page's path,
+and the marker is a string the site wrote, so finding it reads nothing of
+rustdoc's markup. A build without an origin leaves the comment, and a
+redirect page, which rustdoc writes without the fragment, has neither.
+Each page's title and description are rustdoc's own `<title>` and
+`<meta name="description">`, which a card falls back to; `og:title`, which
+Open Graph requires, is missing
 ([rustdoc-page-cards](todo/rustdoc-page-cards.md)).
 
 **A URL and an image wherever the build has an origin.** Open Graph wants
@@ -918,7 +932,7 @@ alt text is the site's name; a page's own card is described by its title.
 - **A screenshot, taken at build time.** Only a browser lays out the site's
   own CSS, so the card cannot drift from the page. The generator writes a
   card page, `_card.html`, beside each page that has a card, and lists them
-  in `_cards.json` ([`card/`](./card/module.f.mjs)). After it, the website
+  in `_cards.json` ([`card/`](./card/module.f.js)). After it, the website
   workflow runs [`cards.mjs`](./cards.mjs), which serves the built tree and
   has headless Chrome screenshot each as `_card.png`, four tabs at a time
   (`CARD_TABS` overrides it), so a card waiting on a slow image holds up
@@ -951,7 +965,7 @@ before a change keeps its old card for a while.
 
 The logo and the site's name, linking home; then **CLI**, **PRs**, **Releases**,
 **Playground** and **GitHub**.
-It is one element, `header` in [`page/module.f.mjs`](./page/module.f.mjs), and
+It is one element, `header` in [`page/module.f.js`](./page/module.f.js), and
 every page carries it — the root, a directory's page, the PR queue, and the
 changelog's.
 Before it, the root page had its own "GitHub Repository" and "Releases" links
@@ -994,7 +1008,7 @@ and no other page had either.
 
 A directory's page opens with its breadcrumb, `root / fjs / rtti`: each
 ancestor a link, the page itself as text marked `aria-current="page"`. It is
-`breadcrumb` in [`page/module.f.mjs`](./page/module.f.mjs), a plain `nav`,
+`breadcrumb` in [`page/module.f.js`](./page/module.f.js), a plain `nav`,
 set as a small muted line. Under it is the page's one `h1`: the README's own
 `#` title, or, where the README gives none, the directory's name
 (`pageHeading`).
@@ -1033,7 +1047,7 @@ set as a small muted line. Under it is the page's one `h1`: the README's own
 
 One line under a rule at the bottom of every page — `Support FunctionalScript:`
 and a link per channel — built by `footer` in
-[`page/module.f.mjs`](./page/module.f.mjs) into the frame every page shares.
+[`page/module.f.js`](./page/module.f.js) into the frame every page shares.
 
 - **The footer, not the header.** The header says where a reader can go on
   this site; a funding page is somewhere else. Five placements were rendered
@@ -1042,7 +1056,7 @@ and a link per channel — built by `footer` in
   on every page, where a reader arriving from a search lands, without
   competing with the site's navigation.
 - **Read from** [`funding.json`](../../funding.json), by
-  [`funding/module.f.mjs`](./funding/module.f.mjs): one link per channel, its
+  [`funding/module.f.js`](./funding/module.f.js): one link per channel, its
   `description` the text and its `address` the target. `.github/FUNDING.yml`
   holds only usernames, and turning those into links would mean copying
   GitHub's unpublished per-platform URL patterns; it stays for GitHub's own
@@ -1170,7 +1184,7 @@ directory of fixtures in, a site out, no filesystem touched. What used to check
 this was running the command and reading a `git diff`.
 
 The cost is measured and recorded rather than assumed — see the `@module` block
-in [`module.f.mjs`](./module.f.mjs) and
+in [`module.f.js`](./module.f.js) and
 [`../text/todo/utf8-to-string-cost.md`](../text/todo/utf8-to-string-cost.md).
 
 ## Open questions

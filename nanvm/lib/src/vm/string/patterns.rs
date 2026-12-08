@@ -1,15 +1,15 @@
 use super::{String, create::create};
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Array, Function, IVm, Number, ToAny, ToArray, ToString, Unpacked},
+    vm::{Any, Array, Function, Number, ToAny, ToArray, ToString},
 };
 
 /// What a match is replaced with: a function called for each match, or the
 /// template `GetSubstitution` reads, parsed once into its [`Part`]s. Which of
 /// the two is decided, and a template converted by `ToString`, before any
 /// match is looked for, as the algorithms order it.
-pub(crate) enum Replacement<A: IVm> {
-    Function(Function<A>),
+pub(crate) enum Replacement {
+    Function(Function),
     Template(Vec<Part>),
 }
 
@@ -33,12 +33,12 @@ pub(crate) enum Part {
 /// replacement function's answer, read only once the result's length is
 /// known to fit, so answers sharing one string are never copied to count
 /// them.
-enum Piece<'a, A: IVm> {
+enum Piece<'a> {
     Units(&'a [u16]),
-    Answer(&'a String<A>),
+    Answer(&'a String),
 }
 
-impl<'a, A: IVm> Piece<'a, A> {
+impl<'a> Piece<'a> {
     fn length(&self) -> u64 {
         match self {
             Piece::Units(units) => units.len() as u64,
@@ -54,11 +54,11 @@ impl<'a, A: IVm> Piece<'a, A> {
     }
 }
 
-impl<A: IVm> Replacement<A> {
+impl Replacement {
     /// A function is called; anything else is `ToString`ed to a template.
-    pub(crate) fn new(v: Any<A>) -> Result<Replacement<A>, Any<A>> {
-        Ok(match Unpacked::from(v.clone()) {
-            Unpacked::Function(f) => Replacement::Function(f),
+    pub(crate) fn new(v: Any) -> Result<Replacement, Any> {
+        Ok(match v {
+            Any::Function(f) => Replacement::Function(f),
             _ => Replacement::Template(parts(&v.to_string()?)),
         })
     }
@@ -69,7 +69,7 @@ impl<A: IVm> Replacement<A> {
 /// is `$`, `$&` the match, `` $` `` what precedes it and `$'` what follows
 /// it. Every other `$` — `$1`, `$<name>` among them — stays as written, which
 /// is what JavaScript answers when there is no capture to refer to.
-fn parts<A: IVm>(template: &String<A>) -> Vec<Part> {
+fn parts(template: &String) -> Vec<Part> {
     let t: Vec<u16> = template.clone().into_iter().collect();
     let mut parts = Vec::new();
     let mut literal = Vec::new();
@@ -107,7 +107,7 @@ fn parts<A: IVm>(template: &String<A>) -> Vec<Part> {
     parts
 }
 
-impl<A: IVm> String<A> {
+impl String {
     /// The receiver with the matches of `pattern` at `positions` replaced, in
     /// order, the rest kept. A replacement function is called once per match,
     /// in order, and its first throw is the result. The receiver is read
@@ -115,15 +115,15 @@ impl<A: IVm> String<A> {
     /// the length limit is refused without building it.
     fn replace_at(
         &self,
-        pattern: &String<A>,
+        pattern: &String,
         positions: &[u32],
-        replacement: &Replacement<A>,
-    ) -> Result<String<A>, Any<A>> {
+        replacement: &Replacement,
+    ) -> Result<String, Any> {
         let units: Vec<u16> = self.clone().into_iter().collect();
-        let (template, answers): (&[Part], Vec<String<A>>) = match replacement {
+        let (template, answers): (&[Part], Vec<String>) = match replacement {
             Replacement::Template(parts) => (parts, Vec::new()),
             Replacement::Function(f) => {
-                let answer = |p: u32| -> Result<String<A>, Any<A>> {
+                let answer = |p: u32| -> Result<String, Any> {
                     let args = [
                         pattern.clone().to_any(),
                         Number::from(f64::from(p)).to_any(),
@@ -131,7 +131,7 @@ impl<A: IVm> String<A> {
                     ];
                     f.call(args.to_array())?.to_string()
                 };
-                let answers: Result<Vec<String<A>>, Any<A>> =
+                let answers: Result<Vec<String>, Any> =
                     positions.iter().map(|&p| answer(p)).collect();
                 (&[Part::Answer], answers?)
             }
@@ -167,11 +167,7 @@ impl<A: IVm> String<A> {
     /// (<https://tc39.es/ecma262/#sec-string.prototype.replace>): the first
     /// occurrence of `ToString(pattern)` replaced — an empty pattern matches
     /// at `0` — and the receiver itself when there is none.
-    pub(crate) fn replace(
-        &self,
-        pattern: Any<A>,
-        replacement: Any<A>,
-    ) -> Result<String<A>, Any<A>> {
+    pub(crate) fn replace(&self, pattern: Any, replacement: Any) -> Result<String, Any> {
         let pattern = pattern.to_string()?;
         let replacement = Replacement::new(replacement)?;
         let positions: Vec<u32> = self.find_from(&pattern, 0).into_iter().collect();
@@ -183,11 +179,7 @@ impl<A: IVm> String<A> {
     /// non-overlapping occurrence, found left to right before any is
     /// replaced. An empty pattern matches at every position, both ends
     /// included, so `"ab".replaceAll("", "-")` is `"-a-b-"`.
-    pub(crate) fn replace_all(
-        &self,
-        pattern: Any<A>,
-        replacement: Any<A>,
-    ) -> Result<String<A>, Any<A>> {
+    pub(crate) fn replace_all(&self, pattern: Any, replacement: Any) -> Result<String, Any> {
         let pattern = pattern.to_string()?;
         let replacement = Replacement::new(replacement)?;
         let advance = pattern.length().max(1);
@@ -205,7 +197,7 @@ impl<A: IVm> String<A> {
     /// `limit` is `ToUint32`, `2³² − 1` when `undefined`, and `0` answers
     /// `[]`; an `undefined` separator answers `[receiver]`; an empty one
     /// splits into code units, so a surrogate pair is two pieces.
-    pub(crate) fn split(&self, separator: Any<A>, limit: Any<A>) -> Result<Array<A>, Any<A>> {
+    pub(crate) fn split(&self, separator: Any, limit: Any) -> Result<Array, Any> {
         let limit = limit
             .defined()
             .map(Any::to_number)
@@ -227,7 +219,7 @@ impl<A: IVm> String<A> {
         let separator = separator.to_string()?;
         let len = self.length();
         let piece =
-            |from: u32, to: u32| -> Any<A> { (from..to).map(|i| self[i]).to_string().to_any() };
+            |from: u32, to: u32| -> Any { (from..to).map(|i| self.item(i)).to_string().to_any() };
         if separator.length() == 0 {
             return Ok((0..len.min(limit)).map(|i| piece(i, i + 1)).to_array());
         }
@@ -250,21 +242,17 @@ impl<A: IVm> String<A> {
 
 #[cfg(test)]
 mod tests {
+    use crate::vm::Function;
     use crate::vm::test::function::returns;
-    use crate::{
-        naive::Naive,
-        vm::{Any, Array, IVm, String, ToAny, ToArray, error},
-    };
+    use crate::vm::{Any, Array, String, ToAny, ToArray, error};
 
-    type A = Naive;
-
-    fn s(v: &str) -> String<A> {
+    fn s(v: &str) -> String {
         v.into()
     }
-    fn a(v: &str) -> Any<A> {
+    fn a(v: &str) -> Any {
         v.into()
     }
-    fn pieces(r: Result<Array<A>, Any<A>>) -> Vec<Any<A>> {
+    fn pieces(r: Result<Array, Any>) -> Vec<Any> {
         r.unwrap().into_iter().collect()
     }
 
@@ -300,7 +288,7 @@ mod tests {
     /// past `2³² − 1` code units: refused, counted without building it.
     #[test]
     fn too_long_is_refused_before_it_is_built() {
-        let wide: String<A> = s("a").repeat(92_681.0.to_any()).unwrap();
+        let wide: String = s("a").repeat(92_681.0.to_any()).unwrap();
         assert!(wide.replace_all(a(""), a("$`")).is_err());
     }
 
@@ -309,9 +297,9 @@ mod tests {
     /// length, not copied.
     #[test]
     fn too_long_answers_are_refused_before_they_are_copied() {
-        let wide: String<A> = s("a").repeat(65_536.0.to_any()).unwrap();
+        let wide: String = s("a").repeat(65_536.0.to_any()).unwrap();
         let itself =
-            A::static_function(|_, args| Ok(args[2].clone()), 0, [].to_array(), None).to_any();
+            Function::static_function(|_, args| Ok(args.item(2)), 0, [].to_array(), None).to_any();
         assert!(wide.replace_all(a(""), itself).is_err());
     }
 
@@ -324,13 +312,13 @@ mod tests {
         assert_eq!(s("ab").replace_all(a(""), a("-")), Ok(s("-a-b-")));
         assert_eq!(s("aaa").replace_all(a("aa"), a("b")), Ok(s("ba")));
         let position =
-            A::static_function(|_, args| Ok(args[1].clone()), 0, [].to_array(), None).to_any();
+            Function::static_function(|_, args| Ok(args.item(1)), 0, [].to_array(), None).to_any();
         assert_eq!(s("aXbX").replace_all(a("X"), position), Ok(s("a1b3")));
     }
 
     #[test]
     fn split() {
-        let u = || Any::undefined();
+        let u = Any::undefined;
         assert_eq!(
             pieces(s("a,b,,c").split(a(","), u())),
             vec![a("a"), a("b"), a(""), a("c")]

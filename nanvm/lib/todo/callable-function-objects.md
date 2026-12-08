@@ -6,17 +6,22 @@ integration and the Node/interpreter/direct-AOT corpus comparisons are
 implemented; semantic EDAG association and remaining migration/coverage
 work are unfinished, and native interpreter corpus execution is blocked.
 
+The staged designs below use the Rust interfaces that existed when the
+stages landed. Current compiled functions use `Function` and `StaticCode`.
+A generated body takes `&Function` and an indexed `Values<'_>` argument view.
+`Function::frame` returns the same type of view over its captures. [Current function implementation](../src/vm/function/mod.rs)
+
 ### Problem
 
 **Historical baseline, before the landed stages below:** `Function<A>` was
 already callable — `call`, `length`, identity
 ([`function/mod.rs`](../src/vm/function/mod.rs)), over a VM's own value
-bound by `IFunction` ([`internal/ifunction.rs`](../src/vm/internal/ifunction.rs)),
+bound by `IFunction` ([`internal/ifunction.rs`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/vm/internal/ifunction.rs)),
 and a VM that binds Rust static functions constructs one through
 `IStaticFunction::static_function`
-([`internal/istatic_function.rs`](../src/vm/internal/istatic_function.rs)),
+([`internal/istatic_function.rs`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/vm/internal/istatic_function.rs)),
 which `naive` implements over an `Rc` holding the `fn` pointer, the
-`length` and the captured frame ([`naive/function.rs`](../src/naive/function.rs)).
+`length` and the captured frame ([`naive/function.rs`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/naive/function.rs)).
 But nothing generated a body for it: the constructions of a `Function`
 value were the corpus harness's `function_any`, the tests in
 `tests/test/main.rs`, and one in [`any/to_json.rs`](../src/vm/any/to_json.rs).
@@ -225,17 +230,17 @@ length check, only the enclosing scope's *construction* of the frame does.
 #### The `Function<A>` value and its code pointer
 
 **Decided, and landed**: `Function<A>` is callable, not a container
-([`internal/ifunction.rs`](../src/vm/internal/ifunction.rs)), so neither
+([`internal/ifunction.rs`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/vm/internal/ifunction.rs)), so neither
 option below is the one; both are kept as the record of the question, and
 neither is implemented. A VM that binds static functions implements
 `IStaticFunction` — `static_function(code, length, frame, text)` and `frame`
-([`internal/istatic_function.rs`](../src/vm/internal/istatic_function.rs)) —
+([`internal/istatic_function.rs`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/vm/internal/istatic_function.rs)) —
 and every static function has the one signature `StaticCode<A>`,
 `fn(self_: &A::InternalFunction, args: Array<A>) -> Result<Any<A>, Any<A>>`,
 the arguments by value; the body reads its frame through `A::frame(self_)`
 and its length off `self_`. `naive`'s `InternalFunction` is an `Rc` over
 the `fn` pointer, the `length`, the frame and optional code-only text
-([`naive/function.rs`](../src/naive/function.rs)). The stages below are
+([`naive/function.rs`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/naive/function.rs)). The stages below are
 written against that shape.
 
 The declared arity is the `length` `static_function` is given, and a
@@ -364,17 +369,14 @@ precisely.
 
    Every static function receives `self_`, whether or not its body reads
    `["self"]`: one signature for all, an unused parameter costing nothing,
-   as `StaticCode<A>` ([`internal/istatic_function.rs`](../src/vm/internal/istatic_function.rs))
+   as `StaticCode<A>` ([`internal/istatic_function.rs`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/vm/internal/istatic_function.rs))
    has it. A body that reads `["self"]` reads that parameter, in either
    case: the generator prints a function as a closure, which cannot name
    itself, so a call to `self` is `Any::call` on the value `self_` is.
 
-Mutual recursion between two independently-hashed functions (`a` calls `b`
-calls `a`) stays out of scope, exactly as the language spec currently scopes
-it out ([3140-forward-references](../../../spec/todo/3140-forward-references.md),
-edag-stage1-discussion subjects 9–10): neither `["self"]` nor this design
-reaches it, and it needs the group/hashing mechanism those documents already
-flag as open.
+Mutually recursive functions share a group. A body reads a peer by its
+index, and each function's identity includes that index and the group.
+[Function groups](../../../spec/design/function-groups.md).
 
 #### Staged plan
 
@@ -465,7 +467,7 @@ operation. The [`parameters` harness fixture](../../harness/fixtures/parameters.
 and its [generated Rust](../../harness/gen.fixtures/parameters.rs) cover
 omitted, explicit `undefined` and extra arguments, captured fixed/rest values,
 and repeated versus distinct-call rest identity. The
-[Rust module proofs](../../../fjs/compiler/rust/proof.f.mjs) cover binding refusals,
+[Rust module proofs](../../../fjs/compiler/rust/proof.f.js) cover binding refusals,
 the largest valid length, 16, and the refusal of 17.
 The [`closure-identity` fixture](../../harness/fixtures/closure-identity.mjs)
 pins distinct closures from one function, repeated reads of one binding and
@@ -484,8 +486,8 @@ positive-arity/full-arguments sketches rather than silently normalize them.
 **Default function text — implemented.** The Rust printer's `textExpr` uses
 the shared `tryFunctionText` renderer and passes the result as the fourth
 argument of `A::static_function`, `text: Option<&'static str>`
-([printer](../../../fjs/edag/rust/module.f.mjs),
-[`IStaticFunction`](../src/vm/internal/istatic_function.rs)). Every instance
+([printer](../../../fjs/edag/rust/module.f.js),
+[`IStaticFunction`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/vm/internal/istatic_function.rs)). Every instance
 of one function template shares that text. Captures appear as slot names,
 without rendering their values; a body reading `self` has a named function
 expression. The renderer covers every admitted body, using general
@@ -496,7 +498,7 @@ reconstruct it ([function text](../../../fjs/edag/function-text.md)).
 `IFunction::text` exposes it to native conversion. `ToPrimitive` and
 `toString` answer that text, or refuse a function whose text is `None`
 ([conversion](../src/vm/primitive_coercion.rs),
-[`IFunction`](../src/vm/internal/ifunction.rs)). The
+[`IFunction`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/vm/internal/ifunction.rs)). The
 [`function-text` fixture](../../harness/fixtures/function-text.mjs)
 and `function_texts` in the [native harness](../../harness/src/lib.rs)
 pin direct and indirect conversion, returned/nested/exported functions,
@@ -552,7 +554,7 @@ so `f === f` would disagree by design.
 
 **Measured.** Step 1 below compares every fixture the corpus covers, and each
 agrees: the same value, or both throw. The corpus is whatever
-[`corpus(names)`](../../../fjs/nanvm/corpus/module.f.mjs) selects from the fixture
+[`corpus(names)`](../../../fjs/nanvm/corpus/module.f.js) selects from the fixture
 directory, so no count is kept here. A few fixtures are excepted, none for a
 disagreement of semantics:
 
@@ -572,7 +574,7 @@ structural, on the values themselves. `named-imports` and
 system holding the fixture directory. A fixture whose default is `undefined`
 would compare nothing, so the host proof fails on any such fixture the
 `undefinedDefault` table in
-[`corpus/module.f.mjs`](../../../fjs/nanvm/corpus/module.f.mjs) does not name,
+[`corpus/module.f.js`](../../../fjs/nanvm/corpus/module.f.js) does not name,
 and on any entry that no longer is `undefined`, so the gap is a list and not a
 silence. The table holds `missing` alone, whose `undefined` is the observation.
 The fixtures that once sat in it for testing named exports or imports are
@@ -604,7 +606,7 @@ call contract, and keep their hand-written Rust tests.
 
 **Steps, each one pull request.**
 
-1. **Interpreter against reference. Landed.** [`fjs/nanvm/corpus`](../../../fjs/nanvm/corpus/module.f.mjs)
+1. **Interpreter against reference. Landed.** [`fjs/nanvm/corpus`](../../../fjs/nanvm/corpus/module.f.js)
    names the exceptions and the rule that everything else is compared;
    `proof.mjs`, a host proof, runs each fixture in Node and through
    `_transpileDefault`, the route `fjs compile` takes for a data output, and
@@ -615,7 +617,7 @@ call contract, and keep their hand-written Rust tests.
    the hand-written assertions it covers.
 3. **The interpreter compiled to Rust runs the corpus.** Blocked, not
    planned: it needs the host `Map` dependencies of the executor migrated and
-   the [immutable memo cache](../../../fjs/edag/memo/todo/immutable-cache.md)
+   the [immutable memo cache](../../../fjs/edag/host/memo/todo/immutable-cache.md)
    native-parity checks. Recorded here so the corpus is written to be run
    there, not so it waits for it.
 
@@ -627,7 +629,7 @@ interpreter's answer equals Node's, aliasing included. So the interpreter's
 value *is* Node's value as long as that proof passes, and it is the
 cheaper thing to print: it is already a represented graph
 ([`EdagValue`](../../../fjs/edag/values.md)) that keeps sharing by node identity,
-and [`fjs/nanvm/values`](../../../fjs/nanvm/values/module.f.mjs) already prints
+and [`fjs/nanvm/values`](../../../fjs/nanvm/values/module.f.js) already prints
 such a graph as a Rust module through the compiler's backend
 (`generateRust`), the way `gen.values/captures.rs` is made. Printing Node's
 own value instead would need a converter from a host value graph (aliasing
@@ -696,7 +698,7 @@ The program under test reaches Rust by compiling its source
 (`gen.fixtures/<name>.rs`); neither layer runs the program's logic in Rust.
 
 *2a, the generated expectation.* The generator in
-[`fjs/nanvm/harness`](../../../fjs/nanvm/harness/module.f.mjs), which already
+[`fjs/nanvm/harness`](../../../fjs/nanvm/harness/module.f.js), which already
 walks the corpus fixtures, also loads each through the interpreter's loader
 (`interpret`, as `_transpileDefault` does), takes the `default` of the
 represented export object, and writes `nanvm/harness/gen.expected/<name>.rs`:
@@ -741,6 +743,15 @@ without a `default` is read as `undefined`, as the interpreter's
 error, so the `None` side is checked too. Every expectation records
 `THROWS`, and whether the fixture throws is compared with it, so two modules
 that both throw because of a regression they share do not pass for a value.
+
+*As changed: one program.* A `gen.expected/<name>.rs` now holds the fixture
+and its expectation together: its `module` answers `{ actual, expected }`,
+`actual` the compiled fixture's export object and `expected` the
+interpreter's value of its default, and a `CASES` row names that one module.
+A fixture that throws throws there, with `undefined` for a value no one
+reads. A string or bigint literal is one static per value in a program, so
+an expectation printed apart from its fixture would be a second program
+whose statics meet the first's.
 
 *What 2b deletes.* The hand-written JSON assertion of each fixture whose
 expectation has the JSON layer in `src/lib.rs` (the `read_default(…) ==
@@ -802,7 +813,7 @@ level.
    open: it needs a per-fixture marker (like the operator corpus's `host`)
    and its own source-to-export glue, which is upkeep to pay only if a
    `memo`-only value bug appears. `memo`'s immutable-cache rewrite still has
-   [open native-parity checks](../../../fjs/edag/memo/todo/immutable-cache.md).
+   [open native-parity checks](../../../fjs/edag/host/memo/todo/immutable-cache.md).
 
 5. ~~Who authors the step 2 expectation?~~ Decided: the interpreter's value,
    printed as Rust, and its JSON text where it has one (the layer that does
@@ -815,7 +826,7 @@ level.
 
 1. ~~Does option 2 of the code-pointer sketch type-check?~~ Moot: neither
    container option is the representation
-   ([`internal/ifunction.rs`](../src/vm/internal/ifunction.rs)).
+   ([`internal/ifunction.rs`](https://github.com/functionalscript/functionalscript/blob/48faf216818ba263b666437577b253ab40aa35a0/nanvm/lib/src/vm/internal/ifunction.rs)).
 2. **Allocation cost of an empty captured `Array<A>`.** Every function
    value carries a frame, even a non-capturing one, where it is empty;
    since identity is the object's and not the frame's, every non-capturing
@@ -824,7 +835,7 @@ level.
    can be deferred — [optimal-nanvm](./optimal-nanvm.md)'s NaN-boxing layer
    is where a genuinely allocation-free static function eventually belongs.
 3. **Generated-module linking (resolved).** The
-   [compiler](../../../fjs/compiler/module.f.mjs) resolves the complete source graph
+   [compiler](../../../fjs/compiler/module.f.js) resolves the complete source graph
    before `toRust` emits one Rust file. Stage 1 therefore needs no per-dependency
    Rust `use` paths or file layout; source imports are already linked within
    that output. The embedding crate chooses where to include the generated
@@ -885,8 +896,8 @@ level.
       validation and not a call: `checked` (`fjs/edag/analysis`) refuses
       a function-owned `['args']` at every arity, and the memo executor,
       the Rust printer and the source writer refuse it through it, at
-      arity 0 and above (`fjs/compiler/parameters/proof.f.mjs`,
-      `fjs/compiler/rust/proof.f.mjs`). A zero-arity graph's complete
+      arity 0 and above (`fjs/compiler/parameters/proof.f.js`,
+      `fjs/compiler/rust/proof.f.js`). A zero-arity graph's complete
       list is `['rest']`, which a module scope refuses. The amnesia
       executor trusts the graph it is given, as its dispatcher does.
       **What stays open** is the migration of old zero-arity graphs and
@@ -909,7 +920,7 @@ level.
 - [ ] Stage 7: semantic EDAG association for natively compiled functions,
       after resolving embedded data versus lookup; no Rust executor dependency.
 - [x] Stage 8 step 1: the FJS interpreter against the Node reference over the
-      harness fixtures ([`fjs/nanvm/corpus`](../../../fjs/nanvm/corpus/module.f.mjs)).
+      harness fixtures ([`fjs/nanvm/corpus`](../../../fjs/nanvm/corpus/module.f.js)).
 - [x] Stage 8 step 2a: for each corpus fixture, a committed `gen.expected` Rust module holding the interpreter's value as a graph and, when the default has a JSON form, the compiler's JSON text, and a list of them.
 - [x] Stage 8 step 2b: one Rust test checks each compiled fixture against both layers of its expectation (JSON text, then an order- and sharing-aware graph comparison) and replaces the hand-written assertions the JSON layer covers.
 - [ ] Stage 8 step 3: the interpreter compiled to Rust runs the corpus (blocked).

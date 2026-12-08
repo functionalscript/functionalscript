@@ -97,9 +97,8 @@ export const runtime = { static: id => entry(statics, id), dot }
   `undefined`: the guard of an optional call must decide before the
   arguments exist, and the staged body gives it the step it needs.
 - On NaNVM the body makes a `Function` with the receiver in its frame, so
-  a member is bound on `IStaticFunction`, which is now the capability of
-  every VM, `IVm::static_function`, rather than the printer inlining the
-  shape without a closure; a measurement may move it later.
+  NaNVM binds the member as a closure with `Function::static_function`.
+  A measurement may motivate inlining later.
 - The body's shape is the receiver itself, `self => …`, a closure of one
   argument in the runtime value ([`../runtime/README.md`](../runtime/README.md)),
   rather than the statics' `(...args)` with the receiver as its one
@@ -126,7 +125,7 @@ export const runtime = { static: id => entry(statics, id), dot }
   pair `hasEntry` and `entry`, the presence and the value
   ([why two helpers](../../../spec/property-access/entries/README.md#why-two-helpers)).
   Every executor asks it first and its natives after, NaNVM through the
-  runtime value every compiled module takes as its parameter
+  runtime value every compiled module that uses a built-in carries
   ([`../runtime/README.md`](../runtime/README.md), "How NaNVM finds it"),
   so a body answers its name on every executor at once. With bodies written over the
   intrinsics for the names the native table answers, `Member::call`
@@ -174,7 +173,7 @@ export const runtime = { static: id => entry(statics, id), dot }
 
 - [x] The member shape: `member` keyed by name, bodies of the receiver,
       `startsWith` the first; the two-step call and guard in `Member` and
-      in the interpreter's dispatcher; `static_function` on `IVm`. NaNVM
+      in the interpreter's dispatcher; `Function::static_function` in Rust. NaNVM
       first lifted the module into static functions found by name; the
       runtime value (`../runtime/README.md`, "How NaNVM finds it")
       replaced that.
@@ -186,7 +185,7 @@ export const runtime = { static: id => entry(statics, id), dot }
       what the guard asks without running a native); the printer accepting
       the `dot` section and leaving it out, named, until it compiles it.
 - [x] `dot` compiled: printed as any function of a module the backend
-      evaluates, in the runtime value every compiled module takes;
+      evaluates, in the runtime value every compiled module carries;
       `Member::call` asks it before the native table, as the interpreter
       does. The native scan and the two-step guard go with the last body
       (below).
@@ -204,10 +203,13 @@ export const runtime = { static: id => entry(statics, id), dot }
       first — with the corpus in `nanvm/member` as the oracle; the
       primitives no body can define stay native as intrinsics, listed in
       `fjs/edag`, as the statics' are in `fjs/js/static`. `startsWith`
-      and `codePointAt` are written; the string names over `slice` and
+      and `codePointAt`, and array `map`, are written; the string names over `slice` and
       `charCodeAt` alone — `at`, `charAt`, `endsWith`, `includes`,
       `indexOf`, `lastIndexOf`, `substring`, `isWellFormed` — are the
       next batch.
+- [x] Move `Array.prototype.map` to one typed common-runtime body, remove
+      both native implementations, and prove callback arguments, identity,
+      validation on empty arrays and throw propagation across executors.
 
 ### Related
 

@@ -12,19 +12,19 @@
 import { throws } from 'node:assert/strict'
 
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
-import { identityAnalysis } from '../analysis/module.f.mjs'
-import { _controlFlowFunctions } from '../from_fast/control_flow.proof.f.mjs'
-import { fromFast } from '../from_fast/module.f.mjs'
-import { _counting } from '../from_fast/proof.f.mjs'
-import { fromAnalysis } from './module.f.mjs'
-import { _tailFunction } from './tail_calls/proof.f.mjs'
-import { prepare, prepareFunction } from '../../js/ast/prepare/module.f.mjs'
-import { functionStringify, stringify } from '../../js/ast/serializer/module.f.mjs'
-import { tokenize } from '../../js/tokenizer/module.f.mjs'
+import { identityAnalysis } from '../analysis/module.f.js'
+import { _controlFlowFunctions } from '../from_fast/control_flow/module.f.js'
+import { fromFast } from '../from_fast/module.f.js'
+import { _counting } from '../from_fast/proof.f.js'
+import { fromAnalysis } from './module.f.js'
+import { _tailFunction } from './tail_calls/proof.f.js'
+import { prepare, prepareFunction } from '../../js/ast/prepare/module.f.js'
+import { functionStringify, stringify } from '../../js/ast/serializer/module.f.js'
+import { tokenize } from '../../js/tokenizer/module.f.js'
 import { stringToCodePointList } from '../../text/utf16/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
-import { parse } from '../../compiler/source/module.f.mjs'
-import { tryStringify } from '../../compiler/serializer/module.f.mjs'
+import { parse } from '../../compiler/source/module.f.js'
+import { tryStringify } from '../../compiler/serializer/module.f.js'
 
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
@@ -119,8 +119,8 @@ export const proof = /** @type {const} */ ({
     },
     requiredPrefixAndSelectedSuffixKeepTheirExecutionRegions: () => {
         const source = _controlFlowFunctions.parameterizedJoin
-        const initializer = /** @type {const} */ ({ index: 10 })
-        const established = /** @type {const} */ ({ index: 11 })
+        const initializer = 33
+        const established = 34
         const join = source.body.statements[0]
         assert(join[0] === 'if' && join[1].length === 1)
         /** @type {FastFunction} */
@@ -154,7 +154,7 @@ export const proof = /** @type {const} */ ({
     },
     sharedSuffixAllocationsStaySharedAndFreshPerInvocation: () => {
         const source = _controlFlowFunctions.parameterizedJoin
-        const allocation = /** @type {const} */ ({ index: 10 })
+        const allocation = 35
         const join = source.body.statements[0]
         assert(join[0] === 'if' && join[1].length === 1)
         /** @type {FastFunction} */
@@ -195,21 +195,21 @@ export const proof = /** @type {const} */ ({
     loopInputShadowsRetainTheirOriginalInvocationBoundary: () => {
         const source = _controlFlowFunctions.parameterizedJoin
         const target = /** @type {const} */ ({ kind: 'loop', index: 90 })
-        const result = /** @type {const} */ ({ index: 90 })
+        const result = 90
         /** @type {Loop} */
         const loop = { target, parameters: source.parameters, initial: source.parameters.map(ref), results: [result],
             body: returnsAsBreaks(source.body, target) }
         /** @type {FastFunction} */
         const fn = { ...source, body: block(['return', source.target, ref(result)], [['loop', loop]]) }
         /** @type {readonly BindingId[]} */
-        const entry = source.parameters.map(binding => ({ index: binding.index }))
+        const entry = source.parameters.map((_, index) => 1_000 + index)
         /** @type {FastFunction} */
         const prefixShadow = { ...source, parameters: entry, body: block(['return', source.target, ref(result)], [
             ['loop', { ...loop, initial: entry.map(ref), body: { ...loop.body,
                 statements: [['define', entry[0], 1, 'required'], ...loop.body.statements],
             } }],
         ]) }
-        const local = /** @type {const} */ ({ index: 90 })
+        const local = 36
         const join = source.body.statements[0]
         assert(join[0] === 'if')
         /** @type {Block} */
@@ -279,7 +279,7 @@ export const proof = /** @type {const} */ ({
     },
     genuineLoopsAndOwningSelfTailCallsStillUseWhile: () => {
         const target = /** @type {const} */ ({ kind: 'function', index: 20 })
-        const limit = /** @type {const} */ ({ index: 20 })
+        const limit = 37
         const loop = _counting(0, ref(limit))
         /** @type {FastFunction} */
         const fn = { target, parameters: [limit], rest: null, self: null, captures: [],

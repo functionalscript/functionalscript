@@ -16,15 +16,29 @@ discussion does not authorize a different successful answer.
 
 | model | reuse | JavaScript identity-compatible |
 |---|---|---|
-| [Amnesia](#1-amnesia) | none | no |
+| [Amnesia](#1-amnesia) | function groups and calls returning their members | no |
 | [JS-compatible](#2-js-compatible-execution) | node identity, per function invocation | yes |
 | [Global memoization](#3-global-memoization) | node identity, across invocations | no |
 | [Content-addressable VM](#4-content-addressable-vm) | content identity | no |
 
+**Proposed identity contract.** The [value-identity proposal](../../spec/todo/value-identity.md)
+gives non-CAVM reference comparisons one bound. A `true` answer from
+`Object.is` implies equal content. Whether an alias splits stays unspecified.
+Amnesia's [shared-array example](#1-amnesia) illustrates a permitted `false`
+result under this proposal. Amnesia remains an execution model for proofs.
+
+On a CAVM, content determines identity. Executing a serialized comparison on a
+CAVM can yield `true` after a JS-hosted interpreter yielded `false`.
+Conversely, independently loading two modules containing copies of the same
+CAVM value can yield distinct references on a non-CAVM. A serialized boolean
+keeps its value. [Program and value outputs](../../spec/command-line/output.md#evaluation-and-projection)
+
 ## 1. Amnesia
 
-[Amnesia](amnesia/README.md) is a tree-walking evaluator. It remembers no node
-values: every incoming edge evaluates its target again.
+[Amnesia](host/amnesia/README.md) is a tree-walking evaluator. Most incoming edges evaluate
+their target again. Each group and each call result exposing one of its
+members is retained for the invocation. A peer returned by a member has the
+same identity as the corresponding projection of the original group.
 
 ```js
 const shared = ['[]', [1, 2]]
@@ -34,8 +48,8 @@ vm(context)(['===', shared, shared]) // ['ok', false]
 The EDAG node is shared, but Amnesia creates two arrays. This deliberately does
 not implement EDAG/JavaScript identity semantics; its purpose is to provide the
 simplest evaluator for semantic proofs. It returns
-`Result<EdagValue, EdagValue>` through the same represented operation dispatcher
-as memo. Calls preserve the selected executor's reuse policy. Caller-established
+`Result<Value, Value>` of [host values](./host/README.md) through the same
+operation dispatcher as memo. Calls preserve the selected executor's reuse policy. Caller-established
 values may be supplied by exact node identity; Amnesia never extends that table
 or carries it into a function invocation.
 
@@ -77,17 +91,17 @@ be reused, and allocate memoization only for them. Nodes reached once can be
 computed directly.
 
 This preserves the behavior of §2.1 while reducing runtime memory and memo-table
-work. The traversal is [`analysis`](./analysis/module.f.mjs): one table per
+work. The traversal is [`analysis`](./analysis/module.f.js): one table per
 program — by node identity, `identityAnalysis`, where the compiler
 evaluates a module and wherever a body is invoked — the shared entries by
 index, each cached within its scope; the
-executor over it is [`memo`](./memo/module.f.mjs), returning represented
-`EdagValue` results. Its immutable invocation cache gains a shared entry on
+executor over it is [`memo`](./host/memo/module.f.js), returning host
+values. Its immutable invocation cache gains a shared entry on
 first demand. Calls interpret retained function bodies with fresh cache state.
 
 This evaluation is **EDAG interpretation**. Converting the resulting value
 graph into ordinary FJS/JS values is **runtime compilation**. It supports data
-and callables through [`value/to_unknown`](./value/to_unknown/module.f.mjs),
+and callables through [`value/to_unknown`](./value/to_unknown/module.f.js),
 with target compilation and loading supplied by an effect handler.
 `compiler/transpiler.transpile` composes this boundary with module interpretation;
 the [value contract](./values.md#runtime-compilation) describes the supported
@@ -203,7 +217,7 @@ The key architectural boundary is between **implementation strategies** and
 
 An EDAG is transformed on its way through the toolchain: written to `.f.js`
 and compiled back
-([`fjs/compiler/serializer`](../compiler/serializer/module.f.mjs)),
+([`fjs/compiler/serializer`](../compiler/serializer/module.f.js)),
 loaded into a CAVM and serialized back, reduced by a global memoizer. Three
 requirements say what a transformation may change.
 
@@ -219,7 +233,7 @@ requirements say what a transformation may change.
    one ([`todo/analysis.md`](./todo/analysis.md)); the writer does not, so
    that a round trip keeps the graph's sharing too: one node read twice
    and two equal nodes stay apart, by node identity
-   ([`sharing`](./sharing/module.f.mjs)), but for a pure node two lazy
+   ([`sharing`](./sharing/module.f.js)), but for a pure node two lazy
    operands reach with no eager path, a loop's condition and block among
    them, which no one block holds and which is written in each.
 
@@ -236,11 +250,10 @@ requirements say what a transformation may change.
    output among them, that `.f.js` cannot express without duplicating
    calls; the writer refuses the lazy-edge case by name, and the round trip
    of requirement 1 is promised for the graphs the compiler emits, not for
-   them. Merging never crosses a `=>` boundary: a node shared across
-   function bodies is not a valid EDAG
-   ([README](./README.md), identity-dependent canonicality), so a CAVM
-   keeps content identity across bodies in its own representation and
-   serializes one node per body.
+   them. Merging never crosses a `=>` boundary in what it computes: a node
+   reached from two function bodies is a computation of each
+   ([`analysis`](./analysis/module.f.js)), so a CAVM may keep one node for
+   equal content across bodies, and each body evaluates its own.
 
 3. **Reuse follows the selected identity model.** A CAVM resolves equal
    content to one value; a global memoizer reuses a context-independent result

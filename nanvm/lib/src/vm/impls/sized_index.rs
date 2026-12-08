@@ -1,27 +1,18 @@
-use core::ops::Index;
+use crate::{common::sized_index::SizedIndex, vm::IContainer};
 
-use crate::{
-    common::sized_index::SizedIndex,
-    vm::{IContainer, IVm},
-};
-
-/// A wrapper newtype over a VM container — `String<A>`, `Array<A>`,
-/// `Object<A>`, `BigInt<A>` — and the container it wraps. Each wrapper
-/// implements it once, beside its `Index<u32>`, which delegates to
-/// [`item`](Self::item); `SizedIndex<u32>` follows from the blanket impl
-/// below.
-pub trait ContainerWrapper: Index<u32> {
-    type Vm: IVm;
-    type Internal: IContainer<Self::Vm, Item = Self::Output>;
+/// A wrapper newtype over a VM container — `String` or `BigInt` — and the container it wraps. `SizedIndex<u32>`, which reads
+/// an item by value, follows from the blanket impl below.
+pub trait ContainerWrapper {
+    type Internal: IContainer;
     fn internal(&self) -> &Self::Internal;
-    /// The item at `index`; panics if out of bounds.
-    fn item(&self, index: u32) -> &Self::Output {
-        self.internal().items().index(index as usize)
-    }
 }
 
 impl<W: ContainerWrapper> SizedIndex<u32> for W {
+    type Output = <W::Internal as IContainer>::Item;
     fn length(&self) -> u32 {
         self.internal().items().length() as u32
+    }
+    fn item(&self, index: u32) -> Self::Output {
+        self.internal().items().item(index as usize)
     }
 }

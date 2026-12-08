@@ -2,8 +2,8 @@
  * Type-level API for the shared operator test data.
  *
  * The data described here is the single source of truth for operator
- * behaviour: [`proof.f.mjs`](./proof.f.mjs) runs it against a standard
- * JavaScript engine, and [`rust/module.f.mjs`](./rust/module.f.mjs) prints it
+ * behaviour: [`proof.f.js`](./proof.f.js) runs it against a standard
+ * JavaScript engine, and [`rust/module.f.js`](./rust/module.f.js) prints it
  * as the Rust tests in `nanvm/lib/tests/test/gen.corpus/`.
  *
  * Canonical operation identity and operand contract come
@@ -19,11 +19,10 @@
  */
 
 import type { Assert } from '../asserts/types.ts'
-import type { ConstructorId, Exp, Op12Id, Op1Id, Op2, Op2Id, Op3Id, Plain } from '../edag/types.ts'
+import type { ConstructorId, Exp, LogicalId, Op12Id, Op1Id, Op2, Op2Id, Op3Id, Plain } from '../edag/types.ts'
 import type { AllowedCall } from '../js/prototype/types.ts'
 import type { FixedArray } from '../types/array/types.ts'
 import type { Equal } from '../types/ts/types.ts'
-import type { LogicalTag } from '../js/ast/sugar/source.ts'
 
 /**
  * A value under test, written as itself — anywhere, nesting included.
@@ -42,7 +41,7 @@ import type { LogicalTag } from '../js/ast/sugar/source.ts'
  *
  * Writing operands as plain JavaScript is what makes the corpus readable
  * (`args: [2.3], expected: 2.3` rather than a tree of constructor calls) and
- * costs nothing: `fjs/nanvm/module.f.mjs` lowers a value to the EDAG
+ * costs nothing: `fjs/nanvm/module.f.js` lowers a value to the EDAG
  * expression that denotes it, so `typeof` plus `Array.isArray` recovers
  * everything a tag would have carried.
  */
@@ -94,7 +93,7 @@ export type FunctionValue = Special<readonly ['function']>
 
 /**
  * The names of the corpus's callbacks, each a small function a member
- * function such as `map` is handed — its body in `fjs/nanvm/module.f.mjs`'s
+ * function such as `map` is handed — its body in `fjs/nanvm/module.f.js`'s
  * `callbacks`, with its JavaScript spelling.
  */
 export type CallbackName = 'args' | 'first' | 'prop' | 'double' | 'add' | 'pair' | 'ascending' | 'descending' | 'zero'
@@ -142,7 +141,7 @@ export type Throws = Special<readonly ['throw']>
  * throws, which is only ever an `expected: throws` case written the long
  * way. Its use is the lazy positions — `&&`/`||`/`??`'s right operand and
  * either arm of `?:` — where the Rust printer prints it inside the thunk
- * `nanvm-lib` establishes at most once (`fjs/edag/rust/module.f.mjs`,
+ * `nanvm-lib` establishes at most once (`fjs/edag/rust/module.f.js`,
  * `lazy`). Not in {@link Data}'s `shared`, at any depth: a shared value is
  * established before any case on both sides, so `sharedExp` refuses one
  * holding this — the type admits it there only because {@link Struct} is
@@ -214,14 +213,14 @@ export type Group1 = {
 }
 
 /**
- * The cases of one canonical binary operation or source/native logical label.
+ * The cases of one binary operation, eager or logical.
  *
  * `commutative` additionally checks every case with its arguments swapped,
  * which is what the hand-written tests did for `*`. It lives here and not on
  * {@link Group1}, so it is binary-only by construction.
  */
 export type Group2 = {
-    readonly op: Op2Id | LogicalTag
+    readonly op: Op2Id | LogicalId
     readonly commutative?: boolean
     readonly cases: readonly Case<2>[]
 }
@@ -311,7 +310,7 @@ export type AnyCase = Case<1> | Case<2> | Case<3> | MethodCase
 // An operand count is a type error rather than a case that runs: a group's
 // count is which EDAG vocabulary its id is in, and `Case<N>` carries it.
 //
-// These are here and not in `proof.f.mjs` because a `@typedef` there is
+// These are here and not in `proof.f.js` because a `@typedef` there is
 // checked only where a statement follows it in the same block: a JSDoc
 // comment binds to the next statement, and one with nothing after it is
 // never bound at all. Written as the tail of a proof entry, the same six

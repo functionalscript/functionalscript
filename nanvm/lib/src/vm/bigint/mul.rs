@@ -1,7 +1,7 @@
 use super::MAX_WORDS;
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, BigInt, IVm, error},
+    vm::{Any, BigInt, error},
 };
 
 use std::ops::Mul;
@@ -9,8 +9,8 @@ use std::ops::Mul;
 // BigInt's Mul is implemented here, not under impls, because it needs private BigInt's stuff.
 /// `*`, or the `RangeError` of a product longer than `MAX_WORDS` words, as
 /// `<<` throws for a shift that long.
-impl<A: IVm> Mul for BigInt<A> {
-    type Output = Result<Self, Any<A>>;
+impl Mul for BigInt {
+    type Output = Result<Self, Any>;
 
     fn mul(self, rhs: Self) -> Self::Output {
         if self.is_zero() || rhs.is_zero() {
@@ -43,7 +43,7 @@ impl<A: IVm> Mul for BigInt<A> {
             let mut j = i.saturating_sub(rhs_max);
             let max = if i < lhs_max { i } else { lhs_max };
             while j <= max {
-                value = Self::add_to_vec(value, i, self[j] as u128 * rhs[i - j] as u128);
+                value = Self::add_to_vec(value, i, self.item(j) as u128 * rhs.item(i - j) as u128);
                 j += 1;
             }
             i += 1;
@@ -53,12 +53,12 @@ impl<A: IVm> Mul for BigInt<A> {
     }
 }
 
-impl<A: IVm> BigInt<A> {
+impl BigInt {
     /// `self * base + digit`, or the `RangeError` of a result longer than
     /// `MAX_WORDS` words: the step a digit string is read by. A product just
     /// under the limit plus a digit carries one word past, so the sum is
     /// checked as well as the product.
-    pub(crate) fn mul_add(self, base: Self, digit: u64) -> Result<Self, Any<A>> {
+    pub(crate) fn mul_add(self, base: Self, digit: u64) -> Result<Self, Any> {
         (self * base)? + Self::from(digit)
     }
 }

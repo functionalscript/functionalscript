@@ -6,11 +6,16 @@ value output, code-only function text and Rust output use this same conversion.
 Serializers receive prepared instructions and allocate lexical names; they do
 not inspect EDAG reachability, choose value owners or reconstruct recursion.
 `fromAnalysis` accepts a trusted table, including explicit fragment bindings;
-`toFast` is the checked graph boundary. Canonical graphs contain conditionals
-rather than logical/nullish tags. Source `&&`, `||` and `??` are lowered by
-AST-to-FAST sugar before graph construction; old tagged graphs are rejected at
-checked admission. Output conversion does not carry a compatibility rewrite or
-a second logical-lowering algorithm.
+`toFast` is the checked graph boundary. A logical node, `&&`, `||` or `??`,
+converts to the FAST operator of the same tag, its right operand a lazy
+region as a conditional's arms are
+([logical operators](../README.md#logical-operators)).
+
+Conversion runs one work thunk at a time. Each step returns the next thunk;
+the final continuation returns the completed root block directly. This keeps
+deep graphs off the host call stack without a callback assigning an outer
+result binding. Operand order and binding identities stay with their existing
+continuations.
 
 Graph conversion assumes the canonical `Exp` shapes. `checked` admits invocation
 bindings and scopes; it does not replace the EDAG shape schema. In particular,
@@ -31,6 +36,16 @@ definition invocation-local memo storage, demanded on its first executed read.
 A failed initializer does not mark its storage complete. A loop recreates its
 iteration-local definitions and capture snapshots each iteration.
 
+A function group establishes its frame once, followed by consecutive member
+declarations. Each member can read its peers through those bindings. A
+projection of a required group reads its member directly. A deferred group
+stores its members together on first demand, so later projections see the
+same closures. Source output retains a group even when a peer reference that
+formed it was in dead code. If the remaining references no longer connect
+all the members, the writer adds unused peer reads to complete a cycle.
+Resolving the written declarations recovers the group, and lowering drops
+the unused reads again.
+
 An enclosing binding already owns its established callee or capture value.
 Nested regions read that binding instead of declaring the same nominal identity
 again. Explicit comma demands retain their evaluation through a fresh discarded
@@ -46,8 +61,14 @@ names.
 Sharing entirely within one operand stays in that operand's region, including
 computed member keys in the normalized operand vocabulary. A shared value used
 across operands becomes required only after its earlier eager work has been
-established. Complete earlier computations receive ordered immutable snapshots;
-implicit spread expansion, key conversion and member lookup remain barriers.
+established. Complete earlier computations receive ordered immutable snapshots.
+Implicit spread expansion, key conversion and a member call's lookup are no
+barriers before the operands that follow them: those operands are evaluated
+whenever the implicit step completes, so establishing one of them first changes
+only which failure is met first
+([failure is one outcome](../../../spec/principles/README.md#failure-is-one-outcome)).
+An operation's own execution, a call or a coercion, and a lazily selected
+operand remain barriers.
 A later snapshot cannot claim a dependency reachable from an earlier planned
 initializer. That earlier initializer may already have demanded the value;
 rewriting its lazy dependencies to the later binding would read an uninitialized
@@ -60,9 +81,14 @@ Explicit comma roots retain their written order. Required definitions and memo
 declarations follow their dependencies rather than using graph indices as a
 global execution order. Total container and function constructions over already
 established operands can keep their prefix names. The shared
-[`demandsInOrder`](../demand/module.f.mjs) query proves each placement against
+[`demandsInOrder`](../demand/module.f.js) query proves each placement against
 the actual established values. Graph construction uses the same query to remove
 only ordered redundant anchors.
+A comma root before the last that is a node already bound required is not read
+again: the read does nothing, and a named import, its module's computations
+followed by the export it selects, is then the export alone. A node bound
+deferred is evaluated by that read and stays, as does a literal, kept as
+written. A graph read back from such a region has no comma there.
 
 A value shared across otherwise separate lazy regions may instead be repeated
 when every operation reachable from it is `mergeable` and none is a comma.
@@ -80,7 +106,7 @@ observable identity and evaluation behavior but can add required graph anchors;
 it does not extend the raw graph/hash round-trip domain.
 
 The exact graph round-trip domain uses canonical capture layouts and canonical
-binding reads. FAST references use binding object identity, and `fromFast`
+binding reads. FAST references name bindings by number, and `fromFast`
 constructs one `arg`, `rest`, `frame` or `self` read node per binding identity.
 Graphs with separate equal read nodes therefore acquire canonical sharing and
 can change graph bytes and hashes. A tagged undefined primitive becomes a fresh
@@ -122,6 +148,7 @@ evaluation and its use, not globally to an EDAG node:
 | --- | --- |
 | Direct call of the current invocation's resolved self | That call. |
 | Conditional | Its selected result arm, not its test. |
+| `&&`, `\|\|`, `??` | Its right operand, not its left: the operator is the conditional it selects with. |
 | Sequence/comma | Its final operand, after earlier required work. |
 | Other expression | No candidate established by these rules. |
 
@@ -161,7 +188,7 @@ wrapper using shared [normal-result forwarding](../../js/ast/results/README.md).
 Its test and arms retain their scopes and transfer owners. Source coordination
 reuses the same rewrite before checking its existing loop profiles.
 
-After tail-control placement, [`join`](join/module.f.mjs) recovers normal
+After tail-control placement, [`join`](join/module.f.js) recovers normal
 statement results selected by the same established test. A residual value, or
 shared selected recipe first demanded by following work, becomes an explicit
 result of that statement conditional. Terminal arms keep their transfers and
@@ -172,10 +199,37 @@ branch results in place; a decision that rebinds its own test cannot establish
 the later condition's value. Moved arms and recipes retain their original
 lexical dependencies, including deferred captures. Each normal arm yields an
 immutable joined value.
-A deferred recipe used only within one resulting arm becomes required at its
-first proven demand; the shared graph demand query checks calls, lookups,
-spreads and lazy barriers.
-Earlier work and recipes with other uses keep their original evaluation owner.
+A deferred recipe used only within one arm, or only after a statement, becomes
+required at its first proven demand, in a block that joins nothing as in one
+that does; the shared graph demand query checks calls, coercions
+and lazy barriers.
+A recipe with no such first demand is required where it stands when nothing
+after its declaration ends without having read it: not by completing, and not
+by a `return`, a `break` or a `continue`. Parts evaluated in order add up
+until one cannot complete unread; a selection is its test, then either arm;
+an operand that can be skipped counts for nothing; a `break` completes its
+loop, and a `continue` reached unread is never answered, since that path may
+never end. A path that fails before the read fails either way. A read inside
+a loop's body is no first demand of the value that holds the loop.
+Where one arm of a statement cannot complete, what follows the statement runs
+only after the other, and a recipe the test and the leaving arm never read is
+placed in the arm that goes on, which hands it out as one more result of the
+statement. That holds through statements nested in the arm: each hands the
+recipe out in turn. An ordinary function body is placed this way too; it has no joins to
+recover.
+A recipe every read of which sits in one selected arm is carried into that
+arm, wherever the selection is: a statement, a required initializer or an
+operand of one, the exit's value, or a region inside a value. A logical
+operator's right operand is the arm its left operand selects. In the arm it
+stands at its first proven demand, or at the arm's head where the arm reads it
+on every path. A selection reads on every path what its test reads, or what
+both of its arms read.
+Two tests that are the same expression over the same bindings are one test:
+the language is pure, so they decide alike, and a selection on one joins a
+statement on the other. Placing a recipe can put a selection where a join
+reads it, and a join can put one inside an arm, so a block is joined again
+after placement changes it, and a statement's arms after a join.
+Other earlier work and recipes keep their original evaluation owner.
 Demand checks expand visible deferred initializer graphs without evaluating them,
 so transitive closure captures retain their first-read order. Ordinary function
 bodies remain opaque. A closure first demanded after the control join is
@@ -253,7 +307,7 @@ Reifiable profiles outside the source plans keep recursive spelling; other
 supplied factored profiles return an explicit `Result` error. Their remaining
 work is tracked under [general source profiles](source/loops/todo/general-source-profiles.md).
 
-[`source`](source/module.f.mjs) is a separate source-spelling admission pass.
+[`source`](source/module.f.js) is a separate source-spelling admission pass.
 It retains the parser's representability restrictions and consumes the common
 conversion's chosen definitions. It performs no second placement algorithm.
 Operand-local commas have a value-block/IIFE spelling. Common placement can

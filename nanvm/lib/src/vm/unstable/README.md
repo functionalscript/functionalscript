@@ -17,10 +17,11 @@ a helper here and print a call to it, rather than printing the same
 expression again. Each is a plain function on purpose: `Any` stays simple,
 and a generated module needs no sugar.
 
-Today's helpers are the values a literal becomes, each pinning the `A` a
-bare `into()` cannot infer at the point of use, and the two equality
+Today's helpers are the values a literal becomes, each returning a concrete `Any` — a number everywhere, and a
+string or bigint where an expression is printed alone, since a module or a
+corpus scope loads those from statics it declares — and the two equality
 operators, `===` and `!==`: their `nanvm-lib` form is `PartialEq`, which
-answers a `bool`, and generated code wants the `Result<Any<A>, Any<A>>`
+answers a `bool`, and generated code wants the `Result<Any, Any>`
 every other operator returns. An array spread has four: `spread_array` builds the
 array an item list holds, `[a, ...b]`, as `spread_array([value_item(a),
 spread_item(b)?])`, and `spread_call` calls with such a list. `spread_item`
@@ -37,3 +38,11 @@ A computed property uses `property_item((key).to_string()?, value)`.
 `Any::to_string` converts the key before Rust starts the value argument and
 propagates conversion failure at that position. `property_item` takes the
 established VM string directly, for both literal and computed keys.
+
+`ref_map` is the reference map of `fjs/types/ref_map`
+([reference map](../../../../../spec/built-ins/reference-map/README.md)): a new empty map, a
+function, which a compiled module spells where it establishes the map. A map
+keeps its entries in its frame, in a trie over each key's address, so a call
+takes a number of steps bounded by the address's width where the runtime's
+map searches a list. The address is the VM's, `IComplex::address`, and never
+reaches a program.

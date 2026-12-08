@@ -23,7 +23,8 @@
  * a symbol is its `Meta<I, S>`, the literal kept; a string is its symbols; a
  * tuple maps its elements; a variant is the branch taken, tagged by its key,
  * and an empty one, which nothing can match, is `never`; a `const` thunk is
- * its payload, the two being one rule to the data layer; a set is one
+ * its payload, the two being one rule to the data layer; a reference is its
+ * separately supplied body; a set is one
  * symbol; and a repeat is a `BoundedArray` of its item, so every bound shape
  * is one flat array with a different `.length`.
  *
@@ -238,7 +239,7 @@ type _RepeatAst<Min extends number, Max extends number, D extends Rule, I, O> =
 export type Unmapped<N> = Meta<unknown> | N
 
 /**
- * The node `join` in `../module.f.mjs` produces, over the item node `T`:
+ * The node `join` in `../module.f.js` produces, over the item node `T`:
  * empty, or the first item beside the separator-item pairs. `joined` reads
  * the items back out of it.
  */

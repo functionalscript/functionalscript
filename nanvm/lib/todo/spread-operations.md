@@ -9,9 +9,9 @@ The EDAG already has a spread entry, `['...', exp]`, valid only inside an
 array's items or an object's properties
 ([`fjs/edag/README.md`](../../../fjs/edag/README.md), `Items` and `Properties` in
 [`fjs/edag/types.ts`](../../../fjs/edag/types.ts)). The JS evaluator in
-[`fjs/edag/operations`](../../../fjs/edag/operations/module.f.mjs) runs both
+[`fjs/edag/operations`](../../../fjs/edag/host/operations/module.f.js) runs both
 entries with JavaScript's semantics. The Rust writer,
-[`fjs/edag/rust`](../../../fjs/edag/rust/module.f.mjs), refused both: `Any` had
+[`fjs/edag/rust`](../../../fjs/edag/rust/module.f.js), refused both: `Any` had
 no operation for either. It now prints an array's spread, and a call's,
 through `get_iterator` and the `vm::unstable` helpers `spread_array` and
 `spread_call`, and an object's through `object_spread` and `spread_object`.
@@ -37,21 +37,21 @@ Two methods on `Any`, each named for the rule it implements:
 /// ECMAScript's `GetIterator(self, sync)`: an iterator over an array's
 /// elements or a string's code points. Any other value is not iterable,
 /// and the `TypeError` is raised here, before any element.
-fn get_iterator(self) -> Result<IteratorRecord<A>, Any<A>>
+fn get_iterator(self) -> Result<IteratorRecord, Any>
 
 /// What `{...self}` copies — the source side of ECMAScript's
 /// `CopyDataProperties`: the own enumerable string-keyed properties of
 /// `self`, in `[[OwnPropertyKeys]]` order. A string has one per UTF-16
 /// code unit; a number, bigint, boolean, function, `null` and `undefined`
 /// have none; and nothing throws.
-fn object_spread(self) -> ObjectSpread<A>
+fn object_spread(self) -> ObjectSpread
 ```
 
 The names are not symmetric because the semantics are not:
 
 - **`get_iterator` is a general protocol, not a spread rule.** Array spread,
   call spread and array destructuring, `const [a, b] = x`
-  ([destructuring](../../../spec/todo/2450-destructuring.md)), all start with
+  ([destructuring](../../../spec/bindings/destructuring/README.md)), all start with
   `GetIterator`, so the operation takes the spec's name.
 - **`object_spread` is spread-specific.** `Object.entries` throws on `null`
   and `undefined`, where `{...null}` is `{}`. Object rest destructuring,
@@ -129,32 +129,30 @@ What `get_iterator` returns, and what `object_spread` returns beside it:
 
 - **A Rust type, never a VM value.** A FunctionalScript module cannot hold
   an iterator: `values()`, `entries()` and `keys()` are prohibited calls, and
-  `Symbol.iterator` cannot be spelled. So an iterator is not an `Any`, has
-  no `IVm` representation and never reaches a program. It exists only
+  `Symbol.iterator` cannot be spelled. The iterator exists only
   between `get_iterator` and the container being built, so nothing can
   observe its state or advance it twice.
 - **A concrete, named type**, not `impl Iterator`. Generated Rust from
-  [`fjs/edag/rust`](../../../fjs/edag/rust/module.f.mjs) names it, and a named
-  type keeps the API stable. It is `IteratorRecord<A>`, after the spec's
+  [`fjs/edag/rust`](../../../fjs/edag/rust/module.f.js) names it, and a named
+  type keeps the API stable. It is `IteratorRecord`, after the spec's
   Iterator Record that `GetIterator` returns, which also keeps it apart from
   Rust's `Iterator` trait. The spec's record also holds a `next` method and
   a `[[Done]]` flag; this one needs neither, and the name is kept anyway. It implements
-  `Iterator<Item = Any<A>>` and is fused.
+  `Iterator<Item = Any>` and is fused.
 - **An enum of the two iterable kinds**, each owning a clone of its value,
   which is a reference count, and a position. An array's is the
   `IndexIter` that `Array::into_iter` returns; a string's walks code points,
   one or two code units at a time, and keeps its own:
 
   ```rust
-  pub enum IteratorRecord<A: IVm> {
-      Array(IndexIter<u32, Array<A>>),
-      String { string: String<A>, next: u32 }, // a code-unit index
+  pub enum IteratorRecord {
+      Array(IndexIter<u32, Array>),
+      String { string: String, next: u32 }, // a code-unit index
   }
   ```
 
-  It is generic over `A` through `Array` and `String`'s own index reads, so
-  `IVm` gains nothing. An owned value, not a borrow of `self`, lets the
-  iterator outlive the expression that produced it.
+  The iterator owns the input so it can outlive the expression that produced
+  it.
 - **Items are values, not `Result`s.** Iterating an array or a string
   cannot fail, so a failure can only come from `get_iterator` itself. A
   future iterable whose stepping can fail would change this, and is out of
@@ -166,14 +164,14 @@ What `get_iterator` returns, and what `object_spread` returns beside it:
   string's upper bound counts code units, so it can exceed the limit while
   the code points it yields do not: that is no `RangeError`. Acceptance
   depends on the count actually produced.
-- **`ObjectSpread<A>`** is the object side's counterpart, with
-  `Item = (String<A>, Any<A>)`. Its object variant needs the deduplicated
+- **`ObjectSpread`** is the object side's counterpart, with
+  `Item = (String, Any)`. Its object variant needs the deduplicated
   key order before its first entry, so it computes that order when it is
   created. Its array and string variants are each an enumerated
   `IndexIter`, the index giving the key, and its empty variant covers
   everything else.
 
-**Each code point is a new `String<A>`**, as JavaScript makes it. Sharing
+**Each code point is a new `String`**, as JavaScript makes it. Sharing
 the parent's buffer is an optimization, and
 [string slices](./string-slices.md) investigates it for every operation that
 produces part of a string, not for this one alone.
@@ -183,18 +181,18 @@ produces part of a string, not for this one alone.
 - [x] Extract the ordered, deduplicated own-property view from
       `ToJson::object` into one function, and make `to_json` call it
       ([`Object::own_entries`](../src/vm/object/own_entries.rs)).
-- [x] `IteratorRecord<A>` and `Any::get_iterator`: an array's elements and a
+- [x] `IteratorRecord` and `Any::get_iterator`: an array's elements and a
       string's code points, and a `TypeError` for everything else, raised
       before any element ([`vm/iterator_record.rs`](../src/vm/iterator_record.rs),
       [`vm/any/get_iterator.rs`](../src/vm/any/get_iterator.rs)).
-- [x] `ObjectSpread<A>` and `Any::object_spread` over that view, with the
+- [x] `ObjectSpread` and `Any::object_spread` over that view, with the
       array, string and empty cases ([`vm/object_spread.rs`](../src/vm/object_spread.rs),
       [`vm/any/object_spread.rs`](../src/vm/any/object_spread.rs)).
 - [x] Rust tests for every case above, including:
   - a surrogate pair and a lone surrogate;
   - an object with a duplicate key and with array-index keys out of order;
   - the four examples in the problem statement.
-- [x] Spell `['...', exp]` in [`fjs/edag/rust`](../../../fjs/edag/rust/module.f.mjs)
+- [x] Spell `['...', exp]` in [`fjs/edag/rust`](../../../fjs/edag/rust/module.f.js)
       as an array item and a call's argument, through `get_iterator` and
       `spread_array`/`spread_call` in
       [`vm::unstable`](../src/vm/unstable/mod.rs).
@@ -209,11 +207,10 @@ produces part of a string, not for this one alone.
 
 ### Related
 
-- [`fjs/edag/operations`](../../../fjs/edag/operations/module.f.mjs): the JS
+- [`fjs/edag/operations`](../../../fjs/edag/host/operations/module.f.js): the JS
   evaluator's `[]` and `{}`, the reference semantics.
 - [undefined-property](../../../spec/todo/1010-undefined-property.md): the
   overwrite and order constraints any object construction keeps.
 - [member-functions](./member-functions.md): the built-ins whose own reads
   of strings and arrays these operations should share code with.
-- [`vm/array/concat.rs`](../src/vm/array/concat.rs): what array spread is
-  not.
+- The shared runtime implements `Array.prototype.concat`. [Array built-ins](../src/vm/array/README.md)

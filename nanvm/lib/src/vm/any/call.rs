@@ -1,15 +1,33 @@
-use crate::vm::{Any, Array, Function, IVm};
+use crate::vm::{Any, Array, Function, ToArray, Values};
 
-impl<A: IVm> Any<A> {
+impl Any {
+    /// Call a function with argument slots borrowed from the caller.
+    pub fn call_slice(self, args: &[Self]) -> Result<Self, Self> {
+        Function::try_from(self)?.call_slice(args)
+    }
+
+    /// Forward the argument slots of a compiled call.
+    pub fn call_args(self, args: Values<'_>) -> Result<Self, Self> {
+        Function::try_from(self)?.call_args(args)
+    }
+
+    pub fn argument(args: Values<'_>, index: usize) -> Self {
+        args.get(index).unwrap_or_else(Self::undefined)
+    }
+
+    /// A rest binding owns a fresh array, including when the tail is empty.
+    pub fn rest(args: Values<'_>, start: usize) -> Array {
+        args.skip(start).to_array()
+    }
+
     /// The EDAG's `()` (`['()', callee, args]`): `callee(...args)`, the
     /// second operand spread. Both operands are values, as every EDAG
     /// operand is: the callee a function and the arguments an array, and
     /// either being anything else throws — the `TypeError` JavaScript throws
     /// for calling what is not a function, or for spreading what is not
-    /// iterable — through the conversions `TryFrom<Any<A>>` already makes.
-    /// The result, answered or thrown, is the function's own
-    /// ([`IFunction::call`](crate::vm::IFunction::call)).
-    pub fn call(self, args: Any<A>) -> Result<Any<A>, Any<A>> {
+    /// iterable — through the conversions `TryFrom<Any>` already makes.
+    /// Returns the value that [`Function::call`] produces or throws.
+    pub fn call(self, args: Any) -> Result<Any, Any> {
         Function::try_from(self)?.call(Array::try_from(args)?)
     }
 }
@@ -17,16 +35,71 @@ impl<A: IVm> Any<A> {
 #[cfg(test)]
 mod tests {
     use crate::vm::test::function::identity;
-    use crate::{
-        naive::Naive,
-        vm::{Any, Function, IVm, Nullish, ToAny, ToArray, error, unstable::f64_any},
+    use crate::vm::{
+        Any, Array, Function, Nullish, StaticAny, StaticArray, ToAny, ToArray, Values, error,
+        static_value::descriptor_loads, unstable::f64_any,
     };
 
-    type A = Naive;
+    #[test]
+    fn missing_slots_and_escaping_rest() {
+        let source = [1.0.to_any(), 2.0.to_any()].to_array();
+        let slots = Values::Array(&source);
+        assert_eq!(Any::argument(slots, 2), Any::undefined());
+        assert!(Any::rest(slots, 3).into_iter().next().is_none());
+        let rest = Any::rest(slots, 0);
+        assert_ne!(rest, source);
+        drop(source);
+        assert_eq!(
+            rest.into_iter().collect::<Vec<_>>(),
+            [1.0.to_any(), 2.0.to_any()]
+        );
+    }
+
+    #[test]
+    fn compiled_slots_load_only_selected_descriptors() {
+        static ITEMS: StaticArray = StaticArray(&[
+            StaticAny::Number(1.0),
+            StaticAny::Number(2.0),
+            StaticAny::Number(3.0),
+        ]);
+        let source = Array::from_static(&ITEMS);
+        let f = Function::static_function(
+            |this, args| {
+                assert_eq!(args.len(), 3);
+                assert!(!this.frame().is_empty());
+                assert!(args.get(usize::MAX).is_none());
+                assert_eq!(this.frame().item(0), 1.0.to_any());
+                Ok(Any::rest(args, 2).to_any())
+            },
+            0,
+            source.clone(),
+            None,
+        );
+        let before = descriptor_loads();
+        let rest = Array::try_from(f.call(source).unwrap()).unwrap();
+        assert_eq!(descriptor_loads() - before, 2);
+        assert_eq!(rest.into_iter().collect::<Vec<_>>(), [3.0.to_any()]);
+    }
+
+    #[test]
+    fn forwarding_to_host_preserves_the_arguments_array() {
+        static ITEMS: StaticArray = StaticArray(&[StaticAny::Boolean(true)]);
+        let forward = Function::static_function(
+            |this, args| Any::call_args(this.frame().item(0), args),
+            0,
+            [identity()].to_array(),
+            None,
+        );
+        for source in [Array::from_static(&ITEMS), [true.to_any()].to_array()] {
+            let before = descriptor_loads();
+            assert_eq!(forward.call(source.clone()), Ok(source.to_any()));
+            assert_eq!(descriptor_loads(), before);
+        }
+    }
 
     #[test]
     fn calls_with_the_arguments() {
-        let args: Any<A> = [
+        let args: Any = [
             f64_any(0x3ff0_0000_0000_0000),
             f64_any(0x4000_0000_0000_0000),
         ]
@@ -39,8 +112,8 @@ mod tests {
     /// a value, it is the very function that was called.
     #[test]
     fn code_receives_itself() {
-        let f: Any<A> = A::static_function(
-            |self_, _| Ok(Function::new(self_.clone()).to_any()),
+        let f: Any = Function::static_function(
+            |self_, _| Ok(self_.clone().to_any()),
             0,
             [].to_array(),
             None,
@@ -51,7 +124,7 @@ mod tests {
 
     #[test]
     fn a_non_function_callee_throws() {
-        let callee: Any<A> = f64_any(0x3ff0_0000_0000_0000);
+        let callee: Any = f64_any(0x3ff0_0000_0000_0000);
         assert_eq!(
             callee.call([].to_array().to_any()),
             Err(error::unexpected_type())

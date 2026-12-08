@@ -5,7 +5,7 @@
 EDAG (expression DAG — see the core invariant).
 Each subject below is resolved separately; once all are **decided**, the
 result is distilled into [`fjs/edag/README.md`](../fjs/edag/README.md) — the
-schema of record is [`fjs/edag/module.f.mjs`](../fjs/edag/module.f.mjs) — and
+schema of record is [`fjs/edag/module.f.js`](../fjs/edag/module.f.js) — and
 this document is deleted.
 
 The original DJS rollout is tracked in
@@ -273,11 +273,11 @@ separate contracts: the schema admitted several forms before the compiler
 emitted them. The current compiler and represented interpreters implement
 optional chains and their steps, `Number`, `String`, `typeof`, `throw`, comma
 anchors, fixed/rest functions, captures and `self`. The
-[compiler EDAG proofs](../fjs/compiler/edag/proof.f.mjs),
-[Memo proofs](../fjs/edag/memo/proof.f.mjs) and
-[Amnesia proofs](../fjs/edag/amnesia/proof.f.mjs) cover these paths. The current
+[compiler EDAG proofs](../fjs/compiler/edag/proof.f.js),
+[Memo proofs](../fjs/edag/host/memo/proof.f.js) and
+[Amnesia proofs](../fjs/edag/host/amnesia/proof.f.js) cover these paths. The current
 [node inventory](../fjs/edag/README.md#nodes) is the schema reference; source
-limits still apply, including no unary `+`; an authored comma is admitted in
+limits still apply; an authored comma is admitted in
 parentheses ([comma](../spec/operators/comma/README.md)).
 
 |Form|JS|Rollout history|Notes|
@@ -354,10 +354,10 @@ the EDAG at all.
 
 The EDAG spells unary `+` as `["+", node]` — JS's own, which does the same
 coercion job as `Number(x)` for every type except **bigint**, where it throws
-instead of converting. FunctionalScript does not parse it: `["Number", node]`
-is the language's one numeric-coercion form, spelled by its JS built-in, and
-which EDAG operations the language admits as syntax is
-the language's decision ([operators](../spec/operators/README.md)), not the EDAG's. The
+instead of converting. FunctionalScript has both: `["Number", node]`, spelled
+by its JS built-in, and unary `+`; which EDAG operations the language admits
+as syntax is the language's decision
+([operators](../spec/operators/README.md)), not the EDAG's. The
 EDAG admits an operation when it is pure — its result a function of its
 operands and nothing else — and unary `+` is.
 
@@ -413,7 +413,7 @@ arity by membership alone.
 
 |Symbols|Arity|JS|Lazy|Notes|
 |-------|-----|--|----|-----|
-|`+` `-`|1|`+a`, `-a`|no|unary plus and negation — the arithmetic tags below at one operand (see above); unary `+` is not FunctionalScript syntax ([operators](../spec/operators/README.md)), and [property-accessor](../spec/todo/2330-property-accessor.md)'s run-time-index coercion is `"Number"`, not an operator|
+|`+` `-`|1|`+a`, `-a`|no|unary plus and negation — the arithmetic tags below at one operand (see above); unary `+` is FunctionalScript syntax too ([operators](../spec/operators/README.md)); a run-time index wraps it in `"Number"`, the key's own coercion|
 |`!` `~`|1|`!a`, `~a`|no|unary only|
 |`typeof`|1|`typeof a`|no|implemented FunctionalScript syntax; returns the value's JavaScript type string ([spec: operators](../spec/operators/README.md))|
 |`+` `-` `*` `/` `%` `**`|2|`a + b`|no|arithmetic|
@@ -424,7 +424,7 @@ arity by membership alone.
 
 These operators were scheduled after the original Stage 1, which had none.
 All are implemented by the represented interpreters. The current compiler
-accepts their source spellings except unary `+`, which remains EDAG-only.
+accepts their source spellings, unary `+` among them.
 
 #### Other operations
 
@@ -482,14 +482,9 @@ has no structural hash without a fixpoint. With `["self"]` a recursive
 function is an ordinary DAG, so content addressing (subject 9) works for
 recursion with no special machinery.
 
-- **Mutual recursion is not covered.** `["self"]` reaches only the
-  innermost enclosing function; `a` calling `b` calling `a`
-  ([function-frame](../spec/design/3111-function-frame.md) has exactly this example)
-  is a cycle *between* functions. Either the partner is passed as an
-  argument, or mutually recursive functions form a hashed **group** with
-  members addressed by index. Open, and it belongs with subject 9 —
-  it is the same "hash a cycle" problem `["self"]` solves for the direct
-  case.
+- **Mutual recursion** uses a tagged group shared by all its member functions.
+  An indexed `["self", index]` reaches the member through that group and
+  keeps the graph finite. [Function groups](../spec/design/function-groups.md).
 - **Binds to the innermost enclosing function**, exactly like
   `["args"]` — so once `["=>", …]` nests, a node using `["self"]`
   cannot be shared across nesting depths. That is the closed-scope
@@ -1000,7 +995,7 @@ already follow —
 #### 5. Validation
 
 **Status:** open (list agreed in direction). The RTTI schema is written —
-[`fjs/edag/module.f.mjs`](../fjs/edag/module.f.mjs) — and checks shape only:
+[`fjs/edag/module.f.js`](../fjs/edag/module.f.js) — and checks shape only:
 constants, the single-node body, unknown tags, entry forms and the form of a
 property operand. Complete public validation remains open
 ([interpret-edag](../fjs/compiler/todo/interpret-edag.md)): analysis rejects
@@ -1126,7 +1121,7 @@ control-flow bits — make those families unspellable instead. The shape of
 record and the worked examples are in
 [`fjs/edag/README.md`](../fjs/edag/README.md) — "Chains" — and the JSDoc on
 the lambda schemas in
-[`fjs/edag/module.f.mjs`](../fjs/edag/module.f.mjs).
+[`fjs/edag/module.f.js`](../fjs/edag/module.f.js).
 
 **Decided: semantic access classes are not bytecode specializations.**
 Static/numeric access and the runtime enumerable-entry helper have different
@@ -1335,18 +1330,18 @@ the **graph**, not a tree expansion:
   the closed-scope model ([Operations](#operations)) makes each function
   body a self-contained graph, so it hashes independently and no
   reference is context-dependent across a boundary.
-- Still open: **mutual recursion**, where `a` calls `b` calls `a`. That
-  is a cycle *between* functions, which `["self"]` does not reach —
-  either the partner is passed as an argument, or the group is hashed
-  together with members addressed by index.
+- **Mutual recursion** has a finite graph. Hash the group with its shared
+  captures and bodies, then address each member by its index. See
+  [function groups](../spec/design/function-groups.md).
+
 #### 10. Free variables: module consts, imports, built-ins
 
 **Status:** open
 
-**The source rule: declare before use, plus self.** A nested function may
-reference any `const` defined *before* it, and itself — nothing else
-([forward-references](../spec/todo/3140-forward-references.md),
-[spec/README.md](../spec/README.md)):
+**Source bindings.** A nested function may reference earlier constants,
+itself and the other members of its mutually recursive group. An eager
+read of a later value is still refused. See
+[constant declarations](../spec/bindings/constants/README.md).
 
 ```ts
 const a = 0
@@ -1362,13 +1357,9 @@ const b = 3
 In `f`'s body, `a` is a captured value — frame slot 0 — while `f()` is
 `["()", ["self"], []]`, needing no frame entry at all.
 
-This is exactly what makes frames constructible. `["=>", frame, body]`
-evaluates its `frame` operand *first*, so every captured value must
-already exist; a forward reference would need a value that does not
-exist yet — a cycle, which subject 5 forbids. And it is why `["self"]`
-must be a primitive rather than a frame slot: self-reference is the one
-case where a function legitimately refers to something that does not
-exist when its frame is built.
+Every captured value must exist when the frame is constructed. A recursive
+read is an instruction in the body. For a single function it reads its own
+binding, and for a function group it reads a member by index.
 
 **The relaxation is an acyclicity rule.** Allowing a forward reference
 whenever the referent's computation graph does not depend on the
@@ -1378,26 +1369,17 @@ sound because *textual order is not observable*: module consts are pure
 reorder them. What must hold is the dependency DAG, not the source
 order — the EDAG encodes no source order at all.
 
-**For now the design is built around `["self"]`** — direct
-self-reference is a primitive, and everything else arrives through the
-frame. A later redesign (a group mechanism for mutual recursion, or a
-different binding scheme entirely) is expected and welcome: breaking
-changes that improve the design are the repository's norm
-([DESIGN.md §2](../doc/DESIGN.md)), and nothing here is load-bearing for
-compatibility yet.
-
-Mutual recursion stays excluded even under the relaxation (`b` would
-depend on `f`), consistent with the open item in subject 9. Note that
-3140's proposed workaround —
+The source language admits forward reads within complete mutually
+recursive function groups. General reordering of value declarations stays
+a proposal. Consider an object that refers to itself in its own initializer.
 
 ```ts
 const x = { a: () => x.b(), b: () => x.a() }
 ```
 
-— is not merely a forward reference: under the frame model each closure
-would capture `x` while `x` is still being constructed, a cycle in the
-*value* graph. It needs the group mechanism from subject 9 (or passing
-the partner as an argument), not just relaxed ordering.
+Each closure would capture `x` while the object is being constructed.
+This forms a cycle in the value graph, so this spelling remains refused.
+Consecutive function declarations express the mutual recursion directly.
 
 The EDAG's only leaves are constants and bindings — `["arg", N]`, `["rest"]`
 and `["frame", i]` in a function, the import `["args"]` in a module (subject 2).
@@ -1417,8 +1399,8 @@ Nothing references a name the function did not compute itself:
 in first-use order, while known primitive constants can be embedded in the body.
 Memo and Amnesia evaluate those slots when creating the closure and read them
 as `["frame", i]`; `["self"]` handles direct self-reference. See `captures` in
-the [lowering proofs](../fjs/compiler/edag/proof.f.mjs) and
-[source-serializer proofs](../fjs/compiler/serializer/proof.f.mjs).
+the [lowering proofs](../fjs/compiler/edag/proof.f.js) and
+[source-serializer proofs](../fjs/compiler/serializer/proof.f.js).
 Default function text names slots without expanding their captured values.
 
 **Historical hashing discussion:** the following choices were recorded before
@@ -1519,13 +1501,13 @@ uses a finite named function expression. The trusted
 `functionText(analysis, index): string` renders every admitted body;
 `tryFunctionText` checks separately supplied expressions. The
 [function-text contract](../fjs/edag/function-text.md) and `functionText` / `self`
-groups in the [serializer proofs](../fjs/compiler/serializer/proof.f.mjs)
+groups in the [serializer proofs](../fjs/compiler/serializer/proof.f.js)
 record these implemented answers.
 
 The APIs have distinct contracts. `tryStringify` is a partial structural FJS
 source serializer. The JavaScript
-[value emitter](../fjs/compiler/serializer/value/module.f.mjs) and effectful
-[`toUnknown`](../fjs/edag/value/to_unknown/module.f.mjs) already construct
+[value emitter](../fjs/compiler/serializer/value/module.f.js) and effectful
+[`toUnknown`](../fjs/edag/value/to_unknown/module.f.js) already construct
 ordinary runtime values with captured sharing and EDAG reflection erased.
 Runtime compilation may emit JavaScript outside the current FJS grammar.
 General callable interchange, canonical hashing and exact representation
@@ -1601,7 +1583,7 @@ profile, including captured sharing and `self` where supported. Structural FJS
 source output is checked by parsing and lowering it again. Runtime-value output
 is checked at its target JavaScript compile/load boundary; it promises behavior,
 not a structural FJS source round trip. See the
-[value-emitter proofs](../fjs/compiler/serializer/value/proof.f.mjs) and
+[value-emitter proofs](../fjs/compiler/serializer/value/proof.f.js) and
 [runtime-conversion proofs](../fjs/edag/value/to_unknown/proof.mjs).
 Internal or unsupported operations remain explicit refusals in a partial profile.
 

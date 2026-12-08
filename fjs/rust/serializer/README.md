@@ -6,10 +6,12 @@ selected shared bindings, evaluation regions, memo lifetimes, loop storage and
 transfers. The serializer chooses Rust names, grouping, declarations, runtime
 operation calls and token marks.
 
-`scopeTagged(block, options, external)` returns marked statement lines and
-import-use metadata in a `Result`. `scope` removes the marks from those same
-lines. `valueTagged` renders one value; its `result` flag selects a
-`Result<Any<A>, Any<A>>` expression instead of an `Any<A>` expression. Nested
+`scope(block, options, external)` returns Rust lines and import-use metadata in
+a `Result`. `scopeTagged` uses the same emitter with token kinds attached to
+keywords and literals. File output uses `plainPrinter` and display output uses
+`taggedPrinter`. Each supplies token spelling for the body and its enclosing
+Rust item. `valueTagged` renders one value. Its `result` flag selects a
+`Result<Any, Any>` expression instead of an `Any` expression. Nested
 fallible operations propagate with `?`, so callers provide a Result-returning
 Rust context. Lazy operands use Result-returning callables. A prepared memo
 stores its first successful value and leaves a failed initialization uncached.
@@ -35,17 +37,50 @@ conditional receivers; static string keys retain their typed literal spelling.
 `bindingTagged` spells a declaration under a caller-supplied name through the
 same declaration path as ordinary prepared bindings. The corpus supplies its
 named values through [common graph conversion](../../edag/to_fast/README.md),
-including values reached once. The [EDAG adapter](../../edag/rust/module.f.mjs)
+including values reached once. The [EDAG adapter](../../edag/rust/module.f.js)
 preserves their identities and dependencies. `External` entries associate
 already established binding identities with Rust expressions and optional
 import uses; the target does not rediscover those bindings.
 
-Binding and loop target object identities determine names. Diagnostic indices
-provide readable stems, with distinct suffixes when different identities have
-equal indices. Invocation parameters and captures use their explicit argument
-and frame positions. `Options.runtime` supplies the runtime expression for
-operations that need it, and `Options.text` supplies each prepared function's
-represented source text.
+A scope declares each distinct string and bigint literal once, as a
+`LITERAL_n` static, and loads it wherever the literal is a value, a property
+key or a runtime lookup key. The concrete `String::from_static` and `BigInt::from_static`
+constructors load those descriptors. A value or a binding printed alone has
+nowhere to declare a static and builds its literals by `vm::unstable` call.
+
+The statics come back apart from the scope's lines, for the caller to place,
+with every literal in reach of the scope. A later scope of the same function
+is given those as `known`: it reads them by their statics, declares only its
+own, numbered after them, and answers the whole set again. Two scopes of one
+function then hold one static per value.
+
+A descriptor is made by `ascii`, `utf16` or `bigint` of `nanvm_lib::vm`,
+which are `unsafe`: two descriptors of one value compare as different
+values, and only a program that declares each literal once can promise
+there is no second. `useLines` answers, after the imports, a safe `const
+fn` of the same name for each one the file uses, so the promise is written
+once per generated file and its declarations read as before; `imports` is
+the same for a file of several scopes, with exactly the names given. Hand-written
+code has no such wrapper and builds its strings and bigints as copies.
+
+A binding's number and a loop target's object identity determine names.
+Indices provide readable stems, with distinct suffixes when different targets
+have equal indices. Parameters use their argument positions. In a scope a
+module-level function whose captures are all static and whose body needs no
+runtime can have a `StaticFunction` descriptor. Its body reads captured
+constants directly and loads its own descriptor for a self-reference.
+Functions created at run time read their captures by frame position.
+`Options.runtime` supplies the runtime expression for operations that need
+it, and `Options.text` supplies each prepared function's represented source
+text.
+
+A group created at run time shares one capture frame across its members.
+The serializer emits one `Function::function_group` call. Each body uses `Function::group_member`
+to reach a sibling, including siblings returned as values. When a scope's
+captures and every member resolve at compile time, it emits a
+`StaticFunction` descriptor per member. Those bodies name the descriptors
+and their captured constants directly. A value printed outside a scope has
+nowhere to declare one and uses the group constructor for both cases.
 
 A terminal loop exit uses the same labelled `loop { ... }` spelling as a loop
 statement. It is the block's final expression, with no normal result or
@@ -54,8 +89,8 @@ function's owner.
 
 Marked and plain scopes agree after demarking each line. Keywords and
 initializer literals retain their token kinds. Import metadata records unique
-VM and unstable helper names; `useLinesTagged` and `useLines` add the requested
-VM bound and format the imports. Operations requiring an unavailable runtime
+VM and unstable helper names. `useLinesTagged` and `useLines` format the
+imports for the concrete module. Operations requiring an unavailable runtime
 return an error with a reason and detail. The input contract is well-formed
 prepared IR; graph shape and invocation admission belong to the adapter.
 
@@ -66,13 +101,13 @@ binary, property-continuation and final-region trees, including regions with
 required definitions. This depth guarantee covers admitted prepared IR;
 separate raw graph admission retains its own domain.
 
-Function item wrappers belong to the [compiler](../../compiler/rust/module.f.mjs)
-and [corpus generator](../../nanvm/rust/module.f.mjs). Their precise
+Function item wrappers belong to the [compiler](../../compiler/rust/module.f.js)
+and [corpus generator](../../nanvm/rust/module.f.js). Their precise
 `clippy::if_same_then_else` allowance preserves condition evaluation when
 source arms happen to agree. Item formatting attributes also belong there;
 the serializer performs no branch simplification or temporary placement.
 
-Source `&&`, `||` and `??` reach this stage as conditional regions. The native
-`Any::logical_and`, `Any::logical_or` and `Any::nullish_coalescing` backend
-helpers were removed with their graph tags; canonical conditional selection
-and the independent native JavaScript corpus cases retain their semantics.
+`&&`, `||` and `??` are written as `Any::logical_and`, `Any::logical_or`
+and `Any::nullish_coalescing`, each with its right operand a thunk that the
+method establishes only where the left operand does not decide the result,
+as `Any::conditional` does for the arms of `?:`.

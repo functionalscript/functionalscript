@@ -1,21 +1,19 @@
 # FunctionalScript and TypeScript (`fjs/`)
 
-Rules for everything under `fjs/` — authored FunctionalScript (`.f.mjs`) and the
+Rules for everything under `fjs/` — authored FunctionalScript (`.f.js`) and the
 type-only TypeScript (`types.ts`) beside it. Repository-wide rules live in the
 root [AGENTS.md](../AGENTS.md), and the design principles both code bases follow
 live in [DESIGN.md](../doc/DESIGN.md).
 
-Authored FunctionalScript has two extensions: `.f.mjs`, and `.f.js` for source
-the current compiler accepts ([`compiler/README.md`](./compiler/README.md) defines
-both). Every rule below stated for `.f.mjs` applies to `.f.js` alike; the one
-difference, that a proof stays `proof.f.mjs`, is in
-[§1.2](#12-proof-coverage-is-mandatory). What to write instead of what the
+Authored FunctionalScript has one extension, `.f.js`: source the current
+compiler accepts whole ([`compiler/README.md`](./compiler/README.md) defines
+it), a module, a proof and a demo alike
+([§1.2](#12-proof-coverage-is-mandatory)). `.f.mjs`, the name the tree used
+for authored FunctionalScript the compiler did not yet accept, is banned: no
+such file exists and none may be added. What to write instead of what the
 compiler refuses, construct by construct, is
-[CONVERTING.md](../doc/CONVERTING.md).
-
-A module the current compiler accepts whole must be `.f.js`, not `.f.mjs`:
-rename it (`git mv`, then fix importers) in the pull request that makes it
-compile, and confirm with `npm start compile` from the repository root. See
+[CONVERTING.md](../doc/CONVERTING.md); `npm start compile` from the repository
+root confirms the result. See
 [AGENTS.md §3](../AGENTS.md#3-functionalscript-and-typescript-fjs).
 
 ## Contents
@@ -33,7 +31,7 @@ compile, and confirm with `npm start compile` from the repository root. See
 - `tsc` — type-check with the selected development environment (`./dev.sh tsc`).
 - `npm start test` (or any equivalent from
   [CONTRIBUTING.md](../CONTRIBUTING.md#ways-to-run-the-functionalscript-test-suite))
-  — test FunctionalScript (`.f.mjs`) files. Run from a directory, it tests
+  — test FunctionalScript (`.f.js`) files. Run from a directory, it tests
   that directory alone, which is what a change under one directory needs;
   coverage scopes the same way
   ([CONTRIBUTING.md](../CONTRIBUTING.md#running-tests-under-a-subtree)).
@@ -43,34 +41,35 @@ compile, and confirm with `npm start compile` from the repository root. See
 New FunctionalScript modules and functions must have **100% proof coverage**
 across every dimension: every exported function called, every line executed, and
 every branch (both sides of each conditional) taken. This applies to authored
-FunctionalScript source, `.f.mjs` and `.f.js`
-([`fjs/compiler/README.md`](./compiler/README.md) defines the extensions). A new
+FunctionalScript source, `.f.js`
+([`fjs/compiler/README.md`](./compiler/README.md) defines the extension). A new
 implementation module ships with a co-located proof (its `proof` export) that
 exercises all of its exports along all code paths — partial coverage of new code
 is not acceptable. If a line or branch genuinely cannot be reached, restructure
 the code so it isn't there rather than leaving it uncovered.
 
-An implementation is `module.f.mjs`, or `module.f.js` once the compiler
-accepts it (stage 2, [`fjs/compiler/README.md`](./compiler/README.md)), and its proof is
-`proof.f.mjs` either way. Stage 1 of the TypeScript-to-JavaScript migration is
-complete: no authored implementation or proof `.f.ts` remains, so write both
-files as JavaScript with JSDoc. Authored `types.ts` companions may remain
+An implementation is `module.f.js`, which the compiler accepts
+([`fjs/compiler/README.md`](./compiler/README.md)), and its proof is
+`proof.f.js`, which the compiler accepts too. Both migrations are complete:
+no authored implementation or proof `.f.ts` remains, and none is `.f.mjs`, so
+write both files as JavaScript with JSDoc, in the language. Authored `types.ts` companions may remain
 permanently and hold the type-level API.
 
 Proof discovery and coverage follow the same extension: `shouldLoad` in
-[`fjs/dev/module.f.mjs`](./dev/module.f.mjs) matches authored
-FunctionalScript source, and both `npm run cov` and `deno task cov` include
-`module.f.mjs`, `module.f.js` and `demo.f.mjs`. Ordinary (non-FunctionalScript)
-`.mjs` files stay opt-in through the `proof.mjs` filename convention.
+[`fjs/dev/module.f.js`](./dev/module.f.js) matches authored
+FunctionalScript source, and both `npm start cov node` and `deno task cov` include
+`module.f.js` and `demo.f.js`. Ordinary (non-FunctionalScript)
+`.mjs` files stay opt-in through the `proof.mjs` filename convention, which is
+for effects alone ([§1.6](#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
 
-A `proof.f.mjs` is authored `.f.mjs` like any other. Its relative **runtime**
-imports must target FunctionalScript modules, `.f.mjs` or `.f.js`. A
-`module.f.js` keeps a `proof.f.mjs` for now: a proof's assertion calls are
-call statements the language reads
-([spec: call statements](../spec/functions/call-statements/README.md)). Proof
-filenames retain the `.f.mjs` discovery convention, including proofs accepted
-by the compiler. Function fallthrough and `for` loops are now supported;
-remaining unsupported constructs are tracked by the dependency scan.
+A proof is authored FunctionalScript like any other: `proof.f.js`, or
+`name.proof.f.js`, which the compiler accepts whole. A proof that uses a
+construct the compiler refuses is not kept under another name; the case is
+rewritten in the language or removed
+([§1.6](#16-a-host-proof-is-for-an-effect-and-for-nothing-else)). Its relative
+**runtime** imports must target FunctionalScript modules, `.f.js`. A proof's
+assertion calls are call statements the language reads
+([spec: call statements](../spec/functions/call-statements/README.md)).
 `fjs/asserts` itself is an `.f.js`. Type-only APIs may live in an authored
 `types.ts` companion and are referenced directly through that real source path.
 Its leading JSDoc block may include, for example:
@@ -135,13 +134,13 @@ the last thing in a function body compiles. Put any statement after it and the
 same line is TS2344.
 
 So a proof entry that *ends* with its typedefs checks nothing from there on.
-`fjs/edag/proof.f.mjs`'s `consistency` and `fjs/effects/proof.f.mjs`'s
+`fjs/edag/proof.f.js`'s `consistency` and `fjs/effects/proof.f.js`'s
 `signatures` were the worked cases, a body of nothing but typedefs each: all
 28 `Assert<Check<…>>` pins of the one and all eight `Assert<Equal<…>>` of the
 other were green whatever they claimed. Both entries are gone, and their
 claims sit at module scope in `fjs/edag/types.ts` and `fjs/effects/types.ts`.
 Where a typedef is followed by an `assert` call, as in
-`fjs/ebnf/ll1/proof.f.mjs`'s `constParameter`, it is checked and does its job.
+`fjs/ebnf/ll1/proof.f.js`'s `constParameter`, it is checked and does its job.
 
 **Prefer module scope in a `.ts` file**, where a type alias is resolved
 whether or not anything follows or references it, so the claim cannot be
@@ -151,7 +150,7 @@ silenced by an edit that moves a line.
 Keep a typedef in the proof only for a claim about a *local* inference that
 has no module-scope spelling — a `const` type parameter's effect at a call
 site is the standing example — and then make sure a statement follows it.
-[`fjs/ebnf/byte/proof.f.mjs`](./ebnf/byte/proof.f.mjs) has both halves: two
+[`fjs/ebnf/byte/proof.f.js`](./ebnf/byte/proof.f.js) has both halves: two
 such claims, each stated right after the binding it is about and before the
 assertions that follow, and a third that was about a module-scope export and
 moved to `./ebnf/byte/types.ts`.
@@ -199,12 +198,12 @@ loose. See
 
 ### 1.5 Never use `try`/`catch`; test throwing with the `throw` key
 
-Never use `try`/`catch` in `.f.mjs` files — FunctionalScript itself has no
+Never use `try`/`catch` in `.f.js` files — FunctionalScript itself has no
 `try`/`catch` and isn't planning to add it soon. To test that a call throws,
 nest the test function under a `throw` property key instead of wrapping it in
-`try`/`catch` (see `fjs/asserts/proof.f.mjs`).
+`try`/`catch` (see `fjs/asserts/proof.f.js`).
 
-The test runner (`fjs/emergent_testing/module.f.mjs`) treats `throw` as a
+The test runner (`fjs/emergent_testing/module.f.js`) treats `throw` as a
 structural marker: any function reachable under a `throw` key gets
 `throws: true`, and the runner inverts the sandboxed result so a thrown error
 counts as a pass — with no manual `caught`/`threw` flag or `assert` needed.
@@ -220,19 +219,40 @@ only by a human or external tooling after something has already gone wrong, so
 don't over-invest proof effort in checking its exact value — whether it threw is
 normally the part of the contract that matters.
 
-### 1.6 Use host proofs only for documented host contracts
+### 1.6 A host proof is for an effect, and for nothing else
 
-Prove FunctionalScript APIs with `proof.f.mjs` for every case FunctionalScript
-can construct and observe. A `proof.mjs` normally proves its **sibling
-`module.mjs`** — host code such as the DOM adapter in `emergent_testing/browser`
-or the `node:` bindings in `effects/node/memory`.
+Prove FunctionalScript APIs with `proof.f.js`. A `proof.mjs` proves code that
+performs effects, and only that: its **sibling `module.mjs`** — host code such
+as the DOM adapter in `emergent_testing/browser` or the `node:` bindings in
+`effects/node/memory` — or an effect program observed through the real thing,
+as [`web/proof.mjs`](./web/proof.mjs) observes one through real files and
+sockets. Name the effect in the proof's header.
 
-Host proofs may also exercise an existing host execution or effect integration
-contract, such as the DataJS corpus running documents on a JavaScript host or
-[`web/proof.mjs`](./web/proof.mjs) observing an effect program through real
-files and sockets. Name the actual boundary in the proof's header and explain
-why a FunctionalScript proof cannot observe it. Keep ordinary cases in
-`proof.f.mjs`.
+**A host proof is not a way around the compiler.** When a case will not
+compile in `proof.f.js`, it does not move to `proof.mjs`, and it does not stay
+behind in a file of another name. Each of these has been tried as a reason,
+and none is an effect:
+
+- **the host as the reference** — comparing a body with `Object`, `Math` or a
+  method read off a prototype by a computed name. Name each built-in in a
+  call the language admits (`(a, b) => Object.is(a, b)`), or write the
+  expected values out;
+- **a value FunctionalScript cannot build** — an array hole, a method apart
+  from its receiver, two `const`s that name each other, an object with a
+  replaced prototype. No FunctionalScript caller supplies one, so there is
+  nothing to prove; remove the case;
+- **an observation by mutation** — a counter a closure increments, a list a
+  callback pushes to. Thread the state through the mock runner, or pin the
+  property another way;
+- **a host fact that explains a design** — what JavaScript does with `this`,
+  with a detached method, with a prototype. That is prose for the README,
+  beside the node-level proof of what this repository does about it.
+
+A case that covers no line of any module is the clearest sign: it proves the
+host, which is not ours to prove. Removing it leaves coverage where it was.
+
+Existing `proof.mjs` files that prove no effect are migration debt, not
+precedent ([host proofs for effects only](../todo/host-proofs-for-effects-only.md)).
 
 Derive FunctionalScript API inputs from what FJS can construct. Immutable
 container construction is acyclic, so cycle checks and host-mutated cycle
@@ -261,7 +281,7 @@ framework owns scheduling, and `all.test.mjs` is the entry point `node --test`,
 fails or behaves differently under the two.
 
 This one is a recommendation, not a rule. Both runners see every proof today,
-and `fjs t` stays the reference runner for everything `.f.mjs`.
+and `fjs t` stays the reference runner for everything `.f.js`.
 
 ### 1.7 Name proof keys in camelCase
 
@@ -270,8 +290,8 @@ A `proof` object's keys are the test names the runner prints
 convention: camelCase — `lsbAligned`, `hashMergeShift`, not `lsb_aligned`.
 
 A key that names an export it exercises is spelled as the export is —
-`do_` in `fjs/effects/proof.f.mjs`, `prime_field` in
-`fjs/types/prime_field/proof.f.mjs` — and `throw` is the runner's structural
+`do_` in `fjs/effects/proof.f.js`, `prime_field` in
+`fjs/types/prime_field/proof.f.js` — and `throw` is the runner's structural
 marker ([§1.5](#15-never-use-trycatch-test-throwing-with-the-throw-key)), not
 a word to re-case.
 
@@ -289,13 +309,13 @@ Verified against the pinned Deno (`fjs/ci/config/module.f.js`), for `.mjs` and
 `.ts` alike; the tag need not be in the first block, only in some block.
 
 **So the tag goes wherever a file has module-level documentation a reader is
-meant to get from `deno doc`** — `module.f.mjs`, `types.ts`, `private.ts` — and a
+meant to get from `deno doc`** — `module.f.js`, `types.ts`, `private.ts` — and a
 `module.*` file always has some. A file whose leading block only holds `@import`
 tags has nothing to attach and wants no `@module`. Where a file's documentation
 reaches no reader, the tag buys nothing; `proof.*` is the clear case.
 
 Which reader differs by file kind, and the tag does not decide it.
-`module.f.mjs` and `types.ts` are public API surface. `private.ts` is not: it
+`module.f.js` and `types.ts` are public API surface. `private.ts` is not: it
 holds implementation-private types outside the public declaration closure, and
 its generated declarations are excluded from the package entirely
 ([`compiler/README.md`](./compiler/README.md)). Its prose is for contributors reading the
@@ -340,7 +360,7 @@ import ... from '...mjs'
 import ... from '...mjs'
 ```
 
-A non-`module.*` file (e.g. `proof.f.mjs`) with `@import` tags but no `@module`
+A non-`module.*` file (e.g. `proof.f.js`) with `@import` tags but no `@module`
 uses the same grouping without the tag:
 
 ```js
@@ -358,11 +378,11 @@ import ... from '...mjs'
 
 Authored TypeScript you write is `types.ts`. Its imports are all type-only, so it
 needs no grouping: `import type` names the same real source paths, whether the
-type comes from another `types.ts` or from a `.f.mjs` module.
+type comes from another `types.ts` or from a `.f.js` module.
 
 ```ts
 import type ... from '../other/types.ts'
-import type ... from './module.f.mjs'
+import type ... from './module.f.js'
 ```
 
 There are no exceptions left: `types.ts`, plus the optional sibling
@@ -416,14 +436,14 @@ context, an iframe, a worker — and never replaces an object's prototype:
 are out, and `__proto__` as a data member is written `{ ['__proto__']: v }`.
 
 The two halves buy the same thing, which is why they are one rule: every value
-an `.f.mjs` function sees was built by this realm's constructors, so
+an `.f.js` function sees was built by this realm's constructors, so
 `instanceof` and the prototype chain are reliable.
 
-**A value that breaks that premise is outside every `.f.mjs` function's domain,
+**A value that breaks that premise is outside every `.f.js` function's domain,
 and behaviour on it is undefined.** An object whose prototype was replaced, one
 from another realm, one built by `Object.create` with a descriptor: no
 FunctionalScript code can construct any of them, so no function owes one a
-refusal, no `proof.f.mjs` owes one a case, and "a host handed this in and the
+refusal, no `proof.f.js` owes one a case, and "a host handed this in and the
 answer was wrong" is not a bug report against this repository. A function's
 contract is over the values FunctionalScript can build, and that is the whole of
 it. Where such a value must be handled, the handling is a host boundary, below.
@@ -435,7 +455,7 @@ predicates disagree exactly on values whose prototype chain was re-pointed or
 that belong to another realm, which is to say exactly on undefined behaviour.
 
 A boundary that does take foreign values is a host boundary: it belongs in a
-thin `.mjs` that converts them before any `.f.mjs` sees them.
+thin `.mjs` that converts them before any `.f.js` sees them.
 
 #### No regular expressions
 
@@ -447,7 +467,7 @@ cases remain explicit and independently testable.
 
 #### JavaScript/JSDoc type declarations
 
-Authored `.mjs` / `.f.mjs` files must remain valid JavaScript. Put named and
+Authored `.mjs` / `.f.js` files must remain valid JavaScript. Put named and
 generic static types in JSDoc rather than TypeScript syntax, and keep public
 assignability and declaration-emission behavior intact when a type's spelling
 changes. A separately useful type-level API may live in an authored sibling
@@ -483,11 +503,11 @@ module linkage requires an export" is the reach of the rule, not an example of
 it. A `const` that is never exported reaches no emitted declaration and no
 consumer, so it has nothing to disclaim and takes no prefix: `toNode` and
 `accessed` in
-[`fjs/compiler/parser`](./compiler/parser/module.f.mjs) are the
+[`fjs/compiler/parser`](./compiler/parser/module.f.js) are the
 ordinary shape, beside the exported `_Frame` and `_UnaryFrame` in its
 [`private.ts`](./compiler/parser/private.ts), which are the rule's. Measured across `fjs/`, module-private constants run about 1,900
 unprefixed to eight prefixed — so reading the rule as reaching them would put
-nearly every `.f.mjs` in the tree in violation, which is the check that the
+nearly every `.f.js` in the tree in violation, which is the check that the
 reading is wrong.
 
 That rule runs in one direction only. Moving a *published public* typedef to a
@@ -507,7 +527,7 @@ up a real present-day API for a discount on a breaking change that should simply
 be explained when it happens.
 
 The intra-directory dependency direction is
-`types.ts <- private.ts <- module.f.mjs <- proof.f.mjs <- module.mjs <- proof.mjs`
+`types.ts <- private.ts <- module.f.js <- proof.f.js <- module.mjs <- proof.mjs`
 (dependency to dependent; a layering guide, not a requirement that every file
 exists). `types.ts` must not depend on `private.ts`, and *runtime*
 verification moves downstream: an assertion that **runs** belongs in a proof
@@ -517,7 +537,7 @@ A compile-time `Assert<…>` goes the other way, and the exception is the whole
 point: a proof is the one place a type-level claim may not be checked at all
 ([§1.4](#14-assert-type-level-facts-with-assertequal)), so it lives at module
 scope in `types.ts` even when what it pins is a value or a signature in
-`module.f.mjs` — reached with a type-only `import type`, which adds no runtime
+`module.f.js` — reached with a type-only `import type`, which adds no runtime
 edge and leaves the file type source. `fjs/edag/types.ts` pins values that
 way and `fjs/effects/types.ts` signatures; `fjs/rtti/ts/types.ts` is the large
 block of the purely type-level kind. The exception reaches no further than
@@ -525,11 +545,11 @@ that: a claim about a *local* inference stays in the proof, with a statement
 after it.
 
 Recursive RTTI whose annotation needs a named public type may stay in
-`module.f.mjs` (e.g. `exp` in `fjs/edag/module.f.mjs`), and declarative
-compile-time/runtime constants shared between TypeScript and
+`module.f.js` (e.g. `exp` in `fjs/edag/module.f.js`), and
+declarative compile-time/runtime constants shared between TypeScript and
 runtime code may be split into a normal subordinate metaprogramming module such
-as `meta/module.f.mjs` when that helps — it is an ordinary module, discovered
-and covered like any other `module.f.mjs`, never a requirement.
+as `meta/module.f.js` when that helps — it is an ordinary module, discovered
+and covered like any other `module.f.js`, never a requirement.
 
 Use `@typedef` (function-local in `.mjs`, or `export type` in `types.ts` /
 `private.ts`) for a named type and `@template` for its type parameters. A
@@ -664,12 +684,12 @@ declaration says, not about whether a mismatch is currently observable.
 one shape: the type describes an object that lives outside FunctionalScript
 files** — a host or library API this repository does not own and cannot
 redeclare, mutable by that API's own contract (a Node.js builtin, a
-third-party SDK's object). `IncomingMessage = Readable & {…}` in
-`fjs/effects/node/module.mjs` (§3.2, "Composition over intersection") is the
-existing example: it describes Node's own object, not FunctionalScript data.
-Even there, prefer `readonly` on any member this codebase only reads — the
-exception is for a member the external API itself requires writable or
-reassigns, not a blanket pass for the whole type.
+third-party SDK's object). Even there, prefer `readonly` on any member this
+codebase only reads — the exception is for a member the external API itself
+requires writable or reassigns, not a blanket pass for the whole type.
+`_IncomingMessage` in `fjs/effects/node/private.ts` (§3.2, "Composition over
+intersection") describes Node's own object and is still `readonly` member by
+member, since nothing here writes one.
 
 A type over data this repository defines and constructs is not exempt just
 because a change would be a breaking API change for consumers — that is a
@@ -926,9 +946,9 @@ Forward references are fine: `unknown` is annotated in terms of `object` and
 `@type {const}` is wrong here even though it compiles. It pins the tuple, so
 `tsc` and `fjs t` both pass — but it gives declaration emit no *name* for
 the recursive positions, so the emitter inlines the structure, gives up at
-depth, and writes `/*elided*/ any`. On `fjs/media/json/rtti/module.f.mjs` the
+depth, and writes `/*elided*/ any`. On `fjs/media/json/rtti/module.f.js` the
 const cast emitted 4 `any` and 2 `/*elided*/`; the `typeof` form emitted
-neither. Only a consumer type-checking against the published `.d.mts` sees the
+neither. Only a consumer type-checking against the published `.d.ts` sees the
 difference, which is why this needs to be a rule rather than something review
 catches. Omitting the annotation entirely is a third, louder failure: the array
 literal widens to `(string | …)[]` and fails `TS2345` outright (see "Pin literal
@@ -954,7 +974,7 @@ type-checking against the published declaration does. Same failure as the
 When a generic function composes other independently-generic functions in its
 body, annotate each arrow with its own `@template` / `@param` / `@returns`
 instead of writing one `@type {<T, S>(...) => ...}` over the whole chain.
-[`fjs/types/array`](./types/array/module.f.mjs)'s `isFixedArray` is the worked
+[`fjs/types/array`](./types/array/module.f.js)'s `isFixedArray` is the worked
 example; `types/sorted_list` and `types/range_map` use the same shape. A
 single top-level signature has to restate every type variable of every stage,
 which is where the inference it replaced goes wrong again.
@@ -1018,7 +1038,7 @@ consumer paid a guard or a cast. A lookup by a key that arrived at runtime
 belongs in a `StringMap<T>`.
 
 When iterating all defined entries of a `StringMap<T>`, use `definedEntries`
-from `fjs/types/object/module.f.mjs` instead of `Object.entries`; use
+from `fjs/types/object/module.f.js` instead of `Object.entries`; use
 `definedValues` instead of `Object.values`.
 
 #### `flatMap` over a filtering type predicate
@@ -1055,7 +1075,7 @@ satisfy the rule. The cases in this repository:
   value still *is* a `symbol` / an `S` at runtime. A named field would invent a
   wrapper that never exists.
 - **Describing an object you don't own, or a flat serialized shape.**
-  `IncomingMessage = Readable & {…}` in `fjs/effects/node/module.mjs` describes
+  `_IncomingMessage = _Readable & {…}` in `fjs/effects/node/private.ts` describes
   Node's object, which really does carry both member sets on one level. Nesting
   the base under a field there would describe something that isn't there — and
   for a wire format it would change the encoding, not just the type. A grammar
@@ -1120,7 +1140,7 @@ languages require. TypeScript narrows string literals precisely, so the string
    mapping (and `keyof typeof my` gives you the key type).
 
 Existing examples: `os` / `Os` and `architecture` / `Architecture` in
-`fjs/ci/common/module.f.mjs`, and `actions` in `fjs/ci/config/module.f.js`.
+`fjs/ci/common/module.f.js`, and `actions` in `fjs/ci/config/module.f.js`.
 
 #### Write the call, not the value it computes
 
@@ -1154,8 +1174,10 @@ hand-written values to cover that; comment why they are literal.
 
 When a sibling module already has the type or helper you need, import it — add
 `export` to the existing declaration if it's not yet exported, rather than
-duplicating it (e.g. `parse` reuses `Path`, `ValidationError`, `verror`,
-`prependPath`, `primitive0Validate`, `constPrimitiveValidate` from `validate`).
+duplicating it (e.g. `fjs/rtti/parse` and `fjs/rtti/validate` take the error
+shape, the path bookkeeping, the primitive checks and the container readers
+from `fjs/rtti/common`, through `readerOf`, rather than one reader importing
+them from the other).
 
 #### Hoist helpers to module scope
 
@@ -1199,7 +1221,7 @@ makes the computation's dependency structure visible: the scope a binding lives
 in tells the reader which arguments it needs without tracing the whole call
 chain.
 
-Example (`fjs/basen/module.f.mjs`): `tailPaddedUintChunkList(msb)` depends on
+Example (`fjs/basen/module.f.js`): `tailPaddedUintChunkList(msb)` depends on
 neither `bits` nor `v`, so it's bound once at module scope (`uintChunkListMsb`),
 shared by every `baseN(...)` codec; `uintChunkListMsb(bits)` depends on `bits`
 but not `v`, so it's applied once inside `baseN`'s body, not once per
@@ -1244,7 +1266,7 @@ than a single access.
 **There is one effect type, in one module.** `Effect<O, T, E>`
 (`fjs/effects/types.ts`) is a `Pure` thunk yielding `Result<T, E>` or a `Do`
 node — the error channel is part of the representation, not a wrapper over it.
-`E` defaults to `NotImplemented`. `fjs/effects/module.f.mjs` holds all of it:
+`E` defaults to `NotImplemented`. `fjs/effects/module.f.js` holds all of it:
 the representation, the interpreters `match` / `partialMatch` / `runPure`, and
 the combinators.
 
@@ -1347,27 +1369,26 @@ anywhere else as the rule being broken.
 Authored FunctionalScript source is JavaScript with JSDoc. Relative
 repository-owned dependencies follow these source rules:
 
-- `.f.mjs` and `.f.js` are authored FunctionalScript implementation source,
-  and `.f.mjs` is proof source too. A relative runtime import from `.f.mjs`
-  targets a FunctionalScript module, `.f.mjs` or `.f.js`; one from `.f.js`
+- `.f.js` is authored FunctionalScript source, implementation and proof
+  alike, and `.f.mjs` is banned. A relative runtime import from `.f.js`
   targets `.f.js` alone, since the compiler links a module's imports with it
   and `fjs compile` with no arguments holds every `.f.js` to that
   ([spec: checking every `.f.js`](../spec/command-line/checking.md));
 - `types.ts` is authored type-only TypeScript source and carries no runtime
   implementation;
-- `.f.mjs` — and later `.f.js` — consumes `types.ts` through JSDoc `@import`,
+- `.f.js` consumes `types.ts` through JSDoc `@import`,
   and TypeScript consumes it through `import type`, both always naming the real
   `types.ts` file;
 - a declaration-only module belongs in `types.ts` rather than acquiring an
   artificial runtime representation;
 - never add a runtime import/export or runtime value solely to represent a
   TypeScript-only type declaration;
-- a module is renamed `.f.mjs` -> `.f.js` once the compiler of the same
-  revision accepts it whole, its imports included; the packed-package check
-  closing the `node26` CI job imports a published `.f.js` from a clean
+- a `.f.js` module is one the compiler of the same revision accepts whole,
+  its imports included; the packed-package check
+  in the `package` CI job imports a published `.f.js` from a clean
   consumer of the packed package, runs it and type-checks a use of its
   declaration with a negative control
-  ([`ci/package/module.f.mjs`](./ci/package/module.f.mjs)).
+  ([`ci/package/module.f.js`](./ci/package/module.f.js)).
 
 Avoid references to built-in or external Node modules such as `node:path` in
 FunctionalScript source. No `try`/`catch` — see

@@ -14,6 +14,8 @@ const workspace = /** @type {const} */ ([
     'nanvm/harness/',
     'nanvm/effects-node/',
     'nanvm/demos/',
+    'nanvm/l0-wasm/',
+    'nanvm/fjsrs/',
 ])
 
 // These files control checkout or the shell that executes every check.
@@ -29,7 +31,7 @@ const sharedFiles = [
 const excludedFiles = [
     '.assetsignore', '.github/FUNDING.yml', '.github/dependabot.yml',
     'LICENSE', 'favicon.ico', 'funding.json', 'wrangler.jsonc',
-    'fjs/website/favicon.svg',
+    'fjs/website/favicon.svg', 'fjs/website/second-site/index.html',
 ]
 
 /** Environment manifests and npm sidecars affect every tool-backed check. */

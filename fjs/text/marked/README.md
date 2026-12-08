@@ -7,14 +7,13 @@ web page colouring a code block today, a terminal tomorrow — need not read the
 text again to find out.
 
 ```text
-producer ──writes──▶ Marked ──toText──▶ the file `fjs compile` writes
-                        │
-                        └──render──▶ coloured HTML on a demo page
+Rust printer ──plain tokens──▶ source file
+             └─tagged tokens─▶ Marked ──render──▶ coloured HTML
 ```
 
 The type API is [`types.ts`](./types.ts); the code is
-[`module.f.mjs`](./module.f.mjs); the proofs are
-[`proof.f.mjs`](./proof.f.mjs). Why the design is what it is, with the
+[`module.f.js`](./module.f.js); the proofs are
+[`proof.f.js`](./proof.f.js). Why the design is what it is, with the
 established practice it follows and the alternatives it rejected, is
 [§12](#12-design-record). The rest says what exists and how to use it.
 
@@ -102,7 +101,7 @@ A producer that builds its text from **lists of pieces** returns them as
 chunks. A piece it knows the kind of is a run; the rest are strings:
 
 ```js
-import { keyword, literal } from '../../text/marked/module.f.mjs'
+import { keyword, literal } from '../../text/marked/module.f.js'
 
 // `export default 1;`
 const chunks = [keyword('export'), ' ', keyword('default'), ' ', ['1', 'number'], ';']
@@ -137,12 +136,10 @@ Two rules keep a piece's text honest:
 
 ## 4. Tagged text, for producers built from templates
 
-Some producers compose their text by string templates all through: an
-operator table maps `(a, b)` to `` `${a} + ${b}` ``, and every statement is a
-template over its operands. The Rust printer, `fjs/edag/rust`, is 1563 lines
-of this and is shared with the VM conformance corpus. Rewriting every template
-to carry runs would rewrite the printer, so such a producer **tags** what it
-spells and the tags are resolved into runs once, at its boundary.
+The Rust and JavaScript printers compose expressions and statements with
+string templates. Each printer selects a token formatter once. The plain
+formatter supplies the source spelling directly. The highlighting formatter
+tags tokens as they are emitted, and the caller decodes the tags into runs.
 
 A tag is `U+0001`, one letter for the kind, the text, and `U+0002`:
 
@@ -154,7 +151,7 @@ A tag is `U+0001`, one letter for the kind, the text, and `U+0002`:
 | `identifier` | `i` | | | |
 
 ```js
-import { tagged, fromTagged, untagged } from '../../text/marked/module.f.mjs'
+import { tagged, fromTagged, untagged } from '../../text/marked/module.f.js'
 
 const kw = tagged('keyword')
 const text = `${kw('let')} x = ${tagged('number')('0x1')};`
@@ -163,16 +160,16 @@ untagged(text)               // 'let x = 0x1;'
 fromTagged(text)             // ok([['let', 'keyword'], [' x = '], ['0x1', 'number'], [';']])
 ```
 
-This is the idiom `fjs/compiler/serializer/names` already uses for symbolic
+This is the idiom `fjs/js/ast/serializer/names` already uses for symbolic
 names (`\0name\0`, resolved into `$0`, `$1`, … at the output). It is **not**
 markup in the public text:
 
-- **A producer never answers tagged text.** Its public functions answer the
-  plain text, `untagged`, and a marked entry point answers the runs
-  `fromTagged` resolves. The Rust printer's `scope`, `expExpr`,
-  `statementsOf`, `useLines`, `toRust` and `generate` are unchanged; the
-  tagged forms are `scopeTagged` and `useLinesTagged`, used only by
-  `toRustMarked`.
+- The Rust file printer renders each token as plain text. `toRustMarked` selects
+  the tagged printer, resolves the tags with `fromTagged`, and marks identifiers
+  with `withNames`. Both printers share the Rust syntax and escaping rules.
+- JavaScript file output and the function source embedded in Rust use the plain
+  formatter. Highlighted JavaScript uses the same identifier allocation and
+  escaping, with the tagged formatter.
 - **A tag cannot be forged by data.** The language a producer prints escapes
   both control characters in every literal (a Rust string escapes every C0
   control as `\u{…}`), so printed user data holds neither marker. `tagged`
@@ -199,7 +196,7 @@ text is an addition beside it. The `_`-prefixed functions are linkage, not API.
 | JSON codec (`fjs/media/json`) | `serialize`, `stringify` | `marked` | the leaves are marked; `serialize` still answers strings; the JSON demo draws `marked` |
 | extended JSON codec (`fjs/media/json/extended`) | `serialize`, `stringify` | — | its leaves are marked, and its `Codec` has `marked`, which the module does not export yet |
 | `.js` writer (`fjs/compiler/serializer`) | `tryStringify`, `tryModuleStringify`, `trySerialize`, `tryModuleSerialize` | `tryMarked`, `tryModuleMarked` | `_trySerialize`, `_tryModuleSerialize` |
-| Rust (`fjs/compiler/rust`) | `toRust`, `generate` | `toRustMarked` | `scopeTagged`, `useLinesTagged` in `fjs/edag/rust` |
+| Rust (`fjs/compiler/rust`) | `toRust`, `generate` | `toRustMarked` | `scopeTagged` in `fjs/edag/rust`, `useLinesTagged` in `fjs/rust/serializer` |
 | TypeScript types (`fjs/rtti/ts`) | `dataToTs`, `printer` | `dataToTsMarked` | `_taggedPrinter`, `_taggedPrimitive`, `_taggedUnion` in `fjs/types/ts` |
 | WAT (`fjs/media/wasm/wat`) | `wat`, `functions` | `functionsMarked` | its own templates tag each word |
 | The compiler (`fjs/compiler`) | the file `compileFile(load)` writes | `_outputMarked(load)(input, output)`, `_compileMarked(load)(input, output)` | — |
@@ -215,13 +212,13 @@ print, and the `SourceError` for a refusal of the module, so a demo can mark
 its token in the source text. The `source` field is `null` when the refusal
 has no source error, such as an unsupported output extension. This is the
 compiler's `OutputRefusal` tuple.
-`_compileMarked` selects the diagnostic on refusal. `compileFile` is it followed
-by the directory and write, writing `toText` of the result; so the file is the
-text of the marked output, by construction.
+`_compileMarked` selects the diagnostic on refusal. `compileFile` writes the
+plain output. For Rust and JavaScript, the file writer selects the plain printer
+before rendering. The compiler proofs compare the file with `toText` of the marked runs.
 
 ## 6. Rendering
 
-[`fjs/website/demo/highlight`](../../website/demo/highlight/module.f.mjs)
+[`fjs/website/demo/highlight`](../../website/demo/highlight/module.f.js)
 renders marked text for the demo pages:
 
 - `render(marked)` draws a run with a kind as
@@ -253,9 +250,9 @@ is a summary rather than code. How a demo's code blocks look is
 
 Some text has no producer behind it: an example a reader typed, or a
 JavaScript or JSON code fence in a `README.md` the site renders
-([`website/readme`](../../website/readme/module.f.mjs)). For that,
-[`fjs/js/marked`](../../js/marked/module.f.mjs) finds the runs by tokenizing,
-with the real tokenizer ([`fjs/js/tokenizer`](../../js/tokenizer/module.f.mjs)),
+([`website/readme`](../../website/readme/module.f.js)). For that,
+[`fjs/js/marked`](../../js/marked/module.f.js) finds the runs by tokenizing,
+with the real tokenizer ([`fjs/js/tokenizer`](../../js/tokenizer/module.f.js)),
 and the website's `highlight(text)` draws them:
 
 - `spansOf(text)`, in `js/marked`, answers the `Span`s the tokenizer finds (`keyword`,
@@ -276,14 +273,14 @@ and the website's `highlight(text)` draws them:
   tokens are the case it is shaped for — so a bad span is bad input, not a
   defect of the program. A caller whose spans are its own, as `highlight`'s
   are, `unwrap`s.
-- `highlight(text)`, in [`website/demo/highlight`](../../website/demo/highlight/module.f.mjs),
+- `highlight(text)`, in [`website/demo/highlight`](../../website/demo/highlight/module.f.js),
   is `render` of `fromSpans` of `spansOf`.
 - `tsSpansOf(text)` and `tsHighlight(text)`, beside them, read TypeScript: the same tokens,
   and TypeScript's own words (`type`, `readonly`, `as`, `keyof`, …) as
   `keyword`s where an operand follows them on their line, so a variable named
   `type` stays an `identifier`. The primitive type names (`string`, `number`,
   `boolean`, `unknown`, …) are `keyword`s where a type stands for certain, as
-  [`js/type_position`](../../js/type_position/module.f.mjs) reads it from the
+  [`js/type_position`](../../js/type_position/module.f.js) reads it from the
   brackets around them: an annotation, an alias, an interface, a return type,
   `as`. Anywhere they may be values they stay `identifier`s, as the `rtti`
   builders `string` and `number` are in `or(option, number)`: a token's
@@ -327,7 +324,7 @@ pins:
   caller sees. For the compiler's outputs, the proof also runs the whole of
   `compile` over an in-memory file system for every shared example and output,
   and holds the page's text to the file written
-  (`fjs/compiler/proof.f.mjs`, `panesAreTheFiles`).
+  (`fjs/compiler/proof.f.js`, `panesAreTheFiles`).
 - **The kinds.** The leaves and words it marks, one case each, and the pieces
   it does not mark (`undefined` in the `.js` writer was a gap this found).
 - **The oracle**, for a language the tokenizer reads: for every example in
@@ -354,14 +351,9 @@ pins:
 
 ## 10. The command line
 
-**There is no option, and none is needed.** `fjs compile <input> <output>` takes
-those two arguments and nothing else. It writes `toText` of the marked output,
-and every public function strips the tags, so **a file `fjs compile` writes
-never contains a marker or any markup**: byte for byte it is what it was
-before this module existed.
-
-The runs are reachable only through the library — the marked entry points of
-[§5](#5-producers-and-their-entry-points) — which is what the demo pages use.
+`fjs compile <input> <output>` writes plain text. For `.rs`
+it generates that text directly. The demo requests token kinds through the
+[marked library entry points](#5-producers-and-their-entry-points).
 
 A future consumer that wants them on the command line, such as an
 ANSI-coloured output to a terminal behind a flag, would render the same runs
@@ -490,7 +482,7 @@ points, as the tokenizer's are).
   Rust. It never overrides a kind, so a refinement can come later. The colour
   is a new stylesheet variable, `--syntax-name`.
 - **The model lives in `fjs/text/marked`, the JavaScript fallback and oracle in
-  `fjs/js/marked`** ([module](../../js/marked/module.f.mjs)), and only the drawing,
+  `fjs/js/marked`** ([module](../../js/marked/module.f.js)), and only the drawing,
   `render` and `highlight`, under the website: the compiler's proofs hold its
   output to the oracle without depending on the website, and this module
   stays language-independent, with no tokenizer behind it.

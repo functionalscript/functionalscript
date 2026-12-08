@@ -76,8 +76,11 @@ placement, capture analysis or parallel-update analysis.
 
 ## Graph and output contracts
 
-References to one binding denote one value. Distinct equal allocations and
-function constructions remain distinct. Conditional evaluation does not make
+References to one binding denote one value. The current graph builder
+preserves distinct allocation nodes. A function group is one shared node
+whose member functions are identified by index, and executors may share
+separately written functions with identical content. See
+[function groups](../../spec/bindings/constants/README.md#function-groups). Conditional evaluation does not make
 an earlier required initializer optional. A lazy-only dependency stays in the
 region where it can be reached.
 
@@ -108,21 +111,21 @@ proofs; the proof keys name the relevant cases within each linked file.
 
 | Gate | Shipped contract and evidence |
 | --- | --- |
-| A: FAST and binding facts | [AST proofs](../js/ast/proof.f.mjs), `bindings.wholeScope`, and [control proofs](../js/ast/control/proof.f.mjs), `lexicalResults`, cover binding identities, writes/captures and explicit results. |
-| B: Source input | [Parser bindings](parser/bindings.proof.f.mjs), `completeSourceScan`, [sugar](../js/ast/sugar/proof.f.mjs), `generalLoopStateUsesDeclarationOrderAndSharedWriteFacts`, and [construction](../edag/from_fast/proof.f.mjs), `bindingIdentityAndOrder`, preserve source facts before graph construction. |
-| C: Shared output | [Conversion](../edag/to_fast/proof.f.mjs), `identities` and `regions`, preserves sharing and placement; [function text](serializer/function_text/proof.mjs), `loops`, and [Rust](../../nanvm/harness/tests/while_loop.rs), `a_million_rounds`, cover bounded-stack execution. |
-| D: Logical lowering | [Logical sugar](../js/ast/sugar/logical/proof.f.mjs), `immutableLeftIdentity` and `originalLazyRegions`, retains lazy operands; [schema proofs](../edag/proof.f.mjs), `formerLogicalTags`, refuses retired graph tags. |
-| E: Structured construction | [Construction proofs](../edag/from_fast/proof.f.mjs), `generalLoopRoundTrips`, `nestedLoopSequentialResults` and `loopReturnsKeepSourceFunctionOwnership`, cover explicit state/results and completion ownership; [root proofs](../edag/from_fast/loop/root/proof.f.mjs), `aliasFrameAndWideInvocation`, cover invocation-root reuse. |
-| F: General tail calls | [Tail-call proofs](../edag/to_fast/tail_calls/proof.f.mjs), `swappedAndDependentArgumentsReadOneOldParameterSnapshot`, `loweredRestParameterSetupRunsAgainEachIteration` and `sharedLazyValuesResetOncePerIterationAndFreshInvocation`, cover simultaneous arguments, rest/default setup and invocation lifetimes. |
-| G: Rebinding and captures | [Binding admission](parser/bindings.proof.f.mjs), `destructuredParameterWritesAndCaptures`, `shadowedNamesKeepTheirOwnWriteClassification` and `unreachableWritesStillPreventEscapingCaptures`, applies one write-based capture rule before optimization. |
-| H: General source loops and exits | [Source-loop proofs](../edag/to_fast/source/loops/proof.f.mjs), `sourceFunctionExitsKeepTheirOwnersAndFirstParseFixedPoints`, `sourceLoopTransfersKeepStateAndFirstParseFixedPoints` and `nestedSourceLoopsRetainResultsAndStableSpelling`, cover owning returns, transfers, nested loops and graph/text normalization; the first two include eighteen state values. |
+| A: FAST and binding facts | [AST proofs](../js/ast/proof.f.js), `bindings.wholeScope`, and [control proofs](../js/ast/control/proof.f.js), `lexicalResults`, cover binding identities, writes/captures and explicit results. |
+| B: Source input | [Parser bindings](parser/bindings.proof.f.js), `completeSourceScan`, [sugar](../js/ast/sugar/proof.f.js), `generalLoopStateUsesDeclarationOrderAndSharedWriteFacts`, and [construction](../edag/from_fast/proof.f.js), `bindingIdentityAndOrder`, preserve source facts before graph construction. |
+| C: Shared output | [Conversion](../edag/to_fast/proof.f.js), `identities` and `regions`, preserves sharing and placement; [function text](serializer/function_text/proof.mjs), `loops`, and [Rust](../../nanvm/harness/tests/while_loop.rs), `a_million_rounds`, cover bounded-stack execution. |
+| D: Logical operators | [Schema proofs](../edag/proof.f.js), `logical`, admit the three operator nodes; [compiler proofs](edag/proof.f.js), `logicalLeftIdentity`, keep the operator and its lazy right operand; [memo proofs](../edag/host/memo/proof.f.js), `lazyVocabulary`, keep the right operand a lazy region. |
+| E: Structured construction | [Construction proofs](../edag/from_fast/proof.f.js), `generalLoopRoundTrips`, `nestedLoopSequentialResults` and `loopReturnsKeepSourceFunctionOwnership`, cover explicit state/results and completion ownership; [root proofs](../edag/from_fast/loop/root/proof.f.js), `aliasFrameAndWideInvocation`, cover invocation-root reuse. |
+| F: General tail calls | [Tail-call proofs](../edag/to_fast/tail_calls/proof.f.js), `swappedAndDependentArgumentsReadOneOldParameterSnapshot`, `loweredRestParameterSetupRunsAgainEachIteration` and `sharedLazyValuesResetOncePerIterationAndFreshInvocation`, cover simultaneous arguments, rest/default setup and invocation lifetimes. |
+| G: Rebinding and captures | [Binding admission](parser/bindings.proof.f.js), `destructuredParameterWritesAndCaptures`, `shadowedNamesKeepTheirOwnWriteClassification` and `unreachableWritesStillPreventEscapingCaptures`, applies one write-based capture rule before optimization. |
+| H: General source loops and exits | [Source-loop proofs](../edag/to_fast/source/loops/proof.f.js), `sourceFunctionExitsKeepTheirOwnersAndFirstParseFixedPoints`, `sourceLoopTransfersKeepStateAndFirstParseFixedPoints` and `nestedSourceLoopsRetainResultsAndStableSpelling`, cover owning returns, transfers, nested loops and graph/text normalization; the first two include eighteen state values. |
 | I: Contracts and follow-ups | Permanent [source bindings](../../spec/bindings/variables/README.md), [source loops](../../spec/control-flow/loops/README.md), [construction](../edag/from_fast/loops.md) and [source output](../edag/to_fast/source/loops/README.md) own the delivered behavior and its explicit boundaries. |
 
 The source gate also includes initially false and failing conditions, continue
 retests, both conditional arms, sequential/module loops and following code.
-[Loop-exit proofs](parser/loop_exits.proof.f.mjs),
-`conditionRetestsAndEarlierWorkRemainRequired`, [module-loop proofs](parser/module_loops.proof.f.mjs),
-`snapshotsSequentialAndZeroState`, and [switch proofs](parser/loop_switches.proof.f.mjs),
+[Loop-exit proofs](parser/loop_exits.proof.f.js),
+`conditionRetestsAndEarlierWorkRemainRequired`, [module-loop proofs](parser/module_loops.proof.f.js),
+`snapshotsSequentialAndZeroState`, and [switch proofs](parser/loop_switches.proof.f.js),
 `labelsAndDiscriminantsRetainReachedEvaluation`, pin those paths. The
 [native source-output proofs](serializer/value/proof.mjs),
 `explicitThrowRootsKeepOrderIdentityAndBoundedStack`, observe deep transitions,
@@ -149,10 +152,19 @@ also remains in common conversion to preserve its graph and output shape.
 Classic `for (init; condition; step)` syntax lowers to the existing loop
 operations with a lexical initializer region and updates before normal
 continuation or an owning continue. The
-[parser proofs](parser/for.proof.f.mjs) cover scope, transfers and reached
+[parser proofs](parser/for.proof.f.js) cover scope, transfers and reached
 evaluation. No new EDAG operation is introduced.
 
-Labels, iteration syntax such as [`for…of`](../../spec/todo/3270-for.md),
+A `for…of` loop lowers to `tryFold(step, complete, source, initial)`.
+The EDAG interpreter and Rust call the common runtime. The JavaScript
+writer emits a native `for…of`. For a loop it can reconstruct, the body
+uses local variables and ordinary statements. For a general fold, the
+loop calls the step function and returns its result on early exit.
+Exhausting the input calls the completion function with the last state.
+The [writer proofs](serializer/for_of.proof.f.js) and
+[compiler proofs](for-of-output.proof.f.js) cover evaluation and readback.
+
+Labels, the remaining iteration syntax of [`for`](../../spec/todo/3270-for.md),
 mutual-recursion elimination, general trampolining, a general CFG, global liveness
 optimization and [mutable object contents](../../spec/design/mutability.md) are
 separate work. The [compiler vocabulary issue](../todo/compiler-vocabulary-and-modularization.md)

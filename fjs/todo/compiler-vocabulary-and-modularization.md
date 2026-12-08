@@ -175,8 +175,9 @@ owners; this proposal does not require a Rust input parser.
   reinterpret destructuring or defaults. Preserve one evaluation of an
   initializer, use fresh bindings, retain relevant source origins, and
   preserve scope, conditional evaluation and observable function arity.
-  The [short-circuit contract](../edag/README.md#source-logical-operators) records
-  the implemented conditional lowering and canonical schema migration.
+  The [logical operators](../edag/README.md#logical-operators) stay nodes of
+  their own; sugar lowers one to a conditional only where its right operand
+  writes a source binding.
 - **Graph construction preserves source sharing.** References to one binding
   refer to one graph node. Distinct equal expressions remain distinct unless
   an explicit, permitted optimization merges them.
@@ -766,7 +767,7 @@ Where the original implementation placed a feature, and its intended owner:
 | A pattern over `Object` or `Number` | The fold: `namespaceOf` | Desugaring, over binding's static read |
 | A module as a function over its imports | The fold's `AstModule`, then `unresolved` and `Unresolved` in `compiler/edag` | Desugaring, with the import metadata beside the function |
 | Module resolution, identity, cycles, the attribute's and the selected export's checks | `_walk` in `compiler/source`, `resolve` in `compiler/edag` | Linking |
-| Dispatch by file type and output name, the authored `.f.js` check | `fjs/compiler/module.f.mjs`, `fjs/cli` | Orchestration |
+| Dispatch by file type and output name, the authored `.f.js` check | `fjs/compiler/module.f.js`, `fjs/cli` | Orchestration |
 | Resolution and JavaScript's early errors | The fold | Binding, before desugaring erases the relevant source evidence |
 | Writes and captures | The fold | Shared binding analysis after pattern expansion; admission applies the source policy before normalization |
 | FunctionalScript's own refusals: a prototype name, a reserved global, `__proto__`, a prohibited call | The fold | Admission, before desugaring |
@@ -774,10 +775,10 @@ Where the original implementation placed a feature, and its intended owner:
 **Destructuring belongs to desugaring.** The syntax tree,
 [`parser/syntax`](../compiler/parser/syntax/types.ts)'s `BindingTarget`,
 retains the source pattern. Binding and admission in
-[`parser`](../compiler/parser/module.f.mjs) check its names and keys and
+[`parser`](../compiler/parser/module.f.js) check its names and keys and
 resolve initializer references while their source evidence remains available.
 The resulting plan retains original binding identities and ordered reads;
-[`js/ast/sugar`](../js/ast/sugar/module.f.mjs) expands it into explicit FAST
+[`js/ast/sugar`](../js/ast/sugar/module.f.js) expands it into explicit FAST
 bindings ([spec: destructuring](../../spec/bindings/destructuring/README.md)).
 
 **Parameter and pattern defaults desugar to a read and a selected value.**
@@ -796,7 +797,7 @@ default form introduces an EDAG operation.
 module is one function over its imports. The fold writes it as `AstModule`,
 `[imports, body]`, the body reading import `i` as `['aref', i]` with the
 import list beside it; `unresolved` in
-[`compiler/edag`](../compiler/edag/module.f.mjs) then spells the read as
+[`compiler/edag`](../compiler/edag/module.f.js) then spells the read as
 `['.', ['.', ['args'], i], name]` and wraps the graph as `Unresolved`,
 `{ imports, edag }`, the specifiers riding beside it for `resolve` to link.
 Under the vocabulary, desugaring makes the module an ordinary FAST function
@@ -953,7 +954,7 @@ guidance. Keep detailed operation semantics in their existing owners.
 Map current modules to the proposed responsibilities before moving them:
 `fjs/js/tokenizer`, the compiler's tokenizer adapter, parser/syntax tree,
 `compiler/ast`, `compiler/edag`, the JS serializer, `edag/sharing`,
-`edag/analysis`, `edag/loop`, `compiler/serializer/function_text`, `edag/rust`,
+`edag/analysis`, `edag/loop`, `compiler/serializer`'s `functionText`, `edag/rust`,
 `compiler/rust`, and the Rust media helpers.
 Distinguish responsibilities already shared from those still to extract.
 
@@ -961,14 +962,14 @@ Implement the epic's A-C in order: FAST model, existing input, existing output.
 Use small complete increments, reusing current implementations in their final
 owners and retiring each replaced path with its consumer. The foundation gate
 closes when all required existing consumers use the shared pipeline with their
-contracts preserved. New source features, broader tail-call handling and
-short-circuit tag removal follow that gate; none is first implemented in the
-old fold or a writer for later migration.
+contracts preserved. New source features and broader tail-call handling
+follow that gate; none is first implemented in the old fold or a writer for
+later migration.
 
 The [source-loop contract](../../spec/control-flow/loops/README.md#normalization-and-output),
 [loop construction](../edag/from_fast/loops.md),
 [tail-call analysis](../edag/to_fast/README.md#tail-call-eligibility) and
-[short-circuit removal](../edag/README.md#source-logical-operators) own those
+[logical operators](../edag/README.md#logical-operators) own those
 extensions. This architecture issue owns the shared foundation.
 Unrelated tokenizer moves and general directory reorganization do not block it.
 
@@ -1119,8 +1120,8 @@ parts do not delay the epic's foundation gate:
   caller-supplied corpus bindings use the common prepared FAST path.
 - [Tail-call loops](../compiler/architecture.md#loop-integration) — existing
   loop emission and its migration from writers into common FAST conversion.
-- [Short-circuit conditionals](../edag/README.md#source-logical-operators)
-  — later source sugar and canonical EDAG schema change.
+- [Logical operators](../edag/README.md#logical-operators)
+  — operator nodes with a lazy right operand, and the conditional each selects.
 - [FAST loop construction](../edag/from_fast/loops.md)
   — explicit-loop helper construction and graph round-trip rules.
 - [Operand classification ownership](../edag/todo/operand-classification-owner.md)

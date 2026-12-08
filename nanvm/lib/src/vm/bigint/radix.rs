@@ -1,12 +1,12 @@
 use crate::{
     common::sized_index::SizedIndex,
     sign::Sign,
-    vm::{BigInt, IContainer, IVm},
+    vm::{BigInt, IContainer},
 };
 
 use super::trim;
 
-impl<A: IVm> BigInt<A> {
+impl BigInt {
     /// The integer's digits in `radix`, `2` to `36`, `0-9` then `a-z`, a
     /// `-` first when negative: `Number::toString` and `BigInt::toString`
     /// with a radix (<https://tc39.es/ecma262/#sec-numeric-types-bigint-tostring>),
@@ -50,7 +50,7 @@ impl<A: IVm> BigInt<A> {
     /// most significant chunk is never `0`; a zero magnitude has no chunks.
     pub(super) fn chunks(&self, base: u64) -> Vec<u64> {
         let items = self.0.items();
-        let mut words: Vec<u64> = (0..items.length()).map(|i| items[i]).collect();
+        let mut words: Vec<u64> = (0..items.length()).map(|i| items.item(i)).collect();
         let mut chunks = Vec::new();
         while !words.is_empty() {
             let mut remainder = 0u128;
@@ -80,13 +80,11 @@ pub(super) fn chunk(radix: u32) -> (u64, usize) {
 
 #[cfg(test)]
 mod tests {
-    use crate::{naive::Naive, vm::BigInt};
-
-    type A = Naive;
+    use crate::vm::BigInt;
 
     #[test]
     fn radixes() {
-        let b = |v: i64| BigInt::<A>::from(v);
+        let b = |v: i64| BigInt::from(v);
         assert_eq!(b(255).to_radix_string(16), "ff");
         assert_eq!(b(-255).to_radix_string(2), "-11111111");
         assert_eq!(b(-255).to_radix_string(36), "-73");
@@ -109,7 +107,7 @@ mod tests {
     #[test]
     fn unpadded_top_chunk() {
         // Only the most significant chunk drops its leading zeros.
-        let b = |v: u64| BigInt::<A>::from(v);
+        let b = |v: u64| BigInt::from(v);
         for (v, s) in [
             (255, "255"),
             (10_000_000_000_000_000_005, "10000000000000000005"),

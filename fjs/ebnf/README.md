@@ -5,7 +5,7 @@ module holds the front end a grammar is written in, the serializable form it
 lowers to, the LL(1) backend that reads that form, and the alphabets and
 grammars built on them:
 
-- [`module.f.mjs`](./module.f.mjs) — the functional front end: the `Rule`
+- [`module.f.js`](./module.f.js) — the functional front end: the `Rule`
   union and its constructors;
 - [`data/`](./data/README.md) — the serializable `RuleSet`, the lowering
   `toData`, and what `validate` refuses;
@@ -16,9 +16,9 @@ grammars built on them:
 - [`token_symbol/`](./token_symbol/README.md), [`byte/`](./byte/README.md),
   [`utf16/`](./utf16/) — the alphabets: token names as symbols above Unicode,
   bytes, UTF-16 code units;
-- [`railroad/`](./railroad/module.f.mjs) — a rule set read back as syntax
+- [`railroad/`](./railroad/module.f.js) — a rule set read back as syntax
   diagrams, one per rule a caller titles, drawn by
-  [`website/demo/railroad`](../website/demo/railroad/module.f.mjs);
+  [`website/demo/railroad`](../website/demo/railroad/module.f.js);
 - [`lib/`](./lib/) — grammars: JSON, DataJS, the JavaScript tokens, Markdown
   inlines.
 
@@ -62,7 +62,7 @@ type Set                  = () => readonly ['set', ...number[]]   // one symbol 
 type Repeat<Min, Max, R>  = () => readonly ['repeat', Min, Max, R] // min..max copies
 ```
 
-Three word tags, the RTTI vocabulary; discrimination is by JavaScript type at
+Word tags distinguish the thunk forms; discrimination is by JavaScript type at
 every level.
 
 - **`number`** is one ordinary symbol: `0x61` is the letter. A rule typed
@@ -82,7 +82,7 @@ every level.
   `token_symbol/` names its symbols with a constructor instead, as
   `fjs/compiler/parser` does with `sym()`.
 - **`['const', c]`** is RTTI's escape under RTTI's name, for a plain rule
-  behind a thunk. Every recursive rule pays it; RTTI pays the same.
+  behind a thunk. Recursive rules name their own and each other's thunks.
 - **`['set', …]`** is a range set of ordinary symbols — a strictly increasing
   list of boundaries, half-open, canonical by construction
   ([`fjs/types/range_set`](../types/range_set/module.f.js)) — and the row a
@@ -129,6 +129,22 @@ rule; `literals(words)` builds the prefix tree of a word list, so a
 punctuator set is one LL(1) rule; `range`, `set`, `union` and `remove` build
 terminals, and `unicodeMax` names the top code point for a complement over
 the whole range.
+
+## Recursive rules
+
+Consecutive rule functions can name one another directly. Each returns
+the body of its production when the grammar is lowered.
+
+```js
+const left = () => ['const', { end: 'x', more: ['(', right, ')'] }]
+const right = () => ['const', { end: 'y', more: ['[', left, ']'] }]
+const parse = parser(left)
+```
+
+Lowering gives each function a name before it visits the body. Reaching
+`left` again through `right` reuses the first name. A mapping selects a
+rule function and receives the node for its body. Rules that need distinct
+mappings must have different content.
 
 ## The AST is a function of the form
 

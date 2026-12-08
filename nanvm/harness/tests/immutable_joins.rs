@@ -3,32 +3,32 @@
 
 // Empty source arms retain their structure in the shared prepared plan.
 #[allow(clippy::needless_else)]
-#[path = "../gen.fast/immutable_joins.rs"]
-mod immutable_joins;
-
-use nanvm_harness::runtime;
-use nanvm_lib::{
-    naive::Naive,
-    vm::{Any, Array, Function, Object, ToAny, ToArray},
-};
-
-fn exports() -> Object<Naive> {
-    immutable_joins::module::<Naive>(runtime())
-        .unwrap()
-        .try_into()
-        .unwrap()
+mod immutable_joins {
+    include!("../gen.fast/immutable_joins.rs");
 }
 
-fn function(exports: &Object<Naive>, name: &str) -> Function<Naive> {
+use nanvm_lib::common::sized_index::SizedIndex;
+use nanvm_lib::vm::{Any, Array, Function, Object, ToAny, ToArray};
+
+fn exports() -> Object {
+    nanvm_lib::vm::exports(immutable_joins::module).unwrap()
+}
+
+fn function(exports: &Object, name: &str) -> Function {
     Function::try_from(exports.own_property(&name.into()).unwrap()).unwrap()
 }
 
-fn shared_result(value: Any<Naive>, expected: &str) -> Array<Naive> {
+/// The same functions through the graph route, converted together.
+fn graph(exports: &Object) -> Object {
+    Object::try_from(exports.own_property(&"graph".into()).unwrap()).unwrap()
+}
+
+fn shared_result(value: Any, expected: &str) -> Array {
     let result = Array::try_from(value).unwrap();
-    assert_eq!(result[0], result[1]);
-    assert_eq!(result[0].clone().to_json(), Ok(expected.into()));
-    let read = Function::try_from(result[2].clone()).unwrap();
-    assert_eq!(read.call([].to_array()).unwrap(), result[0]);
+    assert_eq!(result.item(0), result.item(1));
+    assert_eq!(result.item(0).to_json(), Ok(expected.into()));
+    let read = Function::try_from(result.item(2)).unwrap();
+    assert_eq!(read.call([].to_array()).unwrap(), result.item(0));
     result
 }
 
@@ -38,8 +38,8 @@ fn all_parameterized_join_paths_keep_their_result_and_owning_return() {
     let operation = function(&exports, "operation");
     let failing = function(&exports, "failing");
 
-    for name in ["parameterizedJoin", "graphParameterizedJoin"] {
-        let join = function(&exports, name);
+    for (name, owner) in [("direct", exports.clone()), ("graph", graph(&exports))] {
+        let join = function(&owner, "parameterizedJoin");
         assert_eq!(join.length(), 3, "{name}");
 
         for (selected, stop, expected) in [
@@ -53,9 +53,9 @@ fn all_parameterized_join_paths_keep_their_result_and_owning_return() {
             };
             let first = shared_result(call(), expected);
             let second = shared_result(call(), expected);
-            assert_ne!(first[0], second[0], "{name}");
-            let held = Function::try_from(first[2].clone()).unwrap();
-            assert_eq!(held.call([].to_array()).unwrap(), first[0], "{name}");
+            assert_ne!(first.item(0), second.item(0), "{name}");
+            let held = Function::try_from(first.item(2)).unwrap();
+            assert_eq!(held.call([].to_array()).unwrap(), first.item(0), "{name}");
         }
 
         assert_eq!(
@@ -81,8 +81,8 @@ fn nested_join_preserves_normal_values_and_skips_unselected_callbacks() {
     let early = function(&exports, "factoryEarly");
     let failing = function(&exports, "failing");
 
-    for name in ["nested", "graphNested"] {
-        let nested = function(&exports, name);
+    for (name, owner) in [("direct", exports.clone()), ("graph", graph(&exports))] {
+        let nested = function(&owner, "nested");
         assert_eq!(nested.length(), 4, "{name}");
 
         for (selected, factory, expected) in [(false, &failing, "[5]"), (true, &normal, "[3]")] {
@@ -101,9 +101,9 @@ fn nested_join_preserves_normal_values_and_skips_unselected_callbacks() {
             };
             let first = shared_result(call(), expected);
             let second = shared_result(call(), expected);
-            assert_ne!(first[0], second[0], "{name}");
-            let held = Function::try_from(first[2].clone()).unwrap();
-            assert_eq!(held.call([].to_array()).unwrap(), first[0], "{name}");
+            assert_ne!(first.item(0), second.item(0), "{name}");
+            let held = Function::try_from(first.item(2)).unwrap();
+            assert_eq!(held.call([].to_array()).unwrap(), first.item(0), "{name}");
         }
 
         assert_eq!(
@@ -141,7 +141,7 @@ fn nested_join_preserves_normal_values_and_skips_unselected_callbacks() {
 
 #[test]
 fn genuine_graph_tail_recursion_remains_a_bounded_loop() {
-    let tail_sum = function(&exports(), "graphTailSum");
+    let tail_sum = function(&graph(&exports()), "tailSum");
     assert_eq!(tail_sum.length(), 2);
     for (n, expected) in [(0.0, "7"), (100_001.0, "100008")] {
         assert_eq!(
