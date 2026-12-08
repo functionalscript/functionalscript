@@ -1,7 +1,5 @@
 # Code IR
 
-Start with [How to read Code IR](./guide/README.md) for a tour of the pipeline.
-
 The typed, low-level IR between normalized FAST and the backends, as
 [definition.md](../../doc/sasha-gil/ir/definition.md) proposes it. A module
 is plain data from end to end: a producer writes it, the checker types it,
