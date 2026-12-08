@@ -301,7 +301,8 @@ const steps = (heapModule, arrayModule) => {
         const copy = a.nanvm_copy(outer)
         assertEq(JSON.stringify(h.read(copy)), '[2,["abcdefg"],"abcdefg"]')
         const again = a.nanvm_copy(outer)
-        assertEq(again, copy)
+        // the same object, under a reference of its own on a host whose duplicate is a new handle, as NaNVM's is
+        assertEq(a.same(again, copy), 1)
         assertEq(a.same(outer, copy), 1)
         assertEq(a.same(copy, outer), 1)
         assertEq(a.same(inner, copy), 0)
@@ -410,7 +411,8 @@ const steps = (heapModule, arrayModule) => {
         const copy = a.nanvm_object(o)
         assertEq(JSON.stringify(h.read(copy)), '{"n":2,"abcdefg":["abcdefg"]}')
         const again = a.nanvm_object(o)
-        assertEq(again, copy)
+        // the same object, under a reference of its own on a host whose duplicate is a new handle, as NaNVM's is
+        assertEq(a.same(again, copy), 1)
         assertEq(a.same(o, copy), 1)
         assertEq(a.same(copy, o), 1)
         a.forget(again)
