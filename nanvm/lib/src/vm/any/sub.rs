@@ -1,9 +1,9 @@
 use core::ops::Sub;
 
-use crate::vm::{Any, IVm, numeric::Numeric};
+use crate::vm::{Any, numeric::Numeric};
 
-impl<A: IVm> Sub for Any<A> {
-    type Output = Result<Any<A>, Any<A>>;
+impl Sub for Any {
+    type Output = Result<Any, Any>;
 
     fn sub(self, rhs: Self) -> Self::Output {
         self.numeric_op(rhs, Numeric::sub)

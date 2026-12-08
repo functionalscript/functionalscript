@@ -1,13 +1,20 @@
-use crate::{
-    naive::Naive,
-    vm::{Any, IComplex, IObject, Property, StaticObject, String},
-};
+use crate::vm::{Any, IComplex, Property, StaticObject, String};
 use std::rc::Rc;
 
-#[derive(Clone)]
 pub enum Object {
-    Owned(Rc<[Property<Naive>]>),
-    Static(&'static StaticObject<Naive>),
+    Owned(Rc<[Property]>),
+    Static(&'static StaticObject),
+}
+
+impl Clone for Object {
+    fn clone(&self) -> Self {
+        #[cfg(test)]
+        crate::vm::any::inspection_test::record_clone();
+        match self {
+            Self::Owned(items) => Self::Owned(items.clone()),
+            Self::Static(object) => Self::Static(object),
+        }
+    }
 }
 
 impl core::fmt::Debug for Object {
@@ -22,7 +29,7 @@ impl core::fmt::Debug for Object {
     }
 }
 
-impl IComplex<Naive> for Object {
+impl IComplex for Object {
     fn ptr_eq(&self, other: &Self) -> bool {
         self.address() == other.address()
     }
@@ -34,17 +41,17 @@ impl IComplex<Naive> for Object {
     }
 }
 
-impl IObject<Naive> for Object {
-    fn from_properties(properties: impl IntoIterator<Item = Property<Naive>>) -> Self {
+impl Object {
+    pub(in crate::vm) fn from_properties(properties: impl IntoIterator<Item = Property>) -> Self {
         Self::Owned(properties.into_iter().collect())
     }
-    fn length(&self) -> u32 {
+    pub(in crate::vm) fn length(&self) -> u32 {
         match self {
             Self::Owned(items) => items.len() as u32,
             Self::Static(object) => object.0.len() as u32,
         }
     }
-    fn property_at(&self, index: u32) -> Property<Naive> {
+    pub(in crate::vm) fn property_at(&self, index: u32) -> Property {
         match self {
             Self::Owned(items) => items[index as usize].clone(),
             Self::Static(object) => {
@@ -53,13 +60,19 @@ impl IObject<Naive> for Object {
             }
         }
     }
-    fn key_at(&self, index: u32) -> String<Naive> {
+    pub(in crate::vm) fn value_at(&self, index: u32) -> Any {
+        match self {
+            Self::Owned(items) => items[index as usize].1.clone(),
+            Self::Static(object) => object.0[index as usize].1.load(),
+        }
+    }
+    pub(in crate::vm) fn key_at(&self, index: u32) -> String {
         match self {
             Self::Owned(items) => items[index as usize].0.clone(),
             Self::Static(object) => String::from_static(object.0[index as usize].0),
         }
     }
-    fn own_property(&self, key: &String<Naive>) -> Option<Any<Naive>> {
+    pub(in crate::vm) fn own_property(&self, key: &String) -> Option<Any> {
         match self {
             Self::Owned(items) => items
                 .iter()
