@@ -3,10 +3,17 @@
 The stable `fjs` executable supports `compile` (alias `c`) and built-in help.
 Use `fjs-preview` or `npm start --` for the full command list below.
 
-From a checkout, run `npm start -- <command> [args]`. With npm, select the executable explicitly:
+All three package runners use the stable CLI by default.
 
 ```sh
-npx --package=functionalscript fjs compile
+npx functionalscript help
+deno run --allow-sys=homedir npm:functionalscript help
+bunx functionalscript help
+```
+
+Select preview explicitly with npm.
+
+```sh
 npx --package=functionalscript fjs-preview help
 ```
 

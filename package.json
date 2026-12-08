@@ -26,6 +26,7 @@
   },
   "bin": {
     "fjs": "fjs/stable.mjs",
+    "functionalscript": "fjs/stable.mjs",
     "fjs-preview": "fjs/module.mjs"
   },
   "repository": {
