@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Array, Function, IVm, Nullish, Object, StaticAny, StaticFunction, StaticObject,
-    StaticString, String, ToAny,
+    Any, Array, Function, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString,
+    String, ToAny,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -13,7 +13,7 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any<A>, Any<A>> {
+pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("()=>undefined");
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("()=>42");
@@ -22,7 +22,7 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_5: StaticString = ascii("noop");
     static LITERAL_6: StaticString = ascii("other");
     static LITERAL_7: StaticString = ascii("repeated");
-    static FUNCTION_5: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_0) };
-    let _b5: Any<A> = Function::from_static(&FUNCTION_5).to_any();
-    Ok({ static VALUE: StaticObject<A> = { static ITEM_2: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_0) }; static ITEM_1: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(A::function_with_text(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some(String::from_static(&LITERAL_0))).to_any()) }, length: 0, text: Some(&LITERAL_4) }; static ITEM_0: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(f64_any(0x4045000000000000)) }, length: 0, text: Some(&LITERAL_2) }; StaticObject(&[(&LITERAL_1, StaticAny::Function(&ITEM_0)), (&LITERAL_3, StaticAny::Function(&ITEM_1)), (&LITERAL_5, StaticAny::Function(&FUNCTION_5)), (&LITERAL_6, StaticAny::Function(&ITEM_2)), (&LITERAL_7, StaticAny::Function(&FUNCTION_5))]) }; Object::from_static(&VALUE).to_any() })
+    static FUNCTION_5: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_0) };
+    let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
+    Ok({ static VALUE: StaticObject = { static ITEM_2: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_0) }; static ITEM_1: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Function::function_with_text(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some(String::from_static(&LITERAL_0))).to_any()) }, length: 0, text: Some(&LITERAL_4) }; static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x4045000000000000)) }, length: 0, text: Some(&LITERAL_2) }; StaticObject(&[(&LITERAL_1, StaticAny::Function(&ITEM_0)), (&LITERAL_3, StaticAny::Function(&ITEM_1)), (&LITERAL_5, StaticAny::Function(&FUNCTION_5)), (&LITERAL_6, StaticAny::Function(&ITEM_2)), (&LITERAL_7, StaticAny::Function(&FUNCTION_5))]) }; Object::from_static(&VALUE).to_any() })
 }

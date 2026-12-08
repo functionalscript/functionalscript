@@ -13,18 +13,18 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any<A>, Any<A>> {
+pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("()=>0");
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("make");
     static LITERAL_3: StaticString = ascii("(...$2)=>[$0===$0,$0===$1.make,[$0,$1.make][Number($2[0])]===$0]");
-    static FUNCTION_0: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(f64_any(0x0)) }, length: 0, text: Some(&LITERAL_0) };
-    let _b0: Any<A> = Function::from_static(&FUNCTION_0).to_any();
+    static FUNCTION_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x0)) }, length: 0, text: Some(&LITERAL_0) };
+    let _b0: Any = Function::from_static(&FUNCTION_0).to_any();
     Ok([(String::from_static(&LITERAL_1), {
-        static OBJECT_2: StaticObject<A> = { static ITEM_0: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(f64_any(0x0)) }, length: 0, text: Some(&LITERAL_0) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) };
-        let _b2: Any<A> = Object::from_static(&OBJECT_2).to_any();
-        { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b834: Any<A> = Any::rest(_args, 0).to_any();
+        static OBJECT_2: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x0)) }, length: 0, text: Some(&LITERAL_0) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) };
+        let _b2: Any = Object::from_static(&OBJECT_2).to_any();
+        { static VALUE: StaticFunction = StaticFunction { code: |_self, _args| {
+            let _b834: Any = Any::rest(_args, 0).to_any();
             Ok([(strict_eq(Function::from_static(&FUNCTION_0).to_any(), Function::from_static(&FUNCTION_0).to_any()))?, (strict_eq(Function::from_static(&FUNCTION_0).to_any(), (Any::dot(Object::from_static(&OBJECT_2).to_any(), String::from_static(&LITERAL_2).to_any()).end())?))?, (strict_eq((Any::dot([Function::from_static(&FUNCTION_0).to_any(), (Any::dot(Object::from_static(&OBJECT_2).to_any(), String::from_static(&LITERAL_2).to_any()).end())?].to_array().to_any(), (Any::number((Any::dot(_b834.clone(), f64_any(0x0)).end())?))?).end())?, Function::from_static(&FUNCTION_0).to_any()))?].to_array().to_any())
         }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }
     })].to_object().to_any())

@@ -7,7 +7,7 @@
  *
  * @module
  *
- * @import { ArmOf, Code, CodeParam, Defines, F64, F64c, Fn, Hints, Int, Interface, LoopParamOf, OpName, Param, Parts, Product, Root, Sealed, SealedDef, Signature, Slot, Sum, Term, Type, Typed, TypedTerm } from './types.ts'
+ * @import { ArmOf, Brand, BrandName, Code, CodeParam, Defines, F64, F64c, Fn, Hints, Int, Interface, LoopParamOf, OpName, Param, Parts, Product, Root, Sealed, SealedDef, Signature, Slot, Sum, Term, Type, Typed, TypedTerm } from './types.ts'
  */
 
 import { assertNotNullish } from '../asserts/module.f.js'
@@ -23,6 +23,45 @@ export const u = n => int(0n, (1n << BigInt(n)) - 1n)
 
 /** The two's-complement integers of `n` bits. @type {(n: number) => Int} */
 export const i = n => int(-(1n << BigInt(n - 1)), (1n << BigInt(n - 1)) - 1n)
+
+/**
+ * The fixed unsigned width under a closed provenance brand
+ * ([addressless.md](../../doc/sasha-gil/ir/addressless.md)).
+ *
+ * @type {(b: Brand | BrandName) => Int}
+ */
+export const brandWidth = b => {
+    const name = typeof b === 'string' ? b : b[1]
+    return assertNotNullish(name === 'CodeUnit' ? u(16) : name === 'Unit7' ? u(7) : name === 'Id6' ? u(6) : null)
+}
+
+/**
+ * The integer under a closed brand, or the type itself where it is already
+ * an int, else `null`.
+ *
+ * @type {(t: Type) => Int | null}
+ */
+export const asInt = t => t[0] === 'brand' ? brandWidth(t) : t[0] === 'int' ? t : null
+
+/**
+ * The trusted intro that brands into `b`: `code_unit_of`, `unit7_of`, or
+ * `id6_of`.
+ *
+ * @type {(b: Brand | BrandName) => 'code_unit_of' | 'unit7_of' | 'id6_of'}
+ */
+export const brandOfName = b => {
+    const name = typeof b === 'string' ? b : b[1]
+    return assertNotNullish(name === 'CodeUnit' ? 'code_unit_of' : name === 'Unit7' ? 'unit7_of' : name === 'Id6' ? 'id6_of' : null)
+}
+
+/** UTF-16 code unit brand: closed over `u(16)`. @type {Brand} */
+export const codeUnit = ['brand', 'CodeUnit']
+
+/** Short-string 7-bit pack leaf brand: closed over `u(7)`. @type {Brand} */
+export const unit7 = ['brand', 'Unit7']
+
+/** Short-string 6-bit alphabet brand: closed over `u(6)`. @type {Brand} */
+export const id6 = ['brand', 'Id6']
 
 /** @type {F64} */
 export const f64 = ['f64']
@@ -196,6 +235,40 @@ export const unseal = x => ['op', 'unseal', [x]]
  * @type {(t: Sealed, x: Term) => Term}
  */
 export const seal = (t, x) => ['op', 'seal', [x], t]
+
+/**
+ * Brand `e` as a `CodeUnit`: a literal in `u(16)`, or any subtype of
+ * `u(16)` inside a function marked `extractsCodeUnits`. Emits nothing at
+ * WASM ([addressless.md](../../doc/sasha-gil/ir/addressless.md)).
+ *
+ * @type {(e: Term) => Term}
+ */
+export const code_unit_of = e => ['op', 'code_unit_of', [e]]
+
+/**
+ * Brand `e` as a `Unit7`: a literal in `u(7)`, or any subtype of `u(7)`
+ * inside a function marked `extractsCodeUnits`.
+ *
+ * @type {(e: Term) => Term}
+ */
+export const unit7_of = e => ['op', 'unit7_of', [e]]
+
+/**
+ * Brand `e` as an `Id6`: a literal in `u(6)`, or any subtype of `u(6)`
+ * inside a function marked `extractsCodeUnits`.
+ *
+ * @type {(e: Term) => Term}
+ */
+export const id6_of = e => ['op', 'id6_of', [e]]
+
+/**
+ * Open a closed brand to its underlying int, or refuse branding into a
+ * closed brand (use `code_unit_of` / `unit7_of` / `id6_of` instead). Emits
+ * nothing at WASM.
+ *
+ * @type {(t: Brand | Int, e: Term) => Term}
+ */
+export const as = (t, e) => ['op', 'as', [e], t]
 
 /**
  * The index of a code value in the module's table, a `u(31)`: only in a
@@ -388,6 +461,16 @@ export const hint = ({ inline }, f) => ({ ...f, inline })
  * @type {(kind: Slot, f: Fn) => Fn}
  */
 export const slot = (kind, f) => ({ ...f, slot: kind })
+
+/**
+ * A string-unit extractor: its body may use `code_unit_of` / `unit7_of` /
+ * `id6_of` on any subtype of the brand's width
+ * ([addressless.md](../../doc/sasha-gil/ir/addressless.md)). JS helpers that
+ * build IR terms are not extractors; only IR functions carry the mark.
+ *
+ * @type {(f: Fn) => Fn}
+ */
+export const extractsCodeUnits = f => ({ ...f, extractsCodeUnits: true })
 
 /**
  * What a call of a function needs, written apart from its body, and for a

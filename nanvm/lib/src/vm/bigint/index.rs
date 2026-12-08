@@ -1,8 +1,7 @@
-use crate::vm::{BigInt, ContainerWrapper, IVm};
+use crate::vm::{BigInt, ContainerWrapper};
 
-impl<A: IVm> ContainerWrapper for BigInt<A> {
-    type Vm = A;
-    type Internal = A::InternalBigInt;
+impl ContainerWrapper for BigInt {
+    type Internal = crate::vm::storage::BigInt;
     fn internal(&self) -> &Self::Internal {
         &self.0
     }

@@ -19,25 +19,25 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    let rt: Any<A> = scope(|| {
-        Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
+    let rt: Any = scope(|| {
+        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
     }).unwrap();
     static LITERAL_0: StaticString = ascii("abc");
     static LITERAL_1: StaticString = ascii("endsWith");
     static LITERAL_2: StaticString = ascii("bc");
-    check::<A>("suffix", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any())) }), true.to_any());
+    check("suffix", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any())) }), true.to_any());
     static LITERAL_3: StaticString = ascii("ab");
-    check::<A>("notSuffix", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_3).to_any()].to_array().to_any())) }), false.to_any());
-    check::<A>("at", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_3).to_any(), f64_any(0x4000000000000000)].to_array().to_any())) }), true.to_any());
+    check("notSuffix", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_3).to_any()].to_array().to_any())) }), false.to_any());
+    check("at", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_3).to_any(), f64_any(0x4000000000000000)].to_array().to_any())) }), true.to_any());
     static LITERAL_4: StaticString = ascii("c");
-    check::<A>("undefinedEnd", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_4).to_any(), Nullish::Undefined.to_any()].to_array().to_any())) }), true.to_any());
+    check("undefinedEnd", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_4).to_any(), Nullish::Undefined.to_any()].to_array().to_any())) }), true.to_any());
     static LITERAL_5: StaticString = ascii("");
-    check::<A>("empty", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any()].to_array().to_any())) }), true.to_any());
-    check::<A>("longer", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_0).to_any()].to_array().to_any())) }), false.to_any());
-    check::<A>("pastTheEnd", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_4).to_any(), f64_any(0x4022000000000000)].to_array().to_any())) }), true.to_any());
-    check::<A>("negative", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any(), f64_any(0xbff0000000000000)].to_array().to_any())) }), true.to_any());
+    check("empty", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any()].to_array().to_any())) }), true.to_any());
+    check("longer", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_0).to_any()].to_array().to_any())) }), false.to_any());
+    check("pastTheEnd", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_4).to_any(), f64_any(0x4022000000000000)].to_array().to_any())) }), true.to_any());
+    check("negative", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any(), f64_any(0xbff0000000000000)].to_array().to_any())) }), true.to_any());
     static LITERAL_6: StaticString = ascii("a");
-    check::<A>("zero", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_6).to_any(), f64_any(0x0)].to_array().to_any())) }), false.to_any());
+    check("zero", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_6).to_any(), f64_any(0x0)].to_array().to_any())) }), false.to_any());
     static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    check_throws::<A>("bigintEnd", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_6).to_any(), BigInt::from_static(&LITERAL_7).to_any()].to_array().to_any())) }));
+    check_throws("bigintEnd", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_6).to_any(), BigInt::from_static(&LITERAL_7).to_any()].to_array().to_any())) }));
 }

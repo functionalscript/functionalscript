@@ -3,8 +3,7 @@
  * ([`todo/wasm-demos.md`](../../../todo/wasm-demos.md)): each sample's
  * `sample.f.js` compiled through the compiler's Rust output into
  * `nanvm/demos/gen.samples/<name>.rs`, with literal
- * values as statics, and `gen.samples/mod.rs` including each under the VM
- * the pages run.
+ * values as statics, and `gen.samples/mod.rs` declaring each as a module.
  * The `nanvm-demos` crate reaches the set through one `#[path]` to that
  * `mod.rs`.
  *
@@ -41,7 +40,7 @@
 
 import { rust } from '../../ci/config/module.f.js'
 import { compileFile, noRuntime } from '../../compiler/module.f.js'
-import { includedModule } from '../../compiler/rust/module.f.js'
+import { moduleDeclaration } from '../../compiler/rust/module.f.js'
 import { linked as linkedRuntime } from '../runtime/module.f.js'
 import { forEachStep, pureOk, step } from '../../effects/module.f.js'
 import { exitStep, writeFiles } from '../../effects/node/module.f.js'
@@ -128,7 +127,7 @@ export const modules = places => {
     return [
         generatedHeader('`fjs run ./fjs/nanvm/demos/module.f.js`', 'add or remove a sample instead'),
         '',
-        ...sorted.flatMap(place => includedModule(placeName(place))),
+        ...sorted.map(place => moduleDeclaration(placeName(place))),
         ...sorted.flatMap(place => {
             const name = placeName(place)
             return [

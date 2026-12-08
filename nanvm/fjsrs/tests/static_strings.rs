@@ -1,14 +1,13 @@
+use nanvm_lib::common::sized_index::SizedIndex;
 use nanvm_lib::vm::{Any, Array, BigInt, Function, ToAny, ToArray, exports};
 
 mod fixture {
-    use nanvm_fjsrs::Vm as A;
     include!("generated/gen.strings.rs");
 }
 
 /// The whole runtime, the library's test copy, which the program does not link:
 /// it bundles its own.
 mod native_runtime {
-    use nanvm_fjsrs::Vm as A;
     include!("../../lib/tests/test/gen.runtime.rs");
 }
 
@@ -36,7 +35,7 @@ fn closures_and_common_runtime_share_the_native_vm() {
         .enumerate()
     {
         assert_eq!(
-            BigInt::try_from(integers[i as u32].clone())
+            BigInt::try_from(integers.item(i as u32))
                 .unwrap()
                 .to_string(),
             expected
@@ -56,10 +55,10 @@ fn primitive_arrays_preserve_identity_and_contents() {
         fresh.call([].to_array()).unwrap()
     );
     let mixed = Array::try_from(get("mixed")).unwrap();
-    assert_eq!(mixed[0], 1.0.to_any());
-    assert_eq!(mixed[1], Any::from("very long string"));
+    assert_eq!(mixed.item(0), 1.0.to_any());
+    assert_eq!(mixed.item(1), Any::from("very long string"));
     assert_eq!(
-        BigInt::try_from(mixed[2].clone()).unwrap().to_string(),
+        BigInt::try_from(mixed.item(2)).unwrap().to_string(),
         "18446744073709551618"
     );
 }
@@ -238,14 +237,14 @@ fn static_array_entries_share_the_exported_function_and_object() {
     assert_eq!(load().own_property(&"items".into()).unwrap(), items);
     let items = Array::try_from(items).unwrap();
     let table = module.own_property(&"functionTable".into()).unwrap();
-    assert_eq!(items[0], module.own_property(&"id".into()).unwrap());
-    assert_eq!(items[1], table);
-    assert_eq!(items[2], table);
+    assert_eq!(items.item(0), module.own_property(&"id".into()).unwrap());
+    assert_eq!(items.item(1), table);
+    assert_eq!(items.item(2), table);
     let factory = Function::try_from(module.own_property(&"freshItems".into()).unwrap()).unwrap();
     let fresh = || factory.call([].to_array()).unwrap();
     let first = fresh();
     assert_ne!(first, fresh());
-    assert_eq!(Array::try_from(first).unwrap()[0], table);
+    assert_eq!(Array::try_from(first).unwrap().item(0), table);
 }
 
 #[test]
@@ -259,8 +258,8 @@ fn containers_and_static_functions_share_the_named_array() {
             assert_eq!(get(key), first.own_property(&key.into()).unwrap());
         }
         let nested = Array::try_from(get("nestedItems")).unwrap();
-        assert_eq!(nested[0], items);
-        assert_eq!(nested[1], items);
+        assert_eq!(nested.item(0), items);
+        assert_eq!(nested.item(1), items);
         let record = nanvm_lib::vm::Object::try_from(get("itemRecord")).unwrap();
         assert_eq!(record.own_property(&"items".into()).unwrap(), items);
         let call = |name| {
@@ -272,7 +271,7 @@ fn containers_and_static_functions_share_the_named_array() {
         assert_eq!(call("readItems"), items);
         let fresh = call("freshNestedItems");
         assert_ne!(fresh, call("freshNestedItems"));
-        assert_eq!(Array::try_from(fresh).unwrap()[0], items);
+        assert_eq!(Array::try_from(fresh).unwrap().item(0), items);
     }
 }
 
@@ -285,16 +284,16 @@ fn inline_containers_preserve_literal_identity() {
         let rows = grid.own_property(&"rows".into()).unwrap();
         let options = grid.own_property(&"options".into()).unwrap();
         let entries = Array::try_from(rows.clone()).unwrap();
-        assert_ne!(entries[0], entries[1]);
+        assert_ne!(entries.item(0), entries.item(1));
         assert_eq!(
-            Array::try_from(entries[0].clone()).unwrap()[0],
+            Array::try_from(entries.item(0)).unwrap().item(0),
             1.0.to_any()
         );
         [
             grid.to_any(),
             rows,
-            entries[0].clone(),
-            entries[1].clone(),
+            entries.item(0),
+            entries.item(1),
             options,
         ]
     };
@@ -326,9 +325,9 @@ fn inline_function_sites_preserve_identity_and_captures() {
     );
     let check_pair = |value| {
         let list = Array::try_from(value).unwrap();
-        assert_ne!(list[0], list[1]);
+        assert_ne!(list.item(0), list.item(1));
         for i in [0, 1] {
-            assert_eq!(call(list[i].clone()), 1.0.to_any());
+            assert_eq!(call(list.item(i)), 1.0.to_any());
         }
         list
     };
@@ -336,6 +335,6 @@ fn inline_function_sites_preserve_identity_and_captures() {
     let factory = || check_pair(call(module.own_property(&"freshHandlers".into()).unwrap()));
     let first = factory();
     let second = factory();
-    assert_ne!(first[0], second[0]);
-    assert_ne!(first[1], second[1]);
+    assert_ne!(first.item(0), second.item(0));
+    assert_ne!(first.item(1), second.item(1));
 }

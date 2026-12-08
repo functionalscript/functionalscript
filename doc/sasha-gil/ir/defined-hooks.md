@@ -85,20 +85,18 @@ type's carrier bits. All three are refused in any other module, with
   sets no bit of the 8-aligned address, where `f`'s signature says
   `counts: 'new'`, as the Heap's `alloc` does: its bits are a value that
   no one owns yet, a call of it anywhere else is refused, and the owned
-  check follows the sealed value from there. The other is bits that hold
-  no address: literals and integers of 16 bits at most joined by `or`
-  and `shl`, as a short string's box is made of its units (the owner's
-  choice, 2026-11-28). The checker sees an integer's range, not where it
-  came from, so it trusts the module that each one is a code unit or a
-  tag and not a piece of an address, which a 16-bit piece of an
-  `unseal`'s bits may be: `firstUnit` takes one from a short box, and
-  the same pieces of a long string's box would make a second owner,
-  whose `drop` the debug arena traps. That hole is not kept: a dedicated
-  IR spelling (`CodeUnit` brand) and String short-box + short-BigInt
-  pack address-free `seal` are proposed in
-  [addressless.md](./addressless.md) and tracked in
-  [`fjs/ir/todo/addressless-code-units.md`](../../../fjs/ir/todo/addressless-code-units.md)
-  (after H3 measure; before checker-refinement coding).
+  check follows the sealed value from there. The other is an
+  **address-free pack** — not free `or`/`shl` of any ≤16-bit int. A
+  counted `string` seals a Sergey short box of branded leaves
+  (`CodeUnit` / `Unit7` / `Id6`); a counted `bigint` seals the
+  `SHORT_BIGINT` tag with a zero-normalized sign. Brands are closed:
+  `code_unit_of` / `unit7_of` / `id6_of` only as a literal ctor or inside
+  a function marked `extractsCodeUnits`; open `as(Brand, e)` is refused.
+  A masked slice of an `unseal` is a plain int and does not seal. Full
+  rules: [addressless.md](./addressless.md). The debug arena still traps
+  a second owner's `drop` as defense in depth. Checker-refinement
+  follow-on must not treat range ≤16 as address-free
+  ([comparison-refinement.md](./comparison-refinement.md)).
 - All three emit no instruction: the value and its bits are one WASM
   value. So the wrapping in the pass costs nothing at run time.
 
