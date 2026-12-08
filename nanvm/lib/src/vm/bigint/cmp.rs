@@ -1,7 +1,7 @@
-use crate::vm::{IVm, bigint::BigInt};
+use crate::vm::bigint::BigInt;
 use std::cmp::Ordering;
 
-impl<A: IVm> PartialOrd for BigInt<A> {
+impl PartialOrd for BigInt {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
@@ -15,7 +15,7 @@ impl<A: IVm> PartialOrd for BigInt<A> {
 /// zero). That is what makes the sign order sound (a negative value is always
 /// below a positive one) and what `abs_cmp_vec` asserts; a non-normalized
 /// operand panics.
-impl<A: IVm> Ord for BigInt<A> {
+impl Ord for BigInt {
     fn cmp(&self, rhs: &Self) -> Ordering {
         use crate::sign::Sign;
 

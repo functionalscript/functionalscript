@@ -10,13 +10,13 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any<A>, Any<A>> {
+pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("(...$0)=>$0");
     static LITERAL_1: StaticString = ascii("default");
-    static FUNCTION_1: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-        let _b56: Any<A> = Any::rest(_args, 0).to_any();
+    static FUNCTION_1: StaticFunction = StaticFunction { code: |_self, _args| {
+        let _b56: Any = Any::rest(_args, 0).to_any();
         Ok(_b56.clone())
     }, length: 0, text: Some(&LITERAL_0) };
-    let _b1: Any<A> = Function::from_static(&FUNCTION_1).to_any();
+    let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
     Ok([(String::from_static(&LITERAL_1), (Any::call_slice(_b1.clone(), &[f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)]))?)].to_object().to_any())
 }

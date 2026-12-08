@@ -24,18 +24,18 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    let rt: Any<A> = scope(|| {
-        Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
+    let rt: Any = scope(|| {
+        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
     }).unwrap();
     static LITERAL_0: StaticString = ascii("abc");
     static LITERAL_1: StaticString = ascii("charCodeAt");
-    check::<A>("first", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), f64_any(0x4058400000000000));
-    check::<A>("noArgument", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), f64_any(0x4058400000000000));
-    check::<A>("negative", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())) }), f64_any(0x7ff8000000000000));
-    check::<A>("pastTheEnd", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any())) }), f64_any(0x7ff8000000000000));
+    check("first", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), f64_any(0x4058400000000000));
+    check("noArgument", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), f64_any(0x4058400000000000));
+    check("negative", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())) }), f64_any(0x7ff8000000000000));
+    check("pastTheEnd", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any())) }), f64_any(0x7ff8000000000000));
     static LITERAL_2: StaticString = utf16(&[55357, 56832]);
-    check::<A>("highSurrogate", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), f64_any(0x40eb07a000000000));
-    check::<A>("lowSurrogate", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), f64_any(0x40ebc00000000000));
+    check("highSurrogate", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), f64_any(0x40eb07a000000000));
+    check("lowSurrogate", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), f64_any(0x40ebc00000000000));
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[]);
-    check_throws::<A>("bigint", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([BigInt::from_static(&LITERAL_3).to_any()].to_array().to_any())) }));
+    check_throws("bigint", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([BigInt::from_static(&LITERAL_3).to_any()].to_array().to_any())) }));
 }

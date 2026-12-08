@@ -6,13 +6,13 @@
 
 mod common;
 
-use common::{V, member, names, perform_case};
+use common::{member, names, perform_case};
 use nanvm_effects_node::Native;
 use nanvm_harness::fixtures::console;
-use nanvm_lib::vm::{Array, Number, Object, ToArray};
+use nanvm_lib::vm::{Any, Array, Number, Object, ToArray};
 
 /// An array of byte values.
-fn bytes(any: V) -> Vec<u8> {
+fn bytes(any: Any) -> Vec<u8> {
     Array::try_from(any)
         .unwrap()
         .into_iter()

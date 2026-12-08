@@ -1,11 +1,11 @@
 use core::ops::Sub;
 
-use crate::vm::{Any, BigInt, IVm};
+use crate::vm::{Any, BigInt};
 
 /// `-`, or the `RangeError` of a difference longer than `MAX_WORDS` words, as
 /// `+`, `*` and `<<` throw for a result that long.
-impl<A: IVm> Sub for BigInt<A> {
-    type Output = Result<Self, Any<A>>;
+impl Sub for BigInt {
+    type Output = Result<Self, Any>;
     fn sub(self, rhs: Self) -> Self::Output {
         let rhs_sign = rhs.sign().flip();
         self.add_signed(rhs, rhs_sign).within_limit()

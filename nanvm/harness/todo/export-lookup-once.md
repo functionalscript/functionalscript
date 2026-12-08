@@ -11,10 +11,10 @@ Four of the FAST integration tests under [`tests/`](../tests),
 the same two helpers to the byte:
 
 ```rust
-fn exports() -> Object<Naive> {
-    nanvm_lib::vm::exports(deferred::module::<Naive>).unwrap()
+fn exports() -> Object {
+    nanvm_lib::vm::exports(deferred::module).unwrap()
 }
-fn function(exports: &Object<Naive>, name: &str) -> Function<Naive> {
+fn function(exports: &Object, name: &str) -> Function {
     Function::try_from(exports.own_property(&name.into()).unwrap()).unwrap()
 }
 ```
@@ -32,8 +32,8 @@ between them at `d7bead6`.
 
 ### Proposal
 
-`run`'s first half becomes `pub fn export<A: IVm>(module: Module<A>, name:
-&str) -> Result<Any<A>, RunError<A>>`; `run`, `tests/effects.rs` and
+`run`'s first half becomes `pub fn export(module: Module, name: &str)
+-> Result<Any, RunError>`; `run`, `tests/effects.rs` and
 `demos::load` call it. `tests/common/mod.rs`, the crate's shared test
 module, gains `exports`, `function` and two result readers, `json` and
 `array`, and the four tests replace their preambles with `mod common`.

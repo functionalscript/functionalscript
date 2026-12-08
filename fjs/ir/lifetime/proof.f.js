@@ -10,7 +10,7 @@ import { assertEq, assertError, assertNotNullish, assertOk } from '../../asserts
 import { check } from '../check/module.f.js'
 import { any, builder, l0, memory } from '../l0/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, code, code_at, code_bits, codeOf, constant, countsBits, f64, field, float, fn, get, hint, if_, int, let_, lit, loop, lt, make, match, n, never, next, only, or,
+    add, as, block, bool, br, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, constant, countsBits, extractsCodeUnits, f64, field, float, fn, get, hint, if_, int, let_, lit, loop, lt, make, match, n, never, next, only, or,
     own, release, return_, rootMark, seal as sealOf, sealed, signature, slot, throw_, trap, true_, trunc_sat, u, unit, variant,
 } from '../module.f.js'
 import { print } from '../print/module.f.js'
@@ -195,6 +195,30 @@ export const proof = {
     hint: () => {
         const m = assertOk(lifetime({ imports: [], functions: [['f', hint({ inline: 'never' }, fn([['x', f64]], f64, x => x))], ['g', fn([['x', f64]], f64, x => x)]], exports: ['f', 'g'] }))
         assertEq(m.functions.map(([k, f]) => `${k}:${f.inline}`).join(' '), 'f:never g:undefined')
+    },
+    // An extractsCodeUnits mark stays, so the owned-stage check still accepts code_unit_of of a non-literal.
+    extractsCodeUnits: () => {
+        /** @type {Module} */
+        const plain = {
+            imports: [],
+            functions: [['f', extractsCodeUnits(fn([['x', u(16)]], codeUnit, x => code_unit_of(x)))]],
+            exports: [],
+        }
+        const owned = assertOk(lifetime(plain))
+        assertEq(assertNotNullish(owned.functions[0])[1].extractsCodeUnits, true)
+        assertOk(check(owned))
+    },
+    // `as` keeps the type that it opens to, so the owned-stage check still accepts a widen.
+    as: () => {
+        /** @type {Module} */
+        const plain = {
+            imports: [],
+            functions: [['f', fn([], u(64), () => as(u(64), n(1n)))]],
+            exports: [],
+        }
+        const owned = assertOk(lifetime(plain))
+        assertOk(check(owned))
+        assertEq(print(owned).includes('as(u(64), 1)'), true)
     },
     // A slot function's mark stays, and its store takes the value that it releases over: an owned `v` moves into the
     // word, and a borrowed one is copied there, so the caller keeps its own.

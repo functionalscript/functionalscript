@@ -1,9 +1,9 @@
 use core::ops::BitXor;
 
-use crate::vm::{Any, IVm, numeric::Numeric};
+use crate::vm::{Any, numeric::Numeric};
 
-impl<A: IVm> BitXor for Any<A> {
-    type Output = Result<Any<A>, Any<A>>;
+impl BitXor for Any {
+    type Output = Result<Any, Any>;
 
     fn bitxor(self, rhs: Self) -> Self::Output {
         self.numeric_op(rhs, Numeric::bitxor)

@@ -11,7 +11,7 @@ a `Result`. `scopeTagged` uses the same emitter with token kinds attached to
 keywords and literals. File output uses `plainPrinter` and display output uses
 `taggedPrinter`. Each supplies token spelling for the body and its enclosing
 Rust item. `valueTagged` renders one value. Its `result` flag selects a
-`Result<Any<A>, Any<A>>` expression instead of an `Any<A>` expression. Nested
+`Result<Any, Any>` expression instead of an `Any` expression. Nested
 fallible operations propagate with `?`, so callers provide a Result-returning
 Rust context. Lazy operands use Result-returning callables. A prepared memo
 stores its first successful value and leaves a failed initialization uncached.
@@ -44,8 +44,8 @@ import uses; the target does not rediscover those bindings.
 
 A scope declares each distinct string and bigint literal once, as a
 `LITERAL_n` static, and loads it wherever the literal is a value, a property
-key or a runtime lookup key. The descriptors name no VM, and every VM loads
-them (`IVm`'s `load_string` and `load_bigint`). A value or a binding printed alone has
+key or a runtime lookup key. The concrete `String::from_static` and `BigInt::from_static`
+constructors load those descriptors. A value or a binding printed alone has
 nowhere to declare a static and builds its literals by `vm::unstable` call.
 
 The statics come back apart from the scope's lines, for the caller to place,
@@ -75,15 +75,12 @@ it, and `Options.text` supplies each prepared function's represented source
 text.
 
 A group created at run time shares one capture frame across its members.
-The serializer emits one `A::function_group` call. Each body uses `A::group_member`
+The serializer emits one `Function::function_group` call. Each body uses `Function::group_member`
 to reach a sibling, including siblings returned as values. When a scope's
 captures and every member resolve at compile time, it emits a
 `StaticFunction` descriptor per member. Those bodies name the descriptors
 and their captured constants directly. A value printed outside a scope has
-nowhere to declare one and uses the group constructor for both cases. Its
-`IStaticFunction` bound includes VMs whose
-function values can only be constructed at run time. Loading a named Rust
-descriptor requires the concrete backend's `IStaticVm` capability.
+nowhere to declare one and uses the group constructor for both cases.
 
 A terminal loop exit uses the same labelled `loop { ... }` spelling as a loop
 statement. It is the block's final expression, with no normal result or
@@ -92,8 +89,8 @@ function's owner.
 
 Marked and plain scopes agree after demarking each line. Keywords and
 initializer literals retain their token kinds. Import metadata records unique
-VM and unstable helper names; `useLinesTagged` and `useLines` add the requested
-VM bound and format the imports. Operations requiring an unavailable runtime
+VM and unstable helper names. `useLinesTagged` and `useLines` format the
+imports for the concrete module. Operations requiring an unavailable runtime
 return an error with a reason and detail. The input contract is well-formed
 prepared IR; graph shape and invocation admission belong to the adapter.
 

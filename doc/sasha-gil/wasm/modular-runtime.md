@@ -18,23 +18,28 @@ Runtime module functions below take "stack frame offsets" as parameters. These o
 
 If a runtime module function is ever called rather than inlined, an offset has to become an address in linear memory, that is, a shadow stack, as in Rust or C compiled to WASM. Another option is to pass the unpacked value itself, as function results and arguments. These options are out of scope for this memo.
 
-## Two VMs: 'any'
+## Value representations
 
-The first FunctionalScript VM is a "Naive" Rust implementation where 'any' is a fat discriminated data structure. We have based the first WASM runtime on that implementation with plans to implement better alternatives. (In the other notes, NaNVM names the whole Rust runtime, `nanvm/lib`. The Naive VM is its `naive` module, the one implementation of its `IVm` trait today, and the L0 exports of [l0-design.md](./l0-design.md) are built on it. The NaN-boxing implementation below is not written yet.)
+The November 2026 proposal compares two value layouts for generated WASM.
+It calls the pointer-based model “Naive” and proposes packing short values
+into NaN payloads in the second model. Both would expose the same L0
+interface for reading strings and bigints. The “Naive” model assumes a heap
+allocation per value and a reference-count increment on every copy.
+[NaN-boxing design](../../sergey-shandar/nanvm/README.md).
 
-In an upcoming alternative implementation we use NaN variations of f64 to represent 'any' values other than proper non-NaN f64 values, see doc/sergey-shandar/nanvm/README.md.
-
-The new code generator communicates with both alternative runtimes through a unified API that abstracts out differences, allowing both runtimes to function as intended in resulting WASM executables. That includes different aspects of lifetime management of unpacked, cast-down typed values. Two most interesting cases (somewhat similar to each other) are String and BigInt values (considered in sections below).
-
-The Naive VM represents each 'any' value as a refcounted pointer to a fat internal representation struct stored aside (in a heap memory). Thus copying an 'any' value always involves a refcount increment. Dropping an 'any' value always involves a refcount decrement followed up with a zero refcount check: in that case the aside internal representation struct gets disposed. Unpacking Naive 'any' for String, BigInt variants always uncovers internal refcounted representations which again involves refcount increments on unpacking and refcount decrements on dropping unpacked values, unless the originating 'any' value is kept alive meanwhile, as the String runtime modules below do.
-
-The future NaN VM implementation stores certain kinds of values directly in NaN bits of the f64, allowing for cheaper copy operations for those (via simple copying of the given f64, no refcounting for aside memory blocks involved). In accordance, dropping such values is a no-op. Unpacking of such in-NaN values does not involve refctount increments, and, correspondingly, dropping does not involve refcount decrements.
-
-Below, we consider 3 variations of how 3 different runtime modules implement String access of an 'any' value that carries a string. SIde note: BigInt access is somewhat similar but simpler, and we don't consider it here.
+In the Rust implementation, `Any` holds its tagged value inline. Scalars
+copy directly. Cloning an owned string or bigint shares its reference-counted
+storage, while a static literal borrows its descriptor. Inspecting through a
+borrow leaves the reference counts alone. The L0 WASM exports use these
+same concrete values.
+[Value storage](../../../nanvm/lib/src/vm/storage/README.md) · [L0 ABI](../../../nanvm/lib/src/l0/abi.rs).
 
 ## Naive, NaN CPU-saving, and NaN memory-saving String runtime modules
 
-Besides existing Naive VM logic of a String runtime module we are up to experimenting with at least two different NaN VM implementations, comparing their impact on the speed and memory footprint in test scenarios. Here we name one approach "memory-saving" since it does not require extra memory to store unpacked values -- while presumably being more computationally expensive (slower). We name the other approach "CPU-saving" since it yields simpler CPU logic for the price of using aside memory (more stack frame slots), presumably yielding faster code. Side note: it might happen that experimentation on real codebases leads to reasonable combinations where memory-saving approach is used for strings while CPU-saving approach is used for bigints, or vice versa.
+The proposal considers three String modules for the two WASM layouts. The
+memory-saving variant decodes each access from the value. The CPU-saving
+variant unpacks short strings into extra frame slots for repeated access.
+Experiments could select different trade-offs for strings and bigints.
 
 Overall we plan to experiment on 3 variations of behavior for short strings, all hidden under the following unified interface to String values in runtime that consists of 3 functions:
 
