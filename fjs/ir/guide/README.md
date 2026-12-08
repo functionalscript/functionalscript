@@ -78,3 +78,5 @@ constant read through two calls, and failure inference across a module.
 - [Inlining and safe substitution](./inlining.md)
 
 - [Runtime linking and heap roots](./linking.md)
+
+- [WASM instruction selection and module layout](./emission.md)
