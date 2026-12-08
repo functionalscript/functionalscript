@@ -12,7 +12,7 @@ import { functions, wat } from '../../media/wasm/wat/module.f.js'
 import { assert } from '../../asserts/module.f.js'
 import { add, as, bool, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, extractsCodeUnits, f64, f64c, fn, get, hint, i, if_, int, let_, lit, n, never, only, own, seal, sealed, signature, throw_, trap, true_, u, unseal } from '../module.f.js'
 import { check } from '../check/module.f.js'
-import { any, l0, memory, string } from '../l0/module.f.js'
+import { any, l0, memory, string, words } from '../l0/module.f.js'
 import { addressing, arrays, bits, constants, corners, counting, literals, loops, narrowing, records, samples, sealing, tagging, unknown } from '../testlib.f.js'
 import { inline } from '../inline/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
@@ -2310,6 +2310,20 @@ export const proof = {
         const text = 'the quick brown fox jumps over the lazy dog, and then the dog sleeps'
         const { customs } = emitted({ imports: l0, functions: [['f', fn([], u(31), call('String', 'length', [lit(string, text)]))]], exports: ['f'] })
         assertEq(toJson(customs.flatMap(({ content }) => content[0] === 'raw' && content[1] === 'fjs.layout' ? [content[2]] : [])), '[[136,1,0,0]]')
+    },
+    // A module that imports `Words.scratch` asks the loader for one word of scratch past its data segment: 8 after
+    // the 136 bytes.
+    layoutScratch: () => {
+        const text = 'the quick brown fox jumps over the lazy dog, and then the dog sleeps'
+        const { customs } = emitted({
+            imports: [...l0, words],
+            functions: [
+                ['f', fn([], u(31), call('String', 'length', [lit(string, text)]))],
+                ['g', fn([], u(32), call('Words', 'scratch', []))],
+            ],
+            exports: ['f', 'g'],
+        })
+        assertEq(toJson(customs.flatMap(({ content }) => content[0] === 'raw' && content[1] === 'fjs.layout' ? [content[2]] : [])), '[[136,1,8,0]]')
     },
     // The start function makes each string literal once, from its units in the data segment at `data_base`, into a
     // global that nothing drops, and `fjs.layout` says how many bytes the data segment needs.

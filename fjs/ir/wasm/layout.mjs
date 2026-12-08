@@ -26,13 +26,14 @@ const ulebs = bytes => {
 }
 
 /**
- * What a module's `fjs.layout` asks for: the bytes of its data segments
+ * What a module's `fjs.layout` asks for: the bytes of its data segments,
+ * the scratch space after them (for `Words.read_words` / `Words.scratch`),
  * and the entries of its table, `0` each where it has none.
  *
- * @type {(m: WebAssembly.Module) => { readonly data: number, readonly entries: number }}
+ * @type {(m: WebAssembly.Module) => { readonly data: number, readonly scratch: number, readonly entries: number }}
  */
 export const layoutOf = m => {
     const [section] = WebAssembly.Module.customSections(m, 'fjs.layout')
-    const [data = 0, , entries = 0] = section === undefined ? [] : ulebs(new Uint8Array(section))
-    return { data, entries }
+    const [data = 0, scratch = 0, entries = 0] = section === undefined ? [] : ulebs(new Uint8Array(section))
+    return { data, scratch, entries }
 }

@@ -145,9 +145,9 @@ const ops = ([a, b, c, d, e, f, g, h, s]) => {
 export const proof = /** @type {const} */ ({
     // Each export answers what JavaScript answers, of short and of long operands, and leaves nothing behind.
     run: () => {
-        const { data, entries } = layoutOf(compiled)
+        const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
-        const h = withIrHeap(counting([], data, entries, emitB), irHeap.bracket)
+        const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
         const { exports } = new WebAssembly.Instance(compiled, {
             'fjs:l0': h.imports,
             'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
@@ -321,11 +321,90 @@ export const proof = /** @type {const} */ ({
             JSON.stringify([lits[8] * lits[9] - lits[10], lits[7] / lits[3], String(lits[9]), Number(lits[8])], (_, v) => typeof v === 'bigint' ? `${v}n` : v))
         assertEq(JSON.stringify(h.live()), '[]')
     },
+    // Host / NaNVM long bigints admit into the IR on each use (B2c): add uses no Native; L0 `length`
+    // runs inside admit (word count). `read_words` targets `Words.scratch()` (past the data segment),
+    // which the counting host enforces as a reserved region; `hostAdmitOn` repeats add on NaNVM.
+    hostAdmit: () => {
+        const { data, scratch, entries } = layoutOf(compiled)
+        const irHeap = irHeapSlot()
+        const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
+        /** @type {Set<string>} */
+        const nativeCalls = new Set()
+        /** @type {number} */
+        let lengthCalls = 0
+        const baseLength = h.imports.length
+        /** @type {(imports: object) => WebAssembly.ModuleImports} */
+        const recorded = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
+            typeof f !== 'function' ? f : (/** @type {readonly unknown[]} */ ...xs) => {
+                nativeCalls.add(k)
+                return /** @type {(...ys: readonly unknown[]) => unknown} */ (f)(...xs)
+            }]))
+        const { exports } = new WebAssembly.Instance(compiled, {
+            'fjs:l0': {
+                ...h.imports,
+                length: (/** @type {bigint} */ b) => {
+                    lengthCalls += 1
+                    return baseLength(b)
+                },
+            },
+            'fjs:l1-native': recorded(nativeHost(h.read, h.made ?? h.own, h.fail)),
+        })
+        assert(irHeap.bind(exports, k => `heap.${k}`))
+        const init = /** @type {() => void} */ (exports.init)
+        init()
+        h.keep()
+        const add = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports.add)
+        const [x, y] = [h.own(long), h.own(1n)]
+        nativeCalls.clear()
+        lengthCalls = 0
+        const r = add(x, y)
+        h.imports.drop(x)
+        h.imports.drop(y)
+        assertEq(h.read(r), long + 1n)
+        h.imports.drop(r)
+        assert(!nativeCalls.has('bigintAdd'))
+        assert(lengthCalls >= 1)
+        // A second add of two host longs: each admits (length), still no Native.
+        const [a, b] = [h.own(long), h.own(long)]
+        nativeCalls.clear()
+        lengthCalls = 0
+        const s = add(a, b)
+        h.imports.drop(a)
+        h.imports.drop(b)
+        assertEq(h.read(s), long + long)
+        h.imports.drop(s)
+        assert(!nativeCalls.has('bigintAdd'))
+        assert(lengthCalls >= 2)
+        // Oversize host bigint (>2^14 words): admit keeps it; unbounded rows
+        // stay on Native (choice 5), and do not trap in big_alloc.
+        const huge = 1n << (0x4000n * 64n)
+        const neg = /** @type {(a: bigint) => bigint} */ (exports.neg)
+        const eq = /** @type {(a: bigint, b: bigint) => bigint} */ (exports.eq)
+        nativeCalls.clear()
+        lengthCalls = 0
+        const hx = h.own(huge)
+        const hn = neg(hx)
+        assertEq(h.read(hn), -huge)
+        h.imports.drop(hx)
+        h.imports.drop(hn)
+        assert(nativeCalls.has('bigintNegate'))
+        assert(lengthCalls >= 1)
+        nativeCalls.clear()
+        const ha = h.own(huge)
+        const hb = h.own(huge)
+        const he = eq(ha, hb)
+        assertEq(h.read(he), true)
+        h.imports.drop(ha)
+        h.imports.drop(hb)
+        h.imports.drop(he)
+        assert(nativeCalls.has('bigintEquals'))
+        assertEq(JSON.stringify(h.live()), '[]')
+    },
     // Zero divisor: IR short and IR-long÷0 throw RangeError without Native.
     div0: () => {
-        const { data, entries } = layoutOf(compiled)
+        const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
-        const h = withIrHeap(counting([], data, entries, emitB), irHeap.bracket)
+        const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
         /** @type {Set<string>} */
         const nativeCalls = new Set()
         /** Each native import wrapped to record its name. @type {(imports: object) => WebAssembly.ModuleImports} */
@@ -386,3 +465,45 @@ export const proof = /** @type {const} */ ({
         assertEq(JSON.stringify(h.live()), '[]')
     },
 })
+
+/**
+ * The admit path of {@link proof}'s `hostAdmit` on NaNVM's `.wasm`, which
+ * refuses `read_words` outside a reserved region: an add of a host long
+ * and a host short admits both and calls no Native row. `makeHost` makes
+ * NaNVM's hosts; the [dual-host test](../../l0/host/nanvm/nanvm.test.mjs)
+ * runs this once cargo has built the `.wasm`, so the host proofs here need
+ * no Rust.
+ *
+ * @type {(makeHost: ReturnType<typeof import('../../l0/host/nanvm/module.mjs').nanvmHost>) => void}
+ */
+export const hostAdmitOn = makeHost => {
+    const { data, scratch, entries } = layoutOf(compiled)
+    const irHeap = irHeapSlot()
+    const h = makeHost([], data, entries, emitB, irHeap.bracket, scratch)
+    /** @type {Set<string>} */
+    const nativeCalls = new Set()
+    /** @type {(imports: object) => WebAssembly.ModuleImports} */
+    const recorded = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
+        typeof f !== 'function' ? f : (/** @type {readonly unknown[]} */ ...xs) => {
+            nativeCalls.add(k)
+            return /** @type {(...ys: readonly unknown[]) => unknown} */ (f)(...xs)
+        }]))
+    const { exports } = new WebAssembly.Instance(compiled, {
+        'fjs:l0': h.imports,
+        'fjs:l1-native': recorded(nativeHost(h.read, h.made ?? h.own, h.fail)),
+    })
+    assert(irHeap.bind(exports, k => `heap.${k}`))
+    const init = /** @type {() => void} */ (exports.init)
+    init()
+    h.keep()
+    const add = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports.add)
+    const [x, y] = [h.own(long), h.own(1n)]
+    nativeCalls.clear()
+    const r = add(x, y)
+    h.imports.drop(x)
+    h.imports.drop(y)
+    assertEq(h.read(r), long + 1n)
+    h.imports.drop(r)
+    assert(!nativeCalls.has('bigintAdd'))
+    assertEq(JSON.stringify(h.live()), '[]')
+}
