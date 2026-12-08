@@ -226,7 +226,7 @@ allocates or frees is never a template (see the summary).
 | Runtime | Any | String | BigInt | Containers | Functions |
 | --- | --- | --- | --- | --- | --- |
 | Any runtime, portable program | import | import | import | import | import |
-| NaNVM today, specialized | Naive, template | Naive, template (one pointer slot) | import | import | import |
+| Proposed pointer-based runtime, specialized | Naive, template | Naive, template (one pointer slot) | import | import | import |
 | NaN, memory-saving | NaN, template | NaN, no slots, decodes on each read | import | import | import |
 | NaN, CPU-saving | NaN, template | NaN, length and units in slots | import | import | import |
 

@@ -1,9 +1,9 @@
 use core::ops::{Add, AddAssign};
 
 use super::String;
-use crate::vm::{ContainerWrapper, IVm, internal::IContainer};
+use crate::vm::{ContainerWrapper, internal::IContainer};
 
-impl<A: IVm> String<A> {
+impl String {
     /// The code units of `self` and then of `other`, copied in bulk into
     /// one new string ([`IContainer::concat`]).
     pub fn concat(&self, other: &Self) -> Self {
@@ -11,14 +11,14 @@ impl<A: IVm> String<A> {
     }
 }
 
-impl<A: IVm> Add for String<A> {
+impl Add for String {
     type Output = Self;
     fn add(self, rhs: Self) -> Self::Output {
         self.concat(&rhs)
     }
 }
 
-impl<A: IVm> AddAssign for String<A> {
+impl AddAssign for String {
     fn add_assign(&mut self, other: Self) {
         *self = self.clone() + other;
     }

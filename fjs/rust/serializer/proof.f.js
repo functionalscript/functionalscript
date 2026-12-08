@@ -68,9 +68,9 @@ export const proof = {
      * import it: `Sign` is imported for a bigint's.
      */
     descriptorWrappers: () => {
-        assertStructurallySame(useLines({ vm: ['StaticBigInt', 'StaticString', 'ascii', 'bigint', 'utf16', 'IVm'], unstable: [] }), [
+        assertStructurallySame(useLines({ vm: ['StaticBigInt', 'StaticString', 'ascii', 'bigint', 'utf16', 'Function'], unstable: [] }), [
             'use nanvm_lib::sign::Sign;',
-            'use nanvm_lib::vm::{Any, IVm, StaticBigInt, StaticString};',
+            'use nanvm_lib::vm::{Any, Function, StaticBigInt, StaticString};',
             '',
             "const fn ascii(text: &'static str) -> StaticString {",
             '    // SAFETY: this generated program declares one descriptor for each literal value.',
@@ -110,26 +110,26 @@ export const proof = {
         const constant = print(declarations(42), ['ref', x])
         assert(constant.includes('Ok([Function::from_static(&FUNCTION_1).to_any(), f64_any(0x4045000000000000)]'))
         assert(constant.includes('Ok([Function::from_static(&FUNCTION_0).to_any(), f64_any(0x4045000000000000)]'))
-        assertEq(constant.split(': StaticFunction<A> =').length, 3)
-        assert(!constant.includes('frame:') && !constant.includes('A::frame('))
+        assertEq(constant.split(': StaticFunction =').length, 3)
+        assert(!constant.includes('frame:') && !constant.includes('Function::frame('))
         assert(!constant.includes('function_group(') && !constant.includes('group_member('))
         // outside a scope there is no static to declare: the group is built by call
         const [bare, bareUses] = unwrap(valueTagged(['block', { statements: declarations(42), exit: ['yield', [['ref', x]]] }],
             { ...options, runtime: null }, [], true))
-        assert(untagged(bare).includes('A::function_group([_b2.clone()]'))
+        assert(untagged(bare).includes('Function::function_group([_b2.clone()]'))
         assert(usesOf(bareUses).vm.includes('GroupEntry'))
         const dynamic = print(declarations(['+', 1]), ['ref', y])
-        assertEq(dynamic.split('A::function_group(').length, 2)
+        assertEq(dynamic.split('Function::function_group(').length, 2)
         assert(dynamic.includes('runtime.clone()], [GroupEntry'))
-        assert(dynamic.includes('A::group_member(_self, 1).to_any()'))
-        assert(dynamic.includes('A::frame(_self)[0].clone()'))
+        assert(dynamic.includes('Function::group_member(_self, 1).to_any()'))
+        assert(dynamic.includes('Function::frame(_self).item(0)'))
         assert(dynamic.includes('_group_b0.group_member(0)') && dynamic.includes('_group_b0.group_member(1)'))
     },
     nativeOwnership: () => {
         /** @type {Block['statements']} */
         const aliases = [['define', x, ['+', 1]], ['define', y, ['ref', x]]]
         const inspected = print([...aliases, ['define', rest, ['if', ['ref', y], yielding([['ref', x]]), yielding([null])]]], ['ref', rest])
-        assert(inspected.includes('if Any::<A>::to_boolean(&_b0) { _b0.clone() }'))
+        assert(inspected.includes('if Any::to_boolean(&_b0) { _b0.clone() }'))
         const once = print([...aliases, ['define', rest, ['array', [['ref', y]]]]], ['ref', rest])
         assert(!once.includes('let _b1:'))
         assert(once.includes('[_b0].to_array()'))
@@ -144,7 +144,7 @@ export const proof = {
         const later = print([...aliases, ['define', rest, ['array', [['ref', y]]]]], ['ref', x])
         assert(later.includes('[_b0.clone()]'))
         const slot = print([['slot', x, 1, true], ['define', y, ['ref', x]], ['write', x, 2]], ['ref', y])
-        assert(slot.includes('let _b1: Any<A> = _b0.clone();'))
+        assert(slot.includes('let _b1: Any = _b0.clone();'))
         const memo = print([['define', x, ['+', 1]], ['memo', { binding: y, valueSlot: 3, doneSlot: 4, initializer: yielding([['ref', x]]) }], ['define', rest, ['array', [['ref', x]]]]], ['demand', y])
         assert(memo.includes('[_b0.clone()]'))
         const call = print([...aliases, ['define', rest, ['()', ['ref', y], []]]], ['ref', rest])
@@ -171,7 +171,7 @@ export const proof = {
         assertStructurallySame(first.statics.map(line => line.split(':')[0]), ['static LITERAL_0', 'static LITERAL_1'])
         const second = unwrap(scopeParts(yielding([['array', ['b', 'a', 1n]]]), { ...options, known: first.literals }))
         assertStructurallySame(second.statics, ['static LITERAL_2: StaticString = ascii("b");'])
-        assertStructurallySame(second.lines, ['Ok({ static VALUE: StaticArray<A> = StaticArray(&[StaticAny::String(&LITERAL_2), StaticAny::String(&LITERAL_0), StaticAny::BigInt(&LITERAL_1)]); Array::from_static(&VALUE).to_any() })'])
+        assertStructurallySame(second.lines, ['Ok({ static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_2), StaticAny::String(&LITERAL_0), StaticAny::BigInt(&LITERAL_1)]); Array::from_static(&VALUE).to_any() })'])
         // Nothing of its own: nothing declared, and the same literals on.
         const third = unwrap(scopeParts(yielding(['b']), { ...options, known: second.literals }))
         assertStructurallySame(third.statics, [])
@@ -205,7 +205,7 @@ export const proof = {
             'static LITERAL_4: StaticString = ascii("function0");',
         ])
         assertEq(parts.lines.length, 1)
-        assertEq(text(v), '[[(string_key("a"), string_any("a"))].to_object().to_any(), string_any_utf16(&[55296]), bigint_any(5), bigint_any_words(true, &[0x0000000000000000, 0x0000000000000001]), A::static_function(|_self, _args| { Ok(string_any("a")) }, 0, [runtime.clone()].to_array(), Some("function0")).to_any()].to_array().to_any()')
+        assertEq(text(v), '[[(string_key("a"), string_any("a"))].to_object().to_any(), string_any_utf16(&[55296]), bigint_any(5), bigint_any_words(true, &[0x0000000000000000, 0x0000000000000001]), Function::static_function(|_self, _args| { Ok(string_any("a")) }, 0, [runtime.clone()].to_array(), Some("function0")).to_any()].to_array().to_any()')
     },
     /**
      * A wrapped `use` fills each line to 99 columns, and its last to 100:
@@ -239,11 +239,12 @@ export const proof = {
             const rust = print([], arrow(arrow(value)))
             assert(!rust.includes('StaticFunction'))
             assert(rust.includes('[runtime.clone()]'))
+            assert(rust.includes('[Function::frame(_self).item(0)].to_array()'))
         }
         const simple = arrow(['.', 1, 'x'])
         const nested = print([], arrow(simple))
         assertEq(nested.split('Function::from_static(&VALUE)').length, 2)
-        assert(nested.includes('A::function_with_text'))
+        assert(nested.includes('Function::function_with_text'))
         const core = unwrap(scopeTagged(yielding([arrow(['Math.floor'])]), { ...options, runtime: null }))
         assert(core.uses.vm.includes('StaticFunction'))
     },
@@ -253,12 +254,12 @@ export const proof = {
         const rust = print(defs, captureReader([['ref', rest], ['ref', y]], 0x120))
         assert(rust.includes('Ok([Function::from_static(&FUNCTION_0).to_any()]'))
         assert(rust.includes('Ok([Function::from_static(&FUNCTION_2).to_any(), Function::from_static(&FUNCTION_0).to_any()]'))
-        assert(!rust.includes('frame:') && !rust.includes('A::frame('))
+        assert(!rust.includes('frame:') && !rust.includes('Function::frame('))
         const mixed = print(defs, captureReader([['ref', x], 1], 0x120))
         assert(mixed.includes('Ok([Function::from_static(&FUNCTION_0).to_any(), f64_any(0x3ff0000000000000)]'))
         const dynamic = print(defs, captureReader([['ref', x], ['+', 1]], 0x120))
-        assert(dynamic.includes('A::function_with_text'))
-        assert(dynamic.includes('Ok([A::frame(_self)[0].clone(), A::frame(_self)[1].clone()]'))
+        assert(dynamic.includes('Function::function_with_text'))
+        assert(dynamic.includes('Ok([Function::frame(_self).item(0), Function::frame(_self).item(1)]'))
     },
     nativePrimitiveCaptures: () => {
         /** @type {Block['statements']} */
@@ -283,7 +284,7 @@ export const proof = {
         const siblings = print([], ['array', [self, self]])
         assert(siblings.includes('let _descriptor = &ITEM_0;') && siblings.includes('let _descriptor = &ITEM_1;'))
         assertEq(siblings.split('Ok(Function::from_static(_descriptor).to_any())').length, 3)
-        assert(text(self).includes('Ok(Function::new(_self.clone()).to_any())'))
+        assert(text(self).includes('Ok(_self.clone().to_any())'))
     },
     nativeObjectCaptures: () => {
         /** @type {Block['statements']} */
@@ -298,10 +299,10 @@ export const proof = {
         const guarded = print(defs, wrapper(['.', ['ref', rest], 'f', ['|?.()', []]]))
         assert(!guarded.includes('.end_call_native('))
         const runtimeArg = print(defs, wrapper(['.', ['ref', rest], 'f', ['|()', [['Boolean', 1]]]]))
-        assert(runtimeArg.includes('A::function_with_text'))
+        assert(runtimeArg.includes('Function::function_with_text'))
         const missing = print(defs, wrapper(['.', ['ref', rest], 'missing', ['|()', []]]))
-        assert(missing.includes('A::function_with_text'))
-        assert(missing.includes('.end_call(&A::frame(_self)[1]'))
+        assert(missing.includes('Function::function_with_text'))
+        assert(missing.includes('.end_call(&Function::frame(_self).item(1)'))
     },
     nativeKeys: () => {
         const output = unwrap(scopeTagged(yielding([['object', [[':', 'default', 'default']]]]), options))
@@ -353,7 +354,7 @@ export const proof = {
         const body = yielding([['array', [items, ['array', []], ['array', []], ['function', { ...fn, body: yielding([items]) }]]]])
         const output = unwrap(scopeTagged(body, options))
         const rust = output.lines.map(untagged).join('\n')
-        assertEq(rust.split(': StaticArray<A>').length - 1, 4)
+        assertEq(rust.split(': StaticArray').length - 1, 4)
         assert(rust.includes('StaticArray(&[StaticAny::Nullish(Nullish::Null), StaticAny::Nullish(Nullish::Undefined), StaticAny::Boolean(false), StaticAny::Number(f64::from_bits(0x8000000000000000)), StaticAny::String(&LITERAL_0), StaticAny::BigInt(&LITERAL_1)])'))
         assertEq(rust.split('= StaticArray(&[]);').length - 1, 2)
         assert(output.uses.vm.includes('StaticAny'))
@@ -368,7 +369,7 @@ export const proof = {
         assert(rust.includes('StaticArray(&[StaticAny::Function(&ITEM_0), StaticAny::Function(&ITEM_1)])'))
         assert(rust.includes('Any::argument(_args, 0)') && rust.includes('Any::argument(_args, 1)'))
         const dynamic = print([], ['object', [[':', 'f', ['function', { ...fn, body: yielding([['Boolean', 1]]) }]]]])
-        assert(dynamic.includes('A::function_with_text') && dynamic.includes('.to_object()'))
+        assert(dynamic.includes('Function::function_with_text') && dynamic.includes('.to_object()'))
     },
     nativeInlineContainers: () => {
         /** @type {Value} */
@@ -381,14 +382,14 @@ export const proof = {
         let deep = 1
         for (let i = 0; i < 2048; i += 1) { deep = ['array', [deep]] }
         const rust = print([], deep)
-        assertEq(rust.split(': StaticArray<A>').length - 1, 2048)
+        assertEq(rust.split(': StaticArray').length - 1, 2048)
         assert(!rust.includes('.to_array()'))
     },
     nativeNamedArrays: () => {
         /** @type {Block['statements']} */
         const defs = [['define', x, ['array', [1]]], ['define', y, ['ref', x]]]
         const nested = print(defs, ['array', [['ref', x], ['ref', y]]])
-        assert(nested.includes('static ARRAY_0: StaticArray<A>'))
+        assert(nested.includes('static ARRAY_0: StaticArray'))
         assert(nested.includes('StaticArray(&[StaticAny::Array(&ARRAY_0), StaticAny::Array(&ARRAY_0)])'))
         const record = print(defs, ['object', [[':', 'items', ['ref', y]]]])
         assert(record.includes('StaticObject(&[(&LITERAL_0, StaticAny::Array(&ARRAY_0))])'))
@@ -483,7 +484,7 @@ export const proof = {
         assertEq(text(['typeof', ['ref', x]], true), 'Any::typeof_(&_b0)')
         assertEq(text(['typeof', ['Number', null]], true), 'Any::typeof_(&(Any::number(Nullish::Null.to_any()))?)')
         assertEq(text(['typeof', ['if', true, yielding([1]), yielding([2])]], true),
-            'Any::typeof_(&if Any::<A>::to_boolean(&true.to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) })')
+            'Any::typeof_(&if Any::to_boolean(&true.to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) })')
         assertEq(text(['instanceof', ['Number', null], 'Array'], true),
             'Any::instanceof_(&(Any::number(Nullish::Null.to_any()))?, Constructor::Array)')
     },
@@ -542,7 +543,7 @@ export const proof = {
         const expected = 'spread_object([property_item((_b0.clone()).to_string()?, _b1.clone()), spread_entries(Object::default().to_any()), property_item((f64_any(0x3ff0000000000000)).to_string()?, _b1.clone())])'
         assertEq(text(object), expected)
         assertEq(text(['if', true, yielding([object]), yielding([['object', []]])]),
-            `if Any::<A>::to_boolean(&true.to_any()) { ${expected} } else { Object::default().to_any() }`)
+            `if Any::to_boolean(&true.to_any()) { ${expected} } else { Object::default().to_any() }`)
         assertEq(text(['object', [[':', 'plain', ['ref', y]]]]),
             '[(string_key("plain"), _b1.clone())].to_object().to_any()')
         const uses = unwrap(scope(yielding([object]), options)).uses
@@ -595,7 +596,7 @@ export const proof = {
         assertEq(text(['memberPresent', ['array', [1]], ['Number', '0']], true), 'Any::member_present([f64_any(0x3ff0000000000000)].to_array().to_any(), (Any::number(string_any("0")))?, &runtime)')
         const captured = text(['function', { ...fn, rest: null, self: null, body: yielding([['memberPresent', ['array', []], 'at']]) }])
         assert(captured.includes('runtime.clone()'))
-        assert(captured.includes('&A::frame(_self)[0]'))
+        assert(captured.includes('&Function::frame(_self).item(0)'))
         assertStructurallySame(valueTagged(['memberPresent', null, 'a'], { ...options, runtime: null }), ['error', ['a member presence query with no runtime in scope; the core may not use what it defines', ['memberPresent', null, 'a']]])
     },
     regions: () => {
@@ -630,7 +631,7 @@ export const proof = {
         assertEq(absent.includes(' else '), false)
         // Omitting the empty spelling must retain one fallible test evaluation.
         assertEq(absent.split('Any::call_slice(').length - 1, 1)
-        assert(absent.includes('Any::<A>::to_boolean(&(Any::call_slice(_b0.clone(), &[]))?)'))
+        assert(absent.includes('Any::to_boolean(&(Any::call_slice(_b0.clone(), &[]))?)'))
         assert(absent.includes('return Ok(f64_any(0x401c000000000000));'))
         const required = unwrap(scope({ statements: [['if', condition, yes, { statements: [], exit: ['throw', 3] }]], exit: ['yield', [0]] }, options)).lines.join('\n')
         assert(required.includes(' else '))
@@ -644,12 +645,12 @@ export const proof = {
         assertEq(unwrap(valueTagged(['ref', x], options, [{ binding: x, text: 'external.clone()', uses: [['vm', 'ToAny']] }]))[1].length, 1)
         assertEq(text(['demand', x]), '(_b0())?')
         assertEq(text(['demand', x], true), '_b0()')
-        assert(text(['function', fn]).includes('A::static_function'))
+        assert(text(['function', fn]).includes('Function::static_function'))
         assert(text(['function', { ...fn, rest: null, self: null }]).includes('runtime.clone()'))
         const capture = { binding: 9, value: /** @type {Value} */ (['array', []]) }
         assert(text(['function', { ...fn, captures: [capture] }]).includes('[Array::default()'))
         assert(untagged(unwrap(valueTagged(['function', { ...fn, parameters: [], rest: null, self: null, body: yielding([1]) }], { ...options, runtime: null }))[0]).includes('Array::default()'))
-        assert(untagged(unwrap(bindingTagged('named', 1, options))[0]).startsWith('let named: Any<A>'))
+        assert(untagged(unwrap(bindingTagged('named', 1, options))[0]).startsWith('let named: Any'))
     },
     identityNames: () => {
         // a binding is its number, so no two share a name; one that is no
@@ -697,7 +698,7 @@ export const proof = {
         }
         const plain = unwrap(scope(body, options))
         assertStructurallySame(plain.lines, [
-            'let _b0: Any<A> = f64_any(0x3ff0000000000000);',
+            'let _b0: Any = f64_any(0x3ff0000000000000);',
             "'_loop3: loop { continue '_loop3; }",
         ])
         assertStructurallySame(plain.lines, unwrap(scopeTagged(body, options)).lines.map(untagged))
@@ -754,7 +755,7 @@ export const proof = {
         }
         const rendered = unwrap(scope(body, options)).lines.join('\n')
         assert(rendered.includes('RefCell::new'))
-        assert(rendered.includes(': &dyn Fn() -> Result<Any<A>, Any<A>> = &|| -> Result<Any<A>, Any<A>>'))
+        assert(rendered.includes(': &dyn Fn() -> Result<Any, Any> = &|| -> Result<Any, Any>'))
         assert(rendered.includes('continue'))
         assert(rendered.includes('break'))
     },
@@ -781,7 +782,7 @@ export const proof = {
         for (const value of values) { assert(text(value).includes('Any::')) }
     },
     structuralEquality: () => {
-        assert(text(['structEq']).includes('Any::call_slice(A::frame(_self)[0].clone()'))
+        assert(text(['structEq']).includes('Any::call_args(Function::frame(_self).item(0), _args)'))
         assertEq(valueTagged(['structEq'], { ...options, runtime: null })[0], 'error')
     },
     // The empty reference map is NaNVM's own: a new native map wherever
@@ -800,30 +801,30 @@ export const proof = {
         const chars = unwrap(valueTagged(['String.fromCharCode'], { ...options, runtime: null }))
         assert(untagged(chars[0]).includes('String::from_char_code(_args)'))
         const trunc = unwrap(valueTagged(['Math.trunc'], { ...options, runtime: null }))
-        assertEq(untagged(trunc[0]), 'A::static_function(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.trunc().to_any()), 1, Array::default(), Some("function trunc() { [native code] }")).to_any()')
+        assertEq(untagged(trunc[0]), 'Function::static_function(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.trunc().to_any()), 1, Array::default(), Some("function trunc() { [native code] }")).to_any()')
         const floor = unwrap(valueTagged(['Math.floor'], { ...options, runtime: null }))
-        assertEq(untagged(floor[0]), 'A::static_function(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.floor().to_any()), 1, Array::default(), Some("function floor() { [native code] }")).to_any()')
+        assertEq(untagged(floor[0]), 'Function::static_function(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.floor().to_any()), 1, Array::default(), Some("function floor() { [native code] }")).to_any()')
         const abs = unwrap(valueTagged(['Math.abs'], { ...options, runtime: null }))
-        assertEq(untagged(abs[0]), 'A::static_function(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.abs().to_any()), 1, Array::default(), Some("function abs() { [native code] }")).to_any()')
+        assertEq(untagged(abs[0]), 'Function::static_function(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.abs().to_any()), 1, Array::default(), Some("function abs() { [native code] }")).to_any()')
         const sqrt = unwrap(valueTagged(['Math.sqrt'], { ...options, runtime: null }))
-        assertEq(untagged(sqrt[0]), 'A::static_function(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.sqrt().to_any()), 1, Array::default(), Some("function sqrt() { [native code] }")).to_any()')
+        assertEq(untagged(sqrt[0]), 'Function::static_function(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.sqrt().to_any()), 1, Array::default(), Some("function sqrt() { [native code] }")).to_any()')
         const ceil = unwrap(valueTagged(['Math.ceil'], { ...options, runtime: null }))
-        assertEq(untagged(ceil[0]), 'A::static_function(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.ceil().to_any()), 1, Array::default(), Some("function ceil() { [native code] }")).to_any()')
+        assertEq(untagged(ceil[0]), 'Function::static_function(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.ceil().to_any()), 1, Array::default(), Some("function ceil() { [native code] }")).to_any()')
         const imul = unwrap(valueTagged(['Math.imul'], { ...options, runtime: null }))
-        assertEq(untagged(imul[0]), 'A::static_function(|_self, _args| Any::argument(_args, 0).to_number().and_then(|a| Any::argument(_args, 1).to_number().map(|b| a.imul(b).to_any())), 2, Array::default(), Some("function imul() { [native code] }")).to_any()')
+        assertEq(untagged(imul[0]), 'Function::static_function(|_self, _args| Any::argument(_args, 0).to_number().and_then(|a| Any::argument(_args, 1).to_number().map(|b| a.imul(b).to_any())), 2, Array::default(), Some("function imul() { [native code] }")).to_any()')
         const max = unwrap(valueTagged(['Math.max'], { ...options, runtime: null }))
-        assertEq(untagged(max[0]), 'A::static_function(|_self, _args| _args.iter().cloned().try_fold(Number::from(f64::NEG_INFINITY), |current, value| value.to_number().map(|value| current.max(value))).map(|value| value.to_any()), 2, Array::default(), Some("function max() { [native code] }")).to_any()')
+        assertEq(untagged(max[0]), 'Function::static_function(|_self, _args| _args.iter().try_fold(Number::from(f64::NEG_INFINITY), |current, value| value.to_number().map(|value| current.max(value))).map(|value| value.to_any()), 2, Array::default(), Some("function max() { [native code] }")).to_any()')
         const min = unwrap(valueTagged(['Math.min'], { ...options, runtime: null }))
-        assertEq(untagged(min[0]), 'A::static_function(|_self, _args| _args.iter().cloned().try_fold(Number::from(f64::INFINITY), |current, value| value.to_number().map(|value| current.min(value))).map(|value| value.to_any()), 2, Array::default(), Some("function min() { [native code] }")).to_any()')
+        assertEq(untagged(min[0]), 'Function::static_function(|_self, _args| _args.iter().try_fold(Number::from(f64::INFINITY), |current, value| value.to_number().map(|value| current.min(value))).map(|value| value.to_any()), 2, Array::default(), Some("function min() { [native code] }")).to_any()')
     },
     layout: () => {
         assertEq(braced(['Ok(v)']), '{ Ok(v) }')
         assert(braced(['let v = 1;', 'Ok(v)']).includes('\n'))
-        const uses = { vm: ['ToAny', 'Array', 'IVm'], unstable: ['f64_any'] }
+        const uses = { vm: ['ToAny', 'Array', 'Function'], unstable: ['f64_any'] }
         assertStructurallySame(useLines(uses), useLinesTagged(uses).map(untagged))
-        assert(useLines({ vm: ['IVm'], unstable: [] }).length > 0)
+        assert(useLines({ vm: ['Function'], unstable: [] }).length > 0)
         const long = generate(30, i => `LongName${i}`)
-        assert(useLines({ vm: [...long, 'IVm'], unstable: ['single'] }).length > 3)
+        assert(useLines({ vm: [...long, 'Function'], unstable: ['single'] }).length > 3)
     },
     /**
      * A block that declares its static is parenthesized as an operand: a
@@ -835,12 +836,12 @@ export const proof = {
         /** @type {(v: Value) => string} */
         const line = v => unwrap(scopeParts(yielding([v]), options)).lines.join('\n')
         assertEq(line(['+', ['array', [1]], 1]),
-            '({ static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000)')
+            '({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000)')
         assertEq(line(['+', ['function', constant], 1]),
-            '({ static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000)')
+            '({ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000)')
         assertEq(line(['+', 1, 2]), 'f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000)')
     },
-    /** Exactly the names given: no `Any` and no bound, which a file that holds several scopes imports once. */
+    /** Import the names reported by a file that holds several scopes. */
     imports: () => {
         assertStructurallySame(plainPrinter.imports({ vm: [], unstable: [] }), [])
         assertStructurallySame(plainPrinter.imports({ vm: [], unstable: ['f64_any'] }), ['use nanvm_lib::vm::unstable::f64_any;'])
@@ -859,61 +860,61 @@ export const proof = {
         assertStructurallySame(usesOf([['vm', 'ToAny'], ['unstable', 'f64_any'], ['vm', 'Array'], ['vm', 'ToAny']]), { vm: ['Array', 'ToAny'], unstable: ['f64_any'] })
     },
     useLines: () => {
-        assertStructurallySame(useLines({ vm: ['IVm'], unstable: [] }), ['use nanvm_lib::vm::{Any, IVm};'])
-        assertStructurallySame(useLines({ vm: ['ToAny', 'Array', 'IStaticFunction'], unstable: ['f64_any'] }), [
+        assertStructurallySame(useLines({ vm: ['Function'], unstable: [] }), ['use nanvm_lib::vm::{Any, Function};'])
+        assertStructurallySame(useLines({ vm: ['ToAny', 'Array', 'Function'], unstable: ['f64_any'] }), [
             'use nanvm_lib::vm::unstable::f64_any;',
-            'use nanvm_lib::vm::{Any, Array, IStaticFunction, ToAny};',
+            'use nanvm_lib::vm::{Any, Array, Function, ToAny};',
         ])
-        assertStructurallySame(useLines({ vm: ['Any', 'IVm'], unstable: ['f64_any', 'strict_eq'] }), [
+        assertStructurallySame(useLines({ vm: ['Any', 'Function'], unstable: ['f64_any', 'strict_eq'] }), [
             'use nanvm_lib::vm::unstable::{f64_any, strict_eq};',
-            'use nanvm_lib::vm::{Any, IVm};',
+            'use nanvm_lib::vm::{Any, Function};',
         ])
         // past rustfmt's 100 columns the braced names wrap as it wraps them:
         // on lines of their own, filled to the width
         // the boundary rustfmt draws: a braced `use` of 99 columns wraps,
         // one of 98 stays, and a continuation line reaches 99 at most
-        assertStructurallySame(useLines({ vm: ['IVm'], unstable: ['bigint_any', 'f64_any', 'static_read', 'strict_eq', 'string_any', 'string_key'] }), [
+        assertStructurallySame(useLines({ vm: ['Function'], unstable: ['bigint_any', 'f64_any', 'static_read', 'strict_eq', 'string_any', 'string_key'] }), [
             'use nanvm_lib::vm::unstable::{',
             '    bigint_any, f64_any, static_read, strict_eq, string_any, string_key,',
             '};',
-            'use nanvm_lib::vm::{Any, IVm};',
+            'use nanvm_lib::vm::{Any, Function};',
         ])
-        assertStructurallySame(useLines({ vm: ['IVm'], unstable: ['bigint_any', 'f64_any', 'static_read', 'strict_eq', 'string_any', 'string_ke'] }), [
+        assertStructurallySame(useLines({ vm: ['Function'], unstable: ['bigint_any', 'f64_any', 'static_read', 'strict_eq', 'string_any', 'string_ke'] }), [
             'use nanvm_lib::vm::unstable::{bigint_any, f64_any, static_read, strict_eq, string_any, string_ke};',
-            'use nanvm_lib::vm::{Any, IVm};',
+            'use nanvm_lib::vm::{Any, Function};',
         ])
         const long = 'b'.repeat(87)
-        assertStructurallySame(useLines({ vm: ['IVm'], unstable: ['aaaa', long, 'cc'] }), ['use nanvm_lib::vm::unstable::{', `    aaaa, ${long},`, '    cc,', '};', 'use nanvm_lib::vm::{Any, IVm};'])
-        assertStructurallySame(useLines({ vm: ['IVm'], unstable: ['aaaa', `${long}bb`, 'cc'] }), ['use nanvm_lib::vm::unstable::{', '    aaaa,', `    ${long}bb, cc,`, '};', 'use nanvm_lib::vm::{Any, IVm};'])
-        assertStructurallySame(useLines({ vm: ['IVm'], unstable: ['f64_any', 'spread_array', 'spread_call', 'spread_item', 'string_any', 'string_key', 'value_item'] }), [
+        assertStructurallySame(useLines({ vm: ['Function'], unstable: ['aaaa', long, 'cc'] }), ['use nanvm_lib::vm::unstable::{', `    aaaa, ${long},`, '    cc,', '};', 'use nanvm_lib::vm::{Any, Function};'])
+        assertStructurallySame(useLines({ vm: ['Function'], unstable: ['aaaa', `${long}bb`, 'cc'] }), ['use nanvm_lib::vm::unstable::{', '    aaaa,', `    ${long}bb, cc,`, '};', 'use nanvm_lib::vm::{Any, Function};'])
+        assertStructurallySame(useLines({ vm: ['Function'], unstable: ['f64_any', 'spread_array', 'spread_call', 'spread_item', 'string_any', 'string_key', 'value_item'] }), [
             'use nanvm_lib::vm::unstable::{',
             '    f64_any, spread_array, spread_call, spread_item, string_any, string_key, value_item,',
             '};',
-            'use nanvm_lib::vm::{Any, IVm};',
+            'use nanvm_lib::vm::{Any, Function};',
         ])
-        assertStructurallySame(useLines({ vm: ['IVm'], unstable: generate(11, i => `helper_number_${i}`) }), [
+        assertStructurallySame(useLines({ vm: ['Function'], unstable: generate(11, i => `helper_number_${i}`) }), [
             'use nanvm_lib::vm::unstable::{',
             '    helper_number_0, helper_number_1, helper_number_2, helper_number_3, helper_number_4,',
             '    helper_number_5, helper_number_6, helper_number_7, helper_number_8, helper_number_9,',
             '    helper_number_10,',
             '};',
-            'use nanvm_lib::vm::{Any, IVm};',
+            'use nanvm_lib::vm::{Any, Function};',
         ])
     },
     // The `use` of each statement is a keyword, whether the names fit one
     // line, wrap, or are a single name, and the text is `useLines`'s.
     useLinesTagged: () => {
-        /** @type {readonly (readonly [Uses, string, number])[]} */
+        /** @type {readonly (readonly [Uses, number])[]} */
         const cases = [
-            [{ vm: [], unstable: [] }, 'IVm', 1],
-            [{ vm: [], unstable: ['f64_any'] }, 'IVm', 2],
-            [{ vm: ['ToAny'], unstable: ['f64_any', 'strict_eq'] }, 'IStaticFunction', 2],
-            [{ vm: [], unstable: generate(11, i => `helper_number_${i}`) }, 'IVm', 2],
+            [{ vm: ['Function'], unstable: [] }, 1],
+            [{ vm: ['Function'], unstable: ['f64_any'] }, 2],
+            [{ vm: ['Function', 'ToAny'], unstable: ['f64_any', 'strict_eq'] }, 2],
+            [{ vm: ['Function'], unstable: generate(11, i => `helper_number_${i}`) }, 2],
         ]
-        for (const [uses, bound, statements] of cases) {
-            const marked = unwrap(fromTagged(useLinesTagged({ ...uses, vm: [...uses.vm, bound] }).join('\n')))
+        for (const [uses, statements] of cases) {
+            const marked = unwrap(fromTagged(useLinesTagged(uses).join('\n')))
             assertEq(toJson(marked.filter(([, kind]) => kind === 'keyword').map(([text]) => text)), toJson(generate(statements, () => 'use')))
-            assertEq(toText(marked), useLines({ ...uses, vm: [...uses.vm, bound] }).join('\n'))
+            assertEq(toText(marked), useLines(uses).join('\n'))
             assertEq(toJson(unmarkedWords(marked)), '[]')
         }
     },

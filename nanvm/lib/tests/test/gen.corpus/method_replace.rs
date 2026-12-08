@@ -13,54 +13,54 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    let rt: Any<A> = scope(|| {
-        Ok({ static VALUE: StaticObject<A> = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
+    let rt: Any = scope(|| {
+        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
     }).unwrap();
     static LITERAL_0: StaticString = ascii("aXbX");
     static LITERAL_1: StaticString = ascii("replace");
     static LITERAL_2: StaticString = ascii("X");
     static LITERAL_3: StaticString = ascii("-");
-    check::<A>("first", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any())) }), string_any("a-bX"));
+    check("first", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any())) }), string_any("a-bX"));
     static LITERAL_4: StaticString = ascii("ab");
     static LITERAL_5: StaticString = ascii("z");
-    check::<A>("none", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any())) }), string_any("ab"));
+    check("none", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any())) }), string_any("ab"));
     static LITERAL_6: StaticString = ascii("");
-    check::<A>("emptyPattern", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any())) }), string_any("-ab"));
+    check("emptyPattern", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any())) }), string_any("-ab"));
     static LITERAL_7: StaticString = ascii("aXb");
     static LITERAL_8: StaticString = ascii("[$&]");
-    check::<A>("match", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_8).to_any()].to_array().to_any())) }), string_any("a[X]b"));
+    check("match", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_8).to_any()].to_array().to_any())) }), string_any("a[X]b"));
     static LITERAL_9: StaticString = ascii("$$");
-    check::<A>("dollar", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_9).to_any()].to_array().to_any())) }), string_any("a$b"));
+    check("dollar", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_9).to_any()].to_array().to_any())) }), string_any("a$b"));
     static LITERAL_10: StaticString = ascii("$`");
-    check::<A>("before", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_10).to_any()].to_array().to_any())) }), string_any("aab"));
+    check("before", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_10).to_any()].to_array().to_any())) }), string_any("aab"));
     static LITERAL_11: StaticString = ascii("$'");
-    check::<A>("after", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_11).to_any()].to_array().to_any())) }), string_any("abb"));
+    check("after", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_11).to_any()].to_array().to_any())) }), string_any("abb"));
     static LITERAL_12: StaticString = ascii("$1$<n>$");
-    check::<A>("noCaptures", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_12).to_any()].to_array().to_any())) }), string_any("a$1$<n>$b"));
+    check("noCaptures", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_12).to_any()].to_array().to_any())) }), string_any("a$1$<n>$b"));
     static LITERAL_13: StaticString = ascii("(...$0)=>$0");
-    check::<A>("function", scope(|| {
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b54: Any<A> = Any::rest(_args, 0).to_any();
+    check("function", scope(|| {
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction = StaticFunction { code: |_self, _args| {
+            let _b54: Any = Any::rest(_args, 0).to_any();
             Ok(_b54.clone())
         }, length: 0, text: Some(&LITERAL_13) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), string_any("aX,1,aXbXbX"));
     static LITERAL_14: StaticString = ascii("(...$0)=>$0[0]");
-    check::<A>("functionMatch", scope(|| {
-        Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b92: Any<A> = Any::rest(_args, 0).to_any();
+    check("functionMatch", scope(|| {
+        Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction = StaticFunction { code: |_self, _args| {
+            let _b92: Any = Any::rest(_args, 0).to_any();
             Any::dot(_b92.clone(), f64_any(0x0)).end()
         }, length: 0, text: Some(&LITERAL_14) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), string_any("aXb"));
     static LITERAL_15: StaticString = ascii("aundefinedb");
-    check::<A>("undefinedPattern", scope(|| { Any::dot(String::from_static(&LITERAL_15).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any())) }), string_any("a-b"));
+    check("undefinedPattern", scope(|| { Any::dot(String::from_static(&LITERAL_15).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any())) }), string_any("a-b"));
     static LITERAL_16: StaticString = ascii("a1b");
-    check::<A>("numberPattern", scope(|| { Any::dot(String::from_static(&LITERAL_16).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("a2b"));
-    check::<A>("noReplacement", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any())) }), string_any("aundefinedb"));
+    check("numberPattern", scope(|| { Any::dot(String::from_static(&LITERAL_16).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("a2b"));
+    check("noReplacement", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any())) }), string_any("aundefinedb"));
     static LITERAL_17: StaticString = ascii("(...$0)=>$0[0].x");
     static LITERAL_18: StaticString = ascii("x");
-    check::<A>("undefinedAnswer", scope(|| {
-        Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-            let _b132: Any<A> = Any::rest(_args, 0).to_any();
+    check("undefinedAnswer", scope(|| {
+        Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction = StaticFunction { code: |_self, _args| {
+            let _b132: Any = Any::rest(_args, 0).to_any();
             Any::dot((Any::dot(_b132.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_18).to_any()).end()
         }, length: 0, text: Some(&LITERAL_17) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), string_any("aundefinedb"));

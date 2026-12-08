@@ -11,17 +11,17 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any<A>, Any<A>> {
+pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("actual");
     static LITERAL_1: StaticString = ascii("a");
     static LITERAL_2: StaticString = ascii("default");
     static LITERAL_3: StaticString = ascii("z");
     static LITERAL_4: StaticString = ascii("expected");
     Ok([(String::from_static(&LITERAL_0), {
-        static ARRAY_0: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x4014000000000000))]);
-        let _b0: Any<A> = Array::from_static(&ARRAY_0).to_any();
-        { static VALUE: StaticObject<A> = StaticObject(&[(&LITERAL_1, StaticAny::Array(&ARRAY_0)), (&LITERAL_2, StaticAny::Array(&ARRAY_0)), (&LITERAL_3, StaticAny::Array(&ARRAY_0))]); Object::from_static(&VALUE).to_any() }
-    }), (String::from_static(&LITERAL_4), { static VALUE: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x4014000000000000))]); Array::from_static(&VALUE).to_any() })].to_object().to_any())
+        static ARRAY_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4014000000000000))]);
+        let _b0: Any = Array::from_static(&ARRAY_0).to_any();
+        { static VALUE: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Array(&ARRAY_0)), (&LITERAL_2, StaticAny::Array(&ARRAY_0)), (&LITERAL_3, StaticAny::Array(&ARRAY_0))]); Object::from_static(&VALUE).to_any() }
+    }), (String::from_static(&LITERAL_4), { static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4014000000000000))]); Array::from_static(&VALUE).to_any() })].to_object().to_any())
 }
 
 #[rustfmt::skip]

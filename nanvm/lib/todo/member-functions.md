@@ -93,7 +93,7 @@ EDAG-rendering contract, not authored JavaScript or factory-wrapper source.
 **Function `toString`: semantic rendering.** A compiled function carries
 its text, the FunctionalScript writer's rendering of its EDAG
 (`tryFunctionText` in `fjs/compiler/serializer`), handed to
-`IStaticFunction::static_function` by the Rust printer; `ToPrimitive` of a
+`Function::static_function` by the Rust printer; `ToPrimitive` of a
 function answers it, so `f.toString()`, `String(f)`, `+`, an array joined
 and a string method's argument all reach the one text. A function without
 text — a host or hand-written one — is refused (`error::function_text`), never

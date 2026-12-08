@@ -12,16 +12,16 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any<A>, Any<A>> {
+pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("(...$0)=>{throw $0[0];}");
     static LITERAL_1: StaticString = ascii("actual");
     static LITERAL_2: StaticString = ascii("default");
     static LITERAL_3: StaticString = ascii("expected");
-    static FUNCTION_3: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-        let _b144: Any<A> = Any::rest(_args, 0).to_any();
+    static FUNCTION_3: StaticFunction = StaticFunction { code: |_self, _args| {
+        let _b144: Any = Any::rest(_args, 0).to_any();
         Err((Any::dot(_b144.clone(), f64_any(0x0)).end())?)
     }, length: 0, text: Some(&LITERAL_0) };
-    let _b3: Any<A> = Function::from_static(&FUNCTION_3).to_any();
+    let _b3: Any = Function::from_static(&FUNCTION_3).to_any();
     Ok([(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), (Any::call_slice(_b3.clone(), &[f64_any(0x401c000000000000)]))?)].to_object().to_any()), (String::from_static(&LITERAL_3), Nullish::Undefined.to_any())].to_object().to_any())
 }
 
