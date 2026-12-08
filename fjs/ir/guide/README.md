@@ -74,3 +74,5 @@ constant read through two calls, and failure inference across a module.
 - [Integer ranges and flow refinement](./refinement.md)
 
 - [How the lifetime pass inserts copies and releases](./lifetime.md)
+
+- [Inlining and safe substitution](./inlining.md)
