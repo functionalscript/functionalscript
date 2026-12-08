@@ -13,7 +13,7 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any<A>, Any<A>> {
+pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("add");
     static LITERAL_1: StaticString = ascii("(...$0)=>$0[0]+$0[1]");
     static LITERAL_2: StaticString = ascii("answer");
@@ -21,11 +21,11 @@ pub fn module() -> Result<Any<A>, Any<A>> {
     static LITERAL_4: StaticString = ascii("(...$0)=>$0[0].x");
     static LITERAL_5: StaticString = ascii("x");
     static LITERAL_6: StaticString = ascii("nothing");
-    Ok({ static VALUE: StaticObject<A> = { static ITEM_1: StaticArray<A> = StaticArray(&[StaticAny::Number(f64::from_bits(0x4045000000000000))]); static ITEM_2: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-        let _b424: Any<A> = Any::rest(_args, 0).to_any();
+    Ok({ static VALUE: StaticObject = { static ITEM_1: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4045000000000000))]); static ITEM_2: StaticFunction = StaticFunction { code: |_self, _args| {
+        let _b424: Any = Any::rest(_args, 0).to_any();
         Any::dot((Any::dot(_b424.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_5).to_any()).end()
-    }, length: 0, text: Some(&LITERAL_4) }; static ITEM_0: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-        let _b204: Any<A> = Any::rest(_args, 0).to_any();
+    }, length: 0, text: Some(&LITERAL_4) }; static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| {
+        let _b204: Any = Any::rest(_args, 0).to_any();
         (Any::dot(_b204.clone(), f64_any(0x0)).end())? + (Any::dot(_b204.clone(), f64_any(0x3ff0000000000000)).end())?
     }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0)), (&LITERAL_2, StaticAny::Array(&ITEM_1)), (&LITERAL_3, StaticAny::Function(&ITEM_2)), (&LITERAL_6, StaticAny::Nullish(Nullish::Undefined))]) }; Object::from_static(&VALUE).to_any() })
 }

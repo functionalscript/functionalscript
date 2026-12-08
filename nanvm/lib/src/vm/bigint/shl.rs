@@ -3,14 +3,14 @@ use core::ops::Shl;
 use crate::{
     common::sized_index::SizedIndex,
     sign::Sign,
-    vm::{Any, BigInt, IVm, error},
+    vm::{Any, BigInt, error},
 };
 
 use super::{MAX_WORDS, ShiftAmount, assert_slice_normalized};
 
 /// `<<`. <https://tc39.es/ecma262/#sec-numeric-types-bigint-leftShift>
-impl<A: IVm> Shl for BigInt<A> {
-    type Output = Result<Self, Any<A>>;
+impl Shl for BigInt {
+    type Output = Result<Self, Any>;
 
     fn shl(self, rhs: Self) -> Self::Output {
         // A negative shift amount is a right shift by its magnitude.
@@ -68,13 +68,12 @@ impl<A: IVm> Shl for BigInt<A> {
         assert_slice_normalized(value.as_slice());
 
         // TODO: `value`'s own allocation above is fallible, but
-        // `unchecked_new` -> `IContainer::new_ok` -> (for `Naive`)
+        // `unchecked_new` -> `IContainer::new_ok` ->
         // `Container::new` collects it into an `Rc<[u64]>`, a second
         // allocation that is not: an allocator that fails only that step
         // still aborts the process instead of returning `RangeError` here.
         // Making container construction reuse this buffer, or exposing a
-        // fallible construction path, needs a change to `IContainer`/the
-        // `Naive` backend rather than to this function.
+        // fallible construction path, needs a change to container construction.
         Ok(Self::unchecked_new(self.sign(), value))
     }
 }

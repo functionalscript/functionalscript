@@ -12,13 +12,13 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any<A>, Any<A>> {
+pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("(...$0)=>[$0[0]+2*3,7%$0[0],2**$0[0],~$0[0],!$0[0],typeof $0[0],$0[0]>1?\"big\":\"small\"]");
     static LITERAL_2: StaticString = ascii("big");
     static LITERAL_3: StaticString = ascii("small");
-    Ok({ static VALUE: StaticObject<A> = { static ITEM_0: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-        let _b972: Any<A> = Any::rest(_args, 0).to_any();
-        Ok([((Any::dot(_b972.clone(), f64_any(0x0)).end())? + (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))?)?, (f64_any(0x401c000000000000) % (Any::dot(_b972.clone(), f64_any(0x0)).end())?)?, (Any::pow(f64_any(0x4000000000000000), (Any::dot(_b972.clone(), f64_any(0x0)).end())?))?, (Any::bitwise_not((Any::dot(_b972.clone(), f64_any(0x0)).end())?))?, (<&Any<A> as core::ops::Not>::not(&(Any::dot(_b972.clone(), f64_any(0x0)).end())?))?, (Any::typeof_(&(Any::dot(_b972.clone(), f64_any(0x0)).end())?))?, if Any::<A>::to_boolean(&(Any::gt((Any::dot(_b972.clone(), f64_any(0x0)).end())?, f64_any(0x3ff0000000000000)))?) { String::from_static(&LITERAL_2).to_any() } else { String::from_static(&LITERAL_3).to_any() }].to_array().to_any())
+    Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| {
+        let _b972: Any = Any::rest(_args, 0).to_any();
+        Ok([((Any::dot(_b972.clone(), f64_any(0x0)).end())? + (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))?)?, (f64_any(0x401c000000000000) % (Any::dot(_b972.clone(), f64_any(0x0)).end())?)?, (Any::pow(f64_any(0x4000000000000000), (Any::dot(_b972.clone(), f64_any(0x0)).end())?))?, (Any::bitwise_not((Any::dot(_b972.clone(), f64_any(0x0)).end())?))?, (<&Any as core::ops::Not>::not(&(Any::dot(_b972.clone(), f64_any(0x0)).end())?))?, (Any::typeof_(&(Any::dot(_b972.clone(), f64_any(0x0)).end())?))?, if Any::to_boolean(&(Any::gt((Any::dot(_b972.clone(), f64_any(0x0)).end())?, f64_any(0x3ff0000000000000)))?) { String::from_static(&LITERAL_2).to_any() } else { String::from_static(&LITERAL_3).to_any() }].to_array().to_any())
     }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
 }
