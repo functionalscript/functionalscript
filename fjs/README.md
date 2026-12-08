@@ -7,7 +7,7 @@ All three package runners use the stable CLI by default.
 
 ```sh
 npx functionalscript help
-deno run --allow-sys=homedir npm:functionalscript help
+deno run npm:functionalscript help
 bunx functionalscript help
 ```
 

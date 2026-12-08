@@ -321,6 +321,14 @@ impl<R: Read, O: Write, E: Write> Native<R, O, E> {
                 arity(payload, 1)?;
                 Ok(common::sandbox(argument(payload, 0, "f")?))
             }
+            "homedir" => {
+                arity(payload, 0)?;
+                let home = std::env::home_dir()
+                    .ok_or_else(|| IoError::message("home directory unavailable"));
+                Ok(answer(home, |path| {
+                    string_any(&path.to_string_lossy().replace('\\', "/"))
+                }))
+            }
             "now" if common::CLOCK => {
                 arity(payload, 0)?;
                 Ok(common::now())

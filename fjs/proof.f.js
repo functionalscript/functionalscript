@@ -23,7 +23,8 @@ const appMain = ({ args }) => args.length === 0 ? pureOk(0) : pureError(args.len
 
 export const proof = {
     help: () => {
-        const [state, code] = run({})(['help'])
+        const writeOnly = partialRun(nodeCommands)({ write: virtualOperationMap.write })
+        const [state, code] = writeOnly(emptyState)(main(nodeProgramOptions(['help'])))
         assertEq(exitCode(code), 0)
         assert(state.stdout.includes('compile'), 'expected command list in stdout')
     },

@@ -3,7 +3,7 @@
  *
  * @module
  *
- * @import { All, Read, Write, WriteFile } from '../../effects/node/types.ts'
+ * @import { All, Homedir, Read, Write, WriteFile } from '../../effects/node/types.ts'
  * @import { DocumentedCommands } from '../../cli/types.ts'
  * @import { MemOp } from '../../effects/memory/types.ts'
  * @import { FileCasOperation } from '../types.ts'
@@ -13,13 +13,15 @@
 import { sha256 } from '../../crypto/sha2/module.f.js'
 import { cBase32ToVec, vecToCBase32 } from '../../basen/cbase32/module.f.js'
 
-import { errorExit, exitStep, log, writeFromStream } from '../../effects/node/module.f.js'
-import { forEachStep, step as ioStep } from '../../effects/module.f.js'
+import { errorExit, exitStep, homedir, log, writeFromStream } from '../../effects/node/module.f.js'
+import { forEachStep, mapStep, step as ioStep } from '../../effects/module.f.js'
 import { casAddFile, fileCas } from '../module.f.js'
 import { exactArgs } from '../../cli/module.f.js'
 import { commands as gitCommands } from '../git/cli/module.f.js'
 
-/** @type {DocumentedCommands<FileCasOperation | WriteOperation | WriteFile | Write | All | MemOp | Read>} */
+const store = mapStep(homedir(), fileCas(sha256))
+
+/** @type {DocumentedCommands<Homedir | FileCasOperation | WriteOperation | WriteFile | Write | All | MemOp | Read>} */
 export const commands = [
     {
         names: ['add'],
@@ -28,9 +30,8 @@ export const commands = [
         examples: ['fjs cas add ./README.md'],
         note: 'Store an existing file and print its hash; this example uses a repository checkout.',
         docs: 'fjs/cas/cli/module.f.js',
-        handler: exactArgs('cas add', 1)(({ home, args: [path] }) => {
-            const c = fileCas(sha256)(home)
-            const added = casAddFile(c)(path)
+        handler: exactArgs('cas add', 1)(({ args: [path] }) => {
+            const added = ioStep(store, c => casAddFile(c)(path))
             const logged = ioStep(added, hash => log(vecToCBase32(hash)))
             return exitStep(logged)
         }),
@@ -42,14 +43,12 @@ export const commands = [
         examples: ['hash=$(fjs cas add ./README.md)\nfjs cas get "$hash" ./restored-README.md'],
         note: 'Restore a stored hash to a file. This POSIX shell example requires a repository checkout and writes restored-README.md.',
         docs: 'fjs/cas/cli/module.f.js',
-        handler: exactArgs('cas get', 2)(({ home, args: [hashCBase32, path] }) => {
+        handler: exactArgs('cas get', 2)(({ args: [hashCBase32, path] }) => {
             const hash = cBase32ToVec(hashCBase32)
             if (hash === null) {
                 return errorExit(`invalid hash format: ${hashCBase32}`)
             }
-            const c = fileCas(sha256)(home)
-            const x = c.read(hash)
-            return exitStep(writeFromStream(path, x))
+            return exitStep(ioStep(store, c => writeFromStream(path, c.read(hash))))
         }),
     },
     {
@@ -59,15 +58,14 @@ export const commands = [
         examples: ['fjs cas list'],
         note: 'Print all hashes in the local store.',
         docs: 'fjs/cas/cli/module.f.js',
-        handler: ({ home }) => {
-            const c = fileCas(sha256)(home)
+        handler: () => {
             // The fold's `items` is deliberately a raw effect, so a fallible
             // producer composes with `step` ahead of it rather than the fold
             // growing an error channel of its own.
             // `c.list()` feeds the fold directly: the step that used to sit
             // here existed only to unwrap the list so `pure` could wrap it
             // again.
-            return exitStep(forEachStep(c.list(), j => log(vecToCBase32(j))))
+            return exitStep(ioStep(store, c => forEachStep(c.list(), j => log(vecToCBase32(j)))))
         },
     },
     {

@@ -102,7 +102,6 @@ const seeded = () => {
 /** @type {NodeProgramOptions} */
 const options = {
     ...defaultNodeProgramOptions,
-    home: 'home',
     env: {
         GITHUB_SHA: hexText(commitId), GITHUB_JOB: 'deno', RUNNER_TEMP: 'tmp', GITHUB_OUTPUT: 'tmp/output',
         GIT_AUTHOR_NAME: 'github-actions[bot]',
