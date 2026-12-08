@@ -1,6 +1,7 @@
 /**
  * @import { Dir, _Entity } from '../../effects/node/virtual/types.ts'
  * @import { Vec } from '../../types/bit_vec/types.ts'
+ * @import { Build } from '../page/types.ts'
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
@@ -22,7 +23,11 @@ const textOf = (entity, name) => {
     return entity.map(value => utf8ToString(/** @type {Vec} */ (value))).join('')
 }
 
-/** The two icons the shared parts link, as the repository holds them. */
+/**
+ * The two icons the shared parts link, as the repository holds them.
+ *
+ * @type {Dir}
+ */
 const tree = { 'favicon.ico': file('ico'), fjs: { website: { 'favicon.svg': file('svg') } } }
 
 /**
@@ -41,6 +46,7 @@ const pageAt = (site, path) => textOf(
     path.reduce((at, name) => /** @type {Dir} */ (entry(at, name)), site)['index.html'],
     `the page for ${path.join('/')}`)
 
+/** @type {Build} */
 const local = { commit: null, branch: null, funding: [] }
 
 export const proof = {

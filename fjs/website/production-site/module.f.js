@@ -112,14 +112,17 @@ export const assets = ['favicon.ico', logoPath.slice(1)]
 const outputPath = path => pathConcat(outputDirectory)(path)
 
 /** @type {(page: readonly [string, string]) => Effect<Mkdir | Rm | WriteBytes | WriteFile, void, IoChannel>} */
-const writePage = ([dir, html]) => step(
-    mkdir(outputPath(dir), { recursive: true }),
-    () => writeUtf8File(outputPath(pagePath(dir)), html))
+const writePage = ([dir, html]) => {
+    const made = mkdir(outputPath(dir), { recursive: true })
+    return step(made, () => writeUtf8File(outputPath(pagePath(dir)), html))
+}
 
 /** @type {(path: string) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile, void, IoChannel>} */
-const copyAsset = path => step(
-    mkdir(outputPath(parent(path)), { recursive: true }),
-    () => step(readWhole(path), chunks => writeChunks(outputPath(path), chunks)))
+const copyAsset = path => {
+    const made = mkdir(outputPath(parent(path)), { recursive: true })
+    const read = step(made, () => readWhole(path))
+    return step(read, chunks => writeChunks(outputPath(path), chunks))
+}
 
 /**
  * The whole site, written for `build`: the pages, the stylesheet, then the
@@ -127,11 +130,11 @@ const copyAsset = path => step(
  *
  * @type {(build: Build) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile, void, IoChannel>}
  */
-export const writeSite = build => step(
-    forEachStep(pureOk(pages(build)), writePage),
-    () => step(
-        writeUtf8File(outputPath(stylesheetPath.slice(1)), stylesheet),
-        () => forEachStep(pureOk(assets), copyAsset)))
+export const writeSite = build => {
+    const written = forEachStep(pureOk(pages(build)), writePage)
+    const styled = step(written, () => writeUtf8File(outputPath(stylesheetPath.slice(1)), stylesheet))
+    return step(styled, () => forEachStep(pureOk(assets), copyAsset))
+}
 
 /**
  * `npm run production-site`: the build the dev site's pages get
