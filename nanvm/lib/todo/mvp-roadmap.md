@@ -105,7 +105,7 @@ command group are recorded in
 
 #### Effects: the `nanvm-effects-node` runner crate (decided)
 
-AOT-compiled FJS returns effects as `nanvm_lib::vm::Any<A>`. The
+AOT-compiled FJS returns effects as `nanvm_lib::vm::Any`. The
 `nanvm-effects-node` library runs them directly, using the existing VM types
 and preserving the FJS `Effect` representation. `nanvm-lib` stays pure; the
 native executable depends on the VM, the runner and the generated FJS program.

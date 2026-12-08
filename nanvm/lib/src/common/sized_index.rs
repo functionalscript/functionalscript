@@ -55,17 +55,17 @@ impl<T: Clone> SizedIndex<usize> for [T] {
 #[cfg(test)]
 mod tests {
     use super::SizedIndex;
-    use crate::{naive::Naive, vm::String};
+    use crate::vm::String;
 
     /// An index below the length is its element; the length and past it
     /// are `None`, where `item` would panic.
     #[test]
     fn get() {
-        let s: String<Naive> = "ab".into();
+        let s: String = "ab".into();
         assert_eq!(s.get(0), Some(0x61));
         assert_eq!(s.get(1), Some(0x62));
         assert_eq!(s.get(2), None);
         assert_eq!(s.get(u32::MAX), None);
-        assert_eq!(String::<Naive>::from("").get(0), None);
+        assert_eq!(String::from("").get(0), None);
     }
 }

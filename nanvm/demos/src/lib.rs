@@ -7,12 +7,9 @@
 //! memory.
 
 use nanvm_effects_node::{Native, run};
-use nanvm_lib::{
-    naive::Naive,
-    vm::{
-        Any, Array, Function, Module, Nullish, ToAny, ToArray, Unpacked, exports,
-        unstable::string_any,
-    },
+use nanvm_lib::common::sized_index::SizedIndex;
+use nanvm_lib::vm::{
+    Any, Function, Module, Nullish, ToAny, ToArray, exports, unstable::string_any,
 };
 use std::cell::RefCell;
 
@@ -23,7 +20,7 @@ pub mod samples;
 
 /// Loads a sample: initializes its module, which carries its runtime, and answers
 /// its `default` export, or what it threw.
-pub fn load(module: Module<Naive>) -> Result<Function<Naive>, Any<Naive>> {
+pub fn load(module: Module) -> Result<Function, Any> {
     exports(module)?
         .own_property(&"default".into())
         .and_then(|value| Function::try_from(value).ok())
@@ -33,7 +30,7 @@ pub fn load(module: Module<Naive>) -> Result<Function<Naive>, Any<Naive>> {
 /// Performs a sample's entry: calls it with no arguments, and performs the
 /// effect it answers with an empty standard input. Answers what the sample
 /// wrote to standard output, or what it threw.
-pub fn perform(entry: &Function<Naive>) -> Result<Vec<u8>, Any<Naive>> {
+pub fn perform(entry: &Function) -> Result<Vec<u8>, Any> {
     let effect = entry.call([].to_array())?;
     let mut host = Native::new(std::io::empty(), Vec::new(), Vec::new());
     let result = run(effect, |command, payload| host.perform(command, payload))?;
@@ -42,10 +39,7 @@ pub fn perform(entry: &Function<Naive>) -> Result<Vec<u8>, Any<Naive>> {
 
 /// Calls a sample's entry with one number, as a page calls a function
 /// sample: what it answered, or what it threw, each as [`spell`] writes it.
-pub fn call(
-    entry: &Function<Naive>,
-    input: f64,
-) -> Result<std::string::String, std::string::String> {
+pub fn call(entry: &Function, input: f64) -> Result<std::string::String, std::string::String> {
     entry
         .call([input.to_any()].to_array())
         .map(spell)
@@ -56,37 +50,36 @@ pub fn call(
 /// JavaScript call: a string quoted as JSON quotes it, a `bigint` with its
 /// `n`, an array and an object with their nesting and no spaces, a function
 /// as `(function)`, and anything else as `String(value)` spells it.
-pub fn spell(value: Any<Naive>) -> std::string::String {
-    match Unpacked::from(value.clone()) {
-        Unpacked::Array(items) => {
+pub fn spell(value: Any) -> std::string::String {
+    match value {
+        Any::Array(items) => {
             let items: Vec<_> = items.into_iter().map(spell).collect();
             format!("[{}]", items.join(","))
         }
-        Unpacked::Object(object) => {
+        Any::Object(object) => {
             let entries: Vec<_> = object
                 .own_entries()
-                .into_iter()
                 .map(|(key, item)| format!("{}:{}", quote(key.to_any()), spell(item)))
                 .collect();
             format!("{{{}}}", entries.join(","))
         }
-        Unpacked::String(_) => quote(value),
-        Unpacked::BigInt(_) => format!("{}n", text(value)),
-        Unpacked::Function(_) => "(function)".into(),
-        Unpacked::Nullish(Nullish::Undefined) => "undefined".into(),
+        Any::String(_) => quote(value),
+        Any::BigInt(_) => format!("{}n", text(value)),
+        Any::Function(_) => "(function)".into(),
+        Any::Nullish(Nullish::Undefined) => "undefined".into(),
         _ => text(value),
     }
 }
 
 /// A string value as JSON quotes it.
-fn quote(string: Any<Naive>) -> std::string::String {
+fn quote(string: Any) -> std::string::String {
     string
         .to_json()
         .unwrap_or_else(|error| format!("(not a string: {error})"))
 }
 
 /// A value as `String(value)` spells it, or the text of what that threw.
-fn text(value: Any<Naive>) -> std::string::String {
+fn text(value: Any) -> std::string::String {
     match value.to_string() {
         Ok(string) => string.into(),
         Err(thrown) => format!("String() threw on it: {}", text(thrown)),
@@ -97,7 +90,7 @@ fn text(value: Any<Naive>) -> std::string::String {
 /// or thrown, as the samples list says JavaScript does. The generated tests
 /// in `gen.samples/mod.rs` make one call of it per listed call.
 #[cfg(test)]
-pub(crate) fn assert_call(entry: &Function<Naive>, input: f64, expected: Result<&str, &str>) {
+pub(crate) fn assert_call(entry: &Function, input: f64, expected: Result<&str, &str>) {
     let expected = expected.map(Into::into).map_err(Into::into);
     assert_eq!(call(entry, input), expected, "called with {input}");
 }
@@ -105,20 +98,20 @@ pub(crate) fn assert_call(entry: &Function<Naive>, input: f64, expected: Result<
 /// What a program wrote, if it ended `['ok', value]`. One that ended
 /// `['error', value]` failed, as the JavaScript run reports it, and its
 /// result is the error.
-fn output(result: Any<Naive>, stdout: Vec<u8>) -> Result<Vec<u8>, Any<Naive>> {
-    let tag = Array::try_from(result.clone())
-        .ok()
-        .and_then(|items| items.into_iter().next());
-    if tag == Some(string_any("ok")) {
-        Ok(stdout)
-    } else {
-        Err(result)
+fn output(result: Any, stdout: Vec<u8>) -> Result<Vec<u8>, Any> {
+    match &result {
+        Any::Array(items)
+            if !items.is_empty() && items.with_item(0, |tag| tag == &string_any("ok")) =>
+        {
+            Ok(stdout)
+        }
+        _ => Err(result),
     }
 }
 
 thread_local! {
     /// The entry of the sample loaded last, for [`run_sample`] to call.
-    static ENTRY: RefCell<Option<Function<Naive>>> = const { RefCell::new(None) };
+    static ENTRY: RefCell<Option<Function>> = const { RefCell::new(None) };
     /// What the last sample run wrote, for [`output_byte`] to read.
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
@@ -126,7 +119,7 @@ thread_local! {
 /// Loads `module` and keeps its entry for [`run_sample`]: `0`, or `-1` if
 /// the module threw. Apart from the run, so that a page times the entry call
 /// alone, as it does the JavaScript one, whose module the page imported.
-fn export(module: Module<Naive>) -> i32 {
+fn export(module: Module) -> i32 {
     let entry = load(module);
     let status = if entry.is_ok() { 0 } else { -1 };
     ENTRY.with(|kept| *kept.borrow_mut() = entry.ok());

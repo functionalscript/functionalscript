@@ -310,7 +310,7 @@ or interpreter contract. Fixed-only and mixed fixed/rest syntax is implemented i
 Default text is also implemented: the serializer's trusted `functionText`
 renders every admitted body, while `tryFunctionText` checks separately supplied
 expressions. Represented conversion shares it without creating host wrappers;
-Rust output supplies its text to `IStaticFunction`. Proofs are in
+Rust output supplies its text to the function constructor. Proofs are in
 [`serializer`](../serializer/proof.f.js) (`functionText`),
 [`conversion`](../../edag/host/convert/proof.f.js) (`functions`,
 `completeFunctionText`), and [`Rust output`](../../edag/rust/proof.f.js).
@@ -775,7 +775,7 @@ task; see [`bound-edag-interpreter-resources.md`](./bound-edag-interpreter-resou
   persistence/incremental-compilation task for `.fjs/unresolved/{hash}.f.js`.
 - [`fjs/edag/rust/module.f.js`](../../edag/rust/module.f.js) — the
   Rust output of the `=>`/`()` shapes Stage 2 here lowers: a closure bound
-  through `IStaticFunction`, and `Any::call`.
+  through `Function::static_function`, and `Any::call`.
 - [`interpret-edag.md`](./interpret-edag.md) — separate baseline direct-interpreter
   execution strategy for the final EDAG and later integration behind the existing
   value-producing transpile/compile API.
