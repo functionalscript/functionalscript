@@ -45,15 +45,20 @@ has the figure measured on 2026-12-04).
   the [number rows](./number-rows-in-ir.md), whichever step lands second.
 - [x] Crossing: every IR bigint that reaches NaNVM becomes a NaNVM bigint
   while NaNVM still holds values (until step 7). A long one is copied, as a
-  long string is, and a short one (tag bit 0) is made into a NaNVM bigint,
-  since NaNVM's `unbox` in `nanvm/lib/src/l0/abi.rs` knows no short-bigint
-  box and traps on it with `not a value`. The crossing covers each path by
-  which a value reaches NaNVM: an exported result, an element pushed into
-  a NaNVM container, and an argument of a NaNVM function. A long one's
-  limbs are read in place by `Words.make_bigint`.
-- [ ] The import budget: `bigSum` calls nothing (B2a never-cross short
-  export, separate PR).
-- [ ] IR-owned zero-divisor throw for divide / remainder (B2b, separate PR).
+  long string is. A short one (tag bit 0) stays IR-only on the
+  `linkCrossing` **export** path only (**never-cross** short results;
+  counting host and the NaNVM JS host's `read` already read the box;
+  NaNVM's Rust `unbox` has no short-bigint pattern). Import arguments and
+  `cross.code.*` results still cross via `nanvm_bigint`. A short bigint
+  pushed into a NaNVM container, or handed to a Native fallback inside the
+  bigint rows, still becomes a NaNVM bigint via Any's `nanvm_item` /
+  `nanvm_arg` (`Words.make_bigint`). A long one's limbs are read in place
+  by `Words.make_bigint`.
+- [x] The import budget: `bigSum` calls nothing (B2a never-cross short
+  export). Residual: IR-owned zero-divisor throw (B2b); optional
+  `linkBigInt` (B2d).
+- [ ] IR-owned zero-divisor throw for divide / remainder (today Native
+  `slow` / `fallback` so NaNVM can throw `RangeError`).
 - [x] Admit host / NaNVM bigints into the IR on each use (B2c):
   `Words.sign` / `Words.read_words` / `Words.scratch` plus `bigint_admit`;
   oversize hosts stay host (Native residual). `bigint_length` of a host /
