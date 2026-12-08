@@ -25,7 +25,9 @@ integers in the IR. Every other case still calls Rust.
   `containers: false` also redirects `Native.numberRemainder` (and later
   siblings) instead of keeping the host. Same gap as the bigint rows;
   B3a does not clean up the temporary `withHeap` fork.
-- [ ] `>>` and `&` of any number, through ToInt32 in the IR.
+- [x] `>>` and `&` of any number, through ToInt32 in the IR. Done as B3b
+  in [`runtime/number`](../runtime/number/module.f.js): trunc toward zero,
+  rem modulo 2^32, arithmetic `>>` from unsigned `shr`.
 - [ ] `numberToString` of an integer, which is all the Collatz demo needs.
 - [ ] `numberToString` of any float: the shortest digits that read back to
   the same float, as JavaScript prints them. This is the largest piece.
