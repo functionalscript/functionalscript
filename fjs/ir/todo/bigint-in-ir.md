@@ -55,12 +55,18 @@ has the figure measured on 2026-12-04).
   `nanvm_arg` (`Words.make_bigint`). A long one's limbs are read in place
   by `Words.make_bigint`.
 - [x] The import budget: `bigSum` calls nothing (B2a never-cross short
-  export). Residual: IR-owned zero-divisor throw (B2b); host/NaNVM bigint
-  admission so L0 `BigInt.length` goes (B2c); optional `linkBigInt` (B2d).
-- [ ] IR-owned zero-divisor throw for divide / remainder (today Native
-  `slow` / `fallback` so NaNVM can throw `RangeError`).
-- [ ] Admit host / NaNVM bigints into the IR at entry so L0
-  `BigInt.length` and Native fallbacks for host operands go.
+  export). Residual: optional `linkBigInt` (B2d).
+- [x] IR-owned zero-divisor throw for divide / remainder: `Functions.throw`
+  of `RangeError: Division by zero` (same text Native's `fail` records),
+  no Native call on IR short or IR-long÷0 paths (B2b).
+- [x] Admit host / NaNVM bigints into the IR on each use (B2c):
+  `Words.sign` / `Words.read_words` / `Words.scratch` plus `bigint_admit`;
+  oversize hosts stay host (Native residual). `bigint_length` of a host /
+  NaNVM value keeps direct L0 `BigInt.length`; admit still uses length once
+  for its word count.
+- [ ] Later / open questions: admit once at entry (cache the IR copy) instead
+  of on each use — `ensureIr` currently re-admits every row call; design
+  still says "at entry" in places.
 - [ ] Later cleanup (Sasha, 2026-12-06): move the bigint rows out of
   Any's IR module into a sibling module that `linkBigInt` links, as
   `linkString` links String's, redirecting the same `Native.bigint*`

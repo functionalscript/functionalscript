@@ -92,9 +92,9 @@ const compiled = (() => {
 export const proof = /** @type {const} */ ({
     // Each export answers what JavaScript answers and leaves nothing behind, and a function that escapes is callable.
     run: () => {
-        const { data, entries } = layoutOf(compiled)
+        const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
-        const h = withIrHeap(counting([], data, entries, emitB), irHeap.bracket)
+        const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
         const { exports } = new WebAssembly.Instance(compiled, {
             'fjs:l0': h.imports,
             'fjs:l1-native': nativeHost(h.read, h.own, h.fail),

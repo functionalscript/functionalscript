@@ -782,9 +782,9 @@ const uleb = n => n < 0x80 ? [n] : [n % 0x80 + 0x80, ...uleb(Math.floor(n / 0x80
  * the data segments' bytes, the scratch space's, which no literal needs,
  * and the table's entries, each an unsigned LEB128 number.
  *
- * @type {(data: number, entries: number) => Custom}
+ * @type {(data: number, scratch: number, entries: number) => Custom}
  */
-const layout = (data, entries) => ({ after: 'data', content: ['raw', 'fjs.layout', [...uleb(data), ...uleb(0), ...uleb(entries)]] })
+const layout = (data, scratch, entries) => ({ after: 'data', content: ['raw', 'fjs.layout', [...uleb(data), ...uleb(scratch), ...uleb(entries)]] })
 
 /** The value that a global of a constant holds until `init` sets it. @type {(t: ValType) => Instruction} */
 const zero = t => t === 'f64' ? ['f64.const', 0n] : t === 'i64' ? ['i64.const', 0n] : ['i32.const', 0]
@@ -872,6 +872,8 @@ export const emit = checked => {
     const tableBase = dataBase + (dataAbi === null ? 0 : 1)
     const literalBase = tableBase + (tableAbi === null ? 0 : 1)
     const constantBase = literalBase + literals.length
+    // Admit's `read_words` needs one word past the data segment when Words.scratch is linked.
+    const needsWordScratch = imported.some(x => x.abi === 'fjs:l0' && x.member === 'scratch')
     const globals = fromEntries([
         ...hosted.map(([module]) => /** @type {const} */ ([
             module,
@@ -1004,7 +1006,13 @@ export const emit = checked => {
                     ...(globalNames.length === 0 ? [] : [/** @type {const} */ (['global', globalNames])]),
                 ]],
             },
-            ...(memoryAbi === null && tableAbi === null ? [] : [layout(bytes.length, tableAbi === null ? 0 : referenced.length)]),
+            // Scratch past the data segment: admit's `read_words` writes one word there
+            // (`Words.scratch`), never over static string payloads at `data_base`.
+            ...(memoryAbi === null && tableAbi === null ? [] : [layout(
+                bytes.length,
+                needsWordScratch ? 8 : 0,
+                tableAbi === null ? 0 : referenced.length,
+            )]),
         ],
     }
 }

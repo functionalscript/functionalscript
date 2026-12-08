@@ -109,9 +109,9 @@ const recorded = (prefix, imports, into) => Object.fromEntries(Object.entries(im
  * @type {(compiled: WebAssembly.Module, name: keyof typeof programs, args: readonly unknown[]) => { readonly init: readonly string[], readonly run: readonly string[] }}
  */
 const calls = (compiled, name, args) => {
-    const { data, entries } = layoutOf(compiled)
+    const { data, scratch, entries } = layoutOf(compiled)
     // Values are owned after init, so a host object can be admitted into the IR heap.
-    const h = counting([], data, entries, emitB)
+    const h = counting([], data, entries, emitB, scratch)
     const init = new Set()
     const run = new Set()
     /** @type {Set<string> | null} */
