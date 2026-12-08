@@ -42,7 +42,7 @@
  * @import { Fn, Interface, Term } from '../../types.ts'
  */
 
-import { array, builder, func, l0 } from '../../l0/module.f.js'
+import { array, builder, func } from '../../l0/module.f.js'
 import {
     add, and, call, call_ref, cast, code, code_at, code_bits, eq, fn, if_, le, let_, loop, lt, make, misuse, n, next, only, or, own, seal, shl, shr, slot, sub, true_,
     u, unseal,
@@ -87,9 +87,6 @@ export const isIrFunctionTerm = b => eq(and(b, n(KIND)), n(IR_FUNCTION & KIND))
 
 /** Whether the bits of a reference name a block that holds slots: an array's, an object's or a function's. @type {(b: Term) => Term} */
 const isHolder = b => if_(isIrContainerTerm(b), true_, isIrFunctionTerm(b))
-
-/** L0's Functions, which the functions call for a function of NaNVM's. */
-const nanvm = /** @type {readonly [string, Interface]} */ (l0.find(([k]) => k === 'Functions'))
 
 /**
  * `body` of the word of the function's block at `p` that holds its code's
@@ -182,7 +179,8 @@ const functionsOf = block => [
  */
 const holds = holdsOf(isHolder, {
     pairs: [[13n, 8n]],
-    imports: [nanvm],
+    // Functions is already imported for bigint's zero-divisor throw; do not add it twice.
+    imports: [],
     functions: functionsOf,
     exports: ['make_crossable', 'make_function', 'nanvm_function', 'frame', 'text', 'function_length', 'call'],
 }, b => call('self', 'nanvm_function', [b]))
