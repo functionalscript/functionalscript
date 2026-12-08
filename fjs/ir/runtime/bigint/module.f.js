@@ -72,7 +72,7 @@
 import { l0, string, words } from '../../l0/module.f.js'
 import { native } from '../../native/module.f.js'
 import {
-    add, and, bool, call, div, eq, f64, false_, float, fn, from_bits, if_, int, let_, lit, loop, lt, le, make, misuse, mul, n, ne, neg, next, only, or, own, rem, seal, shl, shr, sub, true_, u, unseal, xor,
+    abs, add, and, bool, call, codeUnit, code_unit_of, div, eq, extractsCodeUnits, f64, false_, float, fn, from_bits, if_, int, let_, lit, loop, lt, le, make, misuse, mul, n, ne, neg, next, only, or, own, rem, seal, shl, shr, sub, true_, trunc_sat, u, unseal, xor,
 } from '../../module.f.js'
 import { any } from '../any/module.f.js'
 import { IR_STRING, KIND, REF_TAG, SHORT_BIGINT, SHORT_MOST, blockTerm, isShortBigintTerm } from '../box/module.f.js'
@@ -138,19 +138,21 @@ const chunk = (x, from, width) => and(shr(x, n(from)), n((1n << width) - 1n))
 /**
  * The short bigint of a sign, 0 or 1, and a magnitude of
  * {@link SHORT_MOST} at most, both bound under names that start with `k`:
- * zero is positive. The box is joined of integers of 16 bits at most by
- * `or` and `shl`, which the checker takes as bits that hold no address,
- * as a short string's units are.
+ * zero is positive. The magnitude is masked to {@link SHORT_MOST} so the
+ * bound local's type fits the short-BigInt pack's 51-bit width (callers may
+ * pass a wider term after a runtime range check). The sign leaf keeps the
+ * zero-normalizing `if_` in the seal operand so the checker sees the pack
+ * form ([addressless.md](../../../../doc/sasha-gil/ir/addressless.md) A2).
  *
  * @type {(k: string, s: Term, m: Term) => Term}
  */
-const shortOf = (k, s, m) => let_(`${k}m`, m, mm => let_(`${k}s`, if_(eq(mm, n(0n)), n(0n), s), ss => seal(bigint, or(or(or(or(or(
+const shortOf = (k, s, m) => let_(`${k}m`, and(m, n(SHORT_MOST)), mm => seal(bigint, or(or(or(or(or(
     n(SHORT_BIGINT),
     shl(chunk(mm, 0n, 16n), n(1n))),
     shl(chunk(mm, 16n, 16n), n(17n))),
     shl(chunk(mm, 32n, 16n), n(33n))),
     shl(chunk(mm, 48n, 3n), n(49n))),
-    shl(ss, n(63n))))))
+    shl(if_(eq(mm, n(0n)), n(0n), s), n(63n)))))
 
 /**
  * `body` of the sign and the magnitude of each of two short bigints' bits,
@@ -262,8 +264,11 @@ const TEN9 = /** @type {const} */ (1_000_000_000n)
 const ONE_UNIT = assertOk(pack([0]))
 const TWO_UNITS = assertOk(pack([0, 0]))
 
-/** The unit of a decimal digit `d`. @type {(d: Term) => Term} */
+/** The unit of a decimal digit `d` as a plain int (Memory stores). @type {(d: Term) => Term} */
 const digitUnit = d => add(n(0x30n), d)
+
+/** A decimal digit branded as a `CodeUnit` for String short-box packs. @type {(d: Term) => Term} */
+const digitCodeUnit = d => call('self', 'digit_unit', [d])
 
 /** The address of the unit `i` of a long string's block at `q`, past its length, which the mask keeps a `u(32)`. @type {(q: Term, i: Term) => Term} */
 const unitAt = (q, i) => and(add(q, add(n(4n), shl(i, n(1n)))), n(0xFFFF_FFFFn))
@@ -735,6 +740,8 @@ export const functions = block => [
     ['dec_string', fn([['len', int(3n, 0x1FFF_FFE8n)]], string, len =>
         let_('ds', seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(stringType), add(shl(len, n(1n)), n(4n))]))), r =>
             let_('dl', call('Memory', 'store32', [blockTerm(unseal(r)), len]), () => r)))],
+    // A decimal digit as a branded `CodeUnit` for String short-box packs (A2 digit helper before A3 extractors).
+    ['digit_unit', extractsCodeUnits(fn([['d', int(0n, 9n)]], codeUnit, d => code_unit_of(add(n(0x30n), d))))],
     // `String(b)` of a short bigint of the IR's bits: its magnitude in two chunks of nine digits at most, a string of
     // 2 units at most a short box, as NaNVM makes one.
     ['short_string', fn([['b', u(64)]], string, b => let_('hs', signOf(b), s => let_('hm', magnitudeOf(b), m =>
@@ -742,8 +749,8 @@ export const functions = block => [
             let_('hd', if_(eq(hi, n(0n)), call('self', 'dec_digits', [lo]), call('self', 'dec_digits', [hi])), d =>
                 let_('hn', add(add(d, s), if_(eq(hi, n(0n)), n(0n), n(9n))), len =>
                     if_(lt(len, n(3n)),
-                        // below 100 here: each unit is of a digit's remainder, so that the checker sees 16 bits
-                        let_('hu1', digitUnit(rem(lo, n(10n))), u1 => let_('hu0', if_(eq(s, n(1n)), n(0x2Dn), digitUnit(rem(div(lo, n(10n)), n(10n)))), u0 =>
+                        // below 100: branded CodeUnit leaves for the String short-box pack
+                        let_('hu1', digitCodeUnit(rem(lo, n(10n))), u1 => let_('hu0', if_(eq(s, n(1n)), code_unit_of(n(0x2Dn)), digitCodeUnit(rem(div(lo, n(10n)), n(10n)))), u0 =>
                             if_(eq(len, n(1n)), seal(string, or(n(ONE_UNIT), shl(u1, n(8n)))),
                                 seal(string, or(or(n(TWO_UNITS), shl(u0, n(8n))), shl(u1, n(24n))))))),
                         let_('hr', call('self', 'dec_string', [len]), r => let_('hq', blockTerm(unseal(r)), q =>

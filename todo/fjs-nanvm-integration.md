@@ -1837,7 +1837,7 @@ is on hold and is not part of this completed MVP or a self-hosting prerequisite.
 
 - [x] Add the `.rs` branch to `fjs compile`: a generated Rust **module**
       exposing the complete export object (e.g.
-      `pub fn module<A: IVm>() -> Result<Any<A>, Any<A>>`), not a `main`.
+      `pub fn module() -> Result<Any, Any>`), not a `main`.
       The original literal/container walking skeleton has grown to include
       operators, calls and capturing functions; current coverage lives in
       the [parser](../fjs/compiler/parser/README.md),

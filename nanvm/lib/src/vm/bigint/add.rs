@@ -1,11 +1,11 @@
 use core::ops::Add;
 
-use crate::vm::{Any, BigInt, IVm};
+use crate::vm::{Any, BigInt};
 
 /// `+`, or the `RangeError` of a sum longer than `MAX_WORDS` words, as `*`
 /// and `<<` throw for a result that long.
-impl<A: IVm> Add for BigInt<A> {
-    type Output = Result<Self, Any<A>>;
+impl Add for BigInt {
+    type Output = Result<Self, Any>;
     fn add(self, rhs: Self) -> Self::Output {
         let rhs_sign = rhs.sign();
         self.add_signed(rhs, rhs_sign).within_limit()

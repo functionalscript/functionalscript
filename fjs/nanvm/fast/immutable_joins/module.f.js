@@ -118,7 +118,7 @@ export const generate = () => {
         '',
         '#[rustfmt::skip]',
         '#[allow(clippy::if_same_then_else)]',
-        'pub fn module() -> Result<Any<A>, Any<A>> {',
+        'pub fn module() -> Result<Any, Any> {',
         ...[...statics, ...lines].map(line => `${indent}${line}`.trimEnd()),
         '}',
         '',

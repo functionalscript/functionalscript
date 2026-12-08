@@ -2,7 +2,7 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Function, IVm, Nullish, StaticFunction, StaticString, String, ToAny, ToArray, ToObject,
+    Any, Function, Nullish, StaticFunction, StaticString, String, ToAny, ToArray, ToObject,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -12,16 +12,16 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any<A>, Any<A>> {
+pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("(...$0)=>{const $1=$0[0].x;return ()=>$1;}");
     static LITERAL_1: StaticString = ascii("x");
     static LITERAL_2: StaticString = ascii("()=>$0");
     static LITERAL_3: StaticString = ascii("default");
-    static FUNCTION_5: StaticFunction<A> = StaticFunction { code: |_self, _args| {
-        let _b230: Any<A> = Any::rest(_args, 0).to_any();
-        let _b2: Any<A> = (Any::dot((Any::dot(_b230.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_1).to_any()).end())?;
-        Ok(A::function_with_text(|_self, _args| { Ok(A::frame(_self)[0].clone()) }, 0, [_b2.clone()].to_array(), Some(String::from_static(&LITERAL_2))).to_any())
+    static FUNCTION_5: StaticFunction = StaticFunction { code: |_self, _args| {
+        let _b230: Any = Any::rest(_args, 0).to_any();
+        let _b2: Any = (Any::dot((Any::dot(_b230.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_1).to_any()).end())?;
+        Ok(Function::function_with_text(|_self, _args| { Ok(Function::frame(_self).item(0)) }, 0, [_b2.clone()].to_array(), Some(String::from_static(&LITERAL_2))).to_any())
     }, length: 0, text: Some(&LITERAL_0) };
-    let _b5: Any<A> = Function::from_static(&FUNCTION_5).to_any();
+    let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
     Ok([(String::from_static(&LITERAL_3), (Any::call_slice(_b5.clone(), &[Nullish::Undefined.to_any()]))?)].to_object().to_any())
 }
