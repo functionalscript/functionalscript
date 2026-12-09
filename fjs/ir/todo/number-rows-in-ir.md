@@ -36,7 +36,19 @@ integers in the IR. Every other case still calls Rust.
   sharing is B2d in [bigint-in-ir.md](./bigint-in-ir.md).
 - [ ] `numberToString` of any float: the shortest digits that read back to
   the same float, as JavaScript prints them. This is the largest piece.
-  Choose an algorithm first (for example Ryu or Grisu with a fallback).
+  **Algorithm pick (B3d):** prefer **Ryu**
+  (Ulf Adams) for binary64. It always finds a shortest round-trip digit
+  sequence with fixed tables and no fallback path, which fits the IR
+  better than Grisu3 (needs Dragon4 when it fails) or a host `sprintf`.
+  Dragonbox is a fine later swap if a port proves simpler or smaller; it
+  is not the first choice because the public reference is denser and the
+  gain is speed we do not need yet. After Ryu emits digits + exponent,
+  apply ECMA-262 `Number::toString` formatting (fixed vs scientific by
+  the usual exponent bands). B3d coding also spells `NaN` and `±Infinity`
+  in the IR (fixed short strings) so `numberToString` no longer calls
+  Native for them — otherwise the import budget cannot drop. `-0` already
+  answers as `'0'` on the B3c safe-integer path (no Native). Integer safe
+  values keep the B3c path.
 - [x] `stringToNumber`, as `Number(s)` reads it. Done as B3e: trim ECMA
   whitespace, empty → 0, `Infinity`, and ≤15-digit decimal integers in
   [`runtime/number`](../runtime/number/module.f.js); fractions, hex/oct/bin,
