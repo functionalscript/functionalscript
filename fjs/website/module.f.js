@@ -119,7 +119,7 @@ const walk = dir => step(readdir(dir, {}), entries => {
         .map(nameOf)
         .filter(name => !isThirdParty(name) && !(dir === '.' && (name === prsDir || name === cliDir || name === cargoDocDir)))
         // The fjs Worker publishes this authored page independently.
-        .filter(name => pathConcat(dir)(name) !== 'fjs/website/second-site')
+        .filter(name => pathConcat(dir)(name) !== 'fjs/website/production-site')
         .toSorted()
     return foldStep(
         pureOk(dirs),

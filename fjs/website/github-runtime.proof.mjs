@@ -226,7 +226,7 @@ export const proof = /** @type {const} */ ({
     loginReturnsToProductionAndPreviewSites: async () => {
         const sites = /** @type {const} */ ([
             'https://functionalscript.functionalscript.workers.dev',
-            'https://functionalscript.com',
+            'https://fjs.dev',
             'https://codex-github-login-previews-functionalscript.functionalscript.workers.dev',
             'https://codex-github-login-functionalscript.functionalscript.workers.dev',
         ])

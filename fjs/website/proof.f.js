@@ -20,7 +20,7 @@ import { utf8ToString } from '../text/utf8/module.f.js'
 import { maxLengthBytes, vec } from '../types/bit_vec/module.f.js'
 import { repository } from './page/module.f.js'
 import { pageUrlMarker } from './cargo-doc/module.f.js'
-import { productionOrigin } from './origin/module.f.js'
+import { devOrigin } from './origin/module.f.js'
 import { hasEntry } from '../types/object/entry/module.f.js'
 import { entry } from '../types/object/entry/module.f.js'
 
@@ -112,11 +112,11 @@ const pageAt = (root, path) => textOf(
     `the page for ${path.join('/')}`)
 
 export const proof = {
-    preservesSecondSite: () => {
+    preservesProductionSite: () => {
         const landing = /** @type {const} */ ('<h1>fjs</h1>')
-        const { root } = generate({ fjs: { website: { 'second-site': { 'index.html': file(landing) } } } })
-        assertEq(pageAt(root, ['fjs', 'website', 'second-site']), landing)
-        assert(!pageAt(root, ['fjs', 'website']).includes('/fjs/website/second-site/'))
+        const { root } = generate({ fjs: { website: { 'production-site': { 'index.html': file(landing) } } } })
+        assertEq(pageAt(root, ['fjs', 'website', 'production-site']), landing)
+        assert(!pageAt(root, ['fjs', 'website']).includes('/fjs/website/production-site/'))
     },
     isTodoDir: () => {
         assert(isTodoDir('spec/todo'))
@@ -233,7 +233,7 @@ export const proof = {
             } } }
             const published = /** @type {Dir} */ (generate(doc, { WORKERS_CI_BRANCH: 'main' }).root['cargo.doc'])
             assertEq(textOf(/** @type {Dir} */ (published.nanvm_lib)['index.html'], 'a crate page'),
-                `<head><meta property="og:url" content="${productionOrigin}/cargo.doc/nanvm_lib/index.html"></head>`)
+                `<head><meta property="og:url" content="${devOrigin}/cargo.doc/nanvm_lib/index.html"></head>`)
             assertEq(textOf(published['search.js'], 'search.js'), pageUrlMarker)
             const local = /** @type {Dir} */ (generate(doc).root['cargo.doc'])
             assertEq(textOf(/** @type {Dir} */ (local.nanvm_lib)['index.html'], 'a crate page'), `<head>${pageUrlMarker}</head>`)

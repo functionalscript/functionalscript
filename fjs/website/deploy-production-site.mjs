@@ -1,4 +1,4 @@
-/** Deploy a built static site to a separate Cloudflare Worker. */
+/** Deploy the production site in `production-site/` (a placeholder for now) to the `fjs` Cloudflare Worker, served at functionalscript.com. */
 
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -13,16 +13,16 @@ try {
     const dryRun = mode === '--dry-run'
     const preview = mode === '--preview'
     if (process.argv.length > 3 || (mode !== undefined && !dryRun && !preview)) {
-        throw new Error('Usage: node fjs/website/deploy-second-site.mjs [--dry-run|--preview]')
+        throw new Error('Usage: node fjs/website/deploy-production-site.mjs [--dry-run|--preview]')
     }
     if (!dryRun && !process.env.CLOUDFLARE_API_TOKEN) {
         throw new Error('Set CLOUDFLARE_API_TOKEN before deploying.')
     }
     const accountId = dryRun ? undefined
         : JSON.parse(await readFile(new URL('../../wrangler.jsonc', import.meta.url), 'utf8')).account_id
-    const assetsDirectory = fileURLToPath(new URL('./second-site', import.meta.url))
+    const assetsDirectory = fileURLToPath(new URL('./production-site', import.meta.url))
 
-    const temporaryDirectory = await mkdtemp(join(tmpdir(), 'second-site-'))
+    const temporaryDirectory = await mkdtemp(join(tmpdir(), 'production-site-'))
     try {
         const config = join(temporaryDirectory, 'wrangler.json')
         await writeFile(config, JSON.stringify({
@@ -39,8 +39,8 @@ try {
         ])
         const websitePreviewUrl = process.env.WEBSITE_PREVIEW_URL
         process.exitCode = preview && process.env.GITHUB_ACTIONS === 'true'
-            ? await uploadPreview(args, fjsPreviewUrl => commentPreview(websitePreviewUrl ?? '', {
-                fjsPreviewUrl,
+            ? await uploadPreview(args, productionPreviewUrl => commentPreview(websitePreviewUrl ?? '', {
+                productionPreviewUrl,
                 token: process.env.GITHUB_TOKEN ?? '',
                 eventPath: process.env.GITHUB_EVENT_PATH ?? '',
             }))
@@ -49,6 +49,6 @@ try {
         await rm(temporaryDirectory, { recursive: true, force: true })
     }
 } catch (error) {
-    console.error(error instanceof Error ? error.message : 'Second site deployment failed.')
+    console.error(error instanceof Error ? error.message : 'Production site deployment failed.')
     process.exitCode = 1
 }

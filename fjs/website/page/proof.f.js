@@ -8,7 +8,7 @@ import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f
 import { element } from '../../media/html/module.f.js'
 import { concat, occurrences } from '../../types/string/module.f.js'
 import { demoSection, directoryLayout, footer, header, fileHref, issueOrder, page, pageHeading, pageHref, pagePath, cardImageHref, siteMeta, descriptionLimit, readmeDescription, repository, sections, siteDescription, subtree, testSection, urlPath } from './module.f.js'
-import { origin, productionOrigin } from '../origin/module.f.js'
+import { origin, devOrigin } from '../origin/module.f.js'
 import { linkedHeading } from '../permalink/module.f.js'
 
 /** @type {(dir: Dir) => string} */
@@ -606,10 +606,10 @@ export const proof = {
         productionUrl: () => {
             const html = page({ ...local, branch: 'main' })({ ...empty, path: 'fjs/types' })
             assert(html.includes(
-                `<meta property="og:url" content="${productionOrigin}/fjs/types/index.html">`
+                `<meta property="og:url" content="${devOrigin}/fjs/types/index.html">`
                 + '<meta property="og:site_name" content="FunctionalScript">'
                 + '<meta property="og:type" content="website">'
-                + `<meta property="og:image" content="${productionOrigin}/_card.png">`
+                + `<meta property="og:image" content="${devOrigin}/_card.png">`
                 + '<meta property="og:image:alt" content="FunctionalScript">'
                 + '<meta name="twitter:card" content="summary_large_image">'), html)
             const localHtml = pageHtml({ ...empty, path: 'fjs' })
@@ -623,8 +623,8 @@ export const proof = {
             assert(html.includes(`<meta property="og:image" content="${preview}/_card.png">`), html)
         },
         // The tags every page shares, rustdoc's included, show the root page's card.
-        siteMeta: () => assertStructurallySame(siteMeta(productionOrigin).slice(2), [
-            ['meta', { property: 'og:image', content: `${productionOrigin}/_card.png` }],
+        siteMeta: () => assertStructurallySame(siteMeta(devOrigin).slice(2), [
+            ['meta', { property: 'og:image', content: `${devOrigin}/_card.png` }],
             ['meta', { property: 'og:image:alt', content: 'FunctionalScript' }],
             ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
         ]),
@@ -634,12 +634,12 @@ export const proof = {
             const production = { ...local, branch: 'main' }
             const html = page(production)({ ...empty, path: 'fjs/a b', readme: [['article', { 'data-readme': '' }, ['p', 'All of it.']]] })
             assert(html.includes(
-                `<meta property="og:image" content="${productionOrigin}${cardImageHref('fjs/a b')}">`
+                `<meta property="og:image" content="${devOrigin}${cardImageHref('fjs/a b')}">`
                 + '<meta property="og:image:alt" content="fjs/a b · FunctionalScript">'), html)
             assertEq(cardImageHref('fjs/a b'), '/fjs/a%20b/_card.png')
             assertEq(cardImageHref('.'), '/_card.png')
             const refused = page(production)({ ...empty, path: 'fjs', readme: [['p', { 'data-readme-refused': '' }, 'no']] })
-            assert(refused.includes(`<meta property="og:image" content="${productionOrigin}/_card.png">`), refused)
+            assert(refused.includes(`<meta property="og:image" content="${devOrigin}/_card.png">`), refused)
         },
         // A directory with a README is described by it.
         describedByItsReadme: () => {
