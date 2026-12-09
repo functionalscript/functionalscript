@@ -122,13 +122,20 @@ export const resolveTarget = isPage => dir => href => {
  *
  * @type {(commit: string | null) => (isPage: (path: string) => boolean) => (dir: string) => (href: string) => Result<string, string>}
  */
-export const resolveHref = commit => isPage => dir => href => {
-    const target = resolveTarget(isPage)(dir)(href)
-    if (target[0] === 'error') { return target }
-    const [kind, path, fragment] = target[1]
-    return ok(kind === 'href' ? path
-        : kind === 'page' ? `${pageHref(path)}${fragment}`
-            : `${fileHref(commit)('.')(path)}${fragment}`)
+export const resolveHref = commit => isPage => {
+    const fileUrl = fileHref(commit)('.')
+    const targetFrom = resolveTarget(isPage)
+    return dir => {
+        const targetOf = targetFrom(dir)
+        return href => {
+            const [tag, target] = targetOf(href)
+            if (tag === 'error') { return error(target) }
+            const [kind, path, fragment] = target
+            return ok(kind === 'href' ? path
+                : kind === 'page' ? `${pageHref(path)}${fragment}`
+                    : `${fileUrl(path)}${fragment}`)
+        }
+    }
 }
 
 /** A span's words, as a heading's anchor is made of them. @type {(span: Inline | Label) => string} */
