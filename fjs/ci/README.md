@@ -72,8 +72,9 @@ these whole-check gates. Unsupported dependency analysis remains uncached.
 
 The test workflow runs thirteen jobs on pull requests and merge-group entries.
 The built-in `fjs ci` writes twelve: the thirteenth, `self-compile`, is this
-repository's own (`Setup.sourceJobs`). It writes the whole compiler, runs what
-it wrote to write it again and compares the two, as one cached check. It is a
+repository's own (`Setup.sourceJobs`). The stable CLI compiles its own entry point,
+then the Node host runs that generated program to compile the same source again.
+The cached check compares the two outputs byte for byte. It is a
 job of its own because the two writes take longer than every other check of
 `node` together; its limit is `selfCompileTimeout`. `ubuntu-arm`, the platform
 job that also runs the WebAssembly checks, has `wasmPlatformTimeout`; every

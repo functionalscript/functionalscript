@@ -10,6 +10,7 @@ import { pureError, pureOk } from './effects/module.f.js'
 import { partialRun } from './effects/mock/module.f.js'
 import { emptyState, nodeProgramOptions, virtualAt, virtualOperationMap } from './effects/node/virtual/module.f.js'
 import { main } from './module.f.js'
+import { main as stableMain } from './stable.f.js'
 import { vec8 } from './types/bit_vec/module.f.js'
 import { utf8 } from './text/module.f.js'
 
@@ -23,9 +24,17 @@ const appMain = ({ args }) => args.length === 0 ? pureOk(0) : pureError(args.len
 
 export const proof = {
     help: () => {
-        const [state, code] = run({})(['help'])
+        const writeOnly = partialRun(nodeCommands)({ write: virtualOperationMap.write })
+        const [state, code] = writeOnly(emptyState)(main(nodeProgramOptions(['help'])))
         assertEq(exitCode(code), 0)
         assert(state.stdout.includes('compile'), 'expected command list in stdout')
+    },
+    stableCommandList: () => {
+        const [state, code] = virtualAt({})(stableMain(nodeProgramOptions(['help'])))
+        assertEq(exitCode(code), 0)
+        assertStructurallySame(state.stdout.trim().split('\n').slice(1).map(line => line.trim().split('  ')[0]), ['compile, c', 'help, h, ?'])
+        const [, rejected] = virtualAt({})(stableMain(nodeProgramOptions(['t'])))
+        assertEq(exitCode(rejected), 1)
     },
     ciGenerator: () => {
         const [, code] = run({})(['ci'])
@@ -78,7 +87,7 @@ export const proof = {
         assertEq(state.stdout, 'AST: 1 parsed, 0 failed, 1 total\n')
         const [usage, invalid] = run({})(['deps', 'file.f.js'])
         assertEq(exitCode(invalid), 1)
-        assertEq(usage.stderr, 'Usage: fjs deps\n')
+        assertEq(usage.stderr, 'Usage: fjs-preview deps\n')
     },
     runModule: () => {
         /** @type {Dir} */
