@@ -96,7 +96,7 @@ fn point_after_first(digits: &str) -> std::string::String {
 /// not negative, so it formats as `0`.
 fn signed(x: f64, magnitude: impl FnOnce(f64) -> std::string::String) -> String {
     let sign = if x < 0.0 { "-" } else { "" };
-    format!("{sign}{}", magnitude(x.abs())).as_str().into()
+    crate::vm::String::from_utf8(format!("{sign}{}", magnitude(x.abs())).as_str())
 }
 
 impl Number {
@@ -203,7 +203,9 @@ impl Number {
             return Ok(number_to_string(self));
         }
         if x == 0.0 {
-            return Ok("0".into());
+            return Ok(crate::vm::String::from_static(
+                &crate::vm::known_strings::ZERO,
+            ));
         }
         if x.fract() != 0.0 {
             return Err(error::fraction_radix());
@@ -232,60 +234,108 @@ mod tests {
 
     #[test]
     fn to_fixed() {
-        assert_eq!(fixed(0.5, 0.0), "1".into());
-        assert_eq!(fixed(2.5, 0.0), "3".into());
-        assert_eq!(fixed(1.25, 1.0), "1.3".into());
-        assert_eq!(fixed(1.005, 2.0), "1.00".into());
-        assert_eq!(fixed(-1.5, 0.0), "-2".into());
-        assert_eq!(fixed(-0.0, 2.0), "0.00".into());
-        assert_eq!(fixed(-1e-7, 2.0), "-0.00".into());
-        assert_eq!(fixed(1e21, 2.0), "1e+21".into());
-        assert_eq!(fixed(0.1, 25.0), "0.1000000000000000055511151".into());
+        assert_eq!(fixed(0.5, 0.0), crate::vm::String::from_utf8("1"));
+        assert_eq!(fixed(2.5, 0.0), crate::vm::String::from_utf8("3"));
+        assert_eq!(fixed(1.25, 1.0), crate::vm::String::from_utf8("1.3"));
+        assert_eq!(fixed(1.005, 2.0), crate::vm::String::from_utf8("1.00"));
+        assert_eq!(fixed(-1.5, 0.0), crate::vm::String::from_utf8("-2"));
+        assert_eq!(fixed(-0.0, 2.0), crate::vm::String::from_utf8("0.00"));
+        assert_eq!(fixed(-1e-7, 2.0), crate::vm::String::from_utf8("-0.00"));
+        assert_eq!(fixed(1e21, 2.0), crate::vm::String::from_utf8("1e+21"));
+        assert_eq!(
+            fixed(0.1, 25.0),
+            crate::vm::String::from_utf8("0.1000000000000000055511151")
+        );
         assert!(Number::from(f64::INFINITY).to_fixed(101.0).is_err());
         assert!(Number::from(1.0).to_fixed(-1.0).is_err());
     }
 
     #[test]
     fn to_exponential() {
-        assert_eq!(exponential(123_456.0, Some(2.0)), "1.23e+5".into());
-        assert_eq!(exponential(123_456.0, None), "1.23456e+5".into());
-        assert_eq!(exponential(0.0, Some(2.0)), "0.00e+0".into());
-        assert_eq!(exponential(0.0, None), "0e+0".into());
-        assert_eq!(exponential(1.25, Some(1.0)), "1.3e+0".into());
-        assert_eq!(exponential(-0.00015, Some(1.0)), "-1.5e-4".into());
-        assert_eq!(exponential(9.99, Some(1.0)), "1.0e+1".into());
+        assert_eq!(
+            exponential(123_456.0, Some(2.0)),
+            crate::vm::String::from_utf8("1.23e+5")
+        );
+        assert_eq!(
+            exponential(123_456.0, None),
+            crate::vm::String::from_utf8("1.23456e+5")
+        );
+        assert_eq!(
+            exponential(0.0, Some(2.0)),
+            crate::vm::String::from_utf8("0.00e+0")
+        );
+        assert_eq!(exponential(0.0, None), crate::vm::String::from_utf8("0e+0"));
+        assert_eq!(
+            exponential(1.25, Some(1.0)),
+            crate::vm::String::from_utf8("1.3e+0")
+        );
+        assert_eq!(
+            exponential(-0.00015, Some(1.0)),
+            crate::vm::String::from_utf8("-1.5e-4")
+        );
+        assert_eq!(
+            exponential(9.99, Some(1.0)),
+            crate::vm::String::from_utf8("1.0e+1")
+        );
         assert_eq!(
             exponential(1e23, Some(20.0)),
-            "9.99999999999999916114e+22".into()
+            crate::vm::String::from_utf8("9.99999999999999916114e+22")
         );
-        assert_eq!(exponential(5e-324, Some(2.0)), "4.94e-324".into());
-        assert_eq!(exponential(f64::INFINITY, Some(101.0)), "Infinity".into());
+        assert_eq!(
+            exponential(5e-324, Some(2.0)),
+            crate::vm::String::from_utf8("4.94e-324")
+        );
+        assert_eq!(
+            exponential(f64::INFINITY, Some(101.0)),
+            crate::vm::String::from_utf8("Infinity")
+        );
         assert!(Number::from(1.0).to_exponential(Some(101.0)).is_err());
     }
 
     #[test]
     fn to_precision() {
-        assert_eq!(precision(123.456, 4.0), "123.5".into());
-        assert_eq!(precision(0.000123, 2.0), "0.00012".into());
-        assert_eq!(precision(123_456.0, 2.0), "1.2e+5".into());
-        assert_eq!(precision(0.0, 3.0), "0.00".into());
-        assert_eq!(precision(1e-7, 1.0), "1e-7".into());
-        assert_eq!(precision(-0.0, 2.0), "0.0".into());
-        assert_eq!(precision(-123.456, 4.0), "-123.5".into());
-        assert_eq!(precision(99.99, 3.0), "100".into());
+        assert_eq!(
+            precision(123.456, 4.0),
+            crate::vm::String::from_utf8("123.5")
+        );
+        assert_eq!(
+            precision(0.000123, 2.0),
+            crate::vm::String::from_utf8("0.00012")
+        );
+        assert_eq!(
+            precision(123_456.0, 2.0),
+            crate::vm::String::from_utf8("1.2e+5")
+        );
+        assert_eq!(precision(0.0, 3.0), crate::vm::String::from_utf8("0.00"));
+        assert_eq!(precision(1e-7, 1.0), crate::vm::String::from_utf8("1e-7"));
+        assert_eq!(precision(-0.0, 2.0), crate::vm::String::from_utf8("0.0"));
+        assert_eq!(
+            precision(-123.456, 4.0),
+            crate::vm::String::from_utf8("-123.5")
+        );
+        assert_eq!(precision(99.99, 3.0), crate::vm::String::from_utf8("100"));
         assert!(Number::from(1.0).to_precision(0.0).is_err());
-        assert_eq!(precision(f64::NAN, 0.0), "NaN".into());
+        assert_eq!(
+            precision(f64::NAN, 0.0),
+            crate::vm::String::from_utf8("NaN")
+        );
     }
 
     #[test]
     fn radix() {
         let r = |x: f64, radix: u32| Number::from(x).to_radix_string(radix);
-        assert_eq!(r(255.0, 16), Ok("ff".into()));
-        assert_eq!(r(-255.0, 2), Ok("-11111111".into()));
-        assert_eq!(r(1e21, 16), Ok("3635c9adc5dea00000".into()));
-        assert_eq!(r(2f64.powi(60), 16), Ok("1000000000000000".into()));
-        assert_eq!(r(-0.0, 2), Ok("0".into()));
-        assert_eq!(r(f64::NAN, 2), Ok("NaN".into()));
+        assert_eq!(r(255.0, 16), Ok(crate::vm::String::from_utf8("ff")));
+        assert_eq!(r(-255.0, 2), Ok(crate::vm::String::from_utf8("-11111111")));
+        assert_eq!(
+            r(1e21, 16),
+            Ok(crate::vm::String::from_utf8("3635c9adc5dea00000"))
+        );
+        assert_eq!(
+            r(2f64.powi(60), 16),
+            Ok(crate::vm::String::from_utf8("1000000000000000"))
+        );
+        assert_eq!(r(-0.0, 2), Ok(crate::vm::String::from_utf8("0")));
+        assert_eq!(r(f64::NAN, 2), Ok(crate::vm::String::from_utf8("NaN")));
         assert!(r(0.5, 2).is_err());
     }
 }

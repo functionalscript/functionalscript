@@ -18,7 +18,12 @@ fn exports() -> Object {
 }
 
 fn function(exports: &Object, name: &str) -> Function {
-    Function::try_from(exports.own_property(&name.into()).unwrap()).unwrap()
+    Function::try_from(
+        exports
+            .own_property(&nanvm_lib::vm::String::from_utf8(name))
+            .unwrap(),
+    )
+    .unwrap()
 }
 
 #[test]

@@ -3,6 +3,8 @@
 use super::{StaticString, ascii};
 
 // SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static ZERO: StaticString = unsafe { ascii("0") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
 pub static EMPTY: StaticString = unsafe { ascii("") };
 // SAFETY: compiled modules reuse this descriptor for this spelling.
 pub static UNDEFINED: StaticString = unsafe { ascii("undefined") };
@@ -18,3 +20,31 @@ pub static BIGINT: StaticString = unsafe { ascii("bigint") };
 pub static OBJECT: StaticString = unsafe { ascii("object") };
 // SAFETY: compiled modules reuse this descriptor for this spelling.
 pub static FUNCTION: StaticString = unsafe { ascii("function") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static NULL: StaticString = unsafe { ascii("null") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static TRUE: StaticString = unsafe { ascii("true") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static FALSE: StaticString = unsafe { ascii("false") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static COMMA: StaticString = unsafe { ascii(",") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static SPACE: StaticString = unsafe { ascii(" ") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static DOT: StaticString = unsafe { ascii("dot") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static STATIC: StaticString = unsafe { ascii("static") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static VALUE_OF: StaticString = unsafe { ascii("valueOf") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static TO_STRING: StaticString = unsafe { ascii("toString") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static OBJECT_TEXT: StaticString = unsafe { ascii("[object Object]") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static NAN: StaticString = unsafe { ascii("NaN") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static INFINITY: StaticString = unsafe { ascii("Infinity") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static NEG_INFINITY: StaticString = unsafe { ascii("-Infinity") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static MAP_NOT_FUNCTION: StaticString = unsafe { ascii("Array.prototype.map: not a function") };

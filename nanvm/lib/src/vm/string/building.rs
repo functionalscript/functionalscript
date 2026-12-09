@@ -55,7 +55,9 @@ impl String {
             return Err(error::invalid_count());
         }
         if n == 0.0 || self.length() == 0 {
-            return Ok("".into());
+            return Ok(crate::vm::String::from_static(
+                &crate::vm::known_strings::EMPTY,
+            ));
         }
         let len = u64::from(self.length()).saturating_mul(n as u64);
         create(len, (0..n as u64).flat_map(|_| self.clone()))
@@ -80,7 +82,7 @@ impl String {
             .defined()
             .map(Any::to_string)
             .transpose()?
-            .unwrap_or_else(|| " ".into());
+            .unwrap_or_else(|| crate::vm::String::from_static(&crate::vm::known_strings::SPACE));
         if fill.length() == 0 {
             return Ok(self.clone());
         }
@@ -125,7 +127,7 @@ mod tests {
         v.to_any()
     }
     fn s(v: &str) -> String {
-        v.into()
+        crate::vm::String::from_utf8(v)
     }
 
     #[test]
@@ -154,11 +156,23 @@ mod tests {
 
     #[test]
     fn pad() {
-        assert_eq!(s("5").pad(n(3.0), "0".into(), true), Ok(s("005")));
-        assert_eq!(s("abc").pad(n(8.0), "xy".into(), true), Ok(s("xyxyxabc")));
+        assert_eq!(
+            s("5").pad(n(3.0), crate::vm::String::from_utf8("0").into(), true),
+            Ok(s("005"))
+        );
+        assert_eq!(
+            s("abc").pad(n(8.0), crate::vm::String::from_utf8("xy").into(), true),
+            Ok(s("xyxyxabc"))
+        );
         assert_eq!(s("a").pad(n(3.0), Any::undefined(), false), Ok(s("a  ")));
-        assert_eq!(s("a").pad(n(5.0), "".into(), false), Ok(s("a")));
-        assert_eq!(s("abc").pad(n(-1.0), "x".into(), true), Ok(s("abc")));
+        assert_eq!(
+            s("a").pad(n(5.0), crate::vm::String::from_utf8("").into(), false),
+            Ok(s("a"))
+        );
+        assert_eq!(
+            s("abc").pad(n(-1.0), crate::vm::String::from_utf8("x").into(), true),
+            Ok(s("abc"))
+        );
         assert_eq!(
             s("a").pad(n(3.0), Nullish::Null.to_any(), true),
             Ok(s("nua"))

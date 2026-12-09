@@ -45,8 +45,11 @@ mod test {
 
     #[test]
     fn string() {
-        assert_eq!(number(Primitive::String(" 0x10 ".into())), 16.into());
-        assert!(number(Primitive::String("1n".into())).is_nan());
+        assert_eq!(
+            number(Primitive::String(crate::vm::String::from_utf8(" 0x10 "))),
+            16.into()
+        );
+        assert!(number(Primitive::String(crate::vm::String::from_utf8("1n"))).is_nan());
     }
 
     /// A `BigInt` is not converted, so it never throws the `TypeError`

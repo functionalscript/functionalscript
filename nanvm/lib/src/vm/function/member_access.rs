@@ -25,11 +25,11 @@ mod tests {
     #[test]
     fn length_is_the_declared_arity() {
         assert_eq!(
-            function(2).member_access(&"length".into()),
+            function(2).member_access(&crate::vm::String::from_utf8("length").into()),
             Some(2.0.to_any())
         );
         assert_eq!(
-            function(0).member_access(&"length".into()),
+            function(0).member_access(&crate::vm::String::from_utf8("length").into()),
             Some(0.0.to_any())
         );
     }
@@ -37,7 +37,10 @@ mod tests {
     #[test]
     fn every_other_key_is_none() {
         let f = function(2);
-        assert_eq!(f.member_access(&"a".into()), None);
+        assert_eq!(
+            f.member_access(&crate::vm::String::from_utf8("a").into()),
+            None
+        );
         assert_eq!(f.member_access(&0.0.to_any()), None);
         let key: Any = Any::undefined();
         assert_eq!(f.member_access(&key), None);

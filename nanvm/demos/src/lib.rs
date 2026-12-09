@@ -22,9 +22,9 @@ pub mod samples;
 /// its `default` export, or what it threw.
 pub fn load(module: Module) -> Result<Function, Any> {
     exports(module)?
-        .own_property(&"default".into())
+        .own_property(&nanvm_lib::vm::String::from_utf8("default"))
         .and_then(|value| Function::try_from(value).ok())
-        .ok_or_else(|| Any::from("module has no default function"))
+        .ok_or_else(|| nanvm_lib::vm::String::from_utf8("module has no default function").into())
 }
 
 /// Performs a sample's entry: calls it with no arguments, and performs the

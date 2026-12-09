@@ -13,7 +13,7 @@
 use crate::vm::Any;
 
 fn thrown(name: &str, message: &str) -> Any {
-    format!("{name}: {message}").as_str().into()
+    crate::vm::String::from_utf8(format!("{name}: {message}").as_str()).into()
 }
 
 fn type_error(message: &str) -> Any {
@@ -174,11 +174,17 @@ mod tests {
     #[test]
     fn shape() {
         let t: Any = super::not_iterable();
-        assert_eq!(t, "TypeError: value is not iterable".into());
+        assert_eq!(
+            t,
+            crate::vm::String::from_utf8("TypeError: value is not iterable").into()
+        );
         let r: Any = super::argument_out_of_range("toFixed", 0, 100);
         assert_eq!(
             r,
-            "RangeError: toFixed() argument must be between 0 and 100".into()
+            crate::vm::String::from_utf8(
+                "RangeError: toFixed() argument must be between 0 and 100"
+            )
+            .into()
         );
     }
 }

@@ -57,7 +57,10 @@ mod tests {
     fn index_is_converted() {
         assert_eq!(array().at(1.7.to_any()), Ok(20.0.to_any()));
         assert_eq!(array().at((-0.5f64).to_any()), Ok(10.0.to_any()));
-        assert_eq!(array().at("1".into()), Ok(20.0.to_any()));
+        assert_eq!(
+            array().at(crate::vm::String::from_utf8("1").into()),
+            Ok(20.0.to_any())
+        );
         assert_eq!(array().at(Any::undefined()), Ok(10.0.to_any()));
         assert_eq!(array().at(f64::NAN.to_any()), Ok(10.0.to_any()));
     }

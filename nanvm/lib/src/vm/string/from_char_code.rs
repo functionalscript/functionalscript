@@ -28,7 +28,7 @@ mod tests {
             (0xd800 as f64).to_any(),
             f64::NAN.to_any(),
             f64::INFINITY.to_any(),
-            "66".into(),
+            crate::vm::String::from_utf8("66").into(),
         ];
         let actual = String::from_char_code(&args).unwrap();
         assert_eq!(

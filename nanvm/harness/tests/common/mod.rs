@@ -7,7 +7,9 @@ use nanvm_lib::vm::{Any, Array, Function, Object};
 use std::io::{Read, Write};
 
 pub fn member(object: &Object, name: &str) -> Any {
-    object.own_property(&name.into()).unwrap()
+    object
+        .own_property(&nanvm_lib::vm::String::from_utf8(name))
+        .unwrap()
 }
 
 /// The names of the module's exports, which are the cases.

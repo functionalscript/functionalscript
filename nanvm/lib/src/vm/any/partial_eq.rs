@@ -40,7 +40,7 @@ mod tests {
         assert!(n(1.0).same_value_zero(&n(1.0)));
         assert!(!n(1.0).same_value_zero(&n(2.0)));
         assert!(!n(f64::NAN).same_value_zero(&n(0.0)));
-        assert!(!n(f64::NAN).same_value_zero(&"NaN".into()));
+        assert!(!n(f64::NAN).same_value_zero(&crate::vm::String::from_utf8("NaN").into()));
     }
 
     #[test]
@@ -53,11 +53,11 @@ mod tests {
         assert!(n(1.0).same_value(&n(1.0)));
         assert!(!n(1.0).same_value(&n(2.0)));
         assert!(!n(f64::NAN).same_value(&n(0.0)));
-        assert!(!n(f64::NAN).same_value(&"NaN".into()));
+        assert!(!n(f64::NAN).same_value(&crate::vm::String::from_utf8("NaN").into()));
         // Everything else is `===`: a string by value, an object by identity.
-        let s: Any = "a".into();
-        assert!(s.same_value(&"a".into()));
-        assert!(!s.same_value(&"b".into()));
+        let s: Any = crate::vm::String::from_utf8("a").into();
+        assert!(s.same_value(&crate::vm::String::from_utf8("a").into()));
+        assert!(!s.same_value(&crate::vm::String::from_utf8("b").into()));
         let o: Any = [].to_object().to_any();
         assert!(o.same_value(&o.clone()));
         assert!(!o.same_value(&[].to_object().to_any()));
@@ -66,7 +66,7 @@ mod tests {
 
     #[test]
     fn is_str() {
-        let s: Any = "at".into();
+        let s: Any = crate::vm::String::from_utf8("at").into();
         assert!(s.is_str("at"));
         assert!(!s.is_str("a"));
         assert!(!s.is_str("ats"));

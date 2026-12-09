@@ -25,7 +25,7 @@ pub fn run() {
     }).unwrap();
     static LITERAL_0: StaticString = ascii("5");
     static LITERAL_1: StaticString = ascii("padStart");
-    static LITERAL_2: StaticString = ascii("0");
+    use nanvm_lib::vm::known_strings::ZERO as LITERAL_2;
     check("zeros", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000), String::from_static(&LITERAL_2).to_any()].to_array().to_any())) }), string_any("005"));
     static LITERAL_3: StaticString = ascii("abc");
     static LITERAL_4: StaticString = ascii("xy");

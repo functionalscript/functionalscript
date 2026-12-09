@@ -25,8 +25,8 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_3: StaticString = ascii("default");
     static LITERAL_4: StaticString = ascii("()=>{throw \"Boolean must not coerce\";}");
     static LITERAL_5: StaticString = ascii("Boolean must not coerce");
-    static LITERAL_6: StaticString = ascii("valueOf");
-    static LITERAL_7: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_6;
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_7;
     static LITERAL_8: StaticString = ascii("()=>$0");
     static LITERAL_9: StaticString = ascii("()=>0");
     static LITERAL_10: StaticString = ascii("()=>\"\"");

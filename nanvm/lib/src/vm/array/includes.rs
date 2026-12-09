@@ -40,7 +40,10 @@ mod tests {
             Ok(true)
         );
         assert_eq!(array().includes(&2.0.to_any(), Any::undefined()), Ok(false));
-        assert_eq!(array().includes(&"1".into(), Any::undefined()), Ok(false));
+        assert_eq!(
+            array().includes(&crate::vm::String::from_utf8("1").into(), Any::undefined()),
+            Ok(false)
+        );
     }
 
     #[test]

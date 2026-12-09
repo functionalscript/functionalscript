@@ -113,7 +113,7 @@ fn map(root: Any, text: Option<crate::vm::String>) -> Any {
 /// as a closure is. `text` is the map's text, which every map made from
 /// this one answers `String(m)` with.
 pub fn ref_map(text: Option<&'static str>) -> Any {
-    ref_map_with_text(text.map(Into::into))
+    ref_map_with_text(text.map(crate::vm::String::from_utf8))
 }
 
 /// Create a reference map with source text held in a VM string.
@@ -127,7 +127,9 @@ mod test {
     use crate::vm::{Any, Array, ToAny, ToArray, ToObject};
 
     fn object() -> Any {
-        [("x".into(), 1.0.to_any())].to_object().to_any()
+        [(crate::vm::String::from_utf8("x"), 1.0.to_any())]
+            .to_object()
+            .to_any()
     }
 
     /// `m(key)` or `m(key, value)`, as its pair.
@@ -190,12 +192,12 @@ mod test {
             (&list, "list"),
             (&function, "f"),
         ] {
-            m = put(&m, key, value.into());
+            m = put(&m, key, crate::vm::String::from_utf8(value).into());
         }
-        assert!(get(&m, &a.clone()) == "a".into());
-        assert!(get(&m, &alike) == "alike".into());
-        assert!(get(&m, &list) == "list".into());
-        assert!(get(&m, &function) == "f".into());
+        assert!(get(&m, &a.clone()) == crate::vm::String::from_utf8("a").into());
+        assert!(get(&m, &alike) == crate::vm::String::from_utf8("alike").into());
+        assert!(get(&m, &list) == crate::vm::String::from_utf8("list").into());
+        assert!(get(&m, &function) == crate::vm::String::from_utf8("f").into());
         assert!(get(&m, &object()) == Any::undefined());
         assert!(get(&m, &m) == Any::undefined());
     }
@@ -205,7 +207,12 @@ mod test {
     #[test]
     fn primitive_keys() {
         let m = put(&ref_map(None), &object(), 1.0.to_any());
-        for key in [Any::undefined(), 1.0.to_any(), "k".into(), true.to_any()] {
+        for key in [
+            Any::undefined(),
+            1.0.to_any(),
+            crate::vm::String::from_utf8("k").into(),
+            true.to_any(),
+        ] {
             assert!(get(&m, &key) == Any::undefined());
             let args = [key, 1.0.to_any()].to_array().to_any();
             assert!(m.clone().call(args).is_err());
@@ -228,8 +235,12 @@ mod test {
             assert!(get(&maps[i], key) == Any::undefined());
             assert!(get(&maps[i + 1], key) == (i as f64).to_any());
         }
-        let other = put(&ref_map(None), &keys[0], "other".into());
-        assert!(get(&other, &keys[0]) == "other".into());
+        let other = put(
+            &ref_map(None),
+            &keys[0],
+            crate::vm::String::from_utf8("other").into(),
+        );
+        assert!(get(&other, &keys[0]) == crate::vm::String::from_utf8("other").into());
         assert!(get(&maps[1], &keys[0]) == 0.0.to_any());
     }
 
@@ -242,7 +253,7 @@ mod test {
         for m in [empty, next] {
             let f: crate::vm::Function = m.try_into().unwrap();
             assert_eq!(f.length(), 2);
-            assert!(f.text().unwrap() == "map".into());
+            assert!(f.text().unwrap() == crate::vm::String::from_utf8("map"));
         }
         let bare: crate::vm::Function = ref_map(None).try_into().unwrap();
         assert!(bare.text().is_err());

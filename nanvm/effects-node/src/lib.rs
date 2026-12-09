@@ -56,9 +56,17 @@ pub fn run(
         if let Any::Function(function) = effect {
             return function.call_slice(&[]);
         }
-        let command = effect.clone().dot("command".into()).end()?;
-        let payload = effect.clone().dot("payload".into()).end()?;
-        let continuation = effect.dot("continuation".into()).end()?;
+        let command = effect
+            .clone()
+            .dot(nanvm_lib::vm::String::from_utf8("command").into())
+            .end()?;
+        let payload = effect
+            .clone()
+            .dot(nanvm_lib::vm::String::from_utf8("payload").into())
+            .end()?;
+        let continuation = effect
+            .dot(nanvm_lib::vm::String::from_utf8("continuation").into())
+            .end()?;
         let answer = perform(command, payload)?;
         effect = continuation.call([answer].to_array().to_any())?;
     }

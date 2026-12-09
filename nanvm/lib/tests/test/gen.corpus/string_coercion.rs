@@ -46,7 +46,7 @@ pub fn run() {
     check("array", scope(|| { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("1,2,3"));
     check("nestedArray", scope(|| { ({ static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Array(&ITEM_0), StaticAny::Number(f64::from_bits(0x4010000000000000))]) }; Array::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("1,2,3,4"));
     check("arrayWithNullish", scope(|| { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::Nullish(Nullish::Null), StaticAny::Nullish(Nullish::Undefined), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any(",,1"));
-    static LITERAL_5: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_5;
     static LITERAL_6: StaticString = ascii("()=>\"x\"");
     static LITERAL_7: StaticString = ascii("x");
     check("arrayWithOwnToString", scope(|| { ({ static VALUE: StaticArray = { static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_5, StaticAny::Function(&ITEM_1))]); static ITEM_1: StaticFunction = StaticFunction { code: |_self, _args| { Ok(String::from_static(&LITERAL_7).to_any()) }, length: 0, text: Some(&LITERAL_6) }; StaticArray(&[StaticAny::Object(&ITEM_0), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]) }; Array::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("x,1"));
@@ -58,7 +58,7 @@ pub fn run() {
     static LITERAL_10: StaticString = ascii("()=>\"custom string\"");
     static LITERAL_11: StaticString = ascii("custom string");
     check("objectOwnToStringMethod", scope(|| { ({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(String::from_static(&LITERAL_11).to_any()) }, length: 0, text: Some(&LITERAL_10) }; StaticObject(&[(&LITERAL_5, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("custom string"));
-    static LITERAL_12: StaticString = ascii("valueOf");
+    use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_12;
     static LITERAL_13: StaticString = ascii("()=>1");
     check("objectOwnValueOf", scope(|| { ({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, length: 0, text: Some(&LITERAL_13) }; StaticObject(&[(&LITERAL_12, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("[object Object]"));
     static LITERAL_14: StaticString = ascii("()=>\"t\"");

@@ -26,7 +26,7 @@ pub fn module() -> Result<Any, Any> {
     };
     let runtime: Any = runtime?;
     static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_1;
     static LITERAL_2: StaticString = ascii("ab");
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
     static LITERAL_4: StaticString = ascii("b");

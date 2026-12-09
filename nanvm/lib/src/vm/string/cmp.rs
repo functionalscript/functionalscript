@@ -26,7 +26,7 @@ mod tests {
     type T = super::String;
 
     fn s(v: &str) -> T {
-        v.into()
+        crate::vm::String::from_utf8(v)
     }
 
     #[test]

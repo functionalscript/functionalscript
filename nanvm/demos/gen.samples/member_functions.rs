@@ -15,7 +15,7 @@ const fn ascii(text: &'static str) -> StaticString {
 #[allow(unused_variables)]
 pub fn module() -> Result<Any, Any> {
     let array_map_body: Any = nanvm_lib::vm::unstable::array_map_body();
-    static LITERAL_0: StaticString = ascii("dot");
+    use nanvm_lib::vm::known_strings::DOT as LITERAL_0;
     static LITERAL_1: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_2: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_3: StaticString = ascii("map");

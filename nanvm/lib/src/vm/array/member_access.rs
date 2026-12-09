@@ -33,7 +33,13 @@ mod tests {
     fn index_reads_element() {
         let a: Array = [10.0.to_any(), 20.0.to_any()].to_array();
         assert_eq!(a.member_access(&1.0.to_any()), Some(20.0.to_any()));
-        assert_eq!(a.member_access(&"1".into()), Some(20.0.to_any()));
-        assert_eq!(a.entry(&"1".into()), Some(20.0.to_any()));
+        assert_eq!(
+            a.member_access(&crate::vm::String::from_utf8("1").into()),
+            Some(20.0.to_any())
+        );
+        assert_eq!(
+            a.entry(&crate::vm::String::from_utf8("1")),
+            Some(20.0.to_any())
+        );
     }
 }

@@ -23,7 +23,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("($0)=>$0-0");
     static LITERAL_1: StaticString = ascii("function floor() { [native code] }");
-    static LITERAL_2: StaticString = ascii("static");
+    use nanvm_lib::vm::known_strings::STATIC as LITERAL_2;
     static LITERAL_3: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_4: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_5: StaticString = ascii("Math.round");
@@ -51,10 +51,10 @@ pub fn module() -> Result<Any, Any> {
     let runtime: Any = runtime?;
     static LITERAL_8: StaticString = ascii("actual");
     static LITERAL_9: StaticString = ascii("default");
-    static LITERAL_10: StaticString = ascii("valueOf");
+    use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_10;
     static LITERAL_11: StaticString = ascii("()=>1n");
     static LITERAL_12: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_13: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_13;
     static LITERAL_14: StaticString = ascii("()=>\"4\"");
     static LITERAL_15: StaticString = ascii("4");
     static LITERAL_16: StaticString = ascii("expected");

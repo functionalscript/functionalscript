@@ -85,7 +85,7 @@ mod tests {
     use crate::vm::{Any, String, ToAny, ToObject, error, unstable::bigint_any};
 
     fn s(v: &str) -> Any {
-        v.into()
+        crate::vm::String::from_utf8(v).into()
     }
     fn n(v: f64) -> Any {
         v.to_any()
@@ -97,19 +97,21 @@ mod tests {
     #[test]
     fn converts_a_needle_through_the_shared_conversion() {
         let f = || returns(1.0.to_any());
-        let hay: String = "function".into();
+        let hay: String = crate::vm::String::from_utf8("function");
         assert_eq!(
             hay.index_of(f(), Any::undefined()),
             Err(error::function_text())
         );
-        let c = returns("c".into());
-        let own: Any = [("toString".into(), c)].to_object().to_any();
+        let c = returns(crate::vm::String::from_utf8("c").into());
+        let own: Any = [(crate::vm::String::from_utf8("toString"), c)]
+            .to_object()
+            .to_any();
         assert_eq!(hay.index_of(own, Any::undefined()), Ok(Some(3)));
     }
 
     #[test]
     fn index_of() {
-        let abca: String = "abca".into();
+        let abca: String = crate::vm::String::from_utf8("abca");
         assert_eq!(abca.index_of(s("a"), Any::undefined()), Ok(Some(0)));
         assert_eq!(abca.index_of(s("a"), n(1.0)), Ok(Some(3)));
         assert_eq!(abca.index_of(s("z"), Any::undefined()), Ok(None));
@@ -120,7 +122,7 @@ mod tests {
 
     #[test]
     fn last_index_of() {
-        let aa: String = "aa".into();
+        let aa: String = crate::vm::String::from_utf8("aa");
         assert_eq!(aa.last_index_of(s("a"), Any::undefined()), Ok(Some(1)));
         assert_eq!(aa.last_index_of(s("a"), n(0.0)), Ok(Some(0)));
         assert_eq!(aa.last_index_of(s("a"), n(f64::NAN)), Ok(Some(1)));
@@ -131,7 +133,7 @@ mod tests {
 
     #[test]
     fn ends() {
-        let abc: String = "abc".into();
+        let abc: String = crate::vm::String::from_utf8("abc");
         assert_eq!(abc.ends_with(s("b"), n(2.0)), Ok(true));
         assert_eq!(abc.ends_with(s("c"), Any::undefined()), Ok(true));
         assert_eq!(abc.ends_with(s("abc"), n(2.0)), Ok(false));
@@ -139,7 +141,7 @@ mod tests {
 
     #[test]
     fn bigint_position_throws() {
-        let abc: String = "abc".into();
+        let abc: String = crate::vm::String::from_utf8("abc");
         let one: Any = bigint_any(1);
         assert!(abc.index_of(s("a"), one.clone()).is_err());
         assert!(abc.last_index_of(s("a"), one).is_err());

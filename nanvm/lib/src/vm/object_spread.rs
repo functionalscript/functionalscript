@@ -19,7 +19,7 @@ use crate::{
 /// fn spread() {
 ///     let a: Any = [Any::from("x")].to_array().to_any();
 ///     assert_eq!(a.object_spread().count(), 1);
-///     let s: Any = "😀".into();
+///     let s: Any = nanvm_lib::vm::String::from_utf8("😀").into();
 ///     assert_eq!(s.object_spread().count(), 2);
 ///     assert_eq!(Nullish::Null.to_any().object_spread().count(), 0);
 /// }
@@ -41,7 +41,7 @@ pub enum ObjectSpread {
 
 /// The key of index `i`, as JavaScript's `ToString(i)` spells it.
 fn index_key(i: usize) -> String {
-    i.to_string().as_str().into()
+    crate::vm::String::from_utf8(i.to_string().as_str())
 }
 
 impl Iterator for ObjectSpread {

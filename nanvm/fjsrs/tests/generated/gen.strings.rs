@@ -25,7 +25,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_1: StaticString = ascii("function isNaN() { [native code] }");
     static LITERAL_2: StaticString = ascii("Boolean");
     static LITERAL_3: StaticString = ascii("($0)=>!!$0");
-    static LITERAL_4: StaticString = ascii("static");
+    use nanvm_lib::vm::known_strings::STATIC as LITERAL_4;
     static LITERAL_5: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_6: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_7: StaticString = ascii("Object.is");

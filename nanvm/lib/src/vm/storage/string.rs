@@ -82,7 +82,7 @@ mod tests {
 
     #[test]
     fn inspecting_an_owned_string_borrows_its_payload() {
-        let value: Any = "hello".into();
+        let value: Any = crate::vm::String::from_utf8("hello").into();
         let Any::String(text) = &value else {
             panic!("expected a string");
         };

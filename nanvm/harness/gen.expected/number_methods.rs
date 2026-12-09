@@ -30,7 +30,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_2: StaticString = ascii("toFixed");
     static LITERAL_3: StaticString = ascii("toPrecision");
     static LITERAL_4: StaticString = ascii("toExponential");
-    static LITERAL_5: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_5;
     static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
     static LITERAL_7: StaticString = ascii("expected");
     static LITERAL_8: StaticString = ascii("1234.57");

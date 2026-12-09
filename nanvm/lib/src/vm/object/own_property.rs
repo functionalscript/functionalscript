@@ -21,9 +21,9 @@ impl Object {
     /// ```
     /// use nanvm_lib::vm::{Any, Object, ToObject};
     /// fn own_property_test() {
-    ///     let o: Object = [("a".into(), Any::undefined())].to_object();
-    ///     assert_eq!(o.own_property(&"a".into()), Some(Any::undefined()));
-    ///     assert_eq!(o.own_property(&"b".into()), None);
+    ///     let o: Object = [(nanvm_lib::vm::String::from_utf8("a"), Any::undefined())].to_object();
+    ///     assert_eq!(o.own_property(&nanvm_lib::vm::String::from_utf8("a")), Some(Any::undefined()));
+    ///     assert_eq!(o.own_property(&nanvm_lib::vm::String::from_utf8("b")), None);
     /// }
     ///
     /// own_property_test();
@@ -40,7 +40,7 @@ mod tests {
     type T = Object;
 
     fn key(s: &str) -> String {
-        s.into()
+        crate::vm::String::from_utf8(s)
     }
 
     #[test]

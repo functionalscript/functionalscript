@@ -10,7 +10,7 @@ use nanvm_lib::vm::{Any, Nullish, ToAny};
 fn export(name: &str) -> Any {
     nanvm_lib::vm::exports(effect::module)
         .unwrap()
-        .own_property(&name.into())
+        .own_property(&nanvm_lib::vm::String::from_utf8(name))
         .unwrap()
 }
 

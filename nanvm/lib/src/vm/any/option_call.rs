@@ -38,7 +38,7 @@ mod tests {
         assert_eq!(
             Nullish::Null
                 .to_any()
-                .option_call(|| Err("boom".into()))
+                .option_call(|| Err(crate::vm::String::from_utf8("boom").into()))
                 .end(),
             Ok(Any::undefined())
         );
@@ -49,8 +49,10 @@ mod tests {
     #[test]
     fn non_callable_callee_throws_after_the_arguments() {
         assert_eq!(
-            1.0.to_any().option_call(|| Err("boom".into())).end(),
-            Err("boom".into())
+            1.0.to_any()
+                .option_call(|| Err(crate::vm::String::from_utf8("boom").into()))
+                .end(),
+            Err(crate::vm::String::from_utf8("boom").into())
         );
         assert_eq!(
             1.0.to_any().option_call(args).end(),

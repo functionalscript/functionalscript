@@ -416,7 +416,7 @@ fn throw_undefined_is_a_throw() {
 /// throws do.
 #[cfg(panic = "unwind")]
 fn native(_: &Function, _: Array) -> Result<Any, Any> {
-    Err("TypeError: no".into())
+    Err(crate::vm::String::from_utf8("TypeError: no").into())
 }
 
 #[test]

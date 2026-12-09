@@ -26,7 +26,7 @@ use crate::{
 /// fn spread() {
 ///     let a: Any = [Any::from("x"), Any::from("y")].to_array().to_any();
 ///     assert_eq!(a.get_iterator().unwrap().count(), 2);
-///     let s: Any = "a😀".into();
+///     let s: Any = nanvm_lib::vm::String::from_utf8("a😀").into();
 ///     assert_eq!(s.get_iterator().unwrap().count(), 2);
 ///     let n: Any = Number::from(1.0).to_any();
 ///     assert!(n.get_iterator().is_err());
@@ -94,7 +94,7 @@ mod tests {
     }
 
     fn s(x: &str) -> Any {
-        x.into()
+        crate::vm::String::from_utf8(x).into()
     }
 
     /// A string of exactly these code units, a lone surrogate included.

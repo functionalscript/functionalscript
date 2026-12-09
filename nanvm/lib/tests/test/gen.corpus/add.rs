@@ -41,10 +41,10 @@ pub fn run() {
     check("onePlusStringTwo", scope(|| { f64_any(0x3ff0000000000000) + String::from_static(&LITERAL_5).to_any() }), string_any("12"));
     check("bigOnePlusBigOne", scope(|| { BigInt::from_static(&LITERAL_1).to_any() + BigInt::from_static(&LITERAL_1).to_any() }), bigint_any(2));
     check("bigOnePlusStringTwo", scope(|| { BigInt::from_static(&LITERAL_1).to_any() + String::from_static(&LITERAL_5).to_any() }), string_any("12"));
-    static LITERAL_6: StaticString = ascii("valueOf");
+    use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_6;
     static LITERAL_7: StaticString = ascii("()=>1");
     check("ownValueOfPlusOne", scope(|| { ({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, length: 0, text: Some(&LITERAL_7) }; StaticObject(&[(&LITERAL_6, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000) }), f64_any(0x4000000000000000));
-    static LITERAL_8: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_8;
     static LITERAL_9: StaticString = ascii("()=>\"t\"");
     static LITERAL_10: StaticString = ascii("t");
     static LITERAL_11: StaticString = ascii("!");

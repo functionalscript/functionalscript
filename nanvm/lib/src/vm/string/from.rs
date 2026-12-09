@@ -1,19 +1,13 @@
-use crate::vm::{Any, String, ToAny, ToString};
+use crate::vm::{String, ToString};
 
-impl From<&str> for String {
-    fn from(value: &str) -> Self {
+impl String {
+    /// Encode host UTF-8 text into VM UTF-16 code units.
+    pub fn from_utf8(value: &str) -> Self {
         if value.is_empty() {
             Self::default()
         } else {
             value.encode_utf16().to_string()
         }
-    }
-}
-
-impl From<&str> for Any {
-    fn from(value: &str) -> Self {
-        let s: String = value.into();
-        s.to_any()
     }
 }
 

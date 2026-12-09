@@ -39,9 +39,9 @@ fn conversions() {
     let t: bool = t.try_into().unwrap();
     assert!(t);
 
-    let s: Any = "Hello".into();
+    let s: Any = nanvm_lib::vm::String::from_utf8("Hello").into();
     let s: String = s.try_into().unwrap();
-    assert_eq!(s, String::from("Hello"));
+    assert_eq!(s, String::from_utf8("Hello"));
 
     let nan: Any = Number::NAN.to_any();
     let nan: Number = nan.try_into().unwrap();
@@ -56,7 +56,7 @@ fn conversions() {
 
 #[test]
 fn debug_format() {
-    let s: Any = "Hello".into();
+    let s: Any = nanvm_lib::vm::String::from_utf8("Hello").into();
     let s: String = s.try_into().unwrap();
     assert_eq!(format!("{s:?}"), "\"Hello\"");
 
@@ -201,7 +201,10 @@ fn unary_plus_bigint_message() {
     let b: Any = BigInt::default().to_any();
     assert_eq!(
         Any::unary_plus(b),
-        Err("TypeError: Cannot convert a BigInt value to a number".into())
+        Err(nanvm_lib::vm::String::from_utf8(
+            "TypeError: Cannot convert a BigInt value to a number"
+        )
+        .into())
     );
 }
 
@@ -211,8 +214,10 @@ fn unary_plus_bigint_message() {
 fn mixed_numeric_operands_message() {
     let number: Any = Number::from(1.0).to_any();
     let bigint: Any = BigInt::from(1u64).to_any();
-    let expected =
-        Err("TypeError: Cannot mix BigInt and other types, use explicit conversions".into());
+    let expected = Err(nanvm_lib::vm::String::from_utf8(
+        "TypeError: Cannot mix BigInt and other types, use explicit conversions",
+    )
+    .into());
     assert_eq!(number.clone() * bigint.clone(), expected);
     assert_eq!(number - bigint, expected);
 }
@@ -343,7 +348,8 @@ fn reference_identity_selection() {
 /// hand-written statement of the contract the four signatures carry.
 #[test]
 fn unselected_operand_not_established() {
-    let boom = || -> Result<Any, Any> { Err("not established".into()) };
+    let boom =
+        || -> Result<Any, Any> { Err(nanvm_lib::vm::String::from_utf8("not established").into()) };
     assert_eq!(
         Any::logical_and(false.to_any(), boom).unwrap(),
         false.to_any()
@@ -364,7 +370,7 @@ fn unselected_operand_not_established() {
     // And the selected one is: its throw is the operation's.
     assert_eq!(
         Any::logical_and(true.to_any(), boom),
-        Err("not established".into())
+        Err(nanvm_lib::vm::String::from_utf8("not established").into())
     );
 }
 

@@ -44,12 +44,12 @@ use crate::vm::{
 /// use nanvm_lib::vm::{Any, Array, Module, ToAny, ToArray, ToObject, exports};
 ///
 /// fn module() -> Result<Any, Any> {
-///     let items: Array = [true.to_any(), "hello".into()].to_array();
-///     Ok([("items".into(), items.to_any())].to_object().to_any())
+///     let items: Array = [true.to_any(), nanvm_lib::vm::String::from_utf8("hello").into()].to_array();
+///     Ok([(nanvm_lib::vm::String::from_utf8("items"), items.to_any())].to_object().to_any())
 /// }
 ///
 /// let entry: Module = module;
-/// let items = exports(entry)?.own_property(&"items".into()).unwrap();
+/// let items = exports(entry)?.own_property(&nanvm_lib::vm::String::from_utf8("items")).unwrap();
 /// assert!(matches!(&items, Any::Array(_)));
 /// assert_eq!(items.to_json().unwrap(), r#"[true,"hello"]"#);
 /// # Ok::<(), Any>(())
@@ -322,11 +322,21 @@ mod tests {
     /// entry its decimal spelling names, `-0` the entry `"0"` does.
     #[test]
     fn entry_converts_the_key() {
-        let o = [("1".into(), 42.0.to_any())].to_object().to_any();
-        assert_eq!(o.clone().entry("1".into()), Ok(42.0.to_any()));
+        let o = [(crate::vm::String::from_utf8("1"), 42.0.to_any())]
+            .to_object()
+            .to_any();
+        assert_eq!(
+            o.clone().entry(crate::vm::String::from_utf8("1").into()),
+            Ok(42.0.to_any())
+        );
         assert_eq!(o.clone().entry(1.0.to_any()), Ok(42.0.to_any()));
-        assert_eq!(o.entry("01".into()), Ok(Any::undefined()));
-        let z = [("0".into(), 7.0.to_any())].to_object().to_any();
+        assert_eq!(
+            o.entry(crate::vm::String::from_utf8("01").into()),
+            Ok(Any::undefined())
+        );
+        let z = [(crate::vm::String::from_utf8("0"), 7.0.to_any())]
+            .to_object()
+            .to_any();
         assert_eq!(z.entry((-0.0f64).to_any()), Ok(7.0.to_any()));
     }
 
@@ -336,22 +346,52 @@ mod tests {
     /// conversion throws.
     #[test]
     fn has_entry_is_the_presence() {
-        let o = [("u".into(), Any::undefined()), ("1".into(), 42.0.to_any())]
-            .to_object()
-            .to_any();
-        assert_eq!(o.clone().has_entry("u".into()), Ok(true));
-        assert_eq!(o.clone().has_entry("v".into()), Ok(false));
-        assert_eq!(o.clone().has_entry(1.0.to_any()), Ok(true));
-        assert_eq!(o.has_entry("toString".into()), Ok(false));
-        let a = [7.0.to_any()].to_array().to_any();
-        assert_eq!(a.clone().has_entry("0".into()), Ok(true));
-        assert_eq!(a.has_entry("length".into()), Ok(false));
-        let s: Any = "ab".into();
-        assert_eq!(s.clone().has_entry(1.0.to_any()), Ok(true));
-        assert_eq!(s.has_entry("length".into()), Ok(false));
-        assert_eq!(5.0.to_any().has_entry("0".into()), Ok(false));
+        let o = [
+            (crate::vm::String::from_utf8("u"), Any::undefined()),
+            (crate::vm::String::from_utf8("1"), 42.0.to_any()),
+        ]
+        .to_object()
+        .to_any();
         assert_eq!(
-            Nullish::Null.to_any().has_entry("x".into()),
+            o.clone()
+                .has_entry(crate::vm::String::from_utf8("u").into()),
+            Ok(true)
+        );
+        assert_eq!(
+            o.clone()
+                .has_entry(crate::vm::String::from_utf8("v").into()),
+            Ok(false)
+        );
+        assert_eq!(o.clone().has_entry(1.0.to_any()), Ok(true));
+        assert_eq!(
+            o.has_entry(crate::vm::String::from_utf8("toString").into()),
+            Ok(false)
+        );
+        let a = [7.0.to_any()].to_array().to_any();
+        assert_eq!(
+            a.clone()
+                .has_entry(crate::vm::String::from_utf8("0").into()),
+            Ok(true)
+        );
+        assert_eq!(
+            a.has_entry(crate::vm::String::from_utf8("length").into()),
+            Ok(false)
+        );
+        let s: Any = crate::vm::String::from_utf8("ab").into();
+        assert_eq!(s.clone().has_entry(1.0.to_any()), Ok(true));
+        assert_eq!(
+            s.has_entry(crate::vm::String::from_utf8("length").into()),
+            Ok(false)
+        );
+        assert_eq!(
+            5.0.to_any()
+                .has_entry(crate::vm::String::from_utf8("0").into()),
+            Ok(false)
+        );
+        assert_eq!(
+            Nullish::Null
+                .to_any()
+                .has_entry(crate::vm::String::from_utf8("x").into()),
             Err(error::nullish_to_object())
         );
     }
@@ -360,11 +400,26 @@ mod tests {
     /// `has_entry` is what tells the two apart.
     #[test]
     fn entry_holds_undefined() {
-        let o = [("u".into(), Any::undefined())].to_object().to_any();
-        assert_eq!(o.clone().entry("u".into()), Ok(Any::undefined()));
-        assert_eq!(o.clone().entry("v".into()), Ok(Any::undefined()));
-        assert_eq!(o.clone().has_entry("u".into()), Ok(true));
-        assert_eq!(o.has_entry("v".into()), Ok(false));
+        let o = [(crate::vm::String::from_utf8("u"), Any::undefined())]
+            .to_object()
+            .to_any();
+        assert_eq!(
+            o.clone().entry(crate::vm::String::from_utf8("u").into()),
+            Ok(Any::undefined())
+        );
+        assert_eq!(
+            o.clone().entry(crate::vm::String::from_utf8("v").into()),
+            Ok(Any::undefined())
+        );
+        assert_eq!(
+            o.clone()
+                .has_entry(crate::vm::String::from_utf8("u").into()),
+            Ok(true)
+        );
+        assert_eq!(
+            o.has_entry(crate::vm::String::from_utf8("v").into()),
+            Ok(false)
+        );
     }
 
     /// An array's and a string's elements are entries and their `length`
@@ -373,14 +428,36 @@ mod tests {
     fn entry_reads_elements_and_no_length() {
         let a = [7.0.to_any(), 8.0.to_any()].to_array().to_any();
         assert_eq!(a.clone().entry(1.0.to_any()), Ok(8.0.to_any()));
-        assert_eq!(a.clone().entry("1".into()), Ok(8.0.to_any()));
-        assert_eq!(a.clone().entry("2".into()), Ok(Any::undefined()));
-        assert_eq!(a.entry("length".into()), Ok(Any::undefined()));
-        let s: Any = "ab".into();
-        assert_eq!(s.clone().entry(1.0.to_any()), Ok("b".into()));
-        assert_eq!(s.entry("length".into()), Ok(Any::undefined()));
-        assert_eq!(true.to_any().entry("0".into()), Ok(Any::undefined()));
-        assert_eq!(5.0.to_any().entry("0".into()), Ok(Any::undefined()));
+        assert_eq!(
+            a.clone().entry(crate::vm::String::from_utf8("1").into()),
+            Ok(8.0.to_any())
+        );
+        assert_eq!(
+            a.clone().entry(crate::vm::String::from_utf8("2").into()),
+            Ok(Any::undefined())
+        );
+        assert_eq!(
+            a.entry(crate::vm::String::from_utf8("length").into()),
+            Ok(Any::undefined())
+        );
+        let s: Any = crate::vm::String::from_utf8("ab").into();
+        assert_eq!(
+            s.clone().entry(1.0.to_any()),
+            Ok(crate::vm::String::from_utf8("b").into())
+        );
+        assert_eq!(
+            s.entry(crate::vm::String::from_utf8("length").into()),
+            Ok(Any::undefined())
+        );
+        assert_eq!(
+            true.to_any()
+                .entry(crate::vm::String::from_utf8("0").into()),
+            Ok(Any::undefined())
+        );
+        assert_eq!(
+            5.0.to_any().entry(crate::vm::String::from_utf8("0").into()),
+            Ok(Any::undefined())
+        );
     }
 
     /// `undefined` and `null` are nullish, and nothing else is: not the
@@ -394,7 +471,7 @@ mod tests {
             false.to_any(),
             0.0.to_any(),
             f64::NAN.to_any(),
-            "".into(),
+            crate::vm::String::from_utf8("").into(),
             [].to_array().to_any(),
             [].to_object().to_any(),
         ] {
@@ -413,7 +490,7 @@ mod tests {
             Nullish::Null.to_any(),
             false.to_any(),
             0.0.to_any(),
-            "".into(),
+            crate::vm::String::from_utf8("").into(),
             [].to_array().to_any(),
             [].to_object().to_any(),
         ] {

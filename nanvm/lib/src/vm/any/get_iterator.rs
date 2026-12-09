@@ -42,7 +42,9 @@ mod tests {
             f64_any(0x3ff0_0000_0000_0000),
             bigint_any(1),
             [].to_object().to_any(),
-            [("0".into(), 1.0.to_any())].to_object().to_any(),
+            [(crate::vm::String::from_utf8("0"), 1.0.to_any())]
+                .to_object()
+                .to_any(),
             Function::static_function(|_, _| Ok(Any::undefined()), 0, [].to_array(), None).to_any(),
         ];
         for v in values {
@@ -52,7 +54,7 @@ mod tests {
 
     #[test]
     fn iterable() {
-        let empty: Any = "".into();
+        let empty: Any = crate::vm::String::from_utf8("").into();
         assert!(empty.get_iterator().is_ok());
         let array: Any = [].to_array().to_any();
         assert!(array.get_iterator().is_ok());

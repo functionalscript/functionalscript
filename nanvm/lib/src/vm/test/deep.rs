@@ -40,7 +40,9 @@ pub(crate) fn nested_arrays(depth: usize, leaf: Any) -> Any {
 
 /// `leaf` in `depth` objects, one inside the next, each under the key `"a"`.
 pub(crate) fn nested_objects(depth: usize, leaf: Any) -> Any {
-    (0..depth).fold(leaf, |a, _| [(String::from("a"), a)].to_object().to_any())
+    (0..depth).fold(leaf, |a, _| {
+        [(String::from_utf8("a"), a)].to_object().to_any()
+    })
 }
 
 /// Leaves `a` unreleased. Call with a clone immediately after constructing the

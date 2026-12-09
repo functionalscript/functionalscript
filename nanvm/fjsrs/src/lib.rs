@@ -41,14 +41,25 @@ impl Options {
     }
 
     fn to_any(&self) -> Any {
-        let args = self.args.iter().map(|arg| arg.as_str().into());
-        let env = self
-            .env
+        let args = self
+            .args
             .iter()
-            .map(|(name, value)| (name.as_str().into(), value.as_str().into()));
+            .map(|arg| nanvm_lib::vm::String::from_utf8(arg.as_str()).into());
+        let env = self.env.iter().map(|(name, value)| {
+            (
+                nanvm_lib::vm::String::from_utf8(name.as_str()),
+                nanvm_lib::vm::String::from_utf8(value.as_str()).into(),
+            )
+        });
         [
-            ("args".into(), args.to_array().to_any()),
-            ("env".into(), env.to_object().to_any()),
+            (
+                nanvm_lib::vm::String::from_utf8("args"),
+                args.to_array().to_any(),
+            ),
+            (
+                nanvm_lib::vm::String::from_utf8("env"),
+                env.to_object().to_any(),
+            ),
         ]
         .to_object()
         .to_any()
@@ -84,7 +95,7 @@ fn run_exports<R: Read, O: Write, E: Write>(
     host: &mut Native<R, O, E>,
 ) -> Result<u8, Any> {
     let main = exports
-        .own_property(&"main".into())
+        .own_property(&nanvm_lib::vm::String::from_utf8("main"))
         .unwrap_or_else(|| Nullish::Undefined.to_any());
     let effect = Any::call(main, [options.to_any()].to_array().to_any())?;
     let end = nanvm_effects_node::run(effect, |command, payload| host.perform(command, payload))?;
@@ -103,7 +114,10 @@ fn exit_code(code: f64) -> Result<u8, Any> {
     if code.fract() == 0.0 && (0.0..=255.0).contains(&code) {
         Ok(code as u8)
     } else {
-        Err(format!("fjsrs: {code} is no exit code").as_str().into())
+        Err(
+            nanvm_lib::vm::String::from_utf8(format!("fjsrs: {code} is no exit code").as_str())
+                .into(),
+        )
     }
 }
 
@@ -174,10 +188,15 @@ mod tests {
         let main = Function::static_function(
             |_self, args| {
                 let options = Any::argument(args, 0);
-                let named = member(&member(&options, "env")?, "NAME")? == Any::from("value");
+                let named = member(&member(&options, "env")?, "NAME")?
+                    == nanvm_lib::vm::String::from_utf8("value").into();
                 let code = number(member(&member(&options, "args")?, "length")?)?
                     + if named { 10.0 } else { 0.0 };
-                let end = [Any::from("error"), code.to_any()].to_array();
+                let end = [
+                    nanvm_lib::vm::String::from_utf8("error").into(),
+                    code.to_any(),
+                ]
+                .to_array();
                 Ok(Function::static_function(
                     |this, _| Ok(this.frame().item(0)),
                     0,
@@ -190,7 +209,9 @@ mod tests {
             Array::default(),
             None,
         );
-        Ok([("main".into(), main.to_any())].to_object().to_any())
+        Ok([(nanvm_lib::vm::String::from_utf8("main"), main.to_any())]
+            .to_object()
+            .to_any())
     }
 
     /// The options are the process's: two arguments and the variable make `2 + 10`.
@@ -213,21 +234,31 @@ mod tests {
         for code in [-1.0, 0.5, 256.0, f64::NAN, f64::INFINITY] {
             assert_eq!(
                 exit_code(code),
-                Err(format!("fjsrs: {code} is no exit code").as_str().into())
+                Err(nanvm_lib::vm::String::from_utf8(
+                    format!("fjsrs: {code} is no exit code").as_str()
+                )
+                .into())
             );
         }
     }
 
     /// A program whose `main` answers an effect that ends in no `Result`.
     fn ending_in_text() -> Result<Any, Any> {
-        let end = Function::static_function(|_, _| Ok("done".into()), 0, Array::default(), None);
+        let end = Function::static_function(
+            |_, _| Ok(nanvm_lib::vm::String::from_utf8("done").into()),
+            0,
+            Array::default(),
+            None,
+        );
         let main = Function::static_function(
             |this, _| Ok(this.frame().item(0)),
             1,
             [end.to_any()].to_array(),
             None,
         );
-        Ok([("main".into(), main.to_any())].to_object().to_any())
+        Ok([(nanvm_lib::vm::String::from_utf8("main"), main.to_any())]
+            .to_object()
+            .to_any())
     }
 
     /// A module that throws, one with no `main`, one whose `main` is no
@@ -235,15 +266,20 @@ mod tests {
     #[test]
     fn what_is_no_program_throws() {
         fn throwing() -> Result<Any, Any> {
-            Err("boom".into())
+            Err(nanvm_lib::vm::String::from_utf8("boom").into())
         }
         fn empty() -> Result<Any, Any> {
             Ok([].to_object().to_any())
         }
         fn number() -> Result<Any, Any> {
-            Ok([("main".into(), 1.0.to_any())].to_object().to_any())
+            Ok([(nanvm_lib::vm::String::from_utf8("main"), 1.0.to_any())]
+                .to_object()
+                .to_any())
         }
-        assert_eq!(started(throwing, &[]).0, Err("boom".into()));
+        assert_eq!(
+            started(throwing, &[]).0,
+            Err(nanvm_lib::vm::String::from_utf8("boom").into())
+        );
         assert!(started(empty, &[]).0.is_err());
         assert!(started(number, &[]).0.is_err());
         assert!(started(ending_in_text, &[]).0.is_err());

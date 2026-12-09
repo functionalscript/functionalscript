@@ -23,7 +23,7 @@ pub fn run() {
     let rt: Any = scope(|| {
         Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
     }).unwrap();
-    static LITERAL_0: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_0;
     check("number", scope(|| { Any::dot(f64_any(0x3ff8000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("1.5"));
     check("negativeZero", scope(|| { Any::dot(f64_any(0x8000000000000000), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("0"));
     check("boolean", scope(|| { Any::dot(true.to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("true"));

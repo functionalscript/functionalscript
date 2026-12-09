@@ -12,13 +12,29 @@ use nanvm_lib::vm::{Array, Function, Object, ToAny, ToArray};
 #[test]
 fn evaluated_captures_keep_their_values_and_identity() {
     let exports: Object = nanvm_lib::vm::exports(captures::module).unwrap();
-    let shared = exports.own_property(&"shared".into()).unwrap();
+    let shared = exports
+        .own_property(&nanvm_lib::vm::String::from_utf8("shared"))
+        .unwrap();
     assert_eq!(shared.clone().to_json(), Ok("[3]".into()));
-    assert_eq!(shared, exports.own_property(&"alias".into()).unwrap());
+    assert_eq!(
+        shared,
+        exports
+            .own_property(&nanvm_lib::vm::String::from_utf8("alias"))
+            .unwrap()
+    );
 
-    let call = exports.own_property(&"call".into()).unwrap();
-    let other = exports.own_property(&"other".into()).unwrap();
-    assert_eq!(call, exports.own_property(&"again".into()).unwrap());
+    let call = exports
+        .own_property(&nanvm_lib::vm::String::from_utf8("call"))
+        .unwrap();
+    let other = exports
+        .own_property(&nanvm_lib::vm::String::from_utf8("other"))
+        .unwrap();
+    assert_eq!(
+        call,
+        exports
+            .own_property(&nanvm_lib::vm::String::from_utf8("again"))
+            .unwrap()
+    );
     assert_ne!(call, other);
 
     for (value, argument) in [(call, 3.0), (other, 4.0)] {
@@ -47,8 +63,15 @@ fn evaluated_captures_keep_their_values_and_identity() {
 #[test]
 fn nested_closures_preserve_captures_through_lazy_results_and_throws() {
     let exports: Object = nanvm_lib::vm::exports(captures::module).unwrap();
-    let shared = exports.own_property(&"shared".into()).unwrap();
-    let make = Function::try_from(exports.own_property(&"make".into()).unwrap()).unwrap();
+    let shared = exports
+        .own_property(&nanvm_lib::vm::String::from_utf8("shared"))
+        .unwrap();
+    let make = Function::try_from(
+        exports
+            .own_property(&nanvm_lib::vm::String::from_utf8("make"))
+            .unwrap(),
+    )
+    .unwrap();
     assert_eq!(make.length(), 1);
     let create = || Function::try_from(make.call([7.0.to_any()].to_array()).unwrap()).unwrap();
     let read = |function: &Function| -> Array {
@@ -94,8 +117,12 @@ fn each_module_construction_answers_the_same_constants() {
     assert_eq!(first, second);
     for name in ["shared", "call", "other", "make"] {
         assert_eq!(
-            first.own_property(&name.into()).unwrap(),
-            second.own_property(&name.into()).unwrap()
+            first
+                .own_property(&nanvm_lib::vm::String::from_utf8(name))
+                .unwrap(),
+            second
+                .own_property(&nanvm_lib::vm::String::from_utf8(name))
+                .unwrap()
         );
     }
 }

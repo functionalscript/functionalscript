@@ -61,11 +61,11 @@ mod tests {
     /// are `None`, where `item` would panic.
     #[test]
     fn get() {
-        let s: String = "ab".into();
+        let s: String = crate::vm::String::from_utf8("ab");
         assert_eq!(s.get(0), Some(0x61));
         assert_eq!(s.get(1), Some(0x62));
         assert_eq!(s.get(2), None);
         assert_eq!(s.get(u32::MAX), None);
-        assert_eq!(String::from("").get(0), None);
+        assert_eq!(String::from_utf8("").get(0), None);
     }
 }
