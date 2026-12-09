@@ -74,6 +74,8 @@ export const proof = {
         assert(source.includes('builtin_number_is_nan()') && source.includes('builtin_object_is.clone()'), source)
         assert(source.includes('_frame.item(1)'), source)
         assert(source.includes('Ok(('), source)
+        const onlyLinked = unwrap(scope(body, { ...linked, runtime: null })).lines.join('\n')
+        assert(onlyLinked.includes('let _frame = Function::frame(_self);') && onlyLinked.includes('_frame.item(0)'), onlyLinked)
     },
     knownStringDescriptors: () => {
         const rust = print([], ['array', [...Object.keys(knownStrings), 'constructor']])
