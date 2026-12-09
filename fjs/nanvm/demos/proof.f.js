@@ -145,8 +145,8 @@ case "$(rustc --version)" in
 esac
 cargo build -p nanvm-demos --release --target wasm32-unknown-unknown
 cargo build -p nanvm-l0-wasm --release --target wasm32-unknown-unknown
-node ./fjs/module.mjs run ./fjs/nanvm/demos/publish/module.f.js target/wasm32-unknown-unknown/release/nanvm_demos.wasm nanvm/demos/wasm/nanvm_demos.wasm nanvm/demos/wasm a b
-node ./fjs/module.mjs run ./fjs/nanvm/demos/marked/module.f.js
+node ./fjs/fjs-preview.mjs run ./fjs/nanvm/demos/publish/module.f.js target/wasm32-unknown-unknown/release/nanvm_demos.wasm nanvm/demos/wasm/nanvm_demos.wasm nanvm/demos/wasm a b
+node ./fjs/fjs-preview.mjs run ./fjs/nanvm/demos/marked/module.f.js
 node ./fjs/nanvm/demos/ir/emit.mjs
 `)
     },

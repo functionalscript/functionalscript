@@ -309,8 +309,10 @@ const rootConstantOf = (block, irRef) => block === null ? [] : [
  * `same` of two references: NaNVM's `same_ref`, which traps on a dropped
  * or forged box, or where `irRef` is given, the bits of two references of
  * which one names a block of the IR heap, which is the same reference only
- * where the bits are one, or where the other is the NaNVM copy that it
- * keeps, whose bits `kept` answers, or 0. Where `check` is given, as in a
+ * where the bits are one, or where the other is the object of the NaNVM
+ * copy that it keeps, whose bits `kept` answers, or 0. The copy and the
+ * other reference meet through `same_ref`, not their bits: a host may give
+ * each owner of one object a reference of its own. Where `check` is given, as in a
  * debug build, each operand of the IR heap goes through it first, so a
  * dropped or forged one traps, as `same_ref` traps on NaNVM's.
  *
@@ -320,11 +322,13 @@ const sameOf = (irRef, kept, check) => (a, b) => {
     if (irRef === null) { return call('Ref', 'same_ref', [unseal(a), unseal(b)]) }
     /** `then` once `v`, a reference of the IR heap, passes `check`. @type {(name: string, v: Term, then: Term) => Term} */
     const valid = (name, v, then) => check === null ? then : let_(name, check(v), () => then)
+    /** Whether the NaNVM reference `other` is the object of the copy that the reference of the IR heap `ir` keeps. @type {(ir: Term, other: Term) => Term} */
+    const keeps = (ir, other) => let_('kept', kept(ir), k => if_(eq(k, n(0n)), false_, call('Ref', 'same_ref', [k, other])))
     // Two references of the IR heap are one only where their bits are; one of NaNVM's is the other's kept copy or not.
     return let_('x', unseal(a), x => let_('y', unseal(b), y =>
         if_(irRef(x),
-            valid('x.block', x, if_(irRef(y), valid('y.block', y, eq(x, y)), eq(kept(x), y))),
-            if_(irRef(y), valid('y.block', y, eq(kept(y), x)), call('Ref', 'same_ref', [x, y])))))
+            valid('x.block', x, if_(irRef(y), valid('y.block', y, eq(x, y)), keeps(x, y))),
+            if_(irRef(y), valid('y.block', y, keeps(y, x)), call('Ref', 'same_ref', [x, y])))))
 }
 
 /**

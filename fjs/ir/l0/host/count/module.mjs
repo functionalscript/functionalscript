@@ -110,9 +110,59 @@
 import { emitA, emitB, enabledTagsOf, isShort, maxEnabledLen, packEnabled, unpack } from '../../../runtime/string/short.f.js'
 import { kind as valueKind } from '../../../../wasm/runtime/l0/module.f.js'
 import { view } from '../module.f.js'
-import { DYN_REF, FALSE, NAN, NULL, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
+import { DYN_REF, FALSE, KIND, NAN, NULL, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
+import { IR_OBJECT } from '../../../runtime/containers/module.f.js'
 
 export { emitA, emitB }
+
+/**
+ * Whether `v` is a plain object that Containers may seal, not an array.
+ *
+ * @type {(v: unknown) => boolean}
+ */
+export const plainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v)
+
+/** Whether bits are an object of the IR heap (`IR_OBJECT` kind). @type {(b: bigint) => boolean} */
+export const isIrObjectBits = b => isRefBits(b) && (BigInt.asUintN(64, b) & KIND) === (IR_OBJECT & KIND)
+
+/**
+ * The boxes of `values` for a program that holds objects in the IR heap:
+ * each plain object is admitted with `any.ir_object` (or `ir_object` on a
+ * standalone Any module), so `find` / `item` stay on the IR path
+ * ([containers.md, OQ1](../../../../../doc/sasha-gil/ir/containers.md#open-questions)).
+ * Where the export is missing (`containers: false`), each value is only
+ * `own`'d as before.
+ *
+ * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, values: readonly unknown[]) => readonly bigint[]}
+ */
+export const admitHostObjects = (exports, own, values) => {
+    const ir = exports['any.ir_object'] ?? exports.ir_object
+    if (typeof ir !== 'function') { return values.map(own) }
+    const admit = /** @type {(b: bigint) => bigint} */ (ir)
+    return values.map(v => {
+        const b = own(v)
+        return plainObject(v) ? admit(b) : b
+    })
+}
+
+/**
+ * Drop a box the host still owns after a call: an IR object through
+ * `any.forget`, and every other through the host's `drop`.
+ *
+ * @type {(exports: WebAssembly.Exports, drop: (b: bigint) => void, b: bigint) => void}
+ */
+export const dropAdmitted = (exports, drop, b) => {
+    if (!isIrObjectBits(b)) {
+        drop(b)
+        return
+    }
+    const forget = exports['any.forget'] ?? exports.forget
+    if (typeof forget === 'function') {
+        forget(b)
+        return
+    }
+    drop(b)
+}
 
 /** An i64 as the WebAssembly JavaScript API passes one. @type {(b: bigint) => bigint} */
 const i64 = b => BigInt.asIntN(64, b)
