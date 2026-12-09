@@ -240,8 +240,16 @@ carries the arrow.
 
 **The navigation is the sections.** The logo and the name are Home, as on
 the dev site; then Specification, Tools and Demos, each a page at
-`/<section>/index.html`; then GitHub. Each section but Home is a
-placeholder until its own task writes it.
+`/<section>/index.html`; then GitHub. Demos is a placeholder until its own
+task writes it.
+
+**Tools is the CLI's README.** The Tools page renders `fjs/README.md` as
+the home page renders the root README, all of it but its Architecture
+section, which is for contributors, with its links resolved from `fjs/`.
+After it, a Reference list links the CLI reference and the output formats
+on the Specification section rather than repeating them. Both README pages
+pick their sections the same way (`selectSections`), and a CLI README the
+page cannot render fails the build.
 
 **Home is the root README, not a copy of it.** The home page renders the
 README's introduction and its Getting Started section, with its

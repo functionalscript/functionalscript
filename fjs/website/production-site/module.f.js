@@ -13,8 +13,9 @@
  * GitHub as the link that leaves the site. Home is the root README's
  * introduction and Getting Started ({@link homeContent}); Specification is
  * the language specification and its references
- * ([`./specification`](./specification/module.f.js)); each other section is
- * a placeholder until its own task writes it
+ * ([`./specification`](./specification/module.f.js)); Tools is the CLI's
+ * README ({@link toolsContent}); each other section is a placeholder until
+ * its own task writes it
  * ([`../todo/production-site-mvp.md`](../todo/production-site-mvp.md)).
  *
  * **Its own directory, not the dev site's tree.** It writes everything under
@@ -46,7 +47,7 @@ import { logoPath, stylesheet, stylesheetPath } from '../style/module.f.js'
 import { cliMain, cliRuntime } from '../cli/module.f.js'
 import { stringLiteral } from '../../js/string_escape/module.f.js'
 import { _isPage, _reachable, _readBuild, _walk } from '../module.f.js'
-import { chaptersLabel, cliRoute, panel, panelSections, siteHref, sourceFile, specPages, specRoute, specSources } from './specification/module.f.js'
+import { chaptersLabel, cliRoute, outputFormats, panel, panelSections, routeOf, siteHref, sourceFile, specPages, specRoute, specSources } from './specification/module.f.js'
 
 /**
  * Where the site is written: {@link productionSiteDir}.
@@ -54,6 +55,9 @@ import { chaptersLabel, cliRoute, panel, panelSections, siteHref, sourceFile, sp
  * @type {string}
  */
 export const outputDirectory = productionSiteDir
+
+/** The Tools section's route, which the header links. @type {string} */
+export const toolsRoute = 'tools'
 
 /**
  * The site's sections after Home, each a directory with its page: the
@@ -63,7 +67,7 @@ export const outputDirectory = productionSiteDir
  */
 export const sections = [
     { dir: specRoute, title: 'Specification' },
-    { dir: 'tools', title: 'Tools' },
+    { dir: toolsRoute, title: 'Tools' },
     { dir: 'demos', title: 'Demos' },
 ]
 
@@ -132,23 +136,59 @@ export const placeholder = 'This page is coming soon.'
 export const homeSections = ['getting-started']
 
 /**
- * The README's blocks the home page shows: its introduction, everything
- * before its first `##` section, and each of the {@link homeSections} with
- * its subsections.
+ * One block of {@link selectSections}: kept where the section it is in is
+ * `shown`, a `##` heading starting the next section.
+ *
+ * @type {(shown: (anchor: string) => boolean) => (state: readonly [Blocks, boolean], block: Blocks[number]) => readonly [Blocks, boolean]}
+ */
+const selectBlock = shown => ([kept, keep], block) => {
+    const inShown = block[0] === 'heading' && block[1] === 2 ? shown(slug(block[2])) : keep
+    return [inShown ? [...kept, block] : kept, inShown]
+}
+
+/**
+ * A README's blocks a page shows: its introduction, everything before its
+ * first `##` section, and each section whose anchor is `shown`, with its
+ * subsections.
  *
  * **Chosen by heading, not by wording.** A section is in or out by its
  * anchor, the identity GitHub links it by, so rewording a paragraph never
  * moves it on or off the page.
  *
+ * @type {(shown: (anchor: string) => boolean) => (blocks: Blocks) => Blocks}
+ */
+export const selectSections = shown => blocks =>
+    blocks.reduce(selectBlock(shown), /** @type {readonly [Blocks, boolean]} */ ([[], true]))[0]
+
+/**
+ * The root README's blocks the home page shows: its introduction and the
+ * {@link homeSections}.
+ *
  * @type {(blocks: Blocks) => Blocks}
  */
-export const homeBlocks = blocks => blocks.reduce(
-    /** @type {(state: readonly [Blocks, boolean], block: Blocks[number]) => readonly [Blocks, boolean]} */
-    (([kept, keep], block) => {
-        const shown = block[0] === 'heading' && block[1] === 2 ? homeSections.includes(slug(block[2])) : keep
-        return [shown ? [...kept, block] : kept, shown]
-    }),
-    /** @type {readonly [Blocks, boolean]} */ ([[], true]))[0]
+export const homeBlocks = selectSections(anchor => homeSections.includes(anchor))
+
+/** Where the CLI's README is, which the Tools page shows. @type {string} */
+export const toolsSource = 'fjs'
+
+/** The CLI's README, as the Tools page reads it. @type {string} */
+export const toolsReadme = pathConcat(toolsSource)(readmeName)
+
+/**
+ * The CLI README's sections the Tools page leaves out, by their anchors:
+ * the code's layout, which is for contributors.
+ *
+ * @type {readonly string[]}
+ */
+export const toolsHidden = ['architecture']
+
+/**
+ * The CLI README's blocks the Tools page shows: all but the
+ * {@link toolsHidden}.
+ *
+ * @type {(blocks: Blocks) => Blocks}
+ */
+export const toolsBlocks = selectSections(anchor => !toolsHidden.includes(anchor))
 
 /**
  * Whether a repository path is a page of the Specification section, from a
@@ -172,18 +212,46 @@ const isSpecPageOf = tree => {
 export const treeHref = commit => tree => siteHref(commit)(_isPage(tree)([]))(isSpecPageOf(tree))
 
 /**
- * The home page's article: the {@link homeBlocks} of the root README's
- * `text`, rendered as the dev site renders a README, its links resolved
- * against the repository `tree` ({@link treeHref}); or why it cannot be.
+ * A page's article: the README in `dir`, its `text`, with the blocks
+ * `select` keeps, rendered as the dev site renders a README, its links
+ * resolved against the repository `tree` ({@link treeHref}); or why it
+ * cannot be.
+ *
+ * @type {(select: (blocks: Blocks) => Blocks) => (dir: string) => (commit: string | null) => (tree: readonly Walked[]) => (text: string) => Result<readonly Element[], string>}
+ */
+export const readmeContent = select => dir => commit => tree => text => {
+    const blocks = tryParseBlocks(text)
+    if (blocks[0] === 'error') { return blocks }
+    const rendered = readmeNodes(treeHref(commit)(tree)(dir))(select(blocks[1]))
+    return rendered[0] === 'error' ? rendered : ok(readmeSection(readmeName)(rendered))
+}
+
+/**
+ * The home page's article: the root README's {@link homeBlocks}.
  *
  * @type {(commit: string | null) => (tree: readonly Walked[]) => (text: string) => Result<readonly Element[], string>}
  */
-export const homeContent = commit => tree => text => {
-    const blocks = tryParseBlocks(text)
-    if (blocks[0] === 'error') { return blocks }
-    const rendered = readmeNodes(treeHref(commit)(tree)('.'))(homeBlocks(blocks[1]))
-    return rendered[0] === 'error' ? rendered : ok(readmeSection(readmeName)(rendered))
-}
+export const homeContent = readmeContent(homeBlocks)('.')
+
+/**
+ * The Tools page's article: the CLI README's {@link toolsBlocks}.
+ *
+ * @type {(commit: string | null) => (tree: readonly Walked[]) => (text: string) => Result<readonly Element[], string>}
+ */
+export const toolsContent = readmeContent(toolsBlocks)(toolsSource)
+
+/**
+ * What follows the Tools page's article: where the commands are described
+ * in full, on the Specification section, rather than repeated here.
+ *
+ * @type {readonly Element[]}
+ */
+export const toolsReference = [
+    ['h2', 'Reference'],
+    ['ul',
+        ['li', ['a', { href: pageHref(cliRoute) }, 'CLI Reference'], ': every command, its usage and examples'],
+        ['li', ['a', { href: pageHref(routeOf(outputFormats)) }, 'Output formats'], ': what ', ['code', 'fjs compile'], ' writes for each output name']],
+]
 
 /**
  * Where a reader goes after Getting Started: each of the {@link sections}.
@@ -198,7 +266,8 @@ export const next = [
 /**
  * Every page of the site, as its directory and its HTML: Home at the root,
  * with `home` as its content; the Specification section's `spec` pages and
- * the CLI reference, each beside the section's panel; then a placeholder
+ * the CLI reference, each beside the section's panel; the Tools page, with
+ * `tools` as its content and the {@link toolsReference}; then a placeholder
  * for each other of the {@link sections}.
  *
  * **The CLI reference without its documentation links.** Each command's
@@ -207,9 +276,9 @@ export const next = [
  * where they should go
  * ([production-cli-documentation-links](../todo/production-cli-documentation-links.md)).
  *
- * @type {(build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => readonly (readonly [string, string])[]}
+ * @type {(build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => (tools: readonly Element[]) => readonly (readonly [string, string])[]}
  */
-export const pages = build => home => spec => {
+export const pages = build => home => spec => tools => {
     const shell = siteShell(productionSite)(build)
     const specShell = siteShell(specSite)(build)
     /** @type {(route: string) => (main: Element) => Element} */
@@ -223,10 +292,13 @@ export const pages = build => home => spec => {
     /** @type {readonly [string, string]} */
     const cliPage = [cliRoute, specShell({ href: pageHref(cliRoute), title: pageTitle('CLI Reference'), description: siteDescription })(
         beside(cliRoute)(cliMain(null)))]
-    const placeholders = sections.filter(({ dir }) => dir !== specRoute).map(({ dir, title }) => /** @type {const} */ ([dir,
+    /** @type {readonly [string, string]} */
+    const toolsPage = [toolsRoute, shell({ href: pageHref(toolsRoute), title: pageTitle('Tools'), description: readmeDescription(tools) ?? siteDescription })(
+        ['main', ...tools, ...toolsReference])]
+    const placeholders = sections.filter(({ dir }) => dir !== specRoute && dir !== toolsRoute).map(({ dir, title }) => /** @type {const} */ ([dir,
         shell({ href: pageHref(dir), title: pageTitle(title), description: siteDescription })(
             ['main', ['h1', title], ['p', placeholder]])]))
-    return [homePage, ...specificationPages, cliPage, ...placeholders]
+    return [homePage, ...specificationPages, cliPage, toolsPage, ...placeholders]
 }
 
 /**
@@ -255,15 +327,16 @@ const copyAsset = path => {
 }
 
 /**
- * The whole site, written for `build` with `home` as the home page's content
- * and `spec` as the Specification section's pages: the pages, the
+ * The whole site, written for `build` with `home` as the home page's content,
+ * `spec` as the Specification section's pages and `tools` as the Tools
+ * page's content: the pages, the
  * stylesheet, then the {@link assets} and the `modules` the pages' scripts
  * load.
  *
- * @type {(build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => (modules: readonly string[]) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile, void, IoChannel>}
+ * @type {(build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => (tools: readonly Element[]) => (modules: readonly string[]) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile, void, IoChannel>}
  */
-export const writeSite = build => home => spec => modules => {
-    const written = forEachStep(pureOk(pages(build)(home)(spec)), writePage)
+export const writeSite = build => home => spec => tools => modules => {
+    const written = forEachStep(pureOk(pages(build)(home)(spec)(tools)), writePage)
     const styled = step(written, () => writeUtf8File(outputPath(stylesheetPath.slice(1)), stylesheet))
     return step(styled, () => forEachStep(pureOk([...assets, ...modules]), copyAsset))
 }
@@ -280,12 +353,13 @@ const readSources = paths => foldStep(pureOk(paths), /** @type {readonly (readon
  * `npm run production-site`: the build the dev site's pages get
  * ({@link _readBuild}), so a preview's pages name its branch and commit and
  * every page's footer links the same funding channels; then the repository
- * walked, the root README and the specification's sources read, and the
- * modules the pages' {@link scripts} reach found.
+ * walked, the root README, the CLI's README and the specification's sources
+ * read, and the modules the pages' {@link scripts} reach found.
  *
  * **A page that cannot be rendered fails the build.** The dev site shows a
  * README it refuses as a note on its directory's page; here it is the home
- * page or a page of the specification, and a note is not one to publish.
+ * page, the Tools page or a page of the specification, and a note is not
+ * one to publish.
  *
  * @type {(options: NodeProgramOptions) => Effect<Access | Mkdir | ReadFile | ReadWhole | Readdir | Rm | Write | WriteBytes | WriteFile, 0, number>}
  */
@@ -293,16 +367,19 @@ export const main = ({ env }) => {
     const build = history(_readBuild(env))
     const walked = historyStep(build, () => _walk('.'))
     const read = historyStep(walked, () => readUtf8File(readmeName))
-    const sourced = historyStep(read, (_text, tree) => readSources(specSources(tree)))
+    const readTools = historyStep(read, () => readUtf8File(toolsReadme))
+    const sourced = historyStep(readTools, (_tools, _text, tree) => readSources(specSources(tree)))
     const reached = historyStep(sourced, () => _reachable(scripts))
-    const content = step(reached, ([modules, sources, text, tree, b]) => {
+    const content = step(reached, ([modules, sources, toolsText, text, tree, b]) => {
         const home = homeContent(b.commit)(tree)(text)
         if (home[0] === 'error') { return pureError(ioError({ message: `${readmeName}: ${home[1]}` })) }
+        const tools = toolsContent(b.commit)(tree)(toolsText)
+        if (tools[0] === 'error') { return pureError(ioError({ message: `${toolsReadme}: ${tools[1]}` })) }
         const spec = specPages(treeHref(b.commit)(tree))(sources)
         return spec[0] === 'error'
             ? pureError(ioError({ message: spec[1] }))
-            : pureOk(/** @type {const} */ ([b, home[1], spec[1], modules]))
+            : pureOk(/** @type {const} */ ([b, home[1], spec[1], tools[1], modules]))
     })
-    const written = step(content, ([b, home, spec, modules]) => writeSite(b)(home)(spec)(modules))
+    const written = step(content, ([b, home, spec, tools, modules]) => writeSite(b)(home)(spec)(tools)(modules))
     return exitStep(written)
 }

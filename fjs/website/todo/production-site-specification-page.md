@@ -54,5 +54,5 @@ sources may land in a later pull request.
 ### Related
 
 - [Production site MVP](production-site-mvp.md): the parent issue.
-- [Production site tools page](production-site-tools-page.md): describes
-  the command line these documents are a reference for.
+- [The production site](../README.md#the-production-site): the Tools page
+  describes the command line these documents are a reference for.
