@@ -550,9 +550,13 @@ const firstView = (module, started) => () => {
  * rendered: the runtime fills it, or shows why it cannot. The build does not
  * stop for one demo, and the reason is not lost.
  *
+ * Exported for [`./production-site`](./production-site/module.f.js), whose
+ * Demos page shows a demo as a directory's page does; `_` because that is
+ * linkage, not API.
+ *
  * @type {(path: string) => Effect<Import | Catch | ReadFile | Write, PageDemo, IoChannel>}
  */
-const prerender = path => {
+export const _prerender = path => {
     /** @type {(reason: string) => Effect<Write, PageDemo, IoChannel>} */
     const skip = reason => mapStep(
         log(`skipped prerendering ${path.slice(1)}: ${reason}`),
@@ -587,7 +591,7 @@ const prerender = path => {
 const prerenderDemos = paths => foldStep(
     pureOk(entries(paths)),
     /** @type {_Demos} */ (emptyMap),
-    ([dir, path]) => demos => mapStep(prerender(path), demo => setReplace(dir)(demo)(demos)))
+    ([dir, path]) => demos => mapStep(_prerender(path), demo => setReplace(dir)(demo)(demos)))
 
 /**
  * Whether a directory's contents belong on its parent's page rather than on

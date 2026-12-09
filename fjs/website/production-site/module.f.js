@@ -14,8 +14,8 @@
  * introduction and Getting Started ({@link homeContent}); Specification is
  * the language specification and its references
  * ([`./specification`](./specification/module.f.js)); Tools is the CLI's
- * README ({@link toolsContent}); each other section is a placeholder until
- * its own task writes it
+ * README ({@link toolsContent}); Demos is the online compiler
+ * ({@link onlineCompiler}), as the dev site runs it
  * ([`../todo/production-site-mvp.md`](../todo/production-site-mvp.md)).
  *
  * **Its own directory, not the dev site's tree.** It writes everything under
@@ -26,8 +26,8 @@
  * @module
  *
  * @import { Effect, IoChannel } from '../../effects/types.ts'
- * @import { Access, Mkdir, NodeProgramOptions, ReadFile, ReadWhole, Readdir, Rm, Write, WriteBytes, WriteFile } from '../../effects/node/types.ts'
- * @import { Build, NavLink, Site, Walked } from '../page/types.ts'
+ * @import { Access, Catch, Import, Mkdir, NodeProgramOptions, ReadFile, ReadWhole, Readdir, Rm, Write, WriteBytes, WriteFile } from '../../effects/node/types.ts'
+ * @import { Build, NavLink, PageDemo, Site, Walked } from '../page/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
  * @import { Element } from '../../media/html/types.ts'
  * @import { Blocks } from '../../media/markdown/types.ts'
@@ -42,11 +42,12 @@ import { ok } from '../../types/result/module.f.js'
 import { contains, set as addPath, empty as noPaths } from '../../types/string_set/module.f.js'
 import { readmeName, readmeNodes, readmeSection, slug } from '../readme/module.f.js'
 import { concat as pathConcat, parent } from '../../path/module.f.js'
-import { catalogueLayout, pageHref, pagePath, pageTitle, productionSiteDir, readmeDescription, repository, siteDescription, siteName, siteShell } from '../page/module.f.js'
+import { catalogueLayout, demoSection, pageHref, pagePath, pageTitle, productionSiteDir, readmeDescription, repository, siteDescription, siteName, siteShell } from '../page/module.f.js'
 import { logoPath, stylesheet, stylesheetPath } from '../style/module.f.js'
 import { cliMain, cliRuntime } from '../cli/module.f.js'
 import { stringLiteral } from '../../js/string_escape/module.f.js'
-import { _isPage, _reachable, _readBuild, _walk } from '../module.f.js'
+import { _isPage, _prerender, _reachable, _readBuild, _walk } from '../module.f.js'
+import { earlyInputCapture } from '../demo/sharing/module.f.js'
 import { chaptersLabel, cliRoute, outputFormats, panel, panelSections, routeOf, siteHref, sourceFile, specPages, specRoute, specSources } from './specification/module.f.js'
 
 /**
@@ -59,6 +60,9 @@ export const outputDirectory = productionSiteDir
 /** The Tools section's route, which the header links. @type {string} */
 export const toolsRoute = 'tools'
 
+/** The Demos section's route, which the header links. @type {string} */
+export const demosRoute = 'demos'
+
 /**
  * The site's sections after Home, each a directory with its page: the
  * header links them in this order.
@@ -68,7 +72,7 @@ export const toolsRoute = 'tools'
 export const sections = [
     { dir: specRoute, title: 'Specification' },
     { dir: toolsRoute, title: 'Tools' },
-    { dir: 'demos', title: 'Demos' },
+    { dir: demosRoute, title: 'Demos' },
 ]
 
 /**
@@ -111,20 +115,40 @@ export const specSite = {
         `import { startDirectoryDrawer } from '${drawerRuntime}'\nstartDirectoryDrawer(document.querySelector('[data-directory-layout]'), [${panelSections.map(stringLiteral).join(', ')}])`]],
 }
 
+/** The online compiler, the Demos page's demo, root-relative. @type {string} */
+export const onlineCompiler = '/fjs/compiler/demo.f.js'
+
+/** The demo runtime, root-relative, which a demo's page loads. @type {string} */
+export const demoRuntime = '/fjs/website/demo-runtime.mjs'
+
+/**
+ * The Demos page: the production site, loading what a demo needs before its
+ * runtime has loaded, as the dev site's pages do.
+ *
+ * @type {Site}
+ */
+export const demosSite = { ...productionSite, scripts: [earlyInputCapture] }
+
 /**
  * The scripts the site's pages load, as repository paths: what, with every
- * module they import, the site serves.
+ * module they import, the site serves. The online compiler is one, though
+ * no page imports it by name: the demo runtime loads it with `import()`,
+ * which the import graph cannot follow.
  *
  * @type {readonly string[]}
  */
-export const scripts = [drawerRuntime.slice(1), cliRuntime.slice(1)]
+export const scripts = [drawerRuntime.slice(1), cliRuntime.slice(1), demoRuntime.slice(1), onlineCompiler.slice(1)]
 
 /**
- * What a section's page says until its content is written.
+ * What introduces the online compiler: its name, and where its outputs are
+ * specified. What it does is the demo's own description, which it shows.
  *
- * @type {string}
+ * @type {readonly Element[]}
  */
-export const placeholder = 'This page is coming soon.'
+export const demosIntro = [
+    ['h1', 'Online compiler'],
+    ['p', 'What each output holds, and what it refuses: ', ['a', { href: pageHref(routeOf(outputFormats)) }, 'Output formats'], '.'],
+]
 
 /**
  * The root README's sections the home page shows, by their anchors, beside
@@ -263,8 +287,8 @@ export const next = [
  * Every page of the site, as its directory and its HTML: Home at the root,
  * with `home` as its content; the Specification section's `spec` pages and
  * the CLI reference, each beside the section's panel; the Tools page, with
- * `tools` as its content and the {@link toolsReference}; then a placeholder
- * for each other of the {@link sections}.
+ * `tools` as its content and the {@link toolsReference}; and the Demos page,
+ * the {@link demosIntro} and `demo`, the online compiler.
  *
  * **The CLI reference without its documentation links.** Each command's
  * "Complete documentation" is a README in the repository, which only the dev
@@ -272,9 +296,9 @@ export const next = [
  * where they should go
  * ([production-cli-documentation-links](../todo/production-cli-documentation-links.md)).
  *
- * @type {(build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => (tools: readonly Element[]) => readonly (readonly [string, string])[]}
+ * @type {(build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => (tools: readonly Element[]) => (demo: PageDemo) => readonly (readonly [string, string])[]}
  */
-export const pages = build => home => spec => tools => {
+export const pages = build => home => spec => tools => demo => {
     const shell = siteShell(productionSite)(build)
     const specShell = siteShell(specSite)(build)
     /** @type {(route: string) => (main: Element) => Element} */
@@ -291,10 +315,10 @@ export const pages = build => home => spec => tools => {
     /** @type {readonly [string, string]} */
     const toolsPage = [toolsRoute, shell({ href: pageHref(toolsRoute), title: pageTitle('Tools'), description: readmeDescription(tools) ?? siteDescription })(
         ['main', ...tools, ...toolsReference])]
-    const placeholders = sections.filter(({ dir }) => dir !== specRoute && dir !== toolsRoute).map(({ dir, title }) => /** @type {const} */ ([dir,
-        shell({ href: pageHref(dir), title: pageTitle(title), description: siteDescription })(
-            ['main', ['h1', title], ['p', placeholder]])]))
-    return [homePage, ...specificationPages, cliPage, toolsPage, ...placeholders]
+    /** @type {readonly [string, string]} */
+    const demosPage = [demosRoute, siteShell(demosSite)(build)({ href: pageHref(demosRoute), title: pageTitle('Online compiler'), description: siteDescription })(
+        ['main', ...demosIntro, ...demoSection(demo)])]
+    return [homePage, ...specificationPages, cliPage, toolsPage, demosPage]
 }
 
 /**
@@ -324,15 +348,15 @@ const copyAsset = path => {
 
 /**
  * The whole site, written for `build` with `home` as the home page's content,
- * `spec` as the Specification section's pages and `tools` as the Tools
- * page's content: the pages, the
+ * `spec` as the Specification section's pages, `tools` as the Tools page's
+ * content and `demo` as the Demos page's: the pages, the
  * stylesheet, then the {@link assets} and the `modules` the pages' scripts
  * load.
  *
- * @type {(build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => (tools: readonly Element[]) => (modules: readonly string[]) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile, void, IoChannel>}
+ * @type {(build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => (tools: readonly Element[]) => (demo: PageDemo) => (modules: readonly string[]) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile, void, IoChannel>}
  */
-export const writeSite = build => home => spec => tools => modules => {
-    const written = forEachStep(pureOk(pages(build)(home)(spec)(tools)), writePage)
+export const writeSite = build => home => spec => tools => demo => modules => {
+    const written = forEachStep(pureOk(pages(build)(home)(spec)(tools)(demo)), writePage)
     const styled = step(written, () => writeUtf8File(outputPath(stylesheetPath.slice(1)), stylesheet))
     return step(styled, () => forEachStep(pureOk([...assets, ...modules]), copyAsset))
 }
@@ -350,14 +374,15 @@ const readSources = paths => foldStep(pureOk(paths), /** @type {readonly (readon
  * ({@link _readBuild}), so a preview's pages name its branch and commit and
  * every page's footer links the same funding channels; then the repository
  * walked, the root README, the CLI's README and the specification's sources
- * read, and the modules the pages' {@link scripts} reach found.
+ * read, the modules the pages' {@link scripts} reach found, and the online
+ * compiler's first view rendered, as the dev site renders a demo's.
  *
  * **A page that cannot be rendered fails the build.** The dev site shows a
  * README it refuses as a note on its directory's page; here it is the home
  * page, the Tools page or a page of the specification, and a note is not
  * one to publish.
  *
- * @type {(options: NodeProgramOptions) => Effect<Access | Mkdir | ReadFile | ReadWhole | Readdir | Rm | Write | WriteBytes | WriteFile, 0, number>}
+ * @type {(options: NodeProgramOptions) => Effect<Access | Catch | Import | Mkdir | ReadFile | ReadWhole | Readdir | Rm | Write | WriteBytes | WriteFile, 0, number>}
  */
 export const main = ({ env }) => {
     const build = history(_readBuild(env))
@@ -366,7 +391,8 @@ export const main = ({ env }) => {
     const readTools = historyStep(read, () => readUtf8File(toolsReadme))
     const sourced = historyStep(readTools, (_tools, _text, tree) => readSources(specSources(tree)))
     const reached = historyStep(sourced, () => _reachable(scripts))
-    const content = step(reached, ([modules, sources, toolsText, text, tree, b]) => {
+    const rendered = historyStep(reached, () => _prerender(onlineCompiler))
+    const content = step(rendered, ([demo, modules, sources, toolsText, text, tree, b]) => {
         const home = homeContent(b.commit)(tree)(text)
         if (home[0] === 'error') { return pureError(ioError({ message: `${readmeName}: ${home[1]}` })) }
         const tools = toolsContent(b.commit)(tree)(toolsText)
@@ -374,8 +400,8 @@ export const main = ({ env }) => {
         const spec = specPages(treeHref(b.commit)(tree))(sources)
         return spec[0] === 'error'
             ? pureError(ioError({ message: spec[1] }))
-            : pureOk(/** @type {const} */ ([b, home[1], spec[1], tools[1], modules]))
+            : pureOk(/** @type {const} */ ([b, home[1], spec[1], tools[1], demo, modules]))
     })
-    const written = step(content, ([b, home, spec, tools, modules]) => writeSite(b)(home)(spec)(tools)(modules))
+    const written = step(content, ([b, home, spec, tools, demo, modules]) => writeSite(b)(home)(spec)(tools)(demo)(modules))
     return exitStep(written)
 }

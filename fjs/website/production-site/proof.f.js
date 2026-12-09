@@ -5,7 +5,7 @@
  * @import { Env } from '../../effects/node/types.ts'
  * @import { Element } from '../../media/html/types.ts'
  * @import { SpecPage } from './specification/types.ts'
- * @import { Walked } from '../page/types.ts'
+ * @import { PageDemo, Walked } from '../page/types.ts'
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
@@ -16,7 +16,7 @@ import { utf8ToString } from '../../text/utf8/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { devLinks, repository } from '../page/module.f.js'
 import { stylesheet } from '../style/module.f.js'
-import { assets, drawerRuntime, homeBlocks, homeContent, homeSections, links, main, next, outputDirectory, pages, placeholder, productionSite, scripts, sections, selectSections, specSite, toolsBlocks, toolsContent, toolsHidden, toolsReadme, toolsReference, toolsRoute, treeHref } from './module.f.js'
+import { assets, demoRuntime, demosIntro, demosRoute, demosSite, drawerRuntime, homeBlocks, homeContent, homeSections, links, main, next, onlineCompiler, outputDirectory, pages, productionSite, scripts, sections, selectSections, specSite, toolsBlocks, toolsContent, toolsHidden, toolsReadme, toolsReference, toolsRoute, treeHref } from './module.f.js'
 import { renderSource, siteHref } from './specification/module.f.js'
 import { tryParseBlocks } from '../../media/markdown/module.f.js'
 import { element } from '../../media/html/module.f.js'
@@ -100,6 +100,9 @@ const home = [['p', 'home']]
 /** A Tools page's content, as a test passes it. @type {readonly Element[]} */
 const toolsPage = [['p', 'tools']]
 
+/** The Demos page's demo, rendered as the build renders it. @type {PageDemo} */
+const demo = { path: onlineCompiler, view: ['p', 'compiler'] }
+
 /**
  * The walked tree of the proof's repository, as `treeHref` takes it.
  *
@@ -140,7 +143,7 @@ export const proof = {
     },
     // The dev site's parts, with none of the dev site's links.
     pages: () => {
-        const written = pages(local)(home)(spec)(toolsPage)
+        const written = pages(local)(home)(spec)(toolsPage)(demo)
         assertStructurallySame(written.map(([dir]) => dir), ['.', 'specification', 'specification/command-line', 'specification/command-line/output', 'specification/cli', 'tools', 'demos'])
         for (const [dir, html] of written) {
             assert(html.includes('<header><nav aria-label="Site"><a href="/index.html" data-home="">'), html)
@@ -148,8 +151,10 @@ export const proof = {
                 + `<a href="/demos/index.html">Demos</a><a href="${repository}">GitHub<span aria-hidden="true"> ↗</span></a>`), html)
             for (const { href } of devLinks.slice(0, -1)) { assert(!html.includes(`href="${href}"`), href) }
             assert(html.includes('<link rel="stylesheet" href="/_main.css">'), html)
-            // Only the Specification section loads a script: the drawer.
+            // Only the Specification section loads the drawer, and only the
+            // Demos page a demo.
             assertEq(html.includes(`import { startDirectoryDrawer } from '${drawerRuntime}'`), dir.startsWith('specification'))
+            assertEq(html.includes(`import { startDemo } from '${demoRuntime}'`), dir === demosRoute)
             // No origin: the small card, and no absolute URL.
             assert(html.includes('<meta name="twitter:card" content="summary">'), html)
             assert(!html.includes('og:url'), html)
@@ -177,16 +182,21 @@ export const proof = {
         assert(tools?.includes('<main><p>tools</p><h2>Reference</h2><ul><li><a href="/specification/cli/index.html">CLI Reference</a>'), tools)
         assert(tools?.includes('<a href="/specification/command-line/output/index.html">Output formats</a>: what <code>fjs compile</code> writes'), tools)
         assertEq(toolsReference.length, 2)
-        assert(demos?.includes(`<main><h1>Demos</h1><p>${placeholder}</p></main>`), demos)
+        // The online compiler, with its first view, run by the dev site's runtime.
+        assert(demos?.includes('<title>Online compiler · FunctionalScript</title>'), demos)
+        assert(demos?.includes('<main><h1>Online compiler</h1><p>What each output holds, and what it refuses: <a href="/specification/command-line/output/index.html">Output formats</a>.</p>'), demos)
+        assert(demos?.includes(`<div data-demo="${onlineCompiler}" data-demo-scope="${onlineCompiler}">`), demos)
+        assert(demos?.includes('compiler'), demos)
+        assertEq(demosIntro.length, 2)
     },
     // A preview's pages name its branch and commit, as the dev site's do.
     preview: () => {
-        const [, homePage] = pages({ commit: null, branch: 'claude/x', funding: [] })(home)(spec)(toolsPage)[0]
+        const [, homePage] = pages({ commit: null, branch: 'claude/x', funding: [] })(home)(spec)(toolsPage)(demo)[0]
         assert(homePage.includes(`<p data-build="">Preview: <a href="${repository}/tree/claude/x">claude/x</a></p>`), homePage)
     },
     // The dev site's footer, with the same funding channels.
     footer: () => {
-        const [, homePage] = pages({ commit: null, branch: null, funding: [{ description: 'Patreon', address: 'https://patreon.com/x' }] })(home)(spec)(toolsPage)[0]
+        const [, homePage] = pages({ commit: null, branch: null, funding: [{ description: 'Patreon', address: 'https://patreon.com/x' }] })(home)(spec)(toolsPage)(demo)[0]
         assert(homePage.includes('<footer data-funding="">Support FunctionalScript: <a href="https://patreon.com/x">Patreon'), homePage)
     },
     site: () => {
@@ -202,7 +212,9 @@ export const proof = {
         assertEq(code, 0)
         assert(pageAt(site, []).includes('Preview: '), pageAt(site, []))
         assert(pageAt(site, []).includes('Patreon'), pageAt(site, []))
-        assert(pageAt(site, ['demos']).includes('<h1>Demos</h1>'), pageAt(site, ['demos']))
+        // The compiler is not in this tree, so its first view is left to the
+        // runtime, as the dev site leaves a demo it cannot render.
+        assert(pageAt(site, ['demos']).includes(`<div data-demo="${onlineCompiler}" data-demo-scope="${onlineCompiler}"></div>`), pageAt(site, ['demos']))
         assertEq(textOf(site['_main.css'], '_main.css'), stylesheet)
         assertEq(textOf(site['favicon.ico'], 'favicon.ico'), 'ico')
         assertEq(textOf(/** @type {Dir} */ (/** @type {Dir} */ (site.fjs).website)['favicon.svg'], 'favicon.svg'), 'svg')
@@ -251,9 +263,11 @@ export const proof = {
     // The Specification section loads the drawer; the scripts the site
     // serves are the drawer's and the CLI reference's.
     scripts: () => {
-        assertStructurallySame(scripts, ['fjs/website/directory-runtime.mjs', 'fjs/website/cli-runtime.mjs'])
+        assertStructurallySame(scripts, ['fjs/website/directory-runtime.mjs', 'fjs/website/cli-runtime.mjs', 'fjs/website/demo-runtime.mjs', 'fjs/compiler/demo.f.js'])
         assertStructurallySame(specSite.links, productionSite.links)
         assertEq(specSite.scripts.length, 1)
+        assertStructurallySame(demosSite.links, productionSite.links)
+        assertEq(demosSite.scripts.length, 1)
     },
     homeContent: {
         // Rendered as the dev site renders a README, inside its article.

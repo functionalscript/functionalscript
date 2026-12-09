@@ -47,8 +47,8 @@ sources may land in a later pull request.
       ([`../production-site/specification/`](../production-site/specification/module.f.js)).
 - [x] Render them with the dev site's README rendering, and leave out
       `todo/`, `design/` and `undecided/`.
-- [ ] The specification's demos beside their chapters, served as the CLI
-      reference's runtime is.
+- [ ] The specification's demos beside their chapters, served and run as
+      the Demos page's online compiler is.
 - [ ] Add the EDAG and DataJS specifications.
 
 ### Related
