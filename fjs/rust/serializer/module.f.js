@@ -387,21 +387,6 @@ const staticFunction = s => cat([vm('Function'), s.native ? '::function_with_tex
 /** Block transfers use the targets already selected by preparation. @type {(s: _Context, b: Block | PreparedFunction, result: boolean, functionBody?: boolean, valueBlock?: boolean) => Printed<readonly string[]>} */
 const completedBlock = (s, b, result, functionBody = false, valueBlock = false) => /** @type {Printed<readonly string[]>} */ (mapGet(/** @type {NonNullable<_Context['ready']>} */ (s.ready)[Number(2 + (result ? 1 : 0) + (functionBody ? 2 : 0) + (valueBlock ? 4 : 0))], b))
 
-/** A typeof guard may inspect the slot in place when its snapshot is the only
- * declaration and the comparison's other operand is a literal string.
- * @type {(condition: Value) => Value} */
-const loopCondition = condition => {
-    if (!(condition instanceof Array) || condition[0] !== 'block') { return condition }
-    const { statements, exit } = flattened(condition[1])
-    const read = statements[0]
-    const test = exit[0] === 'yield' && exit[1].length === 1 ? exit[1][0] : undefined
-    if (statements.length !== 1 || read?.[0] !== 'define' || !(read[2] instanceof Array) || read[2][0] !== 'ref'
-        || !(test instanceof Array) || (test[0] !== '===' && test[0] !== '!==') || typeof test[2] !== 'string') { return condition }
-    const operand = test[1]
-    return operand instanceof Array && operand[0] === 'typeof' && operand[1] instanceof Array
-        && operand[1][0] === 'ref' && operand[1][1] === read[1] ? [test[0], ['typeof', read[2]], test[2]] : condition
-}
-
 /** @type {(s: _Context, b: Block, result: boolean, functionBody?: boolean, valueBlock?: boolean) => Result<Printed<readonly string[]>, readonly unknown[]>} */
 const block = (s, b, result, functionBody, valueBlock) => ok(completedBlock(s, b, result, functionBody, valueBlock))
 
@@ -964,6 +949,21 @@ const flattened = b => {
             exit: target !== null && exit[0] === 'yield' && exit[1].length === 1 ? ['return', target, exit[1][0]] : exit,
         }
     }
+}
+
+/** A typeof guard may inspect the slot in place when its snapshot is the only
+ * declaration and the comparison's other operand is a literal string.
+ * @type {(condition: Value) => Value} */
+const loopCondition = condition => {
+    if (!(condition instanceof Array) || condition[0] !== 'block') { return condition }
+    const { statements, exit } = flattened(condition[1])
+    const read = statements[0]
+    const test = exit[0] === 'yield' && exit[1].length === 1 ? exit[1][0] : undefined
+    if (statements.length !== 1 || read?.[0] !== 'define' || !(read[2] instanceof Array) || read[2][0] !== 'ref'
+        || !(test instanceof Array) || (test[0] !== '===' && test[0] !== '!==') || typeof test[2] !== 'string') { return condition }
+    const operand = test[1]
+    return operand instanceof Array && operand[0] === 'typeof' && operand[1] instanceof Array
+        && operand[1][0] === 'ref' && operand[1][1] === read[1] ? [test[0], ['typeof', read[2]], test[2]] : condition
 }
 
 /** @type {(s: _Context, b: Block, result: boolean, functionBody: boolean, valueBlock: boolean) => Result<Printed<readonly string[]>, readonly unknown[]>} */

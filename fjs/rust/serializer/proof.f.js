@@ -788,6 +788,15 @@ export const proof = {
         for (const value of /** @type {readonly Value[]} */ ([
             ['+', current, current], ['()', current, [current]], ['array', [current, current]],
         ])) { assert(rendered(value).includes('.clone()'), value) }
+        for (const value of /** @type {readonly Value[]} */ ([1, ['-', 1]])) {
+            assert(rendered(value).includes('.clone()'), value)
+        }
+        assert(rendered(['-', current], true).includes('.clone()'))
+        const throwingGuard = /** @type {const} */ (['block', { statements: [], exit: ['throw', false] }])
+        const guarded = print([['while', {
+            target, slot: x, initial: false, mutable: false, result: y, condition: throwingGuard, body: yielding([]),
+        }]], ['ref', y])
+        assert(guarded.includes('Err'))
         assert(rendered(['-', current], ['!==', ['typeof', snapshot], 'string']).includes('Any::typeof_(&'))
         assert(rendered(['-', current], ['===', snapshot, 'function']).includes('.clone()'))
     },
