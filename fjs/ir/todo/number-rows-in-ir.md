@@ -40,10 +40,12 @@ integers in the IR. The default runtime now covers the arithmetic rows. See the 
   Round to the nearest admissible shortest decimal, breaking ties to
   even, then use ECMAScript notation. NaN and infinities are fixed text.
   The [host proof](../runtime/number/proof.mjs) rejects Native formatting.
-- [x] `stringToNumber`, as `Number(s)` reads it. Done as B3e: trim ECMA
-  whitespace, empty → 0, `Infinity`, and ≤15-digit decimal integers in
-  [`runtime/number`](../runtime/number/module.f.js); fractions, hex/oct/bin,
-  exponents, and longer integers cross to Native.
+- [x] Parse the full numeric string grammar in IR. Keep the B3e fast
+  path for small decimal integers. Decimal fractions and exponents use
+  exact comparisons with binary64 midpoints. Radix integers use a guard
+  bit and a sticky bit. Both paths round halfway cases to even. The host
+  proof checks signed zero, subnormals, overflow and malformed input
+  with Native parsing disabled.
 - [ ] Prove each row against the JavaScript host on edge cases (negative
   zero, NaN, infinities, subnormals, 2^53 and above), and remove its rows
   from the import budget.
@@ -53,9 +55,6 @@ integers in the IR. The default runtime now covers the arithmetic rows. See the 
 
 ### Later / open questions
 
-- Expand IR `stringToNumber` past ECMA-trimmed empty / `Infinity` /
-  ≤15-digit decimal integers (hex, oct, bin, exponents, fractions,
-  longer digit runs still cross to Native as of B3e).
 - Wire number rows into `withHeap` / `checkedWithHeap` (task above);
   B3e does not clean that up.
 - Measure formatter cost before introducing cached wide products.

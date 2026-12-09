@@ -8,7 +8,7 @@
  * `numberToString` writes decimal digits of a safe integer (`|n| ≤ 2^53`);
  * other finite values use Ryu interval reduction with exact decimal scaling.
  * `stringToNumber` trims ECMA whitespace and reads a safe decimal integer
- * or `Infinity` in the IR; every other spelling crosses to Native.
+ * or `Infinity` directly. Longer inputs compare against exact binary midpoints.
  *
  * @module
  *
@@ -41,6 +41,7 @@ export const aloneRows = ['numberRemainder', 'numberShiftRight', 'numberAnd']
 export const heapNames = [
     'numberToString', 'stringToNumber', 'num_int_string',
     'num_times', 'num_scale', 'num_prefix', 'num_tail', 'num_bound', 'num_reduce', 'num_interval', 'num_body', 'num_render', 'num_float',
+    'num_above', 'num_search', 'num_exponent', 'num_decimal_end', 'num_decimal', 'num_radix', 'num_general',
     'num_trim_lo', 'num_trim_hi', 'num_is_infinity', 'num_digits_f64',
 ]
 
@@ -211,6 +212,9 @@ const flag = x => if_(x, n(1n), n(0n))
 const special = s => let_('text', call('self', 'dec_string', [n(BigInt(s.length))]), text =>
     let_('ptr', blockTerm(unseal(text)), ptr =>
         s.reduceRight((body, c, i) => let_('unit' + i, put(ptr, n(BigInt(i)), n(BigInt(c))), () => body), text)))
+
+/** @type {(c: Term) => Term} */
+const isDigit = c => if_(le(n(0x30n), c), le(c, n(0x39n)), false_)
 
 const digits = u(60)
 /** @type {(x: Term) => Term} */
@@ -486,9 +490,118 @@ export const functions = (_block) => [
                 false_),
             false_))],
 
-    // Decimal digits of `[lo, hi)` into a safe-integer magnitude, or Native's path.
-    ['num_digits_f64', fn([['s', string], ['lo', u(31)], ['hi', u(31)], ['neg_', int(0n, 1n)]], f64, (s, lo, hi, neg_) =>
-        if_(lt(at(add(lo, n(15n))), hi), let_('nx', call('self', 'nanvm_key', [s]), x => call('Native', 'stringToNumber', [x])),
+    // Compare the significant input digits with the exact decimal midpoint
+    // between raw and raw + 1. The midpoint above zero is 2^-1075.
+    ['num_above', fn([['q', u(32)], ['buf', u(32)], ['point', scaleType], ['raw', u(63)]], bool, (q, buf, point, raw) =>
+        let_('be', shr(raw, n(52n)), be =>
+            let_('m', or(and(raw, n(MANT)), if_(eq(be, n(0n)), n(0n), n(IMPL))), m =>
+                let_('e', smallExp(sub(if_(eq(be, n(0n)), n(1n), be), n(1076n))), e =>
+                    let_('len', num('scale', q, add(shl(m, n(1n)), n(1n)), e), len =>
+                        let_('p', add(len, if_(lt(e, n(0n)), e, n(0n))), p =>
+                            if_(ne(point, p), lt(p, point),
+                                loop('compare', [['i', u(31), n(0n)]], i =>
+                                    if_(eq(i, n(801n)), odd(raw),
+                                        let_('a', read(buf, i), a =>
+                                            let_('b', if_(lt(i, len), read(q, prev(at(sub(len, i)))), n(0n)), b =>
+                                                if_(eq(a, b), next('compare', [['i', inc(i)]]), lt(b, a)))))))))))))],
+
+    // Positive binary64 bit patterns are ordered. Find the first bin whose
+    // upper boundary admits this input. Infinity is the final sentinel.
+    ['num_search', fn([['buf', u(32)], ['point', scaleType]], f64, (buf, point) =>
+        let_('scratch', call('self', 'dec_string', [n(800n)]), scratch =>
+            let_('q', blockTerm(unseal(scratch)), q =>
+                loop('search', [['lo', u(63), n(0n)], ['hi', u(63), n(INF_BITS)]], (lo, hi) =>
+                    if_(eq(lo, hi), from_bits(lo),
+                        let_('mid', shr(add(lo, hi), n(1n)), mid =>
+                            if_(num('above', q, buf, point, mid),
+                                next('search', [['lo', and(add(mid, n(1n)), n(0x7fff_ffff_ffff_ffffn))], ['hi', hi]]),
+                                next('search', [['lo', lo], ['hi', mid]]))))))))],
+
+    // Saturation past the longest possible input prevents an exponent
+    // overflow while still checking every trailing character.
+    ['num_exponent', fn([['s', string], ['i', u(31)], ['hi', u(31)]], u(32), (s, i, hi) =>
+        if_(eq(i, hi), n(U32),
+            loop('exponent', [['j', u(31), i], ['v', u(32), n(0n)]], (j, v) =>
+                if_(eq(j, hi), v,
+                    let_('c', call('String', 'unit', [s, j]), c =>
+                        if_(isDigit(c), next('exponent', [['j', inc(j)],
+                            ['v', if_(lt(v, n(300_000_000n)), and(add(mul(v, n(10n)), and(c, n(0xfn))), n(U32)), n(3_000_000_000n))]]), n(U32)))))))],
+
+    ['num_decimal_end', fn([['buf', u(32)], ['count', u(31)], ['point', int(-0x8000_0000n, 0x7fff_ffffn)], ['power', u(32)], ['minus', bool]], f64,
+        (buf, count, point, power, minus) =>
+            if_(eq(power, n(U32)), bits(NAN_BITS),
+                if_(eq(count, n(0n)), lit(f64, 0),
+                    let_('k', if_(minus, sub(point, power), add(point, power)), k =>
+                        if_(lt(k, n(-323n)), lit(f64, 0), if_(lt(n(309n), k), bits(INF_BITS),
+                            let_('pad', loop('pad', [['j', u(31), count]], j =>
+                                if_(lt(j, n(801n)), let_('w', put(buf, j, n(0n)), () => next('pad', [['j', inc(j)]])), j)),
+                            () => num('search', buf, k))))))))],
+
+    // Retain 800 significant decimal places and one sticky digit. Every
+    // binary64 midpoint terminates before that digit, including 2^-1075.
+    ['num_decimal', fn([['s', string], ['lo', u(31)], ['hi', u(31)]], f64, (s, lo, hi) =>
+        let_('scratch', call('self', 'dec_string', [n(801n)]), scratch =>
+            let_('buf', blockTerm(unseal(scratch)), buf =>
+                loop('scan', [['i', u(31), lo], ['count', u(31), n(0n)], ['seen', bool, false_], ['dot', bool, false_],
+                    ['before', u(31), n(0n)], ['zeros', u(31), n(0n)]], (i, count, seen, dot, before, zeros) =>
+                    let_('c', if_(lt(i, hi), call('String', 'unit', [s, i]), n(0n)), c =>
+                        if_(isDigit(c),
+                            let_('d', and(c, n(0xfn)), d =>
+                                let_('leading', if_(eq(count, n(0n)), eq(d, n(0n)), false_), leading =>
+                                    let_('size', if_(leading, count, if_(lt(count, n(800n)),
+                                        let_('store', put(buf, count, d), () => inc(count)),
+                                        if_(eq(d, n(0n)), count, let_('sticky', put(buf, n(800n), n(1n)), () => n(801n))))), size =>
+                                        next('scan', [['i', inc(i)], ['count', size], ['seen', true_], ['dot', dot],
+                                            ['before', if_(dot, before, inc(before))], ['zeros', if_(leading, inc(zeros), zeros)]])))),
+                            if_(if_(dot, false_, eq(c, n(0x2en))),
+                                next('scan', [['i', inc(i)], ['count', count], ['seen', seen], ['dot', true_], ['before', before], ['zeros', zeros]]),
+                                if_(seen,
+                                    if_(eq(i, hi), num('decimal_end', buf, count, sub(before, zeros), n(0n), false_),
+                                        if_(eq(or(c, n(0x20n)), n(0x65n)),
+                                            let_('j', inc(i), j =>
+                                                let_('ch', if_(lt(j, hi), call('String', 'unit', [s, j]), n(0n)), ch =>
+                                                    let_('minus', eq(ch, n(0x2dn)), minus =>
+                                                        num('decimal_end', buf, count, sub(before, zeros),
+                                                            num('exponent', s, if_(if_(minus, true_, eq(ch, n(0x2bn))), inc(j), j), hi), minus)))),
+                                            bits(NAN_BITS))), bits(NAN_BITS)))))))))],
+
+    // For radix 2, 8 and 16, collect the leading 53 bits, a guard bit
+    // and whether any later bit is set. The guard resolves ties to even.
+    ['num_radix', fn([['s', string], ['lo', u(31)], ['hi', u(31)], ['base', int(2n, 16n)]], f64, (s, lo, hi, base) =>
+        if_(eq(lo, hi), bits(NAN_BITS),
+            loop('radix', [['i', u(31), lo], ['m', u(54), n(0n)], ['extra', u(31), n(0n)], ['tail', bool, false_],
+                ['digit', u(4), n(0n)], ['mask', u(4), n(0n)]], (i, m, extra, tail, digit, mask) =>
+                if_(ne(mask, n(0n)),
+                    let_('bit', ne(and(digit, mask), n(0n)), bit =>
+                        if_(lt(m, n(0x20_0000_0000_0000n)),
+                            next('radix', [['i', i], ['m', add(shl(m, n(1n)), flag(bit))], ['extra', extra], ['tail', tail],
+                                ['digit', digit], ['mask', shr(mask, n(1n))]]),
+                            next('radix', [['i', i], ['m', m], ['extra', if_(lt(extra, n(1024n)), inc(extra), extra)],
+                                ['tail', if_(bit, true_, tail)], ['digit', digit], ['mask', shr(mask, n(1n))]]))),
+                    if_(lt(i, hi),
+                        let_('c', call('String', 'unit', [s, i]), c =>
+                            let_('lower', or(c, n(0x20n)), lower =>
+                                let_('d', if_(isDigit(c), and(c, n(0xfn)), if_(if_(le(n(0x61n), lower), le(lower, n(0x66n)), false_),
+                                    add(and(lower, n(0xfn)), n(9n)), n(16n))), d =>
+                                    if_(lt(d, base), next('radix', [['i', inc(i)], ['m', m], ['extra', extra], ['tail', tail],
+                                        ['digit', and(d, n(0xfn))], ['mask', shr(base, n(1n))]]), bits(NAN_BITS))))),
+                        if_(lt(m, n(0x20_0000_0000_0000n)), float(m),
+                            if_(lt(n(970n), extra), bits(INF_BITS),
+                                let_('top', shr(m, n(1n)), top =>
+                                    let_('up', if_(odd(m), if_(tail, true_, odd(top)), false_), up =>
+                                        from_bits(add(shl(add(extra, n(1075n)), n(52n)), add(top, flag(up)))))))))))))],
+
+    // A sign is legal only on decimal input. Prefixes must start at lo.
+    ['num_general', fn([['s', string], ['lo', u(31)], ['hi', u(31)], ['signed', bool], ['minus', bool]], f64, (s, lo, hi, signed, minus) =>
+        let_('prefix', if_(signed, n(0n), if_(lt(inc(lo), hi),
+            if_(eq(call('String', 'unit', [s, lo]), n(0x30n)), or(call('String', 'unit', [s, inc(lo)]), n(0x20n)), n(0n)), n(0n))), prefix =>
+            let_('base', if_(eq(prefix, n(0x78n)), n(16n), if_(eq(prefix, n(0x62n)), n(2n), if_(eq(prefix, n(0x6fn)), n(8n), n(0n)))), base =>
+                if_(lt(n(1n), base), num('radix', s, inc(inc(lo)), hi, base),
+                    let_('v', num('decimal', s, lo, hi), v => if_(minus, neg(v), v))))))],
+
+    // Decimal digits of `[lo, hi)` into a safe-integer magnitude, or the general parser.
+    ['num_digits_f64', fn([['s', string], ['lo', u(31)], ['hi', u(31)], ['neg_', int(0n, 1n)], ['signed', bool]], f64, (s, lo, hi, neg_, signed) =>
+        if_(lt(add(lo, n(15n)), hi), num('general', s, lo, hi, signed, odd(neg_)),
             let_('ok', loop('nd', [['di', u(31), lo]], i => if_(lt(i, hi),
                 let_('dc', call('String', 'unit', [s, i]), c => if_(if_(le(n(0x30n), c), le(c, n(0x39n)), false_),
                     next('nd', [['di', at(add(i, n(1n)))]]), false_)),
@@ -503,10 +616,9 @@ export const functions = (_block) => [
                         v)), v => let_('pf', float(v), m => if_(eq(neg_, n(1n)),
                             if_(eq(v, n(0n)), neg(lit(f64, 0)), neg(m)),
                             m))),
-                    let_('nx', call('self', 'nanvm_key', [s]), x => call('Native', 'stringToNumber', [x]))))))],
+                    num('general', s, lo, hi, signed, odd(neg_))))))],
 
-    // `Number(s)`: trim, empty → 0, `Infinity`, or a ≤15-digit decimal integer in
-    // the IR; every other spelling crosses to Native (fractions, hex, …).
+    // Trim once and retain the integer fast path.
     ['stringToNumber', fn([['s', string]], f64, s =>
         let_('sl', call('String', 'length', [s]), len =>
             let_('s0', call('self', 'num_trim_lo', [s, len]), lo =>
@@ -519,5 +631,5 @@ export const functions = (_block) => [
                                         if_(eq(st, hi), bits(NAN_BITS),
                                             if_(call('self', 'num_is_infinity', [s, st, hi]),
                                                 if_(minus, neg(bits(INF_BITS)), bits(INF_BITS)),
-                                                call('self', 'num_digits_f64', [s, st, hi, if_(minus, n(1n), n(0n))]))))))))))))],
+                                                call('self', 'num_digits_f64', [s, st, hi, if_(minus, n(1n), n(0n)), ne(st, lo)]))))))))))))],
 ]
