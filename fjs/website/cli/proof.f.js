@@ -54,6 +54,14 @@ export const proof = {
             assert(html.includes('Updated note'), html)
             assert(html.includes('href="/fjs/updated/README.md"'), html)
         },
+        // A site that does not serve the repository leaves the link out.
+        withoutDocumentation: () => {
+            const [entry] = catalogue(commands)
+            assert(entry !== undefined, 'a command')
+            const html = concat(element(commandSection(null)(entry)))
+            assert(html.includes(`fjs ${entry.path.join(' ')}`), html)
+            assert(!html.includes('Complete documentation'), html)
+        },
         currentCommands: () => {
             const entries = catalogue(commands)
             // Literal expectations make additions/removals and changed alias order visible.

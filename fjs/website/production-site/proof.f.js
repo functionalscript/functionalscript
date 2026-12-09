@@ -16,7 +16,7 @@ import { utf8ToString } from '../../text/utf8/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { devLinks, repository } from '../page/module.f.js'
 import { stylesheet } from '../style/module.f.js'
-import { assets, docHref, drawerRuntime, homeBlocks, homeContent, homeSections, links, main, next, outputDirectory, pages, placeholder, productionSite, scripts, sections, specSite, treeHref } from './module.f.js'
+import { assets, drawerRuntime, homeBlocks, homeContent, homeSections, links, main, next, outputDirectory, pages, placeholder, productionSite, scripts, sections, specSite, treeHref } from './module.f.js'
 import { renderSource, siteHref } from './specification/module.f.js'
 import { tryParseBlocks } from '../../media/markdown/module.f.js'
 import { element } from '../../media/html/module.f.js'
@@ -110,9 +110,6 @@ const spec = [['spec', '# Spec\n\n- [Command line](./command-line/README.md)\n']
         return page[0] === 'ok' ? [page[1]] : []
     })
 
-/** The CLI reference's documentation links, as a local build makes them. */
-const docs = docHref(null)(walked)
-
 /** A commit, as a build names it. @type {string} */
 const commit = '0123456789abcdef0123456789abcdef01234567'
 
@@ -130,7 +127,7 @@ export const proof = {
     },
     // The dev site's parts, with none of the dev site's links.
     pages: () => {
-        const written = pages(local)(home)(spec)(docs)
+        const written = pages(local)(home)(spec)
         assertStructurallySame(written.map(([dir]) => dir), ['.', 'specification', 'specification/command-line', 'specification/command-line/output', 'specification/cli', 'tools', 'demos'])
         for (const [dir, html] of written) {
             assert(html.includes('<header><nav aria-label="Site"><a href="/index.html" data-home="">'), html)
@@ -160,20 +157,18 @@ export const proof = {
         assert(cli?.includes('<title>CLI Reference · FunctionalScript</title>'), cli)
         assert(cli?.includes('<a href="/specification/cli/index.html" aria-current="page">CLI Reference</a>'), cli)
         assert(cli?.includes('<main data-cli="">'), cli)
-        // Its documentation links leave the site, which does not serve the
-        // repository: none is root-relative.
-        assert(cli?.includes(`<a href="${devOrigin}/fjs/`), cli)
-        assert(!cli?.includes('<a href="/fjs/'), cli)
+        // Without its documentation links, which only the dev site serves.
+        assert(!cli?.includes('Complete documentation'), cli)
         assert(tools?.includes(`<main><h1>Tools</h1><p>${placeholder}</p></main>`), tools)
     },
     // A preview's pages name its branch and commit, as the dev site's do.
     preview: () => {
-        const [, homePage] = pages({ commit: null, branch: 'claude/x', funding: [] })(home)(spec)(docs)[0]
+        const [, homePage] = pages({ commit: null, branch: 'claude/x', funding: [] })(home)(spec)[0]
         assert(homePage.includes(`<p data-build="">Preview: <a href="${repository}/tree/claude/x">claude/x</a></p>`), homePage)
     },
     // The dev site's footer, with the same funding channels.
     footer: () => {
-        const [, homePage] = pages({ commit: null, branch: null, funding: [{ description: 'Patreon', address: 'https://patreon.com/x' }] })(home)(spec)(docs)[0]
+        const [, homePage] = pages({ commit: null, branch: null, funding: [{ description: 'Patreon', address: 'https://patreon.com/x' }] })(home)(spec)[0]
         assert(homePage.includes('<footer data-funding="">Support FunctionalScript: <a href="https://patreon.com/x">Patreon'), homePage)
     },
     site: () => {
@@ -210,19 +205,6 @@ export const proof = {
         assertStructurallySame(href('spec/command-line/output.md'), ok('/specification/command-line/output/index.html'))
         assertStructurallySame(href('fjs/'), ok(`${devOrigin}/fjs/index.html`))
         assertStructurallySame(treeHref(commit)(walked)('.')('fjs/cli.f.js'), ok(`${repository}/blob/${commit}/fjs/cli.f.js`))
-    },
-    // A command's documentation, as every link of the site goes: a
-    // directory's README to its dev page, any other file to GitHub at the
-    // commit, or to the dev site without one.
-    docHref: () => {
-        assertEq(docs('spec/README.md'), '/specification/index.html')
-        assertEq(docs('fjs/README.md'), `${devOrigin}/fjs/index.html`)
-        assertEq(docs('fjs/cli.f.js'), `${devOrigin}/fjs/cli.f.js`)
-        assertEq(docHref(commit)(walked)('fjs/cli.f.js'), `${repository}/blob/${commit}/fjs/cli.f.js`)
-    },
-    throw: {
-        // A command table naming no file in the repository fails the build.
-        docHrefOutside: () => docs('../outside.md'),
     },
     // The Specification section loads the drawer; the scripts the site
     // serves are the drawer's and the CLI reference's.

@@ -48,8 +48,9 @@ export const anchor = ({ path }) => path.map(encodeURIComponent).join('-')
 /** An anchored detail section; all provider text goes through media/html.
  * Its documentation link goes where `docHref` sends the command's
  * documentation, a repository path: each site decides where a repository
- * file opens.
- * @type {(docHref: (path: string) => string) => (entry: Entry) => Element}
+ * file opens. With no `docHref`, the section has no documentation link: a
+ * site that does not serve the repository leaves it out.
+ * @type {(docHref: ((path: string) => string) | null) => (entry: Entry) => Element}
  */
 export const commandSection = docHref => entry => ['section', { id: anchor(entry), 'data-cli-command': '' },
     ['h2', ['a', { href: `#${encodeURIComponent(anchor(entry))}` }, `fjs ${entry.path.join(' ')}`]],
@@ -60,7 +61,7 @@ export const commandSection = docHref => entry => ['section', { id: anchor(entry
     ['p', entry.note],
     ['h3', 'Examples'],
     ...entry.examples.map(text => codeBlock(text, `Copy ${entry.path.join(' ')} example`)),
-    ['p', ['a', { href: docHref(entry.docs) }, 'Complete documentation']],
+    ...(docHref === null ? [] : [/** @type {Element} */ (['p', ['a', { href: docHref(entry.docs) }, 'Complete documentation']])]),
 ]
 
 /** @type {(entry: Entry) => Element} */
@@ -77,10 +78,10 @@ export const cliRuntime = '/fjs/website/cli-runtime.mjs'
  * level.
  *
  * Exported for the production site, which shows the same reference in its
- * own frame ([`../production-site`](../production-site/module.f.js)) and
- * links the documentation where its own pages link a repository file
- * (`docHref`, as {@link commandSection} takes it).
- * @type {(docHref: (path: string) => string) => Element}
+ * own frame ([`../production-site`](../production-site/module.f.js)), and
+ * without the documentation links (`docHref`, as {@link commandSection}
+ * takes it), which only the dev site serves.
+ * @type {(docHref: ((path: string) => string) | null) => Element}
  */
 export const cliMain = docHref => {
     const entries = catalogue(commands)
