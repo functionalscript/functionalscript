@@ -117,7 +117,7 @@ impl Object {
     /// ```
     /// use nanvm_lib::vm::{Object, ToAny, ToObject};
     /// let of = |keys: &[&str]| -> Object {
-    ///     keys.iter().map(|k| ((*k).into(), true.to_any())).collect::<Vec<_>>().to_object()
+    ///     keys.iter().map(|k| (nanvm_lib::vm::String::from_utf8(k), true.to_any())).collect::<Vec<_>>().to_object()
     /// };
     /// assert!(of(&["1", "2", "b", "a"]).lists_own_entries());
     /// assert!(!of(&["2", "1"]).lists_own_entries());

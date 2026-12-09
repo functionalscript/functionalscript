@@ -472,7 +472,7 @@ mod tests {
         static OBJECT: StaticObject = StaticObject(&[
             (&unsafe { ascii("later") }, StaticAny::Boolean(true)),
             (
-                &unsafe { ascii("0") },
+                &crate::vm::known_strings::ZERO,
                 StaticAny::Nullish(Nullish::Undefined),
             ),
         ]);

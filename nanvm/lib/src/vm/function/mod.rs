@@ -236,7 +236,7 @@ impl Function {
                     .text
                     .as_ref()
                     .map(|text| match text {
-                        Text::Utf8(s) => crate::vm::String::from_utf8((*s)),
+                        Text::Utf8(s) => crate::vm::String::from_utf8(s),
                         Text::Vm(s) => s.clone(),
                     })
             }

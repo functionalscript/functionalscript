@@ -858,7 +858,7 @@ mod tests {
             .unwrap();
         let has = |(type_, name): &(&str, &str)| {
             let r = receiver(type_);
-            let key: Any = crate::vm::String::from_utf8((*name)).into();
+            let key: Any = crate::vm::String::from_utf8(name).into();
             super::method(&r, &key).is_some()
                 || !dot
                     .clone()

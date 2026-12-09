@@ -180,7 +180,7 @@ fn native_object() {
 fn native(keys: &[&str]) -> Any {
     keys.iter()
         .enumerate()
-        .map(|(i, k)| (String::from_utf8(*k), n(i as f64)))
+        .map(|(i, k)| (String::from_utf8(k), n(i as f64)))
         .collect::<Vec<_>>()
         .to_object()
         .to_any()

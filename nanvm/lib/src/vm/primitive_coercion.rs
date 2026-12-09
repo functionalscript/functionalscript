@@ -142,7 +142,7 @@ mod tests {
     fn with(props: &[(&str, Any)]) -> Any {
         props
             .iter()
-            .map(|(k, v)| (crate::vm::String::from_utf8((*k)), v.clone()))
+            .map(|(k, v)| (crate::vm::String::from_utf8(k), v.clone()))
             .collect::<Vec<_>>()
             .to_object()
             .to_any()

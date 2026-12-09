@@ -342,21 +342,20 @@ mod tests {
                 _ => panic!("no runtime-only test receiver for {type_}"),
             };
             assert_eq!(
-                receiver.clone().member_present(
-                    crate::vm::String::from_utf8((*name)).into(),
-                    &Any::undefined()
-                ),
+                receiver
+                    .clone()
+                    .member_present(crate::vm::String::from_utf8(name).into(), &Any::undefined()),
                 Ok(false.to_any())
             );
             assert_eq!(
                 receiver
                     .clone()
-                    .member_present(crate::vm::String::from_utf8((*name)).into(), &rt()),
+                    .member_present(crate::vm::String::from_utf8(name).into(), &rt()),
                 Ok(true.to_any())
             );
             assert_eq!(
                 receiver.clone().member_present(
-                    crate::vm::String::from_utf8((*name)).into(),
+                    crate::vm::String::from_utf8(name).into(),
                     &answering(Nullish::Null.to_any())
                 ),
                 Ok(true.to_any())
@@ -364,13 +363,13 @@ mod tests {
             assert_eq!(
                 receiver
                     .clone()
-                    .member_present(crate::vm::String::from_utf8((*name)).into(), &throwing()),
+                    .member_present(crate::vm::String::from_utf8(name).into(), &throwing()),
                 Err(crate::vm::String::from_utf8("lookup").into())
             );
             assert_eq!(
                 receiver
                     .clone()
-                    .dot(crate::vm::String::from_utf8((*name)).into())
+                    .dot(crate::vm::String::from_utf8(name).into())
                     .option_call(&Any::undefined(), || panic!(
                         "missing runtime skips arguments"
                     ))
@@ -379,13 +378,13 @@ mod tests {
             );
             assert_eq!(
                 receiver
-                    .dot(crate::vm::String::from_utf8((*name)).into())
+                    .dot(crate::vm::String::from_utf8(name).into())
                     .end_call(&answering(seven()), no_args),
                 Ok(7.0.to_any())
             );
             assert_eq!(
                 1.0.to_any()
-                    .member_present(crate::vm::String::from_utf8((*name)).into(), &throwing()),
+                    .member_present(crate::vm::String::from_utf8(name).into(), &throwing()),
                 Ok(false.to_any())
             );
         }

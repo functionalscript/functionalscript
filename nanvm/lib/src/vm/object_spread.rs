@@ -17,7 +17,7 @@ use crate::{
 /// ```
 /// use nanvm_lib::vm::{Any, Nullish, ToAny, ToArray};
 /// fn spread() {
-///     let a: Any = [Any::from("x")].to_array().to_any();
+///     let a: Any = [nanvm_lib::vm::String::from_utf8("x").to_any()].to_array().to_any();
 ///     assert_eq!(a.object_spread().count(), 1);
 ///     let s: Any = nanvm_lib::vm::String::from_utf8("😀").into();
 ///     assert_eq!(s.object_spread().count(), 2);
