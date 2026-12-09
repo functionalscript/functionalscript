@@ -144,9 +144,17 @@ const toStringCases = [
     [9_007_199_254_740_991, '9007199254740991'],
     [-(2 ** 53), '-9007199254740992'],
     [2 ** 53, '9007199254740992'],
-    // Past the IR integer path: integral magnitude above 2^53 keeps Native.
+    // The general formatter also handles integers beyond the fast path.
     [2 ** 54, '18014398509481984'],
     [1.5, '1.5'],
+    [Number.MIN_VALUE, '5e-324'],
+    [Number.MAX_VALUE, '1.7976931348623157e+308'],
+    [-1e-7, '-1e-7'],
+    [1e-6, '0.000001'],
+    [1e20, '100000000000000000000'],
+    [1e21, '1e+21'],
+    [Math.PI, '3.141592653589793'],
+    [2 ** -1022, '2.2250738585072014e-308'],
     [NaN, 'NaN'],
     [Infinity, 'Infinity'],
     [-Infinity, '-Infinity'],
@@ -156,7 +164,7 @@ const toStringCases = [
 const short = text => BigInt.asIntN(64, assertOk(pack(Array.from({ length: text.length }, (_, k) => text.charCodeAt(k)))))
 
 /**
- * Written `Number(s)` cases for the IR path and Native fallbacks.
+ * Written `Number(s)` cases for decimal, radix and invalid inputs.
  *
  * @type {readonly (readonly [string, number])[]}
  */
@@ -177,6 +185,34 @@ const toNumberCases = [
     ['1e3', 1000],
     ['-', NaN],
     ['abc', NaN],
+    ['.5', 0.5],
+    ['1.', 1],
+    ['-.5e+2', -50],
+    ['+0xff', NaN],
+    ['0x', NaN],
+    ['0o77', 63],
+    ['0B101', 5],
+    ['0b12', NaN],
+    ['0b1' + '0'.repeat(1024), Infinity],
+    ['0x' + 'f'.repeat(300) + 'z', NaN],
+    ['0x' + 'f'.repeat(255) + '800', Infinity],
+    ['2.2250738585072014e-308', 2 ** -1022],
+    ['2.225073858507201e-308', 2 ** -1022 - Number.MIN_VALUE],
+    ['0x20000000000001', 9_007_199_254_740_992],
+    ['0x20000000000003', 9_007_199_254_740_996],
+    ['1e', NaN],
+    ['.e3', NaN],
+    ['1.e-', NaN],
+    ['1.2.3', NaN],
+    ['-0e9999999999999', -0],
+    ['-1e-9999999999999', -0],
+    ['1.7976931348623157e308', Number.MAX_VALUE],
+    ['1.7976931348623159e308', Infinity],
+    ['2.4703282292062327e-324', 0],
+    ['2.4703282292062328e-324', Number.MIN_VALUE],
+    ['1.00000000000000011102230246251565404236316680908203125', 1],
+    ['1.00000000000000011102230246251565404236316680908203125' + '0'.repeat(800) + '1', 1.0000000000000002],
+    ['1' + '0'.repeat(900) + 'e-900', 1],
 ]
 
 /**
@@ -208,7 +244,7 @@ const loadHeapRows = () => {
     const imports = /** @type {const} */ ({
         'fjs:l0': { ...h.imports, length: viaStrings('length'), unit: viaStrings('unit'), concat: stringInst.concat },
         'fjs:ir/heap': heap,
-        'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
+        'fjs:l1-native': { ...nativeHost(h.read, h.made ?? h.own, h.fail), numberToString: () => { throw Error('native formatting') }, stringToNumber: () => { throw Error('native parsing') } },
     })
     const a = /** @type {{
         readonly numberToString: (n: number) => bigint
@@ -274,6 +310,12 @@ export const proof = {
     toString: () => {
         const { numberToString, textOf, forget } = loadHeapRows()
         assert(typeof numberToString === 'function')
+        for (let e = -1074; e <= 1023; e++) {
+            const x = 2 ** e * (1 + (e * e % 997) / 997)
+            const value = numberToString(x)
+            assertEq(textOf(value), String(x))
+            forget(value)
+        }
         for (const [n, want] of toStringCases) {
             const box = numberToString(n)
             assertEq(textOf(box), want)
@@ -284,9 +326,17 @@ export const proof = {
     toNumber: () => {
         const { stringToNumber, stringOf, forget } = loadHeapRows()
         assert(typeof stringToNumber === 'function')
+        // Include both sides of the normal/subnormal boundary and the
+        // shortest spellings of numbers with widely separated exponents.
+        for (let e = -1074; e <= 1023; e += 17) {
+            const x = 2 ** e * (1 + (e * e % 997) / 997)
+            const box = stringOf(String(x))
+            assertEq(stringToNumber(box), x)
+            forget(box)
+        }
         for (const [text, want] of toNumberCases) {
             const box = stringOf(text)
-            assertEq(Object.is(stringToNumber(box), want), true)
+            assert(Object.is(stringToNumber(box), want), text)
             forget(box)
         }
     },
