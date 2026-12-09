@@ -13,6 +13,7 @@
  */
 
 import { commands } from '../../module.f.js'
+import { commands as stableCommands } from '../../stable.f.js'
 import { helpMeta, helpReference } from '../../cli/module.f.js'
 import { cliDir, fileHref, pageHref, pageTitle, shell, siteDescription } from '../page/module.f.js'
 import { codeBlock } from '../demo/code/module.f.js'
@@ -45,6 +46,10 @@ export const catalogue = (table, parent = [], parentPaths = [parent]) => [
  */
 export const anchor = ({ path }) => path.map(encodeURIComponent).join('-')
 
+/** The executable that provides the canonical command. @type {(entry: Entry) => string} */
+const executable = ({ path: [name] }) => name === 'help' || stableCommands.some(command => command.names[0] === name)
+    ? 'fjs' : 'fjs-preview'
+
 /** An anchored detail section; all provider text goes through media/html.
  * Its documentation link goes where `docHref` sends the command's
  * documentation, a repository path: each site decides where a repository
@@ -53,9 +58,9 @@ export const anchor = ({ path }) => path.map(encodeURIComponent).join('-')
  * @type {(docHref: ((path: string) => string) | null) => (entry: Entry) => Element}
  */
 export const commandSection = docHref => entry => ['section', { id: anchor(entry), 'data-cli-command': '' },
-    ['h2', ['a', { href: `#${encodeURIComponent(anchor(entry))}` }, `fjs ${entry.path.join(' ')}`]],
+    ['h2', ['a', { href: `#${encodeURIComponent(anchor(entry))}` }, `${executable(entry)} ${entry.path.join(' ')}`]],
     ['p', entry.description],
-    ['p', 'Aliases: ', entry.aliases.length === 0 ? 'none' : entry.aliases.map(alias => `fjs ${alias}`).join(', ')],
+    ['p', 'Aliases: ', entry.aliases.length === 0 ? 'none' : entry.aliases.map(alias => `${executable(entry)} ${alias}`).join(', ')],
     ['h3', 'Usage'],
     codeBlock(entry.usage, `Copy ${entry.path.join(' ')} usage`),
     ['p', entry.note],
@@ -67,7 +72,7 @@ export const commandSection = docHref => entry => ['section', { id: anchor(entry
 /** @type {(entry: Entry) => Element} */
 const commandLink = entry => ['li',
     ['a', { href: `#${encodeURIComponent(anchor(entry))}`, 'data-cli-link': '', 'data-cli-search': [entry.path.join(' '), ...entry.aliases, entry.description].join(' ') },
-        ['strong', `fjs ${entry.path.join(' ')}`], ['span', entry.description]]]
+        ['strong', `${executable(entry)} ${entry.path.join(' ')}`], ['span', entry.description]]]
 
 /** The script the reference loads, root-relative. @type {string} */
 export const cliRuntime = '/fjs/website/cli-runtime.mjs'
@@ -90,9 +95,9 @@ export const cliMain = docHref => {
         ['p', 'Install FunctionalScript to test and compile modules, manage content-addressable storage, and run local tools. Choose a command below for usage and documentation.'],
         ['h2', 'Install and run'],
         codeBlock('npm install -g functionalscript', 'Copy installation command'),
-        codeBlock('npx functionalscript <command> [args]', 'Copy package invocation'),
-        codeBlock('fjs <command> [args]', 'Copy installed invocation'),
-        ['p', 'npx functionalscript invokes the package; fjs is the installed executable. Replace angle-bracket placeholders with your values; square brackets mark optional arguments.'],
+        codeBlock('npx functionalscript help', 'Copy stable help command'),
+        codeBlock('npx --package=functionalscript fjs-preview help', 'Copy preview help command'),
+        ['p', 'After installation, fjs provides compile and help. Use fjs-preview for the full command list. Replace angle-bracket placeholders with your values; square brackets mark optional arguments.'],
         ['p', 'Examples execute locally. This website is a reference, not an online shell.'],
         ['div', { 'data-cli-explorer': '' },
             ['nav', { 'aria-label': 'CLI commands' },
