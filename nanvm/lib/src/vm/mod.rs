@@ -11,6 +11,8 @@ mod function;
 mod impls;
 mod internal;
 mod iterator_record;
+#[path = "gen.known_strings.rs"]
+pub mod known_strings;
 mod lambda;
 mod member_access;
 mod nullish;

@@ -71,7 +71,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_19: StaticString = ascii("01");
     static LITERAL_20: StaticString = ascii("a");
     static LITERAL_21: StaticString = utf16(&[97, 55357, 56832, 55296]);
-    static LITERAL_22: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_22;
     static LITERAL_23: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     static LITERAL_24: StaticString = ascii("()=>0");
     static LITERAL_25: StaticString = ascii("($1)=>$0($1)");

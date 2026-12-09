@@ -55,7 +55,7 @@ pub fn run() {
     check("stringZero", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_8).to_any(), f64_any(0x0)].to_array().to_any())) }), f64_any(0x0));
     check("stringNegative", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_8).to_any(), f64_any(0xbff0000000000000)].to_array().to_any())) }), f64_any(0x0));
     static LITERAL_9: StaticString = ascii("abc");
-    static LITERAL_10: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_10;
     check("stringEmpty", scope(|| { Any::dot(String::from_static(&LITERAL_9).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_10).to_any()].to_array().to_any())) }), f64_any(0x4008000000000000));
     static LITERAL_11: StaticString = ascii("z");
     check("stringNotFound", scope(|| { Any::dot(String::from_static(&LITERAL_9).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_11).to_any()].to_array().to_any())) }), f64_any(0xbff0000000000000));

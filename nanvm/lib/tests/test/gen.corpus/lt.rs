@@ -53,7 +53,7 @@ pub fn run() {
     check("stringNineLessThanStringTen", scope(|| { Any::lt(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_3).to_any()) }), false.to_any());
     static LITERAL_5: StaticString = ascii("b");
     check("stringALessThanStringB", scope(|| { Any::lt(String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_5).to_any()) }), true.to_any());
-    static LITERAL_6: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_6;
     check("emptyStringLessThanStringA", scope(|| { Any::lt(String::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_1).to_any()) }), true.to_any());
     static LITERAL_7: StaticString = ascii("ab");
     static LITERAL_8: StaticString = ascii("abc");

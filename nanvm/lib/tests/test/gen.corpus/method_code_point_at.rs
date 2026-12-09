@@ -28,7 +28,7 @@ pub fn run() {
     static LITERAL_0: StaticString = ascii("($0)=>$0-0");
     static LITERAL_1: StaticString = ascii("function isNaN() { [native code] }");
     static LITERAL_2: StaticString = ascii("function isFinite() { [native code] }");
-    static LITERAL_3: StaticString = ascii("number");
+    use nanvm_lib::vm::known_strings::NUMBER as LITERAL_3;
     static LITERAL_4: StaticString = ascii("dot");
     static LITERAL_5: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_6: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
@@ -39,7 +39,7 @@ pub fn run() {
     static LITERAL_11: StaticString = ascii("slice");
     static LITERAL_12: StaticString = ascii("($0,$1,$2)=>$0.slice($1,$2)");
     static LITERAL_13: StaticString = ascii("($2)=>typeof $2!==\"string\"?undefined:($3)=>{const $4=$0($3);if($4<0||$4>=$2.length){return undefined;}else{const $5=$1($2,$4);if($5<55296||$5>56319||$4+1===$2.length){return $5;}else{const $6=$1($2,$4+1);return $6<56320||$6>57343?$5:($5-55296)*1024+($6-56320)+65536;}}}");
-    static LITERAL_14: StaticString = ascii("string");
+    use nanvm_lib::vm::known_strings::STRING as LITERAL_14;
     static LITERAL_15: StaticString = ascii("($3)=>{const $4=$0($3);if($4<0||$4>=$1.length){return undefined;}else{const $5=$2($1,$4);if($5<55296||$5>56319||$4+1===$1.length){return $5;}else{const $6=$2($1,$4+1);return $6<56320||$6>57343?$5:($5-55296)*1024+($6-56320)+65536;}}}");
     static LITERAL_16: StaticString = ascii("length");
     static LITERAL_17: StaticString = ascii("($3,$4)=>{if($0($3,$4)){return $1($3,$4);}else{const $5=$1($2,$4);return $5===undefined?undefined:$5($3);}}");

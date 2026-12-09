@@ -98,7 +98,7 @@ pub fn run() {
     static LITERAL_7: StaticBigInt = bigint(Sign::Negative, &[0x000000000000000a]);
     check("bigMinusTenByTen", scope(|| { BigInt::from_static(&LITERAL_7).to_any() * BigInt::from_static(&LITERAL_6).to_any() }), bigint_any(-100));
     check("bigMinusTenByTenSwapped", scope(|| { BigInt::from_static(&LITERAL_6).to_any() * BigInt::from_static(&LITERAL_7).to_any() }), bigint_any(-100));
-    static LITERAL_8: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_8;
     check("emptyStringByOne", scope(|| { String::from_static(&LITERAL_8).to_any() * f64_any(0x3ff0000000000000) }), f64_any(0x0));
     check("emptyStringByOneSwapped", scope(|| { f64_any(0x3ff0000000000000) * String::from_static(&LITERAL_8).to_any() }), f64_any(0x0));
     static LITERAL_9: StaticString = ascii("1n");

@@ -1,6 +1,6 @@
 use core::iter::empty;
 
-use crate::vm::{Array, Object, String, ToArray, ToObject, ToString};
+use crate::vm::{Array, Object, String, ToArray, ToObject, known_strings};
 
 impl Default for Array {
     fn default() -> Self {
@@ -16,6 +16,6 @@ impl Default for Object {
 
 impl Default for String {
     fn default() -> Self {
-        empty().to_string()
+        Self::from_static(&known_strings::EMPTY)
     }
 }

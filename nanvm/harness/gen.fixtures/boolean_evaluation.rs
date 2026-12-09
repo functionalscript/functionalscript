@@ -25,7 +25,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_3: StaticString = ascii("unreached Boolean operand");
     static LITERAL_4: StaticString = ascii("($0)=>{const $1=[$0,0+1];return [Boolean($1[0]),$1[1]];}");
     static LITERAL_5: StaticString = ascii("default");
-    static LITERAL_6: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_6;
     static FUNCTION_1: StaticFunction = StaticFunction { code: |_self, _args| { Err(String::from_static(&LITERAL_3).to_any()) }, length: 0, text: Some(&LITERAL_2) };
     let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
     let _b9: Any = Function::function_with_text(|_self, _args| {

@@ -41,7 +41,7 @@ pub fn run() {
     check("infinity", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x7ff0000000000000)].to_array().to_any())) }), string_any(""));
     static LITERAL_3: StaticString = utf16(&[55357, 56832]);
     check("codeUnit", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any_utf16(&[56832]));
-    static LITERAL_4: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
     check("empty", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), string_any(""));
     static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[]);
     check_throws("bigint", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([BigInt::from_static(&LITERAL_5).to_any()].to_array().to_any())) }));

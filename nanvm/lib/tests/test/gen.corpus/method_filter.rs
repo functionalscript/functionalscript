@@ -17,7 +17,7 @@ pub fn run() {
     let rt: Any = scope(|| {
         Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
     }).unwrap();
-    static LITERAL_0: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_0;
     static LITERAL_1: StaticString = ascii("a");
     static LITERAL_2: StaticString = ascii("filter");
     static LITERAL_3: StaticString = ascii("(...$0)=>$0[0]");

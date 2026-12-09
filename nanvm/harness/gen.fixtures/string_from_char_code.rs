@@ -47,7 +47,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_12: StaticString = ascii("default");
     static LITERAL_13: StaticString = ascii("($1)=>$0($1)");
     static LITERAL_14: StaticString = ascii("65");
-    static LITERAL_15: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_15;
     static LITERAL_16: StaticString = ascii("()=>1");
     static LITERAL_17: StaticString = ascii("valueOf");
     static LITERAL_18: StaticString = ascii("()=>67");

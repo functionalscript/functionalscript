@@ -66,7 +66,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_21: StaticString = ascii("4");
     static LITERAL_22: StaticString = ascii("-4");
     static LITERAL_23: StaticString = ascii("-0");
-    static LITERAL_24: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_24;
     static LITERAL_25: StaticString = ascii("bad");
     static LITERAL_26: StaticString = ascii("Infinity");
     static LITERAL_27: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000009]);

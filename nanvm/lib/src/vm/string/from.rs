@@ -2,7 +2,11 @@ use crate::vm::{Any, String, ToAny, ToString};
 
 impl From<&str> for String {
     fn from(value: &str) -> Self {
-        value.encode_utf16().to_string()
+        if value.is_empty() {
+            Self::default()
+        } else {
+            value.encode_utf16().to_string()
+        }
     }
 }
 

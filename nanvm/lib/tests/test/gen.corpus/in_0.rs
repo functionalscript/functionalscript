@@ -18,8 +18,8 @@ pub fn run() {
     static LITERAL_1: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_2: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_3: StaticString = ascii("($1,$2)=>{if($2===null||typeof $2!==\"object\"&&typeof $2!==\"function\"){throw \"in: not an object\";}return $0($2,$1)||$1===\"length\"&&($2 instanceof Array||typeof $2===\"function\");}");
-    static LITERAL_4: StaticString = ascii("object");
-    static LITERAL_5: StaticString = ascii("function");
+    use nanvm_lib::vm::known_strings::OBJECT as LITERAL_4;
+    use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_5;
     static LITERAL_6: StaticString = ascii("in: not an object");
     static LITERAL_7: StaticString = ascii("length");
     let rt: Any = scope(|| {
@@ -40,6 +40,6 @@ pub fn run() {
     check("emptyObject", scope(|| { Any::call((Any::dot(rt.clone(), String::from_static(&LITERAL_0).to_any()).end())?, [String::from_static(&LITERAL_8).to_any(), { static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }].to_array().to_any()) }), false.to_any());
     static LITERAL_10: StaticString = ascii("abc");
     check_throws("string", scope(|| { Any::call((Any::dot(rt.clone(), String::from_static(&LITERAL_0).to_any()).end())?, [String::from_static(&LITERAL_8).to_any(), String::from_static(&LITERAL_10).to_any()].to_array().to_any()) }));
-    static LITERAL_11: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_11;
     check_throws("emptyString", scope(|| { Any::call((Any::dot(rt.clone(), String::from_static(&LITERAL_0).to_any()).end())?, [String::from_static(&LITERAL_8).to_any(), String::from_static(&LITERAL_11).to_any()].to_array().to_any()) }));
 }

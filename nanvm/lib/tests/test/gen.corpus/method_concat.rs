@@ -33,7 +33,7 @@ pub fn run() {
     static LITERAL_8: StaticString = ascii("concat");
     static LITERAL_9: StaticString = ascii("($2)=>$2 instanceof Array?(...$3)=>$0($2,...$3):typeof $2===\"string\"?(...$4)=>$1($2,...$4):undefined");
     static LITERAL_10: StaticString = ascii("(...$2)=>$0($1,...$2)");
-    static LITERAL_11: StaticString = ascii("string");
+    use nanvm_lib::vm::known_strings::STRING as LITERAL_11;
     static LITERAL_12: StaticString = ascii("($3,$4)=>{if($0($3,$4)){return $1($3,$4);}else{const $5=$1($2,$4);return $5===undefined?undefined:$5($3);}}");
     let rt: Any = scope(|| {
         static FUNCTION_30: StaticFunction = StaticFunction { code: |_self, _args| {
@@ -127,7 +127,7 @@ pub fn run() {
     check("empty", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), Array::default().to_any());
     check("stringValues", scope(|| { Any::dot(String::from_static(&LITERAL_13).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000), Nullish::Null.to_any(), { static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, Nullish::Undefined.to_any()].to_array().to_any())) }), string_any("a1null2,3undefined"));
     check("stringNoArgument", scope(|| { Any::dot(String::from_static(&LITERAL_13).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a"));
-    static LITERAL_15: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_15;
     check("stringObject", scope(|| { Any::dot(String::from_static(&LITERAL_15).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }].to_array().to_any())) }), string_any("[object Object]"));
     static LITERAL_16: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     check("stringBigint", scope(|| { Any::dot(String::from_static(&LITERAL_13).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([BigInt::from_static(&LITERAL_16).to_any()].to_array().to_any())) }), string_any("a1"));

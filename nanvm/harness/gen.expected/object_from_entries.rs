@@ -39,8 +39,8 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_12: StaticString = ascii("length");
     static LITERAL_13: StaticString = ascii("($0)=>{let $1=$0;while((()=>{const $2=$1;const $3=$2[1];const $4=$2[2];const $5=$2[0];return $5!==null&&$5.size===$4;})()){const $6=$1;const $5=$6[0];const $3=$6[1];const $7={...$5.value,...$3};const $4=$6[2];const $8=[$5.rest,$7,$4*2];$1=$8;}const $9=(()=>{const $10=$1;const $3=$10[1];const $4=$10[2];const $5=$10[0];return [$5,$3,$4];})();return $9;}");
     static LITERAL_14: StaticString = ascii("size");
-    static LITERAL_15: StaticString = ascii("object");
-    static LITERAL_16: StaticString = ascii("function");
+    use nanvm_lib::vm::known_strings::OBJECT as LITERAL_15;
+    use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_16;
     static LITERAL_17: StaticString = ascii("Object.fromEntries: an entry is not an object");
     static LITERAL_18: StaticString = ascii("($2)=>$0($1,$2)");
     static LITERAL_19: StaticString = ascii("dot");
@@ -163,12 +163,12 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_26: StaticString = ascii("b");
     static LITERAL_27: StaticString = ascii("10");
     static LITERAL_28: StaticString = ascii("2");
-    static LITERAL_29: StaticString = ascii("number");
-    static LITERAL_30: StaticString = ascii("boolean");
-    static LITERAL_31: StaticString = ascii("undefined");
+    use nanvm_lib::vm::known_strings::NUMBER as LITERAL_29;
+    use nanvm_lib::vm::known_strings::BOOLEAN as LITERAL_30;
+    use nanvm_lib::vm::known_strings::UNDEFINED as LITERAL_31;
     static LITERAL_32: StaticString = ascii("null");
     static LITERAL_33: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
-    static LITERAL_34: StaticString = ascii("bigint");
+    use nanvm_lib::vm::known_strings::BIGINT as LITERAL_34;
     static LITERAL_35: StaticString = ascii("a");
     static LITERAL_36: StaticString = ascii("__proto__");
     static LITERAL_37: StaticString = ascii("0");

@@ -14,6 +14,7 @@
  * @import { PersistentMap } from '../../types/map/types.ts'
  */
 
+import { knownStrings } from '../../nanvm/known_strings/module.f.js'
 import { asciiLiteral, f64Bits, i64Literal, stringLiteral, u64WordItems, utf16Units } from '../../media/rust/module.f.js'
 import { indent } from '../../media/rust/item/module.f.js'
 import { error, mapOk, ok, okList, okThen, unwrap } from '../../types/result/module.f.js'
@@ -1417,6 +1418,10 @@ const renderScope = tokens => (b, options, external = []) => {
     const declarations = mapEntries(ids.literals).filter(([, id]) => id >= known).map(([value, id]) => {
         const prefix = `${tokens.keyword('static')} LITERAL_${id}: `
         if (typeof value === 'string') {
+            const shared = entry(knownStrings, value)
+            if (shared !== undefined) {
+                return code(`${tokens.keyword('use')} nanvm_lib::vm::known_strings::${shared} ${tokens.keyword('as')} LITERAL_${id};`)
+            }
             const [tag, text] = asciiLiteral(value)
             const units = tag === 'ok' ? [vm('ascii'), `(${tokens.string(text)})`] : [vm('utf16'), `(${slice(tokens, utf16Units(value))})`]
             return cat([prefix, vm('StaticString'), ' = ', ...units, ';'])

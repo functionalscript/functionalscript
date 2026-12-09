@@ -38,7 +38,7 @@ export const proof = {
         assertEq(rust.split('utf16(&[120, 55296])').length, 2)
         assert(rust.includes('StaticAny::String(&LITERAL_0)'))
         assert(rust.includes('String::from_static(&LITERAL_0)'))
-        assert(rust.includes('ascii("")'))
+        assert(rust.includes('use nanvm_lib::vm::known_strings::EMPTY as LITERAL_'))
         assert(rust.includes('pub fn module()'))
     },
     deferredLoweringIsDisplayed: () => {
@@ -429,7 +429,7 @@ export const proof = {
                 assertEq(toJson(result[1].flatMap(([run, kind]) => kind === undefined ? wordsOf(run) : [])), '[]', name)
                 for (const [run, kind] of result[1]) {
                     if (kind === 'identifier') { assert(![...run].some(c => c === '$' || c === ':'), `${name}: ${run}`); assert(!'0123456789'.includes(run[0]), `${name}: ${run}`) }
-                    if (kind === 'keyword') { assert(['use', 'pub', 'const', 'fn', 'static', 'unsafe', 'let', 'mut', 'loop', 'while', 'if', 'else', 'break', 'continue'].includes(run), `${name}: ${run}`) }
+                    if (kind === 'keyword') { assert(['use', 'as', 'pub', 'const', 'fn', 'static', 'unsafe', 'let', 'mut', 'loop', 'while', 'if', 'else', 'break', 'continue'].includes(run), `${name}: ${run}`) }
                     if (kind === 'literal') { assert(['true', 'false'].includes(run), `${name}: ${run}`) }
                     if (kind === 'string') { assert(run.startsWith('"') && run.endsWith('"'), `${name}: ${run}`) }
                     if (kind === 'number') { assert(run.startsWith('0x') ? [...run.slice(2)].every(c => '0123456789abcdef'.includes(c)) : [...run].every(c => '-0123456789'.includes(c)), `${name}: ${run}`) }

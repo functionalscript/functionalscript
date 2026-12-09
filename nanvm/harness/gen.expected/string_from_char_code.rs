@@ -53,7 +53,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_13: StaticString = ascii("default");
     static LITERAL_14: StaticString = ascii("($1)=>$0($1)");
     static LITERAL_15: StaticString = ascii("65");
-    static LITERAL_16: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_16;
     static LITERAL_17: StaticString = ascii("()=>1");
     static LITERAL_18: StaticString = ascii("valueOf");
     static LITERAL_19: StaticString = ascii("()=>67");
@@ -77,7 +77,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_37: StaticString = utf16(&[55296]);
     static LITERAL_38: StaticString = utf16(&[56320]);
     static LITERAL_39: StaticString = utf16(&[55357, 56832]);
-    static LITERAL_40: StaticString = ascii("function");
+    use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_40;
     let _b2: Any = Function::function_with_text(|_self, _args| {
         let _b0: Any = (static_read_keys(&Function::frame(_self).item(0), String::from_static(&LITERAL_2), String::from_static(&LITERAL_3)))?;
         Any::call_slice(_b0.clone(), &[f64_any(0x4014000000000000), f64_any(0x4018000000000000)])

@@ -36,7 +36,7 @@ pub fn run() {
     check("noArgument", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), [string_any("a,b")].to_array().to_any());
     check("undefinedSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any())) }), [string_any("a,b")].to_array().to_any());
     static LITERAL_4: StaticString = ascii("abc");
-    static LITERAL_5: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
     check("emptySeparator", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any()].to_array().to_any())) }), [string_any("a"), string_any("b"), string_any("c")].to_array().to_any());
     static LITERAL_6: StaticString = ascii("a,b,c");
     check("limit", scope(|| { Any::dot(String::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x4000000000000000)].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());

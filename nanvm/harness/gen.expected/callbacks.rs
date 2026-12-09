@@ -60,7 +60,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_13: StaticString = ascii("($1,$2)=>$1+$2*$0[0]");
     static LITERAL_14: StaticString = ascii("filter");
     static LITERAL_15: StaticString = ascii("($1)=>$1>$0[0]/10");
-    static LITERAL_16: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_16;
     static LITERAL_17: StaticString = ascii("find");
     static LITERAL_18: StaticString = ascii("($1)=>$1<$0[0]&&$1>1");
     static LITERAL_19: StaticString = ascii("findIndex");

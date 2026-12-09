@@ -33,7 +33,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_3: StaticString = ascii("($0)=>\"%\"+String(\"0123456789ABCDEF\"[Number($0>>4)])+\"\"+String(\"0123456789ABCDEF\"[Number($0&15)])+\"\"");
     static LITERAL_4: StaticString = ascii("%");
     static LITERAL_5: StaticString = ascii("0123456789ABCDEF");
-    static LITERAL_6: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_6;
     static LITERAL_7: StaticString = ascii("static");
     static LITERAL_8: StaticString = ascii("($1)=>$1<128?$0($1):$1<2048?$0(192|$1>>6)+$0(128|$1&63):$1<65536?$0(224|$1>>12)+$0(128|$1>>6&63)+$0(128|$1&63):$0(240|$1>>18)+$0(128|$1>>12&63)+$0(128|$1>>6&63)+$0(128|$1&63)");
     static LITERAL_9: StaticString = ascii("encodeURIComponent");
@@ -167,7 +167,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_71: StaticString = ascii("%F4%8F%BF%BF");
     static LITERAL_72: StaticString = ascii("%D0%9F%2F%E9%9B%AA%20%F0%9F%98%80");
     static LITERAL_73: StaticString = ascii("a%2520%2F%F0%9F%98%80%00%E9%9B%AA!");
-    static LITERAL_74: StaticString = ascii("undefined");
+    use nanvm_lib::vm::known_strings::UNDEFINED as LITERAL_74;
     static LITERAL_75: StaticString = ascii("null");
     static LITERAL_76: StaticString = ascii("true");
     static LITERAL_77: StaticString = ascii("false");
@@ -183,7 +183,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_87: StaticString = ascii("%5Bobject%20Object%5D");
     static LITERAL_88: StaticString = ascii("x%20%2F%20%E9%9B%AA");
     static LITERAL_89: StaticString = ascii("fallback%20%F0%9F%98%80");
-    static LITERAL_90: StaticString = ascii("function");
+    use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_90;
     let _b17: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_7), String::from_static(&LITERAL_9)))?;
     let _b19: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_7), String::from_static(&LITERAL_9)))?;
     let _b21: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_7), String::from_static(&LITERAL_9)))?;

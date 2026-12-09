@@ -18,7 +18,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_2: StaticString = ascii("a");
     static LITERAL_3: StaticString = ascii("b");
     static LITERAL_4: StaticString = ascii("expected");
-    static LITERAL_5: StaticString = ascii("number");
+    use nanvm_lib::vm::known_strings::NUMBER as LITERAL_5;
     static LITERAL_6: StaticString = ascii("ab");
     Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), {
         let _b0: Any = (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))?;

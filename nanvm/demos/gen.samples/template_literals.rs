@@ -18,7 +18,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_2: StaticString = ascii("Hello, ");
     static LITERAL_3: StaticString = ascii(" world");
     static LITERAL_4: StaticString = ascii("s");
-    static LITERAL_5: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
     static LITERAL_6: StaticString = ascii("!");
     Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| {
         let _b524: Any = Any::rest(_args, 0).to_any();

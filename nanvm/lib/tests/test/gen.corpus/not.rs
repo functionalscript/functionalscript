@@ -29,7 +29,7 @@ pub fn run() {
     check("numberNan", scope(|| { <&Any as core::ops::Not>::not(&f64_any(0x7ff8000000000000)) }), true.to_any());
     check("numberPositive", scope(|| { <&Any as core::ops::Not>::not(&f64_any(0x4002666666666666)) }), false.to_any());
     check("numberNegative", scope(|| { <&Any as core::ops::Not>::not(&f64_any(0xc002666666666666)) }), false.to_any());
-    static LITERAL_0: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_0;
     check("stringEmpty", scope(|| { <&Any as core::ops::Not>::not(&String::from_static(&LITERAL_0).to_any()) }), true.to_any());
     static LITERAL_1: StaticString = ascii("a");
     check("stringNonEmpty", scope(|| { <&Any as core::ops::Not>::not(&String::from_static(&LITERAL_1).to_any()) }), false.to_any());

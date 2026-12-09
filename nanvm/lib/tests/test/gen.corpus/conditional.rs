@@ -29,7 +29,7 @@ pub fn run() {
     check("undefinedPicksAlternate", scope(|| { if Any::to_boolean(&Nullish::Undefined.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
     check("zeroPicksAlternate", scope(|| { if Any::to_boolean(&f64_any(0x0)) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
     check("nanPicksAlternate", scope(|| { if Any::to_boolean(&f64_any(0x7ff8000000000000)) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
-    static LITERAL_2: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_2;
     check("emptyStringPicksAlternate", scope(|| { if Any::to_boolean(&String::from_static(&LITERAL_2).to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
     static LITERAL_3: StaticString = ascii("a");
     check("nonEmptyStringPicksConsequent", scope(|| { if Any::to_boolean(&String::from_static(&LITERAL_3).to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x3ff0000000000000));

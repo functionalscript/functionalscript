@@ -24,7 +24,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_1: StaticString = ascii("(...$0)=>[Number(String($0[0])),Number(\"0x10\"),Number(1n),Number(\"\")+$0[0]]");
     static LITERAL_2: StaticString = ascii("0x10");
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_4: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
     Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| {
         let _b468: Any = Any::rest(_args, 0).to_any();
         Ok([(Any::number(((Any::dot(_b468.clone(), f64_any(0x0)).end())?.to_string().map(|v| v.to_any()))?))?, (Any::number(String::from_static(&LITERAL_2).to_any()))?, (Any::number(BigInt::from_static(&LITERAL_3).to_any()))?, ((Any::number(String::from_static(&LITERAL_4).to_any()))? + (Any::dot(_b468.clone(), f64_any(0x0)).end())?)?].to_array().to_any())

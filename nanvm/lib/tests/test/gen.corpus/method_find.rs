@@ -27,7 +27,7 @@ pub fn run() {
             Any::dot((Any::dot(_b312.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_0).to_any()).end()
         }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), [(string_key("x"), f64_any(0x3ff0000000000000)), (string_key("n"), f64_any(0x3ff0000000000000))].to_object().to_any());
-    static LITERAL_4: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
     static LITERAL_5: StaticString = ascii("(...$0)=>$0[0]");
     check("none", scope(|| {
         Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::String(&LITERAL_4)]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| {

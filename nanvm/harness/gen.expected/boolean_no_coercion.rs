@@ -30,7 +30,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_8: StaticString = ascii("()=>$0");
     static LITERAL_9: StaticString = ascii("()=>0");
     static LITERAL_10: StaticString = ascii("()=>\"\"");
-    static LITERAL_11: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_11;
     static LITERAL_12: StaticString = ascii("expected");
     Ok([(String::from_static(&LITERAL_2), [(String::from_static(&LITERAL_3), {
         static FUNCTION_1: StaticFunction = StaticFunction { code: |_self, _args| { Err(String::from_static(&LITERAL_5).to_any()) }, length: 0, text: Some(&LITERAL_4) };

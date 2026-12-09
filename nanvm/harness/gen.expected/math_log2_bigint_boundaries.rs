@@ -36,7 +36,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_9: StaticString = ascii("function entries() { [native code] }");
     static LITERAL_10: StaticString = ascii("Number.isFinite");
     static LITERAL_11: StaticString = ascii("function isFinite() { [native code] }");
-    static LITERAL_12: StaticString = ascii("number");
+    use nanvm_lib::vm::known_strings::NUMBER as LITERAL_12;
     static LITERAL_13: StaticString = ascii("Math.log2");
     static LITERAL_14: StaticString = ascii("($1)=>{if(!($1>0)){return $1===0?-Infinity:NaN;}if($1===Infinity){return $1;}else{const $2=($3)=>{let $4=$3;while((()=>{const $5=$4;const $6=$5[0];const $7=$5[1];return $7<$0.length;})()){const $8=$4;const $7=$8[1];const $9=$0[Number($7)];const $10=$9 instanceof Array?$9:[...$9];const $11=$10[0];const $12=$10[1];const $6=$8[0];const $13=[$6.x>=$11?{\"x\":$6.x/$11,\"k\":$6.k+$12}:$6,$7+1];$4=$13;}const $14=(()=>{const $15=$4;const $6=$15[0];const $7=$15[1];return [$6,$7];})();return $14;};const $16={\"x\":$1,\"k\":0};const $17=$2([$16.x<1?(()=>{const $18={\"x\":$16.x*4.49423283715579e+307,\"k\":-1022};return $18.x<1?{\"x\":$18.x*4503599627370496,\"k\":$18.k-52}:$18;})():$16,0])[0];const $19=$17.x>=1.4142135623730951?{\"x\":$17.x*0.5,\"k\":$17.k+1}:$17;const $20=$19.k;const $21=$19.x-1;const $22=$21/(2+$21);const $23=$22*$22;const $24=$23*$23;const $25=$24*(0.3999999999940942+$24*(0.22222198432149784+$24*0.15313837699209373));const $26=$23*(0.6666666666666735+$24*(0.2857142874366239+$24*(0.1818357216161805+$24*0.14798198605116586)))+$25;const $27=0.5*$21*$21;const $28=$21-$27;const $29=4294967297*$28;const $30=$29-($29-$28);const $31=$21-$30-$27+$22*($27+$26);const $32=$30*1.4426950407214463;const $33=($31+$30)*1.6751713164886512e-10+$31*1.4426950407214463;const $34=$20+$32;return $34+($33+($20-$34+$32));}}");
     static LITERAL_15: StaticString = ascii("($1)=>{let $2=$1;while((()=>{const $3=$2;const $4=$3[0];const $5=$3[1];return $5<$0.length;})()){const $6=$2;const $5=$6[1];const $7=$0[Number($5)];const $8=$7 instanceof Array?$7:[...$7];const $9=$8[0];const $10=$8[1];const $4=$6[0];const $11=[$4.x>=$9?{\"x\":$4.x/$9,\"k\":$4.k+$10}:$4,$5+1];$2=$11;}const $12=(()=>{const $13=$2;const $4=$13[0];const $5=$13[1];return [$4,$5];})();return $12;}");
@@ -51,8 +51,8 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_24: StaticString = ascii("($3,$4)=>{if($0($3,$4)){return $1($3,$4);}else{const $5=$1($2,$4);return $5===undefined?undefined:$5($3);}}");
     static LITERAL_25: StaticString = ascii("in");
     static LITERAL_26: StaticString = ascii("($1,$2)=>{if($2===null||typeof $2!==\"object\"&&typeof $2!==\"function\"){throw \"in: not an object\";}return $0($2,$1)||$1===\"length\"&&($2 instanceof Array||typeof $2===\"function\");}");
-    static LITERAL_27: StaticString = ascii("object");
-    static LITERAL_28: StaticString = ascii("function");
+    use nanvm_lib::vm::known_strings::OBJECT as LITERAL_27;
+    use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_28;
     static LITERAL_29: StaticString = ascii("in: not an object");
     static LITERAL_30: StaticString = ascii("tryFold");
     static LITERAL_31: StaticString = ascii("($0,$1,$2,$3)=>{const $4=$2 instanceof Array?$2:[...$2];const $5=($6)=>{const $7=$6;let $8=$7;let $9=undefined;L0:while(true){const $10=$8;const $11=$10[0];const $12=$10[1];if($12<$4.length){const $13=$0($4[Number($12)],$11);if($13[0]){const $14=[[\"return\",$13[1]]];$9=$14;break L0;}else{const $15=[$13[1],$12+1];$8=$15;continue L0;}}else{const $16=[[\"normal\",[$11,$12]]];$9=$16;break L0;}}const $17=$9;return $17;};const $18=$5([$3,0])[0];return $18[0]===\"return\"?$18[1]:$1([$18[1][0],$18[1][1]][0]);}");
@@ -198,7 +198,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_61: StaticString = ascii("($0)=>($1)=>($2)=>$2+$0+$1");
     static LITERAL_62: StaticString = ascii("($1)=>($2)=>$2+$0+$1");
     static LITERAL_63: StaticString = ascii("($2)=>$2+$0+$1");
-    static LITERAL_64: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_64;
     static LITERAL_65: StaticString = ascii("()=>$0");
     static LITERAL_66: StaticString = ascii("($0,...$1)=>[\"done\",(()=>{const $2=$1[0];return $2===undefined?[]:$2;})(),$0]");
     static LITERAL_67: StaticString = ascii("done");

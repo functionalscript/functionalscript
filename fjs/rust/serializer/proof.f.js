@@ -12,6 +12,7 @@ import { fromTagged, toText, untagged } from '../../text/marked/module.f.js'
 import { unmarkedWords } from '../../edag/rust/unmarked/module.f.js'
 import { bindingTagged, braced, op1Rust, plainPrinter, scope as scopeParts, scopeTagged as scopePartsTagged, useLines, useLinesTagged, usesOf, valueTagged } from './module.f.js'
 import { generate } from '../../types/array/module.f.js'
+import { knownStrings } from '../../nanvm/known_strings/module.f.js'
 import { toJson } from '../../media/json/module.f.js'
 
 /**
@@ -62,6 +63,14 @@ const print = (statements, end) => {
 const quoted = lines => lines.filter(line => !line.startsWith('static LITERAL_')).join('').includes('\"')
 
 export const proof = {
+    knownStringDescriptors: () => {
+        const rust = print([], ['array', [...Object.keys(knownStrings), 'constructor']])
+        for (const [value, name] of Object.entries(knownStrings)) {
+            assert(rust.includes(`use nanvm_lib::vm::known_strings::${name} as LITERAL_`), value)
+            assert(!rust.includes(`ascii("${value}")`), value)
+        }
+        assert(rust.includes('ascii("constructor")'))
+    },
     /**
      * A file that declares a literal's descriptor wraps the `unsafe`
      * function that makes it, once, under the same name, and does not

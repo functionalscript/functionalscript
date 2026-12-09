@@ -26,7 +26,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_4: StaticString = ascii("()=>{throw \"unreached Boolean operand\";}");
     static LITERAL_5: StaticString = ascii("unreached Boolean operand");
     static LITERAL_6: StaticString = ascii("default");
-    static LITERAL_7: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_7;
     static LITERAL_8: StaticString = ascii("expected");
     let _b9: Any = Function::function_with_text(|_self, _args| {
         let _b4: Any = [Any::argument(_args, 0), (f64_any(0x0) + f64_any(0x3ff0000000000000))?].to_array().to_any();

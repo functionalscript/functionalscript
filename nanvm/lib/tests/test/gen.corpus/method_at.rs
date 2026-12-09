@@ -59,7 +59,7 @@ pub fn run() {
     check("stringPastTheEnd", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any())) }), Nullish::Undefined.to_any());
     check("stringBeforeTheStart", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0xc010000000000000)].to_array().to_any())) }), Nullish::Undefined.to_any());
     check("stringNoArgument", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a"));
-    static LITERAL_5: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
     check("stringEmpty", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), Nullish::Undefined.to_any());
     static LITERAL_6: StaticString = utf16(&[55357, 56832]);
     check("stringCodeUnit", scope(|| { Any::dot(String::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), string_any_utf16(&[55357]));

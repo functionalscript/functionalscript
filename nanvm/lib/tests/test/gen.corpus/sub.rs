@@ -50,7 +50,7 @@ pub fn run() {
     static LITERAL_5: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000001]);
     check("bigOneMinusNegativeOne", scope(|| { BigInt::from_static(&LITERAL_4).to_any() - BigInt::from_static(&LITERAL_5).to_any() }), bigint_any(2));
     check("bigNegativeOneMinusOne", scope(|| { BigInt::from_static(&LITERAL_5).to_any() - BigInt::from_static(&LITERAL_4).to_any() }), bigint_any(-2));
-    static LITERAL_6: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_6;
     check("emptyStringMinusOne", scope(|| { String::from_static(&LITERAL_6).to_any() - f64_any(0x3ff0000000000000) }), f64_any(0xbff0000000000000));
     check_throws("numberMinusBigint", scope(|| { f64_any(0x3ff0000000000000) - BigInt::from_static(&LITERAL_4).to_any() }));
     check_throws("bigintMinusNumber", scope(|| { BigInt::from_static(&LITERAL_4).to_any() - f64_any(0x3ff0000000000000) }));

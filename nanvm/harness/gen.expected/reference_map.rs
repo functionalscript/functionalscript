@@ -33,7 +33,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_11: StaticString = ascii("k");
     static LITERAL_12: StaticString = ascii("length");
     static LITERAL_13: StaticString = ascii("expected");
-    static LITERAL_14: StaticString = ascii("function");
+    use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_14;
     let _b0: Any = ref_map_with_text(Some(String::from_static(&LITERAL_0)));
     static FUNCTION_60: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Any::argument(_args, 0)) }, length: 1, text: Some(&LITERAL_1) };
     let _b60: Any = Function::from_static(&FUNCTION_60).to_any();

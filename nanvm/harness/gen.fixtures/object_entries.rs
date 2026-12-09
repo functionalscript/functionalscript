@@ -60,7 +60,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_14: StaticString = ascii("2");
     static LITERAL_15: StaticString = ascii("u");
     static LITERAL_16: StaticString = utf16(&[97, 55357, 56832]);
-    static LITERAL_17: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_17;
     static LITERAL_18: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     static LITERAL_19: StaticString = ascii("()=>0");
     static LITERAL_20: StaticString = ascii("($1)=>$0($1)");

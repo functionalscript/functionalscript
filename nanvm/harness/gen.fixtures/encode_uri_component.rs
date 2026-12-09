@@ -33,7 +33,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_3: StaticString = ascii("($0)=>\"%\"+String(\"0123456789ABCDEF\"[Number($0>>4)])+\"\"+String(\"0123456789ABCDEF\"[Number($0&15)])+\"\"");
     static LITERAL_4: StaticString = ascii("%");
     static LITERAL_5: StaticString = ascii("0123456789ABCDEF");
-    static LITERAL_6: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_6;
     static LITERAL_7: StaticString = ascii("static");
     static LITERAL_8: StaticString = ascii("($1)=>$1<128?$0($1):$1<2048?$0(192|$1>>6)+$0(128|$1&63):$1<65536?$0(224|$1>>12)+$0(128|$1>>6&63)+$0(128|$1&63):$0(240|$1>>18)+$0(128|$1>>12&63)+$0(128|$1>>6&63)+$0(128|$1&63)");
     static LITERAL_9: StaticString = ascii("encodeURIComponent");
