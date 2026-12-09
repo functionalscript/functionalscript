@@ -201,6 +201,12 @@ export const next = [
  * the CLI reference, each beside the section's panel; then a placeholder
  * for each other of the {@link sections}.
  *
+ * **The CLI reference without its documentation links.** Each command's
+ * "Complete documentation" is a README in the repository, which only the dev
+ * site serves, so the production site leaves the links out until it decides
+ * where they should go
+ * ([production-cli-documentation-links](../todo/production-cli-documentation-links.md)).
+ *
  * @type {(build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => readonly (readonly [string, string])[]}
  */
 export const pages = build => home => spec => {
@@ -216,7 +222,7 @@ export const pages = build => home => spec => {
             beside(route)(['main', ...article]))]))
     /** @type {readonly [string, string]} */
     const cliPage = [cliRoute, specShell({ href: pageHref(cliRoute), title: pageTitle('CLI Reference'), description: siteDescription })(
-        beside(cliRoute)(cliMain(build)))]
+        beside(cliRoute)(cliMain(null)))]
     const placeholders = sections.filter(({ dir }) => dir !== specRoute).map(({ dir, title }) => /** @type {const} */ ([dir,
         shell({ href: pageHref(dir), title: pageTitle(title), description: siteDescription })(
             ['main', ['h1', title], ['p', placeholder]])]))

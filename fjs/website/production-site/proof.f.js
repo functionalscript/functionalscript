@@ -157,6 +157,8 @@ export const proof = {
         assert(cli?.includes('<title>CLI Reference · FunctionalScript</title>'), cli)
         assert(cli?.includes('<a href="/specification/cli/index.html" aria-current="page">CLI Reference</a>'), cli)
         assert(cli?.includes('<main data-cli="">'), cli)
+        // Without its documentation links, which only the dev site serves.
+        assert(!cli?.includes('Complete documentation'), cli)
         assert(tools?.includes(`<main><h1>Tools</h1><p>${placeholder}</p></main>`), tools)
     },
     // A preview's pages name its branch and commit, as the dev site's do.
