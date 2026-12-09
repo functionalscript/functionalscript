@@ -98,7 +98,7 @@ const refusalReason = e => {
 export const proof = {
     linkedClosures: () => {
         /** @type {Exp} */
-        const root = ['=>', 0, [], ['=>', 0, [], ['[]', [['Object.is'], ['Number.isNaN']]]]]
+        const root = ['=>', 0, [], ['[]', [['=>', 0, [], ['Object.is']], ['=>', 0, [], ['[]', [['Object.is'], ['Number.isNaN']]]]]]]
         const scope = unwrap(plainScope(root, undefined, 'runtime', [], undefined, [
             { id: 'Object.is', local: 'builtin_object_is', direct: false },
             { id: 'Number.isNaN', local: 'builtin_number_is_nan', direct: true },
