@@ -555,7 +555,7 @@ A declaration-only file is `types.ts` rather than `.f.mjs`, and an existing
 phantomKey: unique symbol`, is the worked example: `module.f.ts` became
 [`types.ts`](../types/phantom/types.ts) with no runtime `Symbol()` value
 invented for it. The repository has no runtime-empty `.mjs` left — the files
-with no `export` are executables (`fjs/module.mjs`,
+with no `export` are executables (`fjs/fjs-preview.mjs`,
 `fjs/emergent_testing/all.test.mjs`), not declaration modules — so the rule now
 applies to new source only.
 

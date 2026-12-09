@@ -14,7 +14,7 @@ FunctionalScript.
 This is the model sketched in the old §5.3 (a request plus a continuation),
 now realized and in production use: the `fjs` CLI itself is a program of this
 shape, run by the Node runner
-([`fjs/module.mjs`](../../fjs/module.mjs)). The earlier alternatives are recorded
+([`fjs/fjs-preview.mjs`](../../fjs/fjs-preview.mjs)). The earlier alternatives are recorded
 in [§5.6](#56-earlier-alternatives-superseded).
 
 Authoritative sources — this section describes them, they define the
