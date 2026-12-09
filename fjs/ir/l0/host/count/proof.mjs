@@ -21,7 +21,7 @@ import { emitA, emitB, isShort, pack, packEnabled, v1EnabledTags } from '../../.
 import { emit } from '../../../wasm/module.f.js'
 import { layoutOf } from '../../../wasm/testlib.mjs'
 import { any, array, func, l0 } from '../../module.f.js'
-import { counting } from './module.mjs'
+import { admitHostObjects, counting, dropAdmitted, isIrObjectBits, plainObject } from './module.mjs'
 
 const string = only(any, 'string')
 
@@ -688,6 +688,26 @@ export const proof = {
             let_('x', if_(get('b'), let_('d', drop(t), () => return_(zero)), one), x =>
                 let_('n', float(call('String', 'length', [t])), n => let_('e', drop(t), () => add(x, n))))), ['ab'])
         assertEq(`${f(h.first[0], 1)} ${f(h.first[0], 0)} ${cells(h)}`, '0 5 0:1')
+    },
+    // Host-object admission helpers: plain objects only, IR nibble 12, and own
+    // without `ir_object` when the export is missing (`containers: false`).
+    admit: () => {
+        assert(plainObject({ a: 1 }) && !plainObject([1]) && !plainObject(null))
+        assert(!isIrObjectBits(FORGED) && !isIrObjectBits(SHORT_EMPTY))
+        const irObject = i64(0x7FFC_0000_0000_0002n | (0x10n << 3n))
+        assert(isIrObjectBits(irObject))
+        const h = counting([])
+        const owned = admitHostObjects({}, h.own, [{ a: 1 }, 2, [3]])
+        assertEq(owned.length, 3)
+        assertEq(/** @type {{ readonly a: number }} */ (h.read(owned[0])).a, 1)
+        assertEq(h.read(owned[1]), 2)
+        dropAdmitted({}, h.imports.drop, owned[0])
+        dropAdmitted({}, h.imports.drop, owned[1])
+        dropAdmitted({}, h.imports.drop, owned[2])
+        // An IR object with a forget export is forgotten, not host-dropped.
+        let forgotten = 0n
+        dropAdmitted({ forget: (/** @type {bigint} */ b) => { forgotten = b } }, () => { throw 'host drop' }, irObject)
+        assertEq(forgotten, irObject)
     },
 }
 
