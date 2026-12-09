@@ -91,7 +91,7 @@ pub fn module() -> Result<Any, Any> {
             }
         }
         let _b9187: Any = _b9968.clone();
-        Ok(_b9187.clone())
+        Ok(_b9187)
     }, length: 2, text: Some(&LITERAL_8) };
     let _b79: Any = Function::from_static(&FUNCTION_79).to_any();
     Ok([(String::from_static(&LITERAL_9), _b6.clone()), (String::from_static(&LITERAL_10), [(Any::call_slice(_b12.clone(), &[true.to_any()]))?, (Any::call_slice(_b12.clone(), &[false.to_any()]))?, (Any::call_slice(_b6.clone(), &[true.to_any()]))?, (Any::call_slice(_b6.clone(), &[false.to_any()]))?, (Any::call_slice(_b58.clone(), &[true.to_any()]))?, (Any::call_slice(_b58.clone(), &[false.to_any()]))?, (Any::call_slice(_b66.clone(), &[false.to_any()]))?, (Any::call_slice(_b79.clone(), &[f64_any(0x4008000000000000), f64_any(0x401c000000000000)]))?].to_array().to_any()), (String::from_static(&LITERAL_11), _b12.clone()), (String::from_static(&LITERAL_12), _b66.clone()), (String::from_static(&LITERAL_13), _b58.clone()), (String::from_static(&LITERAL_14), _b79.clone())].to_object().to_any())

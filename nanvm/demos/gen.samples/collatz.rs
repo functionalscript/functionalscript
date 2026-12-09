@@ -64,7 +64,7 @@ pub fn module() -> Result<Any, Any> {
                 _b13711 = _b13713.clone();
             }
             let _b3179: Any = _b13711;
-            Ok(_b3179.clone())
+            Ok(_b3179)
         }, 1, [Any::argument(_args, 0), Function::frame(_self).item(0)].to_array(), Some(String::from_static(&LITERAL_1))).to_any();
         <Any as core::ops::Neg>::neg((Any::dot((Any::call_slice(_b23.clone(), &[[f64_any(0x3ff0000000000000), BigInt::from_static(&LITERAL_5).to_any()].to_array().to_any()]))?, f64_any(0x3ff0000000000000)).end())?)
     }, 1, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_0))).to_any();
@@ -92,7 +92,7 @@ pub fn module() -> Result<Any, Any> {
             }
         }
         let _b7701: Any = _b13722.clone();
-        Ok(_b7701.clone())
+        Ok(_b7701)
     }, length: 2, text: Some(&LITERAL_12) };
     let _b57: Any = Function::from_static(&FUNCTION_57).to_any();
     static FUNCTION_63: StaticFunction = StaticFunction { code: |_self, _args| { ((Any::call_slice(Function::from_static(&FUNCTION_57).to_any(), &[Any::argument(_args, 0), f64_any(0x0)]))? * f64_any(0x4130000000000000))? + Any::argument(_args, 0) }, length: 1, text: Some(&LITERAL_13) };

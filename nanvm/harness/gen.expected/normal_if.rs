@@ -88,7 +88,7 @@ pub fn module() -> Result<Any, Any> {
             }
         }
         let _b9507: Any = _b10778.clone();
-        Ok(_b9507.clone())
+        Ok(_b9507)
     }, length: 2, text: Some(&LITERAL_7) };
     let _b79: Any = Function::from_static(&FUNCTION_79).to_any();
     Ok([(String::from_static(&LITERAL_8), {

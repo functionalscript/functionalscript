@@ -40,8 +40,8 @@ pub fn module() -> Result<Any, Any> {
             } }
         }
         let _b1027: Any = _b1105.clone();
-        Ok(_b1027.clone())
+        Ok(_b1027)
     }, length: 1, text: Some(&LITERAL_0) };
     let _b19: Any = Function::from_static(&FUNCTION_19).to_any();
-    Ok(_b19.clone())
+    Ok(_b19)
 }

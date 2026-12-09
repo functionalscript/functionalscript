@@ -66,7 +66,7 @@ pub fn module() -> Result<Any, Any> {
                                 let _b23: Any = (Any::dot(_b23958.clone(), f64_any(0x3ff0000000000000)).end())?;
                                 [_b22.clone(), _b23.clone()].to_array().to_any()
                             };
-                            Ok(_b8657.clone())
+                            Ok(_b8657)
                         }, 1, [Array::from_static(&ARRAY_13).to_any()].to_array(), Some(String::from_static(&LITERAL_6))).to_any();
                         let _b51: Any = [(String::from_static(&LITERAL_8), Any::argument(_args, 0)), (String::from_static(&LITERAL_9), f64_any(0x0))].to_object().to_any();
                         let _b68: Any = (Any::dot((Any::call_slice(_b50.clone(), &[[if Any::to_boolean(&(Any::lt((Any::dot(_b51.clone(), String::from_static(&LITERAL_8).to_any()).end())?, f64_any(0x3ff0000000000000)))?) {

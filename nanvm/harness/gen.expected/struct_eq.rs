@@ -138,7 +138,7 @@ pub fn module() -> Result<Any, Any> {
                     }
                 }
                 let _b20707: Any = _b29499.clone();
-                Ok(_b20707.clone())
+                Ok(_b20707)
             }, 1, [Function::frame(_self).item(0), Function::frame(_self).item(1)].to_array(), Some(String::from_static(&LITERAL_2))).to_any();
             let _b118: Any = (Any::dot((Any::call_slice(_b111.clone(), &[[[(String::from_static(&LITERAL_4), String::from_static(&LITERAL_5).to_any()), (String::from_static(&LITERAL_7), Any::argument(_args, 0)), (String::from_static(&LITERAL_10), Any::argument(_args, 1)), (String::from_static(&LITERAL_3), Nullish::Undefined.to_any())].to_object().to_any()].to_array().to_any()]))?, f64_any(0x0)).end())?;
             if Any::to_boolean(&(strict_eq((Any::dot(_b118.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_11).to_any()))?) { Any::dot(_b118.clone(), f64_any(0x3ff0000000000000)).end() } else {

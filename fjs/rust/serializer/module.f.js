@@ -772,7 +772,7 @@ const expressionReady = (s, v, result) => {
             const found = s.bindings.find(([id]) => id === v[1])
             if (found !== undefined) { return map1(pure(result))(ok(found[1])) }
             const id = originalBinding(s, v[1])
-            const move = s.owner !== undefined && s.ownership !== undefined && mapGet(s.ownership.moves, id) === s.owner
+            const move = s.moveLocal === id || s.owner !== undefined && s.ownership !== undefined && mapGet(s.ownership.moves, id) === s.owner
             return map1(pure(result))(ok(code(`${binding(s, id)}${move ? '' : '.clone()'}`)))
         }
         case 'demand': { return plain(fallible(result)(`${binding(s, v[1])}()`)) }
@@ -847,6 +847,37 @@ const groupDeclaration = (s, groupName, members) => {
     ]))(all(held)))
 }
 
+/** Fold a straight-line read/compute/write of the private loop slot. Only
+ * move the old value if exactly one eager operand consumes it. Operands with
+ * their own evaluation regions keep the ordinary snapshot spelling.
+ * @type {(w: While) => Value | undefined} */
+const loopUpdate = w => {
+    const { statements, exit } = w.body
+    const [read, compute, write] = statements
+    if (statements.length !== 3 || exit[0] !== 'yield' || exit[1].length !== 0
+        || read?.[0] !== 'define' || compute?.[0] !== 'define' || write?.[0] !== 'write') { return undefined }
+    const source = read[2]
+    const value = compute[2]
+    const result = write[2]
+    if (!(source instanceof Array) || source[0] !== 'ref' || source[1] !== w.slot
+        || !(result instanceof Array) || result[0] !== 'ref' || result[1] !== compute[1]
+        || write[1] !== w.slot || !(value instanceof Array)) { return undefined }
+    /** @type {(v: Value) => boolean} */
+    const snapshot = v => v instanceof Array && v[0] === 'ref' && v[1] === read[1]
+    switch (value[0]) {
+        case '()': {
+            return snapshot(value[1]) && value[2].every(arg => !(arg instanceof Array))
+                ? ['()', source, value[2]] : undefined
+        }
+        case '+': case '-': case '*': case '/': case '%': case '&': case '|': case '^': case '<<': case '>>': {
+            if (value.length === 2) { return snapshot(value[1]) ? [value[0], source] : undefined }
+            if (snapshot(value[1]) && !(value[2] instanceof Array)) { return [value[0], source, value[2]] }
+            return snapshot(value[2]) && !(value[1] instanceof Array) ? [value[0], value[1], source] : undefined
+        }
+        default: { return undefined }
+    }
+}
+
 /** A prepared instruction has exactly one Rust spelling. @type {(s: _Context, st: Statement) => Result<Printed<readonly string[]>, readonly unknown[]>} */
 const statement = (s, st) => ok(/** @type {Printed<readonly string[]>} */ (mapGet(/** @type {NonNullable<_Context['ready']>} */ (s.ready)[10], st)))
 
@@ -856,8 +887,8 @@ const loopText = (s, loop) => map1(parts => [`'${loopLabel(s, loop[1])}: ${s.tok
 /** One binding spelling for compiler temporaries and corpus-supplied names. @type {(tokens: _Tokens, name: string, mutable: boolean, value: Result<Printed<string>, readonly unknown[]>) => Result<Printed<string>, readonly unknown[]>} */
 const declaration = (tokens, name, mutable, value) => map1(text => `${tokens.keyword('let')} ${mutable ? `${tokens.keyword('mut')} ` : ''}${name}: Any = ${text};`)(value)
 
-/** @type {(s: _Context, st: Statement, members?: readonly PreparedFunction[]) => Result<Printed<readonly string[]>, readonly unknown[]>} */
-const statementReady = (s, st, members) => {
+/** @type {(s: _Context, st: Statement, dependencies: readonly _Task[], members?: readonly PreparedFunction[]) => Result<Printed<readonly string[]>, readonly unknown[]>} */
+const statementReady = (s, st, dependencies, members) => {
     if (st[0] === 'define' && s.ownership !== undefined && mapHas(s.ownership.aliases, st[1])) { return ok(code([])) }
     const ref = namedDescriptor(s, st)
     if (ref !== undefined) {
@@ -884,11 +915,15 @@ const statementReady = (s, st, members) => {
         // `'while'`, the one statement left: `children` refuses any other
         default: {
             const w = /** @type {While} */ (st[1])
+            const [, guard, update] = dependencies
+            assert(guard.kind === 'value')
             return map3((initial, condition, body) => [
                 `${s.tokens.keyword('let')} ${w.mutable ? `${s.tokens.keyword('mut')} ` : ''}${binding(s, w.slot)}: Any = ${initial};`,
                 `'${loopLabel(s, w.target)}: ${s.tokens.keyword('while')} ${truth(condition)} ${braced(body)}`,
                 `${s.tokens.keyword('let')} ${binding(s, w.result)}: Any = ${binding(s, w.slot)};`,
-            ])(expression(s, w.initial, false), inspectionOperand(s, w.condition), block(s, w.body, false))
+            ])(expression(s, w.initial, false), inspectionOperand(s, guard.value), update.kind === 'value'
+                ? map1(value => [`${binding(s, w.slot)} = ${value};`])(expression(s, update.value, false))
+                : block(s, w.body, false))
         }
     }
 }
@@ -914,6 +949,21 @@ const flattened = b => {
             exit: target !== null && exit[0] === 'yield' && exit[1].length === 1 ? ['return', target, exit[1][0]] : exit,
         }
     }
+}
+
+/** A typeof guard may inspect the slot in place when its snapshot is the only
+ * declaration and the comparison's other operand is a literal string.
+ * @type {(condition: Value) => Value} */
+const loopCondition = condition => {
+    if (!(condition instanceof Array) || condition[0] !== 'block') { return condition }
+    const { statements, exit } = flattened(condition[1])
+    const read = statements[0]
+    const test = exit[0] === 'yield' && exit[1].length === 1 ? exit[1][0] : undefined
+    if (statements.length !== 1 || read?.[0] !== 'define' || !(read[2] instanceof Array) || read[2][0] !== 'ref'
+        || !(test instanceof Array) || (test[0] !== '===' && test[0] !== '!==') || typeof test[2] !== 'string') { return condition }
+    const operand = test[1]
+    return operand instanceof Array && operand[0] === 'typeof' && operand[1] instanceof Array
+        && operand[1][0] === 'ref' && operand[1][1] === read[1] ? [test[0], ['typeof', read[2]], test[2]] : condition
 }
 
 /** @type {(s: _Context, b: Block, result: boolean, functionBody: boolean, valueBlock: boolean) => Result<Printed<readonly string[]>, readonly unknown[]>} */
@@ -1029,9 +1079,12 @@ const children = task => {
         }
         case 'block': {
             const region = flattened(task.block)
+            const last = region.statements.at(-1)
+            const local = last?.[0] === 'while' ? last[1].result : last?.[0] === 'define' ? last[1] : undefined
+            const final = local === undefined ? s : { ...s, moveLocal: local }
             const exit = region.exit
-            const end = exit[0] === 'yield' ? exit[1].length === 0 ? [] : [valueTask(s, exit[1][0], task.result)]
-                : exit[0] === 'return' ? [valueTask(s, exit[2], true)]
+            const end = exit[0] === 'yield' ? exit[1].length === 0 ? [] : [valueTask(exit[1][0] instanceof Array && exit[1][0][0] === 'ref' ? final : s, exit[1][0], task.result)]
+                : exit[0] === 'return' ? [valueTask(exit[2] instanceof Array && exit[2][0] === 'ref' ? final : s, exit[2], true)]
                     : exit[0] === 'throw' ? [valueTask(s, exit[1])] : exit[0] === 'loop' ? loopTasks(s, exit) : []
             return [...statementTasks(s, region.statements), ...end]
         }
@@ -1051,7 +1104,9 @@ const children = task => {
                 case 'loop': { return loopTasks(s, st) }
                 case 'while': {
                     const repeated = { ...s, moduleInit: false }
-                    return [valueTask(repeated, st[1].initial), valueTask(repeated, st[1].condition), blockTask(repeated, st[1].body)]
+                    const update = loopUpdate(st[1])
+                    return [valueTask(repeated, st[1].initial), valueTask(repeated, loopCondition(st[1].condition)), update === undefined
+                        ? blockTask(repeated, st[1].body) : valueTask({ ...repeated, moveLocal: st[1].slot }, update)]
                 }
                 default: { throw ['not a statement', st] }
             }
@@ -1083,7 +1138,7 @@ const completed = (task, dependencies, values) => {
     switch (task.kind) {
         case 'value': { return expressionReady(s, task.value, task.result) }
         case 'block': { return blockReady(s, task.block, task.result, task.functionBody, task.valueBlock) }
-        case 'statement': { return statementReady(s, task.statement, task.members) }
+        case 'statement': { return statementReady(s, task.statement, dependencies, task.members) }
         // `'steps'`, the one kind left: every task is built in this module
         default: { return stepsReady(s, task.step, task.property, task.member) }
     }
