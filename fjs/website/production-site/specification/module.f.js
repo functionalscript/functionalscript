@@ -120,14 +120,21 @@ export const routeOf = path => {
  *
  * @type {(commit: string | null) => (isDevPage: (path: string) => boolean) => (isSpecPage: (path: string) => boolean) => (dir: string) => (href: string) => Result<string, string>}
  */
-export const siteHref = commit => isDevPage => isSpecPage => dir => href => {
-    const target = resolveTarget(path => isSpecPage(path) || isDevPage(path))(dir)(href)
-    if (target[0] === 'error') { return target }
-    const [kind, path, fragment] = target[1]
-    if (kind === 'href') { return ok(path) }
-    if (kind === 'page' && isSpecPage(path)) { return ok(`${pageHref(routeOf(path))}${fragment}`) }
-    const url = kind === 'page' ? pageHref(path) : fileHref(commit)('.')(path)
-    return ok(`${url.startsWith('/') ? devOrigin : ''}${url}${fragment}`)
+export const siteHref = commit => isDevPage => isSpecPage => {
+    const fileUrl = fileHref(commit)('.')
+    const targetFrom = resolveTarget(path => isSpecPage(path) || isDevPage(path))
+    return dir => {
+        const targetOf = targetFrom(dir)
+        return href => {
+            const [tag, target] = targetOf(href)
+            if (tag === 'error') { return error(target) }
+            const [kind, path, fragment] = target
+            if (kind === 'href') { return ok(path) }
+            if (kind === 'page' && isSpecPage(path)) { return ok(`${pageHref(routeOf(path))}${fragment}`) }
+            const url = kind === 'page' ? pageHref(path) : fileUrl(path)
+            return ok(`${url.startsWith('/') ? devOrigin : ''}${url}${fragment}`)
+        }
+    }
 }
 
 /**
