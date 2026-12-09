@@ -201,8 +201,8 @@ case "$(rustc --version)" in
 esac
 cargo build -p nanvm-demos --release --target ${wasmTarget}
 cargo build -p nanvm-l0-wasm --release --target ${wasmTarget}
-node ./fjs/module.mjs run ./${publishPath} ${builtWasmPath} ${wasmPath} ${buildDirectory} ${places.map(placeName).join(' ')}
-node ./fjs/module.mjs run ./${markedPath}
+node ./fjs/fjs-preview.mjs run ./${publishPath} ${builtWasmPath} ${wasmPath} ${buildDirectory} ${places.map(placeName).join(' ')}
+node ./fjs/fjs-preview.mjs run ./${markedPath}
 node ./${irEmitPath}
 `
 

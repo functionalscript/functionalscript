@@ -1744,7 +1744,7 @@ to string literals in those three files, then run the checkout's CLI for each
 table row:
 
 ```bash
-./dev.sh node fjs/module.mjs compile fjs/git/config/module.f.mjs /tmp/git-config.rs
+./dev.sh node fjs/fjs.mjs compile fjs/git/config/module.f.mjs /tmp/git-config.rs
 ```
 
 Use each candidate's path in place of `fjs/git/config/module.f.mjs`. The
@@ -1807,7 +1807,7 @@ being a module that compiled:
 
 ```sh
 for f in $(find fjs -name module.f.mjs -o -name module.f.js | sort); do
-  echo "$f|$(node fjs/module.mjs compile "$f" out.rs 2>&1 | head -1)"
+  echo "$f|$(node fjs/fjs.mjs compile "$f" out.rs 2>&1 | head -1)"
 done
 ```
 
