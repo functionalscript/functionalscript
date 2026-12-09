@@ -96,6 +96,19 @@ const refusalReason = e => {
 }
 
 export const proof = {
+    linkedClosures: () => {
+        /** @type {Exp} */
+        const root = ['=>', 0, [], ['=>', 0, [], ['[]', [['Object.is'], ['Number.isNaN']]]]]
+        const scope = unwrap(plainScope(root, undefined, 'runtime', [], undefined, [
+            { id: 'Object.is', local: 'builtin_object_is', direct: false },
+            { id: 'Number.isNaN', local: 'builtin_number_is_nan', direct: true },
+        ]))
+        const source = scope.lines.join('\n')
+        assert(source.includes('builtin_object_is.clone()'), source)
+        assert(source.includes('Function::frame(_self).item(0)'), source)
+        assert(source.includes('builtin_number_is_nan()'), source)
+        assert(!source.includes('static_read'), source)
+    },
     groupMemberTextAndBinding: () => {
         /** @type {Group} */
         const group = ['group', [], [[0, ['self', 1]], [0, ['self', 0]]]]

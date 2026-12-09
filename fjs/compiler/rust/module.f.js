@@ -103,15 +103,17 @@ const noBundle = { scope: { statics: [], lines: [], uses: { vm: [], unstable: []
 export const bundleBindings = (printer, name, bundle, fallible) => {
     const keyword = printer.mark('keyword')
     const locals = bundle.links?.filter(link => !link.direct).map(link => link.local) ?? []
+    const scoped = !fallible && locals.length === 0
     const result = locals.length === 0 ? name : 'linked_values'
     const value = locals.length === 0 ? `${name}: Any` : `(${[name, ...locals].join(', ')})`
     return [
         ...bundle.supplied.map(([, local, init]) => `${indent}${keyword('let')} ${local}: Any = ${init};`),
         ...bundle.scope.statics,
-        `${indent}${keyword('let')} ${result}: Result<${locals.length === 0 ? 'Any' : '_'}, Any> = {`,
+        scoped ? `${indent}${keyword('let')} ${name}: Any = scope(|| {`
+            : `${indent}${keyword('let')} ${result}: Result<${locals.length === 0 ? 'Any' : '_'}, Any> = {`,
         ...bundle.scope.lines.map(line => `${indent}${line}`),
-        `${indent}};`,
-        `${indent}${keyword('let')} ${value} = ${result}${fallible ? '?' : '.unwrap()'};`,
+        ...(scoped ? [`${indent}}).unwrap();`] : [`${indent}};`,
+            `${indent}${keyword('let')} ${value} = ${result}${fallible ? '?' : '.unwrap()'};`]),
     ]
 }
 
