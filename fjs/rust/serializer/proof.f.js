@@ -63,6 +63,18 @@ const print = (statements, end) => {
 const quoted = lines => lines.filter(line => !line.startsWith('static LITERAL_')).join('').includes('\"')
 
 export const proof = {
+    linkedScope: () => {
+        const captured = /** @type {const} */ ({ id: 'Object.is', local: 'builtin_object_is', direct: false })
+        /** @type {Options} */
+        const linked = { ...options, tuple: true, links: [captured, { id: 'Number.isNaN', local: 'builtin_number_is_nan', direct: true }], capturedLinks: () => [captured] }
+        /** @type {Value} */
+        const closure = ['function', { ...fn, body: yielding([['Object.is']]) }]
+        const body = yielding([['array', [closure, ['Number.isNaN']]]])
+        const source = unwrap(scope(body, linked)).lines.join('\n')
+        assert(source.includes('builtin_number_is_nan()') && source.includes('builtin_object_is.clone()'), source)
+        assert(source.includes('Function::frame(_self).item(1)'), source)
+        assert(source.includes('Ok(('), source)
+    },
     knownStringDescriptors: () => {
         const rust = print([], ['array', [...Object.keys(knownStrings), 'constructor']])
         for (const [value, name] of Object.entries(knownStrings)) {
@@ -127,6 +139,9 @@ export const proof = {
             { ...options, runtime: null }, [], true))
         assert(untagged(bare).includes('Function::function_group([_b2.clone()]'))
         assert(usesOf(bareUses).vm.includes('GroupEntry'))
+        const linked = unwrap(scope({ statements: declarations(42), exit: ['yield', [['ref', x]]] },
+            { ...options, runtime: null, capturedLinks: () => [{ id: 'Object.is', local: 'builtin_object_is', direct: false }] }))
+        assert(linked.lines.join('\n').includes('builtin_object_is.clone()], [GroupEntry'))
         const dynamic = print(declarations(['+', 1]), ['ref', y])
         assertEq(dynamic.split('Function::function_group(').length, 2)
         assert(dynamic.includes('runtime.clone()], [GroupEntry'))

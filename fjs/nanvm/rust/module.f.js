@@ -269,13 +269,14 @@ const groupFile = (shared, bundle) => g => {
     // it, so a `ref` to an earlier shared value clones that binding
     // rather than constructing a second object. Printed without them the
     // Rust heap graph would not be the graph the nodes describe.
-    const lets = used.map(([k, node], i) => unwrap(bindingPrinted(bindings.slice(0, i), snakeCase(k), runtimeName, runtime?.links)(node)))
+    const links = runtime?.links
+    const lets = used.map(([k, node], i) => unwrap(bindingPrinted(bindings.slice(0, i), snakeCase(k), runtimeName, links)(node)))
     let known = runtime?.scope.literals ?? noLiterals
     let uses = bothUses(runtime?.scope.uses ?? noUses, usesOf(lets.flatMap(([, names]) => names)))
     /** @type {readonly string[]} */
     let statements = []
     for (const [c, name, e] of cases) {
-        const scope = unwrap(scopeOf(e, undefined, runtimeName, bindings, known, runtime?.links))
+        const scope = unwrap(scopeOf(e, undefined, runtimeName, bindings, known, links))
         const [check, expected] = assertion(c.expected)(name)(`scope(|| ${braced(scope.lines)})`)
         statements = [...statements, ...emit(c.rust)([...scope.statics, check].join('\n'))]
         if (c.rust === undefined) {
