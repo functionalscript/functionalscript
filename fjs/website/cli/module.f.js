@@ -50,6 +50,11 @@ export const anchor = ({ path }) => path.map(encodeURIComponent).join('-')
 const executable = ({ path: [name] }) => name === 'help' || stableCommands.some(command => command.names[0] === name)
     ? 'fjs' : 'fjs-preview'
 
+/** A command's link to its complete documentation, at `href`.
+ * @type {(href: string) => Element}
+ */
+const docLink = href => ['p', ['a', { href }, 'Complete documentation']]
+
 /** An anchored detail section; all provider text goes through media/html.
  * Its documentation link goes where `docHref` sends the command's
  * documentation, a repository path: each site decides where a repository
@@ -66,7 +71,7 @@ export const commandSection = docHref => entry => ['section', { id: anchor(entry
     ['p', entry.note],
     ['h3', 'Examples'],
     ...entry.examples.map(text => codeBlock(text, `Copy ${entry.path.join(' ')} example`)),
-    ...(docHref === null ? [] : [/** @type {Element} */ (['p', ['a', { href: docHref(entry.docs) }, 'Complete documentation']])]),
+    ...(docHref === null ? [] : [docLink(docHref(entry.docs))]),
 ]
 
 /** @type {(entry: Entry) => Element} */
