@@ -14,11 +14,11 @@ import { main as depsMain } from './deps/module.f.js'
 import { commands as casCommands } from './cas/cli/module.f.js'
 import { main as ciMain } from './ci/module.f.js'
 import { commands as ciCacheCommands } from './ci/cache/module.f.js'
-import { errorExit, errorMessage, exitStep, import_ } from './effects/node/module.f.js'
+import { errorExit, errorMessage, exitStep, homedir, import_ } from './effects/node/module.f.js'
 import { dispatch, isMain } from './cli/module.f.js'
 import { casMcpServer } from './mcp/module.f.js'
 import { main as webMain } from './web/module.f.js'
-import { resultStep } from './effects/module.f.js'
+import { resultStep, step } from './effects/module.f.js'
 
 /** @type {DocumentedCommands<NodeOp>} */
 export const commands = [
@@ -76,7 +76,7 @@ export const commands = [
         // because discarding a result you were handed is exactly what a
         // continuation is allowed to do. This comment guards a mistake that is
         // still available.
-        handler: ({ home }) => exitStep(casMcpServer(home)),
+        handler: () => exitStep(step(homedir(), casMcpServer)),
     },
     {
         names: ['ci', 'i'],

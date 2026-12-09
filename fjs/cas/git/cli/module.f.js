@@ -19,7 +19,7 @@
  * @module
  *
  * @import { Effect, IoChannel } from '../../../effects/types.ts'
- * @import { CreateExclusive, ReadFile, Stat, Write, WriteBytes, WriteFile } from '../../../effects/node/types.ts'
+ * @import { CreateExclusive, Homedir, ReadFile, Stat, Write, WriteBytes, WriteFile } from '../../../effects/node/types.ts'
  * @import { DocumentedCommands } from '../../../cli/types.ts'
  * @import { Vec } from '../../../types/bit_vec/types.ts'
  * @import { Author, Branch, WriteOperation } from '../types.ts'
@@ -29,7 +29,7 @@ import { cBase32ToVec, vecToCBase32 } from '../../../basen/cbase32/module.f.js'
 import { exactArgs } from '../../../cli/module.f.js'
 import { sha256 } from '../../../crypto/sha2/module.f.js'
 import { catchStep, forEachStep, history, historyStep, mapStep, orElse, pureOk, refuse, step } from '../../../effects/module.f.js'
-import { exitStep, isNotFound, log, writeFromStream } from '../../../effects/node/module.f.js'
+import { exitStep, homedir, isNotFound, log, writeFromStream } from '../../../effects/node/module.f.js'
 import { oidBytes as widthOf } from '../../../git/format/module.f.js'
 import { tryCommonDir } from '../../../git/repo/module.f.js'
 import { casAddFile } from '../../module.f.js'
@@ -95,7 +95,7 @@ const keyOf = text => {
 
 const docs = 'fjs/cas/git/README.md'
 
-/** @type {DocumentedCommands<WriteOperation | Write | WriteFile | WriteBytes | CreateExclusive>} */
+/** @type {DocumentedCommands<Homedir | WriteOperation | Write | WriteFile | WriteBytes | CreateExclusive>} */
 export const commands = [
     {
         names: ['add'],
@@ -104,10 +104,11 @@ export const commands = [
         examples: ['fjs-preview cas git add build-cache ./README.md'],
         note: 'One commit on the branch, by the repository\'s configured user.name and user.email, or no commit where the branch already holds the content. The checkout is not touched.',
         docs,
-        handler: exactArgs('cas git add', 2)(({ home, args: [branch, path] }) => {
+        handler: exactArgs('cas git add', 2)(({ args: [branch, path] }) => {
             const b = history(branchOf(branch))
-            const a = historyStep(b, x => authorOf(x, home))
-            const cas = step(a, ([author, x]) => branchCas(sha256, x, author))
+            const home = historyStep(b, () => homedir())
+            const a = historyStep(home, (homeDir, repository) => authorOf(repository, homeDir))
+            const cas = step(a, ([author, , repository]) => branchCas(sha256, repository, author))
             const added = step(cas, c => casAddFile(c)(path))
             const logged = step(added, key => log(vecToCBase32(key)))
             return exitStep(logged)
