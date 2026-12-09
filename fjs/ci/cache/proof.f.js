@@ -143,7 +143,7 @@ export const proof = /** @type {const} */ ({
             { id: 'spidermonkey-compile', rung: 'fjs', steps: [{ run: 'npm run sm c' }] },
         ]
         // Both hosts execute the Result exception boundary through their effects.
-        for (const path of ['fjs/module.mjs', 'fjs/spidermonkey.mjs', 'fjs/types/result/module.mjs']) {
+        for (const path of ['fjs/fjs.mjs', 'fjs/fjs-preview.mjs', 'fjs/spidermonkey.mjs', 'fjs/types/result/module.mjs']) {
             const before = treesOf([...files, [path, 'before']])
             const after = treesOf([...files, [path, 'after']])
             const beforeInputs = inputKeys(before)

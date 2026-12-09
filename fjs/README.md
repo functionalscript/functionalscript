@@ -185,7 +185,8 @@ fjs-preview run ./my-tool.f.mjs hello foo bar   # hello's options.args === ['foo
 ## Architecture
 
 ```
-fjs/module.mjs         — Node.js entry point (runs main via the node runner)
+fjs/fjs.mjs           — stable Node.js entry point
+fjs/fjs-preview.mjs   — preview Node.js entry point
 fjs/module.f.js       — FunctionalScript command dispatcher (Commands list + dispatch)
 fjs/cli/module.f.js   — generic dispatch primitive (Command/Commands types in fjs/cli/types.ts)
 ```
