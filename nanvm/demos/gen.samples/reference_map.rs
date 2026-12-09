@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::{f64_any, ref_map_with_text, spread_array, spread_item};
 use nanvm_lib::vm::{
     Any, Array, Constructor, Function, Object, StaticArray, StaticObject, StaticString, String,
-    ToAny, ToArray, ToObject,
+    ToAny, ToArray, ToObject, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -31,9 +31,9 @@ pub fn module() -> Result<Any, Any> {
             let _b8: Any = (Any::call_slice(_b6.clone(), &[_b7.clone(), String::from_static(&LITERAL_3).to_any()]))?;
             if Any::to_boolean(&(Any::instanceof_(&_b8, Constructor::Array))?) { _b8.clone() } else { (spread_array([spread_item(_b8.clone())?]))? }
         }, f64_any(0x3ff0000000000000)).end())?;
-        Function::function_with_text(|_self, _args| {
+        Function::function_with_text({ fn fjs_24(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b1434: Any = Any::rest(_args, 0).to_any();
             Any::dot((Any::call_slice(Function::frame(_self).item(0), &[(Any::dot([Function::frame(_self).item(1), Function::frame(_self).item(2), Object::default().to_any()].to_array().to_any(), (Any::number((Any::dot(_b1434.clone(), f64_any(0x0)).end())?))?).end())?]))?, f64_any(0x0)).end()
-        }, 0, [_b12.clone(), _b1.clone(), _b7.clone()].to_array(), Some(String::from_static(&LITERAL_4))).to_any()
+        } fjs_24 }, 0, [_b12.clone(), _b1.clone(), _b7.clone()].to_array(), Some(String::from_static(&LITERAL_4))).to_any()
     })].to_object().to_any())
 }

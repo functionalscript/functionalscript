@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, string_any, string_any_utf16};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray,
+    StaticObject, StaticString, String, ToAny, ToArray, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -43,8 +43,8 @@ pub fn run() {
     check("limitZero", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
     static LITERAL_7: StaticString = ascii("a");
     static LITERAL_8: StaticString = ascii("()=>undefined");
-    check("limitZeroFunctionSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }, f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
-    check("limitZeroFunctionInSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticArray = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_8) }; StaticArray(&[StaticAny::Function(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
+    check("limitZeroFunctionSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }, f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
+    check("limitZeroFunctionInSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticArray = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_8) }; StaticArray(&[StaticAny::Function(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
     check("limitNegativeIsHuge", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0xbff0000000000000)].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
     check("emptyLimit", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any(), f64_any(0x4000000000000000)].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
     check("undefinedLimitZero", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any(), f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());

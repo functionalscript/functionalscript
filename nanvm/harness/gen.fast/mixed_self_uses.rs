@@ -4,6 +4,7 @@
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
     Any, Array, Function, Nullish, StaticArray, StaticFunction, StaticString, ToAny, ToArray,
+    Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -17,7 +18,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("(function $3($4){const $5=$4;let $6=$5;let $7=undefined;L0:while(true){const $8=$6;if($8>1){const $9=$8-1;$6=$9;continue L0;}else{if($8===1){const $10=$3(0);const $11=[$10,$10];$7=$11;break L0;}else{const $12=[$2,$0,$1,$3];$7=$12;break L0;}}}const $13=$7;return $13;})");
     static ARRAY_0: StaticArray = StaticArray(&[]);
     let _b0: Any = Array::from_static(&ARRAY_0).to_any();
-    static FUNCTION_19: StaticFunction = StaticFunction { code: |_self, _args| {
+    static FUNCTION_19: StaticFunction = StaticFunction { code: { fn fjs_19(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _descriptor = &FUNCTION_19;
         let _b1103: Any = Any::argument(_args, 0);
         let mut _b1104: Any = _b1103.clone();
@@ -41,7 +42,7 @@ pub fn module() -> Result<Any, Any> {
         }
         let _b1027: Any = _b1105.clone();
         Ok(_b1027)
-    }, length: 1, text: Some(&LITERAL_0) };
+    } fjs_19 }, length: 1, text: Some(&LITERAL_0) };
     let _b19: Any = Function::from_static(&FUNCTION_19).to_any();
     Ok(_b19)
 }

@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, string_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny,
+    StaticObject, StaticString, String, ToAny, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -39,5 +39,5 @@ pub fn run() {
     check("emptyObject", scope(|| { Any::typeof_(&{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) }), string_any("object"));
     check("object", scope(|| { Any::typeof_(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }) }), string_any("object"));
     static LITERAL_4: StaticString = ascii("()=>undefined");
-    check("function", scope(|| { Any::typeof_(&{ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }) }), string_any("function"));
+    check("function", scope(|| { Any::typeof_(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }) }), string_any("function"));
 }

@@ -3,7 +3,7 @@
 use crate::harness::*;
 use nanvm_lib::vm::unstable::string_any;
 use nanvm_lib::vm::{
-    Function, Object, StaticFunction, StaticObject, StaticString, String, ToAny, ToArray,
+    Function, Object, StaticFunction, StaticObject, StaticString, String, ToAny, ToArray, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -34,10 +34,10 @@ pub fn run() {
     check("none", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any())) }), string_any("ab"));
     static LITERAL_11: StaticString = ascii("(...$0)=>$0");
     check("positions", scope(|| {
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction = StaticFunction { code: |_self, _args| {
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b54: Any = Any::rest(_args, 0).to_any();
             Ok(_b54.clone())
-        }, length: 0, text: Some(&LITERAL_11) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
+        } fjs_1 }, length: 0, text: Some(&LITERAL_11) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), string_any("aX,1,aXbXbX,3,aXbX"));
     static LITERAL_12: StaticString = ascii("$`");
     check("before", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_12).to_any()].to_array().to_any())) }), string_any("aabaXb"));

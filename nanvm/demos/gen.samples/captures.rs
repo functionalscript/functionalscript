@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Function, Object, StaticAny, StaticFunction, StaticObject, StaticString, String, ToAny,
-    ToArray,
+    ToArray, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -18,17 +18,17 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_1: StaticString = ascii("(...$1)=>$0[0]+$1[0]*3");
     static LITERAL_2: StaticString = ascii("default");
     static LITERAL_3: StaticString = ascii("(...$1)=>{const $2=$0($1[0]);return $2(2);}");
-    static FUNCTION_8: StaticFunction = StaticFunction { code: |_self, _args| {
+    static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b416: Any = Any::rest(_args, 0).to_any();
-        Ok(Function::function_with_text(|_self, _args| {
+        Ok(Function::function_with_text({ fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b368: Any = Any::rest(_args, 0).to_any();
             (Any::dot(Function::frame(_self).item(0), f64_any(0x0)).end())? + ((Any::dot(_b368.clone(), f64_any(0x0)).end())? * f64_any(0x4008000000000000))?
-        }, 0, [_b416.clone()].to_array(), Some(String::from_static(&LITERAL_1))).to_any())
-    }, length: 0, text: Some(&LITERAL_0) };
+        } fjs_7 }, 0, [_b416.clone()].to_array(), Some(String::from_static(&LITERAL_1))).to_any())
+    } fjs_8 }, length: 0, text: Some(&LITERAL_0) };
     let _b8: Any = Function::from_static(&FUNCTION_8).to_any();
-    Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| {
+    Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_14(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b704: Any = Any::rest(_args, 0).to_any();
         let _b12: Any = (Any::call_slice(Function::from_static(&FUNCTION_8).to_any(), &[(Any::dot(_b704.clone(), f64_any(0x0)).end())?]))?;
         Any::call_slice(_b12.clone(), &[f64_any(0x4000000000000000)])
-    }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
+    } fjs_14 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
 }

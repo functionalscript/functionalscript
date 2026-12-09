@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny,
+    StaticObject, StaticString, String, ToAny, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -34,7 +34,7 @@ pub fn run() {
     check("arrayPairShrThree", scope(|| { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) >> f64_any(0x4008000000000000) }), f64_any(0x0));
     check("emptyObjectShrThree", scope(|| { ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) >> f64_any(0x4008000000000000) }), f64_any(0x0));
     static LITERAL_2: StaticString = ascii("()=>undefined");
-    check("functionShrThree", scope(|| { ({ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) >> f64_any(0x4008000000000000) }), f64_any(0x0));
+    check("functionShrThree", scope(|| { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) >> f64_any(0x4008000000000000) }), f64_any(0x0));
     check("truncatesTowardZero", scope(|| { f64_any(0x400f333333333333) >> f64_any(0x4008000000000000) }), f64_any(0x0));
     check("negativeTruncatesTowardZero", scope(|| { f64_any(0xc00f333333333333) >> f64_any(0x4008000000000000) }), f64_any(0xbff0000000000000));
     check("nanShrThree", scope(|| { f64_any(0x7ff8000000000000) >> f64_any(0x4008000000000000) }), f64_any(0x0));

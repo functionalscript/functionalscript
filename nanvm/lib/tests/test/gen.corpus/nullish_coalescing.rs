@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any, string_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny,
+    StaticObject, StaticString, String, ToAny, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -34,7 +34,7 @@ pub fn run() {
     check("oneCoalesceEmptyArray", scope(|| { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || Ok({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() })) }), f64_any(0x3ff0000000000000));
     check("oneCoalesceEmptyObject", scope(|| { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })) }), f64_any(0x3ff0000000000000));
     static LITERAL_2: StaticString = ascii("()=>undefined");
-    check("oneCoalesceFunction", scope(|| { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || Ok({ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() })) }), f64_any(0x3ff0000000000000));
+    check("oneCoalesceFunction", scope(|| { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || Ok({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() })) }), f64_any(0x3ff0000000000000));
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     check("oneCoalesceUnreached", scope(|| { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_1).to_any()) }), f64_any(0x3ff0000000000000));
     check("zeroCoalesceUnreached", scope(|| { Any::nullish_coalescing(f64_any(0x0), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_1).to_any()) }), f64_any(0x0));

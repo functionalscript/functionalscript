@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
     Any, Array, Function, Object, StaticAny, StaticArray, StaticFunction, StaticObject,
-    StaticString, String, ToAny, ToArray, ToObject,
+    StaticString, String, ToAny, ToArray, ToObject, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -20,15 +20,15 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_3: StaticString = ascii("x");
     static LITERAL_4: StaticString = ascii("default");
     static LITERAL_5: StaticString = ascii("expected");
-    static FUNCTION_4: StaticFunction = StaticFunction { code: |_self, _args| {
+    static FUNCTION_4: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b299: Any = Any::rest(_args, 0).to_any();
-        Ok(Function::function_with_text(|_self, _args| { Any::dot(Function::frame(_self).item(0), f64_any(0x0)).end() }, 0, [_b299.clone()].to_array(), Some(String::from_static(&LITERAL_1))).to_any())
-    }, length: 0, text: Some(&LITERAL_0) };
+        Ok(Function::function_with_text({ fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Function::frame(_self).item(0), f64_any(0x0)).end() } fjs_3 }, 0, [_b299.clone()].to_array(), Some(String::from_static(&LITERAL_1))).to_any())
+    } fjs_4 }, length: 0, text: Some(&LITERAL_0) };
     let _b4: Any = Function::from_static(&FUNCTION_4).to_any();
-    static FUNCTION_11: StaticFunction = StaticFunction { code: |_self, _args| {
+    static FUNCTION_11: StaticFunction = StaticFunction { code: { fn fjs_11(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b740: Any = Any::rest(_args, 0).to_any();
-        Ok(Function::function_with_text(|_self, _args| { Any::dot(Function::frame(_self).item(0), f64_any(0x0)).end() }, 0, [_b740.clone()].to_array(), Some(String::from_static(&LITERAL_1))).to_any())
-    }, length: 0, text: Some(&LITERAL_0) };
+        Ok(Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Function::frame(_self).item(0), f64_any(0x0)).end() } fjs_10 }, 0, [_b740.clone()].to_array(), Some(String::from_static(&LITERAL_1))).to_any())
+    } fjs_11 }, length: 0, text: Some(&LITERAL_0) };
     let _b11: Any = Function::from_static(&FUNCTION_11).to_any();
     Ok([(String::from_static(&LITERAL_2), {
         let _b5: Any = (Any::call_slice(_b4.clone(), &[f64_any(0x3ff0000000000000)]))?;

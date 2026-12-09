@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Array, Function, Nullish, Object, StaticFunction, StaticObject, StaticString, String,
-    ToAny, ToObject,
+    ToAny, ToObject, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -17,7 +17,7 @@ const fn ascii(text: &'static str) -> StaticString {
 pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("function trunc() { [native code] }");
     let linked_values: Result<_, Any> = {
-        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.trunc().to_any()), 1, Array::default(), Some(String::from_static(&LITERAL_0))).to_any(),))
+        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_trunc(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.trunc().to_any()) } math_trunc }, 1, Array::default(), Some(String::from_static(&LITERAL_0))).to_any(),))
     };
     let (runtime, builtin_math_trunc) = linked_values?;
     static LITERAL_1: StaticString = ascii("()=>{throw \"trunc extra argument\";}");
@@ -26,7 +26,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_4: StaticString = ascii("default");
     static LITERAL_5: StaticString = ascii("expected");
     let _b0: Any = builtin_math_trunc.clone();
-    static FUNCTION_2: StaticFunction = StaticFunction { code: |_self, _args| { Err(String::from_static(&LITERAL_2).to_any()) }, length: 0, text: Some(&LITERAL_1) };
+    static FUNCTION_2: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_2).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_1) };
     let _b2: Any = Function::from_static(&FUNCTION_2).to_any();
     Ok([(String::from_static(&LITERAL_3), [(String::from_static(&LITERAL_4), (Any::call_slice(_b0.clone(), &[f64_any(0x3ffe666666666666), (Any::call_slice(_b2.clone(), &[]))?]))?)].to_object().to_any()), (String::from_static(&LITERAL_5), Nullish::Undefined.to_any())].to_object().to_any())
 }

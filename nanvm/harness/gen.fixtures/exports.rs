@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Nullish, Object, StaticAny, StaticArray, StaticFunction, StaticObject, StaticString,
-    String, ToAny,
+    Any, Function, Nullish, Object, StaticAny, StaticArray, StaticFunction, StaticObject,
+    StaticString, String, ToAny, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -21,11 +21,11 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_4: StaticString = ascii("(...$0)=>$0[0].x");
     static LITERAL_5: StaticString = ascii("x");
     static LITERAL_6: StaticString = ascii("nothing");
-    Ok({ static VALUE: StaticObject = { static ITEM_1: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4045000000000000))]); static ITEM_2: StaticFunction = StaticFunction { code: |_self, _args| {
+    Ok({ static VALUE: StaticObject = { static ITEM_1: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4045000000000000))]); static ITEM_2: StaticFunction = StaticFunction { code: { fn fjs_9(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b424: Any = Any::rest(_args, 0).to_any();
         Any::dot((Any::dot(_b424.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_5).to_any()).end()
-    }, length: 0, text: Some(&LITERAL_4) }; static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| {
+    } fjs_9 }, length: 0, text: Some(&LITERAL_4) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b204: Any = Any::rest(_args, 0).to_any();
         (Any::dot(_b204.clone(), f64_any(0x0)).end())? + (Any::dot(_b204.clone(), f64_any(0x3ff0000000000000)).end())?
-    }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0)), (&LITERAL_2, StaticAny::Array(&ITEM_1)), (&LITERAL_3, StaticAny::Function(&ITEM_2)), (&LITERAL_6, StaticAny::Nullish(Nullish::Undefined))]) }; Object::from_static(&VALUE).to_any() })
+    } fjs_4 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0)), (&LITERAL_2, StaticAny::Array(&ITEM_1)), (&LITERAL_3, StaticAny::Function(&ITEM_2)), (&LITERAL_6, StaticAny::Nullish(Nullish::Undefined))]) }; Object::from_static(&VALUE).to_any() })
 }

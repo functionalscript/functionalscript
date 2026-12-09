@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
     Any, Function, Object, StaticAny, StaticFunction, StaticObject, StaticString, String, ToAny,
-    ToArray, ToObject,
+    ToArray, ToObject, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -18,14 +18,14 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("make");
     static LITERAL_3: StaticString = ascii("(...$2)=>[$0===$0,$0===$1.make,[$0,$1.make][Number($2[0])]===$0]");
-    static FUNCTION_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x0)) }, length: 0, text: Some(&LITERAL_0) };
+    static FUNCTION_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(f64_any(0x0)) } fjs_0 }, length: 0, text: Some(&LITERAL_0) };
     let _b0: Any = Function::from_static(&FUNCTION_0).to_any();
     Ok([(String::from_static(&LITERAL_1), {
-        static OBJECT_2: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x0)) }, length: 0, text: Some(&LITERAL_0) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) };
+        static OBJECT_2: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(f64_any(0x0)) } fjs_1 }, length: 0, text: Some(&LITERAL_0) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) };
         let _b2: Any = Object::from_static(&OBJECT_2).to_any();
-        { static VALUE: StaticFunction = StaticFunction { code: |_self, _args| {
+        { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_16(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b834: Any = Any::rest(_args, 0).to_any();
             Ok([(strict_eq(Function::from_static(&FUNCTION_0).to_any(), Function::from_static(&FUNCTION_0).to_any()))?, (strict_eq(Function::from_static(&FUNCTION_0).to_any(), (Any::dot(Object::from_static(&OBJECT_2).to_any(), String::from_static(&LITERAL_2).to_any()).end())?))?, (strict_eq((Any::dot([Function::from_static(&FUNCTION_0).to_any(), (Any::dot(Object::from_static(&OBJECT_2).to_any(), String::from_static(&LITERAL_2).to_any()).end())?].to_array().to_any(), (Any::number((Any::dot(_b834.clone(), f64_any(0x0)).end())?))?).end())?, Function::from_static(&FUNCTION_0).to_any()))?].to_array().to_any())
-        }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }
+        } fjs_16 }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }
     })].to_object().to_any())
 }

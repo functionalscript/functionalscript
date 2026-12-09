@@ -4,6 +4,7 @@ use crate::harness::*;
 use nanvm_lib::vm::unstable::{f64_any, string_any};
 use nanvm_lib::vm::{
     Function, Nullish, Object, StaticFunction, StaticObject, StaticString, String, ToAny, ToArray,
+    Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -39,17 +40,17 @@ pub fn run() {
     check("noCaptures", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_12).to_any()].to_array().to_any())) }), string_any("a$1$<n>$b"));
     static LITERAL_13: StaticString = ascii("(...$0)=>$0");
     check("function", scope(|| {
-        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction = StaticFunction { code: |_self, _args| {
+        Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b54: Any = Any::rest(_args, 0).to_any();
             Ok(_b54.clone())
-        }, length: 0, text: Some(&LITERAL_13) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
+        } fjs_1 }, length: 0, text: Some(&LITERAL_13) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), string_any("aX,1,aXbXbX"));
     static LITERAL_14: StaticString = ascii("(...$0)=>$0[0]");
     check("functionMatch", scope(|| {
-        Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction = StaticFunction { code: |_self, _args| {
+        Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b92: Any = Any::rest(_args, 0).to_any();
             Any::dot(_b92.clone(), f64_any(0x0)).end()
-        }, length: 0, text: Some(&LITERAL_14) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
+        } fjs_2 }, length: 0, text: Some(&LITERAL_14) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), string_any("aXb"));
     static LITERAL_15: StaticString = ascii("aundefinedb");
     check("undefinedPattern", scope(|| { Any::dot(String::from_static(&LITERAL_15).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([Nullish::Undefined.to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any())) }), string_any("a-b"));
@@ -59,9 +60,9 @@ pub fn run() {
     static LITERAL_17: StaticString = ascii("(...$0)=>$0[0].x");
     static LITERAL_18: StaticString = ascii("x");
     check("undefinedAnswer", scope(|| {
-        Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction = StaticFunction { code: |_self, _args| {
+        Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b132: Any = Any::rest(_args, 0).to_any();
             Any::dot((Any::dot(_b132.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_18).to_any()).end()
-        }, length: 0, text: Some(&LITERAL_17) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
+        } fjs_3 }, length: 0, text: Some(&LITERAL_17) }; Function::from_static(&VALUE).to_any() }].to_array().to_any()))
     }), string_any("aundefinedb"));
 }

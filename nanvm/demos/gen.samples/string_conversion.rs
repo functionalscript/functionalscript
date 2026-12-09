@@ -3,8 +3,8 @@
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, BigInt, Object, StaticAny, StaticBigInt, StaticFunction, StaticObject, StaticString,
-    ToAny, ToArray,
+    Any, BigInt, Function, Object, StaticAny, StaticBigInt, StaticFunction, StaticObject,
+    StaticString, ToAny, ToArray, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -23,8 +23,8 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("(...$0)=>[String($0[0]),String(42n),String([1,2]),String($0[0]>0)]");
     static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x000000000000002a]);
-    Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| {
+    Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_10(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b468: Any = Any::rest(_args, 0).to_any();
         Ok([((Any::dot(_b468.clone(), f64_any(0x0)).end())?.to_string().map(|v| v.to_any()))?, (BigInt::from_static(&LITERAL_2).to_any().to_string().map(|v| v.to_any()))?, ([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any().to_string().map(|v| v.to_any()))?, ((Any::gt((Any::dot(_b468.clone(), f64_any(0x0)).end())?, f64_any(0x0)))?.to_string().map(|v| v.to_any()))?].to_array().to_any())
-    }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
+    } fjs_10 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
 }

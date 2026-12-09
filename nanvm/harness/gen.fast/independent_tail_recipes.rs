@@ -4,7 +4,7 @@
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
     Any, Function, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString, String,
-    ToAny, ToArray,
+    ToAny, ToArray, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -24,7 +24,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_6: StaticString = ascii("vectors");
     static LITERAL_7: StaticString = ascii("selectedFailure");
     static LITERAL_8: StaticString = ascii("snapshots");
-    static FUNCTION_15: StaticFunction = StaticFunction { code: |_self, _args| {
+    static FUNCTION_15: StaticFunction = StaticFunction { code: { fn fjs_15(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b9734: Any = Any::argument(_args, 0);
         let _b9735: Any = Any::argument(_args, 1);
         let mut _b9736: Any = _b9734.clone();
@@ -82,9 +82,9 @@ pub fn module() -> Result<Any, Any> {
         }
         let _b1747: Any = _b9738.clone();
         Ok(_b1747)
-    }, length: 2, text: Some(&LITERAL_0) };
+    } fjs_15 }, length: 2, text: Some(&LITERAL_0) };
     let _b15: Any = Function::from_static(&FUNCTION_15).to_any();
-    static FUNCTION_34: StaticFunction = StaticFunction { code: |_self, _args| {
+    static FUNCTION_34: StaticFunction = StaticFunction { code: { fn fjs_34(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b9755: Any = Any::argument(_args, 0);
         let _b9756: Any = Any::argument(_args, 1);
         let _b9757: Any = Any::argument(_args, 2);
@@ -156,9 +156,9 @@ pub fn module() -> Result<Any, Any> {
         }
         let _b3837: Any = _b9763.clone();
         Ok(_b3837)
-    }, length: 4, text: Some(&LITERAL_1) };
+    } fjs_34 }, length: 4, text: Some(&LITERAL_1) };
     let _b34: Any = Function::from_static(&FUNCTION_34).to_any();
-    static FUNCTION_54: StaticFunction = StaticFunction { code: |_self, _args| {
+    static FUNCTION_54: StaticFunction = StaticFunction { code: { fn fjs_54(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b9784: Any = Any::argument(_args, 0);
         let _b9785: Any = Any::argument(_args, 1);
         let _b9786: Any = Any::argument(_args, 2);
@@ -224,9 +224,9 @@ pub fn module() -> Result<Any, Any> {
         }
         let _b6037: Any = _b9790.clone();
         Ok(_b6037)
-    }, length: 3, text: Some(&LITERAL_2) };
+    } fjs_54 }, length: 3, text: Some(&LITERAL_2) };
     let _b54: Any = Function::from_static(&FUNCTION_54).to_any();
-    static FUNCTION_76: StaticFunction = StaticFunction { code: |_self, _args| {
+    static FUNCTION_76: StaticFunction = StaticFunction { code: { fn fjs_76(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b9809: Any = Any::argument(_args, 0);
         let _b9810: Any = Any::argument(_args, 1);
         let _b9811: Any = Any::argument(_args, 2);
@@ -239,7 +239,7 @@ pub fn module() -> Result<Any, Any> {
             let _b8439: Any = _b9813.clone();
             let _b8440: Any = _b9814.clone();
             let _b61: Any = [_b8438.clone()].to_array().to_any();
-            let _b63: Any = Function::function_with_text(|_self, _args| { Ok(Function::frame(_self).item(0)) }, 0, [_b61.clone()].to_array(), Some(String::from_static(&LITERAL_4))).to_any();
+            let _b63: Any = Function::function_with_text({ fn fjs_63(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Function::frame(_self).item(0)) } fjs_63 }, 0, [_b61.clone()].to_array(), Some(String::from_static(&LITERAL_4))).to_any();
             if Any::to_boolean(&(Any::gt(_b8438.clone(), f64_any(0x0)))?) {
                 let mut _b9818: Any = Nullish::Undefined.to_any();
                 if Any::to_boolean(&_b8439) {
@@ -293,7 +293,7 @@ pub fn module() -> Result<Any, Any> {
         }
         let _b8457: Any = _b9815.clone();
         Ok(_b8457)
-    }, length: 3, text: Some(&LITERAL_3) };
+    } fjs_76 }, length: 3, text: Some(&LITERAL_3) };
     let _b76: Any = Function::from_static(&FUNCTION_76).to_any();
     Ok({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_5, StaticAny::Function(&FUNCTION_15)), (&LITERAL_6, StaticAny::Function(&FUNCTION_34)), (&LITERAL_7, StaticAny::Function(&FUNCTION_54)), (&LITERAL_8, StaticAny::Function(&FUNCTION_76))]); Object::from_static(&VALUE).to_any() })
 }

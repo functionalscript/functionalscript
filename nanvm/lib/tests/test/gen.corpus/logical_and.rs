@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any, string_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray,
+    StaticObject, StaticString, String, ToAny, ToArray, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -40,7 +40,7 @@ pub fn run() {
     check("emptyArrayAndOne", scope(|| { Any::logical_and({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
     check("emptyObjectAndOne", scope(|| { Any::logical_and({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
     static LITERAL_4: StaticString = ascii("()=>undefined");
-    check("functionAndOne", scope(|| { Any::logical_and({ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }, || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
+    check("functionAndOne", scope(|| { Any::logical_and({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }, || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
     check("falseAndUnreached", scope(|| { Any::logical_and(false.to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), false.to_any());
     check("nullAndUnreached", scope(|| { Any::logical_and(Nullish::Null.to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), Nullish::Null.to_any());
     check("undefinedAndUnreached", scope(|| { Any::logical_and(Nullish::Undefined.to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), Nullish::Undefined.to_any());

@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any, string_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny,
+    StaticObject, StaticString, String, ToAny, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -39,7 +39,7 @@ pub fn run() {
     check("emptyArrayPicksConsequent", scope(|| { if Any::to_boolean(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x3ff0000000000000));
     check("emptyObjectPicksConsequent", scope(|| { if Any::to_boolean(&{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x3ff0000000000000));
     static LITERAL_5: StaticString = ascii("()=>undefined");
-    check("functionPicksConsequent", scope(|| { if Any::to_boolean(&{ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_5) }; Function::from_static(&VALUE).to_any() }) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x3ff0000000000000));
+    check("functionPicksConsequent", scope(|| { if Any::to_boolean(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_5) }; Function::from_static(&VALUE).to_any() }) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x3ff0000000000000));
     static LITERAL_6: StaticString = ascii("yes");
     static LITERAL_7: StaticString = ascii("no");
     check("truePicksStringConsequent", scope(|| { if Any::to_boolean(&true.to_any()) { Ok(String::from_static(&LITERAL_6).to_any()) } else { Ok(String::from_static(&LITERAL_7).to_any()) } }), string_any("yes"));

@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Function, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString, String,
-    ToAny, ToArray, ToObject,
+    ToAny, ToArray, ToObject, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -26,15 +26,15 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_4: StaticString = ascii("(...$0)=>$0");
     static LITERAL_5: StaticString = ascii("(...$1)=>{const $2=[$0,null][Number($1[0])];return [$2?.a.b,$2?.f(2),$2?.f?.(3)];}");
     Ok([(String::from_static(&LITERAL_0), {
-        static OBJECT_3: StaticObject = { static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); static ITEM_1: StaticFunction = StaticFunction { code: |_self, _args| {
+        static OBJECT_3: StaticObject = { static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b128: Any = Any::rest(_args, 0).to_any();
             Ok(_b128.clone())
-        }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_1, StaticAny::Object(&ITEM_0)), (&LITERAL_3, StaticAny::Function(&ITEM_1))]) };
+        } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_1, StaticAny::Object(&ITEM_0)), (&LITERAL_3, StaticAny::Function(&ITEM_1))]) };
         let _b3: Any = Object::from_static(&OBJECT_3).to_any();
-        Function::function_with_text(|_self, _args| {
+        Function::function_with_text({ fn fjs_14(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b704: Any = Any::rest(_args, 0).to_any();
             let _b9: Any = (Any::dot([Function::frame(_self).item(0), Nullish::Null.to_any()].to_array().to_any(), (Any::number((Any::dot(_b704.clone(), f64_any(0x0)).end())?))?).end())?;
             Ok([(Any::option_dot(_b9.clone(), || Ok(String::from_static(&LITERAL_1).to_any())).dot(|| Ok(String::from_static(&LITERAL_2).to_any())).end())?, (Any::option_dot(_b9.clone(), || Ok(String::from_static(&LITERAL_3).to_any())).call(&Function::frame(_self).item(1), || Ok([f64_any(0x4000000000000000)].to_array().to_any())).end())?, (Any::option_dot(_b9.clone(), || Ok(String::from_static(&LITERAL_3).to_any())).option_call(&Function::frame(_self).item(1), || Ok([f64_any(0x4008000000000000)].to_array().to_any())).end())?].to_array().to_any())
-        }, 0, [_b3.clone(), runtime.clone()].to_array(), Some(String::from_static(&LITERAL_5))).to_any()
+        } fjs_14 }, 0, [_b3.clone(), runtime.clone()].to_array(), Some(String::from_static(&LITERAL_5))).to_any()
     })].to_object().to_any())
 }

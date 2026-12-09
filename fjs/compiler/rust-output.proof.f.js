@@ -163,18 +163,18 @@ export const proof = {
         assertStructurallySame(body('export default (...a) => true ? a : a;'), [
             staticString(0, 'default'),
             staticString(1, '(...$0)=>true?$0:$0'),
-            '    Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| {',
+            "    Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {",
             '        let _b92: Any = Any::rest(_args, 0).to_any();',
             '        if Any::to_boolean(&true.to_any()) { Ok(_b92.clone()) } else { Ok(_b92.clone()) }',
-            '    }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })',
+            "    } fjs_2 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })",
         ])
         assertStructurallySame(body('export default (...a) => true ? [a] : [a, a];'), [
             staticString(0, 'default'),
             staticString(1, '(...$0)=>true?[$0]:[$0,$0]'),
-            '    Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| {',
+            "    Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {",
             '        let _b174: Any = Any::rest(_args, 0).to_any();',
             '        if Any::to_boolean(&true.to_any()) { Ok([_b174.clone()].to_array().to_any()) } else { Ok([_b174.clone(), _b174.clone()].to_array().to_any()) }',
-            '    }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })',
+            "    } fjs_4 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })",
         ])
     },
     // A shared operation is established once, in its `let`, with the
