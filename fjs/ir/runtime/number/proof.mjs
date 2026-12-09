@@ -144,9 +144,17 @@ const toStringCases = [
     [9_007_199_254_740_991, '9007199254740991'],
     [-(2 ** 53), '-9007199254740992'],
     [2 ** 53, '9007199254740992'],
-    // Past the IR integer path: integral magnitude above 2^53 keeps Native.
+    // The general formatter also handles integers beyond the fast path.
     [2 ** 54, '18014398509481984'],
     [1.5, '1.5'],
+    [Number.MIN_VALUE, '5e-324'],
+    [Number.MAX_VALUE, '1.7976931348623157e+308'],
+    [-1e-7, '-1e-7'],
+    [1e-6, '0.000001'],
+    [1e20, '100000000000000000000'],
+    [1e21, '1e+21'],
+    [Math.PI, '3.141592653589793'],
+    [2 ** -1022, '2.2250738585072014e-308'],
     [NaN, 'NaN'],
     [Infinity, 'Infinity'],
     [-Infinity, '-Infinity'],
@@ -208,7 +216,7 @@ const loadHeapRows = () => {
     const imports = /** @type {const} */ ({
         'fjs:l0': { ...h.imports, length: viaStrings('length'), unit: viaStrings('unit'), concat: stringInst.concat },
         'fjs:ir/heap': heap,
-        'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
+        'fjs:l1-native': { ...nativeHost(h.read, h.made ?? h.own, h.fail), numberToString: () => { throw Error('native formatting') } },
     })
     const a = /** @type {{
         readonly numberToString: (n: number) => bigint
@@ -274,6 +282,12 @@ export const proof = {
     toString: () => {
         const { numberToString, textOf, forget } = loadHeapRows()
         assert(typeof numberToString === 'function')
+        for (let e = -1074; e <= 1023; e++) {
+            const x = 2 ** e * (1 + (e * e % 997) / 997)
+            const value = numberToString(x)
+            assertEq(textOf(value), String(x))
+            forget(value)
+        }
         for (const [n, want] of toStringCases) {
             const box = numberToString(n)
             assertEq(textOf(box), want)

@@ -13,7 +13,7 @@ These `fjs:l1-native` rows, which NaNVM's Rust answers
 `nanvm/lib/src/l0/abi/native.rs`), take or answer numbers:
 `numberRemainder`, `numberShiftRight`, `numberAnd`, `numberToString` and
 `stringToNumber`. #4242 and #4281 already answer `%`, `>>` and `&` of small
-integers in the IR. Every other case still calls Rust.
+integers in the IR. The default runtime now covers the arithmetic rows. See the tasks below for conversions.
 
 ### Tasks
 
@@ -28,27 +28,18 @@ integers in the IR. Every other case still calls Rust.
 - [x] `>>` and `&` of any number, through ToInt32 in the IR. Done as B3b
   in [`runtime/number`](../runtime/number/module.f.js): trunc toward zero,
   rem modulo 2^32, arithmetic `>>` from unsigned `shr`.
-- [x] `numberToString` of an integer, which is all the Collatz demo needs.
-  Done as B3c: safe integers (`|n| ≤ 2^53`) in
-  [`runtime/number`](../runtime/number/module.f.js); other floats keep
-  Native until the float algorithm. Digit helpers are prefixed `num_*`
-  for now; sharing with bigint's `dec_*` waits on
-  [bigint-in-ir.md](./bigint-in-ir.md) (B2d).
-- [ ] `numberToString` of any float: the shortest digits that read back to
-  the same float, as JavaScript prints them. This is the largest piece.
-  **Algorithm pick (B3d — approved, implementation underway):** prefer **Ryu**
-  (Ulf Adams) for binary64. It always finds a shortest round-trip digit
-  sequence with fixed tables and no fallback path, which fits the IR
-  better than Grisu3 (needs Dragon4 when it fails) or a host `sprintf`.
-  Dragonbox is a fine later swap if a port proves simpler or smaller; it
-  is not the first choice because the public reference is denser and the
-  gain is speed we do not need yet. After Ryu emits digits + exponent,
-  apply ECMA-262 `Number::toString` formatting (fixed vs scientific by
-  the usual exponent bands). B3d coding also spells `NaN` and `±Infinity`
-  in the IR (fixed short strings) so `numberToString` no longer calls
-  Native for them — otherwise the import budget cannot drop. `-0` already
-  answers as `'0'` on the B3c safe-integer path (no Native). Integer safe
-  values keep the B3c path. The owner approved this pick.
+- [x] B3c keeps the fast path for integral magnitudes through 2^53,
+  including both signs of zero.
+- [x] B3d formats all other binary64 values on the default path.
+  [Ryū](https://github.com/ulfjack/ryu) supplies the midpoint interval
+  and decimal digit removal rules. This implementation uses exact decimal
+  scaling in a bounded scratch buffer in place of the reference cached
+  multipliers. It trades extra arithmetic for a shared exact midpoint
+  operation with parsing. Normal powers of two above the smallest normal
+  have a closer lower neighbor. Even significands own midpoint ties.
+  Round to the nearest admissible shortest decimal, breaking ties to
+  even, then use ECMAScript notation. NaN and infinities are fixed text.
+  The [host proof](../runtime/number/proof.mjs) rejects Native formatting.
 - [x] `stringToNumber`, as `Number(s)` reads it. Done as B3e: trim ECMA
   whitespace, empty → 0, `Infinity`, and ≤15-digit decimal integers in
   [`runtime/number`](../runtime/number/module.f.js); fractions, hex/oct/bin,
@@ -67,4 +58,4 @@ integers in the IR. Every other case still calls Rust.
   longer digit runs still cross to Native as of B3e).
 - Wire number rows into `withHeap` / `checkedWithHeap` (task above);
   B3e does not clean that up.
-- Float shortest `numberToString` (B3d design / coding) still open.
+- Measure formatter cost before introducing cached wide products.

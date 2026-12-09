@@ -1,12 +1,12 @@
 /**
  * Number rows of `fjs:l1-native` in the IR
  * ([number-rows-in-ir.md](../../todo/number-rows-in-ir.md)): `%`, `>>`, `&`,
- * integer `numberToString`, and later `stringToNumber` / float toString,
+ * `numberToString` and `stringToNumber`,
  * written over `f64` so `linkAny` redirects each `Native.*` call of the
  * same name. `%` is the musl / fdlibm bit-at-a-time remainder loop. `>>`
  * and `&` go through ECMAScript `ToInt32` / `ToUint32`. Integer
  * `numberToString` writes decimal digits of a safe integer (`|n| ≤ 2^53`);
- * other floats keep NaNVM's row until the float algorithm lands.
+ * other finite values use Ryu interval reduction with exact decimal scaling.
  * `stringToNumber` trims ECMA whitespace and reads a safe decimal integer
  * or `Infinity` in the IR; every other spelling crosses to Native.
  *
@@ -18,7 +18,7 @@
 import { assertOk } from '../../../asserts/module.f.js'
 import { string } from '../../l0/module.f.js'
 import {
-    abs, add, and, bool, call, canon, div, eq, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, mul, n, ne, neg, next, or, rem, seal, shl, shr, sub, to_bits, trunc_sat, u, unseal, xor,
+    abs, add, and, bool, call, canon, code_unit_of, div, eq, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, mul, n, ne, neg, next, or, rem, seal, shl, shr, sub, to_bits, trunc_sat, u, unseal, xor,
     false_, true_,
 } from '../../module.f.js'
 import { IR_STRING, blockTerm } from '../box/module.f.js'
@@ -41,6 +41,7 @@ export const aloneRows = ['numberRemainder', 'numberShiftRight', 'numberAnd']
 export const heapNames = [
     'numberToString', 'stringToNumber',
     'num_dec_digits', 'num_dec_put', 'num_dec_string', 'num_int_string',
+    'num_times', 'num_scale', 'num_prefix', 'num_tail', 'num_bound', 'num_reduce', 'num_interval', 'num_body', 'num_render', 'num_float',
     'num_trim_lo', 'num_trim_hi', 'num_is_infinity', 'num_digits_f64',
 ]
 
@@ -128,7 +129,7 @@ const isWs = c => if_(if_(le(n(0x09n), c), le(c, n(0x0Dn)), false_), true_,
                                     if_(eq(c, n(0x3000n)), true_, eq(c, n(0xFEFFn))))))))))))
 
 /** A UTF-16 index after an add: keep it a `u(31)`. @type {(x: Term) => Term} */
-const at = x => and(x, n(0x7FFF_FFFFn))
+const at = x => and(add(x, n(0x1_0000_0000n)), n(0x7FFF_FFFFn))
 
 /**
  * Exponents through musl's normalize and mod loops: a stored bias 0…2046,
@@ -188,6 +189,47 @@ const shiftIn = (bits_, e) => let_('sh', add(sub(n(0n), e), n(1n)), sh =>
             loop('si', [['c', int(0n, 63n), sh], ['m', u(64), and(bits_, n(MANT))]], (c, m) =>
                 if_(eq(c, n(0n)), m,
                     next('si', [['c', if_(lt(n(0n), c), sub(c, n(1n)), misuse('not a value'))], ['m', shl(and(m, n(MANT)), n(1n))]]))))))
+
+/** @type {(name: string, ...args: readonly Term[]) => Term} */
+const num = (name, ...args) => call('self', 'num_' + name, args)
+
+/** @type {(x: Term) => Term} */
+const inc = x => at(add(x, n(1n)))
+
+/** @type {(x: Term) => Term} */
+const prev = x => if_(lt(n(0n), x), at(sub(x, n(1n))), misuse('not a value'))
+
+/** @type {(q: Term, i: Term) => Term} */
+const read = (q, i) => call('Memory', 'load16', [unitAt(q, i)])
+
+/** @type {(q: Term, i: Term, d: Term) => Term} */
+const put = (q, i, d) => call('Memory', 'store16', [unitAt(q, i), d])
+
+/** @type {(x: Term) => Term} */
+const odd = x => eq(and(x, n(1n)), n(1n))
+
+/** @type {(x: Term) => Term} */
+const flag = x => if_(x, n(1n), n(0n))
+
+/** @type {(s: readonly number[]) => Term} */
+const special = s => let_('text', num('dec_string', n(BigInt(s.length))), text =>
+    let_('ptr', blockTerm(unseal(text)), ptr =>
+        s.reduceRight((body, c, i) => let_('unit' + i, put(ptr, n(BigInt(i)), n(BigInt(c))), () => body), text)))
+
+/** Select branded literals so an integer range never confers a brand. @type {(d: Term) => Term} */
+const shortDigit = d => [1n, 2n, 3n, 4n, 5n, 6n, 7n, 8n, 9n].reduce(
+    (other, k) => if_(eq(d, n(k)), code_unit_of(n(0x30n + k)), other),
+    code_unit_of(n(0x30n)))
+
+const digits = u(60)
+/** @type {(x: Term) => Term} */
+const smallExp = x => let_('bounded', x, y =>
+    if_(lt(y, n(-1200n)), misuse('not a value'), if_(lt(n(1200n), y), misuse('not a value'), y)))
+
+const scaleType = int(-1200n, 1200n)
+
+/** @type {(x: Term) => Term} */
+const low60 = x => and(x, n(0xfff_ffff_ffff_ffffn))
 
 /**
  * The functions: remainder helpers, then `ToInt32` / bit rows.
@@ -298,8 +340,8 @@ export const functions = (_block) => [
                 misuse('not a value')),
             pi)))],
 
-    // A new long string of `len` units (3…17 for a signed safe integer).
-    ['num_dec_string', fn([['len', int(3n, 17n)]], string, len =>
+    // Allocate a long result or a private decimal digit buffer.
+    ['num_dec_string', fn([['len', int(3n, 800n)]], string, len =>
         let_('ds', seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(stringType), add(shl(len, n(1n)), n(4n))]))), r =>
             let_('dl', call('Memory', 'store32', [blockTerm(unseal(r)), len]), () => r)))],
 
@@ -309,8 +351,8 @@ export const functions = (_block) => [
             let_('hd', if_(eq(hi, n(0n)), call('self', 'num_dec_digits', [lo]), call('self', 'num_dec_digits', [hi])), d =>
                 let_('hn', add(add(d, s), if_(eq(hi, n(0n)), n(0n), n(9n))), len =>
                     if_(lt(len, n(3n)),
-                        let_('hu1', digitUnit(rem(lo, n(10n))), u1 =>
-                            let_('hu0', if_(eq(s, n(1n)), n(0x2Dn), digitUnit(rem(div(lo, n(10n)), n(10n)))), u0 =>
+                        let_('hu1', shortDigit(rem(lo, n(10n))), u1 =>
+                            let_('hu0', if_(eq(s, n(1n)), code_unit_of(n(0x2Dn)), shortDigit(rem(div(lo, n(10n)), n(10n)))), u0 =>
                                 if_(eq(len, n(1n)), seal(string, or(n(ONE_UNIT), shl(u1, n(8n)))),
                                     seal(string, or(or(n(TWO_UNITS), shl(u0, n(8n))), shl(u1, n(24n))))))),
                         if_(lt(n(17n), len), misuse('not a value'),
@@ -319,12 +361,123 @@ export const functions = (_block) => [
                                     let_('hi1', if_(eq(hi, n(0n)), i, call('self', 'num_dec_put', [q, i, hi, d])), () =>
                                         let_('hneg', if_(eq(s, n(1n)), call('Memory', 'store16', [unitAt(q, n(0n)), n(0x2Dn)]), make([])), () => r))))))))))))],
 
-    // `String(n)` for a safe integer in the IR; other floats keep Native.
+    // Exact decimal scaling for the three Ryu boundaries. The scratch digits
+    // are least significant first. m < 2^56 and at most 1076 factors of 5
+    // require fewer than 800 digits. Multiply in chunks of twelve powers.
+    ['num_times', fn([['q', u(32)], ['len', u(31)], ['factor', u(28)], ['seed', digits]], u(31), (q, len, factor, seed) =>
+        loop('times', [['i', u(31), n(0n)], ['carry', digits, seed]], (i, carry) =>
+            if_(if_(lt(i, len), true_, ne(carry, n(0n))),
+                let_('v', add(carry, mul(factor, if_(lt(i, len), read(q, i), n(0n)))), v =>
+                    let_('write', put(q, i, rem(v, n(10n))), () =>
+                        next('times', [['i', inc(i)], ['carry', div(v, n(10n))]]))),
+                i)))],
+
+    // Answer the length of m * 2^e for e >= 0, or m * 5^(-e) otherwise.
+    ['num_scale', fn([['q', u(32)], ['m', u(56)], ['e', scaleType]], u(31), (q, m, e) =>
+        loop('scale', [['len', u(31), num('times', q, n(0n), n(0n), m)], ['k', scaleType, e]], (len, k) =>
+            if_(eq(k, n(0n)), len,
+                let_('by', if_(le(n(12n), k), n(4096n), if_(lt(n(0n), k), n(2n),
+                    if_(le(k, n(-12n)), n(244_140_625n), n(5n)))), by =>
+                    next('scale', [['len', num('times', q, len, by, n(0n))],
+                        ['k', smallExp(if_(le(n(12n), k), sub(k, n(12n)), if_(lt(n(0n), k), sub(k, n(1n)),
+                            if_(le(k, n(-12n)), add(k, n(12n)), add(k, n(1n))))))]])))))],
+
+    // Read the prefix above cut, and remember whether any lower digit is set.
+    ['num_prefix', fn([['q', u(32)], ['len', u(31)], ['cut', u(31)]], digits, (q, len, cut) =>
+        loop('prefix', [['i', u(31), len], ['v', digits, n(0n)]], (i, v) =>
+            if_(le(i, cut), v, let_('j', prev(i), j =>
+                next('prefix', [['i', j], ['v', low60(add(mul(v, n(10n)), read(q, j)))]])))))],
+    ['num_tail', fn([['q', u(32)], ['cut', u(31)]], bool, (q, cut) =>
+        loop('tail', [['i', u(31), n(0n)]], i =>
+            if_(eq(i, cut), false_, if_(ne(read(q, i), n(0n)), true_, next('tail', [['i', inc(i)]])))))],
+
+    // Convert an endpoint to an inclusive integer bound. An odd binary
+    // significand excludes both midpoints (round to nearest, ties to even).
+    ['num_bound', fn([['q', u(32)], ['m', u(56)], ['e', scaleType], ['cut', u(31)], ['open', bool], ['lower', bool]], digits,
+        (q, m, e, cut, open, lower) =>
+            let_('len', num('scale', q, m, e), len =>
+                let_('v', num('prefix', q, len, cut), v =>
+                    let_('tail', num('tail', q, cut), tail =>
+                        if_(lower, low60(add(v, flag(if_(open, true_, tail)))),
+                            if_(if_(tail, false_, open), if_(lt(n(0n), v), sub(v, n(1n)), misuse('not a value')), v))))))],
+
+    // Remove a decimal place while the interval still contains an integer.
+    // Keep the last removed digit and a sticky bit for halfway cases.
+    ['num_reduce', fn([['lo', digits], ['mid', digits], ['hi', digits], ['power', scaleType], ['tail', bool], ['q', u(32)], ['sign', u(1)]], string,
+        (lo, mid, hi, power, tail, q, sign) =>
+            loop('reduce', [['a', digits, lo], ['b', digits, mid], ['c', digits, hi], ['k', scaleType, power],
+                ['last', u(4), n(0n)], ['sticky', bool, tail]], (a, b, c, k, last, sticky) =>
+                let_('left', div(add(a, n(9n)), n(10n)), left =>
+                    let_('right', div(c, n(10n)), right =>
+                        if_(le(left, right),
+                            next('reduce', [['a', left], ['b', div(b, n(10n))], ['c', right], ['k', smallExp(add(k, n(1n)))],
+                                ['last', rem(b, n(10n))], ['sticky', if_(ne(last, n(0n)), true_, sticky)]]),
+                            let_('up', if_(eq(last, n(5n)), if_(sticky, true_, odd(b)), lt(n(5n), last)), up =>
+                                let_('near', low60(add(b, flag(up))), near =>
+                                    num('render', q, if_(lt(near, a), a, if_(lt(c, near), c, near)), k, sign))))))))],
+
+    // In quarter ulps, a normal power of two above the smallest normal
+    // has its lower midpoint one step away. All other gaps are two.
+    ['num_interval', fn([['q', u(32)], ['raw', u(64)], ['sign', u(1)]], string, (q, raw, sign) =>
+        let_('be', and(shr(raw, n(52n)), n(0x7ffn)), be =>
+            let_('frac', and(raw, n(MANT)), frac =>
+                let_('m', if_(eq(be, n(0n)), frac, or(frac, n(IMPL))), m =>
+                    let_('e', smallExp(sub(if_(eq(be, n(0n)), n(1n), be), n(1077n))), e =>
+                        let_('mid', shl(m, n(2n)), mid =>
+                            let_('hi', add(mid, n(2n)), hi =>
+                                let_('lo', if_(lt(mid, n(2n)), misuse('not a value'),
+                                    sub(mid, if_(if_(eq(frac, n(0n)), lt(n(1n), be), false_), n(1n), n(2n)))), lo =>
+                                    let_('len', num('scale', q, hi, e), len =>
+                                        let_('cut', if_(lt(n(18n), len), sub(len, n(18n)), n(0n)), cut =>
+                                            let_('upper', num('bound', q, hi, e, cut, odd(m), false_), upper =>
+                                                let_('lower', num('bound', q, lo, e, cut, odd(m), true_), lower =>
+                                                    let_('size', num('scale', q, mid, e), size =>
+                                                        num('reduce', lower, num('prefix', q, size, cut), upper,
+                                                            smallExp(add(cut, if_(lt(e, n(0n)), e, n(0n)))), num('tail', q, cut), q, sign))))))))))))))],
+
+    // Write the significand left to right, padding either side of the point.
+    ['num_body', fn([['q', u(32)], ['out', u(32)], ['start', u(31)], ['count', u(31)], ['point', scaleType], ['size', u(31)]], u(31),
+        (q, out, start, count, point, size) =>
+            loop('write', [['i', u(31), n(0n)]], i =>
+                if_(eq(i, size), at(add(start, i)),
+                    let_('dot', if_(lt(n(0n), point), point, n(1n)), dot =>
+                        let_('index', sub(add(i, sub(point, dot)), flag(lt(dot, i))), index =>
+                            let_('ch', if_(eq(i, dot), n(0x2en),
+                                if_(lt(index, n(0n)), n(0x30n), if_(lt(index, count),
+                                    digitUnit(and(read(q, prev(at(sub(count, index)))), n(0xfn))), n(0x30n)))), ch =>
+                                let_('w', put(out, at(add(start, i)), ch), () => next('write', [['i', inc(i)]]))))))))],
+
+    ['num_render', fn([['q', u(32)], ['v', digits], ['power', scaleType], ['sign', u(1)]], string, (q, v, power, sign) =>
+        let_('count', num('times', q, n(0n), n(0n), v), count =>
+            let_('point', smallExp(add(count, power)), point =>
+                let_('sci', if_(lt(point, n(-5n)), true_, lt(n(21n), point)), sci =>
+                    let_('pos', if_(sci, n(1n), point), pos =>
+                        let_('size', at(if_(le(pos, n(0n)), sub(add(count, n(2n)), pos),
+                            if_(lt(pos, count), add(count, n(1n)), pos))), size =>
+                            let_('mag', at(if_(lt(point, n(1n)), sub(n(1n), point), sub(point, n(1n)))), mag =>
+                                let_('ed', num('dec_digits', mag), ed =>
+                                    let_('len', add(add(sign, size), if_(sci, add(n(2n), ed), n(0n))), len =>
+                                        if_(lt(len, n(3n)), misuse('not a value'), if_(lt(n(25n), len), misuse('not a value'),
+                                            let_('out', num('dec_string', len), out =>
+                                                let_('p', blockTerm(unseal(out)), p =>
+                                                    let_('minus', if_(odd(sign), put(p, n(0n), n(0x2dn)), make([])), () =>
+                                                        let_('end', num('body', q, p, sign, count, pos, size), end =>
+                                                            let_('suffix', if_(sci,
+                                                                let_('mark', put(p, end, n(0x65n)), () =>
+                                                                    let_('dir', put(p, inc(end), if_(lt(point, n(1n)), n(0x2dn), n(0x2bn))), () =>
+                                                                        num('dec_put', p, len, mag, ed))), n(0n)), () => out))))))))))))))))],
+
+    ['num_float', fn([['x', f64]], string, x =>
+        let_('scratch', num('dec_string', n(800n)), scratch =>
+            let_('q', blockTerm(unseal(scratch)), q =>
+                num('interval', q, to_bits(canon(abs(x))), flag(lt(x, lit(f64, 0)))))))],
+
+    // `String(n)` keeps the integer fast path, including both signs of zero.
     ['numberToString', fn([['n', f64]], string, n_ =>
-        if_(ne(n_, n_), call('Native', 'numberToString', [n_]),
-            if_(isInf(n_), call('Native', 'numberToString', [n_]),
-                if_(ne(n_, call('self', 'truncFinite', [n_])), call('Native', 'numberToString', [n_]),
-                    if_(lt(lit(f64, SAFE), abs(n_)), call('Native', 'numberToString', [n_]),
+        if_(ne(n_, n_), special([0x4e, 0x61, 0x4e]),
+            if_(isInf(n_), if_(lt(n_, lit(f64, 0)), special([0x2d, 0x49, 0x6e, 0x66, 0x69, 0x6e, 0x69, 0x74, 0x79]), special([0x49, 0x6e, 0x66, 0x69, 0x6e, 0x69, 0x74, 0x79])),
+                if_(ne(n_, call('self', 'truncFinite', [n_])), num('float', n_),
+                    if_(lt(lit(f64, SAFE), abs(n_)), num('float', n_),
                         let_('sg', if_(lt(n_, lit(f64, 0)), n(1n), n(0n)), s =>
                             call('self', 'num_int_string', [s, trunc_sat(int(0n, SAFE_MAG), abs(n_))])))))))],
 
