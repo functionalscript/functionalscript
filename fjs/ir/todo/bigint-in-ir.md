@@ -41,8 +41,10 @@ has the figure measured on 2026-12-04).
   `fjs:l0`.
 - [x] Conversions: `bigintToNumber`, `stringToBigInt` and
   `bigintToString`, so bigint literals are made in the IR.
-- [ ] Share the digit loops of `stringToBigInt` and `bigintToString` with
-  the [number rows](./number-rows-in-ir.md), whichever step lands second.
+- [x] Share decimal formatting digit helpers with the
+  [number rows](./number-rows-in-ir.md) (#4405).
+- [ ] Review remaining sharing opportunities in parsing (`stringToBigInt`
+  and `stringToNumber`); do not duplicate the completed formatting work.
 - [x] Crossing: every IR bigint that reaches NaNVM becomes a NaNVM bigint
   while NaNVM still holds values (until step 7). A long one is copied, as a
   long string is. A short one (tag bit 0) stays IR-only on the
