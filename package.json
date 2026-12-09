@@ -25,7 +25,9 @@
     "node": "26.14.0"
   },
   "bin": {
-    "fjs": "fjs/module.mjs"
+    "fjs": "fjs/stable.mjs",
+    "functionalscript": "fjs/stable.mjs",
+    "fjs-preview": "fjs/module.mjs"
   },
   "repository": {
     "type": "git",

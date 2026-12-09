@@ -24,7 +24,7 @@ step, so `evo_list`/`evo_head` never rescan.
 Register the CAS MCP server command with your LLM client:
 
 ```sh
-npx functionalscript mcp
+npx --package=functionalscript fjs-preview mcp
 ```
 
 Follow your LLM client's instructions to register that command as an MCP server.
@@ -32,9 +32,9 @@ For example:
 
 ```sh
 # register the MCP for Claude
-claude mcp add cas -- npx functionalscript mcp
+claude mcp add cas -- npx --package=functionalscript fjs-preview mcp
 # register the MCP for Codex
-codex mcp add cas -- npx functionalscript mcp
+codex mcp add cas -- npx --package=functionalscript fjs-preview mcp
 ```
 
 This command uses `npx` to run the latest version of [FunctionalScript](https://www.npmjs.com/package/functionalscript), downloading it on startup if needed.
@@ -87,7 +87,7 @@ for pre-encoded binary payloads.
 Inline content (`text`/`base64`) resolves into a single `Vec`, which caps at
 `maxLength` bits — **128 KiB**. Content that is malformed or exceeds this limit
 returns `isError` with a descriptive message pointing at the CLI. There is no
-MCP route to store a larger blob — run `npx functionalscript cas add <path>`
+MCP route to store a larger blob — run `npx --package=functionalscript fjs-preview cas add <path>`
 instead, either yourself (if you're an agent with shell access) or by giving
 the user that exact command to run; it stores the file directly and prints the
 resulting hash. Like `cas get`, it must run where the server runs — the same
@@ -128,7 +128,7 @@ themselves. The typical decision protocol:
    and `type`.
 2. If `type: 'text'` and `length` is small → call again with `content: true`.
 3. If `length` is past the inline limit, or the bytes are wanted in a file →
-   run `npx functionalscript cas get <hash> <path>`, or give the user that
+   run `npx --package=functionalscript fjs-preview cas get <hash> <path>`, or give the user that
    exact command: it writes the blob of any size to `<path>`. It must run
    where the server runs — the same host, container and account, so over the
    same `ssh host` if the server was launched that way. The CLI reads the store
@@ -188,7 +188,7 @@ Because the size and type are derived first with the size-independent
 the byte size and pointing at the alternatives, e.g.
 
 ```
-blob too large to fetch inline (262144 bytes, limit 131072 bytes); run `npx functionalscript cas get <hash> <path>` where this server runs — the same host, container and account, so over the same `ssh host` if it was launched that way — yourself if you have shell access, or give the user that exact command to run, or omit content for metadata
+blob too large to fetch inline (262144 bytes, limit 131072 bytes); run `npx --package=functionalscript fjs-preview cas get <hash> <path>` where this server runs — the same host, container and account, so over the same `ssh host` if it was launched that way — yourself if you have shell access, or give the user that exact command to run, or omit content for metadata
 ```
 
 So `no such hash` means the hash genuinely is not in the store, while the message
@@ -234,7 +234,7 @@ MCP draws a line the dispatcher already respects:
 The store lives under the home directory of the account the server runs as,
 and its absolute path names that account. Over stdio the client is a local
 *process*, but not always one that could learn the path for itself — `ssh host
-npx functionalscript mcp`, a container, or a wrapper running the server under
+npx --package=functionalscript fjs-preview mcp`, a container, or a wrapper running the server under
 another user are all ordinary stdio launches. So what a client learns about a
 blob is what it already knows, its hash: `cas_get`'s `uri` is `cas:<hash>`,
 and a blob too large for inline content is pointed at the `cas get` CLI
@@ -266,7 +266,7 @@ attacker who controls the MCP client could plant a symlink in
 `O_NOFOLLOW`, `realpath` containment, or both together — closes every race
 and directory-symlink variant; the only airtight fix (per-component
 `openat()` pinning) isn't reachable without a native addon. Large files now
-go through the `cas` CLI instead (`npx functionalscript cas add <path>`),
+go through the `cas` CLI instead (`npx --package=functionalscript fjs-preview cas add <path>`),
 where the person running it *is* the user, not a sandboxed model, so
 following a symlink they planted themselves is ordinary `cat`/`cp` behavior,
 not a sandbox escape.
