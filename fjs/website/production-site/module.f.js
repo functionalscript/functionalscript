@@ -136,17 +136,6 @@ export const placeholder = 'This page is coming soon.'
 export const homeSections = ['getting-started']
 
 /**
- * One block of {@link selectSections}: kept where the section it is in is
- * `shown`, a `##` heading starting the next section.
- *
- * @type {(shown: (anchor: string) => boolean) => (state: readonly [Blocks, boolean], block: Blocks[number]) => readonly [Blocks, boolean]}
- */
-const selectBlock = shown => ([kept, keep], block) => {
-    const inShown = block[0] === 'heading' && block[1] === 2 ? shown(slug(block[2])) : keep
-    return [inShown ? [...kept, block] : kept, inShown]
-}
-
-/**
  * A README's blocks a page shows: its introduction, everything before its
  * first `##` section, and each section whose anchor is `shown`, with its
  * subsections.
@@ -157,8 +146,15 @@ const selectBlock = shown => ([kept, keep], block) => {
  *
  * @type {(shown: (anchor: string) => boolean) => (blocks: Blocks) => Blocks}
  */
-export const selectSections = shown => blocks =>
-    blocks.reduce(selectBlock(shown), /** @type {readonly [Blocks, boolean]} */ ([[], true]))[0]
+export const selectSections = shown => blocks => blocks.reduce(
+    // One block: kept where its section is shown, a `##` heading starting
+    // the next section. It reads `shown`, so it stays in this scope.
+    /** @type {(state: readonly [Blocks, boolean], block: Blocks[number]) => readonly [Blocks, boolean]} */
+    (([kept, keep], block) => {
+        const inShown = block[0] === 'heading' && block[1] === 2 ? shown(slug(block[2])) : keep
+        return [inShown ? [...kept, block] : kept, inShown]
+    }),
+    /** @type {readonly [Blocks, boolean]} */ ([[], true]))[0]
 
 /**
  * The root README's blocks the home page shows: its introduction and the
