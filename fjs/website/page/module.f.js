@@ -539,16 +539,6 @@ export const prsDir = 'prs'
 export const cliDir = 'cli'
 
 /**
- * Where the production site is written
- * ([`../production-site`](../production-site/module.f.js)): at the root, and
- * ignored there, as every `_`-prefixed name is. Not a source directory, so
- * the dev site's walk does not enter it.
- *
- * @type {string}
- */
-export const productionSiteDir = '_production-site'
-
-/**
  * The playground: a directory whose subdirectories are games, each a demo,
  * so its ordinary directory page lists them, each with its play mark.
  *

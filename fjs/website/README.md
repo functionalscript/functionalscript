@@ -274,7 +274,10 @@ page.
 and the two icons to `_production-site/`, each at the root-relative path
 the dev site serves it at, so the shared parts link the same URLs on both
 sites. The directory is ignored by git, excluded from the dev site's upload
-by `.assetsignore`, and not walked by the dev site's generator. The
+by `.assetsignore`, and entered by no walk over the repository
+(`isThirdParty` in [`../dev/`](../dev/module.f.js)) and not by `tsc`: it
+holds copies of the modules the site serves, which tests, the compile check
+and type-checking would otherwise read a second time. The
 website workflow builds it in its own step, with the same branch and commit
 as the dev site's build, so a preview's pages name the PR's branch and not
 the `pr-<number>` alias the upload uses; the upload step only uploads.
