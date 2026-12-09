@@ -16,7 +16,7 @@ cargo run -p nanvm-fjsrs -- help
 | [`../lib/tests/test/gen.runtime.rs`](../lib/tests/test/gen.runtime.rs) | The whole runtime, which only the tests read (the program bundles its own), included by the Rust tests, with native Rust helpers for array `map`, `reduce` and `reduceRight`. |
 | [`nanvm-lib`](../lib/) | The VM the program's values live in. |
 | [`nanvm-effects-node`](../effects-node/) | The loop and the host that perform the effects the program answers. |
-| [`src/lib.rs`](./src/lib.rs) | `run`: evaluates a compiled module, starts its `main` with the process's arguments, environment and home, performs the effect, and answers the exit code. |
+| [`src/lib.rs`](./src/lib.rs) | `run`: evaluates a compiled module, starts its `main` with the process's arguments and environment, performs the effect, and answers the exit code. |
 | [`src/main.rs`](./src/main.rs) | The process around `run`. |
 
 The program is the same source on every host. The Node `fjs` and this

@@ -25,7 +25,7 @@ import { native } from '../../native/module.f.js'
 import { print } from '../../print/module.f.js'
 import { sourceOf } from '../testlib.f.js'
 import {
-    crossImports, errorTable, link, linkAny, linkCrossing, linkHeap, linkString, linkedAnyName, linkedCrossingName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, rootConstants, uses,
+    crossImports, errorTable, link, linkAny, linkCrossing, linkHeap, linkString, linkedAnyHostNames, linkedAnyName, linkedCrossingName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, rootConstants, uses,
 } from './module.f.js'
 
 /**
@@ -48,6 +48,7 @@ const fast = text => assertOk(sourceOf(text)).fast
 export const proof = {
     linkedName: () => assertEq(linkedName('add'), 'l1.add'),
     linkedAnyName: () => assertEq(linkedAnyName('kind'), 'any.kind'),
+    linkedAnyHostNames: () => assertEq(linkedAnyHostNames.join(' '), 'any.ir_object any.forget'),
     // A call of the module's own, a code of it and a read of its constant, at any depth; nothing of an interface.
     uses: () => assertEq(uses(everyKind(k => k)).join(), 'add,add,#c0'),
     link: () => {
@@ -919,10 +920,33 @@ export const proof = {
         assert(callsOf('arr').includes('any.nanvm_copy'))
         assertStructurallySame(assertNotNullish(withArrays.functions.find(([k]) => k === 'any.pushOwn'))[1].body,
             call('Containers', 'push', [get('b'), get('v')]))
+        // Import-arg wrappers still cross short bigints (SHORT_BIGINT mask); never-cross is export-only.
+        const shortMask = '9218868437227405313'
+        assert(print({
+            imports: [],
+            functions: withArrays.functions.filter(([k]) => k === 'cross.Containers.push'),
+            exports: [],
+        }).includes(shortMask))
         // Containers.length takes an array or an object: it crosses where Any holds arrays alone
         assertStructurallySame(crossImports(l0, true).find(x => x.iface === 'Containers' && x.op === 'length')?.borrowed, [0])
         assertEq(crossImports(l0).find(x => x.iface === 'Containers' && x.op === 'length'), undefined)
         assertEq(crossImports([['Arrays', arraysIface]], true).length, 0)
+        // A bigint export wraps for long IR bigints (`nanvm_bigint`); a short one stays IR-only (never-cross).
+        const big = only(any, 'bigint')
+        const withBig = assertOk(linkCrossing({
+            ...withAny,
+            functions: [
+                ...withAny.functions.filter(([k]) => k.startsWith('any.')),
+                ['big', fn([], big, () => trap('x'))],
+                ['any.nanvm_bigint', fn([['b', u(64)]], big, () => trap('x'))],
+                ['any.nanvm_copy', fn([['b', u(64)]], array, () => trap('x'))],
+            ],
+            exports: ['big'],
+        }))
+        assert(uses(assertNotNullish(withBig.functions.find(([k]) => k === 'big'))[1].body).includes('any.nanvm_bigint'))
+        const bigExport = print({ imports: [], functions: withBig.functions.filter(([k]) => k === 'big'), exports: [] })
+        assert(bigExport.includes('nanvm_bigint'))
+        assert(!bigExport.includes(shortMask))
     },
     // The wrapped imports are read from the interfaces: each parameter that can hold a string, owned or borrowed; String's own are not.
     crossImports: () => {

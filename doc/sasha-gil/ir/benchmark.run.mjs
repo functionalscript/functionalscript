@@ -61,7 +61,7 @@ const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../..
 // Function values are blocks of the IR heap by default; `nanvm-functions` keeps them NaNVM's
 const runtime = /** @type {const} */ ({ ...l1Runtime(errors), l1: fromText(l1Text, l1Whole, l1Runtime(errors)), paged: !process.argv.includes('arena'), containers: !process.argv.includes('nanvm-containers'), functions: !process.argv.includes('nanvm-functions') })
 const untyped = compile(assertOk(lifetime(fromText(here('../../../fjs/ir/benchmark/programs.f.js'), {}, runtime))))
-const { data, entries } = layoutOf(untyped)
+const { data, scratch, entries } = layoutOf(untyped)
 const plain = compile(fromText(here('./benchmark.typed.mjs'), { sumTo: signature([['n', f64]], f64), fib: signature([['n', f64]], f64) }, null))
 
 const nanvm = nanvmHost(new WebAssembly.Module(readFileSync(here('../../../target/wasm32-unknown-unknown/release/nanvm_l0_wasm.wasm'))))
@@ -104,9 +104,12 @@ const time = (f, budget = mode === 'table' ? 500 : 3000) => {
     return samples[samples.length >> 1] * 1e6
 }
 
+/** Counting host with nanvm-shaped args: `scratch` after optional `irHeap`. */
+const count = (values, d = 0, e = 0, se = emitA, _irHeap = null, sc = 0) => counting(values, d, e, se, sc)
+
 /** A host whose L0 imports count their calls into `tally`. */
-const tallied = (make, tally) => (values, d, e, se) => {
-    const h = make(values, d, e, se)
+const tallied = (make, tally) => (values, d, e, se, irHeap, sc) => {
+    const h = make(values, d, e, se, irHeap, sc)
     const imports = Object.fromEntries(Object.entries(h.imports).map(([k, f]) => [k,
         typeof f !== 'function' ? f : (...xs) => {
             tally.set(k, (tally.get(k) ?? 0) + 1)
@@ -118,7 +121,7 @@ const tallied = (make, tally) => (values, d, e, se) => {
 
 /** The program `name` on a host that `make` makes, with `args` as its first values: a call of it, which reads and drops its result. */
 const onHost = (make, name, args, se = stringEmit) => {
-    const h = make(args, data, entries, se)
+    const h = make(args, data, entries, se, null, scratch)
     const { exports } = new WebAssembly.Instance(untyped, { 'fjs:l0': h.imports, 'fjs:l1-native': h.native ?? nativeHost(h.read, h.own, h.fail) })
     if (typeof exports.init === 'function') { exports.init() }
     h.keep()
@@ -141,7 +144,7 @@ const table = () => {
     for (const [name, args] of cases) {
         const expected = programs[name](...args)
         const n = onHost(nanvm, name, args)
-        const c = onHost(counting, name, args)
+        const c = onHost(count, name, args)
         for (const got of [n(), c()]) {
             if (!Object.is(got, expected)) { throw new Error(`${name}: ${got}, not ${expected}`) }
         }

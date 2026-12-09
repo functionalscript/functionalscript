@@ -272,10 +272,13 @@ rows for `longArray`.
 
 ## Open questions
 
-1. **A host object at entry.** `readFields` gets its object from the
-   host, so its reads stay NaNVM reads unless the loader copies the object
-   at entry. Is a copy at entry worth it for a program that reads each
-   field once?
+1. **A host object at entry.** Decided (2026-12-07): **copy at entry**.
+   `readFields` gets its object from the host as NaNVM; the loader admits
+   it with Any's `ir_object` into one IR object before the export runs, so
+   `find` / `item` stay on the IR path and the import budget is empty.
+   Nested host objects are copied too; host arrays inside them stay
+   NaNVM's for now. See [heap-containers.md](../../../fjs/ir/todo/heap-containers.md)
+   follow-up.
 
 ## Sources
 

@@ -45,10 +45,11 @@
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { check } from '../check/module.f.js'
-import { linkedHeapHostNames } from '../from_fast/link/module.f.js'
+import { linkedAnyHostNames, linkedHeapHostNames } from '../from_fast/link/module.f.js'
 import { counting } from '../l0/host/count/module.mjs'
 import { fits, isOwn } from '../module.f.js'
 import { host as nativeHost } from '../native/host/module.mjs'
+import { emitA } from '../runtime/string/short.f.js'
 import { emit } from './module.f.js'
 import { layoutOf } from './layout.mjs'
 
@@ -56,11 +57,12 @@ export { layoutOf }
 
 /**
  * The host that `run` makes for each call: the counting host, unless
- * `onHost` gives another for a while.
+ * `onHost` gives another for a while. `scratch` is the bytes past the
+ * data segment that `fjs.layout` reserves for `Words.scratch`.
  *
- * @type {(values: readonly unknown[], data?: number, entries?: number) => Counting}
+ * @type {(values: readonly unknown[], data?: number, entries?: number, scratch?: number) => Counting}
  */
-let host = counting
+let host = (values, data = 0, entries = 0, scratch = 0) => counting(values, data, entries, emitA, scratch)
 
 /** How many hosts `run` has made since `onHost` began. */
 let made = 0
@@ -68,14 +70,17 @@ let made = 0
 /**
  * Runs `f` with `run` making its hosts with `h`, as the [NaNVM
  * host](../l0/host/nanvm/module.mjs) does, and answers how many it made.
+ * `h` is a nanvmHost factory: `stringEmit` and `irHeap` before `scratch`.
  *
- * @type {(h: (values: readonly unknown[], data?: number, entries?: number) => Counting, f: () => void) => number}
+ * @type {(h: (values: readonly unknown[], data?: number, entries?: number, stringEmit?: import('../l0/host/types.ts').StringEmit, irHeap?: import('../runtime/heap/types.ts').IrHeapBracket | null, scratch?: number) => Counting, f: () => void) => number}
  */
 export const onHost = (h, f) => {
     const before = host
-    host = (values, data, entries) => {
+    // `h` is a nanvmHost factory: (values, data, entries, stringEmit?, irHeap?, scratch?).
+    // Scratch is last so an IR module's `Words.scratch` lands past its data segment.
+    host = (values, data, entries, scratch = 0) => {
         made += 1
-        return h(values, data, entries)
+        return h(values, data, entries, undefined, null, scratch)
     }
     made = 0
     try {
@@ -91,9 +96,9 @@ export const onHost = (h, f) => {
  * itself: the counting host, or the one that `onHost` gives, which counts
  * it among those that `run` made.
  *
- * @type {(values: readonly unknown[], data?: number, entries?: number) => Counting}
+ * @type {(values: readonly unknown[], data?: number, entries?: number, scratch?: number) => Counting}
  */
-export const hostOf = (values, data, entries) => host(values, data, entries)
+export const hostOf = (values, data, entries, scratch = 0) => host(values, data, entries, scratch)
 
 /** @type {(v: _Value) => v is _Any} */
 const isAny = v => typeof v === 'object'
@@ -387,15 +392,16 @@ export const run = (m, twins, inputs, abandons = []) => {
     const bytes = new Uint8Array(write(emit(checked)))
     assert(WebAssembly.validate(bytes))
     const compiled = new WebAssembly.Module(bytes)
-    const { data, entries } = layoutOf(compiled)
+    const { data, scratch, entries } = layoutOf(compiled)
     for (const name of checked.exports) {
         const candidate = twins[name]
-        if (candidate === undefined && linkedHeapHostNames.includes(name)) { continue }
+        if (candidate === undefined
+            && (linkedHeapHostNames.includes(name) || linkedAnyHostNames.includes(name))) { continue }
         const [, { params, result, fails }] = assertNotNullish(checked.functions.find(([k]) => k === name))
         const twin = assertNotNullish(candidate, name)
         for (const xs of inputs[name] ?? product(params.map(([, t]) => edges(t)))) {
             const values = xs.flatMap(v => isAny(v) ? [v.any] : [])
-            const h = host(values, data, entries)
+            const h = host(values, data, entries, scratch)
             const { exports } = new WebAssembly.Instance(compiled, { 'fjs:l0': h.imports, 'fjs:l1-native': h.native ?? nativeHost(h.read, h.made ?? h.own, h.fail) })
             const { init } = exports
             if (typeof init === 'function') { init() }

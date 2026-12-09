@@ -17,11 +17,11 @@ import { write } from '../../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../../check/module.f.js'
 import { add, bool, call, codeOf, f64, float, fn, get, if_, let_, lit, loop, lt, match, next, only, own, return_, throw_, u, unit } from '../../../module.f.js'
 import { EMPTY, isShortBigintBits } from '../../../runtime/box/module.f.js'
-import { emitB, isShort, pack, packEnabled, v1EnabledTags } from '../../../runtime/string/short.f.js'
+import { emitA, emitB, isShort, pack, packEnabled, v1EnabledTags } from '../../../runtime/string/short.f.js'
 import { emit } from '../../../wasm/module.f.js'
 import { layoutOf } from '../../../wasm/testlib.mjs'
 import { any, array, func, l0 } from '../../module.f.js'
-import { counting } from './module.mjs'
+import { admitHostObjects, counting, dropAdmitted, isIrObjectBits, plainObject } from './module.mjs'
 
 const string = only(any, 'string')
 
@@ -214,9 +214,11 @@ export const proof = {
     // make_bigint makes a cell of the words at an address, lowest first, as NaNVM's does, even of a bigint that fits
     // short, and `own`, as a value enters the program, makes that one short; `made` answers a cell, as NaNVM's rows do.
     makeBigint: () => {
-        const h = counting([], 16)
+        // 16 bytes of data for make_bigint's words, then 16 of scratch for read_words (B2c).
+        const h = counting([], 16, 0, emitA, 16)
         const base = h.imports.data_base.value
         assert(typeof base === 'number' && base > 0, base)
+        assertEq(h.imports.scratch(), base + 16)
         new DataView(h.imports.memory.buffer).setBigUint64(base, 5n, true)
         new DataView(h.imports.memory.buffer).setBigUint64(base + 8, 1n, true)
         const five = h.imports.make_bigint(-1, base, 1)
@@ -225,6 +227,19 @@ export const proof = {
         assertEq(`${h.read(five)} ${h.read(wide)} ${h.read(zero)}`, `-5 ${(1n << 64n) + 5n} 0`)
         assert(!isShortBigintBits(five) && !isShortBigintBits(zero))
         assert(isShortBigintBits(h.own(5n)) && !isShortBigintBits(assertNotNullish(h.made)(5n)))
+        // Words.sign / read_words: admit a host cell into the IR (B2c).
+        assertEq(h.imports.sign(five), -1)
+        assertEq(h.imports.sign(wide), 1)
+        assertEq(h.imports.sign(zero), 0)
+        const out = h.imports.scratch()
+        h.imports.read_words(wide, 0, 2, out)
+        const view = new DataView(h.imports.memory.buffer)
+        assertEq(`${view.getBigUint64(out, true)} ${view.getBigUint64(out + 8, true)}`, '5 1')
+        h.imports.read_words(five, 0, 1, out)
+        assertEq(view.getBigUint64(out, true), 5n)
+        // Empty range at the end of the magnitude's word count is fine.
+        h.imports.read_words(five, 1, 0, out)
+        h.imports.read_words(zero, 0, 0, out)
     },
     // make_string copies units in chunks of 0x1000, so a length past V8's spread into fromCharCode still answers.
     makeStringChunked: () => {
@@ -429,6 +444,24 @@ export const proof = {
         signWithoutWord: () => { counting([]).imports.make_bigint(1, 0, 0) },
         topZero: () => { counting([]).imports.make_bigint(1, 0, 1) },
         signPast: () => { counting([]).imports.make_bigint(2, 0, 0) },
+        // `read_words` past the magnitude's word count: NaNVM traps `not a range`.
+        readWordsPast: () => {
+            const h = counting([5n], 8)
+            h.imports.read_words(h.first[0], 1, 1, h.imports.data_base.value)
+        },
+        readWordsPastZero: () => {
+            const h = counting([0n], 8)
+            h.imports.read_words(h.first[0], 0, 1, h.imports.data_base.value)
+        },
+        readWordsPastWide: () => {
+            const h = counting([(1n << 64n) + 5n], 8)
+            h.imports.read_words(h.first[0], 0, 3, h.imports.data_base.value)
+        },
+        // Past the loader-reserved region: NaNVM traps `out of bounds`.
+        readWordsOutOfBounds: () => {
+            const h = counting([5n], 8)
+            h.imports.read_words(h.first[0], 0, 1, h.imports.data_base.value + 8)
+        },
         sealed: () => {
             const h = counting([])
             const b = h.imports.begin_array(0)
@@ -655,6 +688,26 @@ export const proof = {
             let_('x', if_(get('b'), let_('d', drop(t), () => return_(zero)), one), x =>
                 let_('n', float(call('String', 'length', [t])), n => let_('e', drop(t), () => add(x, n))))), ['ab'])
         assertEq(`${f(h.first[0], 1)} ${f(h.first[0], 0)} ${cells(h)}`, '0 5 0:1')
+    },
+    // Host-object admission helpers: plain objects only, IR nibble 12, and own
+    // without `ir_object` when the export is missing (`containers: false`).
+    admit: () => {
+        assert(plainObject({ a: 1 }) && !plainObject([1]) && !plainObject(null))
+        assert(!isIrObjectBits(FORGED) && !isIrObjectBits(SHORT_EMPTY))
+        const irObject = i64(0x7FFC_0000_0000_0002n | (0x10n << 3n))
+        assert(isIrObjectBits(irObject))
+        const h = counting([])
+        const owned = admitHostObjects({}, h.own, [{ a: 1 }, 2, [3]])
+        assertEq(owned.length, 3)
+        assertEq(/** @type {{ readonly a: number }} */ (h.read(owned[0])).a, 1)
+        assertEq(h.read(owned[1]), 2)
+        dropAdmitted({}, h.imports.drop, owned[0])
+        dropAdmitted({}, h.imports.drop, owned[1])
+        dropAdmitted({}, h.imports.drop, owned[2])
+        // An IR object with a forget export is forgotten, not host-dropped.
+        let forgotten = 0n
+        dropAdmitted({ forget: (/** @type {bigint} */ b) => { forgotten = b } }, () => { throw 'host drop' }, irObject)
+        assertEq(forgotten, irObject)
     },
 }
 

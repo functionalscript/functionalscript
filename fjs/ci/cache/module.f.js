@@ -172,19 +172,19 @@ export const report = ({ env, args: [check] }) => {
 export const commands = [
     {
         names: ['init'], description: 'Look up successful checks for this CI job',
-        usage: 'fjs ci init', examples: ['npm start ci init'],
+        usage: 'fjs-preview ci init', examples: ['npm start ci init'],
         note: 'GITHUB_JOB selects the checks directly from the repository CI configuration.', docs: 'fjs/ci/cache/README.md',
         handler: exactArgs('ci init', 0)(init),
     },
     {
         names: ['report'], description: 'Record one successful check in build-cache',
-        usage: 'fjs ci report <check>', examples: ['npm start ci report tsc'],
+        usage: 'fjs-preview ci report <check>', examples: ['npm start ci report tsc'],
         note: 'Run after the check succeeds; publish the local branch with git push.', docs: 'fjs/ci/cache/README.md',
         handler: exactArgs('ci report', 1)(report),
     },
     {
         names: ['publish'], description: 'Publish cache entries, squashing concurrent additions',
-        usage: 'fjs ci publish', examples: ['npm start ci publish'],
+        usage: 'fjs-preview ci publish', examples: ['npm start ci publish'],
         note: 'Attempts at most ten pushes, merging in a temporary worktree after rejection.', docs: 'fjs/ci/cache/README.md',
         handler: exactArgs('ci publish', 0)(publish),
     },

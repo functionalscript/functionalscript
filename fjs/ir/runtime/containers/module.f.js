@@ -55,8 +55,12 @@
  *   String `length` and `unit`, which `linkString` sends to String's IR
  *   path. `length`, `item` and `key` read an object's properties, and an
  *   object crosses into NaNVM as a copy that it keeps, as an array does,
- *   through `nanvm_object`. No hash index: a header word can take one
- *   later without a new layout.
+ *   through `nanvm_object`. A host object at entry is the other way:
+ *   `ir_object` copies a NaNVM object into one of the IR heap (nested
+ *   objects too; other values stay), and linked programs export it as
+ *   `any.ir_object` so the loader admits before the export runs
+ *   ([containers.md, OQ1](../../../../doc/sasha-gil/ir/containers.md#open-questions)).
+ *   No hash index: a header word can take one later without a new layout.
  * - **`join` of an array of the IR heap joins in the IR heap** (the
  *   roadmap's `join` step): a first walk checks that each item is a
  *   string and sums the units, and a result of more than 2 units is one
@@ -428,6 +432,25 @@ const functionsOf = (block, holder, held) => [
                                     let_('emptied', memoryOf('store32', [p, n(0n)]), () => c))))),
                     misuse('out of memory'))))))))))],
     ['object_seal', fn([own('b', object)], object, b => b)],
+    // A value after a host object is admitted: a NaNVM object becomes an IR one, nested the same way; every other
+    // value, including a host array, stays.
+    ['ir_value', fn([own('v', any)], any, v => if_(isIrObjectTerm(unseal(v)), v,
+        if_(eq(call('self', 'kind', [v]), n(7n)),
+            cast(object, v, 'nested', o => call('self', 'ir_object', [o])),
+            v)))],
+    // A host object at entry: already of the IR heap, or a NaNVM object copied into one, each property admitted,
+    // then the NaNVM original dropped.
+    ['ir_object', fn([own('o', object)], object, o => if_(isIrObjectTerm(unseal(o)), o,
+        let_('len', call('self', 'length', [o]), len =>
+            let_('built', loop('prop', [['j', index, n(0n)], ['acc', object, call('self', 'object_begin', [len])]], (j, acc) =>
+                if_(lt(j, len),
+                    let_('k', call('self', 'key', [o, j]), k =>
+                        let_('v', call('self', 'item', [o, j]), x =>
+                            let_('admitted', call('self', 'ir_value', [x]), v =>
+                                let_('pushed', call('self', 'object_push', [acc, k, v]), next_ =>
+                                    next('prop', [['j', add(j, n(1n))], ['acc', next_]]))))),
+                    call('self', 'object_seal', [acc]))), sealed =>
+                let_('gone', cast(any, o, 'host', v => call('self', 'forget', [v])), () => sealed)))))],
     // L0's Containers' `find` and `key`, over an object of either heap: a key of the IR heap crosses to find it in
     // NaNVM's.
     ['find', fn([['o', object], ['k', string]], i(32), (o, k) => if_(isIrObjectTerm(unseal(o)),
@@ -530,7 +553,7 @@ export const holdsOf = (holder, more, held) => ({
     imports: [memory, units, stringImport, nanvm, ...bigintImports, ...more.imports],
     functions: block => [...functionsOf(block, holder, held), ...bigintFunctions(block), ...numberFunctions(block), ...more.functions(block)],
     exports: [
-        'root_constant', 'nanvm_copy', 'nanvm_object', 'array_begin', 'array_push', 'array_append', 'array_seal',
+        'root_constant', 'nanvm_copy', 'nanvm_object', 'ir_object', 'array_begin', 'array_push', 'array_append', 'array_seal',
         'object_begin', 'object_push', 'object_seal', 'length', 'item', 'push_all', 'find', 'key', 'join', ...bigintRows, 'bigint_length',
         ...numberRows,
         ...more.exports,

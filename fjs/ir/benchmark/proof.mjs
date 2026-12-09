@@ -23,7 +23,7 @@ import { check } from '../check/module.f.js'
 import { lower } from '../from_fast/module.f.js'
 import { errorTable } from '../from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../from_fast/testlib.f.js'
-import { counting } from '../l0/host/count/module.mjs'
+import { admitHostObjects, counting } from '../l0/host/count/module.mjs'
 import { lifetime } from '../lifetime/module.f.js'
 import { emitB } from '../runtime/string/short.f.js'
 import { host as nativeHost } from '../native/host/module.mjs'
@@ -52,7 +52,7 @@ const budgets = [
     ['sumTo', [10_000], []],
     ['sumToAny', [10_000], []],
     ['fib', [70], []],
-    ['readFields', [{ x: 2, y: 3 }, 10_000], ['l0.find', 'l0.item']],
+    ['readFields', [{ x: 2, y: 3 }, 10_000], []],
     ['callMany', [(/** @type {number} */ a, /** @type {number} */ b) => a + b, 1_000], ['l0.begin_array', 'l0.call', 'l0.drop_ref', 'l0.dup_ref', 'l0.push', 'l0.seal']],
     // function values in the IR heap by default: a function that the program makes calls no Rust
     ['callLocal', [1_000], []],
@@ -60,8 +60,8 @@ const budgets = [
     ['repeat', [1_000, ''], []],
     // containers in the IR heap by default: its arrays, objects and long strings call no Rust
     ['longArray', [64, 'ab'], []],
-    // short bigints in the IR: only its result, a short bigint, crosses into NaNVM, which knows no short ones
-    ['bigSum', [1_000n, 1n], ['l0.make_bigint']],
+    // short bigints stay IR-only at export: never-cross short results (B2a)
+    ['bigSum', [1_000n, 1n], []],
 ]
 
 /**
@@ -93,10 +93,11 @@ const compiledWith = more => {
     return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(fromText(here('./programs.f.js'), {}, runtime)))))))))
 }
 
-/** Each function of `imports` wrapped to add its name, under `prefix`, to the set that `into` gives at the time of the call. @type {(prefix: string, imports: object, into: () => Set<string>) => WebAssembly.ModuleImports} */
+/** Each function of `imports` wrapped to add its name, under `prefix`, to the set that `into` gives at the time of the call, or left alone while `into` is null (host admission). @type {(prefix: string, imports: object, into: () => Set<string> | null) => WebAssembly.ModuleImports} */
 const recorded = (prefix, imports, into) => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
     typeof f !== 'function' ? f : (/** @type {unknown[]} */ ...xs) => {
-        into().add(`${prefix}.${k}`)
+        const set = into()
+        if (set !== null) { set.add(`${prefix}.${k}`) }
         return f(...xs)
     }]))
 
@@ -108,10 +109,12 @@ const recorded = (prefix, imports, into) => Object.fromEntries(Object.entries(im
  * @type {(compiled: WebAssembly.Module, name: keyof typeof programs, args: readonly unknown[]) => { readonly init: readonly string[], readonly run: readonly string[] }}
  */
 const calls = (compiled, name, args) => {
-    const { data, entries } = layoutOf(compiled)
-    const h = counting(args, data, entries, emitB)
+    const { data, scratch, entries } = layoutOf(compiled)
+    // Values are owned after init, so a host object can be admitted into the IR heap.
+    const h = counting([], data, entries, emitB, scratch)
     const init = new Set()
     const run = new Set()
+    /** @type {Set<string> | null} */
     let phase = init
     const into = () => phase
     const { exports } = new WebAssembly.Instance(compiled, {
@@ -119,9 +122,12 @@ const calls = (compiled, name, args) => {
         'fjs:l1-native': recorded('native', nativeHost(h.read, h.made ?? h.own, h.fail), into),
     })
     if (typeof exports.init === 'function') { exports.init() }
+    // Host objects at entry: admit before the export, outside the program's run budget.
+    phase = null
+    const first = admitHostObjects(exports, h.own, args)
     h.keep()
     phase = run
-    const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...h.first)
+    const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...first)
     const got = h.read(r)
     h.imports.drop(r)
     assertEq(got, /** @type {(...xs: unknown[]) => unknown} */ (programs[name])(...args))

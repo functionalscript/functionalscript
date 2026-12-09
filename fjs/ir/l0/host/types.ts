@@ -68,6 +68,10 @@ export type Imports = {
     readonly table_base: WebAssembly.Global
     readonly make_string: (ptr: number, len: number) => bigint
     readonly make_bigint: (sign: number, ptr: number, len: number) => bigint
+    readonly sign: (b: bigint) => number
+    readonly read_words: (b: bigint, start: number, len: number, ptr: number) => void
+    /** Loader-reserved address past the data segment for one word of `read_words`. */
+    readonly scratch: () => number
     readonly undefined: WebAssembly.Global
     readonly null: WebAssembly.Global
     readonly true: WebAssembly.Global
