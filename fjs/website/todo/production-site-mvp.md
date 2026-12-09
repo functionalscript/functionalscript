@@ -5,9 +5,9 @@
 
 ### Problem
 
-`functionalscript.com` is the project's production site, and it serves a
-placeholder ([`../production-site/`](../production-site/index.html), deployed
-by [`../deploy-production-site.mjs`](../deploy-production-site.mjs)). The
+`functionalscript.com` is the project's production site, and each of its
+sections is a placeholder ([`../production-site/`](../production-site/module.f.js),
+deployed by [`../deploy-production-site.mjs`](../deploy-production-site.mjs)). The
 full website moved to `fjs.dev` as the dev site: the repository served, with
 its directory pages, `todo/` issues, pull requests, proofs and GitHub login
 ([GitHub Actions deployment](../README.md#github-actions-deployment)).
@@ -54,15 +54,15 @@ what to take, and need not take every module or demo it names.
 
 ### Tasks
 
-- [ ] [Production site foundation](production-site-foundation.md): the
-      layout, navigation and a placeholder page per section.
+- [x] The foundation: the layout, navigation and a placeholder page per
+      section ([`../production-site/`](../production-site/module.f.js),
+      [The production site](../README.md#the-production-site)).
 - [ ] [Production site home page](production-site-home-page.md)
 - [ ] [Production site specification page](production-site-specification-page.md)
 - [ ] [Production site tools page](production-site-tools-page.md)
 - [ ] [Production site demos page](production-site-demos-page.md)
 
-The four page subtasks are independent of each other, and each starts once
-the foundation has landed.
+The four page subtasks are independent of each other.
 
 ### Related
 

@@ -1,10 +1,14 @@
-/** Deploy the production site in `production-site/` (a placeholder for now) to the `fjs` Cloudflare Worker, served at functionalscript.com. */
+/**
+ * Upload the production site, which `npm run production-site` wrote to `_production-site/`,
+ * to the `fjs` Cloudflare Worker, served at functionalscript.com.
+ */
 
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { uploadArgs } from './cloudflare/module.f.js'
+import { outputDirectory } from './production-site/module.f.js'
 import { runWrangler } from './github-preview.mjs'
 import { commentPreview, uploadPreview } from './github-preview-comment.mjs'
 
@@ -20,7 +24,7 @@ try {
     }
     const accountId = dryRun ? undefined
         : JSON.parse(await readFile(new URL('../../wrangler.jsonc', import.meta.url), 'utf8')).account_id
-    const assetsDirectory = fileURLToPath(new URL('./production-site', import.meta.url))
+    const assetsDirectory = fileURLToPath(new URL(`../../${outputDirectory}`, import.meta.url))
 
     const temporaryDirectory = await mkdtemp(join(tmpdir(), 'production-site-'))
     try {

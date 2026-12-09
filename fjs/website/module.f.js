@@ -76,7 +76,7 @@ import { pageRefusal } from '../media/html/module.f.js'
 import { error, ok } from '../types/result/module.f.js'
 import { stylesheet } from './style/module.f.js'
 import { cardContent, cardPage, cardPagePath, cardsPath } from './card/module.f.js'
-import { changelogDir, cliDir, fileHref, page, pagePath, prsDir, subtree } from './page/module.f.js'
+import { changelogDir, cliDir, fileHref, page, pagePath, productionSiteDir, prsDir, subtree } from './page/module.f.js'
 import { prsPage } from './prs/module.f.js'
 import { cliPage } from './cli/module.f.js'
 import { hexText, tryFromHexOf } from '../git/oid/module.f.js'
@@ -112,14 +112,12 @@ const walk = dir => step(readdir(dir, {}), entries => {
     // somebody left in the tree.
     const files = entries.filter(e => !e.isDirectory).map(nameOf).toSorted()
     const dirs = entries
-        // The root PR route, the CLI reference and the Rust API reference
-        // are generated output, not source directories. Excluding them
-        // keeps consecutive builds' catalogues identical.
+        // The root PR route, the CLI reference, the Rust API reference and
+        // the production site are generated output, not source directories.
+        // Excluding them keeps consecutive builds' catalogues identical.
         .filter(e => e.isDirectory)
         .map(nameOf)
-        .filter(name => !isThirdParty(name) && !(dir === '.' && (name === prsDir || name === cliDir || name === cargoDocDir)))
-        // The fjs Worker publishes this authored page independently.
-        .filter(name => pathConcat(dir)(name) !== 'fjs/website/production-site')
+        .filter(name => !isThirdParty(name) && !(dir === '.' && (name === prsDir || name === cliDir || name === cargoDocDir || name === productionSiteDir)))
         .toSorted()
     return foldStep(
         pureOk(dirs),

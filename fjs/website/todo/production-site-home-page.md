@@ -1,13 +1,13 @@
 ## Production site home page
 
 **Priority:** P3
-**Status:** blocked
-**Blocked by:** [Production site foundation](production-site-foundation.md)
+**Status:** open
 
 ### Problem
 
-The production site's home page is a placeholder after the foundation. It
-should say what FunctionalScript is and how to start using it.
+The production site's home page is a placeholder
+([`../production-site/`](../production-site/module.f.js)). It should say
+what FunctionalScript is and how to start using it.
 
 ### Proposal
 

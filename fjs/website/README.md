@@ -221,6 +221,52 @@ excludes it as it excludes `prs/`. The deploy installs the pinned Rust and runs
 these steps, without `cargo clean --doc`, which a fresh checkout does not need
 ([the build command](#the-build-command)).
 
+## The production site
+
+`functionalscript.com` is the user-facing site, for learning and using
+FunctionalScript; this site, at `fjs.dev`, is the dev site
+([Production site MVP](todo/production-site-mvp.md)).
+[`production-site/`](./production-site/module.f.js) is the `NodeProgram`
+that builds it, run by `npm run production-site`.
+
+**One set of parts, two sites.** Every page of either site is
+`siteShell`'s ([`page/`](./page/module.f.js)): the same head, stylesheet,
+icons, header and footer. What differs is a `Site`: the header's links, the
+origin a page gives its absolute URLs under, and the scripts every page
+loads. The dev site's is `devSite`, and `shell`, which every dev page uses,
+is `siteShell(devSite)`. `header` takes its links as data, so neither site
+copies it; a link with an absolute URL is one that leaves the site, and
+carries the arrow.
+
+**The navigation is the sections.** The logo and the name are Home, as on
+the dev site; then Specification, Tools and Demos, each a page at
+`/<section>/index.html`; then GitHub. Each section is a placeholder until
+its own task writes it.
+
+**Its own output directory.** The program writes the pages, `_main.css`
+and the two icons to `_production-site/`, each at the root-relative path
+the dev site serves it at, so the shared parts link the same URLs on both
+sites. The directory is ignored by git, excluded from the dev site's upload
+by `.assetsignore`, and not walked by the dev site's generator. The
+website workflow builds it in its own step, with the same branch and commit
+as the dev site's build, so a preview's pages name the PR's branch and not
+the `pr-<number>` alias the upload uses; the upload step only uploads.
+
+**No origin yet.** A page gives `og:url` and a large card only where its
+site publishes card images, and this one does not yet, so every page gets
+the small card, as a local build of the dev site does. Giving it an origin
+is adding `https://functionalscript.com` and the `fjs` Worker's preview
+URLs beside the dev site's in [`origin/`](./origin/module.f.js), with the
+card images.
+
+**A demo's modules are served from the same paths.** A demo page imports
+its module, and what that imports, root-relative, so the production site
+will copy those modules into its output at their repository paths, the
+ones the dev site serves them at. Which modules a demo reaches is what the
+dev site's generator already reads from the import graph; the
+[demos page](todo/production-site-demos-page.md) reuses that rather than
+listing them.
+
 ## The build command
 
 ### GitHub Actions deployment
@@ -233,9 +279,9 @@ Pushes to `main` deploy the dev site (the Worker's Cloudflare production
 deployment). Other branches need an open PR (a draft is
 enough) for a preview.
 
-The same job also publishes `production-site/` to the `fjs` Worker: the
-placeholder for the project's production site, whose content is not decided
-yet. Both Workers use the account in the root Wrangler config and the
+The same job also builds the production site with `npm run production-site`
+and publishes its output, `_production-site/`, to the `fjs` Worker
+([The production site](#the-production-site)). Both Workers use the account in the root Wrangler config and the
 same Cloudflare token. Same-repository PRs upload an `fjs` preview under the
 `pr-<number>` alias, fork PRs run a dry run, and pushes to `main` deploy it.
 Workers Builds is disconnected from `fjs`, so GitHub Actions handles its
@@ -248,7 +294,7 @@ Wrangler config:
 | Worker | Content | Custom domain |
 | --- | --- | --- |
 | `functionalscript` (root `wrangler.jsonc`) | the dev site: the repository served, issues, PRs, GitHub login | `fjs.dev` |
-| `fjs` ([`deploy-production-site.mjs`](./deploy-production-site.mjs)) | the production site, a placeholder page in `production-site/` for now | `functionalscript.com` |
+| `fjs` ([`deploy-production-site.mjs`](./deploy-production-site.mjs)) | the production site, built by [`production-site/`](./production-site/module.f.js), its sections placeholders for now | `functionalscript.com` |
 
 Keeping each site on its Worker keeps its secrets, variables, deployment
 history, rollback and preview URLs; only the domains move. Binding a domain

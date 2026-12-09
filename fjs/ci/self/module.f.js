@@ -65,6 +65,13 @@ export const websiteJob = {
         },
         // The card images the pages name, screenshot by the runner's Chrome.
         { run: miseDevelop('node ./fjs/website/cards.mjs'), shell: 'bash' },
+        // The production site, built from the same metadata, so a preview's
+        // pages name the PR's branch rather than the upload's alias.
+        {
+            run: miseDevelop('npm run production-site'),
+            shell: 'bash',
+            env: buildMetadata,
+        },
         {
             id: 'website_preview',
             if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
