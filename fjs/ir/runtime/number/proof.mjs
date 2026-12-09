@@ -1,9 +1,13 @@
 /**
- * Host proof of the number rows on the host's WebAssembly engine. The
- * module has no heap imports: compile it alone, export each row as
+ * Host proof of the number rows on the host's WebAssembly engine. Remainder
+ * and bit rows need no heap: compile them alone, export each as
  * `(f64, f64) -> f64`, and check written expected values (JavaScript's
- * `%`, `>>`, and `&` on the same inputs). The effect is the run on the
- * host's WebAssembly engine.
+ * `%`, `>>`, and `&` on the same inputs). Integer `numberToString` needs
+ * Heap / Memory / Native meeting on the host: run it on Any's module that
+ * holds arrays, read the result's units, and check written `String(n)`
+ * expectations. Compiling IR to WebAssembly and running it on the host's
+ * engine is the effect for now
+ * ([host proofs for effects only](../../../../todo/host-proofs-for-effects-only.md#engine-runs)).
  *
  * Prefer `node --test` for this file
  * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
@@ -14,19 +18,29 @@ import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
-import { functions, rows } from './module.f.js'
+import { host as nativeHost } from '../../native/host/module.mjs'
+import { hostOf } from '../../wasm/testlib.mjs'
+import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
+import { checkedPaged } from '../heap/module.f.js'
+import { withHeap as strings } from '../string/heap.f.js'
+import { isIrStringBits } from '../box/module.f.js'
+import { checkedWithArrays } from '../containers/module.f.js'
+import { aloneRows, functions, heapNames } from './module.f.js'
 
-/** A module that holds only the number rows. */
+/** A module that holds only the heap-free number rows. */
 const alone = {
     imports: [],
-    functions: functions(),
-    exports: rows,
+    functions: functions().filter(([k]) => !heapNames.includes(k)),
+    exports: aloneRows,
 }
 
 /** A module's WebAssembly module, after the lifetime pass, compiled once. @type {(m: import('../../types.ts').Module) => WebAssembly.Module} */
 const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(m))))))))
 
 const compiled = compile(alone)
+const debugHeap = compile(checkedPaged)
+const debugArrays = compile(checkedWithArrays)
+const stringModule = compile(strings)
 
 /**
  * Written `%` cases: each expected value is JavaScript's `%` of the same
@@ -105,6 +119,78 @@ const andCases = [
     [-42, -1, -42],
 ]
 
+/**
+ * Written integer `String(n)` cases: safe integers and the float /
+ * non-finite cases that keep Native (still answered through the same
+ * export).
+ *
+ * @type {readonly (readonly [number, string])[]}
+ */
+const toStringCases = [
+    [0, '0'],
+    [-0, '0'],
+    [1, '1'],
+    [-1, '-1'],
+    [9, '9'],
+    [10, '10'],
+    [-10, '-10'],
+    [99, '99'],
+    [100, '100'],
+    [-123, '-123'],
+    [1_000_000_000, '1000000000'],
+    [1_000_000_000_000, '1000000000000'],
+    [9_007_199_254_740_991, '9007199254740991'],
+    [-(2 ** 53), '-9007199254740992'],
+    [2 ** 53, '9007199254740992'],
+    // Past the IR integer path: integral magnitude above 2^53 keeps Native.
+    [2 ** 54, '18014398509481984'],
+    [1.5, '1.5'],
+    [NaN, 'NaN'],
+    [Infinity, 'Infinity'],
+    [-Infinity, '-Infinity'],
+]
+
+/**
+ * Arrays + string heap + IR heap for `numberToString`.
+ *
+ * @type {() => {
+ *   readonly numberToString: (n: number) => bigint
+ *   readonly textOf: (x: bigint) => string
+ *   readonly forget: (x: bigint) => number
+ * }}
+ */
+const loadToString = () => {
+    const raw = hostOf([])
+    const { memory } = raw.imports
+    const heap = new WebAssembly.Instance(debugHeap, { 'fjs:l0': { memory } }).exports
+    const init = /** @type {() => void} */ (heap.init)
+    init()
+    const irHeap = irHeapSlot()
+    irHeap.bind(heap, k => k)
+    const h = withIrHeap(raw, irHeap.bracket)
+    const stringInst = new WebAssembly.Instance(stringModule, { 'fjs:l0': h.imports, 'fjs:ir/heap': heap }).exports
+    const host = /** @type {Record<string, (...args: readonly bigint[]) => unknown>} */ (/** @type {unknown} */ (h.imports))
+    /** @type {(name: string) => (...args: readonly bigint[]) => unknown} */
+    const viaStrings = name => (...args) => isIrStringBits(args[0])
+        ? /** @type {(...args: readonly bigint[]) => unknown} */ (stringInst[name])(...args)
+        : host[name](...args)
+    const imports = /** @type {const} */ ({
+        'fjs:l0': { ...h.imports, length: viaStrings('length'), unit: viaStrings('unit'), concat: stringInst.concat },
+        'fjs:ir/heap': heap,
+        'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
+    })
+    const a = /** @type {{
+        readonly numberToString: (n: number) => bigint
+        readonly forget: (v: bigint) => number
+    }} */ (/** @type {unknown} */ (new WebAssembly.Instance(debugArrays, imports).exports))
+    const length = /** @type {(x: bigint) => number} */ (stringInst.length)
+    const unit = /** @type {(x: bigint, i: number) => number} */ (stringInst.unit)
+    /** @type {(x: bigint) => string} */
+    const textOf = x => String.fromCharCode(...Array.from({ length: length(x) }, (_, k) => unit(x, k)))
+    h.keep()
+    return { numberToString: a.numberToString, textOf, forget: a.forget }
+}
+
 export const proof = {
     // Remainder matches the written JavaScript expectations.
     remainder: () => {
@@ -131,6 +217,16 @@ export const proof = {
         assert(typeof and === 'function')
         for (const [a, b, want] of andCases) {
             assertEq(Object.is(and(a, b), want), true)
+        }
+    },
+    // Integer `numberToString` matches written `String(n)` expectations.
+    toString: () => {
+        const { numberToString, textOf, forget } = loadToString()
+        assert(typeof numberToString === 'function')
+        for (const [n, want] of toStringCases) {
+            const box = numberToString(n)
+            assertEq(textOf(box), want)
+            forget(box)
         }
     },
 }
