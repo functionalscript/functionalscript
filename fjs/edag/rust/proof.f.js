@@ -108,6 +108,13 @@ export const proof = {
         assert(source.includes('Function::frame(_self).item(0)'), source)
         assert(source.includes('builtin_number_is_nan()'), source)
         assert(!source.includes('static_read'), source)
+        /** @type {Group} */
+        const group = ['group', [], [[0, ['[]', [['self', 1], ['Object.is']]]], [0, ['self', 0]]]]
+        const grouped = unwrap(plainScope(['fn', group, 0], undefined, 'runtime', [], undefined, [
+            { id: 'Object.is', local: 'builtin_object_is', direct: false },
+        ])).lines.join('\n')
+        assert(grouped.includes('Function::function_group(') && grouped.includes('builtin_object_is.clone()'), grouped)
+        assert(grouped.includes('Function::frame(_self).item(0)'), grouped)
     },
     groupMemberTextAndBinding: () => {
         /** @type {Group} */

@@ -326,6 +326,8 @@ export const proof = {
         const rust = assertOk(compile(['=>', 1, [], ['()', ['Number.isNaN'], [['arg', 0]]]]))
         assert(rust.includes('fn builtin_number_is_nan()') && rust.includes('Function::from_static(&VALUE)'), rust)
         assert(!rust.includes('static_read') && !rust.includes('let runtime:') && !rust.includes('Function::frame('), rust)
+        const invalid = module(object([['Number.isNaN', fn(0, [], ['Object.is'])]]))
+        assertEq(assertError(bundled(invalid)(['Number.isNaN']))[0], 'a static function read with no runtime in scope; the core may not use what it defines')
         assertEq(assertError(bundled(module(object([])))(['Number.isNaN']))[0], 'the runtime has no static function')
     },
     bundled: () => {
