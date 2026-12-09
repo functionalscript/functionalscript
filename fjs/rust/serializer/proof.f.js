@@ -122,7 +122,7 @@ export const proof = {
     groupedClosures: () => {
         const group = [x, y]
         /** @type {(peer: BindingId) => Value} */
-        const member = peer => ['function', { ...fn, group, parameters: [], rest: null, self: null,
+        const member = peer => ['function', { ...fn, target: { ...fn.target, member: peer === y ? 0 : 1 }, group, parameters: [], rest: null, self: null,
             captures: [{ binding: rest, value: ['ref', rest] }, { binding: peer, value: ['ref', peer] }],
             body: yielding([['array', [['ref', peer], ['ref', rest]]]]),
         }]
@@ -132,6 +132,7 @@ export const proof = {
         assert(constant.includes('Ok([Function::from_static(&FUNCTION_1).to_any(), f64_any(0x4045000000000000)]'))
         assert(constant.includes('Ok([Function::from_static(&FUNCTION_0).to_any(), f64_any(0x4045000000000000)]'))
         assertEq(constant.split(': StaticFunction =').length, 3)
+        assert(constant.includes('fn fjs_0_0(') && constant.includes('fn fjs_0_1('))
         assert(!constant.includes('frame:') && !constant.includes('Function::frame('))
         assert(!constant.includes('function_group(') && !constant.includes('group_member('))
         // outside a scope there is no static to declare: the group is built by call
