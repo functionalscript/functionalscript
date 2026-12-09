@@ -28,7 +28,12 @@ export type Scope = {
 }
 
 /** Target runtime spelling and externally chosen function representation. */
+export type StaticLink = { readonly id: string; readonly local: string; readonly direct: boolean }
 export type Options = {
+    /** Return the module linker's values as a Rust tuple. */
+    readonly tuple?: boolean | undefined
+    readonly links?: readonly StaticLink[] | undefined
+    readonly capturedLinks?: ((owner: number) => readonly StaticLink[]) | undefined
     readonly runtime: string | null
     readonly text: (fn: Function) => string
     /**

@@ -64,7 +64,7 @@ import { generatedHeader, indent } from '../../media/rust/item/module.f.js'
 import { bindingPrinted, needsRuntime, printedExpWith, runtimeUsesOf, scopeWith } from '../../edag/rust/module.f.js'
 import { braced, plainPrinter, usesOf } from '../../rust/serializer/module.f.js'
 import { empty as noLiterals } from '../../types/map/module.f.js'
-import { bothUses, moduleDeclaration } from '../../compiler/rust/module.f.js'
+import { bundleBindings, bothUses, moduleDeclaration } from '../../compiler/rust/module.f.js'
 import { bundleOf } from '../../compiler/rust/runtime/module.f.js'
 import { entry, hasEntry } from '../../types/object/entry/module.f.js'
 
@@ -264,18 +264,18 @@ const groupFile = (shared, bundle) => g => {
     const cases = casesOf(g).flatMap(c => orders(g)(c).map(([name, args]) => /** @type {const} */ ([c, name, caseExp(shared)(g)(args)])))
     /** @type {readonly Exp[]} */
     const roots = [...used.map(([, node]) => node), ...cases.map(([, , e]) => e)]
-    const runtime = roots.some(needsRuntime) ? bundle(runtimeUsesOf(roots)) : undefined
+    const runtime = roots.some(root => needsRuntime(root)) ? bundle(runtimeUsesOf(roots)) : undefined
     // An initializer is printed against the bindings established before
     // it, so a `ref` to an earlier shared value clones that binding
     // rather than constructing a second object. Printed without them the
     // Rust heap graph would not be the graph the nodes describe.
-    const lets = used.map(([k, node], i) => unwrap(bindingPrinted(bindings.slice(0, i), snakeCase(k), runtimeName)(node)))
+    const lets = used.map(([k, node], i) => unwrap(bindingPrinted(bindings.slice(0, i), snakeCase(k), runtimeName, runtime?.links)(node)))
     let known = runtime?.scope.literals ?? noLiterals
     let uses = bothUses(runtime?.scope.uses ?? noUses, usesOf(lets.flatMap(([, names]) => names)))
     /** @type {readonly string[]} */
     let statements = []
     for (const [c, name, e] of cases) {
-        const scope = unwrap(scopeOf(e, undefined, runtimeName, bindings, known))
+        const scope = unwrap(scopeOf(e, undefined, runtimeName, bindings, known, runtime?.links))
         const [check, expected] = assertion(c.expected)(name)(`scope(|| ${braced(scope.lines)})`)
         statements = [...statements, ...emit(c.rust)([...scope.statics, check].join('\n'))]
         if (c.rust === undefined) {
@@ -292,13 +292,7 @@ const groupFile = (shared, bundle) => g => {
         // program rather than adding a corpus-specific simplification pass.
         '#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]',
         'pub fn run() {',
-        ...(runtime === undefined ? [] : [
-            ...runtime.supplied.map(([, local, initializer]) => `${indent}let ${local}: Any = ${initializer};`),
-            ...runtime.scope.statics,
-            `${indent}let ${runtimeName}: Any = scope(|| {`,
-            ...runtime.scope.lines.map(line => `${indent}${line}`),
-            `${indent}}).unwrap();`,
-        ]),
+        ...(runtime === undefined ? [] : bundleBindings(plainPrinter, runtimeName, runtime, false)),
         ...lets.flatMap(([text]) => text.split('\n').map(line => `${indent}${line}`)),
         ...statements,
         '}',

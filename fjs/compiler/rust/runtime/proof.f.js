@@ -320,6 +320,14 @@ export const proof = {
      * runtime is the module alone, and a runtime that is refused is the
      * refusal of a module that needs one.
      */
+    linkedStatic: () => {
+        const stock = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
+        const compile = bundled(stock)
+        const rust = assertOk(compile(['=>', 1, [], ['()', ['Number.isNaN'], [['arg', 0]]]]))
+        assert(rust.includes('fn builtin_number_is_nan()') && rust.includes('Function::from_static(&VALUE)'), rust)
+        assert(!rust.includes('static_read') && !rust.includes('let runtime:') && !rust.includes('Function::frame('), rust)
+        assertEq(assertError(bundled(module(object([])))(['Number.isNaN']))[0], 'the runtime has no static function')
+    },
     bundled: () => {
         const stock = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
         /** @type {Exp} */
@@ -328,10 +336,10 @@ export const proof = {
         assertEq(rust, toText(assertOk(fromTagged(assertOk(bundledWith(taggedPrinter)(stock, true)(graph))))))
         for (const line of [
             'pub fn module() -> Result<Any, Any> {',
-            '    let runtime: Result<Any, Any> = {\n',
-            '    };\n    let runtime: Any = runtime?;\n',
+            '    let linked_values: Result<_, Any> = {\n',
+            'let (runtime, builtin_object_is) = linked_values?;',
             '"function is() { [native code] }"',
-            `(static_read_keys(&runtime, ${loaded(rust, 'static')}, ${loaded(rust, 'Object.is')}))?`,
+            'builtin_object_is.clone()',
             `${loadedValue(rust, 'concat')}).end_call(&runtime, `,
             `(Any::dot(runtime.clone(), ${loadedValue(rust, 'Boolean')}).end())?`,
         ]) {
