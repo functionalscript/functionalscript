@@ -3,6 +3,7 @@
  * @import { Vec } from '../../types/bit_vec/types.ts'
  * @import { Build } from '../page/types.ts'
  * @import { Env } from '../../effects/node/types.ts'
+ * @import { Element } from '../../media/html/types.ts'
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
@@ -11,9 +12,14 @@ import { defaultNodeProgramOptions, virtualAt } from '../../effects/node/virtual
 import { utf8 } from '../../text/module.f.js'
 import { utf8ToString } from '../../text/utf8/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
-import { devLinks, repository, siteDescription } from '../page/module.f.js'
+import { devLinks, repository } from '../page/module.f.js'
 import { stylesheet } from '../style/module.f.js'
-import { assets, links, main, outputDirectory, pages, placeholder, productionSite, sections } from './module.f.js'
+import { assets, devHref, homeBlocks, homeContent, homeSections, links, main, next, outputDirectory, pages, placeholder, productionSite, sections } from './module.f.js'
+import { tryParseBlocks } from '../../media/markdown/module.f.js'
+import { element } from '../../media/html/module.f.js'
+import { concat } from '../../types/string/module.f.js'
+import { devOrigin } from '../origin/module.f.js'
+import { ok } from '../../types/result/module.f.js'
 
 /** @type {(text: string) => readonly Vec[]} */
 const file = text => [utf8(text)]
@@ -25,11 +31,25 @@ const textOf = (entity, name) => {
 }
 
 /**
- * The two icons the shared parts link, as the repository holds them.
+ * A root README in the shape of the repository's: an introduction, a
+ * section the home page shows with a subsection, and one it leaves out.
+ *
+ * @type {string}
+ */
+const readme = '# FunctionalScript\n\nSee [the spec](./spec/README.md).\n\n## Getting Started\n\nInstall it.\n\n### Compiling a module\n\nRun [it](spec/output.md).\n\n## License\n\nMIT.\n'
+
+/**
+ * The README, the directory it links, and the two icons the shared parts
+ * link, as the repository holds them.
  *
  * @type {Dir}
  */
-const tree = { 'favicon.ico': file('ico'), fjs: { website: { 'favicon.svg': file('svg') } } }
+const tree = {
+    'README.md': file(readme),
+    'favicon.ico': file('ico'),
+    fjs: { website: { 'favicon.svg': file('svg') } },
+    spec: { 'README.md': file('# Spec\n'), 'output.md': file('# Output\n') },
+}
 
 /**
  * Runs the program over {@link tree} with `env`, answering the site it wrote
@@ -50,6 +70,12 @@ const pageAt = (site, path) => textOf(
 /** @type {Build} */
 const local = { commit: null, branch: null, funding: [] }
 
+/** A home page's content, as a test passes it. @type {readonly Element[]} */
+const home = [['p', 'home']]
+
+/** A commit, as a build names it. @type {string} */
+const commit = '0123456789abcdef0123456789abcdef01234567'
+
 export const proof = {
     // Specification, Tools and Demos, then GitHub; the logo and the name
     // are Home.
@@ -64,7 +90,7 @@ export const proof = {
     },
     // The dev site's parts, with none of the dev site's links.
     pages: () => {
-        const written = pages(local)
+        const written = pages(local)(home)
         assertStructurallySame(written.map(([dir]) => dir), ['.', 'specification', 'tools', 'demos'])
         for (const [, html] of written) {
             assert(html.includes('<header><nav aria-label="Site"><a href="/index.html" data-home="">'), html)
@@ -77,21 +103,22 @@ export const proof = {
             assert(html.includes('<meta name="twitter:card" content="summary">'), html)
             assert(!html.includes('og:url'), html)
         }
-        const [[, home], [, specification]] = written
-        assert(home.includes(`<title>FunctionalScript</title>`), home)
-        assert(home.includes(`<main><h1>FunctionalScript</h1><p>${siteDescription}</p></main>`), home)
+        const [[, homePage], [, specification]] = written
+        assert(homePage.includes(`<title>FunctionalScript</title>`), homePage)
+        // The home content, then where a reader goes next.
+        assert(homePage.includes('<main><p>home</p><h2>Where next</h2><ul><li><a href="/specification/index.html">Specification</a></li>'), homePage)
         assert(specification.includes('<title>Specification · FunctionalScript</title>'), specification)
         assert(specification.includes(`<main><h1>Specification</h1><p>${placeholder}</p></main>`), specification)
     },
     // A preview's pages name its branch and commit, as the dev site's do.
     preview: () => {
-        const [, home] = pages({ commit: null, branch: 'claude/x', funding: [] })[0]
-        assert(home.includes(`<p data-build="">Preview: <a href="${repository}/tree/claude/x">claude/x</a></p>`), home)
+        const [, homePage] = pages({ commit: null, branch: 'claude/x', funding: [] })(home)[0]
+        assert(homePage.includes(`<p data-build="">Preview: <a href="${repository}/tree/claude/x">claude/x</a></p>`), homePage)
     },
     // The dev site's footer, with the same funding channels.
     footer: () => {
-        const [, home] = pages({ commit: null, branch: null, funding: [{ description: 'Patreon', address: 'https://patreon.com/x' }] })[0]
-        assert(home.includes('<footer data-funding="">Support FunctionalScript: <a href="https://patreon.com/x">Patreon'), home)
+        const [, homePage] = pages({ commit: null, branch: null, funding: [{ description: 'Patreon', address: 'https://patreon.com/x' }] })(home)[0]
+        assert(homePage.includes('<footer data-funding="">Support FunctionalScript: <a href="https://patreon.com/x">Patreon'), homePage)
     },
     site: () => {
         assertEq(productionSite.origin('main'), null)
@@ -111,9 +138,60 @@ export const proof = {
         assertEq(textOf(site['favicon.ico'], 'favicon.ico'), 'ico')
         assertEq(textOf(/** @type {Dir} */ (/** @type {Dir} */ (site.fjs).website)['favicon.svg'], 'favicon.svg'), 'svg')
     },
+    // The introduction and Getting Started, by anchor: a subsection stays
+    // with its section, and the next section is left out.
+    homeBlocks: () => {
+        assertStructurallySame(homeSections, ['getting-started'])
+        const blocks = tryParseBlocks(readme)
+        assert(blocks[0] === 'ok', 'parsed')
+        assertStructurallySame(homeBlocks(blocks[1]), blocks[1].slice(0, 6))
+        assertEq(blocks[1].length, 8)
+    },
+    // A link resolves as it would on the dev site, then under its origin.
+    devHref: () => {
+        const isPage = (/** @type {string} */ path) => path === 'spec'
+        assertStructurallySame(devHref(null)(isPage)('./spec/README.md'), ok(`${devOrigin}/spec/index.html`))
+        assertStructurallySame(devHref(commit)(isPage)('spec/output.md'), ok(`${repository}/blob/${commit}/spec/output.md`))
+        assertStructurallySame(devHref(null)(isPage)('spec/output.md'), ok(`${devOrigin}/spec/output.md`))
+        assertStructurallySame(devHref(null)(isPage)('#getting-started'), ok('#getting-started'))
+        assertStructurallySame(devHref(null)(isPage)('https://example.com/'), ok('https://example.com/'))
+        assertEq(devHref(null)(isPage)('../outside')[0], 'error')
+    },
+    homeContent: {
+        // Rendered as the dev site renders a README, inside its article.
+        rendered: () => {
+            const content = homeContent(null)([{ path: '.', files: ['README.md'], dirs: ['spec'] }, { path: 'spec', files: ['README.md'], dirs: [] }])(readme)
+            assert(content[0] === 'ok', 'rendered')
+            const text = content[1].map(e => concat(element(e))).join('')
+            assert(text.startsWith('<article data-readme="">'), text)
+            assert(text.includes(`${devOrigin}/spec/index.html`), text)
+            assert(text.includes('Compiling a module'), text)
+            assert(!text.includes('License'), text)
+        },
+        // A README the parser refuses, and one whose link the page cannot place.
+        refusedText: () => assertEq(homeContent(null)([])('```\n')[0], 'error'),
+        refusedLink: () => assertEq(homeContent(null)([])('[out](../x)\n')[0], 'error'),
+    },
+    // The README on the home page, then where to go next.
+    writesHome: () => {
+        const [site, code] = run({})
+        assertEq(code, 0)
+        const homePage = pageAt(site, [])
+        assert(homePage.includes('<article data-readme="">'), homePage)
+        assert(homePage.includes(`href="${devOrigin}/spec/index.html"`), homePage)
+        assert(!homePage.includes('MIT.'), homePage)
+        assertEq(next.length, 2)
+        assert(homePage.includes('<h2>Where next</h2>'), homePage)
+    },
+    // A README the home page cannot render fails the build.
+    refusedReadme: () => {
+        const [state, result] = virtualAt({ ...tree, 'README.md': file('[out](../x)\n') })(main({ ...defaultNodeProgramOptions, env: {} }))
+        assert(exitCode(result) !== 0, 'expected a failure')
+        assertEq(entry(state.root, outputDirectory), undefined)
+    },
     // A missing icon fails the build rather than ship a site that links it.
     missingAsset: () => {
-        const [state, result] = virtualAt({})(main({ ...defaultNodeProgramOptions, env: {} }))
+        const [state, result] = virtualAt({ 'README.md': file(readme), spec: {} })(main({ ...defaultNodeProgramOptions, env: {} }))
         assert(exitCode(result) !== 0, 'expected a failure')
         assertEq(entry(/** @type {Dir} */ (entry(state.root, outputDirectory)), 'favicon.ico'), undefined)
     },

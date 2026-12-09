@@ -8,10 +8,11 @@
  * {@link productionSite} it is given differs. So the two sites look like one
  * project, and a change to one of those parts reaches both.
  *
- * **One page per section, each a placeholder for now.** The sections are the
- * header's navigation — Specification, Tools and Demos, with the logo and the
- * name as Home and GitHub as the link that leaves the site — and each
- * section's content is its own task
+ * **One page per section.** The sections are the header's navigation —
+ * Specification, Tools and Demos, with the logo and the name as Home and
+ * GitHub as the link that leaves the site. Home is the root README's
+ * introduction and Getting Started ({@link homeContent}); each other
+ * section is a placeholder until its own task writes it
  * ([`../todo/production-site-mvp.md`](../todo/production-site-mvp.md)).
  *
  * **Its own directory, not the dev site's tree.** It writes everything under
@@ -22,16 +23,23 @@
  * @module
  *
  * @import { Effect, IoChannel } from '../../effects/types.ts'
- * @import { Access, Mkdir, NodeProgramOptions, ReadFile, ReadWhole, Rm, Write, WriteBytes, WriteFile } from '../../effects/node/types.ts'
- * @import { Build, NavLink, Site } from '../page/types.ts'
+ * @import { Access, Mkdir, NodeProgramOptions, ReadFile, ReadWhole, Readdir, Rm, Write, WriteBytes, WriteFile } from '../../effects/node/types.ts'
+ * @import { Build, NavLink, Site, Walked } from '../page/types.ts'
+ * @import { Element } from '../../media/html/types.ts'
+ * @import { Blocks } from '../../media/markdown/types.ts'
+ * @import { Result } from '../../types/result/types.ts'
  */
 
-import { forEachStep, pureOk, step } from '../../effects/module.f.js'
-import { exitStep, mkdir, readWhole, writeChunks, writeUtf8File } from '../../effects/node/module.f.js'
+import { forEachStep, history, historyStep, ioError, pureError, pureOk, step } from '../../effects/module.f.js'
+import { exitStep, mkdir, readUtf8File, readWhole, writeChunks, writeUtf8File } from '../../effects/node/module.f.js'
+import { tryParseBlocks } from '../../media/markdown/module.f.js'
+import { ok } from '../../types/result/module.f.js'
+import { readmeName, readmeNodes, readmeSection, resolveHref, slug } from '../readme/module.f.js'
+import { devOrigin } from '../origin/module.f.js'
 import { concat as pathConcat, parent } from '../../path/module.f.js'
 import { pageHref, pagePath, pageTitle, productionSiteDir, repository, siteDescription, siteName, siteShell } from '../page/module.f.js'
 import { logoPath, stylesheet, stylesheetPath } from '../style/module.f.js'
-import { _readBuild } from '../module.f.js'
+import { _isPage, _readBuild, _walk } from '../module.f.js'
 
 /**
  * Where the site is written: {@link productionSiteDir}.
@@ -84,17 +92,85 @@ export const productionSite = { links, origin: () => null, scripts: [] }
 export const placeholder = 'This page is coming soon.'
 
 /**
- * Every page of the site, as its directory and its HTML: Home at the root,
- * then each of the {@link sections}.
+ * The root README's sections the home page shows, by their anchors, beside
+ * its introduction: what a reader needs to start. Vision, Applications,
+ * Design Principles, Sponsors and License stay on the README.
  *
- * @type {(build: Build) => readonly (readonly [string, string])[]}
+ * @type {readonly string[]}
  */
-export const pages = build => {
+export const homeSections = ['getting-started']
+
+/**
+ * The README's blocks the home page shows: its introduction, everything
+ * before its first `##` section, and each of the {@link homeSections} with
+ * its subsections.
+ *
+ * **Chosen by heading, not by wording.** A section is in or out by its
+ * anchor, the identity GitHub links it by, so rewording a paragraph never
+ * moves it on or off the page.
+ *
+ * @type {(blocks: Blocks) => Blocks}
+ */
+export const homeBlocks = blocks => blocks.reduce(
+    /** @type {(state: readonly [Blocks, boolean], block: Blocks[number]) => readonly [Blocks, boolean]} */
+    (([kept, keep], block) => {
+        const shown = block[0] === 'heading' && block[1] === 2 ? homeSections.includes(slug(block[2])) : keep
+        return [shown ? [...kept, block] : kept, shown]
+    }),
+    /** @type {readonly [Blocks, boolean]} */ ([[], true]))[0]
+
+/**
+ * Where a README's link goes from the home page: where it goes on the dev
+ * site, which is the repository served, and so on the dev site.
+ *
+ * **The dev site's rule, not a second one.** The link resolves as it would
+ * on the dev site's root page — a directory or its README to its page, any
+ * other file to GitHub at the build's commit — and a root-relative answer
+ * is then put under {@link devOrigin}.
+ *
+ * @type {(commit: string | null) => (isPage: (path: string) => boolean) => (href: string) => Result<string, string>}
+ */
+export const devHref = commit => isPage => href => {
+    const resolved = resolveHref(commit)(isPage)('.')(href)
+    return resolved[0] === 'ok' && resolved[1].startsWith('/') ? ok(`${devOrigin}${resolved[1]}`) : resolved
+}
+
+/**
+ * The home page's article: the {@link homeBlocks} of the root README's
+ * `text`, rendered as the dev site renders a README, its links resolved
+ * against the repository `tree` ({@link devHref}); or why it cannot be.
+ *
+ * @type {(commit: string | null) => (tree: readonly Walked[]) => (text: string) => Result<readonly Element[], string>}
+ */
+export const homeContent = commit => tree => text => {
+    const blocks = tryParseBlocks(text)
+    if (blocks[0] === 'error') { return blocks }
+    const rendered = readmeNodes(devHref(commit)(_isPage(tree)([])))(homeBlocks(blocks[1]))
+    return rendered[0] === 'error' ? rendered : ok(readmeSection(readmeName)(rendered))
+}
+
+/**
+ * Where a reader goes after Getting Started: each of the {@link sections}.
+ *
+ * @type {readonly Element[]}
+ */
+export const next = [
+    ['h2', 'Where next'],
+    ['ul', ...sections.map(({ dir, title }) => /** @type {Element} */ (['li', ['a', { href: pageHref(dir) }, title]]))],
+]
+
+/**
+ * Every page of the site, as its directory and its HTML: Home at the root,
+ * with `home` as its content, then each of the {@link sections}.
+ *
+ * @type {(build: Build) => (home: readonly Element[]) => readonly (readonly [string, string])[]}
+ */
+export const pages = build => home => {
     const shell = siteShell(productionSite)(build)
     /** @type {readonly [string, string]} */
-    const home = ['.', shell({ href: pageHref('.'), title: siteName, description: siteDescription })(
-        ['main', ['h1', siteName], ['p', siteDescription]])]
-    return [home, ...sections.map(({ dir, title }) => /** @type {const} */ ([dir,
+    const homePage = ['.', shell({ href: pageHref('.'), title: siteName, description: siteDescription })(
+        ['main', ...home, ...next])]
+    return [homePage, ...sections.map(({ dir, title }) => /** @type {const} */ ([dir,
         shell({ href: pageHref(dir), title: pageTitle(title), description: siteDescription })(
             ['main', ['h1', title], ['p', placeholder]])]))]
 }
@@ -125,13 +201,13 @@ const copyAsset = path => {
 }
 
 /**
- * The whole site, written for `build`: the pages, the stylesheet, then the
- * {@link assets}.
+ * The whole site, written for `build` with `home` as the home page's
+ * content: the pages, the stylesheet, then the {@link assets}.
  *
- * @type {(build: Build) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile, void, IoChannel>}
+ * @type {(build: Build) => (home: readonly Element[]) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile, void, IoChannel>}
  */
-export const writeSite = build => {
-    const written = forEachStep(pureOk(pages(build)), writePage)
+export const writeSite = build => home => {
+    const written = forEachStep(pureOk(pages(build)(home)), writePage)
     const styled = step(written, () => writeUtf8File(outputPath(stylesheetPath.slice(1)), stylesheet))
     return step(styled, () => forEachStep(pureOk(assets), copyAsset))
 }
@@ -139,8 +215,25 @@ export const writeSite = build => {
 /**
  * `npm run production-site`: the build the dev site's pages get
  * ({@link _readBuild}), so a preview's pages name its branch and commit and
- * every page's footer links the same funding channels.
+ * every page's footer links the same funding channels; then the repository
+ * walked and the root README read, for the home page.
  *
- * @type {(options: NodeProgramOptions) => Effect<Access | Mkdir | ReadFile | ReadWhole | Rm | Write | WriteBytes | WriteFile, 0, number>}
+ * **A README the home page cannot render fails the build.** The dev site
+ * shows such a README as a note on its directory's page; here it is the
+ * home page, and a home page that is a note is not one to publish.
+ *
+ * @type {(options: NodeProgramOptions) => Effect<Access | Mkdir | ReadFile | ReadWhole | Readdir | Rm | Write | WriteBytes | WriteFile, 0, number>}
  */
-export const main = ({ env }) => exitStep(step(_readBuild(env), writeSite))
+export const main = ({ env }) => {
+    const build = history(_readBuild(env))
+    const walked = historyStep(build, () => _walk('.'))
+    const read = historyStep(walked, () => readUtf8File(readmeName))
+    const content = step(read, ([text, tree, b]) => {
+        const home = homeContent(b.commit)(tree)(text)
+        return home[0] === 'error'
+            ? pureError(ioError({ message: `${readmeName}: ${home[1]}` }))
+            : pureOk(/** @type {const} */ ([b, home[1]]))
+    })
+    const written = step(content, ([b, home]) => writeSite(b)(home))
+    return exitStep(written)
+}

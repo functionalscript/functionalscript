@@ -240,8 +240,21 @@ carries the arrow.
 
 **The navigation is the sections.** The logo and the name are Home, as on
 the dev site; then Specification, Tools and Demos, each a page at
-`/<section>/index.html`; then GitHub. Each section is a placeholder until
-its own task writes it.
+`/<section>/index.html`; then GitHub. Each section but Home is a
+placeholder until its own task writes it.
+
+**Home is the root README, not a copy of it.** The home page renders the
+README's introduction and its Getting Started section, with its
+subsections, as the dev site renders a README; Vision, Applications, Design
+Principles, Sponsors and License stay on the README. Sections are chosen by
+their anchors, so rewording the README never moves text on or off the page,
+and the README holds nothing aimed at contributors before its first
+section. A link resolves as it would on the dev site's root page, then
+points there: a directory, or its README, opens its page on `fjs.dev`, and
+any other file opens on GitHub at the build's commit. After Getting
+Started, the page links Specification, Tools and Demos. A README the page
+cannot render fails the build, rather than publishing a note as the home
+page.
 
 **Its own output directory.** The program writes the pages, `_main.css`
 and the two icons to `_production-site/`, each at the root-relative path

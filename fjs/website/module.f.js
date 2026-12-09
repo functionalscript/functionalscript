@@ -45,10 +45,10 @@
  * @import { Effect, IoChannel, IoResult } from '../effects/types.ts'
  * @import { Result } from '../types/result/types.ts'
  * @import { StringSet } from '../types/string_set/types.ts'
- * @import { _DemoPaths, _Demos, _Graph, _Imports, _Walked } from './private.ts'
+ * @import { _DemoPaths, _Demos, _Graph, _Imports } from './private.ts'
  * @import { Header } from './issue/types.ts'
  * @import { OrderedMap } from '../types/ordered_map/types.ts'
- * @import { Build, Dir, PageDemo, Proof } from './page/types.ts'
+ * @import { Build, Dir, PageDemo, Proof, Walked } from './page/types.ts'
  * @import { Element } from '../media/html/types.ts'
  * @import { Demo, DemoEvent } from './demo/types.ts'
  * @import { FetchText, Instantiate } from '../effects/browser/types.ts'
@@ -104,9 +104,13 @@ import { nameOf } from '../types/object/name/module.f.js'
  * page whose proof list reordered itself between runs is a diff nobody made,
  * and so is one whose file list did — and the filesystem promises none.
  *
- * @type {(dir: string) => Effect<Readdir, readonly _Walked[], IoChannel>}
+ * Exported for [`./production-site`](./production-site/module.f.js), which
+ * resolves its links against the same tree; `_` because that is linkage,
+ * not API.
+ *
+ * @type {(dir: string) => Effect<Readdir, readonly Walked[], IoChannel>}
  */
-const walk = dir => step(readdir(dir, {}), entries => {
+export const _walk = dir => step(readdir(dir, {}), entries => {
     // `isDirectory` and not `!isFile`: a symbolic link is neither, and
     // `readdir` on one fails with `ENOTDIR` — a build broken by a link
     // somebody left in the tree.
@@ -121,26 +125,26 @@ const walk = dir => step(readdir(dir, {}), entries => {
         .toSorted()
     return foldStep(
         pureOk(dirs),
-        /** @type {readonly _Walked[]} */ ([{ path: dir, files, dirs }]),
+        /** @type {readonly Walked[]} */ ([{ path: dir, files, dirs }]),
         name => found => mapStep(
-            walk(pathConcat(dir)(name)),
+            _walk(pathConcat(dir)(name)),
             inner => [...found, ...inner]))
 })
 
-/** @type {(walked: _Walked) => (name: string) => string} */
+/** @type {(walked: Walked) => (name: string) => string} */
 const inDir = walked => name => pathConcat(walked.path)(name)
 
 /**
  * Every file the walk found, by repository path.
  *
- * @type {(tree: readonly _Walked[]) => readonly string[]}
+ * @type {(tree: readonly Walked[]) => readonly string[]}
  */
 const allFiles = tree => tree.flatMap(walked => walked.files.map(inDir(walked)))
 
 /**
  * Every authored module the walk found, in path order.
  *
- * @type {(tree: readonly _Walked[]) => readonly string[]}
+ * @type {(tree: readonly Walked[]) => readonly string[]}
  */
 const authoredModules = tree => allFiles(tree).filter(isAuthored).toSorted()
 
@@ -286,7 +290,7 @@ const websiteBrowserProof = 'fjs/website/browser.mjs'
  * outcome the whole selection exists to prevent. A fixture tree has no
  * `fjs/website/`, and neither would a checkout of part of this one.
  *
- * @type {(tree: readonly _Walked[]) => readonly string[]}
+ * @type {(tree: readonly Walked[]) => readonly string[]}
  */
 const browserProofOf = tree =>
     allFiles(tree).includes(websiteBrowserProof) ? [websiteBrowserProof] : []
@@ -610,7 +614,7 @@ const holdsDemo = demos => path => toArray(entries(demos))
  * a `Cargo.toml`, and {@link crateOf} its path is among `crates`. The root's
  * `Cargo.toml` is the workspace's, and `.` names no crate.
  *
- * @type {(tree: readonly _Walked[]) => (crates: readonly string[]) => readonly string[]}
+ * @type {(tree: readonly Walked[]) => (crates: readonly string[]) => readonly string[]}
  */
 const crateDirs = tree => crates => tree
     .filter(walked => walked.files.includes('Cargo.toml') && crates.includes(crateOf(walked.path)))
@@ -640,7 +644,7 @@ const readParsed = (path, parse) => step(readUtf8File(path), text => {
  * order: a `todo/`'s own issues, then each subfolder's. An issue whose header
  * cannot be read stops the build ({@link readParsed}).
  *
- * @type {(tree: readonly _Walked[]) => Effect<ReadFile, readonly { readonly path: string, readonly header: Header }[], IoChannel>}
+ * @type {(tree: readonly Walked[]) => Effect<ReadFile, readonly { readonly path: string, readonly header: Header }[], IoChannel>}
  */
 const readIssues = tree => foldStep(
     pureOk(tree.filter(walked => isTodoDir(walked.path)).flatMap(walked => walked.files.filter(isIssue).map(inDir(walked)))),
@@ -667,7 +671,7 @@ const readIssues = tree => foldStep(
  * named by its path inside the `todo/`: `todo/blocked/` is issues like the
  * rest, and the folder is part of the name rather than a page of its own.
  *
- * @type {(issues: readonly { readonly path: string, readonly header: Header }[]) => (crates: readonly string[]) => (proofs: readonly Proof[]) => (demos: _Demos) => (walked: _Walked) => Dir}
+ * @type {(issues: readonly { readonly path: string, readonly header: Header }[]) => (crates: readonly string[]) => (proofs: readonly Proof[]) => (demos: _Demos) => (walked: Walked) => Dir}
  */
 const toDir = issues => crates => proofs => demos => walked => {
     const dirs = walked.dirs.filter(name => name !== 'todo')
@@ -727,7 +731,7 @@ const versionOf = name => {
  * it, which is how a build over one gets no release pages rather than no
  * build. The generator's own proofs run it over exactly such a tree.
  *
- * @type {(build: Build) => (tree: readonly _Walked[]) => Effect<ReadFile | Rm | WriteBytes | WriteFile | Write, void, IoChannel>}
+ * @type {(build: Build) => (tree: readonly Walked[]) => Effect<ReadFile | Rm | WriteBytes | WriteFile | Write, void, IoChannel>}
  */
 const writeChangelog = build => tree => {
     const dir = tree.find(walked => walked.path === changelogDir)
@@ -758,7 +762,7 @@ const copyRustdocFile = base => from => to => name => step(
  * {@link cargoDocDir}. Whole and in chunks, because a rustdoc page outgrows
  * one `Vec`.
  *
- * @type {(base: string | null) => (dir: _Walked) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile, void, IoChannel>}
+ * @type {(base: string | null) => (dir: Walked) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile, void, IoChannel>}
  */
 const copyRustdocDir = base => dir => {
     const to = `${cargoDocDir}${dir.path.slice(rustdocDir.length)}`
@@ -771,14 +775,14 @@ const copyRustdocDir = base => dir => {
  * with an `index.html`. The others — `static.files`, `src`, `trait.impl` —
  * are rustdoc's shared assets.
  *
- * @type {(tree: readonly _Walked[]) => readonly string[]}
+ * @type {(tree: readonly Walked[]) => readonly string[]}
  */
 const cratesOf = tree => tree
     .filter(dir => dir.files.includes('index.html') && parent(dir.path) === rustdocDir)
     .map(dir => basename(dir.path))
 
 /** rustdoc's output walked, the walk kept for the steps after it. */
-const rustdocWalked = history(walk(rustdocDir))
+const rustdocWalked = history(_walk(rustdocDir))
 
 /**
  * Every directory of rustdoc's output copied under {@link cargoDocDir},
@@ -852,6 +856,33 @@ const readReadme = commit => isPage => dir => {
 }
 
 /**
+ * Whether a walked directory gets a page of its own: every directory but a
+ * `todo/` one, whose issues its parent's page lists, and the changelog,
+ * whose page is the release index.
+ *
+ * @type {(walked: Walked) => boolean}
+ */
+const hasDirPage = walked => !isTodoDir(walked.path) && walked.path !== changelogDir
+
+/**
+ * Whether the site has a page at a repository path: a walked directory's,
+ * the changelog's, the pull requests', the CLI reference's and, where
+ * `cargo doc` documented `crates`, the Rust API reference's. A README's link
+ * to such a path opens its page.
+ *
+ * Exported for [`./production-site`](./production-site/module.f.js), whose
+ * links into the repository open on this site; `_` because that is linkage,
+ * not API.
+ *
+ * @type {(tree: readonly Walked[]) => (crates: readonly string[]) => (path: string) => boolean}
+ */
+export const _isPage = tree => crates => {
+    const pages = [...tree.filter(hasDirPage).map(walked => walked.path), changelogDir, prsDir, cliDir, ...(crates.length === 0 ? [] : [cargoDocDir])]
+        .reduce(/** @type {(set: StringSet, path: string) => StringSet} */((set, path) => addPath(path)(set)), noPaths)
+    return path => contains(path)(pages)
+}
+
+/**
  * One `index.html` per directory, so the tree is walkable from the root.
  *
  * The root's page is the site's own — it carries the heading and the test
@@ -863,16 +894,13 @@ const readReadme = commit => isPage => dir => {
  * `_cards.json`, which the screenshot step ([`./cards.mjs`](./cards.mjs))
  * turns into the images the pages name.
  *
- * @type {(build: Build) => (tree: readonly _Walked[]) => (crates: readonly string[]) => (proofs: readonly Proof[]) => (demos: _Demos) => Effect<ReadFile | Rm | WriteBytes | WriteFile | Write, void, IoChannel>}
+ * @type {(build: Build) => (tree: readonly Walked[]) => (crates: readonly string[]) => (proofs: readonly Proof[]) => (demos: _Demos) => Effect<ReadFile | Rm | WriteBytes | WriteFile | Write, void, IoChannel>}
  */
 const writePages = build => tree => crates => proofs => demos => step(readIssues(tree), issues => {
     const dirs = tree
-        .filter(walked => !isTodoDir(walked.path) && walked.path !== changelogDir)
+        .filter(hasDirPage)
         .map(toDir(issues)(crateDirs(tree)(crates))(proofs)(demos))
-    const pages = [...dirs.map(dir => dir.path), changelogDir, prsDir, cliDir, ...(crates.length === 0 ? [] : [cargoDocDir])]
-        .reduce(/** @type {(set: StringSet, path: string) => StringSet} */((set, path) => addPath(path)(set)), noPaths)
-    /** @type {(path: string) => boolean} */
-    const isPage = path => contains(path)(pages)
+    const isPage = _isPage(tree)(crates)
     /** @type {(dir: Dir) => (cards: readonly string[]) => Effect<ReadFile | Rm | WriteBytes | WriteFile, readonly string[], IoChannel>} */
     const writeDir = dir => cards => step(readReadme(build.commit)(isPage)(dir), readme => {
         const written = writeUtf8File(
@@ -986,7 +1014,7 @@ export const _readBuild = env => mapStep(readFunding, funding => ({ commit: comm
  * @type {(env: Env) => (note: string) => Effect<Access | Readdir | ReadFile | ReadWhole | Rm | WriteBytes | WriteFile | Write | All | Mkdir | Import | Catch, 0, number>}
  */
 const program = env => note => exitStep(mapStep(
-    step(log(note), () => step(walk('.'), tree => step(_readBuild(env), build => {
+    step(log(note), () => step(_walk('.'), tree => step(_readBuild(env), build => {
         const authored = authoredModules(tree)
         // One graph over both: a page loads a demo the way it loads a proof,
         // so what would stop one would stop the other.
