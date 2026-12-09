@@ -42,7 +42,7 @@ import { ok } from '../../types/result/module.f.js'
 import { contains, set as addPath, empty as noPaths } from '../../types/string_set/module.f.js'
 import { readmeName, readmeNodes, readmeSection, slug } from '../readme/module.f.js'
 import { concat as pathConcat, parent } from '../../path/module.f.js'
-import { catalogueLayout, demoSection, pageHref, pagePath, pageTitle, readmeDescription, repository, siteDescription, siteName, siteShell } from '../page/module.f.js'
+import { catalogueLayout, demoRuntime, demoSection, pageHref, pagePath, pageTitle, readmeDescription, repository, siteDescription, siteName, siteShell } from '../page/module.f.js'
 import { logoPath, stylesheet, stylesheetPath } from '../style/module.f.js'
 import { cliMain, cliRuntime } from '../cli/module.f.js'
 import { stringLiteral } from '../../js/string_escape/module.f.js'
@@ -118,9 +118,6 @@ export const specSite = {
 
 /** The online compiler, the Demos page's demo, root-relative. @type {string} */
 export const onlineCompiler = '/fjs/compiler/demo.f.js'
-
-/** The demo runtime, root-relative, which a demo's page loads. @type {string} */
-export const demoRuntime = '/fjs/website/demo-runtime.mjs'
 
 /**
  * The Demos page: the production site, loading what a demo needs before its

@@ -400,6 +400,14 @@ const inactive = mapElement((tag, attributes) => {
 })
 
 /**
+ * The demo runtime, root-relative: the script every demo's section starts,
+ * and which a site serves wherever it shows a demo.
+ *
+ * @type {string}
+ */
+export const demoRuntime = '/fjs/website/demo-runtime.mjs'
+
+/**
  * The demo section: what this module *does*, if it says.
  *
  * The section holds a patchable demo root, persistent sharing controls and
@@ -421,7 +429,7 @@ export const demoSection = ({ path, view }, scope = path) => [['details', { 'dat
     scope === path ? demoSummary(sharingStatus()) : linkedSummary(`demo-section:${scope.length}:${scope}`, 'Demo')(sharingStatus()),
     ['div', { [demoMarker]: path, [scopeMarker]: scope }, ...(view === null ? [] : [inactive(scopeIds(scope)(view))])],
     ['script', { type: 'module' },
-        `import { startDemo } from '/fjs/website/demo-runtime.mjs'
+        `import { startDemo } from '${demoRuntime}'
 
 startDemo(Array.from(document.querySelectorAll('[${demoMarker}]')).find(root => root.getAttribute('${scopeMarker}') === ${stringLiteral(scope).replaceAll('<', '\\u003c')}))
 `],
