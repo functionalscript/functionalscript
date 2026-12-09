@@ -14,6 +14,8 @@ export type FunctionItem = Pick<Scope, 'lines' | 'uses'>
  * of the module's own scope: its scope and the values supplied to it.
  */
 export type Bundle = {
+    readonly directUses?: Scope['uses'] | undefined
+    readonly links?: readonly import('../../rust/serializer/types.ts').StaticLink[] | undefined
     readonly scope: Scope
     readonly supplied: readonly SuppliedValue[]
 }

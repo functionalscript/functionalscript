@@ -407,32 +407,22 @@ bodies ([`../todo/runtime-members.md`](../todo/runtime-members.md)), down
 to the intrinsics' names, `slice` and `charCodeAt`, which no body
 defines; its step stays while the table holds a name.
 
-**A static function is a value with no receiver.** The EDAG spells
-`Object.is` as the value `['Object.is']`, and `Number.isInteger` as
-`['Number.isInteger']`, and the Rust backend prints the read as
-`static_read(&runtime, "Object.is")?`, the value's `static` function
-called with the id: the one closure the runtime holds for it, so every
-read is the same function and `===` compares identities, as JavaScript's does,
-which `nanvm/harness/fixtures/object-is.mjs` checks on NaNVM against the
-interpreter, and `number-predicates.mjs` for the `Number` predicates over
-every kind of value. A path the value holds no function at is refused,
-never answered with `undefined`: the parser admits a static only from
-[`../static`](../static/module.f.js), and the represented interpreter,
-asking its context's runtime's `static` the same way, fails naming the id
-where a runtime answers no body. `Object.entries` has no body: the
-`statics` table lists it as the built-in itself, the represented interpreter
-answers it with a function value of its own, `edag/host/property`, and in
-NaNVM's value it is a closure over `Any::entries`
-(`nanvm/harness/fixtures/object-entries.mjs`). The completeness test in
-`vm/lambda/method.rs` checks every path `../static` admits is a function
-of the value.
+**Static functions.** The EDAG represents a static function such as
+`Number.isNaN` by its ID. The EDAG interpreter calls the runtime's
+`static(id)` to obtain that function. The Rust compiler resolves the ID
+against the selected runtime module's `statics` export while linking.
+An absent definition is a link error naming the ID.
 
-**Where the runtime rides.** A closure captures nothing from the Rust
-scope around it, so a function body that reaches a built-in — a member
-call, a static read, in it or in a function it makes — holds the runtime
-in its frame, one slot after its own, and reads it as `Function::frame(self_).item(k)`
-as it reads any slot; a module whose scope reaches none builds no
-runtime. Every module has the one signature, with no parameter.
+A capture-free function such as `Number.isNaN` has a named Rust accessor
+that wraps its static function descriptor. Other definitions initialize
+once per compiled module invocation. Reads, including reads inside
+closures, use the linked function value. This preserves function identity
+and the native function text when the value is passed as a callback.
+
+**Member calls.** A closure that needs member dispatch uses the member
+runtime in its frame. A closure that needs a linked function with captures
+carries that function in its frame. Calls such as `s.charCodeAt(i)` keep
+their receiver-dependent lookup.
 
 **The runtime module itself is printed with no runtime in scope.** The
 runtime printer, [`fjs/compiler/rust/runtime`](../../compiler/rust/runtime/module.f.js),

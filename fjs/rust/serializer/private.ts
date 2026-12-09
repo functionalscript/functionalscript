@@ -23,6 +23,8 @@ export type _Tokens = RequiredMap<'keyword' | 'literal' | 'string' | 'number', (
 
 export type _Context = Omit<Options, 'runtime'> & {
     /** The module binding or the index of the runtime in a closure's capture frame. */
+    readonly tupleRoot?: Block | undefined
+    readonly linkSlots?: readonly (readonly [string, number])[] | undefined
     readonly runtime: string | number | null
     readonly tokens: _Tokens
     readonly captures?: _StaticBindings | undefined
