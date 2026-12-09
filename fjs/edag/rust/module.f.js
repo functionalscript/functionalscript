@@ -168,8 +168,9 @@ const converted = (mark, root, shared, text, runtime, known, links) => {
             }
         }
     }
+    const capturesByOwner = held
     /** @type {Options} */
-    const options = { links, capturedLinks: owner => mapGet(held, owner) ?? [], known, runtime: runtime !== null && needsRuntime(root, links !== undefined) ? runtime : null, text: text === undefined ? functionStringify : fn => {
+    const options = { links, capturedLinks: owner => mapGet(capturesByOwner, owner) ?? [], known, runtime: runtime !== null && needsRuntime(root, links !== undefined) ? runtime : null, text: text === undefined ? functionStringify : fn => {
         const owner = a.exps[Number(fn.target.index)]
         const member = fn.target.member
         const source = member === undefined ? owner : a.exps.find(n => n[0] === 'fn' && n[1] === owner && n[2] === member)

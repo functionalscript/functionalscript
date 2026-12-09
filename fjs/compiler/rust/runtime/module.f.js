@@ -355,9 +355,11 @@ export const bundleOf = printer => {
             // Share that callable with the program even when it appears in both scopes.
             const shared = links.flatMap((link, i) => link.direct
                 ? [/** @type {const} */ ([assertNotNullish(selected[Number(i)])[2], `${link.local}()?`])] : [])
+            const directImports = imports
+            const directDeclarations = declarations
             return mapOk((/** @type {Bundle} */ inner) => ({
-                ...inner, links, directUses: bound.length === 0 && literalProperties(members.value)?.length === 0 ? imports : undefined,
-                scope: { ...inner.scope, statics: [...declarations, ...inner.scope.statics], uses: bothUses(imports, inner.scope.uses) },
+                ...inner, links, directUses: bound.length === 0 && literalProperties(members.value)?.length === 0 ? directImports : undefined,
+                scope: { ...inner.scope, statics: [...directDeclarations, ...inner.scope.statics], uses: bothUses(directImports, inner.scope.uses) },
             }))(bundle(text, members.supplied, known, bound.length > 0, shared)(root))
         })(whole)
     }
