@@ -37,10 +37,22 @@ integers in the IR. Every other case still calls Rust.
 - [ ] `numberToString` of any float: the shortest digits that read back to
   the same float, as JavaScript prints them. This is the largest piece.
   Choose an algorithm first (for example Ryu or Grisu with a fallback).
-- [ ] `stringToNumber`, as `Number(s)` reads it.
+- [x] `stringToNumber`, as `Number(s)` reads it. Done as B3e: trim ECMA
+  whitespace, empty → 0, `Infinity`, and ≤15-digit decimal integers in
+  [`runtime/number`](../runtime/number/module.f.js); fractions, hex/oct/bin,
+  exponents, and longer integers cross to Native.
 - [ ] Prove each row against the JavaScript host on edge cases (negative
   zero, NaN, infinities, subnormals, 2^53 and above), and remove its rows
   from the import budget.
 
 `bigintToNumber` and `stringToBigInt` belong to the
 [BigInt step](./bigint-in-ir.md).
+
+### Later / open questions
+
+- Expand IR `stringToNumber` past ECMA-trimmed empty / `Infinity` /
+  ≤15-digit decimal integers (hex, oct, bin, exponents, fractions,
+  longer digit runs still cross to Native as of B3e).
+- Wire number rows into `withHeap` / `checkedWithHeap` (task above);
+  B3e does not clean that up.
+- Float shortest `numberToString` (B3d design / coding) still open.

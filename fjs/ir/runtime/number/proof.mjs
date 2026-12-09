@@ -5,8 +5,9 @@
  * `%`, `>>`, and `&` on the same inputs). Integer `numberToString` needs
  * Heap / Memory / Native meeting on the host: run it on Any's module that
  * holds arrays, read the result's units, and check written `String(n)`
- * expectations. Compiling IR to WebAssembly and running it on the host's
- * engine is the effect for now
+ * expectations. `stringToNumber` uses the same host and checks written
+ * `Number(s)` expectations. Compiling IR to WebAssembly and running it on
+ * the host's engine is the effect for now
  * ([host proofs for effects only](../../../../todo/host-proofs-for-effects-only.md#engine-runs)).
  *
  * Prefer `node --test` for this file
@@ -24,6 +25,7 @@ import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
 import { checkedPaged } from '../heap/module.f.js'
 import { withHeap as strings } from '../string/heap.f.js'
 import { isIrStringBits } from '../box/module.f.js'
+import { pack } from '../string/short.f.js'
 import { checkedWithArrays } from '../containers/module.f.js'
 import { aloneRows, functions, heapNames } from './module.f.js'
 
@@ -150,16 +152,45 @@ const toStringCases = [
     [-Infinity, '-Infinity'],
 ]
 
+/** The short box of a text of at most seven units. @type {(text: string) => bigint} */
+const short = text => BigInt.asIntN(64, assertOk(pack(Array.from({ length: text.length }, (_, k) => text.charCodeAt(k)))))
+
 /**
- * Arrays + string heap + IR heap for `numberToString`.
+ * Written `Number(s)` cases for the IR path and Native fallbacks.
+ *
+ * @type {readonly (readonly [string, number])[]}
+ */
+const toNumberCases = [
+    ['', 0],
+    ['   ', 0],
+    ['0', 0],
+    ['-0', -0],
+    ['42', 42],
+    ['-7', -7],
+    ['+9', 9],
+    ['999999999999999', 999999999999999],
+    ['Infinity', Infinity],
+    ['-Infinity', -Infinity],
+    ['+Infinity', Infinity],
+    ['1.5', 1.5],
+    ['0x10', 16],
+    ['1e3', 1000],
+    ['-', NaN],
+    ['abc', NaN],
+]
+
+/**
+ * Arrays + string heap + IR heap for `numberToString` / `stringToNumber`.
  *
  * @type {() => {
  *   readonly numberToString: (n: number) => bigint
+ *   readonly stringToNumber: (s: bigint) => number
  *   readonly textOf: (x: bigint) => string
+ *   readonly stringOf: (text: string) => bigint
  *   readonly forget: (x: bigint) => number
  * }}
  */
-const loadToString = () => {
+const loadHeapRows = () => {
     const raw = hostOf([])
     const { memory } = raw.imports
     const heap = new WebAssembly.Instance(debugHeap, { 'fjs:l0': { memory } }).exports
@@ -181,14 +212,34 @@ const loadToString = () => {
     })
     const a = /** @type {{
         readonly numberToString: (n: number) => bigint
+        readonly stringToNumber: (s: bigint) => number
         readonly forget: (v: bigint) => number
     }} */ (/** @type {unknown} */ (new WebAssembly.Instance(debugArrays, imports).exports))
+    const concat = /** @type {(x: bigint, y: bigint) => bigint} */ (stringInst.concat)
     const length = /** @type {(x: bigint) => number} */ (stringInst.length)
     const unit = /** @type {(x: bigint, i: number) => number} */ (stringInst.unit)
     /** @type {(x: bigint) => string} */
     const textOf = x => String.fromCharCode(...Array.from({ length: length(x) }, (_, k) => unit(x, k)))
+    /**
+     * A string of the IR: short when ≤7 units, otherwise concat of short
+     * chunks on the string heap (short packing refuses longer text).
+     *
+     * @type {(text: string) => bigint}
+     */
+    const stringOf = text => {
+        if (text.length <= 7) { return short(text) }
+        let acc = short(text.slice(0, 7))
+        for (let i = 7; i < text.length; i += 7) {
+            const next = short(text.slice(i, i + 7))
+            const joined = concat(acc, next)
+            a.forget(acc)
+            a.forget(next)
+            acc = joined
+        }
+        return acc
+    }
     h.keep()
-    return { numberToString: a.numberToString, textOf, forget: a.forget }
+    return { numberToString: a.numberToString, stringToNumber: a.stringToNumber, textOf, stringOf, forget: a.forget }
 }
 
 export const proof = {
@@ -221,11 +272,21 @@ export const proof = {
     },
     // Integer `numberToString` matches written `String(n)` expectations.
     toString: () => {
-        const { numberToString, textOf, forget } = loadToString()
+        const { numberToString, textOf, forget } = loadHeapRows()
         assert(typeof numberToString === 'function')
         for (const [n, want] of toStringCases) {
             const box = numberToString(n)
             assertEq(textOf(box), want)
+            forget(box)
+        }
+    },
+    // `stringToNumber` matches written `Number(s)` expectations.
+    toNumber: () => {
+        const { stringToNumber, stringOf, forget } = loadHeapRows()
+        assert(typeof stringToNumber === 'function')
+        for (const [text, want] of toNumberCases) {
+            const box = stringOf(text)
+            assertEq(Object.is(stringToNumber(box), want), true)
             forget(box)
         }
     },

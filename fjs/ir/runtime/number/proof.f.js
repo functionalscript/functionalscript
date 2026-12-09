@@ -1,10 +1,10 @@
 /**
  * Proofs of the number rows' module: each row that `linkAny` redirects is
  * one of its functions, under its name in `fjs:l1-native`. Remainder and
- * bit rows type alone; `numberToString` needs Heap / Memory / Native that
- * Any's module holds, so containers' proofs type it
- * ([containers' proofs](../containers/proof.f.js)). Behavioral cases run
- * on the host's WebAssembly engine ([proof.mjs](./proof.mjs)).
+ * bit rows type alone; `numberToString` and `stringToNumber` need Heap /
+ * Memory / Native / String that Any's module holds, so containers' proofs
+ * type them ([containers' proofs](../containers/proof.f.js)). Behavioral
+ * cases run on the host's WebAssembly engine ([proof.mjs](./proof.mjs)).
  */
 
 import { assertEq, assertOk } from '../../../asserts/module.f.js'
@@ -28,7 +28,7 @@ export const proof = {
         assertEq(rows.filter(k => !names.includes(k)).join(), '')
         assertEq(rows.filter(k => native.functions.find(([j]) => j === k) === undefined).join(), '')
         assertEq(imports.length, 0)
-        assertEq(rows.join(), 'numberRemainder,numberShiftRight,numberAnd,numberToString')
+        assertEq(rows.join(), 'numberRemainder,numberShiftRight,numberAnd,numberToString,stringToNumber')
     },
     // Remainder and bit rows type alone; none may fail.
     typed: () => {
