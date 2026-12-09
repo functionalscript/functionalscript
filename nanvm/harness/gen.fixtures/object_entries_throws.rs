@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::{spread_entries, spread_object};
 use nanvm_lib::vm::{
-    Any, Array, Function, Nullish, Object, StaticObject, StaticString, String, ToAny, ToArray,
-    ToObject, Values,
+    Any, Function, Nullish, Object, StaticObject, StaticString, String, ToAny, ToArray, ToObject,
+    Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -17,7 +17,7 @@ const fn ascii(text: &'static str) -> StaticString {
 pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("function entries() { [native code] }");
     let linked_values: Result<_, Any> = {
-        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, Array::default(), Some(String::from_static(&LITERAL_0))).to_any(),))
+        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),))
     };
     let (runtime, builtin_object_entries) = linked_values?;
     static LITERAL_1: StaticString = ascii("default");

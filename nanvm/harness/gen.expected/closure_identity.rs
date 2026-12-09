@@ -22,12 +22,18 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_5: StaticString = ascii("expected");
     static FUNCTION_4: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b299: Any = Any::rest(_args, 0).to_any();
-        Ok(Function::function_with_text({ fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Function::frame(_self).item(0), f64_any(0x0)).end() } fjs_3 }, 0, [_b299.clone()].to_array(), Some(String::from_static(&LITERAL_1))).to_any())
+        Ok(Function::function_with_text({ fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            Any::dot(_frame.item(0), f64_any(0x0)).end()
+        } fjs_3 }, 0, [_b299.clone()], Some(String::from_static(&LITERAL_1))).to_any())
     } fjs_4 }, length: 0, text: Some(&LITERAL_0) };
     let _b4: Any = Function::from_static(&FUNCTION_4).to_any();
     static FUNCTION_11: StaticFunction = StaticFunction { code: { fn fjs_11(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b740: Any = Any::rest(_args, 0).to_any();
-        Ok(Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Function::frame(_self).item(0), f64_any(0x0)).end() } fjs_10 }, 0, [_b740.clone()].to_array(), Some(String::from_static(&LITERAL_1))).to_any())
+        Ok(Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            Any::dot(_frame.item(0), f64_any(0x0)).end()
+        } fjs_10 }, 0, [_b740.clone()], Some(String::from_static(&LITERAL_1))).to_any())
     } fjs_11 }, length: 0, text: Some(&LITERAL_0) };
     let _b11: Any = Function::from_static(&FUNCTION_11).to_any();
     Ok([(String::from_static(&LITERAL_2), {

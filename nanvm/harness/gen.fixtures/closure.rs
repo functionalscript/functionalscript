@@ -25,9 +25,10 @@ pub fn module() -> Result<Any, Any> {
     static FUNCTION_7: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b648: Any = Any::rest(_args, 0).to_any();
         Ok(Function::function_with_text({ fn fjs_6(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
             let _b565: Any = Any::rest(_args, 0).to_any();
-            (Any::dot(Function::frame(_self).item(0), f64_any(0x0)).end())? + (Any::dot(_b565.clone(), f64_any(0x0)).end())?
-        } fjs_6 }, 0, [_b648.clone()].to_array(), Some(String::from_static(&LITERAL_1))).to_any())
+            (Any::dot(_frame.item(0), f64_any(0x0)).end())? + (Any::dot(_b565.clone(), f64_any(0x0)).end())?
+        } fjs_6 }, 0, [_b648.clone()], Some(String::from_static(&LITERAL_1))).to_any())
     } fjs_7 }, length: 0, text: Some(&LITERAL_0) };
     let _b7: Any = Function::from_static(&FUNCTION_7).to_any();
     static ARRAY_10: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4024000000000000))]);
@@ -35,12 +36,14 @@ pub fn module() -> Result<Any, Any> {
     static FUNCTION_31: StaticFunction = StaticFunction { code: { fn fjs_31(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b2640: Any = Any::rest(_args, 0).to_any();
         Ok(Function::function_with_text({ fn fjs_30(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
             let _b2557: Any = Any::rest(_args, 0).to_any();
             Ok(Function::function_with_text({ fn fjs_29(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+                let _frame = Function::frame(_self);
                 let _b2474: Any = Any::rest(_args, 0).to_any();
-                Ok([(Any::dot(Function::frame(_self).item(0), f64_any(0x0)).end())?, (Any::dot(Function::frame(_self).item(1), f64_any(0x0)).end())?, (Any::dot(_b2474.clone(), f64_any(0x0)).end())?, (Any::dot(Function::frame(_self).item(0), f64_any(0x0)).end())?].to_array().to_any())
-            } fjs_29 }, 0, [Function::frame(_self).item(0), _b2557.clone()].to_array(), Some(String::from_static(&LITERAL_4))).to_any())
-        } fjs_30 }, 0, [_b2640.clone()].to_array(), Some(String::from_static(&LITERAL_3))).to_any())
+                Ok([(Any::dot(_frame.item(0), f64_any(0x0)).end())?, (Any::dot(_frame.item(1), f64_any(0x0)).end())?, (Any::dot(_b2474.clone(), f64_any(0x0)).end())?, (Any::dot(_frame.item(0), f64_any(0x0)).end())?].to_array().to_any())
+            } fjs_29 }, 0, [_frame.item(0), _b2557.clone()], Some(String::from_static(&LITERAL_4))).to_any())
+        } fjs_30 }, 0, [_b2640.clone()], Some(String::from_static(&LITERAL_3))).to_any())
     } fjs_31 }, length: 0, text: Some(&LITERAL_2) };
     let _b31: Any = Function::from_static(&FUNCTION_31).to_any();
     Ok([(String::from_static(&LITERAL_5), {
@@ -52,9 +55,10 @@ pub fn module() -> Result<Any, Any> {
         static FUNCTION_46: StaticFunction = StaticFunction { code: { fn fjs_46(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b3885: Any = Any::rest(_args, 0).to_any();
             Ok(Function::function_with_text({ fn fjs_45(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+                let _frame = Function::frame(_self);
                 let _b3802: Any = Any::rest(_args, 0).to_any();
-                ((Any::dot(Function::frame(_self).item(0), f64_any(0x0)).end())? + (Any::dot(_b3802.clone(), f64_any(0x0)).end())?)? + (Any::dot(Function::frame(_self).item(1), f64_any(0x0)).end())?
-            } fjs_45 }, 0, [_b3885.clone(), Array::from_static(&ARRAY_10).to_any()].to_array(), Some(String::from_static(&LITERAL_7))).to_any())
+                ((Any::dot(_frame.item(0), f64_any(0x0)).end())? + (Any::dot(_b3802.clone(), f64_any(0x0)).end())?)? + (Any::dot(_frame.item(1), f64_any(0x0)).end())?
+            } fjs_45 }, 0, [_b3885.clone(), Array::from_static(&ARRAY_10).to_any()], Some(String::from_static(&LITERAL_7))).to_any())
         } fjs_46 }, length: 0, text: Some(&LITERAL_6) };
         let _b46: Any = Function::from_static(&FUNCTION_46).to_any();
         [{

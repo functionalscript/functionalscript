@@ -198,18 +198,18 @@ export const proof = {
         assertEq(
             valueExpr({ k: null }),
             '[(string_key("k"), Nullish::Null.to_any())].to_object().to_any()')
-        assertEq(valueExpr(functionValue), "Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, 0, Array::default(), Some(\"()=>undefined\")).to_any()")
+        assertEq(valueExpr(functionValue), "Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any()")
         // Nested, a function is the same node inside its container's.
-        assertEq(valueExpr([functionValue]), "[Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, 0, Array::default(), Some(\"()=>undefined\")).to_any()].to_array().to_any()")
+        assertEq(valueExpr([functionValue]), "[Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any()].to_array().to_any()")
         // A function answering a value is a closure that ignores its
         // arguments.
-        assertEq(valueExpr(returns('a')), "Function::static_function({ fn fjs_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(string_any(\"a\")) } fjs_0 }, 0, Array::default(), Some(\"()=>\\\"a\\\"\")).to_any()")
+        assertEq(valueExpr(returns('a')), "Function::static_function({ fn fjs_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(string_any(\"a\")) } fjs_0 }, 0, [], Some(\"()=>\\\"a\\\"\")).to_any()")
         // An `unreached` is the throwing operation it lowers to: where it
         // belongs, a lazy position, this is the thunk's own answer — see
         // `generate`'s `skip` case.
         assertEq(valueExpr(unreached), 'bigint_any(1) / bigint_any(0)')
         // A callback is a closure with its body, one `static_function`.
-        assertEq(valueExpr(callback('args')), "Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {\n    let _b52: Any = Any::rest(_args, 0).to_any();\n    Ok(_b52.clone())\n} fjs_1 }, 0, Array::default(), Some(\"(...$0)=>$0\")).to_any()")
+        assertEq(valueExpr(callback('args')), "Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {\n    let _b52: Any = Any::rest(_args, 0).to_any();\n    Ok(_b52.clone())\n} fjs_1 }, 0, [], Some(\"(...$0)=>$0\")).to_any()")
     },
     /**
      * The operation nodes, printed straight from the EDAG rather than through
@@ -225,8 +225,8 @@ export const proof = {
             "if Any::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) }")
         // The corpus's function value is an ordinary prepared function,
         // including when an operator consumes it.
-        assertEq(nodeExpr(lambdaExp()), "Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, 0, Array::default(), Some(\"()=>undefined\")).to_any()")
-        assertEq(nodeExpr(['-', lambdaExp()]), "<Any as core::ops::Neg>::neg(Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, 0, Array::default(), Some(\"()=>undefined\")).to_any())")
+        assertEq(nodeExpr(lambdaExp()), "Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any()")
+        assertEq(nodeExpr(['-', lambdaExp()]), "<Any as core::ops::Neg>::neg(Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any())")
         assertEq(
             nodeExpr(['String', 'a']),
             'string_any("a").to_string().map(|v| v.to_any())')

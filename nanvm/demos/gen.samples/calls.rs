@@ -29,9 +29,10 @@ pub fn module() -> Result<Any, Any> {
     static FUNCTION_7: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b440: Any = Any::rest(_args, 0).to_any();
         Ok(Function::function_with_text({ fn fjs_6(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
             let _b383: Any = Any::rest(_args, 0).to_any();
-            (Any::dot(Function::frame(_self).item(0), f64_any(0x0)).end())? + (Any::dot(_b383.clone(), f64_any(0x0)).end())?
-        } fjs_6 }, 0, [_b440.clone()].to_array(), Some(String::from_static(&LITERAL_1))).to_any())
+            (Any::dot(_frame.item(0), f64_any(0x0)).end())? + (Any::dot(_b383.clone(), f64_any(0x0)).end())?
+        } fjs_6 }, 0, [_b440.clone()], Some(String::from_static(&LITERAL_1))).to_any())
     } fjs_7 }, length: 0, text: Some(&LITERAL_0) };
     let _b7: Any = Function::from_static(&FUNCTION_7).to_any();
     Ok([(String::from_static(&LITERAL_2), {

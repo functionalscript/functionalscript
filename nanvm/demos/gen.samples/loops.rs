@@ -19,12 +19,13 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_2: StaticString = ascii("($1)=>{let $2=$1;while((()=>{const $3=$2;const $4=$3[1];const $5=$3[0];return $5<$0;})()){const $6=$2;const $4=$6[1];const $5=$6[0];const $7=[$5*2,$4+1];$2=$7;}const $8=(()=>{const $9=$2;const $4=$9[1];const $5=$9[0];return [$5,$4];})();return $8;}");
     Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_20(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b14: Any = Function::function_with_text({ fn fjs_14(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
             let mut _b1243: Any = Any::argument(_args, 0);
             '_loop14: while Any::to_boolean(&{
                 let _b1244: Any = _b1243.clone();
                 let _b2: Any = (Any::dot(_b1244.clone(), f64_any(0x3ff0000000000000)).end())?;
                 let _b3: Any = (Any::dot(_b1244.clone(), f64_any(0x0)).end())?;
-                (Any::lt(_b3.clone(), Function::frame(_self).item(0)))?
+                (Any::lt(_b3.clone(), _frame.item(0)))?
             }) {
                 let _b778: Any = _b1243.clone();
                 let _b2: Any = (Any::dot(_b778.clone(), f64_any(0x3ff0000000000000)).end())?;
@@ -40,7 +41,7 @@ pub fn module() -> Result<Any, Any> {
                 [_b3.clone(), _b2.clone()].to_array().to_any()
             };
             Ok(_b797)
-        } fjs_14 }, 1, [Any::argument(_args, 0)].to_array(), Some(String::from_static(&LITERAL_2))).to_any();
+        } fjs_14 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_2))).to_any();
         let _b16: Any = (Any::call_slice(_b14.clone(), &[[f64_any(0x3ff0000000000000), f64_any(0x0)].to_array().to_any()]))?;
         Ok([(Any::dot(_b16.clone(), f64_any(0x0)).end())?, (Any::dot(_b16.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any())
     } fjs_20 }, length: 1, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })

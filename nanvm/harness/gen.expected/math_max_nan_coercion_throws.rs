@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Array, Function, Nullish, Number, Object, StaticAny, StaticFunction, StaticObject,
-    StaticString, String, ToAny, ToObject, Values,
+    Any, Function, Nullish, Number, Object, StaticAny, StaticFunction, StaticObject, StaticString,
+    String, ToAny, ToObject, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -17,7 +17,7 @@ const fn ascii(text: &'static str) -> StaticString {
 pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("function max() { [native code] }");
     let linked_values: Result<_, Any> = {
-        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_max(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { _args.iter().try_fold(Number::from(f64::NEG_INFINITY), |current, value| value.to_number().map(|value| current.max(value))).map(|value| value.to_any()) } math_max }, 2, Array::default(), Some(String::from_static(&LITERAL_0))).to_any(),))
+        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_max(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { _args.iter().try_fold(Number::from(f64::NEG_INFINITY), |current, value| value.to_number().map(|value| current.max(value))).map(|value| value.to_any()) } math_max }, 2, [], Some(String::from_static(&LITERAL_0))).to_any(),))
     };
     let (runtime, builtin_math_max) = linked_values?;
     static LITERAL_1: StaticString = ascii("actual");

@@ -29,9 +29,10 @@ pub fn module() -> Result<Any, Any> {
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_7;
     static LITERAL_8: StaticString = ascii("expected");
     let _b9: Any = Function::function_with_text({ fn fjs_9(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _frame = Function::frame(_self);
         let _b4: Any = [Any::argument(_args, 0), (f64_any(0x0) + f64_any(0x3ff0000000000000))?].to_array().to_any();
-        Ok([({ let (boolean_value, boolean_body) = ((Any::dot(_b4.clone(), f64_any(0x0)).end())?, (Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?, (Any::dot(_b4.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any())
-    } fjs_9 }, 1, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_2))).to_any();
+        Ok([({ let (boolean_value, boolean_body) = ((Any::dot(_b4.clone(), f64_any(0x0)).end())?, (Any::dot(_frame.item(0), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?, (Any::dot(_b4.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any())
+    } fjs_9 }, 1, [runtime.clone()], Some(String::from_static(&LITERAL_2))).to_any();
     Ok([(String::from_static(&LITERAL_3), {
         static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_5).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_4) };
         let _b1: Any = Function::from_static(&FUNCTION_1).to_any();

@@ -36,15 +36,24 @@ pub fn module() -> Result<Any, Any> {
     let _b11: Any = Function::from_static(&FUNCTION_11).to_any();
     static FUNCTION_24: StaticFunction = StaticFunction { code: { fn fjs_24(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _descriptor = &FUNCTION_24;
-        Ok(Function::function_with_text({ fn fjs_23(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(Any::lt(Function::frame(_self).item(0), f64_any(0x3ff0000000000000)))?) { Ok(f64_any(0x0)) } else { ({
-            let _b19: Any = (Any::call_slice(Function::frame(_self).item(1), &[(Function::frame(_self).item(0) - f64_any(0x3ff0000000000000))?]))?;
-            (Any::call_slice(_b19.clone(), &[]))?
-        }) + f64_any(0x3ff0000000000000) } } fjs_23 }, 0, [Any::argument(_args, 0), Function::from_static(_descriptor).to_any()].to_array(), Some(String::from_static(&LITERAL_3))).to_any())
+        Ok(Function::function_with_text({ fn fjs_23(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            if Any::to_boolean(&(Any::lt(_frame.item(0), f64_any(0x3ff0000000000000)))?) { Ok(f64_any(0x0)) } else { ({
+                let _b19: Any = (Any::call_slice(_frame.item(1), &[(_frame.item(0) - f64_any(0x3ff0000000000000))?]))?;
+                (Any::call_slice(_b19.clone(), &[]))?
+            }) + f64_any(0x3ff0000000000000) }
+        } fjs_23 }, 0, [Any::argument(_args, 0), Function::from_static(_descriptor).to_any()], Some(String::from_static(&LITERAL_3))).to_any())
     } fjs_24 }, length: 1, text: Some(&LITERAL_2) };
     let _b24: Any = Function::from_static(&FUNCTION_24).to_any();
     static FUNCTION_62: StaticFunction = StaticFunction { code: { fn fjs_62(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b5424: Any = Any::argument(_args, 0);
-        let _group_b5422 = Function::function_group([_b5424.clone()], [GroupEntry { code: { fn fjs_53_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&Any::argument(_args, 0)) { Ok(Function::frame(_self).item(0)) } else { Ok(Function::group_member(_self, 1).to_any()) } } fjs_53_0 }, length: 1, text: Some("($2)=>$2?$0:$1") }, GroupEntry { code: { fn fjs_53_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&Any::argument(_args, 0)) { Ok(Function::frame(_self).item(0)) } else { Ok(Function::group_member(_self, 0).to_any()) } } fjs_53_1 }, length: 1, text: Some("($2)=>$2?$0:$1") }]);
+        let _group_b5422 = Function::function_group([_b5424.clone()], [GroupEntry { code: { fn fjs_53_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            if Any::to_boolean(&Any::argument(_args, 0)) { Ok(_frame.item(0)) } else { Ok(Function::group_member(_self, 1).to_any()) }
+        } fjs_53_0 }, length: 1, text: Some("($2)=>$2?$0:$1") }, GroupEntry { code: { fn fjs_53_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            if Any::to_boolean(&Any::argument(_args, 0)) { Ok(_frame.item(0)) } else { Ok(Function::group_member(_self, 0).to_any()) }
+        } fjs_53_1 }, length: 1, text: Some("($2)=>$2?$0:$1") }]);
         let _b5422: Any = _group_b5422.group_member(0).to_any();
         let _b5423: Any = _group_b5422.group_member(1).to_any();
         let _b54: Any = _b5422.clone();

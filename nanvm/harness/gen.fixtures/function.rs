@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Array, Function, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString,
-    String, ToAny, Values,
+    Any, Function, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString, String,
+    ToAny, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -24,5 +24,5 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_7: StaticString = ascii("repeated");
     static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_5 }, length: 0, text: Some(&LITERAL_0) };
     let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
-    Ok({ static VALUE: StaticObject = { static ITEM_2: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_7 }, length: 0, text: Some(&LITERAL_0) }; static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Function::function_with_text({ fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_2 }, 0, Array::default(), Some(String::from_static(&LITERAL_0))).to_any()) } fjs_3 }, length: 0, text: Some(&LITERAL_4) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(f64_any(0x4045000000000000)) } fjs_0 }, length: 0, text: Some(&LITERAL_2) }; StaticObject(&[(&LITERAL_1, StaticAny::Function(&ITEM_0)), (&LITERAL_3, StaticAny::Function(&ITEM_1)), (&LITERAL_5, StaticAny::Function(&FUNCTION_5)), (&LITERAL_6, StaticAny::Function(&ITEM_2)), (&LITERAL_7, StaticAny::Function(&FUNCTION_5))]) }; Object::from_static(&VALUE).to_any() })
+    Ok({ static VALUE: StaticObject = { static ITEM_2: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_7 }, length: 0, text: Some(&LITERAL_0) }; static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Function::function_with_text({ fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_2 }, 0, [], Some(String::from_static(&LITERAL_0))).to_any()) } fjs_3 }, length: 0, text: Some(&LITERAL_4) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(f64_any(0x4045000000000000)) } fjs_0 }, length: 0, text: Some(&LITERAL_2) }; StaticObject(&[(&LITERAL_1, StaticAny::Function(&ITEM_0)), (&LITERAL_3, StaticAny::Function(&ITEM_1)), (&LITERAL_5, StaticAny::Function(&FUNCTION_5)), (&LITERAL_6, StaticAny::Function(&ITEM_2)), (&LITERAL_7, StaticAny::Function(&FUNCTION_5))]) }; Object::from_static(&VALUE).to_any() })
 }

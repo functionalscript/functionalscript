@@ -409,13 +409,13 @@ const loadStatic = (s, v) => isDescriptor(v)
 /** The module lends its runtime binding. Reading a closure slot produces an owned value.
  * @type {(s: _Context, borrow: boolean) => string} */
 const runtimeExpr = (s, borrow) => typeof s.runtime === 'number'
-    ? `${borrow ? '&' : ''}Function::frame(_self).item(${s.tokens.number(`${s.runtime}`)})`
+    ? `${borrow ? '&' : ''}_frame.item(${s.tokens.number(`${s.runtime}`)})`
     : borrow ? `&${s.runtime}` : `${s.runtime}.clone()`
 
 /** @type {(s: _Context, name: string) => string} */
 const linkValue = (s, name) => {
     const slot = s.linkSlots?.find(([key]) => key === name)
-    return slot === undefined ? `${name}.clone()` : `Function::frame(_self).item(${s.tokens.number(`${slot[1]}`)})`
+    return slot === undefined ? `${name}.clone()` : `_frame.item(${s.tokens.number(`${slot[1]}`)})`
 }
 
 /** One callable's explicit invocation environment. @type {(s: _Context, fn: PreparedFunction) => _Context} */
@@ -426,7 +426,7 @@ const closureContext = (s, fn) => {
     const bindings = [
         ...fn.parameters.map((id, i) => /** @type {const} */ ([id, argRead(s, i)])),
         ...slots.map((c, i) => /** @type {const} */ ([c.binding, captures === undefined
-            ? cat([vm('Function'), `::frame(_self).item(${s.tokens.number(`${i}`)})`])
+            ? code(`_frame.item(${s.tokens.number(`${i}`)})`)
             : loadStatic(s, mapGet(captures, c.binding))])),
         ...fn.captures.flatMap(c => {
             const i = peerIndex(fn, c.value)
@@ -468,7 +468,9 @@ const functionBody = (s, fn, descriptor) => {
     const self = descriptor === undefined || fn.self === null ? [] : [`${s.tokens.keyword('let')} _descriptor = &${descriptor};`]
     const rest = fn.rest === null ? [] : [`${s.tokens.keyword('let')} ${binding(s, fn.rest)}: Any = Any::rest(_args, ${s.tokens.number(`${fn.parameters.length}`)}).to_any();`]
     const [lines, uses] = completedBlock(s, fn, true, true)
-    return [braced([...self, ...rest, ...lines]), uses]
+    const dynamicFrame = staticCaptures(s, fn) === undefined && (frameCaptures(fn).length > 0 || s.runtime !== null || (s.capturedLinks?.(fn.target.index).length ?? 0) > 0)
+    const frame = dynamicFrame ? [`${s.tokens.keyword('let')} _frame = Function::frame(_self);`] : []
+    return [braced([...frame, ...self, ...rest, ...lines]), uses]
 }
 
 /** A local function item can refer to surrounding statics. Dynamic captures arrive in its explicit VM frame.
@@ -501,7 +503,7 @@ const closure = (s, fn) => {
     const values = [...captured, ...(s.runtime === null ? [] : [plain(runtimeExpr(s, false))]), ...(s.capturedLinks?.(fn.target.index) ?? []).map(link => plain(linkValue(s, link.local)))]
     return flat(map2((/** @type {readonly string[]} */ captures, /** @type {string} */ body) => cat([
         staticFunction(s), `(${body}, ${s.tokens.number(`${fn.parameters.length}`)}, `,
-        captures.length === 0 ? cat([vm('Array'), '::default()']) : cat([`[${captures.join(', ')}]`, toArray]),
+        `[${captures.join(', ')}]`,
         ', ', represented(s, s.text(fn)), ')', toAny,
     ]))(all(values), ok(codePointer(s, codeName(fn), functionBody(s, fn)))))
 }
@@ -681,21 +683,21 @@ const operation = (s, n, result) => {
         }
         if (tag !== 'Object.entries' && tag !== 'String.fromCharCode' && tag !== 'Math.trunc' && tag !== 'Math.floor' && tag !== 'Math.abs' && tag !== 'Math.sqrt' && tag !== 'Math.ceil' && tag !== 'Math.imul' && tag !== 'Math.max' && tag !== 'Math.min' && tag !== 'Math.clz32') { return error(['a static function read with no runtime in scope; the core may not use what it defines', tag]) }
         if (tag === 'String.fromCharCode') {
-            return map1(pure(result))(ok(cat([staticFunction(s), '(', nativeCode(s, tag, [vm('String'), '::from_char_code(_args).map(|v| v.to_any())']), ', 1, ', vm('Array'), '::default(), ', represented(s, staticText(tag)), ')', toAny])))
+            return map1(pure(result))(ok(cat([staticFunction(s), '(', nativeCode(s, tag, [vm('String'), '::from_char_code(_args).map(|v| v.to_any())']), ', 1, [], ', represented(s, staticText(tag)), ')', toAny])))
         }
         if (tag === 'Math.trunc' || tag === 'Math.floor' || tag === 'Math.abs' || tag === 'Math.sqrt' || tag === 'Math.ceil' || tag === 'Math.clz32') {
             const method = tag.slice(5)
-            return map1(pure(result))(ok(cat([staticFunction(s), '(', nativeCode(s, tag, [argRead(s, 0), `.to_number().map(|v| v.${method}().to_any())`]), ', 1, ', vm('Array'), '::default(), ', represented(s, staticText(tag)), ')', toAny])))
+            return map1(pure(result))(ok(cat([staticFunction(s), '(', nativeCode(s, tag, [argRead(s, 0), `.to_number().map(|v| v.${method}().to_any())`]), ', 1, [], ', represented(s, staticText(tag)), ')', toAny])))
         }
         if (tag === 'Math.imul') {
-            return map1(pure(result))(ok(cat([staticFunction(s), '(', nativeCode(s, tag, [argRead(s, 0), '.to_number().and_then(|a| ', argRead(s, 1), '.to_number().map(|b| a.imul(b).to_any()))']), ', 2, ', vm('Array'), '::default(), ', represented(s, staticText(tag)), ')', toAny])))
+            return map1(pure(result))(ok(cat([staticFunction(s), '(', nativeCode(s, tag, [argRead(s, 0), '.to_number().and_then(|a| ', argRead(s, 1), '.to_number().map(|b| a.imul(b).to_any()))']), ', 2, [], ', represented(s, staticText(tag)), ')', toAny])))
         }
         if (tag === 'Math.max' || tag === 'Math.min') {
             const method = tag.slice(5)
             const initial = tag === 'Math.min' ? 'INFINITY' : 'NEG_INFINITY'
-            return map1(pure(result))(ok(cat([staticFunction(s), '(', nativeCode(s, tag, ['_args.iter().try_fold(', vm('Number'), `::from(f64::${initial}), |current, value| value.to_number().map(|value| current.${method}(value))).map(|value| value.to_any())`]), ', 2, ', vm('Array'), '::default(), ', represented(s, staticText(tag)), ')', toAny])))
+            return map1(pure(result))(ok(cat([staticFunction(s), '(', nativeCode(s, tag, ['_args.iter().try_fold(', vm('Number'), `::from(f64::${initial}), |current, value| value.to_number().map(|value| current.${method}(value))).map(|value| value.to_any())`]), ', 2, [], ', represented(s, staticText(tag)), ')', toAny])))
         }
-        return map1(pure(result))(ok(cat([staticFunction(s), '(', nativeCode(s, tag, ['Any::entries(', argRead(s, 0), ')']), ', ', s.tokens.number('1'), ', ', vm('Array'), '::default(), ', represented(s, staticText('Object.entries')), ')', toAny])))
+        return map1(pure(result))(ok(cat([staticFunction(s), '(', nativeCode(s, tag, ['Any::entries(', argRead(s, 0), ')']), ', ', s.tokens.number('1'), ', [], ', represented(s, staticText('Object.entries')), ')', toAny])))
     }
     if (isHelper([tag])) {
         // the arity and the text are the helper table's; only the native
@@ -711,7 +713,7 @@ const operation = (s, n, result) => {
             // Each helper has its own identity and source text, and captures the shared body.
             return map1(pure(result))(ok(cat([
                 staticFunction(s), '(', nativeCode(s, id, ['Any::call_args(Function::frame(_self).item(0), _args)']),
-                ', ', s.tokens.number('2'), `, [(Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, id), ').end())?]', toArray,
+                ', ', s.tokens.number('2'), `, [(Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, id), ').end())?]',
                 ', ', represented(s, helperText(_helperText(id)('helper'))), ')', toAny,
             ])))
         }
@@ -720,7 +722,7 @@ const operation = (s, n, result) => {
         const native = id === 'entry' ? ['Any::entry(', argRead(s, 0), ', ', argRead(s, 1), ')']
             : id === 'hasEntry' ? ['Any::has_entry(', argRead(s, 0), ', ', argRead(s, 1), ').map(|v| v.to_any())']
             : ['Any::dot(', argRead(s, 0), ', ', stringAny(s, id), ').end_call_native(|| Ok([', ...args.flatMap((x, k) => k === 0 ? [x] : [', ', x]), ']', toArray, toAny, '))']
-        return map1(pure(result))(ok(cat([staticFunction(s), '(', nativeCode(s, id, native), ', ', s.tokens.number(`${length}`), ', ', vm('Array'), '::default(), ', represented(s, helperText(_helperText(id)('helper'))), ')', toAny])))
+        return map1(pure(result))(ok(cat([staticFunction(s), '(', nativeCode(s, id, native), ', ', s.tokens.number(`${length}`), ', [], ', represented(s, helperText(_helperText(id)('helper'))), ')', toAny])))
     }
     switch (tag) {
         case 'array': { return array(s, n[1], result) }
