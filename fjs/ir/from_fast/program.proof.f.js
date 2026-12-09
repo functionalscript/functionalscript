@@ -306,6 +306,7 @@ const withoutLinkedAny = (m, keepCrossing = false) => {
     }
     /** @type {(name: string) => boolean} */
     const linkedName = name => linked(name) !== null || name.startsWith('cross.') || name.startsWith('heap.')
+        || name.startsWith('any.')
     return {
         imports: [],
         constants: (m.constants ?? [])
@@ -319,9 +320,8 @@ const withoutLinkedAny = (m, keepCrossing = false) => {
                 const src = body !== undefined ? body[1] : f
                 return /** @type {const} */ ([k, { ...src, body: rewrite(src.body) }])
             }),
-        // Host heap brackets stay on the linked module; goldens omit them
-        // (link/proof.f.js covers heap.enter / note_throw / …).
-        exports: m.exports.filter(k => !k.startsWith('heap.')),
+        // Host heap brackets and host-object admission stay on the linked module; goldens omit them.
+        exports: m.exports.filter(k => !k.startsWith('heap.') && !k.startsWith('any.')),
     }
 }
 

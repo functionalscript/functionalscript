@@ -24,7 +24,7 @@ import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
-import { counting } from '../../l0/host/count/module.mjs'
+import { admitHostObjects, counting, dropAdmitted } from '../../l0/host/count/module.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { isRefBits } from '../../runtime/box/module.f.js'
@@ -114,9 +114,9 @@ const compiled = (() => {
 export const proof = {
     // Each export reads its arrays where it made them, and the constant survives a caught throw's recount.
     run: () => {
-        const { data, entries } = layoutOf(compiled)
+        const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
-        const h = withIrHeap(counting([], data, entries, emitB), irHeap.bracket)
+        const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
         const { exports } = new WebAssembly.Instance(compiled, {
             'fjs:l0': h.imports,
             'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
@@ -128,9 +128,9 @@ export const proof = {
         /** The value that the export `name` answers for `args`, read by the host, its owner dropped. @type {(name: string, ...args: readonly unknown[]) => unknown} */
         const run = (name, ...args) => {
             const f = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])
-            const owned = args.map(h.own)
+            const owned = admitHostObjects(exports, h.own, args)
             const r = f(...owned)
-            owned.forEach(h.imports.drop)
+            owned.forEach(b => dropAdmitted(exports, h.imports.drop, b))
             const got = h.read(r)
             h.imports.drop(r)
             return got

@@ -16,10 +16,10 @@ export const proof = {
     // `length` and `unit` compare a long key's units, L0's Containers, and L0's BigInt and L1's native rows, which its bigint rows fall back to, defines Any, and exports Any's functions,
     // `root_constant`, the crossings, the builders' and those that take a container of either heap, and the bigint rows.
     surface: () => {
-        assertEq(withArrays.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,Units,String,Containers,BigInt,Words,Native')
+        assertEq(withArrays.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,Units,String,Containers,BigInt,Words,Functions,Native')
         assertEq(definedBy(withArrays), 'Any')
         assertEq(withArrays.exports.slice(16).join(),
-            'root_constant,nanvm_copy,nanvm_object,array_begin,array_push,array_append,array_seal,object_begin,object_push,object_seal,length,item,push_all,find,key,join,'
+            'root_constant,nanvm_copy,nanvm_object,ir_object,array_begin,array_push,array_append,array_seal,object_begin,object_push,object_seal,length,item,push_all,find,key,join,'
             + 'bigintAdd,bigintSubtract,bigintMultiply,bigintDivide,bigintRemainder,bigintShiftRight,bigintAnd,bigintNegate,bigintEquals,bigintLess,bigintToNumber,bigintToString,stringToBigInt,bigint_length,'
             + 'numberRemainder,numberShiftRight,numberAnd,numberToString,stringToNumber')
         // The builders' interface names the module's own functions.
@@ -48,7 +48,7 @@ export const proof = {
         // `object_push` and `find` compare a long key's units through L0's `unit`, which may fail; `key` fails past
         // the end
         const want = 'root_constant: false, nanvm_copy: true, nanvm_object: true, array_begin: false, array_push: false, array_append: true, array_seal: false, '
-            + 'object_begin: false, object_push: true, object_seal: false, find: true, key: true, join: true, length: false, item: true, push_all: true, '
+            + 'object_begin: false, object_push: true, object_seal: false, ir_object: true, find: true, key: true, join: true, length: false, item: true, push_all: true, '
             + 'bigintDivide: true, bigintRemainder: true, bigintAnd: true, bigintShiftRight: true, bigintAdd: true, bigintSubtract: true, bigintMultiply: true, bigintNegate: false, bigintEquals: false, bigintLess: true, bigintToNumber: false, stringToBigInt: true, bigintToString: false, bigint_length: false, '
             + 'numberRemainder: false, numberShiftRight: false, numberAnd: false, numberToString: false, stringToNumber: true'
         assertEq(failing(withArrays), want)

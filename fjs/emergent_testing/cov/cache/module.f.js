@@ -19,7 +19,7 @@ import { configuredAuthor } from '../../../cas/git/module.f.js'
 import { sha256 } from '../../../crypto/sha2/module.f.js'
 import { catchStep, history, historyStep, mapStep, pureError, pureOk, refuse, step } from '../../../effects/module.f.js'
 import { fromList } from '../../../effects/list/module.f.js'
-import { execFile } from '../../../effects/node/module.f.js'
+import { execFile, homedir } from '../../../effects/node/module.f.js'
 import { requiredName } from '../../../git/refstore/module.f.js'
 import { stringifySorted } from '../../../media/json/module.f.js'
 import { stringToU8List } from '../../../text/utf8/module.f.js'
@@ -42,7 +42,7 @@ const directory = name => {
 }
 
 /** Explicit CI identity takes precedence; local runs use Git configuration. @type {(dir: string, options: NodeProgramOptions) => Effect<NodeOp, Author, IoChannel>} */
-const authorOf = (dir, { env, home }) => {
+const authorOf = (dir, { env }) => {
     const name = env.GIT_AUTHOR_NAME
     const email = env.GIT_AUTHOR_EMAIL
     if (name !== undefined || email !== undefined) {
@@ -50,7 +50,8 @@ const authorOf = (dir, { env, home }) => {
             ? refuse('ERR_COV_AUTHOR')('set both GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL')
             : pureOk({ name, email })
     }
-    return step(configuredAuthor(dir, home), author => author === null
+    const configured = step(homedir(), home => configuredAuthor(dir, home))
+    return step(configured, author => author === null
         ? refuse('ERR_COV_AUTHOR')('set Git user.name and user.email before recording coverage')
         : pureOk(author))
 }

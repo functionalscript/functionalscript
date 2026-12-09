@@ -29,7 +29,7 @@ integers in the IR. The default runtime now covers the arithmetic rows. See the 
   in [`runtime/number`](../runtime/number/module.f.js): trunc toward zero,
   rem modulo 2^32, arithmetic `>>` from unsigned `shr`.
 - [x] B3c keeps the fast path for integral magnitudes through 2^53,
-  including both signs of zero.
+  including both signs of zero. Number and bigint use the same decimal digit helpers.
 - [x] B3d formats all other binary64 values on the default path.
   [Ryū](https://github.com/ulfjack/ryu) supplies the midpoint interval
   and decimal digit removal rules. This implementation uses exact decimal

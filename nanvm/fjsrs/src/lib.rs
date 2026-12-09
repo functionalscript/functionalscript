@@ -25,11 +25,10 @@ pub mod program {
 
 /// What a program is started with, as the Node host's `options` are
 /// (`fjs/effects/node/module.mjs`): the arguments after the program's name,
-/// the environment, and the user's home directory.
+/// and the environment.
 pub struct Options {
     pub args: Vec<String>,
     pub env: Vec<(String, String)>,
-    pub home: String,
 }
 
 impl Options {
@@ -38,7 +37,6 @@ impl Options {
         Self {
             args: std::env::args().skip(1).collect(),
             env: std::env::vars().collect(),
-            home: std::env::var("HOME").unwrap_or_default(),
         }
     }
 
@@ -51,7 +49,6 @@ impl Options {
         [
             ("args".into(), args.to_array().to_any()),
             ("env".into(), env.to_object().to_any()),
-            ("home".into(), self.home.as_str().into()),
         ]
         .to_object()
         .to_any()
@@ -126,7 +123,6 @@ mod tests {
         let options = Options {
             args: args.iter().map(|arg| arg.to_string()).collect(),
             env: vec![("NAME".into(), "value".into())],
-            home: "/home/user".into(),
         };
         let mut host = Native::buffered(&[]);
         let code = run(module, &options, &mut host);
@@ -173,16 +169,14 @@ mod tests {
     }
 
     /// A program whose exit code says what it was started with: the count
-    /// of its arguments, ten for the environment variable the test sets,
-    /// and a hundred times the length of its home.
+    /// of its arguments plus ten for the environment variable the test sets.
     fn counting() -> Result<Any, Any> {
         let main = Function::static_function(
             |_self, args| {
                 let options = Any::argument(args, 0);
                 let named = member(&member(&options, "env")?, "NAME")? == Any::from("value");
                 let code = number(member(&member(&options, "args")?, "length")?)?
-                    + if named { 10.0 } else { 0.0 }
-                    + 100.0 * number(member(&member(&options, "home")?, "length")?)?;
+                    + if named { 10.0 } else { 0.0 };
                 let end = [Any::from("error"), code.to_any()].to_array();
                 Ok(Function::static_function(
                     |this, _| Ok(this.frame().item(0)),
@@ -199,16 +193,14 @@ mod tests {
         Ok([("main".into(), main.to_any())].to_object().to_any())
     }
 
-    /// The options are the process's: two arguments, the variable, and a
-    /// home of two characters make `2 + 10 + 200`.
+    /// The options are the process's: two arguments and the variable make `2 + 10`.
     #[test]
-    fn a_program_is_started_with_its_arguments_environment_and_home() {
+    fn a_program_is_started_with_its_arguments_and_environment() {
         let options = Options {
             args: vec!["a".into(), "b".into()],
             env: vec![("NAME".into(), "value".into())],
-            home: "/h".into(),
         };
-        assert_eq!(run(counting, &options, &mut Native::buffered(&[])), Ok(212));
+        assert_eq!(run(counting, &options, &mut Native::buffered(&[])), Ok(12));
     }
 
     /// Only an integer a process can answer is an exit code: the two ends

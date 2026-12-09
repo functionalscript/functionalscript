@@ -32,7 +32,7 @@ Install FunctionalScript via npm:
 npm install -g functionalscript
 ```
 
-or run the CLI without installing it, with `npx functionalscript <command>`.
+or run the CLI without installing it, with `npx functionalscript help` for stable or `npx --package=functionalscript fjs-preview help` for preview.
 
 ### Compiling a module
 
@@ -93,18 +93,18 @@ output writes or refuses.
 
 | Command       | Description                                                    | Documentation                                          |
 |---------------|----------------------------------------------------------------|--------------------------------------------------------|
-| `fjs test`    | Run the FunctionalScript test suite                            | [fjs/emergent_testing](fjs/emergent_testing/README.md) |
+| `fjs-preview test`    | Run the FunctionalScript test suite                            | [fjs/emergent_testing](fjs/emergent_testing/README.md) |
 | `fjs compile` | Compile a FunctionalScript module to JavaScript or JSON        | [fjs/compiler](fjs/compiler/README.md) |
-| `fjs cas`     | Content-addressable storage (`add`, `get`, `list`)             | [fjs/cas/README.md](fjs/cas/README.md)                 |
-| `fjs mcp`     | [MCP](https://modelcontextprotocol.io/) server over stdio, exposing the CAS and Evo as tools | [fjs/mcp/README.md](fjs/mcp/README.md) |
-| `fjs ci`      | Generate the GitHub Actions CI and npm publishing workflows    | [fjs/ci/README.md](fjs/ci/README.md)                   |
-| `fjs web`     | Serve a directory over HTTP                                    | [fjs/web/README.md](fjs/web/README.md)                 |
-| `fjs run`     | Run a FunctionalScript module as a Node program                | [fjs/README.md](fjs/README.md)                         |
+| `fjs-preview cas`     | Content-addressable storage (`add`, `get`, `list`)             | [fjs/cas/README.md](fjs/cas/README.md)                 |
+| `fjs-preview mcp`     | [MCP](https://modelcontextprotocol.io/) server over stdio, exposing the CAS and Evo as tools | [fjs/mcp/README.md](fjs/mcp/README.md) |
+| `fjs-preview ci`      | Generate the GitHub Actions CI and npm publishing workflows    | [fjs/ci/README.md](fjs/ci/README.md)                   |
+| `fjs-preview web`     | Serve a directory over HTTP                                    | [fjs/web/README.md](fjs/web/README.md)                 |
+| `fjs-preview run`     | Run a FunctionalScript module as a Node program                | [fjs/README.md](fjs/README.md)                         |
 | `fjs help`    | Print the available commands                                   | [fjs/README.md](fjs/README.md)                         |
 
-Run `fjs help` to print the available commands, or see
+Run `fjs-preview help` to print the available commands, or see
 [fjs/README.md](fjs/README.md) for the full CLI reference. Commands also accept
-short aliases, which `fjs help` prints; the documentation spells them out
+short aliases, which `fjs-preview help` prints; the documentation spells them out
 instead.
 
 ## Vision

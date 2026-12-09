@@ -53,8 +53,8 @@ pub fn run(
     mut perform: impl FnMut(Any, Any) -> Result<Any, Any>,
 ) -> Result<Any, Any> {
     loop {
-        if effect.typeof_()? == "function".into() {
-            return effect.call([].to_array().to_any());
+        if let Any::Function(function) = effect {
+            return function.call_slice(&[]);
         }
         let command = effect.clone().dot("command".into()).end()?;
         let payload = effect.clone().dot("payload".into()).end()?;

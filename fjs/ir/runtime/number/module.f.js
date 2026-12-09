@@ -21,7 +21,7 @@ import {
     abs, add, and, bool, call, canon, code_unit_of, div, eq, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, mul, n, ne, neg, next, or, rem, seal, shl, shr, sub, to_bits, trunc_sat, u, unseal, xor,
     false_, true_,
 } from '../../module.f.js'
-import { IR_STRING, blockTerm } from '../box/module.f.js'
+import { blockTerm } from '../box/module.f.js'
 import { pack } from '../string/short.f.js'
 
 /** The rows this module answers in place of NaNVM's. @type {readonly string[]} */
@@ -39,8 +39,7 @@ export const aloneRows = ['numberRemainder', 'numberShiftRight', 'numberAnd']
  * @type {readonly string[]}
  */
 export const heapNames = [
-    'numberToString', 'stringToNumber',
-    'num_dec_digits', 'num_dec_put', 'num_dec_string', 'num_int_string',
+    'numberToString', 'stringToNumber', 'num_int_string',
     'num_times', 'num_scale', 'num_prefix', 'num_tail', 'num_bound', 'num_reduce', 'num_interval', 'num_body', 'num_render', 'num_float',
     'num_trim_lo', 'num_trim_hi', 'num_is_infinity', 'num_digits_f64',
 ]
@@ -99,15 +98,12 @@ const SAFE_MAG = /** @type {const} */ (0x20_0000_0000_0000n)
 /** Nine decimal digits, as bigint's chunk. */
 const TEN9 = /** @type {const} */ (1_000_000_000n)
 
-/** Long-string block type in the IR heap. */
-const stringType = /** @type {const} */ (0x40n)
-
 /** Short-string tags for one and two UTF-16 units. */
 const ONE_UNIT = assertOk(pack([0]))
 const TWO_UNITS = assertOk(pack([0, 0]))
 
-/** The unit of a decimal digit `d`. @type {(d: Term) => Term} */
-const digitUnit = d => add(n(0x30n), d)
+/** A decimal digit branded as a `CodeUnit` for String short-box packs. @type {(d: Term) => Term} */
+const digitCodeUnit = d => call('self', 'digit_unit', [d])
 
 /** Address of unit `i` of the long string at `q`. @type {(q: Term, i: Term) => Term} */
 const unitAt = (q, i) => and(add(q, add(n(4n), shl(i, n(1n)))), n(0xFFFF_FFFFn))
@@ -212,14 +208,9 @@ const odd = x => eq(and(x, n(1n)), n(1n))
 const flag = x => if_(x, n(1n), n(0n))
 
 /** @type {(s: readonly number[]) => Term} */
-const special = s => let_('text', num('dec_string', n(BigInt(s.length))), text =>
+const special = s => let_('text', call('self', 'dec_string', [n(BigInt(s.length))]), text =>
     let_('ptr', blockTerm(unseal(text)), ptr =>
         s.reduceRight((body, c, i) => let_('unit' + i, put(ptr, n(BigInt(i)), n(BigInt(c))), () => body), text)))
-
-/** Select branded literals so an integer range never confers a brand. @type {(d: Term) => Term} */
-const shortDigit = d => [1n, 2n, 3n, 4n, 5n, 6n, 7n, 8n, 9n].reduce(
-    (other, k) => if_(eq(d, n(k)), code_unit_of(n(0x30n + k)), other),
-    code_unit_of(n(0x30n)))
 
 const digits = u(60)
 /** @type {(x: Term) => Term} */
@@ -325,40 +316,22 @@ export const functions = (_block) => [
     ['numberAnd', fn([['a', f64], ['b', f64]], f64, (a, b) =>
         i32Float(and(call('self', 'toUint32', [a]), call('self', 'toUint32', [b]))))],
 
-    // Prefixed `num_*` so these do not collide with bigint's `dec_*` helpers
-    // when both lists land in the same `holdsOf` module.
-    // Decimal digit count of a u(32), 1 of 0.
-    ['num_dec_digits', fn([['x', u(32)]], int(1n, 10n), x => loop('dd', [['dv', u(32), x], ['dn', int(1n, 10n), n(1n)]], (v, k) =>
-        if_(lt(v, n(10n)), k, if_(lt(k, n(10n)), next('dd', [['dv', div(v, n(10n))], ['dn', add(k, n(1n))]]), misuse('not a value')))))],
-
-    // Write `k` lowest decimal digits of `x` before unit `i` of the string at `q`.
-    ['num_dec_put', fn([['q', u(32)], ['i', u(32)], ['x', u(32)], ['k', int(0n, 10n)]], u(32), (q, i, x, k) =>
-        loop('dp', [['pi', u(32), i], ['px', u(32), x], ['pk', int(0n, 10n), k]], (pi, px, pk) => if_(lt(n(0n), pk),
-            if_(lt(n(0n), pi), let_('pj', sub(pi, n(1n)), j =>
-                let_('pw', call('Memory', 'store16', [unitAt(q, j), digitUnit(rem(px, n(10n)))]), () =>
-                    next('dp', [['pi', j], ['px', div(px, n(10n))], ['pk', sub(pk, n(1n))]]))),
-                misuse('not a value')),
-            pi)))],
-
-    // Allocate a long result or a private decimal digit buffer.
-    ['num_dec_string', fn([['len', int(3n, 800n)]], string, len =>
-        let_('ds', seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(stringType), add(shl(len, n(1n)), n(4n))]))), r =>
-            let_('dl', call('Memory', 'store32', [blockTerm(unseal(r)), len]), () => r)))],
-
+    // `dec_digits`, `dec_put`, `dec_string` and `digit_unit` are bigint's
+    // (`../bigint/module.f.js`): Any's module composes both lists into one.
     // Decimal spelling of a safe-integer magnitude and sign bit (0/1).
     ['num_int_string', fn([['s', u(32)], ['m', int(0n, SAFE_MAG)]], string, (s, m) =>
         let_('hh', div(m, n(TEN9)), hi => let_('hl', rem(m, n(TEN9)), lo =>
-            let_('hd', if_(eq(hi, n(0n)), call('self', 'num_dec_digits', [lo]), call('self', 'num_dec_digits', [hi])), d =>
+            let_('hd', if_(eq(hi, n(0n)), call('self', 'dec_digits', [lo]), call('self', 'dec_digits', [hi])), d =>
                 let_('hn', add(add(d, s), if_(eq(hi, n(0n)), n(0n), n(9n))), len =>
                     if_(lt(len, n(3n)),
-                        let_('hu1', shortDigit(rem(lo, n(10n))), u1 =>
-                            let_('hu0', if_(eq(s, n(1n)), code_unit_of(n(0x2Dn)), shortDigit(rem(div(lo, n(10n)), n(10n)))), u0 =>
+                        let_('hu1', digitCodeUnit(rem(lo, n(10n))), u1 =>
+                            let_('hu0', if_(eq(s, n(1n)), code_unit_of(n(0x2Dn)), digitCodeUnit(rem(div(lo, n(10n)), n(10n)))), u0 =>
                                 if_(eq(len, n(1n)), seal(string, or(n(ONE_UNIT), shl(u1, n(8n)))),
                                     seal(string, or(or(n(TWO_UNITS), shl(u0, n(8n))), shl(u1, n(24n))))))),
                         if_(lt(n(17n), len), misuse('not a value'),
-                            let_('hr', call('self', 'num_dec_string', [len]), r => let_('hq', blockTerm(unseal(r)), q =>
-                                let_('hi0', call('self', 'num_dec_put', [q, len, lo, if_(eq(hi, n(0n)), d, n(9n))]), i =>
-                                    let_('hi1', if_(eq(hi, n(0n)), i, call('self', 'num_dec_put', [q, i, hi, d])), () =>
+                            let_('hr', call('self', 'dec_string', [len]), r => let_('hq', blockTerm(unseal(r)), q =>
+                                let_('hi0', call('self', 'dec_put', [q, len, lo, if_(eq(hi, n(0n)), d, n(9n))]), i =>
+                                    let_('hi1', if_(eq(hi, n(0n)), i, call('self', 'dec_put', [q, i, hi, d])), () =>
                                         let_('hneg', if_(eq(s, n(1n)), call('Memory', 'store16', [unitAt(q, n(0n)), n(0x2Dn)]), make([])), () => r))))))))))))],
 
     // Exact decimal scaling for the three Ryu boundaries. The scratch digits
@@ -444,7 +417,7 @@ export const functions = (_block) => [
                         let_('index', sub(add(i, sub(point, dot)), flag(lt(dot, i))), index =>
                             let_('ch', if_(eq(i, dot), n(0x2en),
                                 if_(lt(index, n(0n)), n(0x30n), if_(lt(index, count),
-                                    digitUnit(and(read(q, prev(at(sub(count, index)))), n(0xfn))), n(0x30n)))), ch =>
+                                    add(n(0x30n), and(read(q, prev(at(sub(count, index)))), n(0xfn))), n(0x30n)))), ch =>
                                 let_('w', put(out, at(add(start, i)), ch), () => next('write', [['i', inc(i)]]))))))))],
 
     ['num_render', fn([['q', u(32)], ['v', digits], ['power', scaleType], ['sign', u(1)]], string, (q, v, power, sign) =>
@@ -455,20 +428,20 @@ export const functions = (_block) => [
                         let_('size', at(if_(le(pos, n(0n)), sub(add(count, n(2n)), pos),
                             if_(lt(pos, count), add(count, n(1n)), pos))), size =>
                             let_('mag', at(if_(lt(point, n(1n)), sub(n(1n), point), sub(point, n(1n)))), mag =>
-                                let_('ed', num('dec_digits', mag), ed =>
+                                let_('ed', call('self', 'dec_digits', [mag]), ed =>
                                     let_('len', add(add(sign, size), if_(sci, add(n(2n), ed), n(0n))), len =>
                                         if_(lt(len, n(3n)), misuse('not a value'), if_(lt(n(25n), len), misuse('not a value'),
-                                            let_('out', num('dec_string', len), out =>
+                                            let_('out', call('self', 'dec_string', [len]), out =>
                                                 let_('p', blockTerm(unseal(out)), p =>
                                                     let_('minus', if_(odd(sign), put(p, n(0n), n(0x2dn)), make([])), () =>
                                                         let_('end', num('body', q, p, sign, count, pos, size), end =>
                                                             let_('suffix', if_(sci,
                                                                 let_('mark', put(p, end, n(0x65n)), () =>
                                                                     let_('dir', put(p, inc(end), if_(lt(point, n(1n)), n(0x2dn), n(0x2bn))), () =>
-                                                                        num('dec_put', p, len, mag, ed))), n(0n)), () => out))))))))))))))))],
+                                                                        call('self', 'dec_put', [p, len, mag, ed]))), n(0n)), () => out))))))))))))))))],
 
     ['num_float', fn([['x', f64]], string, x =>
-        let_('scratch', num('dec_string', n(800n)), scratch =>
+        let_('scratch', call('self', 'dec_string', [n(800n)]), scratch =>
             let_('q', blockTerm(unseal(scratch)), q =>
                 num('interval', q, to_bits(canon(abs(x))), flag(lt(x, lit(f64, 0)))))))],
 

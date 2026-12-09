@@ -110,9 +110,59 @@
 import { emitA, emitB, enabledTagsOf, isShort, maxEnabledLen, packEnabled, unpack } from '../../../runtime/string/short.f.js'
 import { kind as valueKind } from '../../../../wasm/runtime/l0/module.f.js'
 import { view } from '../module.f.js'
-import { DYN_REF, FALSE, NAN, NULL, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
+import { DYN_REF, FALSE, KIND, NAN, NULL, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
+import { IR_OBJECT } from '../../../runtime/containers/module.f.js'
 
 export { emitA, emitB }
+
+/**
+ * Whether `v` is a plain object that Containers may seal, not an array.
+ *
+ * @type {(v: unknown) => boolean}
+ */
+export const plainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v)
+
+/** Whether bits are an object of the IR heap (`IR_OBJECT` kind). @type {(b: bigint) => boolean} */
+export const isIrObjectBits = b => isRefBits(b) && (BigInt.asUintN(64, b) & KIND) === (IR_OBJECT & KIND)
+
+/**
+ * The boxes of `values` for a program that holds objects in the IR heap:
+ * each plain object is admitted with `any.ir_object` (or `ir_object` on a
+ * standalone Any module), so `find` / `item` stay on the IR path
+ * ([containers.md, OQ1](../../../../../doc/sasha-gil/ir/containers.md#open-questions)).
+ * Where the export is missing (`containers: false`), each value is only
+ * `own`'d as before.
+ *
+ * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, values: readonly unknown[]) => readonly bigint[]}
+ */
+export const admitHostObjects = (exports, own, values) => {
+    const ir = exports['any.ir_object'] ?? exports.ir_object
+    if (typeof ir !== 'function') { return values.map(own) }
+    const admit = /** @type {(b: bigint) => bigint} */ (ir)
+    return values.map(v => {
+        const b = own(v)
+        return plainObject(v) ? admit(b) : b
+    })
+}
+
+/**
+ * Drop a box the host still owns after a call: an IR object through
+ * `any.forget`, and every other through the host's `drop`.
+ *
+ * @type {(exports: WebAssembly.Exports, drop: (b: bigint) => void, b: bigint) => void}
+ */
+export const dropAdmitted = (exports, drop, b) => {
+    if (!isIrObjectBits(b)) {
+        drop(b)
+        return
+    }
+    const forget = exports['any.forget'] ?? exports.forget
+    if (typeof forget === 'function') {
+        forget(b)
+        return
+    }
+    drop(b)
+}
 
 /** An i64 as the WebAssembly JavaScript API passes one. @type {(b: bigint) => bigint} */
 const i64 = b => BigInt.asIntN(64, b)
@@ -182,15 +232,16 @@ const dataBase = 0x100
 /**
  * A counting host whose first boxes are those of `values`, each a scalar
  * immediate or a counted cell, and whose memory holds `data` bytes of a
- * module's data segments at `data_base`, and whose table holds `entries`
- * of its code at `table_base`. `stringEmit` selects whether allocating
- * string imports may return a short box (B) or always a dyn-ref (A).
- * Default stays {@link emitA} (control / proof host); NaNVM defaults to
- * {@link emitB}. Pass {@link emitB} for short emit on this host too.
+ * module's data segments at `data_base`, then `scratch` bytes for
+ * `Words.read_words`, and whose table holds `entries` of its code at
+ * `table_base`. `stringEmit` selects whether allocating string imports may
+ * return a short box (B) or always a dyn-ref (A). Default stays
+ * {@link emitA} (control / proof host); NaNVM defaults to {@link emitB}.
+ * Pass {@link emitB} for short emit on this host too.
  *
- * @type {(values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit) => Counting}
+ * @type {(values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, scratch?: number) => Counting}
  */
-export const counting = (values, data = 0, entries = 0, stringEmit = emitA) => {
+export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scratch = 0) => {
     /** The short encodings this host may make, and the most units any of them holds. */
     const enabledTags = enabledTagsOf(stringEmit)
     const maxLen = maxEnabledLen(enabledTags)
@@ -311,7 +362,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA) => {
     /** The table of the module's code, which it fills from `table_base`. */
     const table = new WebAssembly.Table({ element: 'anyfunc', initial: entries })
     const v = view(read)
-    const memory = new WebAssembly.Memory({ initial: Math.ceil((dataBase + data) / 0x1_0000) })
+    const memory = new WebAssembly.Memory({ initial: Math.ceil((dataBase + data + scratch) / 0x1_0000) })
     /** @type {(ptr: number, len: number) => string} */
     const units = (ptr, len) => {
         const bytes = new DataView(memory.buffer)
@@ -340,6 +391,40 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA) => {
                 if (sign < -1 || sign > 1 || (sign === 0) !== (len === 0) || (len > 0 && words[len - 1] === 0n)) { throw 'fjs:l0 host: make_bigint of a form that is not canonical' }
                 const m = words.reduceRight((a, w) => (a << 64n) + w, 0n)
                 return make(sign < 0 ? -m : m)
+            },
+            // Words.sign / Words.read_words / Words.scratch: admit a host bigint into the IR (B2c).
+            /** @type {(b: bigint) => number} */
+            sign: b => {
+                const x = read(b)
+                if (typeof x !== 'bigint') { throw 'fjs:l0 host: sign of a value that is not a bigint' }
+                return x === 0n ? 0 : x < 0n ? -1 : 1
+            },
+            // Past the data segment: admit's one-word `read_words` buffer (B2c).
+            scratch: () => dataBase + data,
+            /** @type {(b: bigint, start: number, len: number, ptr: number) => void} */
+            read_words: (b, start, len, ptr) => {
+                const x = read(b)
+                if (typeof x !== 'bigint') { throw 'fjs:l0 host: read_words of a value that is not a bigint' }
+                const m = x < 0n ? -x : x
+                const bytes = new DataView(memory.buffer)
+                if (start < 0 || len < 0 || ptr < 0 || ptr + 8 * len > bytes.byteLength) {
+                    throw 'fjs:l0 host: read_words past the memory'
+                }
+                // Loader-reserved region only, as NaNVM's `.wasm` `region("read_words", ...)`.
+                if (ptr < dataBase || ptr + 8 * len > dataBase + data + scratch) {
+                    throw 'fjs:l0 host: read_words: out of bounds'
+                }
+                // Word count of the magnitude, as NaNVM's `range` on `b.length()`.
+                let words = 0
+                for (let t = m; t > 0n; t >>= 64n) { words += 1 }
+                if (start > words || len > words - start) {
+                    throw 'fjs:l0 host: read_words: not a range'
+                }
+                let rest = m >> (64n * BigInt(start))
+                for (let k = 0; k < len; k += 1) {
+                    bytes.setBigUint64(ptr + 8 * k, BigInt.asUintN(64, rest), true)
+                    rest >>= 64n
+                }
             },
             undefined: constant(UNDEFINED),
             null: constant(NULL),

@@ -18,5 +18,5 @@ export const proof = /** @type {const} */ ({
         assertEq(rows.filter(k => !names.includes(k)).join(), '')
         assertEq(rows.filter(k => native.functions.find(([j]) => j === k) === undefined).join(), '')
     },
-    imports: () => assertEq(imports.map(([k]) => k).join(), 'BigInt,Words,Native'),
+    imports: () => assertEq(imports.map(([k]) => k).join(), 'BigInt,Words,Functions,Native'),
 })
