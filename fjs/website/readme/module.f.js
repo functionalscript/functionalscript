@@ -40,6 +40,7 @@
  * @import { Element, Node } from '../../media/html/types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { StringMap } from '../../types/object/types.ts'
+ * @import { Target } from './types.ts'
  */
 
 import { charIs, isDigit, isLatinLetter } from '../../text/ascii/module.f.js'
@@ -65,32 +66,35 @@ export const readmeName = 'README.md'
 const schemes = ['https:', 'http:', 'mailto:']
 
 /**
- * Where a README's link goes, from the directory the README is in.
+ * What a README's link points at, from the directory the README is in
+ * ({@link Target}).
  *
  * - An absolute `https`, `http` or `mailto` link, and a `#fragment` of the
  *   README itself, stay as written; a query and a fragment stay on the
  *   address they follow.
- * - A link to a directory with a page of its own opens that page, and so
- *   does a link to that directory's `README.md`: the page is where it is
- *   rendered.
- * - Any other file opens where the same file's catalogue link opens it,
- *   through `fileHref` — one rule, so a file never opens in two places
- *   depending on which page linked it.
+ * - A link to a path with a page of its own points at that page, and so does
+ *   a link to a directory's `README.md` when the directory has one: the page
+ *   is where it is rendered.
+ * - Any other path is a file.
  *
  * A link that leaves the repository has nowhere to go here and on GitHub
  * alike, and is refused rather than written as a dead link.
  *
- * @type {(commit: string | null) => (isPage: (path: string) => boolean) => (dir: string) => (href: string) => Result<string, string>}
+ * **One reading of a link, for every site.** The dev site and the
+ * production site agree on what a link points at, and differ only in the
+ * URL each gives it ({@link resolveHref} is the dev site's).
+ *
+ * @type {(isPage: (path: string) => boolean) => (dir: string) => (href: string) => Result<Target, string>}
  */
-export const resolveHref = commit => isPage => dir => href => {
+export const resolveTarget = isPage => dir => href => {
     const colon = href.indexOf(':')
     const slash = href.indexOf('/')
-    if (href.startsWith('#')) { return ok(href) }
+    if (href.startsWith('#')) { return ok(['href', href]) }
     // A network-path reference is absolute on GitHub, with no scheme to check.
     if (href.startsWith('//')) { return error(`a link with no scheme: ${href}`) }
     if (colon > 0 && (slash === -1 || colon < slash)) {
         const scheme = href.slice(0, colon + 1).toLowerCase()
-        return schemes.includes(scheme) ? ok(href) : error(`a link with a scheme a page does not open: ${scheme}`)
+        return schemes.includes(scheme) ? ok(['href', href]) : error(`a link with a scheme a page does not open: ${scheme}`)
     }
     const end = [href.indexOf('?'), href.indexOf('#')].filter(i => i !== -1)
     const cut = end.length === 0 ? href.length : Math.min(...end)
@@ -104,10 +108,34 @@ export const resolveHref = commit => isPage => dir => href => {
     const normal = normalize(joined)
     // The repository's root is the page `.`, not an empty path.
     const target = normal === '' ? '.' : normal
-    if (isPage(target)) { return ok(`${pageHref(target)}${fragment}`) }
+    if (isPage(target)) { return ok(['page', target, fragment]) }
     const owner = parent(target)
-    if (basename(target) === readmeName && isPage(owner)) { return ok(`${pageHref(owner)}${fragment}`) }
-    return ok(`${fileHref(commit)('.')(target)}${fragment}`)
+    if (basename(target) === readmeName && isPage(owner)) { return ok(['page', owner, fragment]) }
+    return ok(['file', target, fragment])
+}
+
+/**
+ * Where a README's link goes on the dev site: a {@link resolveTarget} page
+ * opens its page, and any other file opens where the same file's catalogue
+ * link opens it, through `fileHref` — one rule, so a file never opens in two
+ * places depending on which page linked it.
+ *
+ * @type {(commit: string | null) => (isPage: (path: string) => boolean) => (dir: string) => (href: string) => Result<string, string>}
+ */
+export const resolveHref = commit => isPage => {
+    const fileUrl = fileHref(commit)('.')
+    const targetFrom = resolveTarget(isPage)
+    return dir => {
+        const targetOf = targetFrom(dir)
+        return href => {
+            const [tag, target] = targetOf(href)
+            if (tag === 'error') { return error(target) }
+            const [kind, path, fragment] = target
+            return ok(kind === 'href' ? path
+                : kind === 'page' ? `${pageHref(path)}${fragment}`
+                    : `${fileUrl(path)}${fragment}`)
+        }
+    }
 }
 
 /** A span's words, as a heading's anchor is made of them. @type {(span: Inline | Label) => string} */

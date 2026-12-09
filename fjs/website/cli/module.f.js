@@ -70,13 +70,21 @@ const commandLink = entry => ['li',
     ['a', { href: `#${encodeURIComponent(anchor(entry))}`, 'data-cli-link': '', 'data-cli-search': [entry.path.join(' '), ...entry.aliases, entry.description].join(' ') },
         ['strong', `${executable(entry)} ${entry.path.join(' ')}`], ['span', entry.description]]]
 
-/** The page is readable without JavaScript; search, selection and copy controls are enhanced.
- * The built-in command table requires all reference fields at the type level.
- * @type {(build: Build) => string}
+/** The script the reference loads, root-relative. @type {string} */
+export const cliRuntime = '/fjs/website/cli-runtime.mjs'
+
+/** The reference itself, the page's `main`: readable without JavaScript, with
+ * search, selection and copy controls enhanced by `cli-runtime.mjs`, which it
+ * loads. The built-in command table requires all reference fields at the type
+ * level.
+ *
+ * Exported for the production site, which shows the same reference in its
+ * own frame ([`../production-site`](../production-site/module.f.js)).
+ * @type {(build: Build) => Element}
  */
-export const cliPage = build => {
+export const cliMain = build => {
     const entries = catalogue(commands)
-    return shell(build)({ href: pageHref(cliDir), title: pageTitle('CLI'), description: siteDescription })(['main', { 'data-cli': '' },
+    return ['main', { 'data-cli': '' },
         ['h1', 'FunctionalScript CLI'],
         ['p', 'Install FunctionalScript to test and compile modules, manage content-addressable storage, and run local tools. Choose a command below for usage and documentation.'],
         ['h2', 'Install and run'],
@@ -97,6 +105,11 @@ export const cliPage = build => {
                 ['ul', { 'data-links': '' }, ...entries.map(commandLink)]],
             ['div', { 'data-cli-details': '' }, ...entries.map(commandSection(build))],
         ],
-        ['script', { type: 'module', src: '/fjs/website/cli-runtime.mjs' }],
-    ])
+        ['script', { type: 'module', src: cliRuntime }],
+    ]
 }
+
+/** The dev site's CLI page: {@link cliMain} in the dev site's frame.
+ * @type {(build: Build) => string}
+ */
+export const cliPage = build => shell(build)({ href: pageHref(cliDir), title: pageTitle('CLI'), description: siteDescription })(cliMain(build))

@@ -7,7 +7,7 @@
  */
 
 import { exitCode } from '../effects/node/module.f.js'
-import { isTodoDir, main, startRounds } from './module.f.js'
+import { _reachable, isTodoDir, main, startRounds } from './module.f.js'
 import { defaultNodeProgramOptions, emptyState, virtualAt, virtualOperationMap } from '../effects/node/virtual/module.f.js'
 import { nodeCommands } from '../effects/node/module.f.js'
 import { partialRun } from '../effects/mock/module.f.js'
@@ -120,6 +120,15 @@ export const proof = {
         const { root } = generate({ '_production-site': { 'index.html': file(home) } })
         assertEq(textOf(/** @type {Dir} */ (entry(root, productionSiteDir))['index.html'], 'the production home page'), home)
         assert(!pageAt(root, []).includes(`/${productionSiteDir}/`), pageAt(root, []))
+    },
+    // Every module the entries reach through local imports, themselves
+    // included; one that is not there is skipped, as the graph skips it.
+    reachable: () => {
+        const [, result] = virtualAt({
+            'a.mjs': file("import { b } from './b.f.js'\nimport x from 'node:fs'\n"),
+            'b.f.js': file("import c from './c.f.js'\nexport const b = 0\n"),
+        })(_reachable(['a.mjs']))
+        assertStructurallySame(result, ok(['a.mjs', 'b.f.js']))
     },
     isTodoDir: () => {
         assert(isTodoDir('spec/todo'))

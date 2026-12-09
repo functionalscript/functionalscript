@@ -59,7 +59,9 @@ what to take, and need not take every module or demo it names.
       [The production site](../README.md#the-production-site)).
 - [x] The home page: the root README's introduction and Getting Started
       ([The production site](../README.md#the-production-site)).
-- [ ] [Production site specification page](production-site-specification-page.md)
+- [ ] [Production site specification page](production-site-specification-page.md):
+      the specification, the CLI reference and the output formats are
+      published; its demos, EDAG and DataJS remain.
 - [ ] [Production site tools page](production-site-tools-page.md)
 - [ ] [Production site demos page](production-site-demos-page.md)
 
