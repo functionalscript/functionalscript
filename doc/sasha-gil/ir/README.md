@@ -11,6 +11,9 @@ These are working notes, not a spec. A decision is recorded in the
 [WASM README's Decisions](../wasm/README.md#decisions) until this folder
 has its own table.
 
+The [architectural direction](./direction.md) records the December 9
+discussion on source-language independence and modular resource policies.
+
 ## Notes
 
 | Note | Holds |
