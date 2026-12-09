@@ -40,7 +40,7 @@ const shared = (/** @type {string} */ path) => sharedFiles.includes(path) || pat
 /** The JavaScript rung a path contributes to, independently of Rust. */
 const javascript = (/** @type {string} */ path) => {
     if (shared(path) || path === 'package.json' || path === 'deno.json'
-        || path === 'fjs/module.mjs' || path === 'fjs/spidermonkey.mjs'
+        || path === 'fjs/fjs.mjs' || path === 'fjs/fjs-preview.mjs' || path === 'fjs/spidermonkey.mjs'
         || path === 'fjs/types/result/module.mjs'
         || path.split('/').some(p => p.startsWith('gen.'))
         || path.endsWith('.f.mjs') || path.endsWith('.f.js') || path.endsWith('.data.js')) { return 'fjs' }

@@ -58,7 +58,9 @@ export const proof = {
             const text = print(owned)
             assert(text.includes('let released = gone('))
             assert(text.includes('eq(x, y)'))
-            assert(text.includes('eq(y, x)'))
+            // a kept NaNVM copy meets the other reference through `same_ref`, not by its bits
+            assert(text.includes('Ref.same_ref(kept, y)'))
+            assert(text.includes('Ref.same_ref(kept, x)'))
             assertEq(m.exports.at(-1), 'gone')
         }
     },

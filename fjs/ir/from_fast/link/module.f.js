@@ -216,6 +216,16 @@ const functionReads = ['make_function', 'call', 'frame', 'text', 'length']
 export const linkedAnyName = name => `any.${name}`
 
 /**
+ * Host-only Any exports for admitting a plain object at entry
+ * ([containers.md, OQ1](../../../../doc/sasha-gil/ir/containers.md#open-questions)):
+ * the loader calls them; twin proofs and {@link linkCrossing} leave them alone,
+ * so `any.ir_object` keeps an IR object rather than crossing it back to NaNVM.
+ *
+ * @type {readonly string[]}
+ */
+export const linkedAnyHostNames = [linkedAnyName('ir_object'), linkedAnyName('forget')]
+
+/**
  * A program that links Any's IR module
  * ([checkpoint 4e](../../../../doc/sasha-gil/ir/runtime-in-ir.md)): drops the `Any`
  * import, keeps `Ref` (and the rest of L0), defines `any`, rewrites every
@@ -226,12 +236,13 @@ export const linkedAnyName = name => `any.${name}`
  * heap, the same way, and merges the bodies of Any that the program reaches —
  * always including the hooks that `defines` names and whatever they call.
  * Linked names leave the program's own exports free, so a program may
- * still export `kind`. Any exports nothing into the program's export
- * list. A program that already defines a type, that imports no `Any`, that
- * imports `Arrays` where Any holds no arrays, or whose own name collides
- * with a reached linked name, is refused; so is one whose own function or
- * constant is named as Any's linked ones are, where Any holds arrays,
- * since `linkCrossing` takes each such name for Any's own.
+ * still export `kind`. Where Any holds arrays, `any.ir_object` and
+ * `any.forget` are added to the export list for host admission of a plain
+ * object at entry. A program that already defines a type, that imports no
+ * `Any`, that imports `Arrays` where Any holds no arrays, or whose own
+ * name collides with a reached linked name, is refused; so is one whose
+ * own function or constant is named as Any's linked ones are, where Any
+ * holds arrays, since `linkCrossing` takes each such name for Any's own.
  *
  * @type {(any: Module) => (program: Module) => Result<Module, string>}
  */
@@ -279,10 +290,11 @@ export const linkAny = any => program => {
      */
     const rename = (module, name) => lengths.find(([k]) => k === `${module}.${name}`)?.[1] ?? name
     // `nanvm_copy`, `nanvm_object` and `nanvm_bigint` stay where Any holds arrays: `linkCrossing`, which runs later, writes its calls.
+    // `ir_object` stays so the host can admit a host object at entry (containers.md OQ1).
     // `make_function` stays where Any holds function values, so that `linkCrossing` knows it, and `make_crossable` and
     // `nanvm_function`, which its rewrite and its wrappers call.
     /** @type {readonly string[]} */
-    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint'] : [], ...holdsFunctions ? ['make_function', 'make_crossable', 'nanvm_function'] : []]
+    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint', 'ir_object'] : [], ...holdsFunctions ? ['make_function', 'make_crossable', 'nanvm_function'] : []]
     const m = merged({ prefix: linkedAnyName, redirect, rename, roots })(any, program)
     if (m[0] === 'error') { return m }
     /** @type {NonNullable<Module['defines']>} */
@@ -295,7 +307,13 @@ export const linkAny = any => program => {
             ...(d.drop === undefined ? {} : { drop: linkedAnyName(d.drop) }),
         }])),
     }
-    return ok({ imports, defines, ...m[1], exports: program.exports })
+    // Host admission of a plain object needs WASM exports, as linkHeap exports the brackets:
+    // `ir_object` to copy at entry, and `forget` to drop a borrowed IR object the host still owns.
+    const hostObjects = holdsArrays
+        ? linkedAnyHostNames.filter(name => m[1].functions.find(([k]) => k === name) !== undefined
+            && !program.exports.includes(name))
+        : []
+    return ok({ imports, defines, ...m[1], exports: [...program.exports, ...hostObjects] })
 }
 
 /**
@@ -803,10 +821,12 @@ const at = (entries, k) => {
  * wrapper over its moved body. Where Any holds arrays, which its linked
  * `nanvm_copy` says, a value that can hold an array crosses too, as the
  * NaNVM copy that the array keeps, and Any's own functions, which cross
- * what they hand NaNVM themselves, keep their calls. A program whose own
- * name collides with a wrapper's is refused, as `linkAny` refuses one, and
- * so is one that defines `heap.check` without the rest of a linked Heap.
- * Memory and Units are imported where a wrapper needs them.
+ * what they hand NaNVM themselves, keep their calls. Host-only Any exports
+ * ({@link linkedAnyHostNames}) stay unwrapped: `any.ir_object` must answer
+ * an IR object to the loader. A program whose own name collides with a
+ * wrapper's is refused, as `linkAny` refuses one, and so is one that
+ * defines `heap.check` without the rest of a linked Heap. Memory and Units
+ * are imported where a wrapper needs them.
  *
  * @type {(program: Module) => Result<Module, string>}
  */
@@ -842,8 +862,9 @@ export const linkCrossing = program => {
     const neededImports = crossImports(program.imports, arrays, functions).filter(x => usedCalls.includes(`${x.iface}.${x.op}`))
     /** @type {readonly (readonly [string, string])[]} */
     const importNames = neededImports.map(x => /** @type {const} */ ([`${x.iface}.${x.op}`, linkedCrossingName(x.iface, x.op)]))
-    /** Export names whose result can hold a string. */
+    /** Export names whose result can hold a string, other than host-only Any exports. */
     const exportWrap = program.exports.filter(exportName => {
+        if (linkedAnyHostNames.includes(exportName)) { return false }
         const f = program.functions.find(([k]) => k === exportName)
         return f !== undefined && crosses(f[1].result)
     })
