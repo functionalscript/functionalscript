@@ -81,7 +81,7 @@ pub fn module() -> Result<Any, Any> {
             }
         }
         let _b1747: Any = _b9738.clone();
-        Ok(_b1747.clone())
+        Ok(_b1747)
     }, length: 2, text: Some(&LITERAL_0) };
     let _b15: Any = Function::from_static(&FUNCTION_15).to_any();
     static FUNCTION_34: StaticFunction = StaticFunction { code: |_self, _args| {
@@ -155,7 +155,7 @@ pub fn module() -> Result<Any, Any> {
             }
         }
         let _b3837: Any = _b9763.clone();
-        Ok(_b3837.clone())
+        Ok(_b3837)
     }, length: 4, text: Some(&LITERAL_1) };
     let _b34: Any = Function::from_static(&FUNCTION_34).to_any();
     static FUNCTION_54: StaticFunction = StaticFunction { code: |_self, _args| {
@@ -223,7 +223,7 @@ pub fn module() -> Result<Any, Any> {
             }
         }
         let _b6037: Any = _b9790.clone();
-        Ok(_b6037.clone())
+        Ok(_b6037)
     }, length: 3, text: Some(&LITERAL_2) };
     let _b54: Any = Function::from_static(&FUNCTION_54).to_any();
     static FUNCTION_76: StaticFunction = StaticFunction { code: |_self, _args| {
@@ -292,7 +292,7 @@ pub fn module() -> Result<Any, Any> {
             }
         }
         let _b8457: Any = _b9815.clone();
-        Ok(_b8457.clone())
+        Ok(_b8457)
     }, length: 3, text: Some(&LITERAL_3) };
     let _b76: Any = Function::from_static(&FUNCTION_76).to_any();
     Ok({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_5, StaticAny::Function(&FUNCTION_15)), (&LITERAL_6, StaticAny::Function(&FUNCTION_34)), (&LITERAL_7, StaticAny::Function(&FUNCTION_54)), (&LITERAL_8, StaticAny::Function(&FUNCTION_76))]); Object::from_static(&VALUE).to_any() })

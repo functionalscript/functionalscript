@@ -105,7 +105,7 @@ pub fn module() -> Result<Any, Any> {
                 }
             }
             let _b2067: Any = _b2426.clone();
-            Ok(_b2067.clone())
+            Ok(_b2067)
         }, length: 2, text: Some(&LITERAL_12) };
         let _b31: Any = Function::from_static(&FUNCTION_31).to_any();
         { static VALUE: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Function(&FUNCTION_8)), (&LITERAL_3, StaticAny::Function(&FUNCTION_22)), (&LITERAL_13, StaticAny::Function(&FUNCTION_31))]); Object::from_static(&VALUE).to_any() }

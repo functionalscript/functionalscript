@@ -39,7 +39,7 @@ pub fn module() -> Result<Any, Any> {
                 let _b3: Any = (Any::dot(_b1246.clone(), f64_any(0x0)).end())?;
                 [_b3.clone(), _b2.clone()].to_array().to_any()
             };
-            Ok(_b797.clone())
+            Ok(_b797)
         }, 1, [Any::argument(_args, 0)].to_array(), Some(String::from_static(&LITERAL_2))).to_any();
         let _b16: Any = (Any::call_slice(_b14.clone(), &[[f64_any(0x3ff0000000000000), f64_any(0x0)].to_array().to_any()]))?;
         Ok([(Any::dot(_b16.clone(), f64_any(0x0)).end())?, (Any::dot(_b16.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any())

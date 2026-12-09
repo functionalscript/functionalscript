@@ -770,6 +770,27 @@ export const proof = {
             assert(unwrap(scope(body, options)).lines.join('\n').includes('while'))
         }
     },
+    loopOwnership: () => {
+        const target = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const slot = /** @type {const} */ (['ref', x])
+        const snapshot = /** @type {const} */ (['ref', y])
+        /** @type {(value: Value, condition?: Value) => string} */
+        const rendered = (value, condition = ['===', ['typeof', snapshot], 'function']) => print([['while', {
+            target, slot: x, initial: false, mutable: true, result: 3,
+            condition: ['block', { statements: [['define', y, slot]], exit: ['yield', [condition]] }],
+            body: { statements: [['define', 4, slot], ['define', rest, value], ['write', x, ['ref', rest]]], exit: ['yield', []] },
+        }]], ['ref', 3])
+        const current = /** @type {const} */ (['ref', 4])
+        for (const value of /** @type {readonly Value[]} */ ([
+            ['()', current, []], ['()', current, [1]], ['-', current], ['+', current, 1], ['-', 1, current],
+        ])) { assert(!rendered(value).includes('.clone()'), value) }
+        // Both operands need the old state, or a later argument reads it again.
+        for (const value of /** @type {readonly Value[]} */ ([
+            ['+', current, current], ['()', current, [current]], ['array', [current, current]],
+        ])) { assert(rendered(value).includes('.clone()'), value) }
+        assert(rendered(['-', current], ['!==', ['typeof', snapshot], 'string']).includes('Any::typeof_(&'))
+        assert(rendered(['-', current], ['===', snapshot, 'function']).includes('.clone()'))
+    },
     chains: () => {
         /** @type {readonly Value[]} */
         const values = [

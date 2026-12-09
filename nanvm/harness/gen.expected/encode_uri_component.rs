@@ -101,7 +101,7 @@ pub fn module() -> Result<Any, Any> {
                             let _b133: Any = (Any::dot(_b85780.clone(), f64_any(0x3ff0000000000000)).end())?;
                             [_b132.clone(), _b133.clone()].to_array().to_any()
                         };
-                        Ok(_b49575.clone())
+                        Ok(_b49575)
                     }, 1, [_b127.clone(), Function::frame(_self).item(0), Function::frame(_self).item(1), Function::frame(_self).item(2)].to_array(), Some(String::from_static(&LITERAL_17))).to_any();
                     Any::dot((Any::call_slice(_b160.clone(), &[[String::from_static(&LITERAL_6).to_any(), f64_any(0x0)].to_array().to_any()]))?, f64_any(0x0)).end()
                 }, 1, [_b34.clone(), _b65.clone(), _b125.clone()].to_array(), Some(String::from_static(&LITERAL_16))).to_any()

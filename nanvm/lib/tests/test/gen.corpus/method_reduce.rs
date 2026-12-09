@@ -63,7 +63,7 @@ pub fn run() {
                             let _b29: Any = (Any::dot(_b11754.clone(), f64_any(0x0)).end())?;
                             [_b29.clone(), _b28.clone()].to_array().to_any()
                         };
-                        Ok(_b5815.clone())
+                        Ok(_b5815)
                     }, 1, [_b20.clone(), Any::argument(_args, 1), Any::argument(_args, 0), _b24.clone()].to_array(), Some(String::from_static(&LITERAL_6))).to_any();
                     Any::dot((Any::call_slice(_b46.clone(), &[[_b26.clone(), if Any::to_boolean(&_b11) { (Any::dot(_b7176.clone(), f64_any(0x0)).end())? } else { (Any::dot(Any::argument(_args, 0), (Any::number(_b23.clone()))?).end())? }].to_array().to_any()]))?, f64_any(0x3ff0000000000000)).end()
                 }

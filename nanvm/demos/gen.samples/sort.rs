@@ -89,7 +89,7 @@ pub fn module() -> Result<Any, Any> {
                 _b25182 = _b25184.clone();
             }
             let _b9667: Any = _b25182;
-            Ok(_b9667.clone())
+            Ok(_b9667)
         }, 1, [Any::argument(_args, 0), Function::frame(_self).item(0)].to_array(), Some(String::from_static(&LITERAL_3))).to_any();
         <Any as core::ops::Neg>::neg((Any::dot((Any::call_slice(_b54.clone(), &[[f64_any(0x3ff0000000000000), BigInt::from_static(&LITERAL_7).to_any()].to_array().to_any()]))?, f64_any(0x3ff0000000000000)).end())?)
     }, 1, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_2))).to_any();

@@ -127,7 +127,7 @@ pub fn module() -> Result<Any, Any> {
             }
         }
         let _b15181: Any = _b16342.clone();
-        Ok(_b15181.clone())
+        Ok(_b15181)
     }, length: 2, text: Some(&LITERAL_15) };
     let _b106: Any = Function::from_static(&FUNCTION_106).to_any();
     Ok([(String::from_static(&LITERAL_16), [(Any::call_slice(_b7.clone(), &[false.to_any(), false.to_any()]))?, (Any::call_slice(_b7.clone(), &[true.to_any(), false.to_any()]))?, (Any::call_slice(_b7.clone(), &[true.to_any(), true.to_any()]))?, (Any::call_slice(_b27.clone(), &[false.to_any(), false.to_any()]))?, (Any::call_slice(_b27.clone(), &[true.to_any(), false.to_any()]))?, (Any::call_slice(_b27.clone(), &[true.to_any(), true.to_any()]))?, (Any::call_slice(_b61.clone(), &[false.to_any()]))?, (Any::call_slice(_b61.clone(), &[true.to_any()]))?, (Any::call_slice(_b45.clone(), &[true.to_any(), true.to_any()]))?, (Any::call_slice(_b73.clone(), &[false.to_any()]))?, (Any::call_slice(_b73.clone(), &[true.to_any()]))?, (Any::call_slice(_b86.clone(), &[false.to_any(), false.to_any(), true.to_any()]))?, (Any::call_slice(_b86.clone(), &[true.to_any(), true.to_any(), false.to_any()]))?, (Any::call_slice(_b86.clone(), &[true.to_any(), true.to_any(), true.to_any()]))?, (Any::call_slice(_b106.clone(), &[f64_any(0x4008000000000000), f64_any(0x401c000000000000)]))?].to_array().to_any()), (String::from_static(&LITERAL_17), _b73.clone()), (String::from_static(&LITERAL_18), _b45.clone()), (String::from_static(&LITERAL_19), _b27.clone()), (String::from_static(&LITERAL_20), _b7.clone()), (String::from_static(&LITERAL_21), _b86.clone()), (String::from_static(&LITERAL_22), _b61.clone()), (String::from_static(&LITERAL_23), _b106.clone())].to_object().to_any())

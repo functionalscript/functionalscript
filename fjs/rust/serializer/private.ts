@@ -33,6 +33,7 @@ export type _Context = Omit<Options, 'runtime'> & {
         readonly aliases: PersistentMap<BindingId, BindingId>
         readonly moves: PersistentMap<BindingId, Statement | null>
     }
+    readonly moveLocal?: BindingId | undefined
     readonly owner?: Statement
     readonly names?: _Names
     /** The literals the enclosing scope declares as statics; absent where nothing declares them. */

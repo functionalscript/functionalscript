@@ -70,7 +70,7 @@ pub fn module() -> Result<Any, Any> {
                     }
                 }
                 let _b25931: Any = _b30182.clone();
-                Ok(_b25931.clone())
+                Ok(_b25931)
             }, 1, [_b110.clone(), Any::argument(_args, 0)].to_array(), Some(String::from_static(&LITERAL_9))).to_any();
             let _b141: Any = (Any::dot((Any::call_slice(_b137.clone(), &[[Any::argument(_args, 3), f64_any(0x0)].to_array().to_any()]))?, f64_any(0x0)).end())?;
             if Any::to_boolean(&(strict_eq((Any::dot(_b141.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_11).to_any()))?) { Any::dot(_b141.clone(), f64_any(0x3ff0000000000000)).end() } else { Any::call_slice(Any::argument(_args, 1), &[(Any::dot([(Any::dot((Any::dot(_b141.clone(), f64_any(0x3ff0000000000000)).end())?, f64_any(0x0)).end())?, (Any::dot((Any::dot(_b141.clone(), f64_any(0x3ff0000000000000)).end())?, f64_any(0x3ff0000000000000)).end())?].to_array().to_any(), f64_any(0x0)).end())?]) }

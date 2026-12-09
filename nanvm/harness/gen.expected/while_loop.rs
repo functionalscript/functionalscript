@@ -32,13 +32,9 @@ pub fn module() -> Result<Any, Any> {
             '_loop8: while Any::to_boolean(&{
                 let _b3969: Any = _b3968.clone();
                 (Any::lt(_b3969.clone(), Function::frame(_self).item(0)))?
-            }) {
-                let _b751: Any = _b3968.clone();
-                let _b3970: Any = (_b751.clone() + f64_any(0x3ff0000000000000))?;
-                _b3968 = _b3970.clone();
-            }
+            }) { _b3968 = (_b3968 + f64_any(0x3ff0000000000000))?; }
             let _b752: Any = _b3968;
-            Ok(_b752.clone())
+            Ok(_b752)
         }, 1, [Any::argument(_args, 0)].to_array(), Some(String::from_static(&LITERAL_1))).to_any();
         Any::call_slice(_b8.clone(), &[f64_any(0x0)])
     }, length: 1, text: Some(&LITERAL_0) };
@@ -56,7 +52,7 @@ pub fn module() -> Result<Any, Any> {
                 _b3975 = _b3977.clone();
             }
             let _b2197: Any = _b3975;
-            Ok(_b2197.clone())
+            Ok(_b2197)
         }, 1, [Any::argument(_args, 0)].to_array(), Some(String::from_static(&LITERAL_3))).to_any();
         Any::call_slice(_b25.clone(), &[[f64_any(0x0), f64_any(0x0)].to_array().to_any()])
     }, length: 1, text: Some(&LITERAL_2) };
@@ -73,7 +69,7 @@ pub fn module() -> Result<Any, Any> {
                 _b3982 = _b3984.clone();
             }
             let _b3812: Any = _b3982;
-            Ok(_b3812.clone())
+            Ok(_b3812)
         }, 1, [Any::argument(_args, 0)].to_array(), Some(String::from_static(&LITERAL_5))).to_any();
         Any::call_slice(_b44.clone(), &[f64_any(0x0)])
     }, length: 1, text: Some(&LITERAL_4) };
