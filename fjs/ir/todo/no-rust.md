@@ -1,7 +1,7 @@
 ## A runtime with no Rust
 
 **Priority:** P2
-**Status:** wip — 2026-12-07 plan updated, combined budget verification pending
+**Status:** wip — 2026-12-07 plan updated, combined budget verification in progress
 
 ### Problem
 
