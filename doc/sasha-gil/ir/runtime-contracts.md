@@ -1,6 +1,6 @@
 # Runtime semantic contracts
 
-2026-12-10. Investigation and proposals, not approved design decisions.
+2026-12-10. Investigation. R1–R5 approved by the owner on 2026-12-10; other decisions remain open.
 Source baseline: main 16451e0206c5936e5e55d507f374c2967f433752.
 Related work: #4463 (composition mechanism), #4462 (host inventory),
 #4452 (independent IR proofs). No new execution evidence in this note.
@@ -191,7 +191,7 @@ These are semantic dimensions for #4463, not a new descriptor schema.
 An exact provider dependency is valid when a consumer requires its
 specific behavior. Do not promise a Cartesian product of choices.
 
-## 10. Proposed owner decisions
+## 10. Approved architectural decisions
 
 R1: distinguish durable external retention from revocable computation
 roots. Recommend yes; physical representation remains Claude's task.
@@ -211,4 +211,49 @@ R5: treat host handles as a separate resource domain with explicit
 normal and abnormal release obligations. Decide the actual protocol
 with the host-boundary workstream.
 
-All five are proposals. No new execution evidence or code changes.
+The owner approved R1–R5 on 2026-12-10 as architectural direction, including investigation rather than implementation for R2. D1–D10, concrete APIs, layouts and implementation sequencing remain open. No new execution evidence or code changes.
+
+## 11. Construction and traversal compatibility
+
+Source-read at the baseline: Functions.make_crossable allocates a block,
+publishes header(count,count), clears the kept-copy word, stores owned
+text, writes two code metadata words, then loads and stores captures.
+Heap.eachItem visits every slot below the published length. Its isIrRef
+filter must not mistake code metadata for a reference. Ordinary release
+uses Any classification for non-holder slots.
+
+This exposes two distinct obligations:
+- Non-reference metadata must be excluded structurally or have a proven
+  encoding disjoint from reference classification.
+- At every recoverable interruption, traversal must see only initialized
+  owned edges. Publishing the final length before capture initialization
+  needs a proof that no recoverable failure can expose unfinished slots,
+  or a construction protocol that tracks initialized slots.
+
+This is an audit question, not a confirmed defect. In particular,
+do not assume allocation or every trap is recoverable. Inspect frame
+item access, duplication, allocation reuse and host failures before
+choosing a fix.
+
+A candidate shared helper should accept the representation's initialized
+slot range and an effect/state transition supplied by the policy.
+It must support a stateful iterative worklist as well as a unit-valued
+mark visitor. Do not replace the worklist with recursive calls.
+No new IR interface is necessary to investigate this.
+
+## 12. Acceptance criteria for follow-up work
+
+R1: committed external retention survives a failed creating computation;
+multiple independent owners release independently.
+R2: shared structural knowledge preserves existing normal and recovery
+effects, bounded call stack and initialization invariants.
+R3: unsupported cyclic admission is rejected or otherwise explicitly
+handled; shared acyclic children are not mistaken for cycles.
+R4: composition distinguishes storage compatibility from reclamation
+and recovery guarantees; a matching signature is not sufficient.
+R5: each resource domain has an identified normal and abnormal release
+authority, with no double release or silently abandoned obligation.
+
+These are review criteria, not instructions to modify active branches.
+Coordinate with #4462 and #4463. No implementation authorization follows
+from approval of R1–R5.
