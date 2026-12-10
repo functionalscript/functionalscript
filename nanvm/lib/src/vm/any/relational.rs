@@ -86,7 +86,7 @@ fn compare_primitives(px: Primitive, py: Primitive) -> Result<Option<Ordering>, 
 
 #[cfg(test)]
 mod tests {
-    use crate::vm::{Any, BigInt, ToAny};
+    use crate::vm::{Any, BigInt, String, ToAny};
 
     fn n(v: f64) -> Any {
         v.to_any()
@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn string_lexicographic() {
-        let s = |v: &str| -> Any { crate::vm::String::from_utf8(v).into() };
+        let s = |v: &str| -> Any { String::from_utf8(v).into() };
         assert!(bool_of(s("10").lt(s("9"))));
         assert!(!bool_of(s("9").lt(s("10"))));
     }
@@ -162,7 +162,7 @@ mod tests {
 
     #[test]
     fn string_to_bigint_comparison() {
-        let s = |v: &str| -> Any { crate::vm::String::from_utf8(v).into() };
+        let s = |v: &str| -> Any { String::from_utf8(v).into() };
         assert!(bool_of(s("10").lt(big(20))));
         assert!(bool_of(big(20).lt(s("30"))));
         assert!(!bool_of(s("abc").lt(big(20))));

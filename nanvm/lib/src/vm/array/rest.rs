@@ -25,29 +25,21 @@ impl Array {
 #[cfg(test)]
 mod tests {
     use super::Array;
-    use crate::vm::{Any, ToAny, ToArray};
+    use crate::vm::{Any, String, ToAny, ToArray};
 
     /// From `0`, the arguments themselves, the one array; from `i`, a new
     /// array of the items from `i`; from the end or past it, no items.
     #[test]
     fn rest() {
-        let args = [
-            1.0.to_any(),
-            2.0.to_any(),
-            crate::vm::String::from_utf8("s").into(),
-        ]
-        .to_array();
+        let args = [1.0.to_any(), 2.0.to_any(), String::from_utf8("s").into()].to_array();
         let items = |a: Array| a.into_iter().collect::<Vec<_>>();
         assert_eq!(args.rest(0), args);
         assert_ne!(args.rest(1), args);
         assert_eq!(
             items(args.rest(1)),
-            vec![2.0.to_any(), crate::vm::String::from_utf8("s").into()]
+            vec![2.0.to_any(), String::from_utf8("s").into()]
         );
-        assert_eq!(
-            items(args.rest(2)),
-            vec![crate::vm::String::from_utf8("s").into()]
-        );
+        assert_eq!(items(args.rest(2)), vec![String::from_utf8("s").into()]);
         assert_eq!(items(args.rest(3)), vec![]);
         assert_eq!(items(args.rest(9)), vec![]);
         assert_eq!(items(Array::default().rest(0)), vec![]);

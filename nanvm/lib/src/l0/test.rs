@@ -3,9 +3,10 @@
 //! view throws.
 
 use super::*;
+use crate::vm::String as VmString;
 
 fn s(x: &str) -> Any {
-    crate::vm::String::from_utf8(x).into()
+    VmString::from_utf8(x).into()
 }
 
 fn n(x: f64) -> Any {

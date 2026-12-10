@@ -158,20 +158,12 @@ mod tests {
             .to_array();
         check(
             &|key| indexed_member_access(&array, &key, |_, i| element(i)),
-            &|key| {
-                indexed_entry(&array, &crate::vm::String::from_utf8(key), |_, i| {
-                    element(i)
-                })
-            },
+            &|key| indexed_entry(&array, &String::from_utf8(key), |_, i| element(i)),
         );
-        let string: String = crate::vm::String::from_utf8("abc");
+        let string: String = String::from_utf8("abc");
         check(
             &|key| indexed_member_access(&string, &key, |_, i| element(i)),
-            &|key| {
-                indexed_entry(&string, &crate::vm::String::from_utf8(key), |_, i| {
-                    element(i)
-                })
-            },
+            &|key| indexed_entry(&string, &String::from_utf8(key), |_, i| element(i)),
         );
     }
 
@@ -203,14 +195,8 @@ mod tests {
     #[test]
     fn canonical_string_index_reads_element() {
         each(|get, _| {
-            assert_eq!(
-                get(crate::vm::String::from_utf8("0").into()),
-                Some(element(0))
-            );
-            assert_eq!(
-                get(crate::vm::String::from_utf8("2").into()),
-                Some(element(2))
-            );
+            assert_eq!(get(String::from_utf8("0").into()), Some(element(0)));
+            assert_eq!(get(String::from_utf8("2").into()), Some(element(2)));
         });
     }
 
@@ -223,7 +209,7 @@ mod tests {
         each(|get, _| {
             for key in ["01", "+0", "1.0", " 0", "-0", ""] {
                 assert_eq!(
-                    get(crate::vm::String::from_utf8(key).into()),
+                    get(String::from_utf8(key).into()),
                     None,
                     "key {key:?} must not read an element"
                 );
@@ -239,18 +225,13 @@ mod tests {
     fn out_of_range_index_is_none() {
         each(|get, _| {
             assert_eq!(get(3.0.to_any()), None);
-            assert_eq!(get(crate::vm::String::from_utf8("3").into()), None);
+            assert_eq!(get(String::from_utf8("3").into()), None);
         });
     }
 
     #[test]
     fn length_key_reads_length() {
-        each(|get, _| {
-            assert_eq!(
-                get(crate::vm::String::from_utf8("length").into()),
-                Some(3.0.to_any())
-            )
-        });
+        each(|get, _| assert_eq!(get(String::from_utf8("length").into()), Some(3.0.to_any())));
     }
 
     #[test]

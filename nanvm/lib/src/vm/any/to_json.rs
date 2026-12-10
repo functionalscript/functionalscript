@@ -339,8 +339,8 @@ mod tests {
     #[test]
     fn object_of_scalars() {
         let o: crate::vm::Object = [
-            (crate::vm::String::from_utf8("a"), 1.0.to_any()),
-            (crate::vm::String::from_utf8("b"), s("two")),
+            (String::from_utf8("a"), 1.0.to_any()),
+            (String::from_utf8("b"), s("two")),
         ]
         .to_object();
         assert_eq!(o.to_any().to_json(), Ok(r#"{"a":1,"b":"two"}"#.into()));
@@ -348,10 +348,8 @@ mod tests {
 
     #[test]
     fn nested_objects() {
-        let inner: crate::vm::Object =
-            [(crate::vm::String::from_utf8("x"), 1.0.to_any())].to_object();
-        let outer: crate::vm::Object =
-            [(crate::vm::String::from_utf8("a"), inner.to_any())].to_object();
+        let inner: crate::vm::Object = [(String::from_utf8("x"), 1.0.to_any())].to_object();
+        let outer: crate::vm::Object = [(String::from_utf8("a"), inner.to_any())].to_object();
         assert_eq!(outer.to_any().to_json(), Ok(r#"{"a":{"x":1}}"#.into()));
     }
 
@@ -361,9 +359,9 @@ mod tests {
         // later `a` wins the value, but the member list still shows `a`
         // first, since that's where it was first declared.
         let o: crate::vm::Object = [
-            (crate::vm::String::from_utf8("a"), 1.0.to_any()),
-            (crate::vm::String::from_utf8("b"), 2.0.to_any()),
-            (crate::vm::String::from_utf8("a"), 3.0.to_any()),
+            (String::from_utf8("a"), 1.0.to_any()),
+            (String::from_utf8("b"), 2.0.to_any()),
+            (String::from_utf8("a"), 3.0.to_any()),
         ]
         .to_object();
         assert_eq!(o.to_any().to_json(), Ok(r#"{"a":3,"b":2}"#.into()));
@@ -371,8 +369,7 @@ mod tests {
 
     #[test]
     fn object_member_error_propagates_as_the_scalar_it_is() {
-        let o: crate::vm::Object =
-            [(crate::vm::String::from_utf8("a"), Any::undefined())].to_object();
+        let o: crate::vm::Object = [(String::from_utf8("a"), Any::undefined())].to_object();
         assert_eq!(o.to_any().to_json(), Err(super::JsonError::Undefined));
     }
 
@@ -382,9 +379,9 @@ mod tests {
         // array-index keys first, ascending, regardless of where they were
         // written; `a` keeps its insertion position among the rest.
         let o: crate::vm::Object = [
-            (crate::vm::String::from_utf8("a"), 0.0.to_any()),
-            (crate::vm::String::from_utf8("2"), 2.0.to_any()),
-            (crate::vm::String::from_utf8("1"), 1.0.to_any()),
+            (String::from_utf8("a"), 0.0.to_any()),
+            (String::from_utf8("2"), 2.0.to_any()),
+            (String::from_utf8("1"), 1.0.to_any()),
         ]
         .to_object();
         assert_eq!(o.to_any().to_json(), Ok(r#"{"1":1,"2":2,"a":0}"#.into()));
@@ -394,8 +391,8 @@ mod tests {
     fn integer_like_keys_sort_numerically_not_lexicographically() {
         // `"10"` sorts after `"2"` by value, the opposite of string order.
         let o: crate::vm::Object = [
-            (crate::vm::String::from_utf8("10"), s("b")),
-            (crate::vm::String::from_utf8("2"), s("a")),
+            (String::from_utf8("10"), s("b")),
+            (String::from_utf8("2"), s("a")),
         ]
         .to_object();
         assert_eq!(o.to_any().to_json(), Ok(r#"{"2":"a","10":"b"}"#.into()));
@@ -404,8 +401,8 @@ mod tests {
     #[test]
     fn zero_key_sorts_first() {
         let o: crate::vm::Object = [
-            (crate::vm::String::from_utf8("b"), 1.0.to_any()),
-            (crate::vm::String::from_utf8("0"), 2.0.to_any()),
+            (String::from_utf8("b"), 1.0.to_any()),
+            (String::from_utf8("0"), 2.0.to_any()),
         ]
         .to_object();
         assert_eq!(o.to_any().to_json(), Ok(r#"{"0":2,"b":1}"#.into()));
@@ -418,9 +415,9 @@ mod tests {
         // among the other array-index keys is by number, not by either
         // occurrence's insertion order.
         let o: crate::vm::Object = [
-            (crate::vm::String::from_utf8("1"), s("a")),
-            (crate::vm::String::from_utf8("0"), s("x")),
-            (crate::vm::String::from_utf8("1"), s("b")),
+            (String::from_utf8("1"), s("a")),
+            (String::from_utf8("0"), s("x")),
+            (String::from_utf8("1"), s("b")),
         ]
         .to_object();
         assert_eq!(o.to_any().to_json(), Ok(r#"{"0":"x","1":"b"}"#.into()));
@@ -431,7 +428,7 @@ mod tests {
         // `"01"`'s canonical form is `"1"`, not itself — `ToUint32("01")` is
         // `1`, but `ToString(1)` is `"1"` ≠ `"01"`, so `JSON.stringify`
         // treats it as an ordinary insertion-order key, not an array index.
-        let o: crate::vm::Object = [(crate::vm::String::from_utf8("01"), s("a"))].to_object();
+        let o: crate::vm::Object = [(String::from_utf8("01"), s("a"))].to_object();
         assert_eq!(o.to_any().to_json(), Ok(r#"{"01":"a"}"#.into()));
     }
 
@@ -439,21 +436,19 @@ mod tests {
     fn max_uint32_key_is_not_integer_like() {
         // `2^32 - 1` (`4294967295`) is the one `ToUint32` value ECMAScript's
         // own array-index definition excludes.
-        let o: crate::vm::Object =
-            [(crate::vm::String::from_utf8("4294967295"), s("a"))].to_object();
+        let o: crate::vm::Object = [(String::from_utf8("4294967295"), s("a"))].to_object();
         assert_eq!(o.to_any().to_json(), Ok(r#"{"4294967295":"a"}"#.into()));
     }
 
     #[test]
     fn overflowing_digit_string_key_is_not_integer_like() {
-        let o: crate::vm::Object =
-            [(crate::vm::String::from_utf8("99999999999"), s("a"))].to_object();
+        let o: crate::vm::Object = [(String::from_utf8("99999999999"), s("a"))].to_object();
         assert_eq!(o.to_any().to_json(), Ok(r#"{"99999999999":"a"}"#.into()));
     }
 
     #[test]
     fn integer_like_key_nested_in_an_array_serializes() {
-        let o: crate::vm::Object = [(crate::vm::String::from_utf8("0"), 1.0.to_any())].to_object();
+        let o: crate::vm::Object = [(String::from_utf8("0"), 1.0.to_any())].to_object();
         let a: crate::vm::Array = [o.to_any()].to_array();
         assert_eq!(a.to_any().to_json(), Ok(r#"[{"0":1}]"#.into()));
     }
@@ -536,12 +531,9 @@ mod tests {
     fn commas_between_siblings_in_nested_containers() {
         let inner: crate::vm::Any = [s("x"), s("y")].to_array().to_any();
         let o: crate::vm::Any = [
-            (crate::vm::String::from_utf8("a"), inner.clone()),
-            (crate::vm::String::from_utf8("b"), [].to_array().to_any()),
-            (
-                crate::vm::String::from_utf8("c"),
-                [inner, s("z")].to_array().to_any(),
-            ),
+            (String::from_utf8("a"), inner.clone()),
+            (String::from_utf8("b"), [].to_array().to_any()),
+            (String::from_utf8("c"), [inner, s("z")].to_array().to_any()),
         ]
         .to_object()
         .to_any();
