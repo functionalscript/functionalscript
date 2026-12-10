@@ -217,11 +217,10 @@ fn indexed_static_containers() {
     use crate::vm::{StaticAny, StaticArray, StaticObject, ascii};
 
     static PARTS: StaticArray = StaticArray(&[
-        StaticAny::String(&unsafe { ascii("a") }),
-        StaticAny::String(&unsafe { ascii("b") }),
+        StaticAny::String(&ascii("a")),
+        StaticAny::String(&ascii("b")),
     ]);
-    static RECORD: StaticObject =
-        StaticObject(&[(&unsafe { ascii("parts") }, StaticAny::Array(&PARTS))]);
+    static RECORD: StaticObject = StaticObject(&[(&ascii("parts"), StaticAny::Array(&PARTS))]);
     static ROWS: StaticArray = StaticArray(&[StaticAny::Object(&RECORD)]);
 
     let rows = Array::from_static(&ROWS).to_any();
@@ -286,7 +285,7 @@ fn strings() {
     );
     assert_eq!(concat(&s("ab"), &s("cd")), s("abcd"));
     assert_eq!(concat(&s(""), &s("")), s(""));
-    static AB: crate::vm::StaticString = unsafe { crate::vm::ascii("ab") };
+    static AB: crate::vm::StaticString = crate::vm::ascii("ab");
     let ab: Any = String::from_static(&AB).to_any();
     assert_eq!(concat(&ab, &s("c")), s("abc"));
     assert_eq!(concat(&s(""), &ab), s("ab"));

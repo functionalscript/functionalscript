@@ -4,13 +4,8 @@ use crate::harness::*;
 use nanvm_lib::vm::unstable::{f64_any, string_any, string_key};
 use nanvm_lib::vm::{
     Array, Function, Nullish, Object, StaticAny, StaticArray, StaticFunction, StaticObject,
-    StaticString, String, ToAny, ToArray, ToObject, Values, member_functions,
+    StaticString, String, ToAny, ToArray, ToObject, Values, ascii, member_functions,
 };
-
-const fn ascii(text: &'static str) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
-    unsafe { nanvm_lib::vm::ascii(text) }
-}
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {

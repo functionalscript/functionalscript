@@ -86,19 +86,13 @@ export const proof = {
         assert(rust.includes('ascii("constructor")'))
     },
     /**
-     * A file that declares a literal's descriptor wraps the `unsafe`
-     * function that makes it, once, under the same name, and does not
-     * import it: `Sign` is imported for a bigint's.
+     * ASCII literals import the checked constructor directly. Bigint and
+     * UTF-16 literals use wrappers for their unsafe constructors.
      */
     descriptorWrappers: () => {
         assertStructurallySame(useLines({ vm: ['StaticBigInt', 'StaticString', 'ascii', 'bigint', 'utf16', 'Function'], unstable: [] }), [
             'use nanvm_lib::sign::Sign;',
-            'use nanvm_lib::vm::{Any, Function, StaticBigInt, StaticString};',
-            '',
-            "const fn ascii(text: &'static str) -> StaticString {",
-            '    // SAFETY: this generated program declares one descriptor for each literal value.',
-            '    unsafe { nanvm_lib::vm::ascii(text) }',
-            '}',
+            'use nanvm_lib::vm::{Any, Function, StaticBigInt, StaticString, ascii};',
             '',
             "const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {",
             '    // SAFETY: this generated program declares one descriptor for each literal value.',
@@ -241,7 +235,7 @@ export const proof = {
         assertEq(text(v), "[[(string_key(\"a\"), string_any(\"a\"))].to_object().to_any(), string_any_utf16(&[55296]), bigint_any(5), bigint_any_words(true, &[0x0000000000000000, 0x0000000000000001]), Function::static_function({ fn fjs_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {\n    let _frame = Function::frame(_self);\n    Ok(string_any(\"a\"))\n} fjs_0 }, 0, [runtime.clone()], Some(\"function0\")).to_any()].to_array().to_any()")
     },
     /**
-     * A wrapped `use` fills each line to 99 columns, and its last to 100:
+     * A wrapped `use` fills each line to 99 columns, or a single line to 100:
      * the last name's comma is the trailing one, which rustfmt adds after
      * the name has fitted.
      */
@@ -251,6 +245,11 @@ export const proof = {
             'use nanvm_lib::vm::unstable::{',
             `    ${long}, bcd,`,
             '};',
+        ])
+        assertStructurallySame(useLines({ vm: [], unstable: ['A'.repeat(90), long, 'bcd'] }).slice(1, 4), [
+            `    ${'A'.repeat(90)},`,
+            `    ${long},`,
+            '    bcd,',
         ])
         assertEq(`    ${long}, bcd,`.length, 100)
         assertStructurallySame(useLines({ vm: [], unstable: [long, 'bcd', 'e'] }).slice(0, 4), [
@@ -911,15 +910,10 @@ export const proof = {
         assertStructurallySame(plainPrinter.imports({ vm: [], unstable: [] }), [])
         assertStructurallySame(plainPrinter.imports({ vm: [], unstable: ['f64_any'] }), ['use nanvm_lib::vm::unstable::f64_any;'])
         assertStructurallySame(plainPrinter.imports({ vm: ['ToAny', 'ascii', 'StaticString'], unstable: [] }), [
-            'use nanvm_lib::vm::{StaticString, ToAny};',
-            '',
-            "const fn ascii(text: &'static str) -> StaticString {",
-            '    // SAFETY: this generated program declares one descriptor for each literal value.',
-            '    unsafe { nanvm_lib::vm::ascii(text) }',
-            '}',
+            'use nanvm_lib::vm::{StaticString, ToAny, ascii};',
         ])
-        // A descriptor function alone names nothing to import.
-        assertEq(plainPrinter.imports({ vm: ['ascii'], unstable: [] })[0], '')
+        // The safe ASCII constructor can also be imported on its own.
+        assertEq(plainPrinter.imports({ vm: ['ascii'], unstable: [] })[0], 'use nanvm_lib::vm::ascii;')
     },
     usesOf: () => {
         assertStructurallySame(usesOf([['vm', 'ToAny'], ['unstable', 'f64_any'], ['vm', 'Array'], ['vm', 'ToAny']]), { vm: ['Array', 'ToAny'], unstable: ['f64_any'] })

@@ -39,9 +39,11 @@ export const generate = () => [
     '//! String descriptors that can be produced by both the VM and compiled modules.',
     'use super::{StaticString, ascii};',
     '',
-    ...Object.entries(knownStrings).flatMap(([value, name]) => [
-        '// SAFETY: compiled modules reuse this descriptor for this spelling.',
-        `pub static ${name}: StaticString = unsafe { ascii("${value}") };`,
-    ]),
+    ...Object.entries(knownStrings).map(([value, name]) => {
+        const declaration = `pub static ${name}: StaticString =`
+        const initializer = `ascii("${value}");`
+        const line = `${declaration} ${initializer}`
+        return line.length <= 100 ? line : `${declaration}\n    ${initializer}`
+    }),
     '',
 ].join('\n')
