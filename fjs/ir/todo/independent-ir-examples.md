@@ -55,7 +55,7 @@ not by themselves establish that instantiation works with no runtime
 host. Conversely, the presence of the host in the harness does not
 prove that emitted code depends on it.
 
-### Next slice
+### Next slice (standalone scalar and memory proof in progress)
 
 Start with the existing scalar and memory witnesses. Use the existing
 check/emit/write path and instantiate the emitted bytes directly with
