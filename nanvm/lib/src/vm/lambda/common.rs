@@ -15,9 +15,6 @@ macro_rules! common_member {
     };
 }
 
-common_member!(array_map, Array);
-common_member!(array_reduce, Array);
-common_member!(array_reduce_right, Array);
 common_member!(array_concat, Array);
 common_member!(string_concat, String);
 common_member!(string_starts_with, String);

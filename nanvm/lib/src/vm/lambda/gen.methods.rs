@@ -86,7 +86,7 @@ pub mod member_functions {
         ..MemberFunction::empty(&known_strings::LAST_INDEX_OF)
     };
     pub static MAP: MemberFunction = MemberFunction {
-        array: Some(common::array_map),
+        array: Some(method::array_map),
         ..MemberFunction::empty(&known_strings::MAP)
     };
     pub static PAD_END: MemberFunction = MemberFunction {
@@ -98,11 +98,11 @@ pub mod member_functions {
         ..MemberFunction::empty(&known_strings::PAD_START)
     };
     pub static REDUCE: MemberFunction = MemberFunction {
-        array: Some(common::array_reduce),
+        array: Some(method::array_reduce),
         ..MemberFunction::empty(&known_strings::REDUCE)
     };
     pub static REDUCE_RIGHT: MemberFunction = MemberFunction {
-        array: Some(common::array_reduce_right),
+        array: Some(method::array_reduce_right),
         ..MemberFunction::empty(&known_strings::REDUCE_RIGHT)
     };
     pub static REPEAT: MemberFunction = MemberFunction {

@@ -194,7 +194,7 @@ export const proof = {
         const graph = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
         const stock = assertOk(generateRuntime(graph, true))
         const common = assertOk(generateRuntime(graph))
-        for (const [name, uses] of /** @type {const} */ ([['array_map_body', 5], ['array_reduce_body', 1], ['array_reduce_right_body', 1]])) {
+        for (const [name, uses] of /** @type {const} */ ([['array_map_body', 4], ['array_reduce_body', 1], ['array_reduce_right_body', 1]])) {
             assertEq(occurrences(`nanvm_lib::vm::unstable::${name}()`)(stock), 1)
             assertEq(occurrences(`${name}.clone()`)(stock), uses)
             assert(!common.includes(name))

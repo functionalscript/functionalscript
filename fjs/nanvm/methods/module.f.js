@@ -37,6 +37,7 @@
  */
 
 import { allowedCalls, prohibitedCalls, prototypeNames, prototypes } from '../../js/prototype/module.f.js'
+import { typedMembers } from '../../js/runtime/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { statics } from '../../js/static/module.f.js'
 import { _runtimeOnly } from '../../edag/host/method/module.f.js'
@@ -172,7 +173,8 @@ export const generate = () => {
             const key = id.toUpperCase()
             const slots = r.answered.filter(([, n]) => n === name).map(([type]) => {
                 const slot = type.toLowerCase()
-                const adapter = _runtimeOnly.includes(name) ? `common::${slot}_${id}`
+                const body = `${slot}_${id}`
+                const adapter = entry(typedMembers, body) !== undefined ? `common::${body}`
                     : name === 'toString' ? 'descriptor::to_string'
                     : type === 'Array' ? `method::array_${id}` : `${slot}::${id}`
                 return `        ${slot}: Some(${adapter}),`
