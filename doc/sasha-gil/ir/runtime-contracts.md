@@ -194,11 +194,10 @@ specific behavior. Do not promise a Cartesian product of choices.
 ## 10. Approved architectural decisions
 
 R1: distinguish durable external retention from revocable computation
-roots. Recommend yes; physical representation remains Claude's task.
+roots. Physical representation remains Claude's task.
 
 R2: share representation-level slot traversal through compile-time
-helpers first, preserving separate normal/recovery effects. Recommend
-investigation before any interface or layout change.
+helpers first, preserving separate normal/recovery effects. Investigate before any interface or layout change.
 
 R3: keep acyclic graph restriction for the current counted policy;
 define rejection of unsupported cyclic admission rather than silently
