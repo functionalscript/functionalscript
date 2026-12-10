@@ -114,6 +114,10 @@ filing):
 
 ### Independence criterion
 
+The following is an investigation criterion, not approval to implement
+closed names now. Obtain an owner design decision before changing the
+core; the independent examples task must not depend on that change.
+
 The generalized form should admit a brand declared by an unrelated IR
 module without adding its name or introduction operator to the core.
 Specify who may introduce it, how that authority is scoped, and how
