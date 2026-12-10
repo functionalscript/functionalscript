@@ -332,21 +332,19 @@ same Cloudflare token. Same-repository PRs upload an `fjs` preview under the
 Workers Builds is disconnected from `fjs`, so GitHub Actions handles its
 deployments.
 
-**Which domain serves which site.** The Worker names stay as they are; the
-custom domains are bound to them in the Cloudflare dashboard, not in any
-Wrangler config:
+**Which domain serves which site.** Each Worker's Wrangler config declares its custom
+domain. A push to `main` applies the binding with `wrangler deploy`. Pull
+requests use version uploads for both previews.
 
 | Worker | Content | Custom domain |
 | --- | --- | --- |
 | `functionalscript` (root `wrangler.jsonc`) | the dev site: the repository served, issues, PRs, GitHub login | `fjs.dev` |
 | `fjs` ([`deploy-production-site.mjs`](./deploy-production-site.mjs)) | the production site, built by [`production-site/`](./production-site/module.f.js), its sections placeholders for now | `functionalscript.com` |
 
-Keeping each site on its Worker keeps its secrets, variables, deployment
-history, rollback and preview URLs; only the domains move. Binding a domain
-from the config instead (`routes` with `custom_domain: true`) would need zone
-permissions on the deploy token, and a deploy would fail while the other
-Worker still holds the domain. See [Swap the custom domains](#swap-the-custom-domains)
-for the one-time dashboard steps.
+Both Workers retain their existing names, bindings and `workers.dev` URLs.
+The deploy token needs Workers Scripts edit access and Workers Routes edit
+access for both zones. Before the first deploy, resolve any domain already
+assigned to the other Worker. See [Swap the custom domains](#swap-the-custom-domains).
 
 The original CI workflow keeps all twelve test jobs on PRs and merge-group
 entries, using its existing cache. It has no deployment gates or push trigger.
@@ -681,7 +679,8 @@ The dev site — what was served at `functionalscript.com` — moved to
 `fjs.dev`, and `functionalscript.com` now serves the placeholder for the
 production site, which was at `fjs.dev`. The repository side is the dev
 site's origin in [`origin/`](./origin/module.f.js) and the callback
-values above; the rest is done once, by hand, in this order:
+values above, plus the custom domain in each Wrangler config. For the initial
+cutover, use this order:
 
 1. **GitHub OAuth App** (Settings → Developer settings → OAuth Apps → the
    website's app): set **Homepage URL** to `https://fjs.dev/` and add
@@ -708,11 +707,10 @@ values above; the rest is done once, by hand, in this order:
    still name `functionalscript.com`.
 5. **Verify** `https://fjs.dev/auth/github/config` answers HTTP 200 with
    `redirectUri` `https://fjs.dev/prs/`, sign in on `https://fjs.dev/prs/`,
-   and check that `https://functionalscript.com/` shows the placeholder.
+   and check that `https://functionalscript.com/` shows the production site.
 
-The deploy token needs no new permission: neither deploy touches a domain.
-To roll back, bind the domains back, restore `GITHUB_REDIRECT_URI` and
-revert this change.
+To roll back a domain swap, update the domains in both Wrangler configs,
+move the bindings back and restore the matching OAuth settings.
 
 ### Preview while production only serves assets
 

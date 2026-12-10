@@ -34,6 +34,8 @@ try {
             account_id: accountId,
             compatibility_date: '2026-02-04',
             workers_dev: true,
+            preview_urls: true,
+            routes: [{ pattern: 'functionalscript.com', custom_domain: true }],
             assets: { directory: assetsDirectory },
         }))
         const args = /** @type {readonly string[]} */ ([
