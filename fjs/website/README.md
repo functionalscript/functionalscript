@@ -221,6 +221,109 @@ excludes it as it excludes `prs/`. The deploy installs the pinned Rust and runs
 these steps, without `cargo clean --doc`, which a fresh checkout does not need
 ([the build command](#the-build-command)).
 
+## The production site
+
+`functionalscript.com` is the user-facing site, for learning and using
+FunctionalScript; this site, at `fjs.dev`, is the dev site
+([Production site MVP](todo/production-site-mvp.md)).
+[`production-site/`](./production-site/module.f.js) is the `NodeProgram`
+that builds it, run by `npm run production-site`.
+
+**One set of parts, two sites.** Every page of either site is
+`siteShell`'s ([`page/`](./page/module.f.js)): the same head, stylesheet,
+icons, header and footer. What differs is a `Site`: the header's links, the
+origin a page gives its absolute URLs under, and the scripts every page
+loads. The dev site's is `devSite`, and `shell`, which every dev page uses,
+is `siteShell(devSite)`. `header` takes its links as data, so neither site
+copies it; a link with an absolute URL is one that leaves the site, and
+carries the arrow.
+
+**The navigation is the sections.** The logo and the name are Home, as on
+the dev site; then Specification, Tools and Demos, each a page at
+`/<section>/index.html`; then GitHub.
+
+**Demos is the online compiler, as the dev site runs it.** The Demos page
+shows `fjs/compiler/demo.f.js` with the dev site's `demoSection`, its first
+view rendered by the dev generator's own prerendering (`_prerender`), under
+a heading and a link to the output formats; what the compiler does is the
+demo's own description. The dev site's `demo-runtime.mjs` runs it: the real
+compiler, in the browser. The compiler's stage demos — its tokenizer,
+parser and the rest — stay on the dev site, so the page is one tool, not a
+tour of the compiler's insides.
+
+**Tools is the CLI's README.** The Tools page renders `fjs/README.md` as
+the home page renders the root README, all of it but its Architecture
+section, which is for contributors, with its links resolved from `fjs/`.
+After it, a Reference list links the CLI reference and the output formats
+on the Specification section rather than repeating them. Both README pages
+pick their sections the same way (`selectSections`), and a CLI README the
+page cannot render fails the build.
+
+**Home is the root README, not a copy of it.** The home page renders the
+README's introduction and its Getting Started section, with its
+subsections, as the dev site renders a README; Vision, Applications, Design
+Principles, Sponsors and License stay on the README. Sections are chosen by
+their anchors, so rewording the README never moves text on or off the page,
+and the README holds nothing aimed at contributors before its first
+section. Its links follow the site's one rule, below. After Getting
+Started, the page links Specification, Tools and Demos. A README the page
+cannot render fails the build, rather than publishing a note as the home
+page.
+
+**Its own output directory.** The program writes the pages, `_main.css`
+and the two icons to `_production-site/`, each at the root-relative path
+the dev site serves it at, so the shared parts link the same URLs on both
+sites. The directory is ignored by git, excluded from the dev site's upload
+by `.assetsignore`, and entered by no walk over the repository
+(`isThirdParty` in [`../dev/`](../dev/module.f.js)) and not by `tsc`: it
+holds copies of the modules the site serves, which tests, the compile check
+and type-checking would otherwise read a second time. The
+website workflow builds it in its own step, with the same branch and commit
+as the dev site's build, so a preview's pages name the PR's branch and not
+the `pr-<number>` alias the upload uses; the upload step only uploads.
+
+**No origin yet.** A page gives `og:url` and a large card only where its
+site publishes card images, and this one does not yet, so every page gets
+the small card, as a local build of the dev site does. Giving it an origin
+is adding `https://functionalscript.com` and the `fjs` Worker's preview
+URLs beside the dev site's in [`origin/`](./origin/module.f.js), with the
+card images.
+
+**Specification is `spec/`, one page per source, beside one panel.**
+[`production-site/specification/`](./production-site/specification/module.f.js)
+renders each README of `spec/`, and each other Markdown document there, as
+the dev site renders a README, at its path under `/specification/`:
+`spec/functions/README.md` at `/specification/functions/` and
+`spec/command-line/output.md` at `/specification/command-line/output/`. It
+leaves out `todo/`, `design/`, `undecided/` and, until its own task,
+`datajs/`. Every page of the section, the CLI reference at
+`/specification/cli/` included, sits beside the dev site's catalogue
+layout, holding a panel of two sections: Specification — the Overview, then
+the chapters, with the chapter the page is in open to its sections — and
+Reference, the CLI reference and the output formats. The panel lists a
+directory's sections in the order its README's lists link them, then the
+rest by name, so the specification's reading order is the panel's, and a
+chapter's title is its README's `#` title. On a narrow screen the dev
+site's drawer holds the panel, opened by one button per section. A source
+the reader refuses, two sources that would share a route, or a missing
+output-formats document fails the build.
+
+**One link rule for the site.** A link resolves to what it points at as the
+dev site reads it (`resolveTarget` in [`readme/`](./readme/module.f.js)),
+and the site gives that its URL: a page of the Specification section opens
+there; any other directory opens its page on `fjs.dev`; any other file
+opens on GitHub at the build's commit. The home page and the specification
+share it, so the home page's link to the specification opens it here.
+
+**A script's modules are served from the same paths.** A page's script
+imports its modules root-relative, so the site copies each script and every
+module it reaches into its output at their repository paths, the ones the
+dev site serves them at. Which modules those are is what the dev site's
+generator reads from the import graph (`_reachable`), not a list: the
+drawer, the CLI reference's runtime, the demo runtime and the online
+compiler, a few hundred modules. The compiler is an entry of its own, since
+the runtime loads a demo with `import()`, which the graph cannot follow.
+
 ## The build command
 
 ### GitHub Actions deployment
@@ -229,15 +332,19 @@ The generated `Website` workflow (`.github/workflows/gen.website.yml`) builds
 the WASM demos, styled Rust documentation and website in its own `website` job
 with the committed mise lock. Pull requests, including drafts and forks, build
 the website; same-repository PRs upload previews. Fork PRs build without uploading.
-Pushes to `main` deploy production. Other branches need an open PR (a draft is
+Pushes to `main` deploy the dev site (the Worker's Cloudflare production
+deployment). Other branches need an open PR (a draft is
 enough) for a preview.
 
-The same job also publishes the static landing page in `second-site/` to the
-`fjs` Worker. Both Workers use the account in the root Wrangler config and the
-same Cloudflare token. Same-repository PRs upload an `fjs` preview under the
-`pr-<number>` alias, fork PRs run a dry run, and pushes to `main` deploy
-production. Workers Builds is disconnected from `fjs`, so GitHub Actions
-handles its production deployments.
+The same job also builds the production site with `npm run production-site`
+and uploads its output from `_production-site/`. Each build has a preview
+target and a production target. A push to `main` deploys to the Workers
+that already serve the custom domains.
+
+| Build | Pull request preview Worker | Production Worker | Production domain |
+| --- | --- | --- | --- |
+| Full developer site with GitHub login | `functionalscript` (branch alias) | `fjs` | `fjs.dev` |
+| FunctionalScript project website | `fjs` (`pr-<number>` alias) | `functionalscript` | `functionalscript.com` |
 
 The original CI workflow keeps all twelve test jobs on PRs and merge-group
 entries, using its existing cache. It has no deployment gates or push trigger.
@@ -279,7 +386,8 @@ For example, `codex/cloudflare-preview-comment` becomes
 `https://codex-cloudflare-preview-comment-functionalscript.functionalscript.workers.dev`.
 Different branch names can normalize to the same alias, so keep them distinct.
 The upload logs report the version and alias URLs. After both preview uploads
-succeed, `github-actions[bot]` posts the website and fjs.dev preview links in one
+succeed, `github-actions[bot]` posts the fjs.dev (dev site) and
+functionalscript.com (production placeholder) preview links in one
 PR comment and updates that comment on later pushes. It reads both alias URLs
 from Wrangler output and uses the automatic Actions token with pull-request
 write permission. Forks and merge-group runs never post preview comments.
@@ -491,12 +599,12 @@ URLs, authorization codes, and credentials never appear in these diagnostics.
 ### Configure Cloudflare
 
 1. Register a [GitHub OAuth App](https://github.com/settings/developers).
-   For this Worker's production and PR deployments, set:
+   For this Worker's `main` and PR deployments, set:
 
    | GitHub setting | Value |
    | --- | --- |
-   | Homepage URL | `https://functionalscript.com/` |
-   | Production callback URL | `https://functionalscript.com/prs/` (wildcard matching disabled) |
+   | Homepage URL | `https://fjs.dev/` |
+   | Dev site callback URL | `https://fjs.dev/prs/` (wildcard matching disabled) |
    | Additional Workers callback URL | `https://functionalscript.workers.dev/prs/` (wildcard matching enabled) |
 
    The Workers callback value is the account's parent hostname, without a
@@ -506,8 +614,8 @@ URLs, authorization codes, and credentials never appear in these diagnostics.
    `https://functionalscript.functionalscript.workers.dev/prs/` or
    `https://codex-github-login-functionalscript.functionalscript.workers.dev/prs/`.
    The parent URL is a registration rule; users do not navigate to it.
-   GitHub supports multiple callback URLs. The custom production domain uses
-   its exact callback; the Workers production URL and all PR branch previews
+   GitHub supports multiple callback URLs. The custom domain, `fjs.dev`, uses
+   its exact callback; the Worker's own `workers.dev` URL and all PR branch previews
    use the additional callback rule.
    PR previews use
    `https://{branch}-functionalscript.functionalscript.workers.dev/prs/`,
@@ -518,10 +626,10 @@ URLs, authorization codes, and credentials never appear in these diagnostics.
    **Builds** section. Build variables
    alone do not become Worker bindings. The redirect must be an HTTPS URL
    ending in `/prs/`, with no query, fragment, or embedded credentials.
-   Use the same values on production and every preview:
+   Use the same values on the `main` deployment and every preview:
 
    ```text
-   GITHUB_REDIRECT_URI=https://functionalscript.com/prs/
+   GITHUB_REDIRECT_URI=https://fjs.dev/prs/
    GITHUB_PREVIEW_REDIRECT_URI=https://functionalscript.workers.dev/prs/
    ```
 
@@ -565,6 +673,14 @@ Changing only the Homepage URL does not change callback matching. After
 updating GitHub's callback, update the Cloudflare bindings and rebuild every
 preview being tested so its uploaded version receives the new configuration.
 
+### GitHub login after swapping production content
+
+The developer site runs on the `fjs` Worker in production and on the
+`functionalscript` Worker for PR previews. Configure the GitHub app
+bindings described above on the `fjs` Worker for production sign-in,
+including `GITHUB_REDIRECT_URI=https://fjs.dev/prs/`. Verify
+`https://fjs.dev/auth/github/config` returns that redirect URI.
+
 ### Preview while production only serves assets
 
 Cloudflare disables the runtime bindings editor for an asset-only production
@@ -575,7 +691,8 @@ uploading that preview, without deploying the preview to production:
 1. In **Settings → Builds → Variables and secrets**, set `GITHUB_CLIENT_ID`,
    `GITHUB_REDIRECT_URI`, and `GITHUB_PREVIEW_REDIRECT_URI` as variables, and
    `GITHUB_CLIENT_SECRET` as a **Secret**. Use the same app and the two
-   callback values above to support both production domains and every preview.
+   callback values above to support the custom domain, the `workers.dev` URL
+   and every preview.
 2. Set the build command to:
 
    ```sh
@@ -913,9 +1030,9 @@ Open Graph requires, is missing
 
 **A URL and an image wherever the build has an origin.** Open Graph wants
 both absolute, so a page needs to know where it is published, which
-[`origin/`](./origin/module.f.js) says from the build's branch. Production
-deploys only from a push to `main`, so a build of `main` is at
-`https://functionalscript.com`. Any other branch is its preview, at the alias
+[`origin/`](./origin/module.f.js) says from the build's branch. The dev
+site deploys only from a push to `main`, so a build of `main` is at
+`https://fjs.dev`. Any other branch is its preview, at the alias
 the upload names it by, which is computed in that same module so the two
 cannot disagree. Both write `og:url`, `og:image` and the large card, so a
 preview's card can be checked before it merges. A local build names no

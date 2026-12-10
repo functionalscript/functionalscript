@@ -7,5 +7,5 @@
 node_modules/
 target/
 work/
-fjs/website/second-site/
+_production-site/
 functionalscript-github-preview-*/

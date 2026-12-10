@@ -45,6 +45,14 @@ notes under addressless.md Later — not defects until someone needs them.
 - Harden pack acceptance to require `Any.any` (+ the `string` /
   `bigint` variant), not only a matching sole variant name.
 
+### Independent-module regression cases
+
+For the variant-name collision, add a rejection proof using a distinct
+counted type with a sole `string` or `bigint` variant and retain acceptance
+of the existing Any packs. Keep this fix independent of the broader
+[abstract value construction](./abstract-value-construction.md) work.
+The other two edges also need focused rejection or preservation proofs.
+
 ### Related
 
 - [addressless.md — Later](../../../doc/sasha-gil/ir/addressless.md#later--open-questions)

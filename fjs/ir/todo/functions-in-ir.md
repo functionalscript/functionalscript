@@ -10,9 +10,10 @@ follow its recommended options, which the owner has not picked yet.
 
 ### Problem
 
-Every function value that a program makes is a NaNVM object, every call
-goes through NaNVM's `call` and its adapter's `invoke`, with the
-arguments built in a NaNVM array, and a thrown value is kept by NaNVM.
+Program-built function values and local calls now live in the IR by
+default. Host calls still go through NaNVM's `call` and its adapter's
+`invoke`, with arguments built in a NaNVM array; thrown values are still
+kept by NaNVM.
 `callMany` is the slowest benchmark program relative to JavaScript
 ([no-rust.md](../../../doc/sasha-gil/ir/no-rust.md#the-order) has the
 figure).

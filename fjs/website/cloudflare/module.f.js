@@ -32,15 +32,20 @@ export const wranglerVersion = /** @type {const} */ ('4.74.0')
  * Build argv without a shell. A preview is named by its branch's
  * {@link previewAlias}, the one a page gives its own URL by. A branch with no
  * alias, or an unknown mode, is refused before upload.
- * @type {(mode: string, branch: string) => readonly string[]}
+ * @type {(site: 'developer' | 'project', mode: string, branch: string) => readonly string[]}
  */
-export const uploadArgs = (mode, branch) => {
-    assert(mode === 'production' || mode === 'preview', 'Expected production or preview deployment mode.')
+export const uploadArgs = (site, mode, branch) => {
+    assert(mode === 'production' || mode === 'preview' || mode === 'dry-run', 'Expected production, preview or dry-run deployment mode.')
     const cli = /** @type {const} */ (['--yes', `wrangler@${wranglerVersion}`])
-    if (mode === 'production') { return [...cli, 'deploy'] }
+    const previewWorker = site === 'developer' ? 'functionalscript' : 'fjs'
+    if (mode === 'dry-run') { return [...cli, 'deploy', '--name', previewWorker, '--dry-run'] }
+    if (mode === 'production') {
+        const worker = site === 'developer' ? 'fjs' : 'functionalscript'
+        return [...cli, 'deploy', '--name', worker]
+    }
     const alias = previewAlias(branch)
     assert(alias !== null, 'The branch has no usable preview alias: it must begin with a letter.')
-    return [...cli, 'versions', 'upload', '--preview-alias', alias]
+    return [...cli, 'versions', 'upload', '--name', previewWorker, '--preview-alias', alias]
 }
 
 /**

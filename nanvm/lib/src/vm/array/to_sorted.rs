@@ -86,6 +86,7 @@ fn merge_sort<T: Clone, E>(
 #[cfg(test)]
 mod tests {
     use super::merge_sort;
+    use crate::vm::String;
     use crate::vm::test::function::throws;
     use crate::{
         common::sized_index::SizedIndex,
@@ -97,9 +98,9 @@ mod tests {
     /// `toString` throws, and `[x, x].toSorted()` throws it.
     #[test]
     fn a_lone_element_is_not_converted() {
-        let f: Any = throws(crate::vm::String::from_utf8("boom").into());
+        let f: Any = throws(String::from_utf8("boom").into());
         let x = || {
-            [(crate::vm::String::from_utf8("toString"), f.clone())]
+            [(String::from_utf8("toString"), f.clone())]
                 .to_object()
                 .to_any()
         };
@@ -108,7 +109,7 @@ mod tests {
         let pair: Array = [x(), x()].to_array();
         assert_eq!(
             pair.to_sorted(None).map(|a| a.length()),
-            Err(crate::vm::String::from_utf8("boom").into())
+            Err(String::from_utf8("boom").into())
         );
     }
 

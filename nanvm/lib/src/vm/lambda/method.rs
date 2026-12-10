@@ -307,7 +307,7 @@ pub(super) fn array_join(receiver: Array, args: &[Any]) -> Result<Any, Any> {
         // converted for its throws alone.
         Some(separator) if a.length() < 2 => {
             separator.to_string_unused()?;
-            crate::vm::String::from_static(&crate::vm::known_strings::EMPTY)
+            String::from_static(&crate::vm::known_strings::EMPTY)
         }
         // The shared conversion calls an object's own `toString`, answers
         // a function's text, and refuses a function without one.
@@ -325,6 +325,7 @@ pub(super) fn array_last_index_of(receiver: Array, args: &[Any]) -> Result<Any, 
 
 #[cfg(test)]
 mod tests {
+    use crate::vm::String;
     use crate::vm::test::function::{identity, no_args, returns, rt, throws};
     use crate::{
         common::sized_index::SizedIndex,
@@ -333,7 +334,7 @@ mod tests {
 
     fn to_string_with(receiver: Any, radix: Any) -> Result<Any, Any> {
         receiver
-            .dot(crate::vm::String::from_utf8("toString").into())
+            .dot(String::from_utf8("toString").into())
             .end_call(&rt(), || Ok([radix].to_array().to_any()))
     }
 
@@ -347,81 +348,75 @@ mod tests {
         let out_of_range = Err(error::argument_out_of_range("toString", 2, 36));
         assert_eq!(
             to_string_with(n(255.0), 10.0.to_any()),
-            Ok(crate::vm::String::from_utf8("255").into())
+            Ok(String::from_utf8("255").into())
         );
         assert_eq!(
             to_string_with(n(255.0), Any::undefined()),
-            Ok(crate::vm::String::from_utf8("255").into())
+            Ok(String::from_utf8("255").into())
         );
         assert_eq!(
             to_string_with(n(255.0), 16.0.to_any()),
-            Ok(crate::vm::String::from_utf8("ff").into())
+            Ok(String::from_utf8("ff").into())
         );
         assert_eq!(
             to_string_with(n(255.0), 16.9.to_any()),
-            Ok(crate::vm::String::from_utf8("ff").into())
+            Ok(String::from_utf8("ff").into())
         );
         assert_eq!(
-            to_string_with(n(255.0), crate::vm::String::from_utf8("2").into()),
-            Ok(crate::vm::String::from_utf8("11111111").into())
+            to_string_with(n(255.0), String::from_utf8("2").into()),
+            Ok(String::from_utf8("11111111").into())
         );
         assert_eq!(to_string_with(n(255.0), 1.0.to_any()), out_of_range);
         assert_eq!(to_string_with(n(f64::NAN), 37.0.to_any()), out_of_range);
         assert!(to_string_with(n(0.5), 2.0.to_any()).is_err());
         assert_eq!(
             to_string_with(b(), 36.0.to_any()),
-            Ok(crate::vm::String::from_utf8("-73").into())
+            Ok(String::from_utf8("-73").into())
         );
         assert_eq!(
             to_string_with(b(), 10.0.to_any()),
-            Ok(crate::vm::String::from_utf8("-255").into())
+            Ok(String::from_utf8("-255").into())
         );
-        assert_eq!(
-            to_string(b()),
-            Ok(crate::vm::String::from_utf8("-255").into())
-        );
+        assert_eq!(to_string(b()), Ok(String::from_utf8("-255").into()));
         assert_eq!(
             to_string_with([1.0.to_any()].to_array().to_any(), 1.0.to_any()),
-            Ok(crate::vm::String::from_utf8("1").into())
+            Ok(String::from_utf8("1").into())
         );
         assert_eq!(
             to_string_with(true.to_any(), 16.0.to_any()),
-            Ok(crate::vm::String::from_utf8("true").into())
+            Ok(String::from_utf8("true").into())
         );
     }
 
     fn to_string(receiver: Any) -> Result<Any, Any> {
         receiver
-            .dot(crate::vm::String::from_utf8("toString").into())
+            .dot(String::from_utf8("toString").into())
             .end_call(&rt(), no_args)
     }
 
     /// `toString()` on every type answers what `String(x)` answers.
     #[test]
     fn to_string_on_every_type() {
-        assert_eq!(
-            to_string(1.5.to_any()),
-            Ok(crate::vm::String::from_utf8("1.5").into())
-        );
+        assert_eq!(to_string(1.5.to_any()), Ok(String::from_utf8("1.5").into()));
         assert_eq!(
             to_string(true.to_any()),
-            Ok(crate::vm::String::from_utf8("true").into())
+            Ok(String::from_utf8("true").into())
         );
         assert_eq!(
-            to_string(crate::vm::String::from_utf8("ab").into()),
-            Ok(crate::vm::String::from_utf8("ab").into())
+            to_string(String::from_utf8("ab").into()),
+            Ok(String::from_utf8("ab").into())
         );
         assert_eq!(
             to_string([].to_object().to_any()),
-            Ok(crate::vm::String::from_utf8("[object Object]").into())
+            Ok(String::from_utf8("[object Object]").into())
         );
         assert_eq!(
             to_string(
-                [1.0.to_any(), crate::vm::String::from_utf8("b").into()]
+                [1.0.to_any(), String::from_utf8("b").into()]
                     .to_array()
                     .to_any()
             ),
-            Ok(crate::vm::String::from_utf8("1,b").into())
+            Ok(String::from_utf8("1,b").into())
         );
         let f: Any = returns(1.0.to_any());
         // refused: a function without text
@@ -438,81 +433,64 @@ mod tests {
         // A separator's own `toString` is still called, for its throws.
         let g = || returns(1.0.to_any());
         let joined = |a: Any| {
-            a.dot(crate::vm::String::from_utf8("join").into())
+            a.dot(String::from_utf8("join").into())
                 .end_call(&rt(), || Ok([g()].to_array().to_any()))
         };
         assert_eq!(
             joined([].to_array().to_any()),
-            Ok(crate::vm::String::from_utf8("").into())
+            Ok(String::from_utf8("").into())
         );
         assert_eq!(
             joined([1.0.to_any()].to_array().to_any()),
-            Ok(crate::vm::String::from_utf8("1").into())
+            Ok(String::from_utf8("1").into())
         );
         // An array separator converts through its elements, so a function
         // inside it, however deep, is skipped too.
         let join_with = |separator: Any| {
             let empty: Any = [].to_array().to_any();
             empty
-                .dot(crate::vm::String::from_utf8("join").into())
+                .dot(String::from_utf8("join").into())
                 .end_call(&rt(), move || Ok([separator.clone()].to_array().to_any()))
         };
         assert_eq!(
             join_with([g()].to_array().to_any()),
-            Ok(crate::vm::String::from_utf8("").into())
+            Ok(String::from_utf8("").into())
         );
         assert_eq!(
             join_with([[g()].to_array().to_any()].to_array().to_any()),
-            Ok(crate::vm::String::from_utf8("").into())
+            Ok(String::from_utf8("").into())
         );
-        let own_inside: Any = [[(crate::vm::String::from_utf8("toString"), g())]
-            .to_object()
-            .to_any()]
-        .to_array()
-        .to_any();
+        let own_inside: Any = [[(String::from_utf8("toString"), g())].to_object().to_any()]
+            .to_array()
+            .to_any();
         // An element's own `toString` is still called, for its throws.
-        assert_eq!(
-            join_with(own_inside),
-            Ok(crate::vm::String::from_utf8("").into())
-        );
-        let boom = throws(crate::vm::String::from_utf8("boom").into());
-        let throwing_inside: Any = [[(crate::vm::String::from_utf8("toString"), boom)]
-            .to_object()
-            .to_any()]
-        .to_array()
-        .to_any();
+        assert_eq!(join_with(own_inside), Ok(String::from_utf8("").into()));
+        let boom = throws(String::from_utf8("boom").into());
+        let throwing_inside: Any = [[(String::from_utf8("toString"), boom)].to_object().to_any()]
+            .to_array()
+            .to_any();
         assert_eq!(
             join_with(throwing_inside),
-            Err(crate::vm::String::from_utf8("boom").into())
+            Err(String::from_utf8("boom").into())
         );
-        let own: Any = [(crate::vm::String::from_utf8("toString"), g())]
-            .to_object()
-            .to_any();
+        let own: Any = [(String::from_utf8("toString"), g())].to_object().to_any();
         let empty: Any = [].to_array().to_any();
         assert_eq!(
             empty
-                .dot(crate::vm::String::from_utf8("join").into())
+                .dot(String::from_utf8("join").into())
                 .end_call(&rt(), || Ok([own].to_array().to_any())),
-            Ok(crate::vm::String::from_utf8("").into())
+            Ok(String::from_utf8("").into())
         );
         let f = || returns(1.0.to_any());
         let join = |a: Any, separator: Any| {
-            a.dot(crate::vm::String::from_utf8("join").into())
+            a.dot(String::from_utf8("join").into())
                 .end_call(&rt(), || Ok([separator].to_array().to_any()))
         };
-        let separator: Any = [(crate::vm::String::from_utf8("toString"), f())]
-            .to_object()
-            .to_any();
+        let separator: Any = [(String::from_utf8("toString"), f())].to_object().to_any();
         let pair = || [0.0.to_any(), 2.0.to_any()].to_array().to_any();
+        assert_eq!(join(pair(), separator), Ok(String::from_utf8("012").into()));
         assert_eq!(
-            join(pair(), separator),
-            Ok(crate::vm::String::from_utf8("012").into())
-        );
-        assert_eq!(
-            join(
-                [f()].to_array().to_any(),
-                crate::vm::String::from_utf8(",").into()
-            ),
+            join([f()].to_array().to_any(), String::from_utf8(",").into()),
             Err(error::function_text())
         );
     }
@@ -522,16 +500,14 @@ mod tests {
     #[test]
     fn slice_calls_an_own_value_of() {
         let f: Any = returns(1.0.to_any());
-        let start: Any = [(crate::vm::String::from_utf8("valueOf"), f)]
-            .to_object()
-            .to_any();
+        let start: Any = [(String::from_utf8("valueOf"), f)].to_object().to_any();
         let a: Any = [0.0.to_any(), 1.0.to_any()].to_array().to_any();
         let sliced = a
-            .dot(crate::vm::String::from_utf8("slice").into())
+            .dot(String::from_utf8("slice").into())
             .end_call(&rt(), || Ok([start].to_array().to_any()));
         assert_eq!(
             sliced.and_then(to_string),
-            Ok(crate::vm::String::from_utf8("1").into())
+            Ok(String::from_utf8("1").into())
         );
     }
 
@@ -542,26 +518,24 @@ mod tests {
         let arr: Any = [1.0.to_any(), 2.0.to_any()].to_array().to_any();
         assert_eq!(
             arr.clone()
-                .option_dot(|| Ok(crate::vm::String::from_utf8("toString").into()))
+                .option_dot(|| Ok(String::from_utf8("toString").into()))
                 .call(&rt(), no_args)
                 .end(),
-            Ok(crate::vm::String::from_utf8("1,2").into())
+            Ok(String::from_utf8("1,2").into())
         );
         assert_eq!(
             arr.clone()
-                .option_dot(|| Ok(crate::vm::String::from_utf8("toString").into()))
+                .option_dot(|| Ok(String::from_utf8("toString").into()))
                 .end_call(&rt(), no_args),
-            Ok(crate::vm::String::from_utf8("1,2").into())
+            Ok(String::from_utf8("1,2").into())
         );
-        let o: Any = [(crate::vm::String::from_utf8("b"), arr)]
-            .to_object()
-            .to_any();
+        let o: Any = [(String::from_utf8("b"), arr)].to_object().to_any();
         assert_eq!(
-            o.option_dot(|| Ok(crate::vm::String::from_utf8("b").into()))
-                .dot(|| Ok(crate::vm::String::from_utf8("toString").into()))
+            o.option_dot(|| Ok(String::from_utf8("b").into()))
+                .dot(|| Ok(String::from_utf8("toString").into()))
                 .call(&rt(), no_args)
                 .end(),
-            Ok(crate::vm::String::from_utf8("1,2").into())
+            Ok(String::from_utf8("1,2").into())
         );
     }
 
@@ -575,18 +549,15 @@ mod tests {
             .to_any();
         let at = |index: Any| {
             arr.clone()
-                .dot(crate::vm::String::from_utf8("at").into())
+                .dot(String::from_utf8("at").into())
                 .end_call(&rt(), || Ok([index].to_array().to_any()))
         };
         assert_eq!(at(0.0.to_any()), Ok(1.0.to_any()));
         assert_eq!(at((-1.0f64).to_any()), Ok(3.0.to_any()));
-        assert_eq!(
-            at(crate::vm::String::from_utf8("1").into()),
-            Ok(2.0.to_any())
-        );
+        assert_eq!(at(String::from_utf8("1").into()), Ok(2.0.to_any()));
         assert_eq!(at(3.0.to_any()), Ok(Any::undefined()));
         assert_eq!(
-            arr.dot(crate::vm::String::from_utf8("at").into())
+            arr.dot(String::from_utf8("at").into())
                 .end_call(&rt(), no_args),
             Ok(1.0.to_any())
         );
@@ -611,14 +582,14 @@ mod tests {
                 assert_eq!(
                     receiver
                         .clone()
-                        .dot(crate::vm::String::from_utf8(name).into())
+                        .dot(String::from_utf8(name).into())
                         .end_call(&runtime, || Ok(args.clone().to_any())),
                     expected
                 );
                 assert_eq!(
                     receiver
                         .clone()
-                        .dot(crate::vm::String::from_utf8(name).into())
+                        .dot(String::from_utf8(name).into())
                         .end_call_native(|| Ok(args.to_any())),
                     expected
                 );
@@ -676,7 +647,7 @@ mod tests {
         let values: Array = [[].to_object().to_any(), [].to_object().to_any()].to_array();
         let receiver = values.clone().to_any();
         let empty = [].to_array().to_any();
-        let key: Any = crate::vm::String::from_utf8("map").into();
+        let key: Any = String::from_utf8("map").into();
         assert!(super::method(&receiver, &key).is_none());
         assert!(
             receiver
@@ -697,7 +668,7 @@ mod tests {
             };
             let mapped = map(
                 &receiver,
-                [identity(), crate::vm::String::from_utf8("thisArg").into()].to_array(),
+                [identity(), String::from_utf8("thisArg").into()].to_array(),
             )
             .unwrap();
             assert_ne!(mapped, receiver);
@@ -715,7 +686,7 @@ mod tests {
             assert_eq!(Array::try_from(mapped_empty).unwrap().length(), 0);
             assert_eq!(
                 map(&empty, [].to_array()),
-                Err(crate::vm::String::from_utf8("Array.prototype.map: not a function").into())
+                Err(String::from_utf8("Array.prototype.map: not a function").into())
             );
             let throw_element = Function::static_function(
                 |_, args| Err(Any::argument(args, 0)),
@@ -734,25 +705,25 @@ mod tests {
     fn own_array_method_names_shadow_ordinary_and_explicit_native_calls() {
         let marker = [].to_object().to_any();
         let throwing_runtime = [(
-            crate::vm::String::from_utf8("dot"),
-            throws(crate::vm::String::from_utf8("lookup").into()),
+            String::from_utf8("dot"),
+            throws(String::from_utf8("lookup").into()),
         )]
         .to_object()
         .to_any();
         for name in ["map", "reduce", "reduceRight"] {
-            let object = [(crate::vm::String::from_utf8(name), returns(marker.clone()))]
+            let object = [(String::from_utf8(name), returns(marker.clone()))]
                 .to_object()
                 .to_any();
             assert_eq!(
                 object
                     .clone()
-                    .dot(crate::vm::String::from_utf8(name).into())
+                    .dot(String::from_utf8(name).into())
                     .end_call(&throwing_runtime, no_args),
                 Ok(marker.clone())
             );
             assert_eq!(
                 object
-                    .dot(crate::vm::String::from_utf8(name).into())
+                    .dot(String::from_utf8(name).into())
                     .end_call_native(no_args),
                 Ok(marker.clone())
             );
@@ -767,8 +738,8 @@ mod tests {
         let child: Any = [].to_object().to_any();
         let values: Array = [child.clone(), 1.0.to_any()].to_array();
         let receiver = values.clone().to_any();
-        let key: Any = crate::vm::String::from_utf8("concat").into();
-        for value in [receiver.clone(), crate::vm::String::from_utf8("x").into()] {
+        let key: Any = String::from_utf8("concat").into();
+        for value in [receiver.clone(), String::from_utf8("x").into()] {
             assert!(super::method(&value, &key).is_none());
             assert!(
                 value
@@ -805,7 +776,7 @@ mod tests {
         assert_eq!(joined.item(4), child);
         assert_eq!(joined.item(5), Any::undefined());
 
-        let text: Any = crate::vm::String::from_utf8("x").into();
+        let text: Any = String::from_utf8("x").into();
         assert_eq!(
             text.clone().dot(key.clone()).end_call(&rt(), no_args),
             Ok(text.clone())
@@ -816,7 +787,7 @@ mod tests {
                     .to_array()
                     .to_any())
             }),
-            Ok(crate::vm::String::from_utf8("x1nullundefined").into())
+            Ok(String::from_utf8("x1nullundefined").into())
         );
     }
 
@@ -825,7 +796,7 @@ mod tests {
         match type_ {
             "Object" => [].to_object().to_any(),
             "Array" => [].to_array().to_any(),
-            "String" => crate::vm::String::from_utf8("").into(),
+            "String" => String::from_utf8("").into(),
             "Number" => 0.0.to_any(),
             "Boolean" => true.to_any(),
             "BigInt" => BigInt::from(0i64).to_any(),
@@ -858,13 +829,10 @@ mod tests {
         bound("Array", &super::array());
         bound("String", &super::super::string::string());
         bound("Number", &super::super::number::number());
-        let dot = rt()
-            .dot(crate::vm::String::from_utf8("dot").into())
-            .end()
-            .unwrap();
+        let dot = rt().dot(String::from_utf8("dot").into()).end().unwrap();
         let has = |(type_, name): &(&str, &str)| {
             let r = receiver(type_);
-            let key: Any = crate::vm::String::from_utf8(name).into();
+            let key: Any = String::from_utf8(name).into();
             super::method(&r, &key).is_some()
                 || !dot
                     .clone()
@@ -919,10 +887,10 @@ mod tests {
     fn unknown_name_is_none() {
         let arr: Any = [].to_array().to_any();
         let object: Any = [].to_object().to_any();
-        assert!(super::method(&arr, &crate::vm::String::from_utf8("at").into()).is_some());
-        assert!(super::method(&object, &crate::vm::String::from_utf8("at").into()).is_none());
-        assert!(super::method(&1.0.to_any(), &crate::vm::String::from_utf8("at").into()).is_none());
-        assert!(super::method(&arr, &crate::vm::String::from_utf8("push").into()).is_none());
+        assert!(super::method(&arr, &String::from_utf8("at").into()).is_some());
+        assert!(super::method(&object, &String::from_utf8("at").into()).is_none());
+        assert!(super::method(&1.0.to_any(), &String::from_utf8("at").into()).is_none());
+        assert!(super::method(&arr, &String::from_utf8("push").into()).is_none());
         assert!(super::method(&arr, &0.0.to_any()).is_none());
     }
 }

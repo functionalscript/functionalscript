@@ -21,7 +21,7 @@ impl String {
     /// at a position never counted from the end, as a string, or `""`.
     pub(crate) fn char_at(&self, pos: Any) -> Result<String, Any> {
         Ok(self.unit_at(pos.to_integer_or_infinity()?).map_or_else(
-            || crate::vm::String::from_static(&crate::vm::known_strings::EMPTY),
+            || String::from_static(&crate::vm::known_strings::EMPTY),
             String::of_unit,
         ))
     }
@@ -72,23 +72,17 @@ mod tests {
 
     #[test]
     fn at_and_char_at() {
-        let abc: String = crate::vm::String::from_utf8("abc");
-        assert_eq!(
-            abc.at(n(-1.0)),
-            Ok(crate::vm::String::from_utf8("c").into())
-        );
+        let abc: String = String::from_utf8("abc");
+        assert_eq!(abc.at(n(-1.0)), Ok(String::from_utf8("c").into()));
         assert_eq!(abc.at(n(3.0)), Ok(Any::undefined()));
-        assert_eq!(abc.char_at(n(1.0)), Ok(crate::vm::String::from_utf8("b")));
-        assert_eq!(abc.char_at(n(-1.0)), Ok(crate::vm::String::from_utf8("")));
-        assert_eq!(
-            abc.char_at(Any::undefined()),
-            Ok(crate::vm::String::from_utf8("a"))
-        );
+        assert_eq!(abc.char_at(n(1.0)), Ok(String::from_utf8("b")));
+        assert_eq!(abc.char_at(n(-1.0)), Ok(String::from_utf8("")));
+        assert_eq!(abc.char_at(Any::undefined()), Ok(String::from_utf8("a")));
     }
 
     #[test]
     fn char_code_at() {
-        let abc: String = crate::vm::String::from_utf8("abc");
+        let abc: String = String::from_utf8("abc");
         assert_eq!(f64::from(abc.char_code_at(n(0.0)).unwrap()), 97.0);
         assert!(f64::from(abc.char_code_at(n(3.0)).unwrap()).is_nan());
     }

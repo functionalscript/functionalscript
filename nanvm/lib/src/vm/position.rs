@@ -58,7 +58,7 @@ pub(crate) fn relative_range(start: Any, end: Any, len: u32) -> Result<Range<u32
 #[cfg(test)]
 mod tests {
     use super::{clamped, in_range, relative, relative_range};
-    use crate::vm::{Any, Nullish, ToAny, error, unstable::bigint_any};
+    use crate::vm::{Any, Nullish, String, ToAny, error, unstable::bigint_any};
 
     fn r(v: Any) -> Result<f64, Any> {
         relative(v, 3)
@@ -79,7 +79,7 @@ mod tests {
         assert_eq!(r((-1.0f64).to_any()), Ok(2.0));
         assert_eq!(r((-4.0f64).to_any()), Ok(-1.0));
         assert_eq!(r(1.7.to_any()), Ok(1.0));
-        assert_eq!(r(crate::vm::String::from_utf8("2").into()), Ok(2.0));
+        assert_eq!(r(String::from_utf8("2").into()), Ok(2.0));
         assert_eq!(r(Any::undefined()), Ok(0.0));
         assert_eq!(r(f64::INFINITY.to_any()), Ok(f64::INFINITY));
         assert_eq!(r(f64::NEG_INFINITY.to_any()), Ok(f64::NEG_INFINITY));

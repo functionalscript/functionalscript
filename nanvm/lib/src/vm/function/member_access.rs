@@ -16,7 +16,7 @@ impl Function {
 
 #[cfg(test)]
 mod tests {
-    use crate::vm::{Any, Function, ToAny, ToArray};
+    use crate::vm::{Any, Function, String, ToAny, ToArray};
 
     fn function(length: u32) -> Function {
         Function::static_function(|_, _| Ok(Any::undefined()), length, [].to_array(), None)
@@ -25,11 +25,11 @@ mod tests {
     #[test]
     fn length_is_the_declared_arity() {
         assert_eq!(
-            function(2).member_access(&crate::vm::String::from_utf8("length").into()),
+            function(2).member_access(&String::from_utf8("length").into()),
             Some(2.0.to_any())
         );
         assert_eq!(
-            function(0).member_access(&crate::vm::String::from_utf8("length").into()),
+            function(0).member_access(&String::from_utf8("length").into()),
             Some(0.0.to_any())
         );
     }
@@ -37,10 +37,7 @@ mod tests {
     #[test]
     fn every_other_key_is_none() {
         let f = function(2);
-        assert_eq!(
-            f.member_access(&crate::vm::String::from_utf8("a").into()),
-            None
-        );
+        assert_eq!(f.member_access(&String::from_utf8("a").into()), None);
         assert_eq!(f.member_access(&0.0.to_any()), None);
         let key: Any = Any::undefined();
         assert_eq!(f.member_access(&key), None);

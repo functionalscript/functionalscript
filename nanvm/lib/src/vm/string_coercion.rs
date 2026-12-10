@@ -7,19 +7,15 @@ impl Primitive {
     #[inline]
     pub(crate) fn into_string(self) -> String {
         match self {
-            Self::Nullish(Nullish::Null) => {
-                crate::vm::String::from_static(&crate::vm::known_strings::NULL)
-            }
+            Self::Nullish(Nullish::Null) => String::from_static(&crate::vm::known_strings::NULL),
             Self::Nullish(Nullish::Undefined) => {
-                crate::vm::String::from_static(&crate::vm::known_strings::UNDEFINED)
+                String::from_static(&crate::vm::known_strings::UNDEFINED)
             }
-            Self::Boolean(true) => crate::vm::String::from_static(&crate::vm::known_strings::TRUE),
-            Self::Boolean(false) => {
-                crate::vm::String::from_static(&crate::vm::known_strings::FALSE)
-            }
+            Self::Boolean(true) => String::from_static(&crate::vm::known_strings::TRUE),
+            Self::Boolean(false) => String::from_static(&crate::vm::known_strings::FALSE),
             Self::Number(value) => number_to_string(value),
             Self::String(value) => value,
-            Self::BigInt(value) => crate::vm::String::from_utf8(value.to_string().as_str()),
+            Self::BigInt(value) => String::from_utf8(value.to_string().as_str()),
         }
     }
 }

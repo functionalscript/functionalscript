@@ -30,17 +30,17 @@ impl Object {
 #[cfg(test)]
 mod tests {
     use super::Object;
-    use crate::vm::{ToAny, ToObject};
+    use crate::vm::{String, ToAny, ToObject};
 
     fn key(s: &str) -> crate::vm::String {
-        crate::vm::String::from_utf8(s)
+        String::from_utf8(s)
     }
 
     #[test]
     fn string_key_reads_matching_property() {
         let obj: Object = [(key("a"), 1.0.to_any())].to_object();
         assert_eq!(
-            obj.member_access(&crate::vm::String::from_utf8("a").into()),
+            obj.member_access(&String::from_utf8("a").into()),
             Some(1.0.to_any())
         );
     }
@@ -48,10 +48,7 @@ mod tests {
     #[test]
     fn string_key_with_no_match_is_none() {
         let obj: Object = [(key("a"), 1.0.to_any())].to_object();
-        assert_eq!(
-            obj.member_access(&crate::vm::String::from_utf8("b").into()),
-            None
-        );
+        assert_eq!(obj.member_access(&String::from_utf8("b").into()), None);
     }
 
     /// `{0:'a'}[0]` and `{0:'a'}['0']` must read the same property: a
@@ -59,10 +56,10 @@ mod tests {
     /// `Array`/`String`.
     #[test]
     fn numeric_key_reads_the_stringified_property() {
-        let obj: Object = [(key("0"), crate::vm::String::from_utf8("a").into())].to_object();
+        let obj: Object = [(key("0"), String::from_utf8("a").into())].to_object();
         assert_eq!(
             obj.member_access(&0.0.to_any()),
-            Some(crate::vm::String::from_utf8("a").into())
+            Some(String::from_utf8("a").into())
         );
     }
 
@@ -70,16 +67,16 @@ mod tests {
     /// applies to a number.
     #[test]
     fn negative_zero_key_reads_the_same_property_as_zero() {
-        let obj: Object = [(key("0"), crate::vm::String::from_utf8("a").into())].to_object();
+        let obj: Object = [(key("0"), String::from_utf8("a").into())].to_object();
         assert_eq!(
             obj.member_access(&(-0.0f64).to_any()),
-            Some(crate::vm::String::from_utf8("a").into())
+            Some(String::from_utf8("a").into())
         );
     }
 
     #[test]
     fn numeric_key_with_no_matching_property_is_none() {
-        let obj: Object = [(key("0"), crate::vm::String::from_utf8("a").into())].to_object();
+        let obj: Object = [(key("0"), String::from_utf8("a").into())].to_object();
         assert_eq!(obj.member_access(&1.0.to_any()), None);
     }
 
@@ -89,7 +86,7 @@ mod tests {
     /// same defensive default `Array`/`String::member_access` use.
     #[test]
     fn unrelated_key_type_is_none() {
-        let obj: Object = [(key("true"), crate::vm::String::from_utf8("a").into())].to_object();
+        let obj: Object = [(key("true"), String::from_utf8("a").into())].to_object();
         assert_eq!(obj.member_access(&true.to_any()), None);
     }
 }

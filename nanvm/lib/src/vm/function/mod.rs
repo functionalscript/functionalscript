@@ -242,7 +242,7 @@ impl Function {
                     .text
                     .as_ref()
                     .map(|text| match text {
-                        Text::Utf8(s) => crate::vm::String::from_utf8(s),
+                        Text::Utf8(s) => String::from_utf8(s),
                         Text::Vm(s) => s.clone(),
                     })
             }
@@ -315,7 +315,7 @@ mod tests {
         assert_eq!(second.length(), 1);
         assert_eq!(
             second.text(),
-            Ok(crate::vm::String::from_utf8("x => x ? captured : first"))
+            Ok(String::from_utf8("x => x ? captured : first"))
         );
         assert_eq!(first.call([].to_array()), Ok(second.clone().to_any()));
         assert_eq!(second.call([].to_array()), Ok(first.clone().to_any()));
