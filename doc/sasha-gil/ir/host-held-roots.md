@@ -302,7 +302,6 @@ already refuses (its `check`).
 | File | Change |
 | --- | --- |
 | `fjs/ir/l0/host/count/module.mjs` | A2: `admitHostObjects` roots, answers `{ box, handle }`; `dropAdmitted` unroots then forgets; forgets the reference if `root` traps |
-| `fjs/ir/runtime/heap/bracket.mjs` | the host's `leave` after a successful call, so a pending recount runs (D5) |
 | `fjs/ir/runtime/heap/module.f.js` | B1: one store in `insert_run`; C: `isIrRef` in the release `root` |
 | `fjs/ir/benchmark/proof.mjs` | the new admission shape, and the admitted arguments released (today they are never forgotten) |
 | `fjs/ir/from_fast/link/arrays.proof.mjs` | the new admission and release shape |
@@ -339,12 +338,28 @@ Host proofs, since the effects are memory reuse and traps:
 | D2 | Fix B in this task | yes, as its own PR first (it does not need A) | file it as its own `todo/` |
 | D3 | Fix C in this task | yes, with B's PR | file it |
 | D4 | A durable root taken during a call (S7 b) | keep today's rule (E2) and document it; decide in L3 / 7b2, where callbacks retain values | a durable flag on the entry that `recover` does not revoke |
-| D5 | The counting host's missing `leave` | add it to `withIrHeap` now, as a `leave` member the callers call after a success, since the proofs need it | leave it to L3 and call `heap.leave` directly in the new proofs |
+| D5 | The counting host's missing `leave` | revised after #4462's D10 (brackets inside the IR export entries, the loader only recovers): leave `withIrHeap` alone and call `heap.leave` directly in the new proofs, until L3 moves the brackets into the exports | add `leave` to `withIrHeap` now (the earlier recommendation; D10 would remove it again) |
 
 Proposed PR order: (1) B and C on the Heap, with their heap proofs;
-(2) A with D5 and the host proofs; (3) the docs and the `todo/` deleted.
+(2) A and the host proofs, which bracket with `heap.leave` explicitly (D5); (3) the docs and the `todo/` deleted.
 
 ## 8. Effect on L3 and step 7b
+
+#4462's decisions (2026-12-10) agree with E1 to E5: D2 (retention past
+a call only through a root entry, never a bare `dup`), D4 (a) (root entry
+plus explicit release) and D6 (a) (the thrown value as a Heap root). D10
+puts `enter` / `leave` inside each IR export entry; then an admission or a
+result's root, which the loader takes outside the export, is outside every
+call and survives a `recover` under E2 without further rules. D3 (b)'s
+per-admission memo makes `f(o, o)` pass one admitted block twice: one
+entry still covers it, since both arguments are borrows of it.
+
+One consequence for L3 **[prop]**: with `leave` inside the export, a
+pending recount runs in that `leave` while the export's result is still
+in a WASM local, owned by nobody the recount can see. The emitted entry
+must root the result before `leave` (and the loader take that entry), or
+run the pending recount only after the result is handed over.
+
 
 - **L3.** The recount is safe only when no IR frame is live **and** every
   external owner is an entry. This note supplies the second half for
