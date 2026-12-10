@@ -5,6 +5,7 @@
 
 ### Current state (2026-12-09 source audit)
 
+The loader responsibility follows [L0 design §5](../../../../../doc/sasha-gil/wasm/l0-design.md#5-memory-and-table-made-by-the-loader-imported-by-both-modules).
 The layout reader has already moved to wasm/layout.mjs; wasm/testlib.mjs
 re-exports it. The section has THREE fields: data, scratch, entries.
 Scratch is used by Words.read_words and must not be lost in consolidation.
@@ -13,7 +14,8 @@ Do not pass scratch as its fourth argument.
 
 ### L1: shared layout codec
 
-Coordinate with [layout-pure-uleb](../../../wasm/todo/layout-pure-uleb.md).
+Use [layout-pure-uleb](../../../wasm/todo/layout-pure-uleb.md) as the
+canonical L1 implementation task; do not open a competing codec PR.
 Inspect the existing unsigned LEB helpers in media/wasm/binary/parse and
 write before adding any new implementation. Share the section name and
 field order in pure FunctionalScript; keep customSections in .mjs.
@@ -63,4 +65,5 @@ or IR core redesign in this slice.
 
 - [No Rust](../../../todo/no-rust.md)
 - [L0 design](../../../../../doc/sasha-gil/wasm/l0-design.md)
+- [The slices](../../../todo/slices.md): slice 12d makes the loader the table maker.
 - [Counting state](../count/todo/counting-state-in-fjs.md)
