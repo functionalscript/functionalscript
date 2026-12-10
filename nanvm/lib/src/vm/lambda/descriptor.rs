@@ -6,52 +6,76 @@ pub(super) fn argument(args: &[Any], index: usize) -> Any {
     args.get(index).cloned().unwrap_or_else(Any::undefined)
 }
 
-// The descriptor and bound-call types share the seven receiver categories.
-macro_rules! receivers {
-    ($( $variant:ident($ty:ty) => $slot:ident ),+) => {
-        pub struct MemberFunction {
-            pub(super) key: &'static StaticString,
-            $(pub(super) $slot: Option<MemberFn<$ty>>),+
-        }
-
-        pub(crate) enum Bound {
-            Property(Any),
-            $($variant($ty, MemberFn<$ty>)),+
-        }
-
-        impl MemberFunction {
-            pub(super) const fn empty(key: &'static StaticString) -> Self {
-                Self { key, $($slot: None),+ }
-            }
-
-            pub(crate) fn bind(&self, receiver: Any) -> Result<Bound, Any> {
-                if let Any::Object(object) = &receiver
-                    && let Some(value) = object.own_property(&String::from_static(self.key)) {
-                        return Ok(Bound::Property(value));
-                }
-                let bound = match receiver {
-                    Any::Nullish(_) => return Err(error::nullish_to_object()),
-                    $(Any::$variant(value) => self.$slot.map(|f| Bound::$variant(value, f))),+
-                };
-                Ok(bound.unwrap_or_else(|| Bound::Property(Any::undefined())))
-            }
-        }
-
-        impl Bound {
-            pub(super) fn call(self, args: &[Any]) -> Result<Any, Any> {
-                match self {
-                    Self::Property(callee) => callee.call_slice(args),
-                    $(Self::$variant(value, f) => f(value, args)),+
-                }
-            }
-        }
-    };
+pub struct MemberFunction {
+    pub(super) key: &'static StaticString,
+    pub(super) string: Option<MemberFn<String>>,
+    pub(super) array: Option<MemberFn<Array>>,
+    pub(super) number: Option<MemberFn<Number>>,
+    pub(super) boolean: Option<MemberFn<bool>>,
+    pub(super) bigint: Option<MemberFn<BigInt>>,
+    pub(super) function: Option<MemberFn<Function>>,
+    pub(super) object: Option<MemberFn<Object>>,
 }
 
-receivers!(String(String) => string, Array(Array) => array, Number(Number) => number,
-    Boolean(bool) => boolean, BigInt(BigInt) => bigint, Function(Function) => function, Object(Object) => object);
+pub(crate) enum Bound {
+    Property(Any),
+    String(String, MemberFn<String>),
+    Array(Array, MemberFn<Array>),
+    Number(Number, MemberFn<Number>),
+    Boolean(bool, MemberFn<bool>),
+    BigInt(BigInt, MemberFn<BigInt>),
+    Function(Function, MemberFn<Function>),
+    Object(Object, MemberFn<Object>),
+}
+
+impl MemberFunction {
+    pub(super) const fn empty(key: &'static StaticString) -> Self {
+        Self {
+            key,
+            string: None,
+            array: None,
+            number: None,
+            boolean: None,
+            bigint: None,
+            function: None,
+            object: None,
+        }
+    }
+
+    pub(crate) fn bind(&self, receiver: Any) -> Result<Bound, Any> {
+        if let Any::Object(object) = &receiver
+            && let Some(value) = object.own_property(&String::from_static(self.key))
+        {
+            return Ok(Bound::Property(value));
+        }
+        let bound = match receiver {
+            Any::Nullish(_) => return Err(error::nullish_to_object()),
+            Any::String(value) => self.string.map(|f| Bound::String(value, f)),
+            Any::Array(value) => self.array.map(|f| Bound::Array(value, f)),
+            Any::Number(value) => self.number.map(|f| Bound::Number(value, f)),
+            Any::Boolean(value) => self.boolean.map(|f| Bound::Boolean(value, f)),
+            Any::BigInt(value) => self.bigint.map(|f| Bound::BigInt(value, f)),
+            Any::Function(value) => self.function.map(|f| Bound::Function(value, f)),
+            Any::Object(value) => self.object.map(|f| Bound::Object(value, f)),
+        };
+        Ok(bound.unwrap_or_else(|| Bound::Property(Any::undefined())))
+    }
+}
 
 impl Bound {
+    pub(super) fn call(self, args: &[Any]) -> Result<Any, Any> {
+        match self {
+            Self::Property(callee) => callee.call_slice(args),
+            Self::String(value, f) => f(value, args),
+            Self::Array(value, f) => f(value, args),
+            Self::Number(value, f) => f(value, args),
+            Self::Boolean(value, f) => f(value, args),
+            Self::BigInt(value, f) => f(value, args),
+            Self::Function(value, f) => f(value, args),
+            Self::Object(value, f) => f(value, args),
+        }
+    }
+
     pub(crate) fn is_nullish(&self) -> bool {
         matches!(self, Self::Property(value) if value.is_nullish())
     }

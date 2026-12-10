@@ -6,34 +6,34 @@
 //! call step finds its body through the runtime value (`vm/runtime.rs`).
 
 use super::descriptor::argument;
-use super::method::{Method, ToAnyResult, index_or_minus_one};
+use super::method::{Method, ToAnyResult, call_typed, index_or_minus_one};
 use crate::vm::{Any, String, ToAny};
 
 /// `String.prototype`'s.
 pub(super) fn string() -> [(&'static str, Method); 22] {
     [
-        ("at", legacy_adapter!(String, at)),
-        ("charAt", legacy_adapter!(String, char_at)),
-        ("charCodeAt", legacy_adapter!(String, char_code_at)),
-        ("endsWith", legacy_adapter!(String, ends_with)),
-        ("includes", legacy_adapter!(String, includes)),
-        ("indexOf", legacy_adapter!(String, index_of)),
-        ("isWellFormed", legacy_adapter!(String, is_well_formed)),
-        ("lastIndexOf", legacy_adapter!(String, last_index_of)),
-        ("padEnd", legacy_adapter!(String, pad_end)),
-        ("padStart", legacy_adapter!(String, pad_start)),
-        ("repeat", legacy_adapter!(String, repeat)),
-        ("replace", legacy_adapter!(String, replace)),
-        ("replaceAll", legacy_adapter!(String, replace_all)),
-        ("slice", legacy_adapter!(String, slice)),
-        ("split", legacy_adapter!(String, split)),
-        ("substring", legacy_adapter!(String, substring)),
-        ("toLowerCase", legacy_adapter!(String, to_lower_case)),
-        ("toUpperCase", legacy_adapter!(String, to_upper_case)),
-        ("toWellFormed", legacy_adapter!(String, to_well_formed)),
-        ("trim", legacy_adapter!(String, trim)),
-        ("trimEnd", legacy_adapter!(String, trim_end)),
-        ("trimStart", legacy_adapter!(String, trim_start)),
+        ("at", |r, a| call_typed(r, a, at)),
+        ("charAt", |r, a| call_typed(r, a, char_at)),
+        ("charCodeAt", |r, a| call_typed(r, a, char_code_at)),
+        ("endsWith", |r, a| call_typed(r, a, ends_with)),
+        ("includes", |r, a| call_typed(r, a, includes)),
+        ("indexOf", |r, a| call_typed(r, a, index_of)),
+        ("isWellFormed", |r, a| call_typed(r, a, is_well_formed)),
+        ("lastIndexOf", |r, a| call_typed(r, a, last_index_of)),
+        ("padEnd", |r, a| call_typed(r, a, pad_end)),
+        ("padStart", |r, a| call_typed(r, a, pad_start)),
+        ("repeat", |r, a| call_typed(r, a, repeat)),
+        ("replace", |r, a| call_typed(r, a, replace)),
+        ("replaceAll", |r, a| call_typed(r, a, replace_all)),
+        ("slice", |r, a| call_typed(r, a, slice)),
+        ("split", |r, a| call_typed(r, a, split)),
+        ("substring", |r, a| call_typed(r, a, substring)),
+        ("toLowerCase", |r, a| call_typed(r, a, to_lower_case)),
+        ("toUpperCase", |r, a| call_typed(r, a, to_upper_case)),
+        ("toWellFormed", |r, a| call_typed(r, a, to_well_formed)),
+        ("trim", |r, a| call_typed(r, a, trim)),
+        ("trimEnd", |r, a| call_typed(r, a, trim_end)),
+        ("trimStart", |r, a| call_typed(r, a, trim_start)),
     ]
 }
 

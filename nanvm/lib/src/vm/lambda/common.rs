@@ -2,20 +2,44 @@
 //! VM values are thread-local. Initialize the compiled function once per thread.
 use crate::vm::{Any, Array, Function, String, Values};
 
-macro_rules! common_member {
-    ($name:ident, $receiver:ty) => {
-        mod $name {
-            include!(concat!("gen.common/", stringify!($name), ".rs"));
-        }
-
-        pub(super) fn $name(receiver: $receiver, args: &[Any]) -> Result<Any, Any> {
-            thread_local! { static BODY: Result<Function, Any> = $name::module().and_then(Function::try_from); }
-            BODY.with(|body| body.as_ref().map_err(Clone::clone)?.call_args(Values::Receiver(&receiver.into(), args)))
-        }
-    };
+fn call(body: &Result<Function, Any>, receiver: Any, args: &[Any]) -> Result<Any, Any> {
+    body.as_ref()
+        .map_err(Clone::clone)?
+        .call_args(Values::Receiver(&receiver, args))
 }
 
-common_member!(array_concat, Array);
-common_member!(string_concat, String);
-common_member!(string_starts_with, String);
-common_member!(string_code_point_at, String);
+mod array_concat {
+    include!("gen.common/array_concat.rs");
+}
+
+pub(super) fn array_concat(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    thread_local! { static BODY: Result<Function, Any> = array_concat::module().and_then(Function::try_from); }
+    BODY.with(|body| call(body, receiver.into(), args))
+}
+
+mod string_concat {
+    include!("gen.common/string_concat.rs");
+}
+
+pub(super) fn string_concat(receiver: String, args: &[Any]) -> Result<Any, Any> {
+    thread_local! { static BODY: Result<Function, Any> = string_concat::module().and_then(Function::try_from); }
+    BODY.with(|body| call(body, receiver.into(), args))
+}
+
+mod string_starts_with {
+    include!("gen.common/string_starts_with.rs");
+}
+
+pub(super) fn string_starts_with(receiver: String, args: &[Any]) -> Result<Any, Any> {
+    thread_local! { static BODY: Result<Function, Any> = string_starts_with::module().and_then(Function::try_from); }
+    BODY.with(|body| call(body, receiver.into(), args))
+}
+
+mod string_code_point_at {
+    include!("gen.common/string_code_point_at.rs");
+}
+
+pub(super) fn string_code_point_at(receiver: String, args: &[Any]) -> Result<Any, Any> {
+    thread_local! { static BODY: Result<Function, Any> = string_code_point_at::module().and_then(Function::try_from); }
+    BODY.with(|body| call(body, receiver.into(), args))
+}
