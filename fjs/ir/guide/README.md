@@ -67,13 +67,14 @@ See the [slice history](../README.md) for when each capability arrived.
 
 ## Continue reading
 
-The first two chapters describe the IR itself. The next two follow its
+The first three chapters describe the IR itself. The next two follow its
 current FunctionalScript application through the WASM backend.
 
 1. [Reading a module](./representation.md)
-2. [Control flow and ownership](./semantics.md)
-3. [From normalized FAST to WASM](./compilation.md)
-4. [Two functions from source to result](./examples.md)
+2. [Values, representations and resources](./values.md)
+3. [Control flow and ownership](./semantics.md)
+4. [From normalized FAST to WASM](./compilation.md)
+5. [Two functions from source to result](./examples.md)
 
 ## Internals
 

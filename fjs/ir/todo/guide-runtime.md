@@ -15,7 +15,7 @@ resource policies are already supported.
 ## Tasks
 
 - [x] G1: correct brands, refinement, literal emission and layout.
-- [ ] G2: explain the general IR's types, carriers and resource contracts
+- [x] G2: explain the general IR's types, carriers and resource contracts
   with examples independent of FJS.
 - [ ] G3: explain the FJS application separately: runtime composition,
   value representations, memory and heap.
