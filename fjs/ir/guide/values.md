@@ -11,7 +11,7 @@ visible before the backend chooses machine instructions.
 A carrier is the machine representation used to pass or store a value.
 Consider an unsigned byte and an unsigned 32-bit integer. Both can use
 a WASM `i32`, but their ranges differ. Adding two bytes needs at most
-nine bits; adding two unsigned 32-bit integers can need 33.
+nine bits; adding an unsigned 32-bit integer and a byte can need 33.
 
 The [emitter proofs](../wasm/proof.f.js), under `integers`, exercise both
 cases. The second addition extends its operands to `i64` before adding.
