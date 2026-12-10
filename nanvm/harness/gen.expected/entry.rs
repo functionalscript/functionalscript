@@ -52,7 +52,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_19: StaticString = ascii("hasEntry");
     static LITERAL_20: StaticString = ascii("expected");
     static LITERAL_21: StaticString = ascii("a");
-    static LITERAL_22: StaticString = ascii("function");
+    use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_22;
     let _b0: Any = Function::function_with_text(|_self, _args| Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)), 2, Array::default(), Some(String::from_static(&LITERAL_1))).to_any();
     static OBJECT_2: StaticObject = StaticObject(&[(&LITERAL_7, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_8, StaticAny::Number(f64::from_bits(0x4008000000000000))), (&LITERAL_9, StaticAny::Nullish(Nullish::Undefined))]);
     let _b2: Any = Object::from_static(&OBJECT_2).to_any();

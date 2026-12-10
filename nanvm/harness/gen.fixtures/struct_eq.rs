@@ -29,7 +29,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_9: StaticString = ascii("array");
     static LITERAL_10: StaticString = ascii("b");
     static LITERAL_11: StaticString = ascii("return");
-    static LITERAL_12: StaticString = ascii("object");
+    use nanvm_lib::vm::known_strings::OBJECT as LITERAL_12;
     static LITERAL_13: StaticString = ascii("normal");
     static LITERAL_14: StaticString = ascii("($0)=>$0===0&&1/$0<0");
     static LITERAL_15: StaticString = ascii("function isNaN() { [native code] }");

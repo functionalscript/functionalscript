@@ -65,7 +65,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_20: StaticString = ascii("1.9");
     static LITERAL_21: StaticString = ascii("-1.9");
     static LITERAL_22: StaticString = ascii("-0");
-    static LITERAL_23: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_23;
     static LITERAL_24: StaticString = ascii("bad");
     static LITERAL_25: StaticString = ascii("-Infinity");
     static LITERAL_26: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000001]);
@@ -85,7 +85,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_40: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     static LITERAL_41: StaticString = ascii("length");
     static LITERAL_42: StaticString = ascii("expected");
-    static LITERAL_43: StaticString = ascii("function");
+    use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_43;
     let _b20: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_4), String::from_static(&LITERAL_9)))?;
     let _b31: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_4), String::from_static(&LITERAL_9)))?;
     let _b33: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_4), String::from_static(&LITERAL_9)))?;

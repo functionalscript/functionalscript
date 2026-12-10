@@ -25,7 +25,7 @@ pub fn run() {
     check("zeroCoalesceOne", scope(|| { Any::nullish_coalescing(f64_any(0x0), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x0));
     check("falseCoalesceOne", scope(|| { Any::nullish_coalescing(false.to_any(), || Ok(f64_any(0x3ff0000000000000))) }), false.to_any());
     check("nanCoalesceOne", scope(|| { Any::nullish_coalescing(f64_any(0x7ff8000000000000), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x7ff8000000000000));
-    static LITERAL_0: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_0;
     check("emptyStringCoalesceOne", scope(|| { Any::nullish_coalescing(String::from_static(&LITERAL_0).to_any(), || Ok(f64_any(0x3ff0000000000000))) }), string_any(""));
     static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[]);
     check("bigZeroCoalesceOne", scope(|| { Any::nullish_coalescing(BigInt::from_static(&LITERAL_1).to_any(), || Ok(f64_any(0x3ff0000000000000))) }), bigint_any(0));

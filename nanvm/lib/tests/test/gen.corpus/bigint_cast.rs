@@ -34,7 +34,7 @@ pub fn run() {
     check("false", scope(|| { Any::bigint(false.to_any()) }), bigint_any(0));
     static LITERAL_1: StaticString = ascii("9007199254740993");
     check("string", scope(|| { Any::bigint(String::from_static(&LITERAL_1).to_any()) }), bigint_any(9007199254740993));
-    static LITERAL_2: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_2;
     check("empty", scope(|| { Any::bigint(String::from_static(&LITERAL_2).to_any()) }), bigint_any(0));
     static LITERAL_3: StaticString = utf16(&[32, 9, 65279]);
     check("whitespace", scope(|| { Any::bigint(String::from_static(&LITERAL_3).to_any()) }), bigint_any(0));

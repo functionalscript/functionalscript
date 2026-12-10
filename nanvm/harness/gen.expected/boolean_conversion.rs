@@ -48,7 +48,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_9: StaticString = ascii("actual");
     static LITERAL_10: StaticString = ascii("default");
     static LITERAL_11: StaticBigInt = bigint(Sign::Positive, &[]);
-    static LITERAL_12: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_12;
     static LITERAL_13: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     static LITERAL_14: StaticString = ascii("0");
     static LITERAL_15: StaticString = ascii("false");

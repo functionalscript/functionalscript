@@ -28,7 +28,7 @@ pub fn run() {
     check("numberNan", scope(|| { Any::typeof_(&f64_any(0x7ff8000000000000)) }), string_any("number"));
     static LITERAL_0: StaticString = ascii("a");
     check("string", scope(|| { Any::typeof_(&String::from_static(&LITERAL_0).to_any()) }), string_any("string"));
-    static LITERAL_1: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_1;
     check("stringEmpty", scope(|| { Any::typeof_(&String::from_static(&LITERAL_1).to_any()) }), string_any("string"));
     static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
     check("bigint", scope(|| { Any::typeof_(&BigInt::from_static(&LITERAL_2).to_any()) }), string_any("bigint"));

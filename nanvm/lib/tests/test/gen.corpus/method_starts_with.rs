@@ -23,7 +23,7 @@ pub fn run() {
     static LITERAL_0: StaticString = ascii("($0)=>$0-0");
     static LITERAL_1: StaticString = ascii("function isNaN() { [native code] }");
     static LITERAL_2: StaticString = ascii("function isFinite() { [native code] }");
-    static LITERAL_3: StaticString = ascii("number");
+    use nanvm_lib::vm::known_strings::NUMBER as LITERAL_3;
     static LITERAL_4: StaticString = ascii("dot");
     static LITERAL_5: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_6: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
@@ -37,7 +37,7 @@ pub fn run() {
     static LITERAL_14: StaticString = ascii("length");
     static LITERAL_15: StaticString = ascii("($1,$2)=>{const $3=$0($1);return $3<0?0:$3>$2?$2:$3;}");
     static LITERAL_16: StaticString = ascii("($2)=>typeof $2!==\"string\"?undefined:($3,$4)=>$0($2,String($3),$1($4,$2.length))");
-    static LITERAL_17: StaticString = ascii("string");
+    use nanvm_lib::vm::known_strings::STRING as LITERAL_17;
     static LITERAL_18: StaticString = ascii("($3,$4)=>$0($1,String($3),$2($4,$1.length))");
     static LITERAL_19: StaticString = ascii("($3,$4)=>{if($0($3,$4)){return $1($3,$4);}else{const $5=$1($2,$4);return $5===undefined?undefined:$5($3);}}");
     let rt: Any = scope(|| {
@@ -87,7 +87,7 @@ pub fn run() {
     static LITERAL_22: StaticString = ascii("bc");
     check("notPrefix", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_22).to_any()].to_array().to_any())) }), false.to_any());
     check("at", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_22).to_any(), f64_any(0x3ff0000000000000)].to_array().to_any())) }), true.to_any());
-    static LITERAL_23: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_23;
     check("empty", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_23).to_any()].to_array().to_any())) }), true.to_any());
     check("longer", scope(|| { Any::dot(String::from_static(&LITERAL_21).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_20).to_any()].to_array().to_any())) }), false.to_any());
     static LITERAL_24: StaticString = ascii("a");

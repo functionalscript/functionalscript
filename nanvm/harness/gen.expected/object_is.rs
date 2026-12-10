@@ -43,9 +43,9 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_8: StaticString = ascii("()=>Object.is");
     static LITERAL_9: StaticString = ascii("actual");
     static LITERAL_10: StaticString = ascii("default");
-    static LITERAL_11: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_11;
     static LITERAL_12: StaticString = ascii("expected");
-    static LITERAL_13: StaticString = ascii("function");
+    use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_13;
     let _b1: Any = Function::function_with_text(|_self, _args| { static_read_keys(&Function::frame(_self).item(0), String::from_static(&LITERAL_2), String::from_static(&LITERAL_5)) }, 0, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_8))).to_any();
     let _b9: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_2), String::from_static(&LITERAL_5)))?;
     let _b12: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_2), String::from_static(&LITERAL_5)))?;

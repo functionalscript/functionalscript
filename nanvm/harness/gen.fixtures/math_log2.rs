@@ -131,7 +131,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_25: StaticString = ascii("8");
     static LITERAL_26: StaticString = ascii("0.5");
     static LITERAL_27: StaticString = ascii("bad");
-    static LITERAL_28: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_28;
     static LITERAL_29: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000008]);
     static LITERAL_30: StaticString = ascii("()=>1");
     static LITERAL_31: StaticString = ascii("valueOf");

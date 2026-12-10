@@ -19,6 +19,7 @@ import { exitStep, writeFiles } from '../../effects/node/module.f.js'
 import { step } from '../../effects/module.f.js'
 import { structEqBody } from '../../types/object/struct_eq/source.f.js'
 import { data } from '../module.f.js'
+import { generate as generateKnownStrings } from '../known_strings/module.f.js'
 import { directory, generate } from '../rust/module.f.js'
 import { generate as generateCommands, path as commandsPath } from '../commands/module.f.js'
 import { generate as generateMethods, path as methodsPath } from '../methods/module.f.js'
@@ -46,6 +47,7 @@ const corpusFiles = runtime => generate(data, runtime).map(([name, content]) => 
  * @type {() => readonly (readonly [path: string, text: string])[]}
  */
 const rustFiles = () => [
+    ['nanvm/lib/src/vm/gen.known_strings.rs', generateKnownStrings()],
     ['fjs/js/runtime/gen.struct_eq.f.js', `/** Generated common-runtime specialization. @module
  * @import { _StructEqStack } from '../../types/object/struct_eq/private.ts'
  * @import { Entry } from '../../types/object/types.ts'

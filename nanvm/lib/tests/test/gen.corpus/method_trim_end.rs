@@ -26,7 +26,7 @@ pub fn run() {
     check("inner", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a  b"));
     static LITERAL_3: StaticString = ascii(" \t ");
     check("blank", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
-    static LITERAL_4: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
     check("empty", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
     static LITERAL_5: StaticString = utf16(&[133, 97, 133]);
     check("nextLineIsNotSpace", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a"));

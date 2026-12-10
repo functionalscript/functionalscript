@@ -1,4 +1,4 @@
-use crate::vm::{Any, Nullish};
+use crate::vm::{Any, Nullish, String, ToAny, known_strings};
 
 impl Any {
     /// `typeof`. Not a `core::ops` trait — Rust has no unary operator to
@@ -10,15 +10,15 @@ impl Any {
     /// <https://tc39.es/ecma262/#sec-typeof-operator>
     pub fn typeof_(&self) -> Result<Any, Any> {
         let tag = match self {
-            Any::Nullish(Nullish::Undefined) => "undefined",
-            Any::Boolean(_) => "boolean",
-            Any::Number(_) => "number",
-            Any::String(_) => "string",
-            Any::BigInt(_) => "bigint",
+            Any::Nullish(Nullish::Undefined) => &known_strings::UNDEFINED,
+            Any::Boolean(_) => &known_strings::BOOLEAN,
+            Any::Number(_) => &known_strings::NUMBER,
+            Any::String(_) => &known_strings::STRING,
+            Any::BigInt(_) => &known_strings::BIGINT,
             // `null` is famously an object in JavaScript's `typeof`.
-            Any::Nullish(Nullish::Null) | Any::Object(_) | Any::Array(_) => "object",
-            Any::Function(_) => "function",
+            Any::Nullish(Nullish::Null) | Any::Object(_) | Any::Array(_) => &known_strings::OBJECT,
+            Any::Function(_) => &known_strings::FUNCTION,
         };
-        Ok(tag.into())
+        Ok(String::from_static(tag).to_any())
     }
 }

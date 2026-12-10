@@ -15,8 +15,8 @@ const fn ascii(text: &'static str) -> StaticString {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("array");
-    static LITERAL_1: StaticString = ascii("object");
-    static LITERAL_2: StaticString = ascii("string");
+    use nanvm_lib::vm::known_strings::OBJECT as LITERAL_1;
+    use nanvm_lib::vm::known_strings::STRING as LITERAL_2;
     static LITERAL_3: StaticString = ascii("default");
     static LITERAL_4: StaticString = ascii("(...$1)=>{const $2=$0[Number($1[0])];if($2===\"array\"||$2===\"object\"){return \"container\";}if($2===\"string\"){return \"text\";}throw [\"unknown\",$1[0]];}");
     static LITERAL_5: StaticString = ascii("container");

@@ -54,7 +54,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_13: StaticString = ascii("($0,$1)=>$0.charCodeAt($1)");
     static LITERAL_14: StaticString = ascii("default");
     static LITERAL_15: StaticString = ascii("abcdef");
-    static LITERAL_16: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_16;
     static LITERAL_17: StaticString = ascii("()=>\"own\"");
     static LITERAL_18: StaticString = ascii("own");
     static LITERAL_19: StaticString = ascii("length");

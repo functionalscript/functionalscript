@@ -54,12 +54,12 @@ pub fn run() {
     check("stringFound", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_8).to_any()].to_array().to_any())) }), true.to_any());
     static LITERAL_9: StaticString = ascii("cb");
     check("stringNotFound", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_9).to_any()].to_array().to_any())) }), false.to_any());
-    static LITERAL_10: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_10;
     check("stringEmpty", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_10).to_any()].to_array().to_any())) }), true.to_any());
     static LITERAL_11: StaticString = ascii("a");
     check("stringFrom", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_11).to_any(), f64_any(0x3ff0000000000000)].to_array().to_any())) }), false.to_any());
     check("stringFromNegative", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_11).to_any(), f64_any(0xc014000000000000)].to_array().to_any())) }), true.to_any());
-    static LITERAL_12: StaticString = ascii("undefined");
+    use nanvm_lib::vm::known_strings::UNDEFINED as LITERAL_12;
     check("stringNoArgument", scope(|| { Any::dot(String::from_static(&LITERAL_12).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), true.to_any());
     static LITERAL_13: StaticString = ascii("a1b");
     check("stringNumber", scope(|| { Any::dot(String::from_static(&LITERAL_13).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), true.to_any());

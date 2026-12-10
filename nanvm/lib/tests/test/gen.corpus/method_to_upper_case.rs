@@ -36,7 +36,7 @@ pub fn run() {
     check("pair", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("𐐀"));
     static LITERAL_8: StaticString = utf16(&[97, 55296, 98, 56320]);
     check("loneSurrogate", scope(|| { Any::dot(String::from_static(&LITERAL_8).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any_utf16(&[65, 55296, 66, 56320]));
-    static LITERAL_9: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_9;
     check("empty", scope(|| { Any::dot(String::from_static(&LITERAL_9).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
     static LITERAL_10: StaticString = ascii("a");
     check("argumentIgnored", scope(|| { Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any("A"));

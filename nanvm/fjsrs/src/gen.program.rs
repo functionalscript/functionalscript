@@ -32,7 +32,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_3: StaticString = ascii("function isNaN() { [native code] }");
     static LITERAL_4: StaticString = ascii("($0)=>($1,$2,...$3)=>{if(typeof $2!==\"function\"){throw \"TypeError: unexpected type\";}else{const $4=$3.length!==0;if(!$4&&$1.length===0){throw \"TypeError: Reduce of empty array with no initial value\";}else{const $5=$0?-1:$1.length;const $6=$0?$1.length-1:0;const $7=$0?-1:1;const $8=$4?$6:$6+$7;const $9=($10)=>{let $11=$10;while((()=>{const $12=$11;const $13=$12[1];const $14=$12[0];return $14!==$5;})()){const $15=$11;const $13=$15[1];const $14=$15[0];const $16=$2($13,$1[Number($14)],$14,$1);const $17=[$14+$7,$16];$11=$17;}const $18=(()=>{const $19=$11;const $13=$19[1];const $14=$19[0];return [$14,$13];})();return $18;};return $9([$8,$4?$3[0]:$1[Number($6)]])[1];}}}");
     static LITERAL_5: StaticString = ascii("($1,$2,...$3)=>{if(typeof $2!==\"function\"){throw \"TypeError: unexpected type\";}else{const $4=$3.length!==0;if(!$4&&$1.length===0){throw \"TypeError: Reduce of empty array with no initial value\";}else{const $5=$0?-1:$1.length;const $6=$0?$1.length-1:0;const $7=$0?-1:1;const $8=$4?$6:$6+$7;const $9=($10)=>{let $11=$10;while((()=>{const $12=$11;const $13=$12[1];const $14=$12[0];return $14!==$5;})()){const $15=$11;const $13=$15[1];const $14=$15[0];const $16=$2($13,$1[Number($14)],$14,$1);const $17=[$14+$7,$16];$11=$17;}const $18=(()=>{const $19=$11;const $13=$19[1];const $14=$19[0];return [$14,$13];})();return $18;};return $9([$8,$4?$3[0]:$1[Number($6)]])[1];}}}");
-    static LITERAL_6: StaticString = ascii("function");
+    use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_6;
     static LITERAL_7: StaticString = ascii("TypeError: unexpected type");
     static LITERAL_8: StaticString = ascii("length");
     static LITERAL_9: StaticString = ascii("TypeError: Reduce of empty array with no initial value");
@@ -49,11 +49,11 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_20: StaticString = ascii("($1)=>{let $2=$1;while((()=>{const $3=$2;const $4=$3[0];const $5=$3[1];const $6=$3[2];const $7=$3[3];return $7<$0.length;})()){const $8=$2;const $7=$8[3];const $6=$8[2];const $4=$8[0];const $5=$8[1];const $9=$7===$6?(()=>{const $10=($11)=>{let $12=$11;while((()=>{const $13=$12;const $14=$13[1];const $15=$13[2];const $16=$13[0];return $16!==null&&$16.size===$15;})()){const $17=$12;const $16=$17[0];const $14=$17[1];const $18={...$16.value,...$14};const $15=$17[2];const $19=[$16.rest,$18,$15*2];$12=$19;}const $20=(()=>{const $21=$12;const $14=$21[1];const $15=$21[2];const $16=$21[0];return [$16,$14,$15];})();return $20;};return [(()=>{const $22=$10([$4,$5,1]);return {\"value\":$22[1],\"size\":$22[2],\"rest\":$22[0]};})(),{},$6+8];})():[$4,$5,$6];const $23=$0[Number($7)];const $24=$23===null||typeof $23!==\"object\"&&typeof $23!==\"function\"?(()=>{throw \"Object.fromEntries: an entry is not an object\";})():[];const $25={...$9[1],[$23[0]]:$23[1]};const $26=$7+1;const $27=[$9[0],$25,$9[2],$26];$2=$27;}const $28=(()=>{const $29=$2;const $4=$29[0];const $5=$29[1];const $6=$29[2];const $7=$29[3];return [$4,$5,$6,$7];})();return $28;}");
     static LITERAL_21: StaticString = ascii("($0)=>{let $1=$0;while((()=>{const $2=$1;const $3=$2[1];const $4=$2[2];const $5=$2[0];return $5!==null&&$5.size===$4;})()){const $6=$1;const $5=$6[0];const $3=$6[1];const $7={...$5.value,...$3};const $4=$6[2];const $8=[$5.rest,$7,$4*2];$1=$8;}const $9=(()=>{const $10=$1;const $3=$10[1];const $4=$10[2];const $5=$10[0];return [$5,$3,$4];})();return $9;}");
     static LITERAL_22: StaticString = ascii("size");
-    static LITERAL_23: StaticString = ascii("object");
+    use nanvm_lib::vm::known_strings::OBJECT as LITERAL_23;
     static LITERAL_24: StaticString = ascii("Object.fromEntries: an entry is not an object");
     static LITERAL_25: StaticString = ascii("Number.isInteger");
     static LITERAL_26: StaticString = ascii("function isInteger() { [native code] }");
-    static LITERAL_27: StaticString = ascii("number");
+    use nanvm_lib::vm::known_strings::NUMBER as LITERAL_27;
     static LITERAL_28: StaticString = ascii("Number.isNaN");
     static LITERAL_29: StaticString = ascii("($2)=>$0($1,$2)");
     static LITERAL_30: StaticString = ascii("dot");
@@ -351,7 +351,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_161: StaticString = ascii("($2,$3)=>{const $4=$2.description;return \"  \"+String($0[Number($3)].padEnd($1))+\"  \"+String($4)+\"\";}");
     static LITERAL_162: StaticString = ascii("  ");
     static LITERAL_163: StaticString = ascii("padEnd");
-    static LITERAL_164: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_164;
     static LITERAL_165: StaticString = ascii("(function $2($3){return ()=>{const $4=$0($3);if($4===null){return null;}if($4 instanceof Array){return [$4];}else{const $5=$2($4.tail);return \"head\" in $4?$1($2($4.head))($5):{\"first\":[$4.first],\"tail\":$5};}};})");
     static LITERAL_166: StaticString = ascii("()=>{const $4=$0($1);if($4===null){return null;}if($4 instanceof Array){return [$4];}else{const $5=$2($4.tail);return \"head\" in $4?$3($2($4.head))($5):{\"first\":[$4.first],\"tail\":$5};}}");
     static LITERAL_167: StaticString = ascii("($0)=>$0.length");

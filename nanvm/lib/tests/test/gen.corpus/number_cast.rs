@@ -31,7 +31,7 @@ pub fn run() {
     check("numberInfinity", scope(|| { Any::number(f64_any(0x7ff0000000000000)) }), f64_any(0x7ff0000000000000));
     check("numberNegativeInfinity", scope(|| { Any::number(f64_any(0xfff0000000000000)) }), f64_any(0xfff0000000000000));
     check("numberNan", scope(|| { Any::number(f64_any(0x7ff8000000000000)) }), f64_any(0x7ff8000000000000));
-    static LITERAL_0: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_0;
     check("stringEmpty", scope(|| { Any::number(String::from_static(&LITERAL_0).to_any()) }), f64_any(0x0));
     static LITERAL_1: StaticString = ascii("0");
     check("stringZero", scope(|| { Any::number(String::from_static(&LITERAL_1).to_any()) }), f64_any(0x0));

@@ -31,7 +31,7 @@ pub fn run() {
     check("at", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_3).to_any(), f64_any(0x4000000000000000)].to_array().to_any())) }), true.to_any());
     static LITERAL_4: StaticString = ascii("c");
     check("undefinedEnd", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_4).to_any(), Nullish::Undefined.to_any()].to_array().to_any())) }), true.to_any());
-    static LITERAL_5: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
     check("empty", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any()].to_array().to_any())) }), true.to_any());
     check("longer", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_0).to_any()].to_array().to_any())) }), false.to_any());
     check("pastTheEnd", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_4).to_any(), f64_any(0x4022000000000000)].to_array().to_any())) }), true.to_any());

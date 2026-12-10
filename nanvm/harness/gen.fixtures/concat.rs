@@ -34,7 +34,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_8: StaticString = ascii("concat");
     static LITERAL_9: StaticString = ascii("($2)=>$2 instanceof Array?(...$3)=>$0($2,...$3):typeof $2===\"string\"?(...$4)=>$1($2,...$4):undefined");
     static LITERAL_10: StaticString = ascii("(...$2)=>$0($1,...$2)");
-    static LITERAL_11: StaticString = ascii("string");
+    use nanvm_lib::vm::known_strings::STRING as LITERAL_11;
     static LITERAL_12: StaticString = ascii("($3,$4)=>{if($0($3,$4)){return $1($3,$4);}else{const $5=$1($2,$4);return $5===undefined?undefined:$5($3);}}");
     let runtime: Result<Any, Any> = {
         static FUNCTION_30: StaticFunction = StaticFunction { code: |_self, _args| {
@@ -122,7 +122,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_16: StaticString = ascii("default");
     static LITERAL_17: StaticString = ascii("($0,$1)=>[\"own\",$0,$1]");
     static LITERAL_18: StaticString = ascii("own");
-    static LITERAL_19: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_19;
     static LITERAL_20: StaticString = ascii("a");
     static LITERAL_21: StaticString = ascii("b");
     static LITERAL_22: StaticString = ascii("c");

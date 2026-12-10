@@ -29,7 +29,7 @@ pub fn run() {
     check("nanAndOne", scope(|| { Any::logical_and(f64_any(0x7ff8000000000000), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x7ff8000000000000));
     check("oneAndZero", scope(|| { Any::logical_and(f64_any(0x3ff0000000000000), || Ok(f64_any(0x0))) }), f64_any(0x0));
     check("oneAndTwo", scope(|| { Any::logical_and(f64_any(0x3ff0000000000000), || Ok(f64_any(0x4000000000000000))) }), f64_any(0x4000000000000000));
-    static LITERAL_0: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_0;
     check("emptyStringAndOne", scope(|| { Any::logical_and(String::from_static(&LITERAL_0).to_any(), || Ok(f64_any(0x3ff0000000000000))) }), string_any(""));
     static LITERAL_1: StaticString = ascii("a");
     check("nonEmptyStringAndOne", scope(|| { Any::logical_and(String::from_static(&LITERAL_1).to_any(), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));

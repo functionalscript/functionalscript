@@ -34,7 +34,7 @@ pub fn run() {
     check("spaces", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any())) }), string_any("  a"));
     check("undefinedFill", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000), Nullish::Undefined.to_any()].to_array().to_any())) }), string_any("  a"));
     check("nullFill", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000), Nullish::Null.to_any()].to_array().to_any())) }), string_any("nua"));
-    static LITERAL_6: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_6;
     check("emptyFill", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4014000000000000), String::from_static(&LITERAL_6).to_any()].to_array().to_any())) }), string_any("a"));
     static LITERAL_7: StaticString = ascii("x");
     check("shorter", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000), String::from_static(&LITERAL_7).to_any()].to_array().to_any())) }), string_any("abc"));

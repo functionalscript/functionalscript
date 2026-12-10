@@ -24,8 +24,8 @@ enum Units {
 ///
 /// The executable holds no other descriptor of the same string that a value
 /// of this one can meet: two descriptors of one string compare as different
-/// strings. A compiled program declares each literal once, and wraps this
-/// function for itself; hand-written code builds its strings as copies.
+/// strings. Compiled programs reuse descriptors from [`super::known_strings`]
+/// and declare each remaining literal once.
 pub const unsafe fn utf16(units: &'static [u16]) -> StaticString {
     StaticString(Units::Utf16(units))
 }
@@ -289,7 +289,7 @@ mod tests {
                 "a\x7f".into(),
             ),
             (
-                StaticAny::String(const { &unsafe { ascii("") } }),
+                StaticAny::String(&crate::vm::known_strings::EMPTY),
                 "".into(),
             ),
             (StaticAny::Number(-0.0), (-0.0).to_any()),

@@ -27,7 +27,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_4: StaticString = ascii("default");
     static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[]);
-    static LITERAL_7: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_7;
     static LITERAL_8: StaticString = ascii("x");
     static LITERAL_9: StaticString = ascii("expected");
     static LITERAL_10: StaticString = ascii("20");

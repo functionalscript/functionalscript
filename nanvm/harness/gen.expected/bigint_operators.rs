@@ -56,7 +56,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_33: StaticBigInt = bigint(Sign::Positive, &[0x000000059682effe, 0x0000000000000001]);
     static LITERAL_34: StaticBigInt = bigint(Sign::Positive, &[0x1000000059682eff]);
     static LITERAL_35: StaticBigInt = bigint(Sign::Negative, &[0x000000009502f912]);
-    static LITERAL_36: StaticString = ascii("bigint");
+    use nanvm_lib::vm::known_strings::BIGINT as LITERAL_36;
     Ok([(String::from_static(&LITERAL_0), {
         let _b0: Any = (BigInt::from_static(&LITERAL_1).to_any() * BigInt::from_static(&LITERAL_2).to_any())?;
         let _b2: Any = (<Any as core::ops::Neg>::neg((BigInt::from_static(&LITERAL_3).to_any() * BigInt::from_static(&LITERAL_4).to_any())?))?;

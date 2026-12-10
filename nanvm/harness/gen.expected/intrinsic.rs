@@ -55,7 +55,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_14: StaticString = ascii("actual");
     static LITERAL_15: StaticString = ascii("default");
     static LITERAL_16: StaticString = ascii("abcdef");
-    static LITERAL_17: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_17;
     static LITERAL_18: StaticString = ascii("()=>\"own\"");
     static LITERAL_19: StaticString = ascii("own");
     static LITERAL_20: StaticString = ascii("length");
@@ -67,7 +67,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_26: StaticString = ascii("bc");
     static LITERAL_27: StaticString = ascii("cdef");
     static LITERAL_28: StaticString = ascii("ef");
-    static LITERAL_29: StaticString = ascii("function");
+    use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_29;
     static LITERAL_30: StaticString = ascii("yz");
     let _b0: Any = Function::function_with_text(|_self, _args| Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_10).to_any()).end_call_native(|| Ok([Any::argument(_args, 1), Any::argument(_args, 2)].to_array().to_any())), 3, Array::default(), Some(String::from_static(&LITERAL_11))).to_any();
     let _b22: Any = Function::function_with_text(|_self, _args| Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_12).to_any()).end_call_native(|| Ok([Any::argument(_args, 1)].to_array().to_any())), 2, Array::default(), Some(String::from_static(&LITERAL_13))).to_any();

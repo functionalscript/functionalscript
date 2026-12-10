@@ -26,7 +26,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_1: StaticString = ascii("($0)=>\"%\"+String(\"0123456789ABCDEF\"[Number($0>>4)])+\"\"+String(\"0123456789ABCDEF\"[Number($0&15)])+\"\"");
     static LITERAL_2: StaticString = ascii("%");
     static LITERAL_3: StaticString = ascii("0123456789ABCDEF");
-    static LITERAL_4: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
     static LITERAL_5: StaticString = ascii("($0)=>$0===0&&1/$0<0");
     static LITERAL_6: StaticString = ascii("function isNaN() { [native code] }");
     static LITERAL_7: StaticString = ascii("($0)=>{if($0*0!==0||$0===0){return $0;}else{const $1=$0<0;const $2=$1?-$0:$0;if($2>=2**128-2**103){return $1?-Infinity:Infinity;}else{const $3=($4)=>{let $5=$4;while((()=>{const $6=$5;const $7=$6[1];const $8=$6[0];return $7-$8>1;})()){const $9=$5;const $7=$9[1];const $8=$9[0];const $10=(()=>{const $11=$8+$7>>1;const $12=2**$11<=$2?[$11,$7]:[$8,$11];return [$12[0],$12[1]];})();$5=$10;}const $13=(()=>{const $14=$5;const $7=$14[1];const $8=$14[0];return [$8,$7];})();return $13;};const $15=2**($3([-126,128])[0]-23);const $16=$2/$15;const $17=$16|0;const $18=$16-$17;const $19=($17+($18>0.5||$18===0.5&&($17&1)!==0?1:0))*$15;return $1?-$19:$19;}}}");
@@ -52,7 +52,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_27: StaticString = ascii("function entries() { [native code] }");
     static LITERAL_28: StaticString = ascii("Number.isInteger");
     static LITERAL_29: StaticString = ascii("function isInteger() { [native code] }");
-    static LITERAL_30: StaticString = ascii("number");
+    use nanvm_lib::vm::known_strings::NUMBER as LITERAL_30;
     static LITERAL_31: StaticString = ascii("Number.isFinite");
     static LITERAL_32: StaticString = ascii("function isFinite() { [native code] }");
     static LITERAL_33: StaticString = ascii("Math.fround");

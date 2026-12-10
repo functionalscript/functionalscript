@@ -32,7 +32,7 @@ pub fn run() {
     check("negativeZeroPlusZero", scope(|| { f64_any(0x8000000000000000) + f64_any(0x0) }), f64_any(0x0));
     check("zeroPlusNegativeZero", scope(|| { f64_any(0x0) + f64_any(0x8000000000000000) }), f64_any(0x0));
     check("negativeZeroPlusNegativeZero", scope(|| { f64_any(0x8000000000000000) + f64_any(0x8000000000000000) }), f64_any(0x8000000000000000));
-    static LITERAL_3: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_3;
     check("emptyStringPlusOne", scope(|| { String::from_static(&LITERAL_3).to_any() + f64_any(0x3ff0000000000000) }), string_any("1"));
     check("onePlusEmptyString", scope(|| { f64_any(0x3ff0000000000000) + String::from_static(&LITERAL_3).to_any() }), string_any("1"));
     static LITERAL_4: StaticString = ascii("1");

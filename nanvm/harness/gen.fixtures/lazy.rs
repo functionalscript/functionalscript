@@ -26,7 +26,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_3: StaticString = ascii("default");
     static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[]);
-    static LITERAL_6: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_6;
     static LITERAL_7: StaticString = ascii("x");
     static FUNCTION_43: StaticFunction = StaticFunction { code: |_self, _args| {
         let _b4164: Any = Any::rest(_args, 0).to_any();

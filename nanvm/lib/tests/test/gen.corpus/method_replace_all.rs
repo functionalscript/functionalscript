@@ -24,7 +24,7 @@ pub fn run() {
     static LITERAL_4: StaticString = ascii("$&$&");
     check("template", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_4).to_any()].to_array().to_any())) }), string_any("aXXbXX"));
     static LITERAL_5: StaticString = ascii("ab");
-    static LITERAL_6: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_6;
     check("emptyPattern", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any())) }), string_any("-a-b-"));
     static LITERAL_7: StaticString = ascii("aaa");
     static LITERAL_8: StaticString = ascii("aa");

@@ -28,6 +28,6 @@ pub fn run() {
     check("lone", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a�b�"));
     static LITERAL_4: StaticString = utf16(&[56832, 55357]);
     check("reversedPair", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("��"));
-    static LITERAL_5: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
     check("empty", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
 }

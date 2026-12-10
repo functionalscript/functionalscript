@@ -25,7 +25,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_1: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_2: StaticString = ascii("function isInteger() { [native code] }");
-    static LITERAL_3: StaticString = ascii("number");
+    use nanvm_lib::vm::known_strings::NUMBER as LITERAL_3;
     static LITERAL_4: StaticString = ascii("static");
     static LITERAL_5: StaticString = ascii("Number.isInteger");
     static LITERAL_6: StaticString = ascii("Number.isSafeInteger");
@@ -69,7 +69,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_25: StaticString = ascii("($0)=>{const $1=Number.isFinite;return $1($0);}");
     static LITERAL_26: StaticString = ascii("length");
     static LITERAL_27: StaticString = ascii("expected");
-    static LITERAL_28: StaticString = ascii("function");
+    use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_28;
     let _b4: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_4), String::from_static(&LITERAL_5)))?;
     let _b10: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_4), String::from_static(&LITERAL_6)))?;
     let _b29: Any = Function::function_with_text(|_self, _args| { static_read_keys(&Function::frame(_self).item(0), String::from_static(&LITERAL_4), String::from_static(&LITERAL_10)) }, 0, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_17))).to_any();

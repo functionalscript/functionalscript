@@ -72,7 +72,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_25: StaticString = ascii("4");
     static LITERAL_26: StaticString = ascii("-4");
     static LITERAL_27: StaticString = ascii("-0");
-    static LITERAL_28: StaticString = ascii("");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_28;
     static LITERAL_29: StaticString = ascii("bad");
     static LITERAL_30: StaticString = ascii("Infinity");
     static LITERAL_31: StaticString = ascii("-Infinity");
