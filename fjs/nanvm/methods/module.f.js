@@ -167,13 +167,15 @@ export const generate = () => {
         '',
         'impl member::Member {',
         ...allowedCalls.flatMap(name => {
+            const id = snakeCase(name)
+            const isRuntimeOnly = _runtimeOnly.includes(name)
+            const isToString = name === 'toString'
             const arms = r.answered.filter(([type, n]) => n === name && type !== 'Object').map(([type]) => {
-                const id = snakeCase(name)
-                const adapter = name === 'toString' ? 'method::to_string' : type === 'Array' ? `method::array_${id}` : `${type.toLowerCase()}::${id}`
-                return `            Any::${type}(_) => ${_runtimeOnly.includes(name) ? 'member::Selection::Runtime' : `member::Selection::Native(${adapter})`},`
+                const adapter = isToString ? 'method::to_string' : type === 'Array' ? `method::array_${id}` : `${type.toLowerCase()}::${id}`
+                return `            Any::${type}(_) => ${isRuntimeOnly ? 'member::Selection::Runtime' : `member::Selection::Native(${adapter})`},`
             })
             return [
-                `    fn member_${snakeCase(name)}(self) -> Self {`,
+                `    fn member_${id}(self) -> Self {`,
                 `        self.select("${name}", |receiver| match receiver {`,
                 ...arms,
                 '            _ => member::Selection::Dynamic,',
