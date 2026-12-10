@@ -19,7 +19,7 @@ resource policies are already supported.
   with examples independent of FJS.
 - [x] G3: explain runtime composition through String, without cataloging
   the evolving runtime decomposition.
-- [ ] G4: explain proof layers and their limits, including the difference
+- [x] G4: explain proof layers and their limits, including the difference
   between observed calls and declared imports.
 - [ ] G5: explain host crossing and recovery, coordinated with the no-Rust
   boundary inventory. Distinguish implemented behavior from proposals.
