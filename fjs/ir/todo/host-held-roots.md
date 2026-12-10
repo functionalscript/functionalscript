@@ -54,7 +54,7 @@ are in that note's §5 and §7; nothing is decided yet.
 - [ ] Owner decisions D1 to D5.
 - [ ] B and C fixed in the Heap, with heap proofs on both paged heaps.
 - [ ] A: admitted values rooted by the loader and released by handle,
-      the host's `leave` after a success (D5), with host proofs.
+      with host proofs that call `heap.leave` explicitly (D5).
 - [ ] The contract written into heap.md's root table section; this file deleted.
 
 ### Related
