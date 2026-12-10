@@ -430,7 +430,8 @@ Missing witnesses, each a proof that 7b–7e should add:
 - **7b3 (thrown values).** D6. Heap root slot for the pending throw,
   `has_thrown` / `take_thrown`; host wrappers that take and rethrow.
   Witness 4.
-- **L3 (heap-only brackets).** D10. One bracket rule in the loader; host
+- **L3 (heap-only brackets).** D10. `enter`/`leave` in the IR's export
+  entries, `recover` once per caught trap in the loader; host
   entries for admitted values (finding 3, the defect, may land earlier as
   its own fix). Witness 1.
 - **7c–7d (retire compatibility paths).** §8's evidence per row; D3 and
