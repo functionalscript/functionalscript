@@ -22,10 +22,10 @@ match; distinguish actual Rust execution from legacy ABI use.
 Check oversize and mixed bigint residuals separately from benchmark
 inputs. No claim that an empty observed budget implies standalone load.
 
-## L1–L3: loader
+## L1a–L2: loader
 
-Follow the loader TODO. L1 codec and L2 host loading can be implemented
-independently of host-call design. L3 supplies memory/table/globals and
+Follow the loader TODO. L1a codec and L1b host loading can be implemented
+independently of host-call design. L2 supplies memory/table/globals and
 trap services without Rust. Do not change representation, ownership,
 heap policy or native fallback semantics during these refactors.
 Keep scratch and data disjoint, data_base aligned, and table indices
@@ -97,7 +97,7 @@ permanent thrown-value root. Decide the precise host handoff with the
 owner before implementation. Verify subsequent successful calls.
 No change to exception mechanism or checker semantics.
 
-## 7c: heap-only recovery
+## L3: heap-only recovery
 
 Preserve the chosen recount policy: recovery only when no live frames
 remain. Audit enter/leave/note_throw/recover and root/park/unroot.
@@ -109,7 +109,7 @@ and heap state with existing debug proofs. Compare with current host
 behavior; do not treat an empty JS cell set as proof of heap safety.
 Exception-based recovery remains a separate experiment.
 
-## 7d: retire crossings after their last consumers
+## 7c–7d: retire crossings after their last consumers
 
 Remove nanvm_* helpers, linkCrossing wrappers, NaNVM-specific parking
 paths and form-2 fallbacks only when the inventory and execution show
@@ -123,7 +123,11 @@ prematurely remove withHeap or opt-out paths still used by proofs.
 Keep NaNVM VM work independent; decide optional differential host
 after standalone execution works.
 
-## 7e: exit proof
+## 7e: representation ownership and exit proof
+
+Identify the authoritative NaN-box definitions and obtain an owner decision
+on retaining NaNVM as an optional differential host. If retained, test
+agreement at the adapter boundary.
 
 Default emitted programs instantiate and run with no Rust-built WASM.
 Demonstrate admission and results in both directions, host calls,
@@ -136,11 +140,11 @@ needed for this exit.
 
 ## Delivery and handoff
 
-B0, L1, L2, L3 and 7a can be separate small PRs; L1 uses the existing
-layout-pure-uleb TODO, not a duplicate task. L3 must coordinate shared
+B0, L1a, L1b, L2 and 7a can be separate small PRs; L1a uses the existing
+layout-pure-uleb TODO, not a duplicate task. L2 must coordinate shared
 host globals with counting-state-in-fjs; do not bundle that state-machine
-refactor into L3. For the independent branches, coordinate shared files
-before parallel work. 7b1–7e are ordered by demonstrated dependencies,
+refactor into L2. For the independent branches, coordinate shared files
+before parallel work. 7b1–7e (including roadmap L3 after 7b) are ordered by demonstrated dependencies,
 not fixed PR counts. Claim the relevant TODO on a draft branch before
 coding. Follow AGENTS.md, nested instructions and doc/SESSION.md.
 Use repository type checking, scoped tests, compile and required
