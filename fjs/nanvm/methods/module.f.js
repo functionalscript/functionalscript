@@ -164,14 +164,46 @@ export const generate = () => {
         generatedHeader('`npm run gen` from `fjs/nanvm/methods/module.f.js`', 'change the pending list there and regenerate'),
         '',
         'use super::{Any, OptionPropertyLambda, PropertyLambda, member, method, number, string};',
-        ...allowedCalls.map(name => {
+        '',
+        'impl member::Member {',
+        ...allowedCalls.flatMap(name => {
             const arms = r.answered.filter(([type, n]) => n === name && type !== 'Object').map(([type]) => {
                 const id = snakeCase(name)
                 const adapter = name === 'toString' ? 'method::to_string' : type === 'Array' ? `method::array_${id}` : `${type.toLowerCase()}::${id}`
-                return `${type} => ${_runtimeOnly.includes(name) ? 'member::Selection::Runtime' : `member::Selection::Native(${adapter})`}`
+                return `            Any::${type}(_) => ${_runtimeOnly.includes(name) ? 'member::Selection::Runtime' : `member::Selection::Native(${adapter})`},`
             })
-            return `known_member!(member_${snakeCase(name)}, "${name}", ${arms.join(', ')});`
+            return [
+                `    fn member_${snakeCase(name)}(self) -> Self {`,
+                `        self.select("${name}", |receiver| match receiver {`,
+                ...arms,
+                '            _ => member::Selection::Dynamic,',
+                '        })',
+                '    }',
+            ]
         }),
+        '}',
+        '',
+        'impl PropertyLambda {',
+        ...allowedCalls.flatMap(name => {
+            const helper = `member_${snakeCase(name)}`
+            return [
+                `    pub fn ${helper}(self) -> Self {`,
+                `        Self(self.0.map(member::Member::${helper}))`,
+                '    }',
+            ]
+        }),
+        '}',
+        '',
+        'impl OptionPropertyLambda {',
+        ...allowedCalls.flatMap(name => {
+            const helper = `member_${snakeCase(name)}`
+            return [
+                `    pub fn ${helper}(self) -> Self {`,
+                `        Self(self.0.step(|m| Ok(m.${helper}())))`,
+                '    }',
+            ]
+        }),
+        '}',
         '',
         unwrap(constSlice('Admitted pairs whose ordinary member resolution requires a runtime implementation.', 'RUNTIME_ONLY', '(&str, &str)', runtimeOnly, pairRow)),
         '',

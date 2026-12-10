@@ -121,7 +121,7 @@ impl Member {
     /// order, not an entry in the table.
     fn body(&self, runtime: &Any) -> Result<Option<Any>, Any> {
         // Runtime overrides do not add names to a receiver's prototype.
-        if !matches!(self.selected, Selection::Runtime) && !self.admits() {
+        if matches!(self.selected, Selection::Dynamic) && !self.admits() {
             return Ok(None);
         }
         let Any::Object(object) = runtime else {
@@ -146,6 +146,7 @@ impl Member {
     /// `({}).at?.()` skips; `({}).toString?.()` calls.
     pub(crate) fn is_nullish(&self, runtime: &Any) -> Result<bool, Any> {
         if matches!(self.selected, Selection::Native(_)) {
+            self.body(runtime)?;
             return Ok(false);
         }
         match self.own() {
@@ -188,7 +189,10 @@ impl Member {
         args: Any,
     ) -> Result<Any, Any> {
         if let Selection::Native(f) = self.selected {
-            return f(self.receiver, Array::try_from(args)?);
+            return match body(&self)? {
+                Some(callee) => callee.call(args),
+                None => f(self.receiver, Array::try_from(args)?),
+            };
         }
         match self.own() {
             Some(callee) => callee.call(args),
@@ -490,6 +494,20 @@ mod tests {
         .to_any();
         let one: Any = [1.0.to_any()].to_array().to_any();
         let zero = || Ok([0.0.to_any()].to_array().to_any());
+        assert_eq!(
+            one.clone()
+                .dot(String::from_utf8("at").into())
+                .member_at()
+                .end_call(&answering, zero),
+            Ok(7.0.to_any())
+        );
+        assert_eq!(
+            one.clone()
+                .dot(String::from_utf8("at").into())
+                .member_at()
+                .end_call(&throwing(), || panic!("lookup must fail before arguments")),
+            Err(String::from_utf8("lookup").into())
+        );
         assert_eq!(
             one.clone()
                 .dot(String::from_utf8("at").into())
