@@ -8,29 +8,19 @@ mod immutable_joins {
 }
 
 use nanvm_lib::common::sized_index::SizedIndex;
-use nanvm_lib::vm::{Any, Array, Function, Object, ToAny, ToArray};
+use nanvm_lib::vm::{Any, Array, Function, Object, String, ToAny, ToArray};
 
 fn exports() -> Object {
     nanvm_lib::vm::exports(immutable_joins::module).unwrap()
 }
 
 fn function(exports: &Object, name: &str) -> Function {
-    Function::try_from(
-        exports
-            .own_property(&nanvm_lib::vm::String::from_utf8(name))
-            .unwrap(),
-    )
-    .unwrap()
+    Function::try_from(exports.own_property(&String::from_utf8(name)).unwrap()).unwrap()
 }
 
 /// The same functions through the graph route, converted together.
 fn graph(exports: &Object) -> Object {
-    Object::try_from(
-        exports
-            .own_property(&nanvm_lib::vm::String::from_utf8("graph"))
-            .unwrap(),
-    )
-    .unwrap()
+    Object::try_from(exports.own_property(&String::from_utf8("graph")).unwrap()).unwrap()
 }
 
 fn shared_result(value: Any, expected: &str) -> Array {

@@ -54,7 +54,7 @@
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
           "shell": "bash"
         },
         {
@@ -165,7 +165,7 @@
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
           "shell": "bash"
         },
         {
@@ -409,7 +409,7 @@
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
           "shell": "bash"
         },
         {
@@ -500,7 +500,7 @@
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true' || steps.init.outputs.hit-suite != 'true'"
         },
@@ -603,7 +603,7 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
@@ -711,7 +711,7 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true' || steps.init.outputs.hit-suite != 'true'"
         },
@@ -970,7 +970,7 @@
           "if": "steps.init.outputs.hit-spidermonkey-compile != 'true' || steps.init.outputs.hit-spidermonkey-suite != 'true'"
         },
         {
-          "run": "test \"$(mise -E spidermonkey exec -- js --version)\" = \"JavaScript-C153.8.0\"",
+          "run": "test \"$(mise -E spidermonkey exec -- js --version)\" = \"JavaScript-C153.9.0\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-spidermonkey-compile != 'true' || steps.init.outputs.hit-spidermonkey-suite != 'true'"
         },
@@ -1053,7 +1053,7 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
           "shell": "bash"
         },
         {
@@ -1187,7 +1187,7 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-self-compile != 'true'"
         },
@@ -1262,7 +1262,7 @@
           }
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.14.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
           "shell": "bash"
         },
         {
@@ -1295,7 +1295,7 @@
           "uses": "actions/setup-node@v7.2.0",
           "with": {
             "package-manager-cache": "false",
-            "node-version": "26.14.0"
+            "node-version": "26.15.0"
           }
         },
         {

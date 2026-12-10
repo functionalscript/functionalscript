@@ -22,12 +22,12 @@ pub fn number_text(v: f64) -> std::string::String {
 
 /// An `Any` holding the string `v`.
 pub fn string_any(v: &str) -> Any {
-    crate::vm::String::from_utf8(v).into()
+    String::from_utf8(v).into()
 }
 
 /// An object property key.
 pub fn string_key(v: &str) -> String {
-    crate::vm::String::from_utf8(v)
+    String::from_utf8(v)
 }
 
 /// An `Any` holding the string of UTF-16 code units `v`: the spelling of a
@@ -80,8 +80,8 @@ pub fn f64_any(v: u64) -> Any {
 pub fn static_read(runtime: &Any, path: &str) -> Result<Any, Any> {
     static_read_keys(
         runtime,
-        crate::vm::String::from_static(&crate::vm::known_strings::STATIC),
-        crate::vm::String::from_utf8(path),
+        String::from_static(&crate::vm::known_strings::STATIC),
+        String::from_utf8(path),
     )
 }
 
@@ -245,9 +245,9 @@ mod test {
 
     #[test]
     fn strings() {
-        let direct: Any = crate::vm::String::from_utf8("a").into();
+        let direct: Any = String::from_utf8("a").into();
         assert_eq!(string_any("a"), direct);
-        let key: String = crate::vm::String::from_utf8("a");
+        let key: String = String::from_utf8("a");
         assert_eq!(string_key("a"), key);
     }
 
@@ -275,7 +275,7 @@ mod test {
         let big = word(false, &[0xC373_E0EE_4E3F_0AD2, 0x1_8EE9_0FF6]);
         assert_eq!(
             big.to_string().unwrap(),
-            crate::vm::String::from_utf8("123456789012345678901234567890")
+            String::from_utf8("123456789012345678901234567890")
         );
     }
 

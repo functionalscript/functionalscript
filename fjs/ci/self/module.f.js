@@ -65,6 +65,13 @@ export const websiteJob = {
         },
         // The card images the pages name, screenshot by the runner's Chrome.
         { run: miseDevelop('node ./fjs/website/cards.mjs'), shell: 'bash' },
+        // The production site, built from the same metadata, so a preview's
+        // pages name the PR's branch rather than the upload's alias.
+        {
+            run: miseDevelop('npm run production-site'),
+            shell: 'bash',
+            env: buildMetadata,
+        },
         {
             id: 'website_preview',
             if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
@@ -83,12 +90,12 @@ export const websiteJob = {
         },
         {
             if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
-            run: miseDevelop('node ./fjs/website/deploy-second-site.mjs --dry-run'),
+            run: miseDevelop('node ./fjs/website/deploy-production-site.mjs --dry-run'),
             shell: 'bash',
         },
         {
             if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
-            run: miseDevelop('node ./fjs/website/deploy-second-site.mjs --preview'),
+            run: miseDevelop('node ./fjs/website/deploy-production-site.mjs --preview'),
             shell: 'bash',
             env: {
                 CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
@@ -99,7 +106,7 @@ export const websiteJob = {
         },
         {
             if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
-            run: miseDevelop('node ./fjs/website/deploy-second-site.mjs'),
+            run: miseDevelop('node ./fjs/website/deploy-production-site.mjs'),
             shell: 'bash',
             env: {
                 CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',

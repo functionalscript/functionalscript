@@ -1,7 +1,7 @@
 /** @import { Vec } from '../../types/bit_vec/types.ts' */
 
 import { assert, assertEq } from '../../asserts/module.f.js'
-import { productionOrigin } from '../origin/module.f.js'
+import { devOrigin } from '../origin/module.f.js'
 import { cargoDocHref, cargoDocPage, crateHref, crateOf, pageUrlMarker, rustdocHead, rustdocHeadPath, rustdocFooter, rustdocHeader, withPageUrl } from './module.f.js'
 import { utf8 } from '../../text/module.f.js'
 import { utf8ToString } from '../../text/utf8/module.f.js'
@@ -11,7 +11,7 @@ import { u8ListToVecMsb } from '../../types/bit_vec/module.f.js'
 const textOf = chunks => chunks.map(utf8ToString).join('')
 
 /** A page's `og:url` on production. */
-const url = (/** @type {string} */ href) => `<meta property="og:url" content="${productionOrigin}${href}">`
+const url = (/** @type {string} */ href) => `<meta property="og:url" content="${devOrigin}${href}">`
 
 const local = /** @type {const} */ ({ commit: null, branch: null, funding: [] })
 
@@ -39,7 +39,7 @@ export const proof = {
         const site = '<meta property="og:site_name" content="FunctionalScript"><meta property="og:type" content="website">'
         assertEq(rustdocHead(local), `${icons}${site}<meta name="twitter:card" content="summary">${pageUrlMarker}`)
         assertEq(rustdocHead({ ...local, branch: 'main' }), `${icons}${site}`
-            + `<meta property="og:image" content="${productionOrigin}/_card.png">`
+            + `<meta property="og:image" content="${devOrigin}/_card.png">`
             + '<meta property="og:image:alt" content="FunctionalScript">'
             + '<meta name="twitter:card" content="summary_large_image">'
             + pageUrlMarker)
@@ -49,24 +49,24 @@ export const proof = {
     withPageUrl: {
         replaced: () => {
             const page = [utf8(`<head><title>é</title>${pageUrlMarker}</head><body>`), utf8('more</body>')]
-            const copied = withPageUrl(productionOrigin)('/cargo.doc/a/index.html')(page)
+            const copied = withPageUrl(devOrigin)('/cargo.doc/a/index.html')(page)
             assertEq(textOf(copied), `<head><title>é</title>${url('/cargo.doc/a/index.html')}</head><body>more</body>`)
         },
         // At the very start and the very end of the chunk, too.
         edges: () => {
-            assertEq(textOf(withPageUrl(productionOrigin)('/p.html')([utf8(pageUrlMarker)])), url('/p.html'))
-            assertEq(textOf(withPageUrl(productionOrigin)('/p.html')([utf8(`x${pageUrlMarker}`)])), `x${url('/p.html')}`)
+            assertEq(textOf(withPageUrl(devOrigin)('/p.html')([utf8(pageUrlMarker)])), url('/p.html'))
+            assertEq(textOf(withPageUrl(devOrigin)('/p.html')([utf8(`x${pageUrlMarker}`)])), `x${url('/p.html')}`)
         },
         // Only the first, the head's: a doc comment's copy of it is content.
         first: () => assertEq(
-            textOf(withPageUrl(productionOrigin)('/p.html')([utf8(`${pageUrlMarker}<p>${pageUrlMarker}</p>`)])),
+            textOf(withPageUrl(devOrigin)('/p.html')([utf8(`${pageUrlMarker}<p>${pageUrlMarker}</p>`)])),
             `${url('/p.html')}<p>${pageUrlMarker}</p>`),
         // Bytes whose hex digits spell the marker's one digit off are not the
         // marker: 03 c2 12 … reads "03c212…", the marker's "3c21…" from the
         // second digit on.
         byteAligned: () => {
             const page = [u8ListToVecMsb([0x03, 0xc2, 0x12, 0xd2, 0xd6, 0xf6, 0x73, 0xa7, 0x57, 0x26, 0xc2, 0xd2, 0xd3, 0xe0])]
-            assertEq(withPageUrl(productionOrigin)('/p.html')(page), page)
+            assertEq(withPageUrl(devOrigin)('/p.html')(page), page)
         },
         unchanged: () => {
             const page = [utf8(`<head>${pageUrlMarker}</head>`)]
@@ -74,8 +74,8 @@ export const proof = {
             assertEq(withPageUrl(null)('/p.html')(page), page)
             // No marker, as on a redirect page or a page in a later chunk.
             const plain = [utf8('<head></head>'), utf8(pageUrlMarker)]
-            assertEq(withPageUrl(productionOrigin)('/p.html')(plain), plain)
-            assertEq(withPageUrl(productionOrigin)('/p.html')([]).length, 0)
+            assertEq(withPageUrl(devOrigin)('/p.html')(plain), plain)
+            assertEq(withPageUrl(devOrigin)('/p.html')([]).length, 0)
         },
     },
     rustdocHeader: () => {

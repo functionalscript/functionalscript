@@ -6,19 +6,14 @@ mod independent {
 }
 
 use nanvm_lib::common::sized_index::SizedIndex;
-use nanvm_lib::vm::{Array, Function, Nullish, Object, ToAny, ToArray};
+use nanvm_lib::vm::{Array, Function, Nullish, Object, String, ToAny, ToArray};
 
 fn exports() -> Object {
     nanvm_lib::vm::exports(independent::module).unwrap()
 }
 
 fn function(exports: &Object, name: &str) -> Function {
-    Function::try_from(
-        exports
-            .own_property(&nanvm_lib::vm::String::from_utf8(name))
-            .unwrap(),
-    )
-    .unwrap()
+    Function::try_from(exports.own_property(&String::from_utf8(name)).unwrap()).unwrap()
 }
 
 #[test]

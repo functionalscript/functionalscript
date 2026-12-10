@@ -42,13 +42,13 @@ impl TryFrom<Any> for Primitive {
 
 #[cfg(test)]
 mod tests {
-    use crate::vm::{Any, BigInt, Number, ToArray, nullish::Nullish, primitive::Primitive};
+    use crate::vm::{Any, BigInt, Number, String, ToArray, nullish::Nullish, primitive::Primitive};
 
     #[test]
     fn eq() {
-        let s = Primitive::String(crate::vm::String::from_utf8("x"));
+        let s = Primitive::String(String::from_utf8("x"));
         assert_eq!(s, s.clone());
-        assert_ne!(s, Primitive::String(crate::vm::String::from_utf8("y")));
+        assert_ne!(s, Primitive::String(String::from_utf8("y")));
         assert_eq!(
             Primitive::Number(Number::from(1.0)),
             Primitive::Number(Number::from(1.0))
@@ -66,7 +66,7 @@ mod tests {
     #[test]
     fn debug() {
         assert_eq!(
-            format!("{:?}", Primitive::String(crate::vm::String::from_utf8("x"))),
+            format!("{:?}", Primitive::String(String::from_utf8("x"))),
             "\"x\""
         );
         assert_eq!(format!("{:?}", Primitive::Boolean(true)), "true");
@@ -82,7 +82,7 @@ mod tests {
             Primitive::Nullish(Nullish::Undefined),
             Primitive::Boolean(false),
             Primitive::Number(Number::from(2.5)),
-            Primitive::String(crate::vm::String::from_utf8("x")),
+            Primitive::String(String::from_utf8("x")),
             Primitive::BigInt(bi),
         ] {
             assert_eq!(Primitive::try_from(Any::from(p.clone())), Ok(p));

@@ -18,7 +18,7 @@ impl Any {
 #[cfg(test)]
 mod tests {
     use crate::vm::Function;
-    use crate::vm::{Any, Nullish, ToAny, ToArray, error};
+    use crate::vm::{Any, Nullish, String, ToAny, ToArray, error};
 
     fn args() -> Result<Any, Any> {
         Ok([7.0.to_any()].to_array().to_any())
@@ -38,7 +38,7 @@ mod tests {
         assert_eq!(
             Nullish::Null
                 .to_any()
-                .option_call(|| Err(crate::vm::String::from_utf8("boom").into()))
+                .option_call(|| Err(String::from_utf8("boom").into()))
                 .end(),
             Ok(Any::undefined())
         );
@@ -50,9 +50,9 @@ mod tests {
     fn non_callable_callee_throws_after_the_arguments() {
         assert_eq!(
             1.0.to_any()
-                .option_call(|| Err(crate::vm::String::from_utf8("boom").into()))
+                .option_call(|| Err(String::from_utf8("boom").into()))
                 .end(),
-            Err(crate::vm::String::from_utf8("boom").into())
+            Err(String::from_utf8("boom").into())
         );
         assert_eq!(
             1.0.to_any().option_call(args).end(),

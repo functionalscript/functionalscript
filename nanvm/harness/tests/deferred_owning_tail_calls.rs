@@ -8,6 +8,7 @@ mod deferred {
     include!("../gen.fast/deferred_owning_tail_calls.rs");
 }
 
+use nanvm_lib::vm::String;
 use nanvm_lib::{
     common::sized_index::SizedIndex,
     vm::{Any, Array, Function, Nullish, Object, ToAny, ToArray, unstable::string_any},
@@ -18,12 +19,7 @@ fn exports() -> Object {
 }
 
 fn function(exports: &Object, name: &str) -> Function {
-    Function::try_from(
-        exports
-            .own_property(&nanvm_lib::vm::String::from_utf8(name))
-            .unwrap(),
-    )
-    .unwrap()
+    Function::try_from(exports.own_property(&String::from_utf8(name)).unwrap()).unwrap()
 }
 
 #[test]

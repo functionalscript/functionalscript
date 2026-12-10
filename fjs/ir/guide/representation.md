@@ -32,7 +32,7 @@ and `constants` for named values with initializer terms.
 
 ## Read types from the outside in
 
-[Type](../types.ts) is a union of seven tuple shapes. The first element
+[Type](../types.ts) is a union of eight tuple shapes. The first element
 selects the meaning of the remaining elements.
 
 - `int` gives inclusive bigint bounds. Both `u(8)` and `int(0n, 0xffn)`
@@ -49,6 +49,13 @@ selects the meaning of the remaining elements.
   each mode with a type. In a function declaration parameters instead
   start with a local name and type, with a trailing `'own'` for transfer.
   Omitting that mode declares a borrow.
+
+- `brand` names a closed provenance type: `CodeUnit`, `Unit7` or `Id6`.
+  Each has an integer width, but an integer in that range is not enough
+  to introduce the brand. The checker admits dedicated introductions
+  on literals or in marked extractors. A brand can open to its integer
+  range; the reverse `as` is refused. WASM erases the distinction.
+  See [refinement](./refinement.md) and [the checker](./checker.md).
 
 ## Find a term by its job
 

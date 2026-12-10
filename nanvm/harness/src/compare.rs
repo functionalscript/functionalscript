@@ -24,6 +24,7 @@
 //! in both operands at once (`undefined`, `bigint`, `-0`, non-finite
 //! numbers) keep a hand-written assertion in `lib.rs`.
 
+use nanvm_lib::vm::String as VmString;
 use nanvm_lib::{
     common::sized_index::SizedIndex,
     vm::{Any, Nullish, Object, ToAny, exports},
@@ -103,7 +104,7 @@ fn walk(path: &str, actual: &Any, expected: &Any) -> Result<(), String> {
 /// `undefined` for a module without a default.
 fn property(object: &Object, name: &str) -> Any {
     object
-        .own_property(&nanvm_lib::vm::String::from_utf8(name))
+        .own_property(&VmString::from_utf8(name))
         .unwrap_or(Nullish::Undefined.to_any())
 }
 
@@ -146,7 +147,7 @@ fn check_json(json: Option<&[u8]>, actual: &Any) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use nanvm_lib::vm::{Any, ToAny, ToArray, ToObject};
+    use nanvm_lib::vm::{Any, String, ToAny, ToArray, ToObject};
 
     use super::{Case, check, same_content};
 
@@ -156,7 +157,7 @@ mod tests {
 
     fn object<const N: usize>(entries: [(&str, Any); N]) -> Any {
         entries
-            .map(|(k, v)| (nanvm_lib::vm::String::from_utf8(k), v))
+            .map(|(k, v)| (String::from_utf8(k), v))
             .to_object()
             .to_any()
     }

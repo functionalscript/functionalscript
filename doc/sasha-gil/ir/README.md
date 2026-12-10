@@ -15,6 +15,7 @@ has its own table.
 
 | Note | Holds |
 | --- | --- |
+| [direction.md](./direction.md) | Discussion with the owner, 2026-12-09: general-purpose typed IR, modular runtime and resource-policy independence; direction only, nothing scheduled |
 | [definition.md](./definition.md) | Proposed, not decided: one definition shaped from the two notes below, with the FAST-to-WASM role first. Modules and interfaces, sixteen term forms, ownership as two capabilities, a core that needs no memory, the lowering from normalized FAST, and an order of work. A prototype takes three bodies of the L1 module to WASM |
 | [TODO_DESIGN.md](./TODO_DESIGN.md) | The review of 2026-11-12: where the notes contradict each other, stale statements, design gaps, and words that mean two things |
 | [ir-design.md](./ir-design.md) | The first, independent design: types, op tables, effects, control flow, the lifetime pass, emitters, and the unpacked `str` |

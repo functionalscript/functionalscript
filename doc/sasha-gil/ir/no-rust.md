@@ -6,6 +6,10 @@ The [remaining work](#remaining-preference-order) distinguishes expected
 changes from verified results. Track progress in
 [the runtime issue](../../../fjs/ir/todo/no-rust.md).
 
+## December 9 checkpoint
+
+The combined source revision [0d4aecea3515](https://github.com/functionalscript/functionalscript/tree/0d4aecea3515f6e73332606a6059b004802879f9) includes #4383, #4384, #4385, #4386, #4395, #4396, #4405, #4406, #4407, #4413 and #4416. Number formatting and parsing are implemented on the default IR path; their host proofs reject Native conversion calls. The declared benchmark budget still lists only `callMany` with six NaNVM call names, excluding admission and result conversion. This is a source audit, not a fresh execution of the combined proofs. Keep the measured baseline below until the combined proof runs are recorded.
+
 ## Summary
 
 - **The goal is set.** The owner chose a runtime written in the IR itself
@@ -34,8 +38,8 @@ changes from verified results. Track progress in
   the benchmark programs on the counting host, records which functions of
   NaNVM each one calls, and refuses both a new call and a budget entry
   that is no longer called, so the budget only shrinks.
-- **Next.** Verify the combined object, bigint and number changes. Complete
-  numerical conversion and share the loader independently. The remaining
+- **Next.** Verify the combined object, bigint and number changes. Verify the completed
+  numerical conversions and share the loader independently. The remaining
   host calls, throws and ownership obligations determine when step 7 can
   remove the dual runtime.
 
@@ -199,14 +203,14 @@ them.
 
 #### Two independent starting points
 
-1. **Finish [number conversion](../../../fjs/ir/todo/number-rows-in-ir.md)
-   on the default path (step 5).** The owner approved the Ryū choice
-   proposed in #4407. #4413 tracks implementation. Check shortest digits,
+1. **Verify [number conversion](../../../fjs/ir/todo/number-rows-in-ir.md)
+   on the default path (step 5).** Implementation landed in #4413 and #4416; combined verification remains. The owner approved the Ryū choice
+   proposed in #4407. #4413 implements formatting. Check shortest digits,
    halfway cases, subnormals, signed zero, infinities, NaN and the two
    ECMAScript notation boundaries. Compare spelling with JavaScript.
    Round-trip alone would accept unnecessarily long strings.
 
-   Complete parsing separately. Cover decimal fractions, exponents,
+   Verify parsing separately. Cover decimal fractions, exponents,
    long significands, binary, octal and hexadecimal integers, invalid
    input, underflow and overflow. Compare with `Number(s)` including
    the sign of zero. Exercise both directions with the corresponding

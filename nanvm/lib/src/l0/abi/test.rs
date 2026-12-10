@@ -2,6 +2,7 @@
 //! ownership of every handle, and a throw that traps, caught by the host.
 
 use super::*;
+use crate::vm::String;
 
 /// A new runtime for each test. Natively each test has a thread, and so a
 /// runtime, of its own, but under `wasm32-wasip1` the tests share one
@@ -416,7 +417,7 @@ fn throw_undefined_is_a_throw() {
 /// throws do.
 #[cfg(panic = "unwind")]
 fn native(_: &Function, _: Array) -> Result<Any, Any> {
-    Err(crate::vm::String::from_utf8("TypeError: no").into())
+    Err(String::from_utf8("TypeError: no").into())
 }
 
 #[test]
