@@ -15,7 +15,7 @@ const event = /** @type {const} */ ({
 })
 const token = /** @type {const} */ ('test-actions-token')
 const previewUrl = /** @type {const} */ ('https://feature-worker.example.workers.dev/')
-const secondPreviewUrl = /** @type {const} */ ('https://pr-42-fjs.example.workers.dev/')
+const productionPreviewUrl = /** @type {const} */ ('https://pr-42-fjs.example.workers.dev/')
 const commentMarker = /** @type {const} */ ('<!-- functionalscript-website-preview -->')
 
 /** @type {(payload: unknown, run: (eventPath: string) => Promise<void>) => Promise<void>} */
@@ -34,8 +34,8 @@ export const proof = /** @type {const} */ ({
     publishesWranglerReportedAliasAndCleansOutput: async () => withEvent(event, async eventPath => {
         let outputPath = ''
         let published = ''
-        const code = await uploadPreview(['wrangler', 'versions', 'upload'], async fjsPreviewUrl =>
-            commentPreview(previewUrl, { token, eventPath, fjsPreviewUrl }, async (_input, init) => {
+        const code = await uploadPreview(['wrangler', 'versions', 'upload'], async uploadedUrl =>
+            commentPreview(previewUrl, { token, eventPath, productionPreviewUrl: uploadedUrl }, async (_input, init) => {
                 if (init?.method === 'POST') { published = JSON.parse(String(init.body)).body }
                 return Response.json(init?.method === 'POST' ? {} : [])
             }), async (args, env) => {
@@ -44,11 +44,11 @@ export const proof = /** @type {const} */ ({
             outputPath = env.WRANGLER_OUTPUT_FILE_PATH
             assert(isAbsolute(outputPath))
             await writeFile(outputPath, JSON.stringify({ type: 'wrangler-session' }) + '\n'
-                + JSON.stringify({ type: 'version-upload', preview_alias_url: secondPreviewUrl, preview_url: 'https://other-version.example.com' }) + '\n')
+                + JSON.stringify({ type: 'version-upload', preview_alias_url: productionPreviewUrl, preview_url: 'https://other-version.example.com' }) + '\n')
             return 0
         })
         assertEq(code, 0)
-        assertEq(published, `${commentMarker}\nWebsite preview: [Open preview](${previewUrl})\nfjs.dev preview: [Open preview](${secondPreviewUrl})`)
+        assertEq(published, `${commentMarker}\nfjs.dev preview: [Open preview](${previewUrl})\nfunctionalscript.com preview: [Open preview](${productionPreviewUrl})`)
         assert(!existsSync(outputPath))
         assert(!existsSync(dirname(outputPath)))
     }),
@@ -98,7 +98,7 @@ export const proof = /** @type {const} */ ({
             }
             assertEq(String(input), 'https://api.github.com/repos/owner/repo/issues/42/comments')
             assertEq(init?.method, 'POST')
-            assertEq(JSON.parse(String(init?.body)).body, `${commentMarker}\nWebsite preview: [Open preview](${previewUrl})`)
+            assertEq(JSON.parse(String(init?.body)).body, `${commentMarker}\nfjs.dev preview: [Open preview](${previewUrl})`)
             return Response.json({ id: 2 }, { status: 201 })
         }
         await commentPreview(previewUrl, { token, eventPath }, request)
@@ -118,10 +118,10 @@ export const proof = /** @type {const} */ ({
             }
             assertEq(String(input), 'https://api.github.com/repos/owner/repo/issues/comments/101')
             assertEq(init?.method, 'PATCH')
-            assertEq(JSON.parse(String(init?.body)).body, `${commentMarker}\nWebsite preview: [Open preview](${previewUrl})\nfjs.dev preview: [Open preview](${secondPreviewUrl})`)
+            assertEq(JSON.parse(String(init?.body)).body, `${commentMarker}\nfjs.dev preview: [Open preview](${previewUrl})\nfunctionalscript.com preview: [Open preview](${productionPreviewUrl})`)
             return Response.json({ id: 101 })
         }
-        await commentPreview(previewUrl, { token, eventPath, fjsPreviewUrl: secondPreviewUrl }, request)
+        await commentPreview(previewUrl, { token, eventPath, productionPreviewUrl }, request)
         assertEq(calls, 3)
     }),
     refusesUnavailableTokenOrUntrustedEvent: async () => {

@@ -38,11 +38,13 @@ export const proof = {
         assertEq(Object.keys(unwrap(result)).length, 0)
     },
     isThirdParty: () => {
-        // Tooling, dependencies and Rust build output.
+        // Tooling, dependencies, Rust build output and the production
+        // site's build.
         assert(isThirdParty('.git'))
         assert(isThirdParty('.github'))
         assert(isThirdParty('node_modules'))
         assert(isThirdParty('target'))
+        assert(isThirdParty('_production-site'))
         // This repository's own directories, including ones that merely
         // contain a third-party name.
         assert(!isThirdParty('fjs'))

@@ -216,6 +216,23 @@ const rebound = (node, from, to) => node instanceof Array && node[0] === '=>'
     ? ['=>', node[1], node[2].map(slot => slot === from && to !== undefined ? to : slot), node[3]]
     : node
 
+/** Native replacements read during initialization of the given graph root.
+ * @type {(value: Exp, supplied: readonly SuppliedValue[]) => readonly SuppliedValue[]} */
+const reachedSupplied = (value, supplied) => {
+    // A supplied value is bound for the scope that builds the runtime, not
+    // for a body: a node only a body reaches is that body's computation.
+    // It stands in place of its node, so what only its operands reach is
+    // not built; and evaluated for nothing, ahead of a sequence's value,
+    // it is not read.
+    /** @type {(node: unknown) => boolean} */
+    const isSupplied = node => supplied.some(([s]) => s === node)
+    /** @type {(node: readonly unknown[]) => readonly unknown[]} */
+    const operands = node => isSupplied(node) ? []
+        : operandsOf(node).filter((operand, index, all) => node[0] !== ',' || index === all.length - 1 || !isSupplied(operand))
+    const reached = visit(operands)(value)
+    return supplied.filter(([node]) => reached.some(([r]) => r === node))
+}
+
 /**
  * The runtime a program that uses `uses` needs, and no more: of the
  * `runtime` object, the operators the program spells, `static` if it reads
@@ -243,18 +260,7 @@ const pruned = uses => table => {
     const statics = only(assertNotNullish(literalProperties(table.statics)), uses.statics)
     const member = members === null ? undefined : only(members, named)
     const value = only(properties.map(([tag, key, node]) => [tag, key, rebound(rebound(node, table.statics, statics), table.member, member)]), keys)
-    // A supplied value is bound for the scope that builds the runtime, not
-    // for a body: a node only a body reaches is that body's computation.
-    // It stands in place of its node, so what only its operands reach is
-    // not built; and evaluated for nothing, ahead of a sequence's value,
-    // it is not read.
-    /** @type {(node: unknown) => boolean} */
-    const isSupplied = node => table.supplied.some(([s]) => s === node)
-    /** @type {(node: readonly unknown[]) => readonly unknown[]} */
-    const operands = node => isSupplied(node) ? []
-        : operandsOf(node).filter((operand, index, all) => node[0] !== ',' || index === all.length - 1 || !isSupplied(operand))
-    const reached = visit(operands)(value)
-    return { ...table, value, supplied: table.supplied.filter(([node]) => reached.some(([r]) => r === node)) }
+    return { ...table, value, supplied: reachedSupplied(value, table.supplied) }
 }
 
 /** The NativeFunction text of a built-in's id, for the node of one. @type {(builtIns: readonly _BuiltIn[]) => (node: ExpOp) => string | undefined} */
@@ -360,7 +366,7 @@ export const bundleOf = printer => {
             return mapOk((/** @type {Bundle} */ inner) => ({
                 ...inner, links, directUses: bound.length === 0 && literalProperties(members.value)?.length === 0 ? directImports : undefined,
                 scope: { ...inner.scope, statics: [...directDeclarations, ...inner.scope.statics], uses: bothUses(directImports, inner.scope.uses) },
-            }))(bundle(text, members.supplied, known, bound.length > 0, shared)(root))
+            }))(bundle(text, reachedSupplied(root, sections.supplied), known, bound.length > 0, shared)(root))
         })(whole)
     }
 }

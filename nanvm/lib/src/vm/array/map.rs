@@ -1,4 +1,5 @@
 use super::Array;
+use crate::vm::String;
 use crate::{
     common::sized_index::SizedIndex,
     vm::{Any, Function},
@@ -9,7 +10,7 @@ impl Array {
     /// callback error stops collection and is returned to the caller.
     pub(crate) fn map(&self, callback: Any) -> Result<Self, Any> {
         let callback = Function::try_from(callback).map_err(|_| {
-            Any::from(crate::vm::String::from_static(
+            Any::from(String::from_static(
                 &crate::vm::known_strings::MAP_NOT_FUNCTION,
             ))
         })?;

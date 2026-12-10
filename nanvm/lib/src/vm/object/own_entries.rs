@@ -115,9 +115,9 @@ impl Object {
     /// index instead of checking all pairs of property names.
     ///
     /// ```
-    /// use nanvm_lib::vm::{Object, ToAny, ToObject};
+    /// use nanvm_lib::vm::{Object, String, ToAny, ToObject};
     /// let of = |keys: &[&str]| -> Object {
-    ///     keys.iter().map(|k| (nanvm_lib::vm::String::from_utf8(k), true.to_any())).collect::<Vec<_>>().to_object()
+    ///     keys.iter().map(|k| (String::from_utf8(k), true.to_any())).collect::<Vec<_>>().to_object()
     /// };
     /// assert!(of(&["1", "2", "b", "a"]).lists_own_entries());
     /// assert!(!of(&["2", "1"]).lists_own_entries());
@@ -178,9 +178,9 @@ impl Object {
     /// use nanvm_lib::vm::{Any, Object, String, ToAny, ToObject};
     /// fn own_entries_test() {
     ///     let o: Object = [
-    ///         (nanvm_lib::vm::String::from_utf8("b"), true.to_any()),
-    ///         (nanvm_lib::vm::String::from_utf8("1"), true.to_any()),
-    ///         (nanvm_lib::vm::String::from_utf8("b"), false.to_any()),
+    ///         (String::from_utf8("b"), true.to_any()),
+    ///         (String::from_utf8("1"), true.to_any()),
+    ///         (String::from_utf8("b"), false.to_any()),
     ///     ].to_object();
     ///     let keys: Vec<String> = o.own_entries().keys().collect();
     ///     assert_eq!(keys, [String::from_utf8("1"), String::from_utf8("b")]);
@@ -254,7 +254,7 @@ mod tests {
             (long.as_str(), None),
         ];
         for (key, expected) in cases {
-            let k: String = crate::vm::String::from_utf8(key);
+            let k: String = String::from_utf8(key);
             assert_eq!(array_index_value(&k), expected, "{key:?}");
             let scanned = if key == "4294967295" {
                 Some(u32::MAX)
@@ -292,16 +292,16 @@ mod tests {
         let before = descriptor_loads();
         let mut entries = object.own_entries();
         assert_eq!(entries.len(), 17);
-        assert_eq!(entries.key_at(16), crate::vm::String::from_utf8("q"));
+        assert_eq!(entries.key_at(16), String::from_utf8("q"));
         assert_eq!(object.own_entries().count(), 17);
         assert_eq!(
             object.own_entries().keys().last(),
-            Some(crate::vm::String::from_utf8("q"))
+            Some(String::from_utf8("q"))
         );
         assert_eq!(descriptor_loads(), before);
         assert_eq!(
             entries.nth(15),
-            Some((crate::vm::String::from_utf8("p"), Any::from(15.0)))
+            Some((String::from_utf8("p"), Any::from(15.0)))
         );
         assert_eq!(entries.len(), 1);
         assert_eq!(entries.value_at(0), Any::from(16.0));
@@ -309,7 +309,7 @@ mod tests {
         assert_eq!(Any::from(object.clone()).object_spread().count(), 17);
         assert_eq!(
             Any::from(object).object_spread().nth(16),
-            Some((crate::vm::String::from_utf8("q"), Any::from(16.0)))
+            Some((String::from_utf8("q"), Any::from(16.0)))
         );
         assert_eq!(descriptor_loads(), before + 3);
     }
@@ -330,12 +330,12 @@ mod tests {
             let mut partial = entries();
             assert_eq!(
                 partial.next(),
-                Some((crate::vm::String::from_utf8("a"), Any::from(1.0)))
+                Some((String::from_utf8("a"), Any::from(1.0)))
             );
             let before = descriptor_loads();
             assert_eq!(
                 partial.last(),
-                Some((crate::vm::String::from_utf8("c"), Any::from(3.0)))
+                Some((String::from_utf8("c"), Any::from(3.0)))
             );
             assert_eq!(descriptor_loads(), before + 1);
 
@@ -369,9 +369,9 @@ mod tests {
         let entries = Object::from_static(&OBJECT).own_entries();
         assert_eq!(Object::from_static(&REPEATED).own_entries().len(), 1);
         assert_eq!(entries.len(), 3);
-        assert_eq!(entries.key_at(0), crate::vm::String::from_utf8("2"));
-        assert_eq!(entries.key_at(1), crate::vm::String::from_utf8("10"));
-        assert_eq!(entries.key_at(2), crate::vm::String::from_utf8("name"));
+        assert_eq!(entries.key_at(0), String::from_utf8("2"));
+        assert_eq!(entries.key_at(1), String::from_utf8("10"));
+        assert_eq!(entries.key_at(2), String::from_utf8("name"));
         assert_eq!(descriptor_loads(), before);
         assert_eq!(entries.value_at(2), Any::from(true));
         assert_eq!(descriptor_loads(), before + 1);
@@ -380,7 +380,7 @@ mod tests {
     const SIZE: u32 = 100_000;
 
     fn key(i: u32) -> String {
-        crate::vm::String::from_utf8(format!("k{i}").as_str())
+        String::from_utf8(format!("k{i}").as_str())
     }
 
     /// A size where a scan per key, quadratic, ran for seconds: one pass

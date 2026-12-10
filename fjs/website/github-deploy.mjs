@@ -16,7 +16,7 @@ try {
     // Account is committed in wrangler.jsonc. keep_vars and Wrangler's version
     // upload preserve existing Worker variables and secrets without re-uploading.
     const mode = process.argv[2] ?? ''
-    const args = uploadArgs(mode, WORKERS_CI_BRANCH)
+    const args = uploadArgs('developer', mode, WORKERS_CI_BRANCH)
     const output = process.env.GITHUB_OUTPUT
     process.exitCode = mode === 'preview' && output
         ? await uploadPreview(args, url => appendFile(output, `url=${url}\n`))

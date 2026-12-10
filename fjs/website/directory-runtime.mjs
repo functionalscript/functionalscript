@@ -1,7 +1,13 @@
 /** The DOM boundary for the mobile directory catalogue. */
 
-/** @type {(layout: Element | null) => void} */
-export const startDirectoryDrawer = layout => {
+/**
+ * Moves `layout`'s catalogue into a drawer on a narrow screen, opened by one
+ * button per section `labels` names: the dev site's Contents and Issues, or
+ * the sections another catalogue has.
+ *
+ * @type {(layout: Element | null, labels?: readonly string[]) => void}
+ */
+export const startDirectoryDrawer = (layout, labels = ['Contents', 'Issues']) => {
     if (!layout || layout.hasAttribute('data-drawer-ready')) return
     const catalogue = layout.querySelector('[data-catalogue]')
     const main = layout.querySelector('main')
@@ -35,7 +41,7 @@ export const startDirectoryDrawer = layout => {
     navigation.setAttribute('data-directory-navigation', '')
     navigation.setAttribute('role', 'group')
     navigation.setAttribute('aria-label', 'Directory navigation')
-    for (const label of ['Contents', 'Issues']) {
+    for (const label of labels) {
         const section = Array.from(catalogue.querySelectorAll('details')).find(
             section => section.querySelector('summary')?.textContent === label)
         const button = doc.createElement('button')

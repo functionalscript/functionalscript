@@ -2,19 +2,14 @@
 //! The shallow default also participates in the shared fixture corpus.
 
 use nanvm_harness::{Action, fixtures::owning_self_tail_calls, run};
-use nanvm_lib::vm::{Function, Object, ToAny, ToArray};
+use nanvm_lib::vm::{Function, Object, String, ToAny, ToArray};
 
 fn exports() -> Object {
     nanvm_lib::vm::exports(owning_self_tail_calls::module).unwrap()
 }
 
 fn function(exports: &Object, name: &str) -> Function {
-    Function::try_from(
-        exports
-            .own_property(&nanvm_lib::vm::String::from_utf8(name))
-            .unwrap(),
-    )
-    .unwrap()
+    Function::try_from(exports.own_property(&String::from_utf8(name)).unwrap()).unwrap()
 }
 
 #[test]

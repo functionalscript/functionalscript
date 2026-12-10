@@ -313,15 +313,11 @@ export const proof = {
         assertEq(assertOk(of({ statics: [], members: [], operators: [] })).supplied.length, 0)
         assertEq(`${assertError(bundleOf(plainPrinter)(7)({ statics: [], members: [], operators: [] }))[0]}`, 'the runtime module is no object of exports')
     },
-    /**
-     * A module with its runtime in one function: the stock runtime pruned
-     * to what the module uses, built under the name the module's scope
-     * reads, each literal of the two declared once. A module that needs no
-     * runtime is the module alone, and a runtime that is refused is the
-     * refusal of a module that needs one.
-     */
     linkedStatic: () => {
         const stock = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
+        for (const id of /** @type {const} */ (['Object.keys', 'Object.values'])) {
+            assert(assertOk(bundled(stock, true)([id])).includes('let array_map_body: Any = nanvm_lib::vm::unstable::array_map_body();'))
+        }
         const compile = bundled(stock)
         const rust = assertOk(compile(['=>', 1, [], ['()', ['Number.isNaN'], [['arg', 0]]]]))
         assert(rust.includes('fn builtin_number_is_nan()') && rust.includes('Function::from_static(&VALUE)'), rust)
@@ -330,6 +326,13 @@ export const proof = {
         assertEq(assertError(bundled(invalid)(['Number.isNaN']))[0], 'a static function read with no runtime in scope; the core may not use what it defines')
         assertEq(assertError(bundled(module(object([])))(['Number.isNaN']))[0], 'the runtime has no static function')
     },
+    /**
+     * A module with its runtime in one function: the stock runtime pruned
+     * to what the module uses, built under the name the module's scope
+     * reads, each literal of the two declared once. A module that needs no
+     * runtime is the module alone, and a runtime that is refused is the
+     * refusal of a module that needs one.
+     */
     bundled: () => {
         const stock = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
         /** @type {Exp} */

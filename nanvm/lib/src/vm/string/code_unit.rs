@@ -41,7 +41,7 @@ mod tests {
 
     #[test]
     fn unit_at() {
-        let s: String = crate::vm::String::from_utf8("ab");
+        let s: String = String::from_utf8("ab");
         assert_eq!(s.unit_at(1.0), Some(u16::from(b'b')));
         assert_eq!(s.unit_at(2.0), None);
         assert_eq!(s.unit_at(-1.0), None);

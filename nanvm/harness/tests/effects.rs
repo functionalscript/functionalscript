@@ -4,13 +4,13 @@
 
 use nanvm_effects_node::{Native, decode_result, run};
 use nanvm_harness::fixtures::effect;
-use nanvm_lib::vm::{Any, Nullish, ToAny};
+use nanvm_lib::vm::{Any, Nullish, String, ToAny};
 
 /// An export of the compiled module, which is an effect.
 fn export(name: &str) -> Any {
     nanvm_lib::vm::exports(effect::module)
         .unwrap()
-        .own_property(&nanvm_lib::vm::String::from_utf8(name))
+        .own_property(&String::from_utf8(name))
         .unwrap()
 }
 
