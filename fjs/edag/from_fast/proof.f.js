@@ -15,6 +15,7 @@ import { described } from '../host/operations/module.f.js'
 import { toFast } from '../to_fast/module.f.js'
 import { toData } from '../host/module.f.js'
 import { generate, dedup } from '../../types/array/module.f.js'
+import { maxLength } from '../../types/function/length/module.f.js'
 import { size } from '../../types/object/size/module.f.js'
 
 /** @type {(index: number) => BindingId} */
@@ -753,18 +754,31 @@ export const proof = {
             target, parameters: [left, right], initial: [1, 2], results: [output],
             body: body(['break', target, [['+', ref(left), ref(right)]]]),
         })
-        const argument = /** @type {Exp} */ (['arg', 0])
-        const expected = /** @type {Exp} */ (['.', ['()', ['=>', 1, [], ['[]', [['+', ['.', argument, 0], ['.', argument, 1]]]]], [['[]', [1, 2]]]], 0])
+        // Each state value is one argument of the helper, which returns its
+        // one result as it is.
+        const expected = /** @type {Exp} */ (['()', ['=>', 2, [], ['+', ['arg', 0], ['arg', 1]]], [1, 2]])
         const graph = fromFast(afterLoop(loop, ref(output)))
         assertStructurallySame(assertOk(identityAnalysis(graph)), assertOk(identityAnalysis(expected)))
         assertEq(evaluate(graph), 3)
         const unused = /** @type {Loop} */ ({ ...loop, body: body(['break', target, [ref(left)]]) })
-        const withAnchor = /** @type {Exp} */ (['.', ['()', ['=>', 1, [], [',', [
-            ['.', argument, 1], ['[]', [['.', argument, 0]]],
-        ]]], [['[]', [1, 2]]]], 0])
         const unusedGraph = fromFast(afterLoop(unused, ref(output)))
-        assertStructurallySame(assertOk(identityAnalysis(unusedGraph)), assertOk(identityAnalysis(withAnchor)))
+        assertStructurallySame(assertOk(identityAnalysis(unusedGraph)), assertOk(identityAnalysis(['()', ['=>', 2, [], ['arg', 0]], [1, 2]])))
         assertEq(evaluate(unusedGraph), 1)
+        // More state values than a function has parameters travel as one
+        // ordered array, and the result comes back in another. The reads of
+        // the state the body leaves unused are established all the same.
+        const many = generate(maxLength + 1, index => id(40 + index))
+        const wide = /** @type {Loop} */ ({
+            target, parameters: many, initial: many.map((_, index) => index), results: [output],
+            body: body(['break', target, [['+', ref(many[0]), ref(many[Number(maxLength)])]]]),
+        })
+        const wideGraph = fromFast(afterLoop(wide, ref(output)))
+        const argument = /** @type {Exp} */ (['arg', 0])
+        assertStructurallySame(assertOk(identityAnalysis(wideGraph)), assertOk(identityAnalysis(['.', ['()', ['=>', 1, [], [',', [
+            ...generate(maxLength - 1, index => /** @type {Exp} */ (['.', argument, index + 1])),
+            ['[]', [['+', ['.', argument, 0], ['.', argument, maxLength]]]],
+        ]]], [['[]', many.map((_, index) => index)]]], 0])))
+        assertEq(evaluate(wideGraph), maxLength)
     },
     // One state value is the helper's argument, whatever the body's shape.
     // One result is returned as it is; two are an ordered array.

@@ -94,6 +94,14 @@ lifetimes. The prepared `while` names its final result directly, avoiding a
 second mutable source variable or an extra result alias on re-entry. Default
 preparation and standalone function text retain the independent-slot plan.
 
+A source function that returns its last loop's one result at once is written
+with that loop as its exit: `while (true)` over one `let` per input, each
+break a `return` of its value, and no result slot or state array. The text
+reads back as a loop over aliases of the function's own parameters, which is
+the function the graph held, so a helper of several arguments is its own fixed
+point. A `for…of` keeps its own spelling, and a function that computes from
+the result, or breaks inside a value, keeps the layouts below.
+
 A loop without a break to its own target cannot complete normally. Shared
 preparation omits its result storage and projections, then stops following work
 in the containing statement region. Result-free conditionals and statement blocks

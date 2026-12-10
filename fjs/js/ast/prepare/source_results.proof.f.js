@@ -149,6 +149,6 @@ export const proof = /** @type {const} */ ({
             },
         }]]] }
         assertEq(stringify(prepare(root, { sourceLoops: true })),
-            'export default ()=>{while(true){continue;}return undefined;};')
+            'export default ()=>{while(true){continue;}};')
     },
 })

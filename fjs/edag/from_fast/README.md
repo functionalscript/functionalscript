@@ -115,19 +115,19 @@ source pipeline. Entry values and captures are established at the original
 loop statement, including inside conditional regions. Unused loop results do
 not discard the loop's required evaluation.
 
-Other normal-exit loops with at most one state value use one recursive helper
-whose parameter is that value: each continue is a recursive call with the next
-value, and the caller enters it with the initial one. One declared result is
-returned as it is. Any other count is returned by each break as an ordered
-result array, including zero results; the caller projects the declared results
-and resumes after the loop. Input and result signatures are independent.
+Other normal-exit loops use one recursive helper whose parameters are the
+loop's state values in declared order, up to the shared function-length limit:
+each continue is a recursive call with the next values, and the caller enters
+it with the initial ones. One declared result is returned as it is. Any other
+count is returned by each break as an ordered result array, including zero
+results; the caller projects the declared results and resumes after the loop.
+Input and result signatures are independent.
 
-Loops with several state values use one recursive helper with an ordered state
-array. The array slots follow the explicit loop parameter order, so state
-signatures are not limited by the function fixed-parameter limit. Each continue
-packages all next values before the recursive call, and each break returns an
-ordered result array for every count. Passing these as arguments too waits on
-the source writer, which spells such a loop over one packed variable
+Loops with more state values than a function has parameters use one recursive
+helper with an ordered state array. The array slots follow the explicit loop
+parameter order, so state signatures are not limited by the function
+fixed-parameter limit. Each continue packages all next values before the
+recursive call, and each break returns an ordered result array for every count
 ([terminal loops](../../compiler/todo/terminal-loops.md)).
 Sequential loops, loops in either conditional region and nested normal-exit
 loops retain their original entry point. A skipped region establishes neither

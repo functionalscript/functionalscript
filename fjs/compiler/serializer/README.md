@@ -70,6 +70,10 @@ its selected payload once and leaves without a state or normal-result write.
 Public fixed arity and earlier scalar and zero-input divergent spellings retain
 their contracts.
 
+A function that returns its loop's result at once is written with the loop as
+its exit, one `let` per input and a `return` at each break
+([source loop preparation](../../js/ast/prepare/README.md#source-loop-preparation));
+the packed layout remains for the others.
 Physical source packing does not change logical loop signatures or default
 JavaScript/function-text/Rust layouts. Parsing the first broader source output
 can introduce the canonical scalar-helper/result boundary, changing graph

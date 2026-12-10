@@ -765,7 +765,7 @@ export const proof = {
             // A zero-input tail loop introduces the source aggregate helper
             // on its first parse. Its normalized graph and text stay exact.
             const loop = compileSource('const f = () => f();\nexport default f;')('output.f.js')
-            assertEq(loop, 'const $0=()=>{while(true){continue;}return undefined;};export default $0;')
+            assertEq(loop, 'const $0=()=>{while(true){continue;}};export default $0;')
             const canonical = fjsRoundTrip(loop)
             assert(canonical.includes('while('), canonical)
             // a shorthand member is written as the member it denotes
@@ -775,8 +775,8 @@ export const proof = {
         },
         zeroInputNormalLoopOutput: () => {
             for (const [source, expected] of /** @type {const} */ ([
-                ['const f=()=>false?f():7;export default f;', 'const $0=()=>{let $1=undefined;while(false){$1=$1;}const $2=7;return $2;};export default $0;'],
-                ['const f=()=>true?7:f();export default f;', 'const $0=()=>{let $1=undefined;while(!true){$1=$1;}const $2=7;return $2;};export default $0;'],
+                ['const f=()=>false?f():7;export default f;', 'const $0=()=>{while(true){if(false){continue;}else{return 7;}}};export default $0;'],
+                ['const f=()=>true?7:f();export default f;', 'const $0=()=>{while(true){if(true){return 7;}else{continue;}}};export default $0;'],
             ])) {
                 const output = compileSource(source)('output.f.js')
                 assertEq(output, expected)
@@ -786,8 +786,8 @@ export const proof = {
         },
         zeroInputBaseCaseDefinitionsLoopOutput: () => {
             for (const [source, expected] of /** @type {const} */ ([
-                ['const f=()=>false?f():(()=>{const x=[1];return[x,x];})();export default f;', 'const $0=[1];const $1=[$0,$0];const $2=()=>{let $3=undefined;while(false){$3=$3;}const $4=$1;return $4;};export default $2;'],
-                ['const f=()=>true?(()=>{const x=[1];return[x,x];})():f();export default f;', 'const $0=[1];const $1=[$0,$0];const $2=()=>{let $3=undefined;while(!true){$3=$3;}const $4=$1;return $4;};export default $2;'],
+                ['const f=()=>false?f():(()=>{const x=[1];return[x,x];})();export default f;', 'const $0=[1];const $1=[$0,$0];const $2=()=>{while(true){if(false){continue;}else{return $1;}}};export default $2;'],
+                ['const f=()=>true?(()=>{const x=[1];return[x,x];})():f();export default f;', 'const $0=[1];const $1=[$0,$0];const $2=()=>{while(true){if(true){return $1;}else{continue;}}};export default $2;'],
             ])) {
                 const output = compileSource(source)('output.f.js')
                 assertEq(output, expected)
@@ -797,8 +797,8 @@ export const proof = {
         },
         multiInputLoopOutput: () => {
             for (const [source, expected] of /** @type {const} */ ([
-                ['const f=(n,a)=>n>0?f(n-1,a+n):a;export default f;', 'const $0=($1,$2)=>{let $3=[$1,$2];while((()=>{const $4=$3[0];const $5=$3[1];return $4>0;})()){const $6=$3[0];const $7=$3[1];const $8=[$6-1,$7+$6];$3=$8;}const $9=(()=>{const $10=$3[0];const $11=$3[1];return $11;})();return $9;};export default $0;'],
-                ['const f=(n,a)=>n===0?a:f(n-1,a+n);export default f;', 'const $0=($1,$2)=>{let $3=[$1,$2];while((()=>{const $4=$3[0];const $5=$3[1];return !($4===0);})()){const $6=$3[0];const $7=$3[1];const $8=[$6-1,$7+$6];$3=$8;}const $9=(()=>{const $10=$3[0];const $11=$3[1];return $11;})();return $9;};export default $0;'],
+                ['const f=(n,a)=>n>0?f(n-1,a+n):a;export default f;', 'const $0=($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7>0){const $9=$7-1;const $10=$8+$7;$5=$9;$6=$10;continue;}else{return $8;}}};export default $0;'],
+                ['const f=(n,a)=>n===0?a:f(n-1,a+n);export default f;', 'const $0=($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7===0){return $8;}else{const $9=$7-1;const $10=$8+$7;$5=$9;$6=$10;continue;}}};export default $0;'],
             ])) {
                 const output = compileSource(source)('output.f.js')
                 assertEq(output, expected)
@@ -808,11 +808,11 @@ export const proof = {
         },
         explicitThrowTailLoopOutput: () => {
             for (const [source, expected] of /** @type {const} */ ([
-                ['const f=(n,a)=>{if(n===0){throw a;}return f(n-1,a+1);};export default f;', 'const $0=($1,$2)=>{const $3=[$1,$2];let $4=$3;while(true){const $5=$4[0];const $6=$4[1];if($5===0){throw $6;}else{const $7=[$5-1,$6+1];$4=$7;continue;}}return $4;};export default $0;'],
-                ['const f=(n,a)=>{if(n!==0){return f(n-1,a+1);}throw a;};export default f;', 'const $0=($1,$2)=>{const $3=[$1,$2];let $4=$3;while(true){const $5=$4[0];const $6=$4[1];if($5!==0){const $7=[$5-1,$6+1];$4=$7;continue;}else{throw $6;}}return $4;};export default $0;'],
-                ['const f=(n,...xs)=>{if(n===0){throw xs;}return f(n-1,...xs);};export default f;', 'const $0=($1,...$2)=>{const $3=[$1,$2];let $4=$3;while(true){const $5=$4[0];const $6=$4[1];if($5===0){throw $6;}else{const $7=[$5-1,...$6];const $8=[$7[0],(($9,$10,$11)=>$9.slice($10,$11))($7,1)];$4=$8;continue;}}return $4;};export default $0;'],
-                ['const f=(...xs)=>{if(xs[0]===0){throw xs;}return f(xs[0]-1,...xs.slice(1));};export default f;', 'const $0=(...$1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if($4[0]===0){throw $4;}else{const $5=[$4[0]-1,...$4.slice(1)];const $6=(($7,$8,$9)=>$7.slice($8,$9))($5,0);$3=$6;continue;}}return $3;};export default $0;'],
-                ['export default test=>{const f=()=>{if(test()===0){throw 7;}return test()===1?0:f();};return f;};', 'export default ($0)=>{const $1=()=>{let $2=undefined;while(true){if($0()===0){throw 7;}else{if($0()===1){const $3=0;$2=$3;break;}else{continue;}}}return $2;};return $1;};'],
+                ['const f=(n,a)=>{if(n===0){throw a;}return f(n-1,a+1);};export default f;', 'const $0=($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7===0){throw $8;}else{const $9=$7-1;const $10=$8+1;$5=$9;$6=$10;continue;}}};export default $0;'],
+                ['const f=(n,a)=>{if(n!==0){return f(n-1,a+1);}throw a;};export default f;', 'const $0=($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7!==0){const $9=$7-1;const $10=$8+1;$5=$9;$6=$10;continue;}else{throw $8;}}};export default $0;'],
+                ['const f=(n,...xs)=>{if(n===0){throw xs;}return f(n-1,...xs);};export default f;', 'const $0=($1,...$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7===0){throw $8;}else{const $9=[$7-1,...$8];const $10=$9[0];const $11=(($12,$13,$14)=>$12.slice($13,$14))($9,1);$5=$10;$6=$11;continue;}}};export default $0;'],
+                ['const f=(...xs)=>{if(xs[0]===0){throw xs;}return f(xs[0]-1,...xs.slice(1));};export default f;', 'const $0=(...$1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if($4[0]===0){throw $4;}else{const $5=[$4[0]-1,...$4.slice(1)];const $6=(($7,$8,$9)=>$7.slice($8,$9))($5,0);$3=$6;continue;}}};export default $0;'],
+                ['export default test=>{const f=()=>{if(test()===0){throw 7;}return test()===1?0:f();};return f;};', 'export default ($0)=>{const $1=()=>{while(true){if($0()===0){throw 7;}else{if($0()===1){return 0;}else{continue;}}}};return $1;};'],
             ])) {
                 const output = compileSource(source)('output.f.js')
                 assertEq(output, expected)
@@ -822,10 +822,10 @@ export const proof = {
         },
         continuingOnlyTailLoopOutput: () => {
             for (const [source, expected] of /** @type {const} */ ([
-                ['const f=(a,b)=>f(b,a);export default f;', 'const $0=($1,$2)=>{const $3=[$1,$2];let $4=$3;while(true){const $5=$4[0];const $6=$4[1];const $7=[$6,$5];$4=$7;continue;}return $4;};export default $0;'],
-                ['const f=(a,...xs)=>f(xs[0],a);export default f;', 'const $0=($1,...$2)=>{const $3=[$1,$2];let $4=$3;while(true){const $5=$4[0];const $6=$4[1];const $7=[$6[0],$5];const $8=[$7[0],(($9,$10,$11)=>$9.slice($10,$11))($7,1)];$4=$8;continue;}return $4;};export default $0;'],
-                ['const f=(...xs)=>f(xs[1],xs[0]);export default f;', 'const $0=(...$1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;const $5=[$4[1],$4[0]];const $6=(($7,$8,$9)=>$7.slice($8,$9))($5,0);$3=$6;continue;}return $3;};export default $0;'],
-                ['const f=(a,b)=>a>0?f(b,a):f(b+1,a);export default f;', 'const $0=($1,$2)=>{const $3=[$1,$2];let $4=$3;while(true){const $5=$4[0];const $6=$4[1];if($5>0){const $7=[$6,$5];$4=$7;continue;}else{const $8=[$6+1,$5];$4=$8;continue;}}return $4;};export default $0;'],
+                ['const f=(a,b)=>f(b,a);export default f;', 'const $0=($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;const $9=$8;const $10=$7;$5=$9;$6=$10;continue;}};export default $0;'],
+                ['const f=(a,...xs)=>f(xs[0],a);export default f;', 'const $0=($1,...$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;const $9=[$8[0],$7];const $10=$9[0];const $11=(($12,$13,$14)=>$12.slice($13,$14))($9,1);$5=$10;$6=$11;continue;}};export default $0;'],
+                ['const f=(...xs)=>f(xs[1],xs[0]);export default f;', 'const $0=(...$1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;const $5=[$4[1],$4[0]];const $6=(($7,$8,$9)=>$7.slice($8,$9))($5,0);$3=$6;continue;}};export default $0;'],
+                ['const f=(a,b)=>a>0?f(b,a):f(b+1,a);export default f;', 'const $0=($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7>0){const $9=$8;const $10=$7;$5=$9;$6=$10;continue;}else{const $11=$8+1;const $12=$7;$5=$11;$6=$12;continue;}}};export default $0;'],
             ])) {
                 const output = compileSource(source)('output.f.js')
                 assertEq(output, expected)
@@ -835,10 +835,10 @@ export const proof = {
         },
         zeroInputTerminalLoopOutput: () => {
             for (const [source, expected] of /** @type {const} */ ([
-                ['export default test=>{const f=()=>{const pair=[test()];return pair[0]?f():pair;};return f;};', 'export default ($0)=>{const $1=()=>{let $2=undefined;while(true){const $3=[$0()];if($3[0]){continue;}else{const $4=$3;$2=$4;break;}}return $2;};return $1;};'],
-                ['export default test=>{const f=()=>{const pair=[test()];return !pair[0]?pair:f();};return f;};', 'export default ($0)=>{const $1=()=>{let $2=undefined;while(true){const $3=[$0()];if(!$3[0]){const $4=$3;$2=$4;break;}else{continue;}}return $2;};return $1;};'],
-                ['export default test=>{const f=()=>test()?(test()?0:f()):1;return f;};', 'export default ($0)=>{const $1=()=>{let $2=undefined;while(true){if($0()){if($0()){const $3=0;$2=$3;break;}else{continue;}}else{const $4=1;$2=$4;break;}}return $2;};return $1;};'],
-                ['export default test=>{const f=()=>!test()?1:!test()?f():0;return f;};', 'export default ($0)=>{const $1=()=>{let $2=undefined;while(true){if(!$0()){const $3=1;$2=$3;break;}else{if(!$0()){continue;}else{const $4=0;$2=$4;break;}}}return $2;};return $1;};'],
+                ['export default test=>{const f=()=>{const pair=[test()];return pair[0]?f():pair;};return f;};', 'export default ($0)=>{const $1=()=>{while(true){const $2=[$0()];if($2[0]){continue;}else{return $2;}}};return $1;};'],
+                ['export default test=>{const f=()=>{const pair=[test()];return !pair[0]?pair:f();};return f;};', 'export default ($0)=>{const $1=()=>{while(true){const $2=[$0()];if(!$2[0]){return $2;}else{continue;}}};return $1;};'],
+                ['export default test=>{const f=()=>test()?(test()?0:f()):1;return f;};', 'export default ($0)=>{const $1=()=>{while(true){if($0()){if($0()){return 0;}else{continue;}}else{return 1;}}};return $1;};'],
+                ['export default test=>{const f=()=>!test()?1:!test()?f():0;return f;};', 'export default ($0)=>{const $1=()=>{while(true){if(!$0()){return 1;}else{if(!$0()){continue;}else{return 0;}}}};return $1;};'],
             ])) {
                 const output = compileSource(source)('output.f.js')
                 assertEq(output, expected)
@@ -848,8 +848,8 @@ export const proof = {
         },
         sharedRequiredPrefixLoopOutput: () => {
             for (const [source, expected] of /** @type {const} */ ([
-                ['const f=(n,a)=>{const pair=[n,a];return n>0?f(n-1,pair[1]+1):pair;};export default f;', 'const $0=($1,$2)=>{const $3=[$1,$2];let $4=$3;while(true){const $5=$4[0];const $6=$4[1];const $7=[$5,$6];if($5>0){const $8=[$5-1,$7[1]+1];$4=$8;continue;}else{const $9=$7;$4=$9;break;}}return $4;};export default $0;'],
-                ['const f=(n,a)=>{const pair=[n,a];return n<=0?pair:f(n-1,pair[1]+1);};export default f;', 'const $0=($1,$2)=>{const $3=[$1,$2];let $4=$3;while(true){const $5=$4[0];const $6=$4[1];const $7=[$5,$6];if($5<=0){const $8=$7;$4=$8;break;}else{const $9=[$5-1,$7[1]+1];$4=$9;continue;}}return $4;};export default $0;'],
+                ['const f=(n,a)=>{const pair=[n,a];return n>0?f(n-1,pair[1]+1):pair;};export default f;', 'const $0=($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;const $9=[$7,$8];if($7>0){const $10=$7-1;const $11=$9[1]+1;$5=$10;$6=$11;continue;}else{return $9;}}};export default $0;'],
+                ['const f=(n,a)=>{const pair=[n,a];return n<=0?pair:f(n-1,pair[1]+1);};export default f;', 'const $0=($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;const $9=[$7,$8];if($7<=0){return $9;}else{const $10=$7-1;const $11=$9[1]+1;$5=$10;$6=$11;continue;}}};export default $0;'],
             ])) {
                 const output = compileSource(source)('output.f.js')
                 assertEq(output, expected)
@@ -859,8 +859,8 @@ export const proof = {
         },
         mixedTailLoopOutput: () => {
             for (const [source, expected] of /** @type {const} */ ([
-                ['const f=(n,a)=>n>0?(n===1?a:f(n-1,a+1)):a;export default f;', 'const $0=($1,$2)=>{const $3=[$1,$2];let $4=$3;while(true){const $5=$4[0];const $6=$4[1];if($5>0){if($5===1){const $7=$6;$4=$7;break;}else{const $8=[$5-1,$6+1];$4=$8;continue;}}else{const $9=$6;$4=$9;break;}}return $4;};export default $0;'],
-                ['const f=(n,a)=>n<=0?a:n===1?a:f(n-1,a+1);export default f;', 'const $0=($1,$2)=>{const $3=[$1,$2];let $4=$3;while(true){const $5=$4[0];const $6=$4[1];if($5<=0){const $7=$6;$4=$7;break;}else{if($5===1){const $8=$6;$4=$8;break;}else{const $9=[$5-1,$6+1];$4=$9;continue;}}}return $4;};export default $0;'],
+                ['const f=(n,a)=>n>0?(n===1?a:f(n-1,a+1)):a;export default f;', 'const $0=($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7>0){if($7===1){return $8;}else{const $9=$7-1;const $10=$8+1;$5=$9;$6=$10;continue;}}else{return $8;}}};export default $0;'],
+                ['const f=(n,a)=>n<=0?a:n===1?a:f(n-1,a+1);export default f;', 'const $0=($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7<=0){return $8;}else{if($7===1){return $8;}else{const $9=$7-1;const $10=$8+1;$5=$9;$6=$10;continue;}}}};export default $0;'],
             ])) {
                 const output = compileSource(source)('output.f.js')
                 assertEq(output, expected)
@@ -870,8 +870,8 @@ export const proof = {
         },
         branchingTailLoopOutput: () => {
             for (const [source, expected] of /** @type {const} */ ([
-                ['const f=(n,a)=>n>0?(n%2===0?f(n-2,a+2):f(n-1,a+1)):a;export default f;', 'const $0=($1,$2)=>{let $3=[$1,$2];while((()=>{const $4=$3[0];const $5=$3[1];return $4>0;})()){const $6=$3[0];const $7=$3[1];const $8=$6%2===0?[$6-2,$7+2]:[$6-1,$7+1];$3=$8;}const $9=(()=>{const $10=$3[0];const $11=$3[1];return $11;})();return $9;};export default $0;'],
-                ['const f=(n,a)=>n<=0?a:n%2===0?f(n-2,a+2):f(n-1,a+1);export default f;', 'const $0=($1,$2)=>{let $3=[$1,$2];while((()=>{const $4=$3[0];const $5=$3[1];return !($4<=0);})()){const $6=$3[0];const $7=$3[1];const $8=$6%2===0?[$6-2,$7+2]:[$6-1,$7+1];$3=$8;}const $9=(()=>{const $10=$3[0];const $11=$3[1];return $11;})();return $9;};export default $0;'],
+                ['const f=(n,a)=>n>0?(n%2===0?f(n-2,a+2):f(n-1,a+1)):a;export default f;', 'const $0=($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7>0){if($7%2===0){const $9=$7-2;const $10=$8+2;$5=$9;$6=$10;continue;}else{const $11=$7-1;const $12=$8+1;$5=$11;$6=$12;continue;}}else{return $8;}}};export default $0;'],
+                ['const f=(n,a)=>n<=0?a:n%2===0?f(n-2,a+2):f(n-1,a+1);export default f;', 'const $0=($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7<=0){return $8;}else{if($7%2===0){const $9=$7-2;const $10=$8+2;$5=$9;$6=$10;continue;}else{const $11=$7-1;const $12=$8+1;$5=$11;$6=$12;continue;}}}};export default $0;'],
             ])) {
                 const output = compileSource(source)('output.f.js')
                 assertEq(output, expected)
@@ -881,8 +881,8 @@ export const proof = {
         },
         restInputLoopOutput: () => {
             for (const [source, expected] of /** @type {const} */ ([
-                ['const f=(n,...xs)=>n>0?f(n-1,xs[0]+n):xs[0];export default f;', 'const $0=($1,...$2)=>{let $3=[$1,$2];while((()=>{const $4=$3[0];const $5=$3[1];return $4>0;})()){const $6=$3[0];const $7=$3[1];const $8=[$6-1,$7[0]+$6];const $9=[$8[0],(($10,$11,$12)=>$10.slice($11,$12))($8,1)];$3=$9;}const $13=(()=>{const $14=$3[0];const $15=$3[1];return $15[0];})();return $13;};export default $0;'],
-                ['const f=(n,...xs)=>n===0?xs[0]:f(n-1,xs[0]+n);export default f;', 'const $0=($1,...$2)=>{let $3=[$1,$2];while((()=>{const $4=$3[0];const $5=$3[1];return !($4===0);})()){const $6=$3[0];const $7=$3[1];const $8=[$6-1,$7[0]+$6];const $9=[$8[0],(($10,$11,$12)=>$10.slice($11,$12))($8,1)];$3=$9;}const $13=(()=>{const $14=$3[0];const $15=$3[1];return $15[0];})();return $13;};export default $0;'],
+                ['const f=(n,...xs)=>n>0?f(n-1,xs[0]+n):xs[0];export default f;', 'const $0=($1,...$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7>0){const $9=[$7-1,$8[0]+$7];const $10=$9[0];const $11=(($12,$13,$14)=>$12.slice($13,$14))($9,1);$5=$10;$6=$11;continue;}else{return $8[0];}}};export default $0;'],
+                ['const f=(n,...xs)=>n===0?xs[0]:f(n-1,xs[0]+n);export default f;', 'const $0=($1,...$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7===0){return $8[0];}else{const $9=[$7-1,$8[0]+$7];const $10=$9[0];const $11=(($12,$13,$14)=>$12.slice($13,$14))($9,1);$5=$10;$6=$11;continue;}}};export default $0;'],
             ])) {
                 const output = compileSource(source)('output.f.js')
                 assertEq(output, expected)
@@ -892,8 +892,8 @@ export const proof = {
         },
         baseFirstRestOnlyLoopOutput: () => {
             for (const [source, expected] of /** @type {const} */ ([
-                ['const f=(...xs)=>xs[0]===0?xs[1]:f(xs[0]-1,xs[1]+xs[0]);export default f;', 'const $0=(...$1)=>{let $2=$1;while((()=>{const $3=$2;return !($3[0]===0);})()){const $4=$2;const $5=[$4[0]-1,$4[1]+$4[0]];const $6=(($7,$8,$9)=>$7.slice($8,$9))($5,0);$2=$6;}const $10=(()=>{const $11=$2;return $11[1];})();return $10;};export default $0;'],
-                ['const f=(...xs)=>xs[0]===0?xs:f(xs[0]-1,xs[1]+1);export default f;', 'const $0=(...$1)=>{let $2=$1;while((()=>{const $3=$2;return !($3[0]===0);})()){const $4=$2;const $5=[$4[0]-1,$4[1]+1];const $6=(($7,$8,$9)=>$7.slice($8,$9))($5,0);$2=$6;}return $2;};export default $0;'],
+                ['const f=(...xs)=>xs[0]===0?xs[1]:f(xs[0]-1,xs[1]+xs[0]);export default f;', 'const $0=(...$1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if(!($4[0]===0)){const $5=[$4[0]-1,$4[1]+$4[0]];const $6=(($7,$8,$9)=>$7.slice($8,$9))($5,0);$3=$6;continue;}else{return $4[1];}}};export default $0;'],
+                ['const f=(...xs)=>xs[0]===0?xs:f(xs[0]-1,xs[1]+1);export default f;', 'const $0=(...$1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if(!($4[0]===0)){const $5=[$4[0]-1,$4[1]+1];const $6=(($7,$8,$9)=>$7.slice($8,$9))($5,0);$3=$6;continue;}else{return $4;}}};export default $0;'],
             ])) {
                 const output = compileSource(source)('output.f.js')
                 assertEq(output, expected)
@@ -903,8 +903,8 @@ export const proof = {
         },
         baseCaseDefinitionsLoopOutput: () => {
             for (const [source, expected] of /** @type {const} */ ([
-                ['const f=(n,a)=>n>0?f(n-1,a+n):(()=>{const x=[a];return[x,x];})();export default f;', 'const $0=($1,$2)=>{let $3=[$1,$2];while((()=>{const $4=$3[0];const $5=$3[1];return $4>0;})()){const $6=$3[0];const $7=$3[1];const $8=[$6-1,$7+$6];$3=$8;}const $9=(()=>{const $10=$3[0];const $11=$3[1];const $12=[$11];return [$12,$12];})();return $9;};export default $0;'],
-                ['const f=(n,a)=>n===0?(()=>{const x=[a];return[x,x];})():f(n-1,a+n);export default f;', 'const $0=($1,$2)=>{let $3=[$1,$2];while((()=>{const $4=$3[0];const $5=$3[1];return !($4===0);})()){const $6=$3[0];const $7=$3[1];const $8=[$6-1,$7+$6];$3=$8;}const $9=(()=>{const $10=$3[0];const $11=$3[1];const $12=[$11];return [$12,$12];})();return $9;};export default $0;'],
+                ['const f=(n,a)=>n>0?f(n-1,a+n):(()=>{const x=[a];return[x,x];})();export default f;', 'const $0=($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7>0){const $9=$7-1;const $10=$8+$7;$5=$9;$6=$10;continue;}else{const $11=[$8];return [$11,$11];}}};export default $0;'],
+                ['const f=(n,a)=>n===0?(()=>{const x=[a];return[x,x];})():f(n-1,a+n);export default f;', 'const $0=($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7===0){const $9=[$8];return [$9,$9];}else{const $10=$7-1;const $11=$8+$7;$5=$10;$6=$11;continue;}}};export default $0;'],
             ])) {
                 const output = compileSource(source)('output.f.js')
                 assertEq(output, expected)
@@ -914,8 +914,8 @@ export const proof = {
         },
         conditionalBaseCaseLoopOutput: () => {
             for (const [source, expected] of /** @type {const} */ ([
-                ['const f=(n,a)=>n>0?f(n-1,a):a>0?[a]:[n];export default f;', 'const $0=($1,$2)=>{let $3=[$1,$2];while((()=>{const $4=$3[0];const $5=$3[1];return $4>0;})()){const $6=$3[0];const $7=$3[1];const $8=[$6-1,$7];$3=$8;}const $9=(()=>{const $10=$3[0];const $11=$3[1];return $11>0?[$11]:[$10];})();return $9;};export default $0;'],
-                ['const f=(n,a)=>n===0?a>0?[a]:[n]:f(n-1,a);export default f;', 'const $0=($1,$2)=>{let $3=[$1,$2];while((()=>{const $4=$3[0];const $5=$3[1];return !($4===0);})()){const $6=$3[0];const $7=$3[1];const $8=[$6-1,$7];$3=$8;}const $9=(()=>{const $10=$3[0];const $11=$3[1];return $11>0?[$11]:[$10];})();return $9;};export default $0;'],
+                ['const f=(n,a)=>n>0?f(n-1,a):a>0?[a]:[n];export default f;', 'const $0=($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7>0){const $9=$7-1;const $10=$8;$5=$9;$6=$10;continue;}else{return $8>0?[$8]:[$7];}}};export default $0;'],
+                ['const f=(n,a)=>n===0?a>0?[a]:[n]:f(n-1,a);export default f;', 'const $0=($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7===0){return $8>0?[$8]:[$7];}else{const $9=$7-1;const $10=$8;$5=$9;$6=$10;continue;}}};export default $0;'],
             ])) {
                 const output = compileSource(source)('output.f.js')
                 assertEq(output, expected)
@@ -925,8 +925,8 @@ export const proof = {
         },
         restBaseCaseDefinitionsLoopOutput: () => {
             for (const [source, expected] of /** @type {const} */ ([
-                ['const f=(n,...xs)=>n>0?f(n-1,...xs):(()=>{const x=[xs];return[x,x];})();export default f;', 'const $0=($1,...$2)=>{let $3=[$1,$2];while((()=>{const $4=$3[0];const $5=$3[1];return $4>0;})()){const $6=$3[0];const $7=$3[1];const $8=[$6-1,...$7];const $9=[$8[0],(($10,$11,$12)=>$10.slice($11,$12))($8,1)];$3=$9;}const $13=(()=>{const $14=$3[0];const $15=$3[1];const $16=[$15];return [$16,$16];})();return $13;};export default $0;'],
-                ['const f=(n,...xs)=>n===0?(()=>{const x=[xs];return[x,x];})():f(n-1,...xs);export default f;', 'const $0=($1,...$2)=>{let $3=[$1,$2];while((()=>{const $4=$3[0];const $5=$3[1];return !($4===0);})()){const $6=$3[0];const $7=$3[1];const $8=[$6-1,...$7];const $9=[$8[0],(($10,$11,$12)=>$10.slice($11,$12))($8,1)];$3=$9;}const $13=(()=>{const $14=$3[0];const $15=$3[1];const $16=[$15];return [$16,$16];})();return $13;};export default $0;'],
+                ['const f=(n,...xs)=>n>0?f(n-1,...xs):(()=>{const x=[xs];return[x,x];})();export default f;', 'const $0=($1,...$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7>0){const $9=[$7-1,...$8];const $10=$9[0];const $11=(($12,$13,$14)=>$12.slice($13,$14))($9,1);$5=$10;$6=$11;continue;}else{const $15=[$8];return [$15,$15];}}};export default $0;'],
+                ['const f=(n,...xs)=>n===0?(()=>{const x=[xs];return[x,x];})():f(n-1,...xs);export default f;', 'const $0=($1,...$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;while(true){const $7=$5;const $8=$6;if($7===0){const $9=[$8];return [$9,$9];}else{const $10=[$7-1,...$8];const $11=$10[0];const $12=(($13,$14,$15)=>$13.slice($14,$15))($10,1);$5=$11;$6=$12;continue;}}};export default $0;'],
             ])) {
                 const output = compileSource(source)('output.f.js')
                 assertEq(output, expected)
@@ -936,10 +936,10 @@ export const proof = {
         },
         restOnlyBaseCaseDefinitionsLoopOutput: () => {
             for (const [source, expected] of /** @type {const} */ ([
-                ['const f=(...xs)=>xs[0]>0?f(xs[0]-1):(()=>{const x=[xs];return[x,x];})();export default f;', 'const $0=(...$1)=>{let $2=$1;while((()=>{const $3=$2;return $3[0]>0;})()){const $4=$2;const $5=[$4[0]-1];const $6=(($7,$8,$9)=>$7.slice($8,$9))($5,0);$2=$6;}const $10=$2;const $11=[$10];const $12=[$11,$11];return $12;};export default $0;'],
-                ['const f=(...xs)=>xs[0]===0?(()=>{const x=[xs];return[x,x];})():f(xs[0]-1);export default f;', 'const $0=(...$1)=>{let $2=$1;while((()=>{const $3=$2;return !($3[0]===0);})()){const $4=$2;const $5=[$4[0]-1];const $6=(($7,$8,$9)=>$7.slice($8,$9))($5,0);$2=$6;}const $10=$2;const $11=[$10];const $12=[$11,$11];return $12;};export default $0;'],
-                ['const f=(...xs)=>xs[0]>0?f(xs[0]-1,()=>xs,...xs.slice(2)):(()=>{const pair=[xs];return[xs[1],()=>pair];})();export default f;', 'const $0=(...$1)=>{let $2=$1;while((()=>{const $3=$2;return $3[0]>0;})()){const $4=$2;const $5=[$4[0]-1,()=>$4,...$4.slice(2)];const $6=(($7,$8,$9)=>$7.slice($8,$9))($5,0);$2=$6;}const $10=$2;const $11=[$10];const $12=[$10[1],()=>$11];return $12;};export default $0;'],
-                ['const f=(...xs)=>xs[0]===0?(()=>{const pair=[xs];return[xs[1],()=>pair];})():f(xs[0]-1,()=>xs,...xs.slice(2));export default f;', 'const $0=(...$1)=>{let $2=$1;while((()=>{const $3=$2;return !($3[0]===0);})()){const $4=$2;const $5=[$4[0]-1,()=>$4,...$4.slice(2)];const $6=(($7,$8,$9)=>$7.slice($8,$9))($5,0);$2=$6;}const $10=$2;const $11=[$10];const $12=[$10[1],()=>$11];return $12;};export default $0;'],
+                ['const f=(...xs)=>xs[0]>0?f(xs[0]-1):(()=>{const x=[xs];return[x,x];})();export default f;', 'const $0=(...$1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if($4[0]>0){const $5=[$4[0]-1];const $6=(($7,$8,$9)=>$7.slice($8,$9))($5,0);$3=$6;continue;}else{const $10=[$4];return [$10,$10];}}};export default $0;'],
+                ['const f=(...xs)=>xs[0]===0?(()=>{const x=[xs];return[x,x];})():f(xs[0]-1);export default f;', 'const $0=(...$1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if(!($4[0]===0)){const $5=[$4[0]-1];const $6=(($7,$8,$9)=>$7.slice($8,$9))($5,0);$3=$6;continue;}else{const $10=[$4];return [$10,$10];}}};export default $0;'],
+                ['const f=(...xs)=>xs[0]>0?f(xs[0]-1,()=>xs,...xs.slice(2)):(()=>{const pair=[xs];return[xs[1],()=>pair];})();export default f;', 'const $0=(...$1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if($4[0]>0){const $5=[$4[0]-1,()=>$4,...$4.slice(2)];const $6=(($7,$8,$9)=>$7.slice($8,$9))($5,0);$3=$6;continue;}else{const $10=[$4];return [$4[1],()=>$10];}}};export default $0;'],
+                ['const f=(...xs)=>xs[0]===0?(()=>{const pair=[xs];return[xs[1],()=>pair];})():f(xs[0]-1,()=>xs,...xs.slice(2));export default f;', 'const $0=(...$1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if(!($4[0]===0)){const $5=[$4[0]-1,()=>$4,...$4.slice(2)];const $6=(($7,$8,$9)=>$7.slice($8,$9))($5,0);$3=$6;continue;}else{const $10=[$4];return [$4[1],()=>$10];}}};export default $0;'],
             ])) {
                 const output = compileSource(source)('output.f.js')
                 assertEq(output, expected)
@@ -1005,7 +1005,7 @@ export const proof = {
             // output establishes that order, and reads back as itself
             assertEq(
                 fjsSettles('export default (b, f) => { let w = 0; while (w < 3) { const u0 = f(b); const u1 = b + u0; const u2 = f?.(u1); w = w + 1; } return 0; };'),
-                'export default ($0,$1)=>{const $2=($3)=>{let $4=$3;while((()=>{const $5=$4;return $5<3;})()){const $6=$4;const $7=$0+$1($0);const $8=$1?.($7);const $9=$6+1;$4=$9;}return $4;};const $10=$2(0);return 0;};')
+                'export default ($0,$1)=>{const $2=($3)=>{const $4=$3;let $5=$4;while(true){const $6=$5;if($6<3){const $7=$0+$1($0);const $8=$1?.($7);const $9=$6+1;$5=$9;continue;}else{return $6;}}};const $10=$2(0);return 0;};')
             // An inlined alias leaves one value use. Removing its redundant
             // anchor also removes the temporary in both function and module
             // output, while preserving the computation at that value use.
