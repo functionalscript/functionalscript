@@ -1,3 +1,7 @@
+//! Each known member name has a descriptor with one function slot per receiver type.
+//! An object's own property takes precedence, even when its value is undefined.
+//! A live optional chain binds the member before evaluating the call arguments.
+
 use crate::vm::{Any, Array, BigInt, Function, Number, Object, StaticString, String, error};
 
 type MemberFn<T> = fn(T, &[Any]) -> Result<Any, Any>;
