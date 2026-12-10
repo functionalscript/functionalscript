@@ -1532,7 +1532,7 @@ const maxWidth = 100
  * `};`, and a continuation line one short, which `cargo fmt --check` on
  * generated modules at the boundary showed — a 99-column `use` wrapped, a
  * 98-column one kept, a 100-column continuation line wrapped, a 99-column
- * one kept. The list's last name is the exception: its comma is the
+ * one kept. A list fitting one continuation line is the exception: its final comma is the
  * trailing one, which rustfmt adds after it has fitted the name, so the
  * last line may reach the width — a 100-column last line kept.
  */
@@ -1548,7 +1548,7 @@ const oneLineUseWidth = maxWidth - 2
 const filled = count => (rows, name, index) => {
     const last = rows.at(-1)
     const joined = `${last} ${name},`
-    const width = index === count - 1 ? maxWidth : maxWidth - 1
+    const width = rows.length === 1 && index === count - 1 ? maxWidth : maxWidth - 1
     return last !== undefined && joined.length <= width ? [...rows.slice(0, -1), joined] : [...rows, `    ${name},`]
 }
 
@@ -1580,7 +1580,6 @@ const useLine = (tokens, path, names) => {
  * @type {readonly (readonly [name: string, parameters: (lifetime: string) => string, type: string, call: string])[]}
  */
 const descriptors = [
-    ['ascii', lifetime => `text: &'${lifetime} str`, 'StaticString', 'text'],
     ['bigint', lifetime => `sign: Sign, words: &'${lifetime} [u64]`, 'StaticBigInt', 'sign, words'],
     ['utf16', lifetime => `units: &'${lifetime} [u16]`, 'StaticString', 'units'],
 ]

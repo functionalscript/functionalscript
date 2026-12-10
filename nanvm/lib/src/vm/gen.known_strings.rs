@@ -2,144 +2,74 @@
 //! String descriptors that can be produced by both the VM and compiled modules.
 use super::{StaticString, ascii};
 
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static ZERO: StaticString = unsafe { ascii("0") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static AT: StaticString = unsafe { ascii("at") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static CHAR_AT: StaticString = unsafe { ascii("charAt") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static CHAR_CODE_AT: StaticString = unsafe { ascii("charCodeAt") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static CODE_POINT_AT: StaticString = unsafe { ascii("codePointAt") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static CONCAT: StaticString = unsafe { ascii("concat") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static ENDS_WITH: StaticString = unsafe { ascii("endsWith") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static EVERY: StaticString = unsafe { ascii("every") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static FILTER: StaticString = unsafe { ascii("filter") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static FIND: StaticString = unsafe { ascii("find") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static FIND_INDEX: StaticString = unsafe { ascii("findIndex") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static FIND_LAST: StaticString = unsafe { ascii("findLast") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static FIND_LAST_INDEX: StaticString = unsafe { ascii("findLastIndex") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static FLAT: StaticString = unsafe { ascii("flat") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static FLAT_MAP: StaticString = unsafe { ascii("flatMap") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static INCLUDES: StaticString = unsafe { ascii("includes") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static INDEX_OF: StaticString = unsafe { ascii("indexOf") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static IS_WELL_FORMED: StaticString = unsafe { ascii("isWellFormed") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static JOIN: StaticString = unsafe { ascii("join") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static LAST_INDEX_OF: StaticString = unsafe { ascii("lastIndexOf") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static MAP: StaticString = unsafe { ascii("map") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static PAD_END: StaticString = unsafe { ascii("padEnd") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static PAD_START: StaticString = unsafe { ascii("padStart") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static REDUCE: StaticString = unsafe { ascii("reduce") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static REDUCE_RIGHT: StaticString = unsafe { ascii("reduceRight") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static REPEAT: StaticString = unsafe { ascii("repeat") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static REPLACE: StaticString = unsafe { ascii("replace") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static REPLACE_ALL: StaticString = unsafe { ascii("replaceAll") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static SLICE: StaticString = unsafe { ascii("slice") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static SOME: StaticString = unsafe { ascii("some") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static SPLIT: StaticString = unsafe { ascii("split") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static STARTS_WITH: StaticString = unsafe { ascii("startsWith") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static SUBSTRING: StaticString = unsafe { ascii("substring") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static TO_EXPONENTIAL: StaticString = unsafe { ascii("toExponential") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static TO_FIXED: StaticString = unsafe { ascii("toFixed") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static TO_LOWER_CASE: StaticString = unsafe { ascii("toLowerCase") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static TO_PRECISION: StaticString = unsafe { ascii("toPrecision") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static TO_REVERSED: StaticString = unsafe { ascii("toReversed") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static TO_SORTED: StaticString = unsafe { ascii("toSorted") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static TO_SPLICED: StaticString = unsafe { ascii("toSpliced") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static TO_STRING: StaticString = unsafe { ascii("toString") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static TO_UPPER_CASE: StaticString = unsafe { ascii("toUpperCase") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static TO_WELL_FORMED: StaticString = unsafe { ascii("toWellFormed") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static TRIM: StaticString = unsafe { ascii("trim") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static TRIM_END: StaticString = unsafe { ascii("trimEnd") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static TRIM_START: StaticString = unsafe { ascii("trimStart") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static WITH: StaticString = unsafe { ascii("with") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static EMPTY: StaticString = unsafe { ascii("") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static UNDEFINED: StaticString = unsafe { ascii("undefined") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static BOOLEAN: StaticString = unsafe { ascii("boolean") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static NUMBER: StaticString = unsafe { ascii("number") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static STRING: StaticString = unsafe { ascii("string") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static BIGINT: StaticString = unsafe { ascii("bigint") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static OBJECT: StaticString = unsafe { ascii("object") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static FUNCTION: StaticString = unsafe { ascii("function") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static NULL: StaticString = unsafe { ascii("null") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static TRUE: StaticString = unsafe { ascii("true") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static FALSE: StaticString = unsafe { ascii("false") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static COMMA: StaticString = unsafe { ascii(",") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static SPACE: StaticString = unsafe { ascii(" ") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static DOT: StaticString = unsafe { ascii("dot") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static STATIC: StaticString = unsafe { ascii("static") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static VALUE_OF: StaticString = unsafe { ascii("valueOf") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static OBJECT_TEXT: StaticString = unsafe { ascii("[object Object]") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static NAN: StaticString = unsafe { ascii("NaN") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static INFINITY: StaticString = unsafe { ascii("Infinity") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static NEG_INFINITY: StaticString = unsafe { ascii("-Infinity") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static UNEXPECTED_TYPE: StaticString = unsafe { ascii("TypeError: unexpected type") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static ZERO: StaticString = ascii("0");
+pub static AT: StaticString = ascii("at");
+pub static CHAR_AT: StaticString = ascii("charAt");
+pub static CHAR_CODE_AT: StaticString = ascii("charCodeAt");
+pub static CODE_POINT_AT: StaticString = ascii("codePointAt");
+pub static CONCAT: StaticString = ascii("concat");
+pub static ENDS_WITH: StaticString = ascii("endsWith");
+pub static EVERY: StaticString = ascii("every");
+pub static FILTER: StaticString = ascii("filter");
+pub static FIND: StaticString = ascii("find");
+pub static FIND_INDEX: StaticString = ascii("findIndex");
+pub static FIND_LAST: StaticString = ascii("findLast");
+pub static FIND_LAST_INDEX: StaticString = ascii("findLastIndex");
+pub static FLAT: StaticString = ascii("flat");
+pub static FLAT_MAP: StaticString = ascii("flatMap");
+pub static INCLUDES: StaticString = ascii("includes");
+pub static INDEX_OF: StaticString = ascii("indexOf");
+pub static IS_WELL_FORMED: StaticString = ascii("isWellFormed");
+pub static JOIN: StaticString = ascii("join");
+pub static LAST_INDEX_OF: StaticString = ascii("lastIndexOf");
+pub static MAP: StaticString = ascii("map");
+pub static PAD_END: StaticString = ascii("padEnd");
+pub static PAD_START: StaticString = ascii("padStart");
+pub static REDUCE: StaticString = ascii("reduce");
+pub static REDUCE_RIGHT: StaticString = ascii("reduceRight");
+pub static REPEAT: StaticString = ascii("repeat");
+pub static REPLACE: StaticString = ascii("replace");
+pub static REPLACE_ALL: StaticString = ascii("replaceAll");
+pub static SLICE: StaticString = ascii("slice");
+pub static SOME: StaticString = ascii("some");
+pub static SPLIT: StaticString = ascii("split");
+pub static STARTS_WITH: StaticString = ascii("startsWith");
+pub static SUBSTRING: StaticString = ascii("substring");
+pub static TO_EXPONENTIAL: StaticString = ascii("toExponential");
+pub static TO_FIXED: StaticString = ascii("toFixed");
+pub static TO_LOWER_CASE: StaticString = ascii("toLowerCase");
+pub static TO_PRECISION: StaticString = ascii("toPrecision");
+pub static TO_REVERSED: StaticString = ascii("toReversed");
+pub static TO_SORTED: StaticString = ascii("toSorted");
+pub static TO_SPLICED: StaticString = ascii("toSpliced");
+pub static TO_STRING: StaticString = ascii("toString");
+pub static TO_UPPER_CASE: StaticString = ascii("toUpperCase");
+pub static TO_WELL_FORMED: StaticString = ascii("toWellFormed");
+pub static TRIM: StaticString = ascii("trim");
+pub static TRIM_END: StaticString = ascii("trimEnd");
+pub static TRIM_START: StaticString = ascii("trimStart");
+pub static WITH: StaticString = ascii("with");
+pub static EMPTY: StaticString = ascii("");
+pub static UNDEFINED: StaticString = ascii("undefined");
+pub static BOOLEAN: StaticString = ascii("boolean");
+pub static NUMBER: StaticString = ascii("number");
+pub static STRING: StaticString = ascii("string");
+pub static BIGINT: StaticString = ascii("bigint");
+pub static OBJECT: StaticString = ascii("object");
+pub static FUNCTION: StaticString = ascii("function");
+pub static NULL: StaticString = ascii("null");
+pub static TRUE: StaticString = ascii("true");
+pub static FALSE: StaticString = ascii("false");
+pub static COMMA: StaticString = ascii(",");
+pub static SPACE: StaticString = ascii(" ");
+pub static DOT: StaticString = ascii("dot");
+pub static STATIC: StaticString = ascii("static");
+pub static VALUE_OF: StaticString = ascii("valueOf");
+pub static OBJECT_TEXT: StaticString = ascii("[object Object]");
+pub static NAN: StaticString = ascii("NaN");
+pub static INFINITY: StaticString = ascii("Infinity");
+pub static NEG_INFINITY: StaticString = ascii("-Infinity");
+pub static UNEXPECTED_TYPE: StaticString = ascii("TypeError: unexpected type");
 pub static EMPTY_REDUCTION: StaticString =
-    unsafe { ascii("TypeError: Reduce of empty array with no initial value") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static MAP_NOT_FUNCTION: StaticString = unsafe { ascii("Array.prototype.map: not a function") };
+    ascii("TypeError: Reduce of empty array with no initial value");
+pub static MAP_NOT_FUNCTION: StaticString = ascii("Array.prototype.map: not a function");

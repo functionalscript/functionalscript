@@ -2,12 +2,7 @@
 
 use crate::harness::*;
 use nanvm_lib::vm::unstable::{f64_any, string_any};
-use nanvm_lib::vm::{StaticString, String, ToAny, member_functions};
-
-const fn ascii(text: &'static str) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
-    unsafe { nanvm_lib::vm::ascii(text) }
-}
+use nanvm_lib::vm::{StaticString, String, ToAny, ascii, member_functions};
 
 const fn utf16(units: &'static [u16]) -> StaticString {
     // SAFETY: this generated program declares one descriptor for each literal value.
