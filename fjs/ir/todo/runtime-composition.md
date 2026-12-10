@@ -1,8 +1,9 @@
-# Runtime component composition
+## Runtime component composition
 
+**Priority:** P3
 **Status:** wip
 
-## Problem
+### Problem
 
 The FJS lowerer selects compatible runtime implementations by construction.
 IR imports express some dependencies; FJS imports, shared layouts, hooks
@@ -13,7 +14,7 @@ Aim for fine component boundaries even with one implementation.
 Orthogonality is desirable, not mandatory. Exact implementation dependencies
 are legitimate. Composition is static, before emission.
 
-## Current evidence
+### Current evidence
 
 - [Lowerer](../from_fast/module.f.js) selects Any and Heap variants using
   debug, checkedKind, paged, containers and functions.
@@ -31,7 +32,7 @@ are legitimate. Composition is static, before emission.
 See [modular runtime](../../../doc/sasha-gil/wasm/modular-runtime.md)
 and [architecture direction](../../../doc/sasha-gil/ir/direction.md).
 
-## Proposal
+### Proposal
 
 Separate interface, implementation and composition. Express dependencies
 on interfaces, capabilities, representations, ownership protocols or exact
@@ -44,7 +45,7 @@ before linking. Preserve existing entry points and options initially.
 Descriptor shape, identity, package API and component boundaries remain
 owner decisions.
 
-## Tasks
+### Tasks
 
 - [ ] C0: Inventory FJS imports, IR imports, providers, representation and
   ownership assumptions, initialization, linker transformations and host
@@ -71,7 +72,7 @@ owner decisions.
   adding a single-implementation component, replacing a provider and
   expressing exact dependencies. Record limitations; retire the TODO when done.
 
-## Acceptance and coordination
+### Acceptance and coordination
 
 Small stacked PRs; follow repository tsc, compile, scoped test and coverage
 requirements. Compare actual emitted imports, representative WAT and
