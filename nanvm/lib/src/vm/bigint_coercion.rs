@@ -22,7 +22,7 @@ impl Primitive {
 
 #[cfg(test)]
 mod tests {
-    use crate::vm::{Any, BigInt, Nullish, ToAny, ToArray, ToObject};
+    use crate::vm::{Any, BigInt, Nullish, String, ToAny, ToArray, ToObject};
 
     fn converted(value: Any, expected: i64) {
         assert_eq!(value.bigint().unwrap(), BigInt::from(expected).to_any());
@@ -44,7 +44,7 @@ mod tests {
             ("0O17", 15),
             ("0b101", 5),
         ] {
-            converted(text.into(), expected);
+            converted(String::from_utf8(text).into(), expected);
         }
         let n = 2f64.powi(100);
         assert_eq!(
@@ -66,7 +66,7 @@ mod tests {
             assert!(Any::bigint(value).is_err());
         }
         for text in ["1.0", "1e3", "1n", "0x", "-0x1", "1_000", "+", "x"] {
-            assert!(Any::from(text).bigint().is_err());
+            assert!(crate::vm::unstable::string_any(text).bigint().is_err());
         }
     }
 

@@ -23,7 +23,7 @@ pub fn module() -> Result<Any, Any> {
     let runtime: Any = runtime?;
     static LITERAL_2: StaticString = ascii("default");
     static LITERAL_3: StaticString = ascii("(...$0)=>[Boolean($0[0]),Boolean(undefined),Boolean(\"false\"),Boolean([]),Boolean({})]");
-    static LITERAL_4: StaticString = ascii("false");
+    use nanvm_lib::vm::known_strings::FALSE as LITERAL_4;
     Ok([(String::from_static(&LITERAL_2), Function::function_with_text(|_self, _args| {
         let _b524: Any = Any::rest(_args, 0).to_any();
         Ok([({ let (boolean_value, boolean_body) = ((Any::dot(_b524.clone(), f64_any(0x0)).end())?, (Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?, ({ let (boolean_value, boolean_body) = (Nullish::Undefined.to_any(), (Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?, ({ let (boolean_value, boolean_body) = (String::from_static(&LITERAL_4).to_any(), (Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?, ({ let (boolean_value, boolean_body) = (Array::default().to_any(), (Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?, ({ let (boolean_value, boolean_body) = (Object::default().to_any(), (Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?].to_array().to_any())

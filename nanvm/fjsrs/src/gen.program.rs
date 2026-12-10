@@ -37,7 +37,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_8: StaticString = ascii("length");
     static LITERAL_9: StaticString = ascii("TypeError: Reduce of empty array with no initial value");
     static LITERAL_10: StaticString = ascii("($4)=>{let $5=$4;while((()=>{const $6=$5;const $7=$6[1];const $8=$6[0];return $8!==$0;})()){const $9=$5;const $7=$9[1];const $8=$9[0];const $10=$1($7,$2[Number($8)],$8,$2);const $11=[$8+$3,$10];$5=$11;}const $12=(()=>{const $13=$5;const $7=$13[1];const $8=$13[0];return [$8,$7];})();return $12;}");
-    static LITERAL_11: StaticString = ascii("static");
+    use nanvm_lib::vm::known_strings::STATIC as LITERAL_11;
     static LITERAL_12: StaticString = ascii("Object.is");
     static LITERAL_13: StaticString = ascii("function is() { [native code] }");
     static LITERAL_14: StaticString = ascii("Object.fromEntries");
@@ -56,7 +56,7 @@ pub fn module() -> Result<Any, Any> {
     use nanvm_lib::vm::known_strings::NUMBER as LITERAL_27;
     static LITERAL_28: StaticString = ascii("Number.isNaN");
     static LITERAL_29: StaticString = ascii("($2)=>$0($1,$2)");
-    static LITERAL_30: StaticString = ascii("dot");
+    use nanvm_lib::vm::known_strings::DOT as LITERAL_30;
     static LITERAL_31: StaticString = ascii("map");
     static LITERAL_32: StaticString = ascii("($1)=>!($1 instanceof Array)?undefined:($2)=>$0($1,$2)");
     static LITERAL_33: StaticString = ascii("reduce");

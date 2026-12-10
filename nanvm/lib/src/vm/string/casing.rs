@@ -65,20 +65,20 @@ mod tests {
 
     #[test]
     fn ascii() {
-        let abc: String = "aBc".into();
-        assert_eq!(abc.to_lower_case(), Ok("abc".into()));
-        assert_eq!(abc.to_upper_case(), Ok("ABC".into()));
+        let abc: String = String::from_utf8("aBc");
+        assert_eq!(abc.to_lower_case(), Ok(String::from_utf8("abc")));
+        assert_eq!(abc.to_upper_case(), Ok(String::from_utf8("ABC")));
     }
 
     /// A full mapping lengthens the result; a final sigma reads its context.
     #[test]
     fn full_mappings() {
-        let sharp_s: String = "ß".into();
-        assert_eq!(sharp_s.to_upper_case(), Ok("SS".into()));
-        let odos: String = "ΟΔΟΣ".into();
-        assert_eq!(odos.to_lower_case(), Ok("οδος".into()));
-        let kelvin: String = "\u{212a}".into();
-        assert_eq!(kelvin.to_lower_case(), Ok("k".into()));
+        let sharp_s: String = String::from_utf8("ß");
+        assert_eq!(sharp_s.to_upper_case(), Ok(String::from_utf8("SS")));
+        let odos: String = String::from_utf8("ΟΔΟΣ");
+        assert_eq!(odos.to_lower_case(), Ok(String::from_utf8("οδος")));
+        let kelvin: String = String::from_utf8("\u{212a}");
+        assert_eq!(kelvin.to_lower_case(), Ok(String::from_utf8("k")));
     }
 
     /// A pair is one character; a lone surrogate is kept, and ends a run.

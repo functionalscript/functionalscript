@@ -27,7 +27,7 @@ pub fn module() -> Result<Any, Any> {
     let runtime: Any = runtime?;
     static LITERAL_0: StaticString = ascii("actual");
     static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_2;
     static LITERAL_3: StaticString = ascii("ab");
     static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
     static LITERAL_5: StaticString = ascii("b");
@@ -35,10 +35,10 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_7: StaticString = ascii("own");
     static LITERAL_8: StaticString = ascii("expected");
     static LITERAL_9: StaticString = ascii("1.5");
-    static LITERAL_10: StaticString = ascii("true");
+    use nanvm_lib::vm::known_strings::TRUE as LITERAL_10;
     static LITERAL_11: StaticString = ascii("5");
     static LITERAL_12: StaticString = ascii("1,b");
-    static LITERAL_13: StaticString = ascii("[object Object]");
+    use nanvm_lib::vm::known_strings::OBJECT_TEXT as LITERAL_13;
     Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), [(Any::dot(f64_any(0x3ff8000000000000), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(true.to_any(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(BigInt::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::String(&LITERAL_5)]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(String::from_static(&LITERAL_7).to_any()) }, length: 0, text: Some(&LITERAL_6) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?].to_array().to_any())].to_object().to_any()), (String::from_static(&LITERAL_8), { static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_9), StaticAny::String(&LITERAL_10), StaticAny::String(&LITERAL_3), StaticAny::String(&LITERAL_11), StaticAny::String(&LITERAL_12), StaticAny::String(&LITERAL_13), StaticAny::String(&LITERAL_7)]); Array::from_static(&VALUE).to_any() })].to_object().to_any())
 }
 

@@ -32,7 +32,7 @@ pub use codec::decode_result;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub use scratch::Scratch;
 
-use nanvm_lib::vm::{Any, ToAny, ToArray};
+use nanvm_lib::vm::{Any, String, ToAny, ToArray};
 
 /// Performs `effect` to its result.
 ///
@@ -56,9 +56,15 @@ pub fn run(
         if let Any::Function(function) = effect {
             return function.call_slice(&[]);
         }
-        let command = effect.clone().dot("command".into()).end()?;
-        let payload = effect.clone().dot("payload".into()).end()?;
-        let continuation = effect.dot("continuation".into()).end()?;
+        let command = effect
+            .clone()
+            .dot(String::from_utf8("command").into())
+            .end()?;
+        let payload = effect
+            .clone()
+            .dot(String::from_utf8("payload").into())
+            .end()?;
+        let continuation = effect.dot(String::from_utf8("continuation").into()).end()?;
         let answer = perform(command, payload)?;
         effect = continuation.call([answer].to_array().to_any())?;
     }

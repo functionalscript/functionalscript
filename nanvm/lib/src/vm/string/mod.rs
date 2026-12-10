@@ -22,7 +22,7 @@ pub mod to_string;
 ///     common::sized_index::SizedIndex,
 /// };
 /// fn string_test() {
-///     let a: String = "Hello, world!".into();
+///     let a: String = String::from_utf8("Hello, world!");
 ///     assert_eq!(a.length(), 13);
 ///     assert_eq!(a.item(12), '!' as u16);
 ///     let b: String = ['H' as u16, 'i' as u16, '!' as u16].to_string();
@@ -32,7 +32,7 @@ pub mod to_string;
 ///     assert_eq!(d.length(), 16);
 ///     assert_eq!(format!("{d:?}"), r#""Hello, world!Hi!""#);
 ///     assert_eq!(char::decode_utf16(d.clone()).map(Result::unwrap).collect::<std::string::String>(), "Hello, world!Hi!");
-///     let n = "Hello, world!Hi!".into();
+///     let n = String::from_utf8("Hello, world!Hi!");
 ///     assert_eq!(d, n);
 ///     assert_eq!(d, d);
 ///     assert_ne!(d, a);

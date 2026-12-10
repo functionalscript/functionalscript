@@ -26,7 +26,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_1: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_2: StaticString = ascii("function isInteger() { [native code] }");
     use nanvm_lib::vm::known_strings::NUMBER as LITERAL_3;
-    static LITERAL_4: StaticString = ascii("static");
+    use nanvm_lib::vm::known_strings::STATIC as LITERAL_4;
     static LITERAL_5: StaticString = ascii("Number.isInteger");
     static LITERAL_6: StaticString = ascii("Number.isSafeInteger");
     static LITERAL_7: StaticString = ascii("function isSafeInteger() { [native code] }");
@@ -35,7 +35,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_10: StaticString = ascii("Number.isFinite");
     static LITERAL_11: StaticString = ascii("function isFinite() { [native code] }");
     static LITERAL_12: StaticString = ascii("($2)=>$0($1,$2)");
-    static LITERAL_13: StaticString = ascii("dot");
+    use nanvm_lib::vm::known_strings::DOT as LITERAL_13;
     static LITERAL_14: StaticString = ascii("map");
     static LITERAL_15: StaticString = ascii("($1)=>!($1 instanceof Array)?undefined:($2)=>$0($1,$2)");
     static LITERAL_16: StaticString = ascii("($3,$4)=>{if($0($3,$4)){return $1($3,$4);}else{const $5=$1($2,$4);return $5===undefined?undefined:$5($3);}}");
@@ -62,7 +62,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_18: StaticString = ascii("default");
     static LITERAL_19: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     static LITERAL_20: StaticString = ascii("1");
-    static LITERAL_21: StaticString = ascii("NaN");
+    use nanvm_lib::vm::known_strings::NAN as LITERAL_21;
     static LITERAL_22: StaticString = ascii("($1)=>$0($1)");
     static LITERAL_23: StaticString = ascii("($0)=>{const $1=Number.isNaN;return $1($0);}");
     static LITERAL_24: StaticString = ascii("($0)=>{const $1=Number.isFinite;return $1($0);}");

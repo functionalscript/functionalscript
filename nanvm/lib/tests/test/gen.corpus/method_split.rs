@@ -30,7 +30,7 @@ pub fn run() {
     }).unwrap();
     static LITERAL_0: StaticString = ascii("a,b,,c");
     static LITERAL_1: StaticString = ascii("split");
-    static LITERAL_2: StaticString = ascii(",");
+    use nanvm_lib::vm::known_strings::COMMA as LITERAL_2;
     check("separator", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any())) }), [string_any("a"), string_any("b"), string_any(""), string_any("c")].to_array().to_any());
     static LITERAL_3: StaticString = ascii("a,b");
     check("noArgument", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), [string_any("a,b")].to_array().to_any());

@@ -24,7 +24,7 @@ impl Array {
     /// `String(a)`, can overflow when it releases a sole-owned deep
     /// receiver. See `nanvm/lib/todo/array-deep-nesting.md`.
     pub(crate) fn join(&self, separator: String) -> Result<String, Any> {
-        let comma: String = ",".into();
+        let comma: String = String::from_static(&crate::vm::known_strings::COMMA);
         let mut out: Vec<u16> = Vec::new();
         let mut stack = vec![Frame::new(self.clone(), separator)];
         while let Some(frame) = stack.last_mut() {
@@ -71,7 +71,7 @@ mod tests {
     use crate::vm::{Any, Array, Nullish, String, ToAny, ToArray};
 
     fn join(items: Vec<Any>, separator: &str) -> Result<String, Any> {
-        items.to_array().join(separator.into())
+        items.to_array().join(String::from_utf8(separator))
     }
 
     #[test]
@@ -84,14 +84,17 @@ mod tests {
                     Nullish::Null.to_any(),
                     Any::undefined(),
                     nested,
-                    "a".into()
+                    String::from_utf8("a").into()
                 ],
                 ";"
             ),
-            Ok("1;;;2,3;a".into())
+            Ok(String::from_utf8("1;;;2,3;a"))
         );
-        assert_eq!(join(vec![], ";"), Ok("".into()));
-        assert_eq!(join(vec![1.0.to_any(), 2.0.to_any()], ""), Ok("12".into()));
+        assert_eq!(join(vec![], ";"), Ok(String::from_utf8("")));
+        assert_eq!(
+            join(vec![1.0.to_any(), 2.0.to_any()], ""),
+            Ok(String::from_utf8("12"))
+        );
     }
 
     /// An array nested far past the stack joins: a chain of single-element
@@ -100,11 +103,14 @@ mod tests {
     fn joins_a_deeply_nested_array() {
         use crate::vm::test::deep::{DEPTH, leak, nested_arrays, small_stack};
         small_stack(|| {
-            let a = nested_arrays(DEPTH, "x".into());
+            let a = nested_arrays(DEPTH, String::from_utf8("x").into());
             leak(a.clone());
             let array = Array::try_from(a.clone()).unwrap();
-            assert_eq!(array.join(",".into()), Ok("x".into()));
-            assert_eq!(a.clone().to_string(), Ok("x".into()));
+            assert_eq!(
+                array.join(String::from_utf8(",")),
+                Ok(String::from_utf8("x"))
+            );
+            assert_eq!(a.clone().to_string(), Ok(String::from_utf8("x")));
         });
     }
 
@@ -120,7 +126,7 @@ mod tests {
             });
             leak(a.clone());
             let array = Array::try_from(a.clone()).unwrap();
-            let joined: String = array.join(";".into()).unwrap();
+            let joined: String = array.join(String::from_utf8(";")).unwrap();
             let text: std::string::String =
                 char::decode_utf16(joined).map(|c| c.unwrap()).collect();
             // The outer separator joins only the top array's own two

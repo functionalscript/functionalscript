@@ -524,21 +524,21 @@ export const proof = {
      */
     objectIs: () => {
         assertEq(printed(['Object.is']), "(static_read(&runtime, \"Object.is\"))?")
-        assertStructurallySame(scoped(['()', ['Object.is'], [1, 2]]), ['static LITERAL_0: StaticString = ascii("static");','static LITERAL_1: StaticString = ascii("Object.is");','let _b0: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))?;','Any::call_slice(_b0.clone(), &[f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)])'])
+        assertStructurallySame(scoped(['()', ['Object.is'], [1, 2]]), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;','static LITERAL_1: StaticString = ascii("Object.is");','let _b0: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))?;','Any::call_slice(_b0.clone(), &[f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)])'])
         /** @type {Exp} */
         const is = ['Object.is']
-        assertStructurallySame(scoped(['[]', [is, is]]), ['static LITERAL_0: StaticString = ascii("static");','static LITERAL_1: StaticString = ascii("Object.is");','let _b0: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))?;','Ok([_b0.clone(), _b0.clone()].to_array().to_any())'])
+        assertStructurallySame(scoped(['[]', [is, is]]), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;','static LITERAL_1: StaticString = ascii("Object.is");','let _b0: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))?;','Ok([_b0.clone(), _b0.clone()].to_array().to_any())'])
         assertStructurallySame(usedBy(['()', ['Object.is'], [1, 2]]), { vm: ['StaticString', 'String', 'ascii'], unstable: ['f64_any', 'static_read_keys'] })
-        assertStructurallySame(scoped(['Object.is']), ['static LITERAL_0: StaticString = ascii("static");', 'static LITERAL_1: StaticString = ascii("Object.is");', 'static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1))'])
+        assertStructurallySame(scoped(['Object.is']), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;', 'static LITERAL_1: StaticString = ascii("Object.is");', 'static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1))'])
         // a function reading a static holds the runtime in its frame, one
         // slot after its own, and reads the static through it
-        assertStructurallySame(scoped(['=>', 0, [], ['Object.is']]), ['static LITERAL_0: StaticString = ascii("()=>Object.is");', 'static LITERAL_1: StaticString = ascii("static");', 'static LITERAL_2: StaticString = ascii("Object.is");', 'Ok(Function::function_with_text(|_self, _args| { static_read_keys(&Function::frame(_self).item(0), String::from_static(&LITERAL_1), String::from_static(&LITERAL_2)) }, 0, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_0))).to_any())'])
-        assertStructurallySame(scoped(['&&', true, ['Object.is']]), ['static LITERAL_0: StaticString = ascii("static");', 'static LITERAL_1: StaticString = ascii("Object.is");', 'Any::logical_and(true.to_any(), || static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))'])
+        assertStructurallySame(scoped(['=>', 0, [], ['Object.is']]), ['static LITERAL_0: StaticString = ascii("()=>Object.is");', 'use nanvm_lib::vm::known_strings::STATIC as LITERAL_1;', 'static LITERAL_2: StaticString = ascii("Object.is");', 'Ok(Function::function_with_text(|_self, _args| { static_read_keys(&Function::frame(_self).item(0), String::from_static(&LITERAL_1), String::from_static(&LITERAL_2)) }, 0, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_0))).to_any())'])
+        assertStructurallySame(scoped(['&&', true, ['Object.is']]), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;', 'static LITERAL_1: StaticString = ascii("Object.is");', 'Any::logical_and(true.to_any(), || static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))'])
         // a thunk's answer is the static's read where the scope binds
         // nothing, or binds other temporaries; a shared static bound before
         // the thunk is read once, and the thunk answers the temporary
-        assertStructurallySame(scoped(['&&', ['Object.is'], ['&&', true, ['Number.isNaN']]]), ['static LITERAL_0: StaticString = ascii("static");', 'static LITERAL_1: StaticString = ascii("Object.is");', 'static LITERAL_2: StaticString = ascii("Number.isNaN");', 'Any::logical_and((static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))?, || Any::logical_and(true.to_any(), || static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_2))))'])
-        assertStructurallySame(scoped(['&&', is, ['&&', true, is]]), ['static LITERAL_0: StaticString = ascii("static");','static LITERAL_1: StaticString = ascii("Object.is");','let _b0: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))?;','Any::logical_and(_b0.clone(), || Any::logical_and(true.to_any(), || Ok(_b0.clone())))'])
+        assertStructurallySame(scoped(['&&', ['Object.is'], ['&&', true, ['Number.isNaN']]]), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;', 'static LITERAL_1: StaticString = ascii("Object.is");', 'static LITERAL_2: StaticString = ascii("Number.isNaN");', 'Any::logical_and((static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))?, || Any::logical_and(true.to_any(), || static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_2))))'])
+        assertStructurallySame(scoped(['&&', is, ['&&', true, is]]), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;','static LITERAL_1: StaticString = ascii("Object.is");','let _b0: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))?;','Any::logical_and(_b0.clone(), || Any::logical_and(true.to_any(), || Ok(_b0.clone())))'])
         // with no runtime in scope, the runtime module's own, a static is
         // refused, and a member call with it: the core may not use what it
         // defines. The one native static the core lists as itself,
@@ -549,7 +549,7 @@ export const proof = {
         assertStructurallySame(printedWithout(['Object.entries']), ok('Function::static_function(|_self, _args| Any::entries(Any::argument(_args, 0)), 1, Array::default(), Some("function entries() { [native code] }")).to_any()'))
         // every static is its accessor, named as Rust spells the name
         assertEq(printed(['Number.isSafeInteger']), "(static_read(&runtime, \"Number.isSafeInteger\"))?")
-        assertStructurallySame(scoped(['()', ['Number.isInteger'], [1]]), ['static LITERAL_0: StaticString = ascii("static");','static LITERAL_1: StaticString = ascii("Number.isInteger");','let _b0: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))?;','Any::call_slice(_b0.clone(), &[f64_any(0x3ff0000000000000)])'])
+        assertStructurallySame(scoped(['()', ['Number.isInteger'], [1]]), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;','static LITERAL_1: StaticString = ascii("Number.isInteger");','let _b0: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))?;','Any::call_slice(_b0.clone(), &[f64_any(0x3ff0000000000000)])'])
     },
     /** A module scope and each nested body construct their own functions. */
     undefinedFunction: () => {
@@ -909,7 +909,7 @@ export const proof = {
             assertEq(
                 printed(['()', ['args'], [',', 'args']]),
                 "{\n    let _b0: Any = args.clone().to_any();\n    Any::call_slice(_b0.clone(), &[string_any(\",\"), string_any(\"args\")])\n}")
-            assertStructurallySame(scoped(['?.()', ['undefined'], [',', 'args']]), ["static LITERAL_0: StaticString = ascii(\",\");","static LITERAL_1: StaticString = ascii(\"args\");","Any::option_call(Nullish::Undefined.to_any(), || Ok([String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()].to_array().to_any())).end()"])
+            assertStructurallySame(scoped(['?.()', ['undefined'], [',', 'args']]), ["use nanvm_lib::vm::known_strings::COMMA as LITERAL_0;","static LITERAL_1: StaticString = ascii(\"args\");","Any::option_call(Nullish::Undefined.to_any(), || Ok([String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()].to_array().to_any())).end()"])
         },
         /**
          * A body that reads its arguments names the parameter; one that

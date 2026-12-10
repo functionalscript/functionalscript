@@ -22,16 +22,21 @@ impl Array {
 
 #[cfg(test)]
 mod tests {
-    use crate::vm::{Any, ToAny, ToArray};
+    use crate::vm::{Any, String, ToAny, ToArray};
 
     /// An argument the call passed is itself, `undefined` included; one
     /// past the end is `undefined`.
     #[test]
     fn argument() {
-        let args = [1.0.to_any(), Any::undefined(), "s".into()].to_array();
+        let args = [
+            1.0.to_any(),
+            Any::undefined(),
+            String::from_utf8("s").into(),
+        ]
+        .to_array();
         assert_eq!(args.argument(0), 1.0.to_any());
         assert_eq!(args.argument(1), Any::undefined());
-        assert_eq!(args.argument(2), "s".into());
+        assert_eq!(args.argument(2), String::from_utf8("s").into());
         assert_eq!(args.argument(3), Any::undefined());
         assert_eq!(args.argument(u32::MAX), Any::undefined());
         assert_eq!([].to_array().argument(0), Any::undefined());

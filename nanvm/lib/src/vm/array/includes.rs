@@ -27,7 +27,7 @@ impl Array {
 #[cfg(test)]
 mod tests {
     use super::Array;
-    use crate::vm::{Any, ToAny, ToArray, unstable::bigint_any};
+    use crate::vm::{Any, String, ToAny, ToArray, unstable::bigint_any};
 
     fn array() -> Array {
         [1.0.to_any(), f64::NAN.to_any(), 3.0.to_any()].to_array()
@@ -40,7 +40,10 @@ mod tests {
             Ok(true)
         );
         assert_eq!(array().includes(&2.0.to_any(), Any::undefined()), Ok(false));
-        assert_eq!(array().includes(&"1".into(), Any::undefined()), Ok(false));
+        assert_eq!(
+            array().includes(&String::from_utf8("1").into(), Any::undefined()),
+            Ok(false)
+        );
     }
 
     #[test]

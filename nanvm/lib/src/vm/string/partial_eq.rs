@@ -15,10 +15,6 @@ impl String {
     /// Whether `self` is `s`, code unit by code unit against its UTF-16
     /// encoding, without building a VM string from the literal — the
     /// question every built-in name lookup asks.
-    ///
-    /// An inherent method, not `PartialEq<str>`: a second `PartialEq`
-    /// impl would leave every `s == "x".into()` in the crate without a
-    /// target type for `into`.
     pub(crate) fn is_str(&self, s: &str) -> bool {
         (0..self.length())
             .map(|i| self.item(i))
@@ -32,12 +28,12 @@ mod tests {
 
     #[test]
     fn is_str() {
-        let s: String = "length".into();
+        let s: String = String::from_utf8("length");
         assert!(s.is_str("length"));
         assert!(!s.is_str("lengt"));
         assert!(!s.is_str("lengths"));
         assert!(!s.is_str(""));
-        let empty: String = "".into();
+        let empty: String = String::from_utf8("");
         assert!(empty.is_str(""));
         assert!(!empty.is_str("a"));
     }
@@ -47,7 +43,7 @@ mod tests {
     /// surrogate, which no `&str` spells, equals nothing.
     #[test]
     fn is_str_utf16() {
-        let pair: String = "😀".into();
+        let pair: String = String::from_utf8("😀");
         assert!(pair.is_str("😀"));
         let lone: String = [0xD83D].to_string();
         assert!(!lone.is_str("😀"));

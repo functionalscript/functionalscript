@@ -3,9 +3,10 @@
 //! view throws.
 
 use super::*;
+use crate::vm::String as VmString;
 
 fn s(x: &str) -> Any {
-    x.into()
+    VmString::from_utf8(x).into()
 }
 
 fn n(x: f64) -> Any {
@@ -166,9 +167,12 @@ fn seal_merges_keys() {
 /// An object NaNVM built itself, with a repeated key, reads the same way.
 #[test]
 fn native_object() {
-    let o: Any = [(String::from("a"), n(1.0)), (String::from("a"), n(2.0))]
-        .to_object()
-        .to_any();
+    let o: Any = [
+        (String::from_utf8("a"), n(1.0)),
+        (String::from_utf8("a"), n(2.0)),
+    ]
+    .to_object()
+    .to_any();
     assert_eq!(length(&o), 1);
     assert_eq!(item(&o, 0), n(2.0));
 }
@@ -177,7 +181,7 @@ fn native_object() {
 fn native(keys: &[&str]) -> Any {
     keys.iter()
         .enumerate()
-        .map(|(i, k)| (String::from(*k), n(i as f64)))
+        .map(|(i, k)| (String::from_utf8(k), n(i as f64)))
         .collect::<Vec<_>>()
         .to_object()
         .to_any()

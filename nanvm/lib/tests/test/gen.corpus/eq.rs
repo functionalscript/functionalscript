@@ -73,7 +73,7 @@ pub fn run() {
     static LITERAL_3: StaticString = ascii("world");
     check("stringByOtherString", scope(|| { strict_eq(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any()) }), false.to_any());
     check("stringByOtherStringSwapped", scope(|| { strict_eq(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_2).to_any()) }), false.to_any());
-    static LITERAL_4: StaticString = ascii("0");
+    use nanvm_lib::vm::known_strings::ZERO as LITERAL_4;
     check("zeroByStringZero", scope(|| { strict_eq(f64_any(0x0), String::from_static(&LITERAL_4).to_any()) }), false.to_any());
     check("zeroByStringZeroSwapped", scope(|| { strict_eq(String::from_static(&LITERAL_4).to_any(), f64_any(0x0)) }), false.to_any());
     static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0x000000000000000c]);

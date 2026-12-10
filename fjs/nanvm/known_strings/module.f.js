@@ -9,6 +9,21 @@ export const knownStrings = /** @type {const} */ ({
     bigint: 'BIGINT',
     object: 'OBJECT',
     function: 'FUNCTION',
+    'null': 'NULL',
+    'true': 'TRUE',
+    'false': 'FALSE',
+    '0': 'ZERO',
+    ',': 'COMMA',
+    ' ': 'SPACE',
+    'dot': 'DOT',
+    'static': 'STATIC',
+    'valueOf': 'VALUE_OF',
+    'toString': 'TO_STRING',
+    '[object Object]': 'OBJECT_TEXT',
+    'NaN': 'NAN',
+    'Infinity': 'INFINITY',
+    '-Infinity': 'NEG_INFINITY',
+    'Array.prototype.map: not a function': 'MAP_NOT_FUNCTION',
 })
 
 /**

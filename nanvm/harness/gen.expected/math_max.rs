@@ -28,7 +28,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_1: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_2: StaticString = ascii("($0)=>$0===0&&1/$0<0");
     static LITERAL_3: StaticString = ascii("function isNaN() { [native code] }");
-    static LITERAL_4: StaticString = ascii("static");
+    use nanvm_lib::vm::known_strings::STATIC as LITERAL_4;
     static LITERAL_5: StaticString = ascii("Object.is");
     static LITERAL_6: StaticString = ascii("function is() { [native code] }");
     static LITERAL_7: StaticString = ascii("Math.sqrt");
@@ -40,7 +40,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_13: StaticString = ascii("Math.max");
     static LITERAL_14: StaticString = ascii("function max() { [native code] }");
     static LITERAL_15: StaticString = ascii("($2)=>$0($1,$2)");
-    static LITERAL_16: StaticString = ascii("dot");
+    use nanvm_lib::vm::known_strings::DOT as LITERAL_16;
     static LITERAL_17: StaticString = ascii("map");
     static LITERAL_18: StaticString = ascii("($1)=>!($1 instanceof Array)?undefined:($2)=>$0($1,$2)");
     static LITERAL_19: StaticString = ascii("($3,$4)=>{if($0($3,$4)){return $1($3,$4);}else{const $5=$1($2,$4);return $5===undefined?undefined:$5($3);}}");
@@ -73,12 +73,12 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_26: StaticString = ascii("-0");
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_27;
     static LITERAL_28: StaticString = ascii("bad");
-    static LITERAL_29: StaticString = ascii("Infinity");
+    use nanvm_lib::vm::known_strings::INFINITY as LITERAL_29;
     static LITERAL_30: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000009]);
     static LITERAL_31: StaticString = ascii("()=>1");
-    static LITERAL_32: StaticString = ascii("valueOf");
+    use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_32;
     static LITERAL_33: StaticString = ascii("()=>16");
-    static LITERAL_34: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_34;
     static LITERAL_35: StaticString = ascii("()=>{throw \"must not convert\";}");
     static LITERAL_36: StaticString = ascii("must not convert");
     static LITERAL_37: StaticString = ascii("()=>{return {};}");

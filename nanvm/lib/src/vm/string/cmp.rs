@@ -23,10 +23,11 @@ impl Ord for String {
 #[cfg(test)]
 mod tests {
 
+    use crate::vm::String;
     type T = super::String;
 
     fn s(v: &str) -> T {
-        v.into()
+        String::from_utf8(v)
     }
 
     #[test]

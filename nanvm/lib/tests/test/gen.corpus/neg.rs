@@ -33,7 +33,7 @@ pub fn run() {
     check("numberNan", scope(|| { <Any as core::ops::Neg>::neg(f64_any(0x7ff8000000000000)) }), f64_any(0x7ff8000000000000));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_0;
     check("stringEmpty", scope(|| { <Any as core::ops::Neg>::neg(String::from_static(&LITERAL_0).to_any()) }), f64_any(0x8000000000000000));
-    static LITERAL_1: StaticString = ascii("0");
+    use nanvm_lib::vm::known_strings::ZERO as LITERAL_1;
     check("stringZero", scope(|| { <Any as core::ops::Neg>::neg(String::from_static(&LITERAL_1).to_any()) }), f64_any(0x8000000000000000));
     static LITERAL_2: StaticString = ascii("2.3");
     check("stringNumber", scope(|| { <Any as core::ops::Neg>::neg(String::from_static(&LITERAL_2).to_any()) }), f64_any(0xc002666666666666));
@@ -51,12 +51,12 @@ pub fn run() {
     check("arrayNull", scope(|| { <Any as core::ops::Neg>::neg({ static VALUE: StaticArray = StaticArray(&[StaticAny::Nullish(Nullish::Null)]); Array::from_static(&VALUE).to_any() }) }), f64_any(0x8000000000000000));
     check("arrayPair", scope(|| { <Any as core::ops::Neg>::neg({ static VALUE: StaticArray = StaticArray(&[StaticAny::Nullish(Nullish::Null), StaticAny::Nullish(Nullish::Null)]); Array::from_static(&VALUE).to_any() }) }), f64_any(0x7ff8000000000000));
     check("objectEmpty", scope(|| { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) }), f64_any(0x7ff8000000000000));
-    static LITERAL_7: StaticString = ascii("valueOf");
+    use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_7;
     static LITERAL_8: StaticString = ascii("()=>undefined");
     check("objectOwnValueOf", scope(|| { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_8) }; StaticObject(&[(&LITERAL_7, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }), f64_any(0x7ff8000000000000));
     static LITERAL_9: StaticString = ascii("()=>2.3");
     check("objectOwnValueOfNumber", scope(|| { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x4002666666666666)) }, length: 0, text: Some(&LITERAL_9) }; StaticObject(&[(&LITERAL_7, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }), f64_any(0xc002666666666666));
-    static LITERAL_10: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_10;
     static LITERAL_11: StaticString = ascii("()=>\"2.3\"");
     check("objectOwnToString", scope(|| { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(String::from_static(&LITERAL_2).to_any()) }, length: 0, text: Some(&LITERAL_11) }; StaticObject(&[(&LITERAL_10, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }), f64_any(0xc002666666666666));
     static LITERAL_12: StaticString = ascii("()=>1");

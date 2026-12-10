@@ -60,7 +60,7 @@ mod tests {
 
     #[test]
     fn exact_and_fused() {
-        let s: String = "ab".into();
+        let s: String = String::from_utf8("ab");
         let mut i = s.into_iter();
         assert_eq!(i.len(), 2);
         assert_eq!(i.next(), Some(0x61));

@@ -47,7 +47,7 @@ pub fn run() {
     check_throws("bigintStart", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([BigInt::from_static(&LITERAL_3).to_any()].to_array().to_any())) }));
     static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     check_throws("bigintEnd", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x0), BigInt::from_static(&LITERAL_4).to_any()].to_array().to_any())) }));
-    static LITERAL_5: StaticString = ascii("valueOf");
+    use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_5;
     static LITERAL_6: StaticString = ascii("()=>1");
     check("ownValueOfStart", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, length: 0, text: Some(&LITERAL_6) }; StaticObject(&[(&LITERAL_5, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }].to_array().to_any())) }), [f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any());
     static LITERAL_7: StaticString = ascii("abcdef");

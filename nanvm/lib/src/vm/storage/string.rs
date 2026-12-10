@@ -78,11 +78,11 @@ impl IContainer for String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::vm::{Any, ContainerWrapper};
+    use crate::vm::{Any, ContainerWrapper, String as VmString};
 
     #[test]
     fn inspecting_an_owned_string_borrows_its_payload() {
-        let value: Any = "hello".into();
+        let value: Any = VmString::from_utf8("hello").into();
         let Any::String(text) = &value else {
             panic!("expected a string");
         };

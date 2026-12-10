@@ -34,7 +34,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_4: StaticString = ascii("%");
     static LITERAL_5: StaticString = ascii("0123456789ABCDEF");
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_6;
-    static LITERAL_7: StaticString = ascii("static");
+    use nanvm_lib::vm::known_strings::STATIC as LITERAL_7;
     static LITERAL_8: StaticString = ascii("($1)=>$1<128?$0($1):$1<2048?$0(192|$1>>6)+$0(128|$1&63):$1<65536?$0(224|$1>>12)+$0(128|$1>>6&63)+$0(128|$1&63):$0(240|$1>>18)+$0(128|$1>>12&63)+$0(128|$1>>6&63)+$0(128|$1&63)");
     static LITERAL_9: StaticString = ascii("encodeURIComponent");
     static LITERAL_10: StaticString = ascii("charCodeAt");
@@ -47,7 +47,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_17: StaticString = ascii("($4)=>{let $5=$4;while((()=>{const $6=$5;const $7=$6[0];const $8=$6[1];return $8<$0.length;})()){const $9=$5;const $8=$9[1];const $10=$1($0,$8);const $11=$10 instanceof Array?$10:[...$10];const $12=$11[0];const $13=$11[1];const $7=$9[0];const $14=[$7+($2($12)?$0[Number($8)]:$3($12)),$8+$13];$5=$14;}const $15=(()=>{const $16=$5;const $7=$16[0];const $8=$16[1];return [$7,$8];})();return $15;}");
     static LITERAL_18: StaticString = ascii("length");
     static LITERAL_19: StaticString = ascii("($2)=>$0($1,$2)");
-    static LITERAL_20: StaticString = ascii("dot");
+    use nanvm_lib::vm::known_strings::DOT as LITERAL_20;
     static LITERAL_21: StaticString = ascii("map");
     static LITERAL_22: StaticString = ascii("($1)=>!($1 instanceof Array)?undefined:($2)=>$0($1,$2)");
     static LITERAL_23: StaticString = ascii("($3,$4)=>{if($0($3,$4)){return $1($3,$4);}else{const $5=$1($2,$4);return $5===undefined?undefined:$5($3);}}");
@@ -122,10 +122,10 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_26: StaticString = ascii("a b");
     static LITERAL_27: StaticString = utf16(&[38634]);
     static LITERAL_28: StaticString = ascii("a");
-    static LITERAL_29: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_29;
     static LITERAL_30: StaticString = utf16(&[40, 41, 61, 62, 34, 120, 32, 47, 32, 38634, 34]);
     static LITERAL_31: StaticString = utf16(&[120, 32, 47, 32, 38634]);
-    static LITERAL_32: StaticString = ascii("valueOf");
+    use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_32;
     static LITERAL_33: StaticString = ascii("()=>{throw \"must not convert\";}");
     static LITERAL_34: StaticString = ascii("must not convert");
     static LITERAL_35: StaticString = ascii("()=>{return {};}");

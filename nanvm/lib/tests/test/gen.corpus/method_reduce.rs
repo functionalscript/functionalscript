@@ -24,7 +24,7 @@ pub fn run() {
     static LITERAL_4: StaticString = ascii("length");
     static LITERAL_5: StaticString = ascii("TypeError: Reduce of empty array with no initial value");
     static LITERAL_6: StaticString = ascii("($4)=>{let $5=$4;while((()=>{const $6=$5;const $7=$6[1];const $8=$6[0];return $8!==$0;})()){const $9=$5;const $7=$9[1];const $8=$9[0];const $10=$1($7,$2[Number($8)],$8,$2);const $11=[$8+$3,$10];$5=$11;}const $12=(()=>{const $13=$5;const $7=$13[1];const $8=$13[0];return [$8,$7];})();return $12;}");
-    static LITERAL_7: StaticString = ascii("dot");
+    use nanvm_lib::vm::known_strings::DOT as LITERAL_7;
     static LITERAL_8: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_9: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_10: StaticString = ascii("reduce");

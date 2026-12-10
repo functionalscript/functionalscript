@@ -22,12 +22,12 @@ pub fn number_text(v: f64) -> std::string::String {
 
 /// An `Any` holding the string `v`.
 pub fn string_any(v: &str) -> Any {
-    v.into()
+    String::from_utf8(v).into()
 }
 
 /// An object property key.
 pub fn string_key(v: &str) -> String {
-    v.into()
+    String::from_utf8(v)
 }
 
 /// An `Any` holding the string of UTF-16 code units `v`: the spelling of a
@@ -78,7 +78,11 @@ pub fn f64_any(v: u64) -> Any {
 /// runtime's table is incomplete, and `undefined` would be a plausible
 /// wrong answer. A throw of `static` itself is the read's.
 pub fn static_read(runtime: &Any, path: &str) -> Result<Any, Any> {
-    static_read_keys(runtime, "static".into(), path.into())
+    static_read_keys(
+        runtime,
+        String::from_static(&crate::vm::known_strings::STATIC),
+        String::from_utf8(path),
+    )
 }
 
 /// The compiled native module supplies both VM strings from its static literals.
@@ -241,9 +245,9 @@ mod test {
 
     #[test]
     fn strings() {
-        let direct: Any = "a".into();
+        let direct: Any = String::from_utf8("a").into();
         assert_eq!(string_any("a"), direct);
-        let key: String = "a".into();
+        let key: String = String::from_utf8("a");
         assert_eq!(string_key("a"), key);
     }
 
@@ -271,7 +275,7 @@ mod test {
         let big = word(false, &[0xC373_E0EE_4E3F_0AD2, 0x1_8EE9_0FF6]);
         assert_eq!(
             big.to_string().unwrap(),
-            "123456789012345678901234567890".into()
+            String::from_utf8("123456789012345678901234567890")
         );
     }
 

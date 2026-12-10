@@ -129,9 +129,9 @@ pub fn runtime() -> Result<Any, Any> {
     static LITERAL_100: StaticString = ascii("($1,$2)=>{const $3=$0($1);return $3<0?0:$3>$2?$2:$3;}");
     static LITERAL_101: StaticString = ascii("Boolean");
     static LITERAL_102: StaticString = ascii("($0)=>!!$0");
-    static LITERAL_103: StaticString = ascii("static");
+    use nanvm_lib::vm::known_strings::STATIC as LITERAL_103;
     static LITERAL_104: StaticString = ascii("($2)=>$0($1,$2)");
-    static LITERAL_105: StaticString = ascii("dot");
+    use nanvm_lib::vm::known_strings::DOT as LITERAL_105;
     static LITERAL_106: StaticString = ascii("concat");
     static LITERAL_107: StaticString = ascii("($2)=>$2 instanceof Array?(...$3)=>$0($2,...$3):typeof $2===\"string\"?(...$4)=>$1($2,...$4):undefined");
     static LITERAL_108: StaticString = ascii("(...$2)=>$0($1,...$2)");

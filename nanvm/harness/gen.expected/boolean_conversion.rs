@@ -24,7 +24,7 @@ pub fn module() -> Result<Any, Any> {
     let array_map_body: Any = nanvm_lib::vm::unstable::array_map_body();
     static LITERAL_0: StaticString = ascii("Boolean");
     static LITERAL_1: StaticString = ascii("($0)=>!!$0");
-    static LITERAL_2: StaticString = ascii("dot");
+    use nanvm_lib::vm::known_strings::DOT as LITERAL_2;
     static LITERAL_3: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_4: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_5: StaticString = ascii("map");
@@ -50,8 +50,8 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_11: StaticBigInt = bigint(Sign::Positive, &[]);
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_12;
     static LITERAL_13: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_14: StaticString = ascii("0");
-    static LITERAL_15: StaticString = ascii("false");
+    use nanvm_lib::vm::known_strings::ZERO as LITERAL_14;
+    use nanvm_lib::vm::known_strings::FALSE as LITERAL_15;
     static LITERAL_16: StaticString = ascii("()=>0");
     static LITERAL_17: StaticString = ascii("($0)=>Boolean($0)");
     static LITERAL_18: StaticString = ascii("expected");

@@ -24,7 +24,7 @@ impl Array {
 #[cfg(test)]
 mod tests {
     use super::Array;
-    use crate::vm::{ToAny, ToArray};
+    use crate::vm::{String, ToAny, ToArray};
 
     /// An index, as a number or as its canonical string, as a member or as
     /// an entry, reads the element itself. Which keys are indices is
@@ -33,7 +33,10 @@ mod tests {
     fn index_reads_element() {
         let a: Array = [10.0.to_any(), 20.0.to_any()].to_array();
         assert_eq!(a.member_access(&1.0.to_any()), Some(20.0.to_any()));
-        assert_eq!(a.member_access(&"1".into()), Some(20.0.to_any()));
-        assert_eq!(a.entry(&"1".into()), Some(20.0.to_any()));
+        assert_eq!(
+            a.member_access(&String::from_utf8("1").into()),
+            Some(20.0.to_any())
+        );
+        assert_eq!(a.entry(&String::from_utf8("1")), Some(20.0.to_any()));
     }
 }

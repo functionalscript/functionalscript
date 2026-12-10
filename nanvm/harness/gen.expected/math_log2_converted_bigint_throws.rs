@@ -22,7 +22,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[allow(unused_variables)]
 pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("($0)=>$0-0");
-    static LITERAL_1: StaticString = ascii("static");
+    use nanvm_lib::vm::known_strings::STATIC as LITERAL_1;
     static LITERAL_2: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_3: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_4: StaticString = ascii("Math.log2");
@@ -106,7 +106,7 @@ pub fn module() -> Result<Any, Any> {
     let runtime: Any = runtime?;
     static LITERAL_12: StaticString = ascii("actual");
     static LITERAL_13: StaticString = ascii("default");
-    static LITERAL_14: StaticString = ascii("valueOf");
+    use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_14;
     static LITERAL_15: StaticString = ascii("()=>8n");
     static LITERAL_16: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000008]);
     static LITERAL_17: StaticString = ascii("expected");

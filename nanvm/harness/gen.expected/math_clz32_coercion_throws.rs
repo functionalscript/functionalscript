@@ -15,7 +15,7 @@ const fn ascii(text: &'static str) -> StaticString {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Result<Any, Any> {
-    static LITERAL_0: StaticString = ascii("static");
+    use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;
     static LITERAL_1: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_2: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_3: StaticString = ascii("Math.clz32");
@@ -35,10 +35,10 @@ pub fn module() -> Result<Any, Any> {
     let runtime: Any = runtime?;
     static LITERAL_6: StaticString = ascii("actual");
     static LITERAL_7: StaticString = ascii("default");
-    static LITERAL_8: StaticString = ascii("valueOf");
+    use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_8;
     static LITERAL_9: StaticString = ascii("()=>{throw \"clz32 conversion\";}");
     static LITERAL_10: StaticString = ascii("clz32 conversion");
-    static LITERAL_11: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_11;
     static LITERAL_12: StaticString = ascii("()=>\"4\"");
     static LITERAL_13: StaticString = ascii("4");
     static LITERAL_14: StaticString = ascii("expected");

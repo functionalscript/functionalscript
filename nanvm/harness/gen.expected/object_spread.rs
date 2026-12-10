@@ -28,7 +28,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_6: StaticString = ascii("z");
     static LITERAL_7: StaticString = utf16(&[97, 55357, 56832]);
     static LITERAL_8: StaticString = ascii("expected");
-    static LITERAL_9: StaticString = ascii("0");
+    use nanvm_lib::vm::known_strings::ZERO as LITERAL_9;
     static LITERAL_10: StaticString = ascii("1");
     static LITERAL_11: StaticString = utf16(&[55357]);
     static LITERAL_12: StaticString = ascii("2");

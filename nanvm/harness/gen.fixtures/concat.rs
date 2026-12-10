@@ -28,7 +28,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_2: StaticString = ascii("length");
     static LITERAL_3: StaticString = ascii("($0,...$1)=>{const $2=($3)=>{let $4=$3;while((()=>{const $5=$4;const $6=$5[0];const $7=$5[1];return $7<$1.length;})()){const $8=$4;const $6=$8[0];const $7=$8[1];const $9=[$6+String($1[Number($7)]),$7+1];$4=$9;}const $10=(()=>{const $11=$4;const $6=$11[0];const $7=$11[1];return [$6,$7];})();return $10;};return $2([$0,0])[0];}");
     static LITERAL_4: StaticString = ascii("($1)=>{let $2=$1;while((()=>{const $3=$2;const $4=$3[0];const $5=$3[1];return $5<$0.length;})()){const $6=$2;const $4=$6[0];const $5=$6[1];const $7=[$4+String($0[Number($5)]),$5+1];$2=$7;}const $8=(()=>{const $9=$2;const $4=$9[0];const $5=$9[1];return [$4,$5];})();return $8;}");
-    static LITERAL_5: StaticString = ascii("dot");
+    use nanvm_lib::vm::known_strings::DOT as LITERAL_5;
     static LITERAL_6: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_7: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_8: StaticString = ascii("concat");
@@ -128,10 +128,10 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_22: StaticString = ascii("c");
     static LITERAL_23: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
     static LITERAL_24: StaticString = ascii("x");
-    static LITERAL_25: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_25;
     static LITERAL_26: StaticString = ascii("()=>\"text\"");
     static LITERAL_27: StaticString = ascii("text");
-    static LITERAL_28: StaticString = ascii("valueOf");
+    use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_28;
     static LITERAL_29: StaticString = ascii("()=>{throw \"string hint must prefer toString\";}");
     static LITERAL_30: StaticString = ascii("string hint must prefer toString");
     static LITERAL_31: StaticString = ascii("()=>{return {};}");

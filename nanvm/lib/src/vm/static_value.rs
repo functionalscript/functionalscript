@@ -188,13 +188,13 @@ mod tests {
         let module = Object::from_static(&MODULE);
         let again = Object::from_static(&MODULE);
         assert_eq!(module, again);
-        assert_eq!(module.property_at(0).0, "f".into());
+        assert_eq!(module.property_at(0).0, String::from_utf8("f"));
         let f = Function::try_from(module.property_at(0).1).unwrap();
         assert_eq!(f, Function::from_static(&FUNCTION));
         assert_eq!(f.to_any(), again.property_at(0).1);
         let f = Function::from_static(&FUNCTION);
         assert_eq!(f.length(), 1);
-        assert_eq!(f.text(), Ok("x => captured".into()));
+        assert_eq!(f.text(), Ok(String::from_utf8("x => captured")));
         assert_eq!(
             f.call([].to_array()),
             Ok(Array::from_static(&CAPTURED).to_any())
@@ -249,7 +249,7 @@ mod tests {
 
     #[test]
     fn static_object_reads_return_owned_values_with_descriptor_identity() {
-        let key = String::from("f");
+        let key = String::from_utf8("f");
         let (name, value) = Object::from_static(&MODULE).property_at(0);
         assert_eq!(name, key);
         assert_eq!(
@@ -257,16 +257,19 @@ mod tests {
             Some(value.clone())
         );
         assert_eq!(
-            Object::from_static(&MODULE).own_property(&"missing".into()),
+            Object::from_static(&MODULE).own_property(&String::from_utf8("missing")),
             None
         );
         static ASCII: StaticObject =
             StaticObject(&[(&unsafe { ascii("ab") }, StaticAny::Number(1.0))]);
         let ascii = Object::from_static(&ASCII);
-        assert_eq!(ascii.property_at(0).0, "ab".into());
-        assert_eq!(ascii.own_property(&"ab".into()), Some(1.0.to_any()));
+        assert_eq!(ascii.property_at(0).0, String::from_utf8("ab"));
+        assert_eq!(
+            ascii.own_property(&String::from_utf8("ab")),
+            Some(1.0.to_any())
+        );
         for missing in ["a", "abc", "ac"] {
-            assert_eq!(ascii.own_property(&missing.into()), None);
+            assert_eq!(ascii.own_property(&String::from_utf8(missing)), None);
         }
         let mut properties = Object::from_static(&MODULE).into_iter();
         assert_eq!(properties.len(), 1);
@@ -286,11 +289,11 @@ mod tests {
             ),
             (
                 StaticAny::String(const { &unsafe { ascii("a\x7f") } }),
-                "a\x7f".into(),
+                String::from_utf8("a\x7f").into(),
             ),
             (
                 StaticAny::String(&crate::vm::known_strings::EMPTY),
-                "".into(),
+                String::from_utf8("").into(),
             ),
             (StaticAny::Number(-0.0), (-0.0).to_any()),
             (StaticAny::Boolean(false), false.to_any()),
