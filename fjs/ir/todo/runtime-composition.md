@@ -47,11 +47,11 @@ owner decisions.
 
 ### Tasks
 
-- [ ] C0: Inventory FJS imports, IR imports, providers, representation and
+- [x] C0: Inventory FJS imports, IR imports, providers, representation and
   ownership assumptions, initialization, linker transformations and host
   obligations. Record supported options and baseline proofs, including
   scalar/no-runtime paths. Identify transient no-Rust adapters.
-- [ ] C1: Extract existing selection into a dedicated composition module.
+- [x] C1: Extract existing selection into a dedicated composition module.
   Preserve defaults, explicit options, L1 overrides, pass order, errors,
   reachable functions, constants, exports, literal encoding, allocation
   marks and host roots. Compare old and new outputs and behavior.
@@ -148,3 +148,59 @@ and slot encodings; a recovery contract should identify supported resource
 domains and who releases each. A signature check cannot establish durable
 retention or correct traversal. Prove those effects in the responsible
 provider. Concrete protocol types and negative proof cases await review.
+
+### C1 evidence
+
+The program lowerer selects providers through
+[composition](../from_fast/composition/module.f.js). It still resolves
+imports, builds the program and runs the same specialized passes. String
+illustrates the distinction between dependency kinds: it imports the Heap
+interface, yet selects the actual isRef, dup, drop and kind function bodies
+from Any.withHeap. Changing its allocator and changing those hook bodies
+therefore impose different compatibility requirements.
+
+The seven baseline comparisons above matched in all four outputs. Scoped
+lowering proofs passed 111/111 and isolated coverage passed 10/10 modules.
+The executable host cases exercised string operations, initialization,
+literals, arrays, throws, whole programs, records and closures with callbacks.
+Known host/recount failures from #4465 remain owned there. These samples
+do not verify the proposed durable retention protocol.
+
+At the Heap boundary the release arena bumps, treats dup as a no-op,
+returns false from drop and refuses free. The counted arena tracks owners,
+marks released blocks and exposes live and type_of. Paged Heap reuses storage
+and recounts after interrupted calls. Checked paged Heap also validates
+tagged blocks and root admission. Heap state is initialized through its
+state constant before clients allocate. A common allocation signature
+covers only part of these obligations.
+
+String.withHeap declares Ref, Heap, Memory, its String interface and Units.
+BigInt contributions use box predicates and the short-string packer;
+their imported word operations can survive linking as target obligations.
+Inspect the emitted module's imports for each program. The independent
+proofs accepted in #4452 include an open linear token after a trap;
+their scope excludes generic multi-interface linking and recovery policy.
+The scalar binary instantiated with an empty import object and negate(17)
+returned -17. The counting host's recover proof and paged model's recount
+proof passed. The Wasm binary SHA-256 values, in the baseline order above,
+are recorded here so another extraction can compare against the same bytes:
+
+- Scalar — `278bdb27d5b856cce5eed7c339f27365da3a24776ec9475e3efcd5f829a7a6f6`
+- Default — `12ea73c90828815e6447e329631503468d9014c08731cf6846b57482f72c156b`
+- Debug — `fa44163d51d0f0508108df8089251c83e4fc831974dbe014ed6d7b75527ccd72`
+- Arena — `9d5be7b68237133c8eb39b25e7345a629776e48458f29a0e9e6601a709e599ca`
+- Checked arena — `f3348acb7a0280712a4c2e0aba66a81db9b9f695c7175fe69cfe2e93590123f7`
+- Functions off — `b056ca041d64835dbf67b7c054f5b4e110befaaff0025202f22b458be9ff7a0a`
+- Containers off — `6acc683b133ce4c41546390ae3e279cf4b1baef79640d44f083f51993d13d484`
+
+For the program cases pass only the stand-in's l0, native and l1 fields
+before applying each option. Lower the source, run lifetime and check,
+then emit the Wasm and write its binary. Link requires the supplied L1
+import names in program order after excluding the program-only Arrays
+interface. With L1 omitted the lowerer selects signature-table exports
+and skips program linking.
+
+Next decision: approve explicit factory parameters for the first C2 slice
+and select checked Any versus ordinary Heap as its negative witness.
+String layout and provider-specific recovery guarantees remain separate
+review decisions. No new component protocol has been introduced.
