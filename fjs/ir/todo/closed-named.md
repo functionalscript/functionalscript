@@ -112,6 +112,15 @@ filing):
 - Order of migrating A1 brands onto closed `named` relative to later
   addressless coding slices that still call checker-local intros.
 
+### Independence criterion
+
+The generalized form should admit a brand declared by an unrelated IR
+module without adding its name or introduction operator to the core.
+Specify who may introduce it, how that authority is scoped, and how
+inlining preserves it. A range check alone must not establish provenance.
+Whole-representation validity is a separate question tracked in
+[abstract value construction](./abstract-value-construction.md).
+
 ### Related
 
 - [type-system.md §Names do four jobs](../../../doc/sasha-gil/ir/type-system.md#names-do-four-jobs)
