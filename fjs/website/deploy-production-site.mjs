@@ -1,6 +1,6 @@
 /**
  * Upload the production site, which `npm run production-site` wrote to `_production-site/`,
- * to the `fjs` Cloudflare Worker, served at functionalscript.com.
+ * to functionalscript.com on main or to a version preview on pull requests.
  */
 
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -30,12 +30,11 @@ try {
     try {
         const config = join(temporaryDirectory, 'wrangler.json')
         await writeFile(config, JSON.stringify({
-            name: 'fjs',
+            name: mode === undefined ? 'functionalscript' : 'fjs',
+            keep_vars: true,
             account_id: accountId,
             compatibility_date: '2026-02-04',
             workers_dev: true,
-            preview_urls: true,
-            routes: [{ pattern: 'functionalscript.com', custom_domain: true }],
             assets: { directory: assetsDirectory },
         }))
         const args = /** @type {readonly string[]} */ ([

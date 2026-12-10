@@ -20,7 +20,7 @@ try {
     const output = process.env.GITHUB_OUTPUT
     process.exitCode = mode === 'preview' && output
         ? await uploadPreview(args, url => appendFile(output, `url=${url}\n`))
-        : await runWrangler(args)
+        : await runWrangler(mode === 'production' ? [...args, '--name', 'fjs'] : args)
 } catch {
     console.error('Website upload or preview comment failed. Check CLOUDFLARE_API_TOKEN, Actions permissions, and the workflow output.')
     process.exitCode = 1

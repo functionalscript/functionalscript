@@ -8,8 +8,5 @@
         "run_worker_first": ["/auth/github/*"]
     },
     "account_id": "186489f55bc5cf05a68bfdf243778a15",
-    "workers_dev": true,
-    "preview_urls": true,
-    "routes": [{ "pattern": "fjs.dev", "custom_domain": true }],
     "name": "functionalscript"
 }
