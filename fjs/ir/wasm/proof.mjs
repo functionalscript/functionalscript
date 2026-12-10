@@ -17,11 +17,11 @@
  * bound that it saturates to or traps past.
  *
  * @import { StringMap } from '../../types/object/types.ts'
- * @import { Module, Term } from '../types.ts'
+ * @import { Interface, Module, Term } from '../types.ts'
  * @import { _Twin, _Value } from './types.ts'
  */
 
-import { assert, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
+import { assert, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { check } from '../check/module.f.js'
 import { emit } from './module.f.js'
@@ -29,7 +29,7 @@ import { lifetime } from '../lifetime/module.f.js'
 import { ARRAY, FUNCTION, OBJECT, STRING, asNumber, kind, length } from '../../wasm/runtime/l0/module.f.js'
 import { stringEquals, stringIndex, stringLess, toBoolean } from '../../wasm/runtime/l1/module.f.js'
 import { any, array, container, func, l0 } from '../l0/module.f.js'
-import { add, call, call_ref, code, codeOf, f64, fn, get, n, u } from '../module.f.js'
+import { add, call, call_ref, code, codeOf, f64, fn, get, int as range, let_, n, own, sealed, signature, u, unit } from '../module.f.js'
 import { addressing, arrays, bits, constants, corners, counting, literals, loops, narrowing, records, samples, tagging, unknown } from '../testlib.f.js'
 import { edges, held, product, run, spellings, trap } from './testlib.mjs'
 
@@ -408,6 +408,73 @@ export const proof = {
         assert(forget(43n) === 1)
         assert(size(0n) === 1)
         assert(size(43n) === 2)
+    },
+    standaloneResource: () => {
+        const res = sealed('Token', 'res')
+        /** @type {Interface} */
+        const iface = {
+            abi: 'test:token',
+            types: [['res', { variants: ['res'], kind: 'kind', carrier: 'i64' }]],
+            functions: [
+                ['kind', signature([['r', res]], range(0n, 0n))],
+                ['open', signature([], res)],
+                ['peek', signature([['r', res]], f64)],
+                ['close', signature([own('r', res)], unit)],
+            ],
+        }
+        const open = call('Token', 'open', [])
+        /** @type {(r: Term) => Term} */
+        const peek = r => call('Token', 'peek', [r])
+        /** @type {(r: Term) => Term} */
+        const close = r => call('Token', 'close', [r])
+        /** @type {Module} */
+        const m = {
+            imports: [['Token', iface]],
+            functions: [
+                ['take', fn([own('r', res)], unit, close)],
+                ['f', fn([], f64, let_('r', open, r =>
+                    let_('a', peek(r), a => let_('b', peek(r), b =>
+                        let_('d', call('self', 'take', [r]), () => add(a, b))))))],
+            ],
+            exports: ['f'],
+        }
+        const compiled = compiledOf(assertOk(lifetime(m)))
+        const imports = WebAssembly.Module.imports(compiled)
+        assert(imports.every(x => x.module === 'test:token' && x.kind === 'function'))
+        assertStructurallySame(imports.map(x => x.name).sort(), ['close', 'kind', 'open', 'peek'])
+        /** @type {Set<bigint>} */
+        const live = new Set()
+        /** @type {string[]} */
+        const events = []
+        let next = 0n
+        const { f } = new WebAssembly.Instance(compiled, { 'test:token': {
+            kind: (/** @type {bigint} */ r) => (assert(live.has(r)), 0),
+            open: () => {
+                next += 1n
+                live.add(next)
+                events.push('open')
+                return next
+            },
+            peek: (/** @type {bigint} */ r) => {
+                assert(live.has(r))
+                events.push('peek')
+                return 7
+            },
+            close: (/** @type {bigint} */ r) => {
+                assert(live.delete(r))
+                events.push('close')
+            },
+        } }).exports
+        assert(typeof f === 'function')
+        assert(f() === 14)
+        assert(live.size === 0)
+        assertStructurallySame(events, ['open', 'peek', 'peek', 'close'])
+        assertError(lifetime({ ...m, functions: [
+            ['f', fn([], f64, let_('r', open, peek))],
+        ] }))
+        assertError(lifetime({ ...m, functions: [
+            ['f', fn([], unit, let_('r', open, r => let_('d', close(r), () => close(r))))],
+        ] }))
     },
     samples: () => run(samples, twins, inputs),
     corners: () => run(corners, twins, inputs),
