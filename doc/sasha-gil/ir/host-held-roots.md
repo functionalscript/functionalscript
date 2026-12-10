@@ -276,7 +276,7 @@ mirrors NaNVM's `free_born(mark+1..=at)`; once no NaNVM handle is parked
 | | Shape | For | Against |
 | --- | --- | --- | --- |
 | **A1** | `admitHostObjects` roots each IR object and keeps a box → handles map; `dropAdmitted` finds the handle | no change to callers | a hidden table beside the heap's; one box with two owners needs a multimap; the host's handle is implicit |
-| **A2** (recommended) | `admitHostObjects` answers, per value, the box and, for an IR object, its entry's handle; the host passes the box and releases by handle (`dropAdmitted` takes both) | ownership explicit; matches heap.md "a reference crosses to the host as an entry, whose index is the host's handle"; one entry per owner falls out | changes the two helpers' shape and their 3 callers (count proof, benchmark, probe-style proofs) |
+| **A2** (recommended) | `admitHostObjects` answers, per value, the box and, for an IR object, its entry's handle; the host passes the box and releases by handle (`dropAdmitted` takes both) | ownership explicit; matches heap.md "a reference crosses to the host as an entry, whose index is the host's handle"; one entry per owner falls out | changes the two helpers' shape and their 3 callers (count proof, arrays proof, benchmark) |
 | A3 | `any.ir_object` roots inside Any and answers the handle | the host cannot forget to root | Any takes a Heap root dependency in its export; `ir_object` recurses into itself for nested objects, so it needs a second export; a root taken inside a call would be revoked (E2) |
 | A4 | admit nothing; host objects stay host values | no IR retention at all | gives up the IR path for host objects that containers.md OQ1 chose for speed |
 | A5 | a separate external-owner table | — | the root table already is that table |
@@ -305,6 +305,8 @@ already refuses (its `check`).
 | `fjs/ir/runtime/heap/bracket.mjs` | the host's `leave` after a successful call, so a pending recount runs (D5) |
 | `fjs/ir/runtime/heap/module.f.js` | B1: one store in `insert_run`; C: `isIrRef` in the release `root` |
 | `fjs/ir/benchmark/proof.mjs` | the new admission shape, and the admitted arguments released (today they are never forgotten) |
+| `fjs/ir/from_fast/link/arrays.proof.mjs` | the new admission and release shape |
+| `fjs/ir/l0/host/count/proof.mjs` | the new shape, and its `admitHostObjects` / `dropAdmitted` cases rooted and released by handle |
 
 No change to Any, the linker, the checker, the IR or the WASM ABI.
 NaNVM is not involved. The cost on the normal path is one `root` and one
