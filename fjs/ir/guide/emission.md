@@ -76,7 +76,12 @@ require no conversion.
    operations such as memory accesses that become WASM instructions.
 3. The emitter scans function bodies and constant initializers for
    literals. Equal spellings of the same type share a literal. The
-   start function constructs literals before `init` evaluates constants.
+   start function sets literal globals before `init` evaluates constants.
+   A sealed type with a literal encoding can use an inline short box or
+   a static length-prefixed UTF-16 block in the data segment. The static
+   block is eight-aligned; its address is combined with the static tag.
+   Other literal encodings use the maker call. Inspect `forms` and
+   `startCode` in the emitter to distinguish these paths.
 4. Taking a function's address requires a slot in a `funcref` table.
    An active element segment populates the slots. A `code` value is an
    `i32` table index, and `call_ref` becomes `call_indirect` with the
@@ -86,7 +91,12 @@ require no conversion.
 With a host-provided table, `table_base` tells the module where its
 slots begin. The element segment and computed addresses use the same
 base. A module needing a table only for itself can define its own.
-The host reads the data and table requirements from `fjs.layout`.
+The host reads three unsigned LEB128 values from `fjs.layout`, in order:
+data bytes, scratch bytes and table entries. Scratch is separate from
+static string payloads and supports word operations such as
+`Words.read_words`. The [layout reader](../wasm/layout.mjs) supplies zero
+for absent fields. The loader must provide the required resources before
+instantiation; `data_base` must preserve the alignment of static blocks.
 
 ## Locate a mismatch
 

@@ -64,6 +64,15 @@ explains [0, 200]. Bind that whole expression to `r` and read `s`
 afterward. The outer environment still says [0, 255]. An arm covering
 both boolean outcomes likewise gets no new fact from the test.
 
+## A range is not provenance
+
+Closed brands are opaque to the comparison refinement lattice. A test
+can establish that an integer fits in 16 bits, but cannot establish
+that it came from a trusted code-unit extractor. Opening a brand to its
+integer range permits ordinary arithmetic without granting a way back
+into the brand. See the brand introduction and comparison cases in the
+[checker](../check/module.f.js).
+
 ## A repeat starts a new iteration
 
 The loop proof declares a byte parameter `k`, initially zero. If

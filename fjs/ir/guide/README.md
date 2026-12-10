@@ -5,6 +5,12 @@ compiler know that its result lies between 0 and 255? Where does it decide
 to use a 32-bit register? Those questions have different answers. Code IR
 keeps the range visible until the backend chooses how to carry it.
 
+Code IR is a typed, low-level intermediate representation. It is intended
+to serve different source languages and runtime systems; FunctionalScript
+is its first major application and WebAssembly its current target.
+The examples in this guide describe what exists today, not a promise
+that other language backends are already available.
+
 ## Follow the byte
 
 1. **Describe the computation.** A producer can build a function with
@@ -41,7 +47,7 @@ explicit. The [owned checker](../check/owned/module.f.js) verifies consumption
 on each path. A byte needs no such bookkeeping. When reading a proof, look
 for both the stage it checks and the annotations it inspects.
 
-## Where a call goes
+## Where a call goes in FunctionalScript
 
 Start with the module name on the call. A call to `self` stays in the
 module. An imported interface supplies signatures so the checker can
@@ -60,6 +66,9 @@ the algorithm, then look at L0 for how it reads individual string units.
 See the [slice history](../README.md) for when each capability arrived.
 
 ## Continue reading
+
+The first two chapters describe the IR itself. The next two follow its
+current FunctionalScript application through the WASM backend.
 
 1. [Reading a module](./representation.md)
 2. [Control flow and ownership](./semantics.md)

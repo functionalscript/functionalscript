@@ -133,4 +133,17 @@ give. To investigate a failure like this, compare the plain body with
 the output of the [lifetime pass](../lifetime/proof.f.js), then follow
 the failing path as in the [loop walkthrough](./semantics.md).
 
+## Check provenance before sealing
+
+The `brandOf` and `as` checks distinguish an integer range from a
+trusted introduction of `CodeUnit`, `Unit7` or `Id6`. A dedicated intro
+accepts an in-range literal or an operand of the required width inside
+an `extractsCodeUnits` function. Ordinary `as` cannot introduce a brand.
+
+For a counted seal, the checker also checks the origin of the carrier:
+a new owner, an accepted address-free pack, or a copy arranged by the
+lifetime pass. A small integer range alone does not establish that the
+bits contain no counted reference. See the counted-seal cases in the [checker implementation](../check/module.f.js)
+for the exact restrictions.
+
 [Back to the guide](./README.md)
