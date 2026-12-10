@@ -67,15 +67,16 @@ See the [slice history](../README.md) for when each capability arrived.
 
 ## Continue reading
 
-The first three chapters describe the IR itself. The remaining chapters follow its
-current FunctionalScript application through the WASM backend.
+The first four chapters describe the IR and its checks. The remaining
+chapters follow its FunctionalScript application through the WASM backend.
 
 1. [Reading a module](./representation.md)
 2. [Values, representations and resources](./values.md)
 3. [Control flow and ownership](./semantics.md)
-4. [From normalized FAST to WASM](./compilation.md)
-5. [Two functions from source to result](./examples.md)
-6. [Building a runtime in Code IR](./runtime.md)
+4. [What checking and proofs establish](./proofs.md)
+5. [From normalized FAST to WASM](./compilation.md)
+6. [Two functions from source to result](./examples.md)
+7. [Building a runtime in Code IR](./runtime.md)
 
 ## Internals
 
