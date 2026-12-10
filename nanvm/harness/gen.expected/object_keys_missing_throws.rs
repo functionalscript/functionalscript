@@ -25,7 +25,7 @@ pub fn module() -> Result<Any, Any> {
         let _b82: Any = Function::from_static(&FUNCTION_82).to_any();
         Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn fjs_89(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
-            Any::call_slice(_frame.item(0), &[(Any::call_slice(_frame.item(1), &[Any::argument(_args, 0)]))?, _frame.item(2)])
+            Any::call_refs(_frame.item(0), &[&(Any::call_refs(_frame.item(1), &[&Any::argument(_args, 0)]))?, &_frame.item(2)])
         } fjs_89 }, 1, [array_map_body.clone(), _b76.clone(), _b82.clone()], Some(String::from_static(&LITERAL_2))).to_any(),))
     };
     let (runtime, builtin_object_keys) = linked_values?;
@@ -33,7 +33,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_4: StaticString = ascii("default");
     static LITERAL_5: StaticString = ascii("expected");
     let _b0: Any = builtin_object_keys.clone();
-    Ok([(String::from_static(&LITERAL_3), [(String::from_static(&LITERAL_4), (Any::call_slice(_b0.clone(), &[]))?)].to_object().to_any()), (String::from_static(&LITERAL_5), Nullish::Undefined.to_any())].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_3), [(String::from_static(&LITERAL_4), (Any::call_refs(_b0.clone(), &[]))?)].to_object().to_any()), (String::from_static(&LITERAL_5), Nullish::Undefined.to_any())].to_object().to_any())
 }
 
 #[rustfmt::skip]

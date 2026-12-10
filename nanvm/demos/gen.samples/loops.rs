@@ -42,7 +42,7 @@ pub fn module() -> Result<Any, Any> {
             };
             Ok(_b797)
         } fjs_14 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_2))).to_any();
-        let _b16: Any = (Any::call_slice(_b14.clone(), &[[f64_any(0x3ff0000000000000), f64_any(0x0)].to_array().to_any()]))?;
+        let _b16: Any = (Any::call_refs(_b14.clone(), &[&[f64_any(0x3ff0000000000000), f64_any(0x0)].to_array().to_any()]))?;
         Ok([(Any::dot(_b16.clone(), f64_any(0x0)).end())?, (Any::dot(_b16.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any())
     } fjs_20 }, length: 1, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
 }

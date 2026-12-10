@@ -99,7 +99,7 @@ pub fn module() -> Result<Any, Any> {
                             Ok(_b5956)
                         } fjs_46 }, 1, [], Some(String::from_static(&LITERAL_7))).to_any();
                         [{
-                            let _b48: Any = (Any::call_slice(_b46.clone(), &[[_b19.clone(), _b20.clone(), f64_any(0x3ff0000000000000)].to_array().to_any()]))?;
+                            let _b48: Any = (Any::call_refs(_b46.clone(), &[&[_b19.clone(), _b20.clone(), f64_any(0x3ff0000000000000)].to_array().to_any()]))?;
                             [(String::from_static(&LITERAL_4), (Any::dot(_b48.clone(), f64_any(0x3ff0000000000000)).end())?), (String::from_static(&LITERAL_8), (Any::dot(_b48.clone(), f64_any(0x4000000000000000)).end())?), (String::from_static(&LITERAL_3), (Any::dot(_b48.clone(), f64_any(0x0)).end())?)].to_object().to_any()
                         }, Object::default().to_any(), (_b21.clone() + f64_any(0x4020000000000000))?].to_array().to_any()
                     } else { [_b19.clone(), _b20.clone(), _b21.clone()].to_array().to_any() };
@@ -121,8 +121,8 @@ pub fn module() -> Result<Any, Any> {
                 };
                 Ok(_b10782)
             } fjs_84 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_5))).to_any();
-            Any::dot((Any::call_slice(_b17.clone(), &[{
-                let _b87: Any = (Any::call_slice(_b84.clone(), &[[Nullish::Null.to_any(), Object::default().to_any(), f64_any(0x4020000000000000), f64_any(0x0)].to_array().to_any()]))?;
+            Any::dot((Any::call_refs(_b17.clone(), &[&{
+                let _b87: Any = (Any::call_refs(_b84.clone(), &[&[Nullish::Null.to_any(), Object::default().to_any(), f64_any(0x4020000000000000), f64_any(0x0)].to_array().to_any()]))?;
                 [(Any::dot(_b87.clone(), f64_any(0x0)).end())?, (Any::dot(_b87.clone(), f64_any(0x3ff0000000000000)).end())?].to_array().to_any()
             }]))?, f64_any(0x3ff0000000000000)).end()
         } } fjs_94 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() })
@@ -135,6 +135,6 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_13: StaticString = ascii("default");
     let _b0: Any = (builtin_object_from_entries())?;
     let _b1: Any = builtin_object_entries.clone();
-    let _b244: Any = (Any::call_slice(_b0, &[(Any::call_slice(_b1.clone(), &[Nullish::Null.to_any()]))?]))?;
+    let _b244: Any = (Any::call_refs(_b0, &[&(Any::call_refs(_b1.clone(), &[&Nullish::Null.to_any()]))?]))?;
     Ok({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_13, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() })
 }

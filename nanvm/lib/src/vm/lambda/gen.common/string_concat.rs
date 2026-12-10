@@ -40,6 +40,6 @@ pub fn module() -> Result<Any, Any> {
             };
             Ok(_b1051)
         } fjs_18 }, 1, [_b1328.clone()], Some(String::from_static(&LITERAL_1))).to_any();
-        Any::dot((Any::call_slice(_b18.clone(), &[[Any::argument(_args, 0), f64_any(0x0)].to_array().to_any()]))?, f64_any(0x0)).end()
+        Any::dot((Any::call_refs(_b18.clone(), &[&[Any::argument(_args, 0), f64_any(0x0)].to_array().to_any()]))?, f64_any(0x0)).end()
     } fjs_23 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() })
 }
