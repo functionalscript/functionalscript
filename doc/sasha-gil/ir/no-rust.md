@@ -239,7 +239,7 @@ runtime layers called L0 and L1 keep their existing meaning.
    residual length reads before removing their providers. Compare the
    actual imports of emitted modules with the observed budget. Done as an
    investigation in [host-boundary-inventory.md](./host-boundary-inventory.md)
-   (2026-12-10); D1–D3 are decided, D4–D10 are open.
+   (2026-12-10); D1–D4 are decided, D5–D10 are open.
 3. **7b, host calls and throws.** Specify argument lifetime and return
    ownership at the [function boundary](./functions.md). Pass arguments
    without building a NaNVM array. Hold a thrown value in an IR heap root

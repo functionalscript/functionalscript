@@ -441,7 +441,8 @@ Missing witnesses, each a proof that 7b–7e should add:
 
 Decided by Sasha, 2026-12-10: D1 is option B, speed to be improved later
 where possible; D2 is borrowed args, IR-owned result, retention only
-through a root entry. D3 is (b), one memo per admission pass. The rest are open; their recommendations are this
+through a root entry. D3 is (b), one memo per admission pass. D4 is (a), root entry plus explicit
+release, `FinalizationRegistry` only as a deferred backstop. The rest are open; their recommendations are this
 note's, not decisions.
 
 | # | Decision | Alternatives | Recommendation | Steps that wait on it |
@@ -449,7 +450,7 @@ note's, not decisions.
 | D1 | Host argument view | A memory reader; B borrowed IR array read through exports; C positional | **Decided: B** (§4); speed later if possible | 7b1 |
 | D2 | Borrowing and result ownership | Args borrowed for the call vs copied; result owned by IR vs borrowed from host | **Decided:** borrowed args, IR-owned result; retention past the call only through a root entry, never a bare `dup` | 7b1, 7b2 |
 | D3 | Host value identity and aliasing | (a) none, documented; (b) one memo per admission pass (one export call's arguments); (c) a persistent host↔IR identity table | **Decided: (b)**: `f(o, o)` agrees with JS; no promise across separate calls | 7c, admission |
-| D4 | Retained callback lifetime | (a) root entry plus explicit release, optional `FinalizationRegistry`; (b) copy the frame out to JS; (c) refuse calls after the export | (a), as heap.md's host entries | 7b2 |
+| D4 | Retained callback lifetime | (a) root entry plus explicit release, optional `FinalizationRegistry`; (b) copy the frame out to JS; (c) refuse calls after the export | **Decided: (a)**, as heap.md's host entries; explicit `release` is the contract, `FinalizationRegistry` only a deferred backstop | 7b2 |
 | D5 | Oversized bigints (past `2^14` words) | (a) refuse at admission with `bigintTooLarge`; (b) admit any size, limit results only; (c) keep a JS `BigInt` host service as fallback | (a): one limit, no Native provider; whether NaNVM's `make_bigint` itself accepts such a value is not verified | 7c–7d, bigint rows |
 | D6 | Thrown-value ownership and handoff | functions.md choice 5 option A (Heap root + flag); keep host-held values for host throws | A for IR throws; host throws stay JS values | 7b3 |
 | D7 | Authoritative representation | IR runtime modules authoritative, Rust copy test-only; a shared generated table | IR authoritative | 7e |
