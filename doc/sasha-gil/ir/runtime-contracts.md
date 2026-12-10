@@ -1,0 +1,131 @@
+# Runtime semantic contracts
+
+2026-12-10. Investigation and proposals, not approved design decisions.
+Source baseline: main 16451e0206c5936e5e55d507f374c2967f433752.
+Related work: #4463 (composition mechanism), #4462 (host inventory),
+#4452 (independent IR proofs). No new execution evidence in this note.
+
+## 1. Separate mechanism from obligation
+
+A component can have a single implementation. Composition is static;
+no runtime dispatch or generic plugin framework is required. A matching
+interface signature is necessary but may not establish representation,
+ownership, initialization or recovery compatibility.
+
+Distinguish semantic operations, value representation, storage access,
+ownership policy, traversal, recovery and host adaptation. These are
+responsibilities, not a prescribed directory or module count.
+
+## 2. Current coupling
+
+In runtime/string/heap.f.js, block, checked and unitsOf depend on the
+box encoding, type 0x40, alignment, UTF-16 layout, allocation returning
+a first owner and Heap.check. They do not directly depend on the
+recount algorithm. A different allocator is compatible only if it
+preserves the required token, access, validity and ownership contracts.
+
+In runtime/any/module.f.js, dupOf and dropOf distinguish host and IR
+references. dropOf calls Heap.drop and, on the last owner, invokes the
+kind-specific released handler before Heap.free. moduleOf assembles
+the sealed Any definition and hooks.
+
+In runtime/heap/module.f.js, releaseItems and recountFunctions know
+IR reference classification, container length/capacity, slots at +16,
+the +8 kept-copy/worklist word and release_copy. Recovery therefore
+depends on FJS representation and legacy host adaptation, not just
+allocation. Normal release and recovery have distinct traversal paths.
+
+The two paths need not execute identical actions: normal release may
+drop a host reference that recovery must not drop under the current
+host protocol. Share structural knowledge where possible, not blindly
+the effectful release procedure.
+
+## 3. Candidate traversal boundary
+
+A representation component could describe which initialized fields
+contain owned references and how to identify their resource domains.
+The policy decides when to visit them and what effects to perform.
+A raw word that happens to look like a reference is not evidence of
+an owned edge. Construction, partial initialization, static storage,
+metadata and worklist scratch must be accounted for.
+
+Alternatives:
+- Keep specialized Heap implementations coupled to each representation.
+  Simple now, but duplicates knowledge and limits independent choices.
+- Generate specialized traversal terms from shared typed FJS helpers.
+  Preserves static composition and permits inlining; recommended first
+  investigation, not a commitment to a descriptor API.
+- Use an IR traversal interface with explicit operations. Useful if
+  independent providers need it; assess call overhead and ownership
+  expressibility before introducing it.
+
+Do not require traversal for every resource policy. An arena with a
+bounded lifetime may not reclaim individual blocks, and an opaque
+non-memory resource may have no child edges.
+
+## 4. External ownership and recovery
+
+A live owner and a recovery-visible owner are distinct concepts.
+Heap.root records bits in a slot; Heap.dup changes a count. Neither
+operation alone defines a portable external retention contract.
+
+enterLeaveRecover revokes slots whose admit ids lie in mark+1..=at.
+Thus a root created while a host callback retains a value during a
+computation may be revoked on a later throw, even though the host
+still owns it. This is a source-derived risk, not an executed proof.
+Creating roots before enter handles pre-admitted arguments but not
+arbitrary retention during callbacks.
+
+Distinguish computation-scoped obligations, which can be abandoned,
+from durable external obligations, which survive interruption until
+released or explicitly transferred. Physical tables, slot flags,
+promotion and transfer timing are implementation alternatives.
+Root creation must not silently duplicate or consume an owner:
+specify that handoff and failure behavior explicitly.
+
+Witness: enter, invoke host, retain IR value, return, throw, recover,
+use retained value, release. Also test two owners, nested catches,
+failure during retention and repeated recovery. A retained value
+must remain valid even when its creating computation fails, if
+retention was committed. The owner must decide the commit boundary.
+
+Do not assume recovery is safe after arbitrary engine traps.
+Specify recoverable failures and instance invalidation separately.
+
+## 5. Review of D1–D10 in #4462
+
+All recommendations are provisional.
+
+| Decision | Recommendation and qualification |
+| --- | --- |
+| D1 | Borrowed IR array through readers initially; avoid exposing layout. Argument view is a semantic capability, not necessarily an array forever. |
+| D2 | Borrowed args and owned result; distinguish copied JS values from retained IR references; specify durable transfer and failure. |
+| D3 | Per-admission memo as candidate; decide identity and aliasing semantics, including cycles and repeated crossings, before changing behavior. |
+| D4 | Explicit retain/release; optional finalizer adapter, never required for deterministic release. |
+| D5 | Size limit belongs to implementation/profile, not abstract BigInt semantics; owner decides observable failure and fallback. |
+| D6 | Explicit thrown-value ownership handoff; a root plus flag is one implementation. Distinguish host throws and engine traps. |
+| D7 | Representation definitions authoritative in their component; do not assume Any must own all layouts. |
+| D8 | Keep optional NaNVM differential host while useful; standalone proofs must not depend on it. |
+| D9 | Eager admission is a candidate, not a universal requirement; resolve identity, cycles and conversion failure first. |
+| D10 | One bracket protocol; loader or adapter may implement it. Define nested recovery and initialization boundaries. |
+
+## 6. Coordination and proof obligations
+
+Claude: investigate host-held roots and durable retention before
+committing callback migration. Do not assume the existing mark rule
+already handles retention during calls.
+
+Codex: keep representation dependencies explicit in composition.
+Avoid a second descriptor system for traversal; investigate shared
+helpers only after the current composition inventory.
+
+Cursor: loader provides target services and may implement bracket
+protocol; do not bake FJS layouts into generic target infrastructure.
+
+Independent proofs should distinguish resource hooks from actual
+resource effects, and static imports from observed calls.
+
+Next: inspect the complete recount walk, ordinary container release,
+host-reference release and initialization paths; compare arena and
+paged policies; refine the compatibility matrix and owner decisions.
+No executable changes or new tests have been made.
