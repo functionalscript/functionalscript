@@ -20,14 +20,20 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_3: StaticString = ascii("default");
     static FUNCTION_4: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b289: Any = Any::rest(_args, 0).to_any();
-        Ok(Function::function_with_text({ fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Function::frame(_self).item(0), f64_any(0x0)).end() } fjs_3 }, 0, [_b289.clone()].to_array(), Some(String::from_static(&LITERAL_1))).to_any())
+        Ok(Function::function_with_text({ fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            Any::dot(_frame.item(0), f64_any(0x0)).end()
+        } fjs_3 }, 0, [_b289.clone()], Some(String::from_static(&LITERAL_1))).to_any())
     } fjs_4 }, length: 0, text: Some(&LITERAL_0) };
     let _b4: Any = Function::from_static(&FUNCTION_4).to_any();
     let _b5: Any = (Any::call_slice(_b4.clone(), &[f64_any(0x3ff0000000000000)]))?;
     let _b6: Any = (Any::call_slice(_b4, &[f64_any(0x3ff0000000000000)]))?;
     static FUNCTION_11: StaticFunction = StaticFunction { code: { fn fjs_11(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b716: Any = Any::rest(_args, 0).to_any();
-        Ok(Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Function::frame(_self).item(0), f64_any(0x0)).end() } fjs_10 }, 0, [_b716.clone()].to_array(), Some(String::from_static(&LITERAL_1))).to_any())
+        Ok(Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            Any::dot(_frame.item(0), f64_any(0x0)).end()
+        } fjs_10 }, 0, [_b716.clone()], Some(String::from_static(&LITERAL_1))).to_any())
     } fjs_11 }, length: 0, text: Some(&LITERAL_0) };
     let _b11: Any = Function::from_static(&FUNCTION_11).to_any();
     static OBJECT_13: StaticObject = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticObject(&[(&LITERAL_2, StaticAny::Array(&ITEM_0))]) };

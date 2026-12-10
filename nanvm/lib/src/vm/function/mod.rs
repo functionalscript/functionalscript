@@ -40,19 +40,19 @@ pub struct GroupEntry {
     pub text: Option<&'static str>,
 }
 
-/// A single closure can capture a pre-existing array. The compiler gives a
-/// group its slots directly, so both its slots and code live inside its Rc.
-trait Slots {
+/// Owned capture storage borrowed by calls. Generated closures store fixed-size
+/// slots alongside the function metadata in the same allocation.
+pub trait CaptureFrame {
     fn slots(&self) -> Values<'_>;
 }
 
-impl Slots for Array {
+impl CaptureFrame for Array {
     fn slots(&self) -> Values<'_> {
         Values::Array(self)
     }
 }
 
-impl<const N: usize> Slots for [Any; N] {
+impl<const N: usize> CaptureFrame for [Any; N] {
     fn slots(&self) -> Values<'_> {
         Values::Slice(self)
     }
@@ -70,7 +70,7 @@ trait Members {
     fn entries(&self) -> &[Entry];
 }
 
-impl<Frame: Slots, const N: usize> Members for Group<Frame, N> {
+impl<Frame: CaptureFrame, const N: usize> Members for Group<Frame, N> {
     fn frame(&self) -> Values<'_> {
         self.frame.slots()
     }
@@ -104,7 +104,7 @@ impl Function {
     pub fn static_function(
         code: StaticCode,
         length: u32,
-        frame: Array,
+        frame: impl CaptureFrame + 'static,
         text: Option<&'static str>,
     ) -> Self {
         Self::new(Code::Compiled(code), length, frame, text.map(Text::Utf8))
@@ -124,7 +124,7 @@ impl Function {
     pub fn function_with_text(
         code: StaticCode,
         length: u32,
-        frame: Array,
+        frame: impl CaptureFrame + 'static,
         text: Option<String>,
     ) -> Self {
         Self::new(Code::Compiled(code), length, frame, text.map(Text::Vm))
@@ -137,7 +137,7 @@ impl Function {
         }
     }
 
-    fn dynamic<const N: usize>(frame: impl Slots + 'static, entries: [Entry; N]) -> Self {
+    fn dynamic<const N: usize>(frame: impl CaptureFrame + 'static, entries: [Entry; N]) -> Self {
         assert!(N > 0);
         Self(Value::Dynamic {
             group: Rc::new(Group { frame, entries }),
@@ -145,7 +145,12 @@ impl Function {
         })
     }
 
-    fn new(code: Code, length: u32, frame: Array, text: Option<Text>) -> Self {
+    fn new(
+        code: Code,
+        length: u32,
+        frame: impl CaptureFrame + 'static,
+        text: Option<Text>,
+    ) -> Self {
         Self::dynamic(frame, [Entry { code, length, text }])
     }
 
@@ -254,6 +259,22 @@ impl Function {
 mod tests {
     use super::*;
     use crate::vm::{ToAny, ToArray};
+
+    #[test]
+    fn ordinary_closure_owns_slice_backed_captures() {
+        let f = Function::function_with_text(
+            |this, _| {
+                let Values::Slice(slots) = this.frame() else {
+                    panic!("expected inline capture slots")
+                };
+                Ok(slots[0].clone())
+            },
+            0,
+            [42.0.to_any()],
+            None,
+        );
+        assert_eq!(f.call_slice(&[]).unwrap(), 42.0.to_any());
+    }
 
     fn pair(value: Any) -> Function {
         Function::function_group(

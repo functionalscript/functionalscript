@@ -37,7 +37,7 @@ pub use crate::vm::{
     any::{Any, Constructor, JsonError, to_any::ToAny},
     array::{Array, to_array::ToArray},
     bigint::BigInt,
-    function::{Function, GroupEntry, HostCode, StaticCode, Values},
+    function::{CaptureFrame, Function, GroupEntry, HostCode, StaticCode, Values},
     internal::{IComplex, IContainer},
     iterator_record::IteratorRecord,
     lambda::{OptionLambda, OptionPropertyLambda, PropertyLambda},

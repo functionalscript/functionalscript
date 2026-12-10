@@ -29,7 +29,10 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_3: StaticString = ascii("()=>Object.is");
     static LITERAL_4: StaticString = ascii("default");
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
-    let _b1: Any = Function::function_with_text({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Function::frame(_self).item(0)) } fjs_1 }, 0, [builtin_object_is.clone()].to_array(), Some(String::from_static(&LITERAL_3))).to_any();
+    let _b1: Any = Function::function_with_text({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _frame = Function::frame(_self);
+        Ok(_frame.item(0))
+    } fjs_1 }, 0, [builtin_object_is.clone()], Some(String::from_static(&LITERAL_3))).to_any();
     let _b9: Any = builtin_object_is.clone();
     let _b12: Any = builtin_object_is.clone();
     Ok([(String::from_static(&LITERAL_4), [(strict_eq((Any::call_slice(_b1.clone(), &[]))?, (Any::call_slice(_b1.clone(), &[]))?))?, (strict_eq(builtin_object_is.clone(), builtin_object_is.clone()))?, (strict_eq((Any::call_slice(_b1.clone(), &[]))?, _b9.clone()))?, (Any::call_slice(_b9.clone(), &[f64_any(0x0), f64_any(0x8000000000000000)]))?, (Any::call_slice(_b12.clone(), &[f64_any(0x7ff8000000000000), f64_any(0x7ff8000000000000)]))?, (Any::typeof_(&builtin_object_is.clone()))?, (builtin_object_is.clone().to_string().map(|v| v.to_any()))?, (_b9.clone().to_string().map(|v| v.to_any()))?, ((String::from_static(&LITERAL_5).to_any() + ((Any::call_slice(_b1.clone(), &[]))?.to_string().map(|v| v.to_any()))?)? + String::from_static(&LITERAL_5).to_any())?].to_array().to_any())].to_object().to_any())

@@ -49,8 +49,14 @@ pub fn module() -> Result<Any, Any> {
         let _b12: Any = _b8.clone();
         static OBJECT_2641: StaticObject = StaticObject(&[(&LITERAL_5, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_6, StaticAny::Function(&FUNCTION_5))]);
         let _b2641: Any = Object::from_static(&OBJECT_2641).to_any();
-        let _b16: Any = Function::function_with_text({ fn fjs_16(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::call_slice(Function::frame(_self).item(0), &[f64_any(0x4034000000000000), f64_any(0x4036000000000000)]) } fjs_16 }, 0, [_b6.clone()].to_array(), Some(String::from_static(&LITERAL_7))).to_any();
-        static FUNCTION_20: StaticFunction = StaticFunction { code: { fn fjs_20(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Function::function_with_text({ fn fjs_19(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Function::frame(_self).item(0)) } fjs_19 }, 0, [Array::from_static(&ARRAY_8).to_any()].to_array(), Some(String::from_static(&LITERAL_9))).to_any()) } fjs_20 }, length: 0, text: Some(&LITERAL_8) };
+        let _b16: Any = Function::function_with_text({ fn fjs_16(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            Any::call_slice(_frame.item(0), &[f64_any(0x4034000000000000), f64_any(0x4036000000000000)])
+        } fjs_16 }, 0, [_b6.clone()], Some(String::from_static(&LITERAL_7))).to_any();
+        static FUNCTION_20: StaticFunction = StaticFunction { code: { fn fjs_20(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Function::function_with_text({ fn fjs_19(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            Ok(_frame.item(0))
+        } fjs_19 }, 0, [Array::from_static(&ARRAY_8).to_any()], Some(String::from_static(&LITERAL_9))).to_any()) } fjs_20 }, length: 0, text: Some(&LITERAL_8) };
         let _b20: Any = Function::from_static(&FUNCTION_20).to_any();
         let _b30: Any = [(strict_eq(_b10.clone(), _b11.clone()))?, (strict_eq(_b11.clone(), _b12.clone()))?, (strict_eq(_b10.clone(), _b10.clone()))?, (strict_eq(_b11.clone(), _b11.clone()))?, (strict_eq({
             let _b25: Any = (Any::call_slice(_b20.clone(), &[]))?;

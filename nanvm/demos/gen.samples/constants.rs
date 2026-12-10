@@ -28,8 +28,9 @@ pub fn module() -> Result<Any, Any> {
             { static VALUE: StaticObject = StaticObject(&[(&LITERAL_4, StaticAny::Object(&OBJECT_0)), (&LITERAL_5, StaticAny::Object(&OBJECT_0))]); Object::from_static(&VALUE).to_any() }
         };
         Function::function_with_text({ fn fjs_14(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
             let _b704: Any = Any::rest(_args, 0).to_any();
-            Ok([(strict_eq((Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_4).to_any()).end())?, (Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_5).to_any()).end())?))?, ((Any::dot((Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_5).to_any()).end())?, String::from_static(&LITERAL_1).to_any()).end())? + (Any::dot(_b704.clone(), f64_any(0x0)).end())?)?, (Any::dot((Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_4).to_any()).end())?, String::from_static(&LITERAL_2).to_any()).end())?].to_array().to_any())
-        } fjs_14 }, 0, [_b1.clone()].to_array(), Some(String::from_static(&LITERAL_6))).to_any()
+            Ok([(strict_eq((Any::dot(_frame.item(0), String::from_static(&LITERAL_4).to_any()).end())?, (Any::dot(_frame.item(0), String::from_static(&LITERAL_5).to_any()).end())?))?, ((Any::dot((Any::dot(_frame.item(0), String::from_static(&LITERAL_5).to_any()).end())?, String::from_static(&LITERAL_1).to_any()).end())? + (Any::dot(_b704.clone(), f64_any(0x0)).end())?)?, (Any::dot((Any::dot(_frame.item(0), String::from_static(&LITERAL_4).to_any()).end())?, String::from_static(&LITERAL_2).to_any()).end())?].to_array().to_any())
+        } fjs_14 }, 0, [_b1.clone()], Some(String::from_static(&LITERAL_6))).to_any()
     })].to_object().to_any())
 }

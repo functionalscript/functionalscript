@@ -44,8 +44,14 @@ pub fn module() -> Result<Any, Any> {
     let _b10: Any = (Any::dot({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Array(&ARRAY_8)), (&LITERAL_2, StaticAny::Array(&ARRAY_8)), (&LITERAL_3, StaticAny::Array(&ARRAY_8))]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end())?;
     static OBJECT_2439: StaticObject = StaticObject(&[(&LITERAL_4, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_5, StaticAny::Function(&FUNCTION_5))]);
     let _b2439: Any = Object::from_static(&OBJECT_2439).to_any();
-    let _b16: Any = Function::function_with_text({ fn fjs_16(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::call_slice(Function::frame(_self).item(0), &[f64_any(0x4034000000000000), f64_any(0x4036000000000000)]) } fjs_16 }, 0, [_b6].to_array(), Some(String::from_static(&LITERAL_6))).to_any();
-    static FUNCTION_20: StaticFunction = StaticFunction { code: { fn fjs_20(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Function::function_with_text({ fn fjs_19(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Function::frame(_self).item(0)) } fjs_19 }, 0, [Array::from_static(&ARRAY_8).to_any()].to_array(), Some(String::from_static(&LITERAL_8))).to_any()) } fjs_20 }, length: 0, text: Some(&LITERAL_7) };
+    let _b16: Any = Function::function_with_text({ fn fjs_16(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _frame = Function::frame(_self);
+        Any::call_slice(_frame.item(0), &[f64_any(0x4034000000000000), f64_any(0x4036000000000000)])
+    } fjs_16 }, 0, [_b6], Some(String::from_static(&LITERAL_6))).to_any();
+    static FUNCTION_20: StaticFunction = StaticFunction { code: { fn fjs_20(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Function::function_with_text({ fn fjs_19(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _frame = Function::frame(_self);
+        Ok(_frame.item(0))
+    } fjs_19 }, 0, [Array::from_static(&ARRAY_8).to_any()], Some(String::from_static(&LITERAL_8))).to_any()) } fjs_20 }, length: 0, text: Some(&LITERAL_7) };
     let _b20: Any = Function::from_static(&FUNCTION_20).to_any();
     let _b30: Any = [(strict_eq(_b10.clone(), _b8.clone()))?, (strict_eq(_b8.clone(), _b8.clone()))?, (strict_eq(_b10.clone(), _b10.clone()))?, (strict_eq(_b8.clone(), _b8.clone()))?, (strict_eq({
         let _b25: Any = (Any::call_slice(_b20.clone(), &[]))?;

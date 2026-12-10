@@ -402,7 +402,7 @@ export const proof = {
         const rust = readOutput(state.root, 'output.rs')
         assert(rust.includes('pub fn module() -> Result<Any, Any> {\n'))
         assert(rust.includes('    let (runtime, builtin_object_is) = linked_values?;\n'))
-        assert(rust.includes('[builtin_object_is.clone()].to_array()'))
+        assert(rust.includes(', [builtin_object_is.clone()], Some('))
         assert(rust.includes('"function is() { [native code] }"'))
         assert(!rust.includes('Math.fround'))
         const [, marked] = virtualAt(root)(_compileMarked(embeddedRuntime, false, runtimeGraph)('input.f.js', 'output.rs'))
