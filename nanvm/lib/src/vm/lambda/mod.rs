@@ -36,13 +36,6 @@
 
 use crate::vm::Any;
 
-// Adapt the dynamic member table to the same typed implementations.
-macro_rules! legacy_adapter {
-    ($ty:ty, $method:ident) => {
-        |receiver, arguments| arguments.with_slice(|args| $method(<$ty>::try_from(receiver)?, args))
-    };
-}
-
 pub(crate) mod member;
 mod method;
 mod number;

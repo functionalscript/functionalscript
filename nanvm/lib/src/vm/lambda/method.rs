@@ -12,6 +12,14 @@ use crate::{
 /// cannot throw.
 pub(crate) type Method = fn(Any, Array) -> Result<Any, Any>;
 
+pub(super) fn call_typed<T: TryFrom<Any, Error = Any>>(
+    receiver: Any,
+    args: Array,
+    method: fn(T, &[Any]) -> Result<Any, Any>,
+) -> Result<Any, Any> {
+    args.with_slice(|items| method(T::try_from(receiver)?, items))
+}
+
 /// The built-in member function a key names on the receiver's type, for
 /// the receiver a call step has found no own property on. The names a
 /// module may call are `allowedCalls` in `fjs/js/prototype`, and which of
@@ -39,9 +47,9 @@ pub(super) fn native_method(receiver: &Any, key: &Any) -> Option<Method> {
     method(receiver, key).or_else(|| match receiver {
         Any::Array(_) => lookup(
             [
-                ("map", legacy_adapter!(Array, array_map)),
-                ("reduce", legacy_adapter!(Array, array_reduce)),
-                ("reduceRight", legacy_adapter!(Array, array_reduce_right)),
+                ("map", |r, a| call_typed(r, a, array_map)),
+                ("reduce", |r, a| call_typed(r, a, array_reduce)),
+                ("reduceRight", |r, a| call_typed(r, a, array_reduce_right)),
             ],
             key,
         ),
@@ -60,28 +68,27 @@ fn lookup<const N: usize>(table: [(&str, Method); N], key: &Any) -> Option<Metho
 /// `Array.prototype`'s.
 fn array() -> [(&'static str, Method); 19] {
     [
-        ("at", legacy_adapter!(Array, array_at)),
-        ("every", legacy_adapter!(Array, array_every)),
-        ("filter", legacy_adapter!(Array, array_filter)),
-        ("find", legacy_adapter!(Array, array_find)),
-        ("findIndex", legacy_adapter!(Array, array_find_index)),
-        ("findLast", legacy_adapter!(Array, array_find_last)),
-        (
-            "findLastIndex",
-            legacy_adapter!(Array, array_find_last_index),
-        ),
-        ("flat", legacy_adapter!(Array, array_flat)),
-        ("flatMap", legacy_adapter!(Array, array_flat_map)),
-        ("includes", legacy_adapter!(Array, array_includes)),
-        ("indexOf", legacy_adapter!(Array, array_index_of)),
-        ("join", legacy_adapter!(Array, array_join)),
-        ("lastIndexOf", legacy_adapter!(Array, array_last_index_of)),
-        ("slice", legacy_adapter!(Array, array_slice)),
-        ("some", legacy_adapter!(Array, array_some)),
-        ("toReversed", legacy_adapter!(Array, array_to_reversed)),
-        ("toSorted", legacy_adapter!(Array, array_to_sorted)),
-        ("toSpliced", legacy_adapter!(Array, array_to_spliced)),
-        ("with", legacy_adapter!(Array, array_with)),
+        ("at", |r, a| call_typed(r, a, array_at)),
+        ("every", |r, a| call_typed(r, a, array_every)),
+        ("filter", |r, a| call_typed(r, a, array_filter)),
+        ("find", |r, a| call_typed(r, a, array_find)),
+        ("findIndex", |r, a| call_typed(r, a, array_find_index)),
+        ("findLast", |r, a| call_typed(r, a, array_find_last)),
+        ("findLastIndex", |r, a| {
+            call_typed(r, a, array_find_last_index)
+        }),
+        ("flat", |r, a| call_typed(r, a, array_flat)),
+        ("flatMap", |r, a| call_typed(r, a, array_flat_map)),
+        ("includes", |r, a| call_typed(r, a, array_includes)),
+        ("indexOf", |r, a| call_typed(r, a, array_index_of)),
+        ("join", |r, a| call_typed(r, a, array_join)),
+        ("lastIndexOf", |r, a| call_typed(r, a, array_last_index_of)),
+        ("slice", |r, a| call_typed(r, a, array_slice)),
+        ("some", |r, a| call_typed(r, a, array_some)),
+        ("toReversed", |r, a| call_typed(r, a, array_to_reversed)),
+        ("toSorted", |r, a| call_typed(r, a, array_to_sorted)),
+        ("toSpliced", |r, a| call_typed(r, a, array_to_spliced)),
+        ("with", |r, a| call_typed(r, a, array_with)),
     ]
 }
 

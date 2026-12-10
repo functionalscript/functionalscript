@@ -3,15 +3,15 @@
 //! `vm/string/README.md`'s and whose arithmetic is `vm/number/format.rs`'s.
 
 use super::descriptor::argument;
-use super::method::{Method, ToAnyResult};
+use super::method::{Method, ToAnyResult, call_typed};
 use crate::vm::{Any, Number, ToAny};
 
 /// `Number.prototype`'s.
 pub(super) fn number() -> [(&'static str, Method); 3] {
     [
-        ("toExponential", legacy_adapter!(Number, to_exponential)),
-        ("toFixed", legacy_adapter!(Number, to_fixed)),
-        ("toPrecision", legacy_adapter!(Number, to_precision)),
+        ("toExponential", |r, a| call_typed(r, a, to_exponential)),
+        ("toFixed", |r, a| call_typed(r, a, to_fixed)),
+        ("toPrecision", |r, a| call_typed(r, a, to_precision)),
     ]
 }
 
