@@ -152,6 +152,32 @@ permission to weaken a contract. Keep the no-Rust roadmap independent.
   into the relevant open PR. I7 closes this TODO only after the evidence
   and remaining limitations are recorded. No merge without owner approval.
 
+### Codex handoff (PR #4452)
+
+Branch: chatgpt/ir-standalone-proofs, stacked on #4450. The existing
+host proof file contains I2–I4 plus initial I5 and I6 witnesses.
+None of the new proofs has been executed in this session.
+
+- I5: standaloneResource isolates a linear Token interface, observes
+  acquire/borrow/transfer/close, and asks lifetime to refuse abandonment
+  and double consumption. Verify actual import descriptors (including
+  whether unused kind is emitted), type checking and event order.
+  Remaining: branch/loop, sum, failure and nested-call cases above.
+- I6: standaloneComposition binds a scalar provider's WASM exports to
+  a consumer's declared interface. This is target ABI composition,
+  not IR linking. Existing link is L1-specific (l1.* self names and
+  import-name compatibility); merged is private and specialized
+  wrappers redirect particular FJS interfaces. Do not expose or
+  generalize it. Remaining: sealed provider/consumer, hooks, init,
+  negative cases and precise limitations.
+- Review all new code, especially fixture signatures, Interface shape,
+  plain/owned checks and import assertions. Run ./dev.sh tsc and scoped
+  wasm tests in the repository environment. For new authored .f.js
+  fixtures also run compile and required coverage. Fix proofs only;
+  report any core limitation with a reproducer.
+- Do not merge or alter core/runtime. Coordinate one executor per
+  branch; update the PR and TODO with actual results before I7.
+
 ### Related
 
 - [Abstract value construction](./abstract-value-construction.md).
