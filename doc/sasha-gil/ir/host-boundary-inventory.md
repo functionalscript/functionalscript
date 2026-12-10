@@ -446,7 +446,8 @@ release, `FinalizationRegistry` only as a deferred backstop. D5 is (a), refuse o
 bigints at admission. D6 is (a) for IR throws (Heap root plus pending
 flag), host throws stay JS values. D7 is IR modules authoritative;
 any host fast path reads constants the IR modules export. D8 is keep the NaNVM
-differential host through 7b–7d, delete it with the adapter in 7e. The rest are open; their recommendations are this
+differential host through 7b–7d, delete it with the adapter in 7e. D9 is deep copy
+at entry with the D3 memo, host functions as handles. The rest are open; their recommendations are this
 note's, not decisions.
 
 | # | Decision | Alternatives | Recommendation | Steps that wait on it |
@@ -459,7 +460,7 @@ note's, not decisions.
 | D6 | Thrown-value ownership and handoff | functions.md choice 5 option A (Heap root + flag); keep host-held values for host throws | **Decided:** A for IR throws; host throws stay JS values; a callback that catches reads, releases, then recovers its own bracket | 7b3 |
 | D7 | Authoritative representation | IR runtime modules authoritative, Rust copy test-only; a shared generated table | **Decided:** IR authoritative; any host-side fast path reads constants exported by the IR modules, never hand-copied | 7e |
 | D8 | NaNVM as optional differential host | Keep `nanvm.test.mjs` behind the adapter; end it with step 7 | **Decided:** keep through 7b–7d as a before/after check; delete with the adapter and crossing helpers in 7e; afterwards compare against the FJS interpreter | 7e |
-| D9 | Admission scope at entry | Objects only (today); deep copy of arrays, strings and bigints too, host functions as handles; lazy admission on use | Deep copy at entry with the D3 memo, host functions as handles | 7b2, 7c–7d |
+| D9 | Admission scope at entry | Objects only (today); deep copy of arrays, strings and bigints too, host functions as handles; lazy admission on use | **Decided:** deep copy at entry with the D3 memo, host functions as handles. Proposed, not decided: a host may admit a value once, hold it by a root entry (D4) and pass it again borrowed (D2), with no copy | 7b2, 7c–7d |
 | D10 | Who brackets | Each host as today; the shared loader for every export call and host→IR callback | The loader, as one rule | L3, L1b |
 
 ## Runs
