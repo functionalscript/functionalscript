@@ -69,7 +69,8 @@ export with its reference implementation.
   therefore arrives as `-1`. Interpret the bits using the IR signature.
 - A product contributes its fields in order. Unit contributes no values.
   A unit result appears as `undefined` in JavaScript.
-- In the counting host an Any value travels as a handle. The runner
+- In the counting host an Any value travels as a 64-bit encoded value,
+  which may contain a handle or carry a value directly. The runner
   reads an owned result and releases it before comparing live cells
   against the state after initialization.
 
