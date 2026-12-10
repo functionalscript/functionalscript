@@ -100,11 +100,11 @@ export const proof = /** @type {const} */ ({
     },
     sharesCustomDomainConfigurationWithWorkerProductionAndPreviews: async () => {
         const configured = {
-            ...env, GITHUB_REDIRECT_URI: 'https://functionalscript.com/prs/',
+            ...env, GITHUB_REDIRECT_URI: 'https://fjs.dev/prs/',
             GITHUB_PREVIEW_REDIRECT_URI: 'https://functionalscript.workers.dev/prs/',
         }
         for (const site of [
-            'https://functionalscript.com',
+            'https://fjs.dev',
             'https://functionalscript.functionalscript.workers.dev',
             'https://codex-github-login-functionalscript.functionalscript.workers.dev',
             'https://codex-github-login-previews-functionalscript.functionalscript.workers.dev',
@@ -124,7 +124,7 @@ export const proof = /** @type {const} */ ({
             assertEq(response.status, 200)
             assertStructurallySame(await response.json(), token)
         }
-        for (const site of ['https://preview.functionalscript.com', 'https://preview.otheraccount.workers.dev']) {
+        for (const site of ['https://preview.fjs.dev', 'https://functionalscript.com', 'https://preview.otheraccount.workers.dev']) {
             await refused(await handleGithubRequest(new Request(`${site}/auth/github/config`), configured, noNetwork), 403)
         }
     },

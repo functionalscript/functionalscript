@@ -15,11 +15,11 @@ use crate::{
 /// none.
 ///
 /// ```
-/// use nanvm_lib::vm::{Any, Nullish, ToAny, ToArray};
+/// use nanvm_lib::vm::{Any, Nullish, String, ToAny, ToArray};
 /// fn spread() {
-///     let a: Any = [nanvm_lib::vm::String::from_utf8("x").to_any()].to_array().to_any();
+///     let a: Any = [String::from_utf8("x").to_any()].to_array().to_any();
 ///     assert_eq!(a.object_spread().count(), 1);
-///     let s: Any = nanvm_lib::vm::String::from_utf8("😀").into();
+///     let s: Any = String::from_utf8("😀").into();
 ///     assert_eq!(s.object_spread().count(), 2);
 ///     assert_eq!(Nullish::Null.to_any().object_spread().count(), 0);
 /// }
@@ -41,7 +41,7 @@ pub enum ObjectSpread {
 
 /// The key of index `i`, as JavaScript's `ToString(i)` spells it.
 fn index_key(i: usize) -> String {
-    crate::vm::String::from_utf8(i.to_string().as_str())
+    String::from_utf8(i.to_string().as_str())
 }
 
 impl Iterator for ObjectSpread {

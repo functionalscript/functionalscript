@@ -20,7 +20,7 @@ mod tests {
     #[test]
     fn limit() {
         let ab: Result<String, _> = create(2, [0x61, 0x62]);
-        assert_eq!(ab, Ok(crate::vm::String::from_utf8("ab")));
+        assert_eq!(ab, Ok(String::from_utf8("ab")));
         assert!(create(u64::from(u32::MAX), []).is_ok());
         assert_eq!(
             create(u64::from(u32::MAX) + 1, []),

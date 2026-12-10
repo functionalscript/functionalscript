@@ -1,5 +1,6 @@
 //! Count transient value and payload clones on the thread running each inspection.
 
+use crate::vm::String;
 use std::cell::Cell;
 
 use crate::{
@@ -49,7 +50,7 @@ fn inspect_each_variant() {
         (n(-1.0), true, "number", false, false, false),
         (n(f64::INFINITY), true, "number", false, false, false),
         (
-            crate::vm::String::from_static(&crate::vm::known_strings::EMPTY).into(),
+            String::from_static(&crate::vm::known_strings::EMPTY).into(),
             false,
             "string",
             false,
@@ -57,7 +58,7 @@ fn inspect_each_variant() {
             false,
         ),
         (
-            crate::vm::String::from_utf8("hello").into(),
+            String::from_utf8("hello").into(),
             true,
             "string",
             false,
@@ -88,10 +89,7 @@ fn inspect_each_variant() {
             assert_eq!(value.is_nullish(), nullish);
             assert_eq!(value.is_nan(), nan);
             assert_eq!(value.to_boolean(), truthy);
-            assert_eq!(
-                value.typeof_(),
-                Ok(crate::vm::String::from_utf8(tag).into())
-            );
+            assert_eq!(value.typeof_(), Ok(String::from_utf8(tag).into()));
             assert_eq!(value.instanceof_(Constructor::Array), Ok(array.to_any()));
             assert_eq!(!&value, Ok((!truthy).to_any()));
             assert_eq!(value.to_boolean(), truthy);
@@ -115,10 +113,10 @@ fn inspect_equality() {
         assert!(!nan.same_value_zero(&zero));
     });
 
-    let text: Any = crate::vm::String::from_utf8("hello").into();
+    let text: Any = String::from_utf8("hello").into();
     borrowed(|| {
-        assert_eq!(text, crate::vm::String::from_utf8("hello").into());
-        assert_ne!(text, crate::vm::String::from_utf8("other").into());
+        assert_eq!(text, String::from_utf8("hello").into());
+        assert_ne!(text, String::from_utf8("other").into());
         assert!(text.is_str("hello"));
         assert!(!text.is_str("hell"));
         assert!(!text.same_value(&zero));
@@ -156,21 +154,19 @@ fn inspect_debug() {
     let value = n(7.0);
     assert_eq!(borrowed(|| format!("{value:?}")), "7.0");
     assert_eq!(value, n(7.0));
-    let text: Any = crate::vm::String::from_utf8("hello").into();
+    let text: Any = String::from_utf8("hello").into();
     assert_eq!(borrowed(|| format!("{text:?}")), "\"hello\"");
     assert!(text.is_str("hello"));
     let nested: Any = [text].to_array().to_any();
     assert_eq!(borrowed(|| format!("{nested:?}")), "[\"hello\"]");
     assert!(nested.to_boolean());
-    let obj = [(crate::vm::String::from_utf8("key"), n(7.0))]
-        .to_object()
-        .to_any();
+    let obj = [(String::from_utf8("key"), n(7.0))].to_object().to_any();
     assert_eq!(borrowed(|| format!("{obj:?}")), "{(\"key\", 7.0)}");
 }
 
 #[test]
 fn l0_kind_borrows_an_owned_string() {
-    let text: Any = crate::vm::String::from_utf8("hello").into();
+    let text: Any = String::from_utf8("hello").into();
     assert_eq!(borrowed(|| l0::kind(&text)), l0::Kind::String);
     assert!(text.is_str("hello"));
 }

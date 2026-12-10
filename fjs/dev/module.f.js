@@ -84,9 +84,21 @@ export const shouldLoadOn = engine =>
     engine === 'node' || engine === 'deno' || engine === 'bun' ? shouldLoad : isAuthored
 
 /**
+ * Where the production site is built
+ * ([`../website/production-site`](../website/production-site/module.f.js)):
+ * at the root, and ignored there, as every `_`-prefixed name is.
+ *
+ * @type {string}
+ */
+export const productionSiteDir = '_production-site'
+
+/**
  * Whether a directory holds other people's files, so that no walk over this
  * repository enters it: a dot-directory holds tooling, `node_modules` holds
- * dependencies, and `target` holds Rust build output.
+ * dependencies, `target` holds Rust build output, and
+ * {@link productionSiteDir} holds the production site's build, which copies
+ * this repository's modules the site serves — copies a walk would otherwise
+ * test, compile and type-check a second time.
  *
  * They are skipped **before** a walk descends into them, which is the
  * difference between reading this repository and reading a Rust build tree:
@@ -100,7 +112,7 @@ export const shouldLoadOn = engine =>
  * @type {(name: string) => boolean}
  */
 export const isThirdParty = name =>
-    name.startsWith('.') || name === 'node_modules' || name === 'target'
+    name.startsWith('.') || name === 'node_modules' || name === 'target' || name === productionSiteDir
 
 /**
  * Walks the tree under `s` and returns the paths `classify` takes. Each entry

@@ -35,7 +35,7 @@ mod tests {
     use crate::vm::{ToAny, ToString};
 
     fn string(s: &str) -> String {
-        crate::vm::String::from_utf8(s)
+        String::from_utf8(s)
     }
 
     /// An index, as a number or as its canonical string, as a member or as
@@ -46,13 +46,10 @@ mod tests {
         let s = string("ab");
         assert_eq!(s.member_access(&1.0.to_any()), Some(string("b").to_any()));
         assert_eq!(
-            s.member_access(&crate::vm::String::from_utf8("1").into()),
+            s.member_access(&String::from_utf8("1").into()),
             Some(string("b").to_any())
         );
-        assert_eq!(
-            s.entry(&crate::vm::String::from_utf8("1")),
-            Some(string("b").to_any())
-        );
+        assert_eq!(s.entry(&String::from_utf8("1")), Some(string("b").to_any()));
     }
 
     /// A lone unpaired surrogate is a legal (if unpaired) UTF-16 code unit

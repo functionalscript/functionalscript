@@ -7,7 +7,7 @@
  */
 
 import { exitCode } from '../effects/node/module.f.js'
-import { isTodoDir, main, startRounds } from './module.f.js'
+import { _reachable, isTodoDir, main, startRounds } from './module.f.js'
 import { defaultNodeProgramOptions, emptyState, virtualAt, virtualOperationMap } from '../effects/node/virtual/module.f.js'
 import { nodeCommands } from '../effects/node/module.f.js'
 import { partialRun } from '../effects/mock/module.f.js'
@@ -19,8 +19,9 @@ import { utf8 } from '../text/module.f.js'
 import { utf8ToString } from '../text/utf8/module.f.js'
 import { maxLengthBytes, vec } from '../types/bit_vec/module.f.js'
 import { repository } from './page/module.f.js'
+import { productionSiteDir } from '../dev/module.f.js'
 import { pageUrlMarker } from './cargo-doc/module.f.js'
-import { productionOrigin } from './origin/module.f.js'
+import { devOrigin } from './origin/module.f.js'
 import { hasEntry } from '../types/object/entry/module.f.js'
 import { entry } from '../types/object/entry/module.f.js'
 
@@ -112,11 +113,23 @@ const pageAt = (root, path) => textOf(
     `the page for ${path.join('/')}`)
 
 export const proof = {
-    preservesSecondSite: () => {
-        const landing = /** @type {const} */ ('<h1>fjs</h1>')
-        const { root } = generate({ fjs: { website: { 'second-site': { 'index.html': file(landing) } } } })
-        assertEq(pageAt(root, ['fjs', 'website', 'second-site']), landing)
-        assert(!pageAt(root, ['fjs', 'website']).includes('/fjs/website/second-site/'))
+    // The production site's build is not source: no walk enters it
+    // (`isThirdParty`), so no page is written into it and the root lists none.
+    skipsProductionSiteOutput: () => {
+        const home = /** @type {const} */ ('<h1>home</h1>')
+        assertEq(productionSiteDir, '_production-site')
+        const { root } = generate({ '_production-site': { 'index.html': file(home) } })
+        assertEq(textOf(/** @type {Dir} */ (entry(root, productionSiteDir))['index.html'], 'the production home page'), home)
+        assert(!pageAt(root, []).includes(`/${productionSiteDir}/`), pageAt(root, []))
+    },
+    // Every module the entries reach through local imports, themselves
+    // included; one that is not there is skipped, as the graph skips it.
+    reachable: () => {
+        const [, result] = virtualAt({
+            'a.mjs': file("import { b } from './b.f.js'\nimport x from 'node:fs'\n"),
+            'b.f.js': file("import c from './c.f.js'\nexport const b = 0\n"),
+        })(_reachable(['a.mjs']))
+        assertStructurallySame(result, ok(['a.mjs', 'b.f.js']))
     },
     isTodoDir: () => {
         assert(isTodoDir('spec/todo'))
@@ -233,7 +246,7 @@ export const proof = {
             } } }
             const published = /** @type {Dir} */ (generate(doc, { WORKERS_CI_BRANCH: 'main' }).root['cargo.doc'])
             assertEq(textOf(/** @type {Dir} */ (published.nanvm_lib)['index.html'], 'a crate page'),
-                `<head><meta property="og:url" content="${productionOrigin}/cargo.doc/nanvm_lib/index.html"></head>`)
+                `<head><meta property="og:url" content="${devOrigin}/cargo.doc/nanvm_lib/index.html"></head>`)
             assertEq(textOf(published['search.js'], 'search.js'), pageUrlMarker)
             const local = /** @type {Dir} */ (generate(doc).root['cargo.doc'])
             assertEq(textOf(/** @type {Dir} */ (local.nanvm_lib)['index.html'], 'a crate page'), `<head>${pageUrlMarker}</head>`)

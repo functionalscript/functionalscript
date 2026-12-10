@@ -53,11 +53,11 @@ mod tests {
     };
 
     fn s(x: &str) -> Any {
-        crate::vm::String::from_utf8(x).into()
+        String::from_utf8(x).into()
     }
 
     fn key(x: &str) -> String {
-        crate::vm::String::from_utf8(x)
+        String::from_utf8(x)
     }
 
     fn units(u: &[u16]) -> Any {

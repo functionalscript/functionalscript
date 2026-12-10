@@ -28,12 +28,12 @@ mod tests {
 
     #[test]
     fn is_str() {
-        let s: String = crate::vm::String::from_utf8("length");
+        let s: String = String::from_utf8("length");
         assert!(s.is_str("length"));
         assert!(!s.is_str("lengt"));
         assert!(!s.is_str("lengths"));
         assert!(!s.is_str(""));
-        let empty: String = crate::vm::String::from_utf8("");
+        let empty: String = String::from_utf8("");
         assert!(empty.is_str(""));
         assert!(!empty.is_str("a"));
     }
@@ -43,7 +43,7 @@ mod tests {
     /// surrogate, which no `&str` spells, equals nothing.
     #[test]
     fn is_str_utf16() {
-        let pair: String = crate::vm::String::from_utf8("😀");
+        let pair: String = String::from_utf8("😀");
         assert!(pair.is_str("😀"));
         let lone: String = [0xD83D].to_string();
         assert!(!lone.is_str("😀"));

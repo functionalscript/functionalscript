@@ -6,10 +6,10 @@
 //! the body of the `in` operator, and `Boolean`, the shared `!!value` body. A
 //! compiled module builds its own, pruned to what it uses; this one is the
 //! whole runtime, which this crate's tests read.
-//! A compiled module reads a static function from its runtime value,
-//! `static_read(&runtime, "Object.is")?`, which calls `static` with the id
-//! ([`unstable::static_read`](crate::vm::unstable::static_read)), a
-//! call step asks its `dot` for the function a member's body answers for
+//! Generated Rust links each referenced static when it initializes the module.
+//! For example, it binds `builtin_object_is` once and captures that value
+//! in functions that use `Object.is`. A member call asks `dot` for
+//! the function its body answers for
 //! the receiver, after the receiver's own property and before the native
 //! table ([`Member::call`](crate::vm::lambda::Member)), and an `in` node
 //! calls its `in` with the key and the value, the naive spelling a
@@ -51,17 +51,19 @@ pub fn exports(module: Module) -> Result<Object, Any> {
 mod tests {
     use super::compiled::runtime;
     use crate::vm::test::function::{returns, throws};
-    use crate::vm::{Any, BigInt, Nullish, ToAny, ToArray, ToObject, error, unstable::static_read};
+    use crate::vm::{
+        Any, BigInt, Nullish, String, ToAny, ToArray, ToObject, error, unstable::static_read,
+    };
 
     /// A module answering a fixed object, its throw, or a value that is no
     /// export object.
     fn object() -> Result<Any, Any> {
-        Ok([(crate::vm::String::from_utf8("a"), 1.0.to_any())]
+        Ok([(String::from_utf8("a"), 1.0.to_any())]
             .to_object()
             .to_any())
     }
     fn throwing() -> Result<Any, Any> {
-        Err(crate::vm::String::from_utf8("boom").into())
+        Err(String::from_utf8("boom").into())
     }
     fn number() -> Result<Any, Any> {
         Ok(42.0.to_any())
@@ -74,19 +76,19 @@ mod tests {
         use crate::vm::exports;
         let object = exports(object).unwrap();
         assert_eq!(
-            object.own_property(&crate::vm::String::from_utf8("a")),
+            object.own_property(&String::from_utf8("a")),
             Some(1.0.to_any())
         );
         assert_eq!(
             exports(throwing).unwrap_err(),
-            crate::vm::String::from_utf8("boom").into()
+            String::from_utf8("boom").into()
         );
         assert_eq!(exports(number).unwrap_err(), error::not_an_export_object());
     }
 
     /// A property of the runtime value, by its key.
     fn at(value: &Any, key: &str) -> Any {
-        Any::dot(value.clone(), crate::vm::String::from_utf8(key).into())
+        Any::dot(value.clone(), String::from_utf8(key).into())
             .end()
             .unwrap()
     }
@@ -94,11 +96,7 @@ mod tests {
     /// The function the runtime's `static` answers for an id.
     fn static_at(rt: &Any, id: &str) -> Any {
         at(rt, "static")
-            .call(
-                [crate::vm::String::from_utf8(id).into()]
-                    .to_array()
-                    .to_any(),
-            )
+            .call([String::from_utf8(id).into()].to_array().to_any())
             .unwrap()
     }
 
@@ -108,10 +106,10 @@ mod tests {
     fn boolean_body() {
         let rt: Any = runtime().unwrap();
         let boolean = at(&rt, "Boolean");
-        let boom = throws(crate::vm::String::from_utf8("must not convert").into());
+        let boom = throws(String::from_utf8("must not convert").into());
         let hooked: Any = [
-            (crate::vm::String::from_utf8("valueOf"), boom.clone()),
-            (crate::vm::String::from_utf8("toString"), boom.clone()),
+            (String::from_utf8("valueOf"), boom.clone()),
+            (String::from_utf8("toString"), boom.clone()),
         ]
         .to_object()
         .to_any();
@@ -127,8 +125,8 @@ mod tests {
             ((-1.0).to_any(), true),
             (f64::INFINITY.to_any(), true),
             (f64::NEG_INFINITY.to_any(), true),
-            (crate::vm::String::from_utf8("").into(), false),
-            (crate::vm::String::from_utf8("false").into(), true),
+            (String::from_utf8("").into(), false),
+            (String::from_utf8("false").into(), true),
             (BigInt::from(0i64).to_any(), false),
             (BigInt::from(1i64).to_any(), true),
             (BigInt::from(-1i64).to_any(), true),
@@ -161,12 +159,10 @@ mod tests {
         let is = static_at(&rt, "Object.is");
         assert_eq!(
             is.clone().to_string(),
-            Ok(crate::vm::String::from_utf8(
-                "function is() { [native code] }"
-            ))
+            Ok(String::from_utf8("function is() { [native code] }"))
         );
         assert_eq!(
-            Any::dot(is.clone(), crate::vm::String::from_utf8("length").into()).end(),
+            Any::dot(is.clone(), String::from_utf8("length").into()).end(),
             Ok(2.0.to_any())
         );
         let call = |a: Any, b: Any| is.clone().call([a, b].to_array().to_any());
@@ -176,10 +172,7 @@ mod tests {
             Ok(true.to_any())
         );
         assert_eq!(
-            call(
-                crate::vm::String::from_utf8("a").into(),
-                crate::vm::String::from_utf8("a").into()
-            ),
+            call(String::from_utf8("a").into(), String::from_utf8("a").into()),
             Ok(true.to_any())
         );
         let again = static_at(&rt, "Object.is");
@@ -188,33 +181,21 @@ mod tests {
         let is_nan = static_at(&rt, "Number.isNaN");
         assert_eq!(
             is_nan.clone().to_string(),
-            Ok(crate::vm::String::from_utf8(
-                "function isNaN() { [native code] }"
-            ))
+            Ok(String::from_utf8("function isNaN() { [native code] }"))
         );
         assert_ne!(is, is_nan);
         let entries = static_at(&rt, "Object.entries");
         assert_eq!(
             entries.clone().to_string(),
-            Ok(crate::vm::String::from_utf8(
-                "function entries() { [native code] }"
-            ))
+            Ok(String::from_utf8("function entries() { [native code] }"))
         );
         assert_eq!(
-            Any::dot(
-                entries.clone(),
-                crate::vm::String::from_utf8("length").into()
-            )
-            .end(),
+            Any::dot(entries.clone(), String::from_utf8("length").into()).end(),
             Ok(1.0.to_any())
         );
         let pairs = entries
             .clone()
-            .call(
-                [crate::vm::String::from_utf8("ab").into()]
-                    .to_array()
-                    .to_any(),
-            )
+            .call([String::from_utf8("ab").into()].to_array().to_any())
             .unwrap();
         assert_eq!(pairs.to_json(), Ok(r#"[["0","a"],["1","b"]]"#.into()));
         assert!(entries.call([].to_array().to_any()).is_err());
@@ -225,29 +206,27 @@ mod tests {
         let dispatch = |receiver: Any, key: &str| {
             dot.clone()
                 .call(
-                    [receiver, crate::vm::String::from_utf8(key).into()]
+                    [receiver, String::from_utf8(key).into()]
                         .to_array()
                         .to_any(),
                 )
                 .unwrap()
         };
         assert!(dispatch(1.0.to_any(), "startsWith").is_nullish());
-        assert!(dispatch(crate::vm::String::from_utf8("abc").into(), "slice").is_nullish());
+        assert!(dispatch(String::from_utf8("abc").into(), "slice").is_nullish());
         let f = returns(7.0.to_any());
-        let own: Any = [(crate::vm::String::from_utf8("startsWith"), f.clone())]
+        let own: Any = [(String::from_utf8("startsWith"), f.clone())]
             .to_object()
             .to_any();
         assert_eq!(dispatch(own, "startsWith"), f);
-        let on_abc = dispatch(crate::vm::String::from_utf8("abc").into(), "startsWith");
+        let on_abc = dispatch(String::from_utf8("abc").into(), "startsWith");
         assert_ne!(
             on_abc.clone().to_string(),
-            Ok(crate::vm::String::from_utf8(
-                "function startsWith() { [native code] }"
-            ))
+            Ok(String::from_utf8("function startsWith() { [native code] }"))
         );
         assert_eq!(
             on_abc.call(
-                [crate::vm::String::from_utf8("bc").into(), 1.0.to_any()]
+                [String::from_utf8("bc").into(), 1.0.to_any()]
                     .to_array()
                     .to_any()
             ),
@@ -282,8 +261,8 @@ mod tests {
     fn struct_eq_resumes_siblings() {
         let nested = |field: bool, element: bool| -> Any {
             let record = [
-                (crate::vm::String::from_utf8("a"), true.to_any()),
-                (crate::vm::String::from_utf8("b"), field.to_any()),
+                (String::from_utf8("a"), true.to_any()),
+                (String::from_utf8("b"), field.to_any()),
             ]
             .to_object();
             [record.to_any(), element.to_any()].to_array().to_any()
@@ -302,11 +281,7 @@ mod tests {
             let mut levels = [leaf.to_any()].to_vec();
             for _ in 0..10_000 {
                 let array = [levels.last().unwrap().clone()].to_array().to_any();
-                levels.push(
-                    [(crate::vm::String::from_utf8("next"), array)]
-                        .to_object()
-                        .to_any(),
-                );
+                levels.push([(String::from_utf8("next"), array)].to_object().to_any());
             }
             levels
         }
@@ -339,9 +314,7 @@ mod tests {
         assert_eq!(fround, static_read(&rt, "Math.fround").unwrap());
         assert_eq!(
             fround.clone().to_string(),
-            Ok(crate::vm::String::from_utf8(
-                "function fround() { [native code] }"
-            ))
+            Ok(String::from_utf8("function fround() { [native code] }"))
         );
         assert_eq!(at(&fround, "length"), 1.0.to_any());
         for (input, expected) in [
@@ -369,11 +342,8 @@ mod tests {
             assert!(result.same_value(&expected.to_any()), "input {input}");
         }
         for (input, expected) in [
-            (
-                crate::vm::String::from_utf8("1.337").into(),
-                1.337_000_012_397_766_1,
-            ),
-            (crate::vm::String::from_utf8("-0").into(), -0.0),
+            (String::from_utf8("1.337").into(), 1.337_000_012_397_766_1),
+            (String::from_utf8("-0").into(), -0.0),
             (true.to_any(), 1.0),
             (Nullish::Null.to_any(), 0.0),
             (Any::undefined(), f64::NAN),
@@ -389,8 +359,8 @@ mod tests {
                 .same_value(&f64::NAN.to_any())
         );
         let extra = [(
-            crate::vm::String::from_utf8("valueOf"),
-            throws(crate::vm::String::from_utf8("must not convert").into()),
+            String::from_utf8("valueOf"),
+            throws(String::from_utf8("must not convert").into()),
         )]
         .to_object()
         .to_any();
@@ -405,12 +375,9 @@ mod tests {
                 .call([BigInt::from(1i64).to_any()].to_array().to_any())
                 .is_err()
         );
-        let missing: Any = [(
-            crate::vm::String::from_utf8("static"),
-            returns(Any::undefined()),
-        )]
-        .to_object()
-        .to_any();
+        let missing: Any = [(String::from_utf8("static"), returns(Any::undefined()))]
+            .to_object()
+            .to_any();
         assert_eq!(
             static_read(&missing, "Math.fround"),
             Err(error::no_static_function("Math.fround"))
@@ -427,20 +394,18 @@ mod tests {
         assert_eq!(keys, static_read(&rt, "Object.keys").unwrap());
         assert_eq!(
             keys.clone().to_string(),
-            Ok(crate::vm::String::from_utf8(
-                "function keys() { [native code] }"
-            ))
+            Ok(String::from_utf8("function keys() { [native code] }"))
         );
         assert_eq!(
-            Any::dot(keys.clone(), crate::vm::String::from_utf8("length").into()).end(),
+            Any::dot(keys.clone(), String::from_utf8("length").into()).end(),
             Ok(1.0.to_any())
         );
         let input = [
-            (crate::vm::String::from_utf8("b"), 1.0.to_any()),
-            (crate::vm::String::from_utf8("10"), 2.0.to_any()),
-            (crate::vm::String::from_utf8("2"), 3.0.to_any()),
-            (crate::vm::String::from_utf8("u"), Any::undefined()),
-            (crate::vm::String::from_utf8("__proto__"), 4.0.to_any()),
+            (String::from_utf8("b"), 1.0.to_any()),
+            (String::from_utf8("10"), 2.0.to_any()),
+            (String::from_utf8("2"), 3.0.to_any()),
+            (String::from_utf8("u"), Any::undefined()),
+            (String::from_utf8("__proto__"), 4.0.to_any()),
         ]
         .to_object()
         .to_any();
@@ -451,27 +416,16 @@ mod tests {
         );
         let first = keys
             .clone()
-            .call(
-                [crate::vm::String::from_utf8("").into()]
-                    .to_array()
-                    .to_any(),
-            )
+            .call([String::from_utf8("").into()].to_array().to_any())
             .unwrap();
         let second = keys
-            .call(
-                [crate::vm::String::from_utf8("").into()]
-                    .to_array()
-                    .to_any(),
-            )
+            .call([String::from_utf8("").into()].to_array().to_any())
             .unwrap();
         assert_ne!(first, second);
         assert!(static_read(&Any::undefined(), "Object.keys").is_err());
-        let missing: Any = [(
-            crate::vm::String::from_utf8("static"),
-            returns(Any::undefined()),
-        )]
-        .to_object()
-        .to_any();
+        let missing: Any = [(String::from_utf8("static"), returns(Any::undefined()))]
+            .to_object()
+            .to_any();
         assert_eq!(
             static_read(&missing, "Object.keys"),
             Err(error::no_static_function("Object.keys"))
@@ -489,29 +443,23 @@ mod tests {
         assert_eq!(values, static_read(&rt, "Object.values").unwrap());
         assert_eq!(
             values.clone().to_string(),
-            Ok(crate::vm::String::from_utf8(
-                "function values() { [native code] }"
-            ))
+            Ok(String::from_utf8("function values() { [native code] }"))
         );
         assert_eq!(
-            Any::dot(
-                values.clone(),
-                crate::vm::String::from_utf8("length").into()
-            )
-            .end(),
+            Any::dot(values.clone(), String::from_utf8("length").into()).end(),
             Ok(1.0.to_any())
         );
-        let child: Any = [(crate::vm::String::from_utf8("held"), 7.0.to_any())]
+        let child: Any = [(String::from_utf8("held"), 7.0.to_any())]
             .to_object()
             .to_any();
         let nested = [child.clone()].to_array().to_any();
-        let function = throws(crate::vm::String::from_utf8("must not call").into());
+        let function = throws(String::from_utf8("must not call").into());
         let input = [
-            (crate::vm::String::from_utf8("b"), child.clone()),
-            (crate::vm::String::from_utf8("10"), Any::undefined()),
-            (crate::vm::String::from_utf8("2"), 2.0.to_any()),
-            (crate::vm::String::from_utf8("__proto__"), nested.clone()),
-            (crate::vm::String::from_utf8("last"), function.clone()),
+            (String::from_utf8("b"), child.clone()),
+            (String::from_utf8("10"), Any::undefined()),
+            (String::from_utf8("2"), 2.0.to_any()),
+            (String::from_utf8("__proto__"), nested.clone()),
+            (String::from_utf8("last"), function.clone()),
         ]
         .to_object()
         .to_any();
@@ -531,19 +479,11 @@ mod tests {
         );
         let first = values
             .clone()
-            .call(
-                [crate::vm::String::from_utf8("").into()]
-                    .to_array()
-                    .to_any(),
-            )
+            .call([String::from_utf8("").into()].to_array().to_any())
             .unwrap();
         let second = values
             .clone()
-            .call(
-                [crate::vm::String::from_utf8("").into()]
-                    .to_array()
-                    .to_any(),
-            )
+            .call([String::from_utf8("").into()].to_array().to_any())
             .unwrap();
         assert_ne!(first, second);
         for input in [Nullish::Null.to_any(), Any::undefined()] {
@@ -551,12 +491,9 @@ mod tests {
         }
         assert!(values.call([].to_array().to_any()).is_err());
         assert!(static_read(&Any::undefined(), "Object.values").is_err());
-        let missing: Any = [(
-            crate::vm::String::from_utf8("static"),
-            returns(Any::undefined()),
-        )]
-        .to_object()
-        .to_any();
+        let missing: Any = [(String::from_utf8("static"), returns(Any::undefined()))]
+            .to_object()
+            .to_any();
         assert_eq!(
             static_read(&missing, "Object.values"),
             Err(error::no_static_function("Object.values"))
@@ -572,7 +509,7 @@ mod tests {
     #[test]
     fn member_call_through_the_value() {
         let rt: Any = runtime().unwrap();
-        let key: Any = crate::vm::String::from_utf8("startsWith").into();
+        let key: Any = String::from_utf8("startsWith").into();
         assert_eq!(
             1.0.to_any()
                 .dot(key.clone())
@@ -580,12 +517,8 @@ mod tests {
                 .end(),
             Ok(Any::undefined())
         );
-        let abc: Any = crate::vm::String::from_utf8("abc").into();
-        let args = || {
-            Ok([crate::vm::String::from_utf8("ab").into()]
-                .to_array()
-                .to_any())
-        };
+        let abc: Any = String::from_utf8("abc").into();
+        let args = || Ok([String::from_utf8("ab").into()].to_array().to_any());
         assert_eq!(
             abc.clone().dot(key.clone()).end_call(&rt, args),
             Ok(true.to_any())
@@ -596,7 +529,7 @@ mod tests {
         );
         assert_eq!(
             abc.clone().dot(key.clone()).end_call(&rt, || Ok([
-                crate::vm::String::from_utf8("bc").into(),
+                String::from_utf8("bc").into(),
                 1.0.to_any()
             ]
             .to_array()
@@ -607,23 +540,21 @@ mod tests {
             abc.clone()
                 .dot(key.clone())
                 .end_call(&rt, || Ok([
-                    crate::vm::String::from_utf8("a").into(),
+                    String::from_utf8("a").into(),
                     BigInt::from(0i64).to_any()
                 ]
                 .to_array()
                 .to_any()))
                 .is_err()
         );
-        let boom = throws(crate::vm::String::from_utf8("A").into());
-        let search: Any = [(crate::vm::String::from_utf8("toString"), boom)]
-            .to_object()
-            .to_any();
+        let boom = throws(String::from_utf8("A").into());
+        let search: Any = [(String::from_utf8("toString"), boom)].to_object().to_any();
         assert_eq!(
             abc.dot(key)
                 .end_call(&rt, || Ok([search, BigInt::from(0i64).to_any()]
                     .to_array()
                     .to_any())),
-            Err(crate::vm::String::from_utf8("A").into())
+            Err(String::from_utf8("A").into())
         );
     }
 }

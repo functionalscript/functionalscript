@@ -15,7 +15,7 @@ pub fn to_numeric(p: Primitive) -> Result<Numeric, Any> {
 #[cfg(test)]
 mod test {
     use crate::vm::{
-        BigInt, Number, nullish::Nullish, numeric::Numeric, numeric_coercion::to_numeric,
+        BigInt, Number, String, nullish::Nullish, numeric::Numeric, numeric_coercion::to_numeric,
         primitive::Primitive,
     };
 
@@ -46,10 +46,10 @@ mod test {
     #[test]
     fn string() {
         assert_eq!(
-            number(Primitive::String(crate::vm::String::from_utf8(" 0x10 "))),
+            number(Primitive::String(String::from_utf8(" 0x10 "))),
             16.into()
         );
-        assert!(number(Primitive::String(crate::vm::String::from_utf8("1n"))).is_nan());
+        assert!(number(Primitive::String(String::from_utf8("1n"))).is_nan());
     }
 
     /// A `BigInt` is not converted, so it never throws the `TypeError`
