@@ -24,6 +24,7 @@ import { module as stringModule } from '../../runtime/string/ir.f.js'
 import { native } from '../../native/module.f.js'
 import { print } from '../../print/module.f.js'
 import { sourceOf } from '../testlib.f.js'
+import { holding, ledger } from '../../testlib.f.js'
 import {
     crossImports, errorTable, link, linkAny, linkCrossing, linkHeap, linkString, linkedAnyHostNames, linkedAnyName, linkedCrossingName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, rootConstants, uses,
 } from './module.f.js'
@@ -86,6 +87,9 @@ export const proof = {
             exports: ['f'],
         })), 'l1.add is already a function or constant of the program')
     },
+    // `link` takes L1 alone (todo/independent-ir-examples.md, I6): a provider of an interface that the program imports
+    // is no L1, since nothing redirects the program's calls of it, and the imports of the two are not the same.
+    linkIndependent: () => assertEq(assertError(link(ledger)(holding)), 'L1 imports Memory, and the program Token'),
     // Each constant that may hold a long IR string, and is no read of Any's own constant, is rooted as init makes it;
     // the rest stay as they are, and a program that imports no Any is refused.
     rootConstants: () => {
