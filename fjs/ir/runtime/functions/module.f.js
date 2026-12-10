@@ -22,8 +22,10 @@
  * - **`call` dispatches on the callee**: a function of the IR heap is a
  *   `call_ref` of its code, `(self, args)`, which reads its arguments
  *   through Containers' `length` and `item`, so `args` is an array of
- *   either heap; any other function is NaNVM's, called through NaNVM's
- *   `call`, with an array of the IR heap crossed as its NaNVM copy.
+ *   either heap; any other function is the host's, called through the
+ *   host's `call`, which borrows `args` as it is: a host reads an array of
+ *   the IR heap through the exports `any.length` and `any.host_item`
+ *   (no-Rust 7b1), and NaNVM's host copies it for NaNVM's Rust.
  *   `frame`, `text` and Functions' `length` read a function of either heap
  *   the same way.
  * - **Two entries** (functions.md, choice 3): `make_crossable` takes the
@@ -49,7 +51,7 @@ import {
 } from '../../module.f.js'
 import { any, heapModules } from '../any/module.f.js'
 import { blockTerm, KIND } from '../box/module.f.js'
-import { header, holdsOf, isIrArrayTerm, isIrContainerTerm, memoryOf, most, past, sizes, slotOf, withKept } from '../containers/module.f.js'
+import { header, holdsOf, isIrContainerTerm, memoryOf, most, past, sizes, slotOf, withKept } from '../containers/module.f.js'
 
 /**
  * The box of a function in the IR heap whose block is at address 0: a
@@ -162,14 +164,13 @@ const functionsOf = block => [
     ['function_length', fn([['f', func]], index, f => if_(isIrFunctionTerm(unseal(f)),
         let_('p', call('Heap', 'check', [block(unseal(f))]), p => codeWord(p, w => and(shr(w, n(32n)), n(mostLength)))),
         call('Functions', 'length', [f])))],
-    // A call of `f` on `args`: its code's for a function of the IR heap, and NaNVM's `call` for one of NaNVM's, an
-    // array of the IR heap crossed as its NaNVM copy.
+    // A call of `f` on `args`: its code's for a function of the IR heap, and the host's `call` for one of the host's,
+    // which borrows `args` of either heap and reads an IR array through `any.length` and `any.host_item` (no-Rust 7b1,
+    // host-boundary-inventory.md D1 B, D2): no NaNVM copy of the arguments.
     ['call', fn([['f', func], ['args', array]], any, (f, args) => if_(isIrFunctionTerm(unseal(f)),
         let_('p', call('Heap', 'check', [block(unseal(f))]), p => codeWord(p, w =>
             call_ref(code_at(functionCode, and(w, n(0x7FFF_FFFFn))), [f, args]))),
-        if_(isIrArrayTerm(unseal(args)),
-            let_('crossed', call('self', 'nanvm_copy', [unseal(args)]), a => call('Functions', 'call', [f, a])),
-            call('Functions', 'call', [f, args]))))],
+        call('Functions', 'call', [f, args])))],
 ]
 
 /**

@@ -417,6 +417,7 @@ test('IR short bigint still crosses into a host function argument', () => {
         'fjs:l1-native': /** @type {WebAssembly.ModuleImports} */ (/** @type {unknown} */ (h.native)),
     })
     assert(irHeap.bind(exports, k => `heap.${k}`))
+    h.bind?.(exports)
     const init = /** @type {() => void} */ (exports.init)
     init()
     h.keep()
