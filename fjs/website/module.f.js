@@ -76,7 +76,7 @@ import { pageRefusal } from '../media/html/module.f.js'
 import { error, ok } from '../types/result/module.f.js'
 import { stylesheet } from './style/module.f.js'
 import { cardContent, cardPage, cardPagePath, cardsPath } from './card/module.f.js'
-import { changelogDir, cliDir, fileHref, page, pagePath, productionSiteDir, prsDir, subtree } from './page/module.f.js'
+import { changelogDir, cliDir, fileHref, page, pagePath, prsDir, subtree } from './page/module.f.js'
 import { prsPage } from './prs/module.f.js'
 import { cliPage } from './cli/module.f.js'
 import { hexText, tryFromHexOf } from '../git/oid/module.f.js'
@@ -116,12 +116,13 @@ export const _walk = dir => step(readdir(dir, {}), entries => {
     // somebody left in the tree.
     const files = entries.filter(e => !e.isDirectory).map(nameOf).toSorted()
     const dirs = entries
-        // The root PR route, the CLI reference, the Rust API reference and
-        // the production site are generated output, not source directories.
-        // Excluding them keeps consecutive builds' catalogues identical.
+        // The root PR route, the CLI reference and the Rust API reference
+        // are generated output, not source directories. Excluding them
+        // keeps consecutive builds' catalogues identical. The production
+        // site's build is skipped by every walk (`isThirdParty`).
         .filter(e => e.isDirectory)
         .map(nameOf)
-        .filter(name => !isThirdParty(name) && !(dir === '.' && (name === prsDir || name === cliDir || name === cargoDocDir || name === productionSiteDir)))
+        .filter(name => !isThirdParty(name) && !(dir === '.' && (name === prsDir || name === cliDir || name === cargoDocDir)))
         .toSorted()
     return foldStep(
         pureOk(dirs),
@@ -550,9 +551,13 @@ const firstView = (module, started) => () => {
  * rendered: the runtime fills it, or shows why it cannot. The build does not
  * stop for one demo, and the reason is not lost.
  *
+ * Exported for [`./production-site`](./production-site/module.f.js), whose
+ * Demos page shows a demo as a directory's page does; `_` because that is
+ * linkage, not API.
+ *
  * @type {(path: string) => Effect<Import | Catch | ReadFile | Write, PageDemo, IoChannel>}
  */
-const prerender = path => {
+export const _prerender = path => {
     /** @type {(reason: string) => Effect<Write, PageDemo, IoChannel>} */
     const skip = reason => mapStep(
         log(`skipped prerendering ${path.slice(1)}: ${reason}`),
@@ -587,7 +592,7 @@ const prerender = path => {
 const prerenderDemos = paths => foldStep(
     pureOk(entries(paths)),
     /** @type {_Demos} */ (emptyMap),
-    ([dir, path]) => demos => mapStep(prerender(path), demo => setReplace(dir)(demo)(demos)))
+    ([dir, path]) => demos => mapStep(_prerender(path), demo => setReplace(dir)(demo)(demos)))
 
 /**
  * Whether a directory's contents belong on its parent's page rather than on

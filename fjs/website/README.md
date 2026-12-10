@@ -240,8 +240,16 @@ carries the arrow.
 
 **The navigation is the sections.** The logo and the name are Home, as on
 the dev site; then Specification, Tools and Demos, each a page at
-`/<section>/index.html`; then GitHub. Demos is a placeholder until its own
-task writes it.
+`/<section>/index.html`; then GitHub.
+
+**Demos is the online compiler, as the dev site runs it.** The Demos page
+shows `fjs/compiler/demo.f.js` with the dev site's `demoSection`, its first
+view rendered by the dev generator's own prerendering (`_prerender`), under
+a heading and a link to the output formats; what the compiler does is the
+demo's own description. The dev site's `demo-runtime.mjs` runs it: the real
+compiler, in the browser. The compiler's stage demos — its tokenizer,
+parser and the rest — stay on the dev site, so the page is one tool, not a
+tour of the compiler's insides.
 
 **Tools is the CLI's README.** The Tools page renders `fjs/README.md` as
 the home page renders the root README, all of it but its Architecture
@@ -266,7 +274,10 @@ page.
 and the two icons to `_production-site/`, each at the root-relative path
 the dev site serves it at, so the shared parts link the same URLs on both
 sites. The directory is ignored by git, excluded from the dev site's upload
-by `.assetsignore`, and not walked by the dev site's generator. The
+by `.assetsignore`, and entered by no walk over the repository
+(`isThirdParty` in [`../dev/`](../dev/module.f.js)) and not by `tsc`: it
+holds copies of the modules the site serves, which tests, the compile check
+and type-checking would otherwise read a second time. The
 website workflow builds it in its own step, with the same branch and commit
 as the dev site's build, so a preview's pages name the PR's branch and not
 the `pr-<number>` alias the upload uses; the upload step only uploads.
@@ -308,9 +319,10 @@ share it, so the home page's link to the specification opens it here.
 imports its modules root-relative, so the site copies each script and every
 module it reaches into its output at their repository paths, the ones the
 dev site serves them at. Which modules those are is what the dev site's
-generator reads from the import graph (`_reachable`), not a list: today the
-drawer and the CLI reference's runtime, and next the demos
-([demos page](todo/production-site-demos-page.md)).
+generator reads from the import graph (`_reachable`), not a list: the
+drawer, the CLI reference's runtime, the demo runtime and the online
+compiler, a few hundred modules. The compiler is an entry of its own, since
+the runtime loads a demo with `import()`, which the graph cannot follow.
 
 ## The build command
 

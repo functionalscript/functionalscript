@@ -64,9 +64,12 @@ what to take, and need not take every module or demo it names.
       published; its demos, EDAG and DataJS remain.
 - [x] The tools page: the CLI's README and links to its reference
       ([The production site](../README.md#the-production-site)).
-- [ ] [Production site demos page](production-site-demos-page.md)
+- [x] The demos page: the online compiler, run by the dev site's demo
+      runtime ([The production site](../README.md#the-production-site)).
 
-The remaining page subtasks are independent of each other.
+What remains is the specification's demos, EDAG and DataJS, and whether
+the CLI's documentation links belong on the site
+([production-cli-documentation-links](production-cli-documentation-links.md)).
 
 ### Related
 
