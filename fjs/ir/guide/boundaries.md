@@ -79,8 +79,8 @@ the boundary's implementation and evolution.
 
 ## A failed call may leave unfinished work
 
-On a normal return, the owned checker verifies that the IR
-accounts for its owners. A trap can interrupt execution before
+For normally returning paths, the owned checker statically verifies
+that the IR accounts for its owners. A trap can interrupt execution before
 the remaining release operations run. Recovering storage then
 requires runtime knowledge, not just the types of the interrupted
 function.
@@ -91,8 +91,8 @@ provides operations to distinguish a pending language throw,
 retrieve its value and recover abandoned resources. Retrieval
 and recovery have their own ownership obligations.
 
-The FunctionalScript paged heap uses a recount from roots for
-recovery. A root records a value that remains reachable
+The current FunctionalScript paged-heap recovery path uses a
+recount from roots. A root records a value that remains reachable
 independently of the interrupted computation. Recounting must
 preserve live values, including those belonging to an outer call;
 it cannot treat an inner failure as permission to discard every
