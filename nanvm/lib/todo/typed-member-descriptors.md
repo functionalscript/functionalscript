@@ -1,5 +1,6 @@
 ## Typed descriptors for known member calls
 
+**Priority:** P2
 **Status:** done
 
 Generate one descriptor per allowed member name. Each occupied slot holds a
