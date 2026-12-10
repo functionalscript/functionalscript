@@ -476,6 +476,34 @@ export const proof = {
             ['f', fn([], unit, let_('r', open, r => let_('d', close(r), () => close(r))))],
         ] }))
     },
+    // Bind two independently compiled modules using the existing WASM ABI.
+    standaloneComposition: () => {
+        /** @type {Module} */
+        const provider = {
+            imports: [],
+            functions: [['sum', fn([['a', f64], ['b', f64]], f64, (a, b) => add(a, b))]],
+            exports: ['sum'],
+        }
+        /** @type {Module} */
+        const consumer = {
+            imports: [['Arithmetic', {
+                abi: 'test:arithmetic',
+                functions: [['sum', signature([['a', f64], ['b', f64]], f64)]],
+            }]],
+            functions: [['f', fn([['a', f64], ['b', f64]], f64, (a, b) => call('Arithmetic', 'sum', [a, b]))]],
+            exports: ['f'],
+        }
+        const p = compiledOf(provider)
+        const c = compiledOf(consumer)
+        assertStructurallySame(WebAssembly.Module.imports(p), [])
+        assertStructurallySame(WebAssembly.Module.imports(c), [
+            { module: 'test:arithmetic', name: 'sum', kind: 'function' },
+        ])
+        const exports = new WebAssembly.Instance(p, {}).exports
+        const { f } = new WebAssembly.Instance(c, { 'test:arithmetic': exports }).exports
+        assert(typeof f === 'function')
+        assert(f(2, 3) === 5)
+    },
     samples: () => run(samples, twins, inputs),
     corners: () => run(corners, twins, inputs),
     // The bit operators and a float's bits, on the edges of their types.
