@@ -435,6 +435,14 @@ export const proof = {
         /** @type {_Twin} */
         const twin = ([a, b]) => num(a) + num(b)
         run(m, { f: twin }, { f: product([edges(['f64']), edges(['f64'])]) })
+        // With no hosted interface the emitter owns its table, including
+        // its active element segment. No table or table_base import is needed.
+        const compiled = compiledOf(m)
+        assertStructurallySame(WebAssembly.Module.imports(compiled), [])
+        const { f } = new WebAssembly.Instance(compiled, {}).exports
+        assert(typeof f === 'function')
+        assert(f(2, 3) === 5)
+        assert(f(-2.5, 1) === -1.5)
     },
     // An array that a call is given is answered as itself: a copy of it, though its items agree, is another value.
     given: () => {
