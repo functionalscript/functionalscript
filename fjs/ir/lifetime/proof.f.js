@@ -14,7 +14,7 @@ import {
     own, release, return_, rootMark, seal as sealOf, sealed, signature, slot, throw_, trap, true_, trunc_sat, u, unit, variant,
 } from '../module.f.js'
 import { print } from '../print/module.f.js'
-import { counting, sealing } from '../testlib.f.js'
+import { counting, holding, sealing, sharing, token } from '../testlib.f.js'
 import { lifetime } from './module.f.js'
 
 const string = only(any, 'string')
@@ -127,6 +127,21 @@ const left = name => let_(name, open, r => peek(r))
 
 /** The refusal of `left(name)`. @type {(name: string) => string} */
 const leftOver = name => `f: ${name} is left over, and res is linear: nothing drops it`
+
+/** A token of `token`, the interface of a resource that knows nothing of L0. */
+const tok = sealed('Token', 'res')
+
+/** A module of one function `f` that imports `token` alone. @type {(params: readonly Param[], result: Type, body: Term) => Module} */
+const alone = (params, result, body) => ({ imports: [token], functions: [['f', fn(params, result, body)]], exports: [] })
+
+/** @type {Term} */
+const opens = call('Token', 'open', [])
+
+/** @type {(r: Term) => Term} */
+const closes = r => call('Token', 'close', [r])
+
+/** A sum that holds a token or nothing. @type {Type} */
+const maybeToken = ['sum', [['none', unit], ['some', tok]]]
 
 export const proof = {
     // `code_at` keeps the code type that it makes, so the owned stage checks as the plain one does.
@@ -944,6 +959,90 @@ export const proof = {
                 '        else',
                 '            Functions.throw(s)',
             ]),
+        },
+    },
+    // A linear resource and a counted one whose interfaces import nothing of L0
+    // (todo/independent-ir-examples.md, I5): what the pass writes, and what it refuses, by the same rules as `Lin`.
+    independent: {
+        // Transfer through own parameters, two levels deep, one arm or the other consuming the token, a token per
+        // turn of a loop, and a trap after the token is opened: the pass closes nothing before a trap.
+        holding: () => golden(holding, [
+            'fn take(own r: res) -> unit =',
+            '    Token.close(r)',
+            '',
+            'fn pass(own r: res) -> unit =',
+            '    take(r)',
+            '',
+            'fn basic() -> f64 =',
+            '    let r = Token.open()',
+            '    let a = Token.peek(r)',
+            '    let b = Token.peek(r)',
+            '    let d = take(r)',
+            '    add(a, b)',
+            '',
+            'fn nested() -> f64 =',
+            '    let r = Token.open()',
+            '    let a = Token.peek(r)',
+            '    let d = pass(r)',
+            '    a',
+            '',
+            'fn branch(b: bool) -> u(2) =',
+            '    let r = Token.open()',
+            '    if b',
+            '    then',
+            '        let d = take(r)',
+            '        1',
+            '    else',
+            '        let d = Token.close(r)',
+            '        2',
+            '',
+            'fn repeat(k: u(8)) -> f64 =',
+            '    loop L (i: u(8) = 0, s: f64 = 0.0 as f64)',
+            '        if lt(i, k)',
+            '        then',
+            '            let r = Token.open()',
+            '            let a = Token.peek(r)',
+            '            let d = Token.close(r)',
+            '            br L { i: and(add(i, 1), 255), s: add(s, a) }',
+            '        else',
+            '            s',
+            '',
+            'fn trapped() -> f64 =',
+            '    let r = Token.open()',
+            '    let a = Token.peek(r)',
+            '    trap(\'after open\')',
+        ]),
+        // A counted value: the pass copies it for an own parameter and drops it, through the interface's hooks.
+        sharing: () => golden(sharing, [
+            'fn sink(own c: cnt) -> unit =',
+            '    let $0 = {}',
+            '    let $1 = Cnt.drop(c)',
+            '    $0',
+            '',
+            'fn share() -> f64 =',
+            '    let c = Cnt.make()',
+            '    let $0 =',
+            '        let d = sink(Cnt.dup(c))',
+            '        Cnt.read(c)',
+            '    let $1 = Cnt.drop(c)',
+            '    $0',
+        ]),
+        refuse: {
+            // An owner that nothing takes over.
+            abandoned: () => refused(alone([], f64, let_('r', opens, r => call('Token', 'peek', [r]))), 'f: r is left over, and res is linear: nothing drops it'),
+            // Two closes of one token.
+            twice: () => refused(alone([], unit, let_('r', opens, r => let_('d', closes(r), () => closes(r)))), 'f: a copy of r is needed, and res is linear: nothing copies it'),
+            // A peek after the close.
+            afterClose: () => refused(alone([], f64, let_('r', opens, r => let_('d', closes(r), () => call('Token', 'peek', [r])))), 'f: a copy of r is needed, and res is linear: nothing copies it'),
+            // An arm that closes the token where the other does not.
+            join: () => refused(alone([['b', bool]], unit, let_('r', opens, r => if_(get('b'), closes(r), none))), 'f: r is left over, and res is linear: nothing drops it'),
+            // A token taken out of a product: a field is read, and a read of a linear value is a copy.
+            field: () => refused(alone([], unit, let_('p', make([['x', opens]]), p => closes(field(p, 'x')))), 'f: a copy of field x is needed, and res is linear: nothing copies it'),
+            // A product that holds a token, as a parameter: the checker refuses it before the pass.
+            product: () => refused(alone([own('p', ['product', [['x', tok]]])], unit, none), 'f: { x: res } is not in this slice'),
+            // A sum that holds a token: bool is the one sum that the checker takes.
+            sum: () => refused(alone([], unit, match(variant(maybeToken, 'some', opens), [[['some'], 'r', closes(get('r'))], [['none'], null, none]])),
+                'f: a variant of sum({ none: unit, some: res }): the one sum of this slice is bool'),
         },
     },
     // What the pass refuses: a copy or a drop of a value of a linear type.
