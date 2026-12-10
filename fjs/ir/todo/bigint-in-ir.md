@@ -41,10 +41,12 @@ has the figure measured on 2026-12-04).
   `fjs:l0`.
 - [x] Conversions: `bigintToNumber`, `stringToBigInt` and
   `bigintToString`, so bigint literals are made in the IR.
-- [x] Share decimal formatting digit helpers with the
-  [number rows](./number-rows-in-ir.md) (#4405).
-- [ ] Review remaining sharing opportunities in parsing (`stringToBigInt`
-  and `stringToNumber`); do not duplicate the completed formatting work.
+- [x] Reuse bigint's IR functions `dec_digits`, `dec_put`, `dec_string`
+  and `digit_unit` in number formatting (#4405), through the combined
+  Any module's `self` calls, not a direct source-module import.
+- [ ] Review remaining shared decimal formatting and parsing code in the
+  [number rows](./number-rows-in-ir.md), including nine-digit chunk
+  handling. The shared IR helpers do not settle this broader task.
 - [x] Crossing: every IR bigint that reaches NaNVM becomes a NaNVM bigint
   while NaNVM still holds values (until step 7). A long one is copied, as a
   long string is. A short one (tag bit 0) stays IR-only on the
