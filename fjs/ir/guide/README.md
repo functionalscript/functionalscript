@@ -5,7 +5,9 @@ compiler know that its result lies between 0 and 255? Where does it decide
 to use a 32-bit register? Those questions have different answers. Code IR
 keeps the range visible until the backend chooses how to carry it.
 
-Code IR is a typed, low-level intermediate representation. It is intended
+Code IR is a typed, low-level intermediate representation (IR): data
+that describes a computation between source translation and machine-code
+generation. It is intended
 to serve different source languages and runtime systems; FunctionalScript
 is its first major application and WebAssembly its current target.
 The examples in this guide describe what exists today, not a promise
@@ -67,8 +69,9 @@ See the [slice history](../README.md) for when each capability arrived.
 
 ## Continue reading
 
-The first four chapters describe the IR and its checks. The remaining
-chapters follow its FunctionalScript application through the WASM backend.
+Start with chapters 1–4 for the IR itself, then follow chapters 5–8
+for its FunctionalScript application and WebAssembly (WASM) target.
+The internals below are optional reading paths into individual passes.
 
 1. [Reading a module](./representation.md)
 2. [Values, representations and resources](./values.md)
