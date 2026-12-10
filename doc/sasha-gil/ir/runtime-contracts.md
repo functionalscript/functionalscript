@@ -129,3 +129,86 @@ Next: inspect the complete recount walk, ordinary container release,
 host-reference release and initialization paths; compare arena and
 paged policies; refine the compatibility matrix and owner decisions.
 No executable changes or new tests have been made.
+
+## 7. Recount is not tracing collection
+
+At the baseline, recountFunctions.recount calls walk(0), mark_roots,
+walk(2), walk(1). It resets counts, counts root slots, counts edges
+from every allocated block (including abandoned blocks), then releases
+zero-count blocks and cascades decrements through release_block.
+An unreachable cycle can retain nonzero counts. The documented FJS
+acyclicity assumption is therefore a compatibility condition, not a
+universal property of IR. Do not extend admission to cyclic host
+objects without deciding how to reject or represent cycles.
+
+Normal release (Containers.functionsOf.release_items and release_slots)
+uses holder and block to dispatch and calls Any drop for other values.
+Recovery release (Heap.releaseItems) uses isIrRef and holdsRefs and
+ignores host cells. Containers.release_copy drops the unrooted copy;
+Heap.release_copy only unroots it. These effects differ deliberately
+under the current host recovery assumptions. Shared traversal must
+preserve this distinction. A host function handle provider needs its
+own abandonment contract; merely ignoring non-IR references is not a
+general solution.
+
+Both release worklists reuse the +8 kept-copy word. Removing the
+legacy copy must not accidentally remove scratch needed for iterative
+release. Compare retaining a scratch field, an external worklist, or
+another bounded-stack traversal before changing layout.
+
+## 8. Existing heap policy comparison
+
+Source: runtime/heap/module.f.js, exports module, counted, paged,
+checkedPaged. All expose the common Heap operations; debug variants
+add diagnostic operations. This is signature compatibility, not equal
+resource behavior.
+
+| Provider | Allocation and ordinary release | Recovery | Diagnostics |
+| --- | --- | --- | --- |
+| module (release arena) | bump allocation; dup no-op; drop false; free traps | mark/slot revocation, no recount | address extraction |
+| counted (debug arena) | bump allocation; counts and logical free, no block reuse | mark/slot revocation, no recount | checked live blocks and type |
+| paged | paged allocation and reuse; counted release | recount and cascade | release checks |
+| checkedPaged | paged allocation and reuse; counted release | same recount with checked operations | tagged tokens, live and type_of |
+
+An arena can satisfy an allocation/access contract without satisfying
+a prompt-reclamation or recount contract. In particular, no-op drop
+must not be advertised as deterministic release of external resources.
+A debug arena is not a recovery-equivalent substitute for checkedPaged.
+
+## 9. Candidate compatibility dimensions
+
+| Dimension | Consumer obligation | Provider obligation |
+| --- | --- | --- |
+| Carrier and token | construct only authorized values | matching encoding and provenance |
+| Storage | respect alignment, bounds and initialization | stable valid access for promised lifetime |
+| Ownership | balance transfers and copies | implement the advertised copy/release policy |
+| Traversal | describe initialized owned edges, not arbitrary words | visit them with domain-appropriate effects |
+| Graph shape | obey admitted graph restrictions | reclaim graphs in the supported class |
+| Recovery | identify surviving owners and safe points | preserve those owners and reclaim as promised |
+| External resources | specify retention and transfer commit | deterministic release or explicitly weaker policy |
+
+These are semantic dimensions for #4463, not a new descriptor schema.
+An exact provider dependency is valid when a consumer requires its
+specific behavior. Do not promise a Cartesian product of choices.
+
+## 10. Proposed owner decisions
+
+R1: distinguish durable external retention from revocable computation
+roots. Recommend yes; physical representation remains Claude's task.
+
+R2: share representation-level slot traversal through compile-time
+helpers first, preserving separate normal/recovery effects. Recommend
+investigation before any interface or layout change.
+
+R3: keep acyclic graph restriction for the current counted policy;
+define rejection of unsupported cyclic admission rather than silently
+accepting leaks. No generic cycle collector in this workstream.
+
+R4: describe arena and paged recovery capabilities separately. Do not
+require all providers to implement identical reclamation guarantees.
+
+R5: treat host handles as a separate resource domain with explicit
+normal and abnormal release obligations. Decide the actual protocol
+with the host-boundary workstream.
+
+All five are proposals. No new execution evidence or code changes.
