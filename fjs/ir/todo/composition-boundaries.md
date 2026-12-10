@@ -33,6 +33,13 @@ a type. Independent runtime components may need more than that.
       the example warrants it. Defer a general backend abstraction
       until a second target experiment establishes requirements.
 
+### Findings so far
+
+[Independent IR examples](./independent-ir-examples.md#findings),
+with proofs: the ABI checks only WASM types, not ownership (finding 4);
+constants are silent before `init` and do not cross the ABI (5, 6);
+`link` composes L1 only (7).
+
 ### Related
 
 - [IR definition](../../../doc/sasha-gil/ir/definition.md): binding,
