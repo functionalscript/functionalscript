@@ -439,11 +439,13 @@ Missing witnesses, each a proof that 7b–7e should add:
 
 ## 11. Decisions for the owner
 
-Each is open. The recommendation is this note's, not a decision.
+D1 is decided (Sasha, 2026-12-10): option B, speed to be improved later
+where possible. The rest are open; their recommendations are this note's,
+not decisions.
 
 | # | Decision | Alternatives | Recommendation | Steps that wait on it |
 | --- | --- | --- | --- | --- |
-| D1 | Host argument view | A memory reader; B borrowed IR array read through exports; C positional | B (§4) | 7b1 |
+| D1 | Host argument view | A memory reader; B borrowed IR array read through exports; C positional | **Decided: B** (§4); speed later if possible | 7b1 |
 | D2 | Borrowing and result ownership | Args borrowed for the call vs copied; result owned by IR vs borrowed from host | Borrowed args, owned result; retention past the call only through a root entry, never a bare `dup` | 7b1, 7b2 |
 | D3 | Host value identity and aliasing | (a) none, documented; (b) one memo per admission pass (one export call's arguments); (c) a persistent host↔IR identity table | (b): `f(o, o)` agrees with JS; no promise across separate calls | 7c, admission |
 | D4 | Retained callback lifetime | (a) root entry plus explicit release, optional `FinalizationRegistry`; (b) copy the frame out to JS; (c) refuse calls after the export | (a), as heap.md's host entries | 7b2 |
