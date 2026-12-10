@@ -19,11 +19,13 @@ when written.
 ### Tasks
 
 - [x] Read the host inventory and identify recovery/retention questions.
-- [ ] Trace normal release and recovery traversal, including host resources.
-- [ ] Separate representation, storage, ownership and recovery obligations.
+- [x] Trace normal release and recovery traversal, including host resources.
+- [x] Separate representation, storage, ownership and recovery obligations.
 - [ ] Compare compile-time specialization with shared traversal helpers.
 - [ ] Review D1–D10 and identify owner decisions and proof obligations.
 - [ ] Coordinate recommendations with active programming tasks.
-- [ ] Obtain owner agreement on contracts before implementation.
+- [x] Obtain owner agreement on architectural direction R1–R5.
+- [ ] Audit construction and partial initialization at recoverable boundaries.
+- [ ] Obtain owner agreement on concrete contracts before implementation.
 
 No executable changes in this investigation. Do not merge without owner approval.
