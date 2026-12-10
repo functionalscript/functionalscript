@@ -10,6 +10,13 @@ its integration work is driven by FAST and the FJS runtime. Small
 independent examples can distinguish genuine restrictions from
 implementation choices before investing in another frontend or target.
 
+### Investigation boundary
+
+This task permits proofs, fixtures and documentation only. Do not change
+core types, checker, lifetime, emitter, linker or runtime to make an
+example pass. Record a minimal reproducer and the stage that refuses it.
+Any later implementation belongs to a separate, owner-approved task.
+
 ### Tasks
 
 - [x] Inventory existing hand-written IR proofs and reuse their
