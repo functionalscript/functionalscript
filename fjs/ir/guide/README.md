@@ -77,6 +77,7 @@ chapters follow its FunctionalScript application through the WASM backend.
 5. [From normalized FAST to WASM](./compilation.md)
 6. [Two functions from source to result](./examples.md)
 7. [Building a runtime in Code IR](./runtime.md)
+8. [Crossing a host boundary](./boundaries.md)
 
 ## Internals
 
