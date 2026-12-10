@@ -29,7 +29,7 @@ pub fn module() -> Result<Any, Any> {
         let _b3: Any = if Any::to_boolean(&(Any::instanceof_(&_b0, Constructor::Array))?) { _b0.clone() } else { (spread_array([spread_item(_b0.clone())?]))? };
         let _b4: Any = (Any::dot(_b3.clone(), f64_any(0x0)).end())?;
         let _b691: Any = (Any::dot(if Any::to_boolean(&(Any::instanceof_(&_b4, Constructor::Array))?) { _b4.clone() } else { (spread_array([spread_item(_b4.clone())?]))? }, f64_any(0x0)).end())?;
-        let _b692: Any = (Any::dot(_b3.clone(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?;
+        let _b692: Any = (Any::dot(_b3.clone(), String::from_static(&LITERAL_1).to_any()).member_slice().end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?;
         { static VALUE: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
     }), (String::from_static(&LITERAL_3), Nullish::Undefined.to_any())].to_object().to_any())
 }

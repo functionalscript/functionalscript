@@ -24,18 +24,18 @@ pub fn run() {
     }).unwrap();
     static LITERAL_0: StaticString = ascii("ab");
     static LITERAL_1: StaticString = ascii("repeat");
-    check("twice", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("abab"));
-    check("truncated", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4007333333333333)].to_array().to_any())) }), string_any("abab"));
-    check("zero", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), string_any(""));
-    check("noArgument", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
+    check("twice", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).member_repeat().end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("abab"));
+    check("truncated", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).member_repeat().end_call(&rt, || Ok([f64_any(0x4007333333333333)].to_array().to_any())) }), string_any("abab"));
+    check("zero", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).member_repeat().end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), string_any(""));
+    check("noArgument", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).member_repeat().end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
     static LITERAL_2: StaticString = ascii("a");
     static LITERAL_3: StaticString = ascii("3");
-    check("string", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_3).to_any()].to_array().to_any())) }), string_any("aaa"));
+    check("string", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).member_repeat().end_call(&rt, || Ok([String::from_static(&LITERAL_3).to_any()].to_array().to_any())) }), string_any("aaa"));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
-    check("emptyMany", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x408f400000000000)].to_array().to_any())) }), string_any(""));
-    check_throws("negative", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())) }));
-    check_throws("infinity", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x7ff0000000000000)].to_array().to_any())) }));
-    check_throws("emptyInfinity", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x7ff0000000000000)].to_array().to_any())) }));
+    check("emptyMany", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).member_repeat().end_call(&rt, || Ok([f64_any(0x408f400000000000)].to_array().to_any())) }), string_any(""));
+    check_throws("negative", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).member_repeat().end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())) }));
+    check_throws("infinity", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).member_repeat().end_call(&rt, || Ok([f64_any(0x7ff0000000000000)].to_array().to_any())) }));
+    check_throws("emptyInfinity", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).member_repeat().end_call(&rt, || Ok([f64_any(0x7ff0000000000000)].to_array().to_any())) }));
     static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    check_throws("bigint", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([BigInt::from_static(&LITERAL_5).to_any()].to_array().to_any())) }));
+    check_throws("bigint", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).member_repeat().end_call(&rt, || Ok([BigInt::from_static(&LITERAL_5).to_any()].to_array().to_any())) }));
 }

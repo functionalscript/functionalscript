@@ -232,8 +232,8 @@ export const proof = {
             "Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(",
             'ascii("function entries() { [native code] }")',
             'ascii("($0)=>$0===0&&1/$0<0")',
-            `${loadedValue(rust, 'slice')}).end_call_native(|| Ok([Any::argument(_args, 1), Any::argument(_args, 2)].to_array().to_any()))`,
-            `${loadedValue(rust, 'charCodeAt')}).end_call_native(|| Ok([Any::argument(_args, 1)].to_array().to_any()))`,
+            `${loadedValue(rust, 'slice')}).member_slice().end_call_native(|| Ok([Any::argument(_args, 1), Any::argument(_args, 2)].to_array().to_any()))`,
+            `${loadedValue(rust, 'charCodeAt')}).member_char_code_at().end_call_native(|| Ok([Any::argument(_args, 1)].to_array().to_any()))`,
             'ascii("Object.is")',
             'ascii("Math.fround")',
             'ascii("startsWith")',
@@ -342,7 +342,7 @@ export const proof = {
             'let (runtime, builtin_object_is) = linked_values?;',
             '"function is() { [native code] }"',
             'builtin_object_is.clone()',
-            `${loadedValue(rust, 'concat')}).end_call(&runtime, `,
+            `${loadedValue(rust, 'concat')}).member_concat().end_call(&runtime, `,
             `(Any::dot(runtime.clone(), ${loadedValue(rust, 'Boolean')}).end())?`,
         ]) {
             assert(rust.includes(line), line)
