@@ -46,9 +46,11 @@ integers in the IR. The default runtime now covers the arithmetic rows. See the 
   bit and a sticky bit. Both paths round halfway cases to even. The host
   proof checks signed zero, subnormals, overflow and malformed input
   with Native parsing disabled.
-- [ ] Prove each row against the JavaScript host on edge cases (negative
-  zero, NaN, infinities, subnormals, 2^53 and above), and remove its rows
-  from the import budget.
+- [x] Host proofs for all five rows, including edge cases (negative zero,
+  NaN, infinities, subnormals, 2^53 and above). The conversion proofs
+  refuse Native formatting and parsing (#4413, #4416).
+- [ ] Verify the combined revision and account for residual number-row
+  imports, distinguishing observed calls from declared imports.
 
 `bigintToNumber` and `stringToBigInt` belong to the
 [BigInt step](./bigint-in-ir.md).

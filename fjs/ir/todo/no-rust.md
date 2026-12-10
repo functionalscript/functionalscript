@@ -1,7 +1,7 @@
 ## A runtime with no Rust
 
 **Priority:** P2
-**Status:** wip — 2026-12-07 plan updated, combined budget verification pending
+**Status:** wip — 2026-12-07 plan updated, combined budget verification in progress
 
 ### Problem
 
@@ -25,8 +25,10 @@ steps.
 - [x] Inventory refresh against the live budget (2026-12-06)
 - [ ] Verify the [projected budgets](../../../doc/sasha-gil/ir/no-rust.md#remaining-preference-order)
       against the combined revision, including admission and startup.
-- [ ] Complete [number conversions](./number-rows-in-ir.md) and check
-      [bigint residuals](./bigint-in-ir.md) beyond the benchmark inputs.
+- [x] Implement [number conversions](./number-rows-in-ir.md) on the default
+      IR path (#4405, #4406, #4413, #4416), with host proofs.
+- [ ] Verify number-row imports and check [bigint residuals](./bigint-in-ir.md)
+      beyond the benchmark inputs.
 - [ ] Consolidate [the loader](../l0/host/todo/one-loader.md) and supply
       memory, table and trap services independently.
 - [ ] Follow [step 7](../../../doc/sasha-gil/ir/no-rust.md#the-order)
