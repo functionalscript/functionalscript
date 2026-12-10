@@ -30,13 +30,14 @@
  *
  * @import { Exp, ExpOp } from '../../edag/types.ts'
  * @import { Scope } from '../../edag/rust/types.ts'
- * @import { Literals, Printer, Uses } from '../../rust/serializer/types.ts'
+ * @import { Literals, Printer, StaticLink, Uses } from '../../rust/serializer/types.ts'
  * @import { Bundle, FunctionItem, SuppliedValue } from './types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { Marked } from '../../text/marked/types.ts'
  */
 
 import { error, mapOk, okThen, unwrap } from '../../types/result/module.f.js'
+import { assertNotNullish } from '../../asserts/module.f.js'
 import { analysis, checked } from '../../edag/analysis/module.f.js'
 import { needsRuntime, readsArgs, scopeWith } from '../../edag/rust/module.f.js'
 import { plainPrinter, taggedPrinter } from '../../rust/serializer/module.f.js'
@@ -64,14 +65,14 @@ import { empty as noLiterals } from '../../types/map/module.f.js'
  * module's parameter, or is `null` for the runtime module itself, which
  * has none and may use nothing it defines.
  *
- * @type {(scope: ReturnType<typeof scopeWith>, root: Exp, text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, supplied: readonly SuppliedValue[], known?: Literals) => Result<Scope, readonly unknown[]>}
+ * @type {(scope: ReturnType<typeof scopeWith>, root: Exp, text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, supplied: readonly SuppliedValue[], known?: Literals, links?: readonly StaticLink[], tuple?: boolean, shared?: readonly (readonly [Exp, string])[]) => Result<Scope, readonly unknown[]>}
  */
-const body = (scope, root, text, runtime, supplied, known = undefined) => {
+const body = (scope, root, text, runtime, supplied, known = undefined, links = undefined, tuple = false, shared = []) => {
     const [kind, a] = okThen(checked)(analysis(root))
     if (kind === 'error') { return error([a, root]) }
     return readsArgs(root)
     ? error(['no Rust for `args` in a module\'s own scope; a module has no arguments', root])
-    : mapOk((/** @type {Scope} */ { statics, lines, uses, literals }) => ({ statics: statics.map(l => `${indent}${l}`), lines: lines.map(l => `${indent}${l}`), uses, literals }))(scope(root, text, runtime, supplied.map(([node, name]) => [node, `${name}.clone()`]), known))
+    : mapOk((/** @type {Scope} */ { statics, lines, uses, literals }) => ({ statics: statics.map(l => `${indent}${l}`), lines: lines.map(l => `${indent}${l}`), uses, literals }))(scope(root, text, runtime, [...supplied.map(([node, name]) => /** @type {const} */ ([node, `${name}.clone()`])), ...shared], known, links, tuple))
 }
 
 /**
@@ -79,12 +80,12 @@ const body = (scope, root, text, runtime, supplied, known = undefined) => {
  * the scope `itemWith` puts ahead of the module's own. The runtime has no
  * runtime in its scope, as its own item has none.
  *
- * @type {(printer: Printer) => (text: ((e: ExpOp) => string | undefined) | undefined, supplied: readonly SuppliedValue[]) => (root: Exp) => Result<Bundle, readonly unknown[]>}
+ * @type {(printer: Printer) => (text: ((e: ExpOp) => string | undefined) | undefined, supplied: readonly SuppliedValue[], known?: Literals, tuple?: boolean, shared?: readonly (readonly [Exp, string])[]) => (root: Exp) => Result<Bundle, readonly unknown[]>}
  */
 export const bundleWith = printer => {
     const scope = scopeWith(printer)
-    return (text, supplied) => root =>
-        mapOk((/** @type {Scope} */ printed) => ({ scope: printed, supplied }))(body(scope, root, text, null, supplied))
+    return (text, supplied, known = undefined, tuple = false, shared = []) => root =>
+        mapOk((/** @type {Scope} */ printed) => ({ scope: printed, supplied }))(body(scope, root, text, null, supplied, known, undefined, tuple, shared))
 }
 
 /** The names of both, each once, in order. @type {(a: readonly string[], b: readonly string[]) => readonly string[]} */
@@ -95,6 +96,26 @@ export const bothUses = (a, b) => ({ vm: names(a.vm, b.vm), unstable: names(a.un
 
 /** No runtime in the function: nothing ahead of the module's scope. @type {Bundle} */
 const noBundle = { scope: { statics: [], lines: [], uses: { vm: [], unstable: [] }, literals: noLiterals }, supplied: [] }
+
+/** Initialize the member runtime and any captured built-ins in one scope.
+ * @type {(printer: Printer, name: string, bundle: Bundle, fallible: boolean) => readonly string[]}
+ */
+export const bundleBindings = (printer, name, bundle, fallible) => {
+    const keyword = printer.mark('keyword')
+    const locals = bundle.links?.filter(link => !link.direct).map(link => link.local) ?? []
+    const scoped = !fallible && locals.length === 0
+    const result = locals.length === 0 ? name : 'linked_values'
+    const value = locals.length === 0 ? `${name}: Any` : `(${[name, ...locals].join(', ')})`
+    return [
+        ...bundle.supplied.map(([, local, init]) => `${indent}${keyword('let')} ${local}: Any = ${init};`),
+        ...bundle.scope.statics,
+        scoped ? `${indent}${keyword('let')} ${name}: Any = scope(|| {`
+            : `${indent}${keyword('let')} ${result}: Result<${locals.length === 0 ? 'Any' : '_'}, Any> = {`,
+        ...bundle.scope.lines.map(line => `${indent}${line}`),
+        ...(scoped ? [`${indent}}).unwrap();`] : [`${indent}};`,
+            `${indent}${keyword('let')} ${value} = ${result}${fallible ? '?' : '.unwrap()'};`]),
+    ]
+}
 
 /**
  * A module's scope as one Rust function item with the names it
@@ -123,17 +144,9 @@ export const itemWith = printer => {
     const scope = scopeWith(printer)
     /** @type {(local: string, initializer: string) => string} */
     const bind = (local, initializer) => `${indent}${keyword('let')} ${local}: Any = ${initializer};`
-    /** The runtime value built under `name`. @type {(name: string | null, bundle: Bundle) => readonly string[]} */
-    const built = (name, bundle) => [
-        ...bundle.supplied.map(([, local, initializer]) => bind(local, initializer)),
-        ...bundle.scope.statics,
-        `${indent}${keyword('let')} ${name}: Result<Any, Any> = {`,
-        ...bundle.scope.lines.map(line => `${indent}${line}`),
-        `${indent}};`,
-        bind(`${name}`, `${name}?`),
-    ]
     return (name, text, runtime, supplied = [], bundle = undefined) => root => {
         const ahead = bundle ?? noBundle
+        const directOnly = bundle?.directUses !== undefined && !needsRuntime(root, true)
         if (runtime !== null && bundle === undefined && needsRuntime(root)) {
             return error(['no runtime for a module that reads a built-in: bundle one'])
         }
@@ -147,13 +160,14 @@ export const itemWith = printer => {
                 ...(bundle !== undefined ? ['#[allow(unused_variables)]'] : []),
                 `${keyword('pub')} ${keyword('fn')} ${name}() -> Result<Any, Any> {`,
                 ...supplied.map(([, local, initializer]) => bind(local, initializer)),
-                ...(bundle === undefined ? [] : built(runtime, bundle)),
+                ...(bundle === undefined ? [] : directOnly
+                    ? bundle.scope.statics : bundleBindings(printer, `${runtime}`, bundle, true)),
                 ...statics,
                 ...lines,
                 '}',
             ],
-            uses: bothUses(uses, ahead.scope.uses),
-        }))(body(scope, root, text, runtime, supplied, bundle?.scope.literals))
+            uses: bothUses(uses, directOnly ? assertNotNullish(bundle?.directUses) : ahead.scope.uses),
+        }))(body(scope, root, text, runtime, supplied, bundle?.scope.literals, bundle?.links))
     }
 }
 

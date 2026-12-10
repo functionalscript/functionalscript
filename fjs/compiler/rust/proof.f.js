@@ -9,13 +9,13 @@ import { assert, assertEq, assertError, assertOk, assertNotNullish as assertDefi
 import { analysis } from '../../edag/analysis/module.f.js'
 import { memo } from '../../edag/host/memo/module.f.js'
 import { toEdag } from '../../edag/host/module.f.js'
-import { bothUses, bundleWith, generate, moduleDeclaration, itemTagged, itemWith, toRust, toRustMarked } from './module.f.js'
+import { bothUses, bundleBindings, bundleWith, generate, moduleDeclaration, itemTagged, itemWith, toRust, toRustMarked } from './module.f.js'
 import { plainPrinter } from '../../rust/serializer/module.f.js'
 import { toText, untagged } from '../../text/marked/module.f.js'
 import { unmarkedWords, wordsOf } from '../../edag/rust/unmarked/module.f.js'
 import { unwrap } from '../../types/result/module.f.js'
 import { runtimeGraph } from '../embedded_runtime/module.f.js'
-import { toRustOver } from './runtime/module.f.js'
+import { bundleOf, toRustOver } from './runtime/module.f.js'
 import { unresolved } from '../edag/module.f.js'
 import { parse } from '../transpiler/module.f.js'
 import { _rustOf, demo } from './demo.f.js'
@@ -30,6 +30,15 @@ const refusedByRust = ['An import', 'A named import and a call', 'A module impor
 const toRustWithRuntime = toRustOver(runtimeGraph)
 
 export const proof = {
+    linkedBindings: () => {
+        const rust = assertOk(toRustWithRuntime(['Number.isNaN']))
+        assert(rust.includes('builtin_number_is_nan()') && !rust.includes('let runtime: Any'))
+        const of = bundleOf(plainPrinter)(runtimeGraph)
+        const bound = assertOk(of({ statics: ['Object.is'], members: [], operators: [] }))
+        assert(bundleBindings(plainPrinter, 'rt', bound, false).join('\n').includes('let (rt, builtin_object_is) = linked_values.unwrap();'))
+        const members = assertOk(of({ statics: [], members: [], operators: [] }))
+        assert(bundleBindings(plainPrinter, 'rt', members, false).join('\n').includes('scope(|| {'))
+    },
     nativeStrings: () => {
         const value = /** @type {const} */ ('x\ud800')
         const graph = /** @type {Exp} */ (['[]', [value, ['=>', 0, [], value], '']])

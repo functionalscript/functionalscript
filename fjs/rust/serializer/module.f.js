@@ -412,6 +412,12 @@ const runtimeExpr = (s, borrow) => typeof s.runtime === 'number'
     ? `${borrow ? '&' : ''}Function::frame(_self).item(${s.tokens.number(`${s.runtime}`)})`
     : borrow ? `&${s.runtime}` : `${s.runtime}.clone()`
 
+/** @type {(s: _Context, name: string) => string} */
+const linkValue = (s, name) => {
+    const slot = s.linkSlots?.find(([key]) => key === name)
+    return slot === undefined ? `${name}.clone()` : `Function::frame(_self).item(${s.tokens.number(`${slot[1]}`)})`
+}
+
 /** One callable's explicit invocation environment. @type {(s: _Context, fn: PreparedFunction) => _Context} */
 const closureContext = (s, fn) => {
     const captures = staticCaptures(s, fn)
@@ -432,7 +438,9 @@ const closureContext = (s, fn) => {
         }),
         ...(fn.self === null ? [] : [/** @type {const} */ ([fn.self, cat([...(captures === undefined ? ['_self.clone()'] : [vm('Function'), '::from_static(_descriptor)']), toAny])])]),
     ]
-    return { ...s, moduleInit: false, runtime: held, bindings, captures }
+    const linkSlots = s.capturedLinks?.(fn.target.index).map(({ local }, i) =>
+        /** @type {const} */ ([local, slots.length + (held === null ? 0 : 1) + i]))
+    return { ...s, moduleInit: false, runtime: held, bindings, captures, linkSlots }
 }
 
 /** @type {(s: _Context, v: _StaticValue) => Printed<string>} */
@@ -477,7 +485,7 @@ const closure = (s, fn) => {
         return ok(cat(['{ ', functionDeclaration(s, fn, 'VALUE'), ' ', vm('Function'), '::from_static(&VALUE)', toAny, ' }']))
     }
     const captured = fn.captures.map(c => expression(s, c.value, false))
-    const values = s.runtime === null ? captured : [...captured, plain(runtimeExpr(s, false))]
+    const values = [...captured, ...(s.runtime === null ? [] : [plain(runtimeExpr(s, false))]), ...(s.capturedLinks?.(fn.target.index) ?? []).map(link => plain(linkValue(s, link.local)))]
     return flat(map2((/** @type {readonly string[]} */ captures, /** @type {string} */ body) => cat([
         staticFunction(s), `(|_self, _args| ${body}, ${s.tokens.number(`${fn.parameters.length}`)}, `,
         captures.length === 0 ? cat([vm('Array'), '::default()']) : cat([`[${captures.join(', ')}]`, toArray]),
@@ -648,6 +656,10 @@ const ownCallArgs = (s, n) => {
 const operation = (s, n, result) => {
     const tag = n[0]
     if (isStatic([tag])) {
+        const link = s.links?.find(link => link.id === tag)
+        if (link !== undefined) {
+            return ok(code(link.direct ? fallible(result)(`${link.local}()`) : pure(result)(linkValue(s, link.local))))
+        }
         if (s.runtime !== null) {
             const read = s.native
                 ? cat([unstable('static_read_keys'), `(${runtimeExpr(s, true)}, `, stringKey(s, 'static'), ', ', stringKey(s, tag), ')'])
@@ -838,7 +850,7 @@ const statementTasks = (s, statements) => statements.map((statement, i) => {
  * @type {(s: _Context, groupName: string, members: readonly PreparedFunction[]) => Result<Printed<string>, readonly unknown[]>} */
 const groupDeclaration = (s, groupName, members) => {
     const frame = frameCaptures(members[0]).map(c => expression(s, c.value, false))
-    const held = s.runtime === null ? frame : [...frame, plain(runtimeExpr(s, false))]
+    const held = [...frame, ...(s.runtime === null ? [] : [plain(runtimeExpr(s, false))]), ...(s.capturedLinks?.(members[0].target.index) ?? []).map(link => plain(linkValue(s, link.local)))]
     const entries = members.map(fn => cat([vm('GroupEntry'), ' { code: |_self, _args| ', functionBody(s, fn),
         `, length: ${s.tokens.number(`${fn.parameters.length}`)}, text: Some(${s.tokens.string(unwrap(stringLiteral(s.text(fn))))}) }`]))
     return flat(map1((/** @type {readonly string[]} */ slots) => cat([
@@ -973,7 +985,8 @@ const blockReady = (s, b, result, functionBody, valueBlock) => {
     const exit = region.exit
     /** @type {Result<Printed<readonly string[]>, readonly unknown[]>} */
     const end = exit[0] === 'yield'
-        ? exit[1].length === 0 ? ok(code([])) : map1(text => [text])(expression(s, exit[1][0], result))
+        ? b === s.tupleRoot ? map1(parts => [`Ok((${parts.join(', ')},))`])(all(exit[1].map(v => expression(s, v, false))))
+            : exit[1].length === 0 ? ok(code([])) : map1(text => [text])(expression(s, exit[1][0], result))
         : exit[0] === 'loop' ? loopText(s, exit)
             : exit[0] === 'continue' || exit[0] === 'break' ? ok(code([`${s.tokens.keyword(exit[0])} '${loopLabel(s, exit[1])};`]))
                 : exit[0] === 'throw' ? map1(text => [result ? `Err(${text})` : valueBlock ? `(Err::<Any, Any>(${text}))?` : `${s.tokens.keyword('return')} Err(${text});`])(expression(s, exit[1], false))
@@ -1084,7 +1097,7 @@ const children = task => {
             const local = last?.[0] === 'while' ? last[1].result : last?.[0] === 'define' ? last[1] : undefined
             const final = local === undefined ? s : { ...s, moveLocal: local }
             const exit = region.exit
-            const end = exit[0] === 'yield' ? exit[1].length === 0 ? [] : [valueTask(exit[1][0] instanceof Array && exit[1][0][0] === 'ref' ? final : s, exit[1][0], task.result)]
+            const end = exit[0] === 'yield' ? task.block === s.tupleRoot ? exit[1].map(v => valueTask(s, v)) : exit[1].length === 0 ? [] : [valueTask(exit[1][0] instanceof Array && exit[1][0][0] === 'ref' ? final : s, exit[1][0], task.result)]
                 : exit[0] === 'return' ? [valueTask(exit[2] instanceof Array && exit[2][0] === 'ref' ? final : s, exit[2], true)]
                     : exit[0] === 'throw' ? [valueTask(s, exit[1])] : exit[0] === 'loop' ? loopTasks(s, exit) : []
             return [...statementTasks(s, region.statements), ...end]
@@ -1229,7 +1242,7 @@ const instructionLiterals = task => {
     const tag = v[0]
     const { native, runtime, text } = task.context
     if (tag === 'function') { return native ? [text(v[1])] : [] }
-    if (isStatic(v)) { return !native ? [] : runtime === null ? [staticText(v[0])] : ['static', tag] }
+    if (isStatic(v)) { return task.context.links !== undefined || !native ? [] : runtime === null ? [staticText(v[0])] : ['static', tag] }
     if (isHelper(v)) {
         const represented = native ? [helperText(_helperText(v[0])('helper'))] : []
         return tag === 'structEq' || isIntrinsic([tag]) ? [tag, ...represented] : represented
@@ -1241,6 +1254,7 @@ const instructionLiterals = task => {
 /** A nested function may need its enclosing function to pass the runtime on to it.
  * @type {(s: _Context, fn: PreparedFunction) => boolean} */
 const bodyNeedsRuntime = (s, fn) => {
+    if ((s.capturedLinks?.(fn.target.index).length ?? 0) > 0) { return true }
     if (s.runtime === null) { return false }
     /** @type {Stack<_Task>} */
     let pending = { top: blockTask(s, fn.body), rest: null }
@@ -1250,7 +1264,7 @@ const bodyNeedsRuntime = (s, fn) => {
         if (top.kind === 'steps' && top.member && top.step !== undefined && top.step[0] !== '|.') { return true }
         if (top.kind === 'value' && top.value instanceof Array) {
             const v = top.value
-            if (isStatic(v) || v[0] === 'structEq' || v[0] === 'in' || v[0] === 'Boolean' || v[0] === 'memberPresent' || v[0] === 'tryFold') { return true }
+            if ((s.links === undefined && isStatic(v)) || v[0] === 'structEq' || v[0] === 'in' || v[0] === 'Boolean' || v[0] === 'memberPresent' || v[0] === 'tryFold') { return true }
         }
         pending = pushAll(children(top), rest)
     }
@@ -1409,7 +1423,14 @@ const moduleOwnership = root => {
 
 /** A prepared body and the imports used by its spelling. @type {(tokens: _Tokens) => Printer['scope']} */
 const renderScope = tokens => (b, options, external = []) => {
-    const task = blockTask({ ...options, tokens, native: true, moduleInit: true, bindings: external.map(e => [e.binding, [e.text, e.uses ?? []]]) }, b, true)
+    const output = b.exit[0] === 'yield' ? b.exit[1][0] : undefined
+    // The linker supplies an array literal purely to carry several graph roots
+    // through analysis together. Return those values as Rust locals.
+    if (options.tuple) {
+        assert(output instanceof Array && output[0] === 'array')
+        b = { ...b, exit: ['yield', /** @type {readonly Value[]} */ (output[1])] }
+    }
+    const task = blockTask({ ...options, tupleRoot: options.tuple ? b : undefined, tokens, native: true, moduleInit: true, bindings: external.map(e => [e.binding, [e.text, e.uses ?? []]]) }, b, true)
     const ids = namesOf(task)
     const known = size(options.known ?? empty)
     // A nonzero-sized static has its own address, which is the literal's

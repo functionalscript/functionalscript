@@ -10,7 +10,7 @@
  * @import { Analysis } from '../analysis/types.ts'
  * @import { Exp, ExpOp, Index, StepOver } from '../types.ts'
  * @import { Block } from '../../js/ast/prepare/types.ts'
- * @import { External, Literals, Options, Printed, Printer, Scope } from '../../rust/serializer/types.ts'
+ * @import { External, Literals, Options, StaticLink, Printed, Printer, Scope } from '../../rust/serializer/types.ts'
  * @import { RuntimeUses } from './types.ts'
  * @import { Result } from '../../types/result/types.ts'
  */
@@ -23,6 +23,7 @@ import { isIntrinsic, isStatic } from '../module.f.js'
 import { operandsOf, visit, withBodies } from '../sharing/module.f.js'
 import { error, mapOk, ok, okThen } from '../../types/result/module.f.js'
 import { plainPrinter, taggedPrinter } from '../../rust/serializer/module.f.js'
+import { empty, mapGet, mapSet } from '../../types/map/module.f.js'
 import { generate } from '../../types/array/generate/module.f.js'
 
 /**
@@ -43,9 +44,9 @@ const functionError = a => {
 /** @type {(step: StepOver<Exp, Index> | undefined, member: boolean) => boolean} */
 const memberCall = (step, member) => step === undefined ? false : step[0] === '|.' ? memberCall(step[2], true) : member || memberCall(step[2], false)
 
-/** Whether the graph's operation spelling uses the runtime argument. @type {(root: Exp) => boolean} */
-export const needsRuntime = root => visit(withBodies)(root).some(([node]) => {
-    if (isStatic(node)) { return true }
+/** Whether the graph's operation spelling uses the runtime argument. @type {(root: Exp, linked?: boolean) => boolean} */
+export const needsRuntime = (root, linked = false) => visit(withBodies)(root).some(([node]) => {
+    if (isStatic(node)) { return !linked }
     const operation = /** @type {ExpOp} */ (node)
     switch (operation[0]) {
         case 'memberPresent': { return true }
@@ -111,9 +112,9 @@ export const runtimeUses = root => runtimeUsesOf([root])
 
 /**
  * Bindings supplied to a fragment are not rediscovered by target serialization.
- * @type {(mark: Printer['mark'], root: Exp, shared: readonly (readonly [Exp, string])[], text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, known: Literals | undefined) => Result<{readonly block: Block, readonly external: readonly External[], readonly options: Options}, readonly unknown[]>}
+ * @type {(mark: Printer['mark'], root: Exp, shared: readonly (readonly [Exp, string])[], text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, known: Literals | undefined, links?: readonly StaticLink[]) => Result<{readonly block: Block, readonly external: readonly External[], readonly options: Options}, readonly unknown[]>}
  */
-const converted = (mark, root, shared, text, runtime, known) => {
+const converted = (mark, root, shared, text, runtime, known, links) => {
     const analyzed = identityAnalysis(root)
     if (analyzed[0] === 'error') { return error([analyzed[1], root]) }
     const a = analyzed[1]
@@ -148,8 +149,28 @@ const converted = (mark, root, shared, text, runtime, known) => {
         { binding: self, text: 'self_.clone().to_any()', uses: [['vm', 'ToAny']] },
     ]
     const block = prepare(fromAnalysis(a, supplied.map(e => [e.index, e.binding]), { parameters, captures, args, rest, self }))
+    // A group shares one frame. Propagate each referenced linked closure to
+    // every enclosing owner that must carry it to the reader.
+    /** @type {import('../../types/map/types.ts').PersistentMap<number, readonly StaticLink[]>} */
+    let held = empty
+    if (links !== undefined) {
+        for (let index = 0; index < a.nodes.length; index += 1) {
+            const node = a.nodes[Number(index)]
+            if (!isStatic(node)) { continue }
+            const link = links.find(link => link.id === node[0])
+            if (link === undefined || link.direct) { continue }
+            let owner = a.scope[Number(index)]
+            while (owner !== -1) {
+                const items = /** @type {readonly StaticLink[]} */ (mapGet(held, owner) ?? [])
+                if (items.includes(link)) { break }
+                held = mapSet(held, owner, [...items, link])
+                owner = a.scope[Number(owner)]
+            }
+        }
+    }
+    const capturesByOwner = held
     /** @type {Options} */
-    const options = { known, runtime: runtime !== null && needsRuntime(root) ? runtime : null, text: text === undefined ? functionStringify : fn => {
+    const options = { links, capturedLinks: owner => mapGet(capturesByOwner, owner) ?? [], known, runtime: runtime !== null && needsRuntime(root, links !== undefined) ? runtime : null, text: text === undefined ? functionStringify : fn => {
         const owner = a.exps[Number(fn.target.index)]
         const member = fn.target.member
         const source = member === undefined ? owner : a.exps.find(n => n[0] === 'fn' && n[1] === owner && n[2] === member)
@@ -186,17 +207,17 @@ export const expExprTagged = expressionWith(taggedPrinter)
 export const expExpr = expressionWith(plainPrinter)
 
 /** A graph scope through the common conversion and preparation passes, with any root-scope values the caller has already bound.
- * @type {(printer: Printer) => (root: Exp, text?: (e: ExpOp) => string | undefined, runtime?: string | null, shared?: readonly (readonly [Exp, string])[], known?: Literals) => Result<Scope, readonly unknown[]>}
+ * @type {(printer: Printer) => (root: Exp, text?: (e: ExpOp) => string | undefined, runtime?: string | null, shared?: readonly (readonly [Exp, string])[], known?: Literals, links?: readonly StaticLink[], tuple?: boolean) => Result<Scope, readonly unknown[]>}
  */
-export const scopeWith = ({ mark, scope }) => (root, text = undefined, runtime = null, shared = [], known = undefined) => okThen(({ block, external, options }) =>
-    scope(block, options, external))(converted(mark, root, shared, text, runtime, known))
+export const scopeWith = ({ mark, scope }) => (root, text = undefined, runtime = null, shared = [], known = undefined, links = undefined, tuple = false) => okThen(({ block, external, options }) =>
+    scope(block, { ...options, tuple }, external))(converted(mark, root, shared, text, runtime, known, links))
 
 /** A graph scope with its token kinds. @type {ReturnType<typeof scopeWith>} */
 export const scopeTagged = scopeWith(taggedPrinter)
 
-/** A corpus-supplied name uses the target's ordinary prepared binding spelling, with the names it spells. @type {(shared: readonly (readonly [Exp, string])[], name: string, runtime?: string | null) => (root: Exp) => Result<Printed<string>, readonly unknown[]>} */
-export const bindingPrinted = (shared, name, runtime = null) => root => okThen(({ block, external, options }) =>
-    plainPrinter.binding(name, ['block', block], options, external))(converted(plainPrinter.mark, root, shared, undefined, runtime, undefined))
+/** A corpus-supplied name uses the target's ordinary prepared binding spelling, with the names it spells. @type {(shared: readonly (readonly [Exp, string])[], name: string, runtime?: string | null, links?: readonly StaticLink[]) => (root: Exp) => Result<Printed<string>, readonly unknown[]>} */
+export const bindingPrinted = (shared, name, runtime = null, links = undefined) => root => okThen(({ block, external, options }) =>
+    plainPrinter.binding(name, ['block', block], options, external))(converted(plainPrinter.mark, root, shared, undefined, runtime, undefined, links))
 
 /** {@link bindingPrinted}'s text alone. @type {(shared: readonly (readonly [Exp, string])[], name: string, runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>} */
 export const bindingLine = (shared, name, runtime = null) => root => mapOk((/** @type {Printed<string>} */ [text]) => text)(bindingPrinted(shared, name, runtime)(root))

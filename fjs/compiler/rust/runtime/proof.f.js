@@ -313,6 +313,19 @@ export const proof = {
         assertEq(assertOk(of({ statics: [], members: [], operators: [] })).supplied.length, 0)
         assertEq(`${assertError(bundleOf(plainPrinter)(7)({ statics: [], members: [], operators: [] }))[0]}`, 'the runtime module is no object of exports')
     },
+    linkedStatic: () => {
+        const stock = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
+        for (const id of /** @type {const} */ (['Object.keys', 'Object.values'])) {
+            assert(assertOk(bundled(stock, true)([id])).includes('let array_map_body: Any = nanvm_lib::vm::unstable::array_map_body();'))
+        }
+        const compile = bundled(stock)
+        const rust = assertOk(compile(['=>', 1, [], ['()', ['Number.isNaN'], [['arg', 0]]]]))
+        assert(rust.includes('fn builtin_number_is_nan()') && rust.includes('Function::from_static(&VALUE)'), rust)
+        assert(!rust.includes('static_read') && !rust.includes('let runtime:') && !rust.includes('Function::frame('), rust)
+        const invalid = module(object([['Number.isNaN', fn(0, [], ['Object.is'])]]))
+        assertEq(assertError(bundled(invalid)(['Number.isNaN']))[0], 'a static function read with no runtime in scope; the core may not use what it defines')
+        assertEq(assertError(bundled(module(object([])))(['Number.isNaN']))[0], 'the runtime has no static function')
+    },
     /**
      * A module with its runtime in one function: the stock runtime pruned
      * to what the module uses, built under the name the module's scope
@@ -328,10 +341,10 @@ export const proof = {
         assertEq(rust, toText(assertOk(fromTagged(assertOk(bundledWith(taggedPrinter)(stock, true)(graph))))))
         for (const line of [
             'pub fn module() -> Result<Any, Any> {',
-            '    let runtime: Result<Any, Any> = {\n',
-            '    };\n    let runtime: Any = runtime?;\n',
+            '    let linked_values: Result<_, Any> = {\n',
+            'let (runtime, builtin_object_is) = linked_values?;',
             '"function is() { [native code] }"',
-            `(static_read_keys(&runtime, ${loaded(rust, 'static')}, ${loaded(rust, 'Object.is')}))?`,
+            'builtin_object_is.clone()',
             `${loadedValue(rust, 'concat')}).end_call(&runtime, `,
             `(Any::dot(runtime.clone(), ${loadedValue(rust, 'Boolean')}).end())?`,
         ]) {

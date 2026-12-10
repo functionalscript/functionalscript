@@ -2,8 +2,7 @@
 
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{
-    f64_any, property_item, spread_array, spread_entries, spread_item, spread_object,
-    static_read_keys, strict_eq,
+    f64_any, property_item, spread_array, spread_entries, spread_item, spread_object, strict_eq,
 };
 use nanvm_lib::vm::{
     Any, Array, BigInt, Constructor, Function, Nullish, Object, StaticAny, StaticArray,
@@ -30,76 +29,72 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 #[allow(unused_variables)]
 pub fn module() -> Result<Any, Any> {
     let array_map_body: Any = nanvm_lib::vm::unstable::array_map_body();
-    static LITERAL_0: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
-    static LITERAL_1: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
-    static LITERAL_2: StaticString = ascii("function entries() { [native code] }");
-    static LITERAL_3: StaticString = ascii("($0)=>($0 instanceof Array?$0:[...$0])[0]");
-    use nanvm_lib::vm::known_strings::STATIC as LITERAL_4;
-    static LITERAL_5: StaticString = ascii("Object.keys");
-    static LITERAL_6: StaticString = ascii("function keys() { [native code] }");
+    static LITERAL_0: StaticString = ascii("function entries() { [native code] }");
+    static LITERAL_1: StaticString = ascii("($0)=>($0 instanceof Array?$0:[...$0])[0]");
+    use nanvm_lib::vm::known_strings::DOT as LITERAL_2;
+    static LITERAL_3: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
+    static LITERAL_4: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
+    static LITERAL_5: StaticString = ascii("map");
+    static LITERAL_6: StaticString = ascii("($1)=>!($1 instanceof Array)?undefined:($2)=>$0($1,$2)");
     static LITERAL_7: StaticString = ascii("($2)=>$0($1,$2)");
-    use nanvm_lib::vm::known_strings::DOT as LITERAL_8;
-    static LITERAL_9: StaticString = ascii("map");
-    static LITERAL_10: StaticString = ascii("($1)=>!($1 instanceof Array)?undefined:($2)=>$0($1,$2)");
-    static LITERAL_11: StaticString = ascii("($3,$4)=>{if($0($3,$4)){return $1($3,$4);}else{const $5=$1($2,$4);return $5===undefined?undefined:$5($3);}}");
-    let runtime: Result<Any, Any> = {
-        let _b0: Any = Function::function_with_text(|_self, _args| Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)), 2, Array::default(), Some(String::from_static(&LITERAL_0))).to_any();
-        let _b1: Any = Function::function_with_text(|_self, _args| Any::has_entry(Any::argument(_args, 0), Any::argument(_args, 1)).map(|v| v.to_any()), 2, Array::default(), Some(String::from_static(&LITERAL_1))).to_any();
-        let _b78: Any = Function::function_with_text(|_self, _args| Any::entries(Any::argument(_args, 0)), 1, Array::default(), Some(String::from_static(&LITERAL_2))).to_any();
-        static FUNCTION_84: StaticFunction = StaticFunction { code: |_self, _args| { Any::dot(if Any::to_boolean(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?) { Any::argument(_args, 0) } else { (spread_array([spread_item(Any::argument(_args, 0))?]))? }, f64_any(0x0)).end() }, length: 1, text: Some(&LITERAL_3) };
-        let _b84: Any = Function::from_static(&FUNCTION_84).to_any();
-        Ok([(String::from_static(&LITERAL_4), {
-            let _b92: Any = [(String::from_static(&LITERAL_5), Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self).item(0), &[(Any::call_slice(Function::frame(_self).item(1), &[Any::argument(_args, 0)]))?, Function::frame(_self).item(2)]) }, 1, [array_map_body.clone(), _b78.clone(), _b84.clone()].to_array(), Some(String::from_static(&LITERAL_6))).to_any())].to_object().to_any();
-            Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self).item(0), &[Function::frame(_self).item(1), Any::argument(_args, 0)]) }, 1, [_b0.clone(), _b92.clone()].to_array(), Some(String::from_static(&LITERAL_7))).to_any()
-        }), (String::from_static(&LITERAL_8), {
-            let _b98: Any = _b1.clone();
-            let _b111: Any = [(String::from_static(&LITERAL_9), Function::function_with_text(|_self, _args| { if Any::to_boolean(&(<&Any as core::ops::Not>::not(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?))?) { Ok(Nullish::Undefined.to_any()) } else { Ok(Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self).item(0), &[Function::frame(_self).item(1), Any::argument(_args, 0)]) }, 1, [Function::frame(_self).item(0), Any::argument(_args, 0)].to_array(), Some(String::from_static(&LITERAL_7))).to_any()) } }, 1, [array_map_body.clone()].to_array(), Some(String::from_static(&LITERAL_10))).to_any())].to_object().to_any();
+    static LITERAL_8: StaticString = ascii("($3,$4)=>{if($0($3,$4)){return $1($3,$4);}else{const $5=$1($2,$4);return $5===undefined?undefined:$5($3);}}");
+    static LITERAL_9: StaticString = ascii("function keys() { [native code] }");
+    let linked_values: Result<_, Any> = {
+        let _b108: Any = Function::function_with_text(|_self, _args| Any::entries(Any::argument(_args, 0)), 1, Array::default(), Some(String::from_static(&LITERAL_0))).to_any();
+        static FUNCTION_114: StaticFunction = StaticFunction { code: |_self, _args| { Any::dot(if Any::to_boolean(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?) { Any::argument(_args, 0) } else { (spread_array([spread_item(Any::argument(_args, 0))?]))? }, f64_any(0x0)).end() }, length: 1, text: Some(&LITERAL_1) };
+        let _b114: Any = Function::from_static(&FUNCTION_114).to_any();
+        Ok(([(String::from_static(&LITERAL_2), {
+            let _b0: Any = Function::function_with_text(|_self, _args| Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)), 2, Array::default(), Some(String::from_static(&LITERAL_3))).to_any();
+            let _b1: Any = Function::function_with_text(|_self, _args| Any::has_entry(Any::argument(_args, 0), Any::argument(_args, 1)).map(|v| v.to_any()), 2, Array::default(), Some(String::from_static(&LITERAL_4))).to_any();
+            let _b2: Any = _b1.clone();
+            let _b3: Any = _b0.clone();
+            let _b91: Any = [(String::from_static(&LITERAL_5), Function::function_with_text(|_self, _args| { if Any::to_boolean(&(<&Any as core::ops::Not>::not(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?))?) { Ok(Nullish::Undefined.to_any()) } else { Ok(Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self).item(0), &[Function::frame(_self).item(1), Any::argument(_args, 0)]) }, 1, [Function::frame(_self).item(0), Any::argument(_args, 0)].to_array(), Some(String::from_static(&LITERAL_7))).to_any()) } }, 1, [array_map_body.clone()].to_array(), Some(String::from_static(&LITERAL_6))).to_any())].to_object().to_any();
             Function::function_with_text(|_self, _args| { if Any::to_boolean(&(Any::call_slice(Function::frame(_self).item(0), &[Any::argument(_args, 0), Any::argument(_args, 1)]))?) { Any::call_slice(Function::frame(_self).item(1), &[Any::argument(_args, 0), Any::argument(_args, 1)]) } else {
-                let _b119: Any = (Any::call_slice(Function::frame(_self).item(1), &[Function::frame(_self).item(2), Any::argument(_args, 1)]))?;
-                if Any::to_boolean(&(strict_eq(_b119.clone(), Nullish::Undefined.to_any()))?) { Ok(Nullish::Undefined.to_any()) } else { Any::call_slice(_b119.clone(), &[Any::argument(_args, 0)]) }
-            } }, 2, [_b98.clone(), _b0.clone(), _b111.clone()].to_array(), Some(String::from_static(&LITERAL_11))).to_any()
-        })].to_object().to_any())
+                let _b99: Any = (Any::call_slice(Function::frame(_self).item(1), &[Function::frame(_self).item(2), Any::argument(_args, 1)]))?;
+                if Any::to_boolean(&(strict_eq(_b99.clone(), Nullish::Undefined.to_any()))?) { Ok(Nullish::Undefined.to_any()) } else { Any::call_slice(_b99.clone(), &[Any::argument(_args, 0)]) }
+            } }, 2, [_b2.clone(), _b3.clone(), _b91.clone()].to_array(), Some(String::from_static(&LITERAL_8))).to_any()
+        })].to_object().to_any(), Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self).item(0), &[(Any::call_slice(Function::frame(_self).item(1), &[Any::argument(_args, 0)]))?, Function::frame(_self).item(2)]) }, 1, [array_map_body.clone(), _b108.clone(), _b114.clone()].to_array(), Some(String::from_static(&LITERAL_9))).to_any(),))
     };
-    let runtime: Any = runtime?;
-    static LITERAL_12: StaticString = ascii("()=>Object.keys");
-    static LITERAL_13: StaticString = ascii("actual");
-    static LITERAL_14: StaticString = ascii("default");
-    static LITERAL_15: StaticString = ascii("b");
-    static LITERAL_16: StaticString = ascii("10");
-    static LITERAL_17: StaticString = ascii("2");
-    static LITERAL_18: StaticString = ascii("u");
-    static LITERAL_19: StaticString = ascii("__proto__");
-    static LITERAL_20: StaticString = ascii("01");
-    static LITERAL_21: StaticString = ascii("a");
-    static LITERAL_22: StaticString = utf16(&[97, 55357, 56832, 55296]);
-    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_23;
-    static LITERAL_24: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_25: StaticString = ascii("()=>0");
-    static LITERAL_26: StaticString = ascii("($1)=>$0($1)");
-    static LITERAL_27: StaticString = ascii("z");
-    static LITERAL_28: StaticString = ascii("constructor");
-    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_29;
-    static LITERAL_30: StaticString = ascii("value");
-    static LITERAL_31: StaticString = ascii("()=>{throw 7;}");
-    static LITERAL_32: StaticString = ascii("length");
-    static LITERAL_33: StaticString = ascii("expected");
-    use nanvm_lib::vm::known_strings::ZERO as LITERAL_34;
-    static LITERAL_35: StaticString = ascii("1");
-    static LITERAL_36: StaticString = ascii("3");
-    use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_37;
-    let _b8: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_4), String::from_static(&LITERAL_5)))?;
-    let _b15: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_4), String::from_static(&LITERAL_5)))?;
-    let _b17: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_4), String::from_static(&LITERAL_5)))?;
-    let _b27: Any = Function::function_with_text(|_self, _args| { static_read_keys(&Function::frame(_self).item(0), String::from_static(&LITERAL_4), String::from_static(&LITERAL_5)) }, 0, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_12))).to_any();
-    Ok([(String::from_static(&LITERAL_13), [(String::from_static(&LITERAL_14), {
-        static OBJECT_1: StaticObject = StaticObject(&[(&LITERAL_17, StaticAny::Number(f64::from_bits(0x4008000000000000))), (&LITERAL_16, StaticAny::Number(f64::from_bits(0x4000000000000000))), (&LITERAL_15, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_18, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_19, StaticAny::Number(f64::from_bits(0x4010000000000000))), (&LITERAL_20, StaticAny::Number(f64::from_bits(0x4014000000000000))), (&LITERAL_21, StaticAny::Number(f64::from_bits(0x4018000000000000)))]);
+    let (runtime, builtin_object_keys) = linked_values?;
+    static LITERAL_10: StaticString = ascii("()=>Object.keys");
+    static LITERAL_11: StaticString = ascii("actual");
+    static LITERAL_12: StaticString = ascii("default");
+    static LITERAL_13: StaticString = ascii("b");
+    static LITERAL_14: StaticString = ascii("10");
+    static LITERAL_15: StaticString = ascii("2");
+    static LITERAL_16: StaticString = ascii("u");
+    static LITERAL_17: StaticString = ascii("__proto__");
+    static LITERAL_18: StaticString = ascii("01");
+    static LITERAL_19: StaticString = ascii("a");
+    static LITERAL_20: StaticString = utf16(&[97, 55357, 56832, 55296]);
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_21;
+    static LITERAL_22: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_23: StaticString = ascii("()=>0");
+    static LITERAL_24: StaticString = ascii("($1)=>$0($1)");
+    static LITERAL_25: StaticString = ascii("z");
+    static LITERAL_26: StaticString = ascii("constructor");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_27;
+    static LITERAL_28: StaticString = ascii("value");
+    static LITERAL_29: StaticString = ascii("()=>{throw 7;}");
+    static LITERAL_30: StaticString = ascii("length");
+    static LITERAL_31: StaticString = ascii("expected");
+    use nanvm_lib::vm::known_strings::ZERO as LITERAL_32;
+    static LITERAL_33: StaticString = ascii("1");
+    static LITERAL_34: StaticString = ascii("3");
+    use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_35;
+    let _b8: Any = builtin_object_keys.clone();
+    let _b15: Any = builtin_object_keys.clone();
+    let _b17: Any = builtin_object_keys.clone();
+    let _b27: Any = Function::function_with_text(|_self, _args| { Ok(Function::frame(_self).item(1)) }, 0, [runtime.clone(), builtin_object_keys.clone()].to_array(), Some(String::from_static(&LITERAL_10))).to_any();
+    Ok([(String::from_static(&LITERAL_11), [(String::from_static(&LITERAL_12), {
+        static OBJECT_1: StaticObject = StaticObject(&[(&LITERAL_15, StaticAny::Number(f64::from_bits(0x4008000000000000))), (&LITERAL_14, StaticAny::Number(f64::from_bits(0x4000000000000000))), (&LITERAL_13, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_16, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_17, StaticAny::Number(f64::from_bits(0x4010000000000000))), (&LITERAL_18, StaticAny::Number(f64::from_bits(0x4014000000000000))), (&LITERAL_19, StaticAny::Number(f64::from_bits(0x4018000000000000)))]);
         let _b1: Any = Object::from_static(&OBJECT_1).to_any();
-        let _b7: Any = [_b1.clone(), { static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4020000000000000))]); StaticArray(&[StaticAny::Number(f64::from_bits(0x401c000000000000)), StaticAny::Array(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_22).to_any(), String::from_static(&LITERAL_23).to_any(), f64_any(0x3ff0000000000000), true.to_any(), BigInt::from_static(&LITERAL_24).to_any(), { static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x0)) }, length: 0, text: Some(&LITERAL_25) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, (static_read_keys(&runtime, String::from_static(&LITERAL_4), String::from_static(&LITERAL_5)))?].to_array().to_any();
-        [(Any::dot(_b7.clone(), String::from_static(&LITERAL_9).to_any()).end_call(&runtime, || Ok([Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self).item(0), &[Any::argument(_args, 0)]) }, 1, [_b8.clone(), runtime.clone()].to_array(), Some(String::from_static(&LITERAL_26))).to_any()].to_array().to_any())))?, (Any::dot(_b7.clone(), String::from_static(&LITERAL_9).to_any()).end_call(&runtime, || Ok([_b8.clone()].to_array().to_any())))?, (Any::call_slice(_b15.clone(), &[_b1.clone()]))?, (Any::option_call(_b17.clone(), || Ok([_b1.clone()].to_array().to_any())).end())?, (Any::call_slice(_b8.clone(), &[spread_object([spread_entries(_b1.clone()), property_item(String::from_static(&LITERAL_15), f64_any(0x4022000000000000)), property_item(String::from_static(&LITERAL_27), Nullish::Undefined.to_any())])]))?, (Any::call_slice(_b8.clone(), &[{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Err(f64_any(0x401c000000000000)) }, length: 0, text: Some(&LITERAL_31) }; StaticObject(&[(&LITERAL_28, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_29, StaticAny::Number(f64::from_bits(0x4000000000000000))), (&LITERAL_30, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))?, [(strict_eq((Any::call_slice(_b27.clone(), &[]))?, (Any::call_slice(_b27.clone(), &[]))?))?, (strict_eq(_b8.clone(), (static_read_keys(&runtime, String::from_static(&LITERAL_4), String::from_static(&LITERAL_5)))?))?, (strict_eq(_b8.clone(), (static_read_keys(&runtime, String::from_static(&LITERAL_4), String::from_static(&LITERAL_5)))?))?, (Any::typeof_(&(static_read_keys(&runtime, String::from_static(&LITERAL_4), String::from_static(&LITERAL_5)))?))?, (Any::dot((static_read_keys(&runtime, String::from_static(&LITERAL_4), String::from_static(&LITERAL_5)))?, String::from_static(&LITERAL_32).to_any()).end())?, ((static_read_keys(&runtime, String::from_static(&LITERAL_4), String::from_static(&LITERAL_5)))?.to_string().map(|v| v.to_any()))?].to_array().to_any(), (Any::call_slice(_b8.clone(), &[_b1.clone(), f64_any(0x3ff0000000000000)]))?].to_array().to_any()
-    })].to_object().to_any()), (String::from_static(&LITERAL_33), {
+        let _b7: Any = [_b1.clone(), { static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4020000000000000))]); StaticArray(&[StaticAny::Number(f64::from_bits(0x401c000000000000)), StaticAny::Array(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_21).to_any(), f64_any(0x3ff0000000000000), true.to_any(), BigInt::from_static(&LITERAL_22).to_any(), { static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x0)) }, length: 0, text: Some(&LITERAL_23) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, builtin_object_keys.clone()].to_array().to_any();
+        [(Any::dot(_b7.clone(), String::from_static(&LITERAL_5).to_any()).end_call(&runtime, || Ok([Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self).item(0), &[Any::argument(_args, 0)]) }, 1, [_b8.clone(), runtime.clone()].to_array(), Some(String::from_static(&LITERAL_24))).to_any()].to_array().to_any())))?, (Any::dot(_b7.clone(), String::from_static(&LITERAL_5).to_any()).end_call(&runtime, || Ok([_b8.clone()].to_array().to_any())))?, (Any::call_slice(_b15.clone(), &[_b1.clone()]))?, (Any::option_call(_b17.clone(), || Ok([_b1.clone()].to_array().to_any())).end())?, (Any::call_slice(_b8.clone(), &[spread_object([spread_entries(_b1.clone()), property_item(String::from_static(&LITERAL_13), f64_any(0x4022000000000000)), property_item(String::from_static(&LITERAL_25), Nullish::Undefined.to_any())])]))?, (Any::call_slice(_b8.clone(), &[{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Err(f64_any(0x401c000000000000)) }, length: 0, text: Some(&LITERAL_29) }; StaticObject(&[(&LITERAL_26, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_27, StaticAny::Number(f64::from_bits(0x4000000000000000))), (&LITERAL_28, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))?, [(strict_eq((Any::call_slice(_b27.clone(), &[]))?, (Any::call_slice(_b27.clone(), &[]))?))?, (strict_eq(_b8.clone(), builtin_object_keys.clone()))?, (strict_eq(_b8.clone(), builtin_object_keys.clone()))?, (Any::typeof_(&builtin_object_keys.clone()))?, (Any::dot(builtin_object_keys.clone(), String::from_static(&LITERAL_30).to_any()).end())?, (builtin_object_keys.clone().to_string().map(|v| v.to_any()))?].to_array().to_any(), (Any::call_slice(_b8.clone(), &[_b1.clone(), f64_any(0x3ff0000000000000)]))?].to_array().to_any()
+    })].to_object().to_any()), (String::from_static(&LITERAL_31), {
         static ARRAY_48: StaticArray = StaticArray(&[]);
         let _b48: Any = Array::from_static(&ARRAY_48).to_any();
-        { static VALUE: StaticArray = { static ITEM_11: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_17), StaticAny::String(&LITERAL_16), StaticAny::String(&LITERAL_15), StaticAny::String(&LITERAL_18), StaticAny::String(&LITERAL_19), StaticAny::String(&LITERAL_20), StaticAny::String(&LITERAL_21)]); static ITEM_12: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_34), StaticAny::String(&LITERAL_35)]); static ITEM_13: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_34), StaticAny::String(&LITERAL_35), StaticAny::String(&LITERAL_17), StaticAny::String(&LITERAL_36)]); static ITEM_0: StaticArray = StaticArray(&[StaticAny::Array(&ITEM_11), StaticAny::Array(&ITEM_12), StaticAny::Array(&ITEM_13), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48)]); static ITEM_8: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_17), StaticAny::String(&LITERAL_16), StaticAny::String(&LITERAL_15), StaticAny::String(&LITERAL_18), StaticAny::String(&LITERAL_19), StaticAny::String(&LITERAL_20), StaticAny::String(&LITERAL_21)]); static ITEM_9: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_34), StaticAny::String(&LITERAL_35)]); static ITEM_10: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_34), StaticAny::String(&LITERAL_35), StaticAny::String(&LITERAL_17), StaticAny::String(&LITERAL_36)]); static ITEM_1: StaticArray = StaticArray(&[StaticAny::Array(&ITEM_8), StaticAny::Array(&ITEM_9), StaticAny::Array(&ITEM_10), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48)]); static ITEM_2: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_17), StaticAny::String(&LITERAL_16), StaticAny::String(&LITERAL_15), StaticAny::String(&LITERAL_18), StaticAny::String(&LITERAL_19), StaticAny::String(&LITERAL_20), StaticAny::String(&LITERAL_21)]); static ITEM_3: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_17), StaticAny::String(&LITERAL_16), StaticAny::String(&LITERAL_15), StaticAny::String(&LITERAL_18), StaticAny::String(&LITERAL_19), StaticAny::String(&LITERAL_20), StaticAny::String(&LITERAL_21)]); static ITEM_4: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_17), StaticAny::String(&LITERAL_16), StaticAny::String(&LITERAL_15), StaticAny::String(&LITERAL_18), StaticAny::String(&LITERAL_19), StaticAny::String(&LITERAL_20), StaticAny::String(&LITERAL_21), StaticAny::String(&LITERAL_27)]); static ITEM_5: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_28), StaticAny::String(&LITERAL_29), StaticAny::String(&LITERAL_30)]); static ITEM_6: StaticArray = StaticArray(&[StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::String(&LITERAL_37), StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::String(&LITERAL_6)]); static ITEM_7: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_17), StaticAny::String(&LITERAL_16), StaticAny::String(&LITERAL_15), StaticAny::String(&LITERAL_18), StaticAny::String(&LITERAL_19), StaticAny::String(&LITERAL_20), StaticAny::String(&LITERAL_21)]); StaticArray(&[StaticAny::Array(&ITEM_0), StaticAny::Array(&ITEM_1), StaticAny::Array(&ITEM_2), StaticAny::Array(&ITEM_3), StaticAny::Array(&ITEM_4), StaticAny::Array(&ITEM_5), StaticAny::Array(&ITEM_6), StaticAny::Array(&ITEM_7)]) }; Array::from_static(&VALUE).to_any() }
+        { static VALUE: StaticArray = { static ITEM_11: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_15), StaticAny::String(&LITERAL_14), StaticAny::String(&LITERAL_13), StaticAny::String(&LITERAL_16), StaticAny::String(&LITERAL_17), StaticAny::String(&LITERAL_18), StaticAny::String(&LITERAL_19)]); static ITEM_12: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_32), StaticAny::String(&LITERAL_33)]); static ITEM_13: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_32), StaticAny::String(&LITERAL_33), StaticAny::String(&LITERAL_15), StaticAny::String(&LITERAL_34)]); static ITEM_0: StaticArray = StaticArray(&[StaticAny::Array(&ITEM_11), StaticAny::Array(&ITEM_12), StaticAny::Array(&ITEM_13), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48)]); static ITEM_8: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_15), StaticAny::String(&LITERAL_14), StaticAny::String(&LITERAL_13), StaticAny::String(&LITERAL_16), StaticAny::String(&LITERAL_17), StaticAny::String(&LITERAL_18), StaticAny::String(&LITERAL_19)]); static ITEM_9: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_32), StaticAny::String(&LITERAL_33)]); static ITEM_10: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_32), StaticAny::String(&LITERAL_33), StaticAny::String(&LITERAL_15), StaticAny::String(&LITERAL_34)]); static ITEM_1: StaticArray = StaticArray(&[StaticAny::Array(&ITEM_8), StaticAny::Array(&ITEM_9), StaticAny::Array(&ITEM_10), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48), StaticAny::Array(&ARRAY_48)]); static ITEM_2: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_15), StaticAny::String(&LITERAL_14), StaticAny::String(&LITERAL_13), StaticAny::String(&LITERAL_16), StaticAny::String(&LITERAL_17), StaticAny::String(&LITERAL_18), StaticAny::String(&LITERAL_19)]); static ITEM_3: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_15), StaticAny::String(&LITERAL_14), StaticAny::String(&LITERAL_13), StaticAny::String(&LITERAL_16), StaticAny::String(&LITERAL_17), StaticAny::String(&LITERAL_18), StaticAny::String(&LITERAL_19)]); static ITEM_4: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_15), StaticAny::String(&LITERAL_14), StaticAny::String(&LITERAL_13), StaticAny::String(&LITERAL_16), StaticAny::String(&LITERAL_17), StaticAny::String(&LITERAL_18), StaticAny::String(&LITERAL_19), StaticAny::String(&LITERAL_25)]); static ITEM_5: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_26), StaticAny::String(&LITERAL_27), StaticAny::String(&LITERAL_28)]); static ITEM_6: StaticArray = StaticArray(&[StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::String(&LITERAL_35), StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::String(&LITERAL_9)]); static ITEM_7: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_15), StaticAny::String(&LITERAL_14), StaticAny::String(&LITERAL_13), StaticAny::String(&LITERAL_16), StaticAny::String(&LITERAL_17), StaticAny::String(&LITERAL_18), StaticAny::String(&LITERAL_19)]); StaticArray(&[StaticAny::Array(&ITEM_0), StaticAny::Array(&ITEM_1), StaticAny::Array(&ITEM_2), StaticAny::Array(&ITEM_3), StaticAny::Array(&ITEM_4), StaticAny::Array(&ITEM_5), StaticAny::Array(&ITEM_6), StaticAny::Array(&ITEM_7)]) }; Array::from_static(&VALUE).to_any() }
     })].to_object().to_any())
 }
 

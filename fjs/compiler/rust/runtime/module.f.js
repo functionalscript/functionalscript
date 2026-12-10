@@ -46,7 +46,7 @@
  * @module
  *
  * @import { Exp, ExpOp } from '../../../edag/types.ts'
- * @import { Printer } from '../../../rust/serializer/types.ts'
+ * @import { Literals, Printer, Uses, StaticLink } from '../../../rust/serializer/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
  * @import { Marked } from '../../../text/marked/types.ts'
  * @import { Bundle, FunctionItem, SuppliedValue } from '../types.ts'
@@ -56,13 +56,15 @@
 
 import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
 import { plainPrinter, taggedPrinter } from '../../../rust/serializer/module.f.js'
+import { builtInIdentifier } from '../../../media/rust/module.f.js'
 import { generatedHeader } from '../../../media/rust/item/module.f.js'
 import { isNative } from '../../../js/static/module.f.js'
 import { isStatic, nativeFunctionText, staticPath } from '../../../edag/module.f.js'
-import { bundleWith, generateWith as generateModule, itemWith, marked, moduleText, report, toRust, toRustMarked } from '../module.f.js'
+import { bothUses, bundleWith, generateWith as generateModule, itemWith, marked, moduleText, report, toRust, toRustMarked } from '../module.f.js'
 import { needsRuntime, runtimeUses } from '../../../edag/rust/module.f.js'
 import { operandsOf, visit } from '../../../edag/sharing/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
+import { empty as noLiterals } from '../../../types/map/module.f.js'
 import { assertNotNullish } from '../../../asserts/module.f.js'
 
 /** Inspect a sequence's value without forgetting the required work before it. @type {(root: Exp) => _Sequenced} */
@@ -214,6 +216,23 @@ const rebound = (node, from, to) => node instanceof Array && node[0] === '=>'
     ? ['=>', node[1], node[2].map(slot => slot === from && to !== undefined ? to : slot), node[3]]
     : node
 
+/** Native replacements read during initialization of the given graph root.
+ * @type {(value: Exp, supplied: readonly SuppliedValue[]) => readonly SuppliedValue[]} */
+const reachedSupplied = (value, supplied) => {
+    // A supplied value is bound for the scope that builds the runtime, not
+    // for a body: a node only a body reaches is that body's computation.
+    // It stands in place of its node, so what only its operands reach is
+    // not built; and evaluated for nothing, ahead of a sequence's value,
+    // it is not read.
+    /** @type {(node: unknown) => boolean} */
+    const isSupplied = node => supplied.some(([s]) => s === node)
+    /** @type {(node: readonly unknown[]) => readonly unknown[]} */
+    const operands = node => isSupplied(node) ? []
+        : operandsOf(node).filter((operand, index, all) => node[0] !== ',' || index === all.length - 1 || !isSupplied(operand))
+    const reached = visit(operands)(value)
+    return supplied.filter(([node]) => reached.some(([r]) => r === node))
+}
+
 /**
  * The runtime a program that uses `uses` needs, and no more: of the
  * `runtime` object, the operators the program spells, `static` if it reads
@@ -241,18 +260,7 @@ const pruned = uses => table => {
     const statics = only(assertNotNullish(literalProperties(table.statics)), uses.statics)
     const member = members === null ? undefined : only(members, named)
     const value = only(properties.map(([tag, key, node]) => [tag, key, rebound(rebound(node, table.statics, statics), table.member, member)]), keys)
-    // A supplied value is bound for the scope that builds the runtime, not
-    // for a body: a node only a body reaches is that body's computation.
-    // It stands in place of its node, so what only its operands reach is
-    // not built; and evaluated for nothing, ahead of a sequence's value,
-    // it is not read.
-    /** @type {(node: unknown) => boolean} */
-    const isSupplied = node => table.supplied.some(([s]) => s === node)
-    /** @type {(node: readonly unknown[]) => readonly unknown[]} */
-    const operands = node => isSupplied(node) ? []
-        : operandsOf(node).filter((operand, index, all) => node[0] !== ',' || index === all.length - 1 || !isSupplied(operand))
-    const reached = visit(operands)(value)
-    return { ...table, value, supplied: table.supplied.filter(([node]) => reached.some(([r]) => r === node)) }
+    return { ...table, value, supplied: reachedSupplied(value, table.supplied) }
 }
 
 /** The NativeFunction text of a built-in's id, for the node of one. @type {(builtIns: readonly _BuiltIn[]) => (node: ExpOp) => string | undefined} */
@@ -312,8 +320,53 @@ export const bundleOf = printer => {
     return (runtime, stockArrays = false) => {
         const whole = table(runtime, stockArrays)
         return uses => okThen((/** @type {_Table} */ sections) => {
-            const { builtIns, value, supplied } = pruned(uses)(sections)
-            return bundle(textOf(builtIns), supplied)(value)
+            if (uses.statics.length === 0) {
+                const { builtIns, value, supplied } = pruned(uses)(sections)
+                return bundle(textOf(builtIns), supplied)(value)
+            }
+            const entries = assertNotNullish(literalProperties(sections.statics))
+            const text = textOf(sections.builtIns)
+            const selected = uses.statics.map(id => entries.find(p => p[1] === id))
+            const missing = uses.statics.find((_, i) => selected[Number(i)] === undefined)
+            if (missing !== undefined) { return error(['the runtime has no static function', missing]) }
+            /** @type {readonly StaticLink[]} */
+            const links = uses.statics.map((id, i) => {
+                const node = assertNotNullish(selected[Number(i)])[2]
+                return { id, local: `builtin_${builtInIdentifier(id)}`, direct: node[0] === '=>' && node[2].length === 0 }
+            })
+            /** @type {Literals} */
+            let known = noLiterals
+            /** @type {Uses} */
+            let imports = { vm: [], unstable: [] }
+            /** @type {readonly string[]} */
+            let declarations = []
+            const keyword = printer.mark('keyword')
+            for (let i = 0; i < links.length; i += 1) {
+                const link = links[Number(i)]
+                if (!link.direct) { continue }
+                const node = assertNotNullish(selected[Number(i)])[2]
+                const built = bundle(text, [], known)(node)
+                if (built[0] === 'error') { return built }
+                const scope = built[1].scope
+                known = scope.literals
+                imports = bothUses(imports, scope.uses)
+                declarations = [...declarations, ...scope.statics,
+                    `    ${keyword('fn')} ${link.local}() -> Result<Any, Any> {`, ...scope.lines.map(line => `    ${line}`), '    }']
+            }
+            const members = pruned({ ...uses, statics: [] })(sections)
+            const bound = links.flatMap((link, i) => link.direct ? [] : [assertNotNullish(selected[Number(i)])[2]])
+            /** @type {Exp} */
+            const root = bound.length === 0 ? members.value : ['[]', [members.value, ...bound]]
+            // Other built-ins can themselves capture one of the exported functions.
+            // Share that callable with the program even when it appears in both scopes.
+            const shared = links.flatMap((link, i) => link.direct
+                ? [/** @type {const} */ ([assertNotNullish(selected[Number(i)])[2], `${link.local}()?`])] : [])
+            const directImports = imports
+            const directDeclarations = declarations
+            return mapOk((/** @type {Bundle} */ inner) => ({
+                ...inner, links, directUses: bound.length === 0 && literalProperties(members.value)?.length === 0 ? directImports : undefined,
+                scope: { ...inner.scope, statics: [...directDeclarations, ...inner.scope.statics], uses: bothUses(directImports, inner.scope.uses) },
+            }))(bundle(text, reachedSupplied(root, sections.supplied), known, bound.length > 0, shared)(root))
         })(whole)
     }
 }

@@ -96,6 +96,26 @@ const refusalReason = e => {
 }
 
 export const proof = {
+    linkedClosures: () => {
+        /** @type {Exp} */
+        const root = ['=>', 0, [], ['[]', [['=>', 0, [], ['Object.is']], ['=>', 0, [], ['[]', [['Object.is'], ['Number.isNaN']]]]]]]
+        const scope = unwrap(plainScope(root, undefined, 'runtime', [], undefined, [
+            { id: 'Object.is', local: 'builtin_object_is', direct: false },
+            { id: 'Number.isNaN', local: 'builtin_number_is_nan', direct: true },
+        ]))
+        const source = scope.lines.join('\n')
+        assert(source.includes('builtin_object_is.clone()'), source)
+        assert(source.includes('Function::frame(_self).item(0)'), source)
+        assert(source.includes('builtin_number_is_nan()'), source)
+        assert(!source.includes('static_read'), source)
+        /** @type {Group} */
+        const group = ['group', [], [[0, ['[]', [['self', 1], ['Object.is']]]], [0, ['self', 0]]]]
+        const grouped = unwrap(plainScope(['fn', group, 0], undefined, 'runtime', [], undefined, [
+            { id: 'Object.is', local: 'builtin_object_is', direct: false },
+        ])).lines.join('\n')
+        assert(grouped.includes('Function::function_group(') && grouped.includes('builtin_object_is.clone()'), grouped)
+        assert(grouped.includes('Function::frame(_self).item(0)'), grouped)
+    },
     groupMemberTextAndBinding: () => {
         /** @type {Group} */
         const group = ['group', [], [[0, ['self', 1]], [0, ['self', 0]]]]
