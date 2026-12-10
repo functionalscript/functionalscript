@@ -24,6 +24,8 @@ resource policies are already supported.
 - [ ] G5: explain host crossing and recovery, coordinated with the no-Rust
   boundary inventory. Distinguish implemented behavior from proposals.
 
+- [ ] G6: final editorial pass for terminology, reading order and links.
+
 Use current implementation and existing proofs as evidence. Link design
 notes for rationale; keep future work in TODOs. Each chapter should have a
 concrete reading path and avoid repeating the other chapters. Do not
