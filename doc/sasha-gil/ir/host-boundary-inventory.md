@@ -214,7 +214,7 @@ JS value back.
 | --- | --- | --- | --- |
 | What crosses | The IR array box; the host decodes header (`+0` length) and slot boxes (`+16`), and every block kind they name | The IR array box; the host calls exports such as `length`, `item`, `kind`, and string / bigint readers | `(f, a0, …, an-1)` boxes; no array |
 | Representation coupling | High: JS must know containers.md choice 7, long strings, long bigints, objects' key slots, static strings and both short forms. A second copy of the layout that drifts | Box encoding only; the runtime answers its own layouts | Box encoding only; one import or one host adapter per arity |
-| Ownership and borrowing | Borrowed for the call; host must not keep an address | Borrowed for the call; host that keeps an item must `dup` it or take a root | Each argument borrowed |
+| Ownership and borrowing | Borrowed for the call; host must not keep an address | Borrowed for the call; host that keeps an item past the call must take a root (a `dup` alone is invisible to the recount) | Each argument borrowed |
 | Argument lifetime | Until the import returns | Until the import returns | Until the import returns |
 | Memory growth | Any callback may grow memory and detach `memory.buffer`; every read must take a fresh view after any call into the module | Reads are calls; nothing to detach on the host side | Same as B |
 | Nested callbacks | Recount never runs at depth > 0, so blocks stay; views must still be refreshed | Re-entrant by construction | Re-entrant |
@@ -233,7 +233,10 @@ JS value back.
 - The result is converted by the same admission the export arguments use
   (B1/B2), and is owned by the IR.
 - Nothing the host received may be used after the call returns unless
-  the host took an owner of it (`dup`) or a root.
+  the host took a root-table entry for it. A `dup` alone is not enough:
+  the recount rebuilds counts from roots and container edges only, so an
+  owner that only the host holds is freed by the next outermost
+  `recover` (the same hole as finding 3; [§6](#6-recovery-invariants)).
 - C stays a later speed lever, as the positional entry of
   [functions.md, choice 2](./functions.md#2-the-abi-of-a-functions-code)
   is for IR callees; A only if B's per-item calls are measured too slow,
@@ -441,7 +444,7 @@ Each is open. The recommendation is this note's, not a decision.
 | # | Decision | Alternatives | Recommendation | Steps that wait on it |
 | --- | --- | --- | --- | --- |
 | D1 | Host argument view | A memory reader; B borrowed IR array read through exports; C positional | B (§4) | 7b1 |
-| D2 | Borrowing and result ownership | Args borrowed for the call vs copied; result owned by IR vs borrowed from host | Borrowed args, owned result; retention only with `dup` or a root | 7b1, 7b2 |
+| D2 | Borrowing and result ownership | Args borrowed for the call vs copied; result owned by IR vs borrowed from host | Borrowed args, owned result; retention past the call only through a root entry, never a bare `dup` | 7b1, 7b2 |
 | D3 | Host value identity and aliasing | (a) none, documented; (b) one memo per admission pass (one export call's arguments); (c) a persistent host↔IR identity table | (b): `f(o, o)` agrees with JS; no promise across separate calls | 7c, admission |
 | D4 | Retained callback lifetime | (a) root entry plus explicit release, optional `FinalizationRegistry`; (b) copy the frame out to JS; (c) refuse calls after the export | (a), as heap.md's host entries | 7b2 |
 | D5 | Oversized bigints (past `2^14` words) | (a) refuse at admission with `bigintTooLarge`; (b) admit any size, limit results only; (c) keep a JS `BigInt` host service as fallback | (a): one limit, no Native provider; whether NaNVM's `make_bigint` itself accepts such a value is not verified | 7c–7d, bigint rows |
