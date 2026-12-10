@@ -766,6 +766,25 @@ export const proof = {
         assertStructurallySame(assertOk(identityAnalysis(unusedGraph)), assertOk(identityAnalysis(withAnchor)))
         assertEq(evaluate(unusedGraph), 1)
     },
+    // One state value is the helper's argument, whatever the body's shape.
+    // One result is returned as it is; two are an ordered array.
+    singleStateLoopGraph: () => {
+        const state = id(33), output = id(34), other = id(35)
+        const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
+        const loop = /** @type {Loop} */ ({
+            target, parameters: [state], initial: [1], results: [output],
+            body: body(['break', target, [['+', ref(state), 2]]]),
+        })
+        const argument = /** @type {Exp} */ (['arg', 0])
+        const graph = fromFast(afterLoop(loop, ref(output)))
+        assertStructurallySame(assertOk(identityAnalysis(graph)), assertOk(identityAnalysis(['()', ['=>', 1, [], ['+', argument, 2]], [1]])))
+        assertEq(evaluate(graph), 3)
+        const two = /** @type {Loop} */ ({ ...loop, results: [output, other], body: body(['break', target, [ref(state), ['+', ref(state), 2]]]) })
+        const call = /** @type {Exp} */ (['()', ['=>', 1, [], ['[]', [argument, ['+', argument, 2]]]], [1]])
+        const pair = fromFast(afterLoop(two, ['array', [ref(output), ref(other)]]))
+        assertStructurallySame(assertOk(identityAnalysis(pair)), assertOk(identityAnalysis(['[]', [['.', call, 0], ['.', call, 1]]])))
+        assertStructurallySame(evaluate(pair), [1, 3])
+    },
     generalLoopRoundTrips: () => {
         const loop = summing()
         const first = fromFast(afterLoop(loop, ['array', loop.results.map(ref)]))
@@ -1200,10 +1219,9 @@ export const proof = {
             target, parameters: [], rest: null, self: null, captures: [],
             body: body(['return', target, 9], [['loop', loop]]),
         })
-        // The private completion occupies the helper's one result slot.
+        // The private completion is the stateless helper's one result.
         // Only its caller unwraps it into the public function result.
-        const call = /** @type {Exp} */ (['()', ['=>', 1, [], ['[]', [['[]', ['return', 7]]]]], [['[]', []]]])
-        const completion = /** @type {Exp} */ (['.', call, 0])
+        const completion = /** @type {Exp} */ (['()', ['=>', 0, [], ['[]', ['return', 7]]], []])
         // The eager completion test already establishes the required call.
         const expected = /** @type {Exp} */ (['=>', 0, [], ['?:',
             ['===', ['.', completion, 0], 'return'], ['.', completion, 1], 9,

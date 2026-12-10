@@ -5,12 +5,13 @@
  * as the recursive helper. This preserves its arity, frame and self identity;
  * a loop with one-time setup or result processing needs a separate helper.
  * The baseline domain is one fixed parameter without a rest binding.
- * General normal-exit helpers use one aggregate state parameter and one
- * aggregate result, without changing the established scalar graph.
+ * Argument helpers pass the loop's state as their parameters. Aggregate
+ * helpers use one aggregate state parameter and one aggregate result.
+ * Neither changes the established scalar graph.
  *
  * @module
  *
- * @import { BindingId, Block, Function as FastFunction, Loop, Statement, Value } from '../../../js/ast/types.ts'
+ * @import { BindingId, Block, Exit, Function as FastFunction, Loop, Statement, Value } from '../../../js/ast/types.ts'
  * @import { List } from '../../../types/list/types.ts'
  */
 
@@ -25,9 +26,10 @@ import { after } from '../../../js/ast/unique/module.f.js'
  * function boundaries or into nested loops, which have their own helper owner.
  * Escaping transfers still require completion lowering. An explicit postorder
  * worklist keeps deeply nested statement regions off the host stack.
- * @type {(loop: Loop, fold?: FastFunction['target']) => Block}
+ * `transfer` maps each of the loop's own breaks and continues to its exit.
+ * @type {(loop: Loop, transfer: (exit: Extract<Exit, readonly ['break' | 'continue', ...unknown[]]>) => Exit) => Block}
  */
-const aggregateBody = (loop, fold) => {
+const transferBody = (loop, transfer) => {
     /** @typedef {{ readonly block: Block; readonly finish: boolean; readonly rest: Work | null }} Work */
     /** @typedef {{ readonly first: Block; readonly tail: Result | null }} Result */
     /** @type {Work | null} */
@@ -63,9 +65,7 @@ const aggregateBody = (loop, fold) => {
         }
         const exit = block.exit
         blocks = { first: { statements: toArray(statements), exit: (exit[0] === 'break' || exit[0] === 'continue') && exit[1] === loop.target
-            ? fold === undefined ? [exit[0], exit[1], [['array', exit[2]]]]
-                : ['return', fold, ['array', [exit[0] === 'break', ['array', exit[2]]]]]
-            : exit }, tail: blocks }
+            ? transfer(exit) : exit }, tail: blocks }
     }
     return assertNotNullish(blocks).first
 }
@@ -155,6 +155,38 @@ export const scalarHelper = loop => {
     }
 }
 
+/**
+ * A normal-exit helper whose parameters are the loop's own state, so the
+ * state count is the helper's arity and a continue is a call with that many
+ * arguments. Its canonical invocation loop uses the ordinary root resolver.
+ * One declared result is returned as it is; any other count is packaged at
+ * each break into the array bound to `result`, a binding of the helper's
+ * own, by default numbered after every binding the loop declares or reads.
+ * The caller chooses it only for state that fits a function's parameters.
+ * @type {(loop: Loop, result?: BindingId) => FastFunction}
+ */
+export const argumentHelper = (loop, result = after({ statements: [['loop', loop]], exit: ['yield', []] })) => {
+    const target = /** @type {const} */ ({ kind: 'function', index: loop.target.index })
+    const single = loop.results.length === 1
+    const results = single ? loop.results : [result]
+    return {
+        target,
+        parameters: loop.parameters,
+        rest: null,
+        self: null,
+        captures: freeLoopBindings(loop).map(binding => ({ binding, value: ['ref', binding] })),
+        body: {
+            statements: [['loop', {
+                ...loop,
+                initial: loop.parameters.map(binding => ['ref', binding]),
+                results,
+                body: single ? loop.body : transferBody(loop, exit => exit[0] === 'break' ? ['break', exit[1], [['array', exit[2]]]] : exit),
+            }]],
+            exit: ['return', target, ['ref', results[0]]],
+        },
+    }
+}
+
 /** How many bindings {@link aggregateHelper} makes: its argument, its state and its result. @type {number} */
 export const aggregateWidth = 3
 
@@ -176,7 +208,7 @@ export const aggregateHelper = (loop, next = after({ statements: [['loop', loop]
     const argument = next
     const state = next + 1
     const result = next + 2
-    const body = aggregateBody(loop)
+    const body = transferBody(loop, exit => [exit[0], exit[1], [['array', exit[2]]]])
     return {
         target,
         parameters: [argument],
@@ -211,7 +243,7 @@ export const aggregateHelper = (loop, next = after({ statements: [['loop', loop]
 export const foldStep = (loop, state) => {
     const target = /** @type {const} */ ({ kind: 'function', index: loop.target.index })
     const { active, item } = assertNotNullish(loop.fold)
-    const body = aggregateBody(loop, target)
+    const body = transferBody(loop, exit => ['return', target, ['array', [exit[0] === 'break', ['array', exit[2]]]]])
     return {
         target,
         parameters: [active, item, state],
