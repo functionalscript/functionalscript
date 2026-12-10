@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Array, Function, Object, StaticAny, StaticFunction, StaticObject, StaticString, String,
-    ToAny, ToObject,
+    ToAny, ToObject, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -17,7 +17,7 @@ const fn ascii(text: &'static str) -> StaticString {
 pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("function imul() { [native code] }");
     let linked_values: Result<_, Any> = {
-        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text(|_self, _args| Any::argument(_args, 0).to_number().and_then(|a| Any::argument(_args, 1).to_number().map(|b| a.imul(b).to_any())), 2, Array::default(), Some(String::from_static(&LITERAL_0))).to_any(),))
+        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_imul(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().and_then(|a| Any::argument(_args, 1).to_number().map(|b| a.imul(b).to_any())) } math_imul }, 2, Array::default(), Some(String::from_static(&LITERAL_0))).to_any(),))
     };
     let (runtime, builtin_math_imul) = linked_values?;
     static LITERAL_1: StaticString = ascii("()=>{throw \"imul extra argument\";}");
@@ -27,7 +27,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_5: StaticString = ascii("()=>{throw \"must not convert left\";}");
     static LITERAL_6: StaticString = ascii("must not convert left");
     let _b0: Any = builtin_math_imul.clone();
-    static FUNCTION_5: StaticFunction = StaticFunction { code: |_self, _args| { Err(String::from_static(&LITERAL_2).to_any()) }, length: 0, text: Some(&LITERAL_1) };
+    static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_2).to_any()) } fjs_5 }, length: 0, text: Some(&LITERAL_1) };
     let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
-    Ok([(String::from_static(&LITERAL_3), (Any::call_slice(_b0.clone(), &[{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Err(String::from_static(&LITERAL_6).to_any()) }, length: 0, text: Some(&LITERAL_5) }; StaticObject(&[(&LITERAL_4, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, f64_any(0x4010000000000000), (Any::call_slice(_b5.clone(), &[]))?]))?)].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_3), (Any::call_slice(_b0.clone(), &[{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_6).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_5) }; StaticObject(&[(&LITERAL_4, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, f64_any(0x4010000000000000), (Any::call_slice(_b5.clone(), &[]))?]))?)].to_object().to_any())
 }

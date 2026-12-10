@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item};
 use nanvm_lib::vm::{
     Any, Constructor, Function, Nullish, Object, StaticObject, StaticString, String, ToAny,
-    ToArray, ToObject,
+    ToArray, ToObject, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -22,9 +22,9 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("($0)=>{const $1=($0 instanceof Array?$0:[...$0]).slice(0);return 7;}");
     static LITERAL_1: StaticString = ascii("slice");
     static LITERAL_2: StaticString = ascii("default");
-    let _b6: Any = Function::function_with_text(|_self, _args| {
+    let _b6: Any = Function::function_with_text({ fn fjs_6(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b440: Any = (Any::dot(if Any::to_boolean(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?) { Any::argument(_args, 0) } else { (spread_array([spread_item(Any::argument(_args, 0))?]))? }, String::from_static(&LITERAL_1).to_any()).end_call(&Function::frame(_self).item(0), || Ok([f64_any(0x0)].to_array().to_any())))?;
         Ok(f64_any(0x401c000000000000))
-    }, 1, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_0))).to_any();
+    } fjs_6 }, 1, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_0))).to_any();
     Ok([(String::from_static(&LITERAL_2), (Any::call_slice(_b6.clone(), &[Nullish::Undefined.to_any()]))?)].to_object().to_any())
 }

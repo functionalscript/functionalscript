@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::{f64_any, ref_map_with_text, spread_array, spread_item, strict_eq};
 use nanvm_lib::vm::{
     Any, Array, Constructor, Function, Nullish, Object, StaticAny, StaticArray, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray, ToObject,
+    StaticObject, StaticString, String, ToAny, ToArray, ToObject, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -35,7 +35,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_13: StaticString = ascii("expected");
     use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_14;
     let _b0: Any = ref_map_with_text(Some(String::from_static(&LITERAL_0)));
-    static FUNCTION_60: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Any::argument(_args, 0)) }, length: 1, text: Some(&LITERAL_1) };
+    static FUNCTION_60: StaticFunction = StaticFunction { code: { fn fjs_60(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Any::argument(_args, 0)) } fjs_60 }, length: 1, text: Some(&LITERAL_1) };
     let _b60: Any = Function::from_static(&FUNCTION_60).to_any();
     Ok([(String::from_static(&LITERAL_2), {
         static OBJECT_1: StaticObject = StaticObject(&[(&LITERAL_3, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]);
@@ -52,7 +52,7 @@ pub fn module() -> Result<Any, Any> {
         let _b14: Any = Array::from_static(&ARRAY_14).to_any();
         let _b15: Any = (Any::call_slice(_b13.clone(), &[_b14.clone(), String::from_static(&LITERAL_5).to_any()]))?;
         let _b19: Any = (Any::dot(if Any::to_boolean(&(Any::instanceof_(&_b15, Constructor::Array))?) { _b15.clone() } else { (spread_array([spread_item(_b15.clone())?]))? }, f64_any(0x3ff0000000000000)).end())?;
-        static FUNCTION_20: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, length: 0, text: Some(&LITERAL_6) };
+        static FUNCTION_20: StaticFunction = StaticFunction { code: { fn fjs_20(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(f64_any(0x3ff0000000000000)) } fjs_20 }, length: 0, text: Some(&LITERAL_6) };
         let _b20: Any = Function::from_static(&FUNCTION_20).to_any();
         let _b21: Any = (Any::call_slice(_b19.clone(), &[_b20.clone(), String::from_static(&LITERAL_7).to_any()]))?;
         let _b25: Any = (Any::dot(if Any::to_boolean(&(Any::instanceof_(&_b21, Constructor::Array))?) { _b21.clone() } else { (spread_array([spread_item(_b21.clone())?]))? }, f64_any(0x3ff0000000000000)).end())?;

@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, bigint_any_words, f64_any, string_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny,
+    StaticObject, StaticString, String, ToAny, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -43,16 +43,16 @@ pub fn run() {
     check("bigOnePlusStringTwo", scope(|| { BigInt::from_static(&LITERAL_1).to_any() + String::from_static(&LITERAL_5).to_any() }), string_any("12"));
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_6;
     static LITERAL_7: StaticString = ascii("()=>1");
-    check("ownValueOfPlusOne", scope(|| { ({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, length: 0, text: Some(&LITERAL_7) }; StaticObject(&[(&LITERAL_6, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000) }), f64_any(0x4000000000000000));
+    check("ownValueOfPlusOne", scope(|| { ({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(f64_any(0x3ff0000000000000)) } fjs_0 }, length: 0, text: Some(&LITERAL_7) }; StaticObject(&[(&LITERAL_6, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000) }), f64_any(0x4000000000000000));
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_8;
     static LITERAL_9: StaticString = ascii("()=>\"t\"");
     static LITERAL_10: StaticString = ascii("t");
     static LITERAL_11: StaticString = ascii("!");
-    check("ownBothPlusString", scope(|| { ({ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: |_self, _args| { Ok(String::from_static(&LITERAL_10).to_any()) }, length: 0, text: Some(&LITERAL_9) }; static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, length: 0, text: Some(&LITERAL_7) }; StaticObject(&[(&LITERAL_6, StaticAny::Function(&ITEM_0)), (&LITERAL_8, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }) + String::from_static(&LITERAL_11).to_any() }), string_any("1!"));
+    check("ownBothPlusString", scope(|| { ({ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(String::from_static(&LITERAL_10).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(f64_any(0x3ff0000000000000)) } fjs_0 }, length: 0, text: Some(&LITERAL_7) }; StaticObject(&[(&LITERAL_6, StaticAny::Function(&ITEM_0)), (&LITERAL_8, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }) + String::from_static(&LITERAL_11).to_any() }), string_any("1!"));
     static LITERAL_12: StaticString = ascii("a");
     static LITERAL_13: StaticString = ascii("()=>\"b\"");
     static LITERAL_14: StaticString = ascii("b");
-    check("stringPlusOwnToString", scope(|| { String::from_static(&LITERAL_12).to_any() + ({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(String::from_static(&LITERAL_14).to_any()) }, length: 0, text: Some(&LITERAL_13) }; StaticObject(&[(&LITERAL_8, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }), string_any("ab"));
+    check("stringPlusOwnToString", scope(|| { String::from_static(&LITERAL_12).to_any() + ({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(String::from_static(&LITERAL_14).to_any()) } fjs_0 }, length: 0, text: Some(&LITERAL_13) }; StaticObject(&[(&LITERAL_8, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }), string_any("ab"));
     static LITERAL_15: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
     check("stringOnePlusBigTwo", scope(|| { String::from_static(&LITERAL_4).to_any() + BigInt::from_static(&LITERAL_15).to_any() }), string_any("12"));
     check("emptyArrayPlusOne", scope(|| { ({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000) }), string_any("1"));
@@ -61,6 +61,6 @@ pub fn run() {
     check_throws("numberPlusBigint", scope(|| { f64_any(0x3ff0000000000000) + BigInt::from_static(&LITERAL_1).to_any() }));
     check_throws("bigintPlusNumber", scope(|| { BigInt::from_static(&LITERAL_1).to_any() + f64_any(0x3ff0000000000000) }));
     static LITERAL_16: StaticString = ascii("()=>undefined");
-    check("functionPlusString", scope(|| { ({ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_16) }; Function::from_static(&VALUE).to_any() }) + String::from_static(&LITERAL_11).to_any() }), string_any("()=>undefined!"));
-    check("onePlusFunction", scope(|| { f64_any(0x3ff0000000000000) + ({ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_16) }; Function::from_static(&VALUE).to_any() }) }), string_any("1()=>undefined"));
+    check("functionPlusString", scope(|| { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_16) }; Function::from_static(&VALUE).to_any() }) + String::from_static(&LITERAL_11).to_any() }), string_any("()=>undefined!"));
+    check("onePlusFunction", scope(|| { f64_any(0x3ff0000000000000) + ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_16) }; Function::from_static(&VALUE).to_any() }) }), string_any("1()=>undefined"));
 }

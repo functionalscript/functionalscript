@@ -4,7 +4,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Array, BigInt, Function, Nullish, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticString, String, ToAny, ToArray, ToObject,
+    StaticString, String, ToAny, ToArray, ToObject, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -31,15 +31,15 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_8: StaticString = ascii("x");
     static LITERAL_9: StaticString = ascii("expected");
     static LITERAL_10: StaticString = ascii("20");
-    static FUNCTION_43: StaticFunction = StaticFunction { code: |_self, _args| {
+    static FUNCTION_43: StaticFunction = StaticFunction { code: { fn fjs_43(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b4252: Any = Any::rest(_args, 0).to_any();
         Any::dot(if Any::to_boolean(&(Any::dot(_b4252.clone(), String::from_static(&LITERAL_1).to_any()).end())?) { _b4252.clone() } else { _b4252.clone() }, f64_any(0x0)).end()
-    }, length: 0, text: Some(&LITERAL_0) };
+    } fjs_43 }, length: 0, text: Some(&LITERAL_0) };
     let _b43: Any = Function::from_static(&FUNCTION_43).to_any();
-    static FUNCTION_51: StaticFunction = StaticFunction { code: |_self, _args| {
+    static FUNCTION_51: StaticFunction = StaticFunction { code: { fn fjs_51(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b5028: Any = Any::rest(_args, 0).to_any();
         Any::dot((Any::logical_or((Any::logical_and((Any::dot(Array::default().to_any(), String::from_static(&LITERAL_1).to_any()).end())?, || Ok(_b5028.clone())))?, || Ok(_b5028.clone())))?, String::from_static(&LITERAL_1).to_any()).end()
-    }, length: 0, text: Some(&LITERAL_2) };
+    } fjs_51 }, length: 0, text: Some(&LITERAL_2) };
     let _b51: Any = Function::from_static(&FUNCTION_51).to_any();
     Ok([(String::from_static(&LITERAL_3), [(String::from_static(&LITERAL_4), {
         let _b1: Any = (Any::dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_1).to_any()).end())?;

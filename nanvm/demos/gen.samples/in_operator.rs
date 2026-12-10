@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::{f64_any, strict_eq, strict_ne};
 use nanvm_lib::vm::{
     Any, Array, Constructor, Function, Nullish, Object, StaticString, String, ToAny, ToArray,
-    ToObject,
+    ToObject, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -26,18 +26,18 @@ pub fn module() -> Result<Any, Any> {
     let runtime: Result<Any, Any> = {
         Ok([(String::from_static(&LITERAL_0), {
             let _b2: Any = {
-                let _b1456: Any = Function::function_with_text(|_self, _args| Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)), 2, Array::default(), Some(String::from_static(&LITERAL_1))).to_any();
-                Function::function_with_text(|_self, _args| Any::has_entry(Any::argument(_args, 0), Any::argument(_args, 1)).map(|v| v.to_any()), 2, Array::default(), Some(String::from_static(&LITERAL_2))).to_any()
+                let _b1456: Any = Function::function_with_text({ fn entry(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, Array::default(), Some(String::from_static(&LITERAL_1))).to_any();
+                Function::function_with_text({ fn has_entry(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::has_entry(Any::argument(_args, 0), Any::argument(_args, 1)).map(|v| v.to_any()) } has_entry }, 2, Array::default(), Some(String::from_static(&LITERAL_2))).to_any()
             };
-            Function::function_with_text(|_self, _args| { if Any::to_boolean(&(Any::logical_or((strict_eq(Any::argument(_args, 1), Nullish::Null.to_any()))?, || Any::logical_and((strict_ne((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_4).to_any()))?, || strict_ne((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_5).to_any()))))?) { Err(String::from_static(&LITERAL_6).to_any()) } else { Any::logical_or((Any::call_slice(Function::frame(_self).item(0), &[Any::argument(_args, 1), Any::argument(_args, 0)]))?, || Any::logical_and((strict_eq(Any::argument(_args, 0), String::from_static(&LITERAL_7).to_any()))?, || Any::logical_or((Any::instanceof_(&Any::argument(_args, 1), Constructor::Array))?, || strict_eq((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_5).to_any())))) } }, 2, [_b2.clone()].to_array(), Some(String::from_static(&LITERAL_3))).to_any()
+            Function::function_with_text({ fn fjs_23(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(Any::logical_or((strict_eq(Any::argument(_args, 1), Nullish::Null.to_any()))?, || Any::logical_and((strict_ne((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_4).to_any()))?, || strict_ne((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_5).to_any()))))?) { Err(String::from_static(&LITERAL_6).to_any()) } else { Any::logical_or((Any::call_slice(Function::frame(_self).item(0), &[Any::argument(_args, 1), Any::argument(_args, 0)]))?, || Any::logical_and((strict_eq(Any::argument(_args, 0), String::from_static(&LITERAL_7).to_any()))?, || Any::logical_or((Any::instanceof_(&Any::argument(_args, 1), Constructor::Array))?, || strict_eq((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_5).to_any())))) } } fjs_23 }, 2, [_b2.clone()].to_array(), Some(String::from_static(&LITERAL_3))).to_any()
         })].to_object().to_any())
     };
     let runtime: Any = runtime?;
     static LITERAL_8: StaticString = ascii("default");
     static LITERAL_9: StaticString = ascii("(...$0)=>\"x\" in [{\"x\":1},{}][Number($0[0])]");
     static LITERAL_10: StaticString = ascii("x");
-    Ok([(String::from_static(&LITERAL_8), Function::function_with_text(|_self, _args| {
+    Ok([(String::from_static(&LITERAL_8), Function::function_with_text({ fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b362: Any = Any::rest(_args, 0).to_any();
         Any::call((Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_0).to_any()).end())?, [String::from_static(&LITERAL_10).to_any(), (Any::dot([[(String::from_static(&LITERAL_10), f64_any(0x3ff0000000000000))].to_object().to_any(), Object::default().to_any()].to_array().to_any(), (Any::number((Any::dot(_b362.clone(), f64_any(0x0)).end())?))?).end())?].to_array().to_any())
-    }, 0, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_9))).to_any())].to_object().to_any())
+    } fjs_8 }, 0, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_9))).to_any())].to_object().to_any())
 }

@@ -122,7 +122,7 @@ export const proof = {
     groupedClosures: () => {
         const group = [x, y]
         /** @type {(peer: BindingId) => Value} */
-        const member = peer => ['function', { ...fn, group, parameters: [], rest: null, self: null,
+        const member = peer => ['function', { ...fn, target: { ...fn.target, member: peer === y ? 0 : 1 }, group, parameters: [], rest: null, self: null,
             captures: [{ binding: rest, value: ['ref', rest] }, { binding: peer, value: ['ref', peer] }],
             body: yielding([['array', [['ref', peer], ['ref', rest]]]]),
         }]
@@ -132,6 +132,7 @@ export const proof = {
         assert(constant.includes('Ok([Function::from_static(&FUNCTION_1).to_any(), f64_any(0x4045000000000000)]'))
         assert(constant.includes('Ok([Function::from_static(&FUNCTION_0).to_any(), f64_any(0x4045000000000000)]'))
         assertEq(constant.split(': StaticFunction =').length, 3)
+        assert(constant.includes('fn fjs_0_0(') && constant.includes('fn fjs_0_1('))
         assert(!constant.includes('frame:') && !constant.includes('Function::frame('))
         assert(!constant.includes('function_group(') && !constant.includes('group_member('))
         // outside a scope there is no static to declare: the group is built by call
@@ -229,7 +230,7 @@ export const proof = {
             'static LITERAL_4: StaticString = ascii("function0");',
         ])
         assertEq(parts.lines.length, 1)
-        assertEq(text(v), '[[(string_key("a"), string_any("a"))].to_object().to_any(), string_any_utf16(&[55296]), bigint_any(5), bigint_any_words(true, &[0x0000000000000000, 0x0000000000000001]), Function::static_function(|_self, _args| { Ok(string_any("a")) }, 0, [runtime.clone()].to_array(), Some("function0")).to_any()].to_array().to_any()')
+        assertEq(text(v), "[[(string_key(\"a\"), string_any(\"a\"))].to_object().to_any(), string_any_utf16(&[55296]), bigint_any(5), bigint_any_words(true, &[0x0000000000000000, 0x0000000000000001]), Function::static_function({ fn fjs_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(string_any(\"a\")) } fjs_0 }, 0, [runtime.clone()].to_array(), Some(\"function0\")).to_any()].to_array().to_any()")
     },
     /**
      * A wrapped `use` fills each line to 99 columns, and its last to 100:
@@ -855,21 +856,21 @@ export const proof = {
         const chars = unwrap(valueTagged(['String.fromCharCode'], { ...options, runtime: null }))
         assert(untagged(chars[0]).includes('String::from_char_code(_args)'))
         const trunc = unwrap(valueTagged(['Math.trunc'], { ...options, runtime: null }))
-        assertEq(untagged(trunc[0]), 'Function::static_function(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.trunc().to_any()), 1, Array::default(), Some("function trunc() { [native code] }")).to_any()')
+        assertEq(untagged(trunc[0]), "Function::static_function({ fn math_trunc(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.trunc().to_any()) } math_trunc }, 1, Array::default(), Some(\"function trunc() { [native code] }\")).to_any()")
         const floor = unwrap(valueTagged(['Math.floor'], { ...options, runtime: null }))
-        assertEq(untagged(floor[0]), 'Function::static_function(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.floor().to_any()), 1, Array::default(), Some("function floor() { [native code] }")).to_any()')
+        assertEq(untagged(floor[0]), "Function::static_function({ fn math_floor(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.floor().to_any()) } math_floor }, 1, Array::default(), Some(\"function floor() { [native code] }\")).to_any()")
         const abs = unwrap(valueTagged(['Math.abs'], { ...options, runtime: null }))
-        assertEq(untagged(abs[0]), 'Function::static_function(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.abs().to_any()), 1, Array::default(), Some("function abs() { [native code] }")).to_any()')
+        assertEq(untagged(abs[0]), "Function::static_function({ fn math_abs(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.abs().to_any()) } math_abs }, 1, Array::default(), Some(\"function abs() { [native code] }\")).to_any()")
         const sqrt = unwrap(valueTagged(['Math.sqrt'], { ...options, runtime: null }))
-        assertEq(untagged(sqrt[0]), 'Function::static_function(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.sqrt().to_any()), 1, Array::default(), Some("function sqrt() { [native code] }")).to_any()')
+        assertEq(untagged(sqrt[0]), "Function::static_function({ fn math_sqrt(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.sqrt().to_any()) } math_sqrt }, 1, Array::default(), Some(\"function sqrt() { [native code] }\")).to_any()")
         const ceil = unwrap(valueTagged(['Math.ceil'], { ...options, runtime: null }))
-        assertEq(untagged(ceil[0]), 'Function::static_function(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.ceil().to_any()), 1, Array::default(), Some("function ceil() { [native code] }")).to_any()')
+        assertEq(untagged(ceil[0]), "Function::static_function({ fn math_ceil(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.ceil().to_any()) } math_ceil }, 1, Array::default(), Some(\"function ceil() { [native code] }\")).to_any()")
         const imul = unwrap(valueTagged(['Math.imul'], { ...options, runtime: null }))
-        assertEq(untagged(imul[0]), 'Function::static_function(|_self, _args| Any::argument(_args, 0).to_number().and_then(|a| Any::argument(_args, 1).to_number().map(|b| a.imul(b).to_any())), 2, Array::default(), Some("function imul() { [native code] }")).to_any()')
+        assertEq(untagged(imul[0]), "Function::static_function({ fn math_imul(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().and_then(|a| Any::argument(_args, 1).to_number().map(|b| a.imul(b).to_any())) } math_imul }, 2, Array::default(), Some(\"function imul() { [native code] }\")).to_any()")
         const max = unwrap(valueTagged(['Math.max'], { ...options, runtime: null }))
-        assertEq(untagged(max[0]), 'Function::static_function(|_self, _args| _args.iter().try_fold(Number::from(f64::NEG_INFINITY), |current, value| value.to_number().map(|value| current.max(value))).map(|value| value.to_any()), 2, Array::default(), Some("function max() { [native code] }")).to_any()')
+        assertEq(untagged(max[0]), "Function::static_function({ fn math_max(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { _args.iter().try_fold(Number::from(f64::NEG_INFINITY), |current, value| value.to_number().map(|value| current.max(value))).map(|value| value.to_any()) } math_max }, 2, Array::default(), Some(\"function max() { [native code] }\")).to_any()")
         const min = unwrap(valueTagged(['Math.min'], { ...options, runtime: null }))
-        assertEq(untagged(min[0]), 'Function::static_function(|_self, _args| _args.iter().try_fold(Number::from(f64::INFINITY), |current, value| value.to_number().map(|value| current.min(value))).map(|value| value.to_any()), 2, Array::default(), Some("function min() { [native code] }")).to_any()')
+        assertEq(untagged(min[0]), "Function::static_function({ fn math_min(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { _args.iter().try_fold(Number::from(f64::INFINITY), |current, value| value.to_number().map(|value| current.min(value))).map(|value| value.to_any()) } math_min }, 2, Array::default(), Some(\"function min() { [native code] }\")).to_any()")
     },
     layout: () => {
         assertEq(braced(['Ok(v)']), '{ Ok(v) }')
@@ -892,7 +893,7 @@ export const proof = {
         assertEq(line(['+', ['array', [1]], 1]),
             '({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000)')
         assertEq(line(['+', ['function', constant], 1]),
-            '({ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000)')
+            "({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(f64_any(0x3ff0000000000000)) } fjs_0 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000)")
         assertEq(line(['+', 1, 2]), 'f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000)')
     },
     /** Import the names reported by a file that holds several scopes. */

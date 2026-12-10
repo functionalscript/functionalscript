@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item, strict_eq};
 use nanvm_lib::vm::{
     Any, Array, Constructor, Function, Nullish, Object, StaticAny, StaticArray, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray,
+    StaticObject, StaticString, String, ToAny, ToArray, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -23,7 +23,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_1: StaticString = ascii("array rest default");
     static LITERAL_2: StaticString = ascii("slice");
     static LITERAL_3: StaticString = ascii("default");
-    static FUNCTION_1: StaticFunction = StaticFunction { code: |_self, _args| { Err(String::from_static(&LITERAL_1).to_any()) }, length: 0, text: Some(&LITERAL_0) };
+    static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_1).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_0) };
     let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
     static ARRAY_3: StaticArray = StaticArray(&[StaticAny::Nullish(Nullish::Undefined), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]);
     let _b3: Any = Array::from_static(&ARRAY_3).to_any();

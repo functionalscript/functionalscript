@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any, string_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny,
+    StaticObject, StaticString, String, ToAny, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -40,7 +40,7 @@ pub fn run() {
     check("oneOrEmptyArray", scope(|| { Any::logical_or(f64_any(0x3ff0000000000000), || Ok({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() })) }), f64_any(0x3ff0000000000000));
     check("oneOrEmptyObject", scope(|| { Any::logical_or(f64_any(0x3ff0000000000000), || Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })) }), f64_any(0x3ff0000000000000));
     static LITERAL_4: StaticString = ascii("()=>undefined");
-    check("oneOrFunction", scope(|| { Any::logical_or(f64_any(0x3ff0000000000000), || Ok({ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() })) }), f64_any(0x3ff0000000000000));
+    check("oneOrFunction", scope(|| { Any::logical_or(f64_any(0x3ff0000000000000), || Ok({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() })) }), f64_any(0x3ff0000000000000));
     check("trueOrUnreached", scope(|| { Any::logical_or(true.to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), true.to_any());
     check("oneOrUnreached", scope(|| { Any::logical_or(f64_any(0x3ff0000000000000), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), f64_any(0x3ff0000000000000));
     check("nonEmptyStringOrUnreached", scope(|| { Any::logical_or(String::from_static(&LITERAL_1).to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), string_any("a"));

@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item};
 use nanvm_lib::vm::{
     Any, Array, Constructor, Function, Nullish, Object, StaticFunction, StaticObject, StaticString,
-    String, ToAny, ToArray, ToObject,
+    String, ToAny, ToArray, ToObject, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -20,17 +20,17 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_1: StaticString = ascii("($0)=>($0 instanceof Array?$0:[...$0])[1]");
     static LITERAL_2: StaticString = ascii("function values() { [native code] }");
     let linked_values: Result<_, Any> = {
-        let _b76: Any = Function::function_with_text(|_self, _args| Any::entries(Any::argument(_args, 0)), 1, Array::default(), Some(String::from_static(&LITERAL_0))).to_any();
-        static FUNCTION_82: StaticFunction = StaticFunction { code: |_self, _args| { Any::dot(if Any::to_boolean(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?) { Any::argument(_args, 0) } else { (spread_array([spread_item(Any::argument(_args, 0))?]))? }, f64_any(0x3ff0000000000000)).end() }, length: 1, text: Some(&LITERAL_1) };
+        let _b76: Any = Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, Array::default(), Some(String::from_static(&LITERAL_0))).to_any();
+        static FUNCTION_82: StaticFunction = StaticFunction { code: { fn fjs_82(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(if Any::to_boolean(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?) { Any::argument(_args, 0) } else { (spread_array([spread_item(Any::argument(_args, 0))?]))? }, f64_any(0x3ff0000000000000)).end() } fjs_82 }, length: 1, text: Some(&LITERAL_1) };
         let _b82: Any = Function::from_static(&FUNCTION_82).to_any();
-        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text(|_self, _args| { Any::call_slice(Function::frame(_self).item(0), &[(Any::call_slice(Function::frame(_self).item(1), &[Any::argument(_args, 0)]))?, Function::frame(_self).item(2)]) }, 1, [array_map_body.clone(), _b76.clone(), _b82.clone()].to_array(), Some(String::from_static(&LITERAL_2))).to_any(),))
+        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn fjs_89(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::call_slice(Function::frame(_self).item(0), &[(Any::call_slice(Function::frame(_self).item(1), &[Any::argument(_args, 0)]))?, Function::frame(_self).item(2)]) } fjs_89 }, 1, [array_map_body.clone(), _b76.clone(), _b82.clone()].to_array(), Some(String::from_static(&LITERAL_2))).to_any(),))
     };
     let (runtime, builtin_object_values) = linked_values?;
     static LITERAL_3: StaticString = ascii("()=>{throw \"extra argument\";}");
     static LITERAL_4: StaticString = ascii("extra argument");
     static LITERAL_5: StaticString = ascii("default");
     let _b0: Any = builtin_object_values.clone();
-    static FUNCTION_2: StaticFunction = StaticFunction { code: |_self, _args| { Err(String::from_static(&LITERAL_4).to_any()) }, length: 0, text: Some(&LITERAL_3) };
+    static FUNCTION_2: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_4).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_3) };
     let _b2: Any = Function::from_static(&FUNCTION_2).to_any();
     Ok([(String::from_static(&LITERAL_5), (Any::call_slice(_b0.clone(), &[Nullish::Null.to_any(), (Any::call_slice(_b2.clone(), &[]))?]))?)].to_object().to_any())
 }

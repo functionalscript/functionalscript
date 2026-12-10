@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny,
+    StaticObject, StaticString, String, ToAny, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -45,8 +45,8 @@ pub fn run() {
     check("emptyObjectByOne", scope(|| { ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) * f64_any(0x3ff0000000000000) }), f64_any(0x7ff8000000000000));
     check("emptyObjectByOneSwapped", scope(|| { f64_any(0x3ff0000000000000) * ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) }), f64_any(0x7ff8000000000000));
     static LITERAL_2: StaticString = ascii("()=>undefined");
-    check("functionByOne", scope(|| { ({ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) * f64_any(0x3ff0000000000000) }), f64_any(0x7ff8000000000000));
-    check("functionByOneSwapped", scope(|| { f64_any(0x3ff0000000000000) * ({ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) }), f64_any(0x7ff8000000000000));
+    check("functionByOne", scope(|| { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) * f64_any(0x3ff0000000000000) }), f64_any(0x7ff8000000000000));
+    check("functionByOneSwapped", scope(|| { f64_any(0x3ff0000000000000) * ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) }), f64_any(0x7ff8000000000000));
     check("nullByNull", scope(|| { Nullish::Null.to_any() * Nullish::Null.to_any() }), f64_any(0x0));
     check("nullByNullSwapped", scope(|| { Nullish::Null.to_any() * Nullish::Null.to_any() }), f64_any(0x0));
     check("nullByZero", scope(|| { Nullish::Null.to_any() * f64_any(0x0) }), f64_any(0x0));

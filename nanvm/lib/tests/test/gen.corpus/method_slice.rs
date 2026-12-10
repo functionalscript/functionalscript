@@ -4,8 +4,8 @@ use crate::harness::*;
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, string_any, string_any_utf16};
 use nanvm_lib::vm::{
-    Array, BigInt, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray,
+    Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
+    StaticObject, StaticString, String, ToAny, ToArray, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -49,7 +49,7 @@ pub fn run() {
     check_throws("bigintEnd", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x0), BigInt::from_static(&LITERAL_4).to_any()].to_array().to_any())) }));
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_5;
     static LITERAL_6: StaticString = ascii("()=>1");
-    check("ownValueOfStart", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x3ff0000000000000)) }, length: 0, text: Some(&LITERAL_6) }; StaticObject(&[(&LITERAL_5, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }].to_array().to_any())) }), [f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any());
+    check("ownValueOfStart", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(f64_any(0x3ff0000000000000)) } fjs_1 }, length: 0, text: Some(&LITERAL_6) }; StaticObject(&[(&LITERAL_5, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }].to_array().to_any())) }), [f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any());
     static LITERAL_7: StaticString = ascii("abcdef");
     check("stringStart", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("cdef"));
     check("stringFromTheEnd", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0xc008000000000000), f64_any(0xbff0000000000000)].to_array().to_any())) }), string_any("de"));

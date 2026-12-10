@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Array, Function, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString,
-    String, ToAny, ToArray, ToObject,
+    String, ToAny, ToArray, ToObject, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -18,14 +18,14 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("Boolean");
     static LITERAL_1: StaticString = ascii("($0)=>!!$0");
     let runtime: Result<Any, Any> = {
-        Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { <&Any as core::ops::Not>::not(&(<&Any as core::ops::Not>::not(&Any::argument(_args, 0)))?) }, length: 1, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
+        Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { <&Any as core::ops::Not>::not(&(<&Any as core::ops::Not>::not(&Any::argument(_args, 0)))?) } fjs_3 }, length: 1, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
     };
     let runtime: Any = runtime?;
     static LITERAL_2: StaticString = ascii("default");
     static LITERAL_3: StaticString = ascii("(...$0)=>[Boolean($0[0]),Boolean(undefined),Boolean(\"false\"),Boolean([]),Boolean({})]");
     use nanvm_lib::vm::known_strings::FALSE as LITERAL_4;
-    Ok([(String::from_static(&LITERAL_2), Function::function_with_text(|_self, _args| {
+    Ok([(String::from_static(&LITERAL_2), Function::function_with_text({ fn fjs_11(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b524: Any = Any::rest(_args, 0).to_any();
         Ok([({ let (boolean_value, boolean_body) = ((Any::dot(_b524.clone(), f64_any(0x0)).end())?, (Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?, ({ let (boolean_value, boolean_body) = (Nullish::Undefined.to_any(), (Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?, ({ let (boolean_value, boolean_body) = (String::from_static(&LITERAL_4).to_any(), (Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?, ({ let (boolean_value, boolean_body) = (Array::default().to_any(), (Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?, ({ let (boolean_value, boolean_body) = (Object::default().to_any(), (Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?].to_array().to_any())
-    }, 0, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_3))).to_any())].to_object().to_any())
+    } fjs_11 }, 0, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_3))).to_any())].to_object().to_any())
 }

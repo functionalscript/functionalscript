@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny,
+    StaticObject, StaticString, String, ToAny, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -45,8 +45,8 @@ pub fn run() {
     check("emptyObjectBitOrSix", scope(|| { ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) | f64_any(0x4018000000000000) }), f64_any(0x4018000000000000));
     check("emptyObjectBitOrSixSwapped", scope(|| { f64_any(0x4018000000000000) | ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) }), f64_any(0x4018000000000000));
     static LITERAL_2: StaticString = ascii("()=>undefined");
-    check("functionBitOrSix", scope(|| { ({ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) | f64_any(0x4018000000000000) }), f64_any(0x4018000000000000));
-    check("functionBitOrSixSwapped", scope(|| { f64_any(0x4018000000000000) | ({ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) }), f64_any(0x4018000000000000));
+    check("functionBitOrSix", scope(|| { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) | f64_any(0x4018000000000000) }), f64_any(0x4018000000000000));
+    check("functionBitOrSixSwapped", scope(|| { f64_any(0x4018000000000000) | ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) }), f64_any(0x4018000000000000));
     check("truncatesTowardZero", scope(|| { f64_any(0x400f333333333333) | f64_any(0x4018000000000000) }), f64_any(0x401c000000000000));
     check("truncatesTowardZeroSwapped", scope(|| { f64_any(0x4018000000000000) | f64_any(0x400f333333333333) }), f64_any(0x401c000000000000));
     check("negativeTruncatesTowardZero", scope(|| { f64_any(0xc00f333333333333) | f64_any(0x4018000000000000) }), f64_any(0xbff0000000000000));

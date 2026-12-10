@@ -4,8 +4,8 @@ use crate::harness::*;
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, bigint_any_words, f64_any};
 use nanvm_lib::vm::{
-    Array, BigInt, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny,
+    Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
+    StaticObject, StaticString, String, ToAny, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -50,12 +50,12 @@ pub fn run() {
     check("emptyArray", scope(|| { Any::bigint({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }), bigint_any(0));
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_8;
     static LITERAL_9: StaticString = ascii("()=>12");
-    check("object", scope(|| { Any::bigint({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x4028000000000000)) }, length: 0, text: Some(&LITERAL_9) }; StaticObject(&[(&LITERAL_8, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }), bigint_any(12));
+    check("object", scope(|| { Any::bigint({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(f64_any(0x4028000000000000)) } fjs_0 }, length: 0, text: Some(&LITERAL_9) }; StaticObject(&[(&LITERAL_8, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }), bigint_any(12));
     static LITERAL_10: StaticString = ascii("()=>{return {};}");
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_11;
     static LITERAL_12: StaticString = ascii("()=>\"13\"");
     static LITERAL_13: StaticString = ascii("13");
-    check("fallback", scope(|| { Any::bigint({ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: |_self, _args| { Ok(String::from_static(&LITERAL_13).to_any()) }, length: 0, text: Some(&LITERAL_12) }; static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Object::default().to_any()) }, length: 0, text: Some(&LITERAL_10) }; StaticObject(&[(&LITERAL_8, StaticAny::Function(&ITEM_0)), (&LITERAL_11, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }) }), bigint_any(13));
+    check("fallback", scope(|| { Any::bigint({ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(String::from_static(&LITERAL_13).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_12) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Object::default().to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_10) }; StaticObject(&[(&LITERAL_8, StaticAny::Function(&ITEM_0)), (&LITERAL_11, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }) }), bigint_any(13));
     check_throws("fraction", scope(|| { Any::bigint(f64_any(0x3ff8000000000000)) }));
     check_throws("nan", scope(|| { Any::bigint(f64_any(0x7ff8000000000000)) }));
     check_throws("infinity", scope(|| { Any::bigint(f64_any(0x7ff0000000000000)) }));

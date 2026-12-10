@@ -2,7 +2,7 @@
 
 use nanvm_lib::vm::{
     Any, Array, Function, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString,
-    String, ToAny, ToObject,
+    String, ToAny, ToObject, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -16,7 +16,7 @@ const fn ascii(text: &'static str) -> StaticString {
 pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("function trunc() { [native code] }");
     let linked_values: Result<_, Any> = {
-        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text(|_self, _args| Any::argument(_args, 0).to_number().map(|v| v.trunc().to_any()), 1, Array::default(), Some(String::from_static(&LITERAL_0))).to_any(),))
+        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_trunc(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.trunc().to_any()) } math_trunc }, 1, Array::default(), Some(String::from_static(&LITERAL_0))).to_any(),))
     };
     let (runtime, builtin_math_trunc) = linked_values?;
     static LITERAL_1: StaticString = ascii("actual");
@@ -29,7 +29,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_8: StaticString = ascii("1.9");
     static LITERAL_9: StaticString = ascii("expected");
     let _b0: Any = builtin_math_trunc.clone();
-    Ok([(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), (Any::call_slice(_b0.clone(), &[{ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: |_self, _args| { Ok(String::from_static(&LITERAL_8).to_any()) }, length: 0, text: Some(&LITERAL_7) }; static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Err(String::from_static(&LITERAL_5).to_any()) }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_3, StaticAny::Function(&ITEM_0)), (&LITERAL_6, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }]))?)].to_object().to_any()), (String::from_static(&LITERAL_9), Nullish::Undefined.to_any())].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), (Any::call_slice(_b0.clone(), &[{ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(String::from_static(&LITERAL_8).to_any()) } fjs_3 }, length: 0, text: Some(&LITERAL_7) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_5).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_3, StaticAny::Function(&ITEM_0)), (&LITERAL_6, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }]))?)].to_object().to_any()), (String::from_static(&LITERAL_9), Nullish::Undefined.to_any())].to_object().to_any())
 }
 
 #[rustfmt::skip]

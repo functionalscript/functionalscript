@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Array, Function, Object, StaticAny, StaticObject, StaticString, String, ToAny, ToArray,
-    ToObject,
+    ToObject, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -22,11 +22,11 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_5: StaticString = ascii("default");
     static LITERAL_6: StaticString = ascii("(...$2)=>$0($1,[\"n\",\"x\"][Number($2[0])])");
     static LITERAL_7: StaticString = ascii("x");
-    let _b0: Any = Function::function_with_text(|_self, _args| Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)), 2, Array::default(), Some(String::from_static(&LITERAL_0))).to_any();
+    let _b0: Any = Function::function_with_text({ fn entry(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, Array::default(), Some(String::from_static(&LITERAL_0))).to_any();
     static OBJECT_1: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::String(&LITERAL_2)), (&LITERAL_3, StaticAny::String(&LITERAL_4))]);
     let _b1: Any = Object::from_static(&OBJECT_1).to_any();
-    Ok([(String::from_static(&LITERAL_5), Function::function_with_text(|_self, _args| {
+    Ok([(String::from_static(&LITERAL_5), Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b468: Any = Any::rest(_args, 0).to_any();
         Any::call_slice(Function::frame(_self).item(0), &[Function::frame(_self).item(1), (Any::dot([String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_7).to_any()].to_array().to_any(), (Any::number((Any::dot(_b468.clone(), f64_any(0x0)).end())?))?).end())?])
-    }, 0, [_b0.clone(), _b1.clone()].to_array(), Some(String::from_static(&LITERAL_6))).to_any())].to_object().to_any())
+    } fjs_10 }, 0, [_b0.clone(), _b1.clone()].to_array(), Some(String::from_static(&LITERAL_6))).to_any())].to_object().to_any())
 }

@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item, value_item};
 use nanvm_lib::vm::{
     Any, Array, Function, Object, StaticAny, StaticArray, StaticFunction, StaticObject,
-    StaticString, String, ToAny, ToArray, ToObject,
+    StaticString, String, ToAny, ToArray, ToObject, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -33,10 +33,10 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_6: StaticString = ascii("expected");
     static LITERAL_7: StaticString = ascii("a");
     static LITERAL_8: StaticString = utf16(&[55357, 56832]);
-    static FUNCTION_4: StaticFunction = StaticFunction { code: |_self, _args| {
+    static FUNCTION_4: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b229: Any = Any::rest(_args, 0).to_any();
         Ok(_b229.clone())
-    }, length: 0, text: Some(&LITERAL_0) };
+    } fjs_4 }, length: 0, text: Some(&LITERAL_0) };
     let _b4: Any = Function::from_static(&FUNCTION_4).to_any();
     Ok([(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), {
         static ARRAY_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]);

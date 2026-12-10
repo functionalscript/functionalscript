@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Array, BigInt, Constructor, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt,
-    StaticFunction, StaticObject, StaticString, String, ToAny,
+    StaticFunction, StaticObject, StaticString, String, ToAny, Values,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -36,5 +36,5 @@ pub fn run() {
     static LITERAL_2: StaticString = ascii("length");
     check("arrayLikeObject", scope(|| { Any::instanceof_(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }, Constructor::Array) }), false.to_any());
     static LITERAL_3: StaticString = ascii("()=>undefined");
-    check("function", scope(|| { Any::instanceof_(&{ static VALUE: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Nullish::Undefined.to_any()) }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }, Constructor::Array) }), false.to_any());
+    check("function", scope(|| { Any::instanceof_(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }, Constructor::Array) }), false.to_any());
 }
