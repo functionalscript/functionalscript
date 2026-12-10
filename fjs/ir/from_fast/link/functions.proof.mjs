@@ -87,6 +87,15 @@ const text = [
     'export const callBuilt = (f, a) => f([a, 1], { x: a }, a + a)',
     '/** @type {(f: any, x: any) => any} */',
     'export const callNested = (f, x) => f((/** @type {any} */ y) => y + x)',
+    '/** @type {(f: any, a: any) => any} */',
+    'export const callGrow = (f, a) => f([a, a + a], (/** @type {any} */ n) => {',
+    '    const zero = n - n',
+    '    let s = { i: zero, acc: [a] }',
+    '    while (s.i < n) {',
+    '        s = { i: s.i + 1, acc: [...s.acc, ...s.acc] }',
+    '    }',
+    '    return s.acc.length',
+    '})',
 ].join('\n')
 
 /** The program, lowered over L1 with the debug paged heap and its function values in the IR heap, and compiled. */
@@ -140,6 +149,16 @@ export const proof = /** @type {const} */ ({
         assertEq(run('callBuilt', (/** @type {unknown[]} */ ...xs) => xs.length, 7n), 3)
         // a host callee that calls back a function of the IR heap, inside the call
         assertEq(run('callNested', (/** @type {(y: number) => number} */ g) => g(1) + g(2), 10), 23)
+        // the memory grows during a host callback that calls back into the program, after the host read its
+        // arguments: they are the host's values by then, so a growth that detaches the old buffer cannot touch them
+        // (witness 10 of host-boundary-inventory.md)
+        const before = h.imports.memory.buffer.byteLength
+        const grown = run('callGrow', (/** @type {unknown[]} */ xs, /** @type {(n: number) => number} */ grow) => {
+            const n = grow(17)
+            return [n, ...xs]
+        }, 'abcdefgh')
+        assert(h.imports.memory.buffer.byteLength > before)
+        assertEq(JSON.stringify(grown), JSON.stringify([2 ** 17, 'abcdefgh', 'abcdefghabcdefgh']))
         assertEq(JSON.stringify(h.live()), '[]')
         // a function's length is its count of parameters
         assertEq(run('lengthOf', 1), 2)

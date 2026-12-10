@@ -422,7 +422,10 @@ Missing witnesses, each a proof that 7b–7e should add:
 - **7b1 (host call).** D1, D2. Export the readers B needs. Make `call`
   pass the IR array for a host callee. Add a host converter shared with
   export results. Budget: `callMany` loses `begin_array`, `push`, `seal`;
-  `call` stays until the host import is renamed. Witnesses 8, 10.
+  `call` stays until the host import is renamed. Witness 10
+  (`functions.proof.mjs`, `callGrow`). Witness 8 moves to L3: the phases
+  past init and export (admission, result conversion, release, recovery)
+  are the loader's, which L3 makes one.
 - **7b2 (functions and callbacks).** D4, D9 (host functions). Host
   function handles; retained IR functions as root entries with a release;
   the empty frame of shared function constants built in the IR heap
@@ -433,7 +436,7 @@ Missing witnesses, each a proof that 7b–7e should add:
 - **L3 (heap-only brackets).** D10. `enter`/`leave` in the IR's export
   entries, `recover` once per caught trap in the loader; host
   entries for admitted values (finding 3, the defect, may land earlier as
-  its own fix). Witness 1.
+  its own fix). Witnesses 1, 8.
 - **7c–7d (retire compatibility paths).** §8's evidence per row; D3 and
   D9 for admission; D5 before the bigint fallback goes. Witnesses 2, 7.
 - **7e (representation and exit).** D7, D8. Witnesses 5, 9.
