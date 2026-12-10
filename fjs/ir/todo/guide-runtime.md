@@ -17,8 +17,8 @@ resource policies are already supported.
 - [x] G1: correct brands, refinement, literal emission and layout.
 - [x] G2: explain the general IR's types, carriers and resource contracts
   with examples independent of FJS.
-- [ ] G3 (in progress): explain the FJS application separately: runtime composition,
-  value representations, memory and heap.
+- [x] G3: explain runtime composition through String, without cataloging
+  the evolving runtime decomposition.
 - [ ] G4: explain proof layers and their limits, including the difference
   between observed calls and declared imports.
 - [ ] G5: explain host crossing and recovery, coordinated with the no-Rust
