@@ -64,8 +64,9 @@ until decisions are made.
 Start with callMany and a scalar JS callee. Specify the narrowest
 boundary for passing arguments/results without NaNVM container makers.
 Compare an IR-array reader with an explicit argument view; choose only
-after checking existing layout and ownership. Host borrows inputs during
-the call; result is an owner or copy value according to its type.
+after checking existing layout and ownership. Evaluate a borrowed-input contract for the duration of the call and
+an owned or copy result; verify against current signatures and obtain
+owner agreement before changing the boundary.
 Do not expose raw heap addresses beyond their lifetime. Avoid holding
 memory.buffer views across callbacks that may grow memory.
 Test zero/multiple arguments, repeated calls, scalar results, then
@@ -88,8 +89,8 @@ Keep old adapters until the last supported consumer is migrated.
 ## 7b3: thrown values and brackets
 
 Follow the existing functions design: distinguish a language throw from
-misuse and engine trap. Establish exactly one owner of the thrown value
-until the host takes it. Trace normal return, host throw, IR throw,
+misuse and engine trap. Establish an explicit ownership handoff for the thrown value, including
+which roots or duplicated owners may coexist and when each is released. Trace normal return, host throw, IR throw,
 nested callback throw, caught/rethrown values and failure while
 admitting or converting a value. Do not use a NaNVM handle as the
 permanent thrown-value root. Decide the precise host handoff with the
@@ -110,9 +111,13 @@ Exception-based recovery remains a separate experiment.
 
 ## 7d: retire crossings after their last consumers
 
-Remove nanvm_* helpers, linkCrossing wrappers, park paths and form-2
-fallbacks only when the inventory and execution show no remaining
-product consumer. Check bigint oversize/length, host arrays, metadata,
+Remove nanvm_* helpers, linkCrossing wrappers, NaNVM-specific parking
+paths and form-2 fallbacks only when the inventory and execution show
+no remaining product consumer. Distinguish obsolete crossing adapters
+from durable rooting obligations: retained callbacks, live outer frames,
+constants and pending thrown values may still need roots. Do not remove
+root/park/unroot operations merely because their original NaNVM consumer
+has gone; demonstrate equivalent ownership and recovery first. Check bigint oversize/length, host arrays, metadata,
 literal makers, native fallback and Ref rows before removal. Do not
 prematurely remove withHeap or opt-out paths still used by proofs.
 Keep NaNVM VM work independent; decide optional differential host
@@ -131,7 +136,10 @@ needed for this exit.
 
 ## Delivery and handoff
 
-B0, L1, L2, L3 and 7a can be separate small PRs; coordinate shared files
+B0, L1, L2, L3 and 7a can be separate small PRs; L1 uses the existing
+layout-pure-uleb TODO, not a duplicate task. L3 must coordinate shared
+host globals with counting-state-in-fjs; do not bundle that state-machine
+refactor into L3. For the independent branches, coordinate shared files
 before parallel work. 7b1–7e are ordered by demonstrated dependencies,
 not fixed PR counts. Claim the relevant TODO on a draft branch before
 coding. Follow AGENTS.md, nested instructions and doc/SESSION.md.
