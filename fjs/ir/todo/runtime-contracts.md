@@ -1,5 +1,8 @@
 ## Runtime semantic contracts
 
+**Priority:** P3
+**Status:** wip
+
 ### Problem
 
 Runtime composition needs more than matching import signatures. The current
@@ -13,8 +16,7 @@ Investigate semantic boundaries, without implementing another composition
 mechanism or changing executable code. Coordinate with #4463 (composition),
 #4462 (host inventory) and #4452 (independent resource proofs).
 Record findings and alternatives in
-[the runtime contracts note](../../../doc/sasha-gil/ir/runtime-contracts.md)
-when written.
+[the runtime contracts note](../../../doc/sasha-gil/ir/runtime-contracts.md).
 
 ### Tasks
 
@@ -22,7 +24,7 @@ when written.
 - [x] Trace normal release and recovery traversal, including host resources.
 - [x] Separate representation, storage, ownership and recovery obligations.
 - [ ] Compare compile-time specialization with shared traversal helpers.
-- [ ] Review D1–D10 and identify owner decisions and proof obligations.
+- [x] Review D1–D10 and identify owner decisions and proof obligations.
 - [ ] Coordinate recommendations with active programming tasks.
 - [x] Obtain owner agreement on architectural direction R1–R5.
 - [ ] Audit construction and partial initialization at recoverable boundaries.
