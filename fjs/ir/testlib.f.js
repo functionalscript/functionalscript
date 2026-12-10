@@ -12,13 +12,17 @@
  * loads, the stores, `size` and `grow` of L0's `Memory`, which the heap of
  * such a runtime keeps its blocks with, and `narrowing`, branches on
  * comparisons that narrow a local, as that heap checks its pointers.
+ * `ledger` and `counter` are providers of resources that know nothing of
+ * Any or its heap, `token` and `shared` their interfaces as a consumer
+ * sees them, and `holding` and `sharing` such consumers
+ * ([independent IR examples](./todo/independent-ir-examples.md)).
  * The [host proof](./wasm/proof.mjs) runs them all against JavaScript
  * twins.
  *
  * Data only, so no proof of its own: what each module is, is checked
  * wherever it is read.
  *
- * @import { Module, Term, Type } from './types.ts'
+ * @import { Interface, Module, Term, Type } from './types.ts'
  */
 
 import { any, builder, container, kinds, l0, memory, ref } from './l0/module.f.js'
@@ -26,7 +30,7 @@ import { isRefTerm } from './runtime/box/module.f.js'
 import {
     abs, add, and, block, bool, br, call, cast, constant, div, eq, exact, f64, f64c, false_, field, float, fn, from_bits, get, i,
     if_, int, le, let_, lit, loop, lt, make, match, mul, n, ne, neg, never, next, not, only, or, own, product, return_, shl, shr,
-    canon, seal as sealOf, sealed, sqrt, sub, throw_, to_bits, trap, true_, trunc_sat, u, unit, unseal, variant, xor,
+    canon, misuse, seal as sealOf, sealed, signature, sqrt, sub, throw_, to_bits, trap, true_, trunc_sat, u, unit, unseal, variant, xor,
 } from './module.f.js'
 
 /** `2 ** 40`, beside which `diff`'s operands lie. */
@@ -658,4 +662,188 @@ export const throws = {
         ['kindOf', fn([['v', any]], int(0n, 8n), v => kindOf(v))],
     ],
     exports: ['ownedLength', 'rethrow', 'doubled', 'checked', 'viaCallee', 'unitOf', 'kindOf'],
+}
+
+// Independent resources (todo/independent-ir-examples.md, I5 and I6): an
+// interface and modules that know nothing of Any, L0's heap or NaNVM. The
+// providers keep their books in the memory that they import, so a proof
+// reads what happened from the memory after a call: the event log at 16
+// (a count) and 24 (8 bytes per event, `id << 8 | op`), and each provider's
+// table of what is live.
+
+/** The address of the event count. Events follow it, 8 bytes each. */
+const events = 16n
+
+/**
+ * A store of the event `op` of `id` at the end of the log, and its count
+ * one more. The masks keep each address and each word in its range; a
+ * proof logs far fewer than 512 events.
+ *
+ * @type {(op: bigint, id: Term) => Term}
+ */
+const logged = (op, id) => let_('k', memoryOf('load64', [n(events)]), k =>
+    let_('e', memoryOf('store64', [add(n(events + 8n), mul(and(k, n(0x1FFn)), n(8n))), add(shl(and(id, n(0xFFFn)), n(8n)), n(op))]), () =>
+        memoryOf('store64', [n(events), add(and(k, n(0x1FFn)), n(1n))])))
+
+/** The byte of the ledger that says whether the token `id` is live. @type {(id: Term) => Term} */
+const liveAt = id => add(and(id, n(0xFFFn)), n(0x2000n))
+
+/** The last token that the ledger opened, the first is 1. */
+const lastToken = and(memoryOf('load64', [n(0n)]), n(0xFFFn))
+
+/**
+ * A provider of tokens, compiled and instantiated on its own, which
+ * imports only a memory: `open` answers a new token and marks it live,
+ * `peek` reads a live one, `close` marks it closed, each logging its event
+ * (1, 2 and 3), and a token that is not live is a misuse, which traps.
+ * `live` counts the live tokens in a loop over the table, as many times as
+ * tokens were opened. Its tokens are bits, `u(64)`: a module that defines
+ * a linear type cannot take one over, since only the lifetime pass writes
+ * `release`, so the type and its ownership are the consumer's alone, in
+ * {@link token}.
+ *
+ * @type {Module}
+ */
+export const ledger = {
+    imports: [memory],
+    functions: [
+        ['open', fn([], u(64), () => let_('id', and(add(lastToken, n(1n)), n(0xFFFn)), id =>
+            let_('a', memoryOf('store64', [n(0n), id]), () =>
+                let_('b', memoryOf('store8', [liveAt(id), n(1n)]), () =>
+                    let_('c', logged(1n, id), () => id)))))],
+        ['peek', fn([['id', u(64)]], f64, id => if_(eq(memoryOf('load8', [liveAt(id)]), n(1n)),
+            let_('c', logged(2n, id), () => float(and(id, n(0xFFFn)))),
+            misuse('peek: not a live token')))],
+        ['close', fn([['id', u(64)]], unit, id => if_(eq(memoryOf('load8', [liveAt(id)]), n(1n)),
+            let_('b', memoryOf('store8', [liveAt(id), n(0n)]), () => logged(3n, id)),
+            misuse('close: not a live token')))],
+        ['live', fn([], u(13), () => let_('last', lastToken, last => loop('L', [['i', u(13), n(1n)], ['c', u(13), n(0n)]], (i, c) =>
+            if_(le(i, last), next('L', [['i', and(add(i, n(1n)), n(0x1FFFn))], ['c', and(add(c, memoryOf('load8', [liveAt(i)])), n(0x1FFFn))]]), c))))],
+    ],
+    exports: ['open', 'peek', 'close', 'live'],
+}
+
+/** A token of {@link token}: linear, since its type names no `dup` and no `drop`. */
+const res = sealed('Token', 'res')
+
+/**
+ * The interface of {@link ledger} as a consumer sees it, under its own
+ * ABI: a linear `res` on an `i64`, `open`, which makes one, `peek`, which
+ * borrows one, and `close`, which takes one over. No `kind`: nothing
+ * branches on a token.
+ *
+ * @type {readonly [string, Interface]}
+ */
+export const token = ['Token', {
+    abi: 'test:token',
+    types: [['res', { variants: ['res'], carrier: 'i64' }]],
+    functions: [
+        ['open', signature([], res)],
+        ['peek', signature([['r', res]], f64)],
+        ['close', signature([own('r', res)], unit)],
+    ],
+}]
+
+/** @type {Term} */
+const opened = call('Token', 'open', [])
+
+/** @type {(r: Term) => Term} */
+const peeked = r => call('Token', 'peek', [r])
+
+/** @type {(r: Term) => Term} */
+const closed = r => call('Token', 'close', [r])
+
+/**
+ * A consumer of {@link token}, in the plain stage: `basic` opens a token,
+ * peeks twice and gives it to `take`, which closes it; `nested` gives it
+ * through `pass` to `take`; `branch` closes it in either arm, through
+ * `take` (1) or itself (2); `repeat` opens, peeks and closes one per turn,
+ * `k` turns; `trapped` opens one and traps, which nothing undoes.
+ *
+ * @type {Module}
+ */
+export const holding = {
+    imports: [token],
+    functions: [
+        ['take', fn([own('r', res)], unit, closed)],
+        ['pass', fn([own('r', res)], unit, r => call('self', 'take', [r]))],
+        ['basic', fn([], f64, () => let_('r', opened, r => let_('a', peeked(r), a => let_('b', peeked(r), b =>
+            let_('d', call('self', 'take', [r]), () => add(a, b))))))],
+        ['nested', fn([], f64, () => let_('r', opened, r => let_('a', peeked(r), a => let_('d', call('self', 'pass', [r]), () => a))))],
+        ['branch', fn([['b', bool]], u(2), b => let_('r', opened, r =>
+            if_(b, let_('d', call('self', 'take', [r]), () => n(1n)), let_('d', closed(r), () => n(2n)))))],
+        ['repeat', fn([['k', u(8)]], f64, k => loop('L', [['i', u(8), n(0n)], ['s', f64, lit(f64, 0)]], (i, s) =>
+            if_(lt(i, k), let_('r', opened, r => let_('a', peeked(r), a => let_('d', closed(r), () =>
+                next('L', [['i', and(add(i, n(1n)), n(0xFFn))], ['s', add(s, a)]])))), s)))],
+        ['trapped', fn([], f64, () => let_('r', opened, r => let_('a', peeked(r), () => trap('after open'))))],
+    ],
+    exports: ['basic', 'nested', 'branch', 'repeat', 'trapped'],
+}
+
+/** The word of the counter that holds the count of `id`. @type {(id: Term) => Term} */
+const countAt = id => add(mul(and(id, n(0xFFn)), n(8n)), n(0x1000n))
+
+/** The count of `id`, of 32 bits. @type {(id: Term) => Term} */
+const countOf = id => and(memoryOf('load64', [countAt(id)]), n(0xFFFF_FFFFn))
+
+/**
+ * A provider of counted values, compiled and instantiated on its own, which
+ * imports only a memory: `make` answers a new value counted once, `dup`
+ * counts it once more and `drop` once less, `read` reads it, each logging
+ * its event (1 to 4), as {@link ledger} does; a `dup` or a `drop` of a
+ * value counted 0 times is a misuse.
+ *
+ * @type {Module}
+ */
+export const counter = {
+    imports: [memory],
+    functions: [
+        ['make', fn([], u(64), () => let_('id', and(add(and(memoryOf('load64', [n(0n)]), n(0xFFn)), n(1n)), n(0xFFn)), id =>
+            let_('a', memoryOf('store64', [n(0n), id]), () =>
+                let_('b', memoryOf('store64', [countAt(id), n(1n)]), () =>
+                    let_('c', logged(1n, id), () => id)))))],
+        ['dup', fn([['id', u(64)]], u(64), id => let_('c', countOf(id), c => if_(eq(c, n(0n)), misuse('dup: not a live value'),
+            let_('w', memoryOf('store64', [countAt(id), add(c, n(1n))]), () => let_('l', logged(2n, id), () => id)))))],
+        ['drop', fn([['id', u(64)]], unit, id => let_('c', countOf(id), c => if_(eq(c, n(0n)), misuse('drop: not a live value'),
+            let_('w', memoryOf('store64', [countAt(id), sub(c, n(1n))]), () => logged(3n, id)))))],
+        ['read', fn([['id', u(64)]], f64, id => let_('l', logged(4n, id), () => float(and(id, n(0xFFn)))))],
+    ],
+    exports: ['make', 'dup', 'drop', 'read'],
+}
+
+/** A value of {@link shared}: counted, through the interface's `dup` and `drop`. */
+const cnt = sealed('Cnt', 'cnt')
+
+/**
+ * The interface of {@link counter} as a consumer sees it: a counted `cnt`
+ * on an `i64`, whose `dup` and `drop` are the counter's own.
+ *
+ * @type {readonly [string, Interface]}
+ */
+export const shared = ['Cnt', {
+    abi: 'test:cnt',
+    types: [['cnt', { variants: ['cnt'], carrier: 'i64', dup: 'dup', drop: 'drop' }]],
+    functions: [
+        ['make', signature([], cnt)],
+        ['dup', signature([['c', cnt]], cnt)],
+        ['drop', signature([own('c', cnt)], unit)],
+        ['read', signature([['c', cnt]], f64)],
+    ],
+}]
+
+/**
+ * A consumer of {@link shared}, in the plain stage: `share` makes a value,
+ * gives one owner of it to `sink`, which drops it, and reads it after, so
+ * the lifetime pass copies it for `sink` and drops it at the end.
+ *
+ * @type {Module}
+ */
+export const sharing = {
+    imports: [shared],
+    functions: [
+        ['sink', fn([own('c', cnt)], unit, () => make([]))],
+        ['share', fn([], f64, () => let_('c', call('Cnt', 'make', []), c =>
+            let_('d', call('self', 'sink', [c]), () => call('Cnt', 'read', [c]))))],
+    ],
+    exports: ['share'],
 }

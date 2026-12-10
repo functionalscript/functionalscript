@@ -17,11 +17,11 @@
  * bound that it saturates to or traps past.
  *
  * @import { StringMap } from '../../types/object/types.ts'
- * @import { Interface, Module, Term } from '../types.ts'
+ * @import { Module, Term } from '../types.ts'
  * @import { _Twin, _Value } from './types.ts'
  */
 
-import { assert, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
+import { assert, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { check } from '../check/module.f.js'
 import { emit } from './module.f.js'
@@ -29,8 +29,8 @@ import { lifetime } from '../lifetime/module.f.js'
 import { ARRAY, FUNCTION, OBJECT, STRING, asNumber, kind, length } from '../../wasm/runtime/l0/module.f.js'
 import { stringEquals, stringIndex, stringLess, toBoolean } from '../../wasm/runtime/l1/module.f.js'
 import { any, array, container, func, l0 } from '../l0/module.f.js'
-import { add, call, call_ref, code, codeOf, f64, fn, get, int as range, let_, n, own, sealed, signature, u, unit } from '../module.f.js'
-import { addressing, arrays, bits, constants, corners, counting, literals, loops, narrowing, records, samples, tagging, unknown } from '../testlib.f.js'
+import { add, call, call_ref, code, codeOf, constant, f64, fn, get, lit, make, n, signature, u, unit } from '../module.f.js'
+import { addressing, arrays, bits, constants, corners, counter, counting, holding, ledger, literals, loops, narrowing, records, samples, sharing, tagging, unknown } from '../testlib.f.js'
 import { edges, held, product, run, spellings, trap } from './testlib.mjs'
 
 // arrays
@@ -362,6 +362,93 @@ const inputs = {
  */
 const compiledOf = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(m))))))
 
+/**
+ * What a call throws, `null` where it returns: an engine's refusal or trap,
+ * which no FunctionalScript value is, so the runner's `throw` key could not
+ * tell one from another.
+ *
+ * @type {(f: () => unknown) => unknown}
+ */
+const thrown = f => {
+    try { f() } catch (e) { return e }
+    return null
+}
+
+/**
+ * The events that a provider of `testlib.f.js` logged in its memory, each
+ * its name of `ops`, from 1, and its value's number.
+ *
+ * @type {(memory: WebAssembly.Memory, ops: readonly string[]) => readonly string[]}
+ */
+const logOf = (memory, ops) => {
+    const view = new DataView(memory.buffer)
+    return Array.from({ length: Number(view.getBigUint64(16, true)) }, (_, k) => view.getBigUint64(24 + 8 * k, true))
+        .map(e => `${ops[Number(e & 0xFFn) - 1]} ${e >> 8n}`)
+}
+
+/** The ledger, and `holding` after the lifetime pass, compiled. */
+const resourceModules = () => ({ provider: compiledOf(ledger), consumer: compiledOf(assertOk(lifetime(holding))) })
+
+/**
+ * A function of `holding` on a fresh ledger of its own, and the ledger's
+ * books after it: its events and the number of live tokens, which the
+ * ledger's own loop counts.
+ *
+ * @type {(name: string) => { readonly f: Function, readonly books: () => { readonly events: readonly string[], readonly live: unknown } }}
+ */
+const resourceCall = name => {
+    const { consumer, provider } = resourceModules()
+    const memory = new WebAssembly.Memory({ initial: 1 })
+    const exports = new WebAssembly.Instance(provider, { 'fjs:l0': { memory } }).exports
+    const { live } = exports
+    const f = new WebAssembly.Instance(consumer, { 'test:token': exports }).exports[name]
+    assert(typeof f === 'function' && typeof live === 'function')
+    return { f, books: () => ({ events: logOf(memory, ['open', 'peek', 'close']), live: live() }) }
+}
+
+/**
+ * A consumer that declares one function, of two `f64`s, of an interface,
+ * and calls it.
+ *
+ * @type {(name: string) => Module}
+ */
+const arithmetic = name => ({
+    imports: [['Arithmetic', {
+        abi: 'test:arithmetic',
+        types: [],
+        functions: [[name, signature([['a', f64], ['b', f64]], f64)]],
+    }]],
+    functions: [['f', fn([['a', f64], ['b', f64]], f64, (a, b) => call('Arithmetic', name, [a, b]))]],
+    exports: ['f'],
+})
+
+/** A `close` of the ledger's WASM type that closes nothing. @type {Module} */
+const ignoring = {
+    imports: [],
+    functions: [['close', fn([['id', u(64)]], unit, () => make([]))]],
+    exports: ['close'],
+}
+
+/** A module with a constant, 42, which `scale` adds. @type {Module} */
+const based = {
+    imports: [],
+    constants: [['base', { type: f64, value: add(lit(f64, 40), lit(f64, 2)) }]],
+    functions: [['scale', fn([['x', f64]], f64, x => add(x, constant('self', 'base')))]],
+    exports: ['scale'],
+}
+
+/** A consumer of `based`'s interface, its function and its constant. @type {Module} */
+const basing = {
+    imports: [['Based', {
+        abi: 'test:based',
+        types: [],
+        constants: [['base', f64]],
+        functions: [['scale', signature([['x', f64]], f64)]],
+    }]],
+    functions: [['f', fn([], f64, () => add(call('Based', 'scale', [lit(f64, 1)]), constant('Based', 'base')))]],
+    exports: ['f'],
+}
+
 export const proof = {
     // The engine accepts and executes scalar IR without any host imports.
     standaloneScalar: () => {
@@ -409,100 +496,128 @@ export const proof = {
         assert(size(0n) === 1)
         assert(size(43n) === 2)
     },
-    standaloneResource: () => {
-        const res = sealed('Token', 'res')
-        /** @type {Interface} */
-        const iface = {
-            abi: 'test:token',
-            types: [['res', { variants: ['res'], kind: 'kind', carrier: 'i64' }]],
-            functions: [
-                ['kind', signature([['r', res]], range(0n, 0n))],
-                ['open', signature([], res)],
-                ['peek', signature([['r', res]], f64)],
-                ['close', signature([own('r', res)], unit)],
-            ],
-        }
-        const open = call('Token', 'open', [])
-        /** @type {(r: Term) => Term} */
-        const peek = r => call('Token', 'peek', [r])
-        /** @type {(r: Term) => Term} */
-        const close = r => call('Token', 'close', [r])
-        /** @type {Module} */
-        const m = {
-            imports: [['Token', iface]],
-            functions: [
-                ['take', fn([own('r', res)], unit, close)],
-                ['f', fn([], f64, let_('r', open, r =>
-                    let_('a', peek(r), a => let_('b', peek(r), b =>
-                        let_('d', call('self', 'take', [r]), () => add(a, b))))))],
-            ],
-            exports: ['f'],
-        }
-        const compiled = compiledOf(assertOk(lifetime(m)))
-        const imports = WebAssembly.Module.imports(compiled)
-        assert(imports.every(x => x.module === 'test:token' && x.kind === 'function'))
-        assertStructurallySame(imports.map(x => x.name).sort(), ['close', 'kind', 'open', 'peek'])
-        /** @type {Set<bigint>} */
-        const live = new Set()
-        /** @type {string[]} */
-        const events = []
-        let next = 0n
-        const { f } = new WebAssembly.Instance(compiled, { 'test:token': {
-            kind: (/** @type {bigint} */ r) => (assert(live.has(r)), 0),
-            open: () => {
-                next += 1n
-                live.add(next)
-                events.push('open')
-                return next
-            },
-            peek: (/** @type {bigint} */ r) => {
-                assert(live.has(r))
-                events.push('peek')
-                return 7
-            },
-            close: (/** @type {bigint} */ r) => {
-                assert(live.delete(r))
-                events.push('close')
-            },
-        } }).exports
-        assert(typeof f === 'function')
-        assert(f() === 14)
-        assert(live.size === 0)
-        assertStructurallySame(events, ['open', 'peek', 'peek', 'close'])
-        assertError(lifetime({ ...m, functions: [
-            ['f', fn([], f64, let_('r', open, peek))],
-        ] }))
-        assertError(lifetime({ ...m, functions: [
-            ['f', fn([], unit, let_('r', open, r => let_('d', close(r), () => close(r))))],
-        ] }))
+    // A linear resource of its own ABI, provided by another module that
+    // imports only a memory and keeps its books there (I5). Each case makes
+    // fresh instances, then reads the provider's log and table.
+    standaloneResource: {
+        imports: () => {
+            const { consumer, provider } = resourceModules()
+            assertStructurallySame(WebAssembly.Module.imports(provider), [
+                { module: 'fjs:l0', name: 'memory', kind: 'memory' },
+            ])
+            assertStructurallySame(WebAssembly.Module.imports(consumer), ['open', 'peek', 'close'].map(name =>
+                ({ module: 'test:token', name, kind: 'function' })))
+        },
+        // Borrowed twice, then moved through an own parameter, which closes it.
+        basic: () => {
+            const { f, books } = resourceCall('basic')
+            assert(f() === 2)
+            assertStructurallySame(books(), { events: ['open 1', 'peek 1', 'peek 1', 'close 1'], live: 0 })
+        },
+        // Moved through two own parameters.
+        nested: () => {
+            const { f, books } = resourceCall('nested')
+            assert(f() === 1)
+            assertStructurallySame(books(), { events: ['open 1', 'peek 1', 'close 1'], live: 0 })
+        },
+        // Each arm consumes the token, one through a call and one itself.
+        branch: () => {
+            const yes = resourceCall('branch')
+            assert(yes.f(1) === 1)
+            assertStructurallySame(yes.books(), { events: ['open 1', 'close 1'], live: 0 })
+            const no = resourceCall('branch')
+            assert(no.f(0) === 2)
+            assertStructurallySame(no.books(), { events: ['open 1', 'close 1'], live: 0 })
+        },
+        // A token per turn, none for no turn.
+        repeat: () => {
+            const none = resourceCall('repeat')
+            assert(none.f(0) === 0)
+            assertStructurallySame(none.books(), { events: [], live: 0 })
+            const three = resourceCall('repeat')
+            assert(three.f(3) === 6)
+            assertStructurallySame(three.books(), {
+                events: ['open 1', 'peek 1', 'close 1', 'open 2', 'peek 2', 'close 2', 'open 3', 'peek 3', 'close 3'],
+                live: 0,
+            })
+        },
+        // The lifetime pass accepts a trap while a token is owned, and closes
+        // nothing before it: the token stays live, and nothing recovers it.
+        trapped: () => {
+            const { f, books } = resourceCall('trapped')
+            assert(thrown(() => f()) instanceof WebAssembly.RuntimeError)
+            assertStructurallySame(books(), { events: ['open 1', 'peek 1'], live: 1 })
+        },
     },
-    // Bind two independently compiled modules using the existing WASM ABI.
-    standaloneComposition: () => {
-        /** @type {Module} */
-        const provider = {
-            imports: [],
-            functions: [['sum', fn([['a', f64], ['b', f64]], f64, (a, b) => add(a, b))]],
-            exports: ['sum'],
-        }
-        /** @type {Module} */
-        const consumer = {
-            imports: [['Arithmetic', {
-                abi: 'test:arithmetic',
-                functions: [['sum', signature([['a', f64], ['b', f64]], f64)]],
-            }]],
-            functions: [['f', fn([['a', f64], ['b', f64]], f64, (a, b) => call('Arithmetic', 'sum', [a, b]))]],
-            exports: ['f'],
-        }
-        const p = compiledOf(provider)
-        const c = compiledOf(consumer)
-        assertStructurallySame(WebAssembly.Module.imports(p), [])
-        assertStructurallySame(WebAssembly.Module.imports(c), [
-            { module: 'test:arithmetic', name: 'sum', kind: 'function' },
-        ])
-        const exports = new WebAssembly.Instance(p, {}).exports
-        const { f } = new WebAssembly.Instance(c, { 'test:arithmetic': exports }).exports
-        assert(typeof f === 'function')
-        assert(f(2, 3) === 5)
+    // A counted value whose dup and drop are another module's functions,
+    // which count it in its memory: real accounting through the hooks that
+    // the lifetime pass writes, where `standaloneCounted`'s do nothing.
+    standaloneAccounting: () => {
+        const provider = compiledOf(counter)
+        const consumer = compiledOf(assertOk(lifetime(sharing)))
+        assertStructurallySame(WebAssembly.Module.imports(consumer), ['make', 'dup', 'drop', 'read'].map(name =>
+            ({ module: 'test:cnt', name, kind: 'function' })))
+        const memory = new WebAssembly.Memory({ initial: 1 })
+        const { share } = new WebAssembly.Instance(consumer, { 'test:cnt': new WebAssembly.Instance(provider, { 'fjs:l0': { memory } }).exports }).exports
+        assert(typeof share === 'function')
+        assert(share() === 1)
+        assertStructurallySame(logOf(memory, ['make', 'dup', 'drop', 'read']), ['make 1', 'dup 1', 'drop 1', 'read 1', 'drop 1'])
+        // The count of value 1, back to 0.
+        assert(new DataView(memory.buffer).getBigUint64(0x1008, true) === 0n)
+    },
+    // Two separately emitted modules, bound by the WASM ABI alone (I6, A):
+    // the engine checks only the WASM types of what is bound.
+    standaloneComposition: {
+        // `samples` provides `max` to a consumer that declares it.
+        binds: () => {
+            const exports = new WebAssembly.Instance(compiledOf(samples), {}).exports
+            const { f } = new WebAssembly.Instance(compiledOf(arithmetic('max')), { 'test:arithmetic': exports }).exports
+            assert(typeof f === 'function')
+            assert(f(2, 3) === 3)
+        },
+        // A missing provider, and a provider's `sum` of `u(32)`s where the
+        // consumer declares one of `f64`s, are refused at instantiation.
+        refused: () => {
+            const consumer = compiledOf(arithmetic('sum'))
+            const exports = new WebAssembly.Instance(compiledOf(samples), {}).exports
+            assert(thrown(() => new WebAssembly.Instance(consumer, {})) instanceof TypeError)
+            assert(thrown(() => new WebAssembly.Instance(consumer, { 'test:arithmetic': {} })) instanceof WebAssembly.LinkError)
+            assert(thrown(() => new WebAssembly.Instance(consumer, { 'test:arithmetic': exports })) instanceof WebAssembly.LinkError)
+        },
+        // Ownership is not in the ABI: a `close` of the same WASM type that
+        // closes nothing binds, and the token stays live.
+        contract: () => {
+            const memory = new WebAssembly.Memory({ initial: 1 })
+            const { open, peek, live } = new WebAssembly.Instance(compiledOf(ledger), { 'fjs:l0': { memory } }).exports
+            const { close } = new WebAssembly.Instance(compiledOf(ignoring), {}).exports
+            const { basic } = new WebAssembly.Instance(compiledOf(assertOk(lifetime(holding))), { 'test:token': { open, peek, close } }).exports
+            assert(typeof basic === 'function' && typeof live === 'function')
+            assert(basic() === 2)
+            assert(live() === 1)
+        },
+        // A module's constants are made by its `init`, which nothing calls
+        // for the consumer: a read before it answers 0, not a refusal. And
+        // the module exports no constant, so a consumer that imports one
+        // cannot bind to it.
+        init: () => {
+            const compiled = compiledOf(based)
+            assertStructurallySame(WebAssembly.Module.exports(compiled), [
+                { name: 'scale', kind: 'function' },
+                { name: 'init', kind: 'function' },
+            ])
+            const exports = new WebAssembly.Instance(compiled, {}).exports
+            const { scale, init } = exports
+            assert(typeof scale === 'function' && typeof init === 'function')
+            assert(scale(1) === 1)
+            init()
+            assert(scale(1) === 43)
+            const consumer = compiledOf(basing)
+            assertStructurallySame(WebAssembly.Module.imports(consumer), [
+                { module: 'test:based', name: 'scale', kind: 'function' },
+                { module: 'test:based', name: 'base', kind: 'global' },
+            ])
+            assert(thrown(() => new WebAssembly.Instance(consumer, { 'test:based': exports })) instanceof WebAssembly.LinkError)
+        },
     },
     samples: () => run(samples, twins, inputs),
     corners: () => run(corners, twins, inputs),

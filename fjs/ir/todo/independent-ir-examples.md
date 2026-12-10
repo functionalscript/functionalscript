@@ -21,20 +21,22 @@ Any later implementation belongs to a separate, owner-approved task.
 
 - [x] Inventory existing hand-written IR proofs and reuse their
       harnesses and examples where they already demonstrate independence.
-- [ ] Exercise a scalar or algebraic computation and an imperative
+- [x] Exercise a scalar or algebraic computation and an imperative
       loop over integer memory, without Any, String or NaNVM services.
       Document the target services actually required.
-- [ ] Exercise a custom sealed representation and a non-heap resource
+- [x] Exercise a custom sealed representation and a non-heap resource
       with explicit ownership contracts. Include accepted and refused
       cases; use a sum containing a resource to investigate composition.
-- [ ] Exercise composition of independent modules, including
+- [x] Exercise composition of independent modules, including
       initialization and ownership hooks where applicable.
-- [ ] Check plain and owned stages, emitted structure and execution
+- [x] Check plain and owned stages, emitted structure and execution
       where supported. Record actual declared imports separately from
       observed calls. Record unsupported cases as findings rather
       than silently adding capabilities or weakening checks.
 - [ ] Feed concrete findings into the related issues; keep useful
       examples as proofs or guide examples, not a second runtime.
+      Findings are linked from the related issues below; each proposed
+      change needs its own owner-approved task.
 
 ### Inventory (source inspection, 2026-12-09)
 
@@ -55,128 +57,85 @@ not by themselves establish that instantiation works with no runtime
 host. Conversely, the presence of the host in the harness does not
 prove that emitted code depends on it.
 
-### I2–I4: standalone execution (in progress)
+### Results
 
-Start with the existing scalar and memory witnesses. Use the existing
-check/emit/write path and instantiate the emitted bytes directly with
-an empty import object for the scalar case and only the declared memory
-for the memory case. Assert WebAssembly.Module.imports and representative
-results. Reuse the existing fixtures; do not add a general loader or
-duplicate the twin harness. Keep indirect calls as a separate slice if
-they require table setup. Then move to resource contracts and composition.
+Each row is a passing proof. Host proofs are in
+[wasm/proof.mjs](../wasm/proof.mjs) (`standalone*` and `code`), pure ones
+in [lifetime/proof.f.js](../lifetime/proof.f.js) (`independent`) and
+[link/proof.f.js](../from_fast/link/proof.f.js) (`linkIndependent`). The
+fixtures `ledger`, `token`, `holding`, `counter`, `shared` and `sharing`
+are in [testlib](../testlib.f.js). Every module is instantiated with
+`WebAssembly.Instance` and the imports listed, without the counting host.
 
-This inventory is based on reading source and expected WAT, not on a
-new proof run. No execution or import-section result is claimed here.
+| Witness | Imports asserted | What runs | What it shows |
+| --- | --- | --- | --- |
+| `samples` (`standaloneScalar`) | none | `max`, `sum`, `sign` | Scalar IR needs no host service. |
+| `addressing` (`standaloneMemory`) | `fjs:l0.memory` only | stores, loads, copy | Memory is the only service; the host makes it. |
+| `code` | none | direct and `call_ref` calls | The emitter owns its table and element segment when no interface is hosted. |
+| `tagging` (`standaloneSealed`) | none | `match` on `T.cell` | A custom sealed representation, with no hooks. |
+| `counting` (`standaloneCounted`) | none | lifetime's `dup`/`drop` calls | Hooks are called; they are identity and no-op, so this is no accounting. |
+| `ledger` + `holding` (`standaloneResource`) | ledger: memory only; consumer: `test:token` `open`, `peek`, `close` | borrow twice, move through one and two own parameters, either arm consuming, a loop of 0 and 3 turns, a trap after open | Linear resource with ordered events; the live table is empty after each normal exit, and the ledger's own loop over its memory counts it. |
+| `counter` + `sharing` (`standaloneAccounting`) | consumer: `test:cnt` `make`, `dup`, `drop`, `read` | lifetime copies for an own parameter and drops at the end | Real accounting through hooks of another module: count back to 0, events `make dup drop read drop`. |
+| `samples` + `arithmetic` (`standaloneComposition`) | `test:arithmetic` | bound `max`; missing module, missing function, `sum` of other WASM types | ABI binding of separately emitted modules; the engine refuses only missing names and WASM type mismatches. |
+| `holding` (`lifetime` `independent`) | — | golden owned stage; refusals of abandon, double close, use after close, a one-arm close, a field read | The pass's rules for `Lin` hold for an interface that imports nothing of L0, with their exact messages. |
 
-### Investigation plan (owner constraint: no core changes)
+### Findings
 
-Only add or adapt proofs, test fixtures and documentation. Do not change
-the checker, IR types, lifetime, emitter, linker or runtime to make an
-example pass. A refusal or unsupported composition is a finding, not
-permission to weaken a contract. Keep the no-Rust roadmap independent.
+Each is a minimal reproducer in the proofs above, and the stage that
+answers it. None is fixed here.
 
-#### I2–I4: finish the existing execution slice
+1. **A module cannot implement a linear type it defines.** `release`
+   is written only by the lifetime pass, in a drop hook or a slot store,
+   so a `close(own r: res)` in the defining module is refused by the
+   checker: `release: only the lifetime pass releases a value, as the
+   argument of its type's drop`. The ledger therefore takes `u(64)`, and
+   the sealed type and its ownership live only in the consumer's
+   interface. See [resource contracts](./resource-contracts.md).
+2. **No resource in a sum or a product.** The checker refuses
+   `sum({ none: unit, some: res })` (`the one sum of this slice is bool`)
+   and a product parameter that holds a token (`{ x: res } is not in this
+   slice`); lifetime refuses taking a token out of a product field
+   (`a copy of field x is needed`). An optional handle is not expressible.
+3. **A trap leaks an owned linear resource.** Lifetime refuses a throw
+   while a linear value is owned (`refuse.throwing`), but accepts a
+   `trap` or `misuse` there and closes nothing before it.
+   `standaloneResource.trapped` leaves token 1 live in the ledger; no
+   unwinding or recovery contract exists for non-heap resources. This is
+   the same class as the host-held-roots defect of #4462, for resources
+   that no recount can find.
+4. **Ownership is not in the ABI.** Binding checks WASM types only: a
+   `close` of type `(i64) -> ()` that closes nothing binds, and token 1
+   stays live (`standaloneComposition.contract`). Linear, counted and
+   borrowed parameters all lower to the carrier. See
+   [composition boundaries](./composition-boundaries.md).
+5. **Uninitialized constants are silent.** A module's constants are
+   made by its exported `init`. Before `init`, `scale(1)` answers 1
+   instead of 43: the constant reads as 0, not a refusal
+   (`standaloneComposition.init`). The loader owns the order.
+6. **Constants do not cross the ABI.** A module exports its functions
+   and `init` but no constant, and an interface constant is a global
+   import, so a consumer that reads `Based.base` cannot bind to the IR
+   module that defines it (`LinkError`).
+7. **`link` composes L1 only.** `link(ledger)(holding)` is refused,
+   `L1 imports Memory, and the program Token`: imports must equal L1's
+   and nothing redirects an interface call to the provider. `linkAny`,
+   `linkString` and `linkHeap` redirect fixed FJS interfaces. Composition
+   of independent IR modules before emission has no entry point today.
+8. **Every declared function is imported, used or not.** A one-off
+   run (not pinned by a proof) emitted an import for an interface
+   function that no body calls, so a consumer's interface must name only
+   what its provider exports. `token` therefore names no `kind`.
 
-- Review the direct instantiation proofs in PR #4452 against the current
-  compiler APIs, WAT expectations and fixture signatures. Run required
-  type checking and scoped tests before marking these tasks complete.
-- Check scalar imports are empty, memory imports contain only memory,
-  indirect calls use an internal table, and T.cell/C.cell imports are
-  empty. Check representative results and retain existing twin proofs.
-- Add a bounded integer-memory loop if the existing fixtures do not
-  combine integer control flow and memory. Use initialized memory, zero
-  and nonzero iteration counts, and assert final bytes and result.
-- Distinguish independence of emitted code from dependencies of the
-  compiler or test process. C.cell's no-op hooks do not establish
-  resource accounting.
+### Remaining
 
-#### I5: observable non-heap resource
-
-- Start from Lin.res in lifetime/proof.f.js. Use a minimal test-only
-  interface with a distinct ABI, one sealed variant, an i64 carrier,
-  open returning an owner, peek borrowing it, and close consuming it.
-  Omit Any, L0, literals, constants and unrelated members initially.
-- Use a host-side set of live opaque token IDs, a monotonic ID source
-  and an event log. Reject unknown or closed tokens, duplicate closes
-  and invalid borrows. This is a simulated external capability, not
-  a heap allocator or a claim about OS resource safety.
-- Positive cases: acquire/borrow twice/close; transfer through a local
-  function; mutually exclusive branches each consuming the owner;
-  bounded loop with acquisition and release per iteration. Assert
-  returned values, ordered events and an empty live set after normal
-  completion. Test zero and multiple iterations.
-- Negative cases: implicit copy of a linear value, abandoned owner,
-  use after transfer, and inconsistent ownership at a join. Record
-  which stage refuses each and why; do not execute rejected modules.
-- Try a sum with an empty alternative and a resource-bearing alternative.
-  Check construction, matching, transfer and consumption, then an
-  abandoned resource-bearing alternative. If the present type or
-  lifetime rules refuse the design, record the smallest reproducer.
-- Separately investigate an explicit failure after acquisition and
-  nested calls. Record the surviving host tokens and the existing
-  failure contract; do not assume automatic unwinding or introduce
-  recovery hooks. Reset the test host between cases.
-- For accepted cases check plain IR, lifetime output, owned checking,
-  emitted imports and execution. Assert exact declared import names
-  and separately log observed calls. Unused declared members need not
-  be pruned for this experiment.
-
-#### I6: independent composition
-
-- Inspect existing link proofs and identify the supported interface
-  binding entry point; do not expose private linker helpers just for
-  this experiment.
-- Construct a provider defining a custom sealed type and its operations,
-  and a consumer importing its interface. Test a scalar operation first,
-  then a value crossing the boundary with ownership hooks.
-- Compare standalone interface binding with linked execution where the
-  existing API permits it. Check name collisions, signature mismatch,
-  missing definitions, hook reachability and initialization order using
-  the existing contracts. Add negative witnesses only where supported.
-- Record whether the current public linking path requires FJS-specific
-  interfaces. If it does, keep the independent interface proof and
-  report the limitation instead of generalizing the linker now.
-
-#### I7: conclusions and exit
-
-- Maintain a matrix of witness, plain/owned acceptance, structural
-  evidence, actual imports, observed calls, result and limitation.
-  Distinguish source inspection, unrun proofs, passed proofs and refusals.
-- Feed minimal reproducible findings into resource-contracts,
-  abstract-value-construction, closed-named or composition-boundaries
-  as appropriate. Do not duplicate existing issues or promise a design.
-- Keep useful proofs in the existing suites; add a short guide example
-  only after validation. No second runtime, frontend or target.
-- Split the work into the current I2–I4 PR, an I5 proof slice, and an
-  I6 composition slice if needed. Fold small documentation updates
-  into the relevant open PR. I7 closes this TODO only after the evidence
-  and remaining limitations are recorded. No merge without owner approval.
-
-### Codex handoff (PR #4452)
-
-Branch: chatgpt/ir-standalone-proofs, stacked on #4450. The existing
-host proof file contains I2–I4 plus initial I5 and I6 witnesses.
-None of the new proofs has been executed in this session.
-
-- I5: standaloneResource isolates a linear Token interface, observes
-  acquire/borrow/transfer/close, and asks lifetime to refuse abandonment
-  and double consumption. Verify actual import descriptors (including
-  whether unused kind is emitted), type checking and event order.
-  Remaining: branch/loop, sum, failure and nested-call cases above.
-- I6: standaloneComposition binds a scalar provider's WASM exports to
-  a consumer's declared interface. This is target ABI composition,
-  not IR linking. Existing link is L1-specific (l1.* self names and
-  import-name compatibility); merged is private and specialized
-  wrappers redirect particular FJS interfaces. Do not expose or
-  generalize it. Remaining: sealed provider/consumer, hooks, init,
-  negative cases and precise limitations.
-- Review all new code, especially fixture signatures, Interface shape,
-  plain/owned checks and import assertions. Run ./dev.sh tsc and scoped
-  wasm tests in the repository environment. For new authored .f.js
-  fixtures also run compile and required coverage. Fix proofs only;
-  report any core limitation with a reproducer.
-- Do not merge or alter core/runtime. Coordinate one executor per
-  branch; update the PR and TODO with actual results before I7.
+- Indirect calls (`call_ref`) that take a non-heap resource: existing
+  `Lin` cases cover refusals only.
+- Several defining interfaces in one program, and hook reachability and
+  initialization order under a generic pre-emission link: blocked on
+  finding 7, which needs an owner-approved design task first.
+- A recovery policy for finding 3 belongs to
+  [resource contracts](./resource-contracts.md) and
+  [recover by exceptions](./recover-by-exceptions.md), not here.
 
 ### Related
 
