@@ -444,7 +444,8 @@ where possible; D2 is borrowed args, IR-owned result, retention only
 through a root entry. D3 is (b), one memo per admission pass. D4 is (a), root entry plus explicit
 release, `FinalizationRegistry` only as a deferred backstop. D5 is (a), refuse oversized
 bigints at admission. D6 is (a) for IR throws (Heap root plus pending
-flag), host throws stay JS values. The rest are open; their recommendations are this
+flag), host throws stay JS values. D7 is IR modules authoritative;
+any host fast path reads constants the IR modules export. The rest are open; their recommendations are this
 note's, not decisions.
 
 | # | Decision | Alternatives | Recommendation | Steps that wait on it |
@@ -455,7 +456,7 @@ note's, not decisions.
 | D4 | Retained callback lifetime | (a) root entry plus explicit release, optional `FinalizationRegistry`; (b) copy the frame out to JS; (c) refuse calls after the export | **Decided: (a)**, as heap.md's host entries; explicit `release` is the contract, `FinalizationRegistry` only a deferred backstop | 7b2 |
 | D5 | Oversized bigints (past `2^14` words) | (a) refuse at admission with `bigintTooLarge`; (b) admit any size, limit results only; (c) keep a JS `BigInt` host service as fallback | **Decided: (a)**: one limit, no Native provider; whether NaNVM's `make_bigint` itself accepts such a value is not verified | 7c–7d, bigint rows |
 | D6 | Thrown-value ownership and handoff | functions.md choice 5 option A (Heap root + flag); keep host-held values for host throws | **Decided:** A for IR throws; host throws stay JS values; a callback that catches reads, releases, then recovers its own bracket | 7b3 |
-| D7 | Authoritative representation | IR runtime modules authoritative, Rust copy test-only; a shared generated table | IR authoritative | 7e |
+| D7 | Authoritative representation | IR runtime modules authoritative, Rust copy test-only; a shared generated table | **Decided:** IR authoritative; any host-side fast path reads constants exported by the IR modules, never hand-copied | 7e |
 | D8 | NaNVM as optional differential host | Keep `nanvm.test.mjs` behind the adapter; end it with step 7 | Keep while cheap; decide after a standalone run | 7e |
 | D9 | Admission scope at entry | Objects only (today); deep copy of arrays, strings and bigints too, host functions as handles; lazy admission on use | Deep copy at entry with the D3 memo, host functions as handles | 7b2, 7c–7d |
 | D10 | Who brackets | Each host as today; the shared loader for every export call and host→IR callback | The loader, as one rule | L3, L1b |
