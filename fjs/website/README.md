@@ -337,28 +337,14 @@ deployment). Other branches need an open PR (a draft is
 enough) for a preview.
 
 The same job also builds the production site with `npm run production-site`
-and publishes its output, `_production-site/`, to the `fjs` Worker
-([The production site](#the-production-site)). Both Workers use the account in the root Wrangler config and the
-same Cloudflare token. Same-repository PRs upload an `fjs` preview under the
-`pr-<number>` alias, fork PRs run a dry run, and pushes to `main` deploy it.
-Workers Builds is disconnected from `fjs`, so GitHub Actions handles its
-deployments.
+and uploads its output from `_production-site/`. Each build has a preview
+target and a production target. A push to `main` deploys to the Workers
+that already serve the custom domains.
 
-**Which domain serves which site.** The Worker names stay as they are; the
-custom domains are bound to them in the Cloudflare dashboard, not in any
-Wrangler config:
-
-| Worker | Content | Custom domain |
-| --- | --- | --- |
-| `functionalscript` (root `wrangler.jsonc`) | the dev site: the repository served, issues, PRs, GitHub login | `fjs.dev` |
-| `fjs` ([`deploy-production-site.mjs`](./deploy-production-site.mjs)) | the production site, built by [`production-site/`](./production-site/module.f.js), its sections placeholders for now | `functionalscript.com` |
-
-Keeping each site on its Worker keeps its secrets, variables, deployment
-history, rollback and preview URLs; only the domains move. Binding a domain
-from the config instead (`routes` with `custom_domain: true`) would need zone
-permissions on the deploy token, and a deploy would fail while the other
-Worker still holds the domain. See [Swap the custom domains](#swap-the-custom-domains)
-for the one-time dashboard steps.
+| Build | Pull request preview Worker | Production Worker | Production domain |
+| --- | --- | --- | --- |
+| Full developer site with GitHub login | `functionalscript` (branch alias) | `fjs` | `fjs.dev` |
+| FunctionalScript project website | `fjs` (`pr-<number>` alias) | `functionalscript` | `functionalscript.com` |
 
 The original CI workflow keeps all twelve test jobs on PRs and merge-group
 entries, using its existing cache. It has no deployment gates or push trigger.
@@ -687,44 +673,13 @@ Changing only the Homepage URL does not change callback matching. After
 updating GitHub's callback, update the Cloudflare bindings and rebuild every
 preview being tested so its uploaded version receives the new configuration.
 
-### Swap the custom domains
+### GitHub login after swapping production content
 
-The dev site — what was served at `functionalscript.com` — moved to
-`fjs.dev`, and `functionalscript.com` now serves the placeholder for the
-production site, which was at `fjs.dev`. The repository side is the dev
-site's origin in [`origin/`](./origin/module.f.js) and the callback
-values above; the rest is done once, by hand, in this order:
-
-1. **GitHub OAuth App** (Settings → Developer settings → OAuth Apps → the
-   website's app): set **Homepage URL** to `https://fjs.dev/` and add
-   `https://fjs.dev/prs/` as a callback URL. Keep
-   `https://functionalscript.workers.dev/prs/` for previews. Remove
-   `https://functionalscript.com/prs/` once the swap is verified: that
-   domain no longer serves the login page.
-2. **Custom domains** (each Worker → Settings → Domains & Routes): remove
-   `fjs.dev` from the `fjs` Worker and `functionalscript.com` from the
-   `functionalscript` Worker, then add `fjs.dev` as a **Custom domain** of
-   `functionalscript` and `functionalscript.com` as a **Custom domain** of
-   `fjs`. A hostname can belong to only one Worker, so each must be removed
-   before it is added to the other. Both sites are unreachable between
-   the removals and the additions; any `www.` hostnames move the same way.
-3. **`functionalscript` Worker** (Workers & Pages → `functionalscript` →
-   Settings → Variables and Secrets): set the text variable
-   `GITHUB_REDIRECT_URI` to `https://fjs.dev/prs/`. Leave
-   `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and
-   `GITHUB_PREVIEW_REDIRECT_URI` as they are. `keep_vars: true` keeps the new
-   value on later deploys. Until this step, sign-in on `fjs.dev` answers
-   HTTP 403, because the callback still names the old domain.
-4. **Merge this change**, so the `main` deploy writes `og:url` and
-   `og:image` under `https://fjs.dev`. Until it does, the dev site's cards
-   still name `functionalscript.com`.
-5. **Verify** `https://fjs.dev/auth/github/config` answers HTTP 200 with
-   `redirectUri` `https://fjs.dev/prs/`, sign in on `https://fjs.dev/prs/`,
-   and check that `https://functionalscript.com/` shows the placeholder.
-
-The deploy token needs no new permission: neither deploy touches a domain.
-To roll back, bind the domains back, restore `GITHUB_REDIRECT_URI` and
-revert this change.
+The developer site runs on the `fjs` Worker in production and on the
+`functionalscript` Worker for PR previews. Configure the GitHub app
+bindings described above on the `fjs` Worker for production sign-in,
+including `GITHUB_REDIRECT_URI=https://fjs.dev/prs/`. Verify
+`https://fjs.dev/auth/github/config` returns that redirect URI.
 
 ### Preview while production only serves assets
 
