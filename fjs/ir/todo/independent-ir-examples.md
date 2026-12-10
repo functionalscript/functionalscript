@@ -55,7 +55,7 @@ not by themselves establish that instantiation works with no runtime
 host. Conversely, the presence of the host in the harness does not
 prove that emitted code depends on it.
 
-### Next slice (standalone scalar and memory proof in progress)
+### I2–I4: standalone execution (in progress)
 
 Start with the existing scalar and memory witnesses. Use the existing
 check/emit/write path and instantiate the emitted bytes directly with
@@ -67,6 +67,90 @@ they require table setup. Then move to resource contracts and composition.
 
 This inventory is based on reading source and expected WAT, not on a
 new proof run. No execution or import-section result is claimed here.
+
+### Investigation plan (owner constraint: no core changes)
+
+Only add or adapt proofs, test fixtures and documentation. Do not change
+the checker, IR types, lifetime, emitter, linker or runtime to make an
+example pass. A refusal or unsupported composition is a finding, not
+permission to weaken a contract. Keep the no-Rust roadmap independent.
+
+#### I2–I4: finish the existing execution slice
+
+- Review the direct instantiation proofs in PR #4452 against the current
+  compiler APIs, WAT expectations and fixture signatures. Run required
+  type checking and scoped tests before marking these tasks complete.
+- Check scalar imports are empty, memory imports contain only memory,
+  indirect calls use an internal table, and T.cell/C.cell imports are
+  empty. Check representative results and retain existing twin proofs.
+- Add a bounded integer-memory loop if the existing fixtures do not
+  combine integer control flow and memory. Use initialized memory, zero
+  and nonzero iteration counts, and assert final bytes and result.
+- Distinguish independence of emitted code from dependencies of the
+  compiler or test process. C.cell's no-op hooks do not establish
+  resource accounting.
+
+#### I5: observable non-heap resource
+
+- Start from Lin.res in lifetime/proof.f.js. Use a minimal test-only
+  interface with a distinct ABI, one sealed variant, an i64 carrier,
+  open returning an owner, peek borrowing it, and close consuming it.
+  Omit Any, L0, literals, constants and unrelated members initially.
+- Use a host-side set of live opaque token IDs, a monotonic ID source
+  and an event log. Reject unknown or closed tokens, duplicate closes
+  and invalid borrows. This is a simulated external capability, not
+  a heap allocator or a claim about OS resource safety.
+- Positive cases: acquire/borrow twice/close; transfer through a local
+  function; mutually exclusive branches each consuming the owner;
+  bounded loop with acquisition and release per iteration. Assert
+  returned values, ordered events and an empty live set after normal
+  completion. Test zero and multiple iterations.
+- Negative cases: implicit copy of a linear value, abandoned owner,
+  use after transfer, and inconsistent ownership at a join. Record
+  which stage refuses each and why; do not execute rejected modules.
+- Try a sum with an empty alternative and a resource-bearing alternative.
+  Check construction, matching, transfer and consumption, then an
+  abandoned resource-bearing alternative. If the present type or
+  lifetime rules refuse the design, record the smallest reproducer.
+- Separately investigate an explicit failure after acquisition and
+  nested calls. Record the surviving host tokens and the existing
+  failure contract; do not assume automatic unwinding or introduce
+  recovery hooks. Reset the test host between cases.
+- For accepted cases check plain IR, lifetime output, owned checking,
+  emitted imports and execution. Assert exact declared import names
+  and separately log observed calls. Unused declared members need not
+  be pruned for this experiment.
+
+#### I6: independent composition
+
+- Inspect existing link proofs and identify the supported interface
+  binding entry point; do not expose private linker helpers just for
+  this experiment.
+- Construct a provider defining a custom sealed type and its operations,
+  and a consumer importing its interface. Test a scalar operation first,
+  then a value crossing the boundary with ownership hooks.
+- Compare standalone interface binding with linked execution where the
+  existing API permits it. Check name collisions, signature mismatch,
+  missing definitions, hook reachability and initialization order using
+  the existing contracts. Add negative witnesses only where supported.
+- Record whether the current public linking path requires FJS-specific
+  interfaces. If it does, keep the independent interface proof and
+  report the limitation instead of generalizing the linker now.
+
+#### I7: conclusions and exit
+
+- Maintain a matrix of witness, plain/owned acceptance, structural
+  evidence, actual imports, observed calls, result and limitation.
+  Distinguish source inspection, unrun proofs, passed proofs and refusals.
+- Feed minimal reproducible findings into resource-contracts,
+  abstract-value-construction, closed-named or composition-boundaries
+  as appropriate. Do not duplicate existing issues or promise a design.
+- Keep useful proofs in the existing suites; add a short guide example
+  only after validation. No second runtime, frontend or target.
+- Split the work into the current I2–I4 PR, an I5 proof slice, and an
+  I6 composition slice if needed. Fold small documentation updates
+  into the relevant open PR. I7 closes this TODO only after the evidence
+  and remaining limitations are recorded. No merge without owner approval.
 
 ### Related
 
