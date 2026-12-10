@@ -1,6 +1,6 @@
 ## Typed descriptors for known member calls
 
-**Status:** wip
+**Status:** implemented
 
 Generate one descriptor per allowed member name. Each occupied slot holds a
 function pointer accepting the receiver's concrete VM type and borrowed

@@ -1,6 +1,6 @@
 use crate::vm::{
-    Any, ToAny,
-    lambda::{Member, OptionPropertyLambda, PropertyLambda, Region},
+    Any, MemberFunction, ToAny,
+    lambda::{KnownProperty, Member, OptionPropertyLambda, PropertyLambda, Region},
 };
 
 impl Any {
@@ -11,6 +11,24 @@ impl Any {
         Member::new(self, key)?
             .is_nullish(runtime)
             .map(|absent| (!absent).to_any())
+    }
+
+    pub fn known_member_present(self, descriptor: &'static MemberFunction) -> Result<Self, Self> {
+        descriptor
+            .bind(self)
+            .map(|bound| (!bound.is_nullish()).into())
+    }
+
+    pub fn known_dot(self, descriptor: &'static MemberFunction) -> KnownProperty {
+        KnownProperty(descriptor.bind(self).into())
+    }
+
+    pub fn option_known_dot(self, descriptor: &'static MemberFunction) -> KnownProperty {
+        if self.is_nullish() {
+            KnownProperty(Region::Skipped)
+        } else {
+            KnownProperty(descriptor.bind(self).into())
+        }
     }
 
     /// The EDAG's `.` node, `['.', receiver, key]` or with a continuation,
@@ -47,19 +65,15 @@ mod tests {
 
     #[test]
     fn known_string_call_respects_chain_guards_and_own_properties() {
-        let key = || Any::from(crate::vm::String::from_utf8("charCodeAt"));
-        let runtime = Any::undefined();
+        let method = &crate::vm::member_functions::CHAR_CODE_AT;
         let skipped = Any::undefined()
-            .option_dot(|| Ok(key()))
-            .member_char_code_at()
-            .call(&runtime, || panic!("skipped arguments"))
+            .option_known_dot(method)
+            .call::<[Any; 0]>(|| panic!("skipped arguments"))
             .end();
         assert_eq!(skipped, Ok(Any::undefined()));
         let text = Any::from(crate::vm::String::from_utf8("abc"));
         assert_eq!(
-            text.dot(key())
-                .member_char_code_at()
-                .end_call(&runtime, || Ok([1.0.to_any()].to_array().to_any())),
+            text.known_dot(method).end_call(|| Ok([1.0.to_any()])),
             Ok(98.0.to_any())
         );
         let object = [(crate::vm::String::from_utf8("charCodeAt"), Any::undefined())]
@@ -67,10 +81,61 @@ mod tests {
             .to_any();
         assert_eq!(
             object
-                .dot(key())
-                .member_char_code_at()
-                .option_call(&runtime, || panic!("absent callee"))
+                .known_dot(method)
+                .option_call::<[Any; 0]>(|| panic!("absent callee"))
                 .end(),
+            Ok(Any::undefined())
+        );
+    }
+
+    #[test]
+    fn descriptor_resolves_an_own_property_before_the_object_slot() {
+        use crate::vm::{String, known_strings, member_functions};
+        let key = String::from_static(&known_strings::TO_STRING);
+        let method = &member_functions::TO_STRING;
+        let own = |v| [(key.clone(), v)].to_object().to_any();
+        let missing = own(Any::undefined());
+        assert_eq!(
+            missing.clone().known_member_present(method),
+            Ok(false.into())
+        );
+        assert_eq!(
+            missing
+                .known_dot(method)
+                .option_call::<[Any; 0]>(|| panic!("skipped"))
+                .end(),
+            Ok(Any::undefined())
+        );
+        let value = own(crate::vm::test::function::returns(7.0.into()));
+        assert_eq!(value.known_dot(method).end_call(|| Ok([])), Ok(7.0.into()));
+        // A present, noncallable property still evaluates arguments first.
+        assert_eq!(
+            own(1.0.into())
+                .known_dot(method)
+                .option_call::<[Any; 0]>(|| Err(2.0.into()))
+                .end(),
+            Err(2.0.into())
+        );
+        // Closing a skipped region before the call also evaluates its arguments.
+        assert_eq!(
+            Any::undefined()
+                .option_known_dot(method)
+                .end_call::<[Any; 0]>(|| Err(3.0.into())),
+            Err(3.0.into())
+        );
+    }
+
+    #[test]
+    fn compiled_reduction_preserves_argument_presence_and_error_identity() {
+        use crate::vm::{String, known_strings, member_functions};
+        let reduce = || [].to_array().to_any().known_dot(&member_functions::REDUCE);
+        let callback = crate::vm::test::function::identity();
+        assert_eq!(
+            reduce().end_call(|| Ok([callback.clone()])),
+            Err(String::from_static(&known_strings::EMPTY_REDUCTION).into())
+        );
+        assert_eq!(
+            reduce().end_call(|| Ok([callback, Any::undefined()])),
             Ok(Any::undefined())
         );
     }

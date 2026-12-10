@@ -14,12 +14,12 @@
  * @import { PersistentMap } from '../../types/map/types.ts'
  */
 
-import { allowedCalls } from '../../js/prototype/module.f.js'
+import { isAllowedCall } from '../../js/prototype/module.f.js'
 import { knownStrings } from '../../nanvm/known_strings/module.f.js'
 import { asciiLiteral, snakeCase, builtInIdentifier, f64Bits, i64Literal, stringLiteral, u64WordItems, utf16Units } from '../../media/rust/module.f.js'
 import { indent } from '../../media/rust/item/module.f.js'
 import { error, mapOk, ok, okList, okThen, unwrap } from '../../types/result/module.f.js'
-import { helperLength, isHelper, isIntrinsic, isStatic, staticText } from '../../edag/module.f.js'
+import { helperLength, isHelper, isStatic, staticText } from '../../edag/module.f.js'
 import { identity } from '../../types/function/module.f.js'
 import { chunksText, tagged } from '../../text/marked/module.f.js'
 import { _helperText } from '../../js/ast/serializer/intrinsic/module.f.js'
@@ -658,9 +658,29 @@ const argumentThunk = (s, values) => map1(text => `|| ${text}`)(array(s, values,
 /** Member/call continuation spelling follows its already resolved chain scope. @type {(s: _Context, step: Step<Value> | undefined, property: boolean, member: boolean) => Result<Printed<string>, readonly unknown[]>} */
 const steps = (s, step, property, member) => ok(/** @type {Printed<string>} */ (mapGet(/** @type {NonNullable<_Context['ready']>} */ (s.ready)[Number(11 + (property ? 1 : 0) + (member ? 2 : 0))], step)))
 
-/** @type {(key: unknown, step: Step<Value> | undefined) => string} */
-const memberHint = (key, step) => step !== undefined && step[0] !== '|.' && allowedCalls.some(name => name === key)
-    ? `.member_${snakeCase(/** @type {string} */ (key))}()` : ''
+/** @typedef {Exclude<Step<Value>, readonly ['|.', ...unknown[]]>} _MemberCall */
+/** @param {unknown} key
+ * @param {Step<Value> | undefined} step
+ * @returns {step is _MemberCall}
+ */
+const knownCall = (key, step) => step !== undefined && step[0] !== '|.' && isAllowedCall(key)
+
+/** @type {(key: string) => Printed<string>} */
+const descriptor = key => cat(['&', vm('member_functions'), `::${snakeCase(key).toUpperCase()}`])
+
+/** @type {(s: _Context, method: string, receiver: Value, key: string) => Result<Printed<string>, readonly unknown[]>} */
+const knownReceiver = (s, method, receiver, key) =>
+    map2((v, d) => `Any::${method}(${v}, ${d})`)(expression(s, receiver, false), ok(descriptor(key)))
+
+/** @type {(s: _Context, step: _MemberCall, property: boolean) => Result<Printed<string>, readonly unknown[]>} */
+const knownStep = (s, step, property) => {
+    const terminal = step[0] === '|!()' || step[0] === '|()' && property
+    const method = terminal ? 'end_call' : step[0] === '|()' ? 'call' : 'option_call'
+    const items = step[1]
+    const args = hasSpread(items) ? argumentThunk(s, items)
+        : map1((/** @type {readonly string[]} */ values) => `|| Ok([${values.join(', ')}])`)(all(items.map(v => expression(s, /** @type {Value} */ (v), false))))
+    return map2((a, rest) => `.${method}(${a})${rest}`)(args, terminal ? plain('') : steps(s, step[2], false, false))
+}
 
 /** An immutable object's own literal key wins before runtime member dispatch.
  * @type {(s: _Context, n: Operator<Value>) => readonly Item<Value>[] | undefined} */
@@ -726,7 +746,7 @@ const operation = (s, n, result) => {
         const args = generate(length - 1, k => argRead(s, k + 1))
         const native = id === 'entry' ? ['Any::entry(', argRead(s, 0), ', ', argRead(s, 1), ')']
             : id === 'hasEntry' ? ['Any::has_entry(', argRead(s, 0), ', ', argRead(s, 1), ').map(|v| v.to_any())']
-            : ['Any::dot(', argRead(s, 0), ', ', stringAny(s, id), `).member_${snakeCase(id)}().end_call_native(|| Ok([`, ...args.flatMap((x, k) => k === 0 ? [x] : [', ', x]), ']', toArray, toAny, '))']
+            : ['Any::known_dot(', argRead(s, 0), ', ', descriptor(id), ').end_call(|| Ok([', ...args.flatMap((x, k) => k === 0 ? [x] : [', ', x]), ']))']
         return map1(pure(result))(ok(cat([staticFunction(s), '(', nativeCode(s, id, native), ', ', s.tokens.number(`${length}`), ', [], ', represented(s, helperText(_helperText(id)('helper'))), ')', toAny])))
     }
     switch (tag) {
@@ -740,20 +760,26 @@ const operation = (s, n, result) => {
             return map1(fallible(result))(map2((fn, args) => `Any::call(${fn}, ${args})`)(expression(s, n[1], false), array(s, n[2])))
         }
         case 'memberPresent': {
+            if (isAllowedCall(n[2])) {
+                return map1(fallible(result))(knownReceiver(s, 'known_member_present', n[1], n[2]))
+            }
             if (s.runtime === null) { return error(['a member presence query with no runtime in scope; the core may not use what it defines', n]) }
             return map1(fallible(result))(map2((v, k) => `Any::member_present(${v}, ${k}, ${runtimeExpr(s, true)})`)(expression(s, n[1], false), key(s, n[2])))
         }
         case '.': case '?.': case '?.()': {
+            const step = /** @type {Step<Value> | undefined} */ (n[3])
+            if (tag !== '?.()' && step !== undefined && knownCall(n[2], step)) {
+                const open = knownReceiver(s, tag === '.' ? 'known_dot' : 'option_known_dot', n[1], /** @type {string} */ (n[2]))
+                return map1(fallible(result))(map2((start, rest) => `${start}${rest}`)(open, knownStep(s, step, tag === '.')))
+            }
             const open = tag === '.' ? map2((v, k) => `Any::dot(${v}, ${k})`)(expression(s, n[1], false), key(s, /** @type {Key<Value>} */ (n[2])))
                 : tag === '?.' ? map2((v, k) => `Any::option_dot(${v}, ${k})`)(expression(s, n[1], false), keyThunk(s, /** @type {Key<Value>} */ (n[2])))
                 : map2((v, args) => `Any::option_call(${v}, ${args})`)(expression(s, n[1], false), argumentThunk(s, /** @type {readonly (Value | readonly ['...', Value])[]} */ (n[2])))
-            const step = /** @type {Step<Value> | undefined} */ (n[3])
-            const hint = tag === '?.()' ? '' : memberHint(n[2], step)
             const args = ownCallArgs(s, n)
             if (args !== undefined) {
-                return map1(fallible(result))(map2((start, thunk) => `${start}${hint}.end_call_native(${thunk})`)(open, argumentThunk(s, args)))
+                return map1(fallible(result))(map2((start, thunk) => `${start}.end_call_native(${thunk})`)(open, argumentThunk(s, args)))
             }
-            return map1(fallible(result))(map2((start, rest) => `${start}${hint}${rest}`)(open, steps(s, step, tag === '.', tag !== '?.()')))
+            return map1(fallible(result))(map2((start, rest) => `${start}${rest}`)(open, steps(s, step, tag === '.', tag !== '?.()')))
         }
         case 'instanceof': { return map1(fallible(result))(flat(map1(v => cat([`Any::instanceof_(&${v}, `, vm('Constructor'), `::${n[2]})`]))(inspectionOperand(s, n[1])))) }
         case 'tryFold': {
@@ -834,7 +860,10 @@ const expressionReady = (s, v, result) => {
 const stepsReady = (s, step, property, member) => {
     if (step === undefined) { return plain('.end()') }
     if (step[0] === '|.') {
-        return map2((k, rest) => `.dot(${k})${memberHint(step[1], step[2])}${rest}`)(keyThunk(s, step[1]), steps(s, step[2], false, true))
+        if (knownCall(step[1], step[2])) {
+            return flat(map1(rest => cat(['.known_dot(', descriptor(/** @type {string} */ (step[1])), ')', rest]))(knownStep(s, step[2], false)))
+        }
+        return map2((k, rest) => `.dot(${k})${rest}`)(keyThunk(s, step[1]), steps(s, step[2], false, true))
     }
     if (member && s.runtime === null) { return error(['a member call with no runtime in scope; the core may not use what it defines', step]) }
     const terminal = step[0] === '|!()' || (step[0] === '|()' && property)
@@ -1037,6 +1066,11 @@ const thunkTasks = (context, v) => {
     return value instanceof Array && value[0] === 'demand' ? [] : [valueTask(context, value, true)]
 }
 
+/** @type {(s: _Context, step: _MemberCall, property: boolean) => readonly _Task[]} */
+const knownTasks = (s, step, property) => {
+    return [...itemTasks(s, step[1]), ...(step[0] === '|!()' || step[0] === '|()' && property ? [] : [stepTask(s, step[2], false, false)])]
+}
+
 /** Immediate requests keep continuations on the explicit work stack. @type {(context: _Context, n: Operator<Value>, result: boolean) => readonly _Task[]} */
 const operationTasks = (context, n, result) => {
     if (n.length === 1) { return [] }
@@ -1044,8 +1078,10 @@ const operationTasks = (context, n, result) => {
         case 'array': { return itemTasks(context, n[1]) }
         case 'object': { return n[1].flatMap(e => e[0] === '...' ? [valueTask(context, e[1])] : [valueTask(context, e[1]), valueTask(context, e[2])]) }
         case '()': { return [valueTask(context, n[1]), ...itemTasks(context, n[2])] }
-        case 'memberPresent': { return [valueTask(context, n[1]), valueTask(context, n[2])] }
+        case 'memberPresent': { return [valueTask(context, n[1]), ...(isAllowedCall(n[2]) ? [] : [valueTask(context, n[2])])] }
         case '.': case '?.': {
+            const step = /** @type {Step<Value> | undefined} */ (n[3])
+            if (step !== undefined && knownCall(n[2], step)) { return [valueTask(context, n[1]), ...knownTasks(context, step, n[0] === '.')] }
             const args = ownCallArgs(context, n)
             return [valueTask(context, n[1]), valueTask(context, n[2]), ...(args === undefined
                 ? [stepTask(context, /** @type {Step<Value> | undefined} */ (n[3]), n[0] === '.', true)] : itemTasks(context, args))]
@@ -1151,7 +1187,9 @@ const children = task => {
         default: {
             const step = task.step
             if (step === undefined) { return [] }
-            if (step[0] === '|.') { return [valueTask(s, step[1]), stepTask(s, step[2], false, true)] }
+            if (step[0] === '|.') {
+                return step[2] !== undefined && knownCall(step[1], step[2]) ? knownTasks(s, step[2], false) : [valueTask(s, step[1]), stepTask(s, step[2], false, true)]
+            }
             if (task.member && s.runtime === null) { return [] }
             const terminal = step[0] === '|!()' || (step[0] === '|()' && task.property)
             return [...itemTasks(s, step[1]), ...(terminal ? [] : [stepTask(s, step[2], false, false)])]
@@ -1267,7 +1305,7 @@ const instructionLiterals = task => {
     if (isStatic(v)) { return task.context.links !== undefined || !native ? [] : runtime === null ? [staticText(v[0])] : ['static', tag] }
     if (isHelper(v)) {
         const represented = native ? [helperText(_helperText(v[0])('helper'))] : []
-        return tag === 'structEq' || isIntrinsic([tag]) ? [tag, ...represented] : represented
+        return tag === 'structEq' ? [tag, ...represented] : represented
     }
     if (tag === 'Boolean' || tag === 'tryFold') { return [tag] }
     return tag === 'in' ? [tag, v[1]] : []
@@ -1286,7 +1324,7 @@ const bodyNeedsRuntime = (s, fn) => {
         if (top.kind === 'steps' && top.member && top.step !== undefined && top.step[0] !== '|.') { return true }
         if (top.kind === 'value' && top.value instanceof Array) {
             const v = top.value
-            if ((s.links === undefined && isStatic(v)) || v[0] === 'structEq' || v[0] === 'in' || v[0] === 'Boolean' || v[0] === 'memberPresent' || v[0] === 'tryFold') { return true }
+            if ((s.links === undefined && isStatic(v)) || v[0] === 'structEq' || v[0] === 'in' || v[0] === 'Boolean' || v[0] === 'memberPresent' && !isAllowedCall(v[2]) || v[0] === 'tryFold') { return true }
         }
         pending = pushAll(children(top), rest)
     }

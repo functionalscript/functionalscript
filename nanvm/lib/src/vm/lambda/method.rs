@@ -1,3 +1,4 @@
+use super::descriptor::argument;
 use crate::{
     common::sized_index::SizedIndex,
     vm::{Any, Array, Function, Number, String, ToAny, array::callback::callback, error},
@@ -38,9 +39,9 @@ pub(super) fn native_method(receiver: &Any, key: &Any) -> Option<Method> {
     method(receiver, key).or_else(|| match receiver {
         Any::Array(_) => lookup(
             [
-                ("map", array_map),
-                ("reduce", array_reduce),
-                ("reduceRight", array_reduce_right),
+                ("map", legacy_adapter!(Array, array_map)),
+                ("reduce", legacy_adapter!(Array, array_reduce)),
+                ("reduceRight", legacy_adapter!(Array, array_reduce_right)),
             ],
             key,
         ),
@@ -59,25 +60,28 @@ fn lookup<const N: usize>(table: [(&str, Method); N], key: &Any) -> Option<Metho
 /// `Array.prototype`'s.
 fn array() -> [(&'static str, Method); 19] {
     [
-        ("at", array_at),
-        ("every", array_every),
-        ("filter", array_filter),
-        ("find", array_find),
-        ("findIndex", array_find_index),
-        ("findLast", array_find_last),
-        ("findLastIndex", array_find_last_index),
-        ("flat", array_flat),
-        ("flatMap", array_flat_map),
-        ("includes", array_includes),
-        ("indexOf", array_index_of),
-        ("join", array_join),
-        ("lastIndexOf", array_last_index_of),
-        ("slice", array_slice),
-        ("some", array_some),
-        ("toReversed", array_to_reversed),
-        ("toSorted", array_to_sorted),
-        ("toSpliced", array_to_spliced),
-        ("with", array_with),
+        ("at", legacy_adapter!(Array, array_at)),
+        ("every", legacy_adapter!(Array, array_every)),
+        ("filter", legacy_adapter!(Array, array_filter)),
+        ("find", legacy_adapter!(Array, array_find)),
+        ("findIndex", legacy_adapter!(Array, array_find_index)),
+        ("findLast", legacy_adapter!(Array, array_find_last)),
+        (
+            "findLastIndex",
+            legacy_adapter!(Array, array_find_last_index),
+        ),
+        ("flat", legacy_adapter!(Array, array_flat)),
+        ("flatMap", legacy_adapter!(Array, array_flat_map)),
+        ("includes", legacy_adapter!(Array, array_includes)),
+        ("indexOf", legacy_adapter!(Array, array_index_of)),
+        ("join", legacy_adapter!(Array, array_join)),
+        ("lastIndexOf", legacy_adapter!(Array, array_last_index_of)),
+        ("slice", legacy_adapter!(Array, array_slice)),
+        ("some", legacy_adapter!(Array, array_some)),
+        ("toReversed", legacy_adapter!(Array, array_to_reversed)),
+        ("toSorted", legacy_adapter!(Array, array_to_sorted)),
+        ("toSpliced", legacy_adapter!(Array, array_to_spliced)),
+        ("with", legacy_adapter!(Array, array_with)),
     ]
 }
 
@@ -109,8 +113,12 @@ where
 /// conversion refuses it. Every other type's `toString` ignores its
 /// arguments, as JavaScript's does.
 pub(super) fn to_string(receiver: Any, args: Array) -> Result<Any, Any> {
+    to_string_radix(receiver, args.argument(0))
+}
+
+pub(super) fn to_string_radix(receiver: Any, arg: Any) -> Result<Any, Any> {
     let radix = match receiver {
-        Any::Number(_) | Any::BigInt(_) => radix(args.argument(0))?,
+        Any::Number(_) | Any::BigInt(_) => radix(arg)?,
         _ => 10,
     };
     if radix == 10 {
@@ -139,163 +147,161 @@ fn radix(radix: Any) -> Result<u32, Any> {
 }
 
 /// `Array.prototype.at`, `vm/array/at.rs`.
-pub(super) fn array_at(receiver: Any, args: Array) -> Result<Any, Any> {
-    Array::try_from(receiver)?.at(args.argument(0))
+pub(super) fn array_at(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    receiver.at(argument(args, 0))
 }
 
 /// `Array.prototype.includes`, `vm/array/includes.rs`.
-pub(super) fn array_includes(receiver: Any, args: Array) -> Result<Any, Any> {
-    Array::try_from(receiver)?
-        .includes(&args.argument(0), args.argument(1))
+pub(super) fn array_includes(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    receiver
+        .includes(&argument(args, 0), argument(args, 1))
         .to_any_result()
 }
 
 /// `Array.prototype.indexOf`, `vm/array/index_of.rs`.
-pub(super) fn array_index_of(receiver: Any, args: Array) -> Result<Any, Any> {
-    let found = Array::try_from(receiver)?.index_of(&args.argument(0), args.argument(1))?;
+pub(super) fn array_index_of(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    let found = receiver.index_of(&argument(args, 0), argument(args, 1))?;
     Ok(index_or_minus_one(found))
 }
 
 /// `Array.prototype.slice`, `vm/array/slice.rs`.
-pub(super) fn array_slice(receiver: Any, args: Array) -> Result<Any, Any> {
-    Array::try_from(receiver)?
-        .slice(args.argument(0), args.argument(1))
+pub(super) fn array_slice(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    receiver
+        .slice(argument(args, 0), argument(args, 1))
         .to_any_result()
 }
 
 /// `Array.prototype.toReversed`, `vm/array/to_reversed.rs`.
-pub(super) fn array_to_reversed(receiver: Any, _: Array) -> Result<Any, Any> {
-    Ok(Array::try_from(receiver)?.to_reversed().to_any())
+pub(super) fn array_to_reversed(receiver: Array, _: &[Any]) -> Result<Any, Any> {
+    Ok(receiver.to_reversed().to_any())
 }
 
 /// `Array.prototype.toSpliced`, `vm/array/to_spliced.rs`: whether `start`
 /// and `skip` were passed decides how many elements go, so both are read
 /// as present or not.
-pub(super) fn array_to_spliced(receiver: Any, args: Array) -> Result<Any, Any> {
-    Array::try_from(receiver)?
-        .to_spliced(args.present(0), args.present(1), args.rest(2))
+pub(super) fn array_to_spliced(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    receiver
+        .to_spliced(
+            args.first().cloned(),
+            args.get(1).cloned(),
+            Array::from_slice(args.get(2..).unwrap_or_default()),
+        )
         .to_any_result()
 }
 
 /// `Array.prototype.with`, `vm/array/with.rs`.
-pub(super) fn array_with(receiver: Any, args: Array) -> Result<Any, Any> {
-    Array::try_from(receiver)?
-        .with(args.argument(0), args.argument(1))
+pub(super) fn array_with(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    receiver
+        .with(argument(args, 0), argument(args, 1))
         .to_any_result()
 }
 
 /// The receiver and the callback of an iteration or a fold, the callback
 /// checked before anything is visited (`vm/array/callback.rs`). A second
 /// argument, `thisArg`, is never read: no function here reads `this`.
-fn with_callback(receiver: Any, args: &Array) -> Result<(Array, Function), Any> {
-    Ok((Array::try_from(receiver)?, callback(args.argument(0))?))
+fn with_callback(receiver: Array, args: &[Any]) -> Result<(Array, Function), Any> {
+    Ok((receiver, callback(argument(args, 0))?))
 }
 
 /// `Array.prototype.every`, `vm/array/every.rs`.
-pub(super) fn array_every(receiver: Any, args: Array) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, &args)?;
+pub(super) fn array_every(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    let (a, f) = with_callback(receiver, args)?;
     a.every(&f).to_any_result()
 }
 
 /// `Array.prototype.some`, `vm/array/some.rs`.
-pub(super) fn array_some(receiver: Any, args: Array) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, &args)?;
+pub(super) fn array_some(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    let (a, f) = with_callback(receiver, args)?;
     a.some(&f).to_any_result()
 }
 
 /// `Array.prototype.find`, `vm/array/find.rs`.
-pub(super) fn array_find(receiver: Any, args: Array) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, &args)?;
+pub(super) fn array_find(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    let (a, f) = with_callback(receiver, args)?;
     a.find(&f)
 }
 
 /// `Array.prototype.findLast`, `vm/array/find.rs`.
-pub(super) fn array_find_last(receiver: Any, args: Array) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, &args)?;
+pub(super) fn array_find_last(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    let (a, f) = with_callback(receiver, args)?;
     a.find_last(&f)
 }
 
 /// `Array.prototype.findIndex`, `vm/array/find_index.rs`.
-pub(super) fn array_find_index(receiver: Any, args: Array) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, &args)?;
+pub(super) fn array_find_index(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    let (a, f) = with_callback(receiver, args)?;
     Ok(index_or_minus_one(a.find_index(&f)?))
 }
 
 /// `Array.prototype.findLastIndex`, `vm/array/find_last_index.rs`.
-pub(super) fn array_find_last_index(receiver: Any, args: Array) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, &args)?;
+pub(super) fn array_find_last_index(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    let (a, f) = with_callback(receiver, args)?;
     Ok(index_or_minus_one(a.find_last_index(&f)?))
 }
 
 /// `Array.prototype.filter`, `vm/array/filter.rs`.
-pub(super) fn array_filter(receiver: Any, args: Array) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, &args)?;
+pub(super) fn array_filter(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    let (a, f) = with_callback(receiver, args)?;
     a.filter(&f).to_any_result()
 }
 
 /// The callback check uses the diagnostic of the shared `map` body,
 /// including when the receiver is empty.
-pub(super) fn array_map(receiver: Any, args: Array) -> Result<Any, Any> {
-    Array::try_from(receiver)?
-        .map(args.argument(0))
-        .to_any_result()
+pub(super) fn array_map(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    receiver.map(argument(args, 0)).to_any_result()
 }
 
 /// `Array.prototype.reduce`, `vm/array/reduce.rs`: the initial value read
 /// only when passed, since `[].reduce(f)` throws where
 /// `[].reduce(f, undefined)` answers `undefined`.
-pub(super) fn array_reduce(receiver: Any, args: Array) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, &args)?;
-    a.reduce(&f, args.present(1))
+pub(super) fn array_reduce(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    let (a, f) = with_callback(receiver, args)?;
+    a.reduce(&f, args.get(1).cloned())
 }
 
 /// `Array.prototype.reduceRight`, `vm/array/reduce.rs`.
-pub(super) fn array_reduce_right(receiver: Any, args: Array) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, &args)?;
-    a.reduce_right(&f, args.present(1))
+pub(super) fn array_reduce_right(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    let (a, f) = with_callback(receiver, args)?;
+    a.reduce_right(&f, args.get(1).cloned())
 }
 
 /// `Array.prototype.flat`, `vm/array/flat.rs`: the depth `1` when absent or
 /// `undefined`, and otherwise `ToIntegerOrInfinity` of it, a bigint's throw
 /// included.
-pub(super) fn array_flat(receiver: Any, args: Array) -> Result<Any, Any> {
-    let a = Array::try_from(receiver)?;
-    let depth = args
-        .argument(0)
+pub(super) fn array_flat(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    let a = receiver;
+    let depth = argument(args, 0)
         .defined()
         .map_or(Ok(1.0), Any::to_integer_or_infinity)?;
     a.flat(depth).to_any_result()
 }
 
 /// `Array.prototype.flatMap`, `vm/array/flat.rs`.
-pub(super) fn array_flat_map(receiver: Any, args: Array) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, &args)?;
+pub(super) fn array_flat_map(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    let (a, f) = with_callback(receiver, args)?;
     a.flat_map(&f).to_any_result()
 }
 
 /// `Array.prototype.toSorted`, `vm/array/to_sorted.rs`: the comparator
 /// `undefined`, passed or not, or a function, and anything else — `null`
 /// included — the `TypeError` JavaScript throws before any element is read.
-pub(super) fn array_to_sorted(receiver: Any, args: Array) -> Result<Any, Any> {
-    let compare = args
-        .argument(0)
+pub(super) fn array_to_sorted(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    let compare = argument(args, 0)
         .defined()
         .map(|c| match c {
             Any::Function(f) => Ok(f),
             _ => Err(error::invalid_comparison_function()),
         })
         .transpose()?;
-    Array::try_from(receiver)?
-        .to_sorted(compare)
-        .to_any_result()
+    receiver.to_sorted(compare).to_any_result()
 }
 
 /// `Array.prototype.join`, `vm/array/join.rs`: the separator `","` when
 /// absent or `undefined`, and otherwise `ToString` of it, so `null` joins
 /// with `"null"`.
-pub(super) fn array_join(receiver: Any, args: Array) -> Result<Any, Any> {
-    let a = Array::try_from(receiver)?;
-    let separator = match args.argument(0).defined() {
+pub(super) fn array_join(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    let a = receiver;
+    let separator = match argument(args, 0).defined() {
         None => crate::vm::String::from_static(&crate::vm::known_strings::COMMA),
         // Fewer than two elements never place the separator, so it is
         // converted for its throws alone.
@@ -312,8 +318,8 @@ pub(super) fn array_join(receiver: Any, args: Array) -> Result<Any, Any> {
 
 /// `Array.prototype.lastIndexOf`, `vm/array/last_index_of.rs`: the one of
 /// the three whose position is read only when passed.
-pub(super) fn array_last_index_of(receiver: Any, args: Array) -> Result<Any, Any> {
-    let found = Array::try_from(receiver)?.last_index_of(&args.argument(0), args.present(1))?;
+pub(super) fn array_last_index_of(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+    let found = receiver.last_index_of(&argument(args, 0), args.get(1).cloned())?;
     Ok(index_or_minus_one(found))
 }
 

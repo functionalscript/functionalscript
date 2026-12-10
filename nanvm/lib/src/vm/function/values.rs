@@ -7,6 +7,7 @@ use crate::{
 #[derive(Clone, Copy)]
 pub enum Values<'a> {
     Slice(&'a [Any]),
+    Receiver(&'a Any, &'a [Any]),
     Array(&'a Array),
 }
 
@@ -14,6 +15,7 @@ impl<'a> Values<'a> {
     pub fn len(self) -> usize {
         match self {
             Self::Slice(items) => items.len(),
+            Self::Receiver(_, items) => 1 + items.len(),
             Self::Array(array) => array.length() as usize,
         }
     }
@@ -30,6 +32,8 @@ impl<'a> Values<'a> {
     pub fn item(self, index: usize) -> Any {
         match self {
             Self::Slice(items) => items[index].clone(),
+            Self::Receiver(receiver, _) if index == 0 => receiver.clone(),
+            Self::Receiver(_, items) => items[index - 1].clone(),
             Self::Array(array) => {
                 array.item(u32::try_from(index).expect("array index out of bounds"))
             }

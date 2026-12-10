@@ -2,23 +2,12 @@
 
 use crate::harness::*;
 use nanvm_lib::vm::unstable::f64_any;
-use nanvm_lib::vm::{
-    Array, Object, StaticAny, StaticArray, StaticObject, StaticString, String, ToAny, ToArray,
-};
-
-const fn ascii(text: &'static str) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
-    unsafe { nanvm_lib::vm::ascii(text) }
-}
+use nanvm_lib::vm::{Array, StaticAny, StaticArray, ToAny, ToArray, member_functions};
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    let rt: Any = scope(|| {
-        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
-    }).unwrap();
-    static LITERAL_0: StaticString = ascii("toReversed");
-    check("reversed", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).member_to_reversed().end_call(&rt, || Ok(Array::default().to_any())) }), [f64_any(0x4008000000000000), f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any());
-    check("empty", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).member_to_reversed().end_call(&rt, || Ok(Array::default().to_any())) }), Array::default().to_any());
-    check("argumentIgnored", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).member_to_reversed().end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), [f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any());
-    check("nested", scope(|| { Any::dot({ static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticArray(&[StaticAny::Array(&ITEM_0), StaticAny::Number(f64::from_bits(0x4000000000000000))]) }; Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).member_to_reversed().end_call(&rt, || Ok(Array::default().to_any())) }), [f64_any(0x4000000000000000), [f64_any(0x3ff0000000000000)].to_array().to_any()].to_array().to_any());
+    check("reversed", scope(|| { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::TO_REVERSED).end_call(|| Ok([])) }), [f64_any(0x4008000000000000), f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any());
+    check("empty", scope(|| { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &member_functions::TO_REVERSED).end_call(|| Ok([])) }), Array::default().to_any());
+    check("argumentIgnored", scope(|| { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::TO_REVERSED).end_call(|| Ok([f64_any(0x0)])) }), [f64_any(0x4000000000000000), f64_any(0x3ff0000000000000)].to_array().to_any());
+    check("nested", scope(|| { Any::known_dot({ static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticArray(&[StaticAny::Array(&ITEM_0), StaticAny::Number(f64::from_bits(0x4000000000000000))]) }; Array::from_static(&VALUE).to_any() }, &member_functions::TO_REVERSED).end_call(|| Ok([])) }), [f64_any(0x4000000000000000), [f64_any(0x3ff0000000000000)].to_array().to_any()].to_array().to_any());
 }

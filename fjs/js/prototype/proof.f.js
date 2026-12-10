@@ -1,6 +1,6 @@
 import { assertEq } from '../../asserts/module.f.js'
 import {
-    allowedCalls, arrayPrototype, bigintPrototype, booleanPrototype, functionPrototype, numberPrototype,
+    isAllowedCall, allowedCalls, arrayPrototype, bigintPrototype, booleanPrototype, functionPrototype, numberPrototype,
     objectPrototype, prohibitedAccess, prohibitedCalls, prototypeNames, stringPrototype,
 } from './module.f.js'
 import { dedup } from '../../types/array/module.f.js'
@@ -20,6 +20,8 @@ export const proof = {
     // the running engine, which is no reference — a newer release owns
     // more, and Deno deletes `Object.prototype.__proto__`
     lists: () => {
+        assertEq(isAllowedCall(123), false)
+        assertEq(isAllowedCall('charCodeAt'), true)
         for (const names of lists) {
             assertEq(ascending(names), true)
         }

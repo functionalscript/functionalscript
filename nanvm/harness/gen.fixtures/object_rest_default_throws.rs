@@ -5,7 +5,7 @@ use nanvm_lib::vm::unstable::{
 };
 use nanvm_lib::vm::{
     Any, Array, Constructor, Function, Nullish, Object, StaticAny, StaticFunction, StaticObject,
-    StaticString, String, ToAny, ToArray, ToObject, Values,
+    StaticString, String, ToAny, ToArray, ToObject, Values, member_functions,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -136,9 +136,8 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_14: StaticString = ascii("object rest default");
     static LITERAL_15: StaticString = ascii("head");
     static LITERAL_16: StaticString = ascii("kept");
-    static LITERAL_17: StaticString = ascii("filter");
-    static LITERAL_18: StaticString = ascii("($0)=>$0[0]!==\"head\"?true:false");
-    static LITERAL_19: StaticString = ascii("default");
+    static LITERAL_17: StaticString = ascii("($0)=>$0[0]!==\"head\"?true:false");
+    static LITERAL_18: StaticString = ascii("default");
     static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_14).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_13) };
     let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
     static OBJECT_3: StaticObject = StaticObject(&[(&LITERAL_15, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_16, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]);
@@ -147,6 +146,6 @@ pub fn module() -> Result<Any, Any> {
     let _b1215: Any = if Any::to_boolean(&(strict_eq(_b4.clone(), Nullish::Undefined.to_any()))?) { (Any::call_slice(_b1.clone(), &[]))? } else { _b4.clone() };
     let _b9: Any = (builtin_object_from_entries())?;
     let _b10: Any = builtin_object_entries.clone();
-    let _b1216: Any = (Any::call_slice(_b9, &[(Any::dot((Any::call_slice(_b10.clone(), &[_b3.clone()]))?, String::from_static(&LITERAL_17).to_any()).member_filter().end_call(&runtime, || Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_16(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(strict_ne((Any::dot(Any::argument(_args, 0), f64_any(0x0)).end())?, String::from_static(&LITERAL_15).to_any()))?) { Ok(true.to_any()) } else { Ok(false.to_any()) } } fjs_16 }, length: 1, text: Some(&LITERAL_18) }; Function::from_static(&VALUE).to_any() }].to_array().to_any())))?]))?;
-    Ok({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_19, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() })
+    let _b1216: Any = (Any::call_slice(_b9, &[(Any::known_dot((Any::call_slice(_b10.clone(), &[_b3.clone()]))?, &member_functions::FILTER).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_16(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(strict_ne((Any::dot(Any::argument(_args, 0), f64_any(0x0)).end())?, String::from_static(&LITERAL_15).to_any()))?) { Ok(true.to_any()) } else { Ok(false.to_any()) } } fjs_16 }, length: 1, text: Some(&LITERAL_17) }; Function::from_static(&VALUE).to_any() }])))?]))?;
+    Ok({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_18, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() })
 }

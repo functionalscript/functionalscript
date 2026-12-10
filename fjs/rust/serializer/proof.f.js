@@ -607,23 +607,25 @@ export const proof = {
         /** @type {string} */
         const items = 'spread_array([spread_item(Nullish::Null.to_any())?, value_item((Any::call_slice(_b0.clone(), &[]))?)])'
         assertEq(text(['.', ['()', ['ref', y], []], 'slice', ['|()', args]], true),
-            `Any::dot((Any::call_slice(_b1.clone(), &[]))?, string_any("slice")).member_slice().end_call(&runtime, || ${items})`)
+            `Any::known_dot((Any::call_slice(_b1.clone(), &[]))?, &member_functions::SLICE).end_call(|| ${items})`)
         assertEq(text(['.', 'abc', 'slice', ['|?.()', args]], true),
-            `Any::dot(string_any("abc"), string_any("slice")).member_slice().option_call(&runtime, || ${items}).end()`)
+            `Any::known_dot(string_any("abc"), &member_functions::SLICE).option_call(|| ${items}).end()`)
         assertEq(text(['?.', null, 'slice', ['|()', args]], true),
-            `Any::option_dot(Nullish::Null.to_any(), || Ok(string_any("slice"))).member_slice().call(&runtime, || ${items}).end()`)
+            `Any::option_known_dot(Nullish::Null.to_any(), &member_functions::SLICE).call(|| ${items}).end()`)
         assertEq(text(['?.()', undefined, args], true),
             `Any::option_call(Nullish::Undefined.to_any(), || ${items}).end()`)
         assertEq(text(['?.', null, 'slice', ['|!()', args]], true),
-            `Any::option_dot(Nullish::Null.to_any(), || Ok(string_any("slice"))).member_slice().end_call(&runtime, || ${items})`)
+            `Any::option_known_dot(Nullish::Null.to_any(), &member_functions::SLICE).end_call(|| ${items})`)
     },
     memberPresence: () => {
-        assertEq(text(['memberPresent', ['array', []], 'at'], true), 'Any::member_present(Array::default().to_any(), string_any("at"), &runtime)')
+        assertEq(text(['memberPresent', ['array', []], 'at'], true), 'Any::known_member_present(Array::default().to_any(), &member_functions::AT)')
         assertEq(text(['memberPresent', ['array', []], 0]), '(Any::member_present(Array::default().to_any(), f64_any(0x0), &runtime))?')
         assertEq(text(['memberPresent', ['array', [1]], ['Number', '0']], true), 'Any::member_present([f64_any(0x3ff0000000000000)].to_array().to_any(), (Any::number(string_any("0")))?, &runtime)')
+        const chained = text(['?.', null, 'nested', ['|.', 'charCodeAt', ['|()', []]]], true)
+        assert(chained.includes('.known_dot(&member_functions::CHAR_CODE_AT).call(|| Ok([])).end()'), chained)
         const captured = text(['function', { ...fn, rest: null, self: null, body: yielding([['memberPresent', ['array', []], 'at']]) }])
-        assert(captured.includes('runtime.clone()'))
-        assert(captured.includes('&_frame.item(0)'))
+        assert(captured.includes('&member_functions::AT'))
+        assert(!captured.includes('Any::member_present('))
         assertStructurallySame(valueTagged(['memberPresent', null, 'a'], { ...options, runtime: null }), ['error', ['a member presence query with no runtime in scope; the core may not use what it defines', ['memberPresent', null, 'a']]])
     },
     regions: () => {
@@ -1009,6 +1011,6 @@ export const proof = {
         // strays here has no Rust spelling.
         forOfStatement: () => scope({ statements: [['for-of', { target: { kind: 'loop', index: 0 }, item: x, source: ['array', []], body: yielding([]) }]], exit: ['yield', []] }, options),
         unsupportedStaticWithoutRuntime: () => unwrap(valueTagged(['Object.is'], { ...options, runtime: null })),
-        memberWithoutRuntime: () => unwrap(valueTagged(['.', ['array', []], 'slice', ['|()', []]], { ...options, runtime: null })),
+        memberWithoutRuntime: () => unwrap(valueTagged(['.', ['array', []], 'userMethod', ['|()', []]], { ...options, runtime: null })),
     },
 }

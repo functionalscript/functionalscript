@@ -422,3 +422,14 @@ export const generateRuntime = (root, stockArrays = false, uses = undefined) => 
     const result = plainRuntime(root, stockArrays, uses)
     return result[0] === 'ok' ? result : error(result[1].map(value => String(value)).join(': '))
 }
+
+/** Compile each registered receiver-first FJS body as its own Rust module.
+ * @type {(root: Exp) => Result<readonly (readonly [string, string])[], string>}
+ */
+export const memberModules = root => {
+    const members = literalProperties(root)?.find(p => p[1] === 'typedMembers')
+    const properties = members === undefined ? [] : literalProperties(members[2])
+    if (properties === null) { return error('typedMembers must be an object literal') }
+    return okList(properties.map(p => mapOk((/** @type {string} */ rust) =>
+        /** @type {const} */ ([p[1], rust]))(report(bundled(root))(p[2]))))
+}

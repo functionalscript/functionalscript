@@ -392,6 +392,30 @@ const found = (self, s, start) => {
     return end > self.length ? false : slice(self, start, end) === s
 }
 
+/** @type {(self: string, search: unknown, at: unknown) => boolean} */
+const stringStartsWith = (self, search, at) => found(self, String(search), position(at, self.length))
+
+/** @type {(self: string, at: unknown) => number | undefined} */
+const stringCodePointAt = (self, at) => {
+    const i = integer(at)
+    if (i < 0 || i >= self.length) { return undefined }
+    const first = charCodeAt(self, i)
+    if (first < 0xd800 || first > 0xdbff || i + 1 === self.length) { return first }
+    const second = charCodeAt(self, i + 1)
+    return second < 0xdc00 || second > 0xdfff ? first : (first - 0xd800) * 0x400 + (second - 0xdc00) + 0x1_0000
+}
+
+/** Uncurried entry points for the statically linked Rust member slots. */
+export const typedMembers = {
+    array_map: arrayMap,
+    array_reduce: reduce,
+    array_reduce_right: reduceRight,
+    array_concat: arrayConcat,
+    string_concat: stringConcat,
+    string_starts_with: stringStartsWith,
+    string_code_point_at: stringCodePointAt,
+}
+
 /** The member table: a name, then the body of the receiver. */
 export const member = {
     /**
@@ -429,7 +453,7 @@ export const member = {
      * @type {(self: unknown) => undefined | ((search: unknown, at: unknown) => boolean)}
      */
     startsWith: self => typeof self !== 'string' ? undefined
-        : (search, at) => found(self, String(search), position(at, self.length)),
+        : (search, at) => stringStartsWith(self, search, at),
     /**
      * [`String.prototype.codePointAt`](https://tc39.es/ecma262/#sec-string.prototype.codepointat),
      * a string's and no other type's: the code point at `at`, read as
@@ -442,14 +466,7 @@ export const member = {
      * @type {(self: unknown) => undefined | ((at: unknown) => number | undefined)}
      */
     codePointAt: self => typeof self !== 'string' ? undefined
-        : at => {
-            const i = integer(at)
-            if (i < 0 || i >= self.length) { return undefined }
-            const first = charCodeAt(self, i)
-            if (first < 0xd800 || first > 0xdbff || i + 1 === self.length) { return first }
-            const second = charCodeAt(self, i + 1)
-            return second < 0xdc00 || second > 0xdfff ? first : (first - 0xd800) * 0x400 + (second - 0xdc00) + 0x1_0000
-        },
+        : at => stringCodePointAt(self, at),
 }
 
 /**

@@ -5,147 +5,133 @@
 //! runtime defines — `startsWith`, `codePointAt`, `concat` — has no entry here: the
 //! call step finds its body through the runtime value (`vm/runtime.rs`).
 
+use super::descriptor::argument;
 use super::method::{Method, ToAnyResult, index_or_minus_one};
-use crate::vm::{Any, Array, String, ToAny};
+use crate::vm::{Any, String, ToAny};
 
 /// `String.prototype`'s.
 pub(super) fn string() -> [(&'static str, Method); 22] {
     [
-        ("at", at),
-        ("charAt", char_at),
-        ("charCodeAt", char_code_at),
-        ("endsWith", ends_with),
-        ("includes", includes),
-        ("indexOf", index_of),
-        ("isWellFormed", is_well_formed),
-        ("lastIndexOf", last_index_of),
-        ("padEnd", pad_end),
-        ("padStart", pad_start),
-        ("repeat", repeat),
-        ("replace", replace),
-        ("replaceAll", replace_all),
-        ("slice", slice),
-        ("split", split),
-        ("substring", substring),
-        ("toLowerCase", to_lower_case),
-        ("toUpperCase", to_upper_case),
-        ("toWellFormed", to_well_formed),
-        ("trim", trim),
-        ("trimEnd", trim_end),
-        ("trimStart", trim_start),
+        ("at", legacy_adapter!(String, at)),
+        ("charAt", legacy_adapter!(String, char_at)),
+        ("charCodeAt", legacy_adapter!(String, char_code_at)),
+        ("endsWith", legacy_adapter!(String, ends_with)),
+        ("includes", legacy_adapter!(String, includes)),
+        ("indexOf", legacy_adapter!(String, index_of)),
+        ("isWellFormed", legacy_adapter!(String, is_well_formed)),
+        ("lastIndexOf", legacy_adapter!(String, last_index_of)),
+        ("padEnd", legacy_adapter!(String, pad_end)),
+        ("padStart", legacy_adapter!(String, pad_start)),
+        ("repeat", legacy_adapter!(String, repeat)),
+        ("replace", legacy_adapter!(String, replace)),
+        ("replaceAll", legacy_adapter!(String, replace_all)),
+        ("slice", legacy_adapter!(String, slice)),
+        ("split", legacy_adapter!(String, split)),
+        ("substring", legacy_adapter!(String, substring)),
+        ("toLowerCase", legacy_adapter!(String, to_lower_case)),
+        ("toUpperCase", legacy_adapter!(String, to_upper_case)),
+        ("toWellFormed", legacy_adapter!(String, to_well_formed)),
+        ("trim", legacy_adapter!(String, trim)),
+        ("trimEnd", legacy_adapter!(String, trim_end)),
+        ("trimStart", legacy_adapter!(String, trim_start)),
     ]
 }
 
-pub(super) fn at(s: Any, args: Array) -> Result<Any, Any> {
-    String::try_from(s)?.at(args.argument(0))
+pub(super) fn at(s: String, args: &[Any]) -> Result<Any, Any> {
+    s.at(argument(args, 0))
 }
 
-pub(super) fn char_at(s: Any, args: Array) -> Result<Any, Any> {
-    String::try_from(s)?
-        .char_at(args.argument(0))
+pub(super) fn char_at(s: String, args: &[Any]) -> Result<Any, Any> {
+    s.char_at(argument(args, 0)).to_any_result()
+}
+
+pub(super) fn char_code_at(s: String, args: &[Any]) -> Result<Any, Any> {
+    s.char_code_at(argument(args, 0)).to_any_result()
+}
+
+pub(super) fn is_well_formed(s: String, _: &[Any]) -> Result<Any, Any> {
+    Ok(s.is_well_formed().to_any())
+}
+
+pub(super) fn to_well_formed(s: String, _: &[Any]) -> Result<Any, Any> {
+    Ok(s.to_well_formed().to_any())
+}
+
+pub(super) fn to_lower_case(s: String, _: &[Any]) -> Result<Any, Any> {
+    s.to_lower_case().to_any_result()
+}
+
+pub(super) fn to_upper_case(s: String, _: &[Any]) -> Result<Any, Any> {
+    s.to_upper_case().to_any_result()
+}
+
+pub(super) fn includes(s: String, args: &[Any]) -> Result<Any, Any> {
+    s.includes(argument(args, 0), argument(args, 1))
         .to_any_result()
 }
 
-pub(super) fn char_code_at(s: Any, args: Array) -> Result<Any, Any> {
-    String::try_from(s)?
-        .char_code_at(args.argument(0))
-        .to_any_result()
-}
-
-pub(super) fn is_well_formed(s: Any, _: Array) -> Result<Any, Any> {
-    Ok(String::try_from(s)?.is_well_formed().to_any())
-}
-
-pub(super) fn to_well_formed(s: Any, _: Array) -> Result<Any, Any> {
-    Ok(String::try_from(s)?.to_well_formed().to_any())
-}
-
-pub(super) fn to_lower_case(s: Any, _: Array) -> Result<Any, Any> {
-    String::try_from(s)?.to_lower_case().to_any_result()
-}
-
-pub(super) fn to_upper_case(s: Any, _: Array) -> Result<Any, Any> {
-    String::try_from(s)?.to_upper_case().to_any_result()
-}
-
-pub(super) fn includes(s: Any, args: Array) -> Result<Any, Any> {
-    String::try_from(s)?
-        .includes(args.argument(0), args.argument(1))
-        .to_any_result()
-}
-
-pub(super) fn index_of(s: Any, args: Array) -> Result<Any, Any> {
-    let found = String::try_from(s)?.index_of(args.argument(0), args.argument(1))?;
+pub(super) fn index_of(s: String, args: &[Any]) -> Result<Any, Any> {
+    let found = s.index_of(argument(args, 0), argument(args, 1))?;
     Ok(index_or_minus_one(found))
 }
 
-pub(super) fn last_index_of(s: Any, args: Array) -> Result<Any, Any> {
-    let found = String::try_from(s)?.last_index_of(args.argument(0), args.argument(1))?;
+pub(super) fn last_index_of(s: String, args: &[Any]) -> Result<Any, Any> {
+    let found = s.last_index_of(argument(args, 0), argument(args, 1))?;
     Ok(index_or_minus_one(found))
 }
 
-pub(super) fn ends_with(s: Any, args: Array) -> Result<Any, Any> {
-    String::try_from(s)?
-        .ends_with(args.argument(0), args.argument(1))
+pub(super) fn ends_with(s: String, args: &[Any]) -> Result<Any, Any> {
+    s.ends_with(argument(args, 0), argument(args, 1))
         .to_any_result()
 }
 
-pub(super) fn slice(s: Any, args: Array) -> Result<Any, Any> {
-    String::try_from(s)?
-        .slice(args.argument(0), args.argument(1))
+pub(super) fn slice(s: String, args: &[Any]) -> Result<Any, Any> {
+    s.slice(argument(args, 0), argument(args, 1))
         .to_any_result()
 }
 
-pub(super) fn substring(s: Any, args: Array) -> Result<Any, Any> {
-    String::try_from(s)?
-        .substring(args.argument(0), args.argument(1))
+pub(super) fn substring(s: String, args: &[Any]) -> Result<Any, Any> {
+    s.substring(argument(args, 0), argument(args, 1))
         .to_any_result()
 }
 
-pub(super) fn repeat(s: Any, args: Array) -> Result<Any, Any> {
-    String::try_from(s)?
-        .repeat(args.argument(0))
+pub(super) fn repeat(s: String, args: &[Any]) -> Result<Any, Any> {
+    s.repeat(argument(args, 0)).to_any_result()
+}
+
+pub(super) fn pad_start(s: String, args: &[Any]) -> Result<Any, Any> {
+    s.pad(argument(args, 0), argument(args, 1), true)
         .to_any_result()
 }
 
-pub(super) fn pad_start(s: Any, args: Array) -> Result<Any, Any> {
-    String::try_from(s)?
-        .pad(args.argument(0), args.argument(1), true)
+pub(super) fn pad_end(s: String, args: &[Any]) -> Result<Any, Any> {
+    s.pad(argument(args, 0), argument(args, 1), false)
         .to_any_result()
 }
 
-pub(super) fn pad_end(s: Any, args: Array) -> Result<Any, Any> {
-    String::try_from(s)?
-        .pad(args.argument(0), args.argument(1), false)
+pub(super) fn trim(s: String, _: &[Any]) -> Result<Any, Any> {
+    Ok(s.trim(true, true).to_any())
+}
+
+pub(super) fn trim_start(s: String, _: &[Any]) -> Result<Any, Any> {
+    Ok(s.trim(true, false).to_any())
+}
+
+pub(super) fn trim_end(s: String, _: &[Any]) -> Result<Any, Any> {
+    Ok(s.trim(false, true).to_any())
+}
+
+pub(super) fn replace(s: String, args: &[Any]) -> Result<Any, Any> {
+    s.replace(argument(args, 0), argument(args, 1))
         .to_any_result()
 }
 
-pub(super) fn trim(s: Any, _: Array) -> Result<Any, Any> {
-    Ok(String::try_from(s)?.trim(true, true).to_any())
-}
-
-pub(super) fn trim_start(s: Any, _: Array) -> Result<Any, Any> {
-    Ok(String::try_from(s)?.trim(true, false).to_any())
-}
-
-pub(super) fn trim_end(s: Any, _: Array) -> Result<Any, Any> {
-    Ok(String::try_from(s)?.trim(false, true).to_any())
-}
-
-pub(super) fn replace(s: Any, args: Array) -> Result<Any, Any> {
-    String::try_from(s)?
-        .replace(args.argument(0), args.argument(1))
+pub(super) fn replace_all(s: String, args: &[Any]) -> Result<Any, Any> {
+    s.replace_all(argument(args, 0), argument(args, 1))
         .to_any_result()
 }
 
-pub(super) fn replace_all(s: Any, args: Array) -> Result<Any, Any> {
-    String::try_from(s)?
-        .replace_all(args.argument(0), args.argument(1))
-        .to_any_result()
-}
-
-pub(super) fn split(s: Any, args: Array) -> Result<Any, Any> {
-    String::try_from(s)?
-        .split(args.argument(0), args.argument(1))
+pub(super) fn split(s: String, args: &[Any]) -> Result<Any, Any> {
+    s.split(argument(args, 0), argument(args, 1))
         .to_any_result()
 }

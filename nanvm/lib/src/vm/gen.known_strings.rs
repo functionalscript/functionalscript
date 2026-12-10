@@ -5,6 +5,98 @@ use super::{StaticString, ascii};
 // SAFETY: compiled modules reuse this descriptor for this spelling.
 pub static ZERO: StaticString = unsafe { ascii("0") };
 // SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static AT: StaticString = unsafe { ascii("at") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static CHAR_AT: StaticString = unsafe { ascii("charAt") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static CHAR_CODE_AT: StaticString = unsafe { ascii("charCodeAt") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static CODE_POINT_AT: StaticString = unsafe { ascii("codePointAt") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static CONCAT: StaticString = unsafe { ascii("concat") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static ENDS_WITH: StaticString = unsafe { ascii("endsWith") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static EVERY: StaticString = unsafe { ascii("every") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static FILTER: StaticString = unsafe { ascii("filter") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static FIND: StaticString = unsafe { ascii("find") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static FIND_INDEX: StaticString = unsafe { ascii("findIndex") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static FIND_LAST: StaticString = unsafe { ascii("findLast") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static FIND_LAST_INDEX: StaticString = unsafe { ascii("findLastIndex") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static FLAT: StaticString = unsafe { ascii("flat") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static FLAT_MAP: StaticString = unsafe { ascii("flatMap") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static INCLUDES: StaticString = unsafe { ascii("includes") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static INDEX_OF: StaticString = unsafe { ascii("indexOf") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static IS_WELL_FORMED: StaticString = unsafe { ascii("isWellFormed") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static JOIN: StaticString = unsafe { ascii("join") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static LAST_INDEX_OF: StaticString = unsafe { ascii("lastIndexOf") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static MAP: StaticString = unsafe { ascii("map") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static PAD_END: StaticString = unsafe { ascii("padEnd") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static PAD_START: StaticString = unsafe { ascii("padStart") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static REDUCE: StaticString = unsafe { ascii("reduce") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static REDUCE_RIGHT: StaticString = unsafe { ascii("reduceRight") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static REPEAT: StaticString = unsafe { ascii("repeat") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static REPLACE: StaticString = unsafe { ascii("replace") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static REPLACE_ALL: StaticString = unsafe { ascii("replaceAll") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static SLICE: StaticString = unsafe { ascii("slice") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static SOME: StaticString = unsafe { ascii("some") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static SPLIT: StaticString = unsafe { ascii("split") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static STARTS_WITH: StaticString = unsafe { ascii("startsWith") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static SUBSTRING: StaticString = unsafe { ascii("substring") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static TO_EXPONENTIAL: StaticString = unsafe { ascii("toExponential") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static TO_FIXED: StaticString = unsafe { ascii("toFixed") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static TO_LOWER_CASE: StaticString = unsafe { ascii("toLowerCase") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static TO_PRECISION: StaticString = unsafe { ascii("toPrecision") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static TO_REVERSED: StaticString = unsafe { ascii("toReversed") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static TO_SORTED: StaticString = unsafe { ascii("toSorted") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static TO_SPLICED: StaticString = unsafe { ascii("toSpliced") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static TO_STRING: StaticString = unsafe { ascii("toString") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static TO_UPPER_CASE: StaticString = unsafe { ascii("toUpperCase") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static TO_WELL_FORMED: StaticString = unsafe { ascii("toWellFormed") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static TRIM: StaticString = unsafe { ascii("trim") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static TRIM_END: StaticString = unsafe { ascii("trimEnd") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static TRIM_START: StaticString = unsafe { ascii("trimStart") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static WITH: StaticString = unsafe { ascii("with") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
 pub static EMPTY: StaticString = unsafe { ascii("") };
 // SAFETY: compiled modules reuse this descriptor for this spelling.
 pub static UNDEFINED: StaticString = unsafe { ascii("undefined") };
@@ -37,8 +129,6 @@ pub static STATIC: StaticString = unsafe { ascii("static") };
 // SAFETY: compiled modules reuse this descriptor for this spelling.
 pub static VALUE_OF: StaticString = unsafe { ascii("valueOf") };
 // SAFETY: compiled modules reuse this descriptor for this spelling.
-pub static TO_STRING: StaticString = unsafe { ascii("toString") };
-// SAFETY: compiled modules reuse this descriptor for this spelling.
 pub static OBJECT_TEXT: StaticString = unsafe { ascii("[object Object]") };
 // SAFETY: compiled modules reuse this descriptor for this spelling.
 pub static NAN: StaticString = unsafe { ascii("NaN") };
@@ -46,5 +136,10 @@ pub static NAN: StaticString = unsafe { ascii("NaN") };
 pub static INFINITY: StaticString = unsafe { ascii("Infinity") };
 // SAFETY: compiled modules reuse this descriptor for this spelling.
 pub static NEG_INFINITY: StaticString = unsafe { ascii("-Infinity") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static UNEXPECTED_TYPE: StaticString = unsafe { ascii("TypeError: unexpected type") };
+// SAFETY: compiled modules reuse this descriptor for this spelling.
+pub static EMPTY_REDUCTION: StaticString =
+    unsafe { ascii("TypeError: Reduce of empty array with no initial value") };
 // SAFETY: compiled modules reuse this descriptor for this spelling.
 pub static MAP_NOT_FUNCTION: StaticString = unsafe { ascii("Array.prototype.map: not a function") };

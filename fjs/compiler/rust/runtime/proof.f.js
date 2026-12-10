@@ -8,7 +8,7 @@ import { occurrences } from '../../../types/string/module.f.js'
 import { knownStrings } from '../../../nanvm/known_strings/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import runtime from '../../../js/runtime/gen.edag.js'
-import { bundled, bundledWith, bundleOf, generateRuntime, generateRuntimeTagged, toRustMarkedOver, toRustOver } from './module.f.js'
+import { bundled, bundledWith, bundleOf, memberModules, generateRuntime, generateRuntimeTagged, toRustMarkedOver, toRustOver } from './module.f.js'
 import { toRust, toRustMarked } from '../module.f.js'
 import { plainPrinter, taggedPrinter } from '../../../rust/serializer/module.f.js'
 
@@ -182,11 +182,19 @@ export const proof = {
     },
     // Each typed helper is bound once, and all consumers capture the same
     // callable. Printing this same source without substitutions is the reference.
+    memberModules: () => {
+        const graph = object([['typedMembers', object([['string_test', fn(1, [], ['arg', 0])]])]])
+        const [[name, body]] = assertOk(memberModules(graph))
+        assertEq(name, 'string_test')
+        assert(body.includes('Function::from_static'))
+        assertEq(assertOk(memberModules(object([]))).length, 0)
+        assertEq(assertError(memberModules(object([['typedMembers', 0]]))), 'typedMembers must be an object literal')
+    },
     stockArrayBodies: () => {
         const graph = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
         const stock = assertOk(generateRuntime(graph, true))
         const common = assertOk(generateRuntime(graph))
-        for (const [name, uses] of /** @type {const} */ ([['array_map_body', 3], ['array_reduce_body', 1], ['array_reduce_right_body', 1]])) {
+        for (const [name, uses] of /** @type {const} */ ([['array_map_body', 5], ['array_reduce_body', 1], ['array_reduce_right_body', 1]])) {
             assertEq(occurrences(`nanvm_lib::vm::unstable::${name}()`)(stock), 1)
             assertEq(occurrences(`${name}.clone()`)(stock), uses)
             assert(!common.includes(name))
@@ -232,11 +240,11 @@ export const proof = {
             "Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(",
             'ascii("function entries() { [native code] }")',
             'ascii("($0)=>$0===0&&1/$0<0")',
-            `${loadedValue(rust, 'slice')}).member_slice().end_call_native(|| Ok([Any::argument(_args, 1), Any::argument(_args, 2)].to_array().to_any()))`,
-            `${loadedValue(rust, 'charCodeAt')}).member_char_code_at().end_call_native(|| Ok([Any::argument(_args, 1)].to_array().to_any()))`,
+            `&member_functions::SLICE).end_call(|| Ok([Any::argument(_args, 1), Any::argument(_args, 2)]))`,
+            `&member_functions::CHAR_CODE_AT).end_call(|| Ok([Any::argument(_args, 1)]))`,
             'ascii("Object.is")',
             'ascii("Math.fround")',
-            'ascii("startsWith")',
+            'known_strings::STARTS_WITH as ',
             'known_strings::STATIC as ',
             'known_strings::DOT as ',
             'ascii("Boolean")',
@@ -308,7 +316,7 @@ export const proof = {
         const of = bundleOf(plainPrinter)(/** @type {Exp} */ (/** @type {unknown} */ (runtime)), true)
         const { scope, supplied } = assertOk(of({ statics: [], members: ['map'], operators: [] }))
         assertEq(supplied.map(([, name]) => name).join(), 'array_map_body')
-        assert(scope.statics.some(line => line.includes('ascii("map")')), scope.statics)
+        assert(scope.statics.some(line => line.includes('known_strings::MAP as ')), scope.statics)
         assert(scope.lines.length > 0)
         assertEq(assertOk(of({ statics: [], members: [], operators: [] })).supplied.length, 0)
         assertEq(`${assertError(bundleOf(plainPrinter)(7)({ statics: [], members: [], operators: [] }))[0]}`, 'the runtime module is no object of exports')
@@ -342,13 +350,13 @@ export const proof = {
             'let (runtime, builtin_object_is) = linked_values?;',
             '"function is() { [native code] }"',
             'builtin_object_is.clone()',
-            `${loadedValue(rust, 'concat')}).member_concat().end_call(&runtime, `,
+            `&member_functions::CONCAT).end_call(`,
             `(Any::dot(runtime.clone(), ${loadedValue(rust, 'Boolean')}).end())?`,
         ]) {
             assert(rust.includes(line), line)
         }
         assert(!rust.includes('ascii("Math.fround")') && !rust.includes('ascii("tryFold")') && !rust.includes('array_map_body'))
-        assert(assertOk(bundled(stock, true)(['.', ['[]', []], 'map', ['|()', [['[]', [['=>', 1, [], ['arg', 0]]]]]]])).includes('    let array_map_body: Any = nanvm_lib::vm::unstable::array_map_body();\n'))
+        assert(assertOk(bundled(stock, true)(['.', ['[]', []], 'map', ['|()', [['[]', [['=>', 1, [], ['arg', 0]]]]]]])).includes('&member_functions::MAP'))
         assertEq(assertOk(bundled(stock)(['[]', [1]])), assertOk(toRust(['[]', [1]])))
         assertEq(`${assertError(bundled(7)(graph))[0]}`, 'the runtime module is no object of exports')
         assertOk(bundled(7)(['[]', [1]]))
@@ -415,11 +423,11 @@ export const proof = {
      */
     core: () => {
         const member = module(object([['Object.f', fn(1, [], ['.', ['arg', 0], 'slice', ['|()', [1]]])]]))
-        assert(refusal(member).startsWith('a member call with no runtime in scope; the core may not use what it defines: '))
+        assert(assertOk(generateRuntime(member)).includes('&member_functions::SLICE'))
         const guarded = module(object([['Object.f', fn(1, [], ['?.', ['arg', 0], 'slice', ['|?.()', [1]]])]]))
-        assert(refusal(guarded).startsWith('a member call with no runtime in scope; the core may not use what it defines: '))
+        assert(assertOk(generateRuntime(guarded)).includes('&member_functions::SLICE'))
         const nested = module(object([['Object.f', fn(0, [], fn(1, [], ['.', ['arg', 0], 'slice', ['|()', [1]]]))]]))
-        assert(refusal(nested).startsWith('a member call with no runtime in scope; the core may not use what it defines: '))
+        assert(assertOk(generateRuntime(nested)).includes('&member_functions::SLICE'))
         assertEq(refusal(module(object([['Object.f', fn(0, [], ['Number.isNaN'])]]))), 'a static function read with no runtime in scope; the core may not use what it defines: Number.isNaN')
         assertEq(refusal(module(object([['Object.f', fn(0, [['Object.is']], ['frame', 0])]]))), 'a static function read with no runtime in scope; the core may not use what it defines: Object.is')
         const listed = assertOk(generateRuntime(module(object([['Object.entries', ['Object.entries']]]))))
@@ -427,7 +435,7 @@ export const proof = {
         const read = assertOk(generateRuntime(module(object([['Object.f', fn(0, [['Object.entries']], ['frame', 0])]]))))
         assert(read.includes('Any::entries('))
         const slice = assertOk(generateRuntime(module(object([['Object.f', fn(1, [['slice']], ['()', ['frame', 0], [['arg', 0], 1]])]]))))
-        assert(slice.includes('.end_call_native('))
+        assert(slice.includes('&member_functions::SLICE).end_call('))
     },
     /**
      * Refused before the backend sees the module: a module that is no

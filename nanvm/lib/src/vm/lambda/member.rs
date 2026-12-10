@@ -21,14 +21,6 @@ use crate::vm::{
 pub(crate) struct Member {
     receiver: Any,
     key: Any,
-    selected: Selection,
-}
-
-/// What a statically named call can resolve from its receiver type alone.
-pub(super) enum Selection {
-    Dynamic,
-    Native(Method),
-    Runtime,
 }
 
 impl Member {
@@ -59,18 +51,7 @@ impl Member {
     /// opens the step.
     pub(crate) fn new(receiver: Any, key: Any) -> Result<Self, Any> {
         non_nullish_receiver(&receiver)?;
-        Ok(Member {
-            receiver,
-            key,
-            selected: Selection::Dynamic,
-        })
-    }
-
-    pub(super) fn select(mut self, name: &str, select: impl FnOnce(&Any) -> Selection) -> Self {
-        if self.key.is_str(name) {
-            self.selected = select(&self.receiver);
-        }
-        self
+        Ok(Self { receiver, key })
     }
 
     /// The property the receiver owns under the key, or `None`. An
@@ -121,7 +102,7 @@ impl Member {
     /// order, not an entry in the table.
     fn body(&self, runtime: &Any) -> Result<Option<Any>, Any> {
         // Runtime overrides do not add names to a receiver's prototype.
-        if !matches!(self.selected, Selection::Runtime) && !self.admits() {
+        if !self.admits() {
             return Ok(None);
         }
         let Any::Object(object) = runtime else {
@@ -145,9 +126,6 @@ impl Member {
     /// the runtime's body decides for the receiver, and may throw deciding.
     /// `({}).at?.()` skips; `({}).toString?.()` calls.
     pub(crate) fn is_nullish(&self, runtime: &Any) -> Result<bool, Any> {
-        if matches!(self.selected, Selection::Native(_)) {
-            return Ok(false);
-        }
         match self.own() {
             Some(v) => Ok(v.is_nullish()),
             None => {
@@ -187,9 +165,6 @@ impl Member {
         fallback: impl FnOnce(&Any, &Any) -> Option<Method>,
         args: Any,
     ) -> Result<Any, Any> {
-        if let Selection::Native(f) = self.selected {
-            return f(self.receiver, Array::try_from(args)?);
-        }
         match self.own() {
             Some(callee) => callee.call(args),
             None => match body(&self)? {

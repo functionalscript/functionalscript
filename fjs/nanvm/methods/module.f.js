@@ -163,15 +163,23 @@ export const generate = () => {
     return [
         generatedHeader('`npm run gen` from `fjs/nanvm/methods/module.f.js`', 'change the pending list there and regenerate'),
         '',
-        'use super::{Any, OptionPropertyLambda, PropertyLambda, member, method, number, string};',
-        ...allowedCalls.map(name => {
-            const arms = r.answered.filter(([type, n]) => n === name && type !== 'Object').map(([type]) => {
-                const id = snakeCase(name)
-                const adapter = name === 'toString' ? 'method::to_string' : type === 'Array' ? `method::array_${id}` : `${type.toLowerCase()}::${id}`
-                return `${type} => ${_runtimeOnly.includes(name) ? 'member::Selection::Runtime' : `member::Selection::Native(${adapter})`}`
+        'pub mod member_functions {',
+        '    use super::super::{MemberFunction, common, descriptor, method, number, string};',
+        '    use crate::vm::known_strings;',
+        '',
+        ...allowedCalls.flatMap(name => {
+            const id = snakeCase(name)
+            const key = id.toUpperCase()
+            const slots = r.answered.filter(([, n]) => n === name).map(([type]) => {
+                const slot = type.toLowerCase()
+                const adapter = _runtimeOnly.includes(name) ? `common::${slot}_${id}`
+                    : name === 'toString' ? 'descriptor::to_string'
+                    : type === 'Array' ? `method::array_${id}` : `${slot}::${id}`
+                return `        ${slot}: Some(${adapter}),`
             })
-            return `known_member!(member_${snakeCase(name)}, "${name}", ${arms.join(', ')});`
+            return [`    pub static ${key}: MemberFunction = MemberFunction {`, ...slots, `        ..MemberFunction::empty(&known_strings::${key})`, '    };']
         }),
+        '}',
         '',
         unwrap(constSlice('Admitted pairs whose ordinary member resolution requires a runtime implementation.', 'RUNTIME_ONLY', '(&str, &str)', runtimeOnly, pairRow)),
         '',

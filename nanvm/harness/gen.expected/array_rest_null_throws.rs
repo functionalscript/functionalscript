@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item};
 use nanvm_lib::vm::{
     Any, Constructor, Nullish, Object, StaticAny, StaticObject, StaticString, String, ToAny,
-    ToArray, ToObject,
+    ToObject, member_functions,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -13,20 +13,14 @@ const fn ascii(text: &'static str) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-#[allow(unused_variables)]
 pub fn module() -> Result<Any, Any> {
-    let runtime: Result<Any, Any> = {
-        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
-    };
-    let runtime: Any = runtime?;
     static LITERAL_0: StaticString = ascii("actual");
-    static LITERAL_1: StaticString = ascii("slice");
-    static LITERAL_2: StaticString = ascii("default");
-    static LITERAL_3: StaticString = ascii("expected");
+    static LITERAL_1: StaticString = ascii("default");
+    static LITERAL_2: StaticString = ascii("expected");
     Ok([(String::from_static(&LITERAL_0), {
-        let _b338: Any = (Any::dot(if Any::to_boolean(&(Any::instanceof_(&Nullish::Null.to_any(), Constructor::Array))?) { Nullish::Null.to_any() } else { (spread_array([spread_item(Nullish::Null.to_any())?]))? }, String::from_static(&LITERAL_1).to_any()).member_slice().end_call(&runtime, || Ok([f64_any(0x0)].to_array().to_any())))?;
-        { static VALUE: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
-    }), (String::from_static(&LITERAL_3), Nullish::Undefined.to_any())].to_object().to_any())
+        let _b338: Any = (Any::known_dot(if Any::to_boolean(&(Any::instanceof_(&Nullish::Null.to_any(), Constructor::Array))?) { Nullish::Null.to_any() } else { (spread_array([spread_item(Nullish::Null.to_any())?]))? }, &member_functions::SLICE).end_call(|| Ok([f64_any(0x0)])))?;
+        { static VALUE: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
+    }), (String::from_static(&LITERAL_2), Nullish::Undefined.to_any())].to_object().to_any())
 }
 
 #[rustfmt::skip]

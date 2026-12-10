@@ -4,7 +4,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Array, BigInt, Function, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray, ToObject, Values,
+    StaticObject, StaticString, String, ToAny, ToArray, ToObject, Values, member_functions,
 };
 
 const fn ascii(text: &'static str) -> StaticString {
@@ -19,18 +19,13 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-#[allow(unused_variables)]
 pub fn module() -> Result<Any, Any> {
-    let runtime: Result<Any, Any> = {
-        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
-    };
-    let runtime: Any = runtime?;
     static LITERAL_0: StaticString = ascii("default");
-    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_1;
-    static LITERAL_2: StaticString = ascii("ab");
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
-    static LITERAL_4: StaticString = ascii("b");
+    static LITERAL_1: StaticString = ascii("ab");
+    static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
+    static LITERAL_3: StaticString = ascii("b");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_4;
     static LITERAL_5: StaticString = ascii("()=>\"own\"");
     static LITERAL_6: StaticString = ascii("own");
-    Ok([(String::from_static(&LITERAL_0), [(Any::dot(f64_any(0x3ff8000000000000), String::from_static(&LITERAL_1).to_any()).member_to_string().end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(true.to_any(), String::from_static(&LITERAL_1).to_any()).member_to_string().end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_string().end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(BigInt::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_string().end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::String(&LITERAL_4)]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_1).to_any()).member_to_string().end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_1).to_any()).member_to_string().end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(String::from_static(&LITERAL_6).to_any()) } fjs_8 }, length: 0, text: Some(&LITERAL_5) }; StaticObject(&[(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_1).to_any()).member_to_string().end_call(&runtime, || Ok(Array::default().to_any())))?].to_array().to_any())].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_0), [(Any::known_dot(f64_any(0x3ff8000000000000), &member_functions::TO_STRING).end_call(|| Ok([])))?, (Any::known_dot(true.to_any(), &member_functions::TO_STRING).end_call(|| Ok([])))?, (Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::TO_STRING).end_call(|| Ok([])))?, (Any::known_dot(BigInt::from_static(&LITERAL_2).to_any(), &member_functions::TO_STRING).end_call(|| Ok([])))?, (Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::String(&LITERAL_3)]); Array::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| Ok([])))?, (Any::known_dot({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| Ok([])))?, (Any::known_dot({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(String::from_static(&LITERAL_6).to_any()) } fjs_8 }, length: 0, text: Some(&LITERAL_5) }; StaticObject(&[(&LITERAL_4, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| Ok([])))?].to_array().to_any())].to_object().to_any())
 }

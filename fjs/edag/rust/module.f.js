@@ -17,6 +17,7 @@
 
 import { identityAnalysis, checked } from '../analysis/module.f.js'
 import { fromAnalysis } from '../to_fast/module.f.js'
+import { isAllowedCall } from '../../js/prototype/module.f.js'
 import { prepare } from '../../js/ast/prepare/module.f.js'
 import { functionStringify } from '../../js/ast/serializer/module.f.js'
 import { isIntrinsic, isStatic } from '../module.f.js'
@@ -41,23 +42,6 @@ const functionError = a => {
     return null
 }
 
-/** @type {(step: StepOver<Exp, Index> | undefined, member: boolean) => boolean} */
-const memberCall = (step, member) => step === undefined ? false : step[0] === '|.' ? memberCall(step[2], true) : member || memberCall(step[2], false)
-
-/** Whether the graph's operation spelling uses the runtime argument. @type {(root: Exp, linked?: boolean) => boolean} */
-export const needsRuntime = (root, linked = false) => visit(withBodies)(root).some(([node]) => {
-    if (isStatic(node)) { return !linked }
-    const operation = /** @type {ExpOp} */ (node)
-    switch (operation[0]) {
-        case 'memberPresent': { return true }
-        // Entry checks and boolean conversion call their shared runtime bodies.
-        case 'in': case 'tryFold': case 'structEq': case 'Boolean': { return true }
-        case '.': case '?.': { return memberCall(operation[3], true) }
-        case '?.()': { return memberCall(operation[3], false) }
-        default: { return false }
-    }
-})
-
 /**
  * The names a step chain calls as members: the key each call follows.
  * @type {(step: StepOver<Exp, Index> | undefined, key: Index | null) => readonly Index[]}
@@ -65,6 +49,20 @@ export const needsRuntime = (root, linked = false) => visit(withBodies)(root).so
 const calledKeys = (step, key) => step === undefined ? []
     : step[0] === '|.' ? calledKeys(step[2], step[1])
     : [...(key === null ? [] : [key]), ...calledKeys(step[2], null)]
+
+/** Whether the graph's operation spelling uses the runtime argument. @type {(root: Exp, linked?: boolean) => boolean} */
+export const needsRuntime = (root, linked = false) => visit(withBodies)(root).some(([node]) => {
+    if (isStatic(node)) { return !linked }
+    const operation = /** @type {ExpOp} */ (node)
+    switch (operation[0]) {
+        case 'memberPresent': { return !isAllowedCall(operation[2]) }
+        // Entry checks and boolean conversion call their shared runtime bodies.
+        case 'in': case 'tryFold': case 'structEq': case 'Boolean': { return true }
+        case '.': case '?.': { return calledKeys(operation[3], operation[2]).some(key => !isAllowedCall(key)) }
+        case '?.()': { return calledKeys(operation[3], null).some(key => !isAllowedCall(key)) }
+        default: { return false }
+    }
+})
 
 /** The first of each value, in order. @type {<T>(values: readonly T[]) => readonly T[]} */
 const distinct = values => values.filter((value, index) => values.indexOf(value) === index)
@@ -102,7 +100,7 @@ export const runtimeUsesOf = roots => {
     }
     return {
         statics: distinct(statics),
-        members: distinct(keys.flatMap(key => typeof key === 'string' ? [key] : [])),
+        members: distinct(keys.flatMap(key => typeof key === 'string' && !isAllowedCall(key) ? [key] : [])),
         operators: distinct(operators),
     }
 }
