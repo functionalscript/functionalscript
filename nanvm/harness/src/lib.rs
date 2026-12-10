@@ -26,6 +26,7 @@ mod compare;
 pub use compare::{Case, check, same_content};
 
 use core::fmt::{self, Display, Formatter};
+use nanvm_lib::vm::String;
 
 use nanvm_lib::vm::{Any, Array, JsonError, Module, exports};
 
@@ -87,7 +88,7 @@ impl Display for RunError {
 pub fn run(module: Module, export: &str, action: Action) -> Result<std::string::String, RunError> {
     let value = exports(module)
         .map_err(RunError::Thrown)?
-        .own_property(&export.into())
+        .own_property(&String::from_utf8(export))
         .ok_or_else(|| RunError::NoExport(export.into()))?;
     match action {
         Action::Read => value,
@@ -105,7 +106,7 @@ pub fn run(module: Module, export: &str, action: Action) -> Result<std::string::
 #[cfg(test)]
 mod tests {
     use nanvm_lib::vm::{
-        Any, Array, Function, JsonError, Module, Nullish, Number, Object, ToAny, ToArray,
+        Any, Array, Function, JsonError, Module, Nullish, Number, Object, String, ToAny, ToArray,
     };
 
     use crate::{
@@ -136,7 +137,7 @@ mod tests {
     fn default_export(module: Module) -> Any {
         exports_of(module)
             .to_any()
-            .dot("default".into())
+            .dot(String::from_utf8("default").into())
             .end()
             .unwrap()
     }
@@ -176,13 +177,13 @@ mod tests {
     /// A module written by hand in the shape the generator prints, throwing
     /// a value of the test's choosing.
     fn throwing() -> Result<Any, Any> {
-        Err("boom".into())
+        Err(String::from_utf8("boom").into())
     }
 
     #[test]
     fn thrown_value_is_reported_not_panicked() {
         let error = read_default(throwing).unwrap_err();
-        assert!(matches!(&error, RunError::Thrown(v) if *v == "boom".into()));
+        assert!(matches!(&error, RunError::Thrown(v) if *v == String::from_utf8("boom").into()));
         assert_eq!(error.to_string(), "uncaught \"boom\"");
     }
 
@@ -198,7 +199,7 @@ mod tests {
         let error = read_default(not_an_object).unwrap_err();
         assert!(matches!(
             &error,
-            RunError::Thrown(v) if *v == "TypeError: a compiled module answers its export object".into()
+            RunError::Thrown(v) if *v == String::from_utf8("TypeError: a compiled module answers its export object").into()
         ));
     }
 
@@ -233,15 +234,27 @@ mod tests {
     #[test]
     fn undefined_function_exports() {
         let exports = exports_of(function::module);
-        let noop = exports.own_property(&"noop".into()).unwrap();
-        assert_eq!(noop, exports.own_property(&"repeated".into()).unwrap());
-        assert_ne!(noop, exports.own_property(&"other".into()).unwrap());
-        let make = Function::try_from(exports.own_property(&"make".into()).unwrap()).unwrap();
+        let noop = exports.own_property(&String::from_utf8("noop")).unwrap();
+        assert_eq!(
+            noop,
+            exports
+                .own_property(&String::from_utf8("repeated"))
+                .unwrap()
+        );
+        assert_ne!(
+            noop,
+            exports.own_property(&String::from_utf8("other")).unwrap()
+        );
+        let make =
+            Function::try_from(exports.own_property(&String::from_utf8("make")).unwrap()).unwrap();
         let first = make.call(Array::default()).unwrap();
         let second = make.call(Array::default()).unwrap();
         assert_ne!(first, second);
         for value in [noop, first, second] {
-            assert_eq!(value.clone().to_string(), Ok("()=>undefined".into()));
+            assert_eq!(
+                value.clone().to_string(),
+                Ok(String::from_utf8("()=>undefined"))
+            );
             let callable = Function::try_from(value).unwrap();
             assert_eq!(callable.length(), 0);
             assert_eq!(
@@ -264,8 +277,11 @@ mod tests {
             Ok(r#"["()=>1","()=>1!","()=>1|2","(...$1)=>$0[0]+$1[0]","(...$0)=>(...$1)=>$0[0]+$1[0]",true,false,7,8,false,false]"#.into())
         );
         let exports = exports_of(function_text::module);
-        let inc = exports.own_property(&"inc".into()).unwrap();
-        assert_eq!(inc.to_string(), Ok("(...$1)=>$0[0]+$1[0]".into()));
+        let inc = exports.own_property(&String::from_utf8("inc")).unwrap();
+        assert_eq!(
+            inc.to_string(),
+            Ok(String::from_utf8("(...$1)=>$0[0]+$1[0]"))
+        );
     }
 
     /// A read past the arguments supplied answers `undefined`, which has no
@@ -395,7 +411,7 @@ mod tests {
             let item = Any::dot(list.clone(), Number::from(i as f64).to_any())
                 .end()
                 .unwrap();
-            assert_eq!(item.to_string().unwrap(), text.into());
+            assert_eq!(item.to_string().unwrap(), String::from_utf8(text));
         }
     }
 

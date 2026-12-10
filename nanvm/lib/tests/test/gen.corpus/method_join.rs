@@ -47,7 +47,7 @@ pub fn run() {
     check("one", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_1).to_any()].to_array().to_any())) }), string_any("1"));
     static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[]);
     check("bigintSeparator", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([BigInt::from_static(&LITERAL_7).to_any()].to_array().to_any())) }), string_any("102"));
-    static LITERAL_8: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_8;
     static LITERAL_9: StaticString = ascii("()=>\"-\"");
     check("ownToStringSeparator", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(String::from_static(&LITERAL_1).to_any()) }, length: 0, text: Some(&LITERAL_9) }; StaticObject(&[(&LITERAL_8, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }].to_array().to_any())) }), string_any("0-2"));
     static LITERAL_10: StaticString = ascii("()=>\"x\"");

@@ -31,7 +31,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_6: StaticString = ascii("function isNaN() { [native code] }");
     static LITERAL_7: StaticString = ascii("function isFinite() { [native code] }");
     use nanvm_lib::vm::known_strings::NUMBER as LITERAL_8;
-    static LITERAL_9: StaticString = ascii("dot");
+    use nanvm_lib::vm::known_strings::DOT as LITERAL_9;
     static LITERAL_10: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_11: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_12: StaticString = ascii("($3)=>{const $4=$0($3);return $1($4)?0:$2($4)?$4-$4%1:$4;}");

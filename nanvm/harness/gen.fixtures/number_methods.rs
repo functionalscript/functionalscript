@@ -29,7 +29,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_1: StaticString = ascii("toFixed");
     static LITERAL_2: StaticString = ascii("toPrecision");
     static LITERAL_3: StaticString = ascii("toExponential");
-    static LITERAL_4: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_4;
     static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
     Ok([(String::from_static(&LITERAL_0), [(Any::dot(f64_any(0x40934a456d5cfaad), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok([f64_any(0x4000000000000000)].to_array().to_any())))?, (Any::dot(f64_any(0x40934a456d5cfaad), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(f64_any(0x40934a456d5cfaad), String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x4018000000000000)].to_array().to_any())))?, (Any::dot(f64_any(0x40934a456d5cfaad), String::from_static(&LITERAL_3).to_any()).end_call(&runtime, || Ok([f64_any(0x4008000000000000)].to_array().to_any())))?, (Any::dot(f64_any(0x40934a456d5cfaad), String::from_static(&LITERAL_3).to_any()).end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(f64_any(0x406fe00000000000), String::from_static(&LITERAL_4).to_any()).end_call(&runtime, || Ok([f64_any(0x4030000000000000)].to_array().to_any())))?, (Any::dot(f64_any(0xc06fe00000000000), String::from_static(&LITERAL_4).to_any()).end_call(&runtime, || Ok([f64_any(0x4000000000000000)].to_array().to_any())))?, (Any::dot(BigInt::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_4).to_any()).end_call(&runtime, || Ok([f64_any(0x4000000000000000)].to_array().to_any())))?].to_array().to_any())].to_object().to_any())
 }

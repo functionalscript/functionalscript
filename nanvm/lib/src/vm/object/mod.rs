@@ -10,10 +10,10 @@ pub mod property;
 pub mod to_object;
 
 /// ```
-/// use nanvm_lib::vm::{Object, ToObject, Array, Any, ToAny};
+/// use nanvm_lib::vm::{Any, Array, Object, String, ToAny, ToObject};
 /// fn object_test() {
-///     let b: Object = [("a".into(), true.to_any())].to_object();
-///     let b1: Object = [("a".into(), true.to_any())].to_object();
+///     let b: Object = [(String::from_utf8("a"), true.to_any())].to_object();
+///     let b1: Object = [(String::from_utf8("a"), true.to_any())].to_object();
 ///     assert_eq!(b, b);
 ///     assert_ne!(b, b1);
 ///     let ac: Any = b.clone().to_any();

@@ -16,7 +16,7 @@ const fn ascii(text: &'static str) -> StaticString {
 #[allow(unused_variables)]
 pub fn module() -> Result<Any, Any> {
     let array_map_body: Any = nanvm_lib::vm::unstable::array_map_body();
-    static LITERAL_0: StaticString = ascii("dot");
+    use nanvm_lib::vm::known_strings::DOT as LITERAL_0;
     static LITERAL_1: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_2: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_3: StaticString = ascii("map");
@@ -44,13 +44,13 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_11: StaticString = ascii("1");
     static LITERAL_12: StaticString = ascii("01");
     static LITERAL_13: StaticString = ascii("ab");
-    static LITERAL_14: StaticString = ascii("[object Object]");
+    use nanvm_lib::vm::known_strings::OBJECT_TEXT as LITERAL_14;
     static LITERAL_15: StaticString = ascii("z");
     static LITERAL_16: StaticString = ascii("(...$0)=>(...$1)=>$0[0]+$1[0]");
     static LITERAL_17: StaticString = ascii("(...$1)=>$0[0]+$1[0]");
     static LITERAL_18: StaticString = ascii("()=>1");
     static LITERAL_19: StaticString = ascii("default");
-    static LITERAL_20: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_20;
     static LITERAL_21: StaticString = ascii("!");
     static LITERAL_22: StaticString = ascii("join");
     static LITERAL_23: StaticString = ascii("|");

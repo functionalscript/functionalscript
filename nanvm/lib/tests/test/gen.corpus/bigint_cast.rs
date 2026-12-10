@@ -48,11 +48,11 @@ pub fn run() {
     check("binary", scope(|| { Any::bigint(String::from_static(&LITERAL_7).to_any()) }), bigint_any(5));
     check("array", scope(|| { Any::bigint({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x401c000000000000))]); Array::from_static(&VALUE).to_any() }) }), bigint_any(7));
     check("emptyArray", scope(|| { Any::bigint({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }), bigint_any(0));
-    static LITERAL_8: StaticString = ascii("valueOf");
+    use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_8;
     static LITERAL_9: StaticString = ascii("()=>12");
     check("object", scope(|| { Any::bigint({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x4028000000000000)) }, length: 0, text: Some(&LITERAL_9) }; StaticObject(&[(&LITERAL_8, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }), bigint_any(12));
     static LITERAL_10: StaticString = ascii("()=>{return {};}");
-    static LITERAL_11: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_11;
     static LITERAL_12: StaticString = ascii("()=>\"13\"");
     static LITERAL_13: StaticString = ascii("13");
     check("fallback", scope(|| { Any::bigint({ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: |_self, _args| { Ok(String::from_static(&LITERAL_13).to_any()) }, length: 0, text: Some(&LITERAL_12) }; static ITEM_0: StaticFunction = StaticFunction { code: |_self, _args| { Ok(Object::default().to_any()) }, length: 0, text: Some(&LITERAL_10) }; StaticObject(&[(&LITERAL_8, StaticAny::Function(&ITEM_0)), (&LITERAL_11, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }) }), bigint_any(13));

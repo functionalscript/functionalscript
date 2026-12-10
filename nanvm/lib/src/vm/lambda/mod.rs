@@ -321,13 +321,13 @@ impl OptionPropertyLambda {
 #[cfg(test)]
 mod tests {
     use crate::vm::test::function::{identity, returns, rt};
-    use crate::vm::{Any, ToAny, ToArray, ToObject, error};
+    use crate::vm::{Any, String, ToAny, ToArray, ToObject, error};
 
     type Thunk = Box<dyn FnOnce() -> Result<Any, Any>>;
 
     /// A thunk that must not be forced.
     fn boom() -> Result<Any, Any> {
-        Err("boom".into())
+        Err(String::from_utf8("boom").into())
     }
     /// A fresh arguments array, for a chain whose answer is not the array.
     fn args() -> Result<Any, Any> {
@@ -344,15 +344,15 @@ mod tests {
     /// `{ f: identity, n: 1, u: undefined }`
     fn object() -> Any {
         [
-            ("f".into(), identity()),
-            ("n".into(), 1.0.to_any()),
-            ("u".into(), Any::undefined()),
+            (String::from_utf8("f"), identity()),
+            (String::from_utf8("n"), 1.0.to_any()),
+            (String::from_utf8("u"), Any::undefined()),
         ]
         .to_object()
         .to_any()
     }
     fn key(k: &str) -> impl FnOnce() -> Result<Any, Any> {
-        let k: Any = k.into();
+        let k: Any = String::from_utf8(k).into();
         || Ok(k)
     }
 
@@ -361,9 +361,12 @@ mod tests {
     /// `a.b` — `end` is the read, throw included.
     #[test]
     fn property_end() {
-        assert_eq!(object().dot("n".into()).end(), Ok(1.0.to_any()));
         assert_eq!(
-            Any::undefined().dot("n".into()).end(),
+            object().dot(String::from_utf8("n").into()).end(),
+            Ok(1.0.to_any())
+        );
+        assert_eq!(
+            Any::undefined().dot(String::from_utf8("n").into()).end(),
             Err(error::nullish_to_object())
         );
     }
@@ -372,9 +375,15 @@ mod tests {
     /// the lambda and `c` was never evaluated.
     #[test]
     fn property_end_call() {
-        answers_arguments(|args| object().dot("f".into()).end_call(&rt(), args));
+        answers_arguments(|args| {
+            object()
+                .dot(String::from_utf8("f").into())
+                .end_call(&rt(), args)
+        });
         assert_eq!(
-            Any::undefined().dot("f".into()).end_call(&rt(), boom),
+            Any::undefined()
+                .dot(String::from_utf8("f").into())
+                .end_call(&rt(), boom),
             Err(error::nullish_to_object())
         );
     }
@@ -384,11 +393,15 @@ mod tests {
     #[test]
     fn property_end_call_forces_arguments_before_callability() {
         assert_eq!(
-            object().dot("n".into()).end_call(&rt(), boom),
-            Err("boom".into())
+            object()
+                .dot(String::from_utf8("n").into())
+                .end_call(&rt(), boom),
+            Err(String::from_utf8("boom").into())
         );
         assert_eq!(
-            object().dot("n".into()).end_call(&rt(), args),
+            object()
+                .dot(String::from_utf8("n").into())
+                .end_call(&rt(), args),
             Err(error::unexpected_type())
         );
     }
@@ -396,18 +409,29 @@ mod tests {
     /// `a.b?.(...c)`: guarded on the property, then a region.
     #[test]
     fn property_option_call() {
-        answers_arguments(|args| object().dot("f".into()).option_call(&rt(), args).end());
+        answers_arguments(|args| {
+            object()
+                .dot(String::from_utf8("f").into())
+                .option_call(&rt(), args)
+                .end()
+        });
         assert_eq!(
-            object().dot("u".into()).option_call(&rt(), boom).end(),
+            object()
+                .dot(String::from_utf8("u").into())
+                .option_call(&rt(), boom)
+                .end(),
             Ok(Any::undefined())
         );
         assert_eq!(
-            object().dot("n".into()).option_call(&rt(), boom).end(),
-            Err("boom".into())
+            object()
+                .dot(String::from_utf8("n").into())
+                .option_call(&rt(), boom)
+                .end(),
+            Err(String::from_utf8("boom").into())
         );
         assert_eq!(
             Any::undefined()
-                .dot("f".into())
+                .dot(String::from_utf8("f").into())
                 .option_call(&rt(), boom)
                 .end(),
             Err(error::nullish_to_object())
@@ -459,7 +483,7 @@ mod tests {
                 .dot(key("x"))
                 .call(&rt(), args)
                 .end(),
-            Err("boom".into())
+            Err(String::from_utf8("boom").into())
         );
     }
 
@@ -507,15 +531,15 @@ mod tests {
         let returns_undefined: Any = returns(Any::undefined());
         assert_eq!(
             returns_undefined.clone().option_call(args).call(boom).end(),
-            Err("boom".into())
+            Err(String::from_utf8("boom").into())
         );
         assert_eq!(
             returns_undefined.option_call(args).dot(boom).end(),
-            Err("boom".into())
+            Err(String::from_utf8("boom").into())
         );
         assert_eq!(
             object().option_dot(key("u")).call(&rt(), boom).end(),
-            Err("boom".into())
+            Err(String::from_utf8("boom").into())
         );
     }
 
@@ -525,7 +549,7 @@ mod tests {
     fn option_property_dot_forces_key_before_read() {
         assert_eq!(
             object().option_dot(key("u")).dot(boom).end(),
-            Err("boom".into())
+            Err(String::from_utf8("boom").into())
         );
         assert_eq!(
             object().option_dot(key("u")).dot(key("x")).end(),
@@ -542,7 +566,7 @@ mod tests {
         answers_arguments(|args| object().option_dot(key("f")).end_call(&rt(), args));
         assert_eq!(
             Any::undefined().option_dot(boom).end_call(&rt(), boom),
-            Err("boom".into())
+            Err(String::from_utf8("boom").into())
         );
         assert_eq!(
             Any::undefined().option_dot(boom).end_call(&rt(), args),
@@ -555,7 +579,7 @@ mod tests {
     fn option_property_end_call_thrown() {
         assert_eq!(
             object().option_dot(boom).end_call(&rt(), boom),
-            Err("boom".into())
+            Err(String::from_utf8("boom").into())
         );
     }
 }

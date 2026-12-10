@@ -32,7 +32,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_7: StaticString = ascii("($0)=>{if($0*0!==0||$0===0){return $0;}else{const $1=$0<0;const $2=$1?-$0:$0;if($2>=2**128-2**103){return $1?-Infinity:Infinity;}else{const $3=($4)=>{let $5=$4;while((()=>{const $6=$5;const $7=$6[1];const $8=$6[0];return $7-$8>1;})()){const $9=$5;const $7=$9[1];const $8=$9[0];const $10=(()=>{const $11=$8+$7>>1;const $12=2**$11<=$2?[$11,$7]:[$8,$11];return [$12[0],$12[1]];})();$5=$10;}const $13=(()=>{const $14=$5;const $7=$14[1];const $8=$14[0];return [$8,$7];})();return $13;};const $15=2**($3([-126,128])[0]-23);const $16=$2/$15;const $17=$16|0;const $18=$16-$17;const $19=($17+($18>0.5||$18===0.5&&($17&1)!==0?1:0))*$15;return $1?-$19:$19;}}}");
     static LITERAL_8: StaticString = ascii("($1)=>{let $2=$1;while((()=>{const $3=$2;const $4=$3[1];const $5=$3[0];return $4-$5>1;})()){const $6=$2;const $4=$6[1];const $5=$6[0];const $7=(()=>{const $8=$5+$4>>1;const $9=2**$8<=$0?[$8,$4]:[$5,$8];return [$9[0],$9[1]];})();$2=$7;}const $10=(()=>{const $11=$2;const $4=$11[1];const $5=$11[0];return [$5,$4];})();return $10;}");
     static LITERAL_9: StaticString = ascii("($0)=>$0-0");
-    static LITERAL_10: StaticString = ascii("static");
+    use nanvm_lib::vm::known_strings::STATIC as LITERAL_10;
     static LITERAL_11: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_12: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_13: StaticString = ascii("($1)=>$1<128?$0($1):$1<2048?$0(192|$1>>6)+$0(128|$1&63):$1<65536?$0(224|$1>>12)+$0(128|$1>>6&63)+$0(128|$1&63):$0(240|$1>>18)+$0(128|$1>>12&63)+$0(128|$1>>6&63)+$0(128|$1&63)");
@@ -169,7 +169,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_36: StaticString = ascii("default");
     static LITERAL_37: StaticString = utf16(&[40, 46, 46, 46, 36, 50, 41, 61, 62, 123, 99, 111, 110, 115, 116, 32, 36, 51, 61, 78, 117, 109, 98, 101, 114, 46, 105, 115, 70, 105, 110, 105, 116, 101, 59, 99, 111, 110, 115, 116, 32, 36, 52, 61, 79, 98, 106, 101, 99, 116, 46, 101, 110, 116, 114, 105, 101, 115, 59, 99, 111, 110, 115, 116, 32, 36, 53, 61, 77, 97, 116, 104, 46, 102, 114, 111, 117, 110, 100, 59, 99, 111, 110, 115, 116, 32, 36, 54, 61, 101, 110, 99, 111, 100, 101, 85, 82, 73, 67, 111, 109, 112, 111, 110, 101, 110, 116, 59, 114, 101, 116, 117, 114, 110, 32, 91, 36, 48, 40, 36, 50, 91, 48, 93, 44, 45, 48, 41, 44, 36, 49, 40, 36, 50, 91, 48, 93, 41, 44, 36, 51, 40, 49, 47, 36, 50, 91, 48, 93, 41, 44, 36, 52, 40, 123, 34, 98, 34, 58, 36, 50, 91, 48, 93, 44, 34, 48, 34, 58, 50, 125, 41, 44, 36, 53, 40, 36, 50, 91, 48, 93, 41, 44, 36, 54, 40, 34, 110, 61, 34, 43, 83, 116, 114, 105, 110, 103, 40, 36, 50, 91, 48, 93, 41, 43, 34, 32, 47, 55357, 56832, 34, 41, 44, 49, 46, 55, 57, 55, 54, 57, 51, 49, 51, 52, 56, 54, 50, 51, 49, 53, 55, 101, 43, 51, 48, 56, 93, 59, 125]);
     static LITERAL_38: StaticString = ascii("b");
-    static LITERAL_39: StaticString = ascii("0");
+    use nanvm_lib::vm::known_strings::ZERO as LITERAL_39;
     static LITERAL_40: StaticString = ascii("n=");
     static LITERAL_41: StaticString = utf16(&[32, 47, 55357, 56832]);
     let _b0: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_10), String::from_static(&LITERAL_24)))?;

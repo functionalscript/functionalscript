@@ -43,7 +43,7 @@ impl Any {
 #[cfg(test)]
 mod tests {
     use crate::vm::Function;
-    use crate::vm::{Any, Nullish, ToAny, ToArray, ToObject, error};
+    use crate::vm::{Any, Nullish, String, ToAny, ToArray, ToObject, error};
 
     #[test]
     fn nullish_receiver_throws() {
@@ -52,7 +52,10 @@ mod tests {
             Err(error::nullish_to_object())
         );
         assert_eq!(
-            Nullish::Null.to_any().dot("a".into()).end(),
+            Nullish::Null
+                .to_any()
+                .dot(String::from_utf8("a").into())
+                .end(),
             Err(error::nullish_to_object())
         );
     }
@@ -72,8 +75,11 @@ mod tests {
     /// `vm/string/member_access.rs`.
     #[test]
     fn string_receiver_dispatches_to_string_member_access() {
-        let s: Any = "ab".into();
-        assert_eq!(s.clone().dot(1.0.to_any()).end(), Ok("b".into()));
+        let s: Any = String::from_utf8("ab").into();
+        assert_eq!(
+            s.clone().dot(1.0.to_any()).end(),
+            Ok(String::from_utf8("b").into())
+        );
         assert_eq!(s.dot(2.0.to_any()).end(), Ok(Any::undefined()));
     }
 
@@ -81,9 +87,17 @@ mod tests {
     /// own behavior, which is tested in `vm/object/member_access.rs`.
     #[test]
     fn object_receiver_dispatches_to_object_member_access() {
-        let object: Any = [("a".into(), 1.0.to_any())].to_object().to_any();
-        assert_eq!(object.clone().dot("a".into()).end(), Ok(1.0.to_any()));
-        assert_eq!(object.dot("b".into()).end(), Ok(Any::undefined()));
+        let object: Any = [(String::from_utf8("a"), 1.0.to_any())]
+            .to_object()
+            .to_any();
+        assert_eq!(
+            object.clone().dot(String::from_utf8("a").into()).end(),
+            Ok(1.0.to_any())
+        );
+        assert_eq!(
+            object.dot(String::from_utf8("b").into()).end(),
+            Ok(Any::undefined())
+        );
     }
 
     /// The dispatch wiring itself, as opposed to `Function::member_access`'s
@@ -92,8 +106,14 @@ mod tests {
     fn function_receiver_dispatches_to_function_member_access() {
         let f: Any =
             Function::static_function(|_, _| Ok(Any::undefined()), 0, [].to_array(), None).to_any();
-        assert_eq!(f.clone().dot("length".into()).end(), Ok(0.0.to_any()));
-        assert_eq!(f.dot("a".into()).end(), Ok(Any::undefined()));
+        assert_eq!(
+            f.clone().dot(String::from_utf8("length").into()).end(),
+            Ok(0.0.to_any())
+        );
+        assert_eq!(
+            f.dot(String::from_utf8("a").into()).end(),
+            Ok(Any::undefined())
+        );
     }
 
     /// `Number`, `Boolean` and `BigInt` receivers have no own properties at
@@ -103,7 +123,7 @@ mod tests {
     fn primitive_receiver_has_no_properties() {
         assert_eq!(1.0.to_any().dot(0.0.to_any()).end(), Ok(Any::undefined()));
         assert_eq!(
-            true.to_any().dot("length".into()).end(),
+            true.to_any().dot(String::from_utf8("length").into()).end(),
             Ok(Any::undefined())
         );
     }
@@ -112,18 +132,27 @@ mod tests {
     /// nullish receiver, evaluated on any other.
     #[test]
     fn option_dot_guards_the_key() {
-        let object: Any = [("a".into(), 1.0.to_any())].to_object().to_any();
+        let object: Any = [(String::from_utf8("a"), 1.0.to_any())]
+            .to_object()
+            .to_any();
         assert_eq!(
-            Any::undefined().option_dot(|| Err("boom".into())).end(),
+            Any::undefined()
+                .option_dot(|| Err(String::from_utf8("boom").into()))
+                .end(),
             Ok(Any::undefined())
         );
         assert_eq!(
-            object.clone().option_dot(|| Ok("a".into())).end(),
+            object
+                .clone()
+                .option_dot(|| Ok(String::from_utf8("a").into()))
+                .end(),
             Ok(1.0.to_any())
         );
         assert_eq!(
-            object.option_dot(|| Err("boom".into())).end(),
-            Err("boom".into())
+            object
+                .option_dot(|| Err(String::from_utf8("boom").into()))
+                .end(),
+            Err(String::from_utf8("boom").into())
         );
     }
 }

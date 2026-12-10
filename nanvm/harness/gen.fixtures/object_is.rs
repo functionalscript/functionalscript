@@ -17,7 +17,7 @@ const fn ascii(text: &'static str) -> StaticString {
 pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("($0)=>$0===0&&1/$0<0");
     static LITERAL_1: StaticString = ascii("function isNaN() { [native code] }");
-    static LITERAL_2: StaticString = ascii("static");
+    use nanvm_lib::vm::known_strings::STATIC as LITERAL_2;
     static LITERAL_3: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_4: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_5: StaticString = ascii("Object.is");

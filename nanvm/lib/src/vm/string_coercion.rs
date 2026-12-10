@@ -7,13 +7,15 @@ impl Primitive {
     #[inline]
     pub(crate) fn into_string(self) -> String {
         match self {
-            Self::Nullish(Nullish::Null) => "null".into(),
-            Self::Nullish(Nullish::Undefined) => "undefined".into(),
-            Self::Boolean(true) => "true".into(),
-            Self::Boolean(false) => "false".into(),
+            Self::Nullish(Nullish::Null) => String::from_static(&crate::vm::known_strings::NULL),
+            Self::Nullish(Nullish::Undefined) => {
+                String::from_static(&crate::vm::known_strings::UNDEFINED)
+            }
+            Self::Boolean(true) => String::from_static(&crate::vm::known_strings::TRUE),
+            Self::Boolean(false) => String::from_static(&crate::vm::known_strings::FALSE),
             Self::Number(value) => number_to_string(value),
             Self::String(value) => value,
-            Self::BigInt(value) => value.to_string().as_str().into(),
+            Self::BigInt(value) => String::from_utf8(value.to_string().as_str()),
         }
     }
 }
@@ -27,7 +29,16 @@ impl Primitive {
 /// `"1e-7"`. `js_digits_to_string` below applies the spec's own notation
 /// rule to the digits Rust already computes.
 pub(crate) fn number_to_string(v: Number) -> String {
-    number_text(f64::from(v)).as_str().into()
+    use crate::vm::known_strings;
+    let n = f64::from(v);
+    let descriptor = match n {
+        f64::INFINITY => &known_strings::INFINITY,
+        f64::NEG_INFINITY => &known_strings::NEG_INFINITY,
+        n if n.is_nan() => &known_strings::NAN,
+        0.0 => &known_strings::ZERO,
+        _ => return String::from_utf8(&number_text(n)),
+    };
+    String::from_static(descriptor)
 }
 
 /// `Number::toString` of `v` as plain text, for a host that has no VM string

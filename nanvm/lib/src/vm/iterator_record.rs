@@ -22,11 +22,11 @@ use crate::{
 /// values, not `Result`s: only `get_iterator` itself throws.
 ///
 /// ```
-/// use nanvm_lib::vm::{Any, Number, ToAny, ToArray};
+/// use nanvm_lib::vm::{Any, Number, String, ToAny, ToArray};
 /// fn spread() {
-///     let a: Any = [Any::from("x"), Any::from("y")].to_array().to_any();
+///     let a: Any = [String::from_utf8("x").to_any(), String::from_utf8("y").to_any()].to_array().to_any();
 ///     assert_eq!(a.get_iterator().unwrap().count(), 2);
-///     let s: Any = "a😀".into();
+///     let s: Any = String::from_utf8("a😀").into();
 ///     assert_eq!(s.get_iterator().unwrap().count(), 2);
 ///     let n: Any = Number::from(1.0).to_any();
 ///     assert!(n.get_iterator().is_err());
@@ -94,7 +94,7 @@ mod tests {
     }
 
     fn s(x: &str) -> Any {
-        x.into()
+        String::from_utf8(x).into()
     }
 
     /// A string of exactly these code units, a lone surrogate included.

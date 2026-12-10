@@ -247,10 +247,10 @@ mod tests {
     use crate::vm::{Any, Array, String, ToAny, ToArray, error};
 
     fn s(v: &str) -> String {
-        v.into()
+        String::from_utf8(v)
     }
     fn a(v: &str) -> Any {
-        v.into()
+        String::from_utf8(v).into()
     }
     fn pieces(r: Result<Array, Any>) -> Vec<Any> {
         r.unwrap().into_iter().collect()

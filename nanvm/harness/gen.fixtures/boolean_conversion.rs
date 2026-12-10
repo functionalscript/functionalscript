@@ -24,7 +24,7 @@ pub fn module() -> Result<Any, Any> {
     let array_map_body: Any = nanvm_lib::vm::unstable::array_map_body();
     static LITERAL_0: StaticString = ascii("Boolean");
     static LITERAL_1: StaticString = ascii("($0)=>!!$0");
-    static LITERAL_2: StaticString = ascii("dot");
+    use nanvm_lib::vm::known_strings::DOT as LITERAL_2;
     static LITERAL_3: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_4: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_5: StaticString = ascii("map");
@@ -49,8 +49,8 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_10: StaticBigInt = bigint(Sign::Positive, &[]);
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_11;
     static LITERAL_12: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_13: StaticString = ascii("0");
-    static LITERAL_14: StaticString = ascii("false");
+    use nanvm_lib::vm::known_strings::ZERO as LITERAL_13;
+    use nanvm_lib::vm::known_strings::FALSE as LITERAL_14;
     static LITERAL_15: StaticString = ascii("()=>0");
     static LITERAL_16: StaticString = ascii("($0)=>Boolean($0)");
     Ok([(String::from_static(&LITERAL_9), [({ let (boolean_value, boolean_body) = (Nullish::Undefined.to_any(), (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?, (Any::dot({ static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[]); static ITEM_1: StaticObject = StaticObject(&[]); static ITEM_2: StaticFunction = StaticFunction { code: |_self, _args| { Ok(f64_any(0x0)) }, length: 0, text: Some(&LITERAL_15) }; StaticArray(&[StaticAny::Nullish(Nullish::Undefined), StaticAny::Nullish(Nullish::Null), StaticAny::Boolean(false), StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x8000000000000000)), StaticAny::Number(f64::from_bits(0x7ff8000000000000)), StaticAny::BigInt(&LITERAL_10), StaticAny::String(&LITERAL_11), StaticAny::Boolean(true), StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0xbff0000000000000)), StaticAny::Number(f64::from_bits(0x7ff0000000000000)), StaticAny::Number(f64::from_bits(0xfff0000000000000)), StaticAny::BigInt(&LITERAL_12), StaticAny::String(&LITERAL_13), StaticAny::String(&LITERAL_14), StaticAny::Array(&ITEM_0), StaticAny::Object(&ITEM_1), StaticAny::Function(&ITEM_2)]) }; Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_5).to_any()).end_call(&runtime, || Ok([Function::function_with_text(|_self, _args| { { let (boolean_value, boolean_body) = (Any::argument(_args, 0), (Any::dot(Function::frame(_self).item(0), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) } }, 1, [runtime.clone()].to_array(), Some(String::from_static(&LITERAL_16))).to_any()].to_array().to_any())))?].to_array().to_any())].to_object().to_any())

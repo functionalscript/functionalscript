@@ -23,11 +23,11 @@ pub fn module() -> Result<Any, Any> {
     let array_map_body: Any = nanvm_lib::vm::unstable::array_map_body();
     static LITERAL_0: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_1: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
-    static LITERAL_2: StaticString = ascii("static");
+    use nanvm_lib::vm::known_strings::STATIC as LITERAL_2;
     static LITERAL_3: StaticString = ascii("String.fromCharCode");
     static LITERAL_4: StaticString = ascii("function fromCharCode() { [native code] }");
     static LITERAL_5: StaticString = ascii("($2)=>$0($1,$2)");
-    static LITERAL_6: StaticString = ascii("dot");
+    use nanvm_lib::vm::known_strings::DOT as LITERAL_6;
     static LITERAL_7: StaticString = ascii("map");
     static LITERAL_8: StaticString = ascii("($1)=>!($1 instanceof Array)?undefined:($2)=>$0($1,$2)");
     static LITERAL_9: StaticString = ascii("($3,$4)=>{if($0($3,$4)){return $1($3,$4);}else{const $5=$1($2,$4);return $5===undefined?undefined:$5($3);}}");
@@ -55,10 +55,10 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_15: StaticString = ascii("65");
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_16;
     static LITERAL_17: StaticString = ascii("()=>1");
-    static LITERAL_18: StaticString = ascii("valueOf");
+    use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_18;
     static LITERAL_19: StaticString = ascii("()=>67");
     static LITERAL_20: StaticString = ascii("()=>{return {};}");
-    static LITERAL_21: StaticString = ascii("toString");
+    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_21;
     static LITERAL_22: StaticString = ascii("()=>\"68\"");
     static LITERAL_23: StaticString = ascii("68");
     static LITERAL_24: StaticString = ascii("length");

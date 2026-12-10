@@ -25,7 +25,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_2: StaticString = ascii("%");
     static LITERAL_3: StaticString = ascii("0123456789ABCDEF");
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
-    static LITERAL_5: StaticString = ascii("static");
+    use nanvm_lib::vm::known_strings::STATIC as LITERAL_5;
     static LITERAL_6: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_7: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_8: StaticString = ascii("($1)=>$1<128?$0($1):$1<2048?$0(192|$1>>6)+$0(128|$1&63):$1<65536?$0(224|$1>>12)+$0(128|$1>>6&63)+$0(128|$1&63):$0(240|$1>>18)+$0(128|$1>>12&63)+$0(128|$1>>6&63)+$0(128|$1&63)");
