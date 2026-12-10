@@ -6,10 +6,10 @@
 //! the body of the `in` operator, and `Boolean`, the shared `!!value` body. A
 //! compiled module builds its own, pruned to what it uses; this one is the
 //! whole runtime, which this crate's tests read.
-//! A compiled module reads a static function from its runtime value,
-//! `static_read(&runtime, "Object.is")?`, which calls `static` with the id
-//! ([`unstable::static_read`](crate::vm::unstable::static_read)), a
-//! call step asks its `dot` for the function a member's body answers for
+//! Generated Rust links each referenced static when it initializes the module.
+//! For example, it binds `builtin_object_is` once and captures that value
+//! in functions that use `Object.is`. A member call asks `dot` for
+//! the function its body answers for
 //! the receiver, after the receiver's own property and before the native
 //! table ([`Member::call`](crate::vm::lambda::Member)), and an `in` node
 //! calls its `in` with the key and the value, the naive spelling a
