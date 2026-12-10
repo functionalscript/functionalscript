@@ -21,7 +21,10 @@
  * @import { _Twin, _Value } from './types.ts'
  */
 
-import { assert } from '../../asserts/module.f.js'
+import { assert, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
+import { write } from '../../media/wasm/binary/write/module.f.js'
+import { check } from '../check/module.f.js'
+import { emit } from './module.f.js'
 import { ARRAY, FUNCTION, OBJECT, STRING, asNumber, kind, length } from '../../wasm/runtime/l0/module.f.js'
 import { stringEquals, stringIndex, stringLess, toBoolean } from '../../wasm/runtime/l1/module.f.js'
 import { any, array, container, func, l0 } from '../l0/module.f.js'
@@ -353,7 +356,34 @@ const inputs = {
     after: growths,
 }
 
+/** Compile a fixture for direct instantiation, without the runtime host.
+ * @type {(m: Module) => WebAssembly.Module}
+ */
+const compiledOf = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(m))))))
+
 export const proof = {
+    // The engine accepts and executes scalar IR without any host imports.
+    standaloneScalar: () => {
+        const compiled = compiledOf(samples)
+        assertStructurallySame(WebAssembly.Module.imports(compiled), [])
+        const { max, sum, sign } = new WebAssembly.Instance(compiled, {}).exports
+        assert(typeof max === 'function' && typeof sum === 'function' && typeof sign === 'function')
+        assert(max(3, 7) === 7)
+        assert(sum(-1, -1) === 0x1_ffff_fffen)
+        assert(sign(-9n) === -1)
+    },
+    // Linear memory is the only service this fixture needs from its host.
+    standaloneMemory: () => {
+        const compiled = compiledOf(addressing)
+        assertStructurallySame(WebAssembly.Module.imports(compiled), [
+            { module: 'fjs:l0', name: 'memory', kind: 'memory' },
+        ])
+        const memory = new WebAssembly.Memory({ initial: 1 })
+        const { stored32, copied } = new WebAssembly.Instance(compiled, { 'fjs:l0': { memory } }).exports
+        assert(typeof stored32 === 'function' && typeof copied === 'function')
+        assert(stored32(3, 0x1234_5678) === 0x1234_5678)
+        assert(copied(5, 0x1234_5678_9abc_def0n) === 0x1234_5678_9abc_def0n)
+    },
     samples: () => run(samples, twins, inputs),
     corners: () => run(corners, twins, inputs),
     // The bit operators and a float's bits, on the edges of their types.
