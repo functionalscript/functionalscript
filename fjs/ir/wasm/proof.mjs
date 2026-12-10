@@ -25,11 +25,12 @@ import { assert, assertOk, assertStructurallySame } from '../../asserts/module.f
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { check } from '../check/module.f.js'
 import { emit } from './module.f.js'
+import { lifetime } from '../lifetime/module.f.js'
 import { ARRAY, FUNCTION, OBJECT, STRING, asNumber, kind, length } from '../../wasm/runtime/l0/module.f.js'
 import { stringEquals, stringIndex, stringLess, toBoolean } from '../../wasm/runtime/l1/module.f.js'
 import { any, array, container, func, l0 } from '../l0/module.f.js'
 import { add, call, call_ref, code, codeOf, f64, fn, get, n, u } from '../module.f.js'
-import { addressing, arrays, bits, constants, corners, literals, loops, narrowing, records, samples, unknown } from '../testlib.f.js'
+import { addressing, arrays, bits, constants, corners, counting, literals, loops, narrowing, records, samples, tagging, unknown } from '../testlib.f.js'
 import { edges, held, product, run, spellings, trap } from './testlib.mjs'
 
 // arrays
@@ -383,6 +384,30 @@ export const proof = {
         assert(typeof stored32 === 'function' && typeof copied === 'function')
         assert(stored32(3, 0x1234_5678) === 0x1234_5678)
         assert(copied(5, 0x1234_5678_9abc_def0n) === 0x1234_5678_9abc_def0n)
+    },
+    // These defining interfaces are unrelated to Any and need no host.
+    standaloneSealed: () => {
+        const compiled = compiledOf(tagging)
+        assertStructurallySame(WebAssembly.Module.imports(compiled), [])
+        const { size } = new WebAssembly.Instance(compiled, {}).exports
+        assert(typeof size === 'function')
+        assert(size(42n) === 1)
+        assert(size(43n) === 2)
+    },
+    // Exercise the lifetime-generated calls to the defining module's hooks.
+    // The fixture's hooks are identity/no-op, not a resource accounting proof.
+    standaloneCounted: () => {
+        const compiled = compiledOf(assertOk(lifetime(counting)))
+        assertStructurallySame(WebAssembly.Module.imports(compiled), [])
+        const { small, keep, forget, size } = new WebAssembly.Instance(compiled, {}).exports
+        assert(typeof small === 'function' && typeof keep === 'function'
+            && typeof forget === 'function' && typeof size === 'function')
+        assert(small() === 0n)
+        assert(keep(0n) === 0n)
+        assert(keep(43n) === 43n)
+        assert(forget(43n) === 1)
+        assert(size(0n) === 1)
+        assert(size(43n) === 2)
     },
     samples: () => run(samples, twins, inputs),
     corners: () => run(corners, twins, inputs),
