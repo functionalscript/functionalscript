@@ -21,7 +21,7 @@ resource policies are already supported.
   the evolving runtime decomposition.
 - [x] G4: explain proof layers and their limits, including the difference
   between observed calls and declared imports.
-- [ ] G5: explain host crossing and recovery, coordinated with the no-Rust
+- [x] G5: explain host crossing and recovery, coordinated with the no-Rust
   boundary inventory. Distinguish implemented behavior from proposals.
 
 - [ ] G6: final editorial pass for terminology, reading order and links.
