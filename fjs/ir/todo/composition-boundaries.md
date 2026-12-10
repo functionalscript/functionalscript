@@ -24,7 +24,9 @@ a type. Independent runtime components may need more than that.
       reachability and multiple defining interfaces. Distinguish
       actual checks from assumptions made by the FAST producer.
 - [ ] Use two small independently authored IR components to identify
-      a concrete composition limitation. Keep FJS-specific rooting,
+      a concrete composition limitation. Distinguish binding independently
+      emitted WASM modules through their ABI from linking IR before emission;
+      success at one boundary does not establish support at the other. Keep FJS-specific rooting,
       crossing and runtime selection outside any proposed generic
       operation.
 - [ ] Propose a focused extraction or contract change only where
