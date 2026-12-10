@@ -30,7 +30,6 @@ try {
     try {
         const config = join(temporaryDirectory, 'wrangler.json')
         await writeFile(config, JSON.stringify({
-            name: mode === undefined ? 'functionalscript' : 'fjs',
             keep_vars: true,
             account_id: accountId,
             compatibility_date: '2026-02-04',
@@ -38,9 +37,8 @@ try {
             assets: { directory: assetsDirectory },
         }))
         const args = /** @type {readonly string[]} */ ([
-            ...uploadArgs(preview ? 'preview' : 'production', process.env.WORKERS_CI_BRANCH ?? ''),
+            ...uploadArgs('project', dryRun ? 'dry-run' : preview ? 'preview' : 'production', process.env.WORKERS_CI_BRANCH ?? ''),
             '--config', config,
-            ...(dryRun ? ['--dry-run'] : []),
         ])
         const websitePreviewUrl = process.env.WEBSITE_PREVIEW_URL
         process.exitCode = preview && process.env.GITHUB_ACTIONS === 'true'

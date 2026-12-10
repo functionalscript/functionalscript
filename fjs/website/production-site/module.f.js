@@ -19,7 +19,7 @@
  * ([`../todo/production-site-mvp.md`](../todo/production-site-mvp.md)).
  *
  * **Its own directory, not the dev site's tree.** It writes everything under
- * {@link outputDirectory}, which the `fjs` Worker uploads whole: the pages,
+ * {@link outputDirectory}, which the deployment script uploads whole: the pages,
  * the stylesheet and the icons, each at the root-relative path the dev site
  * serves it at, so the shared parts link the same URLs on both sites.
  *
