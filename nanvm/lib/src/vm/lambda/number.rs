@@ -20,20 +20,20 @@ fn digits(v: Any) -> Result<Option<f64>, Any> {
 }
 
 /// An `undefined` count is `0`, which `ToIntegerOrInfinity` answers too.
-fn to_fixed(n: Any, args: Array) -> Result<Any, Any> {
+pub(super) fn to_fixed(n: Any, args: Array) -> Result<Any, Any> {
     let x = Number::try_from(n)?;
     let f = digits(args.argument(0))?.unwrap_or(0.0);
     x.to_fixed(f).to_any_result()
 }
 
-fn to_exponential(n: Any, args: Array) -> Result<Any, Any> {
+pub(super) fn to_exponential(n: Any, args: Array) -> Result<Any, Any> {
     let x = Number::try_from(n)?;
     let f = digits(args.argument(0))?;
     x.to_exponential(f).to_any_result()
 }
 
 /// An `undefined` precision is `ToString`.
-fn to_precision(n: Any, args: Array) -> Result<Any, Any> {
+pub(super) fn to_precision(n: Any, args: Array) -> Result<Any, Any> {
     let x = Number::try_from(n)?;
     match digits(args.argument(0))? {
         None => Ok(x.to_any().to_string()?.to_any()),

@@ -40,7 +40,7 @@ import { allowedCalls, prohibitedCalls, prototypeNames, prototypes } from '../..
 import { entry } from '../../types/object/entry/module.f.js'
 import { statics } from '../../js/static/module.f.js'
 import { _runtimeOnly } from '../../edag/host/method/module.f.js'
-import { stringLiteral } from '../../media/rust/module.f.js'
+import { snakeCase, stringLiteral } from '../../media/rust/module.f.js'
 import { constSlice, generatedHeader } from '../../media/rust/item/module.f.js'
 import { mapOk, okList, unwrap } from '../../types/result/module.f.js'
 
@@ -162,6 +162,16 @@ export const generate = () => {
     const runtimeOnly = [...r.answered, ...r.pending].filter(([, name]) => _runtimeOnly.includes(name))
     return [
         generatedHeader('`npm run gen` from `fjs/nanvm/methods/module.f.js`', 'change the pending list there and regenerate'),
+        '',
+        'use super::{Any, OptionPropertyLambda, PropertyLambda, member, method, number, string};',
+        ...allowedCalls.map(name => {
+            const arms = r.answered.filter(([type, n]) => n === name && type !== 'Object').map(([type]) => {
+                const id = snakeCase(name)
+                const adapter = name === 'toString' ? 'method::to_string' : type === 'Array' ? `method::array_${id}` : `${type.toLowerCase()}::${id}`
+                return `${type} => ${_runtimeOnly.includes(name) ? 'member::Selection::Runtime' : `member::Selection::Native(${adapter})`}`
+            })
+            return `known_member!(member_${snakeCase(name)}, "${name}", ${arms.join(', ')});`
+        }),
         '',
         unwrap(constSlice('Admitted pairs whose ordinary member resolution requires a runtime implementation.', 'RUNTIME_ONLY', '(&str, &str)', runtimeOnly, pairRow)),
         '',

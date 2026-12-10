@@ -62,8 +62,8 @@ pub fn run() {
             let _b28: Any = Function::from_static(&FUNCTION_28).to_any();
             let _b72: Any = [(String::from_static(&LITERAL_8), {
                 let _b31: Any = {
-                    let _b29: Any = Function::function_with_text({ fn char_code_at(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_9).to_any()).end_call_native(|| Ok([Any::argument(_args, 1)].to_array().to_any())) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_10))).to_any();
-                    let _b10952: Any = Function::function_with_text({ fn slice(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_11).to_any()).end_call_native(|| Ok([Any::argument(_args, 1), Any::argument(_args, 2)].to_array().to_any())) } slice }, 3, [], Some(String::from_static(&LITERAL_12))).to_any();
+                    let _b29: Any = Function::function_with_text({ fn char_code_at(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_9).to_any()).member_char_code_at().end_call_native(|| Ok([Any::argument(_args, 1)].to_array().to_any())) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_10))).to_any();
+                    let _b10952: Any = Function::function_with_text({ fn slice(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_11).to_any()).member_slice().end_call_native(|| Ok([Any::argument(_args, 1), Any::argument(_args, 2)].to_array().to_any())) } slice }, 3, [], Some(String::from_static(&LITERAL_12))).to_any();
                     _b29.clone()
                 };
                 Function::function_with_text({ fn fjs_71(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
@@ -91,15 +91,15 @@ pub fn run() {
         })].to_object().to_any())
     }).unwrap();
     static LITERAL_18: StaticString = ascii("abc");
-    check("ascii", scope(|| { Any::dot(String::from_static(&LITERAL_18).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), f64_any(0x4058800000000000));
+    check("ascii", scope(|| { Any::dot(String::from_static(&LITERAL_18).to_any(), String::from_static(&LITERAL_8).to_any()).member_code_point_at().end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), f64_any(0x4058800000000000));
     static LITERAL_19: StaticString = utf16(&[55357, 56832]);
-    check("pair", scope(|| { Any::dot(String::from_static(&LITERAL_19).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), f64_any(0x40ff600000000000));
-    check("lowHalf", scope(|| { Any::dot(String::from_static(&LITERAL_19).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), f64_any(0x40ebc00000000000));
+    check("pair", scope(|| { Any::dot(String::from_static(&LITERAL_19).to_any(), String::from_static(&LITERAL_8).to_any()).member_code_point_at().end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), f64_any(0x40ff600000000000));
+    check("lowHalf", scope(|| { Any::dot(String::from_static(&LITERAL_19).to_any(), String::from_static(&LITERAL_8).to_any()).member_code_point_at().end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), f64_any(0x40ebc00000000000));
     static LITERAL_20: StaticString = utf16(&[55357, 97]);
-    check("loneHigh", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), f64_any(0x40eb07a000000000));
-    check("pastTheEnd", scope(|| { Any::dot(String::from_static(&LITERAL_18).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any())) }), Nullish::Undefined.to_any());
-    check("negative", scope(|| { Any::dot(String::from_static(&LITERAL_18).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())) }), Nullish::Undefined.to_any());
-    check("noArgument", scope(|| { Any::dot(String::from_static(&LITERAL_19).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), f64_any(0x40ff600000000000));
+    check("loneHigh", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).member_code_point_at().end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }), f64_any(0x40eb07a000000000));
+    check("pastTheEnd", scope(|| { Any::dot(String::from_static(&LITERAL_18).to_any(), String::from_static(&LITERAL_8).to_any()).member_code_point_at().end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any())) }), Nullish::Undefined.to_any());
+    check("negative", scope(|| { Any::dot(String::from_static(&LITERAL_18).to_any(), String::from_static(&LITERAL_8).to_any()).member_code_point_at().end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())) }), Nullish::Undefined.to_any());
+    check("noArgument", scope(|| { Any::dot(String::from_static(&LITERAL_19).to_any(), String::from_static(&LITERAL_8).to_any()).member_code_point_at().end_call(&rt, || Ok(Array::default().to_any())) }), f64_any(0x40ff600000000000));
     static LITERAL_21: StaticBigInt = bigint(Sign::Positive, &[]);
-    check_throws("bigint", scope(|| { Any::dot(String::from_static(&LITERAL_18).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([BigInt::from_static(&LITERAL_21).to_any()].to_array().to_any())) }));
+    check_throws("bigint", scope(|| { Any::dot(String::from_static(&LITERAL_18).to_any(), String::from_static(&LITERAL_8).to_any()).member_code_point_at().end_call(&rt, || Ok([BigInt::from_static(&LITERAL_21).to_any()].to_array().to_any())) }));
 }

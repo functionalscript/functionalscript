@@ -607,15 +607,15 @@ export const proof = {
         /** @type {string} */
         const items = 'spread_array([spread_item(Nullish::Null.to_any())?, value_item((Any::call_slice(_b0.clone(), &[]))?)])'
         assertEq(text(['.', ['()', ['ref', y], []], 'slice', ['|()', args]], true),
-            `Any::dot((Any::call_slice(_b1.clone(), &[]))?, string_any("slice")).end_call(&runtime, || ${items})`)
+            `Any::dot((Any::call_slice(_b1.clone(), &[]))?, string_any("slice")).member_slice().end_call(&runtime, || ${items})`)
         assertEq(text(['.', 'abc', 'slice', ['|?.()', args]], true),
-            `Any::dot(string_any("abc"), string_any("slice")).option_call(&runtime, || ${items}).end()`)
+            `Any::dot(string_any("abc"), string_any("slice")).member_slice().option_call(&runtime, || ${items}).end()`)
         assertEq(text(['?.', null, 'slice', ['|()', args]], true),
-            `Any::option_dot(Nullish::Null.to_any(), || Ok(string_any("slice"))).call(&runtime, || ${items}).end()`)
+            `Any::option_dot(Nullish::Null.to_any(), || Ok(string_any("slice"))).member_slice().call(&runtime, || ${items}).end()`)
         assertEq(text(['?.()', undefined, args], true),
             `Any::option_call(Nullish::Undefined.to_any(), || ${items}).end()`)
         assertEq(text(['?.', null, 'slice', ['|!()', args]], true),
-            `Any::option_dot(Nullish::Null.to_any(), || Ok(string_any("slice"))).end_call(&runtime, || ${items})`)
+            `Any::option_dot(Nullish::Null.to_any(), || Ok(string_any("slice"))).member_slice().end_call(&runtime, || ${items})`)
     },
     memberPresence: () => {
         assertEq(text(['memberPresent', ['array', []], 'at'], true), 'Any::member_present(Array::default().to_any(), string_any("at"), &runtime)')

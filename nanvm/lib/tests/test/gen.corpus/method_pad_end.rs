@@ -25,15 +25,15 @@ pub fn run() {
     static LITERAL_0: StaticString = ascii("a");
     static LITERAL_1: StaticString = ascii("padEnd");
     static LITERAL_2: StaticString = ascii(".");
-    check("dots", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4010000000000000), String::from_static(&LITERAL_2).to_any()].to_array().to_any())) }), string_any("a..."));
+    check("dots", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).member_pad_end().end_call(&rt, || Ok([f64_any(0x4010000000000000), String::from_static(&LITERAL_2).to_any()].to_array().to_any())) }), string_any("a..."));
     static LITERAL_3: StaticString = ascii("abc");
     static LITERAL_4: StaticString = ascii("xy");
-    check("cut", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4020000000000000), String::from_static(&LITERAL_4).to_any()].to_array().to_any())) }), string_any("abcxyxyx"));
-    check("spaces", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any())) }), string_any("a  "));
+    check("cut", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).member_pad_end().end_call(&rt, || Ok([f64_any(0x4020000000000000), String::from_static(&LITERAL_4).to_any()].to_array().to_any())) }), string_any("abcxyxyx"));
+    check("spaces", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).member_pad_end().end_call(&rt, || Ok([f64_any(0x4008000000000000)].to_array().to_any())) }), string_any("a  "));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
-    check("emptyFill", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4014000000000000), String::from_static(&LITERAL_5).to_any()].to_array().to_any())) }), string_any("a"));
+    check("emptyFill", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).member_pad_end().end_call(&rt, || Ok([f64_any(0x4014000000000000), String::from_static(&LITERAL_5).to_any()].to_array().to_any())) }), string_any("a"));
     static LITERAL_6: StaticString = ascii("x");
-    check("shorter", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x4000000000000000), String::from_static(&LITERAL_6).to_any()].to_array().to_any())) }), string_any("abc"));
+    check("shorter", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).member_pad_end().end_call(&rt, || Ok([f64_any(0x4000000000000000), String::from_static(&LITERAL_6).to_any()].to_array().to_any())) }), string_any("abc"));
     static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000003]);
-    check_throws("bigintLength", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([BigInt::from_static(&LITERAL_7).to_any()].to_array().to_any())) }));
+    check_throws("bigintLength", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).member_pad_end().end_call(&rt, || Ok([BigInt::from_static(&LITERAL_7).to_any()].to_array().to_any())) }));
 }

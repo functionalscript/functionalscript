@@ -30,7 +30,7 @@ pub fn module() -> Result<Any, Any> {
         Ok([Any::argument(_args, 0), {
             let _b2: Any = (Any::dot(_b514.clone(), f64_any(0x0)).end())?;
             if Any::to_boolean(&(strict_eq(_b2.clone(), Nullish::Undefined.to_any()))?) { f64_any(0x4024000000000000) } else { _b2.clone() }
-        }, (Any::dot((Any::dot(_b514.clone(), String::from_static(&LITERAL_1).to_any()).end_call(&_frame.item(0), || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?, String::from_static(&LITERAL_2).to_any()).end())?].to_array().to_any())
+        }, (Any::dot((Any::dot(_b514.clone(), String::from_static(&LITERAL_1).to_any()).member_slice().end_call(&_frame.item(0), || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?, String::from_static(&LITERAL_2).to_any()).end())?].to_array().to_any())
     } fjs_9 }, 1, [runtime.clone()], Some(String::from_static(&LITERAL_0))).to_any();
     Ok([(String::from_static(&LITERAL_3), Function::function_with_text({ fn fjs_19(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _frame = Function::frame(_self);

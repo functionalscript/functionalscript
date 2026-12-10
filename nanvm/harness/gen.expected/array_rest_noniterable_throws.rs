@@ -26,7 +26,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_4: StaticString = ascii("expected");
     Ok([(String::from_static(&LITERAL_0), {
         let _b0: Any = spread_object([property_item((f64_any(0x0)).to_string()?, f64_any(0x3ff0000000000000)), property_item(String::from_static(&LITERAL_1), f64_any(0x3ff0000000000000))]);
-        let _b390: Any = (Any::dot(if Any::to_boolean(&(Any::instanceof_(&_b0, Constructor::Array))?) { _b0.clone() } else { (spread_array([spread_item(_b0.clone())?]))? }, String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?;
+        let _b390: Any = (Any::dot(if Any::to_boolean(&(Any::instanceof_(&_b0, Constructor::Array))?) { _b0.clone() } else { (spread_array([spread_item(_b0.clone())?]))? }, String::from_static(&LITERAL_2).to_any()).member_slice().end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?;
         { static VALUE: StaticObject = StaticObject(&[(&LITERAL_3, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
     }), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any())
 }
