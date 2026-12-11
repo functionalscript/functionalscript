@@ -175,6 +175,10 @@ const functionsOf = block => [
         let_('p', call('Heap', 'check', [block(unseal(f))]), p => codeWord(p, w =>
             call_ref(code_at(functionCode, and(w, n(0x7FFF_FFFFn))), [f, args]))),
         call('Functions', 'call', [f, args])))],
+    // The host's call of a function of the IR heap that it borrows or keeps (no-Rust 7c2b, host-boundary-inventory.md
+    // D4): an entry of the program, which `linkBrackets` brackets, on an IR array of the arguments that the host
+    // admitted; its result is the IR's, which the host reads and gives back.
+    ['host_call', fn([['f', func], ['args', array]], any, (f, args) => call('self', 'call', [f, args]))],
 ]
 
 /**
@@ -187,7 +191,7 @@ const holds = holdsOf(isHolder, {
     // Functions is already imported for bigint's zero-divisor throw; do not add it twice.
     imports: [],
     functions: functionsOf,
-    exports: ['make_crossable', 'make_function', 'nanvm_function', 'frame', 'text', 'function_length', 'call', 'throw'],
+    exports: ['make_crossable', 'make_function', 'nanvm_function', 'frame', 'text', 'function_length', 'call', 'throw', 'host_call'],
 }, b => call('self', 'nanvm_function', [b]))
 
 /** Any's modules where the IR heap holds function values: release and debug. */

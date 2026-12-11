@@ -70,8 +70,8 @@
  * @import { IrHeapBracket } from '../../../runtime/heap/types.ts'
  */
 
-import { isShortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
-import { argsReadersOf, hasIrThrown, irReader, isIrArrayBits, isIrValueBits, takeIrThrown } from '../count/module.mjs'
+import { isRefBits, isShortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
+import { argsReadersOf, exportOf, hasIrThrown, irReader, isIrArrayBits, isIrValueBits, takeIrThrown } from '../count/module.mjs'
 import { allTags, emitA, emitB, enabledTagsOf } from '../../../runtime/string/short.f.js'
 import { write } from '../../../../media/wasm/binary/write/module.f.js'
 
@@ -372,13 +372,33 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
     /** The instance's readers of an IR array, once `bind` finds them. @type {ArgsReaders | null} */
     let readers = null
     /** `read`, where bits are the IR's too, once `bind` finds Any's readers (no-Rust 7c1). @type {(b: bigint) => unknown} */
-    const readAny = b => irReader(readers, () => n.memory.buffer, read, drop)(b)
+    const readValue = b => irReader(readers, () => n.memory.buffer, read, drop)(b)
+    /** The program's `heap.root` and `heap.unroot`, once `bind` finds them. @type {{ root: (b: bigint) => number, unroot: (h: number) => bigint } | null} */
+    let roots = null
+    /**
+     * The root entries of the results of the IR's that the host read and has
+     * not given back, by their bits: as on the counting host, a first read
+     * moves the host's count into one (no-Rust 7c2b, D2), so that the
+     * recount that follows a caught throw keeps the result.
+     *
+     * @type {Map<bigint, number>}
+     */
+    const rooted = new Map()
+    /** `read`, where bits are the IR's too. @type {(b: bigint) => unknown} */
+    const readAny = b => {
+        const key = BigInt.asUintN(64, b)
+        if (roots !== null && isIrValueBits(b) && isRefBits(b) && !rooted.has(key)) { rooted.set(key, roots.root(b)) }
+        return readValue(b)
+    }
     /** `drop`, where bits are the IR's too: the IR forgets them. @type {(b: bigint) => void} */
     const dropAny = b => {
         if (!isIrValueBits(b)) { return drop(b) }
         const r = readers?.values ?? null
         if (r === null) { throw 'fjs:l0 nanvm: drop of a value of the IR before bind' }
-        r.forget(b)
+        const key = BigInt.asUintN(64, b)
+        const handle = rooted.get(key)
+        rooted.delete(key)
+        r.forget(handle === undefined || roots === null ? b : roots.unroot(handle))
     }
     /**
      * NaNVM's `call`, where `args` may be an IR array that the program
@@ -460,6 +480,12 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         builders: () => Array.from({ length: n.open_builders() }, (_, k) => k),
         bind: exports => {
             readers = argsReadersOf(exports)
+            const root = exportOf(exports, 'heap', 'root')
+            const unroot = exportOf(exports, 'heap', 'unroot')
+            roots = root === undefined || unroot === undefined ? null : {
+                root: /** @type {(b: bigint) => number} */ (root),
+                unroot: /** @type {(h: number) => bigint} */ (unroot),
+            }
             return readers !== null
         },
     }
