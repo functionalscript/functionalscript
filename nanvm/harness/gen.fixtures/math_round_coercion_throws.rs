@@ -17,7 +17,7 @@ pub fn module() -> Result<Any, Any> {
         Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn fjs_18(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
             let _b7: Any = (Any::argument(_args, 0) - f64_any(0x0))?;
-            let _b9: Any = (Any::call_refs(_frame.item(0), &[&_b7]))?;
+            let _b9: Any = (Any::call_refs(&_frame.lend(0), &[&_b7]))?;
             let _b13: Any = if Any::to_boolean(&(Any::ge((_b7.clone() - _b9.clone())?, f64_any(0x3fe0000000000000)))?) { (_b9.clone() + f64_any(0x3ff0000000000000))? } else { _b9.clone() };
             if Any::to_boolean(&(Any::logical_and((strict_eq(_b13.clone(), f64_any(0x0)))?, || Any::lt(_b7.clone(), f64_any(0x0))))?) { Ok(f64_any(0x8000000000000000)) } else { Ok(_b13.clone()) }
         } fjs_18 }, 1, [_b4.clone()], Some(String::from_static(&LITERAL_1))).to_any(),))
@@ -31,5 +31,5 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_7: StaticString = ascii("()=>\"4\"");
     static LITERAL_8: StaticString = ascii("4");
     let _b0: Any = builtin_math_round.clone();
-    Ok([(String::from_static(&LITERAL_2), (Any::call_refs(_b0.clone(), &[&{ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(String::from_static(&LITERAL_8).to_any()) } fjs_3 }, length: 0, text: Some(&LITERAL_7) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_5).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_3, StaticAny::Function(&ITEM_0)), (&LITERAL_6, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }]))?)].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_2), (Any::call_refs(&_b0.clone(), &[&{ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(String::from_static(&LITERAL_8).to_any()) } fjs_3 }, length: 0, text: Some(&LITERAL_7) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_5).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_3, StaticAny::Function(&ITEM_0)), (&LITERAL_6, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }]))?)].to_object().to_any())
 }

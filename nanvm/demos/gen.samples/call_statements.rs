@@ -23,7 +23,7 @@ pub fn module() -> Result<Any, Any> {
         let _b1194: Any = Any::rest(_args, 0).to_any();
         let _b848: Any = [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any();
         let _b849: Any = (Any::dot(_b1194.clone(), f64_any(0x0)).end())?;
-        let _b1330: Any = (Any::call_refs(Function::from_static(&FUNCTION_6).to_any(), &[&(Any::lt(_b849.clone(), (Any::dot(_b848.clone(), String::from_static(&LITERAL_3).to_any()).end())?))?, &String::from_static(&LITERAL_4).to_any()]))?;
+        let _b1330: Any = (Any::call_refs(&Function::from_static(&FUNCTION_6).to_any(), &[&(Any::lt(_b849.clone(), (Any::dot(_b848.clone(), String::from_static(&LITERAL_3).to_any()).end())?))?, &String::from_static(&LITERAL_4).to_any()]))?;
         Any::known_dot(_b848.clone(), &member_functions::AT).end_call(|| Ok([_b849.clone()]))
     } fjs_21 }, length: 0, text: Some(&LITERAL_2) }; StaticObject(&[(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
 }

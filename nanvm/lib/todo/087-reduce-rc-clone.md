@@ -45,10 +45,16 @@ performance claims.
       and `instanceof` in the Rust serializer.
 - [ ] Compare representative workloads if claiming a performance improvement,
       including callers that retain operands and callers that can move them.
-- [ ] A call borrows its callee and its arguments: a slot of a frame or of
+- [x] A call borrows its callee and its arguments: a slot of a frame or of
       the arguments is read by reference, a value is called by reference,
       and the Rust serializer writes both as borrows at a call
       ([where the clones are](#where-the-clones-are)).
+- [ ] An inspection borrows a slot. A condition, `typeof`, `!` and
+      `instanceof` over a parameter or a capture still read a copy.
+- [ ] A call borrows an immutable local in place wherever it reads one. A
+      local read before a later expression operand is a copy today, since
+      that expression can write a loop's slot and the serializer does not
+      tell a slot from a definition there.
 - [ ] Member access borrows its receiver.
 
 `is_nullish`, `is_nan`, truthiness, type checks, equality, and formatting
@@ -58,8 +64,15 @@ ownership transfers. The Rust serializer borrows a local in place when an
 inspection reads it and evaluates other inspection operands once.
 
 Native Rust now elides top-level aliases of immutable locals and moves a final
-unconditional read into a closure frame, array or call. Slot snapshots, repeated
+unconditional read into a closure frame or array. Slot snapshots, repeated
 operands and reads after a module-level memo retain their clones.
+
+A call reads its callee by reference: `call`, `call_args`, `call_slice` and
+`call_refs` take `&self`. A slot of a frame or of the arguments has two
+reads. `item` and `Any::argument` return a value to keep. `lend` and
+`Any::lend_argument` lend it as a `Cow<'_, Any>`, since a static array holds
+descriptors and has no value to lend. The Rust serializer lends a slot to a
+call, as its callee or as an argument, and reads the runtime the same way.
 
 ### Where the clones are
 

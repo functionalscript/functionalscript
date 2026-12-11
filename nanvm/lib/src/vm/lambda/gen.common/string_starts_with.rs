@@ -23,6 +23,6 @@ pub fn module() -> Result<Any, Any> {
         let _b42: Any = if Any::to_boolean(&(strict_ne(_b31.clone(), _b31.clone()))?) { f64_any(0x0) } else { if Any::to_boolean(&(Any::logical_and((strict_eq((Any::typeof_(&_b31))?, String::from_static(&LITERAL_4).to_any()))?, || strict_eq((_b31.clone() * f64_any(0x0))?, f64_any(0x0))))?) { (_b31.clone() - (_b31.clone() % f64_any(0x3ff0000000000000))?)? } else { _b31.clone() } };
         let _b1335: Any = if Any::to_boolean(&(Any::lt(_b42.clone(), f64_any(0x0)))?) { f64_any(0x0) } else { if Any::to_boolean(&(Any::gt(_b42.clone(), _b4428.clone()))?) { _b4428.clone() } else { _b42.clone() } };
         let _b6: Any = (_b1335.clone() + (Any::dot(_b1334.clone(), String::from_static(&LITERAL_3).to_any()).end())?)?;
-        if Any::to_boolean(&(Any::gt(_b6.clone(), (Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_3).to_any()).end())?))?) { Ok(false.to_any()) } else { strict_eq((Any::call_refs(_frame.item(0), &[&Any::argument(_args, 0), &_b1335, &_b6]))?, _b1334.clone()) }
+        if Any::to_boolean(&(Any::gt(_b6.clone(), (Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_3).to_any()).end())?))?) { Ok(false.to_any()) } else { strict_eq((Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0), &_b1335, &_b6]))?, _b1334.clone()) }
     } fjs_58 }, 3, [_b2.clone()], Some(String::from_static(&LITERAL_2))).to_any())
 }

@@ -135,8 +135,8 @@ pub fn module() -> Result<Any, Any> {
         static OBJECT_3: StaticObject = StaticObject(&[(&LITERAL_13, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_14, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]);
         let _b3: Any = Object::from_static(&OBJECT_3).to_any();
         let _b4: Any = (Any::dot(_b3.clone(), String::from_static(&LITERAL_13).to_any()).end())?;
-        let _b1369: Any = if Any::to_boolean(&(strict_eq(_b4.clone(), Nullish::Undefined.to_any()))?) { (Any::call_refs(_b1.clone(), &[]))? } else { _b4.clone() };
-        let _b1370: Any = (Any::call_refs(_b9.clone(), &[&(Any::known_dot((Any::call_refs(_b10.clone(), &[&_b3]))?, &member_functions::FILTER).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_16(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(strict_ne((Any::dot(Any::argument(_args, 0), f64_any(0x0)).end())?, String::from_static(&LITERAL_13).to_any()))?) { Ok(true.to_any()) } else { Ok(false.to_any()) } } fjs_16 }, length: 1, text: Some(&LITERAL_15) }; Function::from_static(&VALUE).to_any() }])))?]))?;
+        let _b1369: Any = if Any::to_boolean(&(strict_eq(_b4.clone(), Nullish::Undefined.to_any()))?) { (Any::call_refs(&_b1, &[]))? } else { _b4.clone() };
+        let _b1370: Any = (Any::call_refs(&_b9.clone(), &[&(Any::known_dot((Any::call_refs(&_b10, &[&_b3]))?, &member_functions::FILTER).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_16(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(strict_ne((Any::dot(Any::argument(_args, 0), f64_any(0x0)).end())?, String::from_static(&LITERAL_13).to_any()))?) { Ok(true.to_any()) } else { Ok(false.to_any()) } } fjs_16 }, length: 1, text: Some(&LITERAL_15) }; Function::from_static(&VALUE).to_any() }])))?]))?;
         { static VALUE: StaticObject = StaticObject(&[(&LITERAL_16, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
     }), (String::from_static(&LITERAL_17), Nullish::Undefined.to_any())].to_object().to_any())
 }

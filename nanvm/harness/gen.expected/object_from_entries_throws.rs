@@ -119,7 +119,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_11: StaticString = ascii("a");
     static LITERAL_12: StaticString = ascii("expected");
     let _b0: Any = (builtin_object_from_entries())?;
-    Ok([(String::from_static(&LITERAL_9), [(String::from_static(&LITERAL_10), (Any::call_refs(_b0.clone(), &[&{ static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_11), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticArray(&[StaticAny::Array(&ITEM_0), StaticAny::Number(f64::from_bits(0x4000000000000000))]) }; Array::from_static(&VALUE).to_any() }]))?)].to_object().to_any()), (String::from_static(&LITERAL_12), Nullish::Undefined.to_any())].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_9), [(String::from_static(&LITERAL_10), (Any::call_refs(&_b0.clone(), &[&{ static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_11), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticArray(&[StaticAny::Array(&ITEM_0), StaticAny::Number(f64::from_bits(0x4000000000000000))]) }; Array::from_static(&VALUE).to_any() }]))?)].to_object().to_any()), (String::from_static(&LITERAL_12), Nullish::Undefined.to_any())].to_object().to_any())
 }
 
 #[rustfmt::skip]

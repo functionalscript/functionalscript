@@ -23,5 +23,5 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     let _b0: Any = builtin_math_trunc.clone();
-    Ok([(String::from_static(&LITERAL_1), (Any::call_refs(_b0.clone(), &[&BigInt::from_static(&LITERAL_2).to_any()]))?)].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_1), (Any::call_refs(&_b0, &[&BigInt::from_static(&LITERAL_2).to_any()]))?)].to_object().to_any())
 }

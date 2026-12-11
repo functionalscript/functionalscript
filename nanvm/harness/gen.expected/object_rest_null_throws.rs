@@ -125,7 +125,7 @@ pub fn module() -> Result<Any, Any> {
     let _b0: Any = (builtin_object_from_entries())?;
     let _b1: Any = builtin_object_entries.clone();
     Ok([(String::from_static(&LITERAL_10), {
-        let _b338: Any = (Any::call_refs(_b0.clone(), &[&(Any::call_refs(_b1.clone(), &[&Nullish::Null.to_any()]))?]))?;
+        let _b338: Any = (Any::call_refs(&_b0.clone(), &[&(Any::call_refs(&_b1, &[&Nullish::Null.to_any()]))?]))?;
         { static VALUE: StaticObject = StaticObject(&[(&LITERAL_11, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
     }), (String::from_static(&LITERAL_12), Nullish::Undefined.to_any())].to_object().to_any())
 }
