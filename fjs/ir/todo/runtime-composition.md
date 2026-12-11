@@ -55,11 +55,10 @@ owner decisions.
   Preserve defaults, explicit options, L1 overrides, pass order, errors,
   reachable functions, constants, exports, literal encoding, allocation
   marks and host roots. Compare old and new outputs and behavior.
-- [ ] C2: Propose the smallest typed component contract expressing actual
-  dependencies, including exact providers and capabilities. Validate missing
-  providers, incompatible representations/protocols and missing capabilities
-  before linking. Negative proofs must exercise real mismatches. Descriptors
-  do not prove arbitrary implementation semantics.
+- [x] C2 (first slice): use internal typed component descriptors to check
+  checked Any's Heap.type_of dependency before program linking.
+- [ ] C2 (remaining): choose further requirements when a real consumer
+  needs representation, recovery or exact-provider compatibility.
 - [ ] C3: Extract shared representation definitions where justified, starting
   with box/string contracts. Preserve authoritative tags, literal encoding,
   block layout and allocation token assumptions, trusted constructors,
@@ -128,7 +127,7 @@ The architecture session owns semantic and construction contracts. Loader
 L1a/L1b and target resources L2 are separate; coordinate heap brackets L3
 with Claude. C1 touches provider selection only.
 
-### Baseline and proposed C2 checkpoint
+### Baseline
 
 At 16451e0 the scoped from_fast suite passed 110/110. Captured SHA-256
 of serialized IR, WAT, binary and WebAssembly.Module.imports for the
@@ -137,17 +136,6 @@ L1 across default, debug, arena, checked arena, functions-off and
 containers-off selections. Static import comparisons and execution proofs
 answer different questions. These representative programs do not establish
 all provider combinations.
-
-For owner review, use explicit typed parameters where a factory consumes
-an IR interface or shared layout helper. A descriptor for each provider
-would duplicate interfaces already available to linking. Add a narrow
-capability parameter only at an actual semantic choice, for example
-checked Any requiring a Heap with type_of. Bind an exact provider directly
-where its bodies are required. A layout contract should identify token
-and slot encodings; a recovery contract should identify supported resource
-domains and who releases each. A signature check cannot establish durable
-retention or correct traversal. Prove those effects in the responsible
-provider. Concrete protocol types and negative proof cases await review.
 
 ### C1 evidence
 
@@ -200,7 +188,23 @@ import names in program order after excluding the program-only Arrays
 interface. With L1 omitted the lowerer selects signature-table exports
 and skips program linking.
 
-Next decision: approve explicit factory parameters for the first C2 slice
-and select checked Any versus ordinary Heap as its negative witness.
-String layout and provider-specific recovery guarantees remain separate
-review decisions. No new component protocol has been introduced.
+### C2 checked Any contract
+
+The owner approved internal typed component descriptors. The selected
+Any descriptor carries the required Heap.type_of signature from the debug
+Heap interface. The Heap descriptor identifies its concrete IR module.
+Composition checks that module's export list and function definition before
+L1 linking and reachability pruning. It compares parameter types, ownership
+and result using the IR checker's shape comparison, and checks count and
+root annotations. Parameter names are local to the implementation.
+
+The counted arena and checked paged heap provide the required function.
+The release arena and ordinary paged heap are refused with a diagnostic
+naming checked Any, the selected Heap and Heap.type_of. Proofs also exercise
+a hidden implementation, an export without a definition and a definition
+with an incompatible signature. The seven C1 output comparisons above
+still match across all four outputs.
+
+String layout, an exact implementation requirement and provider-specific
+recovery guarantees remain open. Durable external ownership still needs an
+executable recovery witness from the provider responsible for it.
