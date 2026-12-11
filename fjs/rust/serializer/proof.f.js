@@ -66,7 +66,7 @@ export const proof = {
     linkedScope: () => {
         const captured = /** @type {const} */ ({ id: 'Object.is', local: 'builtin_object_is', direct: false })
         /** @type {Options} */
-        const linked = { ...options, tuple: true, links: [captured, { id: 'Number.isNaN', local: 'builtin_number_is_nan', direct: true }], capturedLinks: () => [captured] }
+        const linked = { ...options, tuple: true, links: [captured, { id: 'Number.isNaN', local: 'builtin_number_is_nan', direct: true }] }
         /** @type {Value} */
         const closure = ['function', { ...fn, body: yielding([['Object.is']]) }]
         const body = yielding([['array', [closure, ['Number.isNaN']]]])
@@ -76,6 +76,12 @@ export const proof = {
         assert(source.includes('Ok(('), source)
         const onlyLinked = unwrap(scope(body, { ...linked, runtime: null })).lines.join('\n')
         assert(onlyLinked.includes('let _frame = Function::frame(_self);') && onlyLinked.includes('_frame.item(0)'), onlyLinked)
+        // A function carries, once, what it reads and what the functions it makes read; the module reads its own local.
+        /** @type {Value} */
+        const outer = ['function', { ...fn, target: { kind: 'function', index: 1 }, body: yielding([['array', [closure, ['Object.is']]]]) }]
+        const nested = unwrap(scope(yielding([['array', [outer, ['Object.is']]]]), { ...linked, runtime: null })).lines.join('\n')
+        assert(nested.includes('fjs_0 }, 1, [_frame.item(0)], ') && nested.includes('.to_any(), _frame.item(0)].to_array()'), nested)
+        assert(nested.includes('fjs_1 }, 1, [builtin_object_is.clone()], ') && nested.endsWith('.to_any(), builtin_object_is.clone(),))'), nested)
     },
     knownStringDescriptors: () => {
         const rust = print([], ['array', [...Object.keys(knownStrings), 'constructor']])
@@ -117,10 +123,10 @@ export const proof = {
     },
     groupedClosures: () => {
         const group = [x, y]
-        /** @type {(peer: BindingId) => Value} */
-        const member = peer => ['function', { ...fn, target: { ...fn.target, member: peer === y ? 0 : 1 }, group, parameters: [], rest: null, self: null,
+        /** @type {(peer: BindingId, read?: readonly Value[]) => Value} */
+        const member = (peer, read = []) => ['function', { ...fn, target: { ...fn.target, member: peer === y ? 0 : 1 }, group, parameters: [], rest: null, self: null,
             captures: [{ binding: rest, value: ['ref', rest] }, { binding: peer, value: ['ref', peer] }],
-            body: yielding([['array', [['ref', peer], ['ref', rest]]]]),
+            body: yielding([['array', [['ref', peer], ['ref', rest], ...read]]]),
         }]
         /** @type {(slot: Value) => Block['statements']} */
         const declarations = slot => [['define', rest, slot], ['define', x, member(y)], ['define', y, member(x)]]
@@ -136,9 +142,11 @@ export const proof = {
             { ...options, runtime: null }, [], true))
         assert(untagged(bare).includes('Function::function_group([_b2.clone()]'))
         assert(usesOf(bareUses).vm.includes('GroupEntry'))
-        const linked = unwrap(scope({ statements: declarations(42), exit: ['yield', [['ref', x]]] },
-            { ...options, runtime: null, capturedLinks: () => [{ id: 'Object.is', local: 'builtin_object_is', direct: false }] }))
+        // one member reads a linked built-in: the frame the group shares carries it
+        const linked = unwrap(scope({ statements: [['define', rest, 42], ['define', x, member(y, [['Object.is']])], ['define', y, member(x)]], exit: ['yield', [['ref', x]]] },
+            { ...options, runtime: null, links: [{ id: 'Object.is', local: 'builtin_object_is', direct: false }] }))
         assert(linked.lines.join('\n').includes('builtin_object_is.clone()], [GroupEntry'))
+        assert(linked.lines.join('\n').includes('_frame.item(0), _frame.item(1)].to_array()'))
         const dynamic = print(declarations(['+', 1]), ['ref', y])
         assertEq(dynamic.split('Function::function_group(').length, 2)
         assert(dynamic.includes('runtime.clone()], [GroupEntry'))

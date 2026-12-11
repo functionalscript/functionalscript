@@ -74,6 +74,16 @@ Functions created at run time read their captures by frame position.
 it, and `Options.text` supplies each prepared function's represented source
 text.
 
+`Options.links` names the static built-ins the module links. A direct one is
+called where it is read. Any other is a local of the module: a function that
+reads one carries it in its frame, after its captures and the runtime, and so
+does every function around that one, which passes it down. Such a function
+has no `StaticFunction` descriptor. The serializer finds these functions in
+the prepared instructions it writes, as it finds every other name, and not in
+the graph they came from: a body that preparation wrote into another function
+([a function used once](../../js/ast/prepare/inline/README.md)) brings its
+built-ins to the function it is written in.
+
 A group created at run time shares one capture frame across its members.
 The serializer emits one `Function::function_group` call. Each body uses `Function::group_member`
 to reach a sibling, including siblings returned as values. When a scope's

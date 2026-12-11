@@ -3,7 +3,7 @@
 import type { Primitive } from '../../media/datajs/types.ts'
 import type { BindingId, LoopTarget, Step } from '../../js/ast/types.ts'
 import type { Block, Function, Statement, Value } from '../../js/ast/prepare/types.ts'
-import type { Literals, Options, Printed } from './types.ts'
+import type { Literals, Options, Printed, StaticLink } from './types.ts'
 import type { List } from '../../types/list/types.ts'
 import type { PersistentMap } from '../../types/map/types.ts'
 import type { RequiredMap } from '../../types/object/types.ts'
@@ -24,6 +24,8 @@ export type _Tokens = RequiredMap<'keyword' | 'literal' | 'string' | 'number', (
 export type _Context = Omit<Options, 'runtime'> & {
     readonly tupleRoot?: Block | undefined
     readonly linkSlots?: readonly (readonly [string, number])[] | undefined
+    /** The target index of every function this point is inside, outermost first. */
+    readonly carriers?: readonly number[] | undefined
     /** The module binding or the index of the runtime in a closure's capture frame. */
     readonly runtime: string | number | null
     readonly tokens: _Tokens
@@ -47,6 +49,8 @@ export type _Names = {
     readonly containers: PersistentMap<Value, _Container>
     readonly staticBindings: _StaticBindings
     readonly staticFunctions: PersistentMap<Function, _StaticBindings>
+    /** The linked built-ins a function carries in its frame, by the function's target index. */
+    readonly links: PersistentMap<number, readonly StaticLink[]>
     readonly literals: Literals
     readonly bindings: PersistentMap<BindingId, string>
     readonly loops: PersistentMap<LoopTarget, string>

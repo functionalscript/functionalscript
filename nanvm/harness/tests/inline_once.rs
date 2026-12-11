@@ -28,6 +28,7 @@ fn a_body_stands_where_its_call_stood() {
         ("looped", 1000.0, "[2000,1000]"),
         ("handed", 40.0, "[81]"),
         ("constants", 40.0, "[79,40]"),
+        ("builtin", 40.0, "[40,39,40]"),
     ] {
         assert_eq!(
             call(name, [n.to_any()].to_array()),

@@ -116,6 +116,18 @@ const second = x => first(x) * 2;
 const third = x => second(x) - 3;
 /** @type {(n: number) => readonly number[]} */
 export const constants = n => [third(n), n];
+// a function that reads a built-in brings it to the one function that holds
+// it: a function of the module, and one made where its holder is made
+/** @type {(x: number) => number} */
+const magnitude = x => Math.abs(x);
+/** @type {(n: number) => readonly number[]} */
+export const builtin = n => {
+    /** @type {(x: number) => number} */
+    const distance = x => Math.abs(x - n);
+    /** @type {(k: number) => number} */
+    const f = k => distance(k) + 1;
+    return [f(1), f(2), magnitude(0 - n)];
+};
 // what stays a function: two uses, a call of itself, and a default
 /** @type {(n: number) => readonly number[]} */
 export const twice = n => {
@@ -139,5 +151,5 @@ export const defaulted = n => {
 export default [
     early(1, "o"), early(3, "o"), early(9, "o"), order(true, true), fewer(1), eager(true, true), eager(false, true),
     arm(false, false), arm(true, true), round(10), nested(4), chain(5), looped(3), captured(true, 3), captured(false, 3),
-    handed(4), constants(4), twice(4), recursive(5), defaulted(4),
+    handed(4), constants(4), builtin(4), twice(4), recursive(5), defaulted(4),
 ];
