@@ -40,7 +40,7 @@ These steps record proposals, not approved implementation contracts.
       (both branches, nested subsets, unchanged owner or borrow, inlining).
 - [x] F5: abstraction, layout identity and composition visibility.
 - [x] F6–F7: resource provenance and ownership in products and unions.
-- [ ] F8: typed storage, partial initialization and traversal.
+- [x] F8: typed storage, partial initialization and traversal.
 - [ ] Validate against existing IR and lowering; obtain owner design decision.
 
 ### Related
