@@ -304,9 +304,9 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
                 irHeap?.leave()
                 return v
             } catch (e) {
-                // a throw of the program waits in its Heap (no-Rust 7b3); NaNVM's own, in NaNVM
-                const ir = hasIrThrown(readers)
-                if (!ir && n.has_thrown() === 0) {
+                // a throw of the program waits in its Heap (no-Rust 7b3) until it moves into NaNVM's thrown slot
+                nanvmThrown()
+                if (n.has_thrown() === 0) {
                     // Misuse: skip note_throw; recover uses admits-now.
                     n.recover()
                     irHeap?.recover()
@@ -315,7 +315,7 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
                 }
                 // Snapshot admit `at` before thrown() may root; recover after.
                 irHeap?.note_throw()
-                const t = ir ? /** @type {bigint} */ (takeIrThrown(readers)) : n.thrown()
+                const t = n.thrown()
                 const v = read(t)
                 n.drop(t)
                 n.recover()
@@ -327,6 +327,21 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         Object.defineProperty(fn, 'length', { value: len })
         made.push([f, fn])
         return fn
+    }
+    /**
+     * Moves the program's pending throw (no-Rust 7b3) into NaNVM's thrown
+     * slot: its owner taken from the Heap, crossed into NaNVM, and thrown
+     * there, which traps. NaNVM then snapshots its births at this throw, as
+     * at one of its own, so `recover` keeps every handle that reading the
+     * value makes after it. Answers whether a throw was pending.
+     *
+     * @type {() => boolean}
+     */
+    const nanvmThrown = () => {
+        const c = takeIrThrown(readers)
+        if (c === null) { return false }
+        try { n.throw(c) } catch { /* NaNVM's throw traps, as the program's did */ }
+        return true
     }
     /** Gives NaNVM a value to throw: NaNVM keeps it and traps. @type {(value: unknown) => never} */
     const fail = value => {
@@ -393,8 +408,9 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         thrown: () => {
             // Top-level testlib materializes before recover; snapshot first.
             irHeap?.note_throw()
-            // a throw of the program waits in its Heap (no-Rust 7b3); NaNVM's own, in NaNVM
-            return takeIrThrown(readers) ?? n.thrown()
+            // a throw of the program waits in its Heap (no-Rust 7b3) until it moves into NaNVM's thrown slot
+            nanvmThrown()
+            return n.thrown()
         },
         trap: e => {
             // the text comes through memory, as bytes that the host reads do
