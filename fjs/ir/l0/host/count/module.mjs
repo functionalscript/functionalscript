@@ -185,8 +185,9 @@ const exportOf = (exports, module, name) => {
  * Call it while no call is open: a root taken during one is that call's,
  * and its abandonment revokes it. Where the program has no `ir_object`
  * (`containers: false`), each value is only `own`'d, the host's own. A
- * program that has `ir_object` but no `root` is refused, as is a value whose
- * `root` traps, after its owner is forgotten.
+ * program that has `ir_object` but no `root` is refused, as is a batch where
+ * a value's `root` traps: that value's owner is forgotten, and the root
+ * entries the batch took before it are given back.
  *
  * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, values: readonly unknown[]) => readonly Admitted[]}
  */
@@ -196,17 +197,29 @@ export const admitHostObjects = (exports, own, values) => {
     const admit = /** @type {(b: bigint) => bigint} */ (ir)
     const root = /** @type {((b: bigint) => number) | undefined} */ (exportOf(exports, 'heap', 'root'))
     if (root === undefined) { throw 'fjs:l0 host: an IR object admitted where no heap.root keeps it' }
-    return values.map(v => {
+    /** @type {Admitted[]} */
+    const admitted = []
+    for (const v of values) {
         const b = own(v)
-        if (!plainObject(v)) { return { box: b, handle: null } }
+        if (!plainObject(v)) {
+            admitted.push({ box: b, handle: null })
+            continue
+        }
         const box = admit(b)
         try {
-            return { box, handle: root(box) }
+            admitted.push({ box, handle: root(box) })
         } catch (e) {
-            forgetOf(exports)(box)
+            // a refused batch gives back every root entry it took, so a
+            // full root table does not stay full with handles no one holds
+            const forget = forgetOf(exports)
+            forget(box)
+            for (const a of admitted) {
+                if (a.handle !== null) { dropAdmitted(exports, () => {}, a) }
+            }
             throw e
         }
-    })
+    }
+    return admitted
 }
 
 /** The program's `any.forget`, which a host that holds IR objects needs. @type {(exports: WebAssembly.Exports) => (b: bigint) => void} */
