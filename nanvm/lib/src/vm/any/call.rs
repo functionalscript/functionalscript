@@ -6,6 +6,11 @@ impl Any {
         Function::try_from(self)?.call_slice(args)
     }
 
+    /// Call with references to individual caller values.
+    pub fn call_refs(self, args: &[&Self]) -> Result<Self, Self> {
+        self.call_args(Values::Refs(args))
+    }
+
     /// Forward the argument slots of a compiled call.
     pub fn call_args(self, args: Values<'_>) -> Result<Self, Self> {
         Function::try_from(self)?.call_args(args)
@@ -95,6 +100,16 @@ mod tests {
             assert_eq!(forward.call(source.clone()), Ok(source.to_any()));
             assert_eq!(descriptor_loads(), before);
         }
+    }
+
+    #[test]
+    fn host_can_keep_arguments_passed_by_reference() {
+        let result = {
+            let value = 7.0.to_any();
+            identity().call_refs(&[&value, &value]).unwrap()
+        };
+        let items: Vec<_> = Array::try_from(result).unwrap().into_iter().collect();
+        assert_eq!(items, [7.0.to_any(), 7.0.to_any()]);
     }
 
     #[test]

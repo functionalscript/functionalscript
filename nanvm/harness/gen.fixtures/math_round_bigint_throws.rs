@@ -25,8 +25,8 @@ pub fn module() -> Result<Any, Any> {
         let _b4: Any = Function::function_with_text({ fn math_floor(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.floor().to_any()) } math_floor }, 1, [], Some(String::from_static(&LITERAL_1))).to_any();
         Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn fjs_18(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
-            let _b7: Any = (Any::call_slice(_frame.item(0), &[Any::argument(_args, 0)]))?;
-            let _b9: Any = (Any::call_slice(_frame.item(1), &[_b7.clone()]))?;
+            let _b7: Any = (Any::call_refs(_frame.item(0), &[&Any::argument(_args, 0)]))?;
+            let _b9: Any = (Any::call_refs(_frame.item(1), &[&_b7]))?;
             let _b13: Any = if Any::to_boolean(&(Any::ge((_b7.clone() - _b9.clone())?, f64_any(0x3fe0000000000000)))?) { (_b9.clone() + f64_any(0x3ff0000000000000))? } else { _b9.clone() };
             if Any::to_boolean(&(Any::logical_and((strict_eq(_b13.clone(), f64_any(0x0)))?, || Any::lt(_b7.clone(), f64_any(0x0))))?) { Ok(f64_any(0x8000000000000000)) } else { Ok(_b13.clone()) }
         } fjs_18 }, 1, [_b3.clone(), _b4.clone()], Some(String::from_static(&LITERAL_2))).to_any(),))
@@ -35,5 +35,5 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_3: StaticString = ascii("default");
     static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     let _b0: Any = builtin_math_round.clone();
-    Ok([(String::from_static(&LITERAL_3), (Any::call_slice(_b0.clone(), &[BigInt::from_static(&LITERAL_4).to_any()]))?)].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_3), (Any::call_refs(_b0.clone(), &[&BigInt::from_static(&LITERAL_4).to_any()]))?)].to_object().to_any())
 }

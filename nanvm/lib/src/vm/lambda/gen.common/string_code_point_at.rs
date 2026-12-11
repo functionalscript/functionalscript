@@ -25,8 +25,8 @@ pub fn module() -> Result<Any, Any> {
     static FUNCTION_12: StaticFunction = StaticFunction { code: { fn fjs_12(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::logical_and((strict_eq((Any::typeof_(&Any::argument(_args, 0)))?, String::from_static(&LITERAL_3).to_any()))?, || strict_eq((Any::argument(_args, 0) * f64_any(0x0))?, f64_any(0x0))) } fjs_12 }, length: 1, text: Some(&LITERAL_2) };
     let _b12: Any = Function::from_static(&FUNCTION_12).to_any();
     static FUNCTION_24: StaticFunction = StaticFunction { code: { fn fjs_24(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _b16: Any = (Any::call_slice(Function::from_static(&FUNCTION_2).to_any(), &[Any::argument(_args, 0)]))?;
-        if Any::to_boolean(&(Any::call_slice(Function::from_static(&FUNCTION_5).to_any(), &[_b16.clone()]))?) { Ok(f64_any(0x0)) } else { if Any::to_boolean(&(Any::call_slice(Function::from_static(&FUNCTION_12).to_any(), &[_b16.clone()]))?) { _b16.clone() - (_b16.clone() % f64_any(0x3ff0000000000000))? } else { Ok(_b16.clone()) } }
+        let _b16: Any = (Any::call_refs(Function::from_static(&FUNCTION_2).to_any(), &[&Any::argument(_args, 0)]))?;
+        if Any::to_boolean(&(Any::call_refs(Function::from_static(&FUNCTION_5).to_any(), &[&_b16]))?) { Ok(f64_any(0x0)) } else { if Any::to_boolean(&(Any::call_refs(Function::from_static(&FUNCTION_12).to_any(), &[&_b16]))?) { _b16.clone() - (_b16.clone() % f64_any(0x3ff0000000000000))? } else { Ok(_b16.clone()) } }
     } fjs_24 }, length: 1, text: Some(&LITERAL_4) };
     let _b24: Any = Function::from_static(&FUNCTION_24).to_any();
     let _b27: Any = {
@@ -36,11 +36,11 @@ pub fn module() -> Result<Any, Any> {
     };
     Ok(Function::function_with_text({ fn fjs_59(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _frame = Function::frame(_self);
-        let _b30: Any = (Any::call_slice(_frame.item(0), &[Any::argument(_args, 1)]))?;
+        let _b30: Any = (Any::call_refs(_frame.item(0), &[&Any::argument(_args, 1)]))?;
         if Any::to_boolean(&(Any::logical_or((Any::lt(_b30.clone(), f64_any(0x0)))?, || Any::ge(_b30.clone(), (Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_8).to_any()).end())?)))?) { Ok(Nullish::Undefined.to_any()) } else {
-            let _b38: Any = (Any::call_slice(_frame.item(1), &[Any::argument(_args, 0), _b30.clone()]))?;
+            let _b38: Any = (Any::call_refs(_frame.item(1), &[&Any::argument(_args, 0), &_b30]))?;
             if Any::to_boolean(&(Any::logical_or((Any::logical_or((Any::lt(_b38.clone(), f64_any(0x40eb000000000000)))?, || Any::gt(_b38.clone(), f64_any(0x40eb7fe000000000))))?, || strict_eq((_b30.clone() + f64_any(0x3ff0000000000000))?, (Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_8).to_any()).end())?)))?) { Ok(_b38.clone()) } else {
-                let _b47: Any = (Any::call_slice(_frame.item(1), &[Any::argument(_args, 0), (_b30.clone() + f64_any(0x3ff0000000000000))?]))?;
+                let _b47: Any = (Any::call_refs(_frame.item(1), &[&Any::argument(_args, 0), &(_b30.clone() + f64_any(0x3ff0000000000000))?]))?;
                 if Any::to_boolean(&(Any::logical_or((Any::lt(_b47.clone(), f64_any(0x40eb800000000000)))?, || Any::gt(_b47.clone(), f64_any(0x40ebffe000000000))))?) { Ok(_b38.clone()) } else { (((_b38.clone() - f64_any(0x40eb000000000000))? * f64_any(0x4090000000000000))? + (_b47.clone() - f64_any(0x40eb800000000000))?)? + f64_any(0x40f0000000000000) }
             }
         }

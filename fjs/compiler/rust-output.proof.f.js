@@ -189,7 +189,7 @@ export const proof = {
     inlinedCall: () => {
         assert(graphSource('const f = () => [1]; export default (...a) => a[0] ? (() => { const x = f(); return [x, x]; })() : 4;')('output.rs').includes([
             '        if Any::to_boolean(&(Any::dot(_b362.clone(), f64_any(0x0)).end())?) {',
-            '            let _b5: Any = (Any::call_slice(Function::from_static(&FUNCTION_1).to_any(), &[]))?;',
+            '            let _b5: Any = (Any::call_refs(Function::from_static(&FUNCTION_1).to_any(), &[]))?;',
             '            Ok([_b5.clone(), _b5.clone()].to_array().to_any())',
             '        } else { Ok(f64_any(0x4010000000000000)) }',
         ].join('\n')))

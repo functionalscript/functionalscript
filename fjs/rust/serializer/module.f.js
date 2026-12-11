@@ -754,8 +754,14 @@ const operation = (s, n, result) => {
         case 'object': { return map1(pure(result))(object(s, n[1])) }
         case '()': {
             if (!hasSpread(n[2])) {
-                const args = all(n[2].map(v => expression(s, /** @type {Value} */ (v), false)))
-                return map1(fallible(result))(map2((fn, items) => `Any::call_slice(${fn}, &[${items.join(', ')}])`)(expression(s, n[1], false), args))
+                // A later expression can reassign a slot. Snapshot earlier arguments
+                // before evaluating it so each reference observes the original value.
+                const lastExpression = n[2].findLastIndex(v => v instanceof Array && v[0] !== 'ref')
+                const args = all(n[2].map((v, i) => {
+                    const value = /** @type {Value} */ (v)
+                    return map1(text => `&${text}`)(i < lastExpression ? expression(s, value, false) : inspectionOperand(s, value))
+                }))
+                return map1(fallible(result))(map2((fn, items) => `Any::call_refs(${fn}, &[${items.join(', ')}])`)(expression(s, n[1], false), args))
             }
             return map1(fallible(result))(map2((fn, args) => `Any::call(${fn}, ${args})`)(expression(s, n[1], false), array(s, n[2])))
         }

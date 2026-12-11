@@ -213,7 +213,9 @@ impl Function {
                 let array = match args {
                     Values::Slice(items) => Array::from_slice(items),
                     Values::Array(array) => array.clone(),
-                    Values::Receiver(..) => crate::vm::ToArray::to_array(args.iter()),
+                    Values::Refs(_) | Values::Receiver(..) => {
+                        crate::vm::ToArray::to_array(args.iter())
+                    }
                 };
                 code(self, array)
             }
