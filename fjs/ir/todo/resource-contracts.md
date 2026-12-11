@@ -31,6 +31,13 @@ which resource policies can be expressed without changing the core.
       ownership guarantees and avoid assuming arbitrary hook semantics
       are verified by the checker.
 
+### Findings so far
+
+[Independent IR examples](./independent-ir-examples.md#findings),
+with proofs: a module cannot implement a linear type it defines
+(finding 1); no resource in a sum or product (2); a `trap` while a
+linear value is owned is accepted and leaks it (3).
+
 ### Related
 
 - [Shared stage facts](./shared-stage-facts.md): reuse ownership facts

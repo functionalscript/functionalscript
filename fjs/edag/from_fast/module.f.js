@@ -577,6 +577,9 @@ const groupTask = (blockTask, valueTask, statements, start, ids, context) => {
     })
 }
 
+/** A call of the first value with the rest as its arguments. @type {(values: readonly Exp[]) => Exp} */
+const invoke = values => ['()', values[0], values.slice(1)]
+
 /** Memo admission leaves only established values to capture. @type {(blockTask: _BlockTask, valueTask: _ValueTask, loop: Loop, context: Context) => Task<{ readonly value: Lowered; readonly bindings: Environment; readonly results: readonly BindingId[] }>} */
 const loopTask = (blockTask, valueTask, loop, context) => call(() => {
     const fold = loop.fold
@@ -611,8 +614,6 @@ const loopTask = (blockTask, valueTask, loop, context) => call(() => {
                         const value = aliases[Number(index)].exp
                         return !(value instanceof Array) || initial.some(entry => entry.exp === value) || helper.captures.some(capture => capture.binding === alias.parameter) ? [] : [value]
                     })
-                    /** @type {(values: readonly Exp[]) => Exp} */
-                    const invoke = values => ['()', values[0], values.slice(1)]
                     const placed = orderedOperands([fn, ...initial], invoke)
                     /** @type {Lowered} */
                     const value = { exp: invoke(assertNotNullish(entry(placed, 'values'))), anchors: [...demanded, ...placed.anchors] }

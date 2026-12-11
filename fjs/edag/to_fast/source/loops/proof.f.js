@@ -428,7 +428,7 @@ export const proof = /** @type {const} */ ({
     },
     nestedSourceLoopHasAPinnedWhileSpelling: () => {
         const original = graph('export default ()=>{let i=0;while(i<2){let j=0;while(j<2){j=j+1;}i=i+1;}return i;};')
-        const text = 'export default ()=>{const $0=($1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if($4<2){const $5=($6)=>{const $7=$6;let $8=$7;while(true){const $9=$8;if($9<2){const $10=$9+1;$8=$10;continue;}else{return $9;}}};const $11=$5(0);const $12=$4+1;$3=$12;continue;}else{return $4;}}};return $0(0);};'
+        const text = /** @type {const} */ ('export default ()=>{const $0=($1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if($4<2){const $5=($6)=>{const $7=$6;let $8=$7;while(true){const $9=$8;if($9<2){const $10=$9+1;$8=$10;continue;}else{return $9;}}};const $11=$5(0);const $12=$4+1;$3=$12;continue;}else{return $4;}}};return $0(0);};')
         assertEq(assertOk(tryStringify(original)), text)
         // written again from its own text, it is the same text
         assertEq(assertOk(tryStringify(graph(text))), text)
@@ -508,7 +508,7 @@ export const proof = /** @type {const} */ ({
     },
     alternativeSourceBodyHasAPinnedWhileSpelling: () => {
         const original = graph('export default ()=>{let i=0;while(i<4){if(i<2){i=i+1;}else{i=i+2;}}return i;};')
-        const text = 'export default ()=>{const $0=($1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if($4<4){const $5=$4<2?$4+1:$4+2;$3=$5;continue;}else{return $4;}}};return $0(0);};'
+        const text = /** @type {const} */ ('export default ()=>{const $0=($1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if($4<4){const $5=$4<2?$4+1:$4+2;$3=$5;continue;}else{return $4;}}};return $0(0);};')
         assertEq(assertOk(tryStringify(original)), text)
         // written again from its own text, it is the same text
         assertEq(assertOk(tryStringify(graph(text))), text)
@@ -565,7 +565,7 @@ export const proof = /** @type {const} */ ({
         const original = graph('export default ()=>{let i=0;while(i<4){if(i<2){i=i+1;}i=i+1;}return i;};')
         // The next state demands the update directly, so no separate
         // arithmetic anchor or temporary is required after the conditional.
-        const text = 'export default ()=>{const $0=($1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if($4<4){const $5=($4<2?$4+1:$4)+1;$3=$5;continue;}else{return $4;}}};return $0(0);};'
+        const text = /** @type {const} */ ('export default ()=>{const $0=($1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if($4<4){const $5=($4<2?$4+1:$4)+1;$3=$5;continue;}else{return $4;}}};return $0(0);};')
         assertEq(assertOk(tryStringify(original)), text)
         // written again from its own text, it is the same text
         assertEq(assertOk(tryStringify(graph(text))), text)
@@ -1459,7 +1459,7 @@ export const proof = /** @type {const} */ ({
     // is exact from the first parse, the merged graph with it, and the
     // graph that keeps every node its own from the second.
     baseFirstRestOnlySharedReadSettlesOnTheSecondParse: () => {
-        const source = 'const f=(...xs)=>{const n=xs[0];return n===0?xs:f(n-1,xs[1]+1);};export default f(3,0);'
+        const source = /** @type {const} */ ('const f=(...xs)=>{const n=xs[0];return n===0?xs:f(n-1,xs[1]+1);};export default f(3,0);')
         const output = assertOk(tryStringify(graph(source)))
         assert(output.includes('const $5=$4[0];if(!($5===0))'), output)
         const first = graph(output)
