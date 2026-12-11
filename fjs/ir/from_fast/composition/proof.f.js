@@ -19,7 +19,9 @@ export const proof = {
         assertEq(assertError(compose({ ...selected, heap: arena })), 'checked Any requires Heap.type_of, which release arena does not provide as an exported function')
         assertEq(assertError(compose({ ...selected, heap: ordinary })), 'checked Any requires Heap.type_of, which paged heap does not provide as an exported function')
         const { heap } = selected
+        /** @type {string} */
         const missing = 'checked Any requires Heap.type_of, which checked paged heap does not provide as an exported function'
+        /** @type {string} */
         const incompatible = 'checked Any requires Heap.type_of, but checked paged heap exports it with an incompatible signature'
         /** @param {typeof heap.module} module */
         const why = module => assertError(compose({ ...selected, heap: { ...heap, module } }))
