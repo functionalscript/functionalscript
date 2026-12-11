@@ -44,5 +44,5 @@ speculative entries.
 
 ### Related
 
-- [Production site homepage](production-site-homepage.md): the page the
-  section goes on.
+- [`../production-site/home.md`](../production-site/home.md): the home
+  page the section goes on.
