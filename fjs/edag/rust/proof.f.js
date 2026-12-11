@@ -73,6 +73,9 @@ const loop = (condition, step) => ['=>', 1, [], ['?:', condition, step, ['arg', 
 /** `r => r < 10 ? self(r + 1) : r`, the loop. @type {Exp} */
 const counting = loop(['<', ['arg', 0], 10], call(['+', ['arg', 0], 1]))
 
+/** {@link counting} called twice, which keeps it a function. @type {Exp} */
+const twice = ['[]', [['()', counting, [0]], ['()', counting, [1]]]]
+
 /** @type {(shared: readonly (readonly [Exp, string])[]) => (e: Exp) => string} */
 const printedWith = shared => e => {
     complete(unwrap(expExprTagged(shared, 'runtime')(e)))
@@ -206,30 +209,44 @@ export const proof = {
             assertEq(nodeExpr(['=>', 0.5, [], 1])[0], 'error')
             assertEq(scoped(['=>', 1, [], [',', [['?:', true, call(1), ['arg', 0]]]]])[2], '    let mut _b218: Any = Any::argument(_args, 0);')
         },
-        /** Calling a recognized loop function preserves the function boundary. */
+        /**
+         * A loop function called once is a loop where its call stood, with no
+         * function made. One used more often keeps its boundary.
+         */
         calls: {
-            // The callee contains the prepared loop; the scope answers its call.
+            // Called once, the loop is the scope's own, entered with the
+            // argument. Called twice, the callee contains the prepared loop
+            // and the scope answers its calls.
             root: () => {
-                assertStructurallySame(scoped(['()', counting, [0]]), ["static LITERAL_0: StaticString = ascii(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return $2<10;})()){const $3=$1;const $4=$3+1;$1=$4;}return $1;}\");","static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let mut _b368: Any = Any::argument(_args, 0);","    '_loop8: while Any::to_boolean(&{","        let _b369: Any = _b368.clone();","        (Any::lt(_b369.clone(), f64_any(0x4024000000000000)))?","    }) { _b368 = (_b368 + f64_any(0x3ff0000000000000))?; }","    let _b365: Any = _b368;","    Ok(_b365)","} fjs_8 }, length: 1, text: Some(&LITERAL_0) };","let _b8: Any = Function::from_static(&FUNCTION_8).to_any();","Any::call_refs(_b8.clone(), &[&f64_any(0x0)])"])
-                assertStructurallySame(usedBy(['()', counting, [0]]), {"vm":["Function","StaticFunction","StaticString","ToAny","Values","ascii"],"unstable":["f64_any"]})
+                assertStructurallySame(scoped(['()', counting, [0]]), ["let mut _b366: Any = f64_any(0x0);","'_loop8: while Any::to_boolean(&{","    let _b367: Any = _b366.clone();","    (Any::lt(_b367.clone(), f64_any(0x4024000000000000)))?","}) { _b366 = (_b366 + f64_any(0x3ff0000000000000))?; }","let _b365: Any = _b366;","Ok(_b365)"])
+                assertStructurallySame(usedBy(['()', counting, [0]]), {"vm":[],"unstable":["f64_any"]})
+                assertStructurallySame(scoped(twice), ["static LITERAL_0: StaticString = ascii(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return $2<10;})()){const $3=$1;const $4=$3+1;$1=$4;}return $1;}\");","static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let mut _b386: Any = Any::argument(_args, 0);","    '_loop8: while Any::to_boolean(&{","        let _b387: Any = _b386.clone();","        (Any::lt(_b387.clone(), f64_any(0x4024000000000000)))?","    }) { _b386 = (_b386 + f64_any(0x3ff0000000000000))?; }","    let _b383: Any = _b386;","    Ok(_b383)","} fjs_8 }, length: 1, text: Some(&LITERAL_0) };","let _b8: Any = Function::from_static(&FUNCTION_8).to_any();","Ok([(Any::call_refs(_b8.clone(), &[&f64_any(0x0)]))?, (Any::call_refs(_b8.clone(), &[&f64_any(0x3ff0000000000000)]))?].to_array().to_any())"])
+                assertStructurallySame(usedBy(twice), {"vm":["Function","StaticFunction","StaticString","ToAny","ToArray","Values","ascii"],"unstable":["f64_any"]})
             },
-            // a temporary referenced twice, cloned as any is; and one in a
+            // a temporary referenced twice, cloned as any is: the result of
+            // the loop, which stands once; and a function called twice in a
             // thunk's block, bound there
             referenced: () => {
                 /** @type {Exp} */
                 const c = ['()', counting, [0]]
                 assertEq(scoped(['[]', [c, c]]).at(-1), "Ok([_b9.clone(), _b9.clone()].to_array().to_any())")
-                assertStructurallySame(scoped(['&&', true, ['[]', [c]]]), ["static LITERAL_0: StaticString = ascii(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return $2<10;})()){const $3=$1;const $4=$3+1;$1=$4;}return $1;}\");","Any::logical_and(true.to_any(), || {","    static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","        let mut _b386: Any = Any::argument(_args, 0);","        '_loop8: while Any::to_boolean(&{","            let _b387: Any = _b386.clone();","            (Any::lt(_b387.clone(), f64_any(0x4024000000000000)))?","        }) { _b386 = (_b386 + f64_any(0x3ff0000000000000))?; }","        let _b383: Any = _b386;","        Ok(_b383)","    } fjs_8 }, length: 1, text: Some(&LITERAL_0) };","    let _b8: Any = Function::from_static(&FUNCTION_8).to_any();","    Ok([(Any::call_refs(_b8.clone(), &[&f64_any(0x0)]))?].to_array().to_any())","})"])
+                assertStructurallySame(scoped(['&&', true, twice]), ["static LITERAL_0: StaticString = ascii(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return $2<10;})()){const $3=$1;const $4=$3+1;$1=$4;}return $1;}\");","Any::logical_and(true.to_any(), || {","    static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","        let mut _b395: Any = Any::argument(_args, 0);","        '_loop8: while Any::to_boolean(&{","            let _b396: Any = _b395.clone();","            (Any::lt(_b396.clone(), f64_any(0x4024000000000000)))?","        }) { _b395 = (_b395 + f64_any(0x3ff0000000000000))?; }","        let _b392: Any = _b395;","        Ok(_b392)","    } fjs_8 }, length: 1, text: Some(&LITERAL_0) };","    let _b8: Any = Function::from_static(&FUNCTION_8).to_any();","    Ok([(Any::call_refs(_b8.clone(), &[&f64_any(0x0)]))?, (Any::call_refs(_b8.clone(), &[&f64_any(0x3ff0000000000000)]))?].to_array().to_any())","})"])
             },
-            // a slot is a temporary of the scope around, an atom too, bound
-            // once as a frame is built once, and cloned at every read; a
-            // primitive slot is read as its literal; a slot shared with the
-            // scope is the one temporary
+            // a slot of a function called twice is a temporary of the scope
+            // around, an atom too, bound once as a frame is built once, and
+            // cloned at every read; a primitive slot is read as its literal;
+            // a slot shared with the scope is the one temporary. Called
+            // once, the loop reads those temporaries where it stands.
             slots: () => {
-                assertStructurallySame(scoped(['()', ['=>', 1, [['[]', []], 5], ['?:', ['frame', 0], call(['frame', 1]), ['arg', 0]]], [1]]), ["static LITERAL_0: StaticString = ascii(\"($2)=>{let $3=$2;while((()=>{const $4=$3;return $0;})()){const $5=$3;const $6=$1;$3=$6;}return $3;}\");","static ARRAY_0: StaticArray = StaticArray(&[]);","let _b0: Any = Array::from_static(&ARRAY_0).to_any();","static FUNCTION_7: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let mut _b332: Any = Any::argument(_args, 0);","    '_loop7: while Any::to_boolean(&{","        let _b333: Any = _b332.clone();","        Array::from_static(&ARRAY_0).to_any()","    }) {","        let _b314: Any = _b332.clone();","        let _b334: Any = f64_any(0x4014000000000000);","        _b332 = _b334.clone();","    }","    let _b315: Any = _b332;","    Ok(_b315)","} fjs_7 }, length: 1, text: Some(&LITERAL_0) };","let _b7: Any = Function::from_static(&FUNCTION_7).to_any();","Any::call_refs(_b7.clone(), &[&f64_any(0x3ff0000000000000)])"])
+                /** @type {(held: Exp) => Exp} */
+                const both = held => ['[]', [['()', held, [1]], ['()', held, [2]]]]
+                /** @type {Exp} */
+                const slotted = ['=>', 1, [['[]', []], 5], ['?:', ['frame', 0], call(['frame', 1]), ['arg', 0]]]
+                assertStructurallySame(scoped(both(slotted)), ["static LITERAL_0: StaticString = ascii(\"($2)=>{let $3=$2;while((()=>{const $4=$3;return $0;})()){const $5=$3;const $6=$1;$3=$6;}return $3;}\");","static ARRAY_0: StaticArray = StaticArray(&[]);","let _b0: Any = Array::from_static(&ARRAY_0).to_any();","static FUNCTION_7: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let mut _b348: Any = Any::argument(_args, 0);","    '_loop7: while Any::to_boolean(&{","        let _b349: Any = _b348.clone();","        Array::from_static(&ARRAY_0).to_any()","    }) {","        let _b330: Any = _b348.clone();","        let _b350: Any = f64_any(0x4014000000000000);","        _b348 = _b350.clone();","    }","    let _b331: Any = _b348;","    Ok(_b331)","} fjs_7 }, length: 1, text: Some(&LITERAL_0) };","let _b7: Any = Function::from_static(&FUNCTION_7).to_any();","Ok([(Any::call_refs(_b7.clone(), &[&f64_any(0x3ff0000000000000)]))?, (Any::call_refs(_b7.clone(), &[&f64_any(0x4000000000000000)]))?].to_array().to_any())"])
+                assertStructurallySame(scoped(['()', slotted, [1]]), ["static ARRAY_0: StaticArray = StaticArray(&[]);","let _b0: Any = Array::from_static(&ARRAY_0).to_any();","let mut _b316: Any = f64_any(0x3ff0000000000000);","'_loop7: while Any::to_boolean(&{","    let _b317: Any = _b316.clone();","    _b0.clone()","}) {","    let _b314: Any = _b316.clone();","    let _b318: Any = f64_any(0x4014000000000000);","    _b316 = _b318.clone();","}","let _b315: Any = _b316;","Ok(_b315)"])
                 /** @type {Exp} */
                 const shared = ['+', 1, 2]
-                assertStructurallySame(scoped(['[]', [shared, ['()', ['=>', 1, [shared], ['?:', ['frame', 0], call(['frame', 0]), ['arg', 0]]], [1]]]]), ["static LITERAL_0: StaticString = ascii(\"($1)=>{let $2=$1;while((()=>{const $3=$2;return $0;})()){const $4=$2;const $5=$0;$2=$5;}return $2;}\");","let _b0: Any = (f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000))?;","let _b7: Any = Function::function_with_text({ fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let _frame = Function::frame(_self);","    let mut _b339: Any = Any::argument(_args, 0);","    '_loop7: while Any::to_boolean(&{","        let _b340: Any = _b339.clone();","        _frame.item(0)","    }) {","        let _b322: Any = _b339.clone();","        let _b341: Any = _frame.item(0);","        _b339 = _b341.clone();","    }","    let _b323: Any = _b339;","    Ok(_b323)","} fjs_7 }, 1, [_b0.clone()], Some(String::from_static(&LITERAL_0))).to_any();","Ok([_b0.clone(), (Any::call_refs(_b7.clone(), &[&f64_any(0x3ff0000000000000)]))?].to_array().to_any())"])
+                assertStructurallySame(scoped(['[]', [shared, both(['=>', 1, [shared], ['?:', ['frame', 0], call(['frame', 0]), ['arg', 0]]])]]), ["static LITERAL_0: StaticString = ascii(\"($1)=>{let $2=$1;while((()=>{const $3=$2;return $0;})()){const $4=$2;const $5=$0;$2=$5;}return $2;}\");","let _b0: Any = (f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000))?;","let _b7: Any = Function::function_with_text({ fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let _frame = Function::frame(_self);","    let mut _b355: Any = Any::argument(_args, 0);","    '_loop7: while Any::to_boolean(&{","        let _b356: Any = _b355.clone();","        _frame.item(0)","    }) {","        let _b338: Any = _b355.clone();","        let _b357: Any = _frame.item(0);","        _b355 = _b357.clone();","    }","    let _b339: Any = _b355;","    Ok(_b339)","} fjs_7 }, 1, [_b0.clone()], Some(String::from_static(&LITERAL_0))).to_any();","Ok([_b0.clone(), [(Any::call_refs(_b7.clone(), &[&f64_any(0x3ff0000000000000)]))?, (Any::call_refs(_b7.clone(), &[&f64_any(0x4000000000000000)]))?].to_array().to_any()].to_array().to_any())"])
             },
             // A helper its function calls once is a loop of that function:
             // no closure is made, and the argument the helper captured is
@@ -246,12 +263,17 @@ export const proof = {
                 assertStructurallySame(scoped(['=>', 1, [], ['[]', [helper]]]), ["static LITERAL_0: StaticString = ascii(\"($0)=>[(()=>{let $1=0;while((()=>{const $2=$1;return $2<$0;})()){const $3=$1;const $4=$3+1;$1=$4;}return $1;})()]\");","Ok({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_13(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok([{","    let mut _b615: Any = f64_any(0x0);","    '_loop10: while Any::to_boolean(&{","        let _b616: Any = _b615.clone();","        (Any::lt(_b616.clone(), Any::argument(_args, 0)))?","    }) { _b615 = (_b615 + f64_any(0x3ff0000000000000))?; }","    let _b493: Any = _b615;","    _b493","}].to_array().to_any()) } fjs_13 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() })"])
                 assertStructurallySame(scoped(['=>', 1, [], ['[]', [helper, ['()', loops, [1]]]]]), ["static LITERAL_0: StaticString = ascii(\"($0)=>{const $1=($2)=>{let $3=$2;while((()=>{const $4=$3;return $4<$0;})()){const $5=$3;const $6=$5+1;$3=$6;}return $3;};return [$1(0),$1(1)];}\");","static LITERAL_1: StaticString = ascii(\"($1)=>{let $2=$1;while((()=>{const $3=$2;return $3<$0;})()){const $4=$2;const $5=$4+1;$2=$5;}return $2;}\");","Ok({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_14(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let _b10: Any = Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","        let _frame = Function::frame(_self);","        let mut _b678: Any = Any::argument(_args, 0);","        '_loop10: while Any::to_boolean(&{","            let _b679: Any = _b678.clone();","            (Any::lt(_b679.clone(), _frame.item(0)))?","        }) { _b678 = (_b678 + f64_any(0x3ff0000000000000))?; }","        let _b504: Any = _b678;","        Ok(_b504)","    } fjs_10 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_1))).to_any();","    Ok([(Any::call_refs(_b10.clone(), &[&f64_any(0x0)]))?, (Any::call_refs(_b10.clone(), &[&f64_any(0x3ff0000000000000)]))?].to_array().to_any())","} fjs_14 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() })"])
             },
+            // A function a function captures and calls once is its body in
+            // that function, which answers with the text it had.
+            captured: () => {
+                assertStructurallySame(scoped(['=>', 1, [['=>', 1, [], ['+', ['arg', 0], 1]]], ['()', ['frame', 0], [['arg', 0]]]]), ["static LITERAL_0: StaticString = ascii(\"($1)=>$0($1)\");","Ok({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0) + f64_any(0x3ff0000000000000) } fjs_6 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() })"])
+            },
             // An inner loop reads the outer round's current value where it
             // stands; prepared identities keep their bindings distinct.
             nested: () => {
                 /** @type {Exp} */
                 const inner = ['=>', 1, [['arg', 0]], ['?:', ['<', ['arg', 0], ['+', ['frame', 0], 1]], call(['+', ['arg', 0], 1]), ['arg', 0]]]
-                assertStructurallySame(scoped(['()', loop(['<', ['arg', 0], 10], call(['()', inner, [['arg', 0]]])), [0]]), ["static LITERAL_0: StaticString = ascii(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return $2<10;})()){const $3=$1;const $4=(()=>{let $5=$3;while((()=>{const $6=$5;return $6<$3+1;})()){const $7=$5;const $8=$7+1;$5=$8;}return $5;})();$1=$4;}return $1;}\");","static FUNCTION_20: StaticFunction = StaticFunction { code: { fn fjs_20(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let mut _b1124: Any = Any::argument(_args, 0);","    '_loop20: while Any::to_boolean(&{","        let _b1125: Any = _b1124.clone();","        (Any::lt(_b1125.clone(), f64_any(0x4024000000000000)))?","    }) {","        let _b1120: Any = _b1124.clone();","        let _b1129: Any = {","            let mut _b1126: Any = _b1120.clone();","            '_loop14: while Any::to_boolean(&{","                let _b1127: Any = _b1126.clone();","                (Any::lt(_b1127.clone(), (_b1120.clone() + f64_any(0x3ff0000000000000))?))?","            }) { _b1126 = (_b1126 + f64_any(0x3ff0000000000000))?; }","            let _b797: Any = _b1126;","            _b797","        };","        _b1124 = _b1129.clone();","    }","    let _b1121: Any = _b1124;","    Ok(_b1121)","} fjs_20 }, length: 1, text: Some(&LITERAL_0) };","let _b20: Any = Function::from_static(&FUNCTION_20).to_any();","Any::call_refs(_b20.clone(), &[&f64_any(0x0)])"])
+                assertStructurallySame(scoped(['()', loop(['<', ['arg', 0], 10], call(['()', inner, [['arg', 0]]])), [0]]), ["let mut _b1122: Any = f64_any(0x0);","'_loop20: while Any::to_boolean(&{","    let _b1123: Any = _b1122.clone();","    (Any::lt(_b1123.clone(), f64_any(0x4024000000000000)))?","}) {","    let _b1120: Any = _b1122.clone();","    let _b1127: Any = {","        let mut _b1124: Any = _b1120.clone();","        '_loop14: while Any::to_boolean(&{","            let _b1125: Any = _b1124.clone();","            (Any::lt(_b1125.clone(), (_b1120.clone() + f64_any(0x3ff0000000000000))?))?","        }) { _b1124 = (_b1124 + f64_any(0x3ff0000000000000))?; }","        let _b797: Any = _b1124;","        _b797","    };","    _b1122 = _b1127.clone();","}","let _b1121: Any = _b1122;","Ok(_b1121)"])
                 // and in the round of a loop held as a value
                 assertStructurallySame(scoped(loop(['<', ['arg', 0], 10], call(['()', inner, [['arg', 0]]]))), ["static LITERAL_0: StaticString = ascii(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return $2<10;})()){const $3=$1;const $4=(()=>{let $5=$3;while((()=>{const $6=$5;return $6<$3+1;})()){const $7=$5;const $8=$7+1;$5=$8;}return $5;})();$1=$4;}return $1;}\");","Ok({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_20(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let mut _b1103: Any = Any::argument(_args, 0);","    '_loop20: while Any::to_boolean(&{","        let _b1104: Any = _b1103.clone();","        (Any::lt(_b1104.clone(), f64_any(0x4024000000000000)))?","    }) {","        let _b1099: Any = _b1103.clone();","        let _b1108: Any = {","            let mut _b1105: Any = _b1099.clone();","            '_loop14: while Any::to_boolean(&{","                let _b1106: Any = _b1105.clone();","                (Any::lt(_b1106.clone(), (_b1099.clone() + f64_any(0x3ff0000000000000))?))?","            }) { _b1105 = (_b1105 + f64_any(0x3ff0000000000000))?; }","            let _b782: Any = _b1105;","            _b782","        };","        _b1103 = _b1108.clone();","    }","    let _b1100: Any = _b1103;","    Ok(_b1100)","} fjs_20 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() })"])
             },
@@ -259,26 +281,35 @@ export const proof = {
             // transition to the current value needs no assignment or mut.
             arguments: () => {
                 assertEq(scope(['()', ['=>', 1, [], ['?:', ['arg', 1], call(['arg', 1]), ['arg', 0]]], [1]])[0], 'error')
-                assertStructurallySame(scoped(['()', loop(true, [',', [['+', 1, 2], call(['arg', 0])]]), [1]]), ["static LITERAL_0: StaticString = ascii(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return true;})()){const $3=$1;const $4=1+2;$1=$1;}return $1;}\");","static FUNCTION_7: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let _b404: Any = Any::argument(_args, 0);","    '_loop7: while Any::to_boolean(&{","        let _b405: Any = _b404.clone();","        true.to_any()","    }) {","        let _b314: Any = _b404.clone();","        let _b401: Any = (f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000))?;","    }","    let _b315: Any = _b404;","    Ok(_b315)","} fjs_7 }, length: 1, text: Some(&LITERAL_0) };","let _b7: Any = Function::from_static(&FUNCTION_7).to_any();","Any::call_refs(_b7.clone(), &[&f64_any(0x3ff0000000000000)])"])
+                assertStructurallySame(scoped(['()', loop(true, [',', [['+', 1, 2], call(['arg', 0])]]), [1]]), ["let _b402: Any = f64_any(0x3ff0000000000000);","'_loop7: while Any::to_boolean(&{","    let _b403: Any = _b402.clone();","    true.to_any()","}) {","    let _b314: Any = _b402.clone();","    let _b401: Any = (f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000))?;","}","let _b315: Any = _b402;","Ok(_b315)"])
             },
-            // Different argument lists, spreads, sharing and guarded call
-            // positions use the same prepared function construction path.
+            // A function that stays one is constructed the same way whatever
+            // keeps it: another argument count, a spread, a second use, a
+            // rest parameter, and a guarded position for its calls. One
+            // called once with its own arguments is no function in any
+            // position.
             closure: () => {
                 /** @type {Exp} */
                 const held = counting
-                /** @type {readonly Exp[]} */
-                const cases = [
+                /** @type {(found: boolean, cases: readonly Exp[]) => void} */
+                const functions = (found, cases) => {
+                    for (const e of cases) { assertEq(scoped(e).some(line => line.includes('StaticFunction {')), found, e) }
+                }
+                functions(true, [
                     ['()', counting, [1, 2]],
                     ['()', counting, []],
                     ['()', counting, [['...', ['[]', []]]]],
                     ['[]', [held, ['()', held, [1]]]],
                     ['()', ['=>', 1, [], ['?:', ['rest'], call(1), ['arg', 0]]], [1]],
+                    ['&&', true, twice],
+                    [',', [twice, 1]],
+                ])
+                functions(false, [
                     ['()', ['=>', 1, [], ['arg', 0]], [1]],
                     ['&&', true, ['()', counting, [1]]],
                     [',', [['()', counting, [1]], 1]],
-                ]
-                for (const e of cases) { assert(scoped(e).some(line => line.includes('StaticFunction {')), e) }
-                const emitted = printed(['()', counting, [0]])
+                ])
+                const emitted = printed(twice)
                 assert(emitted.includes('Function::static_function(') && emitted.includes('Any::call_refs('))
             },
         },

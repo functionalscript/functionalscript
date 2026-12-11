@@ -12,4 +12,9 @@ export type Rebuild = {
     readonly value: (value: Value) => Rebuilt<Value>
     readonly statement: (statement: Statement) => Rebuilt<Statement>
     readonly block: (block: Block) => Rebuilt<Block>
+    /**
+     * Whether the walk stays in the regions that run in this invocation: a
+     * function's captures are rebuilt and its body is the body it was.
+     */
+    readonly own?: boolean
 }

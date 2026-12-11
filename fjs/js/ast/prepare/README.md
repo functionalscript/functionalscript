@@ -22,11 +22,15 @@ iterations retain separate first-demand lifetimes. A failed initializer leaves
 the completion flag unset. Serializers implement that declared memo protocol;
 they do not decide where a value is established.
 
-A function first takes the loop of a helper it defines and calls once, where
-the call stood ([a loop helper as a loop of its caller](./inline/README.md)):
-no closure is made and nothing is called. Default preparation takes every
-such helper, wherever its call stands; source preparation takes the one the
-function's exit returns. The steps below see that function.
+A function used once is first written where its one call stood
+([a function used once in its caller](./inline/README.md)): no closure is
+made and nothing is called. Default preparation takes every such function,
+wherever its call stands, in the function that defines it or in the one that
+captures it; source preparation takes a loop helper the function's exit
+returns, and nothing else. The steps below see the result. A prepared
+function that took in what a function it captured did carries `text`: the
+function it was, prepared alone, which its
+[text](../../../edag/function-text.md) is written from.
 
 An eligible function-level statement conditional with one result then becomes
 an [immutable parameterized continuation](./joins/README.md). Required prefix
