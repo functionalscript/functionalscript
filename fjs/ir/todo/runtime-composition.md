@@ -87,7 +87,7 @@ No core IR/checker/lifetime/emitter generalization, weakened contracts,
 new backend or dynamic plugins. No merge without owner approval. Surface
 observable API, behavior and sequencing decisions before each slice.
 
-### Dependencies at a806b44c07
+### Dependencies at 16451e0
 
 | Consumer | FJS definitions used | Linked IR or target obligation |
 | --- | --- | --- |
@@ -130,7 +130,7 @@ with Claude. C1 touches provider selection only.
 
 ### Baseline and proposed C2 checkpoint
 
-At af27cc8d66 the scoped from_fast suite passed 110/110. Captured SHA-256
+At 16451e0 the scoped from_fast suite passed 110/110. Captured SHA-256
 of serialized IR, WAT, binary and WebAssembly.Module.imports for the
 scalar sample and `export const f = v => [v, v]` with the existing stand-in
 L1 across default, debug, arena, checked arena, functions-off and
