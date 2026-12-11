@@ -1,6 +1,7 @@
 /**
  * Static providers for the program linker's Any, String and Heap passes.
  *
+ * @import { Module } from '../../types.ts'
  * @module
  */
 
@@ -16,6 +17,7 @@ import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
  * @param {{ readonly debug?: boolean, readonly checkedKind?: boolean, readonly paged?: boolean }} options
  * @param {boolean} irArrays
  * @param {boolean} irFunctions
+ * @returns {{ readonly any: Module, readonly string: Module, readonly heap: Module }}
  */
 export const providers = (options, irArrays, irFunctions) => {
     const checked = options.debug === true || options.checkedKind === true
