@@ -157,8 +157,6 @@ const depthInside = module => {
 }
 
 export const proof = /** @type {const} */ ({
-    // A function that crosses to the host is called through an entry that brackets the Heap, where function values
-    // are the IR heap's and where they are NaNVM's.
     // `init` makes the value of each module function used as one, `inc` here, with its empty frame in the IR heap, so it
     // calls no import of the host (no-Rust 7b2, witness 6 of host-boundary-inventory.md)
     initBudget: () => {
@@ -179,6 +177,8 @@ export const proof = /** @type {const} */ ({
         init()
         assertEq(called.join(), '')
     },
+    // A function that crosses to the host is called through an entry that brackets the Heap, where function values
+    // are the IR heap's and where they are NaNVM's.
     depthInside: () => {
         depthInside(compiled)
         depthInside(compile(false))
