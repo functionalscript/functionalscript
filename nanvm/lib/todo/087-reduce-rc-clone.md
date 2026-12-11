@@ -45,6 +45,11 @@ performance claims.
       and `instanceof` in the Rust serializer.
 - [ ] Compare representative workloads if claiming a performance improvement,
       including callers that retain operands and callers that can move them.
+- [ ] A call borrows its callee and its arguments: a slot of a frame or of
+      the arguments is read by reference, a value is called by reference,
+      and the Rust serializer writes both as borrows at a call
+      ([where the clones are](#where-the-clones-are)).
+- [ ] Member access borrows its receiver.
 
 `is_nullish`, `is_nan`, truthiness, type checks, equality, and formatting
 inspect borrowed values. `defined` borrows for the check before returning
@@ -55,6 +60,39 @@ inspection reads it and evaluates other inspection operands once.
 Native Rust now elides top-level aliases of immutable locals and moves a final
 unconditional read into a closure frame, array or call. Slot snapshots, repeated
 operands and reads after a module-level memo retain their clones.
+
+### Where the clones are
+
+The compiler compiled to Rust and built in release mode is 3 to 20 times
+slower than the same compiler under Node. A profile of it compiling
+`fjs/types/list/module.f.js`, 18 seconds and 9,074 samples:
+
+| Where the time goes | Share |
+| ------------------- | ----: |
+| `Any` cloned and dropped | 21.5% |
+| the compiler's own generated code | 16.0% |
+| calls: argument reads, frames, dispatch | 15.8% |
+| member and index access | 13.8% |
+| operators and coercions | 12.5% |
+| `malloc` and `free` | 8% |
+| arrays, objects and strings built | 6.5% |
+
+Five sixths of the time is in the VM, and the largest part of that is
+reference counts. With call stacks, on `fjs/types/btree/find/module.f.js`,
+a clone is made by
+
+| | Share of the time in `Any::clone` |
+| --- | ---: |
+| a read of a slot, `Values::item` | 43% |
+| generated code, `.clone()` | 32% |
+| an array or an object being built | 14% |
+
+A slot of a frame or of the arguments is read as an owned value, and most
+reads only look at it. The compiler as Rust has 37,823 reads of a frame slot
+and 18,597 of an argument. Of its 15,159 calls of a value, 12,158 clone the
+callee out of a frame slot to call it, since a call consumes its callee, and
+9,205 arguments are read as a copy, lent to the call and dropped. Member
+access takes its receiver owned in 19,383 places.
 
 ### Related
 
