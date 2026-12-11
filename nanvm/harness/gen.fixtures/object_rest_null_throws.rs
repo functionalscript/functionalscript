@@ -122,6 +122,6 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_10: StaticString = ascii("default");
     let _b0: Any = (builtin_object_from_entries())?;
     let _b1: Any = builtin_object_entries.clone();
-    let _b244: Any = (Any::call_refs(_b0, &[&(Any::call_refs(_b1.clone(), &[&Nullish::Null.to_any()]))?]))?;
+    let _b244: Any = (Any::call_refs(&_b0, &[&(Any::call_refs(&_b1, &[&Nullish::Null.to_any()]))?]))?;
     Ok({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_10, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() })
 }

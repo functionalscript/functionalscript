@@ -81,7 +81,7 @@ pub fn module() -> Result<Any, Any> {
         let _b76: Any = Array::from_static(&ARRAY_76).to_any();
         let _b79: Any = if Any::to_boolean(&(Any::instanceof_(&_b76, Constructor::Array))?) { _b76.clone() } else { (spread_array([spread_item(_b76.clone())?]))? };
         let _b80: Any = (Any::dot(_b79.clone(), f64_any(0x0)).end())?;
-        let _b84: Any = if Any::to_boolean(&(strict_eq(_b80.clone(), Nullish::Undefined.to_any()))?) { (Any::call_refs(_b75.clone(), &[]))? } else { _b80.clone() };
+        let _b84: Any = if Any::to_boolean(&(strict_eq(_b80.clone(), Nullish::Undefined.to_any()))?) { (Any::call_refs(&_b75, &[]))? } else { _b80.clone() };
         let _b85: Any = (Any::known_dot(_b79.clone(), &member_functions::SLICE).end_call(|| Ok([f64_any(0x3ff0000000000000)])))?;
         let _b88: Any = if Any::to_boolean(&(Any::instanceof_(&String::from_static(&LITERAL_6).to_any(), Constructor::Array))?) { String::from_static(&LITERAL_6).to_any() } else { (spread_array([spread_item(String::from_static(&LITERAL_6).to_any())?]))? };
         let _b89: Any = (Any::dot(_b88.clone(), f64_any(0x0)).end())?;

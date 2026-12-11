@@ -81,7 +81,7 @@ pub fn module() -> Result<Any, Any> {
             };
             Function::function_with_text({ fn fjs_124(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
                 let _frame = Function::frame(_self);
-                Any::call_refs(_frame.item(0), &[&(Any::argument(_args, 0) - f64_any(0x0))?])
+                Any::call_refs(&_frame.lend(0), &[&(Any::argument(_args, 0) - f64_any(0x0))?])
             } fjs_124 }, 1, [_b115.clone()], Some(String::from_static(&LITERAL_4))).to_any()
         },))
     };
@@ -89,5 +89,5 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_5: StaticString = ascii("default");
     static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     let _b0: Any = builtin_math_log2.clone();
-    Ok([(String::from_static(&LITERAL_5), (Any::call_refs(_b0.clone(), &[&BigInt::from_static(&LITERAL_6).to_any()]))?)].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_5), (Any::call_refs(&_b0, &[&BigInt::from_static(&LITERAL_6).to_any()]))?)].to_object().to_any())
 }

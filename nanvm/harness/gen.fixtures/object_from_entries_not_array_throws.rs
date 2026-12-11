@@ -116,5 +116,5 @@ pub fn module() -> Result<Any, Any> {
     }
     static LITERAL_9: StaticString = ascii("default");
     let _b0: Any = (builtin_object_from_entries())?;
-    Ok([(String::from_static(&LITERAL_9), (Any::call_refs(_b0.clone(), &[&f64_any(0x4014000000000000)]))?)].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_9), (Any::call_refs(&_b0, &[&f64_any(0x4014000000000000)]))?)].to_object().to_any())
 }

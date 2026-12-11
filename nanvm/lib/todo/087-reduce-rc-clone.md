@@ -45,6 +45,17 @@ performance claims.
       and `instanceof` in the Rust serializer.
 - [ ] Compare representative workloads if claiming a performance improvement,
       including callers that retain operands and callers that can move them.
+- [x] A call borrows its callee and its arguments: a slot of a frame or of
+      the arguments is read by reference, a value is called by reference,
+      and the Rust serializer writes both as borrows at a call
+      ([where the clones are](#where-the-clones-are)).
+- [ ] An inspection borrows a slot. A condition, `typeof`, `!` and
+      `instanceof` over a parameter or a capture still read a copy.
+- [ ] A call borrows an immutable local in place wherever it reads one. A
+      local read before a later expression operand is a copy today, since
+      that expression can write a loop's slot and the serializer does not
+      tell a slot from a definition there.
+- [ ] Member access borrows its receiver.
 
 `is_nullish`, `is_nan`, truthiness, type checks, equality, and formatting
 inspect borrowed values. `defined` borrows for the check before returning
@@ -53,8 +64,82 @@ ownership transfers. The Rust serializer borrows a local in place when an
 inspection reads it and evaluates other inspection operands once.
 
 Native Rust now elides top-level aliases of immutable locals and moves a final
-unconditional read into a closure frame, array or call. Slot snapshots, repeated
+unconditional read into a closure frame or array. Slot snapshots, repeated
 operands and reads after a module-level memo retain their clones.
+
+A call reads its callee by reference: `call`, `call_args`, `call_slice` and
+`call_refs` take `&self`. A slot of a frame or of the arguments has two
+reads. `item` and `Any::argument` return a value to keep. `lend` and
+`Any::lend_argument` lend it as a `Cow<'_, Any>`, since a static array holds
+descriptors and has no value to lend. The Rust serializer lends a slot to a
+call, as its callee or as an argument, and reads the runtime the same way.
+
+### Where the clones are
+
+The compiler compiled to Rust and built in release mode is 3 to 20 times
+slower than the same compiler under Node. A profile of it compiling
+`fjs/types/list/module.f.js`, 18 seconds and 9,074 samples:
+
+| Where the time goes | Share |
+| ------------------- | ----: |
+| `Any` cloned and dropped | 21.5% |
+| the compiler's own generated code | 16.0% |
+| calls: argument reads, frames, dispatch | 15.8% |
+| member and index access | 13.8% |
+| operators and coercions | 12.5% |
+| `malloc` and `free` | 8% |
+| arrays, objects and strings built | 6.5% |
+
+Five sixths of the time is in the VM, and the largest part of that is
+reference counts. With call stacks, on `fjs/types/btree/find/module.f.js`,
+a clone is made by
+
+| | Share of the time in `Any::clone` |
+| --- | ---: |
+| a read of a slot, `Values::item` | 43% |
+| generated code, `.clone()` | 32% |
+| an array or an object being built | 14% |
+
+A slot of a frame or of the arguments is read as an owned value, and most
+reads only look at it. The compiler as Rust has 37,823 reads of a frame slot
+and 18,597 of an argument. Of its 15,159 calls of a value, 12,158 clone the
+callee out of a frame slot to call it, since a call consumes its callee, and
+9,205 arguments are read as a copy, lent to the call and dropped. Member
+access takes its receiver owned in 19,383 places.
+
+### A call that borrows
+
+With the callee and the arguments of a call borrowed, the compiler as Rust
+lends 20,300 of its 56,400 slot reads: 16,162 of a frame slot, 12,166 of
+them a callee, and 4,138 of an argument. A local callee is borrowed in
+place 1,051 times and still copied 770 times. Seconds to compile one module,
+the best of three runs, and of two for the last:
+
+| Module | Before | After | Gain | Node |
+| ------ | -----: | ----: | ---: | ---: |
+| `fjs/types/btree/find` | 4.46 | 4.30 | 1.04× | 1.56 |
+| `fjs/types/list` | 17.81 | 16.59 | 1.07× | 2.60 |
+| `fjs/text/utf16` | 26.51 | 24.56 | 1.08× | 3.35 |
+| `fjs/ebnf` | 57.68 | 54.25 | 1.06× | 5.35 |
+| `fjs/crypto/sha2` | 61.42 | 59.48 | 1.03× | 5.75 |
+| `fjs/compiler/tokenizer` | 344.5 | 330.3 | 1.04× | 19.46 |
+
+The output is the same as Node's for all six, apart from generated numbers.
+The executable grew from 65.5 to 69.8 MB.
+
+Calls were the smaller part of the cost. `Any::clone` is still a tenth of
+the time, and on `fjs/types/btree/find` a clone is now made by
+
+| | Share of the time in `Any::clone` |
+| --- | ---: |
+| generated code, `.clone()` | 37% |
+| a slot read to keep, `Any::argument` and `Values::item` | 34% |
+| an element of an array, `Array::item` | 14% |
+| a property of an object, `Object::own_property` | 9% |
+
+Of the 36,100 slot reads that still return a value, about a third put it in
+an array or a frame, which keeps it. 8,849 hand it to member access as the
+receiver, which only reads it: the largest group left that needs no copy.
 
 ### Related
 

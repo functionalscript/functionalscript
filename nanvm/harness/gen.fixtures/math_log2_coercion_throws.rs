@@ -74,7 +74,7 @@ pub fn module() -> Result<Any, Any> {
             };
             Function::function_with_text({ fn fjs_124(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
                 let _frame = Function::frame(_self);
-                Any::call_refs(_frame.item(0), &[&(Any::argument(_args, 0) - f64_any(0x0))?])
+                Any::call_refs(&_frame.lend(0), &[&(Any::argument(_args, 0) - f64_any(0x0))?])
             } fjs_124 }, 1, [_b115.clone()], Some(String::from_static(&LITERAL_4))).to_any()
         },))
     };
@@ -87,5 +87,5 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_10: StaticString = ascii("()=>\"8\"");
     static LITERAL_11: StaticString = ascii("8");
     let _b0: Any = builtin_math_log2.clone();
-    Ok([(String::from_static(&LITERAL_5), (Any::call_refs(_b0.clone(), &[&{ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(String::from_static(&LITERAL_11).to_any()) } fjs_3 }, length: 0, text: Some(&LITERAL_10) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_8).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_7) }; StaticObject(&[(&LITERAL_6, StaticAny::Function(&ITEM_0)), (&LITERAL_9, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }]))?)].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_5), (Any::call_refs(&_b0.clone(), &[&{ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(String::from_static(&LITERAL_11).to_any()) } fjs_3 }, length: 0, text: Some(&LITERAL_10) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_8).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_7) }; StaticObject(&[(&LITERAL_6, StaticAny::Function(&ITEM_0)), (&LITERAL_9, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }]))?)].to_object().to_any())
 }

@@ -32,7 +32,8 @@ export type _Context = Omit<Options, 'runtime'> & {
     readonly captures?: _StaticBindings | undefined
     readonly moduleInit?: boolean
     readonly native?: boolean
-    readonly bindings: readonly (readonly [BindingId, Printed<string>])[]
+    /** What a supplied binding reads as, and, for a slot of the frame or of the arguments, the same slot lent. */
+    readonly bindings: readonly (readonly [BindingId, Printed<string>, Printed<string>?])[]
     readonly ownership?: undefined | {
         readonly aliases: PersistentMap<BindingId, BindingId>
         readonly moves: PersistentMap<BindingId, Statement | null>

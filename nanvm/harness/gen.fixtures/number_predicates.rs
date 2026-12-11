@@ -33,7 +33,7 @@ pub fn module() -> Result<Any, Any> {
     let linked_values: Result<_, Any> = {
         Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn fjs_18(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
-            Any::logical_and((Any::logical_and((Any::logical_and((strict_eq((Any::typeof_(&Any::argument(_args, 0)))?, String::from_static(&LITERAL_1).to_any()))?, || Any::call_refs(_frame.item(0), &[&Any::argument(_args, 0)])))?, || Any::le(f64_any(0xc33fffffffffffff), Any::argument(_args, 0))))?, || Any::le(Any::argument(_args, 0), f64_any(0x433fffffffffffff)))
+            Any::logical_and((Any::logical_and((Any::logical_and((strict_eq((Any::typeof_(&Any::argument(_args, 0)))?, String::from_static(&LITERAL_1).to_any()))?, || Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0)])))?, || Any::le(f64_any(0xc33fffffffffffff), Any::argument(_args, 0))))?, || Any::le(Any::argument(_args, 0), f64_any(0x433fffffffffffff)))
         } fjs_18 }, 1, [builtin_number_is_integer()?], Some(String::from_static(&LITERAL_4))).to_any(),))
     };
     let (runtime, builtin_number_is_safe_integer) = linked_values?;
@@ -55,16 +55,16 @@ pub fn module() -> Result<Any, Any> {
         let _b3: Any = Array::from_static(&ARRAY_3).to_any();
         [(Any::known_dot(_b3.clone(), &member_functions::MAP).end_call(|| Ok([Function::function_with_text({ fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
-            Any::call_refs(_frame.item(0), &[&Any::argument(_args, 0)])
+            Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0)])
         } fjs_8 }, 1, [_b4.clone()], Some(String::from_static(&LITERAL_10))).to_any()])))?, (Any::known_dot(_b3.clone(), &member_functions::MAP).end_call(|| Ok([Function::function_with_text({ fn fjs_14(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
-            Any::call_refs(_frame.item(0), &[&Any::argument(_args, 0)])
+            Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0)])
         } fjs_14 }, 1, [_b10.clone()], Some(String::from_static(&LITERAL_10))).to_any()])))?, (Any::known_dot(_b3.clone(), &member_functions::MAP).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_19(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b16: Any = (builtin_number_is_nan())?;
-            Any::call_refs(_b16.clone(), &[&Any::argument(_args, 0)])
+            Any::call_refs(&_b16, &[&Any::lend_argument(_args, 0)])
         } fjs_19 }, length: 1, text: Some(&LITERAL_11) }; Function::from_static(&VALUE).to_any() }])))?, (Any::known_dot(_b3.clone(), &member_functions::MAP).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_24(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b21: Any = (builtin_number_is_finite())?;
-            Any::call_refs(_b21.clone(), &[&Any::argument(_args, 0)])
-        } fjs_24 }, length: 1, text: Some(&LITERAL_12) }; Function::from_static(&VALUE).to_any() }])))?, [(strict_eq(_b4.clone(), (builtin_number_is_integer())?))?, (strict_eq((Any::call_refs(_b29.clone(), &[]))?, (Any::call_refs(_b29.clone(), &[]))?))?, (Any::typeof_(&(builtin_number_is_nan())?))?, (Any::dot((builtin_number_is_integer())?, String::from_static(&LITERAL_13).to_any()).end())?, ((builtin_number_is_nan())?.to_string().map(|v| v.to_any()))?, (_b10.clone().to_string().map(|v| v.to_any()))?, ((Any::call_refs(_b29.clone(), &[]))?.to_string().map(|v| v.to_any()))?].to_array().to_any()].to_array().to_any()
+            Any::call_refs(&_b21, &[&Any::lend_argument(_args, 0)])
+        } fjs_24 }, length: 1, text: Some(&LITERAL_12) }; Function::from_static(&VALUE).to_any() }])))?, [(strict_eq(_b4.clone(), (builtin_number_is_integer())?))?, (strict_eq((Any::call_refs(&_b29, &[]))?, (Any::call_refs(&_b29, &[]))?))?, (Any::typeof_(&(builtin_number_is_nan())?))?, (Any::dot((builtin_number_is_integer())?, String::from_static(&LITERAL_13).to_any()).end())?, ((builtin_number_is_nan())?.to_string().map(|v| v.to_any()))?, (_b10.clone().to_string().map(|v| v.to_any()))?, ((Any::call_refs(&_b29, &[]))?.to_string().map(|v| v.to_any()))?].to_array().to_any()].to_array().to_any()
     })].to_object().to_any())
 }

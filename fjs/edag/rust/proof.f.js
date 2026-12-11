@@ -137,7 +137,7 @@ export const proof = {
         assertStructurallySame(scoped(['Boolean', 0]), [
             
             'static LITERAL_0: StaticString = ascii("Boolean");',
-            '{ let (boolean_value, boolean_body) = (f64_any(0x0), (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) }',
+            '{ let (boolean_value, boolean_body) = (f64_any(0x0), (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(&boolean_body, [boolean_value].to_array().to_any()) }',
         ])
         assertStructurallySame(printedWithout(['Boolean', 0]),
             ['error', ['a Boolean operator with no runtime in scope; the core may not use what it defines', ['Boolean', 0]]])
@@ -150,7 +150,7 @@ export const proof = {
         /** @type {Exp} */
         const loop = ['=>', 0, [], ['!', ['()', ['self'], []]]]
         assertStructurallySame(usedBy(loop), { vm: ['Function', 'StaticFunction', 'StaticString', 'ToAny', 'Values', 'ascii'], unstable: [] })
-        assertStructurallySame(scoped(loop), ["static LITERAL_0: StaticString = ascii(\"(function $0(){return !$0();})\");","static FUNCTION_3: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let _descriptor = &FUNCTION_3;","    <&Any as core::ops::Not>::not(&(Any::call_refs(Function::from_static(_descriptor).to_any(), &[]))?)","} fjs_3 }, length: 0, text: Some(&LITERAL_0) };","let _b3: Any = Function::from_static(&FUNCTION_3).to_any();","Ok(_b3)"])
+        assertStructurallySame(scoped(loop), ["static LITERAL_0: StaticString = ascii(\"(function $0(){return !$0();})\");","static FUNCTION_3: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let _descriptor = &FUNCTION_3;","    <&Any as core::ops::Not>::not(&(Any::call_refs(&Function::from_static(_descriptor).to_any(), &[]))?)","} fjs_3 }, length: 0, text: Some(&LITERAL_0) };","let _b3: Any = Function::from_static(&FUNCTION_3).to_any();","Ok(_b3)"])
     },
     /**
      * The common converter recognizes `r => COND ? self(NEXT) : r` as a
@@ -220,7 +220,7 @@ export const proof = {
             root: () => {
                 assertStructurallySame(scoped(['()', counting, [0]]), ["let mut _b366: Any = f64_any(0x0);","'_loop8: while Any::to_boolean(&{","    let _b367: Any = _b366.clone();","    (Any::lt(_b367.clone(), f64_any(0x4024000000000000)))?","}) { _b366 = (_b366 + f64_any(0x3ff0000000000000))?; }","let _b365: Any = _b366;","Ok(_b365)"])
                 assertStructurallySame(usedBy(['()', counting, [0]]), {"vm":[],"unstable":["f64_any"]})
-                assertStructurallySame(scoped(twice), ["static LITERAL_0: StaticString = ascii(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return $2<10;})()){const $3=$1;const $4=$3+1;$1=$4;}return $1;}\");","static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let mut _b386: Any = Any::argument(_args, 0);","    '_loop8: while Any::to_boolean(&{","        let _b387: Any = _b386.clone();","        (Any::lt(_b387.clone(), f64_any(0x4024000000000000)))?","    }) { _b386 = (_b386 + f64_any(0x3ff0000000000000))?; }","    let _b383: Any = _b386;","    Ok(_b383)","} fjs_8 }, length: 1, text: Some(&LITERAL_0) };","let _b8: Any = Function::from_static(&FUNCTION_8).to_any();","Ok([(Any::call_refs(_b8.clone(), &[&f64_any(0x0)]))?, (Any::call_refs(_b8.clone(), &[&f64_any(0x3ff0000000000000)]))?].to_array().to_any())"])
+                assertStructurallySame(scoped(twice), ["static LITERAL_0: StaticString = ascii(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return $2<10;})()){const $3=$1;const $4=$3+1;$1=$4;}return $1;}\");","static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let mut _b386: Any = Any::argument(_args, 0);","    '_loop8: while Any::to_boolean(&{","        let _b387: Any = _b386.clone();","        (Any::lt(_b387.clone(), f64_any(0x4024000000000000)))?","    }) { _b386 = (_b386 + f64_any(0x3ff0000000000000))?; }","    let _b383: Any = _b386;","    Ok(_b383)","} fjs_8 }, length: 1, text: Some(&LITERAL_0) };","let _b8: Any = Function::from_static(&FUNCTION_8).to_any();","Ok([(Any::call_refs(&_b8, &[&f64_any(0x0)]))?, (Any::call_refs(&_b8, &[&f64_any(0x3ff0000000000000)]))?].to_array().to_any())"])
                 assertStructurallySame(usedBy(twice), {"vm":["Function","StaticFunction","StaticString","ToAny","ToArray","Values","ascii"],"unstable":["f64_any"]})
             },
             // a temporary referenced twice, cloned as any is: the result of
@@ -230,7 +230,7 @@ export const proof = {
                 /** @type {Exp} */
                 const c = ['()', counting, [0]]
                 assertEq(scoped(['[]', [c, c]]).at(-1), "Ok([_b9.clone(), _b9.clone()].to_array().to_any())")
-                assertStructurallySame(scoped(['&&', true, twice]), ["static LITERAL_0: StaticString = ascii(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return $2<10;})()){const $3=$1;const $4=$3+1;$1=$4;}return $1;}\");","Any::logical_and(true.to_any(), || {","    static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","        let mut _b395: Any = Any::argument(_args, 0);","        '_loop8: while Any::to_boolean(&{","            let _b396: Any = _b395.clone();","            (Any::lt(_b396.clone(), f64_any(0x4024000000000000)))?","        }) { _b395 = (_b395 + f64_any(0x3ff0000000000000))?; }","        let _b392: Any = _b395;","        Ok(_b392)","    } fjs_8 }, length: 1, text: Some(&LITERAL_0) };","    let _b8: Any = Function::from_static(&FUNCTION_8).to_any();","    Ok([(Any::call_refs(_b8.clone(), &[&f64_any(0x0)]))?, (Any::call_refs(_b8.clone(), &[&f64_any(0x3ff0000000000000)]))?].to_array().to_any())","})"])
+                assertStructurallySame(scoped(['&&', true, twice]), ["static LITERAL_0: StaticString = ascii(\"($0)=>{let $1=$0;while((()=>{const $2=$1;return $2<10;})()){const $3=$1;const $4=$3+1;$1=$4;}return $1;}\");","Any::logical_and(true.to_any(), || {","    static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","        let mut _b395: Any = Any::argument(_args, 0);","        '_loop8: while Any::to_boolean(&{","            let _b396: Any = _b395.clone();","            (Any::lt(_b396.clone(), f64_any(0x4024000000000000)))?","        }) { _b395 = (_b395 + f64_any(0x3ff0000000000000))?; }","        let _b392: Any = _b395;","        Ok(_b392)","    } fjs_8 }, length: 1, text: Some(&LITERAL_0) };","    let _b8: Any = Function::from_static(&FUNCTION_8).to_any();","    Ok([(Any::call_refs(&_b8, &[&f64_any(0x0)]))?, (Any::call_refs(&_b8, &[&f64_any(0x3ff0000000000000)]))?].to_array().to_any())","})"])
             },
             // a slot of a function called twice is a temporary of the scope
             // around, an atom too, bound once as a frame is built once, and
@@ -242,11 +242,11 @@ export const proof = {
                 const both = held => ['[]', [['()', held, [1]], ['()', held, [2]]]]
                 /** @type {Exp} */
                 const slotted = ['=>', 1, [['[]', []], 5], ['?:', ['frame', 0], call(['frame', 1]), ['arg', 0]]]
-                assertStructurallySame(scoped(both(slotted)), ["static LITERAL_0: StaticString = ascii(\"($2)=>{let $3=$2;while((()=>{const $4=$3;return $0;})()){const $5=$3;const $6=$1;$3=$6;}return $3;}\");","static ARRAY_0: StaticArray = StaticArray(&[]);","let _b0: Any = Array::from_static(&ARRAY_0).to_any();","static FUNCTION_7: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let mut _b348: Any = Any::argument(_args, 0);","    '_loop7: while Any::to_boolean(&{","        let _b349: Any = _b348.clone();","        Array::from_static(&ARRAY_0).to_any()","    }) {","        let _b330: Any = _b348.clone();","        let _b350: Any = f64_any(0x4014000000000000);","        _b348 = _b350.clone();","    }","    let _b331: Any = _b348;","    Ok(_b331)","} fjs_7 }, length: 1, text: Some(&LITERAL_0) };","let _b7: Any = Function::from_static(&FUNCTION_7).to_any();","Ok([(Any::call_refs(_b7.clone(), &[&f64_any(0x3ff0000000000000)]))?, (Any::call_refs(_b7.clone(), &[&f64_any(0x4000000000000000)]))?].to_array().to_any())"])
+                assertStructurallySame(scoped(both(slotted)), ["static LITERAL_0: StaticString = ascii(\"($2)=>{let $3=$2;while((()=>{const $4=$3;return $0;})()){const $5=$3;const $6=$1;$3=$6;}return $3;}\");","static ARRAY_0: StaticArray = StaticArray(&[]);","let _b0: Any = Array::from_static(&ARRAY_0).to_any();","static FUNCTION_7: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let mut _b348: Any = Any::argument(_args, 0);","    '_loop7: while Any::to_boolean(&{","        let _b349: Any = _b348.clone();","        Array::from_static(&ARRAY_0).to_any()","    }) {","        let _b330: Any = _b348.clone();","        let _b350: Any = f64_any(0x4014000000000000);","        _b348 = _b350.clone();","    }","    let _b331: Any = _b348;","    Ok(_b331)","} fjs_7 }, length: 1, text: Some(&LITERAL_0) };","let _b7: Any = Function::from_static(&FUNCTION_7).to_any();","Ok([(Any::call_refs(&_b7, &[&f64_any(0x3ff0000000000000)]))?, (Any::call_refs(&_b7, &[&f64_any(0x4000000000000000)]))?].to_array().to_any())"])
                 assertStructurallySame(scoped(['()', slotted, [1]]), ["static ARRAY_0: StaticArray = StaticArray(&[]);","let _b0: Any = Array::from_static(&ARRAY_0).to_any();","let mut _b316: Any = f64_any(0x3ff0000000000000);","'_loop7: while Any::to_boolean(&{","    let _b317: Any = _b316.clone();","    _b0.clone()","}) {","    let _b314: Any = _b316.clone();","    let _b318: Any = f64_any(0x4014000000000000);","    _b316 = _b318.clone();","}","let _b315: Any = _b316;","Ok(_b315)"])
                 /** @type {Exp} */
                 const shared = ['+', 1, 2]
-                assertStructurallySame(scoped(['[]', [shared, both(['=>', 1, [shared], ['?:', ['frame', 0], call(['frame', 0]), ['arg', 0]]])]]), ["static LITERAL_0: StaticString = ascii(\"($1)=>{let $2=$1;while((()=>{const $3=$2;return $0;})()){const $4=$2;const $5=$0;$2=$5;}return $2;}\");","let _b0: Any = (f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000))?;","let _b7: Any = Function::function_with_text({ fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let _frame = Function::frame(_self);","    let mut _b355: Any = Any::argument(_args, 0);","    '_loop7: while Any::to_boolean(&{","        let _b356: Any = _b355.clone();","        _frame.item(0)","    }) {","        let _b338: Any = _b355.clone();","        let _b357: Any = _frame.item(0);","        _b355 = _b357.clone();","    }","    let _b339: Any = _b355;","    Ok(_b339)","} fjs_7 }, 1, [_b0.clone()], Some(String::from_static(&LITERAL_0))).to_any();","Ok([_b0.clone(), [(Any::call_refs(_b7.clone(), &[&f64_any(0x3ff0000000000000)]))?, (Any::call_refs(_b7.clone(), &[&f64_any(0x4000000000000000)]))?].to_array().to_any()].to_array().to_any())"])
+                assertStructurallySame(scoped(['[]', [shared, both(['=>', 1, [shared], ['?:', ['frame', 0], call(['frame', 0]), ['arg', 0]]])]]), ["static LITERAL_0: StaticString = ascii(\"($1)=>{let $2=$1;while((()=>{const $3=$2;return $0;})()){const $4=$2;const $5=$0;$2=$5;}return $2;}\");","let _b0: Any = (f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000))?;","let _b7: Any = Function::function_with_text({ fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let _frame = Function::frame(_self);","    let mut _b355: Any = Any::argument(_args, 0);","    '_loop7: while Any::to_boolean(&{","        let _b356: Any = _b355.clone();","        _frame.item(0)","    }) {","        let _b338: Any = _b355.clone();","        let _b357: Any = _frame.item(0);","        _b355 = _b357.clone();","    }","    let _b339: Any = _b355;","    Ok(_b339)","} fjs_7 }, 1, [_b0.clone()], Some(String::from_static(&LITERAL_0))).to_any();","Ok([_b0.clone(), [(Any::call_refs(&_b7, &[&f64_any(0x3ff0000000000000)]))?, (Any::call_refs(&_b7, &[&f64_any(0x4000000000000000)]))?].to_array().to_any()].to_array().to_any())"])
             },
             // A helper its function calls once is a loop of that function:
             // no closure is made, and the argument the helper captured is
@@ -261,7 +261,7 @@ export const proof = {
                 const helper = ['()', loops, [0]]
                 assertStructurallySame(scoped(['=>', 1, [], helper]), ["static LITERAL_0: StaticString = ascii(\"($0)=>{let $1=0;while((()=>{const $2=$1;return $2<$0;})()){const $3=$1;const $4=$3+1;$1=$4;}return $1;}\");","Ok({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_12(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let mut _b556: Any = f64_any(0x0);","    '_loop10: while Any::to_boolean(&{","        let _b557: Any = _b556.clone();","        (Any::lt(_b557.clone(), Any::argument(_args, 0)))?","    }) { _b556 = (_b556 + f64_any(0x3ff0000000000000))?; }","    let _b482: Any = _b556;","    Ok(_b482)","} fjs_12 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() })"])
                 assertStructurallySame(scoped(['=>', 1, [], ['[]', [helper]]]), ["static LITERAL_0: StaticString = ascii(\"($0)=>[(()=>{let $1=0;while((()=>{const $2=$1;return $2<$0;})()){const $3=$1;const $4=$3+1;$1=$4;}return $1;})()]\");","Ok({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_13(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok([{","    let mut _b615: Any = f64_any(0x0);","    '_loop10: while Any::to_boolean(&{","        let _b616: Any = _b615.clone();","        (Any::lt(_b616.clone(), Any::argument(_args, 0)))?","    }) { _b615 = (_b615 + f64_any(0x3ff0000000000000))?; }","    let _b493: Any = _b615;","    _b493","}].to_array().to_any()) } fjs_13 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() })"])
-                assertStructurallySame(scoped(['=>', 1, [], ['[]', [helper, ['()', loops, [1]]]]]), ["static LITERAL_0: StaticString = ascii(\"($0)=>{const $1=($2)=>{let $3=$2;while((()=>{const $4=$3;return $4<$0;})()){const $5=$3;const $6=$5+1;$3=$6;}return $3;};return [$1(0),$1(1)];}\");","static LITERAL_1: StaticString = ascii(\"($1)=>{let $2=$1;while((()=>{const $3=$2;return $3<$0;})()){const $4=$2;const $5=$4+1;$2=$5;}return $2;}\");","Ok({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_14(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let _b10: Any = Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","        let _frame = Function::frame(_self);","        let mut _b678: Any = Any::argument(_args, 0);","        '_loop10: while Any::to_boolean(&{","            let _b679: Any = _b678.clone();","            (Any::lt(_b679.clone(), _frame.item(0)))?","        }) { _b678 = (_b678 + f64_any(0x3ff0000000000000))?; }","        let _b504: Any = _b678;","        Ok(_b504)","    } fjs_10 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_1))).to_any();","    Ok([(Any::call_refs(_b10.clone(), &[&f64_any(0x0)]))?, (Any::call_refs(_b10.clone(), &[&f64_any(0x3ff0000000000000)]))?].to_array().to_any())","} fjs_14 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() })"])
+                assertStructurallySame(scoped(['=>', 1, [], ['[]', [helper, ['()', loops, [1]]]]]), ["static LITERAL_0: StaticString = ascii(\"($0)=>{const $1=($2)=>{let $3=$2;while((()=>{const $4=$3;return $4<$0;})()){const $5=$3;const $6=$5+1;$3=$6;}return $3;};return [$1(0),$1(1)];}\");","static LITERAL_1: StaticString = ascii(\"($1)=>{let $2=$1;while((()=>{const $3=$2;return $3<$0;})()){const $4=$2;const $5=$4+1;$2=$5;}return $2;}\");","Ok({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_14(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let _b10: Any = Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","        let _frame = Function::frame(_self);","        let mut _b678: Any = Any::argument(_args, 0);","        '_loop10: while Any::to_boolean(&{","            let _b679: Any = _b678.clone();","            (Any::lt(_b679.clone(), _frame.item(0)))?","        }) { _b678 = (_b678 + f64_any(0x3ff0000000000000))?; }","        let _b504: Any = _b678;","        Ok(_b504)","    } fjs_10 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_1))).to_any();","    Ok([(Any::call_refs(&_b10, &[&f64_any(0x0)]))?, (Any::call_refs(&_b10, &[&f64_any(0x3ff0000000000000)]))?].to_array().to_any())","} fjs_14 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() })"])
             },
             // A function a function captures and calls once is its body in
             // that function, which answers with the text it had.
@@ -359,7 +359,7 @@ export const proof = {
             for (const e of recursive) {
                 const lines = scoped(e)
                 assert(!lines.some(line => line.endsWith('loop {')), e)
-                assert(lines.some(line => line.includes('Any::call_refs(Function::from_static(_descriptor).to_any()')), e)
+                assert(lines.some(line => line.includes('Any::call_refs(&Function::from_static(_descriptor).to_any()')), e)
             }
             /** @type {readonly Exp[]} */
             const otherCalls = [
@@ -543,7 +543,7 @@ export const proof = {
      */
     entry: () => {
         assertEq(printed(['entry']), "Function::static_function({ fn entry(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, [], Some(\"($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}\")).to_any()")
-        assertEq(printed(['()', ['entry'], [1, 2]]), "{\n    let _b0: Any = Function::static_function({ fn entry(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, [], Some(\"($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}\")).to_any();\n    Any::call_refs(_b0.clone(), &[&f64_any(0x3ff0000000000000), &f64_any(0x4000000000000000)])\n}")
+        assertEq(printed(['()', ['entry'], [1, 2]]), "{\n    let _b0: Any = Function::static_function({ fn entry(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, [], Some(\"($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}\")).to_any();\n    Any::call_refs(&_b0, &[&f64_any(0x3ff0000000000000), &f64_any(0x4000000000000000)])\n}")
         // `hasEntry` the same, its `bool` made an `Any`
         assertEq(printed(['hasEntry']), "Function::static_function({ fn has_entry(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::has_entry(Any::argument(_args, 0), Any::argument(_args, 1)).map(|v| v.to_any()) } has_entry }, 2, [], Some(\"($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}\")).to_any()")
         // the empty reference map is NaNVM's own native map, a value as
@@ -586,7 +586,7 @@ export const proof = {
      */
     objectIs: () => {
         assertEq(printed(['Object.is']), "(static_read(&runtime, \"Object.is\"))?")
-        assertStructurallySame(scoped(['()', ['Object.is'], [1, 2]]), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;','static LITERAL_1: StaticString = ascii("Object.is");','let _b0: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))?;','Any::call_refs(_b0.clone(), &[&f64_any(0x3ff0000000000000), &f64_any(0x4000000000000000)])'])
+        assertStructurallySame(scoped(['()', ['Object.is'], [1, 2]]), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;','static LITERAL_1: StaticString = ascii("Object.is");','let _b0: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))?;','Any::call_refs(&_b0, &[&f64_any(0x3ff0000000000000), &f64_any(0x4000000000000000)])'])
         /** @type {Exp} */
         const is = ['Object.is']
         assertStructurallySame(scoped(['[]', [is, is]]), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;','static LITERAL_1: StaticString = ascii("Object.is");','let _b0: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))?;','Ok([_b0.clone(), _b0.clone()].to_array().to_any())'])
@@ -594,7 +594,7 @@ export const proof = {
         assertStructurallySame(scoped(['Object.is']), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;', 'static LITERAL_1: StaticString = ascii("Object.is");', 'static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1))'])
         // a function reading a static holds the runtime in its frame, one
         // slot after its own, and reads the static through it
-        assertStructurallySame(scoped(['=>', 0, [], ['Object.is']]), ["static LITERAL_0: StaticString = ascii(\"()=>Object.is\");","use nanvm_lib::vm::known_strings::STATIC as LITERAL_1;","static LITERAL_2: StaticString = ascii(\"Object.is\");","Ok(Function::function_with_text({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let _frame = Function::frame(_self);","    static_read_keys(&_frame.item(0), String::from_static(&LITERAL_1), String::from_static(&LITERAL_2))","} fjs_1 }, 0, [runtime.clone()], Some(String::from_static(&LITERAL_0))).to_any())"])
+        assertStructurallySame(scoped(['=>', 0, [], ['Object.is']]), ["static LITERAL_0: StaticString = ascii(\"()=>Object.is\");","use nanvm_lib::vm::known_strings::STATIC as LITERAL_1;","static LITERAL_2: StaticString = ascii(\"Object.is\");","Ok(Function::function_with_text({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {","    let _frame = Function::frame(_self);","    static_read_keys(&_frame.lend(0), String::from_static(&LITERAL_1), String::from_static(&LITERAL_2))","} fjs_1 }, 0, [runtime.clone()], Some(String::from_static(&LITERAL_0))).to_any())"])
         assertStructurallySame(scoped(['&&', true, ['Object.is']]), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;', 'static LITERAL_1: StaticString = ascii("Object.is");', 'Any::logical_and(true.to_any(), || static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))'])
         // a thunk's answer is the static's read where the scope binds
         // nothing, or binds other temporaries; a shared static bound before
@@ -611,7 +611,7 @@ export const proof = {
         assertStructurallySame(printedWithout(['Object.entries']), ok("Function::static_function({ fn object_entries(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(\"function entries() { [native code] }\")).to_any()"))
         // every static is its accessor, named as Rust spells the name
         assertEq(printed(['Number.isSafeInteger']), "(static_read(&runtime, \"Number.isSafeInteger\"))?")
-        assertStructurallySame(scoped(['()', ['Number.isInteger'], [1]]), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;','static LITERAL_1: StaticString = ascii("Number.isInteger");','let _b0: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))?;','Any::call_refs(_b0.clone(), &[&f64_any(0x3ff0000000000000)])'])
+        assertStructurallySame(scoped(['()', ['Number.isInteger'], [1]]), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;','static LITERAL_1: StaticString = ascii("Number.isInteger");','let _b0: Any = (static_read_keys(&runtime, String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))?;','Any::call_refs(&_b0, &[&f64_any(0x3ff0000000000000)])'])
     },
     /** A module scope and each nested body construct their own functions. */
     undefinedFunction: () => {
@@ -858,7 +858,7 @@ export const proof = {
             assertStructurallySame(scoped(['*', 1, ['*', 2, 3]]), ["f64_any(0x3ff0000000000000) * (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))?"])
             assertStructurallySame(scoped(['-', ['undefined']]), ["<Any as core::ops::Neg>::neg(Nullish::Undefined.to_any())"])
             assertStructurallySame(scoped(['.', ['.', ['{}', [[':', 'a', ['{}', []]]]], 'a'], 'b']), ['static LITERAL_0: StaticString = ascii("a");','static LITERAL_1: StaticString = ascii("b");','Any::dot((Any::dot({ static VALUE: StaticObject = { static ITEM_0: StaticObject = StaticObject(&[]); StaticObject(&[(&LITERAL_0, StaticAny::Object(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end())?, String::from_static(&LITERAL_1).to_any()).end()'])
-            assertStructurallySame(scoped(['[]', [['()', ['args'], [1]]]]), ["let _b0: Any = args.clone().to_any();","Ok([(Any::call_refs(_b0.clone(), &[&f64_any(0x3ff0000000000000)]))?].to_array().to_any())"])
+            assertStructurallySame(scoped(['[]', [['()', ['args'], [1]]]]), ["let _b0: Any = args.clone().to_any();","Ok([(Any::call_refs(&_b0, &[&f64_any(0x3ff0000000000000)]))?].to_array().to_any())"])
             // A literal root is `Ok` of the literal.
             assertStructurallySame(scoped(1), ['Ok(f64_any(0x3ff0000000000000))'])
         },
@@ -964,13 +964,13 @@ export const proof = {
         call: () => {
             /** @type {Exp} */
             const e = ['()', ['args'], [1]]
-            assertEq(printed(e), "{\n    let _b0: Any = args.clone().to_any();\n    Any::call_refs(_b0.clone(), &[&f64_any(0x3ff0000000000000)])\n}")
-            assertStructurallySame(scoped(e), ["let _b0: Any = args.clone().to_any();","Any::call_refs(_b0.clone(), &[&f64_any(0x3ff0000000000000)])"])
+            assertEq(printed(e), "{\n    let _b0: Any = args.clone().to_any();\n    Any::call_refs(&_b0, &[&f64_any(0x3ff0000000000000)])\n}")
+            assertStructurallySame(scoped(e), ["let _b0: Any = args.clone().to_any();","Any::call_refs(&_b0, &[&f64_any(0x3ff0000000000000)])"])
             // The arguments are a list by position, so a first item that
             // spells a tag is a string, eager or in a thunk.
             assertEq(
                 printed(['()', ['args'], [',', 'args']]),
-                "{\n    let _b0: Any = args.clone().to_any();\n    Any::call_refs(_b0.clone(), &[&string_any(\",\"), &string_any(\"args\")])\n}")
+                "{\n    let _b0: Any = args.clone().to_any();\n    Any::call_refs(&_b0, &[&string_any(\",\"), &string_any(\"args\")])\n}")
             assertStructurallySame(scoped(['?.()', ['undefined'], [',', 'args']]), ["use nanvm_lib::vm::known_strings::COMMA as LITERAL_0;","static LITERAL_1: StaticString = ascii(\"args\");","Any::option_call(Nullish::Undefined.to_any(), || Ok([String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()].to_array().to_any())).end()"])
         },
         /**
@@ -1467,7 +1467,7 @@ export const proof = {
         call: () => {
             assertEq(
                 printed(['()', ['args'], [0, ['...', 'ab']]]),
-                "{\n    let _b0: Any = args.clone().to_any();\n    Any::call(_b0.clone(), (spread_array([value_item(f64_any(0x0)), spread_item(string_any(\"ab\"))?]))?)\n}")
+                "{\n    let _b0: Any = args.clone().to_any();\n    Any::call(&_b0.clone(), (spread_array([value_item(f64_any(0x0)), spread_item(string_any(\"ab\"))?]))?)\n}")
         },
         /** A call step's and an optional call's arguments are a thunk, answering `spread_array`'s `Result`. */
         thunks: () => {
@@ -1481,7 +1481,7 @@ export const proof = {
             assertEq(printed(['[]', ['...']]), '[string_any("...")].to_array().to_any()')
             assertEq(
                 printed(['()', ['args'], ['...']]),
-                "{\n    let _b0: Any = args.clone().to_any();\n    Any::call_refs(_b0.clone(), &[&string_any(\"...\")])\n}")
+                "{\n    let _b0: Any = args.clone().to_any();\n    Any::call_refs(&_b0, &[&string_any(\"...\")])\n}")
         },
         /**
          * An object's spread is `spread_entries` beside `property_item`s,

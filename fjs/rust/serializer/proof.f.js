@@ -177,13 +177,36 @@ export const proof = {
         const memo = print([['define', x, ['+', 1]], ['memo', { binding: y, valueSlot: 3, doneSlot: 4, initializer: yielding([['ref', x]]) }], ['define', rest, ['array', [['ref', x]]]]], ['demand', y])
         assert(memo.includes('[_b0.clone()]'))
         const call = print([...aliases, ['define', rest, ['()', ['ref', y], []]]], ['ref', rest])
-        assert(call.includes('Any::call_refs(_b0,'))
+        assert(call.includes('Any::call_refs(&_b0,'))
         const borrowed = print(aliases, ['()', ['ref', x], [['ref', y], ['ref', x]]])
-        assert(borrowed.includes('&[&_b0, &_b0]'), borrowed)
+        assert(borrowed.includes('Any::call_refs(&_b0, &[&_b0, &_b0])'), borrowed)
         const updated = print([['slot', x, 1, true]], ['()', ['ref', x], [
             ['ref', x], ['block', { statements: [['write', x, 2]], exit: ['yield', [['ref', x]]] }],
         ]])
-        assert(updated.includes('&[&_b0.clone(), &{'), updated)
+        assert(updated.includes('Any::call_refs(&_b0.clone(), &[&_b0.clone(), &{'), updated)
+    },
+    /**
+     * A call only reads its callee and its arguments. A slot of the frame or
+     * of the arguments is lent to it, whatever a later operand does, and what
+     * the function keeps is still read as a value. A binding that is no slot
+     * has nothing to lend.
+     */
+    aCallBorrowsTheSlotsItReads: () => {
+        const captured = 9
+        /** @type {(body: Value) => string} */
+        const called = body => print([['define', y, ['+', 1]]], ['function', {
+            ...fn, self: null, rest: null, captures: [{ binding: captured, value: ['ref', y] }], body: yielding([body]),
+        }])
+        const fixed = called(['()', ['ref', captured], [['ref', x], ['+', ['ref', x]], ['ref', captured]]])
+        assert(fixed.includes('Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0), &('), fixed)
+        assert(fixed.includes('Any::argument(_args, 0)') && fixed.includes(', &_frame.lend(0)])'), fixed)
+        const spread = called(['()', ['ref', captured], [['...', ['ref', x]]]])
+        assert(spread.includes('Any::call(&_frame.lend(0), '), spread)
+        const kept = called(['array', [['ref', captured], ['ref', x]]])
+        assert(kept.includes('[_frame.item(0), Any::argument(_args, 0)]'), kept)
+        const itself = print([], ['function', { ...fn, rest: null, body: yielding([['()', ['ref', y], [1]]]) }])
+        assert(itself.includes('Any::call_refs(&Function::from_static(_descriptor).to_any(), &[&f64_any('), itself)
+        assert(text(['()', 1, []]).startsWith('(Any::call_refs(&f64_any('))
     },
     nativeStrings: () => {
         const body = yielding([['array', ['hi', 'hi', ['function', fn]]]])
@@ -342,7 +365,7 @@ export const proof = {
         assert(runtimeArg.includes('Function::function_with_text'))
         const missing = print(defs, wrapper(['.', ['ref', rest], 'missing', ['|()', []]]))
         assert(missing.includes('Function::function_with_text'))
-        assert(missing.includes('.end_call(&_frame.item(1)'))
+        assert(missing.includes('.end_call(&_frame.lend(1)'))
     },
     nativeKeys: () => {
         const output = unwrap(scopeTagged(yielding([['object', [[':', 'default', 'default']]]]), options))
@@ -486,7 +509,7 @@ export const proof = {
         // the entry check is the runtime's `in` body called with the key
         // and the value, the naive spelling a VM may substitute; with no
         // runtime in scope it is refused, as a member call is
-        assert(text(['in', 'x', 1], true).startsWith('Any::call((Any::dot(runtime.clone(), string_any("in")).end())?, [string_any("x"), '))
+        assert(text(['in', 'x', 1], true).startsWith('Any::call(&(Any::dot(runtime.clone(), string_any("in")).end())?, [string_any("x"), '))
         assertEq(valueTagged(['in', 'x', 1], { ...options, runtime: null }, [], false)[0], 'error')
         // a logical operator is its VM method, the right operand a thunk
         assertEq(text(['||', 0, 1], true), 'Any::logical_or(f64_any(0x0), || Ok(f64_any(0x3ff0000000000000)))')
@@ -502,7 +525,7 @@ export const proof = {
         const marked = unwrap(fromTagged(tagged))
         assert(marked.some(([word, kind]) => word === 'let' && kind === 'keyword'))
         assertEq(toText(marked),
-            '{ let (fold_args, fold_body) = ([_b0.clone(), _b1.clone(), _b2.clone(), f64_any(0x0)].to_array().to_any(), (Any::dot(runtime.clone(), string_any("tryFold")).end())?); Any::call(fold_body, fold_args) }')
+            '{ let (fold_args, fold_body) = ([_b0.clone(), _b1.clone(), _b2.clone(), f64_any(0x0)].to_array().to_any(), (Any::dot(runtime.clone(), string_any("tryFold")).end())?); Any::call(&fold_body, fold_args) }')
         assertStructurallySame(unwrap(plainPrinter.value(fold, options, [], true)), [toText(marked), uses])
         assertStructurallySame(valueTagged(fold, { ...options, runtime: null }),
             ['error', ['a tryFold operator with no runtime in scope', fold]])
@@ -510,9 +533,9 @@ export const proof = {
     /** Boolean dispatches through the shared body and retains its operand once. */
     booleanRuntime: () => {
         assertEq(text(['Boolean', 0], true),
-            '{ let (boolean_value, boolean_body) = (f64_any(0x0), (Any::dot(runtime.clone(), string_any("Boolean")).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) }')
+            '{ let (boolean_value, boolean_body) = (f64_any(0x0), (Any::dot(runtime.clone(), string_any("Boolean")).end())?); Any::call(&boolean_body, [boolean_value].to_array().to_any()) }')
         assertEq(text(['Boolean', ['()', ['ref', x], []]], true),
-            '{ let (boolean_value, boolean_body) = ((Any::call_refs(_b0.clone(), &[]))?, (Any::dot(runtime.clone(), string_any("Boolean")).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) }')
+            '{ let (boolean_value, boolean_body) = ((Any::call_refs(&_b0, &[]))?, (Any::dot(runtime.clone(), string_any("Boolean")).end())?); Any::call(&boolean_body, [boolean_value].to_array().to_any()) }')
         assertStructurallySame(valueTagged(['Boolean', 0], { ...options, runtime: null }),
             ['error', ['a Boolean operator with no runtime in scope; the core may not use what it defines', ['Boolean', 0]]])
     },
@@ -552,7 +575,7 @@ export const proof = {
         /** @type {Value} */
         const object = ['object', [[':', key, value]]]
         /** @type {string} */
-        const converted = 'property_item(((Any::call_refs(_b0.clone(), &[]))?).to_string()?, (Any::call_refs(_b1.clone(), &[]))?)'
+        const converted = 'property_item(((Any::call_refs(&_b0, &[]))?).to_string()?, (Any::call_refs(&_b1, &[]))?)'
         assertEq(text(object, true), `Ok(spread_object([${converted}]))`)
         assertEq(text(object), `spread_object([${converted}])`)
         assertStructurallySame(unwrap(scope(yielding([object]), options)).uses, {
@@ -597,12 +620,12 @@ export const proof = {
         const later = ['()', ['ref', x], []]
         const values = /** @type {const} */ ([['...', null], later])
         /** @type {string} */
-        const expanded = 'spread_array([spread_item(Nullish::Null.to_any())?, value_item((Any::call_refs(_b0.clone(), &[]))?)])'
+        const expanded = 'spread_array([spread_item(Nullish::Null.to_any())?, value_item((Any::call_refs(&_b0, &[]))?)])'
         assertEq(text(['array', values], true), expanded)
         assertEq(text(['array', values]), `(${expanded})?`)
         // The callee is the first Rust call argument; expansion belongs to
         // the following argument array, before its later operand call.
-        assertEq(text(['()', later, values], true), `Any::call((Any::call_refs(_b0.clone(), &[]))?, (${expanded})?)`)
+        assertEq(text(['()', later, values], true), `Any::call(&(Any::call_refs(&_b0, &[]))?, (${expanded})?)`)
         // Failure of the spread operand itself propagates before iterator
         // admission, which has its own question mark at the item boundary.
         assertEq(text(['array', [['...', ['Number', null]], 1]], true),
@@ -618,9 +641,9 @@ export const proof = {
     selectedSpreadRegions: () => {
         const args = /** @type {const} */ ([['...', null], ['()', ['ref', x], []]])
         /** @type {string} */
-        const items = 'spread_array([spread_item(Nullish::Null.to_any())?, value_item((Any::call_refs(_b0.clone(), &[]))?)])'
+        const items = 'spread_array([spread_item(Nullish::Null.to_any())?, value_item((Any::call_refs(&_b0, &[]))?)])'
         assertEq(text(['.', ['()', ['ref', y], []], 'slice', ['|()', args]], true),
-            `Any::known_dot((Any::call_refs(_b1.clone(), &[]))?, &member_functions::SLICE).end_call(|| ${items})`)
+            `Any::known_dot((Any::call_refs(&_b1, &[]))?, &member_functions::SLICE).end_call(|| ${items})`)
         assertEq(text(['.', 'abc', 'slice', ['|?.()', args]], true),
             `Any::known_dot(string_any("abc"), &member_functions::SLICE).option_call(|| ${items}).end()`)
         assertEq(text(['?.', null, 'slice', ['|()', args]], true),
@@ -673,7 +696,7 @@ export const proof = {
         assertEq(absent.includes(' else '), false)
         // Omitting the empty spelling must retain one fallible test evaluation.
         assertEq(absent.split('Any::call_refs(').length - 1, 1)
-        assert(absent.includes('Any::to_boolean(&(Any::call_refs(_b0.clone(), &[]))?)'))
+        assert(absent.includes('Any::to_boolean(&(Any::call_refs(&_b0, &[]))?)'))
         assert(absent.includes('return Ok(f64_any(0x401c000000000000));'))
         const required = unwrap(scope({ statements: [['if', condition, yes, { statements: [], exit: ['throw', 3] }]], exit: ['yield', [0]] }, options)).lines.join('\n')
         assert(required.includes(' else '))
@@ -854,7 +877,7 @@ export const proof = {
         for (const value of values) { assert(text(value).includes('Any::')) }
     },
     structuralEquality: () => {
-        assert(text(['structEq']).includes('Any::call_args(Function::frame(_self).item(0), _args)'))
+        assert(text(['structEq']).includes('Any::call_args(&Function::frame(_self).lend(0), _args)'))
         assertEq(valueTagged(['structEq'], { ...options, runtime: null })[0], 'error')
     },
     // The empty reference map is NaNVM's own: a new native map wherever

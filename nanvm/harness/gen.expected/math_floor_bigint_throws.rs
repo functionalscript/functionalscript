@@ -25,7 +25,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     static LITERAL_4: StaticString = ascii("expected");
     let _b0: Any = builtin_math_floor.clone();
-    Ok([(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), (Any::call_refs(_b0.clone(), &[&BigInt::from_static(&LITERAL_3).to_any()]))?)].to_object().to_any()), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), (Any::call_refs(&_b0, &[&BigInt::from_static(&LITERAL_3).to_any()]))?)].to_object().to_any()), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any())
 }
 
 #[rustfmt::skip]
