@@ -7,7 +7,7 @@
  */
 
 import { assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
-import { children, countNodes, exitValues, foldNodes, freeBindings, freeLoopBindings, hasLoopTransfer, mapValues, reads as readsOf, rebuild, someBlock } from './module.f.js'
+import { children, countNodes, exitValues, foldNodes, freeBindings, freeLoopBindings, hasLoopTransfer, mapBlocks, mapValues, reads as readsOf, rebuild, someBlock } from './module.f.js'
 import { done, run } from '../task/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { generate } from '../../../types/array/module.f.js'
@@ -84,6 +84,19 @@ export const proof = {
         assertEq(assertOk(run(rebuild({ value: kept, statement: kept, block: kept })(block))), block)
         assertEq(mapValues(value => value)(block), block)
         assertStructurallySame(mapValues(value => value instanceof Array && value[0] === 'ref' && value[1] === a ? ['ref', b] : value)(block), everyKind(b))
+    },
+    // Every block is handed over once what it holds is rebuilt, a nested
+    // function's body and a terminal loop's among them, the root last.
+    mapBlocks: () => {
+        const block = everyKind(a)
+        assertEq(mapBlocks(block => block)(block), block)
+        /** @type {(block: Block) => Block} */
+        const ended = block => block.exit[0] === 'return' ? { ...block, exit: ['throw', block.exit[2]] } : block
+        const { statements, exit } = mapBlocks(ended)(block)
+        const made = statements[1]
+        assertEq(made[0] === 'define' && made[2] instanceof Array && made[2][0] === 'function' && made[2][1].body.exit[0], 'throw')
+        assertEq(exit[0] === 'loop' && exit[1].body.exit[0], 'throw')
+        assertEq(mapBlocks(() => block)({ statements, exit }), block)
     },
     // Each rebuilt statement and block reaches its hook, and the first
     // refusal is the answer.

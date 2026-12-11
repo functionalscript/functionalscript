@@ -1,12 +1,14 @@
 /**
- * A loop helper called once, at its definer's exit, becomes that function's
- * own loop; every other shape is the function it was.
+ * A loop helper called once becomes a loop of the function that defines it:
+ * at that function's exit alone, or wherever the call stands. Every other
+ * shape is the function it was.
  *
  * @import { BindingId, Block, Exit, Function as FastFunction, FunctionTarget, Loop, LoopTarget, Statement, Value } from '../../types.ts'
  */
 
 import { assertEq, assertStructurallySame } from '../../../../asserts/module.f.js'
-import { _inlineLoop } from './module.f.js'
+import { invocationRootOf } from '../../../../edag/from_fast/loop/root/module.f.js'
+import { _inlineLoop, _inlineLoops } from './module.f.js'
 
 /** @type {(binding: BindingId) => Value} */
 const ref = binding => ['ref', binding]
@@ -58,6 +60,15 @@ const returning = (statements, value) => owner({ statements, exit: ['return', ow
 
 /** The same function is answered. @type {(fn: FastFunction) => void} */
 const kept = fn => assertEq(_inlineLoop(fn), fn)
+
+/** The same function is answered wherever a call may stand. @type {(fn: FastFunction) => void} */
+const keptEverywhere = fn => assertEq(_inlineLoops(fn), fn)
+
+/** The usual loop, entered with `0` and reading `bound`. @type {(bound?: Value) => Statement} */
+const loopStatement = (bound = ref(limit)) => ['loop', counting(bound, [state], [0])]
+
+/** The usual loop as a value: a block of it that yields its result. @type {Value} */
+const loopValue = ['block', { statements: [loopStatement()], exit: ['yield', [ref(result)]] }]
 
 /** The usual helper, defined and called with `0`. */
 const usual = () => returning([made(helper(counting(ref(captured))))], called(0))
@@ -145,5 +156,91 @@ export const proof = /** @type {const} */ ({
         // inlined, the text would read back as the loop's function
         const loop = counting(7, [state, second], [ref(entry), ref(other)])
         kept(returning([made(helper(loop, [], [entry, other]))], called(ref(limit), ref(input))))
+    },
+    aCallAtTheExitIsWrittenTheSameWhereverACallMayStand: () => {
+        assertStructurallySame(_inlineLoops(usual()), _inlineLoop(usual()))
+    },
+    aCallThatIsAllOfARequiredDefinitionIsTheLoopThenItsResult: () => {
+        const fn = returning([made(helper(counting(ref(captured)))), ['define', after, called(0), 'required']], ['array', [ref(after), ref(after)]])
+        assertStructurallySame(_inlineLoops(fn), returning([loopStatement(), ['define', after, ref(result), 'required']], ['array', [ref(after), ref(after)]]))
+        // which is not the function's exit
+        kept(fn)
+    },
+    aCallAnywhereElseIsABlockOfTheLoop: () => {
+        /** @type {readonly Statement[]} */
+        const statements = [made(helper(counting(ref(captured))))]
+        // an operand, a lazy definition and a throw
+        assertStructurallySame(_inlineLoops(returning(statements, ['array', [ref(input), called(0)]])), returning([], ['array', [ref(input), loopValue]]))
+        assertStructurallySame(_inlineLoops(returning([...statements, ['define', after, called(0), 'lazy']], ref(after))),
+            returning([['define', after, loopValue, 'lazy']], ref(after)))
+        assertStructurallySame(_inlineLoops(owner({ statements, exit: ['throw', called(0)] })), owner({ statements: [], exit: ['throw', loopValue] }))
+    },
+    aCallInARegionIsWrittenInThatRegion: () => {
+        /** @type {Block} */
+        const yielding = { statements: [], exit: ['yield', []] }
+        /** `if (input) { return value } return 1` after `statements`. @type {(statements: readonly Statement[], arm: Block) => FastFunction} */
+        const branching = (statements, arm) => returning([...statements, ['if', [], ref(input), arm, yielding]], 1)
+        const fn = branching([made(helper(counting(ref(captured))))], { statements: [], exit: ['return', owning, called(0)] })
+        assertStructurallySame(_inlineLoops(fn), branching([], { statements: [loopStatement()], exit: ['return', owning, ref(result)] }))
+        kept(fn)
+        // a helper a region defines is written in it
+        /** @type {(statements: readonly Statement[], value: Value) => FastFunction} */
+        const inBlock = (statements, value) => returning([['block', [after], { statements, exit: ['yield', [value]] }]], ref(after))
+        assertStructurallySame(_inlineLoops(inBlock([made(helper(counting(ref(captured))))], called(0))), inBlock([], loopValue))
+    },
+    aCaptureTheLoopMayNotReadInPlaceIsEstablishedWhereTheHelperWas: () => {
+        /** @type {(statement: Statement, value?: Value) => void} */
+        const establishes = (statement, value = ref(before)) => assertStructurallySame(
+            _inlineLoops(returning([statement, made(helper(counting(ref(captured)), [{ binding: captured, value }]))], called(0))),
+            returning([statement, ['define', captured, value, 'required'], loopStatement(ref(captured))], ref(result)))
+        /** @type {Block} */
+        const yielding = { statements: [], exit: ['yield', [0]] }
+        establishes(['define', before, ['.', ref(input), 'p'], 'required'], ['.', ref(before), 'q'])
+        establishes(['define', before, ['.', ref(input), 'p'], 'lazy'])
+        establishes(['block', [before], yielding])
+        establishes(['if', [before], ref(input), yielding, yielding])
+    },
+    aHelperOfAWrittenLoopIsWrittenToo: () => {
+        /** @type {FunctionTarget} */
+        const inner = { kind: 'function', index: 2 }
+        /** @type {LoopTarget} */
+        const within = { kind: 'loop', index: 1 }
+        // `(x) => { loop over y entered with x, leaving with y }`
+        /** @type {(initial: Value) => Loop} */
+        const once = initial => ({ target: within, parameters: [22], initial: [initial], results: [23], body: { statements: [], exit: ['break', within, [ref(22)]] } })
+        /** @type {Statement} */
+        const nested = ['define', 20, ['function', { target: inner, parameters: [21], rest: null, self: null, captures: [],
+            body: { statements: [['loop', once(ref(21))]], exit: ['return', inner, ref(23)] } }], 'required']
+        /** The outer loop: one round that leaves with `value` after `statements`. @type {(initial: Value, statements: readonly Statement[], value: Value) => Loop} */
+        const outer = (initial, statements, value) => ({ target: looping, parameters: [state], initial: [initial], results: [result],
+            body: { statements, exit: ['break', looping, [value]] } })
+        const fn = returning([made(helper(outer(ref(entry), [nested], ['()', ref(20), [ref(state)]]), []))], called(0))
+        assertStructurallySame(_inlineLoops(fn), returning([['loop', outer(0, [],
+            ['block', { statements: [['loop', once(ref(state))]], exit: ['yield', [ref(23)]] }])]], ref(result)))
+        // at the exit alone, the inner helper keeps its call
+        assertStructurallySame(_inlineLoop(fn), returning([['loop', outer(0, [nested], ['()', ref(20), [ref(state)]])]], ref(result)))
+    },
+    aFunctionThatIsALoopTakesTheLoopsOfItsHelpers: () => {
+        /** @type {LoopTarget} */
+        const own = { kind: 'loop', index: 1 }
+        /** `(limit, input) =>` a loop over both that leaves with `value` after `statements`. @type {(statements: readonly Statement[], value: Value) => FastFunction} */
+        const root = (statements, value) => returning([['loop', { target: own, parameters: [20, 21], initial: [ref(limit), ref(input)], results: [22],
+            body: { statements, exit: ['break', own, [value]] } }]], ref(22))
+        const fn = root([made(helper(counting(ref(captured)), [{ binding: captured, value: ref(21) }]))], called(ref(20)))
+        assertEq(invocationRootOf(fn) === null, false)
+        assertStructurallySame(_inlineLoops(fn), root([],
+            ['block', { statements: [['loop', counting(ref(21), [state], [ref(20)])]], exit: ['yield', [ref(result)]] }]))
+    },
+    whatKeepsItsCallWhereverACallMayStand: () => {
+        const fn = helper(counting(ref(captured)))
+        // read twice, never called, defined lazily, and called with a spread
+        // or another count
+        keptEverywhere(returning([made(fn)], called(ref(callee))))
+        keptEverywhere(returning([made(fn)], ref(callee)))
+        keptEverywhere(returning([['define', callee, ['function', fn], 'lazy']], called(0)))
+        keptEverywhere(returning([made(fn)], ['()', ref(callee), [['...', ref(input)]]]))
+        keptEverywhere(returning([made(fn)], called(0, 1)))
+        // a function that would then loop over its own parameters
+        keptEverywhere(returning([made(helper(counting(7, [state, second], [ref(entry), ref(other)]), [], [entry, other]))], called(ref(limit), ref(input))))
     },
 })
