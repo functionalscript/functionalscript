@@ -5,9 +5,9 @@
 
 ### Problem
 
-The [success cache](../cache/README.md) skips individual CI checks. Generator
-checks remain uncached, and local execution of the same gated steps is not yet
-implemented.
+The [success cache](../cache/README.md) skips whole jobs on identical trees
+and individual checks across trees. Generator checks have no individual
+entries, and local execution of the same gated steps is not yet implemented.
 
 Source enumeration uses one native `git ls-tree` call rather than reparsing
 pack indexes for every source directory. Cache lookup and addition still use
@@ -29,10 +29,12 @@ the source tree stays untouched.
 - [ ] Implement local execution of the same step and gate data, recording the
       actual host tool versions and working-tree bytes. Reuse CI entries only
       when the resulting contract and inputs agree.
-- [ ] Measure setup cost for macOS and Windows jobs whose checks all hit,
-      and native CAS lookup/add cost at CI scale.
-      Add a gate job or replace the remaining CAS operations with Git CLI calls
-      only if those measurements justify the extra machinery.
+- [x] Measure setup cost for macOS and Windows jobs whose checks all hit.
+      In [merge group 41787698434](https://github.com/functionalscript/functionalscript/actions/runs/41787698434)
+      these jobs took 58 to 119 seconds each. A shared lookup now skips
+      test runners for jobs that passed on the same root tree.
+- [ ] Measure native CAS lookup and addition cost at CI scale before
+      replacing the remaining operations with Git CLI calls.
 
 ### Related
 

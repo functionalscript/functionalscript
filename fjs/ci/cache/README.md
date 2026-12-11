@@ -1,9 +1,9 @@
 # Smart CI
 
-CI records successful checks in the repository's `build-cache` branch through
-[Git CAS](../../cas/git/README.md). A hit skips that check's steps; it does
-not restore build outputs. Entries belong to individual checks, so a successful
-type check cannot certify a package check or another engine's suite.
+CI records successful jobs and individual checks in the repository's
+`build-cache` branch through [Git CAS](../../cas/git/README.md). A job hit
+saves a runner. A check hit saves steps inside a job that still needs to run.
+Neither restores build outputs.
 
 The repository's own CI enables the cache. The general workflow generator
 leaves it disabled, since its input selectors describe this repository.
@@ -11,7 +11,28 @@ The dedicated `cov` job starts unconditionally, then its coverage command
 checks [per-target dependency manifests](../../emergent_testing/README.md#testing-and-covering-one-module).
 It does not use the whole-check input selectors below.
 
-## Inputs and keys
+## Job lookup
+
+On pull requests and merge groups, the read-only `lookup` job runs on Ubuntu
+ARM64 with the same locked mise environment as the test jobs. It fetches the
+tip of `build-cache` and runs `npm start ci lookup` before GitHub assigns runners to
+the ten independent jobs. The `node` and `package` jobs need a fresh tarball,
+and `cov` manages its own batch of coverage results. These three jobs do not
+wait for the lookup.
+
+The record is the canonical JSON of `{ version: 1, tree, job }`. The tree is
+the root tree of `GITHUB_SHA`, resolved with `git rev-parse` on the event's
+merge result. The job is its ID in the workflow, such as `windows-arm`. Recreating
+a merge commit with the same tree reuses the job. A change to any tracked
+file, including a workflow or lockfile, gives every job a new key.
+
+One `git ls-tree` call checks the expected CAS paths for all ten jobs. A hit
+requires a regular file with the expected Git blob ID at the exact path.
+The manager emits one `hit-<job>` flag per job. Each named job checks its
+own flag. Only a successful lookup with an explicit `true` skips that job.
+Missing outputs, a missing branch or a failed lookup leave the jobs enabled.
+
+## Individual check inputs and keys
 
 `npm start ci init` enumerates file IDs from the checked-out commit with one
 native `git ls-tree -r -z --full-tree` call, without reading source blobs or
@@ -42,8 +63,8 @@ and the existing CBase32 CAS keys. Check names alone never establish a hit.
 Compile checks use `fjs`; suites, including `node`'s `npm start t`, use `js`;
 TypeScript uses `ts`; Rust checks use `rust`.
 The additional isolated `cov` job does not use the whole-check cache.
-Generated-file drift checks and the WASM demo rebuild always run because their
-complete inputs are not yet enumerated.
+Generated-file drift checks and the WASM demo rebuild have no individual
+cache entries. They run whenever their containing jobs run.
 
 Packing in `node`, artifact upload and the separate `package` consumer job
 run without whole-check caching. The consumer downloads the tarball built
@@ -123,24 +144,30 @@ earlier combined-coverage success cannot skip the new test command.
 
 ## Job lifecycle
 
-Each whole-check job fetches only the tip of `build-cache` into the local branch
-and `refs/remotes/origin/build-cache`, then initializes the cache before expensive
-tool installation. The remote ref preserves the initial publication baseline.
+Each job using the individual check cache sets up mise and fetches the tip of `build-cache`
+into the local cache branch and `refs/remotes/origin/build-cache`. The remote
+ref preserves the initial publication baseline.
 Initialization uses `GITHUB_JOB` to select the checks and platform directly
 from the same repository configuration used by the CI generator. It takes no
 arguments and needs no custom environment variables or generated settings files.
 Initialization writes one hit flag per check to `$GITHUB_OUTPUT` and saves the
-original manifests under `$RUNNER_TEMP`.
+original check manifests and `job.json` under `$RUNNER_TEMP`.
 A shared install runs when any dependent cached check misses, or when uncached
 packing requires it. Package production and consumer validation use the artifact
 handoff described above rather than a shared successful-check gate.
 
-`npm start ci report <check>` stores the manifest only after that check
-succeeds. The workflow supplies the bot's name and email through
-`GIT_AUTHOR_NAME` and `GIT_AUTHOR_EMAIL`; the reporter does not resolve identity
-through Git config, whose credential includes belong to checkout. A hit writes
-nothing. The final `npm start ci publish` step publishes the recorded successes,
-even if a later check failed; fork and Dependabot pull requests do not publish.
+`npm start ci report <check>` stores a check's manifest after it succeeds.
+At the end of each eligible job, `npm start ci report job` records success only
+when initialization and all required work succeeded. This includes jobs
+whose individual checks all hit on a new tree. The final `npm start ci publish`
+step pushes both kinds of records together. A failed job can still publish
+earlier successful checks. Each job publishes independently, so another
+job's failure leaves its success available for a retry. Fork and Dependabot
+pull requests do not publish.
+
+The workflow supplies the bot's name and email through `GIT_AUTHOR_NAME`
+and `GIT_AUTHOR_EMAIL`. The reporter does not resolve identity through
+Git config, whose credential includes belong to checkout.
 The workflow also supplies `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL` to
 the publisher for cache publication commits.
 
@@ -176,9 +203,9 @@ after ten unsuccessful push attempts. Unpublished entries only cost another run.
 
 The whole-check cache supports only committed CI snapshots; isolated coverage
 manifests additionally support local working-tree bytes. The checkout uses LF
-line endings;
-symlinks, submodules, or unrepresented inputs cannot certify a check. Executable
-mode bits are outside the file identities, as in the original cache design. The
+line endings. Symlinks, submodules, or unrepresented inputs cannot certify a
+check. The root tree includes executable mode bits. Individual checks still
+use blob IDs without mode bits. The
 platform key is as coarse as the runner label and tool pins: runner patch
 levels and the image's unpinned SDKs are deliberately outside it. Entries are
 trusted claims by whoever can push to `build-cache`.
@@ -186,8 +213,11 @@ trusted claims by whoever can push to `build-cache`.
 ## Cleanup and extensions
 
 To invalidate entries, check out `build-cache` in a separate worktree, delete
-the relevant `.cas/` paths, commit, and push. Removing every `.cas/` entry
-forces all cached checks to run again. Git's storage reclamation is separate.
+the relevant `.cas/` paths, commit, and push. When invalidating a check,
+also remove the job records that would skip it. To rerun a job with its
+individual checks still cached, remove only that tree's record for the job.
+Removing every `.cas/` entry forces all jobs and checks to run again.
+Git's storage reclamation is separate.
 
 To add a finer check, declare all of its inputs and its ordered steps, including
 the setup those steps depend on. Give it its own contract and report only

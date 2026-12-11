@@ -70,7 +70,13 @@ these whole-check gates. Unsupported dependency analysis remains uncached.
 - `smart`: successful-check caching; `cache`: input classification and keys.
 - `self`: this repository's consumer and additional job; `self_compile`: that job.
 
-The test workflow runs thirteen jobs on pull requests and merge-group entries.
+On pull requests and merge-group entries, a read-only `lookup` job on
+Ubuntu ARM64 checks [the cache](./cache/README.md) for ten of the thirteen
+test jobs. A successful job on the same root tree can be skipped before
+it takes a runner. On a miss the job reuses individual checks and publishes
+its own success. The `node`, `package` and `cov` jobs keep their existing
+dependencies and cache behavior.
+
 The built-in `fjs ci` writes twelve: the thirteenth, `self-compile`, is this
 repository's own (`Setup.sourceJobs`). The stable CLI compiles its own entry point,
 then the Node host runs that generated program to compile the same source again.
@@ -131,7 +137,7 @@ it again, so retired generated assets become deletions.
 `FJS_CI_RUN` to `bash -e -c` inside the selected environment. The packed consumer
 runs in its own job, under `runner.temp`, with its own `setup-node`.
 
-Successful-check caching (`smart: true`) is supported only for FunctionalScript's
+Job and check caching (`smart: true`) is supported only for FunctionalScript's
 own repository. `fjs ci init` selects `GITHUB_JOB` from the configuration in
 `fjs/ci/self`; it does not receive the caller's `Setup`. Other projects should
 leave `smart` unset so their checks run normally. An unknown job ID makes cache
