@@ -11,10 +11,10 @@ import { assert, assertEq } from '../asserts/module.f.js'
 import { compileSource, fjsCompiled, fjsRoundTrip, graphSource } from './proof.f.js'
 
 /** The measured case of the terminal-loops todo: a return inside the loop and code after it. */
-const kept = '(few, xs) => { let size = 0; let top = xs; while (top !== null) { if (size > few) { return ["many", size] } size = size + 1; top = top.tail } return size > 1 ? ["some", size] : ["none"] }'
+const kept = /** @type {const} */ ('(few, xs) => { let size = 0; let top = xs; while (top !== null) { if (size > few) { return ["many", size] } size = size + 1; top = top.tail } return size > 1 ? ["some", size] : ["none"] }')
 
 /** A loop whose state holds what it builds, and code after it that makes a function. */
-const held = 'n => { let r = 0; let fs = []; while (r < n) { const k = r; fs = [...fs, () => k + n]; r = r + 1 } return fs.map(f => f()) }'
+const held = /** @type {const} */ ('n => { let r = 0; let fs = []; while (r < n) { const k = r; fs = [...fs, () => k + n]; r = r + 1 } return fs.map(f => f()) }')
 
 export const proof = /** @type {const} */ ({
     // One `let` for each state value, entered with what the helper was
@@ -57,7 +57,7 @@ export const proof = /** @type {const} */ ({
             assertEq(fjsRoundTrip(source), expected)
             assertEq(fjsCompiled(source), expected)
         }
-        const own = 'export default (a, b) => { const g = (x, y) => { while (x < y) { x = x + 1; y = y - 1 } return [x, y] }; return g(a, b) }'
+        const own = /** @type {const} */ ('export default (a, b) => { const g = (x, y) => { while (x < y) { x = x + 1; y = y - 1 } return [x, y] }; return g(a, b) }')
         assertEq(fjsRoundTrip(own),
             'export default ($0,$1)=>{const $2=($3,$4)=>{const $5=$3;const $6=$4;let $7=$5;let $8=$6;while(true){const $9=$7;const $10=$8;if($9<$10){const $11=$9+1;const $12=$10-1;$7=$11;$8=$12;continue;}else{return [$9,$10];}}};return $2($0,$1);};')
         // a helper that reads nothing of its function is a constant of the

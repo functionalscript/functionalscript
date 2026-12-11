@@ -20,8 +20,8 @@ const looping = { kind: 'loop', index: 0 }
 
 // the owner's inputs and definitions, then the helper's parameters, captures
 // and loop
-const limit = 1, input = 2, held = 3, callee = 4, before = 5, after = 6
-const entry = 10, other = 11, state = 12, second = 13, result = 14, captured = 15
+const [limit, input, held, callee, before, after] = /** @type {const} */ ([1, 2, 3, 4, 5, 6])
+const [entry, other, state, second, result, captured] = /** @type {const} */ ([10, 11, 12, 13, 14, 15])
 
 /**
  * `while (state < bound) { state = state + 1 }` over `parameters` entered
@@ -88,6 +88,7 @@ export const proof = /** @type {const} */ ({
             returning([...prefix, ...suffix, ['loop', counting(bound(ref(before), ref(held), 'text'), [state, second], [['+', ref(limit), 1], ref(after)])]], ref(result)))
     },
     anotherExitKeepsTheHelper: () => {
+        /** @type {readonly Statement[]} */
         const statements = [made(helper(counting(ref(captured))))]
         kept(owner({ statements, exit: ['throw', called(0)] }))
         kept(owner({ statements, exit: ['return', helping, called(0)] }))
@@ -120,6 +121,7 @@ export const proof = /** @type {const} */ ({
         keeps(helper({ ...loop, initial: [0] }))
     },
     anotherCallKeepsTheHelper: () => {
+        /** @type {readonly Statement[]} */
         const statements = [made(helper(counting(ref(captured))))]
         kept(returning(statements, ['()', ref(callee), [['...', ref(input)]]]))
         kept(returning(statements, called()))
