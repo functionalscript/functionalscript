@@ -29,6 +29,16 @@ import { alloc, block, classOf, drop, dup, free, other, recount, record, start }
 import { round } from './model/module.f.js'
 import { checkedPaged, paged } from './module.f.js'
 import { byAddress } from './testlib.mjs'
+import { DYN_REF } from '../box/module.f.js'
+
+/**
+ * The box of a reference into the IR heap whose block's token is `t`, as
+ * Any hands it to `root`: an array's nibble, 11, though the Heap reads
+ * none of it but the token.
+ *
+ * @type {(t: bigint) => bigint}
+ */
+const ir = t => DYN_REF | 11n << 48n | t
 
 /** The paged heap's WebAssembly module and the debug paged heap's, which tags, each compiled once. */
 const [compiled, tagging] = [paged, checkedPaged].map(m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(m)))))))
@@ -177,11 +187,11 @@ const run = (seed, steps, most, throws, tagged = false) => {
         if (throws && owners.length > 0 && next(40) === 0) {
             // a caught throw: the owners that a root keeps stay, and the recount frees what the others held
             const kept = owners.filter(() => next(2) === 0)
-            const handles = kept.map(p => heap.root(box(p)))
+            const handles = kept.map(p => heap.root(ir(box(p))))
             heap.enter()
             heap.note_throw()
             heap.recover()
-            handles.forEach((h, i) => assertEq(heap.unroot(h), box(kept[i])))
+            handles.forEach((h, i) => assertEq(heap.unroot(h), ir(box(kept[i]))))
             model = assertNotNullish(recount(model, kept))
             for (const p of live.keys()) {
                 if (assertNotNullish(block(model, p)).freed) {
@@ -297,17 +307,17 @@ export const proof = {
     caughtThrow: () => {
         const { heap, memory } = load(0x1_0000)
         const a = heap.alloc(1, 16) >>> 0
-        const ha = heap.root(BigInt(a))
+        const ha = heap.root(ir(BigInt(a)))
         heap.enter()
         const b = heap.alloc(1, 16) >>> 0
         heap.dup(a)
-        const hb = heap.root(BigInt(b))
+        const hb = heap.root(ir(BigInt(b)))
         heap.note_throw()
         heap.recover()
         assertEq(new DataView(memory.buffer).getUint32(a - 8, true), 1)
         assert(traps(() => heap.unroot(hb)))
         assertEq(heap.alloc(1, 16) >>> 0, b)
-        assertEq(heap.unroot(ha), BigInt(a))
+        assertEq(heap.unroot(ha), ir(BigInt(a)))
     },
     // A clean `leave` frees nothing; a nested `recover` frees nothing either, and the outer `leave` recounts.
     nested: () => {
@@ -336,7 +346,7 @@ export const proof = {
         assertEq(heap.alloc(1, 16) >>> 0, p)
         assertEq(heap.unroot(h), BigInt(p))
         const q = heap.alloc(1, 16) >>> 0
-        heap.root(BigInt(q))
+        heap.root(ir(BigInt(q)))
         assertEq(heap.drop(q), 1)
         heap.free(q)
         assert(traps(() => heap.recover()))
@@ -368,11 +378,12 @@ export const proof = {
         heap.free(old)
         const fresh = heap.alloc(9, 16)
         assertEq(fresh, old | 1n << 32n)
-        for (const f of [heap.dup, heap.drop, heap.free, heap.check, heap.type_of, heap.root]) { assert(traps(() => f(old))) }
+        for (const f of [heap.dup, heap.drop, heap.free, heap.check, heap.type_of]) { assert(traps(() => f(old))) }
+        assert(traps(() => heap.root(ir(old))))
         for (const b of [old + 8n, old + 0x18n + 0x10n, BigInt(p & ~0xFFFF), large + 0x1_0000n, large + 8n]) {
             assert(traps(() => heap.dup(b)), b)
         }
-        heap.unroot(heap.root(fresh))
+        heap.unroot(heap.root(ir(fresh)))
         assertEq(`${heap.type_of(fresh)} ${heap.live()}`, '9 2')
         assertEq(heap.drop(large), 1)
         heap.free(large)
@@ -455,11 +466,55 @@ export const proof = {
     roots: () => {
         const { heap } = load(0x1_0000)
         const p = heap.alloc(1, 8) >>> 0
-        const h = heap.root(BigInt(p))
-        assertEq(heap.unroot(h), BigInt(p))
+        const h = heap.root(ir(BigInt(p)))
+        assertEq(heap.unroot(h), ir(BigInt(p)))
         assert(traps(() => heap.unroot(h)))
         heap.enter()
         heap.leave()
         assert(traps(() => heap.leave()))
+    },
+    // A root takes only a reference into the IR heap: a bare token, a host's box and a NaNVM handle trap on both
+    // paged heaps, since the recount would count them where no block's header is (host-held-roots.md, defect C).
+    rootRefusesOthers: () => {
+        for (const tagged of [false, true]) {
+            const { raw: heap } = load(0x1_0000, tagged)
+            const t = heap.alloc(1, 8)
+            for (const b of [t, 0x7FF6_0000_0000_0006n, 0x7FF7_0000_0000_0012n, DYN_REF | 6n << 48n | t]) {
+                assert(traps(() => heap.root(b)), [tagged, b])
+            }
+            assertEq(heap.unroot(heap.root(ir(t))), ir(t))
+        }
+    },
+    // An abandoned array whose one item is an array on the next page, the only block there: the sweep frees the
+    // outer page, then the inner one, which joins the run that the outer page began, and the walk, which had
+    // already stepped onto it, passes over it; both pages are reused (host-held-roots.md, defect B).
+    sweepJoinsRun: () => {
+        for (const tagged of [false, true]) {
+            const { raw: heap, memory } = load(0x1_0000, tagged)
+            /** The memory's words now: an `alloc` may grow it. @type {() => DataView} */
+            const view = () => new DataView(memory.buffer)
+            /** An empty array's block, or one of `n` items. @type {(n: number) => bigint} */
+            const array = n => {
+                const t = heap.alloc(0x60, 16 + 8 * n)
+                const p = Number(t & 0xFFFF_FFF8n)
+                view().setUint32(p, n, true)
+                view().setUint32(p + 4, n, true)
+                view().setBigUint64(p + 8, 0n, true)
+                return t
+            }
+            const outer = array(0x7E)
+            const inner = array(0)
+            assertEq((Number(inner) & ~0xFFFF) - (Number(outer) & ~0xFFFF), 0x1_0000)
+            view().setBigUint64(Number(outer & 0xFFFF_FFF8n) + 16, ir(inner), true)
+            for (let i = 1; i < 0x7E; i += 1) { view().setBigUint64(Number(outer & 0xFFFF_FFF8n) + 16 + 8 * i, 0n, true) }
+            const pages = memory.buffer.byteLength
+            heap.enter()
+            heap.note_throw()
+            heap.recover()
+            if (tagged) { assertEq(heap.live(), 0) }
+            array(0x7E)
+            array(0)
+            assertEq(memory.buffer.byteLength, pages)
+        }
     },
 }
