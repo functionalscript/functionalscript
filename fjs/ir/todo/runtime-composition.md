@@ -1,0 +1,150 @@
+## Runtime component composition
+
+**Priority:** P3
+**Status:** wip
+
+### Problem
+
+The FJS lowerer selects compatible runtime implementations by construction.
+IR imports express some dependencies; FJS imports, shared layouts, hooks
+and specialized linker transformations express others. Matching signatures
+does not establish representation or semantic compatibility.
+
+Aim for fine component boundaries even with one implementation.
+Orthogonality is desirable, not mandatory. Exact implementation dependencies
+are legitimate. Composition is static, before emission.
+
+### Current evidence
+
+- [Lowerer](../from_fast/module.f.js) selects Any and Heap variants using
+  debug, checkedKind, paged, containers and functions.
+- [Linker](../from_fast/link/module.f.js) has a shared private merge
+  operation and specialized passes. String assumes matched modules arrive
+  by construction; Heap checks members and retains host roots.
+- [String](../runtime/string/heap.f.js) imports Heap's interface and Any
+  definitions, plus shared box helpers.
+- [Any](../runtime/any/module.f.js) defines carrier, variants, hooks and
+  literal encoding. Containers and functions extend it.
+- [Heap](../runtime/heap/module.f.js) has ordinary and debug interfaces;
+  debug adds type_of and live. Allocation tokens and alignment are
+  representation obligations beyond signatures.
+
+See [modular runtime](../../../doc/sasha-gil/wasm/modular-runtime.md)
+and [architecture direction](../../../doc/sasha-gil/ir/direction.md).
+
+### Proposal
+
+Separate interface, implementation and composition. Express dependencies
+on interfaces, capabilities, representations, ownership protocols or exact
+implementations as appropriate. Prefer typed FJS values and explicit
+factory parameters to a manifest language, registry or version solver.
+A fixed dependency need not become an artificial extension point.
+
+Move selection to a composition root outside lowering. Validate requirements
+before linking. Preserve existing entry points and options initially.
+Descriptor shape, identity, package API and component boundaries remain
+owner decisions.
+
+### Tasks
+
+- [ ] C0: Inventory FJS imports, IR imports, providers, representation and
+  ownership assumptions, initialization, linker transformations and host
+  obligations. Record supported options and baseline proofs, including
+  scalar/no-runtime paths. Identify transient no-Rust adapters.
+- [ ] C1: Extract existing selection into a dedicated composition module.
+  Preserve defaults, explicit options, L1 overrides, pass order, errors,
+  reachable functions, constants, exports, literal encoding, allocation
+  marks and host roots. Compare old and new outputs and behavior.
+- [ ] C2: Propose the smallest typed component contract expressing actual
+  dependencies, including exact providers and capabilities. Validate missing
+  providers, incompatible representations/protocols and missing capabilities
+  before linking. Negative proofs must exercise real mismatches. Descriptors
+  do not prove arbitrary implementation semantics.
+- [ ] C3: Extract shared representation definitions where justified, starting
+  with box/string contracts. Preserve authoritative tags, literal encoding,
+  block layout and allocation token assumptions, trusted constructors,
+  provenance and ownership checks. Avoid cosmetic file splitting.
+- [ ] C4: Analyze withHeap/withArrays/withFunctions assembly. Propose finer
+  components for kind dispatch, duplication, release and traversal. Implement
+  owner-approved slices only. Preserve reachability, initialization, nested
+  calls and recovery. Defer generic linker changes to composition-boundaries.
+- [ ] C5: Verify supported compositions and meaningful refusals. Document
+  adding a single-implementation component, replacing a provider and
+  expressing exact dependencies. Record limitations; retire the TODO when done.
+
+### Acceptance and coordination
+
+Small stacked PRs; follow repository tsc, compile, scoped test and coverage
+requirements. Compare actual emitted imports, representative WAT and
+behavior. Exercise affected scalar, string, bigint, container, function,
+heap/debug, callback and recovery cases. Report unrun checks explicitly.
+
+Coordinate with #4453, #4452, step 7a and loader/counting tasks. Do not
+take over another agent's branch or implement 7b/L3 here. Avoid refactoring
+transient adapters just to preserve them. Agree sequencing for shared paths.
+
+No core IR/checker/lifetime/emitter generalization, weakened contracts,
+new backend or dynamic plugins. No merge without owner approval. Surface
+observable API, behavior and sequencing decisions before each slice.
+
+### Dependencies at 16451e0
+
+| Consumer | FJS definitions used | Linked IR or target obligation |
+| --- | --- | --- |
+| FAST lowering | L0, Native and Arrays interfaces; supplied L1 bodies; concrete Any, String and Heap providers | A null runtime admits scalar signatures. A runtime without L1 admits named L0/native imports and optional error-table mapping. Both return after literal lowering. With L1, unnamed exports receive inferred Any signatures. |
+| Program linker | L1 body lookup, specialized Any/String/Heap substitution, crossing wrappers | Retain reachable helpers and host entry points. Run L1 linking, record splitting, literal lifting, constant rooting, Any, String, Heap, crossing and hinted inlining in that order. Constant roots must exist across later host calls. |
+| Any | Box masks and block extraction, short-string patterns, Heap interfaces, holder hooks | Checked classification requires Heap.type_of. Heap-aware drop and dup delegate according to kind. Checked/unchecked variants also need the selected holder's ownership rules. |
+| Heap | L0 memory operations, IR root and count annotations | Block tokens, alignment and slot layout must agree with clients. The host brackets nested calls and recovery. Paged recount reconstructs counts from roots and allocated-block edges and cascades zero counts. Shared children are legal. |
+| String | Any heap definitions and module, Heap interface, box helpers, short-string codecs | Static and dynamic long strings share access conventions. Dynamic construction requires compatible allocation, memory and release. Importing Heap's interface does not select its allocation algorithm. |
+| Containers | Any.heapModules, box predicates, BigInt and number rows and functions, string size limit | Supplies holder classification and release of item/slot owners. Header lengths, slot widths, and kept-copy word agree with recovery. Memory and host container operations serve different storage domains. |
+| Functions | Containers.holdsOf, header, slot and memory helpers; Any.heapModules | Function storage extends container storage and requires IR arrays. Code metadata and capture slots share the allocation. The target and host must honor callable entries and crossing ownership. |
+
+With L1 the default is paged allocation, IR containers and IR functions.
+Either debug flag selects checked Any and checked paged Heap. With
+`paged: false` the same choice selects counted or release arena.
+Disabling functions retains IR arrays; disabling containers also disables
+IR functions. The caller supplies L1 directly, including stand-ins. The
+NaNVM crossing, argument-array fallback and kept copies serve compatibility;
+the +8 worklist link used by iterative release is independently required.
+
+### Approved direction and open contracts
+
+[R1–R5](https://github.com/functionalscript/functionalscript/pull/4464)
+distinguish committed external ownership from revocable roots, retain the
+acyclic counted policy, and distinguish storage, ownership, reclamation,
+recovery and diagnostics. Each external handle needs a provider responsible
+for ordinary and abnormal release. A duplicate alone cannot survive recount.
+Investigate a compile-time slot walker for both a unit visitor and an
+iterative worklist. Preserve the differing effects of Any.dropOf,
+Containers.release_items/release_slots and Heap.eachItem/releaseItems,
+recountFunctions and release_copy. Audit Functions.make_crossable publishing
+the final length before filling captures. Recovery visibility and metadata
+classification there remain questions.
+
+Claude owns durable roots, sweep/free-run interaction, root admission and
+missing leave calls ([inventory](https://github.com/functionalscript/functionalscript/pull/4462),
+[reproductions](https://github.com/functionalscript/functionalscript/pull/4465)).
+The architecture session owns semantic and construction contracts. Loader
+L1a/L1b and target resources L2 are separate; coordinate heap brackets L3
+with Claude. C1 touches provider selection only.
+
+### Baseline and proposed C2 checkpoint
+
+At 16451e0 the scoped from_fast suite passed 110/110. Captured SHA-256
+of serialized IR, WAT, binary and WebAssembly.Module.imports for the
+scalar sample and `export const f = v => [v, v]` with the existing stand-in
+L1 across default, debug, arena, checked arena, functions-off and
+containers-off selections. Static import comparisons and execution proofs
+answer different questions. These representative programs do not establish
+all provider combinations.
+
+For owner review, use explicit typed parameters where a factory consumes
+an IR interface or shared layout helper. A descriptor for each provider
+would duplicate interfaces already available to linking. Add a narrow
+capability parameter only at an actual semantic choice, for example
+checked Any requiring a Heap with type_of. Bind an exact provider directly
+where its bodies are required. A layout contract should identify token
+and slot encodings; a recovery contract should identify supported resource
+domains and who releases each. A signature check cannot establish durable
+retention or correct traversal. Prove those effects in the responsible
+provider. Concrete protocol types and negative proof cases await review.
