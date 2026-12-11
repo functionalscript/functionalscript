@@ -216,7 +216,10 @@ every node its own only from its second.
   tested the tag; the two functions took 7% of a native compile of
   `compiler/tokenizer`. Now the helper returns the function's value from
   both.
-- [ ] Inline an immediately called helper in common preparation.
+- [ ] Inline an immediately called helper in common preparation. A function
+  whose loop is its exit reaches preparation as a helper it defines and calls
+  once, in tail position: a closure made and a call for each invocation of
+  the function, around a loop that is the function's own.
 - [ ] Extraction for nested loops and shared suffixes, and what is then left
   of the completion packets and normal-result joins. Two shapes at the top
   level of a function wait for it too: a loop followed by the function's own
