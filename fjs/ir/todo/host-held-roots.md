@@ -1,7 +1,7 @@
 ## IR values the host holds survive a recover
 
 **Priority:** P2
-**Status:** open
+**Status:** wip
 
 ### Problem
 
@@ -34,11 +34,28 @@ root-table entry, taken before the `enter` of any call it survives, and
 the host's release unroots and drops it. Then find why the release heap's
 recount traps on this shape rather than freeing it.
 
+### Findings and proposal (H0 to H2)
+
+[host-held-roots.md](../../../doc/sasha-gil/ir/host-held-roots.md)
+(#4465) reproduces three separate defects: **A** the admitted object is
+not a root (both paged heaps); **B** the release heap's sweep frees a
+page ahead of its walk that joins the run before it, and the walk traps
+in `walk_pages` (no host needed); **C** the release heap's `root` takes a
+box that names no IR block and the recount writes a count outside the
+heap. The counting host's missing `heap.leave` masks A after a first
+successful call. Proposed contract E1 to E5 and owner decisions D1 to D5
+are in that note's §5 and §7; nothing is decided yet.
+
 ### Tasks
 
-- [ ] A host proof of the input above on both paged heaps.
-- [ ] Admitted values rooted by the loader and released by `any.forget`.
-- [ ] The release heap's recount trap explained, and fixed or refused loudly.
+- [x] H0: the input above, and S1 to S7, on both paged heaps (scratch runs).
+- [x] H1: ownership model and the ten questions.
+- [x] H2: alternatives and a recommended fix.
+- [ ] Owner decisions D1 to D5.
+- [ ] B and C fixed in the Heap, with heap proofs on both paged heaps.
+- [ ] A: admitted values rooted by the loader and released by handle,
+      with host proofs that call `heap.leave` explicitly (D5).
+- [ ] The contract written into heap.md's root table section; this file deleted.
 
 ### Related
 

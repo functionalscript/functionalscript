@@ -172,4 +172,18 @@ export type Counting = {
     readonly keep: () => void
     readonly live: () => readonly (readonly [handle: bigint, count: number])[]
     readonly builders: () => readonly number[]
+    /**
+     * Points the host at the instance's exports, once it is made: a call
+     * of a host function whose arguments are an array of the IR heap reads
+     * them through `any.length` and `any.host_item` (no-Rust 7b1). Answers
+     * whether the instance exports both; a host left unbound refuses such
+     * a call.
+     */
+    readonly bind?: (exports: WebAssembly.Exports) => boolean
+}
+
+/** The readers of an IR array's items that a host calls, as {@link Counting.bind} finds them. */
+export type ArgsReaders = {
+    readonly length: (a: bigint) => number
+    readonly host_item: (a: bigint, i: number) => bigint
 }

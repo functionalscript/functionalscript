@@ -53,7 +53,8 @@ const budgets = [
     ['sumToAny', [10_000], []],
     ['fib', [70], []],
     ['readFields', [{ x: 2, y: 3 }, 10_000], []],
-    ['callMany', [(/** @type {number} */ a, /** @type {number} */ b) => a + b, 1_000], ['l0.begin_array', 'l0.call', 'l0.drop_ref', 'l0.dup_ref', 'l0.push', 'l0.seal']],
+    // a host callee borrows the IR array of its arguments and reads it through exports (no-Rust 7b1): only the call
+    ['callMany', [(/** @type {number} */ a, /** @type {number} */ b) => a + b, 1_000], ['l0.call']],
     // function values in the IR heap by default: a function that the program makes calls no Rust
     ['callLocal', [1_000], []],
     ['shortOps', ['a', 10_000], []],
@@ -121,6 +122,7 @@ const calls = (compiled, name, args) => {
         'fjs:l0': recorded('l0', h.imports, into),
         'fjs:l1-native': recorded('native', nativeHost(h.read, h.made ?? h.own, h.fail), into),
     })
+    h.bind?.(exports)
     if (typeof exports.init === 'function') { exports.init() }
     // Host objects at entry: admit before the export, outside the program's run budget.
     phase = null

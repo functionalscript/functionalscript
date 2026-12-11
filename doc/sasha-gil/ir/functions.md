@@ -162,7 +162,9 @@ calls NaNVM's `frame` otherwise, as Containers' `item` already does for
 its two kinds of array. A function that enters from NaNVM, a host
 function or a copy made by this crossing, stays NaNVM's: `call`
 dispatches on the callee's nibble, `call_ref` of the code index for 13,
-and NaNVM's `call` with the arguments crossed for any other.
+and the host's `call` for any other. Since no-Rust step 7b1 the host
+borrows the IR array of the arguments and reads it through the exports
+`any.length` and `any.host_item`; the arguments are no longer crossed.
 
 ## 4. The benchmark
 

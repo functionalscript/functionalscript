@@ -403,6 +403,7 @@ export const run = (m, twins, inputs, abandons = []) => {
             const values = xs.flatMap(v => isAny(v) ? [v.any] : [])
             const h = host(values, data, entries, scratch)
             const { exports } = new WebAssembly.Instance(compiled, { 'fjs:l0': h.imports, 'fjs:l1-native': h.native ?? nativeHost(h.read, h.made ?? h.own, h.fail) })
+            h.bind?.(exports)
             const { init } = exports
             if (typeof init === 'function') { init() }
             h.keep()

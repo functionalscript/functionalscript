@@ -104,14 +104,14 @@
  *
  * @module
  *
- * @import { Counting, StringEmit } from '../types.ts'
+ * @import { ArgsReaders, Counting, StringEmit } from '../types.ts'
  */
 
 import { emitA, emitB, enabledTagsOf, isShort, maxEnabledLen, packEnabled, unpack } from '../../../runtime/string/short.f.js'
 import { kind as valueKind } from '../../../../wasm/runtime/l0/module.f.js'
 import { view } from '../module.f.js'
 import { DYN_REF, FALSE, KIND, NAN, NULL, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
-import { IR_OBJECT } from '../../../runtime/containers/module.f.js'
+import { IR_ARRAY, IR_OBJECT } from '../../../runtime/containers/module.f.js'
 
 export { emitA, emitB }
 
@@ -121,6 +121,43 @@ export { emitA, emitB }
  * @type {(v: unknown) => boolean}
  */
 export const plainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v)
+
+/** Whether bits are an array of the IR heap (`IR_ARRAY` kind). @type {(b: bigint) => boolean} */
+export const isIrArrayBits = b => isRefBits(b) && (BigInt.asUintN(64, b) & KIND) === (IR_ARRAY & KIND)
+
+/**
+ * The readers of an IR array that a program exports, `any.length` and
+ * `any.host_item`, or `null` where it exports either not.
+ *
+ * @type {(exports: WebAssembly.Exports) => ArgsReaders | null}
+ */
+export const argsReadersOf = exports => {
+    const length = exports['any.length']
+    const item = exports['any.host_item']
+    return typeof length === 'function' && typeof item === 'function'
+        ? /** @type {ArgsReaders} */ (/** @type {unknown} */ ({ length, host_item: item }))
+        : null
+}
+
+/**
+ * The items of the IR array `args`, which the host borrows for a call
+ * (host-boundary-inventory.md D1 B, D2): each item crossed by
+ * `any.host_item` into a box that the host owns, read, and dropped.
+ *
+ * @type {(readers: ArgsReaders | null, read: (h: bigint) => unknown, drop: (h: bigint) => void, args: bigint) => unknown[]}
+ */
+export const irArgs = (readers, read, drop, args) => {
+    if (readers === null) { throw 'fjs:l0 host: call of an IR arguments array before bind' }
+    const len = readers.length(args)
+    /** @type {unknown[]} */
+    const items = []
+    for (let i = 0; i < len; i += 1) {
+        const h = readers.host_item(args, i)
+        items.push(read(h))
+        drop(h)
+    }
+    return items
+}
 
 /** Whether bits are an object of the IR heap (`IR_OBJECT` kind). @type {(b: bigint) => boolean} */
 export const isIrObjectBits = b => isRefBits(b) && (BigInt.asUintN(64, b) & KIND) === (IR_OBJECT & KIND)
@@ -374,6 +411,8 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         }
         return out
     }
+    /** The instance's readers of an IR array, once `bind` finds them. @type {ArgsReaders | null} */
+    let readers = null
     /** The first boxes, one per value. */
     const first = values.map(v => make(v, true))
     return {
@@ -541,7 +580,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             },
             call: (f, args) => {
                 const fn = read(f)
-                const a = read(args)
+                const a = isIrArrayBits(args) ? irArgs(readers, read, drop, args) : read(args)
                 if (typeof fn !== 'function') { throw 'fjs:l0 host: call of a non-function' }
                 if (!Array.isArray(a)) { throw 'fjs:l0 host: call args is not an array' }
                 try {
@@ -609,5 +648,9 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             ...[...kept.keys()].flatMap(h => cells.has(h) ? [] : [/** @type {const} */ ([h, 0])]),
         ],
         builders: () => [...builders.keys()],
+        bind: exports => {
+            readers = argsReadersOf(exports)
+            return readers !== null
+        },
     }
 }
