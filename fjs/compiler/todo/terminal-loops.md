@@ -209,6 +209,11 @@ every node its own only from its second.
   packs them.
 - [ ] Move the code after a loop into its exits where the loop has one exit
   and is at the top level of its function, so that no result array is built.
+  `kept` in [`edag/host/memo`](../../edag/host/memo/module.f.js) is the
+  measured case. Its loop returns from inside and has code after it, so its
+  helper answers `["return", value]` or `["normal", [state]]` and the caller
+  tests the tag. The two functions take 7% of a native compile of
+  `compiler/tokenizer`.
 - [ ] Inline an immediately called helper in common preparation.
 - [ ] Extraction for nested loops and shared suffixes, and what is then left
   of the completion packets and normal-result joins.
