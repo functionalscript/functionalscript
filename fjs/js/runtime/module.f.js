@@ -406,12 +406,12 @@ const stringCodePointAt = (self, at) => {
 }
 
 /** Uncurried entry points for the statically linked Rust member slots. */
-export const typedMembers = {
+export const typedMembers = /** @type {const} */ ({
     array_concat: arrayConcat,
     string_concat: stringConcat,
     string_starts_with: stringStartsWith,
     string_code_point_at: stringCodePointAt,
-}
+})
 
 /** The member table: a name, then the body of the receiver. */
 export const member = {
