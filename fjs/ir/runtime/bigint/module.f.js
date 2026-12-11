@@ -180,17 +180,6 @@ const sumOf = (sa, ma, sb, mb, long) => if_(eq(sa, sb),
     let_('sum', add(ma, mb), m => if_(le(m, n(SHORT_MOST)), shortOf('same', sa, m), long)),
     let_('diff', sub(ma, mb), d => if_(lt(d, n(0n)), shortOf('lo', sb, sub(n(0n), d)), shortOf('hi', sa, d))))
 
-/**
- * NaNVM's row `name` of two borrowed bigints, each crossed into NaNVM
- * first, and its result made short where it fits. Names start with `k`.
- *
- * @type {(k: string, name: string, a: Term, b: Term) => Term}
- */
-const fallback = (k, name, a, b) =>
-    let_(`${k}na`, call('self', 'nanvm_arg', [a]), na =>
-        let_(`${k}nb`, call('self', 'nanvm_arg', [b]), nb =>
-            call('self', 'bigint_short', [call('Native', name, [na, nb])])))
-
 /** Whether the bits of two values are both short bigints. @type {(a: Term, b: Term) => Term} */
 const bothShort = (a, b) => if_(isShortBigintTerm(a), isShortBigintTerm(b), false_)
 
@@ -233,6 +222,26 @@ const ensureIr = (k, v, body) => let_(`${k}bits`, unseal(v), bits =>
 const div0 = () => throw_(call('self', 'nanvm_key', [lit(string, error.divisionByZero)]))
 
 /**
+ * A result past NaNVM's limit of `2^14` words, one limb past
+ * {@link LIMBS_MOST}: the same `RangeError: Maximum BigInt size exceeded`
+ * that NaNVM's `within_limit` throws, as an IR `Functions.throw`, with no
+ * Native call (no-Rust 7c3, host-boundary-inventory.md D5).
+ *
+ * @type {() => Term}
+ */
+const tooLarge = () => throw_(call('self', 'nanvm_key', [lit(string, error.bigintTooLarge)]))
+
+/**
+ * The bigint `r`, a row's result of {@link LIMBS_MOST} limbs and one more
+ * at most, where it is within NaNVM's limit, and else {@link tooLarge}:
+ * NaNVM checks the result, not a bound of it. Names start with `k`.
+ *
+ * @type {(k: string, r: Term) => Term}
+ */
+const within = (k, r) => let_(`${k}within`, r, v => let_(`${k}wb`, unseal(v), b => if_(isShortBigintTerm(b), v,
+    if_(le(call('self', 'big_count', [b, call('self', 'big_at', [b])]), n(LIMBS_MOST)), v, tooLarge()))))
+
+/**
  * A row of two bigints: admit each host / NaNVM operand into the IR, then
  * `short` of their bits where both are short, which answers `long` past
  * the short range, `long` over limbs where both are of the IR, and
@@ -244,8 +253,8 @@ const row2 = (name, long, short) => [name, fn([['a', bigint], ['b', bigint]], bi
     ensureIr('x', a, (a1, ab) =>
         ensureIr('y', b, (b1, bb) =>
             if_(bothShort(ab, bb), short(ab, bb, own2(long, a1, b1)),
-                if_(isIrBigTerm(ab), if_(isIrBigTerm(bb), own2(long, a1, b1), fallback('o', name, a1, b1)),
-                    fallback('f', name, a1, b1))))))]
+                if_(isIrBigTerm(ab), if_(isIrBigTerm(bb), own2(long, a1, b1), misuse('not a value')),
+                    misuse('not a value'))))))]
 
 /**
  * A function of two bigints of the IR, `a` and `b`, which it borrows: `body`
@@ -260,10 +269,14 @@ const overLimbs = (name, limit, body) => fn([['a', bigint], ['b', bigint]], bigi
     let_('xb', unseal(a), xb => let_('yb', unseal(b), yb =>
         let_('xp', call('self', 'big_at', [xb]), xp => let_('yp', call('self', 'big_at', [yb]), yp =>
             let_('xc', call('self', 'big_count', [xb, xp]), xc => let_('yc', call('self', 'big_count', [yb, yp]), yc =>
-                if_(le(limit(xc, yc), n(LIMBS_MOST)),
-                    let_('xs', call('self', 'big_sign', [xb, xp]), xs => let_('ys', call('self', 'big_sign', [yb, yp]), ys =>
-                        body([xb, xp, xc, xs], [yb, yp, yc, ys], a, b))),
-                    fallback('n', name, a, b)))))))))
+                let_('lim', limit(xc, yc), lim => {
+                    /** @type {() => Term} */
+                    const run = () => let_('xs', call('self', 'big_sign', [xb, xp]), xs => let_('ys', call('self', 'big_sign', [yb, yp]), ys =>
+                        body([xb, xp, xc, xs], [yb, yp, yc, ys], a, b)))
+                    // a bound one limb past the limit may still give a result within it, which NaNVM's row would
+                    // answer: the result is checked; past that, every result is past the limit (no-Rust 7c3, D5)
+                    return if_(le(lim, n(LIMBS_MOST)), run(), if_(le(lim, n(LIMBS_MOST + 1n)), within('ol', run()), tooLarge()))
+                }))))))))
 
 /** The bits of one limb. */
 const LIMB = /** @type {const} */ (0xFFFF_FFFFn)
@@ -390,10 +403,11 @@ export const functions = block => [
                                         next('aw', [['ai', add(i, n(1n))]]))))),
                         make([]))), () => call('self', 'big_finish', [out, ir, c])))))
         // Caller ensures `r` is a host / NaNVM bigint (not IR); see `ensureIr`.
-        // Past NaNVM's word bound the IR heap cannot hold a copy — keep `r`
-        // so rows fall back to Native.
+        // Past NaNVM's word bound it is refused, as NaNVM refuses a result past
+        // it (no-Rust 7c3, host-boundary-inventory.md D5): no row falls back to
+        // Native for its size.
         return let_('aw', call('BigInt', 'length', [r]), w => if_(eq(w, n(0n)), zero,
-            if_(lt(n(LIMBS_MOST + 1n), shl(w, n(1n))), r,
+            if_(lt(n(LIMBS_MOST), shl(w, n(1n))), tooLarge(),
                 let_('asg', call('Words', 'sign', [r]), s => let_('air', if_(eq(s, n(-1n)), n(1n), n(0n)), ir =>
                     let_('aq', call('Words', 'scratch', []), q =>
                         if_(eq(w, n(1n)), oneWord(ir, q), manyWords(ir, q, w))))))))
@@ -673,14 +687,18 @@ export const functions = block => [
                                 let_('hfit', if_(isShortBigintTerm(ab), if_(lt(mb, n(52n)), le(magnitudeOf(ab), shr(n(SHORT_MOST), mb)), false_), false_), fits =>
                                     if_(fits, shortOf('hl', signOf(ab), shiftedLeft('hsl', magnitudeOf(ab), if_(lt(mb, n(52n)), mb, n(0n)))),
                                         let_('hlp', call('self', 'big_at', [ab]), pa => let_('hlc', call('self', 'big_count', [ab, pa]), ca =>
-                                            let_('hw', shr(mb, n(5n)), w => if_(le(add(add(ca, w), n(1n)), n(LIMBS_MOST)),
-                                                call('self', 'big_shl', [ab, pa, ca, call('self', 'big_sign', [ab, pa]), and(w, n(0xFFFFn)), and(mb, n(31n))]),
-                                                fallback('hx', 'bigintShiftRight', a1, b1)))))))))),
+                                            let_('hw', shr(mb, n(5n)), w => {
+                                                /** @type {() => Term} */
+                                                const shifted = () => call('self', 'big_shl', [ab, pa, ca, call('self', 'big_sign', [ab, pa]), and(w, n(0xFFFFn)), and(mb, n(31n))])
+                                                return if_(le(add(add(ca, w), n(1n)), n(LIMBS_MOST)), shifted(),
+                                                    if_(le(add(add(ca, w), n(1n)), n(LIMBS_MOST + 1n)), within('hx', shifted()), tooLarge()))
+                                            })))))))),
                         if_(eq(call('self', 'big_sign', [bb, call('self', 'big_at', [bb])]), n(0n)),
                             if_(eq(call('self', 'big_sign', [ab, call('self', 'big_at', [ab])]), n(0n)), zero, minusOne('hm1')),
-                            fallback('hlg', 'bigintShiftRight', a1, b1))),
-                    fallback('hf', 'bigintShiftRight', a1, b1)),
-                    fallback('hg', 'bigintShiftRight', a1, b1)))))],
+                            // to the left by a long amount: 0 stays 0, and any other is past the limit
+                            if_(eq(ab, n(SHORT_BIGINT)), zero, tooLarge()))),
+                    misuse('not a value')),
+                    misuse('not a value')))))],
     row2('bigintAdd', 'bigint_add_ir', (a, b, long) => parts('a', a, b, (sa, ma, sb, mb) => sumOf(sa, ma, sb, mb, long))),
     row2('bigintSubtract', 'bigint_subtract_ir', (a, b, long) => parts('s', a, b, (sa, ma, sb, mb) => sumOf(sa, ma, xor(sb, n(1n)), mb, long))),
     row2('bigintMultiply', 'bigint_multiply_ir', (a, b, long) => parts('m', a, b, (sa, ma, sb, mb) => if_(le(ma, n(FACTOR_MOST)), if_(le(mb, n(FACTOR_MOST)),
@@ -690,17 +708,14 @@ export const functions = block => [
         ensureIr('ng', a, (a1, b) => if_(isShortBigintTerm(b),
             shortOf('neg', xor(signOf(b), n(1n)), magnitudeOf(b)),
             if_(isIrBigintTerm(b), call('self', 'bigint_negate_ir', [a1]),
-                let_('nn', call('self', 'nanvm_arg', [a1]), x => call('self', 'bigint_short', [call('Native', 'bigintNegate', [x])]))))))],
+                misuse('not a value')))))],
     // Two bigints of the IR are equal where their bits are, both short, or where both are long and their counts, signs
     // and limbs are, since a short one and a long one are never equal (choice 2). Host / NaNVM operands admit first.
     ['bigintEquals', fn([['a', bigint], ['b', bigint]], bool, (a, b) =>
         ensureIr('ea', a, (a1, ab) =>
             ensureIr('eb', b, (b1, bb) => if_(bothShort(ab, bb), eq(ab, bb),
-                if_(isIrBigTerm(ab), if_(isIrBigTerm(bb), eq(call('self', 'big_order', [ab, bb]), n(0n)), call('self', 'bigint_equals_nanvm', [a1, b1])),
-                    call('self', 'bigint_equals_nanvm', [a1, b1]))))))],
-    ['bigint_equals_nanvm', fn([['a', bigint], ['b', bigint]], bool, (a, b) =>
-        let_('ena', call('self', 'nanvm_arg', [a]), na =>
-            let_('enb', call('self', 'nanvm_arg', [b]), nb => call('Native', 'bigintEquals', [na, nb]))))],
+                if_(isIrBigTerm(ab), if_(isIrBigTerm(bb), eq(call('self', 'big_order', [ab, bb]), n(0n)), misuse('not a value')),
+                    misuse('not a value'))))))],
     ['bigintLess', fn([['a', any], ['b', any]], f64, (a, b) => let_('lb', unseal(a), ab => let_('lbb', unseal(b), bb =>
         if_(bothShort(ab, bb), if_(lessShort(ab, bb), lit(f64, 1), lit(f64, 0)),
             if_(isIrBigTerm(ab), if_(isIrBigTerm(bb), if_(lt(call('self', 'big_order', [ab, bb]), n(0n)), lit(f64, 1), lit(f64, 0)), call('self', 'bigint_less_nanvm', [a, b])),
@@ -712,7 +727,7 @@ export const functions = block => [
         ensureIr('tn', b, (b1, bits) => if_(isShortBigintTerm(bits),
             let_('tm', float(magnitudeOf(bits)), m => if_(eq(signOf(bits), n(0n)), m, neg(m))),
             if_(isIrBigTerm(bits), call('self', 'big_number', [bits]),
-                let_('tn', call('self', 'nanvm_arg', [b1]), x => call('Native', 'bigintToNumber', [x]))))))],
+                misuse('not a value')))))],
     // The nearest number to a long bigint of the IR, ties to even, as JavaScript's `Number(b)`: its top 64 bits, shifted
     // until the top one is set, rounded to 53 at the bit below them, with every lower bit as a sticky bit, and of
     // more than 1024 bits, or of 1024 that round up, an infinity.
@@ -850,7 +865,7 @@ export const functions = block => [
     // L1's `String(b)` of a bigint: of a bigint of the IR, a string of the IR; a host / NaNVM one admits first.
     ['bigintToString', fn([['b', bigint]], string, b =>
         ensureIr('st', b, (b1, bits) => if_(isShortBigintTerm(bits), call('self', 'short_string', [bits]),
-            if_(isIrBigintTerm(bits), call('self', 'long_string', [bits]), call('Native', 'bigintToString', [b1])))))],
+            if_(isIrBigintTerm(bits), call('self', 'long_string', [bits]), misuse('not a value')))))],
     // L0's `length` of a bigint, in 64-bit words: a short one's is 0 or 1, a long one's its limb count halved and
     // rounded up; a host / NaNVM one keeps the direct L0 `BigInt.length` call (no admit-only-to-count).
     ['bigint_length', fn([['b', bigint]], u(31), b => let_('gb', unseal(b), bits => if_(isShortBigintTerm(bits),
