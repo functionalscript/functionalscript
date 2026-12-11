@@ -30,10 +30,16 @@ stable or `npx --package=functionalscript fjs-preview help` for preview.
 
 ## Compiling a module
 
-Nothing has to be compiled to run a module. `fjs compile` turns a module into
-another form: its computed **data** (JSON, DataJS), the **program** with its
-computations done ahead of time (FunctionalScript, Rust), or its expression
-**graph** (EDAG).
+Nothing has to be compiled to run a module. `fjs compile` writes it as one of
+three kinds of output:
+
+- **Value outputs** (JSON, DataJS) run the module and write the data its
+  default export computes. A function left in that data is refused.
+- **Code outputs** (FunctionalScript, Rust) run the module's initialization
+  and write the program: each constant as the value it was given, and each
+  function kept as a function, with only the parts that read none of its
+  arguments computed ahead of time.
+- **The graph output** (EDAG) runs nothing and writes the program as written.
 
 - **DataJS** is a JavaScript-based data format that preserves shared
   references and supports values JSON cannot represent, such as `undefined`
