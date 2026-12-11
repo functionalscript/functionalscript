@@ -75,7 +75,7 @@ pub fn run() {
     check("callback", scope(|| {
         ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b132: Any = Any::rest(_args, 0).to_any();
-            (Any::dot(_b132.clone(), f64_any(0x0)).end())? * f64_any(0x4000000000000000)
+            (Any::dot(&_b132, f64_any(0x0)).end())? * f64_any(0x4000000000000000)
         } fjs_3 }, length: 0, text: Some(&LITERAL_22) }; Function::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any())
     }), string_any("(...$0)=>$0[0]*2"));
     check("arrayOfFunction", scope(|| { ({ static VALUE: StaticArray = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; StaticArray(&[StaticAny::Function(&ITEM_0), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]) }; Array::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("()=>undefined,1"));

@@ -37,6 +37,6 @@ pub fn module() -> Result<Any, Any> {
     Ok([(String::from_static(&LITERAL_8), Function::function_with_text({ fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _frame = Function::frame(_self);
         let _b362: Any = Any::rest(_args, 0).to_any();
-        Any::call(&(Any::dot(_frame.item(0), String::from_static(&LITERAL_0).to_any()).end())?, [String::from_static(&LITERAL_10).to_any(), (Any::dot([[(String::from_static(&LITERAL_10), f64_any(0x3ff0000000000000))].to_object().to_any(), Object::default().to_any()].to_array().to_any(), (Any::number((Any::dot(_b362.clone(), f64_any(0x0)).end())?))?).end())?].to_array().to_any())
+        Any::call(&(Any::dot(&_frame.lend(0), String::from_static(&LITERAL_0).to_any()).end())?, [String::from_static(&LITERAL_10).to_any(), (Any::dot(&[[(String::from_static(&LITERAL_10), f64_any(0x3ff0000000000000))].to_object().to_any(), Object::default().to_any()].to_array().to_any(), (Any::number((Any::dot(&_b362, f64_any(0x0)).end())?))?).end())?].to_array().to_any())
     } fjs_8 }, 0, [runtime.clone()], Some(String::from_static(&LITERAL_9))).to_any())].to_object().to_any())
 }

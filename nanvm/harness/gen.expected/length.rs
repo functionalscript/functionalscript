@@ -13,7 +13,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_2: StaticString = ascii("(...$0)=>$0");
     static LITERAL_3: StaticString = ascii("length");
     static LITERAL_4: StaticString = ascii("expected");
-    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), (Any::dot({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), (Any::dot(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b58: Any = Any::rest(_args, 0).to_any();
         Ok(_b58.clone())
     } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_3).to_any()).end())?)].to_object().to_any()), (String::from_static(&LITERAL_4), f64_any(0x0))].to_object().to_any())

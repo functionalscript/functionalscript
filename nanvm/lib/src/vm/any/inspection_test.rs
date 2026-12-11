@@ -201,6 +201,32 @@ fn a_call_borrows_its_callee_and_lends_its_slots() {
     );
 }
 
+/// A member access looks at its receiver where it is. A read that finds a
+/// property copies that value and nothing else.
+#[test]
+fn member_access_borrows_its_receiver() {
+    let object = [(String::from_utf8("a"), [].to_array().to_any())]
+        .to_object()
+        .to_any();
+    let key = |name| -> Any { String::from_utf8(name).into() };
+    let runtime = Any::undefined();
+    let absent = Ok(Any::undefined());
+    assert_eq!(borrowed(|| object.dot(key("b")).end()), absent);
+    assert_eq!(
+        borrowed(|| object.option_dot(|| Ok(key("b"))).end()),
+        absent
+    );
+    assert_eq!(
+        borrowed(|| object.member_present(key("b"), &runtime)),
+        Ok(false.to_any())
+    );
+    let before = CLONES.get();
+    let found = object.dot(key("a")).end().unwrap();
+    // The value, and the array it holds.
+    assert_eq!(CLONES.get() - before, 2);
+    assert!(found.to_boolean());
+}
+
 #[test]
 fn l0_kind_borrows_an_owned_string() {
     let text: Any = String::from_utf8("hello").into();

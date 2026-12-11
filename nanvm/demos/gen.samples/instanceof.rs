@@ -13,6 +13,6 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_1: StaticString = ascii("(...$0)=>[[$0[0]],$0[0]][Number($0[0])] instanceof Array");
     Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_9(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b414: Any = Any::rest(_args, 0).to_any();
-        Any::instanceof_(&(Any::dot([[(Any::dot(_b414.clone(), f64_any(0x0)).end())?].to_array().to_any(), (Any::dot(_b414.clone(), f64_any(0x0)).end())?].to_array().to_any(), (Any::number((Any::dot(_b414.clone(), f64_any(0x0)).end())?))?).end())?, Constructor::Array)
+        Any::instanceof_(&(Any::dot(&[[(Any::dot(&_b414, f64_any(0x0)).end())?].to_array().to_any(), (Any::dot(&_b414, f64_any(0x0)).end())?].to_array().to_any(), (Any::number((Any::dot(&_b414, f64_any(0x0)).end())?))?).end())?, Constructor::Array)
     } fjs_9 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
 }

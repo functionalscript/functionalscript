@@ -55,7 +55,7 @@ performance claims.
       local read before a later expression operand is a copy today, since
       that expression can write a loop's slot and the serializer does not
       tell a slot from a definition there.
-- [ ] Member access borrows its receiver: `dot`, `option_dot` and
+- [x] Member access borrows its receiver: `dot`, `option_dot` and
       `member_present` take `&self`, a property step holds a borrowed
       receiver until a later step of its chain makes one, and the Rust
       serializer writes the receiver of a `.` or a `?.` as a borrow.
@@ -78,6 +78,13 @@ reads. `item` and `Any::argument` return a value to keep. `lend` and
 `Any::lend_argument` lend it as a `Cow<'_, Any>`, since a static array holds
 descriptors and has no value to lend. The Rust serializer lends a slot to a
 call, as its callee or as an argument, and reads the runtime the same way.
+
+Member access reads its receiver by reference: `dot`, `option_dot` and
+`member_present` take `&self`. A property step holds the borrowed receiver
+its chain opened on, or the value an earlier step made. A native built-in
+still takes its receiver, so a call of one on a borrowed receiver copies it
+there. The Rust serializer lends a slot as a receiver and borrows a local in
+place where the chain is a read with its key at hand.
 
 ### Where the clones are
 

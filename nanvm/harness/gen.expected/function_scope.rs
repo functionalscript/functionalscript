@@ -15,7 +15,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_3: StaticString = ascii("expected");
     static FUNCTION_4: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b194: Any = Any::rest(_args, 0).to_any();
-        let _b1: Any = (Any::dot(_b194.clone(), f64_any(0x0)).end())?;
+        let _b1: Any = (Any::dot(&_b194, f64_any(0x0)).end())?;
         let _b2: Any = [_b1.clone(), _b1.clone()].to_array().to_any();
         Ok([_b2.clone(), _b2.clone()].to_array().to_any())
     } fjs_4 }, length: 0, text: Some(&LITERAL_0) };

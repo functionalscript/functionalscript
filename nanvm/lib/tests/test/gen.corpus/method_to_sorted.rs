@@ -27,20 +27,20 @@ pub fn run() {
     check("ascending", scope(|| {
         Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4024000000000000)), StaticAny::Number(f64::from_bits(0x4022000000000000)), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::TO_SORTED).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b264: Any = Any::rest(_args, 0).to_any();
-            (Any::dot(_b264.clone(), f64_any(0x0)).end())? - (Any::dot(_b264.clone(), f64_any(0x3ff0000000000000)).end())?
+            (Any::dot(&_b264, f64_any(0x0)).end())? - (Any::dot(&_b264, f64_any(0x3ff0000000000000)).end())?
         } fjs_6 }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }]))
     }), [f64_any(0x3ff0000000000000), f64_any(0x4022000000000000), f64_any(0x4024000000000000)].to_array().to_any());
     static LITERAL_4: StaticString = ascii("(...$0)=>$0[1]-$0[0]");
     check("descending", scope(|| {
         Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4024000000000000)), StaticAny::Number(f64::from_bits(0x4022000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::TO_SORTED).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b264: Any = Any::rest(_args, 0).to_any();
-            (Any::dot(_b264.clone(), f64_any(0x3ff0000000000000)).end())? - (Any::dot(_b264.clone(), f64_any(0x0)).end())?
+            (Any::dot(&_b264, f64_any(0x3ff0000000000000)).end())? - (Any::dot(&_b264, f64_any(0x0)).end())?
         } fjs_6 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }]))
     }), [f64_any(0x4024000000000000), f64_any(0x4022000000000000), f64_any(0x3ff0000000000000)].to_array().to_any());
     check("undefinedNeverCompared", scope(|| {
         Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Nullish(Nullish::Undefined), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::TO_SORTED).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b312: Any = Any::rest(_args, 0).to_any();
-            (Any::dot(_b312.clone(), f64_any(0x0)).end())? - (Any::dot(_b312.clone(), f64_any(0x3ff0000000000000)).end())?
+            (Any::dot(&_b312, f64_any(0x0)).end())? - (Any::dot(&_b312, f64_any(0x3ff0000000000000)).end())?
         } fjs_7 }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }]))
     }), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), Nullish::Undefined.to_any()].to_array().to_any());
     static LITERAL_5: StaticString = ascii("(...$0)=>$0[0].x");
@@ -48,7 +48,7 @@ pub fn run() {
     check("nanAnswerIsEqual", scope(|| {
         Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4008000000000000)), StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::TO_SORTED).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b174: Any = Any::rest(_args, 0).to_any();
-            Any::dot((Any::dot(_b174.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_6).to_any()).end()
+            Any::dot(&(Any::dot(&_b174, f64_any(0x0)).end())?, String::from_static(&LITERAL_6).to_any()).end()
         } fjs_4 }, length: 0, text: Some(&LITERAL_5) }; Function::from_static(&VALUE).to_any() }]))
     }), [f64_any(0x4008000000000000), f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any());
     static LITERAL_7: StaticString = ascii("()=>0");
@@ -58,7 +58,7 @@ pub fn run() {
     check("one", scope(|| {
         Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::TO_SORTED).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b264: Any = Any::rest(_args, 0).to_any();
-            (Any::dot(_b264.clone(), f64_any(0x0)).end())? - (Any::dot(_b264.clone(), f64_any(0x3ff0000000000000)).end())?
+            (Any::dot(&_b264, f64_any(0x0)).end())? - (Any::dot(&_b264, f64_any(0x3ff0000000000000)).end())?
         } fjs_6 }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }]))
     }), [f64_any(0x3ff0000000000000)].to_array().to_any());
     check_throws("nullComparator", scope(|| { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::TO_SORTED).end_call(|| Ok([Nullish::Null.to_any()])) }));
@@ -69,13 +69,13 @@ pub fn run() {
     check_throws("bigintAnswer", scope(|| {
         Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::BigInt(&LITERAL_1), StaticAny::BigInt(&LITERAL_8)]); Array::from_static(&VALUE).to_any() }, &member_functions::TO_SORTED).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b132: Any = Any::rest(_args, 0).to_any();
-            Any::dot(_b132.clone(), f64_any(0x0)).end()
+            Any::dot(&_b132, f64_any(0x0)).end()
         } fjs_3 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }]))
     }));
     check_throws("throwingComparator", scope(|| {
         Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Nullish(Nullish::Null), StaticAny::Nullish(Nullish::Null)]); Array::from_static(&VALUE).to_any() }, &member_functions::TO_SORTED).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b174: Any = Any::rest(_args, 0).to_any();
-            Any::dot((Any::dot(_b174.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_6).to_any()).end()
+            Any::dot(&(Any::dot(&_b174, f64_any(0x0)).end())?, String::from_static(&LITERAL_6).to_any()).end()
         } fjs_4 }, length: 0, text: Some(&LITERAL_5) }; Function::from_static(&VALUE).to_any() }]))
     }));
     check_throws("object", scope(|| { Any::known_dot({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, &member_functions::TO_SORTED).end_call(|| Ok([])) }));

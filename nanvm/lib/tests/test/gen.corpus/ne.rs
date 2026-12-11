@@ -20,7 +20,7 @@ pub fn run() {
     let object: Any = [(string_key("0"), string_any("0"))].to_object().to_any();
     let first: Any = Function::static_function({ fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b89: Any = Any::rest(_args, 0).to_any();
-        Any::dot(_b89.clone(), f64_any(0x0)).end()
+        Any::dot(&_b89, f64_any(0x0)).end()
     } fjs_2 }, 0, [], Some("(...$0)=>$0[0]")).to_any();
     static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000000, 0x0000000000000001]);
     check("wideBigintByItself", scope(|| { strict_ne(BigInt::from_static(&LITERAL_0).to_any(), BigInt::from_static(&LITERAL_0).to_any()) }), false.to_any());
@@ -99,19 +99,19 @@ pub fn run() {
     check("functionBySameText", scope(|| {
         strict_ne({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b101: Any = Any::rest(_args, 0).to_any();
-            Any::dot(_b101.clone(), f64_any(0x0)).end()
+            Any::dot(&_b101, f64_any(0x0)).end()
         } fjs_2 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b218: Any = Any::rest(_args, 0).to_any();
-            Any::dot(_b218.clone(), f64_any(0x0)).end()
+            Any::dot(&_b218, f64_any(0x0)).end()
         } fjs_5 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() })
     }), true.to_any());
     check("functionBySameTextSwapped", scope(|| {
         strict_ne({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b101: Any = Any::rest(_args, 0).to_any();
-            Any::dot(_b101.clone(), f64_any(0x0)).end()
+            Any::dot(&_b101, f64_any(0x0)).end()
         } fjs_2 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b218: Any = Any::rest(_args, 0).to_any();
-            Any::dot(_b218.clone(), f64_any(0x0)).end()
+            Any::dot(&_b218, f64_any(0x0)).end()
         } fjs_5 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() })
     }), true.to_any());
 }

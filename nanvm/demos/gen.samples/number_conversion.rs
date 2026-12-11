@@ -22,6 +22,6 @@ pub fn module() -> Result<Any, Any> {
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
     Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_10(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b468: Any = Any::rest(_args, 0).to_any();
-        Ok([(Any::number(((Any::dot(_b468.clone(), f64_any(0x0)).end())?.to_string().map(|v| v.to_any()))?))?, (Any::number(String::from_static(&LITERAL_2).to_any()))?, (Any::number(BigInt::from_static(&LITERAL_3).to_any()))?, ((Any::number(String::from_static(&LITERAL_4).to_any()))? + (Any::dot(_b468.clone(), f64_any(0x0)).end())?)?].to_array().to_any())
+        Ok([(Any::number(((Any::dot(&_b468, f64_any(0x0)).end())?.to_string().map(|v| v.to_any()))?))?, (Any::number(String::from_static(&LITERAL_2).to_any()))?, (Any::number(BigInt::from_static(&LITERAL_3).to_any()))?, ((Any::number(String::from_static(&LITERAL_4).to_any()))? + (Any::dot(&_b468, f64_any(0x0)).end())?)?].to_array().to_any())
     } fjs_10 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
 }
