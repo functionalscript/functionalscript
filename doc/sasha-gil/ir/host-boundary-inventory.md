@@ -432,7 +432,11 @@ Missing witnesses, each a proof that 7b–7e should add:
   (finding 7). Witnesses 3, 6.
 - **7b3 (thrown values).** D6. Heap root slot for the pending throw,
   `has_thrown` / `take_thrown`; host wrappers that take and rethrow.
-  Witness 4.
+  Witness 4. Built: the Heap keeps the owner of the pending throw in its
+  meta page (`throw_value`, a `park`-marked store), Any takes over
+  `Functions.throw` where it holds function values, a host reads the
+  throw through `heap.has_thrown`, `heap.take_thrown` and
+  `any.host_value`, and `recover` gives up a throw that no host took.
 - **L3 (heap-only brackets).** D10. `enter`/`leave` in the IR's export
   entries, `recover` once per caught trap in the loader; host
   entries for admitted values (finding 3, the defect, may land earlier as

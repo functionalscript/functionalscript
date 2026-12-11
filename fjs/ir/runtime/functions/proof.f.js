@@ -15,7 +15,7 @@ import { withArrays } from '../containers/module.f.js'
 import { checkedWithFunctions, functionType, IR_FUNCTION, mostLength, withFunctions } from './module.f.js'
 
 /** The exports that Any's module adds where it holds function values. */
-const added = /** @type {const} */ ('make_crossable,make_function,nanvm_function,frame,text,function_length,call')
+const added = /** @type {const} */ ('make_crossable,make_function,nanvm_function,frame,text,function_length,call,throw')
 
 export const proof = /** @type {const} */ ({
     // Any's module that holds function values reuses L0's Functions from bigint's imports (zero-divisor throw and
@@ -44,7 +44,7 @@ export const proof = /** @type {const} */ ({
             return owned.functions.filter(([k]) => added.split(',').includes(k)).map(([k, { fails }]) => `${k}: ${fails}`).join(', ')
         }
         /** @type {string} */
-        const want = 'make_crossable: true, make_function: true, nanvm_function: true, frame: true, text: false, function_length: false, call: true'
+        const want = 'make_crossable: true, make_function: true, nanvm_function: true, frame: true, text: false, function_length: false, throw: true, call: true'
         assertEq(failing(withFunctions), want)
         assertEq(failing(checkedWithFunctions), want)
     },

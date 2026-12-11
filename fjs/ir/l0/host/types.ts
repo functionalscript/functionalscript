@@ -186,6 +186,16 @@ export type Counting = {
 export type ArgsReaders = {
     readonly length: (a: bigint) => number
     readonly host_item: (a: bigint, i: number) => bigint
+    /**
+     * The program's pending throw (no-Rust 7b3), where it links the Heap and
+     * Any holds its throws: whether one waits, its owner taken from the
+     * Heap, and that owner crossed as the host reads it.
+     */
+    readonly thrown: {
+        readonly has_thrown: () => number
+        readonly take_thrown: () => bigint
+        readonly host_value: (v: bigint) => bigint
+    } | null
 }
 
 /**
