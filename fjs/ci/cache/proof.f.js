@@ -242,7 +242,7 @@ export const proof = /** @type {const} */ ({
         assertError(virtual(partial)(readJob('deno'))[1])
         // The package and coverage jobs have no per-check initialization.
         for (const job of ['deno', 'node', 'package', 'cov']) {
-            const env = { ...options.env, GITHUB_JOB: job }
+            const env = /** @type {const} */ ({ ...options.env, GITHUB_JOB: job })
             const before = job === 'deno' ? partial : seeded()
             const [complete, reported] = withGit()(before)(report({ ...options, env, args: ['job'] }))
             assertOk(reported)
@@ -253,10 +253,10 @@ export const proof = /** @type {const} */ ({
         const tree = hexText(treeId)
         const next = idOf('commit', ascii(`tree ${tree}\n\nrequeued\n`))
         assert(hexText(next) !== hexText(commitId))
-        const manager = { ...options, env: { ...options.env, GITHUB_SHA: hexText(next), GITHUB_JOB: 'lookup' } }
+        const manager = /** @type {const} */ ({ ...options, env: { ...options.env, GITHUB_SHA: hexText(next), GITHUB_JOB: 'lookup' } })
         const blob = idOf('blob', ascii(stringifySorted({ version: 1, job: 'deno', tree })))
         const path = toPath(jobKey('deno', tree))
-        const listing = `100644 blob ${hexText(blob)}\t${path}\u0000`
+        const listing = /** @type {const} */ (`100644 blob ${hexText(blob)}\t${path}\u0000`)
         for (const [rootId, records, hit] of /** @type {const} */ ([
             [tree, listing, true],
             [tree, '', false],

@@ -201,18 +201,18 @@ const jobGate = (id, source, hasConsumer) => {
     const needs = source.needs ?? []
     const required = id === 'node' && hasConsumer ? [id, packageJobId] : [id]
     const missing = required.map(name => `needs.lookup.outputs.hit-${name} != 'true'`).join(' || ')
-    const conditions = [
+    const conditions = /** @type {const} */ ([
         '!cancelled()',
         ...needs.map(name => `needs.${name}.result == 'success'`),
         ...(source.if === undefined ? [] : [`(${source.if})`]),
         `(needs.lookup.result != 'success' || ${missing})`,
-    ]
+    ])
     return { needs: [...needs, 'lookup'], if: expression(conditions.join(' && ')) }
 }
 
 /** @type {(jobId: string, source: Job) => readonly Step[]} */
 const cachedSteps = (jobId, source) => {
-    const success = `success() && ${canPublish}`
+    const success = /** @type {const} */ (`success() && ${canPublish}`)
     // Coverage has already synchronized build-cache as part of its own batch.
     if (jobId === 'cov') {
         return [...source.steps, report('job', success), publish(success)]
@@ -220,7 +220,7 @@ const cachedSteps = (jobId, source) => {
     // The consumer must finish testing the tarball before any source files
     // are present. Its pinned Node can then run the cache commands directly.
     if (jobId === packageJobId) {
-        const ready = `${success} && steps.checkout.outcome == 'success'`
+        const ready = /** @type {const} */ (`${success} && steps.checkout.outcome == 'success'`)
         return [
             ...source.steps,
             { ...checkout, id: 'checkout', if: success, 'continue-on-error': true },
@@ -256,7 +256,7 @@ const cachedSteps = (jobId, source) => {
             ...(last ? [report(own, misses([own]))] : []),
         ]
     })
-    const initialized = `steps.init.outcome == 'success' && ${canPublish}`
+    const initialized = /** @type {const} */ (`steps.init.outcome == 'success' && ${canPublish}`)
     return [
         checkout,
         ...source.steps.filter(isEnvironmentSetup),

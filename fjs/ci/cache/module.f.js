@@ -129,22 +129,26 @@ const repository = () => step(tryCommonDir('.'), dir => dir === null
     : pureOk({ dir, branch: 'build-cache' }))
 
 /** @param {Env} env */
-const source = env => step(repository(), repo => step(oidBytes(repo.dir), width => {
-    const commit = width === null ? null : tryFromHexOf(width)(ascii(env.GITHUB_SHA ?? ''))
-    return commit === null || width === null
-        ? refuse('ERR_CI_COMMIT')('GITHUB_SHA must name the checked-out commit')
-        : pureOk({ repo, width, commit })
-}))
+const source = env => {
+    const format = historyStep(history(repository()), repo => oidBytes(repo.dir))
+    return step(format, ([width, repo]) => {
+        const commit = width === null ? null : tryFromHexOf(width)(ascii(env.GITHUB_SHA ?? ''))
+        return commit === null || width === null
+            ? refuse('ERR_CI_COMMIT')('GITHUB_SHA must name the checked-out commit')
+            : pureOk({ repo, width, commit })
+    })
+}
 
 /** Use the event's committed tree, including the merge result, even if the working tree changes. @param {Env} env */
-const sourceTree = env => step(source(env), ({ repo, width, commit }) => {
-    const resolved = execFile('git', ['rev-parse', '--verify', `${hexText(commit)}^{tree}`])
-    return step(resolved, ({ stdout }) => {
+const sourceTree = env => {
+    const resolved = historyStep(history(source(env)), ({ commit }) =>
+        execFile('git', ['rev-parse', '--verify', `${hexText(commit)}^{tree}`]))
+    return step(resolved, ([{ stdout }, { repo, width }]) => {
         const tree = tryFromHexOf(width)(ascii(stdout.trim()))
         return tree === null ? refuse('ERR_CI_TREE')('expected the root tree id')
             : pureOk({ repo, width, tree: hexText(tree) })
     })
-})
+}
 
 const configuredJobs = () => resultStep(access('Cargo.toml'), result => pureOk(jobs(result[0] === 'ok')))
 
@@ -167,18 +171,21 @@ const jobManifest = (tree, job) => ({ version: 1, tree, job })
  */
 export const lookup = ({ env }) => {
     const prepared = historyStep(history(sourceTree(env)), configuredJobs)
-    const hits = step(prepared, ([configured, { repo, width, tree }]) => {
-        const entries = Object.keys(configured).map(job => {
+    const expected = mapStep(prepared, ([configured, { repo, width, tree }]) => {
+        const records = Object.keys(configured).map(job => {
             const manifest = jobManifest(tree, job)
             const path = toPath(contentHash(manifest))
             const blob = of(width)('blob', stringToU8List(stringifySorted(manifest)))
             return { job, path, record: `100644 blob ${hexText(blob)}\t${path}` }
         })
-        const listed = listTree(`refs/heads/${repo.branch}`, entries.map(entry => entry.path))
-        return mapStep(listed, records => entries.map(({ job, record }) =>
-            `hit-${job}=${records.includes(record)}\n`).join(''))
+        return { repo, records }
     })
-    return exitStep(step(hits, output => writeUtf8File(env.GITHUB_OUTPUT ?? '', output)))
+    const listed = historyStep(history(expected), ({ repo, records }) =>
+        listTree(`refs/heads/${repo.branch}`, records.map(record => record.path)))
+    const hits = mapStep(listed, ([lines, { records }]) => records.map(({ job, record }) =>
+        `hit-${job}=${lines.includes(record)}\n`).join(''))
+    const written = step(hits, output => writeUtf8File(env.GITHUB_OUTPUT ?? '', output))
+    return exitStep(written)
 }
 
 /** @type {(options: NodeProgramOptions) => Effect<NodeOp, 0, number>} */
@@ -214,10 +221,8 @@ export const report = ({ env, args: [check] }) => {
     if (check === 'job') {
         const id = env.GITHUB_JOB ?? ''
         const prepared = step(configuredJob(id), () => sourceTree(env))
-        const added = step(prepared, ({ repo, tree }) => {
-            const chunks = content(jobManifest(tree, id))
-            return step(branchCas(sha256, repo, author), cas => cas.write(fromList(chunks)))
-        })
+        const cache = historyStep(history(prepared), ({ repo }) => branchCas(sha256, repo, author))
+        const added = step(cache, ([cas, { tree }]) => cas.write(fromList(content(jobManifest(tree, id)))))
         return exitStep(added)
     }
     const cache = step(repository(), b => branchCas(sha256, b, author))

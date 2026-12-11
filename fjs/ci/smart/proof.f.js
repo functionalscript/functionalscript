@@ -78,11 +78,11 @@ export const proof = /** @type {const} */ ({
     },
     /** Lookup runs once, with read permission, and suppresses partial hits on failure. */
     lookup: () => {
-        const sources = {
+        const sources = /** @type {const} */ ({
             deno: job([mise, suite]),
             node: job([mise, pack]),
             'macos-arm': { ...job([mise, suite]), if: "github.event_name == 'merge_group'", needs: ['prepare'] },
-        }
+        })
         const jobs = smartJobs(sources)
         const lookup = jobs.lookup
         assert(lookup !== undefined)
@@ -125,8 +125,8 @@ export const proof = /** @type {const} */ ({
     },
     /** Coverage and consumer checks finish before either job touches its success record. */
     wholeJobReports: () => {
-        const coverage = [uses('actions/checkout'), mise, install, { run: 'mise exec -- npm start cov node' }]
-        const validation = [installNode({ 'package-manager-cache': 'false' }), consumer]
+        const coverage = /** @type {const} */ ([uses('actions/checkout'), mise, install, { run: 'mise exec -- npm start cov node' }])
+        const validation = /** @type {const} */ ([installNode({ 'package-manager-cache': 'false' }), consumer])
         const jobs = smartJobs({
             cov: job(coverage),
             package: { ...job(validation), needs: ['node'] },
@@ -143,7 +143,7 @@ export const proof = /** @type {const} */ ({
             const tail = result.steps.slice(original.length)
             assert(tail.every(step => step['continue-on-error'] === true))
             assert(tail.every(step => step['working-directory'] === undefined))
-            const success = "success() && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"
+            const success = /** @type {const} */ ("success() && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)")
             const ready = id === 'package' ? `${success} && steps.checkout.outcome == 'success'` : success
             assertStructurallySame(tail.slice(0, -2), id === 'package' ? [
                 { ...uses('actions/checkout', { 'fetch-depth': '1' }), id: 'checkout', if: success, 'continue-on-error': true },
