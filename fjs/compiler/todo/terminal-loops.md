@@ -118,6 +118,11 @@ function of its own and is the last operation of that function. This is the
 helper that exists today, and it is the only place a result package survives,
 and only for more than one result.
 
+That function is the graph's spelling of the loop and nothing more: EDAG has
+no loop of its own. **No output may hold it** ([a loop makes no
+function](#a-loop-makes-no-function)): a writer writes the loop where the
+helper's one call stood.
+
 - **Nested loops.** The continuation of an inner loop is the remainder of the
   outer iteration and the outer `continue`. As functions that is the inner
   helper tail-calling the outer one, which
@@ -217,29 +222,113 @@ every node its own only from its second.
   `compiler/tokenizer`. Now the helper returns the function's value from
   both.
 - [x] Inline an immediately called helper in common preparation
-  ([a loop helper as its caller's loop](../../js/ast/prepare/inline/README.md)).
+  ([a loop helper as a loop of its caller](../../js/ast/prepare/inline/README.md)).
   A function whose loop is its exit reached preparation as a helper it
   defined and called once, in tail position: a closure made and a call for
   each invocation of the function, around a loop that is the function's own.
   Now the loop is a statement of that function, for the three writers. A
-  helper called anywhere else keeps its call: in a branch, as an operand, or
-  at an exit of another loop, as the second of two loops in a row is. So
-  does a helper that reads nothing of its function where constants are
-  precomputed, since it is a constant of the module by then
-  ([direct calls](../../edag/todo/direct-calls.md)).
-- [ ] Extraction for nested loops and shared suffixes, and what is then left
-  of the completion packets and normal-result joins. Two shapes at the top
-  level of a function wait for it too: a loop followed by the function's own
-  tail call, which is a loop inside the invocation loop, and a loop of
-  several breaks, whose following code is a shared suffix. These are the
-  loops whose helpers preparation still calls, since none of them is its
-  function's exit.
+  helper called anywhere else kept its call, which
+  [a loop makes no function](#a-loop-makes-no-function) takes up.
+- [ ] Close every case in which a loop still makes a function
+  ([a loop makes no function](#a-loop-makes-no-function)). This replaces
+  "extraction" as a task: the graph keeps a helper for a loop that is not its
+  function's last operation, and no output does.
+
+### A loop makes no function
+
+**Decision (language designer):** a loop never produces a function. Every
+case in which one does is a loophole to close.
+
+The graph has no loop, so a loop that is not its function's own is a
+function there, called once. What the decision rules out is that function in
+an output: FJS source, function text or Rust. Counted over 88 probe shapes,
+with the functions of the output against the functions of the source, 33
+shapes held a loop's function in FJS source output and 23 in Rust when the
+work below began.
+
+| A loop that still made a function | FJS source | Rust |
+|---|---|---|
+| a second loop after a first; a loop in a tail branch | open | closed |
+| one break, not at its function's top level, with code after it | open | closed |
+| several breaks with code after them | open | closed |
+| a loop in the body of a loop, of a `for…of`, or of a function that calls itself in tail position | open | closed |
+| a loop in one arm of a conditional that joins after it | open | closed |
+| a loop that reads the result of a `for…of` before it | open | closed |
+| more state values than a function has parameters | open | closed |
+| a helper that reads nothing of its function, where constants are precomputed | n/a | open |
+| a loop no path of which continues | open | open |
+| a `for…of` with `break` or `return` in its body | open | not measured |
+| a `throw` in one arm of a conditional in a loop body | open | closed |
+| a loop at the top level of a module | open | n/a |
+
+- [x] Write a helper's loop where its one call stood, wherever that is, in
+  Rust and in function text
+  ([a loop helper as a loop of its caller](../../js/ast/prepare/inline/README.md#wherever-the-call-stands-rust-and-function-text)).
+  One rule over normalized FAST closes the six rows above that depend only on
+  where the call stands. The result has no array of results taken apart
+  where the loop is all of a definition or of a return; a loop of several
+  results still builds the array at its exit, once.
+- [ ] The same in FJS source output. Written in place, a loop that is not a
+  function's exit takes the packed and plain source layouts of
+  [common preparation](../../js/ast/prepare/README.md#source-loop-preparation):
+  a condition spelled as a function called at once, and several state values
+  as one array. So the spelling is the open part, and the removal of those
+  layouts above lands here. Measured with every call written in place: all
+  probe shapes compute the same values; 10 of 88 texts read back as another
+  graph and are their own output from the second writing, and 2 more
+  (a value computed at the break) settle at neither. Three spellings were
+  read back by hand and are the graph they were written from at once:
+  - a second loop as a `while (true)` in the exit of the first, each exit a
+    `return`;
+  - a loop of one state value in the body of a loop, as `while (true)` with
+    `break`, its `let` read after it;
+  - but a loop in a branch written with a `return` at each exit reads back
+    as a better graph than its source has, since the reader moves the code
+    after such a loop into its exit and construction does not. The next task
+    makes the two agree.
+- [ ] Move the code after a loop into its exit wherever that code ends its
+  function, not at the function's top level alone: a loop in a branch that
+  returns, and a `while (true)` whose one `break` stands in a conditional
+  with an assignment before it.
+- [ ] A helper that reads nothing of its function. With constants
+  precomputed it is a constant of the module, the function captures it, and
+  its call stays ([direct calls](../../edag/todo/direct-calls.md)). It is
+  the one row Rust output still has for a `while`.
+- [ ] A loop no path of which continues is a block, not a loop:
+  `while (true) { if (c) { return a } else { return b } }` makes a function
+  of no state and calls it.
+- [ ] `break` and `return` in a written `for…of`
+  ([`for…of` exits](../../js/ast/prepare/todo/for-of-exits.md)): four
+  functions and a tagged array per round today.
+- [ ] A `throw` in one arm of a conditional in a loop body is written in
+  source output as a function called at once.
+- [ ] A loop at the top level of a module, in graph output.
+- [ ] Function text spells a loop that is an operand as a function called at
+  once, and a `while` condition of the plain layout the same way. The text
+  is never run, but it is an output.
 
 ### Open questions
 
 - How many loops in the tree are the simple case — top level in their
-  function, one exit, within the parameter limit? That count decides whether
-  the simple rule covers the hot paths or extraction dominates.
+  function, one exit, within the parameter limit? Not counted over the tree
+  yet. Moving the code after such a loop into its exit and writing it as its
+  function's own took 86 of 5866 closure sites out of the compiler written
+  as Rust, and compile times of six modules by the native compiler moved by
+  between 3% faster and 1% slower, which is its noise. The loops that count
+  are the others.
+- May FJS source output leave a loop that is not its function's last
+  operation with `break`, and read its `let`s after it? Proposed and asked,
+  not decided: `while (true)` with `break` for such a loop, and `return` kept
+  for the loop that ends its function. Nothing enters the language by it:
+  the reader accepts all of it today, and
+  `while(true){const $10=$9;if($10<$1){const $11=$10+1;$9=$11;continue;}else{break;}}const $12=$9;`
+  in the body of a loop reads back as the graph it was written from, as does
+  the same in one arm of an `if` that joins after it.
+- One helper called from two places: two loops of one text and one set of
+  captures are one function in the graph, and it is called twice where their
+  entry values differ. Written at each call it is two loops again, but so
+  would any function that is a loop and nothing more be, a `gcd` the source
+  wrote among them. What tells the two apart?
 - Does the interpreter's `invoker` loop, which handles tail calls
   ([non-tail recursion](../../edag/host/call/todo/non-tail-recursion.md)),
   cover a helper called once in tail position by its owner at any depth?

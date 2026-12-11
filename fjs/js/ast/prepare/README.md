@@ -22,10 +22,11 @@ iterations retain separate first-demand lifetimes. A failed initializer leaves
 the completion flag unset. Serializers implement that declared memo protocol;
 they do not decide where a value is established.
 
-A function that defines a loop helper and returns its one call first takes the
-helper's loop as a statement of its own
-([a loop helper as its caller's loop](./inline/README.md)): no closure is made
-and nothing is called. The steps below see that function.
+A function first takes the loop of a helper it defines and calls once, where
+the call stood ([a loop helper as a loop of its caller](./inline/README.md)):
+no closure is made and nothing is called. Default preparation takes every
+such helper, wherever its call stands; source preparation takes the one the
+function's exit returns. The steps below see that function.
 
 An eligible function-level statement conditional with one result then becomes
 an [immutable parameterized continuation](./joins/README.md). Required prefix

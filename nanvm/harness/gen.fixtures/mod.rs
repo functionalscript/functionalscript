@@ -47,6 +47,7 @@ pub mod intrinsic;
 pub mod intrinsic_throws;
 pub mod lazy;
 pub mod length;
+pub mod loop_places;
 pub mod math_abs;
 pub mod math_abs_bigint_throws;
 pub mod math_abs_coercion_throws;

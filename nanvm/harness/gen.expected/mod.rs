@@ -42,6 +42,7 @@ pub mod intrinsic;
 pub mod intrinsic_throws;
 pub mod lazy;
 pub mod length;
+pub mod loop_places;
 pub mod math_abs;
 pub mod math_abs_bigint_throws;
 pub mod math_abs_coercion_throws;
@@ -206,6 +207,7 @@ pub const CASES: &[crate::Case] = &[
     crate::Case { name: "intrinsic_throws", module: intrinsic_throws::module, json: intrinsic_throws::JSON, throws: intrinsic_throws::THROWS },
     crate::Case { name: "lazy", module: lazy::module, json: lazy::JSON, throws: lazy::THROWS },
     crate::Case { name: "length", module: length::module, json: length::JSON, throws: length::THROWS },
+    crate::Case { name: "loop_places", module: loop_places::module, json: loop_places::JSON, throws: loop_places::THROWS },
     crate::Case { name: "math_abs", module: math_abs::module, json: math_abs::JSON, throws: math_abs::THROWS },
     crate::Case { name: "math_abs_bigint_throws", module: math_abs_bigint_throws::module, json: math_abs_bigint_throws::JSON, throws: math_abs_bigint_throws::THROWS },
     crate::Case { name: "math_abs_coercion_throws", module: math_abs_coercion_throws::module, json: math_abs_coercion_throws::JSON, throws: math_abs_coercion_throws::THROWS },

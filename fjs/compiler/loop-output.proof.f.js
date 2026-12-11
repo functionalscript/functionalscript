@@ -4,7 +4,8 @@
  * function's, so such a function reaches the writers as one that defines
  * the helper and returns its call; they get the loop back as a statement of
  * the function, with no closure made and nothing called. The output
- * compiles to the graph it was written from.
+ * compiles to the graph it was written from. Rust has a loop where it
+ * stands wherever its helper was called.
  */
 
 import { assert, assertEq } from '../asserts/module.f.js'
@@ -70,6 +71,31 @@ export const proof = /** @type {const} */ ({
     rust: () => {
         const rust = graphSource(`export default ${kept}`)('output.rs')
         assert(rust.includes("'_loop") && !rust.includes('function_with_text') && !rust.includes('call_refs'), rust)
+    },
+    // Rust has the loop where it stands anywhere else too: after another
+    // loop, in the body of one, in a branch, in one arm of a conditional that
+    // joins after it, and with two breaks before the code after it.
+    rustPlaces: () => {
+        for (const source of /** @type {const} */ ([
+            'n => { let a = 0; while (a < n) { a = a + 1 } let b = 0; while (b < a) { b = b + 2 } return [a, b] }',
+            '(n, m) => { let i = 0; let s = 0; while (i < n) { let j = 0; while (j < m) { s = s + i * j; j = j + 1 } i = i + 1 } return [s, i] }',
+            '(n, c) => { if (c) { let r = 0; while (r < n) { r = r + 1 } return [r, r] } return [n] }',
+            '(n, c) => { let r = 0; if (c) { r = 5 } else { while (r < n) { r = r + 1 } } return [r] }',
+            '(n, m) => { let r = 0; while (r < n) { if (r === m) { break } r = r + 1 } return [r, r * 2] }',
+        ])) {
+            for (const write of [graphSource, compileSource]) {
+                const rust = write(`export default ${source}`)('output.rs')
+                assert(rust.includes("'_loop") && !rust.includes('function_with_text') && !rust.includes('call_refs'), rust)
+            }
+        }
+    },
+    // A helper that reads nothing of its function is a constant of the
+    // module by the command's route. The function has no definition of it to
+    // take the loop from, and Rust calls it.
+    rustConstant: () => {
+        const source = /** @type {const} */ ('export default (n, c) => { if (c) { return 0 } let q = n; while (q > 0) { q = q - 2 } return q }')
+        assert(!graphSource(source)('output.rs').includes('call_refs'))
+        assert(compileSource(source)('output.rs').includes('call_refs'))
     },
     // The command hoists a function's constants in the order the graph
     // reaches them, a helper before its arguments. The loop's text reads its

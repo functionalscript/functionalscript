@@ -273,3 +273,12 @@ export const rebuild = hooks => {
  * @type {(f: (value: Value) => Value) => (block: Block) => Block}
  */
 export const mapValues = f => block => unwrap(run(rebuild({ value: value => rebuilt(f(value)), statement: rebuilt, block: rebuilt })(block)))
+
+/**
+ * `f` of every block of a block, the innermost first and the block itself
+ * last, a function's body with them: {@link rebuild} for a change of
+ * statements and exits that is never refused.
+ *
+ * @type {(f: (block: Block) => Block) => (block: Block) => Block}
+ */
+export const mapBlocks = f => block => unwrap(run(rebuild({ value: rebuilt, statement: rebuilt, block: block => rebuilt(f(block)) })(block)))
