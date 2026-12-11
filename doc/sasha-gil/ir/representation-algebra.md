@@ -18,6 +18,81 @@ variant/match, and sealed subsets (only). A packed product need not be
 a new logical type former. Its layout may instead be a checked physical
 representation of Product. Compare both designs before choosing the API.
 
+## Product alternatives (owner reviewed the comparison)
+
+The owner approved the comparative analysis, not an executable API or
+a final choice of former. Existing layout prose is not a constraint on
+the outcome.
+
+| Model | Meaning | Main tradeoff |
+| --- | --- | --- |
+| P1 | Logical Product with separate layout | Representation independence, but physical compatibility needs separate tracking |
+| P2 | Packed as a distinct type former | Local physical composition, but potentially duplicates make/field semantics |
+| P3 | Product with representation as part of its type | Shared logical rules and explicit physical identity; requires representation-aware checking |
+
+For x=1, y=2, a 32-bit product with x in the high half encodes
+0x0001_0002; the reversed layout encodes 0x0002_0001. A call expecting
+the latter must not silently accept the former as the same physical
+value. P1 can enforce this too, by tracking layout separately or
+requiring conversion; it is not inherently unsound.
+
+P1 is attractive for representation-independent computations: a pair
+may use two locals during arithmetic and one word in storage. P2 makes
+nested packing natural: RGB of three 8-bit fields is 24 bits, and
+RGBA can contain RGB and an 8-bit alpha in 32 bits. P3 can express
+both, using a shared product semantics with Flat and Packed
+representations. A nested field's physical width is distinct from
+its standalone machine carrier. The 32/64-bit restriction below
+applies to complete initial word witnesses, not to nested field widths.
+
+Illustrative P3 spelling (not an API):
+
+    product(fields)          // flat
+    packed(fieldsWithWidths) // same logical former, physical layout fixed
+
+Both use make and field, with common field typing and ownership
+rules; lowering differs. Layout identity is explicit for fixed
+representations. Conversion between different layouts is not a
+no-op cast. A representation-independent optimization may change
+internal layout only while preserving observable behavior and ABI.
+
+Use existing integer ranges for constants and unsigned fields;
+singleton ranges plus explicit widths suffice for these witnesses.
+No separate constant or bit type former is required by them.
+
+### Comparative assessment
+
+Illustrative equal-weight scores (1–5), not measured results:
+
+| Criterion | P1 | P2 | P3 |
+| --- | ---: | ---: | ---: |
+| Locality | 3 | 5 | 5 |
+| Physical identity | 2 | 5 | 5 |
+| Composition | 3 | 5 | 5 |
+| Encoded unions | 3 | 5 | 5 |
+| Shared checker rules | 4 | 3 | 5 |
+| Logical independence | 5 | 3 | 4 |
+| Optimizer freedom | 5 | 3 | 4 |
+| Few concepts | 3 | 4 | 5 |
+| Total | 28 | 33 | 38 |
+
+P3 is the working favorite, conditional on the next checkpoints.
+The scores assume P1 keeps layout outside logical type identity and
+P2 has distinct former rules; sharing implementation could narrow
+the difference. No checker complexity or performance measurement
+supports a final ranking yet.
+
+### Symmetry to investigate in F3–F4
+
+Product may have Flat and Packed representations; Sum may have
+explicit-tag and encoded representations. Reuse make/field and
+variant/match semantics where sound. Encoded sums need additional
+carrier compatibility and disjointness checks. Membership and
+narrowing must preserve the same owner or borrow, and must not
+introduce extra conversion, dup or drop. This symmetry is a
+hypothesis, not a decision to add four independent formers or to
+change the current Sum API.
+
 ## F1: finite unsigned fields
 
 For the first slice, a field has width w > 0 and an integer interval
@@ -118,8 +193,8 @@ prefix and traversal; do not equate traversal with release or recount.
 Validation: compare existing checker/lifetime/lowering and independent
 examples; owner decision before executable contracts change.
 
-Questions for review: prefer a layout of Product over a separate
-packed former? Is the restricted unsigned first slice sufficient as a
+Questions for review: does P3 remain preferable after encoded sums,
+resource ownership and lowering are formalized? Is the restricted unsigned first slice sufficient as a
 starting point? The exact data syntax, layout identity, brand authority
 and integration with existing seal are open. Continue F3–F4 as a
 conditional design without assuming these choices are approved.
