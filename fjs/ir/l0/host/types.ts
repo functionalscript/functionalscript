@@ -206,6 +206,20 @@ export type ArgsReaders = {
         readonly depth: () => number
         readonly recover_to: (d: number) => unknown
     } | null
+    /**
+     * Any's readers of a value of the IR's (no-Rust 7c1), where Any holds
+     * arrays: an export's result, and each item of a call's arguments, stay
+     * the IR's, and the host reads them through these.
+     */
+    readonly values: {
+        readonly host_kind: (v: bigint) => number
+        readonly host_units: (s: bigint) => number
+        readonly host_units_length: (s: bigint) => number
+        readonly host_raw_item: (c: bigint, i: number) => bigint
+        readonly host_raw_key: (o: bigint, i: number) => bigint
+        readonly host_crossed: (v: bigint) => bigint
+        readonly forget: (v: bigint) => unknown
+    } | null
 }
 
 /**

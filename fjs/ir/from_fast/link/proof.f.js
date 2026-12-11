@@ -49,7 +49,7 @@ const fast = text => assertOk(sourceOf(text)).fast
 export const proof = {
     linkedName: () => assertEq(linkedName('add'), 'l1.add'),
     linkedAnyName: () => assertEq(linkedAnyName('kind'), 'any.kind'),
-    linkedAnyHostNames: () => assertEq(linkedAnyHostNames.join(' '), 'any.ir_object any.forget any.length any.host_item any.host_value'),
+    linkedAnyHostNames: () => assertEq(linkedAnyHostNames.join(' '), 'any.ir_object any.forget any.length any.host_item any.host_value any.host_kind any.host_units any.host_units_length any.host_raw_item any.host_raw_key any.host_crossed'),
     // A call of the module's own, a code of it and a read of its constant, at any depth; nothing of an interface.
     uses: () => assertEq(uses(everyKind(k => k)).join(), 'add,add,#c0'),
     link: () => {
@@ -236,7 +236,8 @@ export const proof = {
             add(call('self', 'any.make_function', [codeOf('plain'), get('frame')]),
                 add(call('self', 'any.make_function', [get('c')]), call('self', 'any.make_function', [])))))
         assertEq(crossable.functions.filter(([k]) => k.startsWith('cross.code.')).map(([k]) => k).join(), 'cross.code.crossing')
-        // where the code is an export too, its IR entry is the export's moved body, which crosses no result
+        // where the code is an export too, its IR entry is the export itself: where Any holds arrays, an export's
+        // result stays the IR's (no-Rust 7c1), so no export moves its body
         const exported = assertOk(linkCrossing({ ...linkedFns, functions: [
             ...linkedFns.functions,
             ['makes', makes],
@@ -245,7 +246,7 @@ export const proof = {
         ], exports: [...linkedFns.exports, 'crossing'] }))
         const exportedMakes = assertNotNullish(exported.functions.find(([k]) => k === 'makes'))[1].body
         assertStructurallySame(exportedMakes[0] === 'op' ? exportedMakes[2][0] : exportedMakes,
-            call('self', 'any.make_crossable', [codeOf('cross.body.crossing'), codeOf('cross.code.crossing'), get('frame')]))
+            call('self', 'any.make_crossable', [codeOf('crossing'), codeOf('cross.code.crossing'), get('frame')]))
         // where Any holds arrays, a name of the program's own that looks like a linked one of Any's is refused
         assertEq(assertError(linkAny(holding)({ imports: [...l0, arraysImport], functions: [['f', reads], ['any.foo', reads]], exports: ['f'] })),
             "any.foo is named as Any's linked functions are, which a program may not be where Any holds arrays")
@@ -963,7 +964,7 @@ export const proof = {
         assertEq(withMem.imports[1][0], 'Units')
         // Where Any holds arrays, which a linked `any.nanvm_copy` says, an array of the IR heap crosses as its NaNVM
         // copy where the type admits an array, and a string where it admits a string; Any's own functions keep their
-        // calls, since they cross what they hand NaNVM themselves.
+        // calls, since they cross what they hand NaNVM themselves; an export's result stays the IR's (no-Rust 7c1).
         const array = only(any, 'array')
         const withArrays = assertOk(linkCrossing({
             ...withAny,
@@ -980,7 +981,8 @@ export const proof = {
         const callsOf = k => uses(assertNotNullish(withArrays.functions.find(([j]) => j === k))[1].body)
         assert(callsOf('cross.Containers.push').includes('any.nanvm_copy'))
         assert(callsOf('cross.Containers.length').includes('any.nanvm_copy'))
-        assert(callsOf('arr').includes('any.nanvm_copy'))
+        assert(!callsOf('arr').includes('any.nanvm_copy'))
+        assertStructurallySame(assertNotNullish(withArrays.functions.find(([k]) => k === 'arr'))[1].body, trap('x'))
         assertStructurallySame(assertNotNullish(withArrays.functions.find(([k]) => k === 'any.pushOwn'))[1].body,
             call('Containers', 'push', [get('b'), get('v')]))
         // Import-arg wrappers still cross short bigints (SHORT_BIGINT mask); never-cross is export-only.
@@ -994,7 +996,7 @@ export const proof = {
         assertStructurallySame(crossImports(l0, true).find(x => x.iface === 'Containers' && x.op === 'length')?.borrowed, [0])
         assertEq(crossImports(l0).find(x => x.iface === 'Containers' && x.op === 'length'), undefined)
         assertEq(crossImports([['Arrays', arraysIface]], true).length, 0)
-        // A bigint export wraps for long IR bigints (`nanvm_bigint`); a short one stays IR-only (never-cross).
+        // A bigint export stays the IR's, long or short, where Any holds arrays (no-Rust 7c1).
         const big = only(any, 'bigint')
         const withBig = assertOk(linkCrossing({
             ...withAny,
@@ -1006,10 +1008,8 @@ export const proof = {
             ],
             exports: ['big'],
         }))
-        assert(uses(assertNotNullish(withBig.functions.find(([k]) => k === 'big'))[1].body).includes('any.nanvm_bigint'))
-        const bigExport = print({ imports: [], functions: withBig.functions.filter(([k]) => k === 'big'), exports: [] })
-        assert(bigExport.includes('nanvm_bigint'))
-        assert(!bigExport.includes(shortMask))
+        assertStructurallySame(assertNotNullish(withBig.functions.find(([k]) => k === 'big'))[1].body, trap('x'))
+        assert(!withBig.functions.some(([k]) => k.startsWith('cross.body.')))
     },
     // The wrapped imports are read from the interfaces: each parameter that can hold a string, owned or borrowed; String's own are not.
     crossImports: () => {
