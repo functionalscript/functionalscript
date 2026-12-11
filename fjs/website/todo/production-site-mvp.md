@@ -77,3 +77,6 @@ the CLI's documentation links belong on the site
   separated the two domains, with `fjs.dev` as the dev site and
   `functionalscript.com` as the production site.
 - [Generate website](generate-website.md): the dev site's own roadmap.
+- [Production site homepage](production-site-homepage.md): the next
+  version of the home page, with content of its own instead of the root
+  README's.
