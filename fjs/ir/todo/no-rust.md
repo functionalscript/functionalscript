@@ -33,4 +33,7 @@ steps.
       memory, table and trap services independently.
 - [ ] Follow [step 7](../../../doc/sasha-gil/ir/no-rust.md#the-order)
       through host calls, throws, heap recovery and removal of crossings.
+      Step 7a's inventory and the decisions it asks for:
+      [host-boundary-inventory.md](../../../doc/sasha-gil/ir/host-boundary-inventory.md);
+      its defect is [host-held-roots.md](./host-held-roots.md).
 - [ ] Demonstrate standalone execution and settle the optional test host.
