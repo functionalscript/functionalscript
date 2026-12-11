@@ -532,6 +532,35 @@ const functionsOf = (block, holder, held) => [
     // `v` crossed as a host reads it: the host's reader of a value that it takes over, such as a thrown one (no-Rust
     // 7b3).
     ['host_value', fn([own('v', any)], any, v => call('self', 'nanvm_item', [v]))],
+    // The readers of a value that the host reads as it is (no-Rust 7c1, host-boundary-inventory.md D1 B): what kind
+    // of the IR's it is, 0 for none, which the host reads itself (a scalar, a short string, a host's reference), 1 for
+    // a string of the IR's units (static or of the IR heap), 2 for an array and 3 for an object of the IR heap, and 4
+    // for any other, such as a function or a bigint, which the host reads as `host_crossed` crosses it.
+    ['host_kind', fn([['v', any]], int(0n, 4n), v => let_('kb', unseal(v), b => if_(isShortBigintTerm(b), n(4n),
+        if_(isStaticStringTerm(b), n(1n),
+            if_(call('self', 'isRef', [b]),
+                if_(isIrStringTerm(b), n(1n), if_(isIrArrayTerm(b), n(2n), if_(isIrObjectTerm(b), n(3n), n(4n)))),
+                n(0n))))))],
+    // The address of the first unit of a string of the IR's units, which the host reads from the memory, and their
+    // count: a length past the most units is forged.
+    ['host_units', fn([['s', any]], address, s => let_('ub', unseal(s), b =>
+        or(if_(isStaticStringTerm(b), blockTerm(b), call('Heap', 'check', [block(b)])), n(4n))))],
+    ['host_units_length', fn([['s', any]], u(32), s => let_('lb', unseal(s), b =>
+        let_('lp', if_(isStaticStringTerm(b), blockTerm(b), call('Heap', 'check', [block(b)])), ps =>
+            let_('lu', memoryOf('load32', [ps]), len => if_(le(len, n(unitsMost)), len, misuse('not a value'))))))],
+    // A new owner of the item `i` of an array of the IR heap, or of the value of the property `i` of an object of it,
+    // as it is: the host reads it with these readers and forgets it.
+    ['host_raw_item', fn([['c', container], ['i', index]], any, (c, i_) => if_(isIrArrayTerm(unseal(c)),
+        let_('rp', call('Heap', 'check', [block(unseal(c))]), p => sizes(p, len =>
+            if_(lt(i_, len), call('self', 'load_dup', [slotOf(p, i_)]), trap('not an index')))),
+        let_('ro', call('Heap', 'check', [block(unseal(c))]), po => sizes(po, slots =>
+            if_(lt(shl(i_, n(1n)), slots), call('self', 'load_dup', [slotOf(po, add(shl(i_, n(1n)), n(1n)))]), trap('not an index'))))))],
+    // A new owner of the key of the property `i` of an object of the IR heap, as it is.
+    ['host_raw_key', fn([['o', object], ['i', index]], string, (o, i_) =>
+        let_('ko', call('Heap', 'check', [block(unseal(o))]), po => sizes(po, slots =>
+            if_(lt(shl(i_, n(1n)), slots), call('self', 'load_key', [slotOf(po, shl(i_, n(1n)))]), trap('not an index')))))],
+    // A new owner of `v` crossed as a host reads it, for a kind that the host does not read itself (4).
+    ['host_crossed', fn([['v', any]], any, v => call('self', 'nanvm_item', [call('self', 'keep', [v])]))],
     // A builder of NaNVM's, with the items of `a`, of either heap, pushed in their order, each crossed into NaNVM.
     ['push_all', fn([own('b', builder), ['a', array]], builder, (b, a) => if_(isIrArrayTerm(unseal(a)),
         let_('pa', call('Heap', 'check', [block(unseal(a))]), pa => sizes(pa, alen =>
@@ -563,7 +592,7 @@ export const holdsOf = (holder, more, held) => ({
     functions: block => [...functionsOf(block, holder, held), ...bigintFunctions(block), ...numberFunctions(block), ...more.functions(block)],
     exports: [
         'root_constant', 'nanvm_copy', 'nanvm_object', 'ir_object', 'array_begin', 'array_push', 'array_append', 'array_seal',
-        'object_begin', 'object_push', 'object_seal', 'length', 'item', 'host_item', 'host_value', 'push_all', 'find', 'key', 'join', ...bigintRows, 'bigint_length',
+        'object_begin', 'object_push', 'object_seal', 'length', 'item', 'host_item', 'host_value', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'push_all', 'find', 'key', 'join', ...bigintRows, 'bigint_length',
         ...numberRows,
         ...more.exports,
     ],

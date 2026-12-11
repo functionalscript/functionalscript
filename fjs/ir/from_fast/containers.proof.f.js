@@ -28,10 +28,15 @@ export const proof = {
         const text = 'export const f = v => [v, ...v][0]'
         /** The names of the functions of the program `text` over the runtime `r`. @type {(r: Parameters<typeof lower>[1]) => readonly string[]} */
         const names = r => assertOk(over({}, text, r)).functions.map(([k]) => k)
-        /** Whether `f`'s body, which the crossing moves aside, calls `module.name`. @type {(r: Parameters<typeof lower>[1], module: string, name: string) => boolean} */
+        /**
+         * Whether `f`'s body, which the crossing moves aside, or else the bracket (an export's result stays the IR's
+         * where Any holds arrays, no-Rust 7c1), calls `module.name`.
+         *
+         * @type {(r: Parameters<typeof lower>[1], module: string, name: string) => boolean}
+         */
         const calls = (r, module, name) => {
             const m = assertOk(over({}, text, r))
-            const f = m.functions.find(([k]) => k === 'cross.body.f')
+            const f = m.functions.find(([k]) => k === 'cross.body.f') ?? m.functions.find(([k]) => k === 'bracket.body.f')
             return f !== undefined && print({ imports: [], functions: [f], exports: [] }).includes(`${module}.${name}(`)
         }
         const on = /** @type {const} */ ({ ...programRuntime, containers: true })
@@ -49,7 +54,7 @@ export const proof = {
         // with NaNVM's function values (`functions: false`), a call's arguments, which Functions.call takes, stay NaNVM's
         const nanvmFunctions = /** @type {const} */ ({ ...on, functions: false })
         const spreadCall = assertOk(over({}, 'export const f = (g, a) => g(...a, 2)', nanvmFunctions))
-        const body = spreadCall.functions.find(([k]) => k === 'cross.body.f' || k === 'f')
+        const body = spreadCall.functions.find(([k]) => k === 'cross.body.f' || k === 'bracket.body.f')
         assert(body !== undefined && print({ imports: [], functions: [body], exports: [] }).includes('Containers.begin_array('))
         // and a closure's frame, which Functions.make_function takes, stays NaNVM's, while a lifted rest parameter is
         // built as the program's other arrays are

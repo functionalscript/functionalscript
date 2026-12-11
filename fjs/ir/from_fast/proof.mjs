@@ -1899,7 +1899,8 @@ export const proof = {
         /** @type {readonly number[]} */
         const edges = [0, -0, 1, 2, 3, 7, 12, 31, 32, 33, -1, -9, 2 ** 31 - 1, 2 ** 31, 2 ** 32 - 1, 2 ** 32, 2 ** 32 + 8, 0.5, 1.5, -0.5, NaN, Infinity, -Infinity, 2 ** 53]
         const m = fromPrograms()
-        run({ ...m, exports: ['bits'] }, { bits: ([a, b]) => ({ any: programs.bits(held(a), held(b)) }) }, {
+        // Any's and the Heap's exports stay, which the host reads a result through (no-Rust 7c1)
+        run({ ...m, exports: ['bits', ...m.exports.filter(k => k.startsWith('any.') || k.startsWith('heap.'))] }, { bits: ([a, b]) => ({ any: programs.bits(held(a), held(b)) }) }, {
             bits: edges.flatMap(a => edges.map(b => [{ any: a }, { any: b }])),
         })
     },
@@ -1910,10 +1911,10 @@ export const proof = {
     // it, and every other object stays one.
     records: () => {
         const m = fromRecords()
-        // An export whose body moved to cross.body.f is printed from that body.
+        // An export whose body moved to cross.body.f, or to bracket.body.f, is printed from that body.
         /** @type {(name: string) => string} */
         const text = name => {
-            const body = m.functions.find(([k]) => k === `cross.body.${name}`)
+            const body = m.functions.find(([k]) => k === `cross.body.${name}` || k === `bracket.body.${name}`)
             const src = body !== undefined ? body : m.functions.find(([k]) => k === name)
             return print({ ...m, imports: [], functions: src !== undefined ? [src] : [] })
         }

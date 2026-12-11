@@ -110,7 +110,7 @@
 import { emitA, emitB, enabledTagsOf, isShort, maxEnabledLen, packEnabled, unpack } from '../../../runtime/string/short.f.js'
 import { kind as valueKind } from '../../../../wasm/runtime/l0/module.f.js'
 import { view } from '../module.f.js'
-import { DYN_REF, FALSE, KIND, NAN, NULL, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
+import { DYN_REF, FALSE, KIND, NAN, NULL, STATIC_STRING, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
 import { IR_ARRAY, IR_OBJECT } from '../../../runtime/containers/module.f.js'
 
 export { emitA, emitB }
@@ -143,9 +143,87 @@ export const argsReadersOf = exports => {
     const depth = exports['heap.depth']
     const recover_to = exports['heap.recover_to']
     const bracket = typeof depth === 'function' && typeof recover_to === 'function' ? { depth, recover_to } : null
-    return typeof length === 'function' && typeof item === 'function'
-        ? /** @type {ArgsReaders} */ (/** @type {unknown} */ ({ length, host_item: item, thrown, bracket }))
+    const valueNames = ['host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'forget']
+    const values = valueNames.every(k => typeof exports[`any.${k}`] === 'function')
+        ? Object.fromEntries(valueNames.map(k => [k, exports[`any.${k}`]]))
         : null
+    return typeof length === 'function' && typeof item === 'function'
+        ? /** @type {ArgsReaders} */ (/** @type {unknown} */ ({ length, host_item: item, thrown, bracket, values }))
+        : null
+}
+
+/**
+ * Whether bits are a value of the IR's own (no-Rust 7c1): a static string,
+ * or a reference of the IR heap (a string, a bigint, an array, an object or
+ * a function), which the host reads through the program's readers.
+ *
+ * @type {(b: bigint) => boolean}
+ */
+export const isIrValueBits = b => {
+    const x = BigInt.asUintN(64, b)
+    if ((x & 0xFFFF_FFFF_0000_0007n) === STATIC_STRING) { return true }
+    if (!isRefBits(b)) { return false }
+    const k = (x & KIND) >> 48n
+    return k >= 9n && k <= 13n
+}
+
+/**
+ * The value of the IR's `b`, which the host borrows (no-Rust 7c1,
+ * host-boundary-inventory.md D1 B and D2): read through the program's
+ * readers, a string's units from `memory`, an array's items and an object's
+ * properties one by one, each a new owner that the host forgets once read,
+ * and a value of any other kind as `host_crossed` crosses it, which the host
+ * reads with `read` and gives back with `drop`. Bits of no value of the IR's
+ * the host reads with `read` alone.
+ *
+ * @type {(readers: ArgsReaders | null, memory: () => ArrayBuffer, read: (h: bigint) => unknown, drop: (h: bigint) => void) => (b: bigint) => unknown}
+ */
+export const irReader = (readers, memory, read, drop) => {
+    /** @type {(b: bigint) => unknown} */
+    const value = b => {
+        if (!isIrValueBits(b)) { return read(b) }
+        const r = readers?.values ?? null
+        if (r === null) { throw 'fjs:l0 host: read of a value of the IR before bind' }
+        /** @type {(h: bigint) => unknown} */
+        const owned = h => {
+            try { return value(h) } finally { r.forget(h) }
+        }
+        switch (r.host_kind(b)) {
+            case 1: {
+                const ptr = r.host_units(b)
+                const len = r.host_units_length(b)
+                const bytes = new DataView(memory())
+                if (ptr < 0 || ptr + 2 * len > bytes.byteLength) { throw 'fjs:l0 host: units past the memory' }
+                let out = ''
+                for (let k = 0; k < len; k += 0x1000) {
+                    out += String.fromCharCode(...Array.from({ length: Math.min(0x1000, len - k) }, (_, j) => bytes.getUint16(ptr + 2 * (k + j), true)))
+                }
+                return out
+            }
+            case 2: {
+                const len = /** @type {ArgsReaders} */ (readers).length(b)
+                /** @type {unknown[]} */
+                const items = []
+                for (let i = 0; i < len; i += 1) { items.push(owned(r.host_raw_item(b, i))) }
+                return items
+            }
+            case 3: {
+                const len = /** @type {ArgsReaders} */ (readers).length(b)
+                /** @type {[string, unknown][]} */
+                const entries = []
+                for (let i = 0; i < len; i += 1) {
+                    entries.push([/** @type {string} */ (owned(r.host_raw_key(b, i))), owned(r.host_raw_item(b, i))])
+                }
+                return Object.fromEntries(entries)
+            }
+            case 4: {
+                const h = r.host_crossed(b)
+                try { return read(h) } finally { drop(h) }
+            }
+            default: return read(b)
+        }
+    }
+    return value
 }
 
 /**
@@ -200,9 +278,15 @@ export const irArgs = (readers, read, drop, args) => {
     /** @type {unknown[]} */
     const items = []
     for (let i = 0; i < len; i += 1) {
-        const h = readers.host_item(args, i)
-        items.push(read(h))
-        drop(h)
+        const r = readers.values
+        if (r === null) {
+            const h = readers.host_item(args, i)
+            items.push(read(h))
+            drop(h)
+        } else {
+            const h = r.host_raw_item(args, i)
+            try { items.push(read(h)) } finally { r.forget(h) }
+        }
     }
     return items
 }
@@ -498,6 +582,15 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
     let readers = null
     /** The first boxes, one per value. */
     const first = values.map(v => make(v, true))
+    /** `read`, where bits are the IR's too, once `bind` finds Any's readers (no-Rust 7c1). @type {(b: bigint) => unknown} */
+    const readAny = b => irReader(readers, () => memory.buffer, read, drop)(b)
+    /** `drop`, where bits are the IR's too: the IR forgets them. @type {(b: bigint) => void} */
+    const dropAny = b => {
+        if (!isIrValueBits(b)) { return drop(b) }
+        const r = readers?.values ?? null
+        if (r === null) { throw 'fjs:l0 host: drop of a value of the IR before bind' }
+        r.forget(b)
+    }
     return {
         imports: {
             memory,
@@ -561,7 +654,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             length: v.length,
             unit: v.unit,
             dup,
-            drop,
+            drop: dropAny,
             kind_ref: b => valueKind(cell(refHandle(b)).value),
             dup_ref: b => {
                 refHandle(b)
@@ -673,7 +766,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             },
             call: (f, args) => {
                 const fn = read(f)
-                const a = isIrArrayBits(args) ? irArgs(readers, read, drop, args) : read(args)
+                const a = isIrArrayBits(args) ? irArgs(readers, readAny, drop, args) : read(args)
                 if (typeof fn !== 'function') { throw 'fjs:l0 host: call of a non-function' }
                 if (!Array.isArray(a)) { throw 'fjs:l0 host: call args is not an array' }
                 try {
@@ -730,7 +823,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             }
             return freed
         },
-        read,
+        read: readAny,
         own: value => make(value, true),
         made: make,
         fail: value => {
