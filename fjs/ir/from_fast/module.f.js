@@ -191,15 +191,12 @@ import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
 import { arrayBuilderOf, arrayBuilt, nanvmArrays, objectBuilderOf, objectBuilt } from './spread/module.f.js'
 import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standIn, standsFor, values } from './scope/module.f.js'
+import { providers } from './composition/module.f.js'
+import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { link, linkAny, linkCrossing, linkHeap, linkString, linkedName, rootConstants, uses } from './link/module.f.js'
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { logicalChoice } from '../../js/ast/module.f.js'
-import { checkedWithHeap, withHeap as anyWithHeap } from '../runtime/any/module.f.js'
-import { checkedWithArrays, iface as arraysIface, withArrays } from '../runtime/containers/module.f.js'
-import { checkedWithFunctions, withFunctions } from '../runtime/functions/module.f.js'
-import { checkedPaged, counted as countedHeap, module as releaseHeap, paged } from '../runtime/heap/module.f.js'
-import { withHeap as stringWithHeap } from '../runtime/string/heap.f.js'
 
 /** A count in a message: `one parameter`, `2 values`. @type {(k: number, noun: string) => string} */
 const count = (k, noun) => k === 1 ? `one ${noun}` : `${k} ${noun}s`
@@ -2201,14 +2198,13 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     const [constants] = candidates.reduceRight(keep, [[], everything.flatMap(([, f]) => reads(f.body))])
     /** @type {Module} */
     const m = { imports: interfaces, constants, functions: everything, exports: lowered.map(([key]) => key) }
-    if (l1 === null) { return ok(literals(m)) }
+    if (runtime === null || l1 === null) { return ok(literals(m)) }
     // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then each constant that may hold a long IR string rooted at init (H4e), then Any's withHeap so scalar ops and IR-heap strings are local, then String's heap path (length/unit/concat/substring), then the Heap (paged, or the arenas under `paged: false`; the debug variant under debug / checkedKind), then each crossing into NaNVM wrapped (wrappers hinted always so the next step inlines them), then the calls that a hint asks for inlined
     // `debug` links every debug variant; `checkedKind` is the Any part's name and also
     // selects the debug heap (checkedPaged, or the counted arena under `paged: false`),
     // since checkedWithHeap asks Heap.type_of.
-    const checkedKind = runtime !== null && (runtime.debug === true || runtime.checkedKind === true)
-    const heap = runtime !== null && runtime.paged === false ? (checkedKind ? countedHeap : releaseHeap) : (checkedKind ? checkedPaged : paged)
-    const linked = okThen(inlineHinted)(okThen(linkCrossing)(okThen(linkHeap(heap))(okThen(linkString(stringWithHeap))(okThen(linkAny(irFunctions ? (checkedKind ? checkedWithFunctions : withFunctions) : irArrays ? (checkedKind ? checkedWithArrays : withArrays) : checkedKind ? checkedWithHeap : anyWithHeap))(okThen(p => rootConstants(p, irFunctions))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))
+    const selected = providers(runtime, irArrays, irFunctions)
+    const linked = okThen(inlineHinted)(okThen(linkCrossing)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irFunctions))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))
     // linkCrossing moves export bodies to `cross.body.*`; refuse under the export's own name.
     return linked[0] === 'error' ? error(withoutCrossBody(linked[1])) : linked
 }
