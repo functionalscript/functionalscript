@@ -216,15 +216,24 @@ every node its own only from its second.
   tested the tag; the two functions took 7% of a native compile of
   `compiler/tokenizer`. Now the helper returns the function's value from
   both.
-- [ ] Inline an immediately called helper in common preparation. A function
-  whose loop is its exit reaches preparation as a helper it defines and calls
-  once, in tail position: a closure made and a call for each invocation of
-  the function, around a loop that is the function's own.
+- [x] Inline an immediately called helper in common preparation
+  ([a loop helper as its caller's loop](../../js/ast/prepare/inline/README.md)).
+  A function whose loop is its exit reached preparation as a helper it
+  defined and called once, in tail position: a closure made and a call for
+  each invocation of the function, around a loop that is the function's own.
+  Now the loop is a statement of that function, for the three writers. A
+  helper called anywhere else keeps its call: in a branch, as an operand, or
+  at an exit of another loop, as the second of two loops in a row is. So
+  does a helper that reads nothing of its function where constants are
+  precomputed, since it is a constant of the module by then
+  ([direct calls](../../edag/todo/direct-calls.md)).
 - [ ] Extraction for nested loops and shared suffixes, and what is then left
   of the completion packets and normal-result joins. Two shapes at the top
   level of a function wait for it too: a loop followed by the function's own
   tail call, which is a loop inside the invocation loop, and a loop of
-  several breaks, whose following code is a shared suffix.
+  several breaks, whose following code is a shared suffix. These are the
+  loops whose helpers preparation still calls, since none of them is its
+  function's exit.
 
 ### Open questions
 
@@ -239,6 +248,17 @@ every node its own only from its second.
   [source-loop contract](../../edag/to_fast/source/loops/README.md) keeps?
 - Every loop's graph, function text and hash changes. Which proofs pin those
   spellings, and are any of them contracts as opposed to witnesses?
+- A function that returns from inside an `if` and goes on is written as a
+  `while (true)` over its parameters that never continues:
+  `(n, c) => { let k = 0; if (c) { if (n > 5) { return "early" } k = n * 2 } else { k = n + 1 } let r = 0; while (r < k) { r = r + 1 } return [r, k] }`.
+  Read back, that loop keeps no state, and the parameters are its captures in
+  the order the text first names them: the order of the `let`s. The loop
+  written from that graph has no `let` and names them in the order its body
+  reads them. So the graph of the second output differs from the first's in
+  the order of two captures, where the two were one graph while the state was
+  one array. The second output is its own output either way, and every
+  generation computes the same values. Should the writer spell such a
+  function without a loop?
 
 ### Related
 

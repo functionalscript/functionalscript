@@ -22,7 +22,12 @@ iterations retain separate first-demand lifetimes. A failed initializer leaves
 the completion flag unset. Serializers implement that declared memo protocol;
 they do not decide where a value is established.
 
-An eligible function-level statement conditional with one result first becomes
+A function that defines a loop helper and returns its one call first takes the
+helper's loop as a statement of its own
+([a loop helper as its caller's loop](./inline/README.md)): no closure is made
+and nothing is called. The steps below see that function.
+
+An eligible function-level statement conditional with one result then becomes
 an [immutable parameterized continuation](./joins/README.md). Required prefix
 work stays in the function; only the normally reached suffix moves into the
 helper. Arm-local values enter through its parameter, established outer values

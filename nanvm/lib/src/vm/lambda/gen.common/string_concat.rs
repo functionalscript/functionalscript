@@ -8,36 +8,31 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Result<Any, Any> {
-    static LITERAL_0: StaticString = ascii("($0,...$1)=>{const $2=($3,$4)=>{const $5=$3;const $6=$4;let $7=$5;let $8=$6;let $9=undefined;L0:while(true){const $10=$7;const $11=$8;if($11<$1.length){const $12=$10+String($1[Number($11)]);const $13=$11+1;$7=$12;$8=$13;continue L0;}else{const $14=$10;$9=$14;break L0;}}const $15=$9;return $15;};return $2($0,0);}");
-    static LITERAL_1: StaticString = ascii("($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;let $7=undefined;L0:while(true){const $8=$5;const $9=$6;if($9<$0.length){const $10=$8+String($0[Number($9)]);const $11=$9+1;$5=$10;$6=$11;continue L0;}else{const $12=$8;$7=$12;break L0;}}const $13=$7;return $13;}");
-    static LITERAL_2: StaticString = ascii("length");
+    static LITERAL_0: StaticString = ascii("($0,...$1)=>{const $2=$0;const $3=0;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($8<$1.length){const $9=$7+String($1[Number($8)]);const $10=$8+1;$4=$9;$5=$10;continue L0;}else{const $11=$7;$6=$11;break L0;}}const $12=$6;return $12;}");
+    static LITERAL_1: StaticString = ascii("length");
     Ok({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_17(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b884: Any = Any::rest(_args, 1).to_any();
-        let _b14: Any = Function::function_with_text({ fn fjs_14(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-            let _frame = Function::frame(_self);
-            let _b966: Any = Any::argument(_args, 0);
-            let _b967: Any = Any::argument(_args, 1);
-            let mut _b968: Any = _b966.clone();
-            let mut _b969: Any = _b967.clone();
-            let mut _b970: Any = Nullish::Undefined.to_any();
-            '_loop14: loop {
-                let _b718: Any = _b968.clone();
-                let _b719: Any = _b969.clone();
-                if Any::to_boolean(&(Any::lt(_b719.clone(), (Any::dot(_frame.item(0), String::from_static(&LITERAL_2).to_any()).end())?))?) {
-                    let _b971: Any = (_b718.clone() + ((Any::dot(_frame.item(0), (Any::number(_b719.clone()))?).end())?.to_string().map(|v| v.to_any()))?)?;
-                    let _b972: Any = (_b719.clone() + f64_any(0x3ff0000000000000))?;
-                    _b968 = _b971.clone();
-                    _b969 = _b972.clone();
-                    continue '_loop14;
-                } else {
-                    let _b973: Any = _b718.clone();
-                    _b970 = _b973.clone();
-                    break '_loop14;
-                }
+        let _b964: Any = Any::argument(_args, 0);
+        let _b965: Any = f64_any(0x0);
+        let mut _b966: Any = _b964.clone();
+        let mut _b967: Any = _b965.clone();
+        let mut _b968: Any = Nullish::Undefined.to_any();
+        '_loop14: loop {
+            let _b718: Any = _b966.clone();
+            let _b719: Any = _b967.clone();
+            if Any::to_boolean(&(Any::lt(_b719.clone(), (Any::dot(_b884.clone(), String::from_static(&LITERAL_1).to_any()).end())?))?) {
+                let _b969: Any = (_b718.clone() + ((Any::dot(_b884.clone(), (Any::number(_b719.clone()))?).end())?.to_string().map(|v| v.to_any()))?)?;
+                let _b970: Any = (_b719.clone() + f64_any(0x3ff0000000000000))?;
+                _b966 = _b969.clone();
+                _b967 = _b970.clone();
+                continue '_loop14;
+            } else {
+                let _b971: Any = _b718.clone();
+                _b968 = _b971.clone();
+                break '_loop14;
             }
-            let _b737: Any = _b970.clone();
-            Ok(_b737)
-        } fjs_14 }, 2, [_b884.clone()], Some(String::from_static(&LITERAL_1))).to_any();
-        Any::call_refs(_b14.clone(), &[&Any::argument(_args, 0), &f64_any(0x0)])
+        }
+        let _b737: Any = _b968.clone();
+        Ok(_b737)
     } fjs_17 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() })
 }
