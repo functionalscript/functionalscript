@@ -160,6 +160,17 @@ export const proof = {
         const cyclic = []
         cyclic.push(cyclic)
         assertEq((() => { try { run('sameItems', cyclic); return 'none' } catch (e) { return e } })(), 'fjs:l0 host: admission of a value that holds itself')
+        // a refused pass gives back what it built: refusing the same value again grows no memory (of blocks within
+        // a page: a block past one is the paged heap's own matter)
+        /** @type {unknown[]} */
+        const large = Array.from({ length: 500 }, (_, i) => ({ k: `abcdefghijklmnop${i}`, a: [i] }))
+        large.push(large)
+        /** @type {() => unknown} */
+        const refused = () => { try { run('sameItems', large); return 'none' } catch (e) { return e } }
+        assertEq(refused(), 'fjs:l0 host: admission of a value that holds itself')
+        const grown = h.imports.memory.buffer.byteLength
+        for (let k = 0; k < 60; k += 1) { refused() }
+        assertEq(h.imports.memory.buffer.byteLength, grown)
         assertEq(run('second'), 2)
         assertEq(run('count'), 4)
         assertEq(run('nested'), 2)

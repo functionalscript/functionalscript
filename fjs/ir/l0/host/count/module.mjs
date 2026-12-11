@@ -174,11 +174,15 @@ export const isIrValueBits = b => {
  * properties one by one, each a new owner that the host forgets once read,
  * and a value of any other kind as `host_crossed` crosses it, which the host
  * reads with `read` and gives back with `drop`. Bits of no value of the IR's
- * the host reads with `read` alone.
+ * the host reads with `read` alone. One read keeps a memo of the arrays and
+ * objects that it read, by their bits, so an IR value that a result, or a
+ * call's arguments, hold twice is one host value (`a === a` holds across
+ * the boundary); a caller that reads several values as one passes the same
+ * `memo` to each.
  *
- * @type {(readers: ArgsReaders | null, memory: () => ArrayBuffer, read: (h: bigint) => unknown, drop: (h: bigint) => void) => (b: bigint) => unknown}
+ * @type {(readers: ArgsReaders | null, memory: () => ArrayBuffer, read: (h: bigint) => unknown, drop: (h: bigint) => void) => (b: bigint, memo?: Map<bigint, unknown>) => unknown}
  */
-export const irReader = (readers, memory, read, drop) => {
+export const irReader = (readers, memory, read, drop) => (b0, memo = new Map()) => {
     /** @type {(b: bigint) => unknown} */
     const value = b => {
         if (!isIrValueBits(b)) { return read(b) }
@@ -188,7 +192,10 @@ export const irReader = (readers, memory, read, drop) => {
         const owned = h => {
             try { return value(h) } finally { r.forget(h) }
         }
-        switch (r.host_kind(b)) {
+        const kind = r.host_kind(b)
+        const key = BigInt.asUintN(64, b)
+        if ((kind === 2 || kind === 3) && memo.has(key)) { return memo.get(key) }
+        switch (kind) {
             case 1: {
                 const ptr = r.host_units(b) >>> 0
                 const len = r.host_units_length(b) >>> 0
@@ -204,17 +211,21 @@ export const irReader = (readers, memory, read, drop) => {
                 const len = /** @type {ArgsReaders} */ (readers).length(b)
                 /** @type {unknown[]} */
                 const items = []
+                memo.set(key, items)
                 for (let i = 0; i < len; i += 1) { items.push(owned(r.host_raw_item(b, i))) }
                 return items
             }
             case 3: {
                 const len = /** @type {ArgsReaders} */ (readers).length(b)
-                /** @type {[string, unknown][]} */
-                const entries = []
+                /** @type {Record<string, unknown>} */
+                const o = {}
+                memo.set(key, o)
                 for (let i = 0; i < len; i += 1) {
-                    entries.push([/** @type {string} */ (owned(r.host_raw_key(b, i))), owned(r.host_raw_item(b, i))])
+                    const k = /** @type {string} */ (owned(r.host_raw_key(b, i)))
+                    // defined, not assigned, so a key such as `__proto__` is a property as `Object.fromEntries` makes one
+                    Object.defineProperty(o, k, { value: owned(r.host_raw_item(b, i)), enumerable: true, writable: true, configurable: true })
                 }
-                return Object.fromEntries(entries)
+                return o
             }
             case 4: {
                 const h = r.host_crossed(b)
@@ -223,7 +234,7 @@ export const irReader = (readers, memory, read, drop) => {
             default: return read(b)
         }
     }
-    return value
+    return value(b0)
 }
 
 /**
@@ -270,13 +281,15 @@ export const hasIrThrown = readers => {
  * (host-boundary-inventory.md D1 B, D2): each item crossed by
  * `any.host_item` into a box that the host owns, read, and dropped.
  *
- * @type {(readers: ArgsReaders | null, read: (h: bigint) => unknown, drop: (h: bigint) => void, args: bigint) => unknown[]}
+ * @type {(readers: ArgsReaders | null, read: (h: bigint, memo?: Map<bigint, unknown>) => unknown, drop: (h: bigint) => void, args: bigint) => unknown[]}
  */
 export const irArgs = (readers, read, drop, args) => {
     if (readers === null) { throw 'fjs:l0 host: call of an IR arguments array before bind' }
     const len = readers.length(args)
     /** @type {unknown[]} */
     const items = []
+    /** One memo for every argument: a value that two of them hold is one host value. @type {Map<bigint, unknown>} */
+    const memo = new Map()
     for (let i = 0; i < len; i += 1) {
         const r = readers.values
         if (r === null) {
@@ -285,7 +298,7 @@ export const irArgs = (readers, read, drop, args) => {
             drop(h)
         } else {
             const h = r.host_raw_item(args, i)
-            try { items.push(read(h)) } finally { r.forget(h) }
+            try { items.push(read(h, memo)) } finally { r.forget(h) }
         }
     }
     return items
@@ -316,16 +329,17 @@ const exportOf = (exports, module, name) => {
  * host's own, as `own` makes it. One pass, one call of the answer, keeps a
  * memo of the arrays and objects it admitted, so the same host value is the
  * same IR value (`f(o, o)` sees `o === o`), each place a new owner; a value
- * that holds itself is refused. `null` where the program exports no
+ * that holds itself is refused, and a refused pass gives back every owner
+ * that it made before it throws. `null` where the program exports no
  * builders.
  *
  * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, drop: (b: bigint) => void, memory: WebAssembly.Memory | undefined) => ((values: readonly unknown[]) => readonly bigint[]) | null}
  */
 export const deepAdmitOf = (exports, own, drop, memory) => {
-    const names = ['host_string', 'host_units', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal']
+    const names = ['host_string', 'host_units', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal', 'forget']
     const fs = names.map(k => exportOf(exports, 'any', k))
     if (memory === undefined || fs.some(f => f === undefined)) { return null }
-    const [string, units, dup, arrayBegin, arrayPush, arraySeal, objectBegin, objectPush, objectSeal] =
+    const [string, units, dup, arrayBegin, arrayPush, arraySeal, objectBegin, objectPush, objectSeal, forget] =
         /** @type {((...xs: readonly (bigint | number)[]) => bigint)[]} */ (fs)
     /** @type {(v: string) => bigint} */
     const text = v => {
@@ -354,18 +368,48 @@ export const deepAdmitOf = (exports, own, drop, memory) => {
             let box
             if (Array.isArray(v)) {
                 let b = arrayBegin(v.length)
-                for (const x of v) { b = arrayPush(b, value(x)) }
+                try {
+                    for (const x of v) { b = arrayPush(b, value(x)) }
+                } catch (e) {
+                    // a refused item: what the builder holds is given back with it
+                    forget(b)
+                    throw e
+                }
                 box = arraySeal(b)
             } else {
                 const entries = Object.entries(/** @type {object} */ (v))
                 let b = objectBegin(entries.length)
-                for (const [k, x] of entries) { b = objectPush(b, text(k), value(x)) }
+                try {
+                    for (const [k, x] of entries) {
+                        const key = text(k)
+                        /** @type {bigint} */
+                        let item
+                        try {
+                            item = value(x)
+                        } catch (e) {
+                            forget(key)
+                            throw e
+                        }
+                        b = objectPush(b, key, item)
+                    }
+                } catch (e) {
+                    forget(b)
+                    throw e
+                }
                 box = objectSeal(b)
             }
             memo.set(o, box)
             return box
         }
-        return values.map(value)
+        /** The values of this pass admitted so far, each given back where a later one is refused. @type {bigint[]} */
+        const done = []
+        try {
+            for (const v of values) { done.push(value(v)) }
+        } catch (e) {
+            for (const b of done) { forget(b) }
+            throw e
+        }
+        return done
     }
 }
 
@@ -647,8 +691,8 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
     let readers = null
     /** The first boxes, one per value. */
     const first = values.map(v => make(v, true))
-    /** `read`, where bits are the IR's too, once `bind` finds Any's readers (no-Rust 7c1). @type {(b: bigint) => unknown} */
-    const readAny = b => irReader(readers, () => memory.buffer, read, drop)(b)
+    /** `read`, where bits are the IR's too, once `bind` finds Any's readers (no-Rust 7c1). @type {(b: bigint, memo?: Map<bigint, unknown>) => unknown} */
+    const readAny = (b, memo) => irReader(readers, () => memory.buffer, read, drop)(b, memo)
     /** `drop`, where bits are the IR's too: the IR forgets them. @type {(b: bigint) => void} */
     const dropAny = b => {
         if (!isIrValueBits(b)) { return drop(b) }
