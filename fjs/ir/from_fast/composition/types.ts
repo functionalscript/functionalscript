@@ -6,7 +6,10 @@ export type Component = {
 }
 
 export type Components = {
-    readonly any: Component & { readonly requiresTypeOf: Signature | null }
+    readonly any: {
+        readonly component: Component
+        readonly requiresTypeOf: Signature | null
+    }
     readonly heap: Component
 }
 

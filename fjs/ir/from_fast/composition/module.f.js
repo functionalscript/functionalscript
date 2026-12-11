@@ -1,7 +1,7 @@
 /**
  * Static providers for the program linker's Any, String and Heap passes.
  *
- * @import { Components, Providers } from './types.ts'
+ * @import { Component, Components, Providers } from './types.ts'
  * @import { Result } from '../../../types/result/types.ts'
  * @module
  */
@@ -18,9 +18,13 @@ import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 
 const typeOf = assertNotNullish(debugIface.functions.find(([name]) => name === 'type_of'))[1]
 
+/** @type {Component} */
 const releaseArena = { label: 'release arena', module: releaseHeap }
+/** @type {Component} */
 const countedArena = { label: 'counted arena', module: countedHeap }
+/** @type {Component} */
 const pagedHeap = { label: 'paged heap', module: paged }
+/** @type {Component} */
 const checkedPagedHeap = { label: 'checked paged heap', module: checkedPaged }
 
 /**
@@ -32,7 +36,7 @@ export const compose = ({ any, heap }) => {
     const required = any.requiresTypeOf
     if (required !== null) {
         const fn = heap.module.functions.find(([name]) => name === 'type_of')
-        const need = `${any.label} requires Heap.type_of`
+        const need = `${any.component.label} requires Heap.type_of`
         if (!heap.module.exports.includes('type_of') || fn === undefined) {
             return error(`${need}, which ${heap.label} does not provide as an exported function`)
         }
@@ -40,7 +44,7 @@ export const compose = ({ any, heap }) => {
             return error(`${need}, but ${heap.label} exports it with an incompatible signature`)
         }
     }
-    return ok({ any: any.module, heap: heap.module, string: stringWithHeap })
+    return ok({ any: any.component.module, heap: heap.module, string: stringWithHeap })
 }
 
 /**
@@ -59,5 +63,5 @@ export const components = (options, irArrays, irFunctions) => {
     const any = irFunctions ? (checked ? checkedWithFunctions : withFunctions)
         : irArrays ? (checked ? checkedWithArrays : withArrays)
         : checked ? checkedWithHeap : anyWithHeap
-    return { any: { label: checked ? 'checked Any' : 'Any', module: any, requiresTypeOf: checked ? typeOf : null }, heap }
+    return { any: { component: { label: checked ? 'checked Any' : 'Any', module: any }, requiresTypeOf: checked ? typeOf : null }, heap }
 }
