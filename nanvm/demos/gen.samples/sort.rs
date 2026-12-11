@@ -17,8 +17,8 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("($0)=>$0*48271%2147483647");
     static LITERAL_1: StaticString = ascii("(function $1($2,$3){if($2===1){return [[$3],$0($3)];}else{const $4=$2>>1;const $5=$1($4,$3);const $6=$5 instanceof Array?$5:[...$5];const $7=$6[0];const $8=$6[1];const $9=$1($2-$4,$8);const $10=$9 instanceof Array?$9:[...$9];return [[...$7,...$10[0]],$10[1]];}})");
-    static LITERAL_2: StaticString = ascii("($0)=>{const $1=($2)=>{let $3=$2;while((()=>{const $4=$3;return $4[0]<$0.length*8;})()){const $5=$3;const $6=$5[0];const $7=[$6+1,$5[1]*2n+($0.charCodeAt($6>>3)>>7-$6%8&1?1n:0n)];$3=$7;}return $3;};return -$1([1,1n])[1];}");
-    static LITERAL_3: StaticString = ascii("($1)=>{let $2=$1;while((()=>{const $3=$2;return $3[0]<$0.length*8;})()){const $4=$2;const $5=$4[0];const $6=[$5+1,$4[1]*2n+($0.charCodeAt($5>>3)>>7-$5%8&1?1n:0n)];$2=$6;}return $2;}");
+    static LITERAL_2: StaticString = ascii("($0)=>{const $1=($2)=>{let $3=$2;while((()=>{const $4=$3;return $4[0]<$0.length*8;})()){const $5=$3;const $6=(()=>{const $7=$5[0];return [$7+1,$5[1]*2n+($0.charCodeAt($7>>3)>>7-$7%8&1?1n:0n)];})();$3=$6;}const $8=(()=>{const $9=$3;return -$9[1];})();return $8;};return $1([1,1n]);}");
+    static LITERAL_3: StaticString = ascii("($1)=>{let $2=$1;while((()=>{const $3=$2;return $3[0]<$0.length*8;})()){const $4=$2;const $5=(()=>{const $6=$4[0];return [$6+1,$4[1]*2n+($0.charCodeAt($6>>3)>>7-$6%8&1?1n:0n)];})();$2=$5;}const $7=(()=>{const $8=$2;return -$8[1];})();return $7;}");
     static LITERAL_4: StaticString = ascii("length");
     static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
     static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
@@ -63,22 +63,28 @@ pub fn module() -> Result<Any, Any> {
     } fjs_30 }, length: 2, text: Some(&LITERAL_1) };
     let _b30: Any = Function::from_static(&FUNCTION_30).to_any();
     static FUNCTION_59: StaticFunction = StaticFunction { code: { fn fjs_59(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _b54: Any = Function::function_with_text({ fn fjs_54(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _b56: Any = Function::function_with_text({ fn fjs_56(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
-            let mut _b25182: Any = Any::argument(_args, 0);
-            '_loop54: while Any::to_boolean(&{
-                let _b25183: Any = _b25182.clone();
-                (Any::lt((Any::dot(_b25183.clone(), f64_any(0x0)).end())?, ((Any::dot(_frame.item(0), String::from_static(&LITERAL_4).to_any()).end())? * f64_any(0x4020000000000000))?))?
+            let mut _b25667: Any = Any::argument(_args, 0);
+            '_loop56: while Any::to_boolean(&{
+                let _b25668: Any = _b25667.clone();
+                (Any::lt((Any::dot(_b25668.clone(), f64_any(0x0)).end())?, ((Any::dot(_frame.item(0), String::from_static(&LITERAL_4).to_any()).end())? * f64_any(0x4020000000000000))?))?
             }) {
-                let _b9666: Any = _b25182.clone();
-                let _b39: Any = (Any::dot(_b9666.clone(), f64_any(0x0)).end())?;
-                let _b25184: Any = [(_b39.clone() + f64_any(0x3ff0000000000000))?, (((Any::dot(_b9666.clone(), f64_any(0x3ff0000000000000)).end())? * BigInt::from_static(&LITERAL_5).to_any())? + (if Any::to_boolean(&(((Any::known_dot(_frame.item(0), &member_functions::CHAR_CODE_AT).end_call(|| Ok([(_b39.clone() >> f64_any(0x4008000000000000))?])))? >> (f64_any(0x401c000000000000) - (_b39.clone() % f64_any(0x4020000000000000))?)?)? & f64_any(0x3ff0000000000000))?) { BigInt::from_static(&LITERAL_6).to_any() } else { BigInt::from_static(&LITERAL_7).to_any() }))?].to_array().to_any();
-                _b25182 = _b25184.clone();
+                let _b10000: Any = _b25667.clone();
+                let _b25671: Any = {
+                    let _b39: Any = (Any::dot(_b10000.clone(), f64_any(0x0)).end())?;
+                    [(_b39.clone() + f64_any(0x3ff0000000000000))?, (((Any::dot(_b10000.clone(), f64_any(0x3ff0000000000000)).end())? * BigInt::from_static(&LITERAL_5).to_any())? + (if Any::to_boolean(&(((Any::known_dot(_frame.item(0), &member_functions::CHAR_CODE_AT).end_call(|| Ok([(_b39.clone() >> f64_any(0x4008000000000000))?])))? >> (f64_any(0x401c000000000000) - (_b39.clone() % f64_any(0x4020000000000000))?)?)? & f64_any(0x3ff0000000000000))?) { BigInt::from_static(&LITERAL_6).to_any() } else { BigInt::from_static(&LITERAL_7).to_any() }))?].to_array().to_any()
+                };
+                _b25667 = _b25671.clone();
             }
-            let _b9667: Any = _b25182;
-            Ok(_b9667)
-        } fjs_54 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_3))).to_any();
-        <Any as core::ops::Neg>::neg((Any::dot((Any::call_refs(_b54.clone(), &[&[f64_any(0x3ff0000000000000), BigInt::from_static(&LITERAL_6).to_any()].to_array().to_any()]))?, f64_any(0x3ff0000000000000)).end())?)
+            let _b25669: Any = _b25667;
+            let _b10019: Any = {
+                let _b25670: Any = _b25669.clone();
+                (<Any as core::ops::Neg>::neg((Any::dot(_b25670.clone(), f64_any(0x3ff0000000000000)).end())?))?
+            };
+            Ok(_b10019)
+        } fjs_56 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_3))).to_any();
+        Any::call_refs(_b56.clone(), &[&[f64_any(0x3ff0000000000000), BigInt::from_static(&LITERAL_6).to_any()].to_array().to_any()])
     } fjs_59 }, length: 1, text: Some(&LITERAL_2) };
     let _b59: Any = Function::from_static(&FUNCTION_59).to_any();
     static FUNCTION_72: StaticFunction = StaticFunction { code: { fn fjs_72(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::known_dot(Any::argument(_args, 0), &member_functions::EVERY).end_call(|| Ok([Function::function_with_text({ fn fjs_70(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {

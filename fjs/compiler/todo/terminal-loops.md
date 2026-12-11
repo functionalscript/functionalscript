@@ -207,11 +207,21 @@ every node its own only from its second.
   Their proofs build the loops directly.
 - [ ] Pass the next values of a reused function root without the array that
   packs them.
-- [ ] Move the code after a loop into its exits where the loop has one exit
-  and is at the top level of its function, so that no result array is built.
+- [x] Move the code after a loop into its exit where the loop has one break
+  and is at the top level of its function, so that no result array is built
+  ([code after a top-level loop](../../edag/from_fast/README.md#code-after-a-top-level-loop)).
+  `kept` in [`edag/host/memo`](../../edag/host/memo/module.f.js) was the
+  measured case. Its loop returns from inside and has code after it, so its
+  helper answered `["return", value]` or `["normal", [state]]` and the caller
+  tested the tag; the two functions took 7% of a native compile of
+  `compiler/tokenizer`. Now the helper returns the function's value from
+  both.
 - [ ] Inline an immediately called helper in common preparation.
 - [ ] Extraction for nested loops and shared suffixes, and what is then left
-  of the completion packets and normal-result joins.
+  of the completion packets and normal-result joins. Two shapes at the top
+  level of a function wait for it too: a loop followed by the function's own
+  tail call, which is a loop inside the invocation loop, and a loop of
+  several breaks, whose following code is a shared suffix.
 
 ### Open questions
 
