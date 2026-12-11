@@ -127,6 +127,10 @@ const load = (heapModule, arrayModule) => {
     const unit = /** @type {(x: bigint, i: number) => number} */ (strings.unit)
     const live = /** @type {(() => number) | undefined} */ (heap.live)
     h.keep()
+    // the module's functions are the host's own calls, which no entry of a program brackets (L3): the proof opens
+    // one call of its own around them, as the host's outer one
+    const open = /** @type {() => void} */ (heap.enter)
+    open()
     /** The root table's and the call brackets' functions of the heap. @type {(name: string) => (...args: readonly bigint[]) => bigint} */
     const of = name => /** @type {(...args: readonly bigint[]) => bigint} */ (heap[name])
     const brackets = { root: of('root'), unroot: of('unroot'), enter: of('enter'), leave: of('leave'), note_throw: of('note_throw'), recover: of('recover') }

@@ -140,9 +140,33 @@ export const argsReadersOf = exports => {
     const thrown = typeof has_thrown === 'function' && typeof take_thrown === 'function' && typeof host_value === 'function'
         ? { has_thrown, take_thrown, host_value }
         : null
+    const depth = exports['heap.depth']
+    const recover_to = exports['heap.recover_to']
+    const bracket = typeof depth === 'function' && typeof recover_to === 'function' ? { depth, recover_to } : null
     return typeof length === 'function' && typeof item === 'function'
-        ? /** @type {ArgsReaders} */ (/** @type {unknown} */ ({ length, host_item: item, thrown }))
+        ? /** @type {ArgsReaders} */ (/** @type {unknown} */ ({ length, host_item: item, thrown, bracket }))
         : null
+}
+
+/**
+ * Calls `f`, an entry of the program that brackets itself with the Heap's
+ * `enter` and `leave` (no-Rust L3, host-boundary-inventory.md D10 c), and
+ * where `f` throws past an entry that it opened, gives up what the call
+ * abandoned with the Heap's `recover_to` of the depth before it, after
+ * `caught` reads what was thrown, and throws what `caught` answers.
+ *
+ * @type {<T>(readers: ArgsReaders | null, f: () => T, caught: (e: unknown) => unknown) => T}
+ */
+export const entered = (readers, f, caught) => {
+    const bracket = readers?.bracket ?? null
+    const d = bracket === null ? 0 : bracket.depth()
+    try {
+        return f()
+    } catch (e) {
+        const v = caught(e)
+        if (bracket !== null && bracket.depth() > d) { bracket.recover_to(d) }
+        throw v
+    }
 }
 
 /**
@@ -618,23 +642,26 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                     const self = make(fn)
                     const a = make(args)
                     try {
-                        const r = c(self, a)
-                        const value = read(r)
-                        drop(r)
-                        return value
-                    } catch (e) {
-                        // a throw of the code traps, and the value that it keeps is the function's throw: the host's, or
-                        // the one that waits in the program's Heap
-                        if (held === null) {
-                            const h = takeIrThrown(readers)
-                            if (h === null) { throw e }
-                            const value = read(h)
-                            drop(h)
-                            throw value
-                        }
-                        const { value } = held
-                        held = null
-                        throw value
+                        // the code's entry brackets itself (no-Rust L3); a trap that it abandons is recovered here
+                        return entered(readers, () => {
+                            const r = c(self, a)
+                            const value = read(r)
+                            drop(r)
+                            return value
+                        }, e => {
+                            // a throw of the code traps, and the value that it keeps is the function's throw: the
+                            // host's, or the one that waits in the program's Heap
+                            if (held === null) {
+                                const h = takeIrThrown(readers)
+                                if (h === null) { return e }
+                                const value = read(h)
+                                drop(h)
+                                return value
+                            }
+                            const { value } = held
+                            held = null
+                            return value
+                        })
                     } finally {
                         drop(self)
                         drop(a)

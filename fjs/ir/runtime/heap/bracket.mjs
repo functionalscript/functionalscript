@@ -10,7 +10,7 @@
  */
 
 /** The bracket's exports, as the arena names them. */
-const names = /** @type {const} */ (['enter', 'leave', 'note_throw', 'recover'])
+const names = /** @type {const} */ (['enter', 'leave', 'note_throw', 'recover', 'depth', 'recover_to'])
 
 /** A bracket of no-ops. @type {IrHeapBracket} */
 const noop = {
@@ -18,6 +18,8 @@ const noop = {
     leave: () => {},
     note_throw: () => {},
     recover: () => {},
+    depth: () => 0,
+    recover_to: () => {},
 }
 
 /**
@@ -37,12 +39,18 @@ export const irHeapSlot = () => {
             leave: () => to.leave(),
             note_throw: () => to.note_throw(),
             recover: () => to.recover(),
+            depth: () => to.depth(),
+            recover_to: d => to.recover_to(d),
         },
         bind: (exports, name) => {
             const found = names.map(k => exports[name(k)])
             if (!found.every(f => typeof f === 'function')) { return false }
-            const [enter, leave, note_throw, recover] = /** @type {readonly (() => unknown)[]} */ (/** @type {unknown} */ (found))
-            to = { enter, leave, note_throw, recover }
+            const [enter, leave, note_throw, recover, depth, recover_to] = /** @type {readonly ((x?: number) => unknown)[]} */ (/** @type {unknown} */ (found))
+            to = {
+                enter, leave, note_throw, recover,
+                depth: () => /** @type {number} */ (depth()),
+                recover_to: d => recover_to(d),
+            }
             return true
         },
     }
@@ -52,8 +60,10 @@ export const irHeapSlot = () => {
  * A counting host whose `keep` / `thrown` / `recover` also drive the Heap
  * bracket. `note_throw` runs when a throw is recorded (`fail` / `throw`) and
  * again-safe before `thrown()` materializes; `recover` does not re-snapshot
- * (misuse traps rely on recover's admits-now fallback). Testlib uses a fresh
- * host per case, so successful export calls need no `leave` here.
+ * (misuse traps rely on recover's admits-now fallback). The program's
+ * entries enter and leave the Heap themselves (L3, host-boundary-inventory.md
+ * D10 c), so `keep` enters nothing and `recover`, which the host calls only
+ * at its top, gives up every mark that the trap abandoned (`recover_to(0)`).
  *
  * @type {(h: Counting, heap: IrHeapBracket) => Counting}
  */
@@ -69,10 +79,6 @@ export const withIrHeap = (h, heap) => {
                 return h.imports.throw(box)
             },
         },
-        keep: () => {
-            h.keep()
-            heap.enter()
-        },
         fail: value => {
             note()
             h.fail(value)
@@ -84,7 +90,7 @@ export const withIrHeap = (h, heap) => {
         },
         recover: () => {
             // No note_throw: already noted on throw, or misuse uses admits-now.
-            heap.recover()
+            heap.recover_to(0)
             return h.recover()
         },
     }
