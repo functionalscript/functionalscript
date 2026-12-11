@@ -89,6 +89,8 @@ const text = [
     'export const callNested = (f, x) => f((/** @type {any} */ y) => y + x)',
     '/** @type {(f: any) => any} */',
     'export const callCatch = f => f((/** @type {any} */ y) => y.z)',
+    '/** @type {(f: any, d: any) => any} */',
+    'export const callDepth = (f, d) => f(() => d())',
     '/** @type {(f: any, a: any) => any} */',
     'export const callGrow = (f, a) => f([a, a + a], (/** @type {any} */ n) => {',
     '    const zero = n - n',
@@ -100,17 +102,67 @@ const text = [
     '})',
 ].join('\n')
 
-/** The program, lowered over L1 with the debug paged heap and its function values in the IR heap, and compiled. */
-const compiled = (() => {
+/**
+ * The program, lowered over L1 with the debug paged heap and its function values in the IR heap, or NaNVM's where
+ * `functions` is false, and compiled.
+ *
+ * @type {(functions: boolean) => WebAssembly.Module}
+ */
+const compile = functions => {
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
     const l1Source = assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/module.f.js'), 'utf8')))
     const l1 = assertOk(lower(l1Whole, l1Runtime(errors))(l1Source.fast, l1Source.imports))
     const { fast, imports } = assertOk(sourceOf(text))
-    const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true, functions: true })(fast, imports))
+    const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true, functions })(fast, imports))
     return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(program))))))))
-})()
+}
+
+const compiled = compile(true)
+
+/** An instance of `module` on a counting host with the Heap bracket and the host's readers bound. @type {(module: WebAssembly.Module) => { readonly h: import('../../l0/host/types.ts').Counting, readonly exports: WebAssembly.Exports }} */
+const instance = module => {
+    const { data, scratch, entries } = layoutOf(module)
+    const irHeap = irHeapSlot()
+    const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
+    const { exports } = new WebAssembly.Instance(module, {
+        'fjs:l0': h.imports,
+        'fjs:l1-native': nativeHost(h.read, h.own, h.fail),
+    })
+    assert(irHeap.bind(exports, k => `heap.${k}`))
+    assert(h.bind?.(exports) === true)
+    const init = /** @type {() => void} */ (exports.init)
+    init()
+    h.keep()
+    return { h, exports }
+}
+
+/**
+ * The depth of the Heap that a host function reads inside a function of the program that a host function calls,
+ * inside the export `callDepth`: 2, the export's entry and the function's (no-Rust L3), where function values are
+ * the IR heap's and where they are NaNVM's, whose code the crossing wrapper of `Functions.make_function` takes.
+ *
+ * @type {(module: WebAssembly.Module) => void}
+ */
+const depthInside = module => {
+    const { h, exports } = instance(module)
+    const depth = /** @type {() => number} */ (exports['heap.depth'])
+    const f = h.own((/** @type {() => unknown} */ g) => g())
+    const d = h.own(() => depth())
+    const r = /** @type {(f: bigint, d: bigint) => bigint} */ (exports.callDepth)(f, d)
+    assertEq(h.read(r), 2)
+    h.imports.drop(r)
+    h.imports.drop(f)
+    h.imports.drop(d)
+    assertEq(depth(), 0)
+}
 
 export const proof = /** @type {const} */ ({
+    // A function that crosses to the host is called through an entry that brackets the Heap, where function values
+    // are the IR heap's and where they are NaNVM's.
+    depthInside: () => {
+        depthInside(compiled)
+        depthInside(compile(false))
+    },
     // Each export answers what JavaScript answers and leaves nothing behind, and a function that escapes is callable.
     run: () => {
         const { data, scratch, entries } = layoutOf(compiled)
