@@ -208,10 +208,12 @@ fn f(a: f64) -> f64 =
         if lt(#0, a) then br L0 { #0: add(#0, 1.0) } else #0
 ```
 
-Normalized FAST keeps the variables of a loop of more than one in an
-array that it reads by index, `s[0]`, so such a loop is refused: an array
-holds values of `any` only, where a counter is a number. A record of them, as
-`stringIndex` keeps, is one variable.
+A loop of more than one variable has a parameter for each, and the code after
+it is where the loop ends. Where normalized FAST answers that code with the
+variables in an array that it reads by index, `s[0]`, as it does after a loop
+of two breaks, the loop is refused: an array holds values of `any` only, where
+a counter is a number. A record of them, as `stringIndex` keeps, is one
+variable.
 
 ## The L0 view
 
@@ -476,8 +478,8 @@ builder behind, a native row other than `bigintEquals` and
 definition, outside a program, an exported function that the table does not
 name, which a lowered function or constant calls, a function as a value but a callback of
 `buildArray`, a function that calls itself or whose call
-gives another number of arguments than it takes, a loop of more than one
-variable, a loop parameter of an integer range, in a record too, a `break`
+gives another number of arguments than it takes, a loop whose variables
+reach the code after it in an array, a loop parameter of an integer range, in a record too, a `break`
 that does not end its loop's body, a `return` inside a loop or before the
 end of a function that is inlined, an entry of an object that is not a name
 and its value, such as a spread, a member read of anything but a name,
