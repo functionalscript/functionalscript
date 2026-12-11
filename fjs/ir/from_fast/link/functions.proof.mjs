@@ -158,6 +158,10 @@ export const proof = /** @type {const} */ ({
             try { return g(undefined) } catch (e) { return `caught:${e}` }
         })
         assertEq(caught, 'caught:TypeError: Cannot convert undefined or null to object')
+        // each entry brackets the Heap itself (no-Rust L3): the callback's entry, which the trap abandoned, is recovered
+        // by the host's wrapper that caught it, and the export's own `leave` closes the call, so no call stays open
+        const depth = /** @type {() => number} */ (exports['heap.depth'])
+        assertEq(depth(), 0)
         let again = false
         try { run('fail', undefined) } catch { again = true }
         assert(again)
@@ -165,7 +169,9 @@ export const proof = /** @type {const} */ ({
         h.imports.drop(h.thrown())
         assert(h.has_thrown() === 0)
         h.recover()
+        assertEq(depth(), 0)
         assertEq(run('callInc', 5), 6)
+        assertEq(depth(), 0)
         // the memory grows during a host callback that calls back into the program, after the host read its
         // arguments: they are the host's values by then, so a growth that detaches the old buffer cannot touch them
         // (witness 10 of host-boundary-inventory.md)

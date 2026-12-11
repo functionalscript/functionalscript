@@ -26,7 +26,7 @@ import { print } from '../../print/module.f.js'
 import { sourceOf } from '../testlib.f.js'
 import { holding, ledger } from '../../testlib.f.js'
 import {
-    crossImports, errorTable, link, linkAny, linkCrossing, linkHeap, linkString, linkedAnyHostNames, linkedAnyName, linkedCrossingName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, rootConstants, uses,
+    bracketBodyName, crossImports, errorTable, link, linkAny, linkBrackets, linkCrossing, linkHeap, linkString, linkedAnyHostNames, linkedAnyName, linkedCrossingName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, rootConstants, uses,
 } from './module.f.js'
 
 /**
@@ -557,6 +557,34 @@ export const proof = {
         })(withHeapAny))
         assertStructurallySame(withStringMetrics.imports.find(([k]) => k === 'Metrics'), stringMetrics)
         assertOk(checkPlain(withStringMetrics))
+    },
+    // L3 (host-boundary-inventory.md D10 c): each export but the host-only ones brackets its body with the Heap's
+    // `enter` and `leave`, and a call inside the program names the body, which enters nothing.
+    linkBrackets: () => {
+        const program = assertOk(linkAny(anyWithHeap)({
+            imports: [['Heap', heapIface], memory, ...l0],
+            functions: [
+                ['one', fn([], f64, lit(f64c, 1))],
+                ['two', fn([], f64, () => call('self', 'one', []))],
+            ],
+            exports: ['one', 'two'],
+        }))
+        // no Heap linked: nothing to bracket
+        assertStructurallySame(assertOk(linkBrackets(program)), program)
+        const linked = assertOk(linkCrossing(assertOk(linkHeap(releaseHeap)(program))))
+        const bracketed = assertOk(linkBrackets(linked))
+        assertStructurallySame(bracketed.exports, linked.exports)
+        /** The function `name` of the bracketed program. @type {(name: string) => import('../../types.ts').Fn} */
+        const at = name => assertNotNullish(bracketed.functions.find(([k]) => k === name))[1]
+        assertEq(uses(at('one').body).join(), `${linkedHeapName('enter')},${bracketBodyName('one')},${linkedHeapName('leave')}`)
+        assertEq(uses(at(bracketBodyName('two')).body).join(), bracketBodyName('one'))
+        // the host's own exports of the Heap and of Any enter nothing
+        for (const k of [...linkedHeapHostNames, ...linkedAnyHostNames].filter(k => bracketed.exports.includes(k))) {
+            assert(bracketed.functions.find(([j]) => j === bracketBodyName(k)) === undefined)
+        }
+        assertOk(checkPlain(bracketed))
+        assertEq(assertError(linkBrackets({ ...linked, functions: [...linked.functions, [bracketBodyName('one'), fn([], f64, lit(f64c, 2))]] })),
+            `${bracketBodyName('one')} is already a function or constant of the program`)
     },
     linkHeap: () => {
         assertEq(linkedHeapName('alloc'), 'heap.alloc')

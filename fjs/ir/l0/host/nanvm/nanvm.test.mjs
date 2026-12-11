@@ -446,6 +446,10 @@ test('a function that the program throws stays callable after the host catches i
         'export const callThrow = (f, a) => f(() => {',
         '    throw (/** @type {any} */ y) => y + a',
         '})',
+        '/** @type {(f: any, a: any) => any} */',
+        'export const passBack = (f, a) => f((/** @type {any} */ y) => {',
+        '    throw y + a',
+        '})(a)',
     ].join('\n')
     const { fast, imports } = assertOk(sourceOf(text))
     const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true })(fast, imports))
@@ -481,6 +485,24 @@ test('a function that the program throws stays callable after the host catches i
     // and it is still callable after the call that threw it returned
     assertEq(/** @type {(y: unknown) => unknown} */ (kept)('x'), 'xabcdefgh')
     h.recover()
+    // the program calls its own function through NaNVM, which the host gave back: NaNVM calls the function's entry,
+    // which brackets the Heap with no host between (no-Rust L3), and its throw abandons that mark and the export's;
+    // the host's recover gives up both
+    const depth = /** @type {() => number} */ (exports['heap.depth'])
+    const passBack = /** @type {(f: bigint, a: bigint) => bigint} */ (exports.passBack)
+    const same = h.own((/** @type {unknown} */ g) => g)
+    const b = h.own('ab')
+    let threw = false
+    try { passBack(same, b) } catch { threw = true }
+    assert(threw)
+    assertEq(depth(), 2)
+    const t = h.thrown()
+    assertEq(h.read(t), 'abab')
+    h.imports.drop(t)
+    h.recover()
+    assertEq(depth(), 0)
+    h.imports.drop(same)
+    h.imports.drop(b)
 })
 
 test('host bigints admit into the IR on NaNVM', () => {
