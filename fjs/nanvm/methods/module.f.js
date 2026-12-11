@@ -171,11 +171,12 @@ export const generate = () => {
         ...allowedCalls.flatMap(name => {
             const id = snakeCase(name)
             const key = id.toUpperCase()
+            const isToString = name === 'toString'
             const slots = r.answered.filter(([, n]) => n === name).map(([type]) => {
                 const slot = type.toLowerCase()
                 const body = `${slot}_${id}`
                 const adapter = entry(typedMembers, body) !== undefined ? `common::${body}`
-                    : name === 'toString' ? 'descriptor::to_string'
+                    : isToString ? 'descriptor::to_string'
                     : type === 'Array' ? `method::array_${id}` : `${slot}::${id}`
                 return `        ${slot}: Some(${adapter}),`
             })

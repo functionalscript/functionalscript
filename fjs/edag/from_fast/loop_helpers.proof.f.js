@@ -1,6 +1,6 @@
 /**
  * A normal-exit loop's helper: how its state enters and its results leave.
- * @import { BindingId, Block, Loop, Statement, Value } from '../../js/ast/types.ts'
+ * @import { Loop } from '../../js/ast/types.ts'
  * @import { Exp } from '../types.ts'
  */
 
@@ -8,22 +8,11 @@ import { assertEq, assertOk, assertStructurallySame } from '../../asserts/module
 import { fromFast } from './module.f.js'
 import { identityAnalysis } from '../analysis/module.f.js'
 import { evaluate } from './member_returns/proof.f.js'
+import { _afterLoop as afterLoop, _body as body, _id as id, _ref as ref } from './proof.f.js'
 import { generate } from '../../types/array/module.f.js'
 import { maxLength } from '../../types/function/length/module.f.js'
 
-/** @type {(index: number) => BindingId} */
-const id = index => index
-
-/** @type {(binding: BindingId) => Value} */
-const ref = binding => ['ref', binding]
-
-/** @type {(exit: Block['exit'], statements?: readonly Statement[]) => Block} */
-const body = (exit, statements = []) => ({ statements, exit })
-
-/** @type {(loop: Loop, value: Value) => Block} */
-const afterLoop = (loop, value) => ({ statements: [['loop', loop]], exit: ['yield', [value]] })
-
-export const proof = {
+export const proof = /** @type {const} */ ({
     generalLoopGraph: () => {
         const left = id(33), right = id(34), output = id(35)
         const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
@@ -76,4 +65,4 @@ export const proof = {
         assertStructurallySame(assertOk(identityAnalysis(pair)), assertOk(identityAnalysis(['[]', [['.', call, 0], ['.', call, 1]]])))
         assertStructurallySame(evaluate(pair), [1, 3])
     },
-}
+})
