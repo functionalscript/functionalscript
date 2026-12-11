@@ -19,7 +19,7 @@ export const proof = {
         assertEq(withArrays.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,Units,String,Containers,BigInt,Words,Functions,Native')
         assertEq(definedBy(withArrays), 'Any')
         assertEq(withArrays.exports.slice(16).join(),
-            'root_constant,nanvm_copy,nanvm_object,ir_object,array_begin,array_push,array_append,array_seal,object_begin,object_push,object_seal,length,item,push_all,find,key,join,'
+            'root_constant,nanvm_copy,nanvm_object,ir_object,array_begin,array_push,array_append,array_seal,object_begin,object_push,object_seal,length,item,host_item,push_all,find,key,join,'
             + 'bigintAdd,bigintSubtract,bigintMultiply,bigintDivide,bigintRemainder,bigintShiftRight,bigintAnd,bigintNegate,bigintEquals,bigintLess,bigintToNumber,bigintToString,stringToBigInt,bigint_length,'
             + 'numberRemainder,numberShiftRight,numberAnd,numberToString,stringToNumber')
         // The builders' interface names the module's own functions.
@@ -35,7 +35,7 @@ export const proof = {
         assertEq(withArrays.functions.flatMap(([k, f]) => f.slot === undefined ? [] : [`${k}: ${f.slot}`]).join(', '),
             'store_owned: store, load_dup: load, load_key: load, drop_owned: drop, release_items: drop, keep_copy: store, kept_copy: load, release_copy: drop, kept_object: load')
     },
-    // Both stages type every function. `item` fails past the end, as L0's does, and `array_append` and `push_all`
+    // Both stages type every function. `item` and `host_item` fail past the end, as L0's does, and `array_append` and `push_all`
     // where NaNVM's `item` or `push` does: a forged header and a capacity past what a block holds are misuses.
     effects: () => {
         /** The exports of the array functions of `m`, each with whether it may fail. @type {(m: import('../../types.ts').Module) => string} */
@@ -48,7 +48,7 @@ export const proof = {
         // `object_push` and `find` compare a long key's units through L0's `unit`, which may fail; `key` fails past
         // the end
         const want = 'root_constant: false, nanvm_copy: true, nanvm_object: true, array_begin: false, array_push: false, array_append: true, array_seal: false, '
-            + 'object_begin: false, object_push: true, object_seal: false, ir_object: true, find: true, key: true, join: true, length: false, item: true, push_all: true, '
+            + 'object_begin: false, object_push: true, object_seal: false, ir_object: true, find: true, key: true, join: true, length: false, item: true, host_item: true, push_all: true, '
             + 'bigintDivide: true, bigintRemainder: true, bigintAnd: true, bigintShiftRight: true, bigintAdd: true, bigintSubtract: true, bigintMultiply: true, bigintNegate: false, bigintEquals: false, bigintLess: true, bigintToNumber: false, stringToBigInt: true, bigintToString: false, bigint_length: false, '
             + 'numberRemainder: false, numberShiftRight: false, numberAnd: false, numberToString: false, stringToNumber: true'
         assertEq(failing(withArrays), want)

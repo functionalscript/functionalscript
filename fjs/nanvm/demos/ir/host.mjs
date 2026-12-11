@@ -44,6 +44,7 @@ export const bindIr = (l0, program, exportName) => {
             })
             // A program exports the Heap's bracket as `linkedHeapName` names it.
             irHeap.bind(exports, k => `heap.${k}`)
+            h.bind?.(exports)
             if (typeof exports.init === 'function') { exports.init() }
             h.keep()
             const f = exports[exportName]

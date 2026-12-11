@@ -5,8 +5,10 @@
  * `functions: true`, on the counting host. A function that the program
  * makes is a block of the IR heap, which its code reads its captures from;
  * a call of one is a `call_ref` of its code, whether the program calls it
- * or L1's `call` does; a function that the host passes stays NaNVM's, and
- * a call of it takes its arguments crossed; and a function of the IR heap
+ * or L1's `call` does; a function that the host passes stays the host's,
+ * and a call of it borrows the IR array of its arguments, which the host
+ * reads through `any.length` and `any.host_item` (no-Rust 7b1); and a
+ * function of the IR heap
  * that crosses into NaNVM is its copy, which the host calls through the
  * entry that crosses its result, and which it keeps, so it stays the same
  * at each crossing (choice 3). The effect is the run on the host's WebAssembly engine, through its
@@ -77,6 +79,23 @@ const text = [
     '    }',
     '    return s.acc',
     '}',
+    '/** @type {(f: any) => any} */',
+    'export const callNone = f => f()',
+    '/** @type {(f: any, a: any) => any} */',
+    'export const callShared = (f, a) => f(a, a)',
+    '/** @type {(f: any, a: any) => any} */',
+    'export const callBuilt = (f, a) => f([a, 1], { x: a }, a + a)',
+    '/** @type {(f: any, x: any) => any} */',
+    'export const callNested = (f, x) => f((/** @type {any} */ y) => y + x)',
+    '/** @type {(f: any, a: any) => any} */',
+    'export const callGrow = (f, a) => f([a, a + a], (/** @type {any} */ n) => {',
+    '    const zero = n - n',
+    '    let s = { i: zero, acc: [a] }',
+    '    while (s.i < n) {',
+    '        s = { i: s.i + 1, acc: [...s.acc, ...s.acc] }',
+    '    }',
+    '    return s.acc.length',
+    '})',
 ].join('\n')
 
 /** The program, lowered over L1 with the debug paged heap and its function values in the IR heap, and compiled. */
@@ -100,6 +119,8 @@ export const proof = /** @type {const} */ ({
             'fjs:l1-native': nativeHost(h.read, h.own, h.fail),
         })
         assert(irHeap.bind(exports, k => `heap.${k}`))
+        // a host callee reads the IR array of its arguments through the program's exports (no-Rust 7b1)
+        assert(h.bind?.(exports) === true)
         const init = /** @type {() => void} */ (exports.init)
         init()
         h.keep()
@@ -116,8 +137,29 @@ export const proof = /** @type {const} */ ({
         // a function of the IR heap, called through L1's `call`, reads its capture from its frame
         assertEq(run('local', 2, 3), 5)
         assertEq(run('local', 'a', 'b'), 'ab')
-        // a function of the host's stays NaNVM's, and its call takes its arguments crossed
+        // a function of the host's borrows the IR array of its arguments and reads it item by item (no-Rust 7b1)
         assertEq(run('twice', (/** @type {number} */ x) => x * 2, 3), 12)
+        assertEq(run('callNone', (/** @type {unknown[]} */ ...xs) => xs.length), 0)
+        // a host value given twice is one value inside the call
+        const o = { y: 1 }
+        assertEq(run('callShared', (/** @type {unknown} */ a, /** @type {unknown} */ b) => a === b, o), true)
+        // arrays, objects and long strings that the program builds cross as the host's values
+        assertEq(JSON.stringify(run('callBuilt', (/** @type {unknown[]} */ ...xs) => xs, 'abcdefgh')),
+            JSON.stringify([['abcdefgh', 1], { x: 'abcdefgh' }, 'abcdefghabcdefgh']))
+        assertEq(run('callBuilt', (/** @type {unknown[]} */ ...xs) => xs.length, 7n), 3)
+        // a host callee that calls back a function of the IR heap, inside the call
+        assertEq(run('callNested', (/** @type {(y: number) => number} */ g) => g(1) + g(2), 10), 23)
+        // the memory grows during a host callback that calls back into the program, after the host read its
+        // arguments: they are the host's values by then, so a growth that detaches the old buffer cannot touch them
+        // (witness 10 of host-boundary-inventory.md)
+        const before = h.imports.memory.buffer.byteLength
+        const grown = run('callGrow', (/** @type {unknown[]} */ xs, /** @type {(n: number) => number} */ grow) => {
+            const n = grow(17)
+            return [n, ...xs]
+        }, 'abcdefgh')
+        assert(h.imports.memory.buffer.byteLength > before)
+        assertEq(JSON.stringify(grown), JSON.stringify([2 ** 17, 'abcdefgh', 'abcdefghabcdefgh']))
+        assertEq(JSON.stringify(h.live()), '[]')
         // a function's length is its count of parameters
         assertEq(run('lengthOf', 1), 2)
         // a loop that calls a function of the IR heap

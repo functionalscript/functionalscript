@@ -523,6 +523,12 @@ const functionsOf = (block, holder, held) => [
             let_('po', call('Heap', 'check', [block(unseal(c))]), po => sizes(po, slots =>
                 if_(lt(shl(i_, n(1n)), slots), call('self', 'load_dup', [slotOf(po, add(shl(i_, n(1n)), n(1n)))]), trap('not an index')))),
             call('Containers', 'item', [c, i_]))))],
+    // The item `i` of an array of either heap, crossed as a host reads it: the host's reader of a call's arguments
+    // (no-Rust 7b1, host-boundary-inventory.md D1 B), so a host callee reads the IR array it borrows, item by item.
+    ['host_item', fn([['a', array], ['i', index]], any, (a, i_) => if_(isIrArrayTerm(unseal(a)),
+        let_('p', call('Heap', 'check', [block(unseal(a))]), p => sizes(p, len =>
+            if_(lt(i_, len), call('self', 'nanvm_item', [call('self', 'load_dup', [slotOf(p, i_)])]), trap('not an index')))),
+        call('Containers', 'item', [a, i_])))],
     // A builder of NaNVM's, with the items of `a`, of either heap, pushed in their order, each crossed into NaNVM.
     ['push_all', fn([own('b', builder), ['a', array]], builder, (b, a) => if_(isIrArrayTerm(unseal(a)),
         let_('pa', call('Heap', 'check', [block(unseal(a))]), pa => sizes(pa, alen =>
@@ -554,7 +560,7 @@ export const holdsOf = (holder, more, held) => ({
     functions: block => [...functionsOf(block, holder, held), ...bigintFunctions(block), ...numberFunctions(block), ...more.functions(block)],
     exports: [
         'root_constant', 'nanvm_copy', 'nanvm_object', 'ir_object', 'array_begin', 'array_push', 'array_append', 'array_seal',
-        'object_begin', 'object_push', 'object_seal', 'length', 'item', 'push_all', 'find', 'key', 'join', ...bigintRows, 'bigint_length',
+        'object_begin', 'object_push', 'object_seal', 'length', 'item', 'host_item', 'push_all', 'find', 'key', 'join', ...bigintRows, 'bigint_length',
         ...numberRows,
         ...more.exports,
     ],

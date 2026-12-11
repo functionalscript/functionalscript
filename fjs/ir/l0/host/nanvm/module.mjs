@@ -64,13 +64,14 @@
  *
  * @module
  *
- * @import { Counting, StringEmit } from '../types.ts'
+ * @import { ArgsReaders, Counting, StringEmit } from '../types.ts'
  * @import { _Nanvm } from './private.ts'
  * @import { Host as NativeHost } from '../../../native/host/types.ts'
  * @import { IrHeapBracket } from '../../../runtime/heap/types.ts'
  */
 
 import { isShortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
+import { argsReadersOf, isIrArrayBits } from '../count/module.mjs'
 import { allTags, emitA, emitB, enabledTagsOf } from '../../../runtime/string/short.f.js'
 import { write } from '../../../../media/wasm/binary/write/module.f.js'
 
@@ -344,12 +345,36 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
     const kind = /** @type {(h: bigint) => number} */ (h => isShortBigintBits(h) ? 5 : n.kind(h))
     const dup = /** @type {(h: bigint) => bigint} */ (h => isShortBigintBits(h) ? h : n.dup(h))
     const drop = /** @type {(h: bigint) => void} */ (h => { if (!isShortBigintBits(h)) { n.drop(h) } })
+    /** The instance's readers of an IR array, once `bind` finds them. @type {ArgsReaders | null} */
+    let readers = null
+    /**
+     * NaNVM's `call`, where `args` may be an IR array that the program
+     * borrows (no-Rust 7b1): its items, each crossed by `any.host_item`, go
+     * into a NaNVM array of their own for the call, which NaNVM's Rust
+     * needs while it stays the differential host (D8).
+     *
+     * @type {(f: bigint, args: bigint) => bigint}
+     */
+    const call = (f, args) => {
+        if (!isIrArrayBits(args)) { return n.call(f, args) }
+        if (readers === null) { throw 'fjs:l0 nanvm: call of an IR arguments array before bind' }
+        const len = readers.length(args)
+        const b = n.begin_array(len)
+        for (let i = 0; i < len; i += 1) { n.push(b, readers.host_item(args, i)) }
+        const a = n.seal(b)
+        try {
+            return n.call(f, a)
+        } finally {
+            n.drop(a)
+        }
+    }
     return {
         imports: /** @type {Counting['imports']} */ ({
             ...instance.exports,
             kind,
             dup,
             drop,
+            call,
             data_base: new WebAssembly.Global({ value: 'i32', mutable: false }, dataBase),
             // Words.scratch: past the data segment (B2c admit).
             scratch: () => dataBase + data,
@@ -398,5 +423,9 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         },
         live: () => entry(others() - kept),
         builders: () => Array.from({ length: n.open_builders() }, (_, k) => k),
+        bind: exports => {
+            readers = argsReadersOf(exports)
+            return readers !== null
+        },
     }
 }
