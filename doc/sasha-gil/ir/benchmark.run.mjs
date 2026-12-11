@@ -123,6 +123,8 @@ const tallied = (make, tally) => (values, d, e, se, irHeap, sc) => {
 const onHost = (make, name, args, se = stringEmit) => {
     const h = make(args, data, entries, se, null, scratch)
     const { exports } = new WebAssembly.Instance(untyped, { 'fjs:l0': h.imports, 'fjs:l1-native': h.native ?? nativeHost(h.read, h.own, h.fail) })
+    // a host callee reads the IR array of its arguments through the program's exports (no-Rust 7b1)
+    h.bind?.(exports)
     if (typeof exports.init === 'function') { exports.init() }
     h.keep()
     const dropResult = h.dropResult ?? h.imports.drop
