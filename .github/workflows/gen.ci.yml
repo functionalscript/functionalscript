@@ -814,7 +814,7 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- deno eval 'console.log(Deno.version.deno)')\" = \"2.9.8\"",
+          "run": "test \"$(mise exec -- deno eval 'console.log(Deno.version.deno)')\" = \"2.9.9\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-suite != 'true'"
         },
