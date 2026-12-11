@@ -83,6 +83,10 @@ const text = [
     'export const callNone = f => f()',
     '/** @type {(f: any, a: any) => any} */',
     'export const callShared = (f, a) => f(a, a)',
+    '/** @type {(f: any) => any} */',
+    'export const callSharedIr = f => { const a = [1]; return f(a, [a, { b: a }]) }',
+    '/** @type {() => any} */',
+    "export const sharedResult = () => { const a = [1]; const o = { a, b: a, ['__proto__']: a }; return [a, a, o, o] }",
     '/** @type {(f: any, a: any) => any} */',
     'export const callBuilt = (f, a) => f([a, 1], { x: a }, a + a)',
     '/** @type {(f: any, x: any) => any} */',
@@ -157,8 +161,6 @@ const depthInside = module => {
 }
 
 export const proof = /** @type {const} */ ({
-    // A function that crosses to the host is called through an entry that brackets the Heap, where function values
-    // are the IR heap's and where they are NaNVM's.
     // `init` makes the value of each module function used as one, `inc` here, with its empty frame in the IR heap, so it
     // calls no import of the host (no-Rust 7b2, witness 6 of host-boundary-inventory.md)
     initBudget: () => {
@@ -179,6 +181,8 @@ export const proof = /** @type {const} */ ({
         init()
         assertEq(called.join(), '')
     },
+    // A function that crosses to the host is called through an entry that brackets the Heap, where function values
+    // are the IR heap's and where they are NaNVM's.
     depthInside: () => {
         depthInside(compiled)
         depthInside(compile(false))
@@ -217,6 +221,12 @@ export const proof = /** @type {const} */ ({
         // a host value given twice is one value inside the call
         const o = { y: 1 }
         assertEq(run('callShared', (/** @type {unknown} */ a, /** @type {unknown} */ b) => a === b, o), true)
+        // an IR array or object that a call's arguments, or a result, hold twice is one host value
+        assertEq(run('callSharedIr', (/** @type {unknown} */ a, /** @type {any} */ b) => a === b[0] && a === b[1].b), true)
+        const shared = /** @type {any[]} */ (run('sharedResult'))
+        assertEq([shared[0] === shared[1], shared[2] === shared[3], shared[2].a === shared[0], shared[2].b === shared[0]].join(), 'true,true,true,true')
+        // a key `__proto__` is an own property of the host's object, not its prototype
+        assertEq(Object.getPrototypeOf(shared[2]) === Object.prototype && Object.hasOwn(shared[2], '__proto__'), true)
         // arrays, objects and long strings that the program builds cross as the host's values
         assertEq(JSON.stringify(run('callBuilt', (/** @type {unknown[]} */ ...xs) => xs, 'abcdefgh')),
             JSON.stringify([['abcdefgh', 1], { x: 'abcdefgh' }, 'abcdefghabcdefgh']))
