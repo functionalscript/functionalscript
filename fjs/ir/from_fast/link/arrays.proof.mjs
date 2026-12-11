@@ -97,6 +97,12 @@ const text = [
     "export const joined = x => join(['ab', x, 'ab' + 'cdefgh'], ', ')",
     '/** @type {(x: any) => any} */',
     "export const joinedShort = x => join([x, ''], '')",
+    '/** @type {(a: any, b: any) => any} */',
+    'export const sameArgs = (a, b) => a === b',
+    '/** @type {(a: any) => any} */',
+    'export const sameItems = a => a[0] === a[1]',
+    '/** @type {(x: any) => any} */',
+    "export const textLength = x => [x.length, x + '!']",
     '/** @type {(x: any) => any} */',
     "export const joinedHost = x => join(x, '-')",
 ].join('\n')
@@ -130,7 +136,7 @@ export const proof = {
         /** The value that the export `name` answers for `args`, read by the host, its owner dropped. @type {(name: string, ...args: readonly unknown[]) => unknown} */
         const run = (name, ...args) => {
             const f = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])
-            const owned = admitHostObjects(exports, h.own, args)
+            const owned = admitHostObjects(exports, h.own, args, { drop: h.imports.drop, memory: h.imports.memory })
             const r = f(...owned.map(a => a.box))
             owned.forEach(b => dropAdmitted(exports, h.imports.drop, b))
             const got = h.read(r)
@@ -140,6 +146,20 @@ export const proof = {
             h.keep()
             return got
         }
+        // one admission pass keeps one IR value per host value (no-Rust 7c2, D3), and copies a host's long
+        // string, array and object into the IR heap (D9)
+        const o = { a: [1] }
+        assertEq(run('sameArgs', o, o), true)
+        assertEq(run('sameArgs', o, { a: [1] }), false)
+        assertEq(run('sameItems', [o, o]), true)
+        assertEq(run('sameItems', [o.a, o.a]), true)
+        assertEq(run('sameItems', [[1], [1]]), false)
+        assertEq(JSON.stringify(run('textLength', 'abcdefghijklmnop')), '[16,"abcdefghijklmnop!"]')
+        assertEq(JSON.stringify(run('textLength', ['x', 'abcdefghijk', { k: 'abcdefghijk' }])), '[3,"x,abcdefghijk,[object Object]!"]')
+        /** @type {unknown[]} */
+        const cyclic = []
+        cyclic.push(cyclic)
+        assertEq((() => { try { run('sameItems', cyclic); return 'none' } catch (e) { return e } })(), 'fjs:l0 host: admission of a value that holds itself')
         assertEq(run('second'), 2)
         assertEq(run('count'), 4)
         assertEq(run('nested'), 2)
