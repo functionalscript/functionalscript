@@ -35,10 +35,9 @@ another form: its computed **data** (JSON, DataJS), the **program** with its
 computations done ahead of time (FunctionalScript, Rust), or its expression
 **graph** (EDAG).
 
-- **DataJS** is JSON that can share a value: a document is a JavaScript
-  module, and a value it names twice is one value, where JSON writes two
-  copies. It also carries values JSON cannot, such as `undefined` and
-  `bigint`.
+- **DataJS** is a JavaScript-based data format that preserves shared
+  references and supports values JSON cannot represent, such as `undefined`
+  and `bigint`.
 - **EDAG**, an expression DAG, is the compiler's representation of a
   program: each expression is a node, and a subexpression used in several
   places is one shared node, which makes programs easy to inspect and
@@ -51,6 +50,14 @@ export default ["text"];
 // input.f.js
 import c from "./m.f.js";
 export default [c, { x: c }];
+```
+
+```bash
+fjs compile input.f.js output.data.js       # DataJS
+fjs compile input.f.js output.js            # FunctionalScript
+fjs compile input.f.js output.json          # JSON
+fjs compile input.f.js output.edag.data.js  # the program's EDAG
+fjs compile input.f.js output.rs            # a generated nanvm-lib module
 ```
 
 `c` is one array reached twice. `fjs compile input.f.js output.data.js`
@@ -70,20 +77,26 @@ it, as `JSON.stringify` does:
 [Output formats](../../../spec/command-line/output.md) lists every output,
 what it writes, and what it refuses.
 
-## Tools
+## The `fjs` CLI
 
-`fjs` is the stable command line; `fjs-preview` adds the commands still in
-preview. Among them:
+| Command | Description | Documentation |
+|---------|-------------|---------------|
+| `fjs-preview test` | Run the FunctionalScript test suite | [test](/specification/cli/#test) |
+| `fjs compile` | Compile a FunctionalScript module to JSON, DataJS, FunctionalScript, EDAG or Rust | [compile](/specification/cli/#compile) |
+| `fjs-preview cas` | Content-addressable storage (`add`, `get`, `list`) | [cas](/specification/cli/#cas) |
+| `fjs-preview mcp` | [MCP](https://modelcontextprotocol.io/) server over stdio, exposing the CAS and Evo as tools | [mcp](/specification/cli/#mcp) |
+| `fjs-preview ci` | Generate the GitHub Actions CI and npm publishing workflows | [ci](/specification/cli/#ci) |
+| `fjs-preview web` | Serve a directory over HTTP | [web](/specification/cli/#web) |
+| `fjs-preview run` | Run a FunctionalScript module as a Node program | [run](/specification/cli/#run) |
+| `fjs help` | Print the available commands | [help](/specification/cli/#help) |
 
-- `fjs compile`: compile a module, as above.
-- `fjs-preview run`: run a module's `main` program.
-- `fjs-preview test`: run the FunctionalScript test suite.
-- `fjs-preview cas`: content-addressable storage (CAS), which identifies
-  stored data by an identifier derived from its content rather than a file
-  name, so identical content is stored once and reused.
-- `fjs-preview mcp`: an [MCP](https://modelcontextprotocol.io/) server, which
-  connects AI clients to tools: here the CAS, and Evo, which tracks subjects
-  and their revisions on top of it.
+- **CAS** (content-addressable storage) identifies stored data by an
+  identifier derived from its content rather than a file name, so identical
+  content is stored once and reused.
+- **MCP** connects AI clients to tools. The `mcp` server exposes the CAS and
+  **Evo**, which tracks subjects and their revisions on top of it.
 
-[Tools](/tools/) describes the command line, and the
-[CLI reference](/specification/cli/) every command.
+Run `fjs-preview help` to print the available commands, or see the
+[CLI reference](/specification/cli/) for every command. Commands also accept
+short aliases, which `fjs-preview help` prints; the documentation spells them
+out instead.
