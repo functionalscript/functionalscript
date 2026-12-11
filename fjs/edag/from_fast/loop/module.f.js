@@ -18,7 +18,7 @@
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { fromValues, has } from '../../../types/set/module.f.js'
-import { freeLoopBindings } from '../../../js/ast/control/module.f.js'
+import { freeLoopBindings, hasLoopTransfer } from '../../../js/ast/control/module.f.js'
 import { after } from '../../../js/ast/unique/module.f.js'
 
 /**
@@ -232,6 +232,26 @@ export const aggregateHelper = (loop, next = after({ statements: [['loop', loop]
             exit: ['return', target, ['ref', result]],
         },
     }
+}
+
+/**
+ * A function that returns its last loop's one result at once, with that loop
+ * as its terminal exit: each break returns its value from the function, and
+ * the loop has no normal result. `null` where the function has another shape,
+ * or where a value or a nested loop transfers to the loop, which a statement
+ * walk does not reach.
+ * @type {(fn: FastFunction) => FastFunction | null}
+ */
+export const returningRoot = fn => {
+    const { body } = fn
+    const exit = body.exit
+    const last = body.statements.at(-1)
+    if (exit[0] !== 'return' || exit[1] !== fn.target || last === undefined || last[0] !== 'loop') { return null }
+    const loop = last[1]
+    if (loop.fold !== undefined || loop.results.length !== 1 || !namesBinding(exit[2], loop.results[0])) { return null }
+    const returned = transferBody(loop, transfer => transfer[0] === 'break' ? ['return', fn.target, transfer[2][0]] : transfer)
+    if (hasLoopTransfer(returned, loop.target, 'break')) { return null }
+    return { ...fn, body: { statements: body.statements.slice(0, -1), exit: ['loop', { ...loop, results: [], body: returned }] } }
 }
 
 /**

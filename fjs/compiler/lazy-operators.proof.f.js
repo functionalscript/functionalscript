@@ -20,7 +20,7 @@ export const proof = /** @type {const} */ ({
             ['export default (...a) => (a[0]() || a[1]() ? 1 : 2) + (a[2]() && 3);', '(...$0)=>($0[0]()||$0[1]()?1:2)+($0[2]()&&3)'],
             ['export default (...a) => [a[0]() || a[1](), ...(a[2]() && [])];', '(...$0)=>[$0[0]()||$0[1](),...$0[2]()&&[]]'],
             ['export default (...a) => { let i = 0; while (i < 3 && a[0](i)) { i = i + 1 } return i; };',
-                '(...$0)=>{const $1=($2)=>{let $3=$2;while((()=>{const $4=$3;return $4<3&&$0[0]($4);})()){const $5=$3;const $6=$5+1;$3=$6;}return $3;};return $1(0);}'],
+                '(...$0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if($5<3&&$0[0]($5)){const $6=$5+1;$4=$6;continue;}else{return $5;}}};return $1(0);}'],
             ['export default (x, y) => x || y;', '($0,$1)=>$0||$1'],
             ['export default (x, y) => x && y;', '($0,$1)=>$0&&$1'],
             ['export default (x, y) => x ?? y;', '($0,$1)=>$0??$1'],

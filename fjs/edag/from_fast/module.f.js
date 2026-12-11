@@ -599,9 +599,9 @@ const loopTask = (blockTask, valueTask, loop, context) => call(() => {
     return bind(lowerValues(valueTask, state.aliases.map(alias => alias.value), context), aliases => {
         const local = /** @type {Context} */ ({ ...context, scope: scopeOf(state.aliases.map((alias, index) => [alias.parameter, aliases[Number(index)].exp]), context.scope) })
         const scalar = scalarLoopOf(state.loop) !== null
-        // At most one state value travels as the helper's argument. More
-        // wait on the source writer, which packs them into one variable.
-        const direct = !scalar && state.loop.parameters.length <= 1
+        // State values travel as the helper's arguments, up to the
+        // function-length limit; wider state travels as one array.
+        const direct = !scalar && state.loop.parameters.length <= maxLength
         const single = scalar || direct && state.loop.results.length === 1
         // a helper's argument, state and result bindings are its own
         return bind(scalar ? done(0) : fresh(direct ? 1 : aggregateWidth), next => {

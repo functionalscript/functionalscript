@@ -6,7 +6,7 @@
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
-import { aggregateHelper, aggregateWidth, argumentHelper, foldStep, invocationAliases, namesBinding, readsEntryParameters, rootLoopOf, scalarHelper } from './module.f.js'
+import { aggregateHelper, aggregateWidth, argumentHelper, foldStep, invocationAliases, namesBinding, readsEntryParameters, returningRoot, rootLoopOf, scalarHelper } from './module.f.js'
 import { after, collisions } from '../../../js/ast/unique/module.f.js'
 import { dedup } from '../../../types/array/module.f.js'
 
@@ -78,6 +78,43 @@ export const proof = {
         assertStructurallySame(step.captures, [{ binding: other, value: ['ref', other] }])
         assertStructurallySame(step.body.statements, [['define', state, ['.', ['ref', packed], 0], 'required']])
         assertStructurallySame(step.body.exit, ['return', step.target, ['array', [true, ['array', [['+', ['ref', state], ['ref', other]]]]]]])
+    },
+    returningRoot: () => {
+        // The function returns the loop's one result at once: each break
+        // returns its value, a continue stays, and the loop is the exit.
+        const next = /** @type {Block['exit']} */ (['continue', loopTarget, [['+', ['ref', state], 1]]])
+        const stop = /** @type {Block['exit']} */ (['break', loopTarget, [['ref', state]]])
+        const source = /** @type {Loop} */ ({ ...loop, body: {
+            statements: [['if', [], ['ref', other], { statements: [], exit: next }, { statements: [], exit: stop }]],
+            exit: ['yield', []],
+        } })
+        const prefix = /** @type {Block['statements'][number]} */ (['define', alias, ['ref', parameter], 'required'])
+        const terminal = returningRoot(fn({ statements: [prefix, ['loop', source]], exit: ['return', target, ['ref', result]] }))
+        assert(terminal !== null)
+        assertStructurallySame(terminal.body.statements, [prefix])
+        assertStructurallySame(terminal.body.exit, ['loop', { ...source, results: [], body: {
+            statements: [['if', [], ['ref', other], { statements: [], exit: next }, { statements: [], exit: ['return', target, ['ref', state]] }]],
+            exit: ['yield', []],
+        } }])
+        // Every other shape is left as it is: a function that does not end
+        // in its own return of a loop's result, a fold, another count of
+        // results, a result that is computed from, and a break inside a
+        // value, where no return can stand.
+        const inValue = /** @type {Loop} */ ({ ...loop, body: {
+            statements: [['define', alias, ['block', { statements: [], exit: stop }], 'required']], exit: next,
+        } })
+        for (const body of /** @type {readonly Block[]} */ ([
+            { statements: [['loop', loop]], exit: ['yield', [['ref', result]]] },
+            { statements: [['loop', loop]], exit: ['return', { kind: 'function', index: 1 }, ['ref', result]] },
+            { statements: [], exit: ['return', target, ['ref', result]] },
+            { statements: [prefix], exit: ['return', target, ['ref', result]] },
+            { statements: [['loop', { ...loop, fold: { source: parameter, active: alias, item: other } }]], exit: ['return', target, ['ref', result]] },
+            { statements: [['loop', { ...loop, results: [result, other] }]], exit: ['return', target, ['ref', result]] },
+            { statements: [['loop', loop]], exit: ['return', target, ['+', ['ref', result], 1]] },
+            { statements: [['loop', inValue]], exit: ['return', target, ['ref', result]] },
+        ])) {
+            assertEq(returningRoot(fn(body)), null)
+        }
     },
     argumentHelper: () => {
         // The state is the helper's parameters in declared order, so a

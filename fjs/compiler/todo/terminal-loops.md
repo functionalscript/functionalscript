@@ -167,9 +167,27 @@ itself: preparation's general path adds a result slot that the loop writes
 before its `break`, the reader takes that slot for another state variable,
 and each generation grows one.
 
-So step 2 below changes the source spelling together with the graph, and the
-spelling that needs no result slot is the terminal one this proposal already
-asks for: `while (true)` over one `let` per input, every exit a `return`.
+So the source spelling changes together with the graph, and the spelling that
+needs no result slot is the terminal one this proposal already asks for:
+`while (true)` over one `let` per input, every exit a `return`. The language
+designer chose it, for the first step that passes state as arguments, on the
+condition that the FJS parser reads it back.
+
+It is written for every source function that returns its last loop's one
+result at once, whatever the count of inputs, since the rule is about the
+function and not the count: a helper is such a function, and so is a function
+whose loop iterates its own parameters. The text reads back as a loop over
+aliases of the function's parameters, which root reuse turns into the same
+self-calling function. A `for…of` keeps its spelling. A helper of several
+results still returns them as one array at its exits.
+
+One read differs between generations. A read the loop's test shares with its
+step, `const n = xs[0]`, is one `const` in the terminal text and one node in
+its parse, where the earlier spelling wrote it twice. The single-state scalar
+shape repeats a read that merges ([`edag/loop`](../../edag/loop/README.md)),
+so a rest-only root with such a read gives the same text and the same merged
+graph from its first parse, and the same graph under an analysis that keeps
+every node its own only from its second.
 
 ### Tasks
 
@@ -177,12 +195,16 @@ asks for: `while (true)` over one `let` per input, every exit a `return`.
   result as it is. Loops of zero or one state value whose body is not the
   scalar shape leave the array helper; their source spelling is the scalar
   one and is its own fixed point.
-- [ ] Spell a loop of several inputs, in source mode, as one `let` per input
-  with `return` at each exit where its function returns the loop's result at
-  once, so that the text reads back as the graph it was written from.
-- [ ] Pass several state values as arguments, up to the function-length
-  limit, once the source spelling above holds the fixed point. The array
-  helper stays for wider state.
+- [x] Spell a loop, in source mode, as one `let` per input with `return` at
+  each exit where its function returns the loop's result at once, so that the
+  text reads back as the graph it was written from.
+- [x] Pass several state values as arguments, up to the function-length
+  limit. The array helper stays for wider state.
+- [ ] Remove the packed and plain source layouts of
+  [common preparation](../../js/ast/prepare/README.md), the observed-rest
+  branch plan among them, where no compiler output reaches them any more, and
+  their descriptions in the preparation, serializer and source-loop documents.
+  Their proofs build the loops directly.
 - [ ] Pass the next values of a reused function root without the array that
   packs them.
 - [ ] Move the code after a loop into its exits where the loop has one exit
@@ -192,10 +214,6 @@ asks for: `while (true)` over one `let` per input, every exit a `return`.
   of the completion packets and normal-result joins.
 
 ### Open questions
-
-- Is one `let` per input, with `while (true)` and a `return` at each exit, the
-  source spelling to adopt for loops of several inputs? It is observable
-  output, and it replaces the packed spelling for every such loop.
 
 - How many loops in the tree are the simple case — top level in their
   function, one exit, within the parameter limit? That count decides whether

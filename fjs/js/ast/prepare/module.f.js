@@ -38,6 +38,7 @@ import { pushAll } from '../../../types/stack_walk/module.f.js'
 import { _freshSelfFrom, normalizeLazyReturnsFrom } from '../memo/module.f.js'
 import { _immutableJoin } from './joins/module.f.js'
 import { _recoverOnePassJoin } from './one_pass/module.f.js'
+import { returningRoot } from '../../../edag/from_fast/loop/module.f.js'
 import { generate } from '../../../types/array/generate/module.f.js'
 import { empty as emptyMap, mapGet, mapSet } from '../../../types/map/module.f.js'
 import { fromValues as setFromValues, values as setValues } from '../../../types/set/module.f.js'
@@ -340,7 +341,11 @@ const functionValue = (prepareBlock, prepareValue, input, context) => call(() =>
     /** @type {NormalFunction} */
     const logical = { ...fresh, body: lazy }
     const joined = _immutableJoin(logical, afterLazy)
-    const value = _recoverOnePassJoin(joined, context.sourceLoops, afterLazy + 1)
+    const recovered = _recoverOnePassJoin(joined, context.sourceLoops, afterLazy + 1)
+    // A source function returning its last loop's result at once writes that
+    // loop terminal: its exits return. A `for…of` keeps its own spelling.
+    const value = context.sourceLoops && forOfLoopOf(recovered.body, recovered.body.statements.length - 2) === null
+        ? returningRoot(recovered) ?? recovered : recovered
     const normalized = value.body
     const root = normalized.statements.at(-1)
     const sourceBranchTarget = context.sourceLoops && value.parameters.length === 0 && value.rest !== null

@@ -23,13 +23,13 @@ construction does not repeat source-mutability or liveness analysis.
 ## Helper construction
 
 The [helper contract](./README.md#helper-construction) preserves the established
-scalar shape where it applies. Other loops with at most one state value pass
-it as the helper's argument and return one result as it is, or an ordered
-result array for any other count. Loops with several state values pass one
-ordered state array and return an ordered result array, including zero or one
-result. Every next value is established before a continue; the caller binds
-normal results and resumes its following work once. The declared FAST signature
-determines slot order, without the source fixed-parameter limit.
+scalar shape where it applies. Other loops pass their state values as the
+helper's arguments, up to the function-length limit, and return one result as
+it is, or an ordered result array for any other count. Loops with more state
+values pass one ordered state array and return an ordered result array,
+including zero or one result. Every next value is established before a
+continue; the caller binds normal results and resumes its following work once.
+The declared FAST signature determines argument and slot order.
 
 [`loop/invariant`](../../js/ast/loop/invariant/module.f.js) can retain the scalar
 helper when extra slots forward established, nondeferred entry values exactly.
