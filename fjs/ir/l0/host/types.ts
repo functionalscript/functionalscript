@@ -197,3 +197,15 @@ export type ArgsReaders = {
         readonly host_value: (v: bigint) => bigint
     } | null
 }
+
+/**
+ * A value that the host admitted at entry and holds past the call: its
+ * box, which the host passes as a borrow, and, for an IR object, the root
+ * entry that owns it, so the recount after a caught throw keeps it
+ * ([host-held-roots.md](../../../../doc/sasha-gil/ir/host-held-roots.md#51-contract-prop), E1).
+ * `null` where the box is the host's own.
+ */
+export type Admitted = {
+    readonly box: bigint
+    readonly handle: number | null
+}
