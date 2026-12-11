@@ -1,7 +1,9 @@
 # A loop helper as a loop of its caller
 
-A loop makes no function. Graph construction has no loop of its own, so it
-makes a function of every loop that is not its function's own
+A function that is used only once is inlined
+([the decision](../../../../compiler/todo/terminal-loops.md#a-function-used-once-is-inlined)),
+and a loop's function is the first. Graph construction has no loop of its
+own, so it makes a function of every loop that is not its function's own
 ([helper construction](../../../../edag/from_fast/README.md#helper-construction)),
 and that function reaches [common preparation](../README.md) as a helper its
 owner defines and calls once:
@@ -78,11 +80,10 @@ which the loop reads in place. Source preparation then writes the loop with a
 text reads back as the graph it was written from: graph construction makes
 the same helper of the loop, with the same arguments.
 
-A call anywhere else keeps its helper in source output. Written in place,
-such a loop takes the source layouts that a loop with code after it has,
-which spell a condition as a function called at once and several state
-values as one array, and some of those texts read back as another graph
-([terminal loops](../../../../compiler/todo/terminal-loops.md)).
+A call anywhere else keeps its helper in source output. That is the graph's
+own spelling: the graph holds a function there, and FJS output does not
+leave a loop with `break`
+([terminal loops](../../../../compiler/todo/terminal-loops.md#a-function-used-once-is-inlined)).
 
 ## What keeps its helper in both
 
