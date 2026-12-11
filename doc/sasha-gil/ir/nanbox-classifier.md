@@ -117,3 +117,61 @@ independent analysis can proceed. Stop at reduced design if adequate.
 N3a and design comparison recorded; N3b empirical synthesis and
 N4 crossing audit remain open. No repository CI, proof coverage
 or executable runtime validation. No merge or Codex branch changes.
+
+
+## N3b: executed synthesis experiment
+
+Independent Python integer experiment, using the 90 transcribed N2
+cubes, not repository code. Two greedy tree generators:
+B tests individual bits; M also considers mask equality tests
+formed from common fixed bits of pairs of cubes with the same label.
+For cubes (m,v), (n,w), the candidate mask is
+p = m & n & ~(v XOR w), value v & p; include self pairs.
+At each node recompute candidates from restricted cubes.
+
+Exact restriction by a mask equality: if fixed bits conflict,
+send the cube to false. Otherwise true fixes all mask bits;
+false is a disjoint union obtained by fixing the first differing
+previously free mask bit, in ascending bit order, with preceding
+bits equal to the test. Single-bit restriction is the special case.
+A leaf is allowed when all remaining cubes share a label.
+Score candidates lexicographically by maximum child label count,
+sum of child label counts, maximum child cube count, sum of child
+cube counts. B breaks ties by descending bit index; M by ascending
+numeric mask then value. B excludes tests that duplicate every
+cube into both branches; M excludes tests that retain every label
+on both branches. Empty branches are not selected. M may refuse
+some otherwise separable inputs; this is not a complete solver.
+Verify recursively by exact restriction and assert each leaf has
+only its returned label. Outside the input envelope unspecified.
+
+| Input | Cubes | B nodes / max depth | M nodes / max depth |
+| --- | ---: | ---: | ---: |
+| Combined IR envelope | 90 | 100 / 17 | 18 / 9 |
+| Host-only envelope | 84 | 141 / 17 | 12 / 5 |
+| Independent protocol A/B top nibble | 2 | 1 / 1 | 1 / 1 |
+
+Host-only here removes five IR reference cubes and static String,
+retaining short bigint; it is NOT the Rust acceptance contract.
+All six generated trees passed symbolic leaf agreement. Three
+shuffles of combined input (Python Random seeds 0,1,2) reproduced
+M's 18/9 metrics and passed agreement. This checks transcribed
+envelopes, not actual constructors or checked provider effects.
+
+The experiment supports D1 feasibility, not superiority over current
+Any.kind. The latter uses at most seven source-level mask tests
+before scalar/nibble dispatch (depending on path); nibble dispatch
+cost depends on selected implementation and lowering. A tree node
+is not a WASM instruction; masks, constants, branches, shared
+subexpressions and label dispatch have different costs. No actual
+WAT/WASM or weighted workload comparison. Do not replace current
+classifier on this evidence alone.
+
+Next: bound candidate enumeration and cube splitting, reject
+overlapping different-label envelopes before synthesis, compare
+factored/DAG lowering only if V2 exposes a need. No new optimizer
+or hints required for the two-alternative protocol witness.
+N3b is an independent mathematical prototype, not production
+implementation. No repository tests run; Python script was
+temporary and the reproduction algorithm is recorded above.
+N4 crossing audit remains next independent investigation.
