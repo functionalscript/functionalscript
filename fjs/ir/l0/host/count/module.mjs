@@ -329,16 +329,17 @@ const exportOf = (exports, module, name) => {
  * host's own, as `own` makes it. One pass, one call of the answer, keeps a
  * memo of the arrays and objects it admitted, so the same host value is the
  * same IR value (`f(o, o)` sees `o === o`), each place a new owner; a value
- * that holds itself is refused. `null` where the program exports no
+ * that holds itself is refused, and a refused pass gives back every owner
+ * that it made before it throws. `null` where the program exports no
  * builders.
  *
  * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, drop: (b: bigint) => void, memory: WebAssembly.Memory | undefined) => ((values: readonly unknown[]) => readonly bigint[]) | null}
  */
 export const deepAdmitOf = (exports, own, drop, memory) => {
-    const names = ['host_string', 'host_units', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal']
+    const names = ['host_string', 'host_units', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal', 'forget']
     const fs = names.map(k => exportOf(exports, 'any', k))
     if (memory === undefined || fs.some(f => f === undefined)) { return null }
-    const [string, units, dup, arrayBegin, arrayPush, arraySeal, objectBegin, objectPush, objectSeal] =
+    const [string, units, dup, arrayBegin, arrayPush, arraySeal, objectBegin, objectPush, objectSeal, forget] =
         /** @type {((...xs: readonly (bigint | number)[]) => bigint)[]} */ (fs)
     /** @type {(v: string) => bigint} */
     const text = v => {
@@ -367,18 +368,48 @@ export const deepAdmitOf = (exports, own, drop, memory) => {
             let box
             if (Array.isArray(v)) {
                 let b = arrayBegin(v.length)
-                for (const x of v) { b = arrayPush(b, value(x)) }
+                try {
+                    for (const x of v) { b = arrayPush(b, value(x)) }
+                } catch (e) {
+                    // a refused item: what the builder holds is given back with it
+                    forget(b)
+                    throw e
+                }
                 box = arraySeal(b)
             } else {
                 const entries = Object.entries(/** @type {object} */ (v))
                 let b = objectBegin(entries.length)
-                for (const [k, x] of entries) { b = objectPush(b, text(k), value(x)) }
+                try {
+                    for (const [k, x] of entries) {
+                        const key = text(k)
+                        /** @type {bigint} */
+                        let item
+                        try {
+                            item = value(x)
+                        } catch (e) {
+                            forget(key)
+                            throw e
+                        }
+                        b = objectPush(b, key, item)
+                    }
+                } catch (e) {
+                    forget(b)
+                    throw e
+                }
                 box = objectSeal(b)
             }
             memo.set(o, box)
             return box
         }
-        return values.map(value)
+        /** The values of this pass admitted so far, each given back where a later one is refused. @type {bigint[]} */
+        const done = []
+        try {
+            for (const v of values) { done.push(value(v)) }
+        } catch (e) {
+            for (const b of done) { forget(b) }
+            throw e
+        }
+        return done
     }
 }
 
