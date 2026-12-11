@@ -1,6 +1,9 @@
 /** Canonical Rust VM string descriptors shared with compiled modules. @module */
+import { allowedCalls } from '../../js/prototype/module.f.js'
+import { snakeCase } from '../../media/rust/module.f.js'
 
 export const knownStrings = /** @type {const} */ ({
+    ...Object.fromEntries(allowedCalls.map(name => [name, snakeCase(name).toUpperCase()])),
     '': 'EMPTY',
     undefined: 'UNDEFINED',
     boolean: 'BOOLEAN',
@@ -18,11 +21,12 @@ export const knownStrings = /** @type {const} */ ({
     'dot': 'DOT',
     'static': 'STATIC',
     'valueOf': 'VALUE_OF',
-    'toString': 'TO_STRING',
     '[object Object]': 'OBJECT_TEXT',
     'NaN': 'NAN',
     'Infinity': 'INFINITY',
     '-Infinity': 'NEG_INFINITY',
+    'TypeError: unexpected type': 'UNEXPECTED_TYPE',
+    'TypeError: Reduce of empty array with no initial value': 'EMPTY_REDUCTION',
     'Array.prototype.map: not a function': 'MAP_NOT_FUNCTION',
 })
 
@@ -35,9 +39,11 @@ export const generate = () => [
     '//! String descriptors that can be produced by both the VM and compiled modules.',
     'use super::{StaticString, ascii};',
     '',
-    ...Object.entries(knownStrings).flatMap(([value, name]) => [
-        '// SAFETY: compiled modules reuse this descriptor for this spelling.',
-        `pub static ${name}: StaticString = unsafe { ascii("${value}") };`,
-    ]),
+    ...Object.entries(knownStrings).map(([value, name]) => {
+        const declaration = `pub static ${name}: StaticString =`
+        const initializer = `ascii("${value}");`
+        const line = `${declaration} ${initializer}`
+        return line.length <= 100 ? line : `${declaration}\n    ${initializer}`
+    }),
     '',
 ].join('\n')

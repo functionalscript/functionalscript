@@ -43,6 +43,12 @@ export const proof = {
             assert(output.includes('Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.'))
             assert(output.includes('granted, provided that this notice is preserved.'))
         }
+        const registered = `${text} export const typedMembers = { string_test: s => s };`
+        const [members, compiled] = virtualAt(withRuntime(registered))(generate())
+        assertOk(compiled)
+        assert(assertOk(virtual(members)(readUtf8File('nanvm/lib/src/vm/lambda/gen.common/string_test.rs'))[1]).includes('pub fn module()'))
+        const [, invalid] = virtualAt(withRuntime(`${text} export const typedMembers = 0;`))(generate())
+        assert(toJson(assertError(invalid)).includes('typedMembers must be an object literal'))
         const [broken, failed] = virtualAt(withRuntime('export default ('))(step(generate(), () => readUtf8File(edagPath)))
         assertEq(failed[0], 'error')
         assertEq(Object.keys(broken.root).join(','), 'fjs')

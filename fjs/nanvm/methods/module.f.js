@@ -37,6 +37,7 @@
  */
 
 import { allowedCalls, prohibitedCalls, prototypeNames, prototypes } from '../../js/prototype/module.f.js'
+import { typedMembers } from '../../js/runtime/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { statics } from '../../js/static/module.f.js'
 import { _runtimeOnly } from '../../edag/host/method/module.f.js'
@@ -163,47 +164,23 @@ export const generate = () => {
     return [
         generatedHeader('`npm run gen` from `fjs/nanvm/methods/module.f.js`', 'change the pending list there and regenerate'),
         '',
-        'use super::{Any, OptionPropertyLambda, PropertyLambda, member, method, number, string};',
+        'pub mod member_functions {',
+        '    use super::super::{MemberFunction, common, descriptor, method, number, string};',
+        '    use crate::vm::known_strings;',
         '',
-        'impl member::Member {',
         ...allowedCalls.flatMap(name => {
             const id = snakeCase(name)
-            const isRuntimeOnly = _runtimeOnly.includes(name)
+            const key = id.toUpperCase()
             const isToString = name === 'toString'
-            const arms = r.answered.filter(([type, n]) => n === name && type !== 'Object').map(([type]) => {
-                const adapter = isToString ? 'method::to_string' : type === 'Array' ? `method::array_${id}` : `${type.toLowerCase()}::${id}`
-                return `            Any::${type}(_) => ${isRuntimeOnly ? 'member::Selection::Runtime' : `member::Selection::Native(${adapter})`},`
+            const slots = r.answered.filter(([, n]) => n === name).map(([type]) => {
+                const slot = type.toLowerCase()
+                const body = `${slot}_${id}`
+                const adapter = entry(typedMembers, body) !== undefined ? `common::${body}`
+                    : isToString ? 'descriptor::to_string'
+                    : type === 'Array' ? `method::array_${id}` : `${slot}::${id}`
+                return `        ${slot}: Some(${adapter}),`
             })
-            return [
-                `    fn member_${id}(self) -> Self {`,
-                `        self.select("${name}", |receiver| match receiver {`,
-                ...arms,
-                '            _ => member::Selection::Dynamic,',
-                '        })',
-                '    }',
-            ]
-        }),
-        '}',
-        '',
-        'impl PropertyLambda {',
-        ...allowedCalls.flatMap(name => {
-            const helper = `member_${snakeCase(name)}`
-            return [
-                `    pub fn ${helper}(self) -> Self {`,
-                `        Self(self.0.map(member::Member::${helper}))`,
-                '    }',
-            ]
-        }),
-        '}',
-        '',
-        'impl OptionPropertyLambda {',
-        ...allowedCalls.flatMap(name => {
-            const helper = `member_${snakeCase(name)}`
-            return [
-                `    pub fn ${helper}(self) -> Self {`,
-                `        Self(self.0.step(|m| Ok(m.${helper}())))`,
-                '    }',
-            ]
+            return [`    pub static ${key}: MemberFunction = MemberFunction {`, ...slots, `        ..MemberFunction::empty(&known_strings::${key})`, '    };']
         }),
         '}',
         '',

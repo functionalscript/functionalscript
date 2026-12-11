@@ -26,7 +26,7 @@ import { writeFiles } from '../../effects/node/module.f.js'
 import { runtimeSource } from '../../compiler/module.f.js'
 import { runtimeAt } from '../../compiler/transpiler/module.f.js'
 import { resolve } from '../../compiler/edag/module.f.js'
-import { generateRuntime } from '../../compiler/rust/runtime/module.f.js'
+import { generateRuntime, memberModules } from '../../compiler/rust/runtime/module.f.js'
 import { _tryUnknownStringify } from '../../media/datajs/serializer/module.f.js'
 import { unwrap } from '../../types/result/module.f.js'
 
@@ -85,7 +85,10 @@ export const linked = () => resultStep(resolve(source), result => {
 export const generate = () => step(linked(), value => {
     const [tag, rust] = generateRuntime(value, true)
     if (tag === 'error') { return pureError(ioError({ message: `${rustPath}: ${rust}` })) }
+    const modules = memberModules(value)
+    if (modules[0] === 'error') { return pureError(ioError({ message: modules[1] })) }
     return writeFiles([
+        ...modules[1].map(([name, body]) => /** @type {const} */ ([`nanvm/lib/src/vm/lambda/gen.common/${name}.rs`, body])),
         [rustPath, `${rust}\n${numericalNotice}`],
         [edagPath, `${numericalNotice}${unwrap(_tryUnknownStringify(value))}\n`],
     ])

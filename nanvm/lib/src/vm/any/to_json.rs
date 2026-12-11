@@ -465,7 +465,7 @@ mod tests {
         use crate::vm::{Object, StaticAny, StaticObject, ascii, static_value::descriptor_loads};
 
         static OBJECT: StaticObject = StaticObject(&[
-            (&unsafe { ascii("later") }, StaticAny::Boolean(true)),
+            (&ascii("later"), StaticAny::Boolean(true)),
             (
                 &crate::vm::known_strings::ZERO,
                 StaticAny::Nullish(Nullish::Undefined),

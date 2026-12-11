@@ -3,13 +3,8 @@
 use nanvm_lib::vm::unstable::{f64_any, property_item, spread_entries, spread_object};
 use nanvm_lib::vm::{
     Any, Array, Nullish, Object, StaticAny, StaticArray, StaticObject, StaticString, String, ToAny,
-    ToArray, ToObject,
+    ToArray, ToObject, ascii,
 };
-
-const fn ascii(text: &'static str) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
-    unsafe { nanvm_lib::vm::ascii(text) }
-}
 
 const fn utf16(units: &'static [u16]) -> StaticString {
     // SAFETY: this generated program declares one descriptor for each literal value.

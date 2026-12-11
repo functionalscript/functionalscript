@@ -2,29 +2,18 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, Array, Nullish, Object, StaticAny, StaticArray, StaticObject, StaticString, String, ToAny,
-    ToArray, ToObject,
+    Any, Array, Nullish, StaticAny, StaticArray, StaticString, String, ToAny, ToArray, ToObject,
+    ascii, member_functions,
 };
-
-const fn ascii(text: &'static str) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
-    unsafe { nanvm_lib::vm::ascii(text) }
-}
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-#[allow(unused_variables)]
 pub fn module() -> Result<Any, Any> {
-    let runtime: Result<Any, Any> = {
-        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
-    };
-    let runtime: Any = runtime?;
     static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("at");
-    static LITERAL_2: StaticString = ascii("1");
+    static LITERAL_1: StaticString = ascii("1");
     Ok([(String::from_static(&LITERAL_0), {
         static ARRAY_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4024000000000000)), StaticAny::Number(f64::from_bits(0x4034000000000000)), StaticAny::Number(f64::from_bits(0x403e000000000000))]);
         let _b0: Any = Array::from_static(&ARRAY_0).to_any();
-        [(Any::dot(_b0.clone(), String::from_static(&LITERAL_1).to_any()).member_at().end_call(&runtime, || Ok([f64_any(0x0)].to_array().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_1).to_any()).member_at().end_call(&runtime, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())))?, (strict_eq((Any::dot(_b0.clone(), String::from_static(&LITERAL_1).to_any()).member_at().end_call(&runtime, || Ok([f64_any(0x4008000000000000)].to_array().to_any())))?, Nullish::Undefined.to_any()))?, (strict_eq((Any::dot(_b0.clone(), String::from_static(&LITERAL_1).to_any()).member_at().end_call(&runtime, || Ok([f64_any(0xc010000000000000)].to_array().to_any())))?, Nullish::Undefined.to_any()))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_1).to_any()).member_at().end_call(&runtime, || Ok([f64_any(0x3ffb333333333333)].to_array().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_1).to_any()).member_at().end_call(&runtime, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any())))?, (Any::dot(_b0.clone(), String::from_static(&LITERAL_1).to_any()).member_at().end_call(&runtime, || Ok(Array::default().to_any())))?].to_array().to_any()
+        [(Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| Ok([f64_any(0x0)])))?, (Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| Ok([f64_any(0xbff0000000000000)])))?, (strict_eq((Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| Ok([f64_any(0x4008000000000000)])))?, Nullish::Undefined.to_any()))?, (strict_eq((Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| Ok([f64_any(0xc010000000000000)])))?, Nullish::Undefined.to_any()))?, (Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| Ok([f64_any(0x3ffb333333333333)])))?, (Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| Ok([String::from_static(&LITERAL_1).to_any()])))?, (Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| Ok([])))?].to_array().to_any()
     })].to_object().to_any())
 }

@@ -3,14 +3,9 @@
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Array, BigInt, Object, StaticBigInt, StaticObject, StaticString, String, ToAny, ToArray,
-    ToObject,
+    Any, BigInt, StaticBigInt, StaticString, String, ToAny, ToArray, ToObject, ascii,
+    member_functions,
 };
-
-const fn ascii(text: &'static str) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
-    unsafe { nanvm_lib::vm::ascii(text) }
-}
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     // SAFETY: this generated program declares one descriptor for each literal value.
@@ -19,17 +14,8 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-#[allow(unused_variables)]
 pub fn module() -> Result<Any, Any> {
-    let runtime: Result<Any, Any> = {
-        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
-    };
-    let runtime: Any = runtime?;
     static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("toFixed");
-    static LITERAL_2: StaticString = ascii("toPrecision");
-    static LITERAL_3: StaticString = ascii("toExponential");
-    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_4;
-    static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
-    Ok([(String::from_static(&LITERAL_0), [(Any::dot(f64_any(0x40934a456d5cfaad), String::from_static(&LITERAL_1).to_any()).member_to_fixed().end_call(&runtime, || Ok([f64_any(0x4000000000000000)].to_array().to_any())))?, (Any::dot(f64_any(0x40934a456d5cfaad), String::from_static(&LITERAL_1).to_any()).member_to_fixed().end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(f64_any(0x40934a456d5cfaad), String::from_static(&LITERAL_2).to_any()).member_to_precision().end_call(&runtime, || Ok([f64_any(0x4018000000000000)].to_array().to_any())))?, (Any::dot(f64_any(0x40934a456d5cfaad), String::from_static(&LITERAL_3).to_any()).member_to_exponential().end_call(&runtime, || Ok([f64_any(0x4008000000000000)].to_array().to_any())))?, (Any::dot(f64_any(0x40934a456d5cfaad), String::from_static(&LITERAL_3).to_any()).member_to_exponential().end_call(&runtime, || Ok(Array::default().to_any())))?, (Any::dot(f64_any(0x406fe00000000000), String::from_static(&LITERAL_4).to_any()).member_to_string().end_call(&runtime, || Ok([f64_any(0x4030000000000000)].to_array().to_any())))?, (Any::dot(f64_any(0xc06fe00000000000), String::from_static(&LITERAL_4).to_any()).member_to_string().end_call(&runtime, || Ok([f64_any(0x4000000000000000)].to_array().to_any())))?, (Any::dot(BigInt::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_4).to_any()).member_to_string().end_call(&runtime, || Ok([f64_any(0x4000000000000000)].to_array().to_any())))?].to_array().to_any())].to_object().to_any())
+    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
+    Ok([(String::from_static(&LITERAL_0), [(Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_FIXED).end_call(|| Ok([f64_any(0x4000000000000000)])))?, (Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_FIXED).end_call(|| Ok([])))?, (Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_PRECISION).end_call(|| Ok([f64_any(0x4018000000000000)])))?, (Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_EXPONENTIAL).end_call(|| Ok([f64_any(0x4008000000000000)])))?, (Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_EXPONENTIAL).end_call(|| Ok([])))?, (Any::known_dot(f64_any(0x406fe00000000000), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4030000000000000)])))?, (Any::known_dot(f64_any(0xc06fe00000000000), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4000000000000000)])))?, (Any::known_dot(BigInt::from_static(&LITERAL_1).to_any(), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4000000000000000)])))?].to_array().to_any())].to_object().to_any())
 }

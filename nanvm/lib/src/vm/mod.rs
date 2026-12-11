@@ -40,7 +40,10 @@ pub use crate::vm::{
     function::{CaptureFrame, Function, GroupEntry, HostCode, StaticCode, Values},
     internal::{IComplex, IContainer},
     iterator_record::IteratorRecord,
-    lambda::{OptionLambda, OptionPropertyLambda, PropertyLambda},
+    lambda::{
+        KnownProperty, MemberArguments, MemberFunction, OptionLambda, OptionPropertyLambda,
+        PropertyLambda, member_functions,
+    },
     nullish::Nullish,
     number::Number,
     object::{Object, OwnEntries, property::Property, to_object::ToObject},

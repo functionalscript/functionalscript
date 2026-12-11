@@ -2,25 +2,14 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item};
 use nanvm_lib::vm::{
-    Any, Constructor, Nullish, Object, StaticAny, StaticObject, StaticString, String, ToAny,
-    ToArray,
+    Any, Constructor, Nullish, Object, StaticAny, StaticObject, StaticString, ToAny, ascii,
+    member_functions,
 };
-
-const fn ascii(text: &'static str) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
-    unsafe { nanvm_lib::vm::ascii(text) }
-}
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-#[allow(unused_variables)]
 pub fn module() -> Result<Any, Any> {
-    let runtime: Result<Any, Any> = {
-        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
-    };
-    let runtime: Any = runtime?;
-    static LITERAL_0: StaticString = ascii("slice");
-    static LITERAL_1: StaticString = ascii("default");
-    let _b244: Any = (Any::dot(if Any::to_boolean(&(Any::instanceof_(&Nullish::Null.to_any(), Constructor::Array))?) { Nullish::Null.to_any() } else { (spread_array([spread_item(Nullish::Null.to_any())?]))? }, String::from_static(&LITERAL_0).to_any()).member_slice().end_call(&runtime, || Ok([f64_any(0x0)].to_array().to_any())))?;
-    Ok({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() })
+    static LITERAL_0: StaticString = ascii("default");
+    let _b244: Any = (Any::known_dot(if Any::to_boolean(&(Any::instanceof_(&Nullish::Null.to_any(), Constructor::Array))?) { Nullish::Null.to_any() } else { (spread_array([spread_item(Nullish::Null.to_any())?]))? }, &member_functions::SLICE).end_call(|| Ok([f64_any(0x0)])))?;
+    Ok({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() })
 }

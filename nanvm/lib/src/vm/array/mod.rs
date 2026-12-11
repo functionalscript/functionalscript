@@ -50,6 +50,15 @@ pub mod to_array;
 pub struct Array(crate::vm::storage::Array);
 
 impl Array {
+    pub(crate) fn with_slice<R>(&self, f: impl FnOnce(&[crate::vm::Any]) -> R) -> R {
+        match &self.0 {
+            crate::vm::storage::Array::Owned(items) => f(items),
+            crate::vm::storage::Array::Static(items) => {
+                f(&items.0.iter().map(|v| v.load()).collect::<Vec<_>>())
+            }
+        }
+    }
+
     pub fn from_slice(items: &[crate::vm::Any]) -> Self {
         Self(crate::vm::storage::Array::Owned(items.into()))
     }

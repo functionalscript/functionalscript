@@ -150,6 +150,12 @@ export const allowedCalls = /** @type {const} */ ([
     'toString', 'toUpperCase', 'toWellFormed', 'trim', 'trimEnd', 'trimStart', 'with',
 ])
 
+/** @param {unknown} key
+ * @returns {key is typeof allowedCalls[number]}
+ */
+export const isAllowedCall = key => allowedCalls.some(name => name === key)
+
+
 /**
  * Why an access of the name is refused, or `null` when it is allowed: a
  * member function a module may not call where the access is a method

@@ -5,13 +5,8 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, string_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray, Values,
+    StaticObject, StaticString, String, ToAny, Values, ascii, member_functions,
 };
-
-const fn ascii(text: &'static str) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
-    unsafe { nanvm_lib::vm::ascii(text) }
-}
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     // SAFETY: this generated program declares one descriptor for each literal value.
@@ -20,53 +15,49 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    let rt: Any = scope(|| {
-        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
-    }).unwrap();
-    use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_0;
-    check("number", scope(|| { Any::dot(f64_any(0x3ff8000000000000), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("1.5"));
-    check("negativeZero", scope(|| { Any::dot(f64_any(0x8000000000000000), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("0"));
-    check("boolean", scope(|| { Any::dot(true.to_any(), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("true"));
-    static LITERAL_1: StaticString = ascii("ab");
-    check("string", scope(|| { Any::dot(String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("ab"));
-    static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
-    check("bigint", scope(|| { Any::dot(BigInt::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("5"));
-    static LITERAL_3: StaticString = ascii("b");
-    check("array", scope(|| { Any::dot({ static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::String(&LITERAL_3), StaticAny::Nullish(Nullish::Null), StaticAny::Nullish(Nullish::Undefined), StaticAny::Array(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("1,b,,,2,3"));
-    check("object", scope(|| { Any::dot({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("[object Object]"));
-    check("radixTen", scope(|| { Any::dot(f64_any(0x406fe00000000000), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([f64_any(0x4024000000000000)].to_array().to_any())) }), string_any("255"));
-    check("radixUndefined", scope(|| { Any::dot(f64_any(0x406fe00000000000), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any())) }), string_any("255"));
-    check("radix", scope(|| { Any::dot(f64_any(0x406fe00000000000), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([f64_any(0x4030000000000000)].to_array().to_any())) }), string_any("ff"));
-    check("radixTwo", scope(|| { Any::dot(f64_any(0xc06fe00000000000), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("-11111111"));
-    check("radixTruncated", scope(|| { Any::dot(f64_any(0x406fe00000000000), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([f64_any(0x4030e66666666666)].to_array().to_any())) }), string_any("ff"));
-    static LITERAL_4: StaticString = ascii("36");
-    check("radixString", scope(|| { Any::dot(f64_any(0x406fe00000000000), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([String::from_static(&LITERAL_4).to_any()].to_array().to_any())) }), string_any("73"));
-    check("radixLargeInteger", scope(|| { Any::dot(f64_any(0x444b1ae4d6e2ef50), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([f64_any(0x4030000000000000)].to_array().to_any())) }), string_any("3635c9adc5dea00000"));
-    check("radixNegativeZero", scope(|| { Any::dot(f64_any(0x8000000000000000), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("0"));
-    check("radixNan", scope(|| { Any::dot(f64_any(0x7ff8000000000000), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("NaN"));
-    check("radixInfinity", scope(|| { Any::dot(f64_any(0xfff0000000000000), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([f64_any(0x4030000000000000)].to_array().to_any())) }), string_any("-Infinity"));
-    check_throws("radixOne", scope(|| { Any::dot(f64_any(0x406fe00000000000), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }));
-    check_throws("radixThirtySeven", scope(|| { Any::dot(f64_any(0x406fe00000000000), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([f64_any(0x4042800000000000)].to_array().to_any())) }));
-    check_throws("radixOutOfRangeOnNan", scope(|| { Any::dot(f64_any(0x7ff8000000000000), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([f64_any(0x4042800000000000)].to_array().to_any())) }));
-    // TODO: the digits of a fraction in another radix are the engine's: check("radixFraction", scope(|| { Any::dot(f64_any(0x3fe0000000000000), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([f64_any(0x4000000000000000)].to_array().to_any())) }), string_any("0.1"));
-    static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0x00000000000000ff]);
-    check("bigintRadix", scope(|| { Any::dot(BigInt::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([f64_any(0x4030000000000000)].to_array().to_any())) }), string_any("ff"));
-    static LITERAL_6: StaticBigInt = bigint(Sign::Negative, &[0x00000000000000ff]);
-    check("bigintNegativeRadix", scope(|| { Any::dot(BigInt::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([f64_any(0x4042000000000000)].to_array().to_any())) }), string_any("-73"));
-    static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[0x000000000000000a]);
-    check("bigintRadixTen", scope(|| { Any::dot(BigInt::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any())) }), string_any("10"));
-    static LITERAL_8: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    check_throws("bigintRadixOutOfRange", scope(|| { Any::dot(BigInt::from_static(&LITERAL_8).to_any(), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([f64_any(0x0)].to_array().to_any())) }));
-    check("argumentIgnored", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok([f64_any(0x4030000000000000)].to_array().to_any())) }), string_any("1"));
-    check_throws("null", scope(|| { Any::dot(Nullish::Null.to_any(), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok(Array::default().to_any())) }));
-    check_throws("undefined", scope(|| { Any::dot(Nullish::Undefined.to_any(), String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok(Array::default().to_any())) }));
-    static LITERAL_9: StaticString = ascii("()=>undefined");
-    check("function", scope(|| { Any::dot({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("()=>undefined"));
-    static LITERAL_10: StaticString = ascii("(...$0)=>$0[0]");
+    check("number", scope(|| { Any::known_dot(f64_any(0x3ff8000000000000), &member_functions::TO_STRING).end_call(|| Ok([])) }), string_any("1.5"));
+    check("negativeZero", scope(|| { Any::known_dot(f64_any(0x8000000000000000), &member_functions::TO_STRING).end_call(|| Ok([])) }), string_any("0"));
+    check("boolean", scope(|| { Any::known_dot(true.to_any(), &member_functions::TO_STRING).end_call(|| Ok([])) }), string_any("true"));
+    static LITERAL_0: StaticString = ascii("ab");
+    check("string", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::TO_STRING).end_call(|| Ok([])) }), string_any("ab"));
+    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
+    check("bigint", scope(|| { Any::known_dot(BigInt::from_static(&LITERAL_1).to_any(), &member_functions::TO_STRING).end_call(|| Ok([])) }), string_any("5"));
+    static LITERAL_2: StaticString = ascii("b");
+    check("array", scope(|| { Any::known_dot({ static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::String(&LITERAL_2), StaticAny::Nullish(Nullish::Null), StaticAny::Nullish(Nullish::Undefined), StaticAny::Array(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| Ok([])) }), string_any("1,b,,,2,3"));
+    check("object", scope(|| { Any::known_dot({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| Ok([])) }), string_any("[object Object]"));
+    check("radixTen", scope(|| { Any::known_dot(f64_any(0x406fe00000000000), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4024000000000000)])) }), string_any("255"));
+    check("radixUndefined", scope(|| { Any::known_dot(f64_any(0x406fe00000000000), &member_functions::TO_STRING).end_call(|| Ok([Nullish::Undefined.to_any()])) }), string_any("255"));
+    check("radix", scope(|| { Any::known_dot(f64_any(0x406fe00000000000), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4030000000000000)])) }), string_any("ff"));
+    check("radixTwo", scope(|| { Any::known_dot(f64_any(0xc06fe00000000000), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4000000000000000)])) }), string_any("-11111111"));
+    check("radixTruncated", scope(|| { Any::known_dot(f64_any(0x406fe00000000000), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4030e66666666666)])) }), string_any("ff"));
+    static LITERAL_3: StaticString = ascii("36");
+    check("radixString", scope(|| { Any::known_dot(f64_any(0x406fe00000000000), &member_functions::TO_STRING).end_call(|| Ok([String::from_static(&LITERAL_3).to_any()])) }), string_any("73"));
+    check("radixLargeInteger", scope(|| { Any::known_dot(f64_any(0x444b1ae4d6e2ef50), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4030000000000000)])) }), string_any("3635c9adc5dea00000"));
+    check("radixNegativeZero", scope(|| { Any::known_dot(f64_any(0x8000000000000000), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4000000000000000)])) }), string_any("0"));
+    check("radixNan", scope(|| { Any::known_dot(f64_any(0x7ff8000000000000), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4000000000000000)])) }), string_any("NaN"));
+    check("radixInfinity", scope(|| { Any::known_dot(f64_any(0xfff0000000000000), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4030000000000000)])) }), string_any("-Infinity"));
+    check_throws("radixOne", scope(|| { Any::known_dot(f64_any(0x406fe00000000000), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x3ff0000000000000)])) }));
+    check_throws("radixThirtySeven", scope(|| { Any::known_dot(f64_any(0x406fe00000000000), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4042800000000000)])) }));
+    check_throws("radixOutOfRangeOnNan", scope(|| { Any::known_dot(f64_any(0x7ff8000000000000), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4042800000000000)])) }));
+    // TODO: the digits of a fraction in another radix are the engine's: check("radixFraction", scope(|| { Any::known_dot(f64_any(0x3fe0000000000000), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4000000000000000)])) }), string_any("0.1"));
+    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x00000000000000ff]);
+    check("bigintRadix", scope(|| { Any::known_dot(BigInt::from_static(&LITERAL_4).to_any(), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4030000000000000)])) }), string_any("ff"));
+    static LITERAL_5: StaticBigInt = bigint(Sign::Negative, &[0x00000000000000ff]);
+    check("bigintNegativeRadix", scope(|| { Any::known_dot(BigInt::from_static(&LITERAL_5).to_any(), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4042000000000000)])) }), string_any("-73"));
+    static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[0x000000000000000a]);
+    check("bigintRadixTen", scope(|| { Any::known_dot(BigInt::from_static(&LITERAL_6).to_any(), &member_functions::TO_STRING).end_call(|| Ok([Nullish::Undefined.to_any()])) }), string_any("10"));
+    static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    check_throws("bigintRadixOutOfRange", scope(|| { Any::known_dot(BigInt::from_static(&LITERAL_7).to_any(), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x0)])) }));
+    check("argumentIgnored", scope(|| { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4030000000000000)])) }), string_any("1"));
+    check_throws("null", scope(|| { Any::known_dot(Nullish::Null.to_any(), &member_functions::TO_STRING).end_call(|| Ok([])) }));
+    check_throws("undefined", scope(|| { Any::known_dot(Nullish::Undefined.to_any(), &member_functions::TO_STRING).end_call(|| Ok([])) }));
+    static LITERAL_8: StaticString = ascii("()=>undefined");
+    check("function", scope(|| { Any::known_dot({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| Ok([])) }), string_any("()=>undefined"));
+    static LITERAL_9: StaticString = ascii("(...$0)=>$0[0]");
     check("callback", scope(|| {
-        Any::dot({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        Any::known_dot({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b92: Any = Any::rest(_args, 0).to_any();
             Any::dot(_b92.clone(), f64_any(0x0)).end()
-        } fjs_2 }, length: 0, text: Some(&LITERAL_10) }; Function::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).member_to_string().end_call(&rt, || Ok(Array::default().to_any()))
+        } fjs_2 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| Ok([]))
     }), string_any("(...$0)=>$0[0]"));
 }

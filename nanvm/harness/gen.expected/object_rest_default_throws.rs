@@ -5,13 +5,8 @@ use nanvm_lib::vm::unstable::{
 };
 use nanvm_lib::vm::{
     Any, Array, Constructor, Function, Nullish, Object, StaticAny, StaticFunction, StaticObject,
-    StaticString, String, ToAny, ToArray, ToObject, Values,
+    StaticString, String, ToAny, ToArray, ToObject, Values, ascii, member_functions,
 };
-
-const fn ascii(text: &'static str) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
-    unsafe { nanvm_lib::vm::ascii(text) }
-}
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
@@ -137,10 +132,9 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_15: StaticString = ascii("object rest default");
     static LITERAL_16: StaticString = ascii("head");
     static LITERAL_17: StaticString = ascii("kept");
-    static LITERAL_18: StaticString = ascii("filter");
-    static LITERAL_19: StaticString = ascii("($0)=>$0[0]!==\"head\"?true:false");
-    static LITERAL_20: StaticString = ascii("default");
-    static LITERAL_21: StaticString = ascii("expected");
+    static LITERAL_18: StaticString = ascii("($0)=>$0[0]!==\"head\"?true:false");
+    static LITERAL_19: StaticString = ascii("default");
+    static LITERAL_20: StaticString = ascii("expected");
     let _b9: Any = (builtin_object_from_entries())?;
     let _b10: Any = builtin_object_entries.clone();
     Ok([(String::from_static(&LITERAL_13), {
@@ -150,9 +144,9 @@ pub fn module() -> Result<Any, Any> {
         let _b3: Any = Object::from_static(&OBJECT_3).to_any();
         let _b4: Any = (Any::dot(_b3.clone(), String::from_static(&LITERAL_16).to_any()).end())?;
         let _b1369: Any = if Any::to_boolean(&(strict_eq(_b4.clone(), Nullish::Undefined.to_any()))?) { (Any::call_slice(_b1.clone(), &[]))? } else { _b4.clone() };
-        let _b1370: Any = (Any::call_slice(_b9.clone(), &[(Any::dot((Any::call_slice(_b10.clone(), &[_b3.clone()]))?, String::from_static(&LITERAL_18).to_any()).member_filter().end_call(&runtime, || Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_16(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(strict_ne((Any::dot(Any::argument(_args, 0), f64_any(0x0)).end())?, String::from_static(&LITERAL_16).to_any()))?) { Ok(true.to_any()) } else { Ok(false.to_any()) } } fjs_16 }, length: 1, text: Some(&LITERAL_19) }; Function::from_static(&VALUE).to_any() }].to_array().to_any())))?]))?;
-        { static VALUE: StaticObject = StaticObject(&[(&LITERAL_20, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
-    }), (String::from_static(&LITERAL_21), Nullish::Undefined.to_any())].to_object().to_any())
+        let _b1370: Any = (Any::call_slice(_b9.clone(), &[(Any::known_dot((Any::call_slice(_b10.clone(), &[_b3.clone()]))?, &member_functions::FILTER).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_16(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(strict_ne((Any::dot(Any::argument(_args, 0), f64_any(0x0)).end())?, String::from_static(&LITERAL_16).to_any()))?) { Ok(true.to_any()) } else { Ok(false.to_any()) } } fjs_16 }, length: 1, text: Some(&LITERAL_18) }; Function::from_static(&VALUE).to_any() }])))?]))?;
+        { static VALUE: StaticObject = StaticObject(&[(&LITERAL_19, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
+    }), (String::from_static(&LITERAL_20), Nullish::Undefined.to_any())].to_object().to_any())
 }
 
 #[rustfmt::skip]

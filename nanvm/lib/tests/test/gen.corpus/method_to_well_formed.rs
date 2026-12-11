@@ -2,12 +2,7 @@
 
 use crate::harness::*;
 use nanvm_lib::vm::unstable::string_any;
-use nanvm_lib::vm::{Array, Object, StaticObject, StaticString, String, ToAny};
-
-const fn ascii(text: &'static str) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
-    unsafe { nanvm_lib::vm::ascii(text) }
-}
+use nanvm_lib::vm::{StaticString, String, ToAny, ascii, member_functions};
 
 const fn utf16(units: &'static [u16]) -> StaticString {
     // SAFETY: this generated program declares one descriptor for each literal value.
@@ -16,18 +11,14 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    let rt: Any = scope(|| {
-        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
-    }).unwrap();
     static LITERAL_0: StaticString = ascii("abc");
-    static LITERAL_1: StaticString = ascii("toWellFormed");
-    check("ascii", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_well_formed().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("abc"));
-    static LITERAL_2: StaticString = utf16(&[97, 55357, 56832, 98]);
-    check("pair", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_well_formed().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a😀b"));
-    static LITERAL_3: StaticString = utf16(&[97, 55296, 98, 56320]);
-    check("lone", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_well_formed().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a�b�"));
-    static LITERAL_4: StaticString = utf16(&[56832, 55357]);
-    check("reversedPair", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_well_formed().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("��"));
-    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
-    check("empty", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_well_formed().end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
+    check("ascii", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| Ok([])) }), string_any("abc"));
+    static LITERAL_1: StaticString = utf16(&[97, 55357, 56832, 98]);
+    check("pair", scope(|| { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| Ok([])) }), string_any("a😀b"));
+    static LITERAL_2: StaticString = utf16(&[97, 55296, 98, 56320]);
+    check("lone", scope(|| { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| Ok([])) }), string_any("a�b�"));
+    static LITERAL_3: StaticString = utf16(&[56832, 55357]);
+    check("reversedPair", scope(|| { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| Ok([])) }), string_any("��"));
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
+    check("empty", scope(|| { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| Ok([])) }), string_any(""));
 }

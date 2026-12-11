@@ -2,12 +2,7 @@
 
 use crate::harness::*;
 use nanvm_lib::vm::unstable::{f64_any, string_any, string_any_utf16};
-use nanvm_lib::vm::{Array, Object, StaticObject, StaticString, String, ToAny, ToArray};
-
-const fn ascii(text: &'static str) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
-    unsafe { nanvm_lib::vm::ascii(text) }
-}
+use nanvm_lib::vm::{StaticString, String, ToAny, ascii, member_functions};
 
 const fn utf16(units: &'static [u16]) -> StaticString {
     // SAFETY: this generated program declares one descriptor for each literal value.
@@ -16,30 +11,26 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    let rt: Any = scope(|| {
-        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
-    }).unwrap();
     static LITERAL_0: StaticString = ascii("aBc");
-    static LITERAL_1: StaticString = ascii("toLowerCase");
-    check("ascii", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_lower_case().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("abc"));
-    static LITERAL_2: StaticString = utf16(&[196, 214]);
-    check("latin1", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_lower_case().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("äö"));
-    static LITERAL_3: StaticString = utf16(&[927, 916, 927, 931]);
-    check("finalSigma", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_lower_case().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("οδος"));
-    static LITERAL_4: StaticString = utf16(&[931]);
-    check("sigmaAlone", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_lower_case().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("σ"));
-    static LITERAL_5: StaticString = utf16(&[304]);
-    check("dottedI", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_lower_case().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("i̇"));
-    static LITERAL_6: StaticString = utf16(&[8490]);
-    check("kelvinSign", scope(|| { Any::dot(String::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_lower_case().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("k"));
-    static LITERAL_7: StaticString = utf16(&[453]);
-    check("titlecase", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_lower_case().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("ǆ"));
-    static LITERAL_8: StaticString = utf16(&[55297, 56320]);
-    check("pair", scope(|| { Any::dot(String::from_static(&LITERAL_8).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_lower_case().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("𐐨"));
-    static LITERAL_9: StaticString = utf16(&[65, 55296, 66, 56320]);
-    check("loneSurrogate", scope(|| { Any::dot(String::from_static(&LITERAL_9).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_lower_case().end_call(&rt, || Ok(Array::default().to_any())) }), string_any_utf16(&[97, 55296, 98, 56320]));
-    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_10;
-    check("empty", scope(|| { Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_lower_case().end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
-    static LITERAL_11: StaticString = ascii("A");
-    check("argumentIgnored", scope(|| { Any::dot(String::from_static(&LITERAL_11).to_any(), String::from_static(&LITERAL_1).to_any()).member_to_lower_case().end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any("a"));
+    check("ascii", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::TO_LOWER_CASE).end_call(|| Ok([])) }), string_any("abc"));
+    static LITERAL_1: StaticString = utf16(&[196, 214]);
+    check("latin1", scope(|| { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::TO_LOWER_CASE).end_call(|| Ok([])) }), string_any("äö"));
+    static LITERAL_2: StaticString = utf16(&[927, 916, 927, 931]);
+    check("finalSigma", scope(|| { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::TO_LOWER_CASE).end_call(|| Ok([])) }), string_any("οδος"));
+    static LITERAL_3: StaticString = utf16(&[931]);
+    check("sigmaAlone", scope(|| { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::TO_LOWER_CASE).end_call(|| Ok([])) }), string_any("σ"));
+    static LITERAL_4: StaticString = utf16(&[304]);
+    check("dottedI", scope(|| { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::TO_LOWER_CASE).end_call(|| Ok([])) }), string_any("i̇"));
+    static LITERAL_5: StaticString = utf16(&[8490]);
+    check("kelvinSign", scope(|| { Any::known_dot(String::from_static(&LITERAL_5).to_any(), &member_functions::TO_LOWER_CASE).end_call(|| Ok([])) }), string_any("k"));
+    static LITERAL_6: StaticString = utf16(&[453]);
+    check("titlecase", scope(|| { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::TO_LOWER_CASE).end_call(|| Ok([])) }), string_any("ǆ"));
+    static LITERAL_7: StaticString = utf16(&[55297, 56320]);
+    check("pair", scope(|| { Any::known_dot(String::from_static(&LITERAL_7).to_any(), &member_functions::TO_LOWER_CASE).end_call(|| Ok([])) }), string_any("𐐨"));
+    static LITERAL_8: StaticString = utf16(&[65, 55296, 66, 56320]);
+    check("loneSurrogate", scope(|| { Any::known_dot(String::from_static(&LITERAL_8).to_any(), &member_functions::TO_LOWER_CASE).end_call(|| Ok([])) }), string_any_utf16(&[97, 55296, 98, 56320]));
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_9;
+    check("empty", scope(|| { Any::known_dot(String::from_static(&LITERAL_9).to_any(), &member_functions::TO_LOWER_CASE).end_call(|| Ok([])) }), string_any(""));
+    static LITERAL_10: StaticString = ascii("A");
+    check("argumentIgnored", scope(|| { Any::known_dot(String::from_static(&LITERAL_10).to_any(), &member_functions::TO_LOWER_CASE).end_call(|| Ok([f64_any(0x3ff0000000000000)])) }), string_any("a"));
 }

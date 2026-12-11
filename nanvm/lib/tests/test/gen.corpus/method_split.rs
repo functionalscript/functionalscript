@@ -4,14 +4,9 @@ use crate::harness::*;
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, string_any, string_any_utf16};
 use nanvm_lib::vm::{
-    Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray, Values,
+    Array, BigInt, Function, Nullish, StaticAny, StaticArray, StaticBigInt, StaticFunction,
+    StaticString, String, ToAny, ToArray, Values, ascii, member_functions,
 };
-
-const fn ascii(text: &'static str) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
-    unsafe { nanvm_lib::vm::ascii(text) }
-}
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     // SAFETY: this generated program declares one descriptor for each literal value.
@@ -25,40 +20,36 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    let rt: Any = scope(|| {
-        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
-    }).unwrap();
     static LITERAL_0: StaticString = ascii("a,b,,c");
-    static LITERAL_1: StaticString = ascii("split");
-    use nanvm_lib::vm::known_strings::COMMA as LITERAL_2;
-    check("separator", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any())) }), [string_any("a"), string_any("b"), string_any(""), string_any("c")].to_array().to_any());
-    static LITERAL_3: StaticString = ascii("a,b");
-    check("noArgument", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok(Array::default().to_any())) }), [string_any("a,b")].to_array().to_any());
-    check("undefinedSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok([Nullish::Undefined.to_any()].to_array().to_any())) }), [string_any("a,b")].to_array().to_any());
-    static LITERAL_4: StaticString = ascii("abc");
-    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
-    check("emptySeparator", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any()].to_array().to_any())) }), [string_any("a"), string_any("b"), string_any("c")].to_array().to_any());
-    static LITERAL_6: StaticString = ascii("a,b,c");
-    check("limit", scope(|| { Any::dot(String::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x4000000000000000)].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
-    check("limitZero", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
-    static LITERAL_7: StaticString = ascii("a");
-    static LITERAL_8: StaticString = ascii("()=>undefined");
-    check("limitZeroFunctionSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }, f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
-    check("limitZeroFunctionInSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok([{ static VALUE: StaticArray = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_8) }; StaticArray(&[StaticAny::Function(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
-    check("limitNegativeIsHuge", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0xbff0000000000000)].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
-    check("emptyLimit", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any(), f64_any(0x4000000000000000)].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
-    check("undefinedLimitZero", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok([Nullish::Undefined.to_any(), f64_any(0x0)].to_array().to_any())) }), Array::default().to_any());
-    check("emptyString", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any())) }), [string_any("")].to_array().to_any());
-    check("emptyStringEmptySeparator", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any()].to_array().to_any())) }), Array::default().to_any());
-    static LITERAL_9: StaticString = ascii("a,");
-    check("trailing", scope(|| { Any::dot(String::from_static(&LITERAL_9).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any()].to_array().to_any())) }), [string_any("a"), string_any("")].to_array().to_any());
-    static LITERAL_10: StaticString = ascii("a::b::");
-    static LITERAL_11: StaticString = ascii("::");
-    check("longSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_10).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok([String::from_static(&LITERAL_11).to_any()].to_array().to_any())) }), [string_any("a"), string_any("b"), string_any("")].to_array().to_any());
-    static LITERAL_12: StaticString = ascii("anullb");
-    check("nullSeparator", scope(|| { Any::dot(String::from_static(&LITERAL_12).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok([Nullish::Null.to_any()].to_array().to_any())) }), [string_any("a"), string_any("b")].to_array().to_any());
-    static LITERAL_13: StaticString = utf16(&[55357, 56832]);
-    check("pair", scope(|| { Any::dot(String::from_static(&LITERAL_13).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok([String::from_static(&LITERAL_5).to_any()].to_array().to_any())) }), [string_any_utf16(&[55357]), string_any_utf16(&[56832])].to_array().to_any());
-    static LITERAL_14: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    check_throws("bigintLimit", scope(|| { Any::dot(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_1).to_any()).member_split().end_call(&rt, || Ok([String::from_static(&LITERAL_2).to_any(), BigInt::from_static(&LITERAL_14).to_any()].to_array().to_any())) }));
+    use nanvm_lib::vm::known_strings::COMMA as LITERAL_1;
+    check("separator", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::SPLIT).end_call(|| Ok([String::from_static(&LITERAL_1).to_any()])) }), [string_any("a"), string_any("b"), string_any(""), string_any("c")].to_array().to_any());
+    static LITERAL_2: StaticString = ascii("a,b");
+    check("noArgument", scope(|| { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::SPLIT).end_call(|| Ok([])) }), [string_any("a,b")].to_array().to_any());
+    check("undefinedSeparator", scope(|| { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::SPLIT).end_call(|| Ok([Nullish::Undefined.to_any()])) }), [string_any("a,b")].to_array().to_any());
+    static LITERAL_3: StaticString = ascii("abc");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
+    check("emptySeparator", scope(|| { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::SPLIT).end_call(|| Ok([String::from_static(&LITERAL_4).to_any()])) }), [string_any("a"), string_any("b"), string_any("c")].to_array().to_any());
+    static LITERAL_5: StaticString = ascii("a,b,c");
+    check("limit", scope(|| { Any::known_dot(String::from_static(&LITERAL_5).to_any(), &member_functions::SPLIT).end_call(|| Ok([String::from_static(&LITERAL_1).to_any(), f64_any(0x4000000000000000)])) }), [string_any("a"), string_any("b")].to_array().to_any());
+    check("limitZero", scope(|| { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::SPLIT).end_call(|| Ok([String::from_static(&LITERAL_1).to_any(), f64_any(0x0)])) }), Array::default().to_any());
+    static LITERAL_6: StaticString = ascii("a");
+    static LITERAL_7: StaticString = ascii("()=>undefined");
+    check("limitZeroFunctionSeparator", scope(|| { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::SPLIT).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_7) }; Function::from_static(&VALUE).to_any() }, f64_any(0x0)])) }), Array::default().to_any());
+    check("limitZeroFunctionInSeparator", scope(|| { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::SPLIT).end_call(|| Ok([{ static VALUE: StaticArray = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_7) }; StaticArray(&[StaticAny::Function(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, f64_any(0x0)])) }), Array::default().to_any());
+    check("limitNegativeIsHuge", scope(|| { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::SPLIT).end_call(|| Ok([String::from_static(&LITERAL_1).to_any(), f64_any(0xbff0000000000000)])) }), [string_any("a"), string_any("b")].to_array().to_any());
+    check("emptyLimit", scope(|| { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::SPLIT).end_call(|| Ok([String::from_static(&LITERAL_4).to_any(), f64_any(0x4000000000000000)])) }), [string_any("a"), string_any("b")].to_array().to_any());
+    check("undefinedLimitZero", scope(|| { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::SPLIT).end_call(|| Ok([Nullish::Undefined.to_any(), f64_any(0x0)])) }), Array::default().to_any());
+    check("emptyString", scope(|| { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::SPLIT).end_call(|| Ok([String::from_static(&LITERAL_1).to_any()])) }), [string_any("")].to_array().to_any());
+    check("emptyStringEmptySeparator", scope(|| { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::SPLIT).end_call(|| Ok([String::from_static(&LITERAL_4).to_any()])) }), Array::default().to_any());
+    static LITERAL_8: StaticString = ascii("a,");
+    check("trailing", scope(|| { Any::known_dot(String::from_static(&LITERAL_8).to_any(), &member_functions::SPLIT).end_call(|| Ok([String::from_static(&LITERAL_1).to_any()])) }), [string_any("a"), string_any("")].to_array().to_any());
+    static LITERAL_9: StaticString = ascii("a::b::");
+    static LITERAL_10: StaticString = ascii("::");
+    check("longSeparator", scope(|| { Any::known_dot(String::from_static(&LITERAL_9).to_any(), &member_functions::SPLIT).end_call(|| Ok([String::from_static(&LITERAL_10).to_any()])) }), [string_any("a"), string_any("b"), string_any("")].to_array().to_any());
+    static LITERAL_11: StaticString = ascii("anullb");
+    check("nullSeparator", scope(|| { Any::known_dot(String::from_static(&LITERAL_11).to_any(), &member_functions::SPLIT).end_call(|| Ok([Nullish::Null.to_any()])) }), [string_any("a"), string_any("b")].to_array().to_any());
+    static LITERAL_12: StaticString = utf16(&[55357, 56832]);
+    check("pair", scope(|| { Any::known_dot(String::from_static(&LITERAL_12).to_any(), &member_functions::SPLIT).end_call(|| Ok([String::from_static(&LITERAL_4).to_any()])) }), [string_any_utf16(&[55357]), string_any_utf16(&[56832])].to_array().to_any());
+    static LITERAL_13: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    check_throws("bigintLimit", scope(|| { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::SPLIT).end_call(|| Ok([String::from_static(&LITERAL_1).to_any(), BigInt::from_static(&LITERAL_13).to_any()])) }));
 }

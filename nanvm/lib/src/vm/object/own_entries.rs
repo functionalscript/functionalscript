@@ -270,23 +270,23 @@ mod tests {
         use crate::vm::{Any, StaticAny, StaticObject, ascii, static_value::descriptor_loads};
 
         static OBJECT: StaticObject = StaticObject(&[
-            (&unsafe { ascii("a") }, StaticAny::Number(0.0)),
-            (&unsafe { ascii("b") }, StaticAny::Number(1.0)),
-            (&unsafe { ascii("c") }, StaticAny::Number(2.0)),
-            (&unsafe { ascii("d") }, StaticAny::Number(3.0)),
-            (&unsafe { ascii("e") }, StaticAny::Number(4.0)),
-            (&unsafe { ascii("f") }, StaticAny::Number(5.0)),
-            (&unsafe { ascii("g") }, StaticAny::Number(6.0)),
-            (&unsafe { ascii("h") }, StaticAny::Number(7.0)),
-            (&unsafe { ascii("i") }, StaticAny::Number(8.0)),
-            (&unsafe { ascii("j") }, StaticAny::Number(9.0)),
-            (&unsafe { ascii("k") }, StaticAny::Number(10.0)),
-            (&unsafe { ascii("l") }, StaticAny::Number(11.0)),
-            (&unsafe { ascii("m") }, StaticAny::Number(12.0)),
-            (&unsafe { ascii("n") }, StaticAny::Number(13.0)),
-            (&unsafe { ascii("o") }, StaticAny::Number(14.0)),
-            (&unsafe { ascii("p") }, StaticAny::Number(15.0)),
-            (&unsafe { ascii("q") }, StaticAny::Number(16.0)),
+            (&ascii("a"), StaticAny::Number(0.0)),
+            (&ascii("b"), StaticAny::Number(1.0)),
+            (&ascii("c"), StaticAny::Number(2.0)),
+            (&ascii("d"), StaticAny::Number(3.0)),
+            (&ascii("e"), StaticAny::Number(4.0)),
+            (&ascii("f"), StaticAny::Number(5.0)),
+            (&ascii("g"), StaticAny::Number(6.0)),
+            (&ascii("h"), StaticAny::Number(7.0)),
+            (&ascii("i"), StaticAny::Number(8.0)),
+            (&ascii("j"), StaticAny::Number(9.0)),
+            (&ascii("k"), StaticAny::Number(10.0)),
+            (&ascii("l"), StaticAny::Number(11.0)),
+            (&ascii("m"), StaticAny::Number(12.0)),
+            (&ascii("n"), StaticAny::Number(13.0)),
+            (&ascii("o"), StaticAny::Number(14.0)),
+            (&ascii("p"), StaticAny::Number(15.0)),
+            (&ascii("q"), StaticAny::Number(16.0)),
         ]);
         let object = Object::from_static(&OBJECT);
         let before = descriptor_loads();
@@ -321,9 +321,9 @@ mod tests {
         };
 
         static OBJECT: StaticObject = StaticObject(&[
-            (&unsafe { ascii("a") }, StaticAny::Number(1.0)),
-            (&unsafe { ascii("b") }, StaticAny::Number(2.0)),
-            (&unsafe { ascii("c") }, StaticAny::Number(3.0)),
+            (&ascii("a"), StaticAny::Number(1.0)),
+            (&ascii("b"), StaticAny::Number(2.0)),
+            (&ascii("c"), StaticAny::Number(3.0)),
         ]);
 
         fn check<I: Iterator<Item = Property>>(entries: impl Fn() -> I) {
@@ -356,12 +356,12 @@ mod tests {
             Any, StaticAny, StaticObject, StaticString, ascii, static_value::descriptor_loads,
         };
 
-        static NAME: StaticString = unsafe { ascii("name") };
+        static NAME: StaticString = ascii("name");
         static OBJECT: StaticObject = StaticObject(&[
             (&NAME, StaticAny::Boolean(false)),
-            (&unsafe { ascii("10") }, StaticAny::Number(10.0)),
+            (&ascii("10"), StaticAny::Number(10.0)),
             (&NAME, StaticAny::Boolean(true)),
-            (&unsafe { ascii("2") }, StaticAny::Number(2.0)),
+            (&ascii("2"), StaticAny::Number(2.0)),
         ]);
         static REPEATED: StaticObject =
             StaticObject(&[const { (&NAME, StaticAny::Boolean(false)) }; 17]);

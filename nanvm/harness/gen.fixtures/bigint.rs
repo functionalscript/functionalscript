@@ -2,13 +2,8 @@
 
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::{
-    Any, Object, StaticAny, StaticArray, StaticBigInt, StaticObject, StaticString, ToAny,
+    Any, Object, StaticAny, StaticArray, StaticBigInt, StaticObject, StaticString, ToAny, ascii,
 };
-
-const fn ascii(text: &'static str) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
-    unsafe { nanvm_lib::vm::ascii(text) }
-}
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     // SAFETY: this generated program declares one descriptor for each literal value.

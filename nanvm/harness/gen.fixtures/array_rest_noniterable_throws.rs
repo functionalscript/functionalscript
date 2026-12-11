@@ -2,26 +2,16 @@
 
 use nanvm_lib::vm::unstable::{f64_any, property_item, spread_array, spread_item, spread_object};
 use nanvm_lib::vm::{
-    Any, Constructor, Object, StaticAny, StaticObject, StaticString, String, ToAny, ToArray,
+    Any, Constructor, Object, StaticAny, StaticObject, StaticString, String, ToAny, ascii,
+    member_functions,
 };
-
-const fn ascii(text: &'static str) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
-    unsafe { nanvm_lib::vm::ascii(text) }
-}
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-#[allow(unused_variables)]
 pub fn module() -> Result<Any, Any> {
-    let runtime: Result<Any, Any> = {
-        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
-    };
-    let runtime: Any = runtime?;
     static LITERAL_0: StaticString = ascii("length");
-    static LITERAL_1: StaticString = ascii("slice");
-    static LITERAL_2: StaticString = ascii("default");
+    static LITERAL_1: StaticString = ascii("default");
     let _b0: Any = spread_object([property_item((f64_any(0x0)).to_string()?, f64_any(0x3ff0000000000000)), property_item(String::from_static(&LITERAL_0), f64_any(0x3ff0000000000000))]);
-    let _b292: Any = (Any::dot(if Any::to_boolean(&(Any::instanceof_(&_b0, Constructor::Array))?) { _b0.clone() } else { (spread_array([spread_item(_b0.clone())?]))? }, String::from_static(&LITERAL_1).to_any()).member_slice().end_call(&runtime, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())))?;
-    Ok({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() })
+    let _b292: Any = (Any::known_dot(if Any::to_boolean(&(Any::instanceof_(&_b0, Constructor::Array))?) { _b0.clone() } else { (spread_array([spread_item(_b0.clone())?]))? }, &member_functions::SLICE).end_call(|| Ok([f64_any(0x3ff0000000000000)])))?;
+    Ok({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() })
 }

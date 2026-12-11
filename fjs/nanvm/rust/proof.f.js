@@ -146,24 +146,12 @@ pub fn run() {
 `],
     ['method_at.rs', `${header}use crate::harness::*;
 use nanvm_lib::vm::unstable::f64_any;
-use nanvm_lib::vm::{
-    Array, Nullish, Object, StaticAny, StaticArray, StaticObject, StaticString, String, ToAny,
-    ToArray,
-};
-
-const fn ascii(text: &'static str) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
-    unsafe { nanvm_lib::vm::ascii(text) }
-}
+use nanvm_lib::vm::{Array, Nullish, StaticAny, StaticArray, ToAny, member_functions};
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    let rt: Any = scope(|| {
-        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
-    }).unwrap();
-    static LITERAL_0: StaticString = ascii("at");
-    check("last", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).member_at().end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())) }), f64_any(0x4000000000000000));
-    check("noArgument", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).member_at().end_call(&rt, || Ok(Array::default().to_any())) }), Nullish::Undefined.to_any());
+    check("last", scope(|| { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::AT).end_call(|| Ok([f64_any(0xbff0000000000000)])) }), f64_any(0x4000000000000000));
+    check("noArgument", scope(|| { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &member_functions::AT).end_call(|| Ok([])) }), Nullish::Undefined.to_any());
 }
 `],
 ]
@@ -360,13 +348,9 @@ export const proof = {
                 { name: 'second', args: [['a', 'b'], callback('args')], expected: [['a', 0, ['a', 'b']], ['b', 1, ['a', 'b']]] },
             ] }],
         }))
-        assert(rust.includes('\n    let array_map_body: Any = nanvm_lib::vm::unstable::array_map_body();\n'), rust)
-        assert(rust.includes('\n    let rt: Any = scope(|| {\n'), rust)
-        assert(rust.includes('\n    }).unwrap();\n'), rust)
-        // `map` is the runtime's literal and the cases', `a` and `b` a case's own.
-        for (const text of ['map', 'a', 'b']) { assertEq(rust.split(`= ascii("${text}");`).length, 2, text) }
-        assert(rust.indexOf('= ascii("map");') < rust.indexOf('let rt: Any'), rust)
-        assert(rust.indexOf('let rt: Any') < rust.indexOf('= ascii("a");'), rust)
+        assert(rust.includes('&member_functions::MAP).end_call('), rust)
+        assert(!rust.includes('array_map_body') && !rust.includes('let rt:'), rust)
+        for (const text of ['a', 'b']) { assertEq(rust.split(`= ascii("${text}");`).length, 2, text) }
         assert(rust.indexOf('check("first"') < rust.indexOf('= ascii("b");'), rust)
         // An expected value is no part of the program: its strings are copies.
         assert(rust.includes('string_any("a")'), rust)

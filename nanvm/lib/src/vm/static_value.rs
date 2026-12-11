@@ -8,8 +8,8 @@ use crate::{
 /// either through [`SizedIndex`] and need not widen the ASCII form.
 ///
 /// Two literals a VM loaded from descriptors are equal exactly when they are
-/// one descriptor: their content is not compared. That is why a descriptor
-/// is made only by [`ascii`] and [`utf16`], which are `unsafe`.
+/// one descriptor: their content is not compared. Generated programs reuse
+/// canonical descriptors to preserve string equality.
 pub struct StaticString(Units);
 
 enum Units {
@@ -33,11 +33,9 @@ pub const unsafe fn utf16(units: &'static [u16]) -> StaticString {
 /// A string descriptor of ASCII text. Refuses a non-ASCII character, when
 /// the `static` it initializes is compiled.
 ///
-/// # Safety
-///
-/// As [`utf16`]: no other descriptor of the same string that a value of
-/// this one can meet.
-pub const unsafe fn ascii(text: &'static str) -> StaticString {
+/// Generated programs must reuse a single descriptor for equal literals,
+/// including entries already provided by [`super::known_strings`].
+pub const fn ascii(text: &'static str) -> StaticString {
     assert!(text.is_ascii());
     StaticString(Units::Ascii(text.as_bytes()))
 }
@@ -176,7 +174,7 @@ mod tests {
     static FUNCTION: StaticFunction = StaticFunction {
         code: |_, _| Ok(Array::from_static(&CAPTURED).to_any()),
         length: 1,
-        text: Some(&unsafe { ascii("x => captured") }),
+        text: Some(&ascii("x => captured")),
     };
     static MODULE: StaticObject =
         StaticObject(&[(&unsafe { utf16(&[0x66]) }, StaticAny::Function(&FUNCTION))]);
@@ -260,8 +258,7 @@ mod tests {
             Object::from_static(&MODULE).own_property(&String::from_utf8("missing")),
             None
         );
-        static ASCII: StaticObject =
-            StaticObject(&[(&unsafe { ascii("ab") }, StaticAny::Number(1.0))]);
+        static ASCII: StaticObject = StaticObject(&[(&ascii("ab"), StaticAny::Number(1.0))]);
         let ascii = Object::from_static(&ASCII);
         assert_eq!(ascii.property_at(0).0, String::from_utf8("ab"));
         assert_eq!(
@@ -288,7 +285,7 @@ mod tests {
                 [0x61, 0xd800].to_string().to_any(),
             ),
             (
-                StaticAny::String(const { &unsafe { ascii("a\x7f") } }),
+                StaticAny::String(const { &ascii("a\x7f") }),
                 String::from_utf8("a\x7f").into(),
             ),
             (
@@ -322,8 +319,8 @@ mod tests {
     /// literal and compares by content.
     #[test]
     fn literal_string_equality() {
-        static AB: StaticString = unsafe { ascii("ab") };
-        static AC: StaticString = unsafe { ascii("ac") };
+        static AB: StaticString = ascii("ab");
+        static AC: StaticString = ascii("ac");
         static SURROGATE: StaticString = unsafe { utf16(&[0xd800]) };
         let load = String::from_static;
         let ab = load(&AB);
