@@ -50,3 +50,5 @@ These steps record proposals, not approved implementation contracts.
   independent of this investigation.
 - [Modular runtime](../../../doc/sasha-gil/wasm/modular-runtime.md):
   representation choices should be replaceable where contracts permit.
+
+V1 is in progress. Compare pure packed construction and projection on the protocol word and s2x16 witnesses.
