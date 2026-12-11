@@ -107,6 +107,40 @@ callee out of a frame slot to call it, since a call consumes its callee, and
 9,205 arguments are read as a copy, lent to the call and dropped. Member
 access takes its receiver owned in 19,383 places.
 
+### A call that borrows
+
+With the callee and the arguments of a call borrowed, the compiler as Rust
+lends 20,300 of its 56,400 slot reads: 16,162 of a frame slot, 12,166 of
+them a callee, and 4,138 of an argument. A local callee is borrowed in
+place 1,051 times and still copied 770 times. Seconds to compile one module,
+the best of three runs, and of two for the last:
+
+| Module | Before | After | Gain | Node |
+| ------ | -----: | ----: | ---: | ---: |
+| `fjs/types/btree/find` | 4.46 | 4.30 | 1.04× | 1.56 |
+| `fjs/types/list` | 17.81 | 16.59 | 1.07× | 2.60 |
+| `fjs/text/utf16` | 26.51 | 24.56 | 1.08× | 3.35 |
+| `fjs/ebnf` | 57.68 | 54.25 | 1.06× | 5.35 |
+| `fjs/crypto/sha2` | 61.42 | 59.48 | 1.03× | 5.75 |
+| `fjs/compiler/tokenizer` | 344.5 | 330.3 | 1.04× | 19.46 |
+
+The output is the same as Node's for all six, apart from generated numbers.
+The executable grew from 65.5 to 69.8 MB.
+
+Calls were the smaller part of the cost. `Any::clone` is still a tenth of
+the time, and on `fjs/types/btree/find` a clone is now made by
+
+| | Share of the time in `Any::clone` |
+| --- | ---: |
+| generated code, `.clone()` | 37% |
+| a slot read to keep, `Any::argument` and `Values::item` | 34% |
+| an element of an array, `Array::item` | 14% |
+| a property of an object, `Object::own_property` | 9% |
+
+Of the 36,100 slot reads that still return a value, about a third put it in
+an array or a frame, which keeps it. 8,849 hand it to member access as the
+receiver, which only reads it: the largest group left that needs no copy.
+
 ### Related
 
 - [Rust Unpack dispatch](./089-rust-unpack-dispatch.md) — the existing dispatch
