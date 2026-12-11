@@ -546,10 +546,29 @@ export const linkHeap = heapModule => program => {
 }
 
 /**
+ * The name of a crossing wrapper in a program that links it,
+ * `cross.Containers.push`: the interface is in it, so two interfaces'
+ * functions of one name have a wrapper each.
+ *
+ * @type {(iface: string, op: string) => string}
+ */
+export const linkedCrossingName = (iface, op) => `cross.${iface}.${op}`
+
+/**
+ * Whether `module.name` makes a NaNVM function, where function values are
+ * NaNVM's: L0's `Functions.make_function`, or its crossing wrapper, which
+ * `linkCrossing` calls in its place.
+ *
+ * @type {(module: string, name: string) => boolean}
+ */
+const isNanvmMake = (module, name) => module === 'Functions' && name === 'make_function'
+    || module === 'self' && name === linkedCrossingName('Functions', 'make_function')
+
+/**
  * The codes that a term hands the host as the entry of a function: the
  * entry of Any's `make_crossable`, the code of Any's `make_function`, and
- * the code of L0's `Functions.make_function` where function values are
- * NaNVM's.
+ * the code of L0's `Functions.make_function` or of its crossing wrapper
+ * where function values are NaNVM's.
  *
  * @type {(t: Term) => readonly string[]}
  */
@@ -557,7 +576,7 @@ const hostCodes = collect(t => {
     if (t[0] !== 'call') { return [] }
     const [, module, name, args] = t
     const entry = module === 'self' && name === linkedAnyName('make_crossable') ? args[1]
-        : module === 'self' && name === linkedAnyName('make_function') || module === 'Functions' && name === 'make_function' ? args[0]
+        : module === 'self' && name === linkedAnyName('make_function') || isNanvmMake(module, name) ? args[0]
         : undefined
     return entry?.[0] === 'code' ? [entry[1]] : []
 })
@@ -625,7 +644,7 @@ export const linkBrackets = program => {
         if (module === 'self' && name === linkedAnyName('make_function') && args[0]?.[0] === 'code') {
             return call('self', linkedAnyName('make_crossable'), [args[0], ['code', bracketCodeName(args[0][1])], ...args.slice(1)])
         }
-        if (module === 'Functions' && name === 'make_function' && args[0]?.[0] === 'code') {
+        if (isNanvmMake(module, name) && args[0]?.[0] === 'code') {
             return call(module, name, [['code', bracketCodeName(args[0][1])], ...args.slice(1)])
         }
         return t
@@ -654,14 +673,6 @@ export const linkBrackets = program => {
     })
 }
 
-/**
- * The name of a crossing wrapper in a program that links it,
- * `cross.Containers.push`: the interface is in it, so two interfaces'
- * functions of one name have a wrapper each.
- *
- * @type {(iface: string, op: string) => string}
- */
-export const linkedCrossingName = (iface, op) => `cross.${iface}.${op}`
 
 /** Whether `t` is Any's `any`, of every kind or of `kind` among others. @type {(t: Type, kind: string) => boolean} */
 const admits = (t, kind) => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any' && (t[3] === null || t[3].includes(kind))
