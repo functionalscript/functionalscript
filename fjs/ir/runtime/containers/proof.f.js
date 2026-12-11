@@ -19,7 +19,7 @@ export const proof = {
         assertEq(withArrays.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,Units,String,Containers,BigInt,Words,Functions,Native')
         assertEq(definedBy(withArrays), 'Any')
         assertEq(withArrays.exports.slice(16).join(),
-            'root_constant,nanvm_copy,nanvm_object,ir_object,array_begin,array_push,array_append,array_seal,object_begin,object_push,object_seal,length,item,host_item,push_all,find,key,join,'
+            'root_constant,nanvm_copy,nanvm_object,ir_object,array_begin,array_push,array_append,array_seal,object_begin,object_push,object_seal,length,item,host_item,host_value,push_all,find,key,join,'
             + 'bigintAdd,bigintSubtract,bigintMultiply,bigintDivide,bigintRemainder,bigintShiftRight,bigintAnd,bigintNegate,bigintEquals,bigintLess,bigintToNumber,bigintToString,stringToBigInt,bigint_length,'
             + 'numberRemainder,numberShiftRight,numberAnd,numberToString,stringToNumber')
         // The builders' interface names the module's own functions.
@@ -48,7 +48,7 @@ export const proof = {
         // `object_push` and `find` compare a long key's units through L0's `unit`, which may fail; `key` fails past
         // the end
         const want = 'root_constant: false, nanvm_copy: true, nanvm_object: true, array_begin: false, array_push: false, array_append: true, array_seal: false, '
-            + 'object_begin: false, object_push: true, object_seal: false, ir_object: true, find: true, key: true, join: true, length: false, item: true, host_item: true, push_all: true, '
+            + 'object_begin: false, object_push: true, object_seal: false, ir_object: true, find: true, key: true, join: true, length: false, item: true, host_item: true, host_value: true, push_all: true, '
             + 'bigintDivide: true, bigintRemainder: true, bigintAnd: true, bigintShiftRight: true, bigintAdd: true, bigintSubtract: true, bigintMultiply: true, bigintNegate: false, bigintEquals: false, bigintLess: true, bigintToNumber: false, stringToBigInt: true, bigintToString: false, bigint_length: false, '
             + 'numberRemainder: false, numberShiftRight: false, numberAnd: false, numberToString: false, stringToNumber: true'
         assertEq(failing(withArrays), want)
