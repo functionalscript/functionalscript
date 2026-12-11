@@ -15,9 +15,9 @@ const expectFunction = (fn, graph, calls, expected) => {
     assertStructurallySame(assertOk(toData(_evaluate(assertOk(parseFromTokens(tokenizeString(`const f = ${fn}; export default [${calls}];`)))))), { default: expected }, fn)
 }
 
-const counting = '["=>",1,[["arg",0]],["?:",["<",["arg",0],["frame",0]],["()",["self"],[["+",["arg",0],1]]],["arg",0]]]'
+const counting = /** @type {const} */ ('["=>",1,[["arg",0]],["?:",["<",["arg",0],["frame",0]],["()",["self"],[["+",["arg",0],1]]],["arg",0]]]')
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     // A return in the loop and the code after it are answers of one helper:
     // no packet says which, and the caller tests none.
     returnsAndTheTailAreOneAnswer: () => expectFunction(
@@ -54,7 +54,7 @@ export const proof = {
     // shared tail-loop recovery makes a `while` of it: moved into the
     // helper it would be a call from the helper back into the function.
     aSelfTailCallStaysTheFunctions: () => {
-        const source = '(n, acc) => { let i = 0; while (i < n) { i = i + 1; } return i === 0 ? acc : f(n - 1, acc + i); }'
+        const source = /** @type {const} */ ('(n, acc) => { let i = 0; while (i < n) { i = i + 1; } return i === 0 ? acc : f(n - 1, acc + i); }')
         expectModule(`const f = ${source}; export default f;`,
             `["{}",[[":","default",["=>",2,[],["?:",["===",["()",${counting},[0]],0],["arg",1],["()",["self"],[["-",["arg",0],1],["+",["arg",1],["()",${counting},[0]]]]]]]]]]`)
         assertStructurallySame(assertOk(toData(_evaluate(assertOk(parseFromTokens(tokenizeString(`const f = ${source}; export default [f(0, 1), f(4, 1), f(3000, 0)];`)))))),
@@ -63,7 +63,7 @@ export const proof = {
     // Two breaks would each repeat the tail: the loop stays a statement,
     // and its result is the helper's.
     twoBreaksKeepTheLoopAStatement: () => {
-        const helper = '["=>",1,[["arg",0],["arg",1]],["?:",["<",["arg",0],["frame",0]],["?:",["===",["arg",0],["frame",1]],["arg",0],["()",["self"],[["+",["arg",0],1]]]],["arg",0]]]'
+        const helper = /** @type {const} */ ('["=>",1,[["arg",0],["arg",1]],["?:",["<",["arg",0],["frame",0]],["?:",["===",["arg",0],["frame",1]],["arg",0],["()",["self"],[["+",["arg",0],1]]]],["arg",0]]]')
         expectFunction(
             '(n, m) => { let r = 0; while (r < n) { if (r === m) { break; } r = r + 1; } return [r, r]; }',
             `["=>",2,[],["[]",[["()",${helper},[0]],["()",${helper},[0]]]]]`,
@@ -77,4 +77,4 @@ export const proof = {
         '["=>",2,[],["[]",[[".",["()",["=>",2,[["arg",0],["arg",1]],["?:",[">=",["arg",0],["frame",0]],["[]",[["arg",0],["frame",1]]],["()",["self"],[["+",["arg",0],1],["arg",1]]]]],[0,0]],0]]]]',
         'f(0, 5), f(3, 7)',
         [[0], [3]]),
-}
+})
