@@ -24,7 +24,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_2: StaticString = ascii("default");
     static LITERAL_3: StaticString = ascii("expected");
     Ok([(String::from_static(&LITERAL_0), {
-        let _b338: Any = (Any::dot(if Any::to_boolean(&(Any::instanceof_(&Nullish::Null.to_any(), Constructor::Array))?) { Nullish::Null.to_any() } else { (spread_array([spread_item(Nullish::Null.to_any())?]))? }, String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || Ok([f64_any(0x0)].to_array().to_any())))?;
+        let _b338: Any = (Any::dot(if Any::to_boolean(&(Any::instanceof_(&Nullish::Null.to_any(), Constructor::Array))?) { Nullish::Null.to_any() } else { (spread_array([spread_item(Nullish::Null.to_any())?]))? }, String::from_static(&LITERAL_1).to_any()).member_slice().end_call(&runtime, || Ok([f64_any(0x0)].to_array().to_any())))?;
         { static VALUE: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
     }), (String::from_static(&LITERAL_3), Nullish::Undefined.to_any())].to_object().to_any())
 }

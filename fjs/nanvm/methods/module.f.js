@@ -40,7 +40,7 @@ import { allowedCalls, prohibitedCalls, prototypeNames, prototypes } from '../..
 import { entry } from '../../types/object/entry/module.f.js'
 import { statics } from '../../js/static/module.f.js'
 import { _runtimeOnly } from '../../edag/host/method/module.f.js'
-import { stringLiteral } from '../../media/rust/module.f.js'
+import { snakeCase, stringLiteral } from '../../media/rust/module.f.js'
 import { constSlice, generatedHeader } from '../../media/rust/item/module.f.js'
 import { mapOk, okList, unwrap } from '../../types/result/module.f.js'
 
@@ -162,6 +162,50 @@ export const generate = () => {
     const runtimeOnly = [...r.answered, ...r.pending].filter(([, name]) => _runtimeOnly.includes(name))
     return [
         generatedHeader('`npm run gen` from `fjs/nanvm/methods/module.f.js`', 'change the pending list there and regenerate'),
+        '',
+        'use super::{Any, OptionPropertyLambda, PropertyLambda, member, method, number, string};',
+        '',
+        'impl member::Member {',
+        ...allowedCalls.flatMap(name => {
+            const id = snakeCase(name)
+            const isRuntimeOnly = _runtimeOnly.includes(name)
+            const isToString = name === 'toString'
+            const arms = r.answered.filter(([type, n]) => n === name && type !== 'Object').map(([type]) => {
+                const adapter = isToString ? 'method::to_string' : type === 'Array' ? `method::array_${id}` : `${type.toLowerCase()}::${id}`
+                return `            Any::${type}(_) => ${isRuntimeOnly ? 'member::Selection::Runtime' : `member::Selection::Native(${adapter})`},`
+            })
+            return [
+                `    fn member_${id}(self) -> Self {`,
+                `        self.select("${name}", |receiver| match receiver {`,
+                ...arms,
+                '            _ => member::Selection::Dynamic,',
+                '        })',
+                '    }',
+            ]
+        }),
+        '}',
+        '',
+        'impl PropertyLambda {',
+        ...allowedCalls.flatMap(name => {
+            const helper = `member_${snakeCase(name)}`
+            return [
+                `    pub fn ${helper}(self) -> Self {`,
+                `        Self(self.0.map(member::Member::${helper}))`,
+                '    }',
+            ]
+        }),
+        '}',
+        '',
+        'impl OptionPropertyLambda {',
+        ...allowedCalls.flatMap(name => {
+            const helper = `member_${snakeCase(name)}`
+            return [
+                `    pub fn ${helper}(self) -> Self {`,
+                `        Self(self.0.step(|m| Ok(m.${helper}())))`,
+                '    }',
+            ]
+        }),
+        '}',
         '',
         unwrap(constSlice('Admitted pairs whose ordinary member resolution requires a runtime implementation.', 'RUNTIME_ONLY', '(&str, &str)', runtimeOnly, pairRow)),
         '',

@@ -119,8 +119,8 @@ pub fn module() -> Result<Any, Any> {
             let _frame = Function::frame(_self);
             Any::call_slice(_frame.item(0), &[Any::argument(_args, 0)])
         } fjs_16 }, 1, [_b0.clone(), runtime.clone()], Some(String::from_static(&LITERAL_28))).to_any();
-        let _b17: Any = (Any::dot(_b12.clone(), String::from_static(&LITERAL_5).to_any()).end_call(&runtime, || Ok([_b16.clone()].to_array().to_any())))?;
-        let _b18: Any = (Any::dot(_b12.clone(), String::from_static(&LITERAL_5).to_any()).end_call(&runtime, || Ok([_b0.clone()].to_array().to_any())))?;
+        let _b17: Any = (Any::dot(_b12.clone(), String::from_static(&LITERAL_5).to_any()).member_map().end_call(&runtime, || Ok([_b16.clone()].to_array().to_any())))?;
+        let _b18: Any = (Any::dot(_b12.clone(), String::from_static(&LITERAL_5).to_any()).member_map().end_call(&runtime, || Ok([_b0.clone()].to_array().to_any())))?;
         let _b20: Any = (Any::call_slice(_b19.clone(), &[_b7.clone()]))?;
         let _b22: Any = (Any::option_call(_b21.clone(), || Ok([_b7.clone()].to_array().to_any())).end())?;
         let _b24: Any = spread_object([spread_entries(_b7.clone()), property_item(String::from_static(&LITERAL_17), f64_any(0x4022000000000000)), property_item(String::from_static(&LITERAL_29), Nullish::Undefined.to_any())]);

@@ -162,8 +162,8 @@ pub fn run() {
         Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
     }).unwrap();
     static LITERAL_0: StaticString = ascii("at");
-    check("last", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())) }), f64_any(0x4000000000000000));
-    check("noArgument", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), Nullish::Undefined.to_any());
+    check("last", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).member_at().end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())) }), f64_any(0x4000000000000000));
+    check("noArgument", scope(|| { Any::dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_0).to_any()).member_at().end_call(&rt, || Ok(Array::default().to_any())) }), Nullish::Undefined.to_any());
 }
 `],
 ]

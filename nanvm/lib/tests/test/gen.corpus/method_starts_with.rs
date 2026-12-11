@@ -60,8 +60,8 @@ pub fn run() {
             let _b71: Any = [(String::from_static(&LITERAL_8), {
                 let _b18: Any = {
                     let _b6: Any = {
-                        let _b10672: Any = Function::function_with_text({ fn char_code_at(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_9).to_any()).end_call_native(|| Ok([Any::argument(_args, 1)].to_array().to_any())) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_10))).to_any();
-                        Function::function_with_text({ fn slice(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_11).to_any()).end_call_native(|| Ok([Any::argument(_args, 1), Any::argument(_args, 2)].to_array().to_any())) } slice }, 3, [], Some(String::from_static(&LITERAL_12))).to_any()
+                        let _b10672: Any = Function::function_with_text({ fn char_code_at(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_9).to_any()).member_char_code_at().end_call_native(|| Ok([Any::argument(_args, 1)].to_array().to_any())) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_10))).to_any();
+                        Function::function_with_text({ fn slice(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_11).to_any()).member_slice().end_call_native(|| Ok([Any::argument(_args, 1), Any::argument(_args, 2)].to_array().to_any())) } slice }, 3, [], Some(String::from_static(&LITERAL_12))).to_any()
                     };
                     Function::function_with_text({ fn fjs_18(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
                         let _frame = Function::frame(_self);
@@ -93,23 +93,23 @@ pub fn run() {
     }).unwrap();
     static LITERAL_20: StaticString = ascii("abc");
     static LITERAL_21: StaticString = ascii("ab");
-    check("prefix", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_21).to_any()].to_array().to_any())) }), true.to_any());
+    check("prefix", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).member_starts_with().end_call(&rt, || Ok([String::from_static(&LITERAL_21).to_any()].to_array().to_any())) }), true.to_any());
     static LITERAL_22: StaticString = ascii("bc");
-    check("notPrefix", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_22).to_any()].to_array().to_any())) }), false.to_any());
-    check("at", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_22).to_any(), f64_any(0x3ff0000000000000)].to_array().to_any())) }), true.to_any());
+    check("notPrefix", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).member_starts_with().end_call(&rt, || Ok([String::from_static(&LITERAL_22).to_any()].to_array().to_any())) }), false.to_any());
+    check("at", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).member_starts_with().end_call(&rt, || Ok([String::from_static(&LITERAL_22).to_any(), f64_any(0x3ff0000000000000)].to_array().to_any())) }), true.to_any());
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_23;
-    check("empty", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_23).to_any()].to_array().to_any())) }), true.to_any());
-    check("longer", scope(|| { Any::dot(String::from_static(&LITERAL_21).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_20).to_any()].to_array().to_any())) }), false.to_any());
+    check("empty", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).member_starts_with().end_call(&rt, || Ok([String::from_static(&LITERAL_23).to_any()].to_array().to_any())) }), true.to_any());
+    check("longer", scope(|| { Any::dot(String::from_static(&LITERAL_21).to_any(), String::from_static(&LITERAL_8).to_any()).member_starts_with().end_call(&rt, || Ok([String::from_static(&LITERAL_20).to_any()].to_array().to_any())) }), false.to_any());
     static LITERAL_24: StaticString = ascii("a");
-    check("negative", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_24).to_any(), f64_any(0xbff0000000000000)].to_array().to_any())) }), true.to_any());
-    check("pastTheEnd", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_23).to_any(), f64_any(0x4022000000000000)].to_array().to_any())) }), true.to_any());
+    check("negative", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).member_starts_with().end_call(&rt, || Ok([String::from_static(&LITERAL_24).to_any(), f64_any(0xbff0000000000000)].to_array().to_any())) }), true.to_any());
+    check("pastTheEnd", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).member_starts_with().end_call(&rt, || Ok([String::from_static(&LITERAL_23).to_any(), f64_any(0x4022000000000000)].to_array().to_any())) }), true.to_any());
     static LITERAL_25: StaticString = ascii("undefinedx");
-    check("noArgument", scope(|| { Any::dot(String::from_static(&LITERAL_25).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), true.to_any());
+    check("noArgument", scope(|| { Any::dot(String::from_static(&LITERAL_25).to_any(), String::from_static(&LITERAL_8).to_any()).member_starts_with().end_call(&rt, || Ok(Array::default().to_any())) }), true.to_any());
     static LITERAL_26: StaticString = ascii("12");
-    check("number", scope(|| { Any::dot(String::from_static(&LITERAL_26).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), true.to_any());
+    check("number", scope(|| { Any::dot(String::from_static(&LITERAL_26).to_any(), String::from_static(&LITERAL_8).to_any()).member_starts_with().end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), true.to_any());
     static LITERAL_27: StaticBigInt = bigint(Sign::Positive, &[]);
-    check_throws("bigintPosition", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([String::from_static(&LITERAL_24).to_any(), BigInt::from_static(&LITERAL_27).to_any()].to_array().to_any())) }));
+    check_throws("bigintPosition", scope(|| { Any::dot(String::from_static(&LITERAL_20).to_any(), String::from_static(&LITERAL_8).to_any()).member_starts_with().end_call(&rt, || Ok([String::from_static(&LITERAL_24).to_any(), BigInt::from_static(&LITERAL_27).to_any()].to_array().to_any())) }));
     static LITERAL_28: StaticString = ascii("()=>undefined!");
     static LITERAL_29: StaticString = ascii("()=>undefined");
-    check("function", scope(|| { Any::dot(String::from_static(&LITERAL_28).to_any(), String::from_static(&LITERAL_8).to_any()).end_call(&rt, || Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_29) }; Function::from_static(&VALUE).to_any() }].to_array().to_any())) }), true.to_any());
+    check("function", scope(|| { Any::dot(String::from_static(&LITERAL_28).to_any(), String::from_static(&LITERAL_8).to_any()).member_starts_with().end_call(&rt, || Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_29) }; Function::from_static(&VALUE).to_any() }].to_array().to_any())) }), true.to_any());
 }

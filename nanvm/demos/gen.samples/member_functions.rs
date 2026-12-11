@@ -55,12 +55,12 @@ pub fn module() -> Result<Any, Any> {
     Ok([(String::from_static(&LITERAL_7), Function::function_with_text({ fn fjs_13(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _frame = Function::frame(_self);
         let _b642: Any = Any::rest(_args, 0).to_any();
-        Any::dot((Any::dot((Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000), f64_any(0x4010000000000000)].to_array().to_any(), String::from_static(&LITERAL_9).to_any()).end_call(&_frame.item(0), || Ok([Function::function_with_text({ fn fjs_6(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        Any::dot((Any::dot((Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000), f64_any(0x4010000000000000)].to_array().to_any(), String::from_static(&LITERAL_9).to_any()).member_filter().end_call(&_frame.item(0), || Ok([Function::function_with_text({ fn fjs_6(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
             Any::gt(Any::argument(_args, 0), (Any::dot(_frame.item(0), f64_any(0x0)).end())?)
-        } fjs_6 }, 1, [_b642.clone(), _frame.item(0)], Some(String::from_static(&LITERAL_10))).to_any()].to_array().to_any())))?, String::from_static(&LITERAL_3).to_any()).end_call(&_frame.item(0), || Ok([Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        } fjs_6 }, 1, [_b642.clone(), _frame.item(0)], Some(String::from_static(&LITERAL_10))).to_any()].to_array().to_any())))?, String::from_static(&LITERAL_3).to_any()).member_map().end_call(&_frame.item(0), || Ok([Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
             Any::argument(_args, 0) * f64_any(0x4024000000000000)
-        } fjs_10 }, 1, [_frame.item(0)], Some(String::from_static(&LITERAL_11))).to_any()].to_array().to_any())))?, String::from_static(&LITERAL_12).to_any()).end_call(&_frame.item(0), || Ok([String::from_static(&LITERAL_13).to_any()].to_array().to_any()))
+        } fjs_10 }, 1, [_frame.item(0)], Some(String::from_static(&LITERAL_11))).to_any()].to_array().to_any())))?, String::from_static(&LITERAL_12).to_any()).member_join().end_call(&_frame.item(0), || Ok([String::from_static(&LITERAL_13).to_any()].to_array().to_any()))
     } fjs_13 }, 0, [runtime.clone()], Some(String::from_static(&LITERAL_8))).to_any())].to_object().to_any())
 }

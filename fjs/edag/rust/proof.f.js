@@ -511,8 +511,8 @@ export const proof = {
         assertEq(needsRuntime(['structEq']), true)
         // an intrinsic: the closure answering the member call of the name
         // on its first argument with the rest, the library's call step
-        assertEq(printed(['charCodeAt']), "Function::static_function({ fn char_code_at(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Any::argument(_args, 0), string_any(\"charCodeAt\")).end_call_native(|| Ok([Any::argument(_args, 1)].to_array().to_any())) } char_code_at }, 2, [], Some(\"($0,$1)=>$0.charCodeAt($1)\")).to_any()")
-        assertEq(printed(['slice']), "Function::static_function({ fn slice(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Any::argument(_args, 0), string_any(\"slice\")).end_call_native(|| Ok([Any::argument(_args, 1), Any::argument(_args, 2)].to_array().to_any())) } slice }, 3, [], Some(\"($0,$1,$2)=>$0.slice($1,$2)\")).to_any()")
+        assertEq(printed(['charCodeAt']), "Function::static_function({ fn char_code_at(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Any::argument(_args, 0), string_any(\"charCodeAt\")).member_char_code_at().end_call_native(|| Ok([Any::argument(_args, 1)].to_array().to_any())) } char_code_at }, 2, [], Some(\"($0,$1)=>$0.charCodeAt($1)\")).to_any()")
+        assertEq(printed(['slice']), "Function::static_function({ fn slice(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(Any::argument(_args, 0), string_any(\"slice\")).member_slice().end_call_native(|| Ok([Any::argument(_args, 1), Any::argument(_args, 2)].to_array().to_any())) } slice }, 3, [], Some(\"($0,$1,$2)=>$0.slice($1,$2)\")).to_any()")
     },
     /**
      * A shared operation established inside a lazy region — read eagerly
@@ -1429,7 +1429,7 @@ export const proof = {
         },
         /** A call step's and an optional call's arguments are a thunk, answering `spread_array`'s `Result`. */
         thunks: () => {
-            assertStructurallySame(scoped(['.', ['args'], 'at', ['|()', [['...', 'ab']]]]), ["static LITERAL_0: StaticString = ascii(\"at\");","static LITERAL_1: StaticString = ascii(\"ab\");","Any::dot(args.clone().to_any(), String::from_static(&LITERAL_0).to_any()).end_call(&runtime, || spread_array([spread_item(String::from_static(&LITERAL_1).to_any())?]))"])
+            assertStructurallySame(scoped(['.', ['args'], 'at', ['|()', [['...', 'ab']]]]), ["static LITERAL_0: StaticString = ascii(\"at\");","static LITERAL_1: StaticString = ascii(\"ab\");","Any::dot(args.clone().to_any(), String::from_static(&LITERAL_0).to_any()).member_at().end_call(&runtime, || spread_array([spread_item(String::from_static(&LITERAL_1).to_any())?]))"])
             assertEq(
                 printed(['?.()', ['undefined'], [['...', 'ab']]]),
                 'Any::option_call(Nullish::Undefined.to_any(), || spread_array([spread_item(string_any("ab"))?])).end()')
@@ -1470,7 +1470,7 @@ export const proof = {
                 'static LITERAL_0: StaticString = ascii("a");',
                 'static LITERAL_1: StaticString = ascii("at");',
                 'let _b2: Any = (Any::dot(args.clone().to_any(), String::from_static(&LITERAL_0).to_any()).end())?;',
-                'Any::dot(args.clone().to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&runtime, || spread_array([spread_item(_b2.clone())?, spread_item(_b2.clone())?]))',
+                'Any::dot(args.clone().to_any(), String::from_static(&LITERAL_1).to_any()).member_at().end_call(&runtime, || spread_array([spread_item(_b2.clone())?, spread_item(_b2.clone())?]))',
             ])
             /** @type {Property} */
             const p = [':', 'k', a]

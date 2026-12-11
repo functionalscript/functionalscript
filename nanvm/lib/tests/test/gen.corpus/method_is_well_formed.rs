@@ -20,15 +20,15 @@ pub fn run() {
     }).unwrap();
     static LITERAL_0: StaticString = ascii("abc");
     static LITERAL_1: StaticString = ascii("isWellFormed");
-    check("ascii", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), true.to_any());
+    check("ascii", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).member_is_well_formed().end_call(&rt, || Ok(Array::default().to_any())) }), true.to_any());
     static LITERAL_2: StaticString = utf16(&[97, 55357, 56832, 98]);
-    check("pair", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), true.to_any());
+    check("pair", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).member_is_well_formed().end_call(&rt, || Ok(Array::default().to_any())) }), true.to_any());
     static LITERAL_3: StaticString = utf16(&[97, 55357]);
-    check("loneHigh", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), false.to_any());
+    check("loneHigh", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).member_is_well_formed().end_call(&rt, || Ok(Array::default().to_any())) }), false.to_any());
     static LITERAL_4: StaticString = utf16(&[56832, 97]);
-    check("loneLow", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), false.to_any());
+    check("loneLow", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).member_is_well_formed().end_call(&rt, || Ok(Array::default().to_any())) }), false.to_any());
     static LITERAL_5: StaticString = utf16(&[56832, 55357]);
-    check("reversedPair", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), false.to_any());
+    check("reversedPair", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).member_is_well_formed().end_call(&rt, || Ok(Array::default().to_any())) }), false.to_any());
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_6;
-    check("empty", scope(|| { Any::dot(String::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), true.to_any());
+    check("empty", scope(|| { Any::dot(String::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_1).to_any()).member_is_well_formed().end_call(&rt, || Ok(Array::default().to_any())) }), true.to_any());
 }

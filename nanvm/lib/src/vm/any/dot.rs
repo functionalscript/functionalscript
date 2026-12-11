@@ -46,6 +46,36 @@ mod tests {
     use crate::vm::{Any, Nullish, String, ToAny, ToArray, ToObject, error};
 
     #[test]
+    fn known_string_call_respects_chain_guards_and_own_properties() {
+        let key = || Any::from(crate::vm::String::from_utf8("charCodeAt"));
+        let runtime = Any::undefined();
+        let skipped = Any::undefined()
+            .option_dot(|| Ok(key()))
+            .member_char_code_at()
+            .call(&runtime, || panic!("skipped arguments"))
+            .end();
+        assert_eq!(skipped, Ok(Any::undefined()));
+        let text = Any::from(crate::vm::String::from_utf8("abc"));
+        assert_eq!(
+            text.dot(key())
+                .member_char_code_at()
+                .end_call(&runtime, || Ok([1.0.to_any()].to_array().to_any())),
+            Ok(98.0.to_any())
+        );
+        let object = [(crate::vm::String::from_utf8("charCodeAt"), Any::undefined())]
+            .to_object()
+            .to_any();
+        assert_eq!(
+            object
+                .dot(key())
+                .member_char_code_at()
+                .option_call(&runtime, || panic!("absent callee"))
+                .end(),
+            Ok(Any::undefined())
+        );
+    }
+
+    #[test]
     fn nullish_receiver_throws() {
         assert_eq!(
             Any::undefined().dot(0.0.to_any()).end(),

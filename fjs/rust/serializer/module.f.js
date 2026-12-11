@@ -14,8 +14,9 @@
  * @import { PersistentMap } from '../../types/map/types.ts'
  */
 
+import { allowedCalls } from '../../js/prototype/module.f.js'
 import { knownStrings } from '../../nanvm/known_strings/module.f.js'
-import { asciiLiteral, builtInIdentifier, f64Bits, i64Literal, stringLiteral, u64WordItems, utf16Units } from '../../media/rust/module.f.js'
+import { asciiLiteral, snakeCase, builtInIdentifier, f64Bits, i64Literal, stringLiteral, u64WordItems, utf16Units } from '../../media/rust/module.f.js'
 import { indent } from '../../media/rust/item/module.f.js'
 import { error, mapOk, ok, okList, okThen, unwrap } from '../../types/result/module.f.js'
 import { helperLength, isHelper, isIntrinsic, isStatic, staticText } from '../../edag/module.f.js'
@@ -657,6 +658,10 @@ const argumentThunk = (s, values) => map1(text => `|| ${text}`)(array(s, values,
 /** Member/call continuation spelling follows its already resolved chain scope. @type {(s: _Context, step: Step<Value> | undefined, property: boolean, member: boolean) => Result<Printed<string>, readonly unknown[]>} */
 const steps = (s, step, property, member) => ok(/** @type {Printed<string>} */ (mapGet(/** @type {NonNullable<_Context['ready']>} */ (s.ready)[Number(11 + (property ? 1 : 0) + (member ? 2 : 0))], step)))
 
+/** @type {(key: unknown, step: Step<Value> | undefined) => string} */
+const memberHint = (key, step) => step !== undefined && step[0] !== '|.' && allowedCalls.some(name => name === key)
+    ? `.member_${snakeCase(/** @type {string} */ (key))}()` : ''
+
 /** An immutable object's own literal key wins before runtime member dispatch.
  * @type {(s: _Context, n: Operator<Value>) => readonly Item<Value>[] | undefined} */
 const ownCallArgs = (s, n) => {
@@ -721,7 +726,7 @@ const operation = (s, n, result) => {
         const args = generate(length - 1, k => argRead(s, k + 1))
         const native = id === 'entry' ? ['Any::entry(', argRead(s, 0), ', ', argRead(s, 1), ')']
             : id === 'hasEntry' ? ['Any::has_entry(', argRead(s, 0), ', ', argRead(s, 1), ').map(|v| v.to_any())']
-            : ['Any::dot(', argRead(s, 0), ', ', stringAny(s, id), ').end_call_native(|| Ok([', ...args.flatMap((x, k) => k === 0 ? [x] : [', ', x]), ']', toArray, toAny, '))']
+            : ['Any::dot(', argRead(s, 0), ', ', stringAny(s, id), `).member_${snakeCase(id)}().end_call_native(|| Ok([`, ...args.flatMap((x, k) => k === 0 ? [x] : [', ', x]), ']', toArray, toAny, '))']
         return map1(pure(result))(ok(cat([staticFunction(s), '(', nativeCode(s, id, native), ', ', s.tokens.number(`${length}`), ', [], ', represented(s, helperText(_helperText(id)('helper'))), ')', toAny])))
     }
     switch (tag) {
@@ -742,11 +747,13 @@ const operation = (s, n, result) => {
             const open = tag === '.' ? map2((v, k) => `Any::dot(${v}, ${k})`)(expression(s, n[1], false), key(s, /** @type {Key<Value>} */ (n[2])))
                 : tag === '?.' ? map2((v, k) => `Any::option_dot(${v}, ${k})`)(expression(s, n[1], false), keyThunk(s, /** @type {Key<Value>} */ (n[2])))
                 : map2((v, args) => `Any::option_call(${v}, ${args})`)(expression(s, n[1], false), argumentThunk(s, /** @type {readonly (Value | readonly ['...', Value])[]} */ (n[2])))
+            const step = /** @type {Step<Value> | undefined} */ (n[3])
+            const hint = tag === '?.()' ? '' : memberHint(n[2], step)
             const args = ownCallArgs(s, n)
             if (args !== undefined) {
-                return map1(fallible(result))(map2((start, thunk) => `${start}.end_call_native(${thunk})`)(open, argumentThunk(s, args)))
+                return map1(fallible(result))(map2((start, thunk) => `${start}${hint}.end_call_native(${thunk})`)(open, argumentThunk(s, args)))
             }
-            return map1(fallible(result))(map2((start, rest) => `${start}${rest}`)(open, steps(s, /** @type {Step<Value> | undefined} */ (n[3]), tag === '.', tag !== '?.()')))
+            return map1(fallible(result))(map2((start, rest) => `${start}${hint}${rest}`)(open, steps(s, step, tag === '.', tag !== '?.()')))
         }
         case 'instanceof': { return map1(fallible(result))(flat(map1(v => cat([`Any::instanceof_(&${v}, `, vm('Constructor'), `::${n[2]})`]))(inspectionOperand(s, n[1])))) }
         case 'tryFold': {
@@ -827,7 +834,7 @@ const expressionReady = (s, v, result) => {
 const stepsReady = (s, step, property, member) => {
     if (step === undefined) { return plain('.end()') }
     if (step[0] === '|.') {
-        return map2((k, rest) => `.dot(${k})${rest}`)(keyThunk(s, step[1]), steps(s, step[2], false, true))
+        return map2((k, rest) => `.dot(${k})${memberHint(step[1], step[2])}${rest}`)(keyThunk(s, step[1]), steps(s, step[2], false, true))
     }
     if (member && s.runtime === null) { return error(['a member call with no runtime in scope; the core may not use what it defines', step]) }
     const terminal = step[0] === '|!()' || (step[0] === '|()' && property)

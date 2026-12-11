@@ -35,7 +35,7 @@ pub fn module() -> Result<Any, Any> {
         let _b15: Any = Function::function_with_text({ fn fjs_15(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
             let _b1330: Any = (Any::call_slice(_frame.item(0), &[(Any::lt(Any::argument(_args, 1), (Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_3).to_any()).end())?))?, String::from_static(&LITERAL_4).to_any()]))?;
-            Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_5).to_any()).end_call(&_frame.item(1), || Ok([Any::argument(_args, 1)].to_array().to_any()))
+            Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_5).to_any()).member_at().end_call(&_frame.item(1), || Ok([Any::argument(_args, 1)].to_array().to_any()))
         } fjs_15 }, 2, [_b6.clone(), runtime.clone()], Some(String::from_static(&LITERAL_2))).to_any();
         Function::function_with_text({ fn fjs_21(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);

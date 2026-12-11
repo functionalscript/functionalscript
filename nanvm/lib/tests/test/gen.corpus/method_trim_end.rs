@@ -21,15 +21,15 @@ pub fn run() {
     }).unwrap();
     static LITERAL_0: StaticString = utf16(&[32, 9, 10, 65279, 97, 32, 98, 12288, 13, 10]);
     static LITERAL_1: StaticString = ascii("trimEnd");
-    check("padded", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(" \t\n﻿a b"));
+    check("padded", scope(|| { Any::dot(String::from_static(&LITERAL_0).to_any(), String::from_static(&LITERAL_1).to_any()).member_trim_end().end_call(&rt, || Ok(Array::default().to_any())) }), string_any(" \t\n﻿a b"));
     static LITERAL_2: StaticString = ascii("a  b");
-    check("inner", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a  b"));
+    check("inner", scope(|| { Any::dot(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_1).to_any()).member_trim_end().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a  b"));
     static LITERAL_3: StaticString = ascii(" \t ");
-    check("blank", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
+    check("blank", scope(|| { Any::dot(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_1).to_any()).member_trim_end().end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
-    check("empty", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
+    check("empty", scope(|| { Any::dot(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_1).to_any()).member_trim_end().end_call(&rt, || Ok(Array::default().to_any())) }), string_any(""));
     static LITERAL_5: StaticString = utf16(&[133, 97, 133]);
-    check("nextLineIsNotSpace", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a"));
+    check("nextLineIsNotSpace", scope(|| { Any::dot(String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_1).to_any()).member_trim_end().end_call(&rt, || Ok(Array::default().to_any())) }), string_any("a"));
     static LITERAL_6: StaticString = ascii(" a ");
-    check("argumentIgnored", scope(|| { Any::dot(String::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_1).to_any()).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any(" a"));
+    check("argumentIgnored", scope(|| { Any::dot(String::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_1).to_any()).member_trim_end().end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }), string_any(" a"));
 }
