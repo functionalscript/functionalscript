@@ -55,7 +55,12 @@ performance claims.
       local read before a later expression operand is a copy today, since
       that expression can write a loop's slot and the serializer does not
       tell a slot from a definition there.
-- [ ] Member access borrows its receiver.
+- [ ] Member access borrows its receiver: `dot`, `option_dot` and
+      `member_present` take `&self`, a property step holds a borrowed
+      receiver until a later step of its chain makes one, and the Rust
+      serializer writes the receiver of a `.` or a `?.` as a borrow.
+- [ ] A known member call borrows its receiver. `known_dot` binds the
+      receiver's payload to a member function that takes it owned.
 
 `is_nullish`, `is_nan`, truthiness, type checks, equality, and formatting
 inspect borrowed values. `defined` borrows for the check before returning
