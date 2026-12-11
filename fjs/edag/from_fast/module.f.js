@@ -25,7 +25,7 @@ import { isSpread, mapOperator, operatorOperands } from '../../js/ast/module.f.j
 import { scalarLoopOf } from '../../js/ast/loop/module.f.js'
 import { invariantState } from '../../js/ast/loop/invariant/module.f.js'
 import { exitValues, freeLoopBindings } from '../../js/ast/control/module.f.js'
-import { aggregateHelper, aggregateWidth, foldStep, rootLoopOf, scalarHelper } from './loop/module.f.js'
+import { aggregateHelper, aggregateWidth, argumentHelper, foldStep, rootLoopOf, scalarHelper } from './loop/module.f.js'
 import { _directOwningInvocationRoot, directInvocationRoot, invocationRootOf } from './loop/root/module.f.js'
 import { _owningTailCallsTask } from './loop/owning/module.f.js'
 import { completeBlockTransfersTask, completeTransfersTask } from './loop/completions/module.f.js'
@@ -577,6 +577,9 @@ const groupTask = (blockTask, valueTask, statements, start, ids, context) => {
     })
 }
 
+/** A call of the first value with the rest as its arguments. @type {(values: readonly Exp[]) => Exp} */
+const invoke = values => ['()', values[0], values.slice(1)]
+
 /** Memo admission leaves only established values to capture. @type {(blockTask: _BlockTask, valueTask: _ValueTask, loop: Loop, context: Context) => Task<{ readonly value: Lowered; readonly bindings: Environment; readonly results: readonly BindingId[] }>} */
 const loopTask = (blockTask, valueTask, loop, context) => call(() => {
     const fold = loop.fold
@@ -596,23 +599,26 @@ const loopTask = (blockTask, valueTask, loop, context) => call(() => {
     return bind(lowerValues(valueTask, state.aliases.map(alias => alias.value), context), aliases => {
         const local = /** @type {Context} */ ({ ...context, scope: scopeOf(state.aliases.map((alias, index) => [alias.parameter, aliases[Number(index)].exp]), context.scope) })
         const scalar = scalarLoopOf(state.loop) !== null
-        // an aggregate helper's argument, state and result are its own
-        return bind(scalar ? done(0) : fresh(aggregateWidth), next => {
-            const helper = scalar ? scalarHelper(state.loop) : aggregateHelper(state.loop, next)
+        // At most one state value travels as the helper's argument. More
+        // wait on the source writer, which packs them into one variable.
+        const direct = !scalar && state.loop.parameters.length <= 1
+        const single = scalar || direct && state.loop.results.length === 1
+        // a helper's argument, state and result bindings are its own
+        return bind(scalar ? done(0) : fresh(direct ? 1 : aggregateWidth), next => {
+            const helper = scalar ? scalarHelper(state.loop) : direct ? argumentHelper(state.loop, next) : aggregateHelper(state.loop, next)
             return bind(functionValue(blockTask, valueTask, helper, local), fn =>
-                bind(valueTask(scalar ? state.loop.initial[0] : ['array', state.loop.initial], local), initial => {
+                bind(lowerValues(valueTask, scalar || direct ? state.loop.initial : [['array', state.loop.initial]], local), initial => {
                     // An optimized-away source read can leave an invariant entry
                     // outside the helper's captures. Its required demand remains.
                     const demanded = state.aliases.flatMap((alias, index) => {
                         const value = aliases[Number(index)].exp
-                        return !(value instanceof Array) || value === initial.exp || helper.captures.some(capture => capture.binding === alias.parameter) ? [] : [value]
+                        return !(value instanceof Array) || initial.some(entry => entry.exp === value) || helper.captures.some(capture => capture.binding === alias.parameter) ? [] : [value]
                     })
-                    const placed = orderedOperands([fn, initial], values => ['()', values[0], [values[1]]])
-                    const placedValues = assertNotNullish(entry(placed, 'values'))
+                    const placed = orderedOperands([fn, ...initial], invoke)
                     /** @type {Lowered} */
-                    const value = { exp: ['()', placedValues[0], [placedValues[1]]], anchors: [...demanded, ...placed.anchors] }
+                    const value = { exp: invoke(assertNotNullish(entry(placed, 'values'))), anchors: [...demanded, ...placed.anchors] }
                     return done({ value, results: state.loop.results, bindings: [
-                        ...state.loop.results.map((binding, i) => /** @type {Environment[number]} */ ([binding, scalar ? value.exp : ['.', value.exp, i]])),
+                        ...state.loop.results.map((binding, i) => /** @type {Environment[number]} */ ([binding, single ? value.exp : ['.', value.exp, i]])),
                         ...state.aliases.map((alias, index) => /** @type {Environment[number]} */ ([alias.result, aliases[Number(index)].exp])),
                     ] })
                 }))

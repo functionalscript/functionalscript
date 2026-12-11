@@ -1,7 +1,7 @@
 ## Make every FAST loop terminal
 
 **Priority:** P2
-**Status:** open
+**Status:** wip
 
 ### Problem
 
@@ -148,7 +148,54 @@ normal/return/break/continue packets and the normal-result joins lose most of
 their work. The simplification is partial: extraction is new, and a return
 out of a nested, extracted loop still needs transport to its owning function.
 
+### The source writer is the array helper's mirror
+
+Passing several state values as arguments changes more than the graph.
+[Common preparation](../../js/ast/prepare/README.md) in source mode spells a
+loop of several inputs over one packed variable, `let s = [a, b]`, with the
+next state assigned as one array. Read back, that text is a loop of one state
+value holding an array, which is the array helper's graph exactly: the packed
+spelling and the array helper are each other's fixed point.
+
+With the state as arguments and that spelling unchanged, a two-variable
+`while` written as FJS source no longer compiles to the graph it was written
+from: the first output reads back as a different graph and only the second
+generation settles. The `for…of` proofs that put a loop under a `while`
+(`underWhile`, `places`, `continuesNested`) assert the first-generation fixed
+point and fail. Writing each input as a `let` of its own is not enough by
+itself: preparation's general path adds a result slot that the loop writes
+before its `break`, the reader takes that slot for another state variable,
+and each generation grows one.
+
+So step 2 below changes the source spelling together with the graph, and the
+spelling that needs no result slot is the terminal one this proposal already
+asks for: `while (true)` over one `let` per input, every exit a `return`.
+
+### Tasks
+
+- [x] Pass at most one state value as the helper's argument, and return one
+  result as it is. Loops of zero or one state value whose body is not the
+  scalar shape leave the array helper; their source spelling is the scalar
+  one and is its own fixed point.
+- [ ] Spell a loop of several inputs, in source mode, as one `let` per input
+  with `return` at each exit where its function returns the loop's result at
+  once, so that the text reads back as the graph it was written from.
+- [ ] Pass several state values as arguments, up to the function-length
+  limit, once the source spelling above holds the fixed point. The array
+  helper stays for wider state.
+- [ ] Pass the next values of a reused function root without the array that
+  packs them.
+- [ ] Move the code after a loop into its exits where the loop has one exit
+  and is at the top level of its function, so that no result array is built.
+- [ ] Inline an immediately called helper in common preparation.
+- [ ] Extraction for nested loops and shared suffixes, and what is then left
+  of the completion packets and normal-result joins.
+
 ### Open questions
+
+- Is one `let` per input, with `while (true)` and a `return` at each exit, the
+  source spelling to adopt for loops of several inputs? It is observable
+  output, and it replaces the packed spelling for every such loop.
 
 - How many loops in the tree are the simple case — top level in their
   function, one exit, within the parameter limit? That count decides whether

@@ -6,7 +6,7 @@
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
-import { aggregateHelper, aggregateWidth, foldStep, invocationAliases, namesBinding, readsEntryParameters, rootLoopOf, scalarHelper } from './module.f.js'
+import { aggregateHelper, aggregateWidth, argumentHelper, foldStep, invocationAliases, namesBinding, readsEntryParameters, rootLoopOf, scalarHelper } from './module.f.js'
 import { after, collisions } from '../../../js/ast/unique/module.f.js'
 import { dedup } from '../../../types/array/module.f.js'
 
@@ -78,6 +78,46 @@ export const proof = {
         assertStructurallySame(step.captures, [{ binding: other, value: ['ref', other] }])
         assertStructurallySame(step.body.statements, [['define', state, ['.', ['ref', packed], 0], 'required']])
         assertStructurallySame(step.body.exit, ['return', step.target, ['array', [true, ['array', [['+', ['ref', state], ['ref', other]]]]]]])
+    },
+    argumentHelper: () => {
+        // The state is the helper's parameters in declared order, so a
+        // continue is already the next call's arguments. Several results
+        // are packaged at each break into a binding of the helper's own.
+        const next = /** @type {Block['exit']} */ (['continue', loopTarget, [['ref', alias], ['ref', state]]])
+        const stop = /** @type {Block['exit']} */ (['break', loopTarget, [['ref', state], ['ref', alias]]])
+        const source = /** @type {Loop} */ ({ ...loop, parameters: [state, alias], initial: [1, 2], results: [result, 5], body: {
+            statements: [['if', [], ['ref', other], { statements: [], exit: next }, { statements: [], exit: stop }]],
+            exit: ['yield', []],
+        } })
+        const helper = argumentHelper(source, 0x100)
+        assertStructurallySame(helper.parameters, [state, alias])
+        assertEq(helper.rest, null)
+        assertEq(helper.self, null)
+        assertEq(helper.target.index, loopTarget.index)
+        assertStructurallySame(helper.captures, [{ binding: other, value: ['ref', other] }])
+        assertStructurallySame(helper.body.exit, ['return', helper.target, ['ref', 0x100]])
+        const statement = helper.body.statements[0]
+        assert(statement[0] === 'loop')
+        const packed = statement[1]
+        assertEq(packed.target, loopTarget)
+        assertStructurallySame(packed.parameters, [state, alias])
+        assertStructurallySame(packed.initial, [['ref', state], ['ref', alias]])
+        assertStructurallySame(packed.results, [0x100])
+        const decision = packed.body.statements[0]
+        assert(decision[0] === 'if')
+        assertEq(decision[3].exit, next)
+        assertStructurallySame(decision[4].exit, ['break', loopTarget, [['array', [['ref', state], ['ref', alias]]]]])
+        // by default after every binding the loop declares or reads
+        assertStructurallySame(argumentHelper(source).body.exit, ['return', helper.target, ['ref', after({ statements: [['loop', source]], exit: ['yield', []] })]])
+        // One result is returned as it is, from the loop's own body.
+        const single = /** @type {Loop} */ ({ ...source, results: [result], body: { statements: [], exit: ['break', loopTarget, [['ref', alias]]] } })
+        const direct = argumentHelper(single)
+        assertStructurallySame(direct.parameters, [state, alias])
+        assertStructurallySame(direct.body.exit, ['return', direct.target, ['ref', result]])
+        const kept = direct.body.statements[0]
+        assert(kept[0] === 'loop')
+        assertEq(kept[1].body, single.body)
+        assertStructurallySame(kept[1].results, [result])
     },
     aggregateHelper: () => {
         // The source's indices coincide, as a proof's fixture may; the

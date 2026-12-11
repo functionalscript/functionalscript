@@ -746,26 +746,6 @@ export const proof = {
         const sum = summing()
         assertStructurallySame(evaluate(fromFast(afterLoop(sum, ['array', sum.results.map(ref)]))), [13, 3])
     },
-    generalLoopGraph: () => {
-        const left = id(33), right = id(34), output = id(35)
-        const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const loop = /** @type {Loop} */ ({
-            target, parameters: [left, right], initial: [1, 2], results: [output],
-            body: body(['break', target, [['+', ref(left), ref(right)]]]),
-        })
-        const argument = /** @type {Exp} */ (['arg', 0])
-        const expected = /** @type {Exp} */ (['.', ['()', ['=>', 1, [], ['[]', [['+', ['.', argument, 0], ['.', argument, 1]]]]], [['[]', [1, 2]]]], 0])
-        const graph = fromFast(afterLoop(loop, ref(output)))
-        assertStructurallySame(assertOk(identityAnalysis(graph)), assertOk(identityAnalysis(expected)))
-        assertEq(evaluate(graph), 3)
-        const unused = /** @type {Loop} */ ({ ...loop, body: body(['break', target, [ref(left)]]) })
-        const withAnchor = /** @type {Exp} */ (['.', ['()', ['=>', 1, [], [',', [
-            ['.', argument, 1], ['[]', [['.', argument, 0]]],
-        ]]], [['[]', [1, 2]]]], 0])
-        const unusedGraph = fromFast(afterLoop(unused, ref(output)))
-        assertStructurallySame(assertOk(identityAnalysis(unusedGraph)), assertOk(identityAnalysis(withAnchor)))
-        assertEq(evaluate(unusedGraph), 1)
-    },
     generalLoopRoundTrips: () => {
         const loop = summing()
         const first = fromFast(afterLoop(loop, ['array', loop.results.map(ref)]))
@@ -1200,10 +1180,9 @@ export const proof = {
             target, parameters: [], rest: null, self: null, captures: [],
             body: body(['return', target, 9], [['loop', loop]]),
         })
-        // The private completion occupies the helper's one result slot.
+        // The private completion is the stateless helper's one result.
         // Only its caller unwraps it into the public function result.
-        const call = /** @type {Exp} */ (['()', ['=>', 1, [], ['[]', [['[]', ['return', 7]]]]], [['[]', []]]])
-        const completion = /** @type {Exp} */ (['.', call, 0])
+        const completion = /** @type {Exp} */ (['()', ['=>', 0, [], ['[]', ['return', 7]]], []])
         // The eager completion test already establishes the required call.
         const expected = /** @type {Exp} */ (['=>', 0, [], ['?:',
             ['===', ['.', completion, 0], 'return'], ['.', completion, 1], 9,

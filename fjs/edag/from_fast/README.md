@@ -115,12 +115,20 @@ source pipeline. Entry values and captures are established at the original
 loop statement, including inside conditional regions. Unused loop results do
 not discard the loop's required evaluation.
 
-Other normal-exit loops use one recursive helper with an ordered state array.
-The array slots follow the explicit loop parameter order, so state signatures
-are not limited by the function fixed-parameter limit. Each continue packages
-all next values before the recursive call. Each break returns an ordered result
-array, including zero or one result; the caller projects the declared results
+Other normal-exit loops with at most one state value use one recursive helper
+whose parameter is that value: each continue is a recursive call with the next
+value, and the caller enters it with the initial one. One declared result is
+returned as it is. Any other count is returned by each break as an ordered
+result array, including zero results; the caller projects the declared results
 and resumes after the loop. Input and result signatures are independent.
+
+Loops with several state values use one recursive helper with an ordered state
+array. The array slots follow the explicit loop parameter order, so state
+signatures are not limited by the function fixed-parameter limit. Each continue
+packages all next values before the recursive call, and each break returns an
+ordered result array for every count. Passing these as arguments too waits on
+the source writer, which spells such a loop over one packed variable
+([terminal loops](../../compiler/todo/terminal-loops.md)).
 Sequential loops, loops in either conditional region and nested normal-exit
 loops retain their original entry point. A skipped region establishes neither
 entry values nor captures. An inner loop gets a new helper entry each reached
@@ -131,9 +139,8 @@ Caller-owned lazy values use the normal-exit memo transport described below.
 
 [`loop`](./loop/module.f.js) builds these helpers as normalized single-input
 invocation loops, then the existing root resolver and ordinary function
-constructor produce their graphs. A helper's graph uses one array argument,
-direct self calls with the next state array, and direct result arrays, without
-completion tags. The loop call is shared by all result projections and remains
+constructor produce their graphs. A helper's graph uses one argument, direct
+self calls with the next state, and direct results, without completion tags. The loop call is shared by all result projections and remains
 required even when no result is used. Aggregate state-slot reads are required
 definitions at iteration entry, allowing inner helpers to capture established
 outer values. Otherwise-unused slots retain required read anchors. These reads

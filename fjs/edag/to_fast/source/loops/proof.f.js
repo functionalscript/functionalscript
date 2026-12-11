@@ -428,7 +428,10 @@ export const proof = /** @type {const} */ ({
     },
     nestedSourceLoopHasAPinnedWhileSpelling: () => {
         const original = graph('export default ()=>{let i=0;while(i<2){let j=0;while(j<2){j=j+1;}i=i+1;}return i;};')
-        assertEq(assertOk(tryStringify(original)), 'export default ()=>{const $0=($1)=>{let $2=$1;while((()=>{const $3=$2;const $4=$3[0];return $4<2;})()){const $5=$2;const $6=($7)=>{let $8=$7;while((()=>{const $9=$8;return $9<2;})()){const $10=$8;const $11=$10+1;$8=$11;}return $8;};const $12=$6(0);const $4=$5[0];const $13=[$4+1];$2=$13;}const $14=(()=>{const $15=$2;const $4=$15[0];return [$4];})();return $14;};return $0([0])[0];};')
+        const text = /** @type {const} */ ('export default ()=>{const $0=($1)=>{let $2=$1;while((()=>{const $3=$2;return $3<2;})()){const $4=$2;const $5=($6)=>{let $7=$6;while((()=>{const $8=$7;return $8<2;})()){const $9=$7;const $10=$9+1;$7=$10;}return $7;};const $11=$5(0);const $12=$4+1;$2=$12;}return $2;};return $0(0);};')
+        assertEq(assertOk(tryStringify(original)), text)
+        // written again from its own text, it is the same text
+        assertEq(assertOk(tryStringify(graph(text))), text)
     },
     nestedSelectedFailuresHaveAStableSourceGraph: () => {
         /** @type {readonly string[]} */
@@ -505,7 +508,10 @@ export const proof = /** @type {const} */ ({
     },
     alternativeSourceBodyHasAPinnedWhileSpelling: () => {
         const original = graph('export default ()=>{let i=0;while(i<4){if(i<2){i=i+1;}else{i=i+2;}}return i;};')
-        assertEq(assertOk(tryStringify(original)), 'export default ()=>{const $0=($1)=>{let $2=$1;while((()=>{const $3=$2;const $4=$3[0];return $4<4;})()){const $5=$2;const $4=$5[0];const $6=[$4<2?$4+1:$4+2];$2=$6;}const $7=(()=>{const $8=$2;const $4=$8[0];return [$4];})();return $7;};return $0([0])[0];};')
+        const text = /** @type {const} */ ('export default ()=>{const $0=($1)=>{let $2=$1;while((()=>{const $3=$2;return $3<4;})()){const $4=$2;const $5=$4<2?$4+1:$4+2;$2=$5;}return $2;};return $0(0);};')
+        assertEq(assertOk(tryStringify(original)), text)
+        // written again from its own text, it is the same text
+        assertEq(assertOk(tryStringify(graph(text))), text)
     },
     conditionalSourceBodiesRetainValuesAndStableSpelling: () => {
         /** @type {readonly (readonly [string, unknown])[]} */
@@ -557,9 +563,12 @@ export const proof = /** @type {const} */ ({
     },
     conditionalSourceBodyHasAPinnedWhileSpelling: () => {
         const original = graph('export default ()=>{let i=0;while(i<4){if(i<2){i=i+1;}i=i+1;}return i;};')
-        // The next-state array demands the update directly, so no separate
+        // The next state demands the update directly, so no separate
         // arithmetic anchor or temporary is required after the conditional.
-        assertEq(assertOk(tryStringify(original)), 'export default ()=>{const $0=($1)=>{let $2=$1;while((()=>{const $3=$2;const $4=$3[0];return $4<4;})()){const $5=$2;const $4=$5[0];const $6=[($4<2?$4+1:$4)+1];$2=$6;}const $7=(()=>{const $8=$2;const $4=$8[0];return [$4];})();return $7;};return $0([0])[0];};')
+        const text = /** @type {const} */ ('export default ()=>{const $0=($1)=>{let $2=$1;while((()=>{const $3=$2;return $3<4;})()){const $4=$2;const $5=($4<2?$4+1:$4)+1;$2=$5;}return $2;};return $0(0);};')
+        assertEq(assertOk(tryStringify(original)), text)
+        // written again from its own text, it is the same text
+        assertEq(assertOk(tryStringify(graph(text))), text)
     },
     aggregateSourceWhileHasAStableNormalForm: () => {
         for (const source of /** @type {const} */ ([
