@@ -47,8 +47,8 @@ is **[src]** only.
    the outer object with `heap.root` before the call removes both. The
    design said the host holds IR references as root-table entries
    ([heap.md, The root table](./heap.md#the-root-table), "The host")
-   **[hist]**; that is not built. Filed as
-   [host-held-roots.md](../../../fjs/ir/todo/host-held-roots.md).
+   **[hist]**; that is not built. Filed as host-held-roots and fixed
+   since ([host-held-roots.md](./host-held-roots.md)).
 4. **Admission is partial [src][run].** At entry only plain objects become
    IR values, recursively through nested plain objects. Host arrays,
    functions, long strings and long bigints stay host cells for the whole
