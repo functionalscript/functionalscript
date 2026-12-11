@@ -1,6 +1,6 @@
 /** What the inlining pass reads of a function used once. @module */
 
-import type { BindingId, Capture, Definition, Function, Item, Statement, Value } from '../../types.ts'
+import type { BindingId, Block, Capture, Definition, Function, Item, Statement, Value } from '../../types.ts'
 import type { PersistentMap } from '../../../../types/map/types.ts'
 
 /** A function and its required definition. */
@@ -43,12 +43,19 @@ export type _Written = {
  * What one walk of a body changes: the function that stands for each
  * function that took another in, what stands where a definition stood, and
  * what each call of a name is of its arguments.
+ *
+ * A function is named by its body. The walk writes a function's captures
+ * before it reaches the function, which is then another object, and its
+ * body is the body it was.
  */
 export type _Edit = {
-    readonly current: PersistentMap<Function, Function>
+    readonly current: PersistentMap<Block, Function>
     readonly replaced: PersistentMap<BindingId, readonly Statement[]>
     readonly calls: PersistentMap<BindingId, (initial: readonly Value[]) => _Written>
 }
 
 /** An edit and the functions it writes, in the order they were taken. */
-export type _Plan = _Edit & { readonly decided: readonly _Once[] }
+export type _Plan = {
+    readonly edit: _Edit
+    readonly decided: readonly _Once[]
+}

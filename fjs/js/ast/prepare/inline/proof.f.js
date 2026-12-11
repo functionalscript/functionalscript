@@ -337,6 +337,11 @@ export const proof = /** @type {const} */ ({
         const both = holder([taken, { binding: kept2, value: ref(callee2) }], ['array', [calledWithin(), ['()', ref(kept2), []]]])
         assertStructurallySame(_inlineOnce(returning([made(plain([], 1, [])), second], ['function', both])),
             returning([], ['function', { ...holder([], ['array', [1, 2]]), text: slots(both) }]))
+        // a capture the same walk writes, here the one call of a function,
+        // is that function's capture as it is written
+        const computed = holder([taken, { binding: kept2, value: ['()', ref(callee2), []] }], ['array', [calledWithin(), ref(kept2)]])
+        assertStructurallySame(_inlineOnce(returning([made(plain([], 1, [])), second], ['function', computed])),
+            returning([], ['function', { ...holder([{ binding: kept2, value: 2 }], ['array', [1, ref(kept2)]]), text: slots(computed) }]))
     },
     whatKeepsAFunctionOutOfTheOneThatCapturesIt: () => {
         /** @type {(captures: FastFunction['captures'], ...items: readonly Value[]) => Value} */

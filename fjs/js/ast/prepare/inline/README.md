@@ -167,6 +167,13 @@ captured before it is written anywhere itself, and makes every change in one
 walk of the body's own blocks and one of its own values. No walk enters the
 body of a function that stays one.
 
+A function that takes another in is named in the round by its body, not by
+itself. The walk writes a function's captures before it reaches the
+function, and a capture may be something the same round writes, the one call
+of another function for one. The function the walk reaches is then another
+object, with the body it had: it is replaced as that body's function, and
+each capture that was its own is the capture as written.
+
 The next round sees what that one brought. A function passed as an argument
 is called by name once the function it was passed to is written, and is
 written then. The rounds end, since each takes a function away, and a body

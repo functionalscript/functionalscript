@@ -162,7 +162,8 @@ const writtenIn = inPlace => (captures, source) => {
  * is its statements among the caller's where the call was all of a required
  * definition or of a return, and a block of them anywhere else; a body of no
  * statement is its value, and so is a block the edit left no statement of.
- * A function the edit holds another for is that other.
+ * A function the edit holds another for is that other, with each capture
+ * that was its own as the walk has written it.
  *
  * @type {(edit: _Edit) => (body: Block) => Block}
  */
@@ -190,8 +191,10 @@ const edited = ({ current, replaced, calls }) => {
     const all = mapOwnValues(value => {
         if (!(value instanceof Array)) { return value }
         if (value[0] === 'function') {
-            const fn = mapGet(current, value[1])
-            return fn === undefined ? value : ['function', fn]
+            const { body, captures } = value[1]
+            const fn = mapGet(current, body)
+            return fn === undefined ? value
+                : ['function', { ...fn, captures: fn.captures.map(capture => captures.find(({ binding }) => binding === capture.binding) ?? capture) }]
         }
         if (value[0] === 'block') {
             const { statements, exit } = value[1]
@@ -240,7 +243,7 @@ const placed = (body, slot, callee) => {
 }
 
 /** @type {_Plan} */
-const nothing = { decided: [], current: empty, replaced: empty, calls: empty }
+const nothing = { decided: [], edit: { current: empty, replaced: empty, calls: empty } }
 
 /**
  * What a body does with each of `candidates` it uses once, taken in their
@@ -264,26 +267,27 @@ const planned = settle => (body, candidates) => {
     const inPlace = inPlaceIn(body)
     const write = writtenIn(inPlace)
     return candidates.reduce((plan, once) => {
+        const { edit } = plan
         const { definition: [, binding], fn } = once
         const { reads, calls, holders } = assertNotNullish(mapGet(uses, binding))
         if (reads !== 1) { return plan }
-        const callee = mapGet(plan.current, fn) ?? fn
+        const callee = mapGet(edit.current, fn.body) ?? fn
         const decided = [...plan.decided, once]
         if (calls.length === 1) {
             const build = fitted(false)(callee, calls[0])
-            return build === null ? plan : {
-                ...plan, decided, replaced: mapSet(plan.replaced, binding, establishedIn(inPlace)(callee.captures)),
-                calls: mapSet(plan.calls, binding, initial => write(callee.captures, build(initial))),
-            }
+            return build === null ? plan : { decided, edit: {
+                ...edit, replaced: mapSet(edit.replaced, binding, establishedIn(inPlace)(callee.captures)),
+                calls: mapSet(edit.calls, binding, initial => write(callee.captures, build(initial))),
+            } }
         }
         if (holders.length !== 1 || !callee.captures.every(inPlace)) { return plan }
         const [origin] = holders
-        const holder = mapGet(plan.current, origin) ?? origin
+        const holder = mapGet(edit.current, origin.body) ?? origin
         const [capture] = holder.captures.filter(({ value }) => value instanceof Array && value[0] === 'ref' && value[1] === binding)
         const into = kept(holder, placed(holder.body, capture.binding, callee))
         if (into === null) { return plan }
         const held = settle({ ...into, captures: [...holder.captures.filter(other => other !== capture), ...callee.captures], text: own(holder) })
-        return { ...plan, decided, replaced: mapSet(plan.replaced, binding, []), current: mapSet(plan.current, origin, held) }
+        return { decided, edit: { ...edit, replaced: mapSet(edit.replaced, binding, []), current: mapSet(edit.current, origin.body, held) } }
     }, nothing)
 }
 
@@ -303,7 +307,7 @@ const round = (settle, keep) => body => {
         if (candidates.length === 0) { return null }
         const plan = planned(settle)(body, candidates)
         if (plan.decided.length === 0) { return null }
-        const next = edited(plan)(body)
+        const next = edited(plan.edit)(body)
         if (keep(next)) { return next }
         /** @type {(once: _Once) => boolean} */
         const top = ({ definition }) => body.statements.includes(definition)
