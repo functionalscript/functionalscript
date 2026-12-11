@@ -268,12 +268,20 @@ work below began.
   where the call stands. The result has no array of results taken apart
   where the loop is all of a definition or of a return; a loop of several
   results still builds the array at its exit, once.
-- [ ] The same in FJS source output. Written in place, a loop that is not a
+- [ ] The same in FJS source output. **Decision (language designer):** a
+  loop may leave with `break`. A loop that is not its function's last
+  operation is written `while (true)` with `break`, its `let`s read after
+  it, and the loop that ends its function keeps `return`. Nothing enters the
+  language by it: the reader accepts all of it today, and
+  `while(true){const $10=$9;if($10<$1){const $11=$10+1;$9=$11;continue;}else{break;}}const $12=$9;`
+  in the body of a loop reads back as the graph it was written from, as does
+  the same in one arm of an `if` that joins after it.
+  Written in place before that spelling exists, a loop that is not a
   function's exit takes the packed and plain source layouts of
   [common preparation](../../js/ast/prepare/README.md#source-loop-preparation):
   a condition spelled as a function called at once, and several state values
-  as one array. So the spelling is the open part, and the removal of those
-  layouts above lands here. Measured with every call written in place: all
+  as one array, so the removal of those layouts above lands here. Measured
+  with every call written in place and those layouts: all
   probe shapes compute the same values; 10 of 88 texts read back as another
   graph and are their own output from the second writing, and 2 more
   (a value computed at the break) settle at neither. Three spellings were
@@ -316,14 +324,6 @@ work below began.
   as Rust, and compile times of six modules by the native compiler moved by
   between 3% faster and 1% slower, which is its noise. The loops that count
   are the others.
-- May FJS source output leave a loop that is not its function's last
-  operation with `break`, and read its `let`s after it? Proposed and asked,
-  not decided: `while (true)` with `break` for such a loop, and `return` kept
-  for the loop that ends its function. Nothing enters the language by it:
-  the reader accepts all of it today, and
-  `while(true){const $10=$9;if($10<$1){const $11=$10+1;$9=$11;continue;}else{break;}}const $12=$9;`
-  in the body of a loop reads back as the graph it was written from, as does
-  the same in one arm of an `if` that joins after it.
 - One helper called from two places: two loops of one text and one set of
   captures are one function in the graph, and it is called twice where their
   entry values differ. Written at each call it is two loops again, but so
