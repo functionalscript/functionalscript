@@ -97,6 +97,25 @@ export const captured = (c, n) => {
     const f = x => c ? v + x : x;
     return [c ? f(1) : 2];
 };
+// a function handed to a function used once is called by name once that
+// one's body stands in its caller, and is written there in its turn
+/** @type {(n: number) => readonly number[]} */
+export const handed = n => {
+    /** @type {(f: (x: number) => number, x: number) => number} */
+    const apply = (f, x) => f(x) + 1;
+    /** @type {(x: number) => number} */
+    const double = x => x * 2;
+    return [apply(double, n)];
+};
+// functions of the module, each used once by the next, are one function
+/** @type {(x: number) => number} */
+const first = x => x + 1;
+/** @type {(x: number) => number} */
+const second = x => first(x) * 2;
+/** @type {(x: number) => number} */
+const third = x => second(x) - 3;
+/** @type {(n: number) => readonly number[]} */
+export const constants = n => [third(n), n];
 // what stays a function: two uses, a call of itself, and a default
 /** @type {(n: number) => readonly number[]} */
 export const twice = n => {
@@ -120,5 +139,5 @@ export const defaulted = n => {
 export default [
     early(1, "o"), early(3, "o"), early(9, "o"), order(true, true), fewer(1), eager(true, true), eager(false, true),
     arm(false, false), arm(true, true), round(10), nested(4), chain(5), looped(3), captured(true, 3), captured(false, 3),
-    twice(4), recursive(5), defaulted(4),
+    handed(4), constants(4), twice(4), recursive(5), defaulted(4),
 ];
