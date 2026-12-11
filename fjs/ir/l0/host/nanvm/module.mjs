@@ -71,7 +71,7 @@
  */
 
 import { isShortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
-import { argsReadersOf, isIrArrayBits } from '../count/module.mjs'
+import { argsReadersOf, hasIrThrown, isIrArrayBits, takeIrThrown } from '../count/module.mjs'
 import { allTags, emitA, emitB, enabledTagsOf } from '../../../runtime/string/short.f.js'
 import { write } from '../../../../media/wasm/binary/write/module.f.js'
 
@@ -304,7 +304,9 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
                 irHeap?.leave()
                 return v
             } catch (e) {
-                if (n.has_thrown() === 0) {
+                // a throw of the program waits in its Heap (no-Rust 7b3); NaNVM's own, in NaNVM
+                const ir = hasIrThrown(readers)
+                if (!ir && n.has_thrown() === 0) {
                     // Misuse: skip note_throw; recover uses admits-now.
                     n.recover()
                     irHeap?.recover()
@@ -313,7 +315,7 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
                 }
                 // Snapshot admit `at` before thrown() may root; recover after.
                 irHeap?.note_throw()
-                const t = n.thrown()
+                const t = ir ? /** @type {bigint} */ (takeIrThrown(readers)) : n.thrown()
                 const v = read(t)
                 n.drop(t)
                 n.recover()
@@ -387,11 +389,12 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         }),
         first,
         native: /** @type {NativeHost} */ (/** @type {unknown} */ (instance.exports)),
-        has_thrown: () => n.has_thrown() === 0 ? 0 : 1,
+        has_thrown: () => hasIrThrown(readers) || n.has_thrown() !== 0 ? 1 : 0,
         thrown: () => {
             // Top-level testlib materializes before recover; snapshot first.
             irHeap?.note_throw()
-            return n.thrown()
+            // a throw of the program waits in its Heap (no-Rust 7b3); NaNVM's own, in NaNVM
+            return takeIrThrown(readers) ?? n.thrown()
         },
         trap: e => {
             // the text comes through memory, as bytes that the host reads do

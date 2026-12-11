@@ -184,6 +184,11 @@ export const iface = {
         ['leave', signature([], unit)],
         ['note_throw', signature([], unit)],
         ['recover', signature([], unit)],
+        // the pending throw (no-Rust 7b3, host-boundary-inventory.md D6): `throw_value` keeps the owner of a thrown
+        // box, `has_thrown` tells whether one waits, and `take_thrown` gives its owner to the caller
+        ['throw_value', rootMark('park', signature([['b', box]], unit))],
+        ['has_thrown', signature([], bool)],
+        ['take_thrown', signature([], box)],
     ],
 }
 
@@ -248,13 +253,14 @@ const metaStarted = (meta, then) =>
     let_('capacity', memoryOf('store32', [or(meta, n(0x10n)), n(rootsCapacity)]), () =>
         // throwAt unset until note_throw; recover then uses admits now.
         let_('throw.clear', memoryOf('store32', [or(meta, n(0xFBF0n)), n(0xFFFF_FFFFn)]), () =>
+        let_('thrown.clear', memoryOf('store32', [or(meta, n(0xFBF4n)), n(0n)]), () =>
             loop('slot', [['i', int(0n, rootsCapacity), n(0n)]], i =>
                 if_(lt(i, n(rootsCapacity)),
                     let_('slot', add(add(meta, n(0x20n)), shl(i, n(4n))), slot =>
                         let_('linked', memoryOf('store32', [or(slot, n(0xCn)),
                             if_(eq(add(i, n(1n)), n(rootsCapacity)), n(freeSentinel), add(i, n(1n)))]), () =>
                             next('slot', [['i', add(i, n(1n))]]))),
-                    then))))
+                    then)))))
 
 /**
  * The state that `init` evaluates: `pages` pages that the memory grows by,
@@ -360,6 +366,9 @@ const enterLeaveRecover = (meta, recount) => {
     const marksLenAt = or(meta, n(0x1Cn))
     // throwAt, then marks: roots end at 0xFBF0; marks at 0xFC00.
     const throwAt = or(meta, n(0xFBF0n))
+    // the pending throw: a flag at 0xFBF4 and the thrown box at 0xFBF8, before the marks
+    const thrownFlagAt = or(meta, n(0xFBF4n))
+    const thrownAt = or(meta, n(0xFBF8n))
     const marksBase = or(meta, n(0xFC00n))
     /**
      * Revoke live slots with admit id in `mark+1..=at`, then `then`.
@@ -425,6 +434,8 @@ const enterLeaveRecover = (meta, recount) => {
         let_('noted', memoryOf('load32', [throwAt]), noted =>
             let_('at', if_(eq(noted, n(0xFFFF_FFFFn)), memoryOf('load32', [admitsAt(meta)]), noted), at =>
                 let_('throw.cleared', memoryOf('store32', [throwAt, n(0xFFFF_FFFFn)]), () =>
+                // a throw that no host took is given up: the recount frees what only it held
+                let_('thrown.given_up', memoryOf('store32', [thrownFlagAt, n(0n)]), () =>
                     let_('len', memoryOf('load32', [marksLenAt]), len =>
                         if_(eq(len, n(0n)),
                             outermost('unmarked'),
@@ -433,13 +444,19 @@ const enterLeaveRecover = (meta, recount) => {
                                     and(or(marksBase, shl(idx, n(2n))), n(0xFFFF_FFFFn)),
                                 ]), mark =>
                                     let_('popped', memoryOf('store32', [marksLenAt, idx]), () =>
-                                        afterAt(mark, at, depth))))))))))
+                                        afterAt(mark, at, depth)))))))))))
     return [
         ['enter', fn([], unit, () => let_('d', memoryOf('load32', [depthAt]), enterBody))],
         ['leave', fn([], unit, () => let_('d', memoryOf('load32', [depthAt]), leaveBody))],
         ['note_throw', fn([], unit, () =>
             memoryOf('store32', [throwAt, memoryOf('load32', [admitsAt(meta)])]))],
         ['recover', fn([], unit, () => let_('d', memoryOf('load32', [depthAt]), recoverBody))],
+        ['throw_value', rootMark('park', fn([['b', box]], unit, b => if_(eq(memoryOf('load32', [thrownFlagAt]), n(0n)),
+            let_('thrown.kept', memoryOf('store64', [thrownAt, b]), () => memoryOf('store32', [thrownFlagAt, n(1n)])),
+            misuse('a throw after a throw'))))],
+        ['has_thrown', fn([], bool, () => if_(eq(memoryOf('load32', [thrownFlagAt]), n(0n)), false_, true_))],
+        ['take_thrown', fn([], box, () => if_(eq(memoryOf('load32', [thrownFlagAt]), n(0n)), misuse('no throw to take'),
+            let_('thrown.taken', memoryOf('store32', [thrownFlagAt, n(0n)]), () => memoryOf('load64', [thrownAt]))))],
     ]
 }
 
@@ -586,7 +603,7 @@ export const module = {
         ...rootFns(releaseMeta),
         ...enterLeaveRecover(releaseMeta, make([])),
     ],
-    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover'],
+    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover', 'throw_value', 'has_thrown', 'take_thrown'],
 }
 
 /** An address that no block of the debug arena has. */
@@ -759,7 +776,7 @@ export const counted = {
         ['type_of', fn([['b', box]], type, b => boxedHeaderOf(b, at =>
             if_(eq(memoryOf('load32', [at]), n(0n)), misuse('count of 0'), memoryOf('load8', [add(at, n(5n))]))))],
     ],
-    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover', 'live', 'type_of'],
+    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover', 'throw_value', 'has_thrown', 'take_thrown', 'live', 'type_of'],
 }
 
 /** A size class of the paged heap: 0 to 15 for 8 to 128 bytes in steps of 8, then 4 for each doubling to 8 KiB. */

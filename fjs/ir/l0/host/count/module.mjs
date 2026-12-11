@@ -134,9 +134,33 @@ export const isIrArrayBits = b => isRefBits(b) && (BigInt.asUintN(64, b) & KIND)
 export const argsReadersOf = exports => {
     const length = exports['any.length']
     const item = exports['any.host_item']
-    return typeof length === 'function' && typeof item === 'function'
-        ? /** @type {ArgsReaders} */ (/** @type {unknown} */ ({ length, host_item: item }))
+    const has_thrown = exports['heap.has_thrown']
+    const take_thrown = exports['heap.take_thrown']
+    const host_value = exports['any.host_value']
+    const thrown = typeof has_thrown === 'function' && typeof take_thrown === 'function' && typeof host_value === 'function'
+        ? { has_thrown, take_thrown, host_value }
         : null
+    return typeof length === 'function' && typeof item === 'function'
+        ? /** @type {ArgsReaders} */ (/** @type {unknown} */ ({ length, host_item: item, thrown }))
+        : null
+}
+
+/**
+ * The program's pending throw, where one waits in its Heap (no-Rust 7b3,
+ * host-boundary-inventory.md D6): its owner taken from the Heap and
+ * crossed into a box that the caller owns, or `null`.
+ *
+ * @type {(readers: ArgsReaders | null) => bigint | null}
+ */
+export const takeIrThrown = readers => {
+    const t = readers?.thrown ?? null
+    return t === null || t.has_thrown() === 0 ? null : t.host_value(t.take_thrown())
+}
+
+/** Whether the program has a pending throw in its Heap. @type {(readers: ArgsReaders | null) => boolean} */
+export const hasIrThrown = readers => {
+    const t = readers?.thrown ?? null
+    return t !== null && t.has_thrown() !== 0
 }
 
 /**
@@ -612,8 +636,15 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                         drop(r)
                         return value
                     } catch (e) {
-                        // a throw of the code traps, and the value that it keeps is the function's throw
-                        if (held === null) { throw e }
+                        // a throw of the code traps, and the value that it keeps is the function's throw: the host's, or
+                        // the one that waits in the program's Heap
+                        if (held === null) {
+                            const h = takeIrThrown(readers)
+                            if (h === null) { throw e }
+                            const value = read(h)
+                            drop(h)
+                            throw value
+                        }
                         const { value } = held
                         held = null
                         throw value
@@ -657,9 +688,13 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             },
         },
         first,
-        has_thrown: () => held === null ? 0 : 1,
+        has_thrown: () => held !== null || hasIrThrown(readers) ? 1 : 0,
         thrown: () => {
-            if (held === null) { throw 'fjs:l0 host: nothing was thrown' }
+            if (held === null) {
+                const h = takeIrThrown(readers)
+                if (h === null) { throw 'fjs:l0 host: nothing was thrown' }
+                return h
+            }
             const { value } = held
             held = null
             return make(value)
