@@ -52,8 +52,8 @@ are in that note's §5 and §7; nothing is decided yet.
 - [x] H1: ownership model and the ten questions.
 - [x] H2: alternatives and a recommended fix.
 - [ ] Owner decisions D1 to D5.
-- [ ] B and C fixed in the Heap, with heap proofs on both paged heaps.
-- [ ] A: admitted values rooted by the loader and released by handle,
+- [x] B and C fixed in the Heap, with heap proofs on both paged heaps.
+- [x] A: admitted values rooted by the loader and released by handle,
       with host proofs that call `heap.leave` explicitly (D5).
 - [ ] The contract written into heap.md's root table section; this file deleted.
 
