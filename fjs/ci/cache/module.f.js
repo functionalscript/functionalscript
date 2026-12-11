@@ -24,6 +24,7 @@ import { branchCas, snapshot } from '../../cas/git/module.f.js'
 import { exactArgs } from '../../cli/module.f.js'
 import { computeSync, sha256 } from '../../crypto/sha2/module.f.js'
 import { catchStep, foldStep, history, historyStep, mapStep, orElse, pureOk, refuse, resultStep, step } from '../../effects/module.f.js'
+import { fromList } from '../../effects/list/module.f.js'
 import { access, execFile, exitStep, isNotFound, mkdir, writeUtf8File } from '../../effects/node/module.f.js'
 import { ascii } from '../../ebnf/byte/module.f.js'
 import { oidBytes } from '../../git/format/module.f.js'
@@ -34,7 +35,7 @@ import { join } from '../../path/module.f.js'
 import { stringToU8List } from '../../text/utf8/module.f.js'
 import { u8ListToMaxVecChunksMsb } from '../../types/bit_vec/module.f.js'
 import { actions, bun, deno, images, jobTimeout, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime } from '../config/module.f.js'
-import { checks as jobChecks, jobCacheIds, platform as jobPlatform } from '../smart/module.f.js'
+import { checks as jobChecks, platform as jobPlatform } from '../smart/module.f.js'
 import { jobs } from '../self/module.f.js'
 import { select } from './inputs/module.f.js'
 import { main as publish } from './publish/module.f.js'
@@ -44,8 +45,11 @@ const digest = computeSync(sha256)
 /** All version pins contribute to the cache contract. @type {typeof import('../config/module.f.js')} */
 const pins = { actions, bun, deno, images, jobTimeout, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime }
 
+/** @param {Unknown} value */
+const content = value => u8ListToMaxVecChunksMsb(stringToU8List(stringifySorted(value)))
+
 /** @type {(value: Unknown) => Vec} */
-const contentHash = value => digest(u8ListToMaxVecChunksMsb(stringToU8List(stringifySorted(value))))
+const contentHash = value => digest(content(value))
 
 /** Canonical JSON's existing SHA-256 CAS identity, with no publication. @type {(value: Unknown) => string} */
 export const keyOf = value => vecToCBase32(contentHash(value))
@@ -124,21 +128,33 @@ const repository = () => step(tryCommonDir('.'), dir => dir === null
     ? refuse('ERR_CI_REPOSITORY')('run from the Git checkout root')
     : pureOk({ dir, branch: 'build-cache' }))
 
-/** Use the event's committed tree, including the merge result, even if the working tree changes. @param {Env} env */
+/** @param {Env} env */
 const source = env => step(repository(), repo => step(oidBytes(repo.dir), width => {
     const commit = width === null ? null : tryFromHexOf(width)(ascii(env.GITHUB_SHA ?? ''))
-    if (commit === null || width === null) {
-        return refuse('ERR_CI_COMMIT')('GITHUB_SHA must name the checked-out commit')
-    }
+    return commit === null || width === null
+        ? refuse('ERR_CI_COMMIT')('GITHUB_SHA must name the checked-out commit')
+        : pureOk({ repo, width, commit })
+}))
+
+/** Use the event's committed tree, including the merge result, even if the working tree changes. @param {Env} env */
+const sourceTree = env => step(source(env), ({ repo, width, commit }) => {
     const resolved = execFile('git', ['rev-parse', '--verify', `${hexText(commit)}^{tree}`])
     return step(resolved, ({ stdout }) => {
         const tree = tryFromHexOf(width)(ascii(stdout.trim()))
         return tree === null ? refuse('ERR_CI_TREE')('expected the root tree id')
-            : pureOk({ repo, width, commit, tree: hexText(tree) })
+            : pureOk({ repo, width, tree: hexText(tree) })
     })
-}))
+})
 
 const configuredJobs = () => resultStep(access('Cargo.toml'), result => pureOk(jobs(result[0] === 'ok')))
+
+/** @param {string} id */
+const configuredJob = id => step(configuredJobs(), configured => {
+    const job = entry(configured, id)
+    return job === undefined
+        ? refuse('ERR_CI_JOB')('GITHUB_JOB must name a configured CI job')
+        : pureOk(job)
+})
 
 /** @param {string} tree @param {string} job */
 const jobManifest = (tree, job) => ({ version: 1, tree, job })
@@ -150,9 +166,9 @@ const jobManifest = (tree, job) => ({ version: 1, tree, job })
  * @type {(options: NodeProgramOptions) => Effect<NodeOp, 0, number>}
  */
 export const lookup = ({ env }) => {
-    const prepared = historyStep(history(source(env)), configuredJobs)
+    const prepared = historyStep(history(sourceTree(env)), configuredJobs)
     const hits = step(prepared, ([configured, { repo, width, tree }]) => {
-        const entries = jobCacheIds(configured).map(job => {
+        const entries = Object.keys(configured).map(job => {
             const manifest = jobManifest(tree, job)
             const path = toPath(contentHash(manifest))
             const blob = of(width)('blob', stringToU8List(stringifySorted(manifest)))
@@ -168,19 +184,14 @@ export const lookup = ({ env }) => {
 /** @type {(options: NodeProgramOptions) => Effect<NodeOp, 0, number>} */
 export const init = ({ env }) => {
     const id = env.GITHUB_JOB ?? ''
-    const checks = history(step(configuredJobs(), configured => {
-        const job = entry(configured, id)
-        return job === undefined
-            ? refuse('ERR_CI_JOB')('GITHUB_JOB must name a configured CI job')
-            : pureOk({ checks: jobChecks(id, job), platform: jobPlatform(job['runs-on']) })
-    }))
+    const checks = history(mapStep(configuredJob(id), job => ({
+        checks: jobChecks(id, job), platform: jobPlatform(job['runs-on']),
+    })))
     const checkout = historyStep(checks, () => source(env))
     const files = historyStep(checkout, ({ width, commit }) => committedFiles(width)(commit))
     const trees = historyStep(files, inputTrees)
     const cache = historyStep(trees, (_t, _f, { repo }) => snapshot(repo))
-    const created = historyStep(cache, (_cas, _t, _f, { tree }) =>
-        step(mkdir(manifestDirectory(env), { recursive: true }), () =>
-            writeUtf8File(join(manifestDirectory(env), 'job.json'), stringifySorted(jobManifest(tree, id)))))
+    const created = historyStep(cache, () => mkdir(manifestDirectory(env), { recursive: true }))
     const prepared = mapStep(created, ([, cas, t, , , cs]) => {
         const inputs = inputKeys(t)
         return cs.checks.map(check => ({ check, manifest: checkManifest(check, cs.platform, inputs, t), cas }))
@@ -195,9 +206,20 @@ export const init = ({ env }) => {
     return exitStep(written)
 }
 
-/** @type {(options: NodeProgramOptions) => Effect<NodeOp, 0, number>} */
+/** A job success needs no per-check initialization. Only the event's tree and job ID identify it.
+ * @type {(options: NodeProgramOptions) => Effect<NodeOp, 0, number>}
+ */
 export const report = ({ env, args: [check] }) => {
     const author = /** @type {const} */ ({ name: env.GIT_AUTHOR_NAME ?? '', email: env.GIT_AUTHOR_EMAIL ?? '' })
+    if (check === 'job') {
+        const id = env.GITHUB_JOB ?? ''
+        const prepared = step(configuredJob(id), () => sourceTree(env))
+        const added = step(prepared, ({ repo, tree }) => {
+            const chunks = content(jobManifest(tree, id))
+            return step(branchCas(sha256, repo, author), cas => cas.write(fromList(chunks)))
+        })
+        return exitStep(added)
+    }
     const cache = step(repository(), b => branchCas(sha256, b, author))
     const added = step(cache, cas => casAddFile(cas)(join(manifestDirectory(env), `${check}.json`)))
     return exitStep(added)

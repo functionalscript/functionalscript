@@ -2,23 +2,18 @@
 
 CI records successful jobs and individual checks in the repository's
 `build-cache` branch through [Git CAS](../../cas/git/README.md). A job hit
-saves a runner. A check hit saves steps inside a job that still needs to run.
+can save a runner. A check hit saves steps inside a job that still needs to run.
 Neither restores build outputs.
 
 The repository's own CI enables the cache. The general workflow generator
 leaves it disabled, since its input selectors describe this repository.
-The dedicated `cov` job starts unconditionally, then its coverage command
-checks [per-target dependency manifests](../../emergent_testing/README.md#testing-and-covering-one-module).
-It does not use the whole-check input selectors below.
 
 ## Job lookup
 
 On pull requests and merge groups, the read-only `lookup` job runs on Ubuntu
 ARM64 with the same locked mise environment as the test jobs. It fetches the
-tip of `build-cache` and runs `npm start ci lookup` before GitHub assigns runners to
-the ten independent jobs. The `node` and `package` jobs need a fresh tarball,
-and `cov` manages its own batch of coverage results. These three jobs do not
-wait for the lookup.
+tip of `build-cache` and runs `npm start ci lookup` before GitHub assigns runners
+to any of the thirteen test jobs.
 
 The record is the canonical JSON of `{ version: 1, tree, job }`. The tree is
 the root tree of `GITHUB_SHA`, resolved with `git rev-parse` on the event's
@@ -26,11 +21,17 @@ merge result. The job is its ID in the workflow, such as `windows-arm`. Recreati
 a merge commit with the same tree reuses the job. A change to any tracked
 file, including a workflow or lockfile, gives every job a new key.
 
-One `git ls-tree` call checks the expected CAS paths for all ten jobs. A hit
+One `git ls-tree` call checks the expected CAS paths for all thirteen jobs. A hit
 requires a regular file with the expected Git blob ID at the exact path.
-The manager emits one `hit-<job>` flag per job. Each named job checks its
-own flag. Only a successful lookup with an explicit `true` skips that job.
-Missing outputs, a missing branch or a failed lookup leave the jobs enabled.
+The manager emits one `hit-<job>` flag per job. Only a successful lookup with
+an explicit `true` can skip work. Missing outputs, a missing branch or a failed
+lookup leave the jobs enabled.
+
+The `node` and `package` jobs have separate records. A `package` miss requires
+a fresh tarball, so `node` runs when either record is missing. The consumer
+runs only on a `package` miss and only after `node` succeeds. If both records
+hit, GitHub skips both jobs. A `cov` hit skips the entire coverage run,
+including planning and batch synchronization.
 
 ## Individual check inputs and keys
 
@@ -62,16 +63,16 @@ and the existing CBase32 CAS keys. Check names alone never establish a hit.
 
 Compile checks use `fjs`; suites, including `node`'s `npm start t`, use `js`;
 TypeScript uses `ts`; Rust checks use `rust`.
-The additional isolated `cov` job does not use the whole-check cache.
+On a job miss, `cov` checks its own
+[per-target dependency manifests](../../emergent_testing/README.md#testing-and-covering-one-module).
 Generated-file drift checks and the WASM demo rebuild have no individual
 cache entries. They run whenever their containing jobs run.
 
-Packing in `node`, artifact upload and the separate `package` consumer job
-run without whole-check caching. The consumer downloads the tarball built
-by this run; cached source-check successes do not restore it. `npm ci` and the
-TypeScript version check in `node` also run unconditionally so `prepack` can
-emit declarations even when all source checks hit. A successful pack records
-no package-test success; validation happens in the consumer job.
+Whenever `node` runs, it packs and uploads the tarball. It runs `npm ci` and
+checks the TypeScript version so `prepack` can emit declarations even when
+all source checks hit. The `package` job validates this run's artifact in a
+clean temporary directory. Only after all consumer checks pass can it check
+out the source for cache reporting and publication.
 
 ## Isolated coverage manifests
 
@@ -135,12 +136,11 @@ target prints its repository-relative filename followed by `...Ok` or
 `...Failed`. Failures also identify the command and directory. Cache hits launch
 no child and print only `...Cached` for each target.
 
-The repository's additional `cov` job supplies the bot's author/committer
-identity and enables `--sync` only for same-repository runs outside Dependabot.
-Forks, Dependabot and generic generated workflows use local caching without
-publication. The other jobs retain their whole-check lifecycle; `node` records
-its `npm start t` result as `suite`. Its command participates in the key, so an
-earlier combined-coverage success cannot skip the new test command.
+On a job miss, `cov` supplies the bot's author/committer identity and enables
+`--sync` only for same-repository runs outside Dependabot. Forks, Dependabot
+and generic generated workflows use local caching without publication.
+The job reports its own success separately after coverage passes. If coverage
+fails, a retry can still reuse the successful modules from the batch.
 
 ## Job lifecycle
 
@@ -151,19 +151,24 @@ Initialization uses `GITHUB_JOB` to select the checks and platform directly
 from the same repository configuration used by the CI generator. It takes no
 arguments and needs no custom environment variables or generated settings files.
 Initialization writes one hit flag per check to `$GITHUB_OUTPUT` and saves the
-original check manifests and `job.json` under `$RUNNER_TEMP`.
+original check manifests under `$RUNNER_TEMP`.
 A shared install runs when any dependent cached check misses, or when uncached
 packing requires it. Package production and consumer validation use the artifact
 handoff described above rather than a shared successful-check gate.
 
 `npm start ci report <check>` stores a check's manifest after it succeeds.
-At the end of each eligible job, `npm start ci report job` records success only
-when initialization and all required work succeeded. This includes jobs
-whose individual checks all hit on a new tree. The final `npm start ci publish`
-step pushes both kinds of records together. A failed job can still publish
-earlier successful checks. Each job publishes independently, so another
-job's failure leaves its success available for a retry. Fork and Dependabot
-pull requests do not publish.
+For example, `node` records its `npm start t` result as `suite`. The command
+participates in the key, so an earlier combined-coverage success cannot skip it.
+
+At the end of each eligible job, `npm start ci report job` resolves the root
+tree of `GITHUB_SHA` and records it with `GITHUB_JOB` after all required steps
+pass. This works even when all individual checks hit on a new tree.
+`package` and `cov` report directly without running `ci init`.
+The final `npm start ci publish` step pushes the job record together with any
+new check records. A failed job can still publish earlier successful checks.
+Each job publishes independently,
+so another job's failure leaves its success available for a retry. Fork and
+Dependabot pull requests do not publish.
 
 The workflow supplies the bot's name and email through `GIT_AUTHOR_NAME`
 and `GIT_AUTHOR_EMAIL`. The reporter does not resolve identity through

@@ -64,8 +64,7 @@ const commitId = idOf('commit', commit)
 
 const sourceListing = `100644 blob ${hexText(sourceId)}\tpackage.json\u0000`
 
-// The Node producer must supply this run's tarball even on an identical tree.
-const cacheIds = Object.keys(jobs(true)).filter(id => id !== 'node')
+const cacheIds = Object.keys(jobs(true))
 
 /** @param {string} job @param {string} tree */
 const jobKey = (job, tree) => assertNotNullish(cBase32ToVec(keyOf({ version: 1, job, tree })))
@@ -235,15 +234,20 @@ export const proof = /** @type {const} */ ({
         const [state, initialized] = withGit()(seeded())(init(options))
         assertOk(initialized)
         const tree = hexText(treeId)
-        const manifest = textAt(state, 'tmp/fjs-ci-deno/job.json')
-        assertEq(manifest, stringifySorted({ version: 1, job: 'deno', tree }))
-        const readJob = () => step(snapshot({ dir: '.git', branch: 'build-cache' }), cas => collectRead(cas.read(jobKey('deno', tree))))
+        assertError(virtual(state)(readUtf8File('tmp/fjs-ci-deno/job.json'))[1])
+        /** @param {string} job */
+        const readJob = job => step(snapshot({ dir: '.git', branch: 'build-cache' }), cas => collectRead(cas.read(jobKey(job, tree))))
         const [partial, checked] = virtual(state)(report({ ...options, args: ['suite'] }))
         assertOk(checked)
-        assertError(virtual(partial)(readJob())[1])
-        const [complete, reported] = virtual(partial)(report({ ...options, args: ['job'] }))
-        assertOk(reported)
-        assertOk(virtual(complete)(readJob())[1])
+        assertError(virtual(partial)(readJob('deno'))[1])
+        // The package and coverage jobs have no per-check initialization.
+        for (const job of ['deno', 'node', 'package', 'cov']) {
+            const env = { ...options.env, GITHUB_JOB: job }
+            const before = job === 'deno' ? partial : seeded()
+            const [complete, reported] = withGit()(before)(report({ ...options, env, args: ['job'] }))
+            assertOk(reported)
+            assertEq(assertOk(virtual(complete)(readJob(job))[1]), utf8(stringifySorted({ version: 1, job, tree })))
+        }
     },
     lookup: () => {
         const tree = hexText(treeId)
@@ -264,6 +268,13 @@ export const proof = /** @type {const} */ ({
             assertOk(result)
             assertEq(textAt(state, 'tmp/output'), cacheIds.map(id => `hit-${id}=${hit && id === 'deno'}\n`).join(''))
         }
+        const all = cacheIds.map(job => {
+            const oid = idOf('blob', ascii(stringifySorted({ version: 1, job, tree })))
+            return `100644 blob ${hexText(oid)}\t${toPath(jobKey(job, tree))}\u0000`
+        }).join('')
+        const [full, result] = withGit(all, next)(seeded())(lookup(manager))
+        assertOk(result)
+        assertEq(textAt(full, 'tmp/output'), cacheIds.map(id => `hit-${id}=true\n`).join(''))
         assertError(withGit('', next, 'invalid')(seeded())(lookup(manager))[1])
         assertError(withGit(listing.slice(0, -1), next)(seeded())(lookup(manager))[1])
         assertError(withGit()(seeded())(lookup({ ...options, env: {} }))[1])
@@ -332,6 +343,10 @@ export const proof = /** @type {const} */ ({
         for (const name of ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GITHUB_JOB']) {
             const env = Object.fromEntries(Object.entries(options.env).filter(([key]) => key !== name))
             assertError(virtual(seeded())(report({ ...options, env, args: ['suite'] }))[1])
+            assertError(withGit()(seeded())(report({ ...options, env, args: ['job'] }))[1])
+        }
+        for (const env of [{ ...options.env, GITHUB_JOB: 'unknown' }, { ...options.env, GITHUB_SHA: '' }]) {
+            assertError(withGit()(seeded())(report({ ...options, env, args: ['job'] }))[1])
         }
     },
     reportWithCheckoutIncludes: () => {

@@ -9,9 +9,9 @@ The [success cache](../cache/README.md) skips whole jobs on identical trees
 and individual checks across trees. Generator checks have no individual
 entries, and local execution of the same gated steps is not yet implemented.
 
-Source enumeration uses one native `git ls-tree` call rather than reparsing
-pack indexes for every source directory. Cache lookup and addition still use
-the custom Git CAS reader and writer; their cost remains to be measured.
+Source enumeration and whole-job lookup each use one native `git ls-tree`
+call. Individual check lookups and cache additions still use the custom
+Git CAS reader and writer. Their cost remains to be measured.
 
 The [CI run 40016215099](https://github.com/functionalscript/functionalscript/actions/runs/40016215099)
 showed a concurrent push advancing `build-cache` before another job published,
